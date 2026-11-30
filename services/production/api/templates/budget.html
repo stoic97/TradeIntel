@@ -55,8 +55,8 @@
   <p class="body-small table-note">Recording a number keeps the number and nothing else. It does not and cannot stop a trade, and nothing here reaches your broker. Each time you upload, the trades past it are counted again.</p>
   {#- TICKET-974: the day limit he declares, and three counts from trades that happened. Never a
       replay: nothing says what he would have kept. With no limit, or no day counted yet, each
-      count shows its state and never a zero. metrics.day_limit_counts decides every figure. New
-      words pending D9. -#}
+      count shows its state and never a zero. metrics.day_limit_counts decides every figure.
+      Words D9-signed, Pawan 30 Nov 2026. -#}
   {%- set c = day_limit_counts %}
   <section class="day-limit" id="day-limit">
     <p class="table-label">Your day limit</p>
@@ -80,7 +80,11 @@
     <p class="mirror table-note">No day went past your day limit.</p>
     {%- else %}
     <p class="mirror table-note"><span class="num">{{ Figure(c.past, "days")|count }}</span> {{ "day" if c.past == 1 else "days" }} went past your day limit.</p>
+    {%- if c.past == 1 %}
+    <p class="mirror table-note">That day ended at <span class="num">{{ Figure(c.ended_at, "rupees")|rupees }}</span>.</p>
+    {%- else %}
     <p class="mirror table-note">Those days ended at <span class="num">{{ Figure(c.ended_at, "rupees")|rupees }}</span> between them.</p>
+    {%- endif %}
     <p class="mirror table-note">The trades after the line came to {{ Figure(c.after_the_line, "rupees")|rupees }}.</p>
     {%- endif %}
     {%- if c and c.days_counted %}
