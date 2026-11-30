@@ -85,15 +85,17 @@ def section(html: str) -> str:
     return text(found.group(0)) if found else ""
 
 
-def declare(engine, amount: str, day: str) -> None:
-    """A declaration made on `day` at 09:00 India time, counted from that day."""
+def declare(engine, amount: str, day: str, at: str = "03:30") -> None:
+    """A declaration made on `day` at `at` UTC (default 09:00 India time, before every first
+    trade in the fixture, which opens at 09:30 India time), counted from that day."""
     model = getattr(m, "DayLimitDeclaration", None)
     assert model is not None, "there is no day-limit declaration to store yet"
     year, month, dom = (int(p) for p in day.split("-"))
+    hour, minute = (int(p) for p in at.split(":"))
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
         sess.add(model(trader_id=trader.id, value=Decimal(amount), effective_from=day,
-                       declared_at=datetime(year, month, dom, 3, 30, tzinfo=UTC)))
+                       declared_at=datetime(year, month, dom, hour, minute, tzinfo=UTC)))
         sess.commit()
 
 
@@ -170,6 +172,47 @@ def test_two_or_more_days_past_keep_the_plural(limited):
     assert "2 days went past your day limit." in block
     assert "Those days ended at" in block
     assert "between them" in block
+
+
+# ---------- a limit applies to a day only if it was set before that day's first entry ----------
+# The fixture's first trade each day opens at 09:30 India time (04:00 UTC). 13:30 UTC is 19:00
+# India time, the evening of the same day.
+
+
+def test_a_limit_set_in_the_evening_does_not_count_that_day(loaded, engine):
+    declare(engine, "1000", "2026-10-15", at="13:30")
+    block = section(loaded.get("/budget").text)
+    # 15 Oct began before the limit existed: not counted. 16, 19, 20, 21 Oct are.
+    assert "4 days counted" in block
+    assert "1 day went past your day limit." in block
+    assert "That day ended at −₹1,500" in block
+
+
+def test_a_limit_set_before_the_days_first_entry_counts_that_day(loaded, engine):
+    declare(engine, "1000", "2026-10-15", at="03:30")
+    block = section(loaded.get("/budget").text)
+    assert "5 days counted" in block
+    assert "2 days went past your day limit." in block
+
+
+def test_raising_the_limit_the_same_evening_does_not_recount_a_day_already_past(loaded, engine):
+    declare(engine, "1000", "2026-10-15", at="03:30")
+    declare(engine, "5000", "2026-10-15", at="13:30")
+    block = section(loaded.get("/budget").text)
+    # 15 Oct stays against Rs 1,000 and is past; 21 Oct is against Rs 5,000 and is not.
+    assert "1 day went past your day limit." in block
+    assert "That day ended at −₹1,300" in block
+
+
+def test_with_no_entry_time_the_declarations_own_date_is_not_counted():
+    from services.production.accounts import day_limit as dl
+
+    decl = m.DayLimitDeclaration(
+        id=1, trader_id=1, value=Decimal(1000), effective_from="2026-10-15",
+        declared_at=datetime(2026, 10, 15, 3, 30, tzinfo=UTC),
+    )
+    assert dl.in_force([decl], "2026-10-15", None) is None
+    assert dl.in_force([decl], "2026-10-16", None) is decl
 
 
 # ---------- the states: never a zero ----------
