@@ -104,7 +104,7 @@ def worst_count(n: int) -> str:
 
 def worst_days_noun(n: int) -> str:
     """What the counted days are called. Under five they are every day he has, so they are
-    trading days: "worst" would say there are better ones (D9, TICKET-1090 gate 3)."""
+    trading days: "worst" would say there are better ones (D9)."""
     if n >= 5:
         return "worst days"
     return "trading day" if n == 1 else "trading days"
