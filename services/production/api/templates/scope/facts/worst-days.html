@@ -2,7 +2,7 @@
     founder's ruling (scope_facts.worst_days_in_common); when nothing is shared the page says so
     and leads with the rupees. Every trade stays one tap away, and on its own list. -#}
 {% extends "scope/fact.html" %}
-{% from "_components.html" import money, trades, button, chart, worst_count %}
+{% from "_components.html" import money, trades, button, chart, worst_count, worst_days_named %}
 {%- set n = worst_days.days|length %}{% set days_word = "day" if n == 1 else "days" %}
 {% from "scope/_story_lines.html" import story_lines %}
 {% block head %}
@@ -15,7 +15,7 @@
     <p class="mirror">They don't share a book, an hour or a size.</p>
     {%- endif %}
     {%- if share.shown_as_percentage %}
-    <p class="mirror">Your {{ worst_count(n) }} worst {{ days_word }}: {{ money(worst_days.sum) }}.{% if share.other_days_count %} {% if share.other_days_count == 1 %}Your other day:{% else %}Your other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days:{% endif %} {{ money(share.other_days_net) }}.{% endif %}</p>
+    <p class="mirror">Your {{ worst_days_named(n) }}: {{ money(worst_days.sum) }}.{% if share.other_days_count %} {% if share.other_days_count == 1 %}Your other day:{% else %}Your other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days:{% endif %} {{ money(share.other_days_net) }}.{% endif %}</p>
     {%- else %}
     <p class="mirror">{% if n == 1 %}That day{% else %}Those {{ worst_count(n) }} {{ days_word }}{% endif %} came to {{ money(worst_days.sum) }}.</p>
     <p class="mirror">Your result for the whole period was {{ money(share.total) }}.{% if share.other_days_count %} The other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days were net {{ money(share.other_days_net) }}.{% endif %}</p>
@@ -61,7 +61,7 @@
   </section>
   <section class="worst-sorted" aria-labelledby="sorted-title">
     <h2 class="heading" id="sorted-title">Your days, worst to best</h2>
-    <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_count(n) }} worst {{ days_word }}; where the line ends is your whole result.</p>
+    <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is your whole result.</p>
     {{ chart(f.page_chart) }}
     <details class="worst-sorted__table"><summary class="body-small">Every day as numbers</summary>{{ f.sorted_days_table }}</details>
   </section>

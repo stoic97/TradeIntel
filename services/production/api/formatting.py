@@ -102,9 +102,17 @@ def worst_count(n: int) -> str:
     return "five" if n == 5 else count(n)
 
 
+def worst_days_noun(n: int) -> str:
+    """What the counted days are called. Under five they are every day he has, so they are
+    trading days: "worst" would say there are better ones (D9, TICKET-1090 gate 3)."""
+    if n >= 5:
+        return "worst days"
+    return "trading day" if n == 1 else "trading days"
+
+
 def worst_days(n: int) -> str:
-    """"5 worst days" as the report's pages say it: the count, then day or days."""
-    return f"{worst_count(n)} worst {'day' if n == 1 else 'days'}"
+    """"five worst days", "2 trading days" or "only trading day", to follow "your"."""
+    return f"{'only' if n == 1 else worst_count(n)} {worst_days_noun(n)}"
 
 
 def minutes(seconds) -> str:
@@ -262,3 +270,4 @@ def register(env) -> None:
                        day_link=day_link, opens=opens, identifier=identifier, **_FIGURE_FILTERS)
     env.globals["Figure"] = Figure
     env.globals["worst_count_text"] = worst_count
+    env.globals["worst_days_noun"] = worst_days_noun
