@@ -35,6 +35,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
 from services.production.accounts import day_limit as dl
+from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.ctr.profiles import registry as profiles
@@ -99,11 +100,19 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     if not declared:
         return view
     try:
-        trips, _ = loader.load_for(sess, trader)
+        trips, imp = loader.load_for(sess, trader)
     except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit, loader.UnknownAdapter):
         return view
-    view["day_limit_counts"] = mx.day_limit_counts(trips)
+    counts = mx.day_limit_counts(trips)
+    view["day_limit_counts"] = counts
     view["day_limit_days_since"] = mx.trading_days_since(trips, view["day_limit_from"])
+    # Whether the file's figures are gross, as the page's other losses are told (definitions 2).
+    view["day_limit_gross"] = imp is not None and not imp.fees_available
+    # Each counted figure opens the trades it adds up, decided here from the counts themselves.
+    view["day_limit_opens"] = {
+        "days": SM.see_all_href("risk", limit="days") if counts.day_ids else None,
+        "after": SM.see_all_href("risk", limit="after") if counts.after_ids else None,
+    }
     return view
 
 

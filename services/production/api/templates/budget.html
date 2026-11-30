@@ -84,14 +84,18 @@
     {%- elif not c.past %}
     <p class="mirror table-note">No day went past your day limit.</p>
     {%- else %}
-    <p class="mirror table-note"><span class="num">{{ Figure(c.past, "days")|count }}</span> {{ "day" if c.past == 1 else "days" }} went past your day limit.</p>
+    {#- Each figure opens the trades it adds up (routes_budget decides where). -#}
+    <p class="mirror table-note"><span class="num">{{ Figure(c.past, "days", opens=day_limit_opens.days)|count }}</span> {{ "day" if c.past == 1 else "days" }} went past your day limit.</p>
     {%- if c.past == 1 %}
-    <p class="mirror table-note">That day ended at <span class="num">{{ Figure(c.ended_at, "rupees")|rupees }}</span>.</p>
+    <p class="mirror table-note">That day ended at <span class="num">{{ Figure(c.ended_at, "rupees", opens=day_limit_opens.days)|rupees }}</span>.</p>
     {%- else %}
-    <p class="mirror table-note">Those days ended at <span class="num">{{ Figure(c.ended_at, "rupees")|rupees }}</span> between them.</p>
+    <p class="mirror table-note">Those days ended at <span class="num">{{ Figure(c.ended_at, "rupees", opens=day_limit_opens.days)|rupees }}</span> between them.</p>
     {%- endif %}
     {%- if c.after_ids %}
-    <p class="mirror table-note">The trades after the line came to {{ Figure(c.after_the_line, "rupees")|rupees }}.</p>
+    <p class="mirror table-note">The trades after the line came to {{ Figure(c.after_the_line, "rupees", opens=day_limit_opens.after)|rupees }}.</p>
+    {%- endif %}
+    {%- if day_limit_gross %}
+    <p class="gross-line">Your export has no charges column, so these losses are gross — before brokerage and taxes.</p>
     {%- endif %}
     {%- endif %}
     {%- if c and c.days_counted %}
