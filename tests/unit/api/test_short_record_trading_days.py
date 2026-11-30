@@ -34,10 +34,10 @@ SHORT = [pytest.param(nets, id=f"{kind}-{n}")
 FIVE = [-500, -400, -300, -200, -100]
 SEVEN = FIVE + [900, 700]
 
-# The fact's own title, the sorted list's heading and the chart's axis ends are not sentences
-# about the counted days. The ruling does not name them; the PR lists them for D9.
-NOT_RULED = ("Your worst trading days", "Your days, worst to best", "worst to best",
-             "worst day first", "worst dayyour days added up")
+# The sorted list's heading and the chart's axis ends are not sentences about the counted
+# days. No ruling names them; the PR lists them for D9.
+NOT_RULED = ("Your days, worst to best", "worst to best", "worst day first",
+             "worst dayyour days added up")
 
 
 def said(html: str) -> str:

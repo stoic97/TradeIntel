@@ -186,7 +186,7 @@ def scope_home(request: Request):
                 by_year=RF.by_year(history), filter_books=filter_books,
                 imp=imp, trade_count=len(trips), trading_day_count=context["file_trading_days"],
                 charges=charges,
-                continue_step=SM.continue_step(_read_pages(request)),
+                continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
                 **SF.home_context(context, imp, _opened_chapters(request), number=number,
                                   read=_fact_reads(request, imp)))
 
@@ -208,7 +208,7 @@ def scope_chapter(request: Request, n: int):
     return page(request, "scope/chapter.html", title=chapter.name,
                 enter_class=enter_class(request), chapter=chapter,
                 view=SF.chapter_view(n, figs, read=_fact_reads(request, imp)), facts=figs, imp=imp,
-                next_step=SM.chapter_step(n),
+                next_step=SM.chapter_step(n, len(context["worst_days"].days)),
                 sources=s_enums.RiskUnitSourceV1, **_feedback_context(request, n),
                 **context)
 
@@ -350,11 +350,14 @@ def scope_fact(request: Request, key: str):
     ending = {"ending": _ending(request, imp, figs[key])} if key == "not-told" else {}
     flagged = {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     journals = _journal_links(request, key, figs[key], context)
-    return page(request, f"scope/facts/{key}.html", title=SM.FACTS[key].title,
+    counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
+    fact = SM.named(key, counted_days)
+    return page(request, f"scope/facts/{key}.html", title=fact.title,
                 enter_class=enter_class(request), body_class="screen__body--fact",
-                chapter=chapter, index=index, number=index + 1, fact=SM.FACTS[key],
+                chapter=chapter, index=index, number=index + 1, fact=fact,
                 back_href=SM.chapter_href(chapter.number, fact=index + 1),
-                spine=SM.spine(key, _read_pages(request)), answers=SF.short_answers(figs),
+                spine=SM.spine(key, _read_pages(request), counted_days),
+                answers=SF.short_answers(figs),
                 f=figs[key], facts=figs,
                 groups=[] if figs[key]["see_all"] else SM.groups(key, context), imp=imp,
                 sources=s_enums.RiskUnitSourceV1, **unread, **ending, **flagged, **journals,
@@ -547,9 +550,10 @@ def scope_fact_trades(request: Request, key: str):
             context = {**context, "stored_bars": process_bars.stored(sess, imp.id),
                        "stored_ranges": process_bars.ranges(sess, imp.id)}
     chapter, index = SM.chapter_of(key)
-    return page(request, "scope/trades.html", title=f"{SM.FACTS[key].title}: see all trades",
+    fact = SM.named(key, len(context["worst_days"].days))
+    return page(request, "scope/trades.html", title=f"{fact.title}: see all trades",
                 body_class="screen__body--fact", chapter=chapter, index=index,
-                fact=SM.FACTS[key], fact_href=SM.fact_href(key, lens=False), imp=imp,
+                fact=fact, fact_href=SM.fact_href(key, lens=False), imp=imp,
                 listing=TL.listing(key, context, request.query_params, expiries))
 
 
