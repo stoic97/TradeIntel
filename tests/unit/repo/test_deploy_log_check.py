@@ -129,6 +129,7 @@ def test_different_stops_naming_both_and_nothing_after_runs(tmp_path, how):
 def test_past_eight_days_it_says_the_train_is_overdue(tmp_path, how):
     out = run(tmp_path, how, "v2099.01.02", "v2099.01.02", 9)
     assert any(line.startswith("train overdue") for line in out), out
+    (tmp_path / "x").mkdir()
     assert "train overdue" not in "\n".join(run(tmp_path / "x", how, "v2099.01.02", "v2099.01.02", 8))
 
 
