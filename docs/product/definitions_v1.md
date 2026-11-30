@@ -54,6 +54,7 @@ The enum has exactly three values: `REJECTED`, `ACCEPTED_WITH_EXCLUSIONS`, `ACCE
 - **(closed here)** A **% declaration requires the trading capital in rupees** as of `effective_from`; the form will not save a percentage without it, because without it no trip has a rupee denominator. The rupee value is derived at use time and labelled as derived from the percentage.
 - **(closed here) The declaration in force at a trip's entry** is the one with the latest `effective_from` ≤ the trip's trading day; among equal `effective_from`, the latest `declared_at`. A trip in no declaration's range has no declared-budget denominator (`risk_unit_source = unavailable` unless a stop or premium applies).
 - **(closed here, TICKET-974)** The **day limit** takes no retrospective `effective_from`: it counts from the day it was declared, and a trading day before that day is not counted against it. Pending the research seat's sign-off.
+- Day limit (TICKET-974). A day limit takes no retrospective effective_from. A declaration applies to a trading day (§1) only if its declared_at is earlier than that day's first entry. Each trading day is counted, on its whole net, against the latest such declaration, or against none. A limit set or changed after a day's first entry starts with the next trading day and never re-counts a day already begun. Where a file gives no entry time, a day on the declaration's own date is treated as already begun. The retrospective allowance above is for the per-trade risk budget only.
 
 ## 6. The Appendix A fixture — specification
 

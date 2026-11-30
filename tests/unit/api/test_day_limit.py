@@ -122,7 +122,7 @@ def test_the_three_counts_read_off_the_trades_that_happened(limited):
 
 
 def test_the_page_says_where_the_counting_starts(limited):
-    assert "Counted from 15 Oct 2026, the day you set it." in section(limited.get("/budget").text)
+    assert "Set on 15 Oct 2026. A day counts only if the limit was set before that day's first trade." in section(limited.get("/budget").text)
 
 
 def test_a_day_that_ends_exactly_on_the_limit_is_not_past_it(limited):
@@ -155,7 +155,7 @@ def test_the_limit_in_force_is_the_one_declared_at_that_trading_day(limited, eng
     assert "That day ended at −₹1,300" in block
     assert "Those days ended at" not in block
     assert "The trades after the line came to −₹200." in block
-    assert "Counted from 15 Oct 2026, the day you set it." in block
+    assert "Set on 15 Oct 2026. A day counts only if the limit was set before that day's first trade." in block
 
 
 def test_one_day_past_reads_that_day_ended_at_not_the_plural(limited, engine):
@@ -223,14 +223,14 @@ def test_with_no_limit_each_count_says_why_it_has_no_figure(loaded):
     assert "No day limit is set" in block
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
     assert "went past your day limit" not in block
-    assert "Counted from" not in block
+    assert "Set on" not in block
 
 
 def test_a_limit_with_no_day_counted_yet_says_so(loaded, engine):
     declare(engine, "1000", "2026-10-22")
     block = section(loaded.get("/budget").text)
     assert "No trading day on or after 22 Oct 2026 is in your file yet" in block
-    assert "Counted from 22 Oct 2026, the day you set it." in block
+    assert "Set on 22 Oct 2026. A day counts only if the limit was set before that day's first trade." in block
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
 
 

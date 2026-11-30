@@ -68,7 +68,7 @@
       <li>What the trades after the line came to: not counted, no day limit is set.</li>
     </ul>
     {%- else %}
-    <p class="body-small table-note">Counted from {{ day_limit_from|day }}, the day you set it.</p>
+    <p class="body-small table-note">Set on {{ day_limit_from|day }}. A day counts only if the limit was set before that day's first trade.</p>
     {%- if not c or not c.days_counted %}
     <p class="body-small table-note">No trading day on or after {{ day_limit_from|day }} is in your file yet, so no day is counted.</p>
     <ul class="body-small table-note">
