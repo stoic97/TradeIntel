@@ -10,13 +10,21 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from services.production.api import days_worth_a_look as worth
 from services.production.api import routes_upload as up
+from services.production.api.app import create_app
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.mirror import loader
 from tests.helpers.scope_chapters import chapter_page, readable, trips_from
 from tests.helpers.scope_facts import fact_page
+from tests.helpers.upload import CSRF, sign_up
 
 LOSING = {1: [-600], 2: [-600, -200], 4: [-400, -300, -200, -100]}
 WINNING = {1: [600], 2: [600, 200], 4: [400, 300, 200, 100]}
@@ -142,3 +150,38 @@ def test_five_or_more_reads_as_before(nets):
     ending = readable(fact_page("not-told", trips))
     assert "Your five worst days — −₹1,500." in ending
     assert "one of your five worst days: " in ending
+
+
+# The page's name, ruled 30 Nov (TICKET-1090 comment 17617): the same rule as the body.
+TITLES = {"one": ([-600], "Your only trading day"),
+          "three": ([-600, -200, -100], "Your trading days"),
+          "exactly five": (FIVE, "Your worst trading days"),
+          "more than five": (SEVEN, "Your worst trading days")}
+NAMED = re.compile(r"Your (?:worst |only )?trading days?(?!\w)")
+
+
+@pytest.mark.parametrize("nets,title", TITLES.values(), ids=TITLES)
+def test_every_rendered_page_names_the_worst_days_page_by_his_count(engine, monkeypatch, nets, title):
+    client = sign_up(TestClient(create_app()), engine, "D-9", "daysreader")
+    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    real = loader.load_for
+    monkeypatch.setattr(loader, "load_for",
+                        lambda sess, trader: (trips_from(nets), real(sess, trader)[1]))
+    with make_session(engine) as sess:  # the first page read, so Continue names the next one
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "daysreader")).one()
+        sess.add(m.DwellEvent(trader_id=trader.id, surface="mirror_line", key="hidden",
+                              event="view", at=datetime.now(UTC), duration_ms=1500))
+        sess.commit()
+    journal = re.search(r'href="(/journals/\d+)', client.get("/journals").text).group(1)
+    urls = {"the page": "/mirror/fact/worst-days", "its trades": "/mirror/fact/worst-days/trades",
+            "the page before": "/mirror/fact/hidden", "the page after": "/mirror/fact/money",
+            "chapter 1": "/mirror/chapter/1", "Scope home": "/mirror", "home": "/",
+            "a Journal opened from it": f"{journal}?from=worst-days"}
+    html = {name: client.get(url).text for name, url in urls.items()}
+
+    assert {name: set(NAMED.findall(page)) for name, page in html.items()} == {
+        name: {title} for name in urls}
+    tab = re.search(r"<title>(.*?)</title>", html["the page"], re.DOTALL).group(1)
+    heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", html["the page"], re.DOTALL).group(1)
+    assert title in tab
+    assert readable(heading) == title
