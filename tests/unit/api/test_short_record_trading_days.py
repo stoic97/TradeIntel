@@ -33,7 +33,7 @@ NOT_RULED = ("Your worst trading days", "Your days, worst to best", "worst to be
 
 
 def said(html: str) -> str:
-    text = readable(re.sub(r"<(script|style|svg|head)\b.*?</\1>", " ", html, flags=re.S))
+    text = readable(re.sub(r"<(script|style|svg|head)\b.*?</\1>", " ", html, flags=re.DOTALL))
     for words in NOT_RULED:
         text = text.replace(words, " ")
     return text
