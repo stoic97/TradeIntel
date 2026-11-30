@@ -65,12 +65,12 @@ ROWS = [
 ]
 
 
-def tradebook() -> bytes:
+def tradebook(rows=ROWS) -> bytes:
     header = (DUPES / "clean.csv").read_text().splitlines()[0]
     lines = [
         f"{day},{time},WIDGETOIL 19 NOV {strike} CALL,{side},INTRADAY,MCX,Commodity,100,"
         f"{price},{Decimal(price) * 100:.2f},Traded"
-        for day, time, strike, side, price in ROWS
+        for day, time, strike, side, price in rows
     ]
     return ("\n".join([header, *lines]) + "\n").encode()
 
@@ -209,6 +209,31 @@ def test_raising_the_limit_the_same_evening_does_not_recount_a_day_already_past(
     # 15 Oct stays against Rs 1,000 and is past; 21 Oct is against Rs 5,000 and is not.
     assert "1 day went past your day limit." in block
     assert "That day ended at −₹1,300" in block
+
+
+# A day's first entry is the earliest entry of ANYTHING entered that day, an open position too
+# (the seat's rule: "counted or not"). Fixture 21 Oct opens at 09:30 India time; this open
+# position was entered at 09:05, before a limit declared at 09:10 India time (03:40 UTC).
+OPEN_BEFORE_THE_LIMIT = ("2026-10-21", "09:05:00", 5505, "BUY", "4.00")
+
+
+def test_an_open_position_entered_before_the_limit_stops_that_day_counting(client, engine):
+    assert upload(client, content=tradebook([*ROWS, OPEN_BEFORE_THE_LIMIT])).status_code == 303
+    declare(engine, "1000", "2026-10-15", at="03:40")
+    block = section(client.get("/budget").text)
+    # 21 Oct began at 09:05, before the limit existed: not counted. 15, 16, 19, 20 Oct are.
+    assert "4 days counted" in block
+    assert "1 day went past your day limit." in block
+    assert "That day ended at −₹1,300" in block
+    assert "The trades after the line came to −₹200." in block
+
+
+def test_an_open_position_entered_after_the_limit_changes_nothing(loaded, engine):
+    # the fixture's own open position opens at 14:00, after every closed trade that day
+    declare(engine, "1000", "2026-10-15", at="03:40")
+    block = section(loaded.get("/budget").text)
+    assert "5 days counted" in block
+    assert "2 days went past your day limit." in block
 
 
 def test_with_no_entry_time_the_declarations_own_date_is_not_counted():
