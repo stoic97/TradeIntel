@@ -10,7 +10,7 @@ is history, not his record, and showing both would double-count a re-upload.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -324,9 +324,15 @@ def load_for(sess: Session, trader: m.Trader,
             premium=_premium(legs),
             point_value=profile_for(first).currency_per_point,
         ))
+    # A day's first entry is the earliest entry of any of its trips, counted or not (TICKET-974).
+    first_entry: dict[str, datetime] = {}
+    for t in trips:
+        if t.trading_day not in first_entry or t.entry_ts < first_entry[t.trading_day]:
+            first_entry[t.trading_day] = t.entry_ts
     # Read off each trip's own day, so it holds for whatever trips were built above.
     return [
         replace(t, number_in_force=_number_in_force(t.trading_day, declarations),
-                day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day)))
+                day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day,
+                                                first_entry[t.trading_day])))
         for t in trips
     ], imp

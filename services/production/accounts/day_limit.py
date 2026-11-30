@@ -36,14 +36,25 @@ def for_trader(sess: Session, trader: m.Trader) -> list[m.DayLimitDeclaration]:
 
 
 def in_force(
-    declarations: list[m.DayLimitDeclaration], trading_day: str
+    declarations: list[m.DayLimitDeclaration], trading_day: str, first_entry: datetime | None
 ) -> m.DayLimitDeclaration | None:
-    """The limit declared at or before this trading day, the latest of them, or none.
+    """The limit a trading day is counted against, or none (TICKET-974).
 
-    Two declarations on one day: the later row wins, as in risk_budget.
+    Moments are compared, never dates. A declaration applies only if it was made strictly
+    before the day's first entry (the earliest entry of anything entered that day, counted or
+    not), so a limit set or changed after a day began starts with the next trading day and
+    never re-counts a day already begun. The latest such declaration wins. With no entry time
+    to compare, a day on the declaration's own date is treated as already begun.
     """
-    covering = [d for d in declarations if d.effective_from <= trading_day]
-    return max(covering, key=lambda d: (d.effective_from, d.id)) if covering else None
+    def applies(d: m.DayLimitDeclaration) -> bool:
+        if d.effective_from > trading_day:
+            return False
+        if first_entry is None:
+            return counted_from(d.declared_at) < trading_day
+        return d.declared_at < first_entry
+
+    covering = [d for d in declarations if applies(d)]
+    return max(covering, key=lambda d: (d.declared_at, d.id)) if covering else None
 
 
 def rupees(declaration: m.DayLimitDeclaration | None) -> Decimal | None:
