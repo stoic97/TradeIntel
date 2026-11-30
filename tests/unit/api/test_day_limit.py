@@ -36,15 +36,20 @@ Rs 1,500, which -1500 does not go past: one day, -1300, after the line -200.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select, update
 
+from services.production.accounts import day_limit as dl
 from services.production.api.routes_budget import _today
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.mirror import loader
+from services.production.mirror import metrics as mx
+from services.shared.schemas import scope_v1 as s
 from tests.helpers.upload import CSRF, DUPES, upload
 
 ROWS = [
@@ -455,3 +460,87 @@ def test_no_replay_words_in_the_no_limit_state_either(loaded):
     block = section(loaded.get("/budget").text).lower()
     assert block, "the day-limit block is on the page"
     assert not [w for w in REPLAY if w in block]
+
+
+# ---------- boundaries, pinned (round 4) ----------
+# Each is worked by hand in its comment. The limit is Rs 1,000 unless a test says otherwise.
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def limited_trip(tid: str, opened: str, closed: str, net: str, limit: str | None = "1000") -> mx.Trip:
+    entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
+    leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
+    return mx.Trip(
+        trip_id=tid, symbol="WIDGETOIL", trading_day=entry.date().isoformat(), entry_ts=entry,
+        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=Decimal(net), lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        day_limit=Decimal(limit) if limit is not None else None,
+    )
+
+
+def test_a_day_ending_exactly_on_the_limit_is_not_past_and_one_paisa_over_is():
+    # -600 and -400 end the day at exactly -1000: not past. -1000.01 is.
+    on = [limited_trip("a", "2026-10-16T09:30", "2026-10-16T10:00", "-600"),
+          limited_trip("b", "2026-10-16T10:30", "2026-10-16T11:00", "-400")]
+    over = [limited_trip("a", "2026-10-16T09:30", "2026-10-16T10:00", "-600"),
+            limited_trip("b", "2026-10-16T10:30", "2026-10-16T11:00", "-400.01")]
+    assert mx.day_limit_counts(on).past == 0
+    assert mx.day_limit_counts(over).past == 1
+
+
+def test_the_line_is_the_trade_that_goes_past_not_the_one_that_reaches_the_limit():
+    # running -600, -1000 (on the limit: not past), -1100 (past). The third is the line, so
+    # nothing closed after it. If >= were read as >, the second would be the line and c after it.
+    day = [limited_trip("a", "2026-10-16T09:30", "2026-10-16T10:00", "-600"),
+           limited_trip("b", "2026-10-16T10:30", "2026-10-16T11:00", "-400"),
+           limited_trip("c", "2026-10-16T11:30", "2026-10-16T12:00", "-100")]
+    counts = mx.day_limit_counts(day)
+    assert (counts.past, counts.after_ids, counts.after_the_line) == (1, [], Decimal(0))
+
+
+def decl(declared_at: datetime, day: str = "2026-10-15", id: int = 1) -> m.DayLimitDeclaration:
+    return m.DayLimitDeclaration(id=id, trader_id=1, value=Decimal(1000), effective_from=day,
+                                 declared_at=declared_at)
+
+
+def test_a_declaration_made_at_the_very_moment_of_the_first_entry_does_not_apply():
+    first = datetime(2026, 10, 15, 9, 30, tzinfo=IST)
+    at_it = decl(first.astimezone(UTC))
+    just_before = decl(at_it.declared_at - timedelta(microseconds=1))
+    assert dl.in_force([at_it], "2026-10-15", first) is None
+    assert dl.in_force([just_before], "2026-10-15", first) is just_before
+
+
+def test_two_trips_at_one_first_moment_give_the_same_first_entry_in_any_order():
+    at = "2026-10-15T09:30"
+    a = limited_trip("a", at, "2026-10-15T10:00", "-100")
+    b = limited_trip("b", at, "2026-10-15T10:30", "-100")
+    forward = loader.first_entries([a, b], [])
+    backward = loader.first_entries([b, a], [])
+    assert forward == backward == {"2026-10-15": a.entry_ts}
+
+
+def test_an_open_position_at_the_same_moment_as_a_trip_changes_nothing():
+    at = datetime(2026, 10, 15, 9, 30, tzinfo=IST)
+    a = limited_trip("a", "2026-10-15T09:30", "2026-10-15T10:00", "-100")
+    assert loader.first_entries([a], [("2026-10-15", at)]) == {"2026-10-15": at}
+
+
+def test_an_earlier_open_position_moves_the_first_entry_and_a_later_one_does_not():
+    a = limited_trip("a", "2026-10-15T09:30", "2026-10-15T10:00", "-100")
+    early = datetime(2026, 10, 15, 9, 5, tzinfo=IST)
+    late = datetime(2026, 10, 15, 14, 0, tzinfo=IST)
+    assert loader.first_entries([a], [("2026-10-15", early)])["2026-10-15"] == early
+    assert loader.first_entries([a], [("2026-10-15", late)])["2026-10-15"] == a.entry_ts
+
+
+def test_the_counts_do_not_depend_on_the_order_trips_arrive_in():
+    # Two trades close at the same minute: the tie is broken by trip id, so either input order
+    # gives one answer, the same line and the same part after it.
+    day = [limited_trip("a", "2026-10-16T09:30", "2026-10-16T10:00", "-700"),
+           limited_trip("b", "2026-10-16T09:31", "2026-10-16T10:00", "-700"),
+           limited_trip("c", "2026-10-16T10:30", "2026-10-16T11:00", "+100")]
+    assert mx.day_limit_counts(day) == mx.day_limit_counts(list(reversed(day)))
+    # sorted by (exit, id): a -700, b -1400 (the line), c after it
+    assert mx.day_limit_counts(day).after_ids == ["c"]
