@@ -208,10 +208,10 @@ def test_the_reading_says_what_priced_its_brokerage_his_declaration_or_the_plan(
 
 def test_a_zero_is_a_figure_and_the_plan_stops_charging_its_flat_rupees(client, engine):
     first = put(client, DHAN_FILE, "dhan.csv")
-    post_brokerage(client, first, "dhan", "0")
+    response = post_brokerage(client, first, "dhan", "0")
     assert declarations(engine) == [("dhan", "0")]
     assert brokerage_by_symbol(engine, newest(engine).id) == {"WIDGETOIL": D(0)}
-    assert "₹0 per executed order" in words(charges_page(client, newest(engine).id).text)
+    assert "with Dhan brokerage at ₹0 per executed order." in words(followed(client, response))
 
 
 def test_his_figure_leaves_the_brokers_minimum_as_it_was(client, engine):
