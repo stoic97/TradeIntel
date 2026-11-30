@@ -103,7 +103,7 @@
     {%- endif %}
     <form method="post" action="/budget/day-limit">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="field"><span class="field__label">The most you will let one day lose, in rupees</span><input class="field__input field__input--mono" id="day_limit_value" name="value" inputmode="decimal" required><span class="field__hint">It counts from the day you record it, never from an earlier one.</span></label>
+      <label class="field"><span class="field__label">The most you will let one day lose, in rupees</span><input class="field__input field__input--mono" id="day_limit_value" name="value" inputmode="decimal" required>{#- Draft pending D9: the signed Set-on words, as the hint. -#}<span class="field__hint">A day counts only if the limit was set before that day's first trade.</span></label>
       <div class="screen__actions">
         {{ button("Record the limit", block=true) }}
       </div>
