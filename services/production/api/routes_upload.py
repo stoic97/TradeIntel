@@ -230,6 +230,15 @@ def _read_with(request: Request, sess, trader: m.Trader, text: str,
     return [record[at] for at in pl.files_kept([t for _, t in record], text)]
 
 
+def _charges_for(sess, trader: m.Trader, source_account: str) -> pl.ChargesInput | None:
+    """Charges are worked out for a trader's own file, at his own brokerage figure per broker
+    where he has declared one. The sample tradebook is not his trading, so it stays as it was:
+    gross, and said so."""
+    # TICKET-1111: the demo carve-out, 6108b782; the decision is Pawan's, pending.
+    # TICKET-1113: every other upload is priced with his per-broker figures.
+    return None if source_account == demo.ACCOUNT else persist.charges_input(sess, trader)
+
+
 def _ingest(request: Request, sess, trader: m.Trader, *, content: bytes, file_name: str,
             export_date: str | None, source_account: str):
     """Store the file, plan it, write it and its Journals: one path for every upload.
@@ -261,7 +270,7 @@ def _ingest(request: Request, sess, trader: m.Trader, *, content: bytes, file_na
                 existing_days=existing,
                 export_date=export_date,
                 export_date_source="trader" if export_date else None,
-                charges=persist.charges_input(sess, trader),
+                charges=_charges_for(sess, trader, source_account),
             ),
             production=request.app.state.settings.production,
         )
@@ -522,7 +531,7 @@ def _read_stored(request: Request, sess, trader: m.Trader, imp: m.Import, raw: m
                                                 source_account=imp.source_account),
             export_date=imp.export_date,
             export_date_source=imp.export_date_source,
-            charges=persist.charges_input(sess, trader),
+            charges=_charges_for(sess, trader, imp.source_account),
         ),
         production=request.app.state.settings.production,
         confirmed_groups=persist.confirmed_groups(sess, imp) | set(also_confirm),

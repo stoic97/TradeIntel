@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import UTC, datetime
 from decimal import Decimal as D
 
 import pytest
@@ -312,3 +313,21 @@ def test_deleting_his_data_removes_his_declarations(client, engine):
     assert done.status_code in (200, 302, 303), done.text[:300]
     assert inspect(engine).has_table("brokerage_declaration")
     assert declarations(engine) == []
+
+
+# ---- the seam with the demo carve-out
+
+
+def test_the_demo_stays_gross_while_a_real_upload_is_priced_at_his_figure(client, engine):
+    with make_session(engine) as sess:
+        trader_id = sess.scalars(select(m.Trader.id)).one()
+        sess.add(m.BrokerageDeclaration(trader_id=trader_id, broker="dhan", per_order=D("12.50"),
+                                        declared_at=datetime.now(UTC)))
+        sess.commit()
+    token = CSRF.search(client.get("/upload").text).group(1)
+    demo = client.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
+    assert demo.status_code == 303, demo.text[:300]
+    with make_session(engine) as sess:
+        assert sess.scalars(select(m.TripCharge).where(m.TripCharge.source == "calculated")).all() == []
+    real = put(client, DHAN_FILE, "dhan.csv")
+    assert brokerage_by_symbol(engine, real) == {"WIDGETOIL": D(25)}
