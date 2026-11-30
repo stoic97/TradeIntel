@@ -128,12 +128,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def record_not_readable(request: Request, exc: Exception) -> HTMLResponse:
         """A record the loader cannot size or place is a page, not a bare 500.
 
-        Our gap, not the trader's error: the same page and reason the Mirror shows, so
-        every route that reads his record says the same thing.
+        Our gap, not the trader's error: the page the Mirror shows, so every route that reads
+        his record says the same thing. It speaks signed words, never the exception's text.
         """
-        from services.production.api.routes_identity import page
-
-        return page(request, "mirror_no_profile.html", title="Your record", reason=str(exc))
+        return routes_mirror.record_not_ready(request, exc)
 
     @app.exception_handler(405)
     async def method_not_allowed(request: Request, exc: Exception):

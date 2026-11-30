@@ -12,6 +12,7 @@ argument is that he should not have to.
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -23,7 +24,7 @@ from sqlalchemy import distinct, func, select
 from services.production.accounts import risk_budget as rb
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
-from services.production.api import day_chart, fact_reads, formatting
+from services.production.api import day_chart, fact_reads, formatting, record_words
 from services.production.api import market_chart as MC
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
@@ -59,6 +60,23 @@ def reader(request: Request, sess):
     return current_trader(request, sess)
 
 
+LOG = logging.getLogger(__name__)
+
+
+def record_not_ready(request: Request, exc: Exception) -> HTMLResponse:
+    """The page for a record the loader cannot read: our gap, not his error.
+
+    It says a signed sentence and never the exception's text, which names his instrument,
+    quantity, date and lot size. The text goes to the log, where the import review's own
+    record of the gap already points.
+    """
+    # TICKET-1103: the exception text names his file; it goes to the log, not the page.
+    LOG.warning("record not readable: %s", exc)
+    return page(request, "mirror_no_profile.html", title="Your record",
+                quantity_sentence=(record_words.QUANTITY_NOT_LOTS
+                                   if isinstance(exc, loader.MisdeclaredQuantityUnit) else None))
+
+
 def load_record(request: Request):
     """The signed-in trader's record, or the page to show instead of it.
 
@@ -79,10 +97,7 @@ def load_record(request: Request):
             new_days = None if is_sample(request) or imp is None else _new_days(sess, imp)
             earlier = not (is_sample(request) or imp is None) and _earlier_upload(sess, imp)
         except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit) as exc:
-            # Our gap, not his error, and the import review already recorded it. A
-            # page that names the instrument beats a 500 that names nothing.
-            return page(request, "mirror_no_profile.html", title="Your record",
-                        reason=str(exc)), None
+            return record_not_ready(request, exc), None
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
