@@ -20,10 +20,10 @@ from sqlalchemy import select
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.challenge import set_rule, share, start, stop
 from tests.helpers.read_again import FILE as GOOD
 from tests.helpers.read_again import HEADER, send, words
 from tests.helpers.upload import sign_up
-from tests.unit.api.test_challenge_link_and_stop import set_rule, share, start, stop
 
 NAME = "RELIANCE 26 FEB 2500 CALL"
 SENTENCE = "This challenge's record isn't available right now."
