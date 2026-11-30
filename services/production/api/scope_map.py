@@ -138,7 +138,7 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
 
 def title_of(key: str, counted_days: int) -> str:
     """A page's name on one record. The worst-days page follows its own body: under five counted
-    days it names "trading days", never "worst" (D9, TICKET-1090 gate 3)."""
+    days it names "trading days", never "worst" (D9)."""
     if key == "worst-days" and counted_days < 5:
         only = "only " if counted_days == 1 else ""
         return f"Your {only}{formatting.worst_days_noun(counted_days)}"
