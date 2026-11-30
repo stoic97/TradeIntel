@@ -99,16 +99,19 @@ def test_his_own_upload_starts_unread(client, engine):
 
 
 def test_nothing_of_the_demo_points_at_an_import_that_is_gone(client, engine):
-    """Every table with an import_id column, so a table added later is held too."""
-    demo_id = read_a_fact_on_the_demo(client, engine)
+    """Every table with an import_id column, so a table added later is held too. The real
+    upload may be given the demo's freed id, so the check is that every row points at an
+    import that exists, not that no row carries the demo's number."""
+    read_a_fact_on_the_demo(client, engine)
     upload_real(client)
     left = []
     with make_session(engine) as sess:
+        live = set(sess.scalars(select(m.Import.id)))
         for mapper in m.Base.registry.mappers:
             model = mapper.class_
             column = getattr(model, "import_id", None)
             if column is None or model is m.Import:
                 continue
-            if sess.scalars(select(model.id).where(column == demo_id).limit(1)).first():
+            if sess.scalars(select(model.id).where(column.is_not(None), column.not_in(live)).limit(1)).first():
                 left.append(model.__tablename__)
     assert left == []
