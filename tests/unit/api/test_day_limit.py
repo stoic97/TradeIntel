@@ -268,6 +268,14 @@ def test_a_limit_with_no_day_counted_yet_says_so(loaded, engine):
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
 
 
+def test_the_form_hint_gives_the_rule_and_not_the_old_one(loaded):
+    # No limit is declared, so the only place the rule can be read is the form's own hint.
+    block = section(loaded.get("/budget").text)
+    assert "It counts from the day you record it" not in block
+    assert "never from an earlier one" not in block
+    assert "A day counts only if the limit was set before that day's first trade." in block
+
+
 def only_days(*days):
     return [r for r in ROWS if r[0] in days]
 
