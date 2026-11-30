@@ -112,6 +112,11 @@ class ChargesInput:
     """
 
     own_per_order: Decimal | None = None
+    own_by_broker: dict[str, Decimal] = field(default_factory=dict)
+    """His own brokerage per executed order, per broker: a broker's figure prices
+    only that broker's trades. Where a broker has none, ``own_per_order`` then the plan."""
+    own_declared_at: dict[str, str] = field(default_factory=dict)
+    """When each of those figures was declared, as an ISO instant, for the provenance."""
     as_of: date | None = None
     statement_days: dict[str, Decimal] = field(default_factory=dict)
 
@@ -310,6 +315,16 @@ def _orders(trip: RoundTrip, fills_by_id: dict[str, Fill],
     return entry, exit_
 
 
+def _what_priced(broker: str, given: ChargesInput) -> dict[str, str | None] | None:
+    """What priced one broker's brokerage: his declaration, or the plan and the day it was
+    read."""
+    if broker in given.own_by_broker:
+        return {"own": str(given.own_by_broker[broker]),
+                "declared_at": given.own_declared_at.get(broker)}
+    plan = brokerage_presets.presets().get(broker)
+    return {"plan": plan.name, "read_on": plan.read_on} if plan else None
+
+
 def _price(trips: list[RoundTrip], fills: list[Fill], days: list[str], *,
            fees_in_file: bool, given: ChargesInput | None,
            ) -> tuple[list[RoundTrip], tuple[str, ...], int, str | None,
@@ -338,7 +353,7 @@ def _price(trips: list[RoundTrip], fills: list[Fill], days: list[str], *,
             broker=t.broker, exchange=t.exchange, segment=t.segment.value,
             direction=t.direction.value, entry_ts=t.entry_ts, exit_ts=t.exit_ts,
             quantity=t.quantity, entry_price=t.entry_price, exit_price=t.exit_price,
-            own=given.own_per_order, as_of=given.as_of,
+            own=given.own_by_broker.get(t.broker, given.own_per_order), as_of=given.as_of,
             entry_orders=entry_orders, exit_orders=exit_orders)
         if got.covered:
             priced.append(t.model_copy(update={"fees": got.total}))
@@ -372,9 +387,7 @@ def _price(trips: list[RoundTrip], fills: list[Fill], days: list[str], *,
         "rate_table_as_of": as_of.isoformat(),
         "rate_table_starts": start.isoformat(),
         "brokerage": {
-            b: ({"plan": p.name, "read_on": p.read_on} if (p := brokerage_presets.presets().get(b))
-                else None)
-            for b in brokers
+            b: _what_priced(b, given) for b in brokers
         },
         "own_per_order": None if given.own_per_order is None else str(given.own_per_order),
         "orders_counted": {b: ("order id" if b == "groww" else "one per entry and one per exit")

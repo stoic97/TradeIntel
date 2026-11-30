@@ -16,6 +16,24 @@
   {%- if error %}
   <p class="field__error field__error--block" role="alert">{{ error }}</p>
   {%- endif %}
+  {%- if mine %}
+  {#- TICKET-1113: his own brokerage per executed order, per broker. A plain form post, so it
+      works without script. The words are D9 FINAL (charges_words); the cap, minimum and kind
+      wording on the plan line is pending the founder's sign-off. -#}
+  <h2 class="subtitle">{{ words.HEADING }}</h2>
+  {%- if saved %}
+  <p class="gross-line" role="status">{% if saved.own is none %}{{ words.CLEARED.format(broker=saved.name) }}{% else %}{{ words.SAVED.format(broker=saved.name, amount=Figure(saved.own, "rupees")|rupees(signed=false, exact=true)) }}{% endif %}</p>
+  {%- endif %}
+  {%- for line in mine.lines %}
+  <p class="body-small">{{ words.PLAN_LINE.format(broker=mine.name, kind=words.PLAN_KIND.format(kind=kind_names[line.kind]), amount=Figure(line.flat, "rupees")|rupees(signed=false, exact=true)) }}{% if line.pct %}{{ words.PLAN_CAP.format(pct=Figure(line.pct, "percent")) }}{% endif %}{% if line.minimum %}{{ words.PLAN_MIN.format(amount=Figure(line.minimum, "rupees")|rupees(signed=false, exact=true)) }}{% if line.min_pct %}{{ words.PLAN_MIN_LIMIT.format(pct=Figure(line.min_pct, "percent")) }}{% endif %}{% endif %}{{ words.PLAN_TAIL.format(day=mine.read_on|day) }}</p>
+  {%- endfor %}
+  <form method="post" action="/imports/{{ imp.id }}/brokerage">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="broker" value="{{ mine.broker }}">
+    <label class="field"><span class="field__label">{{ words.FIELD_LABEL }}</span><input class="field__input field__input--mono" id="per_order" name="per_order" inputmode="decimal"{% if mine.own is not none %} value="{{ mine.own }}"{% endif %}><span class="field__hint">{{ words.UNDER_FIELD }}</span></label>
+    <div class="screen__actions">{{ button("Save", block=true) }}</div>
+  </form>
+  {%- endif %}
   {%- if file_open %}
   <form method="post" action="/imports/{{ imp.id }}/charges" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

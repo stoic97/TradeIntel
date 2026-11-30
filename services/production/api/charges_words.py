@@ -34,3 +34,32 @@ def table_start() -> str:
 
 def is_dhan(adapter_id: str | None) -> bool:
     return bool(adapter_id) and adapter_id.lower().startswith(DHAN)
+
+
+# D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.
+HEADING = "Your brokerage"
+FIELD_LABEL = "Your ₹ per executed order"
+UNDER_FIELD = ("It takes the place of the plan's ₹ per executed order wherever charges are "
+               "counted, on old trades and new. Leave it empty to use the published plan.")
+SAVED = ("Saved. Your charges are calculated again, with {broker} brokerage at {amount} per "
+         "executed order.")
+CLEARED = ("Saved. Your charges are calculated again, with {broker} brokerage from their "
+           "published plan.")
+
+# The plan line's shape is D9 FINAL; the cap and minimum wording and the kind in brackets are
+# pending the founder's sign-off on the rendered lines (TICKET-1113). {amount} and {pct} are
+# filled by the template through Figure.
+PLAN_LINE = "{broker}{kind}: {amount} per executed order"
+PLAN_KIND = " ({kind})"
+PLAN_CAP = ", or {pct}% of the order's value if that is lower"
+PLAN_MIN = ", and at least {amount}"
+PLAN_MIN_LIMIT = " (never more than {pct}% of the order's value)"
+PLAN_TAIL = " — their published plan, as it read on {day}."
+
+# pending D9 (TICKET-1113): not in the ticket's wording.
+NOT_A_FIGURE = ("That is not an amount in rupees. Nothing was saved. Leave it empty to use "
+                "the published plan.")
+NOT_YOUR_BROKER = "That broker is not in your record. Nothing was saved."
+
+KIND_NAMES = {"OPT": "options", "FUT": "futures", "EQ_INTRADAY": "intraday shares",
+              "EQ_DELIVERY": "delivery shares"}
