@@ -66,15 +66,18 @@ LOG = logging.getLogger(__name__)
 def record_not_ready(request: Request, exc: Exception) -> HTMLResponse:
     """The page for a record the loader cannot read: our gap, not his error.
 
-    It says a signed sentence and never the exception's text, which names his instrument,
-    quantity, date and lot size. The text goes to the log, where the import review's own
-    record of the gap already points.
+    It says signed words and never the exception's text, which names the quantity, date and
+    lot size. For a quantity it names the instrument, from the exception's own field.
     """
-    # TICKET-1103: the exception text names his file; it goes to the log, not the page.
+    # TICKET-1103: the exception text goes to the log, not the page.
     LOG.warning("record not readable: %s", exc)
+    sentence = gap = None
+    if isinstance(exc, loader.MisdeclaredQuantityUnit):
+        gap = record_words.QUANTITY_OUR_GAP
+        if exc.instrument:
+            sentence = record_words.QUANTITY_NOT_LOTS.format(instrument=exc.instrument)
     return page(request, "mirror_no_profile.html", title="Your record",
-                quantity_sentence=(record_words.QUANTITY_NOT_LOTS
-                                   if isinstance(exc, loader.MisdeclaredQuantityUnit) else None))
+                quantity_sentence=sentence, quantity_gap=gap)
 
 
 def load_record(request: Request):
