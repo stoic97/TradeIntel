@@ -212,20 +212,22 @@ def test_raising_the_limit_the_same_evening_does_not_recount_a_day_already_past(
 
 
 # A day's first entry is the earliest entry of ANYTHING entered that day, an open position too
-# (the seat's rule: "counted or not"). Fixture 21 Oct opens at 09:30 India time; this open
-# position was entered at 09:05, before a limit declared at 09:10 India time (03:40 UTC).
-OPEN_BEFORE_THE_LIMIT = ("2026-10-21", "09:05:00", 5505, "BUY", "4.00")
+# (the seat's rule: "counted or not"). The limit is declared on 15 Oct at 09:10 India time
+# (03:40 UTC); that day's closed trades open at 09:30, and this position, never closed, was
+# entered at 09:05, before the limit existed.
+OPEN_BEFORE_THE_LIMIT = ("2026-10-15", "09:05:00", 5505, "BUY", "4.00")
 
 
 def test_an_open_position_entered_before_the_limit_stops_that_day_counting(client, engine):
     assert upload(client, content=tradebook([*ROWS, OPEN_BEFORE_THE_LIMIT])).status_code == 303
     declare(engine, "1000", "2026-10-15", at="03:40")
     block = section(client.get("/budget").text)
-    # 21 Oct began at 09:05, before the limit existed: not counted. 15, 16, 19, 20 Oct are.
+    # 15 Oct began at 09:05, before the limit existed: not counted, though its closed trades
+    # all began after it. 16, 19, 20 and 21 Oct are; 21 Oct is the one day past (-1500).
     assert "4 days counted" in block
     assert "1 day went past your day limit." in block
-    assert "That day ended at −₹1,300" in block
-    assert "The trades after the line came to −₹200." in block
+    assert "That day ended at −₹1,500" in block
+    assert "The trades after the line came to −₹300." in block
 
 
 def test_an_open_position_entered_after_the_limit_changes_nothing(loaded, engine):
