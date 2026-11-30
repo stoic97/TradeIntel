@@ -40,7 +40,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from services.production.api.routes_budget import _today
 from services.production.db import models as m
@@ -324,6 +324,66 @@ def test_a_limit_with_days_counted_and_none_past_says_no_day(loaded, engine):
     block = section(loaded.get("/budget").text)
     assert "No day went past your day limit." in block
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
+
+
+# ---------- the rupee figures carry the page's gross marking; the counted figures open their trades ----------
+
+GROSS = "Your export has no charges column, so these losses are gross — before brokerage and taxes."
+
+
+def test_with_no_charges_in_the_file_the_day_limit_rupee_figures_are_marked_gross(limited):
+    # the fixture's file has no charges column (definitions section 2): same words as the page's
+    # other losses, said inside the day-limit block, where the rupee figures are
+    assert GROSS in section(limited.get("/budget").text)
+
+
+def test_with_charges_in_the_file_the_block_does_not_say_gross(limited, engine):
+    with engine.begin() as conn:  # core, not the ORM: imports are insert-only
+        conn.execute(update(m.Import.__table__).values(fees_available=True))
+    assert "gross" not in section(limited.get("/budget").text).lower()
+
+
+def figure_links(html: str) -> list[str]:
+    block = re.search(r'<section[^>]*id="day-limit".*?</section>', html, re.DOTALL).group(0)
+    return re.findall(r'<a class="figure-link" href="([^"]+)"', block)
+
+
+def test_the_counted_figures_open_their_trades(limited):
+    links = figure_links(limited.get("/budget").text)
+    # the count of days and what they ended at open the trades of the days past; the figure
+    # after the line opens the trades that closed after it
+    assert links.count("/mirror/fact/risk/trades?limit=days") == 2
+    assert links.count("/mirror/fact/risk/trades?limit=after") == 1
+
+
+def counted_trades(engine, **query):
+    from services.production.api import scope_facts as SF
+    from services.production.api import trade_list as TL
+    from services.production.mirror import loader
+
+    with make_session(engine) as sess:
+        trips, _ = loader.load_for(sess, sess.scalars(select(m.Trader)).one())
+    return TL.listing("risk", SF.record_context(trips), query, {})["shown"]
+
+
+def test_the_link_for_the_days_opens_every_trade_of_the_days_past(limited, engine):
+    # 15 Oct has four trades, 21 Oct three; the open position is not a trade
+    assert counted_trades(engine, limit="days") == 7
+
+
+def test_the_link_for_the_line_opens_only_the_trades_that_closed_after_it(limited, engine):
+    # 15 Oct: +200 and -400 after the line; 21 Oct: -300
+    assert counted_trades(engine, limit="after") == 3
+
+
+def test_the_links_work_on_the_page(limited):
+    assert limited.get("/mirror/fact/risk/trades?limit=days").status_code == 200
+    assert limited.get("/mirror/fact/risk/trades?limit=after").status_code == 200
+
+
+def test_no_day_past_means_nothing_to_open(loaded, engine):
+    declare(engine, "5000", "2026-10-15")
+    assert figure_links(loaded.get("/budget").text) == []
 
 
 # ---------- gate 2: declared and stored, with its history ----------
