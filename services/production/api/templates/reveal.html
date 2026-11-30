@@ -57,6 +57,16 @@
   <p class="mirror mirror--card">{% if five_days.shared_book %}{% if reveal_days.count == 2 %}Both include{% else %}Every one of the {{ reveal_days.word }} includes{% endif %} {{ five_days.shared_book|book_in_a_sentence }}{% if five_days.past_nine %}, and <span class="num">{{ Figure(five_days.past_nine, "days")|count }}</span> of them ran past 9 pm{% endif %}.{% else %}<span class="num">{{ Figure(five_days.past_nine, "days")|count }}</span> of the {{ reveal_days.word }} ran past 9 pm.{% endif %}</p>
   {%- endif %}
   {%- endif %}
+  {%- if came_back %}
+  <p class="mirror mirror--card">Came back: the rest of that book's day made at least what its first trade lost.</p>
+  {%- for c in came_back %}
+  {%- if c.shows %}
+  <p class="mirror mirror--card">{{ c.book }}: came back on <span class="num">{{ Figure(c.came, "days")|count }}</span> of <span class="num">{{ Figure(c.of, "days")|count }}</span> days its first trade lost.</p>
+  {%- else %}
+  <p class="mirror mirror--card">{{ c.book }}: your file can't answer this clearly enough yet.</p>
+  {%- endif %}
+  {%- endfor %}
+  {%- endif %}
   <div class="screen__actions">
     {{ button("Show me those days", href=worst_href, kind="on-navy", block=true) }}
   </div>

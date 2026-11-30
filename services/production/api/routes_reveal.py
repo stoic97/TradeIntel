@@ -25,6 +25,7 @@ from services.production.db.session import make_session
 from services.production.eligibility import assess as el
 from services.production.mirror import guess as GU
 from services.production.mirror import loader
+from services.production.mirror import metrics as mx
 from services.shared.prereg import reader
 
 router = APIRouter()
@@ -97,7 +98,7 @@ def reveal(request: Request):
     early, record = load_record(request)
     if early is not None:
         return early
-    _trips, imp, context = record
+    trips, imp, context = record
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         guessed = GU.answer_of(sess, trader)
@@ -117,6 +118,7 @@ def reveal(request: Request):
         body_class="reveal",
         guessed=guessed_label,
         view=SF.reveal_view(context),
+        came_back=mx.came_back_by_book(trips),
         worst_href=SM.fact_href("worst-days"),  # the days it names: a link opens what it names (TICKET-910)
         **context,
     )
