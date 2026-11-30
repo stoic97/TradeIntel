@@ -124,7 +124,17 @@ def test_the_not_ready_pages_carry_only_words_from_the_copy_module(name):
     source = (API / "templates" / name).read_text(encoding="utf-8")
     assert "str(" not in source and "exception" not in source.lower()
     words_module = (API / "record_words.py").read_text(encoding="utf-8")
-    assert words_module.count("# pending D9 (TICKET-1103)") == 2
-    assert "This challenge's record isn't available right now." in words_module
-    assert ("Your file gives a quantity that is not a whole number of lots, so Scope can't read "
-            "this upload yet. Nothing was lost; your earlier reading still shows.") in words_module
+    assert "pending D9" not in words_module  # signed: Pawan's comment of 30 Nov, 14:30
+    for signed in (
+        "This challenge's record isn't available right now.",
+        ("Your file has {instrument} in a quantity that is not a whole number of lots, so Scope "
+         "can't read this upload yet."),
+        "This is our gap, not a problem with your file. Nothing has been discarded.",
+    ):
+        assert signed in words_module, signed
+
+
+def test_no_page_says_an_earlier_reading_still_shows():
+    """No route shows one after an unreadable upload: the failed upload becomes the record."""
+    for path in sorted([*API.glob("*.py"), *(API / "templates").rglob("*.html")]):
+        assert "earlier reading still shows" not in path.read_text(encoding="utf-8").lower(), path
