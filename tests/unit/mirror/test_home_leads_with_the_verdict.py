@@ -2,11 +2,15 @@
 
 The history is the synthetic one in test_journals_worth_writing, worked by hand there. Here:
 
-    All option trades. The ten days come to +100 -90 -190 -290 -390 -490 +10 +5 +110 +100,
-    which is -1,125, across 27 trades.
+    All option trades. TICKET-1111: every figure is after the trade's charges (the arithmetic is
+    in the header of tests/helpers/journals_worth_writing.py). The ten days come to
+    -9.69 -139.56 -299.40 -339.36 -499.20 -539.16 -285.16 -258.83 +0.30 -9.69 = -2,379.75, across
+    27 trades: designed gross -886 less 27 trades' charges of 1,493.75, shown as 2,379 (cut
+    toward zero). Gross, with the five trades the fixture changed, it is -886. 14 Feb alone,
+    the file's last day, is 2 x (50 - 54.84) = -9.69, shown as 9.
 
-    The three days to look at: 11 Feb 2025 (longest run, 5 trades, +10), 12 Feb 2025 (busiest,
-    6 trades, +5), 10 Feb 2025 (the worst day, 2 trades, -490).
+    The three days to look at: 11 Feb 2025 (longest run, 5 trades, -285.16), 12 Feb 2025 (busiest,
+    6 trades, -258.83), 10 Feb 2025 (the worst day, 2 trades, -539.16).
 """
 
 from __future__ import annotations
@@ -66,7 +70,7 @@ def _rows(client) -> list[str]:
 
 
 def test_the_card_says_the_verdict(client):
-    assert "Your option trades lost ₹1,125." in _readable(_card(client))
+    assert "Your option trades lost ₹2,379." in _readable(_card(client))
 
 
 def test_the_card_no_longer_leads_with_the_share(client):
@@ -79,7 +83,7 @@ def test_the_two_screens_say_the_same_sentence(client):
     home = _readable(client.get("/").text)
     scope = client.get("/mirror").text
     said = _readable(re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1))
-    assert said == "Your option trades lost ₹1,125."
+    assert said == "Your option trades lost ₹2,379."
     assert said in home
 
 
@@ -113,9 +117,9 @@ def test_the_three_days_are_the_ones_the_report_named_in_its_order(client):
 
 
 @pytest.mark.parametrize(("index", "words"), [
-    (0, ("Your longest losing run: 4 losses in a row", "5 trades", "+₹10")),
-    (1, ("Your busiest day: 6 trades", "6 trades", "+₹5")),
-    (2, ("This was one of your five worst days", "2 trades", "−₹490")),
+    (0, ("Your longest losing run: 4 losses in a row", "5 trades", "−₹285")),
+    (1, ("Your busiest day: 6 trades", "6 trades", "−₹258")),
+    (2, ("This was one of your five worst days", "2 trades", "−₹539")),
 ])
 def test_each_day_says_why_and_its_trades_and_rupees(client, index, words):
     row = _readable(_rows(client)[index])
@@ -163,7 +167,7 @@ def test_a_record_with_no_journal_yet_has_the_verdict_and_no_empty_list(engine):
     signed_in = sign_up(TestClient(create_app()), engine, "HOME-3", "home-3")
     _upload(signed_in, one_day)
     body = signed_in.get("/").text
-    assert "Your option trades made ₹100." in _readable(body)
+    assert "Your option trades lost ₹9." in _readable(body)
     assert "Days worth a look" not in body
     assert "Latest Journals" not in body
 
