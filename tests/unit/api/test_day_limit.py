@@ -268,6 +268,49 @@ def test_a_limit_with_no_day_counted_yet_says_so(loaded, engine):
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
 
 
+def only_days(*days):
+    return [r for r in ROWS if r[0] in days]
+
+
+def test_a_limit_set_that_evening_does_not_say_the_day_is_not_in_the_file(client, engine):
+    # 15 Oct IS in the file; it began before the limit was set, so it is not counted. The page
+    # must not say there is no trading day on or after the limit's date.
+    assert upload(client, content=tradebook(only_days("2026-10-15"))).status_code == 303
+    declare(engine, "1000", "2026-10-15", at="13:30")
+    block = section(client.get("/budget").text)
+    assert "No trading day" not in block
+    assert "is in your file yet" not in block
+    assert "Set on 15 Oct 2026. A day counts only if the limit was set before that day's first trade." in block
+    assert "Days past your day limit: not counted yet." in block
+    assert "days counted" not in block and "day counted" not in block
+    assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
+
+
+def test_a_day_past_with_no_trade_after_the_line_does_not_say_zero_rupees(client, engine):
+    # 21 Oct: one trade, -1500, which is the line itself. Nothing closed after it.
+    assert upload(client, content=tradebook([
+        ("2026-10-21", "09:30:00", 5501, "BUY", "20.00"), ("2026-10-21", "10:00:00", 5501, "SELL", "5.00"),
+    ])).status_code == 303
+    declare(engine, "1000", "2026-10-15")
+    block = section(client.get("/budget").text)
+    assert "1 day went past your day limit." in block
+    assert "That day ended at −₹1,500" in block
+    assert "The trades after the line came to" not in block
+    assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
+
+
+def test_trades_after_the_line_that_net_to_nothing_still_say_what_they_came_to(client, engine):
+    # -1500 is the line; +300 and -300 close after it and net to nothing: two trades, true.
+    assert upload(client, content=tradebook([
+        ("2026-10-21", "09:30:00", 5501, "BUY", "20.00"), ("2026-10-21", "10:00:00", 5501, "SELL", "5.00"),
+        ("2026-10-21", "10:30:00", 5502, "BUY", "5.00"), ("2026-10-21", "11:00:00", 5502, "SELL", "8.00"),
+        ("2026-10-21", "11:30:00", 5503, "BUY", "8.00"), ("2026-10-21", "12:00:00", 5503, "SELL", "5.00"),
+    ])).status_code == 303
+    declare(engine, "1000", "2026-10-15")
+    block = section(client.get("/budget").text)
+    assert "The trades after the line came to ₹0" in block
+
+
 def test_a_limit_with_days_counted_and_none_past_says_no_day(loaded, engine):
     declare(engine, "5000", "2026-10-15")
     block = section(loaded.get("/budget").text)
