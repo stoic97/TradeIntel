@@ -261,6 +261,7 @@ def _ingest(request: Request, sess, trader: m.Trader, *, content: bytes, file_na
                 existing_days=existing,
                 export_date=export_date,
                 export_date_source="trader" if export_date else None,
+                charges=pl.ChargesInput(),
             ),
             production=request.app.state.settings.production,
         )
@@ -515,6 +516,7 @@ def _read_stored(request: Request, sess, trader: m.Trader, imp: m.Import, raw: m
                                                 source_account=imp.source_account),
             export_date=imp.export_date,
             export_date_source=imp.export_date_source,
+            charges=pl.ChargesInput(),
         ),
         production=request.app.state.settings.production,
         confirmed_groups=persist.confirmed_groups(sess, imp) | set(also_confirm),

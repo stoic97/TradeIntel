@@ -177,9 +177,10 @@ def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
     return Markup("".join(out))
 
 
-def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = None) -> dict:
+def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = None,
+          calculated: bool = False) -> dict:
     """Everything the card draws, decided here; the template computes nothing."""
-    gross = not getattr(imp, "fees_available", False)
+    gross = not (getattr(imp, "fees_available", False) or calculated)
     runs = mx.running_results(trips)
     by_name = {"All": trips} | dict(mx.book_groups(trips))
     named = sorted((r for r in runs[1:] if r.trades >= mx.NAMED_BOOK_MINIMUM and r.book != mx.OTHER_OPTIONS),

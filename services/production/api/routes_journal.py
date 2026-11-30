@@ -35,6 +35,7 @@ from services.production.api import days_worth_a_look as worth
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import record as charge_record
 from services.production.ctr.intake import persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
@@ -340,7 +341,7 @@ def journal_page(request: Request, journal_id: int):
             changed_ids=gen.changed_by_upload(sess, trader=trader),
             earlier_id=gen.earlier_with_other_trades(sess, journal),
             prompts=PER_TRIP_PROMPTS, choice_prompts=CHOICE_PROMPTS,
-            fees_available=bool(imp and imp.fees_available),
+            fees_available=bool(imp and (imp.fees_available or charge_record.calculated(sess, imp))),
             # His record's count, not this Journal's upload: one left alone by a later
             # reading keeps its import, and that import's refusals may no longer be his.
             uncounted=current.trips_refused if current else 0,

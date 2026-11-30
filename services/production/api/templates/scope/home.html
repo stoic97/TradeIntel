@@ -17,10 +17,10 @@
   {%- endif %}
 </header>
 {% endblock %}
-{% block content %}{% if charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
+{% block content %}{% if calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label">Counted from your file</p>
   <h1 class="title fact__title">{{ verdict_sentence(verdict) }}</h1>
-  {% if not imp.fees_available %}{{ gross_line() }}{% endif %}
+  {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
   <p class="label label--plain home__heading">Your books</p>
   {%- set filter_books = filter_books if filter_books is defined else {} %}
@@ -46,7 +46,7 @@
   </ol>
   {{ uncounted_line(imp.trips_refused) }}
   <p class="body-small home__bar">Every finding here clears a bar corrected for every check we run on your trades: today <span class="num">{{ Figure(checks_run, "checks")|count }}</span> of the <span class="num">{{ Figure(checks_listed, "checks")|count }}</span> on our fixed list.</p>
-  <p class="label label--plain home__foot"><span>{{ Figure(imp.rows_parsed, "rows")|count }} of {{ Figure(imp.rows_in, "rows")|count }} rows read · {{ Figure(trade_count, "trades")|count }} trades · {{ Figure(trading_day_count, "days")|count }} trading days{% if not imp.fees_available %} · before charges{% endif %}</span><span>No buy or sell calls, ever.</span></p>
+  <p class="label label--plain home__foot"><span>{{ Figure(imp.rows_parsed, "rows")|count }} of {{ Figure(imp.rows_in, "rows")|count }} rows read · {{ Figure(trade_count, "trades")|count }} trades · {{ Figure(trading_day_count, "days")|count }} trading days{% if not imp.fees_available and not calculated %} · before charges{% endif %}</span><span>No buy or sell calls, ever.</span></p>
   {% include "scope/_refused.html" %}
   {% include "scope/_lineage.html" %}
 {% endblock %}

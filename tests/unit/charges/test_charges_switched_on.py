@@ -12,9 +12,10 @@ import re
 import pytest
 from sqlalchemy import select
 
+from services.production.api import charges_words
 from services.production.db import models as m
 from services.production.db.session import make_session
-from tests.helpers.read_again import read_again, upload_older
+from tests.helpers.read_again import read_again, upload_older, words
 from tests.helpers.upload import upload, upload_client, upload_engine
 
 HEADER = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
@@ -114,3 +115,45 @@ def test_a_re_read_stores_calculated_charges_for_the_new_import_version(
     priced = _priced(_rows(engine, second))
     assert priced
     assert [src for _, src in priced] == ["calculated"] * len(priced)
+
+
+# ---- the words beside the figure (pending D9: assert the module's constants, not new prose)
+
+
+def _file(*days: str) -> bytes:
+    return ("\n".join([HEADER, *(row for day in days for row in _round_trip(day, 10))]) + "\n").encode()
+
+
+def _home_words(client, content: bytes) -> str:
+    _import_id(upload(client, content=content, name=NAME))
+    page = client.get("/mirror")
+    assert page.status_code == 200
+    return words(page.text)
+
+
+def test_one_trade_before_the_table_is_counted_in_the_singular(client):
+    assert charges_words.BEFORE_TABLE_ONE.replace("{day}", charges_words.table_start()) in _home_words(client, FILE)
+
+
+def test_several_trades_before_the_table_are_counted_in_the_plural(client):
+    seen = _home_words(client, _file("2024-09-27", BEFORE, "2024-10-01"))
+    tail = charges_words.BEFORE_TABLE_MANY.replace("{day}", charges_words.table_start()).split("{n}")[1]
+    assert f"2{tail}" in seen
+    assert charges_words.BEFORE_TABLE_ONE.replace("{day}", charges_words.table_start()) not in seen
+
+
+def test_no_trade_before_the_table_says_nothing_about_it(client):
+    seen = _home_words(client, _file("2024-10-01", "2024-10-02", "2024-10-03"))
+    assert "no charges counted" not in seen
+    assert charges_words.CALCULATED_LINE.split("{rupees}")[0] in seen
+
+
+def test_a_dhan_upload_says_more_orders_cost_more(client):
+    assert charges_words.DHAN_ORDERS in _home_words(client, FILE)
+
+
+def test_what_we_read_says_the_charges_were_calculated(client):
+    _import_id(upload(client, content=FILE, name=NAME))
+    page = client.get("/mirror/fact/unread")
+    assert page.status_code == 200
+    assert charges_words.WHAT_WE_READ in words(page.text)
