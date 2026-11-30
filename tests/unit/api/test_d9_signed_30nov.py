@@ -14,10 +14,11 @@ Every record here is made up and worked by hand in the test.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from html import unescape
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -27,17 +28,81 @@ from services.shared.schemas import scope_v1 as s
 from tests.helpers.reveal_page import reveal
 from tests.helpers.scope_chapters import chapter_page, readable, trips_from
 from tests.helpers.scope_facts import fact_page
-from tests.unit.api.test_process_execution import bars, execution, record, trip, words
-from tests.unit.api.test_process_market import days as market_days
-from tests.unit.api.test_process_market import market
-from tests.unit.api.test_process_market import record as market_record
-from tests.unit.api.test_process_market import trip as market_trip
 
 TAIL = "in the underlying's points, not your option's price."
 
 
 def text(html: str) -> str:
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).replace("\xa0", " ").split())
+
+
+# ---------- Made-up records, written here (a test file may not import another test file) ----------
+
+IST = ZoneInfo("Asia/Kolkata")
+D = Decimal
+START = date(2026, 3, 2)
+
+
+def trip(tid: str, net, minutes: int, i: int = 0) -> mx.Trip:
+    """One option trade in NIFTY, held ``minutes``; five trades a day."""
+    entry = datetime(2026, 3, 2, 9, 30, tzinfo=IST) + timedelta(days=i // 5)
+    leave = entry + timedelta(minutes=minutes)
+    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
+                   exit_ts=leave, holding_seconds=minutes * 60, net=D(str(net)), lots=1,
+                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+                   lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),))
+
+
+def bars(underlying="NIFTY", way=None, took=None, reason=None):
+    return p.Bars(underlying=underlying, way=None if way is None else D(str(way)),
+                  took=None if took is None else D(str(took)), reason=reason)
+
+
+def record(n=30, way=100, took=34, minutes=60):
+    """``n`` trades held an hour, each moved ``way`` points his way and closed ``took`` his way."""
+    trips = [trip(f"t{i}", 500, minutes, i) for i in range(n)]
+    return trips, {t.trip_id: bars("NIFTY", way, took) for t in trips}
+
+
+def execution(trips, figures):
+    return next(r for r in p.build(p.Reading(trips, figures=figures)) if r.key == "execution")
+
+
+def words(row) -> str:
+    return " ".join(unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
+                    for ln in row.lines)
+
+
+def market_days(n: int) -> list[date]:
+    out, d = [], START
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
+def market_trip(tid: str, day: date, net) -> mx.Trip:
+    entry = datetime.combine(day, datetime.min.time()).replace(hour=10, tzinfo=IST)
+    return mx.Trip(trip_id=tid, symbol="CRUDEOIL", trading_day=day.isoformat(), entry_ts=entry,
+                   exit_ts=entry + timedelta(minutes=60), holding_seconds=3600, net=D(str(net)), lots=1,
+                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+                   lines=(mx.TradeLine("CRUDEOIL", "OPT", "Buy", 1, None, None, D(str(net))),))
+
+
+def market_record(underlying="CRUDEOIL", prefix="c", n_days=30):
+    """One trade a day for ``n_days``; day i's range is 100 + 10 i points."""
+    trips, figures, stored = [], {}, {}
+    for i, d in enumerate(market_days(n_days)):
+        t = market_trip(f"{prefix}{i}", d, 100)
+        trips.append(t)
+        figures[t.trip_id] = p.Bars(underlying, D(50), D(10), None)
+        stored[(underlying, d.isoformat())] = D(str(100 + 10 * i))
+    return trips, figures, stored
+
+
+def market(trips, figures, ranges):
+    return next(r for r in p.build(p.Reading(trips, figures=figures, ranges=ranges)) if r.key == "market")
 
 
 # ---------- Execution row 3: "where" ----------
