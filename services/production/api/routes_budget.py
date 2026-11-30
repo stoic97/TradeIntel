@@ -103,6 +103,7 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit, loader.UnknownAdapter):
         return view
     view["day_limit_counts"] = mx.day_limit_counts(trips)
+    view["day_limit_days_since"] = mx.trading_days_since(trips, view["day_limit_from"])
     return view
 
 

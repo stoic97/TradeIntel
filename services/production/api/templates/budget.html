@@ -70,7 +70,12 @@
     {%- else %}
     <p class="body-small table-note">Set on {{ day_limit_from|day }}. A day counts only if the limit was set before that day's first trade.</p>
     {%- if not c or not c.days_counted %}
+    {#- "No trading day ... in your file" is said only when the file has none on or after the date.
+        Days that are there but began before the limit need no sentence of their own: the line
+        above says why they are not counted. -#}
+    {%- if c and not day_limit_days_since %}
     <p class="body-small table-note">No trading day on or after {{ day_limit_from|day }} is in your file yet, so no day is counted.</p>
+    {%- endif %}
     <ul class="body-small table-note">
       <li>Days past your day limit: not counted yet.</li>
       <li>What those days ended at: not counted yet.</li>
@@ -85,7 +90,9 @@
     {%- else %}
     <p class="mirror table-note">Those days ended at <span class="num">{{ Figure(c.ended_at, "rupees")|rupees }}</span> between them.</p>
     {%- endif %}
+    {%- if c.after_ids %}
     <p class="mirror table-note">The trades after the line came to {{ Figure(c.after_the_line, "rupees")|rupees }}.</p>
+    {%- endif %}
     {%- endif %}
     {%- if c and c.days_counted %}
     <p class="gross-line">Each day is measured on what its trades netted, by the day they were opened. Realised trades only: {{ Figure(c.days_counted, "days")|count }} {{ "day" if c.days_counted == 1 else "days" }} counted. The line is the trade after which the day's running result was past your limit; the trades that closed after it are the part after the line.</p>

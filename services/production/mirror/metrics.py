@@ -338,6 +338,13 @@ class DayLimitCounts:
     ended_at: Decimal
     after_the_line: Decimal
     state: s.ResultState
+    after_ids: list[str] = field(default_factory=list)  # the trades that closed after the line
+
+
+def trading_days_since(trips: list[Trip], iso: str) -> int:
+    """How many trading days the file has on or after a date (TICKET-974): what is in the file,
+    whether or not a limit counts it."""
+    return len({t.trading_day for t in trips if t.trading_day >= iso})
 
 
 def day_limit_counts(trips: list[Trip]) -> DayLimitCounts:
@@ -358,6 +365,7 @@ def day_limit_counts(trips: list[Trip]) -> DayLimitCounts:
     past_days: list[str] = []
     ended = Decimal(0)
     after = Decimal(0)
+    after_ids: list[str] = []
     for day in sorted(by_day):
         day_trips = sorted(by_day[day], key=lambda t: (t.exit_ts, t.trip_id))
         limit = day_trips[0].day_limit
@@ -371,6 +379,7 @@ def day_limit_counts(trips: list[Trip]) -> DayLimitCounts:
         for t in day_trips:
             if crossed:
                 after += t.net
+                after_ids.append(t.trip_id)
             running += t.net
             if not crossed and _round(-running) > limit:
                 crossed = True
@@ -381,6 +390,7 @@ def day_limit_counts(trips: list[Trip]) -> DayLimitCounts:
         ended_at=_round(ended),
         after_the_line=_round(after),
         state=s.ResultState.COUNTED_FACT if by_day else s.ResultState.INSUFFICIENT_SAMPLE,
+        after_ids=after_ids,
     )
 
 
