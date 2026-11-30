@@ -76,7 +76,8 @@ def tradebook(rows=ROWS) -> bytes:
 
 
 def text(html: str) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", html).replace("&#39;", "'").split())
+    words = " ".join(re.sub(r"<[^>]+>", " ", html).replace("&#39;", "'").split())
+    return re.sub(r" ([.,])", r"\1", words)  # a closing tag before a full stop is no space on the page
 
 
 def section(html: str) -> str:
