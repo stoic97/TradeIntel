@@ -2536,3 +2536,19 @@ def day_after(trips: list[Trip]) -> DayAfter:
             group_of[t.trip_id] = g
     return DayAfter(best, worst, {g: tuple(v) for g, v in groups.items()}, days_in, group_of,
                     s.ResultState.COUNTED_FACT if groups["best"] else s.ResultState.INSUFFICIENT_SAMPLE)
+
+
+@dataclass(frozen=True)
+class CameBack:
+    """Per book: of the days its first trade lost, how many the rest of the day made back."""
+
+    book: str
+    came: int
+    of: int
+    band: tuple[float, float] | None
+    inside: bool
+    reached_minimum: bool
+
+
+def came_back_by_book(trips: list[Trip]) -> list[CameBack]:
+    return []
