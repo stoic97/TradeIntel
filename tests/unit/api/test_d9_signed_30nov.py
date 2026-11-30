@@ -28,10 +28,10 @@ from tests.helpers.reveal_page import reveal
 from tests.helpers.scope_chapters import chapter_page, readable, trips_from
 from tests.helpers.scope_facts import fact_page
 from tests.unit.api.test_process_execution import bars, execution, record, trip, words
+from tests.unit.api.test_process_market import days as market_days
 from tests.unit.api.test_process_market import market
 from tests.unit.api.test_process_market import record as market_record
 from tests.unit.api.test_process_market import trip as market_trip
-from tests.unit.api.test_process_market import days as market_days
 
 TAIL = "in the underlying's points, not your option's price."
 
