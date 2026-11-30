@@ -94,7 +94,8 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     """
     declared = dl.for_trader(sess, trader)
     view = {"day_limits": list(reversed(declared)), "day_limit_counts": None,
-            "day_limit_from": declared[0].effective_from if declared else None}
+            "day_limit_from": (max(declared, key=lambda d: (d.declared_at, d.id)).effective_from
+                               if declared else None)}
     if not declared:
         return view
     try:
