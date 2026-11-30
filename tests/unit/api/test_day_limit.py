@@ -155,7 +155,14 @@ def test_the_limit_in_force_is_the_one_declared_at_that_trading_day(limited, eng
     assert "That day ended at −₹1,300" in block
     assert "Those days ended at" not in block
     assert "The trades after the line came to −₹200." in block
-    assert "Set on 15 Oct 2026. A day counts only if the limit was set before that day's first trade." in block
+    assert "Set on 21 Oct 2026." in block  # the declaration in force, the later one
+
+
+def test_the_set_on_line_names_the_declaration_in_force_not_the_first_ever(limited, engine):
+    declare(engine, "1500", "2026-10-21")
+    block = section(limited.get("/budget").text)
+    assert "Set on 21 Oct 2026." in block
+    assert "Set on 15 Oct 2026." not in block
 
 
 def test_one_day_past_reads_that_day_ended_at_not_the_plural(limited, engine):
