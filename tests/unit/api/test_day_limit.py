@@ -150,9 +150,26 @@ def test_the_limit_in_force_is_the_one_declared_at_that_trading_day(limited, eng
     declare(engine, "1500", "2026-10-21")
     block = section(limited.get("/budget").text)
     assert "1 day went past your day limit." in block
-    assert "Those days ended at −₹1,300 between them." in block
+    assert "That day ended at −₹1,300" in block
+    assert "Those days ended at" not in block
     assert "The trades after the line came to −₹200." in block
     assert "Counted from 15 Oct 2026, the day you set it." in block
+
+
+def test_one_day_past_reads_that_day_ended_at_not_the_plural(limited, engine):
+    declare(engine, "1500", "2026-10-21")  # leaves 15 Oct as the only day past
+    block = section(limited.get("/budget").text)
+    assert "1 day went past your day limit." in block
+    assert "That day ended at" in block
+    assert "between them" not in block
+    assert "Those days ended at" not in block
+
+
+def test_two_or_more_days_past_keep_the_plural(limited):
+    block = section(limited.get("/budget").text)
+    assert "2 days went past your day limit." in block
+    assert "Those days ended at" in block
+    assert "between them" in block
 
 
 # ---------- the states: never a zero ----------
