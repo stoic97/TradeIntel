@@ -1,4 +1,4 @@
-"""TICKET-1047 gates 4 and 5: the three said-after answers through the route, and their
+"""The three said-after answers through the route, and their
 counts on the rendered Your Journals page.
 
 Gate 4: each of the three answers (``exit_how``, ``target``, ``planned``) is posted from the
@@ -9,8 +9,8 @@ Gate 5: the rate ("made money R of 100") and "too few to say" are read off the r
 not the view dict.
 
 Every trade is the made-up contract fixture (tests/fixtures/mirror_contract/main.json). The
-expected lines are worked by hand below. The rate case uses no level trade, so it does not
-depend on how gate 3 is ruled.
+expected lines are worked by hand below. The rate case uses no level trade; a level trade is pinned in
+test_said_after_one_rule.py.
 """
 from __future__ import annotations
 
