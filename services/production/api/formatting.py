@@ -33,6 +33,37 @@ def whole(value) -> int:
     return _whole(value)
 
 
+def _exact(value) -> Decimal:
+    return Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+
+
+def printed_parts(parts, start=0, total=None) -> list[Decimal]:
+    """Parts as they are printed beside their total, so the printed parts add up to it.
+
+    The one rule for every page that prints parts beside a total. The total is rounded once, as
+    it is printed anywhere else: the running value after the parts, cut as every rupee figure is,
+    less the running value before them (``start``), cut the same way. A page that prints its own
+    total some other way passes it as ``total``. Each part is printed as its own cut; when those
+    cuts do not add up to the total, the fewest parts move, a rupee each, toward the total: the
+    parts whose cut dropped the most of them (largest remainder; a tie goes to the earlier part).
+    So a part is never more than a rupee from its own cut, and one part between two printed
+    values (a candle between its open and close, a drop between a high and a low) is printed as
+    their difference.
+    """
+    exact = [_exact(p) for p in parts]
+    if total is None:
+        total = _whole(_exact(start) + sum(exact, Decimal(0))) - _whole(_exact(start))
+    out = [Decimal(_whole(p)) for p in exact]
+    short = int(total) - int(sum(out, Decimal(0)))
+    if not out or not short:
+        return out
+    toward = 1 if short > 0 else -1
+    order = sorted(range(len(out)), key=lambda i: (-(exact[i] - out[i]) * toward, i))
+    for k in range(abs(short)):
+        out[order[k % len(order)]] += toward
+    return out
+
+
 def _whole(value) -> int:
     """Whole units, cut toward zero. Floats go through str so 0.1 stays 0.1."""
     if isinstance(value, float):
@@ -262,3 +293,4 @@ def register(env) -> None:
                        day_link=day_link, opens=opens, identifier=identifier, **_FIGURE_FILTERS)
     env.globals["Figure"] = Figure
     env.globals["worst_count_text"] = worst_count
+    env.globals["printed_parts"] = printed_parts
