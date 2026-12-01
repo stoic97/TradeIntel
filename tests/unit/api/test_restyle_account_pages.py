@@ -83,7 +83,7 @@ def words(html: str) -> str:
 def test_the_page_stands_on_the_layout(name):
     source = (TEMPLATES / name).read_text()
     assert '{% extends "layout.html" %}' in source and "base.html" not in source
-    assert '<link rel="stylesheet" href="/static/css/components.css">' in render(name)
+    assert re.search(r'<link rel="stylesheet" href="/static/css/components\.css\?v=[0-9a-f]{10}">', render(name))  # versioned (1131)
 
 
 @pytest.mark.parametrize("name", list(CONTEXT))

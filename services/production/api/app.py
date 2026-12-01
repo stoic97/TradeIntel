@@ -45,6 +45,7 @@ from services.production.api import (
     routes_rules,
     routes_sample,
     routes_upload,
+    static_assets,
     version,
     wins_gap,
 )
@@ -55,6 +56,7 @@ from services.production.journal import constants as k
 HERE = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=str(HERE / "templates"))
 formatting.register(TEMPLATES.env)  # rupees, tone, count, minutes: one place, every page
+static_assets.register(TEMPLATES.env)  # stylesheet and script addresses, versioned by content
 dial.register(TEMPLATES.env)  # scope_dial: the Scope dial, drawn on the server
 wins_gap.register(TEMPLATES.env)  # the math page's gap bar and years
 findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Finding

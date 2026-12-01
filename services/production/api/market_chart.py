@@ -100,6 +100,7 @@ class Row:
     exit_close: Decimal | None = None
     underlying: str | None = None
     marks: list[Mark] = field(default_factory=list)
+    held: bool = False  # opened on an earlier day and closed this one: listed apart, both dates on it
 
 
 def _minute(ts: datetime) -> datetime:
@@ -158,12 +159,16 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
     for n, t in enumerate(opened + earlier, start=1):
         fig = figures.get(t.trip_id)
         exit_day = t.exit_ts.astimezone(IST).date()
-        note = (f"opened {formatting.day(t.trading_day)}" if t in earlier
+        held = t in earlier
+        note = (None if held
                 else f"closed on {formatting.day(exit_day.isoformat())}" if exit_day != day else None)
         instrument = t.lines[0].instrument if t.lines else t.symbol
+        # A held position's closing time carries this day's date, so its row reads as months, not
+        # an hour: "opened 31 Dec 2025 14:01 · closed 02 Mar 2026 15:08".
+        closed = f"{formatting.day(iso)} {t.exit_ts.astimezone(IST):%H:%M}" if held else _when(t.exit_ts, day)
         rows.append(Row(
             number=n, trip_id=t.trip_id, instrument=instrument, entry=_when(t.entry_ts, day),
-            exit=_when(t.exit_ts, day), note=note, underlying=underlying(t),
+            exit=closed, note=note, underlying=underlying(t), held=held,
             way=_decimal(getattr(fig, "way", None)), against=_decimal(getattr(fig, "against", None)),
             took=_decimal(getattr(fig, "took", None)), reason=getattr(fig, "reason", None)))
 
@@ -171,7 +176,10 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
     message = _state(series, shown, day)
     view = {"chips": [{"underlying": u, "href": f"?u={u}#chart", "current": u == shown} for u in order]
             if len(order) > 1 else [],
-            "underlying": shown, "message": message, "rows": rows, "unmarked": 0,
+            "underlying": shown, "message": message, "unmarked": 0,
+            # The numbered list is the trades opened this day, the ones the page's heading counts;
+            # positions opened earlier and closed this day follow in a list of their own.
+            "rows": [r for r in rows if not r.held], "held_rows": [r for r in rows if r.held],
             "crude_line": CRUDE_LINE, "svg": None, "table": None, "day": None}
     if message:
         return view

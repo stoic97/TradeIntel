@@ -84,17 +84,20 @@ def _query(href: str) -> dict:
 
 # ---------- 2. your books on your worst days ----------
 # Six traded days: the worst tenth, at least 5, from the days that lost (TICKET-1050: a day he
-# made money is never called worst), worst first: 3 Feb -300, 2 Feb -120, 5 Feb -40.
+# made money is never called worst). Counted on same-day trades, as the tiles and the calendar
+# count (TICKET-1134), so g1 and e1, held past the day, are in no day here: 4 Feb is +500 and
+# 9 Feb is -30. Worst first: 3 Feb -300, 2 Feb -120, 5 Feb -40, 9 Feb -30.
 # Books, the verdict's split: Other options, Futures, Stocks and ETFs.
 #   3 Feb: options -200 lost, futures -100 lost, shares none     -> every book traded lost
 #   2 Feb: options -100 lost, futures -50 lost, shares +30 made  -> not (3 books, 2 lost)
 #   5 Feb: options -40 lost, nothing else                         -> every book traded lost
-# "On your 3 worst days, every book you traded lost on 2."
+#   9 Feb: options -30 lost (f1-f3), nothing else             -> every book traded lost
+# "On your 4 worst days, every book you traded lost on 3."
 
 def test_the_worst_tenth_of_days_at_least_five_worst_first():
     view = fn("worst_books")(RECORD)
     assert view["shown"] is True
-    assert [d["day"] for d in view["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05"]
+    assert [d["day"] for d in view["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05", "2026-02-09"]
     assert view["books"] == ["Other options", "Futures", "Stocks and ETFs"]
 
 
@@ -108,7 +111,7 @@ def test_each_book_on_a_worst_day_lost_made_money_or_didnt_trade():
 
 def test_the_line_counts_days_every_book_he_traded_lost():
     view = fn("worst_books")(RECORD)
-    assert (view["count"], view["all_lost"]) == (3, 2)  # the sentence is the template's (TICKET-1050)
+    assert (view["count"], view["all_lost"]) == (4, 3)  # the sentence is the template's (TICKET-1050; 1134)
 
 
 def test_cells_are_toned_by_sign():
@@ -127,10 +130,10 @@ def test_a_single_book_record_has_no_grid():
 def test_a_worst_day_and_its_book_cells_open_exactly_their_trades():
     view = fn("worst_books")(RECORD)
     day = view["days"][0]
-    assert _query(day["href"]) == {"closed_day": "2026-02-03"}
+    assert _query(day["href"]) == {"closed_day": "2026-02-03", "same_day": "yes"}  # TICKET-1134
     assert _listed(day["href"]) == 2
     futures = day["cells"][1]
-    assert _query(futures["href"]) == {"closed_day": "2026-02-03", "book_group": "Futures"}
+    assert _query(futures["href"]) == {"closed_day": "2026-02-03", "book_group": "Futures", "same_day": "yes"}
     assert _listed(futures["href"]) == 1
     assert day["cells"][2]["href"] is None  # no trades: nothing to open
 
