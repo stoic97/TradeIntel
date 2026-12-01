@@ -201,7 +201,7 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
     if feedback_ids:
         _delete_where(sess, m.ChapterFeedbackReason,
                       m.ChapterFeedbackReason.feedback_id.in_(feedback_ids), removed)
-    for model in (m.ChapterFeedback, m.ReportFeedback, m.GuessAnswer, m.BarFigureJob,
+    for model in (m.ChapterFeedback, m.ReportFeedback, m.GuessAnswer, m.FactRead, m.BarFigureJob,
                   m.BarTradeFigure, m.BarPathSummary, m.BarDayRange, m.TripCharge, m.Trip, m.OpenPosition, m.SkippedTrip,
                   m.ImportRow):
         _delete_where(sess, model, model.import_id.in_(import_ids), removed)

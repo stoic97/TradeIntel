@@ -55,6 +55,10 @@ def test_the_first_and_last_year_labels_stay_inside_the_drawing():
 
 
 def test_the_chart_names_its_lines_in_the_ruled_words():
+    """The words 1032's review ruled were re-signed by the copy seat on 25 Nov 23:28 (TICKET-1081),
+    to the TICKET-1041 rule: "N of 100", each line named in a full sentence."""
     page = Path("services/production/api/templates/scope/_wins_gap.html").read_text(encoding="utf-8")
     year_caption = page.split("wg-years__title", 1)[1]
-    assert "you win" in year_caption and "break even at" in year_caption
+    assert "Solid line: how many of 100 trades made money that year." in year_caption
+    assert "Dashed line: how many of 100 needed to make money to break even." in year_caption
+    assert "you win" not in year_caption and "break even at" not in year_caption
