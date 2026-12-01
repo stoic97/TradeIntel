@@ -62,4 +62,4 @@ def test_the_caption_names_its_unit(days, tf, unit):
 
 def test_no_caption_ends_on_a_bare_count():
     text, _ = caption(100, "d")
-    assert not re.search(r"showing your last 60 of [\d,]+(?! (days|weeks|months))", text), text
+    assert not re.search(r"showing your last 60 of [\d,]+(?![\d,])(?! (days|weeks|months))", text), text
