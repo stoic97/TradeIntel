@@ -5,9 +5,10 @@ printed beside a total could miss it by a rupee. Home's split (option trades, an
 and futures) beside the card's result; the card's biggest drop beside the high it fell from and
 the lowest it reached; a day's trades beside that day's total.
 
-The rule is ``formatting.printed_parts``: a running sum is rounded once, so every total and
-every running value prints as it does anywhere else, and each part is printed as the step
-between the printed running sums either side of it.
+The rule is ``formatting.printed_parts``: the total is rounded once and prints as it does
+anywhere else; each part prints as its own cut, and when the cuts miss the total the fewest parts
+move a rupee each toward it, largest remainder first. One part between two printed values (a drop
+between a high and the lowest, a trade between two running results) is their difference.
 
 Every record here is made up, with halves that a cut takes each way, and every figure is read
 off the rendered page, never off a view's dict. Worked by hand in the comments.
@@ -49,8 +50,8 @@ def trip(tid: str, opened: str, closed: str, net: str, option: bool = True) -> m
 
 # Home's split. Option trades +0.50 and +2.00 = +2.50, cut alone +₹2; the ETF +1.50, cut alone
 # +₹1; the whole record +4.00, +₹4. Cut each on its own, the split read +₹2 and +₹1 = ₹3 beside
-# +₹4. Rounded once: the running sum reads +₹2 after the options and +₹4 after the ETF, so the
-# split prints +₹2 and +₹2.
+# +₹4. The cuts miss by a rupee; both dropped 0.50, a tie the earlier part takes, so the split
+# prints +₹3 and +₹1.
 SPLIT = [
     trip("o1", "2026-03-02T09:30", "2026-03-02T09:50", "0.50"),
     trip("o2", "2026-03-02T10:30", "2026-03-02T10:50", "2.00"),
@@ -59,15 +60,16 @@ SPLIT = [
 
 # The card's drop. Up +100.50 (his high, cut +₹100), then -201.00 to -100.50 (his lowest, cut
 # -₹100): a drop of 201.00. Cut on its own it printed -₹201 "from +₹100" with the lowest at
-# -₹100, a rupee more than the two figures it sits between. Rounded once, it prints -₹200.
+# -₹100, a rupee more than the two figures it sits between. Printed as their difference: -₹200.
 DROP = [
     trip("a", "2026-03-02T09:30", "2026-03-02T09:50", "100.50"),
     trip("b", "2026-03-02T10:30", "2026-03-02T10:50", "-201.00"),
 ]
 
 # A day's trades: three of +0.50, the day +1.50, cut +₹1. Each trade alone keeps its paise
-# (+₹0.50), and three of them read ₹1.50 beside a day of +₹1. Rounded once, in the order they
-# closed: the running sum reads ₹0, +₹1, +₹1, so the trades print ₹0, +₹1, ₹0.
+# (+₹0.50), and three of them read ₹1.50 beside a day of +₹1. In the list, the cuts (₹0 each)
+# miss by a rupee and the tie goes to the earlier trade: +₹1, ₹0, ₹0. In "The day as numbers",
+# each trade sits between two printed running results (₹0, +₹1, +₹1): ₹0, +₹1, ₹0.
 DAY = [
     trip("d1", "2026-03-04T09:30", "2026-03-04T09:40", "0.50"),
     trip("d2", "2026-03-04T10:30", "2026-03-04T10:40", "0.50"),
