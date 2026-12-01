@@ -12,7 +12,6 @@ from html.parser import HTMLParser
 
 import pytest
 
-from services.production.api import scope_facts as SF
 from tests.unit.api.test_what_you_do_next import NEW, PAIRS, big_days, demo, facts_of  # noqa: F401
 
 VOID = {"br", "hr", "img", "input", "meta", "link"}
