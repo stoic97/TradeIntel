@@ -33,7 +33,7 @@ announced:
   BSE:
     through: 2026-12-31
     sources:
-      - {year: 2026, circular: "BSE notice 'Trading Holidays for the Calendar Year 2026' (equity and equity derivatives), number pending", date: 2025-12-12}
+      - {year: 2026, circular: "BSE notice 20251212-8, 'Trading Holidays for the Calendar Year 2026 for Equity and Equity Derivatives Segments'", date: 2025-12-12}
     shut:
       - {day: 2026-11-24, shut: day, reason: "Prakash Gurpurb Sri Guru Nanak Dev"}
       - {day: 2026-12-25, shut: day, reason: Christmas}
