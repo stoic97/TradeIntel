@@ -4,7 +4,7 @@ A story card is itself a link. HTML allows no link inside a link: a browser meet
 ``<a>`` closes the first one there, so a figure linked inside a card ends the card at that figure
 and the rest of the sentence falls out of it, each piece on its own line. The page is therefore
 read here the way a browser reads it: the standard library's parser keeps nested links nested, so
-``Page`` adds that one rule. The trades are made up (test_what_you_do_next's) or the demo file's.
+``Page`` adds that one rule. The trades are made up (tests/helpers/what_you_do_next's) or the demo file's.
 """
 from __future__ import annotations
 
@@ -12,9 +12,14 @@ from html.parser import HTMLParser
 
 import pytest
 
-from tests.unit.api.test_what_you_do_next import NEW, PAIRS, big_days, demo, facts_of  # noqa: F401
+from tests.helpers.what_you_do_next import NEW, PAIRS, big_days, demo_client, facts_of
 
 VOID = {"br", "hr", "img", "input", "meta", "link"}
+
+
+@pytest.fixture()
+def demo():
+    return demo_client()
 
 
 class Node:
@@ -89,7 +94,7 @@ def assert_one_sentence(card: Node, sentence: str, figures: list[str]) -> None:
 
 
 @pytest.mark.parametrize("key", NEW)
-def test_the_cards_sentence_is_one_paragraph_with_its_figures_inside(demo, key):  # noqa: F811
+def test_the_cards_sentence_is_one_paragraph_with_its_figures_inside(demo, key):
     fact = Page(demo.get(f"/mirror/fact/{key}").text).root
     head = one((n for n in fact.all() if n.has("fact__head")), "the fact page's head")
     said = next(n for n in head.all() if n.tag == "p" and n.has("mirror"))
@@ -116,7 +121,7 @@ def test_a_small_records_card_is_one_paragraph_too(key, record):
 
 
 @pytest.mark.parametrize("n", (1, 2, 3, 4))
-def test_no_story_card_holds_a_link(demo, n):  # noqa: F811
+def test_no_story_card_holds_a_link(demo, n):
     html = demo.get(f"/mirror/chapter/{n}").text
     cards = [part.split("</a>\n", 1)[0] for part in html.split('<a class="story-card')[1:]]
     assert cards
