@@ -34,7 +34,8 @@ from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
-CSS = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")
+CSS = re.sub(r"/\*.*?\*/", "", Path("services/production/api/static/css/app.css").read_text(encoding="utf-8"),
+             flags=re.DOTALL)  # comments out, so a comma in one never splits a selector list
 SYMBOLS = ["NIFTY", "CRUDEOIL", "BANKNIFTY"]
 
 
@@ -87,7 +88,9 @@ def test_the_record_has_four_books(grid):
 
 def test_every_cell_names_its_book_the_same_as_its_column(grid):
     books = [text(b) for b in re.findall(r'<th scope="col" class="shape__book">(.*?)</th>', grid)]
-    for row in re.findall(r"<tr>(.*?)</tr>", grid, re.DOTALL):
+    rows = re.findall(r"<tr>(.*?)</tr>", grid[grid.index("<tbody>"):], re.DOTALL)
+    assert rows
+    for row in rows:
         names = [text(n) for n in re.findall(r'<span class="shape__cellbook">(.*?)</span>', row)]
         assert names == books, (names, books)
 
