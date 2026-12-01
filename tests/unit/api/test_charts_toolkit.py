@@ -262,17 +262,20 @@ def test_every_class_the_toolkit_draws_is_styled_in_one_app_css_block():
 # nothing, and its readout names the thin period it passes instead of calling the one shown usual;
 # only all/w and the default view (the same card) moved.
 BEFORE = {
-    "all/d": "76d405ffa1d8f145f7dc134e4d3e28bc1377c409d2bd9831b67fa5ab25d0b0a5",
-    "all/w": "300ed7d2d18925969f824b6a4d02df9ad42b07c1ae74c568bf1ed5a70190684c",
-    "all/m": "9982a2d950d785f7cdfcaf5bfe072b53650f740033e86b97d3e9922dc0c78a17",
-    "crude-options/d": "ffcccf5e938afa315a531143b2f60a293066ac634e89eb97e8b9d5df617a1519",
-    "crude-options/w": "7b325967d95c45b4fd8a42256fc7ad1bb9db4d499e0e2864d33871366928794f",
-    "crude-options/m": "6232e4a39a3a9a08b3a0b6b8052a829d34caa9a7307e92691b159101ee9a9181",
+    "all/d": "59fb42af1dd7653b4b0a9f62aa8ffd326df7426f5e23470cc98aaa1a83c7dbf6",
+    "all/w": "9feb86abe2261e2d2e85a9b56add1784bea8596939bff4d27f50604780ff28a2",
+    "all/m": "ee369daa105686167c9c993bd9a468e1514d077e5c8075ad6bcd1fa3346c1cd1",
+    "crude-options/d": "a1868ee5c3ae2d9d5ef6c0d972ba87fc7cdd1d3a88cea3d585604a87e5a42ae5",
+    "crude-options/w": "92a70a895d04fb495bbc086391f07d516d114c042d0e828a39c044a49d473e0d",
+    "crude-options/m": "61291f6168734ed195d477da968f5ce2bdbfd175fb258bff01600548bd249188",
     "nifty-options/d": "080a6c0c1e61305b0f24ebf9700d0da97482598a3178ca54eaa256e525a86656",
     "nifty-options/w": "3a3132070b7c9c681d8fda460125d7fc9a1907909edba1c80fe898aa44de6d94",
     "nifty-options/m": "ca14fa4c39f764b6920e7349b43713a46a15446ea998f0f3cd720165de167f8c",
-    "default": "300ed7d2d18925969f824b6a4d02df9ad42b07c1ae74c568bf1ed5a70190684c",
+    "default": "9feb86abe2261e2d2e85a9b56add1784bea8596939bff4d27f50604780ff28a2",
 }
+# Re-taken for TICKET-1138: the held-past-the-day note now keeps only its amount unbreakable
+# ("2 positions, <span class=\"hy-nowrap\">+₹N</span>"), so the phrase can wrap on a phone. The
+# card's HTML differs from before by that one span and nothing else (diffed on the demo).
 
 
 def _card(html):
