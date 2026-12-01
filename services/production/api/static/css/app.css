@@ -348,6 +348,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .worst-sorted { margin: var(--space-4) 0; }
 .worst-sorted svg { display: block; width: 100%; height: auto; }
 .day-block__story { margin: var(--space-2) 0; }
+.day-block__summary .day-block__story { grid-column: 1 / -1; margin: 0; }
+.day-block__story .mirror { display: block; }
 .chart__rest { fill: none; stroke: var(--color-faint); stroke-width: 1.5; }
 .worst-sorted .chart__stroke, .story-card__chart .chart__stroke { stroke-width: 2; }
 
