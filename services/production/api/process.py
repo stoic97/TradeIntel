@@ -419,7 +419,7 @@ def execution(reading: Reading) -> Row:
         ids = _ids(t for t, _b in moved)
         trades = _s(len(moved), "trade", "trades")
         if len(moved) < RATE_AT:
-            too_few = f" {trades} held 45 minutes or more that the market moved your way: too few for a rate."
+            too_few = f" {trades} held 45 minutes or more where the market moved your way: too few for a rate."
             lines.append(Line(kept_key, (f"In {name}: ", _count(len(moved), "trades", kept_key), too_few),
                               {kept_key: ids}, meets=False))
         else:
@@ -435,11 +435,16 @@ def execution(reading: Reading) -> Row:
                 lines.append(Line(kept_key, (f"In {name} you kept ",
                                              _write(rate, "percent", "out_of_a_hundred", kept_key), kept),
                                   {kept_key: ids}, Measure(rate, "percent", "out_of_a_hundred")))
+        # "Your usual" is the middle of his moves, so it needs as many trades behind it as the kept
+        # line needs for a rate (D9, 30 Nov). Shown or hidden by how many trades it rests on, never
+        # by what it counted: at or above the minimum it shows whatever the count, 0 included.
+        if len(group) < RATE_AT:
+            continue
         usual = _median([b.way for _t, b in group])
         back = [t for t, b in group if b.way > usual and t.net < 0]
         went = f" {_s(len(back), 'trade', 'trades')} went more than your usual "
-        lines.append(Line(back_key, (_count(len(back), "trades", back_key), went, _points(usual),
-                                     f" points your way and closed at a loss, in {name}."),
+        lines.append(Line(back_key, (f"In {name}, ", _count(len(back), "trades", back_key), went, _points(usual),
+                                     f" points your way and closed at a loss, {UNDERLYING_POINTS}"),
                           {back_key: _ids(back)}, Measure(len(back), "trades", "count")))
     are = "is" if len(short) == 1 else "are"
     too_short = f"{len(short)} {_s(len(short), 'trade', 'trades')} under 45 minutes {are} too short to measure"
@@ -507,7 +512,8 @@ def market(reading: Reading) -> Row:
                                     "; made money on ", _count(made, "days"), " of ", _count(len(chosen), "days"),
                                     f" {_s(len(chosen), 'day', 'days')}."),
                               {key: _ids(trades)}, Measure(made, "days", "count")))
-    apart_line = f"{apart} {_s(apart, 'trade', 'trades')} on a contract month the series doesn't follow left out."
+    left = "is left out" if apart == 1 else "are left out"
+    apart_line = f"{apart} {_s(apart, 'trade', 'trades')} on a different contract month from the market series {left}."
     notes = (apart_line,) if apart else ()
     if not lines:
         return Row("market", "Market", (), empty="No traded days with the market's range yet.", notes=notes)
