@@ -25,6 +25,7 @@ from services.production.accounts.file_store import generate_key
 from services.production.api import app as app_module
 from services.production.api import limits
 from services.production.db.session import dispose_all_engines, make_engine, run_migrations
+from tests.helpers import timing_ledger
 
 TEST_SECRET_KEY = "test-secret-key-at-least-32-chars-long"
 TEST_FILE_KEY = generate_key()
@@ -157,3 +158,8 @@ def scope_environment(request, tmp_path, monkeypatch):
     yield
 
     dispose_all_engines()
+
+
+def pytest_configure(config):
+    # What each test cost, written only when TEST_TIMING_LEDGER names a file [TICKET-1120].
+    timing_ledger.register(config)
