@@ -240,3 +240,57 @@ def test_clearing_the_demo_removes_the_challenge_and_its_link(engine, monkeypatc
         assert sess.scalars(select(m.Challenge)).all() == []
         assert sess.scalars(select(m.Trader)).one().id == trader.id  # his account stays
     assert TestClient(create_app()).get(f"/c/{link}").status_code == 404
+
+
+def ended_challenge(client, engine, how: str) -> int:
+    """The Aug challenge, ended: finished (six days long, every one in the file) or stopped."""
+    rule_id = running_challenge(engine)
+    if how == "finished":
+        with make_session(engine) as sess:
+            sess.scalars(select(m.Challenge)).one().length = len(AUG)
+            sess.commit()
+        client.get("/challenge")  # the files cover every day, so reading it ends it
+    else:
+        client.post("/challenge/stop", data={"csrf_token": token(client)})
+    with make_session(engine) as sess:
+        assert sess.scalars(select(m.Challenge.ended_how)).one() == how
+    return rule_id
+
+
+def ended_counts(client, engine, how: str) -> None:
+    rule_id = ended_challenge(client, engine, how)
+    want = expected(engine, rule_id)
+    page = main_of(client.get("/challenge").text)
+    links = hrefs(page)
+    assert links == {"/challenge/trades", "/challenge/trades?days=kept",
+                     f"/challenge/trades?rule={rule_id}&days=kept",
+                     f"/challenge/trades?rule={rule_id}&days=broken"}, links
+    assert trades_on(client, "/challenge/trades") == len(want["all"])
+    assert trades_on(client, "/challenge/trades?days=kept") == len(want["kept"])
+    assert trades_on(client, f"/challenge/trades?rule={rule_id}&days=kept") == len(want["kept"])
+    assert trades_on(client, f"/challenge/trades?rule={rule_id}&days=broken") == len(want["broken"])
+    # The page's counts are the ones the links open: its days, and the days that broke no rule.
+    with make_session(engine) as sess:
+        kept_days = len(AUG) - len({d for d in AUG if d.isoformat() in {
+            t.trading_day for t in loader.load_for(sess, sess.scalars(select(m.Trader)).one())[0]
+            if t.trip_id in want["broken"]}})
+    text = re.sub(r"<[^>]+>", "", html.unescape(page))
+    assert f"kept on {kept_days} of {len(AUG)} days" in text, text
+    # The shared card stays the stored line, with no trades behind it.
+    client.post("/challenge/share", data={"csrf_token": token(client)})
+    with make_session(engine) as sess:
+        row = sess.scalars(select(m.Challenge)).one()
+        link, line = row.share_token, row.card_line
+    shared = TestClient(create_app()).get(f"/c/{link}")
+    assert shared.status_code == 200
+    card = main_of(shared.text)
+    assert line in html.unescape(card)
+    assert "/challenge/trades" not in card and "/mirror/" not in card
+
+
+def test_a_finished_challenge_s_counts_open_exactly_their_trades(engine):
+    ended_counts(signed_in(engine), engine, "finished")
+
+
+def test_a_stopped_challenge_s_counts_open_exactly_their_trades(engine):
+    ended_counts(signed_in(engine), engine, "stopped")
