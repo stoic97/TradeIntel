@@ -46,7 +46,7 @@ def failed_attempt(client, login_id="nobody-at-all", password="wrong-but-long-en
 
 def test_sign_in_stands_on_the_design_kits_layout(client):
     html = client.get("/login").text
-    assert '<link rel="stylesheet" href="/static/css/components.css">' in html
+    assert re.search(r'<link rel="stylesheet" href="/static/css/components\.css\?v=[0-9a-f]{10}">', html)  # versioned (1131)
     assert "/static/scope.css" not in html
     assert "<title>Sign in · PlusEV Scope</title>" in html
 

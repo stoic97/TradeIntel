@@ -18,7 +18,7 @@
 </header>
 {% endblock %}
 {% block content %}{% if calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
-  <p class="label">Counted from your file</p>
+  <p class="label">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
   <h1 class="title fact__title">{{ verdict_sentence(verdict) }}</h1>
   {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
