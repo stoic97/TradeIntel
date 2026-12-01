@@ -8,6 +8,7 @@ trips of made-up WIDGETOIL options: one on 30 Sep 2024 (before the rate table st
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
@@ -117,7 +118,7 @@ def test_a_re_read_stores_calculated_charges_for_the_new_import_version(
     assert [src for _, src in priced] == ["calculated"] * len(priced)
 
 
-# ---- the words beside the figure (pending D9: assert the module's constants, not new prose)
+# ---- the words beside the figure: when each line shows (the signed words are pinned below)
 
 
 def _file(*days: str) -> bytes:
@@ -157,3 +158,66 @@ def test_what_we_read_says_the_charges_were_calculated(client):
     page = client.get("/mirror/fact/unread")
     assert page.status_code == 200
     assert charges_words.WHAT_WE_READ in words(page.text)
+
+
+# ---- the signed words (D9 signed 30 Nov) and one rupee total, typed here and never read back
+# ---- from charges_words or from the program's output
+
+# The two priced WIDGETOIL trades, by hand. MCX options, so each rate is on the premium:
+# 100 x 52.00 = 5200 bought, 100 x 57.00 = 5700 sold. rates.yaml MCX_OPT from 1 Oct 2024:
+# exchange 0.000418 both sides, SEBI 0.000001 both sides, stamp 0.00003 buy, CTT 0.0005 sell,
+# GST 0.18 on exchange + SEBI. Dhan options: 20 per order, GST 0.18 on it too (3.60).
+#   buy:  exchange 2.1736, SEBI 0.0052, stamp 0.156, brokerage 20, GST 3.60
+#         + 0.18 x (2.1736 + 0.0052) = 0.392184                          -> 26.326984
+#   sell: exchange 2.3826, SEBI 0.0057, CTT 2.85, brokerage 20, GST 3.60
+#         + 0.18 x (2.3826 + 0.0057) = 0.429894                          -> 29.268194
+#   one trade 26.326984 + 29.268194 = 55.595178; two trades = 111.190356.
+# The trade of 30 Sep adds nothing. The page shows whole rupees, cut toward zero: 111.
+TWO_TRADES_CHARGES = Decimal("111.190356")
+
+
+def _as_read(html_text: str) -> str:
+    """The page's words, with the figure's own span closed up against its full stop."""
+    return words(re.sub(r'<span class="num">(.*?)</span>', r"\1", html_text, flags=re.DOTALL))
+
+
+def _home_as_read(client, content: bytes) -> str:
+    _import_id(upload(client, content=content, name=NAME))
+    page = client.get("/mirror")
+    assert page.status_code == 200
+    return _as_read(page.text)
+
+
+def test_the_two_priced_trades_carry_the_charges_worked_by_hand(client, engine):
+    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME)))
+    assert sum((t.fees for t, _ in _priced(rows)), Decimal(0)) == TWO_TRADES_CHARGES
+
+
+def test_home_says_the_signed_sentences_and_the_hand_worked_rupees(client):
+    seen = _home_as_read(client, FILE)
+    assert "Charges (calculated, not from your broker): ₹111." in seen
+    assert "1 trade before 01 Oct 2024 has no charges counted: the rates start that day." in seen
+    assert ("If you placed more than one order to open or close a trade, your brokerage is "
+            "higher than shown.") in seen
+
+
+def test_home_says_the_signed_plural_sentence(client):
+    seen = _home_as_read(client, _file("2024-09-27", BEFORE, "2024-10-01"))
+    assert "2 trades before 01 Oct 2024 have no charges counted: the rates start that day." in seen
+
+
+def test_what_we_read_says_the_signed_answer(client):
+    _import_id(upload(client, content=FILE, name=NAME))
+    page = client.get("/mirror/fact/unread")
+    assert page.status_code == 200
+    assert "Charges in the file no — calculated, not from your broker" in _as_read(page.text)
+
+
+def test_the_sample_keeps_its_gross_sentence(client):
+    # Its trades are made up, so no charges are worked out on them (routes_upload._charges_for).
+    page = client.get("/sample")
+    assert page.status_code == 200
+    seen = _as_read(page.text)
+    assert "Counted from the sample file" in seen
+    assert GROSS_LINE in seen
+    assert "calculated, not from your broker" not in seen
