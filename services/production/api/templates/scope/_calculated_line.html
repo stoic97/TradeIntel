@@ -1,4 +1,4 @@
-{#- Beside the result, when we worked the charges out (TICKET-1111). Words pending D9, all in
+{#- Beside the result, when we worked the charges out (TICKET-1111). D9 signed 30 Nov; the words are all in
     charges_words; every number goes through Figure. -#}
 {%- set before, after = charges_words.CALCULATED_LINE.split("{rupees}") %}
 <p class="gross-line">{{ before }}<span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>{{ after }}</p>

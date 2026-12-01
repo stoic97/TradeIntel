@@ -10,6 +10,16 @@ Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** �
 
 ---
 
+### 2026-11-30 08:40 IST — `v2026.11.26` → `v2026.11.30`, train 2
+
+- **Deployed:** `v2026.11.30` (`b4a9889`) · **Previous:** `v2026.11.26` (`09919b5`)
+- **When:** 08:40 IST (03:10 UTC) · **Run by:** founder, over SSH
+- **Restore point:** `scope-20261130T030958Z.db` · **Schema:** 0013 (0011, 0012, 0013: all additive; Path A; the chain checked by the heads block)
+- **Train:** train 2, `09919b5` to `b4a9889` (50 PR merges, ruled 24 Nov on TICKET-1021). UAT on staging: TICKET-1020.
+- **Checked:** `Application startup complete` at 03:10:05 UTC with no traceback; `/health` reads `code_version` `v2026.11.30`, the tag; `/login` 200. `scope.service` unchanged, so no session was signed out. The market units are not in this tag and were skipped.
+- **Shipped knowingly:** TICKET-912 with its UAT Fail standing (TICKET-1111, ruled on 912). TICKET-1108 not built: admin sessions stay at 30 days.
+- **Also installed:** the nightly backup job, from this tag's `deploy/backup.sh`.
+
 ### 2026-11-26 13:54 IST — `7a40e2f` → `v2026.11.26`, train 1
 
 - **Deployed:** `v2026.11.26` (`09919b5`) · **Previous:** `7a40e2f0`
