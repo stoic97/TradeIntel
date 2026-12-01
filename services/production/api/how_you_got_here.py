@@ -225,6 +225,7 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "held": {"count": held.count, "net": held.net},
         "same_day_basis": same_day_basis,
         "drop": run.drop.value,
+        "drop_from": run.drop.from_value,  # the high it fell from, not his all-time high
         "high": run.high.value,
         "drop_day": _day_closed(mine, run.drop.to_day),
         "last": last,
