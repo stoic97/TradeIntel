@@ -180,15 +180,6 @@ def surface(sess: Session, *, trader: m.Trader, first: list[m.Journal] | None = 
                    total=len(current))
 
 
-def catch_up(
-    sess: Session, *, trader: m.Trader, first: list[m.Journal] | None = None
-) -> list[m.Journal]:
-    """Everything the surface doesn't show, newest first."""
-    current = newest_first(sess, trader=trader)
-    shown = {j.id for j in (first or current[:k.JOURNALS_ON_SURFACE])}
-    return [j for j in current if j.id not in shown]
-
-
 def mark_opened(sess: Session, journal: m.Journal) -> None:
     """Record the first time he opened it, and only the first.
 
