@@ -2152,6 +2152,7 @@ def points_per_lot(trips: list[Trip], amount: Decimal) -> list[PointsPerLot]:
     return sorted(rows, key=lambda r: (-r.trades, r.book))
 
 
+# Kept with no production caller: this is definitions_v1 section 3's own rule in code.
 def journal_unit_default(trips: list[Trip]) -> JournalUnitDefault:
     """Trading day unless the median eligible day is thinner than two trips."""
     counts = day_counts(trips)
