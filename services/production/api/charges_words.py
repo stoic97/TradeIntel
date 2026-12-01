@@ -1,22 +1,22 @@
 """The words for charges we calculated, in one place.
 
-Every constant is pending the founder's wording decision (D9). Templates fill the figures in
+D9 signed 30 Nov: the sentences below are the signed ones. Templates fill the figures in
 through ``Figure``, so a placeholder here marks where the number goes, never a number.
 """
 
-# pending D9 (TICKET-1111)
+# D9 signed 30 Nov (TICKET-1111)
 CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
 
-# pending D9 (TICKET-1111)
+# D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
 
-# pending D9 (TICKET-1111)
+# D9 signed 30 Nov (TICKET-1111)
 BEFORE_TABLE_ONE = "1 trade before {day} has no charges counted: the rates start that day."
 
-# pending D9 (TICKET-1111)
+# D9 signed 30 Nov (TICKET-1111)
 BEFORE_TABLE_MANY = "{n} trades before {day} have no charges counted: the rates start that day."
 
-# pending D9 (TICKET-1111)
+# D9 signed 30 Nov (TICKET-1111)
 DHAN_ORDERS = ("If you placed more than one order to open or close a trade, your brokerage is "
                "higher than shown.")
 
