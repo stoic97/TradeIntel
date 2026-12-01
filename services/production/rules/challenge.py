@@ -7,8 +7,11 @@ Decided here:
 
 * **It starts on the next exchange trading day after he taps,** and after the last day already
   in a file, so a rule is always dated before the trades it tests (922).
-* **Trading days are the exchange's** (``services/shared/market/closures.py``). A day he doesn't
+* **Trading days are his exchange's** (``services/shared/market/closures.py``): the exchange most
+  of his trades are on, a day counting if any session he trades there is open. A day he doesn't
   trade is still a day of the challenge: no trades, nothing broken.
+* **A day the calendar can't speak for is never a challenge day.** Past the exchange's last
+  announced day the challenge has fewer days than its length until the calendar is updated.
 * **A day is broken if any of its rules was broken on any trade that day,** however many times;
   it counts once.
 * **A day after his latest file's last trading day is "not in a file yet".**
@@ -28,21 +31,35 @@ MAX_RULES = 3
 KEPT, BROKEN, NO_TRADES, NOT_YET = "kept", "broken", "no-trades", "not-yet"
 
 
-def trading_days(after: date, n: int, closed: frozenset[date]) -> list[date]:
-    """The n exchange trading days after ``after``: weekdays the exchange didn't shut."""
+def days_from(after: date, n: int, is_open) -> list[date]:
+    """Up to n trading days after ``after``, as ``is_open(day)`` says (True, False, or None for
+    a day the calendar can't speak for). It stops at the first such day: a weekday is never
+    assumed to be a trading day, so a challenge past the calendar has fewer days than its length."""
     out: list[date] = []
     day = after
     while len(out) < n:
         day += timedelta(days=1)
-        if day.weekday() < 5 and day not in closed:
+        known = is_open(day)
+        if known is None:
+            break
+        if known:
             out.append(day)
     return out
 
 
+def trading_days(after: date, n: int, closed: frozenset[date]) -> list[date]:
+    """The n exchange trading days after ``after``: weekdays the exchange didn't shut."""
+    return days_from(after, n, lambda d: d.weekday() < 5 and d not in closed)
+
+
 def start_day(today: date, last_file_day: date | None, closed: frozenset[date]) -> date:
     """The next trading day after today and after any day already in a file."""
-    base = max(today, last_file_day) if last_file_day else today
-    return trading_days(base, 1, closed)[0]
+    return trading_days(first_base(today, last_file_day), 1, closed)[0]
+
+
+def first_base(today: date, last_file_day: date | None) -> date:
+    """The day a challenge counts after: today, or the last day already in a file if later."""
+    return max(today, last_file_day) if last_file_day else today
 
 
 @dataclass(frozen=True)
@@ -82,6 +99,16 @@ class Progress:
         return self.so_far == self.length
 
     @property
+    def undated(self) -> int:
+        """Days of it the exchange calendar can't date yet: it isn't updated that far."""
+        return self.length - len(self.days)
+
+    @property
+    def broken_trades(self) -> list[str]:
+        """Every trade that broke one of its rules, once each, in the order they were opened."""
+        return list(dict.fromkeys(t for rp in self.rules for t in rp.broken_trades))
+
+    @property
     def status(self) -> str:
         if not self.so_far:
             return "no day of it in a file yet"
@@ -95,8 +122,10 @@ class Progress:
         return next((d.day for d in self.days if d.state == NOT_YET), None)
 
 
-def progress(days: list[date], rules: list[A.Rule], trips: list, last_file_day: date | None) -> Progress:
-    """Each day of the challenge, and each rule's kept and broken days, from his files."""
+def progress(days: list[date], rules: list[A.Rule], trips: list, last_file_day: date | None,
+             length: int | None = None) -> Progress:
+    """Each day of the challenge, and each rule's kept and broken days, from his files.
+    ``length`` is the challenge's own when the calendar dates fewer days than it."""
     in_file = [d for d in days if last_file_day is not None and d <= last_file_day]
     wanted = {d.isoformat() for d in in_file}
     mine = [t for t in trips if t.trading_day in wanted]
@@ -122,7 +151,7 @@ def progress(days: list[date], rules: list[A.Rule], trips: list, last_file_day: 
         else:
             state = KEPT
         out.append(Day(d, state))
-    return Progress(len(days), out, per_rule)
+    return Progress(length or len(days), out, per_rule)
 
 
 def card_line(p: Progress, *, stopped: bool) -> str:

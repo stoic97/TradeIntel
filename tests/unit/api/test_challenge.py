@@ -200,6 +200,8 @@ def test_the_home_card_pulls_him_back_only_when_a_day_is_waiting(engine, monkeyp
     routes_challenge = importlib.import_module("services.production.api.routes_challenge")
     client = signed_in(engine)
     set_rule(client)
+    # A day the exchange calendar covers: past its last announced day no day is waiting.
+    monkeypatch.setattr(routes_challenge, "trader_today", lambda: date(2026, 12, 1))
     start(client, engine)
     with make_session(engine) as sess:
         first = date.fromisoformat(sess.scalars(select(m.Challenge.start_day)).one())
