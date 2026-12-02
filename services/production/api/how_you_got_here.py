@@ -227,9 +227,10 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "even": mx.break_even(same).percent,
         "held": {"count": held.count, "net": held.net},
         "same_day_basis": same_day_basis,
-        # The drop is printed as the step from the high it is said to fall from, so "from" and
-        # the lowest it reached, each printed as it is on the chart, are a printed drop apart.
-        "drop": -formatting.printed_parts([-run.drop.value], start=run.high.value)[0],
+        # The drop is printed as the step from the high it fell from (not his all-time high), so
+        # "from" and the lowest it reached, each printed as on the chart, are a printed drop apart.
+        "drop": -formatting.printed_parts([-run.drop.value], start=run.drop.from_value)[0],
+        "drop_from": run.drop.from_value,  # the high it fell from, not his all-time high
         "high": run.high.value,
         "drop_day": _day_closed(mine, run.drop.to_day),
         "last": last,

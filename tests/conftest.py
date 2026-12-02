@@ -19,6 +19,8 @@ from pathlib import Path
 import pytest
 from alembic import command
 from argon2 import PasswordHasher
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 from services.production.accounts import auth
 from services.production.accounts.file_store import generate_key
@@ -37,6 +39,19 @@ REAL_UPGRADE = command.upgrade
 REAL_CODE_VERSION = app_module.code_version
 # These walk the migrations themselves, so they keep the real path.
 REAL_MIGRATION_FILES = ("test_schema.py", "test_read_again.py")
+
+
+@event.listens_for(Engine, "connect")
+def _no_disk_sync(dbapi_connection, _record) -> None:
+    """Speed only [TICKET-1123]: a test's database is thrown away when the test ends, so a
+    commit need not wait for the disk. Every engine the test process builds gets it; the app
+    never imports this file, and test_test_setup.py pins that production keeps its sync."""
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA synchronous=OFF")
+        cursor.close()
+
+
 _template: tuple[Path, str] | None = None
 _code_version: str | None = None
 
