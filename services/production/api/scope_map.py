@@ -412,11 +412,23 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             "title": title,
             "trade_count": len(trips),
             "net": sum(t.net for t in trips),
-            "trades": [trade(t, numbers[t.trip_id], gaps.get(t.trip_id)) for t in trips],
+            "trades": added_up(trips, [trade(t, numbers[t.trip_id], gaps.get(t.trip_id)) for t in trips]),
         }
         for title, trips in parts
         if trips
     ]
+
+
+def added_up(trips: list[mx.Trip], rows: list[dict]) -> list[dict]:
+    """A list's trade rows as printed beside the list's total (``formatting.printed_parts``), so
+    the rows add up to it to the rupee; a position's legs add up to its row the same way. ``rows``
+    are ``trade(t, ...)`` of these trips, in the same order."""
+    nets = formatting.printed_parts([t.net for t in trips])
+    out = []
+    for row, net in zip(rows, nets, strict=True):
+        legs = formatting.printed_parts([leg["net"] for leg in row["legs"]], total=net) if row["legs"] else []
+        out.append(dict(row, net=net, legs=[dict(leg, net=n) for leg, n in zip(row["legs"], legs, strict=True)]))
+    return out
 
 
 def gap_words(seconds: int | None) -> str | None:

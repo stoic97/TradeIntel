@@ -121,9 +121,12 @@ def test_every_other_trade_reads_as_before(value, written):
 
 
 def test_the_trade_card_uses_it():
+    # Read on the money fact's ranked lists, where a trade is read on its own. Since TICKET-1140 a
+    # list printed beside its total (the clock's hour groups) prints each trade as its part of
+    # that total in whole rupees, so the rows add up to it (formatting.printed_parts).
     trips = trips_from([1, -1, 1])
     small = [replace(trips[0], net=Decimal("0.96")), *trips[1:]]
-    assert "+₹0.96" in readable(fact_page("clock", small))
+    assert "+₹0.96" in readable(fact_page("money", small))
 
 
 def test_totals_keep_the_whole_rupee_cut():
