@@ -141,6 +141,12 @@
 @media (max-width: 1365px) and (min-width: 1024px) {
   .ranked-lists { grid-template-columns: minmax(0, 1fr); }
 }
+/* And from 1366 px up the lists stay in that same column, which the fact's grid caps at 520 px:
+   two lists leave 244 px each, 16 px short of a row's fixed 260 px (82 + 44 + 44 + 66 and four
+   gaps), so the Result column ran into the next list's Day. One list is 260 px plus the Result. */
+@media (min-width: 1366px) {
+  .ranked-lists { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* The math of your trading: a row per book and a table per book, which the kit does not draw.
    More columns would push a phone sideways, so a table holds five at most, a figure stays
