@@ -98,13 +98,13 @@ def test_the_journal_list_and_its_five_days_carry_no_unread_tag(engine, client):
     assert re.search(r"/journals/\d+", html), "there are days on the list"
     assert not TAG.search(html)
     assert 'class="tag"' not in html
-    assert not re.search(r"\bunread\b", readable(html), re.I)
+    assert not re.search(r"\bunread\b", readable(html), re.IGNORECASE)
 
 
 def test_the_calendar_page_carries_no_unread_tag(client):
     html = client.get("/journals/catch-up").text
     assert not TAG.search(html)
-    assert not re.search(r"\bunread\b", readable(html), re.I)
+    assert not re.search(r"\bunread\b", readable(html), re.IGNORECASE)
 
 
 def test_a_list_row_of_a_journal_never_opened_carries_no_tag():
