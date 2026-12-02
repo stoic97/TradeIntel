@@ -179,8 +179,9 @@ def build(
 
 def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
     """His answers to the three fixed trade questions, counted the way planned_sl is: for each
-    answer, its trades and how many of them lost, and the rate that made money once 30 trades
-    carry it (the report's own minimum); and how many of his trades were answered at all.
+    answer, its trades and how many of them lost, and the rate that made money once 30 wins and
+    losses carry it (the report's own minimum, decided in mirror/metrics.py); and how many of
+    his trades were answered at all.
 
     "Don't remember" is counted as an answer and is never rated. Nothing here ranks one answer
     above another or says what an answer means. Counted when read, never stored in a Journal's
@@ -195,7 +196,7 @@ def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[di
         for value, label in choices:
             group = [t for t in trips if given[t.trip_id] == value]
             rate = None
-            if value != fl.DONT_REMEMBER and len(group) >= mx.CLOCK_MINIMUM_TRADES:
+            if value != fl.DONT_REMEMBER and mx.rate_has_enough(group):
                 rate = mx.strike_rate(group).rate_percent
             # Level trades are in neither count, as on the wins-and-losses page, and the line
             # says so in that page's words.
