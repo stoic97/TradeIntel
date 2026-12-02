@@ -1744,6 +1744,7 @@ class Drop:
     value: Decimal  # how far it fell, as a positive amount
     from_day: str | None  # the high's day; None when the high was the start, nothing
     to_day: str | None
+    from_value: Decimal = Decimal(0)  # the high it fell from, as it stood then (not his all-time high)
 
 
 @dataclass(frozen=True)
@@ -1806,7 +1807,7 @@ def biggest_drop(trips: list[Trip]) -> Drop:
         if value > top:
             top, top_day = value, day.isoformat()
         if top - value > drop.value:
-            drop = Drop(top - value, top_day, day.isoformat())
+            drop = Drop(top - value, top_day, day.isoformat(), top)
     return drop
 
 
