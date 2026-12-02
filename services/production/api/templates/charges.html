@@ -16,6 +16,24 @@
   {%- if error %}
   <p class="field__error field__error--block" role="alert">{{ error }}</p>
   {%- endif %}
+  {%- if mine %}
+  {#- TICKET-1113: his own brokerage per executed order, per broker. A plain form post, so it
+      works without script. The words are D9 FINAL (charges_words); the cap, minimum and kind
+      wording on the plan line is D9 signed 1 Dec. -#}
+  <h2 class="subtitle">{{ words.HEADING }}</h2>
+  {%- if saved %}
+  <p class="gross-line" role="status">{{ saved_line }}</p>
+  {%- endif %}
+  {%- for plan_line in plan_lines %}
+  <p class="body-small">{{ plan_line }}</p>
+  {%- endfor %}
+  <form method="post" action="/imports/{{ imp.id }}/brokerage">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="broker" value="{{ mine.broker }}">
+    <label class="field"><span class="field__label">{{ words.FIELD_LABEL }}</span><input class="field__input field__input--mono" id="per_order" name="per_order" inputmode="decimal"{% if mine.own is not none %} value="{{ mine.own }}"{% endif %}><span class="field__hint">{{ words.UNDER_FIELD }}</span></label>
+    <div class="screen__actions">{{ button("Save", block=true) }}</div>
+  </form>
+  {%- endif %}
   {%- if file_open %}
   <form method="post" action="/imports/{{ imp.id }}/charges" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

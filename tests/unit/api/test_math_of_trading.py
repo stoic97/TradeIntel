@@ -117,12 +117,21 @@ def test_a_book_just_short_says_one_more_rather_than_none():
 
 
 def test_a_level_trade_is_counted_in_the_book_and_in_neither_side():
-    """30 trades, one level, so a counted row: 15 winners of 100, 14 losers of 50."""
-    row = only_book(make([100] * 15 + [-50] * 14 + [0])).whole
+    """31 trades, one level: 15 winners of 100, 15 losers of 50. Decided 15 + 15 = 30, the
+    minimum, so a counted row. The rate is 15 / 30 = 50, not 15 / 31."""
+    row = only_book(make([100] * 15 + [-50] * 15 + [0])).whole
     assert row.state is COUNTED
-    assert (row.trades, row.wins, row.losses, row.scratches, row.decided) == (30, 15, 14, 1, 29)
-    assert row.win_percent == Decimal("51.7")  # 15 / 29
-    assert row.winner_needed == Decimal(50) * 14 / 15
+    assert (row.trades, row.wins, row.losses, row.scratches, row.decided) == (31, 15, 15, 1, 30)
+    assert row.win_percent == Decimal(50)  # 15 / 30
+    assert row.winner_needed == Decimal(50) * 15 / 15
+
+
+def test_a_level_trade_does_not_count_towards_the_30():
+    """30 trades, one level: 15 + 14 = 29 decided, one short. Not enough, so no rate."""
+    row = only_book(make([100] * 15 + [-50] * 14 + [0])).whole
+    assert row.state is INSUFFICIENT
+    assert row.trades == 30
+    assert row.win_percent is None
 
 
 # ---------- The medians, each its own ----------

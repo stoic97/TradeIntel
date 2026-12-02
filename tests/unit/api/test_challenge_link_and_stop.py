@@ -11,6 +11,7 @@ Made-up rules and the demo's made-up file; the cut-off below plays the part of a
 from __future__ import annotations
 
 import importlib
+import re
 from datetime import date
 
 from fastapi.testclient import TestClient
@@ -112,6 +113,10 @@ def test_the_page_says_a_new_challenge_takes_the_link_down(engine):
 
 # ---------- 2. a stopped card holds still ----------
 
+def words(page: str) -> str:
+    return re.sub(r"<[^>]+>", "", page)
+
+
 def test_a_stopped_card_reads_the_same_after_a_later_upload(engine, monkeypatch):
     client = signed_in(engine)
     set_rule(client)
@@ -134,16 +139,16 @@ def test_a_stopped_card_reads_the_same_after_a_later_upload(engine, monkeypatch)
     monkeypatch.setattr(r.loader, "load_for", as_uploaded)
     stop(client)
     share(client)
-    before = client.get("/challenge").text
-    said = before[before.index("Stopped on day"):].split("</p>")[0]
+    before = words(client.get("/challenge").text)  # his page links its counts; the card is plain
+    said = before[before.index("Stopped on day"):].split("\n")[0]
     assert not said.startswith("Stopped on day 10 of 10")
     (link,) = links(engine)
-    shared_before = TestClient(create_app()).get(f"/c/{link}").text
+    shared_before = words(TestClient(create_app()).get(f"/c/{link}").text)
 
     cut["day"] = None  # a later upload covers every day of the challenge
-    after = client.get("/challenge").text
+    after = words(client.get("/challenge").text)
     assert said in after
     assert "Stopped on day 10 of 10" not in after
-    shared_after = TestClient(create_app()).get(f"/c/{link}").text
+    shared_after = words(TestClient(create_app()).get(f"/c/{link}").text)
     assert said in shared_before and said in shared_after
     assert date.fromisoformat(days[0])  # the made-up file's days are real dates

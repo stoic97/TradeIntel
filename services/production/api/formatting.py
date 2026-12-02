@@ -33,6 +33,37 @@ def whole(value) -> int:
     return _whole(value)
 
 
+def _exact(value) -> Decimal:
+    return Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+
+
+def printed_parts(parts, start=0, total=None) -> list[Decimal]:
+    """Parts as they are printed beside their total, so the printed parts add up to it.
+
+    The one rule for every page that prints parts beside a total. The total is rounded once, as
+    it is printed anywhere else: the running value after the parts, cut as every rupee figure is,
+    less the running value before them (``start``), cut the same way. A page that prints its own
+    total some other way passes it as ``total``. Each part is printed as its own cut; when those
+    cuts do not add up to the total, the fewest parts move, a rupee each, toward the total: the
+    parts whose cut dropped the most of them (largest remainder; a tie goes to the earlier part).
+    So a part is never more than a rupee from its own cut, and one part between two printed
+    values (a candle between its open and close, a drop between a high and a low) is printed as
+    their difference.
+    """
+    exact = [_exact(p) for p in parts]
+    if total is None:
+        total = _whole(_exact(start) + sum(exact, Decimal(0))) - _whole(_exact(start))
+    out = [Decimal(_whole(p)) for p in exact]
+    short = int(total) - int(sum(out, Decimal(0)))
+    if not out or not short:
+        return out
+    toward = 1 if short > 0 else -1
+    order = sorted(range(len(out)), key=lambda i: (-(exact[i] - out[i]) * toward, i))
+    for k in range(abs(short)):
+        out[order[k % len(order)]] += toward
+    return out
+
+
 def _whole(value) -> int:
     """Whole units, cut toward zero. Floats go through str so 0.1 stays 0.1."""
     if isinstance(value, float):
@@ -102,9 +133,17 @@ def worst_count(n: int) -> str:
     return "five" if n == 5 else count(n)
 
 
+def worst_days_noun(n: int) -> str:
+    """What the counted days are called. Under five they are every day he has, so they are
+    trading days: "worst" would say there are better ones (D9)."""
+    if n >= 5:
+        return "worst days"
+    return "trading day" if n == 1 else "trading days"
+
+
 def worst_days(n: int) -> str:
-    """"5 worst days" as the report's pages say it: the count, then day or days."""
-    return f"{worst_count(n)} worst {'day' if n == 1 else 'days'}"
+    """"five worst days", "2 trading days" or "only trading day", to follow "your"."""
+    return f"{'only' if n == 1 else worst_count(n)} {worst_days_noun(n)}"
 
 
 def minutes(seconds) -> str:
@@ -258,7 +297,14 @@ def opens(value):
 def register(env) -> None:
     """Make the filters available to every template the app renders. A figure goes through the
     same filter as a plain value, so writing one changes nothing on the page."""
+    from services.production.api.figures import unlinked
+
     env.filters.update(tone=tone, day=day, local_day=local_day, book_in_a_sentence=book_in_a_sentence,
-                       day_link=day_link, opens=opens, identifier=identifier, **_FIGURE_FILTERS)
+                       day_link=day_link, opens=opens, unlinked=unlinked, identifier=identifier,
+                       **_FIGURE_FILTERS)
+    from services.production.api import charges_words
     env.globals["Figure"] = Figure
+    env.globals["charges_words"] = charges_words
     env.globals["worst_count_text"] = worst_count
+    env.globals["worst_days_noun"] = worst_days_noun
+    env.globals["printed_parts"] = printed_parts

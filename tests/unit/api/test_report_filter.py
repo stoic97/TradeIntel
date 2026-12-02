@@ -7,6 +7,16 @@ January 2025, and WIDGETOIL options (the test instrument) in November 2025.
     2025  NIFTY      one lot of 75, bought for 7500, sold for 7800   +300
     2025  WIDGETOIL  100 units, bought at 10.00, sold at 12.00      +200
     later upload:    WIDGETOIL, the next day, 10.00 to 9.00         -100
+
+After charges (TICKET-1111, net = gross - fees; the gross figures above are the designed values):
+    2024  NIFTY      January 2024 is before 1 Oct 2024: not priced, keeps gross   -500 (was -500)
+    2025  NIFTY      Vb 7500, Vs 7800, NSE options 2025 rates, buy side
+                     0.000450434*Vb (0.0003503 exch + 0.000005 IPFT + 0.000001 SEBI + 0.00003
+                     stamp, plus 18% on exch+IPFT+SEBI), sell side 0.001420434*Vs (0.001 STT +
+                     the same 0.0003563, plus its 18%), plus 40 brokerage + 7.20 GST:
+                     3.378255 + 11.079385 + 47.2 = 61.65764; 300 - 61.65764 = 238.34  +238 (was +300)
+    2025  WIDGETOIL  MCX options, Vb 1000, Vs 1200: 0.52442 + 1.193304 + 47.2 = 48.917724;
+                     200 - 48.917724 = 151.08  +151 (was +200)
 """
 
 from __future__ import annotations
@@ -107,8 +117,17 @@ def test_each_book_shows_its_result_year_by_year(client, monkeypatch):
     monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
     send(client, FIRST)
     said = words(client.get("/mirror").text)
-    assert "By year: 2024 −₹500 · 2025 +₹300" in said
-    assert "By year: 2024 no trades · 2025 +₹200" in said
+    # net of charges, see the header: 2024 not priced (-500 kept), NIFTY 2025 300 - 61.65764 = 238.34236.
+    # The years are parts of the NIFTY book printed beside it (formatting.printed_parts):
+    #   parts      2024 -500            2025 +238.34236
+    #   own cuts   -500                 +238            (cut toward zero; they add up to -262)
+    #   total      once-rounded: -500 + 238.34236 = -261.65764, cut toward zero = -261
+    #   short      -261 - (-262) = +1, so one part moves up a rupee: the one whose cut dropped the
+    #              most of it (largest remainder): 2024 dropped 0, 2025 dropped 0.34236 -> 2025.
+    #   printed    2024 -500, 2025 +239 (-500 + 239 = -261, the book's total). Was +238 before 1140.
+    assert "By year: 2024 −₹500 · 2025 +₹239" in said
+    # WIDGETOIL 2025: 200 - 48.917724 = 151.08, shown cut toward zero (was +₹200)
+    assert "By year: 2024 no trades · 2025 +₹151" in said
 
 
 def test_since_your_last_upload_reads_only_the_new_days(client):

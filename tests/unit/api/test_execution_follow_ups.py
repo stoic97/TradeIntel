@@ -106,9 +106,10 @@ def test_kept_and_gave_back_open_exactly_their_trades_on_the_page(client):
         L1     -       40   -5
 
     Kept counts trades the market moved his way (way > 0): all four, so kept-NIFTY opens 4.
-    His usual move is the median of 10, 20, 30 and 40, which is 25. Gave back = way above 25 and
-    closed at a loss: only L1 (40), so gave-back-NIFTY opens 1. Every other trade has no stored
-    figure, so it is in neither list.
+    His usual move would be the median of four moves. Four is below the 30 trades "your usual"
+    needs (D9, 30 Nov, TICKET-1081), so the gave-back line is not drawn and the page offers no
+    link to it. Every other trade has no stored figure, so it is in no list. The gave-back line's
+    trades at and above 30 are pinned in tests/unit/api/test_d9_signed_30nov.py.
     """
     from services.production.db import models as m
     from services.production.mirror import loader
@@ -130,6 +131,6 @@ def test_kept_and_gave_back_open_exactly_their_trades_on_the_page(client):
     kept = client.get("/mirror/fact/risk/trades", params={"line": "kept-NIFTY"})
     assert kept.status_code == 200
     assert _caption(kept.text)[0] == 4
-    back = client.get("/mirror/fact/risk/trades", params={"line": "gave-back-NIFTY"})
-    assert back.status_code == 200
-    assert _caption(back.text)[0] == 1
+    drawn = client.get("/process").text
+    assert "line=kept-NIFTY" in drawn
+    assert "line=gave-back-NIFTY" not in drawn and "closed at a loss" not in drawn
