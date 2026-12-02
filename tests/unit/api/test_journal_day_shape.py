@@ -69,7 +69,10 @@ def _main(html: str) -> str:
 
 
 def _readable(html: str) -> str:
-    return htmllib.unescape(" ".join(re.sub(r"<[^>]+>", " ", _main(html)).split()))
+    """The page as read: tags out, one space, none before a stop (a closing </span> is not a
+    space on the page)."""
+    text = htmllib.unescape(" ".join(re.sub(r"<[^>]+>", " ", _main(html)).split()))
+    return re.sub(r" ([,.;])", r"\1", text)
 
 
 def _figure(html: str) -> str | None:
