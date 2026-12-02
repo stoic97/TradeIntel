@@ -233,7 +233,9 @@ def _read_with(request: Request, sess, trader: m.Trader, text: str,
 def _charges_for(source_account: str) -> pl.ChargesInput | None:
     """Charges are worked out for a trader's own file. The sample tradebook is not his trading,
     so it stays as it was: gross, and said so."""
-    # TICKET-1111: the decision is written in the PR.
+    # TICKET-1111, ruled 1 Dec: the sample tradebook stays gross. Its trades are invented, so a
+    # charges figure would be about nobody. The reviewer ruled it in Pawan's absence under the
+    # 1-2 Dec handoff; Pawan confirms on return.
     return None if source_account == demo.ACCOUNT else pl.ChargesInput()
 
 
