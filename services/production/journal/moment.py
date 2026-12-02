@@ -1,6 +1,6 @@
 """The moment a day turned: the second of two straight losses, and what was opened after it.
 
-One line on a Journal day, in counts and times (TICKET-1150). It reads the shared B2
+One line on a Journal day, in counts and times. It reads the shared B2
 condition through ``mx.two_straight_losses`` over the record's same-day trades, the very
 call chapter 3 and the hub make, so the count here is the count of that day's trades in
 theirs. Nothing is counted a second time: the number is how many of the day's trades the
