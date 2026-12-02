@@ -166,7 +166,7 @@ def test_every_rendered_page_names_the_worst_days_page_by_his_count(engine, monk
     client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for",
-                        lambda sess, trader: (trips_from(nets), real(sess, trader)[1]))
+                        lambda sess, trader, imp=None: (trips_from(nets), real(sess, trader)[1]))
     with make_session(engine) as sess:  # the first page read, so Continue names the next one
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "daysreader")).one()
         sess.add(m.DwellEvent(trader_id=trader.id, surface="mirror_line", key="hidden",
