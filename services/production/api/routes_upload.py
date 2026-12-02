@@ -230,13 +230,15 @@ def _read_with(request: Request, sess, trader: m.Trader, text: str,
     return [record[at] for at in pl.files_kept([t for _, t in record], text)]
 
 
-def _charges_for(source_account: str) -> pl.ChargesInput | None:
-    """Charges are worked out for a trader's own file. The sample tradebook is not his trading,
-    so it stays as it was: gross, and said so."""
+def _charges_for(sess, trader: m.Trader, source_account: str) -> pl.ChargesInput | None:
+    """Charges are worked out for a trader's own file, at his own brokerage figure per broker
+    where he has declared one. The sample tradebook is not his trading, so it stays as it was:
+    gross, and said so."""
     # TICKET-1111, ruled 1 Dec: the sample tradebook stays gross. Its trades are invented, so a
     # charges figure would be about nobody. The reviewer ruled it in Pawan's absence under the
     # 1-2 Dec handoff; Pawan confirms on return.
-    return None if source_account == demo.ACCOUNT else pl.ChargesInput()
+    # TICKET-1113: every other upload is priced with his per-broker figures.
+    return None if source_account == demo.ACCOUNT else persist.charges_input(sess, trader)
 
 
 def _ingest(request: Request, sess, trader: m.Trader, *, content: bytes, file_name: str,
@@ -270,7 +272,7 @@ def _ingest(request: Request, sess, trader: m.Trader, *, content: bytes, file_na
                 existing_days=existing,
                 export_date=export_date,
                 export_date_source="trader" if export_date else None,
-                charges=_charges_for(source_account),
+                charges=_charges_for(sess, trader, source_account),
             ),
             production=request.app.state.settings.production,
         )
@@ -474,34 +476,40 @@ def read_again(request: Request, import_id: int, csrf_token: str = Form(None)):
             return page(request, "404.html", status_code=404, title="Not found")
         if not pl.out_of_date(current):
             return RedirectResponse(f"/imports/{current.id}", status_code=303)
+        return read_current_again(request, sess, trader, current)
 
-        raw = sess.get(m.RawFile, current.raw_file_id)
-        try:
-            plan = _read_stored(request, sess, trader, current, raw)
-        except (NoSuchFile, CannotDecrypt):
-            logger.exception("import %s: the stored file could not be opened", current.id)
-            return _not_read_again(request, 503, COULD_NOT_OPEN)
-        except filemap.UnverifiedFileMap:
-            limits.count_refusal(request, limits.UNVERIFIED_MAP)
-            return page(request, "upload_closed.html", status_code=503,
-                        title="Not open for your broker yet")
-        except Exception:  # an unforeseen failure must still leave his record as it was
-            logger.exception("import %s: the stored file could not be planned", current.id)
-            return _not_read_again(request, 422, COULD_NOT_READ)
-        if plan.outcome is s.ImportOutcome.REJECTED or not plan.trips:
-            return _not_read_again(request, 422, COULD_NOT_READ)
 
-        try:
-            new_import = persist.write_reading(sess, trader=trader, plan=plan, raw=raw,
-                                               reads=persist.files_read(sess, current),
-                                               source_account=current.source_account)
-            gen.for_import(sess, trader=trader)
-            sess.commit()
-        except Exception:  # as above: nothing has been committed
-            sess.rollback()
-            logger.exception("import %s: the new reading could not be written", current.id)
-            return _not_read_again(request, 422, COULD_NOT_READ)
-        return RedirectResponse(f"/imports/{new_import.id}", status_code=303)
+def read_current_again(request: Request, sess, trader: m.Trader, current: m.Import):
+    """A new reading of his current import's stored file, written with its Journals in one
+    commit. Everything read_again does once it has decided a re-read is due; the brokerage
+    form calls it too, because a new figure is a reason to read again."""
+    raw = sess.get(m.RawFile, current.raw_file_id)
+    try:
+        plan = _read_stored(request, sess, trader, current, raw)
+    except (NoSuchFile, CannotDecrypt):
+        logger.exception("import %s: the stored file could not be opened", current.id)
+        return _not_read_again(request, 503, COULD_NOT_OPEN)
+    except filemap.UnverifiedFileMap:
+        limits.count_refusal(request, limits.UNVERIFIED_MAP)
+        return page(request, "upload_closed.html", status_code=503,
+                    title="Not open for your broker yet")
+    except Exception:  # an unforeseen failure must still leave his record as it was
+        logger.exception("import %s: the stored file could not be planned", current.id)
+        return _not_read_again(request, 422, COULD_NOT_READ)
+    if plan.outcome is s.ImportOutcome.REJECTED or not plan.trips:
+        return _not_read_again(request, 422, COULD_NOT_READ)
+
+    try:
+        new_import = persist.write_reading(sess, trader=trader, plan=plan, raw=raw,
+                                           reads=persist.files_read(sess, current),
+                                           source_account=current.source_account)
+        gen.for_import(sess, trader=trader)
+        sess.commit()
+    except Exception:  # as above: nothing has been committed
+        sess.rollback()
+        logger.exception("import %s: the new reading could not be written", current.id)
+        return _not_read_again(request, 422, COULD_NOT_READ)
+    return RedirectResponse(f"/imports/{new_import.id}", status_code=303)
 
 
 def _not_read_again(request: Request, status_code: int, sentence: str):
@@ -525,7 +533,7 @@ def _read_stored(request: Request, sess, trader: m.Trader, imp: m.Import, raw: m
                                                 source_account=imp.source_account),
             export_date=imp.export_date,
             export_date_source=imp.export_date_source,
-            charges=_charges_for(imp.source_account),
+            charges=_charges_for(sess, trader, imp.source_account),
         ),
         production=request.app.state.settings.production,
         confirmed_groups=persist.confirmed_groups(sess, imp) | set(also_confirm),
