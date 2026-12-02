@@ -9,7 +9,30 @@ Through a real upload. Synthetic rows, worked by hand, a unit of 100 throughout:
           sold at 4: +100. The day is -400.
   16 Oct  bought 5500 at 2, sold at 2.50: +50. Bought 5600 at 2, sold at 2.50: +50.
 
-Seven legs in six positions, total +1200 (+1500, -400, +100).
+Seven legs in six positions, gross total +1200 (+1500, -400, +100).
+
+TICKET-1111: charges are on, so every figure the pages show is NET = gross - fees. Dhan
+MCX options, one trip = one leg, quantity 100. Per trip: brokerage 2 orders x 20 = 40, GST on
+it 7.20; buy side exchange 0.000418 + SEBI 0.000001 + stamp 0.00003 on the buy value; sell
+side CTT 0.0005 + exchange 0.000418 + SEBI 0.000001 on the sell value; GST 0.18 on each
+side's exchange + SEBI. Worked example, "Bought 5100 CE" (buy 100@10 = 1000, sell 100@4 = 400):
+  buy side   1000 x (0.000418 + 0.000001 + 0.00003) = 0.449,  GST 0.18 x 1000 x 0.000419 = 0.07542
+  sell side   400 x (0.0005 + 0.000418 + 0.000001) = 0.3676, GST 0.18 x 400 x 0.000419 = 0.030168
+  fees 0.449 + 0.07542 + 0.3676 + 0.030168 + 40 + 7.2 = 48.122188; net -600 - 48.122188 = -648.122188
+Per trip (gross -> fees -> net):
+  14 Oct  5100 CE   -600  -> 48.122188  -> -648.122188   (was -600)
+          5000 CE  +1900  -> 50.760122  -> +1849.239878  (was +1900)
+          position +1300  -> 98.88231   -> +1201.11769   (was +1300)
+          5300 CE   +200  -> 48.158304  -> +151.841696   (was +200)
+          the day  +1500  -> 147.040614 -> +1352.959386  (was +1500)
+  15 Oct  5200 CE   -500  -> 50.49989   -> -550.49989     (was -500, the naked sale)
+          5400 CE   +100  -> 47.755094  -> +52.244906    (was +100)
+          the day   -400  -> 98.254984  -> -498.254984   (was -400)
+  16 Oct  5500 CE    +50  -> 47.553489  -> +2.446511     (was +50)
+          5600 CE    +50  -> 47.553489  -> +2.446511     (was +50)
+          the day   +100  -> 95.106978  -> +4.893022     (was +100)
+Net total 859.597424 (was 1200) = 1201.11769 + 151.841696 - 550.49989 + 52.244906 + 2.446511
++ 2.446511. Pages cut whole rupees toward zero.
 """
 
 from __future__ import annotations
@@ -65,29 +88,33 @@ def test_every_leg_keeps_its_strike_and_type(uploaded, engine):
 def test_the_record_reads_positions(uploaded, engine):
     trips = loaded(engine)
     assert len(trips) == 6
-    assert sum(t.net for t in trips) == Decimal(1200)
+    # 859.597424 net (was 1200 gross): the header's per-trip table
+    assert sum(t.net for t in trips) == Decimal("859.597424")
 
 
 def test_the_spread_is_its_legs_added_up(uploaded, engine):
     p = spread(engine)
-    assert p.net == Decimal(1300)
+    # -648.122188 + 1849.239878 = 1201.11769 (was 1300): the header's per-trip table
+    assert p.net == Decimal("1201.11769")
     assert p.trading_day == "2026-10-14"
     assert [(leg.label, leg.net) for leg in p.legs] == [
-        ("Bought 5100 CE", Decimal(-600)), ("Sold 5000 CE", Decimal(1900)),
+        ("Bought 5100 CE", Decimal("-648.122188")), ("Sold 5000 CE", Decimal("1849.239878")),
     ]
 
 
 def test_the_spreads_day_reads_as_the_trader_reads_it(uploaded):
     page = text(uploaded.get("/mirror/fact/worst-days").text)
-    assert "+₹1,500" in page
+    # 1201.11769 + 151.841696 = 1352.959386, cut toward zero (was +1,500)
+    assert "+₹1,352" in page
 
 
 def test_a_spread_is_one_trade_with_its_legs_shown(uploaded):
     """Section 3 of the feedback: a spread is shown as one position with its legs."""
     page = text(uploaded.get("/mirror/fact/money").text)
-    assert "+₹1,300" in page
-    assert "Bought 5100 CE −₹600" in page
-    assert "Sold 5000 CE +₹1,900" in page
+    # net 1201.11769 -> 1,201 (was 1,300); legs -648.122188 -> 648, 1849.239878 -> 1,849
+    assert "+₹1,201" in page
+    assert "Bought 5100 CE −₹648" in page
+    assert "Sold 5000 CE +₹1,849" in page
 
 
 def test_the_leg_alone_is_not_ranked(uploaded, engine):
@@ -99,7 +126,8 @@ def test_the_leg_alone_is_not_ranked(uploaded, engine):
 
 
 def test_a_naked_sale_shows_uncapped_and_its_money_counts(uploaded, engine):
-    naked = next(t for t in loaded(engine) if t.net == Decimal(-500))
+    # 5200 CE sold 20, bought 25: gross -500, fees 50.49989, net -550.49989 (header table)
+    naked = next(t for t in loaded(engine) if t.net == Decimal("-550.49989"))
     assert naked.risk_unit_source is s.RiskUnitSourceV1.UNCAPPED
     assert "Uncapped" in text(uploaded.get("/mirror/fact/risk").text)
 
@@ -145,7 +173,7 @@ def test_a_budget_measures_the_naked_sale_and_it_still_reads_uncapped(uploaded, 
     """A budget outranks a risk figure (Annex H section 6). Uncapped is not a figure: the
     position can still lose without limit, so the label stays (the ticket's gate)."""
     declare_a_budget(uploaded)
-    naked = next(t for t in loaded(engine) if t.net == Decimal(-500))
+    naked = next(t for t in loaded(engine) if t.net == Decimal("-550.49989"))  # was -500 gross
     assert naked.risk_unit_source is s.RiskUnitSourceV1.DECLARED_BUDGET
     assert naked.uncapped is True
     assert "· Uncapped" in text(uploaded.get("/mirror/fact/risk").text)
@@ -181,8 +209,9 @@ def test_a_journal_lists_the_spread_as_one_trade(uploaded, engine):
     _say_yes(uploaded, jid)
     page = text(uploaded.get(f"/journals/{jid}").text)
     # 09:30:00 to 15:00:05 is 19,805 seconds, which the lists cut to 330 minutes
-    assert "09:30 · WIDGETOIL · 2 legs · Held 330 min — +₹1,300" in page
-    assert "— +₹200" in page
+    # net 1201.11769 -> 1,201 (was 1,300); 5300 CE 151.841696 -> 151 (was 200)
+    assert "09:30 · WIDGETOIL · 2 legs · Held 330 min — +₹1,201" in page
+    assert "— +₹151" in page
     assert not re.search(r"Trade \d", page)
     assert uploaded.get(f"/journals/{jid}").text.count("journal-trade__head") == 2
 
@@ -202,9 +231,11 @@ def test_a_journal_answer_on_a_spread_is_saved(uploaded, engine):
 
 
 def test_home_counts_the_spread_in_the_verdict_and_its_day_as_two_trades(uploaded, engine):
-    """14 Oct made +1,500 from the spread and one trade; 15 Oct -400; 16 Oct +100. Home lists only
-    days the report names, and a winning day isn't one, so the day's count is on its own Journal."""
-    assert "Your option trades made ₹1,200" in text(uploaded.get("/").text)
+    """14 Oct made +1,352 net from the spread and one trade (was +1,500 gross); 15 Oct -498 (was
+    -400); 16 Oct +4 (was +100). Home lists only days the report names, and a winning day isn't
+    one, so the day's count is on its own Journal."""
+    # 859.597424 net, cut toward zero (was 1,200): the header's per-trip table
+    assert "Your option trades made ₹859" in text(uploaded.get("/").text)
     day = journal_for(engine, "2026-10-14")
     _say_yes(uploaded, day)
     assert uploaded.get(f"/journals/{day}").text.count('class="card journal-trade"') == 2

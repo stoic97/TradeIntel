@@ -302,7 +302,9 @@ def register(env) -> None:
     env.filters.update(tone=tone, day=day, local_day=local_day, book_in_a_sentence=book_in_a_sentence,
                        day_link=day_link, opens=opens, unlinked=unlinked, identifier=identifier,
                        **_FIGURE_FILTERS)
+    from services.production.api import charges_words
     env.globals["Figure"] = Figure
+    env.globals["charges_words"] = charges_words
     env.globals["worst_count_text"] = worst_count
     env.globals["worst_days_noun"] = worst_days_noun
     env.globals["printed_parts"] = printed_parts

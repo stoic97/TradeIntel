@@ -420,7 +420,11 @@ def test_a_position_of_several_legs_reads_as_one_trade(client, engine):
     html = client.get("/mirror/fact/run").text
     page = readable(html)
     assert "3 losses in a row" in page
-    assert "WIDGETOIL options, −₹1,400." in page
+    # TICKET-1111, net of charges (Dhan MCX options, 100 a lot; formula and a worked trip in
+    # test_spread_upload's header). Run = -549.74047 (5000 CE: -500 - 49.74047)
+    #   + position (5100 CE -600 - 48.122188 = -648.122188; 5000 CE -100 - 51.808962 = -151.808962)
+    #   + 5000 PUT (-200 - 50.038796 = -250.038796) = -1599.71041, cut toward zero. Was -1,400.
+    assert "WIDGETOIL options, −₹1,599." in page
     assert html.count('<article class="trade">') == 3
     assert "WIDGETOIL · 2 legs" in page
     assert "Back in after 1:00" in page  # 10:10:00 to 10:11:00, the position's one gap

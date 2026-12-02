@@ -161,7 +161,8 @@ def test_a_date_with_no_journal_is_not_a_link(client):
         assert tag and tag.startswith("<span"), day
 
 
-@pytest.mark.parametrize("day", ["2025-02-04", "2025-02-10", "2025-02-11", "2025-02-12"])
+# TICKET-1111: after charges 5 Feb is the 4th worst day, where 4 Feb was the 5th before them.
+@pytest.mark.parametrize("day", ["2025-02-05", "2025-02-10", "2025-02-11", "2025-02-12"])
 def test_a_day_worth_a_look_is_marked_on_the_calendar(client, day):
     assert 'data-state="worth"' in _tag(client.get("/journals/catch-up").text, "data-day", day)
 

@@ -197,16 +197,6 @@ def _against_normal(facts: dict[str, Any]) -> str:
     return sentence.strip()
 
 
-def _the_blank_stop(facts: dict[str, Any]) -> str:
-    """PRD 7.4: said once, without comment. No urging, no explanation."""
-    stop = facts["planned_sl"]
-    missing = stop["losing_trades_without_one"]
-    if not missing or stop["said_before"]:
-        return ""
-    word = "trade that lost has" if missing == 1 else "trades that lost have"
-    return f"No planned stop is recorded on {_count(missing, capital=False)} {word.replace('trade that lost has', 'trade that lost').replace('trades that lost have', 'trades that lost')}."
-
-
 def render(facts: dict[str, Any]) -> str:
     """One Journal, as paragraphs. Empty sections produce nothing, not a placeholder."""
     # The day-shape sentence sits with the count it qualifies. Placed after the
@@ -218,7 +208,7 @@ def render(facts: dict[str, Any]) -> str:
     if shape:
         opener = f"{opener} {shape}"
 
-    paragraphs = [opener, _the_behaviour(facts), _the_blank_stop(facts)]
+    paragraphs = [opener, _the_behaviour(facts)]
     body = "\n\n".join(p for p in paragraphs if p)
 
     # The charges note is a property of his FILE, not of this day. Said once, at the

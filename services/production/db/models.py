@@ -113,6 +113,21 @@ class RiskBudgetDeclaration(Base, _InsertOnly):
     retrospective: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class BrokerageDeclaration(Base, _InsertOnly):
+    """His own brokerage per executed order for one broker. Insert-only.
+
+    ``per_order`` None is a clearing declaration: it returns that broker to its published
+    plan. The one in force for a broker is the latest by (declared_at, id); earlier ones stay.
+    """
+
+    __tablename__ = "brokerage_declaration"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    broker: Mapped[str] = mapped_column(String(32))
+    per_order: Mapped[Decimal | None] = mapped_column(DecimalText, nullable=True)
+    declared_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class RawFile(Base, _InsertOnly):
     __tablename__ = "raw_file"
     id: Mapped[int] = mapped_column(primary_key=True)
