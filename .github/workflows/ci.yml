@@ -68,6 +68,9 @@ jobs:
       # that counts the results. The fits run in research-fits below (TICKET-954).
       - name: Tests
         run: uv run pytest tests -m "not research_fit"
+        # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
+        env:
+          TMPDIR: /dev/shm
 
   # Not required, and it must never fail the workflow: these are the marginal M1 fits of
   # TICKET-897. Their result is a reading, not a gate, until 897 and the reference

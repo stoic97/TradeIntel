@@ -91,7 +91,7 @@ def test_after_the_reread_it_says_what_moved_in_rupees(client, engine, monkeypat
     assert "What moved" in page
     assert f"Other options {was} {now}" in page  # the book by its own name, no options total beside it
     assert "Option trades" not in page
-    assert f"Your 3 worst days {was} {now}" in page
+    assert f"Your 3 trading days {was} {now}" in page
 
 
 def test_after_the_reread_the_offer_is_gone(client, engine, monkeypatch):

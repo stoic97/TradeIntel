@@ -80,3 +80,44 @@ def test_each_test_starts_with_its_own_database(tmp_path, monkeypatch):
         found = connection.exec_driver_sql(
             "select count(*) from sqlite_master where name = 'only_in_one'").scalar()
     assert found == 0
+
+
+# ---------- TICKET-1123: no disk sync in tests, temp folders on memory, removed as tests pass ----------
+
+
+def test_a_test_database_does_not_wait_for_the_disk(tmp_path):
+    """Speed only: a test's database is thrown away when the test ends, so a commit need not
+    wait for the disk. Set by the test setup, never by the app."""
+    engine = make_engine(f"sqlite:///{(tmp_path / 'sync.db').as_posix()}")
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql("PRAGMA synchronous").scalar() == 0
+    engine.dispose()
+
+
+def test_production_keeps_its_disk_sync(tmp_path):
+    """The same engine built in a process that never imports the test setup keeps SQLite's
+    default, so production's commits still reach the disk."""
+    import subprocess
+    import sys
+
+    code = (
+        "from services.production.db.session import make_engine;"
+        f"e = make_engine('sqlite:///{(tmp_path / 'prod.db').as_posix()}');"
+        "c = e.connect(); print(c.exec_driver_sql('PRAGMA synchronous').scalar())"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert int(out.stdout.strip()) != 0
+    assert "synchronous" not in Path("services/production/db/session.py").read_text(encoding="utf-8")
+
+
+def test_a_passed_tests_temp_folder_is_removed_and_a_failed_ones_is_kept():
+    import tomllib
+
+    options = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]
+    assert options.get("tmp_path_retention_policy") == "failed"
+
+
+def test_ci_puts_the_tests_temp_folder_in_memory():
+    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    step = workflow[workflow.index("- name: Tests"):workflow.index("research-fits:")]
+    assert "TMPDIR: /dev/shm" in step

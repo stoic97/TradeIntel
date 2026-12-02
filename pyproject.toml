@@ -56,6 +56,8 @@ include = ["services*"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+# A passed test's temp folder goes at once; a failed one's stays to be read (TICKET-1123).
+tmp_path_retention_policy = "failed"
 markers = [
   "research_fit: runs an MCMC fit and asserts its diagnostics or a threshold. Outside the required CI check; the research-fits job runs these (TICKET-954).",
 ]
