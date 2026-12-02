@@ -33,6 +33,6 @@ def of_the_day(record: list[mx.Trip], day: str) -> Moment | None:
     # The condition's own rule: the two trades resolved most recently before this entry.
     resolved = sorted((t for t in same_day if t.exit_ts < first.entry_ts),
                       key=lambda t: t.exit_ts)
-    closed_at = resolved[-1].exit_ts
-    after = sum(1 for t in same_day if t.entry_ts > closed_at)
-    return Moment(closed=closed_at.strftime("%H:%M"), after=after)
+    close = resolved[-1].exit_ts
+    after = sum(1 for t in same_day if t.entry_ts > close)
+    return Moment(closed=close.strftime("%H:%M"), after=after)
