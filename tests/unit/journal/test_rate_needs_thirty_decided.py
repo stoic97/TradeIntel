@@ -31,9 +31,9 @@ from sqlalchemy import select
 
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.mirror import metrics as mx
 from tests.helpers.journals import CSRF, journals_client, journals_engine
 from tests.helpers.math_of_trading import make
-from services.production.mirror import metrics as mx
 from tests.helpers.scope_chapters import chapter_page, readable
 from tests.helpers.scope_facts import fact_page
 
@@ -204,7 +204,7 @@ def _numbers_trip(i: int, net: int) -> mx.Trip:
     from services.shared.schemas import scope_v1 as s
     day = datetime(2026, 2, 2, 10, i % 50, tzinfo=ZoneInfo("Asia/Kolkata")) + timedelta(days=7 * i)
     leave = day + timedelta(minutes=15)
-    line = mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net), strike=D("24000"),
+    line = mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net), strike=D(24000),
                         option_type="CE", entry_ts=day)
     return mx.Trip(trip_id=f"n{i:02d}", symbol="NIFTY", trading_day=day.date().isoformat(),
                    entry_ts=day, exit_ts=leave, holding_seconds=900, net=D(net), lots=1,
