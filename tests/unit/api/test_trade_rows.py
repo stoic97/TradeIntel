@@ -17,6 +17,18 @@ Through a real upload. Synthetic rows, worked by hand, a unit of 100 unless it s
      Held past the day, a share, no premium.
 
 Six trades in the record's reading: A, D, E and F made money, B and C lost.
+
+After charges [TICKET-1111]: the rows show NET (gross - fees), whole rupees cut toward zero.
+Per trip fees = buy side (0.000418*Vb exchange + 0.000001*Vb SEBI + 0.00003*Vb stamp + 18% GST
+on exchange+SEBI) + sell side (0.0005*Vs CTT + 0.000418*Vs + 0.000001*Vs + 18% GST on those two)
++ brokerage 40 + GST 7.20 (MCX options, Dhan). Vb, Vs = buy / sell value of the trip.
+  A  Vb 1,000 Vs 1,250: buy 0.52442, sell 1.243025, +47.2 = 48.967445. net 250 -> 201.032555
+     (shows +201; +20.1% of 1,000 paid; was +250, +25.0%).
+  B  Vb 12,000 Vs 11,400: buy 6.29304, sell 11.336388, +47.2 = 64.829428. net -600 -> -664.829428
+     (shows -664; -5.5% of 12,000; was -600, -5.0%).
+  D  leg 5100 CE: fees 48.122188, -600 -> -648.122188 (shows -648).
+     leg 5000 CE (Vb 1,100 Vs 3,000): buy 0.576862, sell 2.98326, +47.2 = 50.760122.
+     1,900 -> 1,849.239878 (shows +1,849). Position 1,300 -> 1,201.117690 (shows +1,201).
 """
 
 from __future__ import annotations
@@ -68,7 +80,7 @@ def test_a_row_says_instrument_side_quantity_prices_and_rupees(uploaded):
     assert row.startswith("WIDGETOIL 5000 CE · Buy · Qty 100")
     assert "09:30 09:40" in row
     assert "10.00 → 12.50" in row
-    assert "+₹250" in row
+    assert "+₹201" in row  # was +₹250: net of charges, see header (A)
 
 
 def test_a_row_carries_the_day_with_or_without_its_year(uploaded):
@@ -79,9 +91,10 @@ def test_a_row_carries_the_day_with_or_without_its_year(uploaded):
 def test_a_bought_option_shows_what_was_paid_and_the_result_against_it(uploaded):
     page = every_trade(uploaded)
     winner = row_for(page, "WIDGETOIL 5000 CE")
-    assert "Paid ₹1,000" in winner and "+25.0% of premium" in winner
+    # was +25.0% / -5.0% gross; net 201.03/1,000 and -664.83/12,000, see header (A), (B)
+    assert "Paid ₹1,000" in winner and "+20.1% of premium" in winner
     loser = row_for(page, "WIDGETOIL 5000 PE")
-    assert "Paid ₹12,000" in loser and "−5.0% of premium" in loser
+    assert "Paid ₹12,000" in loser and "−5.5% of premium" in loser
 
 
 def test_a_sold_option_paid_no_premium(uploaded):
@@ -95,9 +108,10 @@ def test_a_spread_is_one_row_with_its_legs(uploaded):
     page = every_trade(uploaded)
     assert len(articles(page)) == 6  # seven legs would be seven rows
     row = row_for(page, "WIDGETOIL · 2 legs")
-    assert "+₹1,300" in row
-    assert "Bought 5100 CE −₹600" in row and "Qty 100 · 10.00 → 4.00" in row
-    assert "Sold 5000 CE +₹1,900" in row and "Qty 100 · 30.00 → 11.00" in row
+    # was +1,300 / -600 / +1,900 gross; net of charges, see header (D)
+    assert "+₹1,201" in row
+    assert "Bought 5100 CE −₹648" in row and "Qty 100 · 10.00 → 4.00" in row
+    assert "Sold 5000 CE +₹1,849" in row and "Qty 100 · 30.00 → 11.00" in row
     assert "Paid" not in row  # a spread's cost is not a premium
 
 
@@ -248,7 +262,8 @@ def test_the_list_says_which_fact_it_belongs_to_and_goes_back_to_it(uploaded):
 
 
 def test_the_list_says_its_figures_are_gross_as_the_fact_page_does(uploaded):
-    assert "every rupee figure below is gross" in every_trade(uploaded)
+    # The import has calculated charges, so the figures are net and the gross sentence is absent.
+    assert "every rupee figure below is gross" not in every_trade(uploaded)
 
 
 # ---------- The filters ----------
