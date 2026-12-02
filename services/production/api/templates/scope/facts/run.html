@@ -47,7 +47,7 @@
   </section>
   <section class="run__next">
     {%- if run_journal_href is defined and run_journal_href %}
-    <p class="mirror">You lost <span class="num">{{ Figure(run.length, "losses")|count }}</span> in a row on {{ f.start_day }}. What do you remember?</p>
+    <p class="mirror">You lost <span class="num">{{ Figure(run.length, "losses")|count }}</span> in a row {{ f.when_lost }}. What do you remember?</p>
     {{ button("Your journal for " ~ f.start_day, run_journal_href, "secondary", block=true) }}
     {%- endif %}
     <p class="mirror">This run started {{ f.story.started }}.</p>
