@@ -22,7 +22,8 @@ WORST = "/mirror/fact/worst-days"
 RUN = "/mirror/fact/run"
 BLOCK = re.compile(r'<details class="day-block" id="day-([^"]+)">(.*?)</details>', re.DOTALL)
 # TICKET-903: the link names the page it came from, so the journal links back.
-JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)"')
+# TICKET-1150: and it opens the day at its moment, the anchor on the day page.
+JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)#the-moment"')
 ASKS = re.compile(r"You lost (\d+) in a row on (\d{2} \w{3} \d{4})\. What do you remember\?")
 
 
