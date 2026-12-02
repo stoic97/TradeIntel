@@ -200,6 +200,7 @@ def cmd_import(args: argparse.Namespace) -> None:
                 existing_days=existing,
                 export_date=args.export_date,
                 export_date_source="admin" if args.export_date else None,
+                charges=pl.ChargesInput(),
             ),
             production=args.production,
         )

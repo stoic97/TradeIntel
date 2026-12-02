@@ -66,7 +66,8 @@ def test_the_record_itself_counts_the_same(uploaded, engine):
 
 def test_the_record_keeps_one_total(uploaded, engine):
     """Guard: counting a spread once does not move a rupee."""
-    assert sum(t.net for t in loaded(engine)) == Decimal(1200)
+    # TICKET-1111: net of charges, 859.597424 (was 1200 gross); per-trip table in test_spread_upload
+    assert sum(t.net for t in loaded(engine)) == Decimal("859.597424")
 
 
 def test_one_closing_fill_across_two_lots_is_one_trade():
