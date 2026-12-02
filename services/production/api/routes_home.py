@@ -74,7 +74,8 @@ def home(request: Request):
             verdict=mx.verdict(trips),
             latest=latest,
             days_heading="Days worth a look" if named else "Latest Journals",
-            continue_step=SM.continue_step(read_pages(sess, trader)),
+            continue_step=SM.continue_step(read_pages(sess, trader),
+                                           len(mx.five_worst_days(trips).days)),
             process_preview=process.home_preview(trips),
             # Home is the whole record (TICKET-904): the card reads every trade, not the
             # report's filter, and its own chips choose a book and a timeframe.
