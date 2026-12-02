@@ -323,10 +323,11 @@ def client(scope_environment):
     return signed_in
 
 
-def _flag(client, day: str, note: str = "It was a spread.", **more):
+def _flag(client, day: str, **more):
+    """One tap on "Tell us" (TICKET-1155: no typed note)."""
     html = client.get("/mirror/fact/worst-days").text
     return client.post("/mirror/feedback/day", data={
-        "trading_day": day, "note": note, "csrf_token": CSRF.search(html).group(1), **more,
+        "trading_day": day, "csrf_token": CSRF.search(html).group(1), **more,
     }, follow_redirects=False)
 
 
@@ -346,12 +347,12 @@ def test_the_chapter_page_leads_on_to_its_first_page(client):
     assert f"Next: {S.chapter(1).facts[0].title}" in readable(client.get("/mirror/chapter/1").text)
 
 
-def test_a_flag_is_kept_with_its_day_and_note(client):
+def test_a_flag_is_kept_with_its_day(client):
     day = _a_worst_day(client)
     assert _flag(client, day).status_code == 303
     with make_session(client.engine_for_test) as sess:
         row = sess.scalars(select(m.ReportFeedback)).one()
-        assert (row.trading_day, row.answer, row.note) == (day, "wrong", "It was a spread.")
+        assert (row.trading_day, row.answer, row.note) == (day, "wrong", None)
 
 
 def test_a_flagged_day_says_so_and_stops_asking(client):
@@ -364,10 +365,11 @@ def test_a_flagged_day_says_so_and_stops_asking(client):
 
 def test_a_second_flag_changes_nothing(client):
     day = _a_worst_day(client)
-    _flag(client, day)
-    _flag(client, day, note="Changed my mind.")
+    first = _flag(client, day)
+    second = _flag(client, day)
+    assert first.status_code == second.status_code == 303
     with make_session(client.engine_for_test) as sess:
-        assert sess.scalars(select(m.ReportFeedback)).one().note == "It was a spread."
+        assert len(sess.scalars(select(m.ReportFeedback)).all()) == 1
 
 
 def test_a_flag_on_a_day_not_on_the_list_is_refused(client):
