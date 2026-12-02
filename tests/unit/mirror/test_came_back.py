@@ -6,6 +6,13 @@ a losing-first day has first.net < 0; it came back when the rest of the day sums
 -first.net. The rate is came / losing-first days. Shown only past the day-order shuffle
 (b2_shuffle's draws and seed, leave_out.BAND), and only from 30 losing-first days.
 
+Rupees are held in the code as whole integer units (net times a fixed scale, _UNITS in
+mirror/metrics.py, 1/10,000 of a rupee) so that a day's sums are exact when the shuffle adds
+them up in a different order; the shuffle compares sums with >=, and float addition would not.
+
+Only same-day trades are counted: a trade held past its day is left out of both the first trade
+and the rest of the day (the held-trade tests below).
+
 Every fixture is worked by hand from that definition. N is days that came back, M is losing-first
 days, and each is written next to the day it comes from.
 """

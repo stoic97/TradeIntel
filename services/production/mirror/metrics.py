@@ -2544,7 +2544,6 @@ def day_after(trips: list[Trip]) -> DayAfter:
                     s.ResultState.COUNTED_FACT if groups["best"] else s.ResultState.INSUFFICIENT_SAMPLE)
 
 
-# TICKET-1099
 @dataclass(frozen=True)
 class CameBack:
     """Per book: of the days its first trade lost, how many the rest of the day made back.
@@ -2571,7 +2570,7 @@ class CameBack:
         return self.reached_minimum and not self.inside
 
 
-_UNITS = 10_000  # rupees held as whole units of 1/10,000, so a day's sums are exact in the shuffle
+_UNITS = 10_000
 
 
 def _came_back_counts(values: np.ndarray, starts: np.ndarray) -> tuple[int, int]:
