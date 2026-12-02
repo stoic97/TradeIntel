@@ -141,6 +141,12 @@
 @media (max-width: 1365px) and (min-width: 1024px) {
   .ranked-lists { grid-template-columns: minmax(0, 1fr); }
 }
+/* And from 1366 px up the lists stay in that same column, which the fact's grid caps at 520 px:
+   two lists leave 244 px each, 16 px short of a row's fixed 260 px (82 + 44 + 44 + 66 and four
+   gaps), so the Result column ran into the next list's Day. One list is 260 px plus the Result. */
+@media (min-width: 1366px) {
+  .ranked-lists { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* The math of your trading: a row per book and a table per book, which the kit does not draw.
    More columns would push a phone sideways, so a table holds five at most, a figure stays
@@ -348,6 +354,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .worst-sorted { margin: var(--space-4) 0; }
 .worst-sorted svg { display: block; width: 100%; height: auto; }
 .day-block__story { margin: var(--space-2) 0; }
+.day-block__summary .day-block__story { grid-column: 1 / -1; margin: 0; }
+.day-block__story .mirror { display: block; }
 .chart__rest { fill: none; stroke: var(--color-faint); stroke-width: 1.5; }
 .worst-sorted .chart__stroke, .story-card__chart .chart__stroke { stroke-width: 2; }
 
@@ -660,16 +668,30 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 .acl-swatch--winners { background: var(--color-muted); }
 .acl-table { margin-top: var(--space-3); }
 
-/* The shape of your days: the books grid fits a phone; book names wrap, cells 20 px and up. */
+/* The shape of your days: a grid where it has room; where it is narrow (a phone, or the page's
+   column on a half-width window) each worst day becomes a list, one line per book, so book names
+   never break inside a word and no label runs into the next cell (1135). Words wrap only at spaces. */
+.shape { container-type: inline-size; }
 .shape__grid { width: 100%; table-layout: fixed; }
-.shape__grid th, .shape__grid td { padding: var(--space-2) var(--space-1); vertical-align: top; font-size: 13px; }
+.shape__grid th, .shape__grid td { padding: var(--space-2) var(--space-1); vertical-align: top; font-size: 13px; white-space: normal; }
 .shape__grid th:first-child { width: 34%; text-align: left; }
-.shape__book { overflow-wrap: anywhere; font-weight: 500; }
+.shape__book { overflow-wrap: normal; word-break: normal; hyphens: manual; font-weight: 500; }
 .shape__net { display: block; }
 .shape__cell { text-align: left; }
+.shape__cellbook { display: none; }
 .shape__tap { display: flex; flex-direction: column; gap: var(--space-1); min-height: 44px; }
-.shape__swatch { display: block; min-width: 20px; }
-.shape__state { color: var(--color-faint); }
+.shape__swatch { display: block; flex: none; min-width: 20px; }
+.shape__state { color: var(--color-faint); overflow-wrap: normal; }
+@container (max-width: 560px) {
+  .shape__grid, .shape__grid tbody, .shape__grid tr { display: block; width: 100%; }
+  .shape__grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shape__grid tr { padding: var(--space-2) 0; border-bottom: var(--hairline-thin) solid var(--color-hairline); }
+  .shape__grid th[scope="row"] { display: flex; justify-content: space-between; gap: var(--space-2); width: auto; padding: 0 0 var(--space-1); border: 0; }
+  .shape__grid th[scope="row"] .shape__net { display: inline; }
+  .shape__grid td.shape__cell { display: flex; align-items: center; gap: var(--space-2); width: auto; padding: 0; border: 0; }
+  .shape__cellbook { display: block; flex: 1; min-width: 0; }
+  .shape__tap { flex-direction: row; align-items: center; justify-content: flex-end; min-height: 44px; }
+}
 
 /* TICKET-993: Your calendar */
 .cal { margin-top: var(--space-5); }

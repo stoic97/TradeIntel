@@ -133,7 +133,8 @@ def test_crude_on_another_months_contract_is_counted_apart():
     figures[odd.trip_id] = p.Bars("CRUDEOIL", None, None, "contract month differs from the near-month series")
     row = market(trips + [odd], figures, stored)
     assert "odd" not in line(row, "range-CRUDEOIL-quiet").sets["range-CRUDEOIL-quiet"]
-    assert any("1 trade on a contract month the series doesn't follow" in n for n in row.notes)
+    # Words signed by the copy seat, 25 Nov 16:29 (TICKET-1081).
+    assert "1 trade on a different contract month from the market series is left out." in row.notes
 
 
 def test_each_third_opens_exactly_its_trades():

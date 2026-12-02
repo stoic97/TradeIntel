@@ -189,7 +189,8 @@ def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[di
     from services.production.journal import fields as fl
 
     out = []
-    for field, choices in fl.CHOICES.items():
+    for field in fl.COUNTED:  # never the reason or the stop: ask, never score
+        choices = fl.CHOICES[field]
         given = {t.trip_id: answers.get(t.trip_id, {}).get(field) for t in trips}
         rows = []
         for value, label in choices:
@@ -197,8 +198,11 @@ def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[di
             rate = None
             if value != fl.DONT_REMEMBER and len(group) >= mx.CLOCK_MINIMUM_TRADES:
                 rate = mx.strike_rate(group).rate_percent
+            # Level trades are in neither count, as on the wins-and-losses page, and the line
+            # says so in that page's words.
             rows.append({"value": value, "label": label, "trades": len(group),
-                         "losses": sum(1 for t in group if t.is_loss), "rate": rate})
+                         "losses": sum(1 for t in group if t.is_loss), "rate": rate,
+                         "level": sum(1 for t in group if t.is_scratch)})
         out.append({"field": field, "question": fl.QUESTIONS[field],
                     "answered": sum(1 for v in given.values() if v), "of": len(trips),
                     "rows": rows})

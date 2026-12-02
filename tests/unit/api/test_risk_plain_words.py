@@ -130,7 +130,13 @@ def test_the_budget_page_shows_the_guide(client, engine, monkeypatch):
     """On a real upload. The fixture's file has a few losses, so the minimum comes down."""
     monkeypatch.setattr(mx, "LOSS_SIZES_MINIMUM", 1)
     upload(client, content=_with_a_loss())
-    assert "Half your losing trades lost ₹100 or less." in " ".join(client.get("/budget").text.split())
+    # After charges (TICKET-1111) every trip of this file lost; designed gross 15, 30, 10, 10, -100.
+    # Fees = 0.00052442*Vb + 0.00099442*Vs + 47.2 (MCX option, 40 brokerage + 7.20 GST), net:
+    #   5200->5215: 55.1129 fee, -40.1129   10380->10410: 62.9954, -32.9954
+    #   5300->5310: 55.2598, -45.2598       5320->5330: 55.2902, -45.2902
+    #   5300->5200: 55.1504, -155.1504 (was the only loss, "₹100 or less")
+    # Five losses; half = the 3rd smallest = 45.2598, "or less" rounds up: ₹46.
+    assert "Half your losing trades lost ₹46 or less." in " ".join(client.get("/budget").text.split())
 
 
 def test_the_budget_page_says_nothing_with_too_few(client, engine):

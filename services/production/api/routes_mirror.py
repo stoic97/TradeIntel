@@ -23,7 +23,7 @@ from sqlalchemy import distinct, func, select
 from services.production.accounts import risk_budget as rb
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
-from services.production.api import day_chart, fact_reads, formatting
+from services.production.api import charges_words, day_chart, fact_reads, formatting
 from services.production.api import market_chart as MC
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
@@ -97,7 +97,9 @@ def load_record(request: Request):
         if not shown:
             return page(request, "scope/filtered_empty.html", title="Your record", imp=imp,
                         report_filter=request.state.report_filter), None
-        return None, (shown, imp, _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown)))))
+        context = _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))))
+        context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        return None, (shown, imp, context)
 
 
 def _with_bars(sess, imp, context: dict) -> dict:
@@ -176,6 +178,13 @@ def scope_home(request: Request):
     with make_session(request.app.state.engine) as sess:
         trader = reader(request, sess)
         charges = charge_record.build(sess, trader, imp)
+        calculated = charge_record.calculated(sess, imp)
+        calc = {
+            "total": charge_record.calculated_total(sess, imp),
+            "not_priced": charge_record.not_priced_count(sess, imp),
+            "dhan": charges_words.is_dhan(imp.adapter_id),
+            "since": charges_words.table_start(),
+        } if calculated else None
         declared = rb.in_force(rb.for_trader(sess, trader), trader_today().isoformat())
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
@@ -185,10 +194,10 @@ def scope_home(request: Request):
     return page(request, "scope/home.html", title="Scope", enter_class=enter_class(request),
                 by_year=RF.by_year(history), filter_books=filter_books,
                 imp=imp, trade_count=len(trips), trading_day_count=context["file_trading_days"],
-                charges=charges,
-                continue_step=SM.continue_step(_read_pages(request)),
+                charges=charges, calculated=calculated, calc=calc,
+                continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
                 **SF.home_context(context, imp, _opened_chapters(request), number=number,
-                                  read=_fact_reads(request, imp)))
+                                  read=_fact_reads(request, imp), calculated=calculated))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
@@ -208,7 +217,7 @@ def scope_chapter(request: Request, n: int):
     return page(request, "scope/chapter.html", title=chapter.name,
                 enter_class=enter_class(request), chapter=chapter,
                 view=SF.chapter_view(n, figs, read=_fact_reads(request, imp)), facts=figs, imp=imp,
-                next_step=SM.chapter_step(n),
+                next_step=SM.chapter_step(n, len(context["worst_days"].days)),
                 sources=s_enums.RiskUnitSourceV1, **_feedback_context(request, n),
                 **context)
 
@@ -350,11 +359,14 @@ def scope_fact(request: Request, key: str):
     ending = {"ending": _ending(request, imp, figs[key])} if key == "not-told" else {}
     flagged = {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     journals = _journal_links(request, key, figs[key], context)
-    return page(request, f"scope/facts/{key}.html", title=SM.FACTS[key].title,
+    counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
+    fact = SM.named(key, counted_days)
+    return page(request, f"scope/facts/{key}.html", title=fact.title,
                 enter_class=enter_class(request), body_class="screen__body--fact",
-                chapter=chapter, index=index, number=index + 1, fact=SM.FACTS[key],
+                chapter=chapter, index=index, number=index + 1, fact=fact,
                 back_href=SM.chapter_href(chapter.number, fact=index + 1),
-                spine=SM.spine(key, _read_pages(request)), answers=SF.short_answers(figs),
+                spine=SM.spine(key, _read_pages(request), counted_days),
+                answers=SF.short_answers(figs),
                 f=figs[key], facts=figs,
                 groups=[] if figs[key]["see_all"] else SM.groups(key, context), imp=imp,
                 sources=s_enums.RiskUnitSourceV1, **unread, **ending, **flagged, **journals,
@@ -399,7 +411,10 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
         return {}
     with make_session(request.app.state.engine) as sess:
         opens = _journal_ids(sess, current_trader(request, sess), days)
-    hrefs = {day: f"/journals/{jid}?from={key}" for day, jid in opens.items()}
+    # The losing-run and worst-days pages open the day at its moment (TICKET-1150); the
+    # busiest day's link is about that day's questions and stays at the top.
+    at = "#the-moment" if key in ("worst-days", "run") else ""
+    hrefs = {day: f"/journals/{jid}?from={key}{at}" for day, jid in opens.items()}
     if key == "worst-days":
         return {"journal_hrefs": hrefs}
     if key == "busiest":
@@ -547,9 +562,10 @@ def scope_fact_trades(request: Request, key: str):
             context = {**context, "stored_bars": process_bars.stored(sess, imp.id),
                        "stored_ranges": process_bars.ranges(sess, imp.id)}
     chapter, index = SM.chapter_of(key)
-    return page(request, "scope/trades.html", title=f"{SM.FACTS[key].title}: see all trades",
+    fact = SM.named(key, len(context["worst_days"].days))
+    return page(request, "scope/trades.html", title=f"{fact.title}: see all trades",
                 body_class="screen__body--fact", chapter=chapter, index=index,
-                fact=SM.FACTS[key], fact_href=SM.fact_href(key, lens=False), imp=imp,
+                fact=fact, fact_href=SM.fact_href(key, lens=False), imp=imp,
                 listing=TL.listing(key, context, request.query_params, expiries))
 
 

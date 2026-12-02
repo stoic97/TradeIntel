@@ -41,7 +41,9 @@ def text(html: str) -> str:
 def worst_wedge(nets) -> dict:
     view = SF.chapter_view(1, SF.facts(SF.record_context(trips_from(nets)), IMP))
     items = {i["name"]: i for i in (view.get("desktop_items") or view["items"])}
-    return items["Your worst trading days"]
+    # Under five counted days the page, and so its wedge, is named by the shorter rule.
+    name = {1: "Your only trading day", 3: "Your trading days"}.get(len(nets), "Your worst trading days")
+    return items[name]
 
 
 def wins_wedge(nets) -> dict:

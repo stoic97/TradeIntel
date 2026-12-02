@@ -69,6 +69,13 @@ def _plan_kind(seg: R.Segment) -> str:
     return "OPT" if seg.value.endswith("_OPT") else "FUT"
 
 
+def plan_kind(exchange: str, segment: str, entry_ts: datetime, exit_ts: datetime) -> str | None:
+    """Which of a broker's plans prices this trade, None where the table has no
+    rows for it. The same reading ``trip_charges`` makes."""
+    seg = rate_segment(exchange, segment, same_day=_day(entry_ts) == _day(exit_ts))
+    return None if seg is None else _plan_kind(seg)
+
+
 @dataclass(frozen=True)
 class TripCharges:
     """What one trade was charged, or why it can't be said."""

@@ -113,7 +113,8 @@ def test_the_other_options_cells_open_exactly_their_trades():
 
 def test_every_worst_day_cell_and_row_opens_exactly_its_trades():
     for d in N.worst_books(RECORD)["days"]:
-        closed = sorted(t.trip_id for t in RECORD if t.exit_ts.date().isoformat() == d["day"])
+        closed = sorted(t.trip_id for t in RECORD
+                        if t.exit_ts.date().isoformat() == d["day"] and t.closed_same_day)  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
         assert kept(d["href"], RECORD) == closed
         for c in d["cells"]:
             if c["trades"]:
@@ -156,8 +157,9 @@ def test_a_filter_a_link_chose_shows_on_the_list_even_with_one_choice():
 
 def test_days_that_made_money_are_never_called_worst():
     wb = N.worst_books(RECORD)
-    assert [d["day"] for d in wb["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05"]
-    assert all(d["net"] < 0 for d in wb["days"]) and wb["count"] == 3
+    # 9 Feb is -30 on its same-day trades (f1-f3); e1, held from 6 Feb, is not counted on it.
+    assert [d["day"] for d in wb["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05", "2026-02-09"]  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
+    assert all(d["net"] < 0 for d in wb["days"]) and wb["count"] == 4
 
 
 def test_a_record_with_no_losing_day_has_no_worst_days_block():
@@ -215,17 +217,19 @@ def listed_on_page(client, href: str) -> int:
 def test_the_worst_days_block_on_the_page(page_of):
     client = page_of(RECORD)
     block = section(client.get("/numbers").text, "worst-books")
-    # Every book he traded lost on 3 Feb (b1, b2) and on 5 Feb (d1 alone); 2 Feb's share made money.
-    assert "On your 3 worst days, every book you traded lost on 2." in plain(block)
+    # Every book he traded lost on 3 Feb (b1, b2), on 5 Feb (d1 alone) and on 9 Feb (f1-f3, its
+    # same-day trades); 2 Feb's share made money.
+    assert "On your 4 worst days, every book you traded lost on 3." in plain(block)  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
     links = hrefs(block)
-    assert len(links) == 3 + 6  # three days; book cells with trades: 3 Feb two, 2 Feb three, 5 Feb one
+    assert len(links) == 4 + 7  # four days; cells with trades: 3 Feb two, 2 Feb three, 5 Feb one, 9 Feb one
     for href in links:
         assert listed_on_page(client, href) >= 1, href
     assert listed_on_page(client, links[0]) == 2  # 3 Feb: b1 and b2
 
 
 def test_one_worst_day_reads_in_the_singular(page_of):
-    record = [t for t in RECORD if t.trip_id not in {"a1", "a2", "d1"}]  # only 3 Feb loses
+    # Only 3 Feb loses: 9 Feb's same-day trades go too, since its held e1 is not counted on it (1134).
+    record = [t for t in RECORD if t.trip_id not in {"a1", "a2", "d1", "f1", "f2", "f3"}]
     block = section(page_of(record).get("/numbers").text, "worst-books")
     assert "On your 1 worst day, every book you traded lost on 1." in plain(block)
 

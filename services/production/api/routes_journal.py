@@ -35,6 +35,7 @@ from services.production.api import days_worth_a_look as worth
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import record as charge_record
 from services.production.ctr.intake import persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
@@ -42,11 +43,13 @@ from services.production.db.session import make_session
 from services.production.journal import (
     fields,
     leaving,
+    moment,
     month_view,
     prose,
     recency,
     remember,
     sections,
+    taps,
     wtp,
 )
 from services.production.journal import generate as gen
@@ -56,16 +59,32 @@ from services.production.mirror import metrics as mx
 
 router = APIRouter()
 
-PER_TRIP_PROMPTS = (
+WRITTEN_BEFORE = (
     ("planned_sl", "Where was your stop?"),
     ("rationale", "What was the trade?"),
-    ("stop_existed_at_entry", "Was the stop on the chart when you entered? yes / no"),
+    ("stop_existed_at_entry", "Was the stop on the chart when you entered?"),
 )
+"""The typed questions a trade card asked before the taps-only rule. Never asked again: what he typed
+shows read-only, under "Written before", and the field route refuses a new typed answer."""
 
-CHOICE_PROMPTS = tuple((name, fields.QUESTIONS[name], fields.CHOICES[name]) for name in fields.CHOICES)
-"""The three fixed trade questions, each answered by one tap: a chip is a submit button."""
+CHOICE_PROMPTS = {name: (fields.QUESTIONS[name], fields.CHOICES[name]) for name in fields.CHOICES}
+"""Every fixed trade question, each answered by one tap: a chip is a submit button. A day asks
+three of them at most (journal/taps.py)."""
 
-ANSWERED_ON_A_CARD = tuple(name for name, _ in PER_TRIP_PROMPTS) + tuple(fields.CHOICES)
+ANSWERED_ON_A_CARD = tuple(name for name, _ in WRITTEN_BEFORE) + tuple(fields.CHOICES)
+
+
+def _card(asked: list[str], given: dict) -> dict:
+    """What one trade card shows: the questions it asks, the taps he gave to questions it no
+    longer asks, and what he typed before."""
+    said = []
+    for name in fields.CHOICES:
+        row = given[name]
+        if name not in asked and row is not None:
+            said.append((fields.QUESTIONS[name], dict(fields.CHOICES[name]).get(row.value, row.value)))
+    before = [(question, given[name].value) for name, question in WRITTEN_BEFORE
+              if given[name] is not None and (given[name].value or "").strip()]
+    return {"asks": asked, "said": said, "before": before}
 
 
 def _gate(request: Request, sess):
@@ -114,16 +133,20 @@ def trades_of(rows: list[m.Trip]) -> list[dict]:
     for row in rows:
         key = (row.import_id, row.position_id) if row.position_id else row.id
         trade = trades.setdefault(
-            key, {"trip_id": row.position_id or row.trip_id, "net": Decimal(0)}
+            key, {"trip_id": row.position_id or row.trip_id, "net": Decimal(0),
+                  "symbol": row.symbol}
         )
         trade["net"] += row.net
     return list(trades.values())
 
 
-def _record(sess, trader: m.Trader) -> list[mx.Trip]:
-    """His trades as the report reads them. Without a profile they can't be read: no flags."""
+def _record(sess, trader: m.Trader, imp: m.Import | None = None) -> list[mx.Trip]:
+    """His trades as the report reads them. Without a profile they can't be read: no flags.
+
+    The current upload's, unless one is named: a Journal written from an earlier upload
+    still reads its trades from that one."""
     try:
-        return loader.load_for(sess, trader)[0]
+        return loader.load_for(sess, trader, imp)[0]
     except profiles.UnknownInstrument:
         return []
 
@@ -280,8 +303,14 @@ def journal_page(request: Request, journal_id: int):
         imp = sess.get(m.Import, journal.import_id)
         current = loader.current_import(sess, trader)
         trades = trades_of(trips)
+        # A card is headed by the view the trade lists draw from (scope_map.trade), so a card
+        # and that trade's row on a list never describe it differently (TICKET-1149).
+        its_own = record if current and imp.id == current.id else _record(sess, trader, imp)
+        read = {t.trip_id: t for t in its_own}
         rows = [
-            {"trip_id": t["trip_id"], "label": f"Trade {n}", "net": t["net"]}  # the page writes it
+            {"trip_id": t["trip_id"], "net": t["net"],
+             "trade": SM.trade(read[t["trip_id"]], n) if t["trip_id"] in read
+             else {"instrument": t["symbol"]}}  # unreadable without a profile: its name only
             for n, t in enumerate(trades, start=1)
         ]
 
@@ -302,7 +331,15 @@ def journal_page(request: Request, journal_id: int):
             }
             for t in trades
         }
+        # Three taps a day at most, picked in one place. The pay question, when this page asks
+        # it, is one of the three; the "do you remember" door comes before the page and is not.
         ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
+        picked: dict[str, list[str]] = {}
+        for trip_id, name in taps.pick([row["trip_id"] for row in asked],
+                                       day_questions=int(ask_wtp)):
+            picked.setdefault(trip_id, []).append(name)
+        cards = {t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]])
+                 for t in trades}
         # TICKET-906: a day neither worth a look nor new asks "Do you remember this day?"
         # first - unless he has answered it, or written on it, already.
         how = worth.offer(journal, worth.flags_by_day(record),
@@ -321,8 +358,11 @@ def journal_page(request: Request, journal_id: int):
         sess.commit()
         return page(
             request, "journal.html", title=f"Your Journal, {formatting.day(journal.period_start)}",
-            back=SM.back_from(request.query_params.get("from")),
-            journal=journal, paragraphs=paragraphs, rows=asked, answers=answers,
+            back=SM.back_from(request.query_params.get("from"),
+                              len(mx.five_worst_days(record).days)),
+            journal=journal, paragraphs=paragraphs, rows=asked, answers=answers, cards=cards,
+            # TICKET-1150: only a day, and only where chapter 3's condition held on it.
+            moment=moment.of_the_day(record, journal.period_start) if one_day else None,
             rest_rows=rest,
             rest_answered=any(
                 answers[row["trip_id"]][name] for row in rest for name in ANSWERED_ON_A_CARD
@@ -339,13 +379,14 @@ def journal_page(request: Request, journal_id: int):
             ),
             changed_ids=gen.changed_by_upload(sess, trader=trader),
             earlier_id=gen.earlier_with_other_trades(sess, journal),
-            prompts=PER_TRIP_PROMPTS, choice_prompts=CHOICE_PROMPTS,
-            fees_available=bool(imp and imp.fees_available),
+            choice_prompts=CHOICE_PROMPTS,
+            fees_available=bool(imp and (imp.fees_available or charge_record.calculated(sess, imp))),
             # His record's count, not this Journal's upload: one left alone by a later
             # reading keeps its import, and that import's refusals may no longer be his.
             uncounted=current.trips_refused if current else 0,
             read_again=bool(imp and persist.read_with_newer_code(sess, imp)),
             set_aside=bool(imp and persist.set_aside_more(sess, imp)),
+            # Typed before the taps-only rule; shown read-only, never asked again.
             note=fields.current(sess, journal=journal, field="note", trip_id=None),
             ask_wtp=ask_wtp, wtp_question=wtp.QUESTION,
             ask_first=ask_first, prev_day=prev_day, next_day=next_day,
@@ -359,40 +400,42 @@ def journal_field(
     field: str = Form(None),
     value: str = Form(""),
     trip_id: str = Form(None),
-    planned_sl: str = Form(None),
-    rationale: str = Form(None),
-    stop_existed_at_entry: str = Form(None),
+    reason: str = Form(None),
+    stop: str = Form(None),
     exit_how: str = Form(None),
     target: str = Form(None),
     planned: str = Form(None),
+    planned_sl: str = Form(None),
+    rationale: str = Form(None),
+    stop_existed_at_entry: str = Form(None),
     csrf_token: str = Form(None),
 ):
-    """One trade's answers, or one named field.
+    """One tap: a chip is a submit button, so a tap posts its own answer and saves it, with
+    no Save button and no JavaScript.
 
-    A trade's three questions arrive together, from one form with one Save. The
-    first version of this page gave every question its own form and its own button
-    -- three per trade, twenty-four on a day with eight trades -- which is a page
-    that looks like data entry rather than a journal.
+    Only a fixed question's fixed answer is taken. A typed field -- the stop, the reason and
+    the chart question that were typed boxes, or the note -- is refused, even sent beside a
+    tap (rikk, 1 Dec 2026: the trader's input is a tap, never typed text). What he typed before
+    stays in his history.
 
-    Submitting all three together means two of them usually arrive unchanged. Edits
-    are append-only versions (PRD 7.4), so writing those would fill a trader's
-    history with rows recording that he did not change his mind. Only a value that
-    differs from the one on record is written.
+    Edits are append-only versions (PRD 7.4), so a tap that repeats the answer on record
+    writes nothing: a row recording that he did not change his mind is not a new answer.
     """
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.",
                             status_code=403)
 
+    if field in fields.TYPED or any(
+            given is not None for given in (planned_sl, rationale, stop_existed_at_entry)):
+        raise HTTPException(status_code=400)
     submitted: dict[str, str] = {}
     if field is not None:
         submitted[field] = value
-    else:
-        for name, given in (("planned_sl", planned_sl), ("rationale", rationale),
-                            ("stop_existed_at_entry", stop_existed_at_entry),
-                            ("exit_how", exit_how), ("target", target), ("planned", planned)):
-            if given is not None:
-                submitted[name] = given
-    if not submitted:
+    for name, given in (("reason", reason), ("stop", stop), ("exit_how", exit_how),
+                        ("target", target), ("planned", planned)):
+        if given is not None:
+            submitted[name] = given
+    if not submitted or any(name not in fields.CHOICES for name in submitted):
         raise HTTPException(status_code=400)
 
     with make_session(request.app.state.engine) as sess:
@@ -441,6 +484,8 @@ def journal_wtp(
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.",
                             status_code=403)
+    if free_text.strip():  # the answer is a tap, never typed words (rikk, 1 Dec 2026)
+        raise HTTPException(status_code=400)
 
     with make_session(request.app.state.engine) as sess:
         trader, elsewhere = _gate(request, sess)

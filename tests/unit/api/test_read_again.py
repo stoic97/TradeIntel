@@ -50,7 +50,6 @@ from tests.helpers.read_again import (
     HEADER,
     NAME,
     _row,
-    answer,
     confirm,
     counts,
     current,
@@ -58,6 +57,7 @@ from tests.helpers.read_again import (
     read_again,
     send,
     stored_path,
+    typed_before,
     upload_older,
     words,
 )
@@ -433,8 +433,8 @@ def test_answers_stay_with_their_day(client, engine, monkeypatch):
     upload_older(client, monkeypatch)
     same_day = journal_id(engine, "2024-01-02", 1)
     changed_day = journal_id(engine, "2024-01-03", 1)
-    answer(client, engine, same_day, field="note", value="A note on the first day")
-    answer(client, engine, changed_day, field="note", value="A note on the second day")
+    typed_before(engine, same_day, "note", "A note on the first day")
+    typed_before(engine, changed_day, "note", "A note on the second day")
 
     read_again(client, imports(engine)[0].id)
 
@@ -449,11 +449,11 @@ def test_a_trade_answer_follows_a_trade_that_did_not_change(client, engine, monk
     upload_older(client, monkeypatch)
     old = imports(engine)[0]
     kept = next(t for t in trips_of(engine, old.id) if t.trading_day == "2024-01-03")
-    answer(client, engine, journal_id(engine, "2024-01-03", 1), trip_id=kept.trip_id,
-           rationale="Why I took the kept trade")
+    typed_before(engine, journal_id(engine, "2024-01-03", 1), "rationale",
+                 "Why I took the kept trade", trip_id=kept.trip_id)
     read_again(client, old.id)
     new_page = client.get(f"/journals/{journal_id(engine, '2024-01-03', 2)}").text
-    assert "Why I took the kept trade" in new_page  # it is the value of a form's field
+    assert "Why I took the kept trade" in new_page  # shown read-only, as written before
 
 
 def test_a_changed_journal_says_why(client, engine, monkeypatch):
