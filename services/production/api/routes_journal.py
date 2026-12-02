@@ -297,11 +297,7 @@ def journal_page(request: Request, journal_id: int):
         one_day = journal.period_start == journal.period_end
         # A day opens with the day page's shape and its sentence, which say how far up, how far
         # down and how it finished; only the count and the gross line stay beside it.
-        paragraphs = prose.day_lines(facts) if one_day else [
-            para.strip()
-            for para in prose.render(facts).split("\n\n")
-            if para.strip()
-        ]
+        paragraphs = prose.day_lines(facts) if one_day else prose.render_marked(facts)
         trips = trips_of(sess, trader, journal)
         imp = sess.get(m.Import, journal.import_id)
         current = loader.current_import(sess, trader)
