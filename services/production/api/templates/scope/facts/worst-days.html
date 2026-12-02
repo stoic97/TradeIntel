@@ -37,10 +37,10 @@
         {{ b.line }}
         <span class="day-block__net">{{ money(b.net) }}</span>
         <span class="body-small day-block__went">{{ b.went }}{% if b.vs_normal %} {{ b.vs_normal }}.{% endif %}</span>
+        {%- if b.story.flips_words or b.story.size_words or b.story.back_in %}
+        <span class="run__lines day-block__story">{{- story_lines(b.story, tag="span") }}</span>
+        {%- endif %}
       </summary>
-      {%- if b.story.flips_words or b.story.size_words or b.story.back_in %}
-      <div class="run__lines day-block__story">{{- story_lines(b.story) }}</div>
-      {%- endif %}
       {%- if sample %}
       {%- elif b.iso in (flagged_days or []) %}
       <p class="body-small day-block__flag">You told us this day looks wrong.</p>

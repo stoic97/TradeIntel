@@ -342,7 +342,11 @@ def worst_books(trips: list[mx.Trip]) -> dict:
     if len(books) < 2:
         return {"shown": False}
     book_of = {t.trip_id: name for name, ts in books for t in ts}
-    days = _closed_days(trips)
+    # The days this page counts everywhere else: the same-day trades when some were held past
+    # the day, so a date's row here equals its tile and its calendar cell.
+    same = same_day_or_every(trips)
+    only = {"same_day": "yes"} if len(same) < len(trips) else {}
+    days = _closed_days(same)
     nets = {d: sum((t.net for t in ts), Decimal(0)) for d, ts in days.items()}
     losing = [d for d in days if nets[d] < 0]  # a day he made money or finished level is never worst
     n = min(len(losing), max(WORST_AT_LEAST, math.ceil(len(days) * WORST_SHARE)))
@@ -361,10 +365,10 @@ def worst_books(trips: list[mx.Trip]) -> dict:
             net = sum((t.net for t in ts), Decimal(0))
             cells.append({"book": name, "state": _state(net), "net": net, "trades": len(ts),
                           "tone": charts.cell_tone(net, abs(net) or Decimal(1)),
-                          "href": _trades(closed_day=d, book_group=name)})
+                          "href": _trades(closed_day=d, book_group=name, **only)})
         traded = [c for c in cells if c["state"] != "none"]
         all_lost += all(c["state"] == "lost" for c in traded)
-        rows.append({"day": d, "net": nets[d], "href": _trades(closed_day=d), "cells": cells})
+        rows.append({"day": d, "net": nets[d], "href": _trades(closed_day=d, **only), "cells": cells})
     return {"shown": True, "books": [name for name, _ in books], "days": rows, "count": n,
             "all_lost": all_lost}
 
