@@ -1,8 +1,8 @@
 """TICKET-1090: a short record is never told "five worst days"; every page counts them one way.
 
 The report's wording for the worst days counted is worst_count: "five" at five, the counted
-figure below five ("Your 2 worst days"). The Home and Journal flag and the upload re-read row
-say it. The reveal keeps the words D9 signed (TICKET-1081). Records worked by hand, one trip a day, all losing:
+figure below five. Under five the Home and Journal flag and the upload re-read row say
+"trading days" (D9, 25 Nov, gate 3). The reveal keeps the words D9 signed (TICKET-1081). Records worked by hand, one trip a day, all losing:
   ONE    1 day:  -600.
   TWO    2 days: -600, -200.
   FOUR   4 days: -400, -300, -200, -100.
@@ -47,22 +47,28 @@ def flag_labels(trips):
             if "worst" in f.label]
 
 
+def every_flag(trips):
+    return [f.label for flags in worth.flags_by_day(trips).values() for f in flags
+            if "fact/worst-days" in f.href]
+
+
 def row_labels(trips):
-    return [label for label, _ in up._headline_figures(trips).values() if "worst" in label]
+    return [up._headline_figures(trips)[up.WORST_DAYS_ROW][0]]
 
 
 @pytest.mark.parametrize("trips,n", SHORT, ids=["one", "two", "four"])
 def test_a_short_record_flag_never_says_five(trips, n):
-    labels = flag_labels(trips)
+    labels = every_flag(trips)
     assert labels, "a losing day in a short record is still one of its worst days"
     for label in labels:
         assert "five" not in label.lower()
-        assert f"your {n} worst day" in label
+        assert "worst" not in label
+        assert ("your only trading day" if n == "1" else f"your {n} trading days") in label
 
 
 def test_flag_wording_for_one_and_two_days():
-    assert flag_labels(ONE) == ["This was your 1 worst day"]
-    assert set(flag_labels(TWO)) == {"This was one of your 2 worst days"}
+    assert every_flag(ONE) == ["This was your only trading day, and a losing one"]
+    assert set(every_flag(TWO)) == {"This was one of your 2 trading days, and a losing one"}
 
 
 @pytest.mark.parametrize("trips", [FIVE, SEVEN], ids=["exactly five", "more than five"])
@@ -76,7 +82,7 @@ def test_five_or_more_flag_says_five(trips):
 def test_a_short_record_row_is_labelled_with_the_real_count(trips, n):
     (label,) = row_labels(trips)
     assert "five" not in label.lower()
-    assert label == f"Your {n} worst day" + ("" if n == "1" else "s")
+    assert label == ("Your only trading day" if n == "1" else f"Your {n} trading days")
 
 
 @pytest.mark.parametrize("trips", [FIVE, SEVEN], ids=["exactly five", "more than five"])
@@ -104,7 +110,7 @@ def test_the_reveal_at_five_or_more_reads_as_before(trips):
 
 def test_the_flag_and_the_upload_row_say_the_same_words_for_two_days():
     (row,) = row_labels(TWO)
-    assert all(row.lower() in label.lower() for label in flag_labels(TWO))
+    assert all(row.lower() in label.lower() for label in every_flag(TWO))
 
 
 def test_no_counted_days_never_reaches_the_reveal(client, monkeypatch):
@@ -132,7 +138,7 @@ def moved_rows(before_trips, now_trips):
 def test_the_worst_days_row_keeps_its_place_when_the_count_changes():
     """4 counted days, then 5: the worst days' sum moved from -1000 to -1500. One row, not a
     row removed and another added."""
-    rows = [r for r in moved_rows(FOUR, FIVE) if "worst" in r["label"]]
+    rows = [r for r in moved_rows(FOUR, FIVE) if "days" in r["label"]]
     assert len(rows) == 1, [r["label"] for r in rows]
     (row,) = rows
     assert row["label"] == "Your five worst days"

@@ -212,6 +212,8 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
     every = run.candles[frame]
     shown_candles = every[-WINDOW:]
     opens = _day_of(mine, frame)
+    # Each period's result is the one part between its open and its close, both as printed.
+    nets = [formatting.printed_parts([c.net], start=c.open)[0] for c in shown_candles]
     last, usual = latest_usual(shown_candles)
     export = getattr(imp, "export_date", None)
     so_far = (usual and bool(export) and frame != "day"
@@ -225,7 +227,9 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "even": mx.break_even(same).percent,
         "held": {"count": held.count, "net": held.net},
         "same_day_basis": same_day_basis,
-        "drop": run.drop.value,
+        # The drop is printed as the step from the high it is said to fall from, so "from" and
+        # the lowest it reached, each printed as it is on the chart, are a printed drop apart.
+        "drop": -formatting.printed_parts([-run.drop.value], start=run.high.value)[0],
         "high": run.high.value,
         "drop_day": _day_closed(mine, run.drop.to_day),
         "last": last,
@@ -236,15 +240,14 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
                                       "trades": shown_candles[-1].trades},
         "cut": (len(shown_candles), len(every)) if len(every) > WINDOW else None,
         "chart": chart(run, frame, opens),
-        # Each row's figure is the difference of the closes as written, so the column adds up to
-        # its own "Ended at": rounding each period on its own left a few rupees unaccounted.
-        "rows": [{"label": label(c.period, frame), "candle": c,
-                  "net_shown": Decimal(formatting.whole(c.close) - formatting.whole(c.open)),
+        # Each row's figure is its period's part of the running result as printed
+        # (formatting.printed_parts), so the column adds up to its own "Ended at": rounding each
+        # period on its own left a few rupees unaccounted.
+        "rows": [{"label": label(c.period, frame), "candle": c, "net_shown": net,
                   "opens": f"/mirror/day/{opens[c.period]}"}
-                 for c in reversed(shown_candles)],
+                 for c, net in reversed(list(zip(shown_candles, nets, strict=True)))],
     })
     # The readout says its period's result as that period's row does, so the two never stand a
-    # rupee apart: one figure, the difference of the closes as written. Its period is `last`,
-    # which is not always the newest row (latest_usual).
-    view["last_net"] = Decimal(formatting.whole(last.close) - formatting.whole(last.open))
+    # rupee apart. Its period is `last`, which is not always the newest row (latest_usual).
+    view["last_net"] = nets[shown_candles.index(last)]
     return view

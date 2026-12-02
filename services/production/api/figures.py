@@ -13,6 +13,7 @@ place to change, there is one place to change it.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -74,6 +75,16 @@ def opened(figure: Figure, text: str):
     label = f"{said}: open the trades behind it"
     return Markup('<a class="figure-link" href="{}" aria-label="{}">{}</a>').format(
         figure.opens, label, text)
+
+
+_FIGURE_LINK = re.compile(r'<a class="figure-link"[^>]*>(.*?)</a>', re.DOTALL)
+
+
+def unlinked(sentence: Markup) -> Markup:
+    """A sentence for a story card: ``opened``'s links off, each figure's text kept. A card is
+    itself a link, and a browser ends it at a link inside it, so the sentence falls apart
+    there. The fact page the card opens keeps the figures' links."""
+    return Markup(_FIGURE_LINK.sub(r"\1", str(escape(sentence))))
 
 
 def as_text(value) -> str:
