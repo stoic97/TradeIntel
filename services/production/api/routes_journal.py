@@ -331,13 +331,15 @@ def journal_page(request: Request, journal_id: int):
             }
             for t in trades
         }
-        # Three taps a day at most, picked in one place.
+        # Three taps a day at most, picked in one place. The pay question, when this page asks
+        # it, is one of the three; the "do you remember" door comes before the page and is not.
+        ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
         picked: dict[str, list[str]] = {}
-        for trip_id, name in taps.pick([row["trip_id"] for row in asked]):
+        for trip_id, name in taps.pick([row["trip_id"] for row in asked],
+                                       day_questions=int(ask_wtp)):
             picked.setdefault(trip_id, []).append(name)
         cards = {t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]])
                  for t in trades}
-        ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
         # TICKET-906: a day neither worth a look nor new asks "Do you remember this day?"
         # first - unless he has answered it, or written on it, already.
         how = worth.offer(journal, worth.flags_by_day(record),
