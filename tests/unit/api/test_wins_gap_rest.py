@@ -17,6 +17,17 @@ Worked by hand:
                      whole 90 same-day trades: 41 of 90 = 45.6 -> 46 of 100
                      the lines: 2024 and 2025 only, 40 + 40 = 80 trades
   Stocks and ETFs    2025  10 trades: a book under 30, so no chart at all
+
+After charges [TICKET-1111]: 2024 trades are before 2024-10-01 (not priced), so they keep gross
+(+100 / -50, break-even 50/150 = 33). 2025 and 2026 trades are charged (MCX options, Dhan; fees =
+buy side + sell side + brokerage 40 + GST 7.20, worked in tests/unit/api/test_trade_list_pages_proven.py):
+  winner  Vb 1,000 Vs 1,100: fees 48.818282, +100 -> +51.181718
+  loser   Vb 1,000 Vs 950:   fees 48.669119, -50  -> -98.669119
+  2025 break-even: 98.669119 / (51.181718 + 98.669119) = 65.8 -> 66 (was 33); the rate is 50.
+  whole book: 41 wins (16 gross at 100, 25 net at 51.181718) avg win 2879.543/41 = 70.232;
+    49 losses (24 gross at 50, 25 net at 98.669119) avg loss 3666.728/49 = 74.831;
+    needs 74.831 / (70.232 + 74.831) = 51.6 -> 52 (was 33). Win counts do not change: 46 of 100.
+    The rate (45.6) is now under break-even (51.6): 6 more winners in every 100 (was 13 above).
 """
 from __future__ import annotations
 
@@ -121,6 +132,7 @@ def test_the_bar_on_the_page_carries_its_axis(client, engine):
 
 def test_the_page_says_what_the_rate_and_the_lines_each_count(client, engine):
     text = _plain(_section(client))
-    assert "WIDGETOIL options 46 of 100 · needs 33 of 100 · 13 of 100 above break-even" in text
+    # was "needs 33 of 100 · 13 of 100 above break-even" gross; see the header: needs 52, 45.6 vs 51.6
+    assert "WIDGETOIL options 46 of 100 · needs 52 of 100 · 6 more winners in every 100" in text
     assert "Over all 90 same-day trades in this book." in text
     assert "The lines count 80 of them: only years with 30 or more trades." in text

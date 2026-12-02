@@ -1758,13 +1758,13 @@ def _hub_opens(n: int, answer: dict, figs: dict[str, dict]) -> str | None:
 
 def home_context(
     ctx: dict, imp, opened: frozenset[int] = frozenset(), number: Decimal | None = None,
-    read: frozenset[str] | None = None,
+    read: frozenset[str] | None = None, calculated: bool = False,
 ) -> dict:
     """What Scope home shows: the verdict, the books, each chapter's answer, a way in."""
     figs = facts(ctx, imp)
     answers = hub_answers(ctx, figs, number)
     return {
-        "view": home_view(ctx, imp, gross=not imp.fees_available, opened=opened, answers=answers,
+        "view": home_view(ctx, imp, gross=not (imp.fees_available or calculated), opened=opened, answers=answers,
                           figs=figs, read=read),
         "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
         "chapters": [

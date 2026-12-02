@@ -1,0 +1,13 @@
+{#- Beside the result, when we worked the charges out (TICKET-1111). D9 signed 30 Nov; the words are all in
+    charges_words; every number goes through Figure. -#}
+{%- set before, after = charges_words.CALCULATED_LINE.split("{rupees}") %}
+<p class="gross-line">{{ before }}<span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>{{ after }}</p>
+{%- if calc.not_priced == 1 %}
+<p class="gross-line">{{ charges_words.BEFORE_TABLE_ONE.replace("{day}", calc.since) }}</p>
+{%- elif calc.not_priced > 1 %}
+{%- set lead, tail = charges_words.BEFORE_TABLE_MANY.replace("{day}", calc.since).split("{n}") %}
+<p class="gross-line">{{ lead }}<span class="num">{{ Figure(calc.not_priced, "trades")|count }}</span>{{ tail }}</p>
+{%- endif %}
+{%- if calc.dhan %}
+<p class="gross-line">{{ charges_words.DHAN_ORDERS }}</p>
+{%- endif %}

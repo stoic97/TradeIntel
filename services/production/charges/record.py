@@ -69,6 +69,31 @@ def gross_of(sess: Session, imp: m.Import) -> Decimal:
     return sum(sess.scalars(select(m.Trip.gross).where(m.Trip.import_id == imp.id)), Decimal(0))
 
 
+def calculated(sess: Session, imp: m.Import | None) -> bool:
+    """Whether this import's charges were worked out by us: any trip charge of source
+    "calculated". The one place pages ask it, so none queries for itself."""
+    # TICKET-1111
+    if imp is None:
+        return False
+    return sess.scalar(
+        select(m.TripCharge.id).where(m.TripCharge.import_id == imp.id,
+                                      m.TripCharge.source == "calculated").limit(1)
+    ) is not None
+
+
+def not_priced_count(sess: Session, imp: m.Import) -> int:
+    """How many trades the rate table does not reach (before its first day): no charges counted."""
+    return len(set(sess.scalars(
+        select(m.TripCharge.trip_row_id).where(m.TripCharge.import_id == imp.id,
+                                               m.TripCharge.source == "not_priced")
+    )))
+
+
+def calculated_total(sess: Session, imp: m.Import) -> Decimal:
+    """What we worked out across the import's trades; a not-priced trade adds nothing."""
+    return sum(sess.scalars(select(m.Trip.fees).where(m.Trip.import_id == imp.id)), Decimal(0))
+
+
 def build(sess: Session, trader: m.Trader, imp: m.Import) -> ChargesView | None:
     """The line's figures. None when nothing applies, and then no page changes."""
     if imp.fees_available:

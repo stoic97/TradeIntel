@@ -61,7 +61,10 @@ def test_the_report_renders_from_it_and_never_shows_the_preamble(client, engine)
         assert page.status_code == 200, path
         assert "Sample Trader" not in page.text and "Unique Client Code" not in page.text, path
     review = client.get(f"/imports/{imp.id}").text
-    assert "could not read" in review and "no charges column" in review
+    # TICKET-1111: a Groww upload is priced now, so the page no longer says it is gross.
+    assert "could not read" in review and "What we read" in review
+    assert "no charges column" not in review
+    assert "every rupee figure from it is gross" not in review
 
 
 def test_the_stored_rows_are_the_orders_not_the_preamble(client, engine):
