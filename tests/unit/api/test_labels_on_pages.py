@@ -68,7 +68,7 @@ def reader(engine, monkeypatch):
         client = sign_up(TestClient(create_app()), engine, "G-1", "labelreader")
         client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
         real = loader.load_for
-        monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
+        monkeypatch.setattr(loader, "load_for", lambda sess, trader, imp=None: (trips, real(sess, trader)[1]))
         client.engine = engine
         return client
     return make
