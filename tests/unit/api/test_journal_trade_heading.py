@@ -25,8 +25,10 @@ import re
 import pytest
 from sqlalchemy import select
 
+from services.production.api import scope_map as S
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.mirror import loader
 from tests.helpers.trade_rows import articles, text
 from tests.helpers.upload import DUPES, upload
 
@@ -111,6 +113,25 @@ def test_the_asked_trades_words_still_follow_the_heading(day_page):
     assert first.startswith(HEADS[0] + " — ") and first.endswith(" · your first trade")
     assert second.startswith(HEADS[1] + " — ") and second.endswith(" · the biggest loss of the day")
     assert " · " not in rest.split(" — ", 1)[1], "a trade behind the toggle has no reason"
+
+
+def test_the_card_says_what_the_shared_trade_view_says_about_which_trade_it_is(engine, day_page):
+    """The identity fields - time in, instrument (a position's legs included) and side - are
+    read from scope_map.trade, the view every list draws from. The size is not compared as
+    text: a list prints Qty, the card prints lots, and neither disagrees about the trade."""
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).one()
+        record = loader.load_for(sess, trader)[0]
+    views = [S.trade(t, n) for n, t in enumerate(record, start=1) if t.trading_day == DAY]
+    assert len(views) == 3
+    heads = [_words_before_money(h) for h in _card_heads(day_page)]
+    for view, head in zip(sorted(views, key=lambda v: v["time_in"]), heads, strict=True):
+        parts = head.split(" · ")
+        assert parts[0] == view["time_in"]
+        named = " · ".join(parts[1:3]) if view["legs"] else parts[1]
+        assert named == view["instrument"]
+        assert (parts[2] if view["side"] else None) == view["side"]
+        assert head.count(" legs") == (1 if view["legs"] else 0)
 
 
 def test_a_card_and_that_trades_list_row_describe_it_the_same_way(client, day_page):
