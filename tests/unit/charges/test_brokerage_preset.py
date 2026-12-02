@@ -144,6 +144,41 @@ def test_the_page_names_a_dhan_plan_and_names_no_broker_he_has_no_trades_with(cl
     assert "Groww" not in got
 
 
+# Source: TICKET-1113 comment 17737, D9 signed 1 Dec. These lines are typed out here on purpose,
+# as the trader reads them, so a changed word in charges_words.py fails this test instead of
+# moving the pin with it.
+def test_the_signed_plan_line_reads_as_typed_for_groww_intraday_shares(client):
+    got = words(charges_page(client, put(client, GROWW_FILE, "groww.csv")).text)
+    assert ("Groww (intraday shares): ₹20 per executed order, or 0.1% of the order's value "
+            "if that is lower, and at least ₹5 (never more than 2.5% of the order's value) "
+            "— their published plan, as it read on 14 Nov 2026.") in got
+
+
+@pytest.mark.parametrize("kind_line", [
+    "Groww (options): ₹20 per executed order",
+    "Groww (intraday shares): ₹20 per executed order",
+])
+def test_the_signed_kind_sits_in_brackets_after_the_broker(client, kind_line):
+    assert kind_line in words(charges_page(client, put(client, GROWW_FILE, "groww.csv")).text)
+
+
+def test_the_signed_refusal_for_a_figure_that_is_not_rupees_reads_as_typed(client, engine):
+    first = put(client, DHAN_FILE, "dhan.csv")
+    response = post_brokerage(client, first, "dhan", "abc")
+    assert response.status_code == 400
+    assert ("That is not an amount in rupees. Nothing was saved. Leave it empty to use the "
+            "published plan.") in words(response.text)
+    assert declarations(engine) == []
+
+
+def test_the_signed_refusal_for_a_broker_not_in_his_record_reads_as_typed(client, engine):
+    first = put(client, DHAN_FILE, "dhan.csv")
+    response = post_brokerage(client, first, "groww", "5")
+    assert response.status_code == 400
+    assert "That broker is not in your record. Nothing was saved." in words(response.text)
+    assert declarations(engine) == []
+
+
 def test_the_form_is_a_plain_post_with_a_token_and_no_script(client):
     page = charges_page(client, put(client, DHAN_FILE, "dhan.csv")).text
     form = re.search(r'<form[^>]*action="/imports/\d+/brokerage"[^>]*>.*?</form>', page, re.DOTALL)
