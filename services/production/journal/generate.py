@@ -95,13 +95,9 @@ def generate(
         if not period.complete:
             continue
 
-        # Stops recorded against the previous version of this period carry forward:
-        # a trader who answered the prompt last week has not un-answered it.
-        previous_for_stops = _existing(sess, trader, period)
-        with_a_stop = (
-            fl.trips_with_a_planned_stop(sess, journal=previous_for_stops)
-            if previous_for_stops is not None else set()
-        )
+        # His stops as his latest answers stand, on whichever Journal he gave them: a trader
+        # who answered the prompt last week, or on the day, has not un-answered it.
+        with_a_stop = fl.trips_with_a_planned_stop(sess, trader_id=trader.id)
         facts = sec.build(period, history=trips, fees_available=imp.fees_available,
                           trips_with_a_stop=with_a_stop)
         serialised = json.dumps(facts, sort_keys=True)

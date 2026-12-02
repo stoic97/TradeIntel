@@ -152,7 +152,7 @@ def test_losing_trades_without_a_stop_counts_only_those_without_one(session):
     fl.record(session, journal=journal, field="planned_sl", value="4800",
               trip_id="t04", trip_entry=ENTRY, trip_exit=EXIT)
     session.commit()
-    recorded = fl.trips_with_a_planned_stop(session, journal=journal)
+    recorded = fl.trips_with_a_planned_stop(session, trader_id=journal.trader_id)
     assert recorded == {"t04"}
 
 
