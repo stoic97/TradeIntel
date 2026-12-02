@@ -208,10 +208,12 @@ def test_a_journal_lists_the_spread_as_one_trade(uploaded, engine):
     jid = journal_for(engine, '2026-10-14')
     _say_yes(uploaded, jid)
     page = text(uploaded.get(f"/journals/{jid}").text)
+    # 09:30:00 to 15:00:05 is 19,805 seconds, which the lists cut to 330 minutes
     # net 1201.11769 -> 1,201 (was 1,300); 5300 CE 151.841696 -> 151 (was 200)
-    assert "Trade 1 — +₹1,201" in page
-    assert "Trade 2 — +₹151" in page
-    assert "Trade 3" not in page
+    assert "09:30 · WIDGETOIL · 2 legs · Held 330 min — +₹1,201" in page
+    assert "— +₹151" in page
+    assert not re.search(r"Trade \d", page)
+    assert uploaded.get(f"/journals/{jid}").text.count("journal-trade__head") == 2
 
 
 def test_a_journal_answer_on_a_spread_is_saved(uploaded, engine):

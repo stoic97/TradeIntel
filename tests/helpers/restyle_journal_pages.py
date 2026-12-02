@@ -68,7 +68,9 @@ CONTEXT = {
     "journal.html": {
         "journal": journal(3, "2026-09-08", "2026-09-08", version=2),
         "paragraphs": ["You took 8 trades.", "Your worst came at 10:00."],
-        "rows": [{"trip_id": "t1", "label": "Trade 1", "net": Decimal(-1200)}],
+        "rows": [{"trip_id": "t1", "net": Decimal(-1200),
+                  "trade": {"time_in": "10:00", "instrument": "WIDGETOIL 5000 CE", "side": "Buy",
+                            "lots": 1, "qty": 100, "held_seconds": 600}}],
         "answers": {"t1": {"planned_sl": NS(value="100"), "rationale": None,
                            "stop_existed_at_entry": None}},
         "prompts": PROMPTS, "fees_available": False, "note": NS(value="tired"),

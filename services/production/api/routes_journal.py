@@ -116,16 +116,20 @@ def trades_of(rows: list[m.Trip]) -> list[dict]:
     for row in rows:
         key = (row.import_id, row.position_id) if row.position_id else row.id
         trade = trades.setdefault(
-            key, {"trip_id": row.position_id or row.trip_id, "net": Decimal(0)}
+            key, {"trip_id": row.position_id or row.trip_id, "net": Decimal(0),
+                  "symbol": row.symbol}
         )
         trade["net"] += row.net
     return list(trades.values())
 
 
-def _record(sess, trader: m.Trader) -> list[mx.Trip]:
-    """His trades as the report reads them. Without a profile they can't be read: no flags."""
+def _record(sess, trader: m.Trader, imp: m.Import | None = None) -> list[mx.Trip]:
+    """His trades as the report reads them. Without a profile they can't be read: no flags.
+
+    The current upload's, unless one is named: a Journal written from an earlier upload
+    still reads its trades from that one."""
     try:
-        return loader.load_for(sess, trader)[0]
+        return loader.load_for(sess, trader, imp)[0]
     except profiles.UnknownInstrument:
         return []
 
@@ -282,8 +286,14 @@ def journal_page(request: Request, journal_id: int):
         imp = sess.get(m.Import, journal.import_id)
         current = loader.current_import(sess, trader)
         trades = trades_of(trips)
+        # A card is headed by the view the trade lists draw from (scope_map.trade), so a card
+        # and that trade's row on a list never describe it differently (TICKET-1149).
+        its_own = record if current and imp.id == current.id else _record(sess, trader, imp)
+        read = {t.trip_id: t for t in its_own}
         rows = [
-            {"trip_id": t["trip_id"], "label": f"Trade {n}", "net": t["net"]}  # the page writes it
+            {"trip_id": t["trip_id"], "net": t["net"],
+             "trade": SM.trade(read[t["trip_id"]], n) if t["trip_id"] in read
+             else {"instrument": t["symbol"]}}  # unreadable without a profile: its name only
             for n, t in enumerate(trades, start=1)
         ]
 
