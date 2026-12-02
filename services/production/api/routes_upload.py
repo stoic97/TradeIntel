@@ -234,7 +234,9 @@ def _charges_for(sess, trader: m.Trader, source_account: str) -> pl.ChargesInput
     """Charges are worked out for a trader's own file, at his own brokerage figure per broker
     where he has declared one. The sample tradebook is not his trading, so it stays as it was:
     gross, and said so."""
-    # TICKET-1111: the demo carve-out, 6108b782; the decision is Pawan's, pending.
+    # TICKET-1111, ruled 1 Dec: the sample tradebook stays gross. Its trades are invented, so a
+    # charges figure would be about nobody. The reviewer ruled it in Pawan's absence under the
+    # 1-2 Dec handoff; Pawan confirms on return.
     # TICKET-1113: every other upload is priced with his per-broker figures.
     return None if source_account == demo.ACCOUNT else persist.charges_input(sess, trader)
 

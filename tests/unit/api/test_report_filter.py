@@ -117,8 +117,15 @@ def test_each_book_shows_its_result_year_by_year(client, monkeypatch):
     monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
     send(client, FIRST)
     said = words(client.get("/mirror").text)
-    # net of charges, see the header: 2024 not priced (-500 kept), NIFTY 2025 300 - 61.65764 = 238.34
-    assert "By year: 2024 −₹500 · 2025 +₹238" in said
+    # net of charges, see the header: 2024 not priced (-500 kept), NIFTY 2025 300 - 61.65764 = 238.34236.
+    # The years are parts of the NIFTY book printed beside it (formatting.printed_parts):
+    #   parts      2024 -500            2025 +238.34236
+    #   own cuts   -500                 +238            (cut toward zero; they add up to -262)
+    #   total      once-rounded: -500 + 238.34236 = -261.65764, cut toward zero = -261
+    #   short      -261 - (-262) = +1, so one part moves up a rupee: the one whose cut dropped the
+    #              most of it (largest remainder): 2024 dropped 0, 2025 dropped 0.34236 -> 2025.
+    #   printed    2024 -500, 2025 +239 (-500 + 239 = -261, the book's total). Was +238 before 1140.
+    assert "By year: 2024 −₹500 · 2025 +₹239" in said
     # WIDGETOIL 2025: 200 - 48.917724 = 151.08, shown cut toward zero (was +₹200)
     assert "By year: 2024 no trades · 2025 +₹151" in said
 

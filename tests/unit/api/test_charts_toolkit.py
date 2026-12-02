@@ -262,7 +262,7 @@ def test_every_class_the_toolkit_draws_is_styled_in_one_app_css_block():
 # nothing, and its readout names the thin period it passes instead of calling the one shown usual;
 # only all/w and the default view (the same card) moved.
 BEFORE = {
-    "all/d": "59fb42af1dd7653b4b0a9f62aa8ffd326df7426f5e23470cc98aaa1a83c7dbf6",
+    "all/d": "b1c2870cf1a20cc564894ca317c9613a6a83d8a4408b579ad2ae4c3ce9190e37",
     "all/w": "9feb86abe2261e2d2e85a9b56add1784bea8596939bff4d27f50604780ff28a2",
     "all/m": "ee369daa105686167c9c993bd9a468e1514d077e5c8075ad6bcd1fa3346c1cd1",
     "crude-options/d": "a1868ee5c3ae2d9d5ef6c0d972ba87fc7cdd1d3a88cea3d585604a87e5a42ae5",
@@ -276,6 +276,9 @@ BEFORE = {
 # Re-taken for TICKET-1138: the held-past-the-day note now keeps only its amount unbreakable
 # ("2 positions, <span class=\"hy-nowrap\">+₹N</span>"), so the phrase can wrap on a phone. The
 # card's HTML differs from before by that one span and nothing else (diffed on the demo).
+# Re-taken for TICKET-1141: the candle caption names its unit ("showing your last 60 of 63 days").
+# Only all/d moves (the demo's one view cut at 60); with " days" taken out it hashes to the old
+# digest exactly.
 
 
 def _card(html):

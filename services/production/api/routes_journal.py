@@ -322,7 +322,8 @@ def journal_page(request: Request, journal_id: int):
         sess.commit()
         return page(
             request, "journal.html", title=f"Your Journal, {formatting.day(journal.period_start)}",
-            back=SM.back_from(request.query_params.get("from")),
+            back=SM.back_from(request.query_params.get("from"),
+                              len(mx.five_worst_days(record).days)),
             journal=journal, paragraphs=paragraphs, rows=asked, answers=answers,
             rest_rows=rest,
             rest_answered=any(
