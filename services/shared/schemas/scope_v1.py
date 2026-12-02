@@ -44,6 +44,7 @@ class ResultState(_Vocabulary):
     COULD_NOT_COMPUTE = "could_not_compute"
 
 
+# Kept with no production caller: the schema's guard that v1 never writes a v2 state.
 V1_EMITTABLE_STATES = frozenset(
     {
         ResultState.COUNTED_FACT,

@@ -19,7 +19,6 @@ also keeps a sentence from reading like a spreadsheet: 'Six trades, net -Rs 8,00
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -59,22 +58,6 @@ def _rupees(amount: str | Decimal) -> str:
 
 def _clock(hour: int) -> str:
     return f"{hour:02d}:00"
-
-
-def _heading(facts: dict[str, Any]) -> str:
-    period = facts["period"]
-    if period["unit"] == "day":
-        day = date.fromisoformat(period["start"])
-        return day.strftime("%A %-d %B %Y")
-    if period["unit"] == "week":
-        start = date.fromisoformat(period["start"])
-        end = date.fromisoformat(period["end"])
-        return f"{start.strftime('%-d %B')} to {end.strftime('%-d %B %Y')}"
-    start = date.fromisoformat(period["start"])
-    end = date.fromisoformat(period["end"])
-    if period["start"] == period["end"]:
-        return start.strftime("%-d %B %Y")
-    return f"{start.strftime('%-d %B')} to {end.strftime('%-d %B %Y')}"
 
 
 def _date(iso: str) -> str:

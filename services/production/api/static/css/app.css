@@ -30,7 +30,6 @@
    so they outrank any later rule for .screen__body, whatever the order. */
 .screen.screen--admin { max-width: none; }
 .screen.screen--admin > .screen__body.admin { max-width: none; min-width: 0; }
-.admin__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-3); margin-top: var(--space-6); }
 .admin__head { margin-top: var(--space-10); margin-bottom: var(--space-3); }
 .admin__scroll { overflow-x: auto; max-width: 100%; }
 .admin__table th, .admin__table td { padding-right: var(--space-3); white-space: nowrap; }
@@ -92,7 +91,6 @@
 .scope--desktop .scope__centre-figure--longest { font-size: 19px; }
 .clock-others { margin-top: var(--space-10); }
 .clock-others summary { cursor: pointer; }
-.clock-next { margin-top: var(--space-10); }
 .clock-card__book, .clock-card__line { display: block; font-size: 12px; line-height: 18px; }
 .clock-card__book { margin-top: var(--space-3); color: var(--color-ink); font-weight: 600; }
 
@@ -185,11 +183,6 @@
 .chart__put { fill: var(--color-faint); }
 .chart__won { fill: none; stroke: var(--color-gain); stroke-width: 1.5; }
 .strip-note { margin-top: var(--space-2); }
-
-/* Where a chapter-3 page goes next (TICKET-827); the kit's fact pages end at their list. */
-.chapter-next { margin-top: var(--space-10); }
-.chapter-next + .chapter-next { margin-top: var(--space-3); }
-.chapter-next__line { margin-bottom: var(--space-3); }
 
 /* What you do next (chapter 3): the red swatch for "after your worst days". */
 .legend__swatch--red { background: var(--color-loss); }

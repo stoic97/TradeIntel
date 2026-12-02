@@ -62,13 +62,13 @@ def _side(net: Decimal) -> str:
 
 
 def _rows(groups: list[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
-    """A row per group: its trades, its win rate from MINIMUM trades, its result, and its bar,
+    """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its bar,
     scaled to the largest result among the rows so each fills its half of the track."""
     nets = [sum((t.net for t in trips), Decimal(0)) for _, trips, _ in groups]
     scale = max((abs(n) for n in nets), default=Decimal(0))
     rows = []
     for (name, trips, href), net in zip(groups, nets, strict=True):
-        rate = mx.strike_rate(trips).rate_percent if len(trips) >= MINIMUM else None
+        rate = mx.strike_rate(trips).rate_percent if mx.rate_has_enough(trips) else None
         width = (abs(net) / scale * 50).quantize(TENTH, ROUND_HALF_UP) if scale else Decimal(0)
         rows.append({"name": name, "href": href if trips else None, "trades": len(trips),
                      "rate": rate, "net": net, "bar_side": _side(net), "bar_width": width})
@@ -302,7 +302,7 @@ def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all") -> dict:
             ts = cells.get((d, h))
             if not ts:
                 continue
-            rate = mx.strike_rate(ts).rate_percent if len(ts) >= mx.CLOCK_MINIMUM_TRADES else None
+            rate = mx.strike_rate(ts).rate_percent if mx.rate_has_enough(ts) else None
             table.append([TL.WEEKDAYS[d], f"{h:02d}:00", Figure(len(ts), "trades"),
                           Figure(nets[(d, h)], "rupees"),
                           Figure(rate, "percent") if rate is not None else "too few"])
