@@ -1315,8 +1315,8 @@ def _clock_view(ctx: dict) -> dict:
 
 def wins_needed(ctx: dict) -> str | None:
     """The win rate his own average winner and loser break even at, said as the strike rate is
-    ("needs 47"): only at BOOK_ROW_MINIMUM same-day trades or more."""
-    if ctx["break_even"].percent is None or len(mx.same_day_trips(ctx["trips"])) < mx.BOOK_ROW_MINIMUM:
+    ("needs 47"): only at BOOK_ROW_MINIMUM same-day wins and losses or more."""
+    if ctx["break_even"].percent is None or not mx.rate_has_enough(mx.same_day_trips(ctx["trips"])):
         return None
     return formatting.out_of_a_hundred_beside(ctx["break_even"].percent,
                                               ctx["strike"].rate_percent).removesuffix(" of 100")
@@ -1662,7 +1662,7 @@ def _answer_one(ctx: dict) -> dict:
 
 def _answer_two(ctx: dict, figs: dict[str, dict]) -> dict:
     """Your patterns: the strike rate against what it would take, on same-day trades."""
-    too_few = len(mx.same_day_trips(ctx["trips"])) < mx.BOOK_ROW_MINIMUM
+    too_few = not mx.rate_has_enough(mx.same_day_trips(ctx["trips"]))
     state = "not-enough" if too_few else figs["math"]["state"]
     if state:
         return {"state": state, "wedge": _no_answer(state)}

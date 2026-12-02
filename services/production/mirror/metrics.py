@@ -279,7 +279,7 @@ class ClockHour:
     trips: int
     per_trade: Decimal
     small_sample: bool
-    win_rate: Decimal | None  # as strike_rate reads it; none under CLOCK_MINIMUM_TRADES
+    win_rate: Decimal | None  # as strike_rate reads it; none under 30 wins + losses
     win_rate_state: s.ResultState
 
 
@@ -785,7 +785,7 @@ def clock_hour_of(hour: int, trips: list[Trip]) -> ClockHour:
     The total is back to the paise a broker reports in: a fill split across parcels sums to
     -99.99...9, and the whole-rupee cut would then print a rupee less than the file has.
     """
-    rate = strike_rate(trips) if len(trips) >= CLOCK_MINIMUM_TRADES else None
+    rate = strike_rate(trips) if rate_has_enough(trips) else None
     net = _round(sum((t.net for t in trips), Decimal(0)))
     return ClockHour(
         hour=hour,
@@ -1214,6 +1214,16 @@ BOOK_ROW_MINIMUM = 30
 """Below this a book row, or a year of one, says "not enough trades to say". The framework's
 standard n_min (framework_v1.yaml, B-series), reused rather than invented."""
 
+
+def rate_has_enough(trips: list[Trip]) -> bool:
+    """Whether a win rate may be shown for these trades: wins plus losses reach the minimum.
+
+    The rate is wins over wins plus losses, a level trade in neither, so the minimum counts that
+    same population. Every page that shows the rate asks this one question, so the minimum and
+    the rate can never be worked out over different trades."""
+    strike = strike_rate(trips)
+    return strike.wins + strike.losses >= BOOK_ROW_MINIMUM
+
 QUICK_CLOSE_SECONDS = 300
 """Closed within five minutes, five itself included."""
 
@@ -1319,7 +1329,7 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
     loser); the average winner needed is the same identity solved for the winner instead,
     average loser x losers / winners. Both come from the averages break_even() decides."""
     strike = strike_rate(trips)
-    if len(trips) < BOOK_ROW_MINIMUM or strike.state is not s.ResultState.COUNTED_FACT:
+    if not rate_has_enough(trips) or strike.state is not s.ResultState.COUNTED_FACT:
         return MathRow(label, len(trips), s.ResultState.INSUFFICIENT_SAMPLE)
     wins = [t.net for t in trips if t.is_win]
     losses = [-t.net for t in trips if t.is_loss]
