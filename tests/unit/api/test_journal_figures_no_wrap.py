@@ -140,6 +140,7 @@ def test_period_words_are_byte_identical_with_the_markup_stripped(engine, client
     with make_session(engine) as sess:
         journal = sess.scalars(select(m.Journal).where(m.Journal.unit == unit)).first()
         import json
+
         from services.production.journal import sections as sec
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
         record = loader.load_for(sess, trader)[0]
