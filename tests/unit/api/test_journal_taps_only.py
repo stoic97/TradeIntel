@@ -233,7 +233,7 @@ def test_every_chip_is_a_submit_button_in_a_plain_post_form(engine, client):
     """No JavaScript needed: each chip posts its own form."""
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = _main(client.get(f"/journals/{journal_id}").text)
-    forms = re.findall(r'<form class="card journal-trade"[^>]*>.*?</form>', html, re.S)
+    forms = re.findall(r'<form class="card journal-trade"[^>]*>.*?</form>', html, re.DOTALL)
     chips = [c for f in forms for c in re.findall(r'<button class="journal-chip[^"]*"[^>]*>', f)]
     assert chips
     assert all('type="submit"' in c for c in chips)

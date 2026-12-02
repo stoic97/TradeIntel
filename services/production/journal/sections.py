@@ -189,7 +189,8 @@ def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[di
     from services.production.journal import fields as fl
 
     out = []
-    for field, choices in fl.CHOICES.items():
+    for field in fl.COUNTED:  # never the reason or the stop: ask, never score
+        choices = fl.CHOICES[field]
         given = {t.trip_id: answers.get(t.trip_id, {}).get(field) for t in trips}
         rows = []
         for value, label in choices:

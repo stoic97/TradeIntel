@@ -85,7 +85,6 @@ from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.read_again import FILE as OTHER_FILE
 from tests.helpers.read_again import (
-    answer,
     confirm,
     counts,
     current,
@@ -93,6 +92,7 @@ from tests.helpers.read_again import (
     read_again,
     send,
     stored_path,
+    typed_before,
     words,
 )
 from tests.helpers.upload import CSRF, DUPES, sign_up
@@ -464,8 +464,8 @@ def test_a_journal_gets_a_new_version_only_where_the_day_really_changed(client, 
 def test_answers_stay_with_their_day(client, engine):
     upload_it(client, engine)
     changes, stays = _journal_id(engine, "02", 1), _journal_id(engine, "05", 1)
-    answer(client, engine, changes, field="note", value="A note on the changed day")
-    answer(client, engine, stays, field="note", value="A note on the quiet day")
+    typed_before(engine, changes, "note", "A note on the changed day")
+    typed_before(engine, stays, "note", "A note on the quiet day")
     for name in "ABC":
         confirm_named(client, engine, name)
 

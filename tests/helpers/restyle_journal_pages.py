@@ -34,8 +34,10 @@ def journal(id_, start, end, version=1, opened=True):
               opened_at=opened)
 
 
-PROMPTS = (("planned_sl", "Where was your stop?"), ("rationale", "What was the trade?"),
-           ("stop_existed_at_entry", "Was the stop on the chart when you entered? yes / no"))
+# TICKET-1151: a trade card asks by taps only; what was typed before shows read-only.
+PROMPTS = (("reason", "What was the trade?"),)
+CHOICE_PROMPTS = {"reason": ("What was the trade?", (("setup", "My setup"),
+                                                    ("be_in", "Just wanted to be in")))}
 
 
 CONTEXT = {
@@ -69,8 +71,9 @@ CONTEXT = {
         "journal": journal(3, "2026-09-08", "2026-09-08", version=2),
         "paragraphs": ["You took 8 trades.", "Your worst came at 10:00."],
         "rows": [{"trip_id": "t1", "label": "Trade 1", "net": Decimal(-1200)}],
-        "answers": {"t1": {"planned_sl": NS(value="100"), "rationale": None,
-                           "stop_existed_at_entry": None}},
-        "prompts": PROMPTS, "fees_available": False, "note": NS(value="tired"),
+        "answers": {"t1": {"reason": None}},
+        "cards": {"t1": {"asks": ["reason"], "said": [],
+                         "before": [("Where was your stop?", "100")]}},
+        "choice_prompts": CHOICE_PROMPTS, "fees_available": False, "note": NS(value="tired"),
         "ask_wtp": True, "wtp_question": "Would you pay for this?"},
 }

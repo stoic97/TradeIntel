@@ -273,13 +273,13 @@ def test_an_answer_on_a_trade_not_asked_about_stays_in_view(engine, client):
         rows = sess.scalars(select(m.Trip).order_by(m.Trip.entry_ts)).all()
         second_trade = [r for r in rows if r.trading_day == "2025-02-11"][1].trip_id
     client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": second_trade, "rationale": "Saw a level.",
+        "trip_id": second_trade, "reason": "saw_moving",
         "csrf_token": CSRF.search(html).group(1),
     })
 
     html = client.get(f"/journals/{journal_id}").text
     assert re.search(r"<details[^>]*\bopen\b", html)
-    assert "Saw a level." in html
+    assert "What was the trade? Saw it moving, jumped in" in _readable(html)
 
 
 # ---------- The ₹500 question ----------

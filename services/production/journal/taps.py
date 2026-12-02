@@ -1,9 +1,27 @@
-"""TICKET-1151 RED stub: the rule that picks a Journal day's three taps lands in GREEN."""
+"""Which one-tap questions a Journal day asks: three at most.
+
+Three taps, about twenty seconds, is a page he finishes after the market; thirty-six is a
+page he leaves. So a day asks three questions in all, and the rule that picks them is here,
+in one place, rather than in a template.
+
+The day's own questions come first (TICKET-915's, when they land), and the rest of the three
+go to the trades the page asks about (``asking.trades_to_ask``), one question at a time across
+them: every asked trade is asked what the trade was before any is asked about its stop. A
+second question on the first trade is worth less than the first question on the second.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 MAX_A_DAY = 3
 
+ORDER = ("reason", "stop", "exit_how", "target", "planned")
+"""A trade's questions in the order they are asked. Every name is a field in fields.CHOICES."""
 
-def pick(trip_ids, day_questions: int = 0) -> list[tuple[str, str]]:
-    return []
+
+def pick(trip_ids: Sequence[str], day_questions: int = 0) -> list[tuple[str, str]]:
+    """(trip_id, field) for each per-trade question the day asks, in the order shown."""
+    room = max(MAX_A_DAY - day_questions, 0)
+    out = [(trip_id, field) for field in ORDER for trip_id in trip_ids]
+    return out[:room]
