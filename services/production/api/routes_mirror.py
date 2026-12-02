@@ -97,7 +97,9 @@ def load_record(request: Request):
         if not shown:
             return page(request, "scope/filtered_empty.html", title="Your record", imp=imp,
                         report_filter=request.state.report_filter), None
-        return None, (shown, imp, _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown)))))
+        context = _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))))
+        context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        return None, (shown, imp, context)
 
 
 def _with_bars(sess, imp, context: dict) -> dict:

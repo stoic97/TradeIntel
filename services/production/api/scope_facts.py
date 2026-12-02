@@ -1766,7 +1766,7 @@ def home_context(
     return {
         "view": home_view(ctx, imp, gross=not (imp.fees_available or calculated), opened=opened, answers=answers,
                           figs=figs, read=read),
-        "verdict": mx.verdict(ctx["trips"]),
+        "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
         "chapters": [
             {
                 "number": c.number,
