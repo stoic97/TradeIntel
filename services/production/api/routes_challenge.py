@@ -125,8 +125,11 @@ def challenge_page(request: Request):
         row = _latest(sess, trader)
         view = _view(sess, trader, row, trips) if row is not None else None
         rules = sorted(_rules(sess, trader), key=lambda r: (r.declared_at, r.id), reverse=True)
+    # The address he copies and sends: the request's own host, so it opens in a new window.
+    token = view["row"].share_token if view is not None else None
+    share_url = f"{str(request.base_url).rstrip('/')}/c/{token}" if token else None
     return page(request, "challenge.html", title="Your challenge", view=view, rules=rules,
-                lengths=C.LENGTHS, most=C.MAX_RULES)
+                lengths=C.LENGTHS, most=C.MAX_RULES, share_url=share_url)
 
 
 @router.post("/challenge/start")
