@@ -456,6 +456,13 @@ def _next_day_too_few(ctx: dict) -> Markup:
         _w(least, "days"), _w(least, "days"))
 
 
+def _head_too_few(strike) -> Markup:
+    """The wins page's head under the minimum: what is missing, and the counts it has."""
+    return Markup("Not enough trades to say how many of 100 made money: {} {} against {} {}.").format(
+        _w(strike.wins, "trades"), "winner" if strike.wins == 1 else "winners",
+        _w(strike.losses, "trades"), "loser" if strike.losses == 1 else "losers")
+
+
 def _trades_said(n: int) -> str:
     return f"{formatting.count(n)} {'trade' if n == 1 else 'trades'}"
 
@@ -1151,6 +1158,9 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         flagged=_flagged_days(ctx, out),
     )
     out["math"]["held"] = ctx["held_past_day"]
+    if not out["math"]["state"] and not mx.rate_has_enough(mx.same_day_trips(trips)):
+        out["math"]["head_too_few"] = _head_too_few(ctx["strike"])
+        out["math"]["lead_figure"] = Figure("—", "no figure yet")  # the hero is the rate too
     out["run"]["day_count"] = len(ctx["run"].days)
     out["run"]["start_day"] = formatting.day(ctx["run"].days[0]) if ctx["run"].days else None
     out["run"]["when_lost"] = _run_when_words(ctx["run"].days)
