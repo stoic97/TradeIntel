@@ -30,7 +30,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import or_, select
 
-from services.production.api import asking, formatting
+from services.production.api import asking, day_chart, formatting
 from services.production.api import days_worth_a_look as worth
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
@@ -294,7 +294,10 @@ def journal_page(request: Request, journal_id: int):
         record = _record(sess, trader)
         stored = json.loads(journal.sections)
         facts = sec.with_history(stored, record) if record else stored
-        paragraphs = [
+        one_day = journal.period_start == journal.period_end
+        # A day opens with the day page's shape and its sentence, which say how far up, how far
+        # down and how it finished; only the count and the gross line stay beside it.
+        paragraphs = prose.day_lines(facts) if one_day else [
             para.strip()
             for para in prose.render(facts).split("\n\n")
             if para.strip()
@@ -321,7 +324,6 @@ def journal_page(request: Request, journal_id: int):
         asked = [{**rows[a.index], "why": a.why} for a in asks]
         chosen = {a.index for a in asks}
         rest = [row for i, row in enumerate(rows) if i not in chosen]
-        one_day = journal.period_start == journal.period_end
 
         answers = {
             t["trip_id"]: {
@@ -346,6 +348,16 @@ def journal_page(request: Request, journal_id: int):
                           recency.new_days([journal.period_start], recency.today()))
         ask_first = (how == worth.REMEMBER
                      and journal.period_start not in remember.answered_days(sess, trader))
+        # The shape and the day's result open once every question the day asks is answered,
+        # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
+        day_trips = [t for t in record if t.trip_id in cards] if one_day else []
+        waiting = ask_first or any(answers[trip_id][name] is None
+                                   for trip_id, names in picked.items() for name in names)
+        skipped = request.query_params.get("then") == "day"
+        path = (day_chart.view(mx.day_path(day_trips))
+                if day_trips and (skipped or not waiting) else None)
+        same_day_net = (sum((t.net for t in day_trips if t.closed_same_day), Decimal(0))
+                        if any(t.closed_same_day for t in day_trips) else None)
         # Previous and next across trading days: a day with no trades has no page.
         day_list = sorted((j for j in gen.newest_first(sess, trader=trader)
                            if j.period_start == j.period_end), key=lambda j: j.period_start)
@@ -390,6 +402,8 @@ def journal_page(request: Request, journal_id: int):
             note=fields.current(sess, journal=journal, field="note", trip_id=None),
             ask_wtp=ask_wtp, wtp_question=wtp.QUESTION,
             ask_first=ask_first, prev_day=prev_day, next_day=next_day,
+            path=path, same_day_net=same_day_net,
+            skip_to_day=bool(day_trips) and path is None,
         )
 
 
