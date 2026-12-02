@@ -245,6 +245,41 @@ hour is reset: reconnect before pasting, or the block runs on your laptop.
 | f. Log it | same person | `docs/runbooks/deploys.md` |
 | g. Tell the traders | customer team | the loop tracker |
 
+### Before a train: production against the deploy log
+
+Paste this on **your own machine**, in a TradeIntel checkout, before step a. It reads
+production's `/health` and the newest entry of `docs/runbooks/deploys.md` on `origin/main`,
+and nothing else: it never connects to the droplet. If production runs something the log's
+newest entry does not name, a deploy went unlogged: stop, find out what it was, and log it
+before this train goes. It also says how long production has stood still and how many PRs
+have merged since; past 8 days the train is overdue (production is never more than one train
+behind).
+
+    ( stop() { echo "STOP: $1"; exit 1; }
+      ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || stop "run this in a TradeIntel checkout on your own machine"
+      cd "$ROOT" || stop "cannot enter $ROOT"
+      git fetch --quiet --tags origin || stop "git fetch failed; nothing was compared"
+      LOG=$(git show origin/main:docs/runbooks/deploys.md) || stop "cannot read the deploy log on origin/main"
+      LOGGED=$(printf '%s\n' "$LOG" | sed -n 's/^- \*\*Deployed:\*\* `\([^`]*\)`.*/\1/p' | head -n 1)
+      WHEN=$(printf '%s\n' "$LOG" | sed -n 's/^### \([0-9][0-9-]*\) .*/\1/p' | head -n 1)
+      { test -n "$LOGGED" && test -n "$WHEN"; } || stop "the deploy log's newest entry has no Deployed line or no date"
+      HEALTH=$(curl -fsS --max-time 10 https://scope.plusev.in/health) || stop "could not read production's /health"
+      LIVE=$(printf '%s' "$HEALTH" | sed -n 's/.*"code_version" *: *"\([^"]*\)".*/\1/p')
+      test -n "$LIVE" || stop "production's /health gave no code_version"
+      LIVE_SHA=$(git rev-parse --verify --quiet "$LIVE^{commit}") || stop "production runs $LIVE, which this checkout does not know"
+      LOGGED_SHA=$(git rev-parse --verify --quiet "$LOGGED^{commit}") || stop "the deploy log names $LOGGED, which this checkout does not know"
+      test "$LIVE_SHA" = "$LOGGED_SHA" || stop "production runs $LIVE; the deploy log's newest entry is $LOGGED - a deploy was not logged"
+      DAYS=$(python3 -c 'import datetime, sys; print((datetime.date.today() - datetime.date.fromisoformat(sys.argv[1])).days)' "$WHEN") || stop "cannot count the days since $WHEN"
+      BEHIND=$(git rev-list --first-parent --merges --count "$LIVE_SHA..origin/main") || stop "cannot count the merges since $LIVE"
+      echo "production: $LIVE, the deploy log's newest entry ($WHEN)"
+      echo "production last moved $DAYS days ago; $BEHIND PR merges on origin/main since"
+      test "$DAYS" -le 8 || echo "train overdue: more than 8 days since production last moved"
+      echo "DONE production against the log"
+    )
+
+Expected: two lines and `DONE production against the log`. A `STOP:` line names what to fix;
+the block ends there and your shell stays open.
+
 ### a. Refresh staging at the sha the train will tag
 
     /srv/scope-staging/deploy/refresh-staging.sh
