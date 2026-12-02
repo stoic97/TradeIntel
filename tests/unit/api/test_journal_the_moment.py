@@ -12,20 +12,42 @@ Gate (approved 1 Dec 2026):
 4. Rendered-page tests: the line on a made-up day with two losses then more trades; no line
    on a day without; the link lands on the anchor.
 
-The record is made up, six weekdays, one instrument. The expected times and counts are
-worked by hand from the trades below, typed before the first run:
+The ruling on the ticket (comment 17755, 2 Dec, amends the D9 note) keeps the words and
+changes what they count, so that they are true:
+2. The time is the close of the day's first second loss in a row, the first moment chapter
+   3's condition held that day.
+3. N is every same-day trade he opened after that close.
+4. The line shows only on days chapter 3's condition held: a day has the line exactly when
+   chapter 3 counts at least one trade on it.
+5. Tests for both shapes: loss, loss, win, win, win and loss, loss, win, loss, loss, win.
+
+The record is made up, one instrument. The expected times and counts are worked by hand
+from the trades below, typed before the first run:
 
   2026-03-02  09:20-09:30 -500 | 10:00-11:20 -300 | then four trades, each a loss:
               11:30, 11:50, 12:10, 12:30. The first two are the two straight losses; the
-              second closed at 11:20. Each of the four opened with the last two resolved
-              trades both losses, so the day has 4 in the condition.
+              second closed at 11:20. All four opened after 11:20, so N = 4. (Each also
+              opened with the last two resolved trades both losses, so chapter 3 counts 4.)
   2026-03-03  win, win, loss: never two losses in a row. No line.
   2026-03-04  win, then losses closing 10:10 and 10:45, then one more trade at 11:00.
-              Second loss closed at 10:45; 1 in the condition.
+              Second loss closed at 10:45; one trade opened after it, so N = 1. (Chapter 3
+              counts 1.)
   2026-03-05, 03-06, 03-09  a win then a loss: only one trade is resolved before the second
               entry, so neither is in the population. No line.
-  2026-03-10  the same shape, only so that 03-09 is a complete day with a Journal.
-  Chapter 3's count for the record is 4 + 1 = 5.
+  2026-03-10  loss, loss, win, win, win (ruling shape 1), every trade 30 minutes apart,
+              each lasting 10: 09:20-09:30 L, 10:00-10:10 L, 10:30-10:40 W, 11:00-11:10 W,
+              11:30-11:40 W. The second loss closed at 10:10. Chapter 3 counts only the
+              first win (its two latest resolved trades are the losses): 1. The trader
+              opened 3 trades after 10:10, so N = 3: "closed at 10:10 ... 3 more trades".
+              (The count before the ruling read "1 more trade", false.)
+  2026-03-11  loss, loss, win, loss, loss, win (ruling shape 2), same spacing: 09:20 L,
+              10:00 L, 10:30 W, 11:00 L, 11:30 L, 12:00 W. The second loss closed at 10:10.
+              Chapter 3 counts the first win and the last win (after the second pair of
+              losses): 2. He opened 4 trades after 10:10 (W, L, L, W), so N = 4: "closed at
+              10:10 ... 4 more trades". (Before the ruling: "2 more trades", false.)
+  2026-03-12  the same shape as 03-05, only so that 03-11 is a complete day with a Journal.
+  Chapter 3's count for the record is 4 + 1 + 1 + 2 = 8, on the days 03-02, 03-04, 03-10
+  and 03-11.
 """
 
 from __future__ import annotations
@@ -48,6 +70,8 @@ from tests.helpers.journals import PASSWORD, _sign_in, journals_engine
 
 LINE_A = "Your second loss in a row closed at 11:20. You opened 4 more trades after it."
 LINE_C = "Your second loss in a row closed at 10:45. You opened 1 more trade after it."
+LINE_SHAPE_ONE = "Your second loss in a row closed at 10:10. You opened 3 more trades after it."
+LINE_SHAPE_TWO = "Your second loss in a row closed at 10:10. You opened 4 more trades after it."
 ANCHOR = "the-moment"
 
 # (day, entry, exit, net) in IST, written as the broker's file would give them.
@@ -62,9 +86,17 @@ MADE_UP = [
     ("2026-03-05", "09:30", "09:50", 100), ("2026-03-05", "10:30", "10:50", -1000),
     ("2026-03-06", "09:30", "09:50", 100), ("2026-03-06", "10:30", "10:50", -900),
     ("2026-03-09", "09:30", "09:50", 100), ("2026-03-09", "10:30", "10:50", -400),
+    # Loss, loss, win, win, win.
+    ("2026-03-10", "09:20", "09:30", -100), ("2026-03-10", "10:00", "10:10", -100),
+    ("2026-03-10", "10:30", "10:40", 300), ("2026-03-10", "11:00", "11:10", 300),
+    ("2026-03-10", "11:30", "11:40", 300),
+    # Loss, loss, win, loss, loss, win.
+    ("2026-03-11", "09:20", "09:30", -100), ("2026-03-11", "10:00", "10:10", -100),
+    ("2026-03-11", "10:30", "10:40", 200), ("2026-03-11", "11:00", "11:10", -100),
+    ("2026-03-11", "11:30", "11:40", -100), ("2026-03-11", "12:00", "12:10", 200),
     # The newest day has no Journal yet (a period must be complete), and a median of two
     # trades a day is what makes the Journals daily.
-    ("2026-03-10", "09:30", "09:50", 100), ("2026-03-10", "10:30", "10:50", -100),
+    ("2026-03-12", "09:30", "09:50", 100), ("2026-03-12", "10:30", "10:50", -100),
 ]
 
 
@@ -141,19 +173,25 @@ def record_of(engine) -> list[mx.Trip]:
 # ---------- Gate 1 and 4: the line, in the gate's words, on the day that has the moment ----------
 
 
-def test_the_record_has_the_days_the_tests_assume(engine):
-    """The control: the made-up days exist as day Journals, and A is in chapter 3's condition."""
-    ids = day_ids(engine)
-    assert set(ids) == {"2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05",
-                        "2026-03-06", "2026-03-09"}
+def condition_per_day(engine) -> dict[str, int]:
+    """Chapter 3's count of each day's trades: the shared function's own answer."""
     record = record_of(engine)
-    per_day = {}
     result = mx.two_straight_losses(mx.same_day_trips(record))
     by_id = {t.trip_id: t for t in record}
+    per_day: dict[str, int] = {}
     for trip_id in result.condition_trip_ids:
         day = by_id[trip_id].trading_day
         per_day[day] = per_day.get(day, 0) + 1
-    assert per_day == {"2026-03-02": 4, "2026-03-04": 1}
+    return per_day
+
+
+def test_the_record_has_the_days_the_tests_assume(engine):
+    """The control: the made-up days exist as day Journals, and chapter 3 counts the days the
+    docstring says: 4, 1, and one then two on the two shapes of the ruling."""
+    assert set(day_ids(engine)) == {"2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05",
+                                    "2026-03-06", "2026-03-09", "2026-03-10", "2026-03-11"}
+    assert condition_per_day(engine) == {"2026-03-02": 4, "2026-03-04": 1,
+                                         "2026-03-10": 1, "2026-03-11": 2}
 
 
 def test_a_day_with_two_losses_then_more_trades_names_the_moment(client, engine):
@@ -176,6 +214,25 @@ def test_one_trade_after_the_second_loss_is_one_trade(client, engine):
 # ---------- Gate 4: no line on a day without the condition (and not an empty one) ----------
 
 
+# ---------- The ruling on the ticket (comment 17755): N is every trade opened after the close ----------
+
+
+def test_loss_loss_win_win_win_says_three_trades_not_the_one_chapter_three_counts(client, engine):
+    """Worked by hand (see the docstring): the second loss closed at 10:10 and three trades
+    were opened after it, though chapter 3 counts only the first win."""
+    assert condition_per_day(engine)["2026-03-10"] == 1
+    html = client.get(f"/journals/{day_ids(engine)['2026-03-10']}").text
+    assert the_line(html) == LINE_SHAPE_ONE
+
+
+def test_loss_loss_win_loss_loss_win_says_four_trades_not_the_two_chapter_three_counts(client, engine):
+    """Worked by hand: closed at 10:10; after it he opened a win, two losses and a win, four
+    trades, of which chapter 3 counts two."""
+    assert condition_per_day(engine)["2026-03-11"] == 2
+    html = client.get(f"/journals/{day_ids(engine)['2026-03-11']}").text
+    assert the_line(html) == LINE_SHAPE_TWO
+
+
 @pytest.mark.parametrize("day", ["2026-03-03", "2026-03-05", "2026-03-06", "2026-03-09"])
 def test_a_day_without_the_condition_shows_no_line(client, engine, day):
     html = client.get(f"/journals/{day_ids(engine)[day]}").text
@@ -186,28 +243,15 @@ def test_a_day_without_the_condition_shows_no_line(client, engine, day):
 # ---------- Gate 2: the line is chapter 3's count, from the same function ----------
 
 
-def test_each_days_line_is_chapter_threes_count_of_that_days_trades(client, engine):
-    record = record_of(engine)
-    result = mx.two_straight_losses(mx.same_day_trips(record))
-    by_id = {t.trip_id: t for t in record}
-    want: dict[str, int] = {}
-    for trip_id in result.condition_trip_ids:
-        day = by_id[trip_id].trading_day
-        want[day] = want.get(day, 0) + 1
-    said: dict[str, int] = {}
-    for day, journal_id in day_ids(engine).items():
-        line = the_line(client.get(f"/journals/{journal_id}").text)
-        if line:
-            said[day] = int(re.search(r"opened (\d+) more trades?", line).group(1))
-    assert said == want and said, (said, want)
+def test_a_day_has_the_line_exactly_when_chapter_three_counts_a_trade_on_it(client, engine):
+    want = set(condition_per_day(engine))
+    shown = {day for day, journal_id in day_ids(engine).items()
+             if the_line(client.get(f"/journals/{journal_id}").text)}
+    assert shown == want and shown, (shown, want)
 
 
-def test_the_days_lines_add_up_to_chapter_threes_figure_and_the_hubs(client, engine):
-    total = 0
-    for journal_id in day_ids(engine).values():
-        line = the_line(client.get(f"/journals/{journal_id}").text)
-        if line:
-            total += int(re.search(r"opened (\d+) more trades?", line).group(1))
+def test_chapter_threes_figure_and_the_hubs_are_the_made_up_records_eight(client, engine):
+    """Four, one, one and two, by hand, on the days that have the line."""
     card = client.get("/mirror/chapter/3").text
     row = re.search(r'<td class="table__text">After two straight losses</td>'
                     r'<td class="table__num">(.*?)</td>', card)
@@ -216,8 +260,8 @@ def test_the_days_lines_add_up_to_chapter_threes_figure_and_the_hubs(client, eng
     hub = " ".join(re.sub(r"<[^>]+>", " ", client.get("/mirror").text).split())
     hub_said = {int(n.replace(",", "")) for n in
                 re.findall(r"After two straight losses you opened ([\d,]+) trades?", hub)}
-    assert chapter == 5 == total
-    assert hub_said <= {5}
+    assert chapter == 8 == sum(condition_per_day(engine).values())
+    assert hub_said <= {8}
 
 
 # ---------- Gate 3: the report pages' links land on the line ----------
