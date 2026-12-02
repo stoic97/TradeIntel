@@ -738,13 +738,13 @@ def _days_words(days: list[str]) -> str:
 
 def _run_when_words(days: list[str]) -> str | None:
     """When the longest run was lost, for the sentence under its journal link: "on <day>"
-    for a run inside one day, "across <first> to <last>" once it crosses days.
+    for a run inside one day, "from <first> to <last>" once it crosses days.
     The days are the run's own, written by the one date formatter; nothing is recounted."""
     if not days:
         return None
     if len(days) == 1:
         return f"on {formatting.day(days[0])}"
-    return f"across {_days_words(days)}"
+    return f"from {_days_words(days)}"
 
 
 def _span_words(seconds: int) -> str:

@@ -15,8 +15,10 @@ Record TWO-DAY:
   2026-06-10: two more losses -60 -70, then +80.
   The longest losing run is those seven in a row (5 on 09 Jun, 2 on 10 Jun), so its
   days are 09 Jun 2026 and 10 Jun 2026. The sentence names the span, in the words
-  proposed for D9: "You lost 7 in a row across 09 Jun 2026 to 10 Jun 2026. What do you
-  remember?" The day is written by the product's one formatter (formatting.day).
+  signed on TICKET-1118 (comment 17776, "from ... to ..."): "You lost 7 in a row from
+  09 Jun 2026 to 10 Jun 2026. What do you remember?" The tests below pin that sentence
+  as typed text, copied from the comment. The days are written by the product's one
+  formatter (formatting.day).
 
 Record STRADDLE (a year boundary): three losses on 2026-12-31, two on 2027-01-04, with
   a win each side; the run is five, the formatter gives "31 Dec 2026" and "04 Jan 2027".
@@ -117,34 +119,42 @@ def _signed_in(engine, record) -> TestClient:
     return client
 
 
-def _asked(engine, record) -> tuple[str, str]:
-    page = text_of(_signed_in(engine, record).get(RUN).text)
+def _page(engine, record) -> str:
+    return text_of(_signed_in(engine, record).get(RUN).text)
+
+
+def _asked(page: str) -> tuple[str, str]:
     found = ASKS.search(page)
     assert found, "the page asks what the trader remembers"
     return found.group(1), found.group(2)
 
 
 def test_a_run_inside_one_day_keeps_todays_words(engine):
-    count, when = _asked(engine, ONE_DAY)
-    assert count == "7"
-    assert when == f"on {formatting.day('2026-05-12')}" == "on 12 May 2026"
+    page = _page(engine, ONE_DAY)
+    assert "You lost 7 in a row on 12 May 2026. What do you remember?" in page
+    assert _asked(page)[0] == "7"
+    when = _asked(page)[1]
+    assert when == f"on {formatting.day('2026-05-12')}"
 
 
-def test_a_run_across_two_days_names_the_span_not_one_day(engine):
-    count, when = _asked(engine, TWO_DAY)
+def test_a_run_across_two_days_says_the_signed_words(engine):
+    page = _page(engine, TWO_DAY)
+    assert "You lost 7 in a row from 09 Jun 2026 to 10 Jun 2026. What do you remember?" in page
+    count, when = _asked(page)
     assert count == "7"
     first, last = formatting.day("2026-06-09"), formatting.day("2026-06-10")
-    assert when == f"across {first} to {last}" == "across 09 Jun 2026 to 10 Jun 2026"
-    assert not when.startswith("on "), "never 'on <one day>' for the whole run"
+    assert when == f"from {first} to {last}"
+    assert "in a row on 09 Jun 2026" not in page, "never 'on <one day>' for the whole run"
+    assert "across" not in when
 
 
 def test_a_span_over_a_year_boundary_reads_as_the_formatter_gives_it(engine):
-    count, when = _asked(engine, STRADDLE)
+    count, when = _asked(_page(engine, STRADDLE))
     assert count == "5"
-    assert when == "across 31 Dec 2026 to 04 Jan 2027"
+    assert when == "from 31 Dec 2026 to 04 Jan 2027"
 
 
 def test_the_journal_button_still_names_the_day_the_run_began(engine):
     """Not the sentence: the link opens the first day's journal and says so."""
-    page = text_of(_signed_in(engine, TWO_DAY).get(RUN).text)
+    page = _page(engine, TWO_DAY)
     assert "Your journal for 09 Jun 2026" in page
