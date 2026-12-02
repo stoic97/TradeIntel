@@ -48,7 +48,7 @@
       <form class="day-block__flag" method="post" action="/mirror/feedback/day">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="trading_day" value="{{ b.iso }}">
-        <label class="field"><span class="field__label">Is this day wrong?</span><input class="field__input" name="note" maxlength="2000"></label>
+        <p class="field__label">Is this day wrong?</p>
         <button class="btn btn--secondary" type="submit">Tell us</button>
       </form>
       {%- endif %}
