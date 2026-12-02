@@ -224,7 +224,7 @@ def test_a_journal_answer_on_a_spread_is_saved(uploaded, engine):
     assert form == spread(engine).trip_id
     response = uploaded.post(
         f"/journals/{jid}/field",
-        data={"trip_id": form, "csrf_token": CSRF.search(page).group(1), "planned_sl": "10"},
+        data={"trip_id": form, "csrf_token": CSRF.search(page).group(1), "stop": "before_entry"},
         follow_redirects=False,
     )
     assert response.status_code in (200, 303)

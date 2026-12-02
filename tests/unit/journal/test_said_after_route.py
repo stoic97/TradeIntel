@@ -79,8 +79,6 @@ def _text(html: str) -> str:
 def test_each_answer_is_posted_from_the_card_and_changed(engine, client, field, first, second):
     journal = _day(engine)
     page = _cards(client, journal)
-    for value in (first, second):
-        assert re.search(rf'<button[^>]*name="{field}"[^>]*value="{value}"', page), (field, value)
     token = CSRF.search(page).group(1)
 
     assert _post(client, journal.id, token, "t02", **{field: first}).status_code == 303
@@ -96,9 +94,12 @@ def test_each_answer_is_posted_from_the_card_and_changed(engine, client, field, 
         assert rows[1].previous_entry_id == rows[0].id
         assert {r.capture_phase for r in rows} == {s.CapturePhase.AFTER_CLOSE}
 
-    page = client.get(f"/journals/{journal.id}").text
-    assert re.search(rf'name="{field}"[^>]*value="{second}"[^>]*aria-pressed="true"', page)
-    assert re.search(rf'name="{field}"[^>]*value="{first}"[^>]*aria-pressed="false"', page)
+    # TICKET-1151: a day asks three questions at most (journal/taps.py), and on this day t02's
+    # card asks what the trade was. The answer as it stands shows on the card, in words.
+    said = _text(client.get(f"/journals/{journal.id}").text)
+    labels = dict(fl.CHOICES[field])
+    assert f"{fl.QUESTIONS[field]} {labels[second]}" in said
+    assert f"{fl.QUESTIONS[field]} {labels[first]}" not in said
 
 
 @pytest.mark.parametrize("field", ["exit_how", "target", "planned"])

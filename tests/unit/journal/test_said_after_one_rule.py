@@ -104,9 +104,12 @@ def _block(text: str, field: str) -> str:
 
 def test_a_stop_given_on_the_day_counts_on_its_week(engine, client):
     day = _day(engine)
-    token = CSRF.search(_cards(client, day.id)).group(1)
-    for tid in ("t02", "t03"):
-        assert _post(client, day.id, token, tid, planned_sl="95").status_code == 303
+    # A typed stop from before TICKET-1151: the route no longer takes one, so it is his history.
+    with make_session(engine) as sess:
+        journal = sess.get(m.Journal, day.id)
+        for tid in ("t02", "t03"):
+            fl.record(sess, journal=journal, field="planned_sl", value="95", trip_id=tid)
+        sess.commit()
 
     week = _week(engine)
     with make_session(engine) as sess:
@@ -119,11 +122,15 @@ def test_the_card_shows_the_answer_given_on_another_journal(engine, client):
     day = _day(engine)
     week = _week(engine)
     token = CSRF.search(_cards(client, day.id)).group(1)
-    assert _post(client, week, token, "t02", exit_how="closed", planned_sl="95").status_code == 303
+    assert _post(client, week, token, "t02", exit_how="closed").status_code == 303
+    with make_session(engine) as sess:  # typed before TICKET-1151, on the week
+        fl.record(sess, journal=sess.get(m.Journal, week), field="planned_sl", value="95",
+                  trip_id="t02")
+        sess.commit()
 
-    card = _card(_cards(client, day.id), "t02")
-    assert re.search(r'name="exit_how"[^>]*value="closed"[^>]*aria-pressed="true"', card), card
-    assert re.search(r'name="planned_sl"[^>]*value="95"', card), card
+    card = _text(_card(_cards(client, day.id), "t02"))
+    assert "How did it end? I closed it" in card, card
+    assert "Written before Where was your stop? 95" in card, card
 
 
 def test_a_trade_on_two_journals_is_counted_once(engine, client):

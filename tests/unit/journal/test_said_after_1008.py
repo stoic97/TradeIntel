@@ -57,8 +57,10 @@ def test_the_three_fields_are_per_trade_with_closed_answers():
     assert [label for _, label in choices["target"]] == ["A price I set", "No target", "Don't remember"]
     assert [label for _, label in choices["planned"]] == ["Yes", "No", "Don't remember"]
     questions = need(fl, "QUESTIONS")
-    assert questions == {"exit_how": "How did it end?", "target": "Did it have a target?",
-                         "planned": "Planned before the session?"}
+    # TICKET-1151 added the reason and the stop beside these three; these keep their words.
+    assert {k: questions[k] for k in ("exit_how", "target", "planned")} == {
+        "exit_how": "How did it end?", "target": "Did it have a target?",
+        "planned": "Planned before the session?"}
 
 
 def _day(engine) -> m.Journal:
@@ -101,10 +103,11 @@ def test_an_answer_off_the_list_is_refused(engine, client):
 
 
 def test_one_tap_on_the_card_saves_the_answer(engine, client):
+    """TICKET-1151: a day asks three questions at most, so on this three-trade day t02's card
+    asks what the trade was; an answer to how it ended, given by a tap, shows on the card."""
     journal = _day(engine)
     page = _cards(client, journal)
-    assert "How did it end?" in page and "Planned before the session?" in page
-    assert re.search(r'<button[^>]*name="exit_how"[^>]*value="closed"', page)
+    assert re.search(r'<button[^>]*name="reason"[^>]*value="setup"', page)
     token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
     r = client.post(f"/journals/{journal.id}/field",
                     data={"csrf_token": token, "trip_id": "t02", "exit_how": "closed"},
@@ -114,12 +117,12 @@ def test_one_tap_on_the_card_saves_the_answer(engine, client):
         j = sess.get(m.Journal, journal.id)
         assert fl.current(sess, journal=j, field="exit_how", trip_id="t02").value == "closed"
     page = client.get(f"/journals/{journal.id}").text
-    assert re.search(r'name="exit_how"[^>]*value="closed"[^>]*aria-pressed="true"', page)
+    assert "How did it end? I closed it" in re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page))
 
 
 def test_the_card_carries_no_script(engine, client):
     page = _cards(client, _day(engine))
-    assert "How did it end?" in page
+    assert "What was the trade?" in page
     main = re.search(r"<main.*?</main>", page, re.DOTALL).group(0)
     assert "<script" not in main
 
