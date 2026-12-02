@@ -108,6 +108,18 @@ def test_no_day_asks_more_than_three(engine, client):
         assert len(_chip_questions(html)) <= 3, journal.period_start
 
 
+def test_the_pay_question_is_one_of_the_three(engine, client, monkeypatch):
+    """Gate line 1 counts every question on the day page: when the pay question is on it, the
+    trades get the other two (reviewer's Q1 on #296, ruled on the ticket). The "Do you
+    remember this day?" door comes before the page and is not one of the three."""
+    html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
+    assert len(_chip_questions(html)) == 3, "without the pay question the day asks three"
+    monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
+    html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
+    assert 'id="one-question"' in html
+    assert len(_chip_questions(html)) == 2, len(_chip_questions(html))
+
+
 def test_the_pick_takes_each_question_in_turn_across_the_asked_trades():
     """One trade: its reason, its stop, how it ended. Two trades: both reasons, then the
     first trade's stop. The day's own questions come out of the same three."""
