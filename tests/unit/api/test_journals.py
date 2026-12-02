@@ -92,7 +92,10 @@ def test_a_journal_renders_the_prose_the_generator_wrote(engine, client):
     journal = _journals(engine)[0]
     with make_session(engine) as sess:
         stored = sess.get(m.Journal, journal.id)
-        expected = prose.render(json.loads(stored.sections))
+        facts = json.loads(stored.sections)
+        # A day's Journal writes the count beside its shape; a period's writes the paragraphs.
+        expected = (prose.day_lines(facts)[0] if stored.period_start == stored.period_end
+                    else prose.render(facts))
     body = client.get(f"/journals/{journal.id}").text
     opening = expected.split(".")[0]
     assert opening in body, f"expected the generated prose, starting {opening!r}"

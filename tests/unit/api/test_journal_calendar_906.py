@@ -317,8 +317,8 @@ def test_a_plain_old_day_asks_if_he_remembers_first(engine, client):
 def test_the_day_itself_is_still_there_before_he_answers(engine, client):
     journal_id = _ids(engine)[OLD_PLAIN]
     with make_session(engine) as sess:
-        written = prose.render(json.loads(sess.get(m.Journal, journal_id).sections))
-    assert written.split(".")[0] in client.get(f"/journals/{journal_id}").text
+        written = prose.day_lines(json.loads(sess.get(m.Journal, journal_id).sections))
+    assert written[0] in client.get(f"/journals/{journal_id}").text  # its count (1152)
 
 
 def test_the_question_is_a_form_with_yes_and_no(engine, client):
