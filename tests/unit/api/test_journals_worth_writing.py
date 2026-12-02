@@ -1,21 +1,26 @@
 """Journals lead with the days worth writing about, and ask fewer questions [TICKET-826].
 
-Every trade below is synthetic. The history, worked by hand (lots, then net per trade):
+Every trade below is synthetic. The history, worked by hand (lots, then GROSS per trade, as
+the tradebook says it; TICKET-1111: the pages show each trade after its charges, about 55 a
+trade, so the day nets below are what the Journals rank. The arithmetic is in the header of
+tests/helpers/journals_worth_writing.py):
 
-    day          trades                                              net   why it matters
-    2025-02-03   1,+50   1,+50                                      +100   nothing flagged
-    2025-02-04   1,-100  1,+10                                       -90   5th worst
-    2025-02-05   1,-200  1,+10                                      -190   4th worst
-    2025-02-06   1,-300  1,+10                                      -290   3rd worst
-    2025-02-07   1,-400  1,+10                                      -390   2nd worst
-    2025-02-10   1,-500  1,+10                                      -490   worst
-    2025-02-11   1,-40  1,-10  1,-10  3,-30  1,+100                  +10   longest run: 4
-    2025-02-12   1,+5  1,-20  1,+5  1,+5  1,+5  1,+5                  +5   busiest: 6 trades
-    2025-02-13   1,+50   1,+60                                      +110   nothing flagged
-    2025-02-14   1,+50   1,+50                                      +100   the file's last day
+    day          trades (gross; "was" where TICKET-1111 changed one)       net of charges   why it matters
+    2025-02-03   1,+50   1,+50                                                  -9.69   nothing flagged
+    2025-02-04   1,-100  1,+70 (was +10)                                       -139.56   nothing flagged
+    2025-02-05   1,-200  1,+10                                                 -299.40   4th worst
+    2025-02-06   1,-300  1,+70 (was +10)                                       -339.36   3rd worst
+    2025-02-07   1,-400  1,+10                                                 -499.20   2nd worst
+    2025-02-10   1,-500  1,+70 (was +10)                                       -539.16   worst
+    2025-02-11   1,-46 (was -40)  1,-10  1,-10  3,-30  1,+100                 -285.16   longest run: 4; 5th worst
+    2025-02-12   1,+5  1,-20  1,+5  1,+70 (was +5)  1,+5  1,+5               -258.83   busiest: 6 trades
+    2025-02-13   1,+50   1,+60                                                  +0.30   nothing flagged
+    2025-02-14   1,+50   1,+50                                                  -9.69   the file's last day
 
 Which five to start with: the run's day, the busiest day, then the worst days in order
-until there are five. So 11 Feb, 12 Feb, 10 Feb, 7 Feb, 6 Feb.
+until there are five. So 11 Feb, 12 Feb, 10 Feb, 7 Feb, 6 Feb. (Before TICKET-1111, when the
+figures were gross, the worst five were 4, 5, 6, 7 and 10 Feb and 11 Feb was +10; the list
+leads with the same days.)
 
 Usual size: 27 option trades, 29 lots (26 of 1 lot, 1 of 3), so 1.074, read as "about 1.1".
 """
@@ -193,7 +198,7 @@ def test_a_run_of_one_and_a_tie_for_busiest_name_nothing():
 
 @pytest.mark.parametrize(("day", "label", "href"), [
     ("2025-02-10", "This was one of your five worst days", "/mirror/fact/worst-days"),
-    ("2025-02-04", "This was one of your five worst days", "/mirror/fact/worst-days"),
+    ("2025-02-05", "This was one of your five worst days", "/mirror/fact/worst-days"),  # was 4 Feb, 5th worst before charges; now 5 Feb is 4th worst
     ("2025-02-11", "Your longest losing run: 4 losses in a row", "/mirror/fact/run"),
     ("2025-02-12", "Your busiest day: 6 trades", "/mirror/fact/busiest"),
 ])

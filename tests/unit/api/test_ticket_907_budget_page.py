@@ -2,17 +2,35 @@
 
 The page shows what his trades did against a number; it never recommends one. New words are
 pending D9. Same synthetic tradebook as test_trades_past_number_upload, worked by hand. Six
-positions, all same-day:
+positions, all same-day. Figures are NET of charges (TICKET-1111: net = gross - fees):
 
     14 Oct  spread +1300 (legs -600, +1900), +200     day +1500
     15 Oct  naked sale -500, +100                     day  -400   worst day
     16 Oct  +50, +50                                  day  +100
+    (the gross figures above are the designed values; the pages now show the net ones below)
 
-Against 400: one trade past it, 100 beyond. Against 500: none ("more than" is strict).
-Running total, trade by trade in exit order (1025: one definition with Home's biggest drop):
-200, 1500 (14 Oct); 1000 after the -500 at 11:00, then 1100 (15 Oct); 1150, 1200 (16 Oct).
-Deepest fall 500, 14 Oct to 15 Oct (day by day it read 400).
-On capital 1,00,000, 500 is 0.5%: shown as 1%, never 0% for a part that is really there.
+Charges per trip, MCX option, 100 lots of qty each, buy value Vb, sell value Vs (price x 100):
+buy side 0.00052442*Vb (0.000418+0.000001+0.00003, plus 18% on the first two), sell side
+0.00099442*Vs (0.0005 CTT + 0.000419, plus 18% on the 0.000419), plus 40 brokerage + 7.20 GST.
+Worked example, the -600 leg (Vb 1000, Vs 400): 0.52442 + 0.397768 + 47.2 = 48.122188,
+net -648.122188. Table (gross -> fees -> net):
+
+    5100  -600  -> 48.122188 -> -648.122188   (Vb 1000, Vs 400)
+    5000 +1900  -> 50.760122 -> +1849.239878  (Vb 1100, Vs 3000)
+    5300  +200  -> 48.158304 -> +151.841696   (Vb 500,  Vs 700)
+    5200  -500  -> 50.49989  -> -550.49989    (Vb 2500, Vs 2000)
+    5400  +100  -> 47.755094 -> +52.244906    (Vb 300,  Vs 400)
+    5500   +50  -> 47.553489 -> +2.446511     (Vb 200,  Vs 250)
+    5600   +50  -> 47.553489 -> +2.446511
+
+Net: spread +1201.11769; naked sale -550.49989 (was -500); worst day 15 Oct
+-550.49989 + 52.244906 = -498.254984 (was -400).
+Against 400: one trade past it, 150.49989 beyond (was 100). Against 500 the naked sale now
+lost 550 and is past it (was none); against 600 none is past it ("more than" is strict).
+Running total, trade by trade in exit order: 151.84, 1352.96 (14 Oct); 802.46 after the
+-550.50 at 11:00, then 854.71 (15 Oct); 857.16, 859.60 (16 Oct).
+Deepest fall 550.49989 (was 500), 14 Oct to 15 Oct (day by day it read 498.25).
+On capital 1,00,000, 550 is 0.55%: shown as 1%, never 0% for a part that is really there.
 """
 
 from __future__ import annotations
@@ -75,12 +93,14 @@ def trips_of(engine):
 def test_a_number_he_tries_is_counted_against_his_trades(loaded):
     page = text(loaded.get("/budget?against=400").text)
     assert "1 of your 6 same-day trades lost more than ₹400." in page
-    assert "The part past ₹400 came to ₹100." in page
+    # 150.49989 past 400 (net naked sale -550.49989, see header), shown cut toward zero
+    assert "The part past ₹400 came to ₹150." in page
 
 
 def test_a_number_none_went_past_says_none(loaded):
-    page = text(loaded.get("/budget?against=500").text)
-    assert "None of your 6 same-day trades lost more than ₹500." in page
+    # was against=500: the naked sale lost 500 gross but 550.49989 net, so it is now past 500
+    page = text(loaded.get("/budget?against=600").text)
+    assert "None of your 6 same-day trades lost more than ₹600." in page
     assert "The part past" not in page
 
 
@@ -122,15 +142,17 @@ def test_points_per_lot_one_line_per_book(loaded, engine):
 
 def test_his_worst_day_as_a_share_of_his_capital(with_capital):
     page = text(with_capital.get("/budget").text)
+    # 15 Oct net: -550.49989 + 52.244906 = -498.254984 (was -400), cut toward zero
     assert re.search(
-        r"Your worst day, 15 Oct \d{4}, ended at −₹400\. That is 1% of your capital\.", page
+        r"Your worst day, 15 Oct \d{4}, ended at −₹498\. That is 1% of your capital\.", page
     )
 
 
 def test_his_deepest_fall_as_a_share_of_his_capital(with_capital):
     page = text(with_capital.get("/budget").text)
+    # peak 1352.96 after 14 Oct, then the -550.49989 naked sale at 11:00 (was 500)
     assert re.search(
-        r"Your deepest fall, from 14 Oct \d{4} to 15 Oct \d{4}, was ₹500\. "
+        r"Your deepest fall, from 14 Oct \d{4} to 15 Oct \d{4}, was ₹550\. "
         r"That is 1% of your capital\.",
         page,
     )

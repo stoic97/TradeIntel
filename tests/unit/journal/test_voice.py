@@ -106,11 +106,14 @@ def test_a_day_without_the_behaviour_does_not_mention_it():
     assert "closed at a loss" not in text.lower()
 
 
-def test_the_blank_stop_is_said_once_without_comment(  ):
-    text = rendered("2026-09-02")
-    assert text.lower().count("planned stop") == 1
-    for word in ("should", "remember", "important"):
-        assert word not in text.lower()
+def test_the_blank_stop_is_not_said_at_all():
+    """TICKET-1148: the Journal's own form is the only way to record a stop, so a Journal
+    that says none is recorded reads as though he traded without one. Said on no day."""
+    for day in ALL_DAYS:
+        text = rendered(day)
+        assert "planned stop" not in text.lower(), day
+        for word in ("should", "remember", "important"):
+            assert word not in text.lower()
 
 
 @pytest.mark.parametrize("day", ALL_DAYS)
