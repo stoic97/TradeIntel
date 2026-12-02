@@ -1829,7 +1829,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6,<7" },
     { name = "mypy", specifier = ">=1.8,<2" },
     { name = "pytest", specifier = ">=8,<9" },
-    { name = "pytest-xdist", extras = ["psutil"], specifier = ">=3.8.0" },
+    { name = "pytest-xdist", extras = ["psutil"], specifier = ">=3.8.0,<4" },
     { name = "ruff", specifier = ">=0.5,<1" },
 ]
 research = [
