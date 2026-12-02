@@ -74,7 +74,7 @@ def _outside_the_rest(html: str) -> str:
 
 
 def _trade_heads(html: str) -> list[str]:
-    return re.findall(r'<p class="journal-trade__head"><span>(Trade \d+)</span>', html)
+    return re.findall(r'<p class="journal-trade__head"><span>(\d{2}:\d{2}) · ', html)  # open times: trade n opens at 9+n:00
 
 
 def _second_upload(engine) -> None:
@@ -229,12 +229,12 @@ def test_a_day_whose_size_never_rose_has_no_size_line(engine, client):
 
 def test_the_first_trade_and_the_biggest_loss_are_asked(engine, client):
     html = client.get(f"/journals/{_journal_ids(engine)['2025-02-12']}").text
-    assert _trade_heads(_outside_the_rest(html)) == ["Trade 1", "Trade 2"]
+    assert _trade_heads(_outside_the_rest(html)) == ["10:00", "11:00"]
 
 
 def test_when_the_first_trade_is_the_biggest_loss_the_size_up_trade_is_asked(engine, client):
     html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
-    assert _trade_heads(_outside_the_rest(html)) == ["Trade 1", "Trade 4"]
+    assert _trade_heads(_outside_the_rest(html)) == ["10:00", "13:00"]
     text = _readable(html)
     assert "your first trade, and the biggest loss of the day" in text
     assert "the trade where you went to 3 lots" in text
@@ -242,7 +242,7 @@ def test_when_the_first_trade_is_the_biggest_loss_the_size_up_trade_is_asked(eng
 
 def test_every_other_trade_can_still_be_answered(engine, client):
     html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
-    assert sorted(_trade_heads(html)) == [f"Trade {n}" for n in range(1, 6)]
+    assert sorted(_trade_heads(html)) == [f"{9 + n}:00" for n in range(1, 6)]
     assert "The other 3 trades" in _readable(html)
 
 
@@ -254,7 +254,7 @@ def test_a_day_of_two_trades_asks_both_and_hides_nothing(engine, client):
     client.post(f"/journals/{journal_id}/remember",
                 data={"answer": "yes", "csrf_token": CSRF.search(first).group(1)})
     html = client.get(f"/journals/{journal_id}").text
-    assert _trade_heads(_outside_the_rest(html)) == ["Trade 1", "Trade 2"]
+    assert _trade_heads(_outside_the_rest(html)) == ["10:00", "11:00"]
     assert "<details" not in html
     assert "The trades, one at a time" in _readable(html)
 
@@ -273,13 +273,13 @@ def test_an_answer_on_a_trade_not_asked_about_stays_in_view(engine, client):
         rows = sess.scalars(select(m.Trip).order_by(m.Trip.entry_ts)).all()
         second_trade = [r for r in rows if r.trading_day == "2025-02-11"][1].trip_id
     client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": second_trade, "rationale": "Saw a level.",
+        "trip_id": second_trade, "reason": "saw_moving",
         "csrf_token": CSRF.search(html).group(1),
     })
 
     html = client.get(f"/journals/{journal_id}").text
     assert re.search(r"<details[^>]*\bopen\b", html)
-    assert "Saw a level." in html
+    assert "What was the trade? Saw it moving, jumped in" in _readable(html)
 
 
 # ---------- The ₹500 question ----------

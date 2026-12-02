@@ -117,6 +117,17 @@ def confirm(client, import_id: int, group: str):
                        follow_redirects=False)
 
 
+def typed_before(engine, journal: int, field: str, value: str, trip_id: str | None = None):
+    """An answer typed before TICKET-1151. The route refuses typed answers now, so a test that
+    needs one in his history writes it the way the route once did."""
+    from services.production.journal import fields as fl
+
+    with make_session(engine) as sess:
+        fl.record(sess, journal=sess.get(m.Journal, journal), field=field, value=value,
+                  trip_id=trip_id)
+        sess.commit()
+
+
 def answer(client, engine, journal: int, **data):
     csrf = CSRF.search(client.get(f"/journals/{journal}").text).group(1)
     response = client.post(f"/journals/{journal}/field", data={**data, "csrf_token": csrf},

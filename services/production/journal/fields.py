@@ -1,7 +1,11 @@
 """Journal fields, and the provenance that keeps them honest (PRD 7.4).
 
-Four fields -- ``planned_sl``, ``rationale``, ``note``, ``stop_existed_at_entry`` --
-prompted and never required.
+Every question on a Journal day is answered by one tap from a fixed list (``CHOICES``), and
+none is required. Four earlier fields -- ``planned_sl``, ``rationale``, ``note``,
+``stop_existed_at_entry`` -- were typed. They are no longer asked (rikk, 1 Dec
+2026: the trader's input is a tap, never typed text, because free text can't be counted or
+shown back). What he typed is kept and shown read-only as written before; the Journal's
+route refuses a new typed answer (``TYPED``).
 
 Every entry carries ``entered_at`` and a ``capture_phase`` **derived here** from that
 timestamp against the trip's own entry and exit. ``record()`` deliberately takes no
@@ -40,19 +44,36 @@ from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
 CHOICES: dict[str, tuple[tuple[str, str], ...]] = {
+    # The reason list is the one the day questions name; the stop is one question
+    # where it was two typed boxes. Their words wait for D9 on the ticket.
+    "reason": (("setup", "My setup"), ("saw_moving", "Saw it moving, jumped in"),
+               ("win_back", "Win back the last one"), ("tip", "Someone's call or tip"),
+               ("be_in", "Just wanted to be in"), ("dont_remember", "Don't remember")),
+    "stop": (("before_entry", "Set before entry"), ("in_head", "In my head"),
+             ("none", "No stop"), ("dont_remember", "Don't remember")),
     "exit_how": (("stop", "At my stop"), ("target", "At my target"), ("closed", "I closed it"),
                  ("expiry", "Held to expiry"), ("dont_remember", "Don't remember")),
     "target": (("price", "A price I set"), ("none", "No target"), ("dont_remember", "Don't remember")),
     "planned": (("yes", "Yes"), ("no", "No"), ("dont_remember", "Don't remember")),
 }
-"""three per-trade questions with fixed answers, one tap each, and no free text.
+"""The per-trade questions with fixed answers, one tap each, and no free text. A day asks
+three of them at most (journal/taps.py).
 They are Journal answers like the stop question, under consent v1's "the Journals written from
 those trades", and go with "every Journal" when he deletes."""
 
-QUESTIONS = {"exit_how": "How did it end?", "target": "Did it have a target?",
+QUESTIONS = {"reason": "What was the trade?", "stop": "Did it have a stop?",
+             "exit_how": "How did it end?", "target": "Did it have a target?",
              "planned": "Planned before the session?"}
 DONT_REMEMBER = "dont_remember"
 """An answer, counted as one, and left out of every rate."""
+
+COUNTED = ("exit_how", "target", "planned")
+"""The answers Your Journals counts against results. The reason and the stop are
+not among them: ask, never score (founder, 12 Nov 2026) bars setting a reason against a result.
+"""
+
+TYPED = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", "note"})
+"""Typed fields from before the taps-only rule. Kept and shown as written before; never asked again."""
 
 PER_TRIP_FIELDS = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", *CHOICES})
 PER_PERIOD_FIELDS = frozenset({"note"})

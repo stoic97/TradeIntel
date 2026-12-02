@@ -13,6 +13,7 @@ account and sees the report. The gate's five points, each pinned here:
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
@@ -219,12 +220,14 @@ def test_a_demo_journal_opens_and_nothing_written_on_it_reaches_a_real_upload(cl
     first = journal_ids(engine, imp.id)[0]
     page = client.get(f"/journals/{first}")
     assert page.status_code == 200
+    # A tap on a demo day's trade (TICKET-1151: answers are taps).
+    with make_session(engine) as sess:
+        trip = json.loads(sess.get(m.Journal, first).trip_ids)[0]
     token = CSRF.search(page.text).group(1)
     client.post(f"/journals/{first}/field",
-                data={"field": "note", "value": "written on a demo day", "trip_id": "",
-                      "csrf_token": token})
+                data={"trip_id": trip, "reason": "setup", "csrf_token": token})
     with make_session(engine) as sess:
-        assert sess.scalars(select(m.JournalFieldEntry)).all(), "the note was kept"
+        assert sess.scalars(select(m.JournalFieldEntry)).all(), "the answer was kept"
 
     upload(client, REAL)
     with make_session(engine) as sess:
