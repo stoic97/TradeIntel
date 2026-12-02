@@ -19,7 +19,10 @@
   {%- for flag in flags %}
   <p class="body-small"><a class="link" href="{{ flag.href }}">{{ flag.label }}</a></p>
   {%- endfor %}
-  <section class="journal__section">
+  <section class="journal__section"{% if path %} id="the-day"{% endif %}>
+    {%- if path %}
+  {% include "scope/_daychart.html" %}
+    {%- endif %}
     {%- for para in paragraphs %}
     <p class="mirror mirror--card">{{ para }}</p>
     {%- endfor %}
@@ -55,7 +58,7 @@
     {%- endfor %}
     {%- if rest_rows %}
     <details class="journal__rest"{% if rest_answered %} open{% endif %}>
-      <summary class="body-small">The other {{ Figure(rest_rows|length, "trades")|count }} trades</summary>
+      <summary class="body-small">{% if rest_rows|length == 1 %}The other trade{% else %}The other {{ Figure(rest_rows|length, "trades")|count }} trades{% endif %}</summary>
       {%- for row in rest_rows %}
       {% include "_journal_trade.html" %}
       {%- endfor %}
@@ -71,6 +74,9 @@
   </section>
   {%- endif %}
   {%- endif %}{#- /ask_first -#}
+  {%- if skip_to_day %}
+  <p class="body-small"><a class="link" href="/journals/{{ journal.id }}?then=day#the-day">Skip the questions and see the day</a></p>
+  {%- endif %}
   {%- if ask_wtp %}
   <form class="journal__section question" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

@@ -197,6 +197,29 @@ def _against_normal(facts: dict[str, Any]) -> str:
     return sentence.strip()
 
 
+GROSS = "Every figure here is gross: your export carries no charges."
+
+
+def day_lines(facts: dict[str, Any]) -> list[str]:
+    """A Journal day's own lines, beside the day page's shape and sentence: the trade count and,
+    where his file has no charges, the gross line. The shape's sentence says how far up, how far
+    down and how it finished, so the paragraphs ``render`` writes for a period are not repeated
+    on a day. A trade held past the day keeps its sentence: the dates it was held across are on
+    no other line of the day."""
+    count = facts["trades"]["count"]
+    held = facts.get("held")
+    if held and count == 1:
+        first = f"One trade, held past the day: {_held_span(held)}."
+    else:
+        first = f"{_count(count)} {'trade' if count == 1 else 'trades'}."
+        if held:
+            first += _held_sentence(held)
+    lines = [first]
+    if not facts["fees_available"]:
+        lines.append(GROSS)
+    return lines
+
+
 def render(facts: dict[str, Any]) -> str:
     """One Journal, as paragraphs. Empty sections produce nothing, not a placeholder."""
     # The day-shape sentence sits with the count it qualifies. Placed after the
@@ -214,5 +237,5 @@ def render(facts: dict[str, Any]) -> str:
     # The charges note is a property of his FILE, not of this day. Said once, at the
     # foot, rather than inside every figure in every Journal he will ever read.
     if not facts["fees_available"]:
-        body += "\n\nEvery figure here is gross: your export carries no charges."
+        body += "\n\n" + GROSS
     return body
