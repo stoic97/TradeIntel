@@ -2604,7 +2604,7 @@ def came_back_by_book(trips: list[Trip]) -> list[CameBack]:
     """One line per book, the book with most trades first. The figure is a fact about the record;
     whether it may be shown is ``shows``."""
     by_book: dict[str, list[Trip]] = {}
-    for trip in trips:
+    for trip in same_day_trips(trips):  # a trade held past its day belongs to no day's order
         by_book.setdefault(trade_book(trip), []).append(trip)
     found: list[tuple[int, CameBack]] = []
     for name, own in by_book.items():
