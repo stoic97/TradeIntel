@@ -21,7 +21,6 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.upload import CSRF, sign_up
-from tests.unit.api.test_challenge import set_rule, start, token
 
 HOST = "scope-1143.example.test"
 SENTENCE = "Anyone with this link sees this card and nothing else:"
@@ -31,11 +30,22 @@ def text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
 
+def token(client):
+    return CSRF.search(client.get("/challenge").text).group(1)
+
+
+def declare_and_start(client, engine):
+    client.post("/rules/set", data={"factor": "most_trades", "value": "2",
+                                    "csrf_token": CSRF.search(client.get("/rules/set?factor=most_trades").text).group(1)})
+    with make_session(engine) as sess:
+        ids = [str(i) for i in sess.scalars(select(m.RuleDeclaration.id))]
+    client.post("/challenge/start", data={"length": "10", "rule": ids, "csrf_token": token(client)})
+
+
 def shared(engine):
     client = sign_up(TestClient(create_app(), base_url=f"http://{HOST}"), engine, "C-1", "challenger")
     client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    set_rule(client)
-    start(client, engine)
+    declare_and_start(client, engine)
     client.post("/challenge/stop", data={"csrf_token": token(client)})
     client.post("/challenge/share", data={"csrf_token": token(client)})
     with make_session(engine) as sess:
