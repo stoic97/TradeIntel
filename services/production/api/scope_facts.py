@@ -736,6 +736,17 @@ def _days_words(days: list[str]) -> str:
     return f"{formatting.day(days[0])} to {formatting.day(days[-1])}"
 
 
+def _run_when_words(days: list[str]) -> str | None:
+    """When the longest run was lost, for the sentence under its journal link: "on <day>"
+    for a run inside one day, "across <first> to <last>" once it crosses days.
+    The days are the run's own, written by the one date formatter; nothing is recounted."""
+    if not days:
+        return None
+    if len(days) == 1:
+        return f"on {formatting.day(days[0])}"
+    return f"across {_days_words(days)}"
+
+
 def _span_words(seconds: int) -> str:
     """How long a run took on one day. Near a whole hour it says that hour; else "about"."""
     if seconds < HOUR_SECONDS:
@@ -1142,6 +1153,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["math"]["held"] = ctx["held_past_day"]
     out["run"]["day_count"] = len(ctx["run"].days)
     out["run"]["start_day"] = formatting.day(ctx["run"].days[0]) if ctx["run"].days else None
+    out["run"]["when_lost"] = _run_when_words(ctx["run"].days)
     out["run"].update(_run_view(ctx))
     for key, fact in S.FIGURES.items():  # the fact page's figure: full width, 96 px
         out[key]["page_chart"] = (
