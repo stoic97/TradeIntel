@@ -101,6 +101,34 @@ def test_two_books_on_the_same_day_are_counted_separately():
     assert (book(trips, NIFTY).came, book(trips, NIFTY).of) == (0, 1)
 
 
+# ---------- 2b. A trade held past its day is not a same-day trade ----------
+
+def held(day: date, at: str, net, symbol="CRUDEOIL"):
+    """Opened on ``day``, closed the next day: not a same-day trade (closed_same_day is False)."""
+    entry = datetime.fromisoformat(f"{day.isoformat()}T{at}:00+05:30")
+    exit_ = entry + timedelta(days=1)
+    return mx.Trip(
+        f"{day}-{at}-{symbol}-held", symbol, day.isoformat(), entry, exit_, 86400,
+        Decimal(net), 1, s.RiskUnitSourceV1.PREMIUM_PAID,
+    )
+
+
+def test_a_held_trade_that_opened_the_day_does_not_make_it_a_losing_first_day():
+    # 01 Jan: a held -100 at 09:30, then a same-day +100 at 10:00. Among same-day trades the day's
+    # first is +100, so the day is not losing-first: N = 0, M = 0.
+    trips = [held(day_n(0), "09:30", -100), t(day_n(0), "10:00", 100)]
+    c = book(trips, CRUDE)
+    assert (c.came, c.of) == (0, 0)
+
+
+def test_a_held_trade_in_the_rest_of_the_day_does_not_make_it_come_back():
+    # 01 Jan: same-day -100 at 10:00, same-day +60 at 11:00, a held +500 at 12:00. The held trade
+    # is left out, so the rest is +60 < 100: losing-first, did not come back: N = 0, M = 1.
+    trips = [t(day_n(0), "10:00", -100), t(day_n(0), "11:00", 60), held(day_n(0), "12:00", 500)]
+    c = book(trips, CRUDE)
+    assert (c.came, c.of) == (0, 1)
+
+
 # ---------- 3. The minimum ----------
 
 def losing_first_days(n: int):
