@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 30
     env:
       UV_FROZEN: "1" # never re-lock in CI: install exactly what uv.lock says
+      # The timing ledger's switch: the Tests step writes what each test cost here (TICKET-1120).
+      TEST_TIMING_LEDGER: out/timing_ledger.json
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,6 +73,18 @@ jobs:
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm
+
+      # A red run's timings are kept too (TICKET-1120).
+      - name: Upload the timing ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: timing-ledger
+          path: out/timing_ledger.json
+
+      - name: Timing table in the job summary
+        if: always() && hashFiles('out/timing_ledger.json') != ''
+        run: uv run python -m tests.helpers.timing_ledger "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
 
   # Not required, and it must never fail the workflow: these are the marginal M1 fits of
   # TICKET-897. Their result is a reading, not a gate, until 897 and the reference

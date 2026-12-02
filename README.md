@@ -44,6 +44,32 @@ You need git and [uv](https://docs.astral.sh/uv/); uv installs Python 3.11 itsel
 
    The count line shows a few xfailed: research results known to depend on the platform (TD-023 on macOS, TD-034 on Linux; see `docs/deferrals.md`). `make help` lists every command; `make test-fast` stops at the first failure, for local use only.
 
+## What each test cost: the timing ledger
+
+One switch, the environment variable `TEST_TIMING_LEDGER`, names the file to write. It is off by default, and off it records nothing.
+
+    make test-timing                                      # make test, writing out/timing_ledger.json
+    TEST_TIMING_LEDGER=out/timing_ledger.json uv run pytest tests/unit/api     # any run
+
+On Windows PowerShell, set it for the session and remove it after:
+
+    $env:TEST_TIMING_LEDGER = "out/timing_ledger.json"
+    uv run pytest tests/unit/api
+    Remove-Item Env:TEST_TIMING_LEDGER
+
+`out/` is gitignored. The run ends by printing a table: seconds by phase, seconds by test folder, the 30 slowest tests, the 30 slowest setups, and CPU seconds against wall time. To print it again from a file: `uv run python -m tests.helpers.timing_ledger out/timing_ledger.json`.
+
+CI's `checks` job writes the file on every run, puts the table in the job summary, and uploads the file as the artifact `timing-ledger`.
+
+**"Before and after" on a speed ticket means this file:** one from before the change and one from after, from the same kind of machine and the same test selection.
+
+Reading the JSON:
+
+- `tests`: one row per test, with `setup_`, `test_` and `teardown_` times, each in `_wall` and `_cpu` seconds. `null` is a phase that never ran, such as a skipped test's `test_`.
+- `collection`: the time to collect the tests. With several processes (`-n`, if you have pytest-xdist; the repo does not depend on it), `wall` is the slowest process's, `cpu` is the sum, and `processes` has each one.
+- `run`: `wall` runs from pytest's configure to the end of the run, so it leaves out Python's start and the imports before it. `cpu` is collection plus every test phase.
+- CPU is the test process's own (`time.process_time()`). It does not include programs a test starts, so a test that waits on a subprocess shows far more wall than CPU. With several processes, the phase and folder seconds add up across processes and can exceed the run's wall time.
+
 ## Layout
 
 Layout follows `docs/methodology.md` section 5. A folder is created when its first file exists, not before. **Current methodology stage: 0** (see the activation table at the top of that document).
