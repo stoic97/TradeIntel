@@ -243,9 +243,25 @@ def test_each_book_gets_one_line(reveal_with):
     assert f"{NIFTY}: your file can't answer this clearly enough yet." in page
 
 
-def test_the_reveal_on_the_fixture_record_is_one_line_per_book_and_never_the_old_reading(client):
+def test_the_reveal_on_the_fixture_record_is_one_line_per_book_and_never_the_old_reading(client, monkeypatch):
+    seen = []
+    real = mx.came_back_by_book
+
+    def spy(trips):
+        seen.extend(real(trips))
+        return list(seen)
+
+    monkeypatch.setattr(mx, "came_back_by_book", spy)
     page = said(client.get("/mirror/reveal").text)
     assert DEFINITION_LINE in page
+    assert seen, "the fixture record has at least one book"
+    books = [c.book for c in seen]
+    assert len(set(books)) == len(books)
+    # One line per book: a figure line or the state line, and each book named once as a line.
+    lines = page.count(": came back on ") + page.count(": your file can't answer this clearly enough yet.")
+    assert lines == len(books)
+    for name in books:
+        assert page.count(f"{name}: ") == 1
     assert "the rest of the day was up" not in page.lower()
 
 
