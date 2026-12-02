@@ -196,7 +196,7 @@ def _filled(table: sa.Table, **given) -> dict:
             continue
         kind = column.type
         out[column.name] = (False if isinstance(kind, sa.Boolean) else 0 if isinstance(kind, sa.Integer)
-                            else datetime(2026, 1, 1) if isinstance(kind, sa.DateTime) else "x")
+                            else datetime(2026, 1, 1, tzinfo=UTC) if isinstance(kind, sa.DateTime) else "x")
     return out
 
 
