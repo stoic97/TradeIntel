@@ -22,7 +22,9 @@ WORST = "/mirror/fact/worst-days"
 RUN = "/mirror/fact/run"
 BLOCK = re.compile(r'<details class="day-block" id="day-([^"]+)">(.*?)</details>', re.DOTALL)
 # TICKET-903: the link names the page it came from, so the journal links back.
-JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)"')
+# TICKET-1150: and it opens the day at its moment, the anchor on the day page.
+JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)(?:#[^"]*)?"')
+OPENED_AT_THE_MOMENT = re.compile(r'href="/journals/\d+\?from=(?:worst-days|run)(#[^"]*)?"')
 ASKS = re.compile(r"You lost (\d+) in a row on (\d{2} \w{3} \d{4})\. What do you remember\?")
 
 
@@ -112,6 +114,19 @@ def test_the_run_link_opens_the_newest_version(client, engine):
         latest = {j.id for j in sess.scalars(select(m.Journal).where(m.Journal.version_no == 2))}
     opened = {int(i) for i in JOURNAL.findall(client.get(RUN).text)}
     assert opened and opened <= latest
+
+
+# ---------- The link opens at the day's moment ----------
+
+
+def test_every_worst_days_and_run_link_opens_the_day_at_its_moment(client, engine):
+    """Every link the two pages carry to a Journal ends in the day page's anchor, so the
+    other tests here cannot pass on a link that lacks it."""
+    _journals(engine)
+    for url in (WORST, RUN):
+        fragments = OPENED_AT_THE_MOMENT.findall(client.get(url).text)
+        assert fragments, f"{url} links no Journal"
+        assert set(fragments) == {"#the-moment"}, (url, fragments)
 
 
 # ---------- No new claim ----------
