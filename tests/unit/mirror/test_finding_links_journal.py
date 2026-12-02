@@ -25,7 +25,12 @@ BLOCK = re.compile(r'<details class="day-block" id="day-([^"]+)">(.*?)</details>
 # TICKET-1150: and it opens the day at its moment, the anchor on the day page.
 JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)(?:#[^"]*)?"')
 OPENED_AT_THE_MOMENT = re.compile(r'href="/journals/\d+\?from=(?:worst-days|run)(#[^"]*)?"')
-ASKS = re.compile(r"You lost (\d+) in a row on (\d{2} \w{3} \d{4})\. What do you remember\?")
+# TICKET-1118: "on <day>" for a run inside one day, "from <first> to <last>" once it crosses
+# days. The contract fixture's longest run, worked from main.json by hand: 10 losses, 2 on
+# 2026-09-04 and 8 on 2026-09-07, so it reads "from 04 Sep 2026 to 07 Sep 2026".
+ASKS = re.compile(
+    r"You lost (\d+) in a row (?:on (\d{2} \w{3} \d{4})|from (\d{2} \w{3} \d{4}) to \d{2} \w{3} \d{4})"
+    r"\. What do you remember\?")
 
 
 def text_of(html: str) -> str:
@@ -98,8 +103,9 @@ def test_the_run_page_links_the_journal_of_the_day_the_run_began_and_asks(client
     assert len(opened) == 1
     asked = ASKS.search(text_of(page))
     assert asked, "the page asks what the trader remembers"
-    assert formatting.day(_day_of(engine, opened[0])) == asked.group(2)
-    assert int(asked.group(1)) >= 1
+    assert formatting.day(_day_of(engine, opened[0])) == (asked.group(2) or asked.group(3))
+    assert asked.group(1) == "10"
+    assert "You lost 10 in a row from 04 Sep 2026 to 07 Sep 2026." in text_of(page)
 
 
 def test_the_run_page_without_a_journal_for_that_day_shows_no_link_and_no_question(client):
