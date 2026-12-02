@@ -279,7 +279,7 @@ class ClockHour:
     trips: int
     per_trade: Decimal
     small_sample: bool
-    win_rate: Decimal | None  # as strike_rate reads it; none under CLOCK_MINIMUM_TRADES
+    win_rate: Decimal | None  # as strike_rate reads it; none under 30 wins + losses
     win_rate_state: s.ResultState
 
 
@@ -785,7 +785,7 @@ def clock_hour_of(hour: int, trips: list[Trip]) -> ClockHour:
     The total is back to the paise a broker reports in: a fill split across parcels sums to
     -99.99...9, and the whole-rupee cut would then print a rupee less than the file has.
     """
-    rate = strike_rate(trips) if len(trips) >= CLOCK_MINIMUM_TRADES else None
+    rate = strike_rate(trips) if rate_has_enough(trips) else None
     net = _round(sum((t.net for t in trips), Decimal(0)))
     return ClockHour(
         hour=hour,
