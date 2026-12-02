@@ -9,15 +9,18 @@ Made-up record, worked out here before any run:
 * NIFTY options, 20 round trips on 20 weekdays of January 2024, each bought for 5,000 and
   sold for 5,100: +100 each, so 20 trades and +2,000 together.
 * WIDGETOIL options, 2 round trips in November 2025: bought 10, sold 12 on the 3rd (+200),
-  and bought 10, sold 9 on the 4th (-100), each of 100 units: 2 trades and +100 together.
+  and bought 10, sold 9 on the 4th (-100), each of 100 units: 2 trades before any charges.
 
-WIDGETOIL has 2 trades, under 20, so the whole record folds it into "Other options":
-that row is 2 trades and +100, and NIFTY's is 20 trades and +2,000. Filtered to WIDGETOIL,
-the row is that book's own, 2 trades and +100, under its own name, and nothing of NIFTY's.
+WIDGETOIL has 2 trades, under 20, so the whole record folds it into "Other options": that
+row is 2 trades, and NIFTY's is 20. Filtered to WIDGETOIL, the row is that book's own, 2
+trades, under its own name, and nothing of NIFTY's. The amount is not pinned: the page
+takes charges off it, and the same two trades are the whole of "Other options" unfiltered,
+so the filtered row's amount must be exactly that row's.
 """
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urlencode
 
 from tests.helpers.read_again import HEADER, send, words
@@ -68,11 +71,17 @@ def test_filtered_to_a_small_book_the_row_carries_its_own_name(client):
     assert "Other options" not in row, row
 
 
+def _amount(row: str) -> str:
+    """The signed rupee amount printed right after the row's name."""
+    return re.match(r"(?:Other options|[A-Z]+ options) ([+−-]₹[\d,]+)", row).group(1)
+
+
 def test_the_filtered_row_holds_only_that_books_figures(client):
     send(client, RECORD)
+    folded = _amount(books_row(client)[books_row(client).index("Other options"):])
     choose(client, book=SMALL)
     row = books_row(client)
-    assert "+₹100" in row and "2 trades" in row, row
+    assert "2 trades" in row and _amount(row) == folded, (row, folded)
     assert "NIFTY" not in row and "20 trades" not in row and "2,000" not in row, row
 
 
@@ -88,7 +97,7 @@ def test_unfiltered_a_small_book_still_folds_into_other_options(client):
     send(client, RECORD)
     row = books_row(client)
     assert row.startswith("NIFTY options"), row
-    assert "Other options +₹100 2 trades" in row, row
+    assert re.search(r"Other options [+−-]₹[\d,]+ 2 trades", row), row
     assert SMALL not in row, row
 
 
