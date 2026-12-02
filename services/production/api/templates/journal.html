@@ -58,7 +58,7 @@
     {%- endfor %}
     {%- if rest_rows %}
     <details class="journal__rest"{% if rest_answered %} open{% endif %}>
-      <summary class="body-small">The other {{ Figure(rest_rows|length, "trades")|count }} trades</summary>
+      <summary class="body-small">{% if rest_rows|length == 1 %}The other trade{% else %}The other {{ Figure(rest_rows|length, "trades")|count }} trades{% endif %}</summary>
       {%- for row in rest_rows %}
       {% include "_journal_trade.html" %}
       {%- endfor %}
