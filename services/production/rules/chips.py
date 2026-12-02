@@ -63,5 +63,3 @@ REASONS: tuple[str, ...] = ("My setup", "Following a move", "Against a move", "N
 """Screen B's reasons, as chips. Neutral words: none is a better reason than another."""
 
 OTHER_BOOK = "Other"
-
-SCREENS = ("before_session", "standing")
