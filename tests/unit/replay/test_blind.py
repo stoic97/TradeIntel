@@ -10,8 +10,9 @@ from decimal import Decimal
 import numpy as np
 
 from services.production.mirror import metrics as mx
-from services.production.mirror.prior_minute import IST, Bar, BarTable
+from services.production.mirror.prior_minute import IST, Bar
 from services.production.replay import blind as B
+from tests.helpers.bar_table import BarTable
 
 TODAY = date(2026, 11, 13)
 DAYS = [date(2025, 3, 3) + timedelta(days=i) for i in range(120) if (date(2025, 3, 3) + timedelta(days=i)).weekday() < 5]

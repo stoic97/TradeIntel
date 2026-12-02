@@ -81,8 +81,6 @@
     {%- else %}
     <form method="post" action="/mirror/feedback">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="field"><span class="field__label">What did we get wrong?</span>
-        <textarea class="field__input" name="note" maxlength="{{ ending.note_limit }}"></textarea></label>
       <p class="body-small">We use this only to check and fix your report.</p>
       <div class="feedback__options">
         {%- for value, label in ending.answers.items() %}<button class="btn btn--pill-small" type="submit" name="answer" value="{{ value }}">{{ label }}</button>{% endfor -%}

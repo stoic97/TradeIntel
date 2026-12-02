@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from services.production.mirror import prior_minute as pm
+from tests.helpers.bar_table import BarTable
 
 IST = ZoneInfo("Asia/Kolkata")
 PROFILES = Path(__file__).resolve().parents[3] / "services" / "production" / "ctr" / "profiles"
@@ -47,12 +48,12 @@ def ist(day: date, hhmm: str, second: int = 0, micro: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day, hour, minute, second, micro, tzinfo=IST)
 
 
-def table(bars: dict[datetime, pm.Bar]) -> pm.BarTable:
+def table(bars: dict[datetime, pm.Bar]) -> BarTable:
     days = sorted({k.date() for k in bars})
-    return pm.BarTable(bars=bars, first_day=days[0], last_day=days[-1])
+    return BarTable(bars=bars, first_day=days[0], last_day=days[-1])
 
 
-def before(entry_ts: datetime, bars: pm.BarTable, direction: int = 1):
+def before(entry_ts: datetime, bars: BarTable, direction: int = 1):
     """(agreed, measured, reasons left out) of the before-count for one trip."""
     entry = pm.Entry("t1", "UNDER", entry_ts, direction)
     result = pm.count([entry], {"UNDER": bars}, draws=10)
@@ -69,7 +70,7 @@ def profile(name: str) -> dict[str, str]:
     return found
 
 
-def session_bars(name: str, days: list[date]) -> pm.BarTable:
+def session_bars(name: str, days: list[date]) -> BarTable:
     """Every minute of the profile's session in its own zone, labelled by its start: the first
     bar is session_start, the last starts one minute before session_end. All rising."""
     p = profile(name)
