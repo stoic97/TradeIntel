@@ -19,7 +19,7 @@
   {%- if mine %}
   {#- TICKET-1113: his own brokerage per executed order, per broker. A plain form post, so it
       works without script. The words are D9 FINAL (charges_words); the cap, minimum and kind
-      wording on the plan line is pending the founder's sign-off. -#}
+      wording on the plan line is D9 signed 1 Dec. -#}
   <h2 class="subtitle">{{ words.HEADING }}</h2>
   {%- if saved %}
   <p class="gross-line" role="status">{% if saved.own is none %}{{ words.CLEARED.format(broker=saved.name) }}{% else %}{{ words.SAVED.format(broker=saved.name, amount=Figure(saved.own, "rupees")|rupees(signed=false, exact=true)) }}{% endif %}</p>

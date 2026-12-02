@@ -47,8 +47,8 @@ CLEARED = ("Saved. Your charges are calculated again, with {broker} brokerage fr
            "published plan.")
 
 # The plan line's shape is D9 FINAL; the cap and minimum wording and the kind in brackets are
-# pending the founder's sign-off on the rendered lines (TICKET-1113). {amount} and {pct} are
-# filled by the template through Figure.
+# D9 signed 1 Dec (TICKET-1113 comment 17737). {amount} and {pct} are filled by the template
+# through Figure.
 PLAN_LINE = "{broker}{kind}: {amount} per executed order"
 PLAN_KIND = " ({kind})"
 PLAN_CAP = ", or {pct}% of the order's value if that is lower"
@@ -56,7 +56,7 @@ PLAN_MIN = ", and at least {amount}"
 PLAN_MIN_LIMIT = " (never more than {pct}% of the order's value)"
 PLAN_TAIL = " — their published plan, as it read on {day}."
 
-# pending D9 (TICKET-1113): not in the ticket's wording.
+# D9 signed 1 Dec (TICKET-1113 comment 17737): the two refusal lines.
 NOT_A_FIGURE = ("That is not an amount in rupees. Nothing was saved. Leave it empty to use "
                 "the published plan.")
 NOT_YOUR_BROKER = "That broker is not in your record. Nothing was saved."
