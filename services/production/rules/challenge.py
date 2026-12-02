@@ -96,6 +96,11 @@ class Progress:
         return sum(d.state == BROKEN for d in self.days)
 
     @property
+    def kept(self) -> int:
+        """Days of it in a file that broke none of its rules (a day with no trades among them)."""
+        return self.so_far - self.broken
+
+    @property
     def finished(self) -> bool:
         return self.so_far == self.length
 
