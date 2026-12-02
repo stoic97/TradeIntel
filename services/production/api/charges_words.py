@@ -62,3 +62,42 @@ NOT_YOUR_BROKER = "That broker is not in your record. Nothing was saved."
 
 KIND_NAMES = {"OPT": "options", "FUT": "futures", "EQ_INTRADAY": "intraday shares",
               "EQ_DELIVERY": "delivery shares"}
+
+
+def _rupees(value) -> str:
+    """An amount of his as the pages write one, through Figure, paise kept."""
+    from services.production.api import formatting
+    from services.production.api.figures import Figure, through_figure
+
+    # The page's own |rupees filter is this wrapper over formatting.rupees.
+    return through_figure(formatting.rupees)(Figure(value, "rupees"), signed=False, exact=True)
+
+
+def _percent(value) -> str:
+    from services.production.api.figures import Figure
+
+    return str(Figure(value, "percent"))
+
+
+def saved_line(name: str, own) -> str:
+    """The message after he saves: his figure, or the published plan where he cleared it."""
+    if own is None:
+        return CLEARED.format(broker=name)
+    return SAVED.format(broker=name, amount=_rupees(own))
+
+
+def plan_line(name: str, read_on: str, line) -> str:
+    """One kind's plan, in the signed pieces: the flat, then a cap, then a minimum and its
+    limit where the plan has them, then the day it was read. Built here so the template
+    only prints it (the layout computes nothing)."""
+    from services.production.api import formatting
+
+    kind = PLAN_KIND.format(kind=KIND_NAMES[line.kind])
+    said = PLAN_LINE.format(broker=name, kind=kind, amount=_rupees(line.flat))
+    if line.pct:
+        said += PLAN_CAP.format(pct=_percent(line.pct))
+    if line.minimum:
+        said += PLAN_MIN.format(amount=_rupees(line.minimum))
+        if line.min_pct:
+            said += PLAN_MIN_LIMIT.format(pct=_percent(line.min_pct))
+    return said + PLAN_TAIL.format(day=formatting.day(read_on))

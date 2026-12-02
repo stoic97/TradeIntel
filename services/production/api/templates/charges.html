@@ -22,10 +22,10 @@
       wording on the plan line is D9 signed 1 Dec. -#}
   <h2 class="subtitle">{{ words.HEADING }}</h2>
   {%- if saved %}
-  <p class="gross-line" role="status">{% if saved.own is none %}{{ words.CLEARED.format(broker=saved.name) }}{% else %}{{ words.SAVED.format(broker=saved.name, amount=Figure(saved.own, "rupees")|rupees(signed=false, exact=true)) }}{% endif %}</p>
+  <p class="gross-line" role="status">{{ saved_line }}</p>
   {%- endif %}
-  {%- for line in mine.lines %}
-  <p class="body-small">{{ words.PLAN_LINE.format(broker=mine.name, kind=words.PLAN_KIND.format(kind=kind_names[line.kind]), amount=Figure(line.flat, "rupees")|rupees(signed=false, exact=true)) }}{% if line.pct %}{{ words.PLAN_CAP.format(pct=Figure(line.pct, "percent")) }}{% endif %}{% if line.minimum %}{{ words.PLAN_MIN.format(amount=Figure(line.minimum, "rupees")|rupees(signed=false, exact=true)) }}{% if line.min_pct %}{{ words.PLAN_MIN_LIMIT.format(pct=Figure(line.min_pct, "percent")) }}{% endif %}{% endif %}{{ words.PLAN_TAIL.format(day=mine.read_on|day) }}</p>
+  {%- for plan_line in plan_lines %}
+  <p class="body-small">{{ plan_line }}</p>
   {%- endfor %}
   <form method="post" action="/imports/{{ imp.id }}/brokerage">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

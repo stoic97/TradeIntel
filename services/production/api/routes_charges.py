@@ -103,10 +103,12 @@ def _step(request: Request, sess, trader: m.Trader, imp: m.Import, status_code=2
     mine = brokerage_view(sess, trader, imp)
     # Said from the record, never from the address: the figure shown is the one in force.
     saved = mine if (mine is not None and done == mine.broker) else None
+    plan_lines = [words.plan_line(mine.name, mine.read_on, line) for line in mine.lines] if mine else []
     return page(request, "charges.html", status_code=status_code, title="Add charges", imp=imp,
                 gross=record.gross_of(sess, imp), charges=record.build(sess, trader, imp),
                 file_open=charges_open(request), error=error, words=words, mine=mine,
-                saved=saved, kind_names=words.KIND_NAMES)
+                saved=saved, saved_line=words.saved_line(saved.name, saved.own) if saved else None,
+                plan_lines=plan_lines)
 
 
 @router.get("/imports/{import_id}/charges", response_class=HTMLResponse)
