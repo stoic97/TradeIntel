@@ -22,7 +22,9 @@ WORST = "/mirror/fact/worst-days"
 RUN = "/mirror/fact/run"
 BLOCK = re.compile(r'<details class="day-block" id="day-([^"]+)">(.*?)</details>', re.DOTALL)
 # TICKET-903: the link names the page it came from, so the journal links back.
-JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)"')
+# TICKET-1150: and it opens the day at its moment, the anchor on the day page.
+JOURNAL = re.compile(r'href="/journals/(\d+)\?from=(?:worst-days|run)(?:#[^"]*)?"')
+OPENED_AT_THE_MOMENT = re.compile(r'href="/journals/\d+\?from=(?:worst-days|run)(#[^"]*)?"')
 # TICKET-1118: "on <day>" for a run inside one day, "across <first> to <last>" once it crosses
 # days. The contract fixture's longest run, worked from main.json by hand: 10 losses, 2 on
 # 2026-09-04 and 8 on 2026-09-07, so it reads "across 04 Sep 2026 to 07 Sep 2026".
@@ -118,6 +120,19 @@ def test_the_run_link_opens_the_newest_version(client, engine):
         latest = {j.id for j in sess.scalars(select(m.Journal).where(m.Journal.version_no == 2))}
     opened = {int(i) for i in JOURNAL.findall(client.get(RUN).text)}
     assert opened and opened <= latest
+
+
+# ---------- The link opens at the day's moment ----------
+
+
+def test_every_worst_days_and_run_link_opens_the_day_at_its_moment(client, engine):
+    """Every link the two pages carry to a Journal ends in the day page's anchor, so the
+    other tests here cannot pass on a link that lacks it."""
+    _journals(engine)
+    for url in (WORST, RUN):
+        fragments = OPENED_AT_THE_MOMENT.findall(client.get(url).text)
+        assert fragments, f"{url} links no Journal"
+        assert set(fragments) == {"#the-moment"}, (url, fragments)
 
 
 # ---------- No new claim ----------
