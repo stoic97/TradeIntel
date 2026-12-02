@@ -70,4 +70,7 @@ def test_record_b_head_shows_the_rate():
     assert "17 of 100 trades made money: 5 winners against 25 losers." in head, head
     assert "Not enough trades to say" not in head, head
     assert "17 of 100" in _hero(RECORD_B), _hero(RECORD_B)
+    # Break even: average loser 50 over (winner 100 + loser 50) = 1/3 -> 33 of 100, typed before the run.
+    assert ("Your average winner was ₹100 and your average loser ₹50. "
+            "At those sizes, you break even at 33 of 100.") in head, head
     assert LEVEL in head, head
