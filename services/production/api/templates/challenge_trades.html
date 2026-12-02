@@ -8,6 +8,7 @@
   <p class="body nb-top">
   {%- if which == "so-far" %}Day <span class="num">{{ Figure(p.so_far, "days") }}</span> of <span class="num">{{ Figure(p.length, "days") }}</span>.
   {%- elif which == "broken" %}Broken on <span class="num">{{ Figure(p.broken, "days")|count }}</span> of <span class="num">{{ Figure(p.so_far, "days")|count }}</span> days.
+  {%- elif which == "kept" %}Kept on <span class="num">{{ Figure(p.so_far - p.broken, "days")|count }}</span> of <span class="num">{{ Figure(p.so_far, "days")|count }}</span> days.
   {%- elif which == "rule-kept" %}{{ rp.rule.text }}: kept on <span class="num">{{ Figure(rp.kept_days, "days") }}</span> of <span class="num">{{ Figure(rp.days, "days") }}</span> days.
   {%- else %}{{ rp.rule.text }}: the trades that broke it.
   {%- endif %}</p>

@@ -216,7 +216,7 @@ def test_stop_share_and_remove_the_link(engine):
     set_rule(client)
     start(client, engine)
     client.post("/challenge/stop", data={"csrf_token": token(client)})
-    page = client.get("/challenge").text
+    page = re.sub(r"<[^>]+>", "", client.get("/challenge").text)  # its counts are links
     assert "Stopped on day 0 of 10" in page
     client.post("/challenge/share", data={"csrf_token": token(client)})
     with make_session(engine) as sess:

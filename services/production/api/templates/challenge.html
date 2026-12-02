@@ -10,11 +10,7 @@
   {%- if view.not_updated %}
   <p class="body">{{ view.not_updated }}</p>
   {%- endif %}
-  <ul class="challenge__rules">
-    {%- for r in p.rules %}
-    <li class="body">{{ r.rule.text }}: kept on <a class="link" href="/challenge/trades?rule={{ r.rule.id }}&amp;days=kept"><span class="num">{{ Figure(r.kept_days, "days") }}</span></a> of <a class="link" href="/challenge/trades"><span class="num">{{ Figure(r.days, "days") }}</span></a> days{% if r.broken_days %}; broken on {% for d in r.broken_days %}<a class="link" href="/mirror/day/{{ d.isoformat() }}">{{ d.isoformat()|day }}</a>{% if not loop.last %}, {% endif %}{% endfor %} · <a class="link" href="/challenge/trades?rule={{ r.rule.id }}&amp;days=broken">the trades that broke it</a>{% endif %}.</li>
-    {%- endfor %}
-  </ul>
+  {% include "_challenge_rules.html" %}
   <ol class="challenge__days">
     {%- for d in p.days %}
     <li class="challenge__day challenge__day--{{ d.state }}">{% if d.state in ("kept", "broken") %}<a class="link" href="/mirror/day/{{ d.day.isoformat() }}">{{ d.day.isoformat()|day }}</a>{% else %}{{ d.day.isoformat()|day }}{% endif %}<span class="body-small">{{ {"kept": "kept", "broken": "broken", "no-trades": "no trades", "not-yet": "not in a file yet"}[d.state] }}</span></li>
@@ -23,8 +19,15 @@
   <form method="post" action="/challenge/stop"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn--secondary" type="submit">Stop the challenge</button></form>
   {%- else %}
   {%- if view %}
+  {%- set p = view.progress %}
+  {%- set kept = p.so_far - p.broken %}
   <section class="card challenge__card">
-    <p class="body">{{ view.card }}</p>
+    {#- The stored card's words, each count opening its trades; the shared card keeps the plain line. #}
+    <p class="body">
+    {%- if view.row.ended_how == "stopped" %}Stopped on day <a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.so_far, "days") }}</span></a> of <span class="num">{{ Figure(p.length, "days") }}</span>
+    {%- else %}<a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.length, "days") }}</span></a> trading days
+    {%- endif %} · the rules you set: {% for r in p.rules %}{{ r.rule.text }}{% if not loop.last %}, {% endif %}{% endfor %} · {% if p.so_far %}kept on <a class="link" href="/challenge/trades?days=kept"><span class="num">{{ Figure(kept, "days")|count }}</span></a> of <a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.so_far, "days")|count }}</span></a> days{% else %}no day of it in a file yet{% endif %}</p>
+    {% include "_challenge_rules.html" %}
     {%- if view.row.share_token %}
     <p class="body-small">Anyone with this link sees this card and nothing else: <a class="link" href="/c/{{ view.row.share_token }}">/c/{{ view.row.share_token }}</a></p>
     <form method="post" action="/challenge/unshare"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn--secondary" type="submit">Remove the link</button></form>

@@ -66,7 +66,13 @@ def _progress(sess, trader, row: m.Challenge, trips, cal: _Calendar | None = Non
     rules = [r for r in _rules(sess, trader) if r.id in ids]
     rules.sort(key=lambda r: ids.index(r.id))
     cal = cal or _Calendar(sess, trader)
-    return C.progress(_days(row, cal), rules, trips, _last_file_day(trips), row.length)
+    days, last = _days(row, cal), _last_file_day(trips)
+    counted = C.stopped_on(row.card_line) if row.ended_how == "stopped" else None
+    if counted is not None:  # a stopped one counts the days it had when it stopped, never more
+        last = days[counted - 1] if counted else None
+    elif row.ended_at is not None and last is not None:
+        last = min(last, row.ended_at.astimezone(closures.IST).date())
+    return C.progress(days, rules, trips, last, row.length)
 
 
 def _end(row: m.Challenge, progress: C.Progress, how: str) -> None:
@@ -225,8 +231,9 @@ TRADES_TITLE = "Your challenge: the trades"
 @router.get("/challenge/trades", response_class=HTMLResponse)
 def challenge_trades(request: Request, rule: str | None = None, days: str | None = None):
     """The trades behind a count on the challenge page, as every count in Scope opens its trades:
-    the days so far (no query), the trades that broke a rule (``days=broken``), and one rule's
-    kept days or the trades that broke it (``rule=<id>&days=kept|broken``)."""
+    the days so far (no query), the trades that broke a rule (``days=broken``), the trades on the
+    days that broke none (``days=kept``, an ended card's count), and one rule's kept days or the
+    trades that broke it (``rule=<id>&days=kept|broken``)."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
@@ -244,6 +251,9 @@ def challenge_trades(request: Request, rule: str | None = None, days: str | None
     elif rule is None and days == "broken":
         broke = set(progress.broken_trades)
         which, shown = "broken", [t for t in mine if t.trip_id in broke]
+    elif rule is None and days == "kept":
+        off = {d.day.isoformat() for d in progress.days if d.state == C.BROKEN}
+        which, shown = "kept", [t for t in mine if t.trading_day not in off]
     else:
         chosen = next((rp for rp in progress.rules if str(rp.rule.id) == rule), None)
         if chosen is None or days not in ("kept", "broken"):

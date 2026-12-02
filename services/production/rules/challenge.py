@@ -19,6 +19,7 @@ Decided here:
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -152,6 +153,16 @@ def progress(days: list[date], rules: list[A.Rule], trips: list, last_file_day: 
             state = KEPT
         out.append(Day(d, state))
     return Progress(length or len(days), out, per_rule)
+
+
+STOPPED_ON = re.compile(r"^Stopped on day (\d+) of ")
+
+
+def stopped_on(line: str | None) -> int | None:
+    """How many of its days a stopped card counted, read back from the card's own words; None for
+    a finished card (it counted every day) or one with no card stored."""
+    found = STOPPED_ON.match(line or "")
+    return int(found.group(1)) if found else None
 
 
 def card_line(p: Progress, *, stopped: bool) -> str:
