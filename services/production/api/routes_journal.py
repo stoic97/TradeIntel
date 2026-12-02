@@ -43,6 +43,7 @@ from services.production.db.session import make_session
 from services.production.journal import (
     fields,
     leaving,
+    moment,
     month_view,
     prose,
     recency,
@@ -325,6 +326,8 @@ def journal_page(request: Request, journal_id: int):
             back=SM.back_from(request.query_params.get("from"),
                               len(mx.five_worst_days(record).days)),
             journal=journal, paragraphs=paragraphs, rows=asked, answers=answers,
+            # TICKET-1150: only a day, and only where chapter 3's condition held on it.
+            moment=moment.of_the_day(record, journal.period_start) if one_day else None,
             rest_rows=rest,
             rest_answered=any(
                 answers[row["trip_id"]][name] for row in rest for name in ANSWERED_ON_A_CARD

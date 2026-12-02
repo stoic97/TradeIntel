@@ -409,7 +409,10 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
         return {}
     with make_session(request.app.state.engine) as sess:
         opens = _journal_ids(sess, current_trader(request, sess), days)
-    hrefs = {day: f"/journals/{jid}?from={key}" for day, jid in opens.items()}
+    # The losing-run and worst-days pages open the day at its moment (TICKET-1150); the
+    # busiest day's link is about that day's questions and stays at the top.
+    at = "#the-moment" if key in ("worst-days", "run") else ""
+    hrefs = {day: f"/journals/{jid}?from={key}{at}" for day, jid in opens.items()}
     if key == "worst-days":
         return {"journal_hrefs": hrefs}
     if key == "busiest":
