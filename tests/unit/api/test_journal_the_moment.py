@@ -128,7 +128,7 @@ def day_ids(engine) -> dict[str, int]:
 
 
 def the_line(html: str) -> str | None:
-    found = re.search(rf'<p[^>]*id="{ANCHOR}"[^>]*>(.*?)</p>', html, re.S)
+    found = re.search(rf'<p[^>]*id="{ANCHOR}"[^>]*>(.*?)</p>', html, re.DOTALL)
     return " ".join(re.sub(r"<[^>]+>", " ", found.group(1)).split()) if found else None
 
 
@@ -165,7 +165,7 @@ def test_the_line_carries_no_rupees_no_advice_and_no_cause(client, engine):
     line = the_line(client.get(f"/journals/{day_ids(engine)['2026-03-02']}").text)
     assert line is not None
     assert not re.search(r"Rs|₹|\d{3,}", line), line
-    assert not re.search(r"\b(should|avoid|stop|try|consider|wait|must|because)\b", line, re.I)
+    assert not re.search(r"\b(should|avoid|stop|try|consider|wait|must|because)\b", line, re.IGNORECASE)
 
 
 def test_one_trade_after_the_second_loss_is_one_trade(client, engine):
