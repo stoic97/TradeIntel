@@ -197,7 +197,7 @@ def test_the_last_fact_goes_on_into_chapter_three(pages):
 def test_a_run_with_no_story_still_has_a_way_on():
     figs = SF.facts(SF.record_context(make([100, 100, 100] * 12, symbol="WIDGET")), IMP)
     assert "next" not in figs["run"]  # TICKET-903: scope_map decides the way on, for every page
-    assert S.next_step("run")["href"] == S.fact_href("clock")
+    assert S.next_step("run", 5)["href"] == S.fact_href("clock")
     template = Path("services/production/api/templates/scope/facts/run.html").read_text(encoding="utf-8")
     assert "next_fact(f.next)" not in template
 

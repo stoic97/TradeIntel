@@ -50,8 +50,10 @@ def flags_by_day(trips: list[mx.Trip]) -> dict[str, list[Flag]]:
         name(days.busiest_day, f"Your busiest day: {days.busiest_trips} trades", "busiest")
 
     counted = mx.five_worst_days(trips).days
-    worst_label = (f"This was your {formatting.worst_days(1)}" if len(counted) == 1
-                   else f"This was one of your {formatting.worst_days(len(counted))}")
+    among = "" if len(counted) == 1 else "one of "
+    worst_label = f"This was {among}your {formatting.worst_days(len(counted))}"
+    if len(counted) < 5:  # named only on a losing day, and the words say so (D9)
+        worst_label += ", and a losing one"
     for worst in counted:
         if worst.net < 0:  # with five days or fewer, a winning day is in the worst days
             name(worst.trading_day, worst_label, "worst-days")

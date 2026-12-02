@@ -12,7 +12,7 @@ ones (strike rate, longest losing run, busiest day) where it did not.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -133,6 +133,23 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
     raise KeyError(key)
 
 
+# ---------- A page's name on one record ----------
+
+
+def title_of(key: str, counted_days: int) -> str:
+    """A page's name on one record. The worst-days page follows its own body: under five counted
+    days it names "trading days", never "worst" (D9)."""
+    if key == "worst-days" and counted_days < 5:
+        only = "only " if counted_days == 1 else ""
+        return f"Your {only}{formatting.worst_days_noun(counted_days)}"
+    return FIGURES[key].title
+
+
+def named(key: str, counted_days: int) -> Fact:
+    """A fact under the name this record's pages give it."""
+    return replace(FACTS[key], title=title_of(key, counted_days))
+
+
 # ---------- Links ----------
 # Each carries the kit's ?enter= so the page knows which transition brought it there
 # (handoff T6). The motion comes in Phase 3; the links are right from the start.
@@ -188,29 +205,30 @@ def page_number(key: str) -> int:
     return [f.key for f in PAGES].index(key) + 1
 
 
-def _step(to: Fact, small: str) -> dict:
-    return {"key": to.key, "small": small, "title": to.title, "label": f"{small}: {to.title}",
+def _step(to: Fact, small: str, counted_days: int) -> dict:
+    title = title_of(to.key, counted_days)
+    return {"key": to.key, "small": small, "title": title, "label": f"{small}: {title}",
             "href": fact_href(to.key)}
 
 
-def previous_step(key: str) -> dict | None:
+def previous_step(key: str, counted_days: int) -> dict | None:
     i = page_number(key) - 1
-    return _step(PAGES[i - 1], "Previous") if i > 0 else None
+    return _step(PAGES[i - 1], "Previous", counted_days) if i > 0 else None
 
 
-def next_step(key: str) -> dict:
+def next_step(key: str, counted_days: int) -> dict:
     i = page_number(key) - 1
     if i + 1 == len(PAGES):
         return dict(LAST_STEP)
     to = PAGES[i + 1]
     there = chapter_of(to.key)[0].number
     crosses = there != chapter_of(key)[0].number
-    return _step(to, f"Next, chapter {there}" if crosses else "Next")
+    return _step(to, f"Next, chapter {there}" if crosses else "Next", counted_days)
 
 
-def chapter_step(n: int) -> dict:
+def chapter_step(n: int, counted_days: int) -> dict:
     """A chapter's overview goes on to its own first page."""
-    return _step(chapter(n).facts[0], "Next")
+    return _step(chapter(n).facts[0], "Next", counted_days)
 
 
 def read_from(keys) -> frozenset[str]:
@@ -219,32 +237,33 @@ def read_from(keys) -> frozenset[str]:
     return frozenset(OLD_DWELL_LINES.get(k, k) for k in keys) & frozenset(FACTS)
 
 
-def continue_step(read: frozenset[str]) -> dict | None:
+def continue_step(read: frozenset[str], counted_days: int) -> dict | None:
     """The first page not yet read, by name; None once every page has been read."""
     for f in PAGES:
         if f.key not in read:
-            return {"key": f.key, "label": f"Continue: {f.title}", "href": fact_href(f.key)}
+            return {"key": f.key, "label": f"Continue: {title_of(f.key, counted_days)}",
+                    "href": fact_href(f.key)}
     return None
 
 
-def back_from(key: str | None) -> dict:
+def back_from(key: str | None, counted_days: int) -> dict:
     """Where a Journal goes back to: the report page that opened it, or Home when that is not
     one of the report's pages (TICKET-903, ruled 13 Nov 2026)."""
     if key in FACTS:
-        return {"href": fact_href(key, lens=False), "title": FACTS[key].title}
+        return {"href": fact_href(key, lens=False), "title": title_of(key, counted_days)}
     return {"href": "/", "title": "Home"}
 
 
-def spine(key: str, read: frozenset[str]) -> dict:
+def spine(key: str, read: frozenset[str], counted_days: int) -> dict:
     """What a report page draws around itself: the rail, Previous and Next, All pages."""
     return {
         "number": page_number(key),
         "total": len(PAGES),
-        "previous": previous_step(key),
-        "next": next_step(key),
+        "previous": previous_step(key, counted_days),
+        "next": next_step(key, counted_days),
         "chapters": [
             {"number": c.number, "name": c.name, "pages": [
-                {"key": f.key, "title": f.title, "number": page_number(f.key),
+                {"key": f.key, "title": title_of(f.key, counted_days), "number": page_number(f.key),
                  "href": fact_href(f.key), "read": f.key in read, "current": f.key == key}
                 for f in c.facts]}
             for c in CHAPTERS

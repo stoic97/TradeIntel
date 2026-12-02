@@ -1077,7 +1077,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         out[key] = {
             "key": key,
             "finding": findings.of(key),  # both labels, or Unlabelled before any page
-            "title": fact.title,
+            "title": S.title_of(key, len(ctx["worst_days"].days)),
             "state": state,
             "figure": str(lead),
             "opens": opens,
@@ -1496,7 +1496,7 @@ def _list_row(f, fig: dict, item: dict) -> dict:
     state = fig["state"]
     return {
         "key": f.key,
-        "title": f.title,
+        "title": fig["title"],
         "href": S.fact_href(f.key),
         "state": state,
         "said": None if state else Figure(item["figure"], item.get("noun") or fig["noun"]),
@@ -1533,7 +1533,7 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     for f in c.facts:
         fig = figs[f.key]
         item = {
-            "name": f.title,
+            "name": fig["title"],
             **fig["wedge"],
             "href": fig["opens"],  # the trades behind the wedge's figure, or nothing (TICKET-905)
             "state": fig["state"],
