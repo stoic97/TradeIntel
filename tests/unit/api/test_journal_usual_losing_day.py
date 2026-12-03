@@ -4,8 +4,8 @@ Gate (approved by rikk, 3 Dec 2026; definition settled the same day, definitions
 1. A day's result is daily_series's; a losing day is below zero; his usual losing day is the
    median of his losing days, the day included (an even count takes the mean of the middle
    two); nothing under 10 losing days; the five worst days are not the baseline.
-2. On a losing day: "Your losing days usually end about {median} down, over {n} losing days.
-   This one ended {net} down." A winning or level day prints nothing; a short record nothing.
+2. On a losing day: "Across your {n} losing days, the usual one ended about {median} down.
+   This one ended {net} down." (D9 signed by rikk, 3 Dec 2026.) A winning or level day prints nothing; a short record nothing.
 3. One computation, in mirror/metrics.py, pinned on hand-worked values below.
 4. No cause, no verdict; shown only with the rest of the day's result (1152 gate 3).
 5. Rendered-page tests: a losing day with the line, a winning day without, a short record without.
@@ -111,7 +111,7 @@ def _shown(client, journal_id: int) -> str:
     return client.get(f"/journals/{journal_id}?then=day").text
 
 
-LINE = ("Your losing days usually end about ₹1,000 down, over 8 losing days. "
+LINE = ("Across your 8 losing days, the usual one ended about ₹1,000 down. "
         "This one ended ₹8,000 down.")
 
 
@@ -125,13 +125,13 @@ def test_the_line_waits_for_the_days_result(engine, client, monkeypatch):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 8)
     page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
     assert "What was the trade?" in page, "the day asks first"
-    assert "Your losing days usually" not in page
+    assert "the usual one ended" not in page
 
 
 def test_a_short_record_says_nothing(engine, client):
     page = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
     assert "Down ₹8,000 at 12:30 at worst" in page, "the day's result is open"
-    assert "Your losing days usually" not in page
+    assert "the usual one ended" not in page
 
 
 def test_a_winning_day_says_nothing(engine, client, monkeypatch):
@@ -147,15 +147,15 @@ def test_a_winning_day_says_nothing(engine, client, monkeypatch):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 7)
     page = _readable(_shown(client, _id_of(engine, WINNING_DAY)))
     assert "finished" in page, "the day's result is open"
-    assert "Your losing days usually" not in page
+    assert "the usual one ended" not in page
     other = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
-    assert "over 7 losing days" in other, "the record's other days still lost"
+    assert "Across your 7 losing days" in other, "the record's other days still lost"
 
 
 @pytest.mark.parametrize("word", ["worse", "bad", "should", "better", "unusual"])
 def test_the_line_carries_no_verdict(engine, client, monkeypatch, word):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 8)
     page = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
-    assert "Your losing days usually" in page
-    line = page[page.index("Your losing days usually"):][:160]
+    assert "the usual one ended" in page
+    line = page[page.index("the usual one ended"):][:160]
     assert word not in line.lower(), line
