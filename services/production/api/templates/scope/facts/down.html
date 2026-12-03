@@ -4,8 +4,11 @@
 {#- Its card has the Mirror's sentences and tables. This page opens with the same one sentence
     (TICKET-832), says how the trades are counted, and leaves the list behind its link. No
     comparison word: both averages are stated side by side, whichever way they point. -#}
+{#- TICKET-1030 gate 3: its headline figure is the after-two-losses group, as on its card and
+    in the nav, then the averages it already prints, then its honest line. -#}
 {% block head %}
 {%- set tl = two_losses %}
+    <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
     {%- set averages = down_averages(f, two_losses) %}{% if averages|trim %}
     <p class="mirror">{{ averages }}</p>{% endif %}
     <p class="mirror">{{ down_sentence(f, two_losses) }}</p>

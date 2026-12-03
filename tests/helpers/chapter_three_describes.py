@@ -30,9 +30,11 @@ DOWN = one_day([-100, -200, 300, -50, -151, -25])
 
 
 def head_of(page: str) -> tuple[str, str]:
-    """A fact page's title, and the sentence straight under it."""
+    """A fact page's title, and the sentence straight under it (under its headline figure, when
+    it has one: TICKET-1030 gate 3)."""
     found = re.search(
-        r'<h1 class="title fact__title">(.*?)</h1>\s*<p class="mirror">(.*?)</p>', page, re.DOTALL
+        r'<h1 class="title fact__title">(.*?)</h1>\s*'
+        r'(?:<div class="fact__figure">.*?</div>\s*)?<p class="mirror">(.*?)</p>', page, re.DOTALL
     )
     assert found, "the title is not followed straight away by a sentence"
     return readable(found[1]), readable(found[2])
