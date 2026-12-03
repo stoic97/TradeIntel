@@ -24,6 +24,7 @@ that a copy matches what the old way builds, table by table.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sqlite3
@@ -31,6 +32,8 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -38,12 +41,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from services.production.accounts import auth
+from services.production.accounts.consent import CURRENT as CONSENT_TEXT
 from services.production.api import app as app_module
 from services.production.api import limits
 from services.production.api.app import create_app
-from services.production.db.session import make_engine, run_migrations
+from services.production.db import models as m
+from services.production.db.session import make_engine, make_session, run_migrations
+from services.shared.schemas import scope_v1 as s_enums
 from tests import conftest
-from tests.helpers.upload import DUPES, sign_up, upload
+from tests.helpers.upload import CSRF, DUPES, sign_up, upload
 
 LOGIN_ID = "rikk"
 TRADER = "trader"
@@ -66,6 +72,71 @@ RECORDS: dict[str, Callable[[TestClient, Engine], None]] = {
     SMALL_FILE: _small_file,
 }
 
+
+MIRROR_CONTRACT = "mirror_contract"
+CONTRACT_FIXTURE = Path("tests/fixtures/mirror_contract/main.json")
+CONTRACT_LOGIN_ID = "fx"
+CONTRACT_PASSWORD = "a-long-enough-password"
+
+
+def insert_contract_history(engine: Engine, refused: int = 0) -> None:
+    """The Mirror's trader and history, written straight into the database: one trader who
+    has consented, one import, and the 40 trips of the contract fixture (TICKET-1125). refused
+    is the import's count of trips set aside. The fixture defines the record, not an upload."""
+    with make_session(engine) as sess:
+        trader = m.Trader(display_name="Fixture", login_id=CONTRACT_LOGIN_ID,
+                          password_hash=auth.hash_password(CONTRACT_PASSWORD),
+                          created_at=datetime.now(UTC), development_data=True)
+        sess.add(trader)
+        sess.flush()
+        raw = m.RawFile(trader_id=trader.id, sha256="f" * 64, original_name="f.csv",
+                        size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        sess.add(raw)
+        sess.flush()
+        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
+                       adapter_id="dhan_tradebook_v1", adapter_version="1",
+                       filemap_version="1", code_version="fixturesha",
+                       outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+                       rows_in=40, rows_parsed=40, rows_excluded=0, fees_available=False,
+                       version_no=1, trips_reconstructed=40, trips_refused=refused,
+                       density_default_unit="day", created_at=datetime.now(UTC))
+        sess.add(imp)
+        sess.flush()
+        for t in json.loads(CONTRACT_FIXTURE.read_text()):
+            sess.add(m.Trip(
+                import_id=imp.id, trip_id=t["trip_id"], trading_day=t["trading_day"],
+                exchange=t["exchange"], symbol=t["symbol"], segment="OPT", direction="LONG",
+                entry_ts=datetime.fromisoformat(t["entry_ts"]),
+                exit_ts=datetime.fromisoformat(t["exit_ts"]), quantity=t["quantity"],
+                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(t["gross"]),
+                fees=Decimal(t["fees"]), net=Decimal(t["net"]), fees_available=False,
+                risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"])))
+        sess.add(m.ConsentEvent(trader_id=trader.id,
+                                purpose=s_enums.ConsentPurpose.DIAGNOSIS, scope="v1",
+                                terms_version=CONSENT_TEXT.version, granted=True,
+                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.commit()
+
+
+def log_in_contract_trader(client: TestClient) -> TestClient:
+    """Sign the contract record's trader in by the login form, as a trader does."""
+    csrf = CSRF.search(client.get("/login").text).group(1)
+    client.post("/login", data={"login_id": CONTRACT_LOGIN_ID, "password": CONTRACT_PASSWORD,
+                                "csrf_token": csrf}, follow_redirects=False)
+    return client
+
+
+def _contract(client: TestClient, engine: Engine, refused: int) -> None:
+    insert_contract_history(engine, refused)
+    log_in_contract_trader(client)
+
+
+def mirror_contract(refused: int = 0) -> str:
+    """The name of the Mirror's contract record whose import set aside `refused` trips, made
+    known to RECORDS on first ask. A module that sets TRIPS_REFUSED gets a record of its own."""
+    name = MIRROR_CONTRACT if refused == 0 else f"{MIRROR_CONTRACT}_refused_{refused}"
+    RECORDS.setdefault(name, partial(_contract, refused=refused))
+    return name
 
 @dataclass(frozen=True)
 class Record:
