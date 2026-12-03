@@ -534,6 +534,11 @@ class Challenge(Base):
     share_token: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     card_line: Mapped[str | None] = mapped_column(Text, nullable=True)
     """The card as it read when it ended; a later upload never recounts it."""
+    main_exchange: Mapped[str] = mapped_column(String(16))
+    main_sessions: Mapped[str] = mapped_column(String(32))
+    """The exchange most of his trades were on when he started it, and the sessions he traded there
+    (``closures.main_exchange``), the latter as sorted names joined by commas. Its days are counted
+    on that calendar for as long as it lives; a later upload never moves them."""
 
 
 class PreTradeNote(Base, _InsertOnly):
