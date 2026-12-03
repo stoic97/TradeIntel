@@ -98,3 +98,14 @@ Two figures for each book on the hiding page, on same-day trades only (section 1
 - **The chance line**, "Can't be told apart from chance.", is written only from that comparison, when the figure is inside its band. It is never written for a set of none or for the whole pool (review, 24 Nov 2026), where one set alone has that size, or when the band is one value, its two ends exactly equal (founder, 24 Nov 2026): nothing was compared. It counts random sets. It is not a finding, and promotes nothing.
 - **Prior trip (B1, TICKET-1083):** for a same-day trip, the latest trip that closed strictly before this one opened, on the same trading day: `exit_ts < entry_ts`, and among those the one with the latest `exit_ts`; ties go to the higher trip id (`max` of `(exit_ts, trip_id)`). A trip still open never counts, however it ends, and nothing carries across the day boundary. The code (`metrics.next_trades`) calls it the previous trade. B1 takes one observation per prior trip: the first trip opened after it closed, so a second trip opened before that one closes is not its next entry. B1 sets after a loss against after a win or a level trade, and each group needs `B1_MINIMUM` = 30, the framework's B1 row (`post_loss_latency`, `n_min: 30/30`). Production does not read the research tree: a test (`tests/unit/mirror/test_b1_minimum_framework.py`) reads the row through the product's reader and fails if the two differ.
 - **(closed here)** Pending the research seat's sign-off (TICKET-919).
+
+## 10. His usual losing day
+
+A Journal day that lost sets its result beside his usual losing day. Settled by rikk, 3 Dec 2026.
+
+- **A day's result** is the one `mirror/metrics.py` already decides, `daily_series`: the sum of net over every trade opened that day (`WORST_DAYS_COUNT_ON = "opened"`). It is the figure the worst days, the sorted days and the day's shape ("finished …") already print, so the three never disagree. A trade held past the day counts on the day it was opened.
+- **A losing day** is a day whose result is below zero. A level day (exactly zero) is neither; a winning day is not counted.
+- **His usual losing day** is the median of his losing days' results across his record as it stands, the day being read included. An even count takes the mean of the middle two. It is printed in rupees through `Figure`, with the count of losing days beside it.
+- **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
+- **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
+- Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
