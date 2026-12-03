@@ -352,6 +352,20 @@ def daily_series(trips: list[Trip]) -> list[DayNet]:
     ]
 
 
+USUAL_LOSING_DAY_MINIMUM = 10
+
+
+@dataclass(frozen=True)
+class UsualLosingDay:
+    median: Decimal
+    days: int
+    this_day: Decimal
+
+
+def usual_losing_day(days: list[DayNet], day: str) -> UsualLosingDay | None:
+    return None  # RED stub
+
+
 def closes_on_a_later_day(trips: list[Trip]) -> bool:
     """Whether any trade closed on a later day than the one it counts on. When none did, the
     day it was opened and the day it closed are one day, and saying which is counted says nothing."""
