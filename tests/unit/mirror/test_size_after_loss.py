@@ -2,7 +2,8 @@
 
 The lots of the next trade after a loss and after a win, the same day, counted from one shared
 rule beside B2's. A sentence that says he sizes up after losses is a finding: it shows only if
-R2's shuffle, with the groups worked out again on every draw, clears the finding bar. Every
+R12's shuffle, with the groups worked out again on every draw, clears R12's bar
+(test_size_matches_r12.py holds the bar to the signed row). Every
 trade here is made up and the expected values are worked by hand in the comments.
 """
 from __future__ import annotations
@@ -15,7 +16,6 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import numpy as np
-import pytest
 
 from services.production.mirror import metrics as mx
 from services.shared.conditions import b2_shuffle
@@ -145,7 +145,7 @@ def test_the_chart_is_registered_beside_the_kit_s_and_the_kit_is_untouched():
             "risk", "notold"} <= set(G.CHARTS)
 
 
-# ---------- 5. a counted fact, unless R2's bar is passed ----------
+# ---------- 5. a counted fact, unless R12's bar is passed ----------
 
 def _planted(after_loss_lots: int, days: int = 44) -> list[mx.Trip]:
     """Each day: a loss, then a trade, a win, then a trade, a loss, then a trade. The trade after
@@ -162,15 +162,6 @@ def _planted(after_loss_lots: int, days: int = 44) -> list[mx.Trip]:
     return out
 
 
-@pytest.mark.skip(reason="superseded by the founder's ruling of 24 Nov 2026 (option B, TICKET-1063): the check is R12, not R2, and no finding is claimed until R12 is signed; see test_size_pending_r12.py")
-def test_sizing_up_after_losses_on_his_own_file_is_a_finding():
-    trips = _planted(after_loss_lots=3)
-    check = need(mx, "size_after_check")(trips)
-    assert check.n_condition >= 30 and check.n_comparison >= 30
-    assert check.passes, check
-    assert need(mx, "size_sentence_may_show")(trips)
-
-
 def test_with_no_difference_the_claim_stays_hidden():
     trips = _planted(after_loss_lots=1)
     check = need(mx, "size_after_check")(trips)
@@ -178,7 +169,7 @@ def test_with_no_difference_the_claim_stays_hidden():
     assert not need(mx, "size_sentence_may_show")(trips)
 
 
-def test_under_thirty_in_a_group_there_is_no_test_at_all():
+def test_under_fifty_in_a_group_there_is_no_test_at_all():
     check = need(mx, "size_after_check")(fixture())
     assert check.level == b2_shuffle.NOT_ENOUGH and not check.passes
 
@@ -191,12 +182,6 @@ def test_the_shuffle_works_the_groups_out_again_on_every_draw():
     lots = np.array([float(t.lots) for t in trips])
     _null, after_loss_counts = need(shuffle(), "null_draws")(obs, lots, sized, draws=200)
     assert len(set(after_loss_counts.tolist())) > 1
-
-
-@pytest.mark.skip(reason="superseded by the founder's ruling of 24 Nov 2026 (option B, TICKET-1063): the check is R12, not R2, and no finding is claimed until R12 is signed; see test_size_pending_r12.py")
-def test_r2_is_run_and_corrected_with_b2_on_one_shuffle():
-    assert mx.CHECKS_RUN == ("B2", "R2")
-    assert shuffle().CHECK == "R2"
 
 
 def test_b2_is_unchanged_when_r2_cannot_run():
@@ -223,16 +208,6 @@ def test_the_fact_sits_in_chapter_three_after_two_straight_losses():
     keys = [f.key for f in SM.chapter(3).facts]
     assert keys[:2] == ["down", "size"]
     assert SM.FACTS["size"].title == "Your size after a loss"
-
-
-@pytest.mark.skip(reason="superseded by the founder's ruling of 24 Nov 2026 (option B, TICKET-1063): the check is R12, not R2, and no finding is claimed until R12 is signed; see test_size_pending_r12.py")
-def test_its_labels_and_its_factor():
-    from services.production.api import factor_map, findings, trade_list
-    assert findings.of("size")
-    factor = next(f for f in factor_map.FACTORS if "R2" in f.checks)
-    assert "size" in factor.facts and "after" in factor.filters
-    assert "size" in trade_list.FACTS_WITH_TRADES
-    assert any(f.name == "after" for f in trade_list.FILTERS)
 
 
 def test_the_after_filter_narrows_the_size_list():

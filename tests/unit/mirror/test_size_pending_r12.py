@@ -10,7 +10,7 @@ from services.shared.conditions import r2_shuffle
 
 def test_the_check_is_named_r12_not_r2():
     assert r2_shuffle.CHECK == "R12"
-    assert mx.CHECKS_RUN == ("B2", "R12")
+    assert "R12" not in mx.CHECKS_RUN  # outside the core list: never one of "the 18"
 
 
 def test_the_size_fact_never_names_r2():
