@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 30
     env:
       UV_FROZEN: "1" # never re-lock in CI: install exactly what uv.lock says
+      # The timing ledger's switch: the Tests step writes what each test cost here (TICKET-1120).
+      TEST_TIMING_LEDGER: out/timing_ledger.json
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,10 +66,25 @@ jobs:
         run: uv run ruff check .
 
       # Everything but the research fits, no -x: a red run lists every failure, not the
-      # first. No -q either: the addopts in pyproject has it, and -qq would drop the line
+      # first. Parallel by default (addopts -n auto, TICKET-1057); no -n here. No -q either: the addopts in pyproject has it, and -qq would drop the line
       # that counts the results. The fits run in research-fits below (TICKET-954).
       - name: Tests
         run: uv run pytest tests -m "not research_fit"
+        # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
+        env:
+          TMPDIR: /dev/shm
+
+      # A red run's timings are kept too (TICKET-1120).
+      - name: Upload the timing ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: timing-ledger
+          path: out/timing_ledger.json
+
+      - name: Timing table in the job summary
+        if: always() && hashFiles('out/timing_ledger.json') != ''
+        run: uv run python -m tests.helpers.timing_ledger "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
 
   # Not required, and it must never fail the workflow: these are the marginal M1 fits of
   # TICKET-897. Their result is a reading, not a gate, until 897 and the reference
@@ -102,5 +119,7 @@ jobs:
       - name: Install (uv sync --frozen)
         run: uv sync --frozen
 
+      # One core: the MCMC fits are the platform-sensitive reading (TICKET-897); do not
+      # change what they run on in the same change that speeds the rest (TICKET-1057).
       - name: Research fits
-        run: uv run pytest tests -m research_fit
+        run: uv run pytest -n 0 tests -m research_fit

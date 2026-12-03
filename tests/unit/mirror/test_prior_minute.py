@@ -18,13 +18,14 @@ import numpy as np
 import pytest
 
 from services.production.mirror import prior_minute as pm
+from tests.helpers.bar_table import BarTable
 
 IST = ZoneInfo("Asia/Kolkata")
 DAYS = [date(2026, 6, 1) + timedelta(days=i) for i in range(40)]
 SESSION = (9 * 60 + 15, 15 * 60 + 30)  # minutes since midnight
 
 
-def walk(seed: int = 7, days=DAYS) -> pm.BarTable:
+def walk(seed: int = 7, days=DAYS) -> BarTable:
     """A market with no memory: each minute's move is independent of the last."""
     rng = np.random.default_rng(seed)
     bars: dict[datetime, pm.Bar] = {}
@@ -35,10 +36,10 @@ def walk(seed: int = 7, days=DAYS) -> pm.BarTable:
             close = price + float(rng.choice([-2.0, -1.0, 1.0, 2.0]))
             bars[start] = pm.Bar(open=price, close=close)
             price = close
-    return pm.BarTable(bars=bars, first_day=days[0], last_day=days[-1])
+    return BarTable(bars=bars, first_day=days[0], last_day=days[-1])
 
 
-def chaser(table: pm.BarTable, n: int = 600, seed: int = 11) -> list[pm.Entry]:
+def chaser(table: BarTable, n: int = 600, seed: int = 11) -> list[pm.Entry]:
     """A trader with no edge who buys in the direction of the minute that just closed."""
     rng = np.random.default_rng(seed)
     hour = timedelta(minutes=max(pm.HORIZONS))

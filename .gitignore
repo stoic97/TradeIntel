@@ -67,6 +67,6 @@ scope.db-wal
 scope.db-shm
 _files/
 
-# the concierge mirror report generator writes here
+# the timing ledger writes here
 out/
 data/files/
