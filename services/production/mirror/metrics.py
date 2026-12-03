@@ -26,6 +26,8 @@ from math import ceil
 from statistics import median
 from typing import Any
 
+import numpy as np
+
 from services.shared.conditions import b2_shuffle, halves_shuffle, leave_out, previous_result
 from services.shared.conditions.b2_condition import Obs, population_and_condition
 from services.shared.schemas import scope_v1 as s
@@ -2551,3 +2553,85 @@ def day_after(trips: list[Trip]) -> DayAfter:
             group_of[t.trip_id] = g
     return DayAfter(best, worst, {g: tuple(v) for g, v in groups.items()}, days_in, group_of,
                     s.ResultState.COUNTED_FACT if groups["best"] else s.ResultState.INSUFFICIENT_SAMPLE)
+
+
+@dataclass(frozen=True)
+class CameBack:
+    """Per book: of the days its first trade lost, how many the rest of the day made back.
+
+    Traced from T-001's words, "came back" = the rest of that book's day made at least what its
+    first trade lost. A day is (book, entry date); its first trade is the earliest
+    entry; it is a losing-first day when that trade's net is below zero; it came back when the rest
+    of the day sums to at least what that trade lost. ``band`` is the middle 95% of the rate when
+    each day's trades are shuffled within the day (b2_shuffle's draws and seed). ``inside`` says the
+    book's own rate is in it, so the day's order explains it; ``reached_minimum`` says there are
+    enough losing-first days to ask at all.
+    """
+
+    book: str
+    came: int
+    of: int
+    band: tuple[float, float] | None
+    inside: bool
+    reached_minimum: bool
+
+    @property
+    def shows(self) -> bool:
+        """The figure is printed only past the shuffle and past the minimum; else the state is."""
+        return self.reached_minimum and not self.inside
+
+
+_UNITS = 10_000
+
+
+def _came_back_counts(values: np.ndarray, starts: np.ndarray) -> tuple[int, int]:
+    """(came back, losing-first days) for trades laid out day after day, each day beginning at
+    ``starts`` with its first trade. A day came back when its rest sums to at least -first."""
+    first = values[starts]
+    rest = np.add.reduceat(values, starts) - first
+    losing = first < 0
+    return int((losing & (rest >= -first)).sum()), int(losing.sum())
+
+
+@lru_cache(maxsize=64)
+def _shuffled_rates(values: tuple[int, ...], day: tuple[int, ...]) -> tuple[float, ...]:
+    """The rate on each draw that has a losing-first day, with every day's trades shuffled within
+    the day and the first trade, the losing-first days and the days that came back worked out
+    again each time. Draws and seed are b2_shuffle's. Cached: one record reads the same draws."""
+    v = np.asarray(values, dtype=np.int64)
+    d = np.asarray(day, dtype=np.int64)
+    starts = np.flatnonzero(np.r_[True, d[1:] != d[:-1]])
+    rng = np.random.default_rng(b2_shuffle.SEED)
+    rates = []
+    for _ in range(b2_shuffle.DRAWS):
+        came, of = _came_back_counts(b2_shuffle.shuffle_within_days(v, d, rng), starts)
+        if of:
+            rates.append(came / of)
+    return tuple(rates)
+
+
+def came_back_by_book(trips: list[Trip]) -> list[CameBack]:
+    """One line per book, the book with most trades first. The figure is a fact about the record;
+    whether it may be shown is ``shows``."""
+    by_book: dict[str, list[Trip]] = {}
+    for trip in same_day_trips(trips):  # a trade held past its day belongs to no day's order
+        by_book.setdefault(trade_book(trip), []).append(trip)
+    found: list[tuple[int, CameBack]] = []
+    for name, own in by_book.items():
+        ordered = sorted(own, key=lambda t: (t.entry_ts.date(), t.entry_ts, t.trip_id))
+        values = tuple(int(t.net * _UNITS) for t in ordered)
+        day = tuple(t.entry_ts.date().toordinal() for t in ordered)
+        starts = np.flatnonzero(np.r_[True, np.diff(np.asarray(day)) != 0])
+        came, of = _came_back_counts(np.asarray(values, dtype=np.int64), starts)
+        if of < BOOK_ROW_MINIMUM:  # the ruling's 30 losing-first days: the book row's own minimum
+            found.append((len(own), CameBack(name, came, of, None, True, False)))
+            continue
+        rates = _shuffled_rates(values, day)
+        if not rates:
+            found.append((len(own), CameBack(name, came, of, None, True, True)))
+            continue
+        low, high = (float(x) for x in np.percentile(rates, leave_out.BAND))
+        rate = came / of
+        inside = leave_out.ChanceBand(rate, (low, high), of, len(rates)).inside
+        found.append((len(own), CameBack(name, came, of, (low, high), inside, True)))
+    return [c for _, c in sorted(found, key=lambda x: (-x[0], x[1].book))]
