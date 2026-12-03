@@ -13,11 +13,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta
-from decimal import Decimal
-from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.production.api import dial as Dl
 from services.production.api import factor_map, findings
@@ -29,27 +26,19 @@ from services.production.api import trade_list as TL
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
-from tests.unit.api import figure_pages as P
+from tests.helpers.what_you_do_next import (
+    IST,
+    NEW,
+    PAIRS,
+    D,
+    big_days,
+    demo_client,
+    facts_of,
+    leg,
+    trip,
+)
 
-IST = ZoneInfo("Asia/Kolkata")
-D = Decimal
-NEW = ("back-in", "same-way", "next-day")
 FIT = -13  # the layout's own limit (test_dial_states_facts)
-
-
-def leg(kind: str | None, side: str, net) -> mx.TradeLine:
-    seg = "OPT" if kind else "FUT"
-    return mx.TradeLine("NIFTY", seg, side, 1, None, None, D(str(net)),
-                        strike=D("24000") if kind else None, option_type=kind)
-
-
-def trip(tid, day, opened, closed, net, *legs, lots=1):
-    entry = datetime.fromisoformat(f"{day}T{opened}:00").replace(tzinfo=IST)
-    leave = datetime.fromisoformat(f"{day}T{closed}:00").replace(tzinfo=IST)
-    lines = legs or (leg("CE", "Buy", net),)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day, entry_ts=entry, exit_ts=leave,
-                   holding_seconds=int((leave - entry).total_seconds()), net=D(str(net)), lots=lots,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=lines)
 
 
 def next_trades(trips):
@@ -60,32 +49,6 @@ def next_trades(trips):
 def day_after(trips):
     assert hasattr(mx, "day_after"), "metrics has no day_after()"
     return mx.day_after(trips)
-
-
-# ---------- the pairs: each trade and the last trade that closed before it opened, that day ----------
-# 2 Mar:
-#   a1 bought call (long)   09:15-09:30  -100  loss
-#   a2 bought call (long)   09:34-09:50  +200  prev a1 (loss): 4 minutes, the same way
-#   a3 bought put (short)   10:01-10:20     0  prev a2 (win): 11 minutes, the other way
-#   a4 bought put (short)   10:25-10:40   -50  prev a3, which finished level: in neither group
-#   a5 bought call          10:35-10:45   +30  opened before a4 closed, so a4 isn't its previous:
-#                                               prev a3 again, level, in neither group
-#   a6 a call spread        10:50-11:00   -20  prev a5 (win): 5 minutes; no single direction
-# 3 Mar:
-#   b1 sold put (long)      09:20-09:40  -300  loss
-#   b2 sold call (short)    09:46-10:00  +100  prev b1 (loss): 6 minutes, the other way
-# After a loss: a2 (4), b2 (6): median 5. After a win: a3 (11), a6 (5): median 8. Level: 2.
-# Same way after a loss: 1 of 2 (a2); after a win: 0 of 1 (a3); a6 left out, no single direction.
-PAIRS = [
-    trip("a1", "2026-03-02", "09:15", "09:30", -100),
-    trip("a2", "2026-03-02", "09:34", "09:50", 200),
-    trip("a3", "2026-03-02", "10:01", "10:20", 0, leg("PE", "Buy", 0)),
-    trip("a4", "2026-03-02", "10:25", "10:40", -50, leg("PE", "Buy", -50)),
-    trip("a5", "2026-03-02", "10:35", "10:45", 30),
-    trip("a6", "2026-03-02", "10:50", "11:00", -20, leg("CE", "Buy", -60), leg("CE", "Sell", 40)),
-    trip("b1", "2026-03-03", "09:20", "09:40", -300, leg("PE", "Sell", -300)),
-    trip("b2", "2026-03-03", "09:46", "10:00", 100, leg("CE", "Sell", 100)),
-]
 
 
 def test_each_trade_is_paired_with_the_last_trade_that_closed_before_it():
@@ -162,19 +125,6 @@ def test_the_same_way_rates_from_thirty():
 #                      lots 8 + 2 + 3 = 13 on 9 trades, 1.444, shown 1.4
 #   after a worst day: d3, d7, d10: 3 trades on 3 days, 1 a day, 1 lot
 #   other next days:   d4, d6, d8: 6 trades on 3 days, 2 a day, 1 lot
-DAYS = {1: (500, 1, 1), 2: (-400, 4, 2), 3: (50, 1, 1), 4: (300, 2, 1), 5: (-10, 2, 1),
-        6: (-600, 2, 1), 7: (20, 1, 1), 8: (400, 2, 1), 9: (-300, 3, 1), 10: (10, 1, 1)}
-
-
-def big_days():
-    out = []
-    for n, (net, count, lots) in DAYS.items():
-        day = f"2026-03-{n + 1:02d}"
-        for k in range(count):
-            out.append(trip(f"d{n}t{k}", day, f"1{k}:00", f"1{k}:30", D(net) / count, lots=lots))
-    return out
-
-
 def test_best_and_worst_days_and_their_next_days():
     da = day_after(big_days())
     assert da.best == ("2026-03-02", "2026-03-09", "2026-03-05")
@@ -243,13 +193,7 @@ def test_three_facts_in_chapter_three_after_down():
 
 @pytest.fixture()
 def demo():
-    from services.production.api.app import create_app
-    app = create_app()
-    client = TestClient(app)
-    P._sign_up(client, app.state.engine, "visitor")
-    P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
-    return client
+    return demo_client()
 
 
 def main_of(html: str) -> str:
@@ -299,13 +243,6 @@ def test_the_desktop_dial_clears_with_five_wedges():
 
 
 # ---------- helpers ----------
-
-def facts_of(record):
-    from tests.helpers.scope_chapters import IMP
-    figs = SF.facts(SF.record_context(record), IMP)
-    assert all(k in figs for k in NEW), "the three facts are not drawn"
-    return figs
-
 
 def words(markup) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split()).replace(" ,", ",").replace(" .", ".").replace(" ;", ";")

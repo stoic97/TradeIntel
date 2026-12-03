@@ -164,10 +164,15 @@ def view(path: mx.DayPath, w: float = W, h: float = H) -> dict:
         f'<polyline class="daychart__run" fill="none" points="{" ".join(line)}"/>'
         f'{"".join(dots)}{front}</svg>'
     )
+    # Each trade's result is the one part between the running result before it and after it, both
+    # as printed (formatting.printed_parts), so the column adds up to the running result, row by row.
+    befores = [Decimal(0), *(p.running for p in path.points)]
+    results = [formatting.printed_parts([p.running - before], start=before)[0]
+               for p, before in zip(path.points, befores, strict=False)]
     rows = [
-        (_when(p.exit_ts, day), _instrument(p.trip), Figure(p.trip.net, "rupees"),
+        (_when(p.exit_ts, day), _instrument(p.trip), Figure(result, "rupees"),
          Figure(p.running, "rupees"))
-        for p in path.points
+        for p, result in zip(path.points, results, strict=True)
     ]
     table = charts.text_table(rows, ("Closed", "Trade", "Result", "Running result"),
                               caption="The day, trade by trade, as each closed")

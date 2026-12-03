@@ -265,10 +265,6 @@ def with_retry_after(response, seconds: int):
     return response
 
 
-def plain_refusal(_scope: Scope) -> HTMLResponse:
-    return HTMLResponse(TOO_LARGE, status_code=413)
-
-
 def _count_too_large(scope: Scope) -> None:
     app = scope.get("app")  # this runs ahead of the routes, and can run with no app at all
     if app is not None:

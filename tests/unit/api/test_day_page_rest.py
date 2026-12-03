@@ -82,7 +82,7 @@ def test_all_three_run_page_sentences_of_a_worst_day_are_on_the_page(page_of):
     html = main_of(page_of(STORY).get("/mirror/fact/worst-days").text)
     block = re.search(r'<details class="day-block" id="day-2026-03-16">.*?</details>', html, re.DOTALL)
     assert block, "no block for 16 Mar"
-    lines = plain(re.search(r'<div class="run__lines day-block__story">.*?</div>', block.group(0),
+    lines = plain(re.search(r'<span class="run__lines day-block__story">.*?</summary>', block.group(0),
                             re.DOTALL).group(0))
     assert "You switched between calls and puts 2 times." in lines
     assert "After two losses you tripled your size (75 → 225)." in lines

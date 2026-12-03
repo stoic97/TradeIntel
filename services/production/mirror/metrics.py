@@ -26,6 +26,8 @@ from math import ceil
 from statistics import median
 from typing import Any
 
+import numpy as np
+
 from services.shared.conditions import (
     b2_shuffle,
     halves_shuffle,
@@ -286,7 +288,7 @@ class ClockHour:
     trips: int
     per_trade: Decimal
     small_sample: bool
-    win_rate: Decimal | None  # as strike_rate reads it; none under CLOCK_MINIMUM_TRADES
+    win_rate: Decimal | None  # as strike_rate reads it; none under 30 wins + losses
     win_rate_state: s.ResultState
 
 
@@ -859,7 +861,7 @@ def clock_hour_of(hour: int, trips: list[Trip]) -> ClockHour:
     The total is back to the paise a broker reports in: a fill split across parcels sums to
     -99.99...9, and the whole-rupee cut would then print a rupee less than the file has.
     """
-    rate = strike_rate(trips) if len(trips) >= CLOCK_MINIMUM_TRADES else None
+    rate = strike_rate(trips) if rate_has_enough(trips) else None
     net = _round(sum((t.net for t in trips), Decimal(0)))
     return ClockHour(
         hour=hour,
@@ -1288,6 +1290,16 @@ BOOK_ROW_MINIMUM = 30
 """Below this a book row, or a year of one, says "not enough trades to say". The framework's
 standard n_min (framework_v1.yaml, B-series), reused rather than invented."""
 
+
+def rate_has_enough(trips: list[Trip]) -> bool:
+    """Whether a win rate may be shown for these trades: wins plus losses reach the minimum.
+
+    The rate is wins over wins plus losses, a level trade in neither, so the minimum counts that
+    same population. Every page that shows the rate asks this one question, so the minimum and
+    the rate can never be worked out over different trades."""
+    strike = strike_rate(trips)
+    return strike.wins + strike.losses >= BOOK_ROW_MINIMUM
+
 QUICK_CLOSE_SECONDS = 300
 """Closed within five minutes, five itself included."""
 
@@ -1393,7 +1405,7 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
     loser); the average winner needed is the same identity solved for the winner instead,
     average loser x losers / winners. Both come from the averages break_even() decides."""
     strike = strike_rate(trips)
-    if len(trips) < BOOK_ROW_MINIMUM or strike.state is not s.ResultState.COUNTED_FACT:
+    if not rate_has_enough(trips) or strike.state is not s.ResultState.COUNTED_FACT:
         return MathRow(label, len(trips), s.ResultState.INSUFFICIENT_SAMPLE)
     wins = [t.net for t in trips if t.is_win]
     losses = [-t.net for t in trips if t.is_loss]
@@ -1719,16 +1731,18 @@ def _standout(others: list[Trip]) -> Standout | None:
 OTHER_OPTIONS = "Other options"
 
 
-def _option_books(options: list[Trip]) -> tuple[dict[str, list[Trip]], list[Trip]]:
+def _option_books(options: list[Trip], chosen: str | None = None) -> tuple[dict[str, list[Trip]], list[Trip]]:
     """Option books with a row of their own, and the trades pooled into "Other options".
 
     One rule for every page that splits a record by book: a book under NAMED_BOOK_MINIMUM
-    goes in with the other options, so the rows always add up to the whole record.
+    goes in with the other options, so the rows always add up to the whole record. The book a
+    report is filtered to keeps its own row whatever its count: the page says it is filtered to
+    that book, so the row carries its name.
     """
     by_book: dict[str, list[Trip]] = {}
     for trip in options:
         by_book.setdefault(trade_book(trip), []).append(trip)
-    named = {b: ts for b, ts in by_book.items() if len(ts) >= NAMED_BOOK_MINIMUM}
+    named = {b: ts for b, ts in by_book.items() if len(ts) >= NAMED_BOOK_MINIMUM or b == chosen}
     pooled = [t for b, ts in by_book.items() if b not in named for t in ts]
     return named, pooled
 
@@ -1750,15 +1764,16 @@ def book_groups(trips: list[Trip]) -> list[tuple[str, list[Trip]]]:
     return groups + sorted(rest.items())
 
 
-def verdict(trips: list[Trip]) -> Verdict:
+def verdict(trips: list[Trip], chosen: str | None = None) -> Verdict:
     """The result by book: every named option book, the other options, then the rest.
 
     Whole history, not same-day: this is what the file came to. A figure pooled into "other"
     is only a sum, which is why a book under the minimum can go there (a median could not).
+    ``chosen`` is the book a filtered report is on: it is never pooled.
     """
     options = [t for t in trips if t.is_option]
     others = [t for t in trips if not t.is_option]
-    named, pooled = _option_books(options)
+    named, pooled = _option_books(options, chosen)
     rows = sorted(
         (_book_result(b, ts) for b, ts in named.items()),
         key=lambda r: (r.net, r.label),
@@ -1818,6 +1833,7 @@ class Drop:
     value: Decimal  # how far it fell, as a positive amount
     from_day: str | None  # the high's day; None when the high was the start, nothing
     to_day: str | None
+    from_value: Decimal = Decimal(0)  # the high it fell from, as it stood then (not his all-time high)
 
 
 @dataclass(frozen=True)
@@ -1880,7 +1896,7 @@ def biggest_drop(trips: list[Trip]) -> Drop:
         if value > top:
             top, top_day = value, day.isoformat()
         if top - value > drop.value:
-            drop = Drop(top - value, top_day, day.isoformat())
+            drop = Drop(top - value, top_day, day.isoformat(), top)
     return drop
 
 
@@ -2226,6 +2242,7 @@ def points_per_lot(trips: list[Trip], amount: Decimal) -> list[PointsPerLot]:
     return sorted(rows, key=lambda r: (-r.trades, r.book))
 
 
+# Kept with no production caller: this is definitions_v1 section 3's own rule in code.
 def journal_unit_default(trips: list[Trip]) -> JournalUnitDefault:
     """Trading day unless the median eligible day is thinner than two trips."""
     counts = day_counts(trips)
@@ -2610,3 +2627,85 @@ def day_after(trips: list[Trip]) -> DayAfter:
             group_of[t.trip_id] = g
     return DayAfter(best, worst, {g: tuple(v) for g, v in groups.items()}, days_in, group_of,
                     s.ResultState.COUNTED_FACT if groups["best"] else s.ResultState.INSUFFICIENT_SAMPLE)
+
+
+@dataclass(frozen=True)
+class CameBack:
+    """Per book: of the days its first trade lost, how many the rest of the day made back.
+
+    Traced from T-001's words, "came back" = the rest of that book's day made at least what its
+    first trade lost. A day is (book, entry date); its first trade is the earliest
+    entry; it is a losing-first day when that trade's net is below zero; it came back when the rest
+    of the day sums to at least what that trade lost. ``band`` is the middle 95% of the rate when
+    each day's trades are shuffled within the day (b2_shuffle's draws and seed). ``inside`` says the
+    book's own rate is in it, so the day's order explains it; ``reached_minimum`` says there are
+    enough losing-first days to ask at all.
+    """
+
+    book: str
+    came: int
+    of: int
+    band: tuple[float, float] | None
+    inside: bool
+    reached_minimum: bool
+
+    @property
+    def shows(self) -> bool:
+        """The figure is printed only past the shuffle and past the minimum; else the state is."""
+        return self.reached_minimum and not self.inside
+
+
+_UNITS = 10_000
+
+
+def _came_back_counts(values: np.ndarray, starts: np.ndarray) -> tuple[int, int]:
+    """(came back, losing-first days) for trades laid out day after day, each day beginning at
+    ``starts`` with its first trade. A day came back when its rest sums to at least -first."""
+    first = values[starts]
+    rest = np.add.reduceat(values, starts) - first
+    losing = first < 0
+    return int((losing & (rest >= -first)).sum()), int(losing.sum())
+
+
+@lru_cache(maxsize=64)
+def _shuffled_rates(values: tuple[int, ...], day: tuple[int, ...]) -> tuple[float, ...]:
+    """The rate on each draw that has a losing-first day, with every day's trades shuffled within
+    the day and the first trade, the losing-first days and the days that came back worked out
+    again each time. Draws and seed are b2_shuffle's. Cached: one record reads the same draws."""
+    v = np.asarray(values, dtype=np.int64)
+    d = np.asarray(day, dtype=np.int64)
+    starts = np.flatnonzero(np.r_[True, d[1:] != d[:-1]])
+    rng = np.random.default_rng(b2_shuffle.SEED)
+    rates = []
+    for _ in range(b2_shuffle.DRAWS):
+        came, of = _came_back_counts(b2_shuffle.shuffle_within_days(v, d, rng), starts)
+        if of:
+            rates.append(came / of)
+    return tuple(rates)
+
+
+def came_back_by_book(trips: list[Trip]) -> list[CameBack]:
+    """One line per book, the book with most trades first. The figure is a fact about the record;
+    whether it may be shown is ``shows``."""
+    by_book: dict[str, list[Trip]] = {}
+    for trip in same_day_trips(trips):  # a trade held past its day belongs to no day's order
+        by_book.setdefault(trade_book(trip), []).append(trip)
+    found: list[tuple[int, CameBack]] = []
+    for name, own in by_book.items():
+        ordered = sorted(own, key=lambda t: (t.entry_ts.date(), t.entry_ts, t.trip_id))
+        values = tuple(int(t.net * _UNITS) for t in ordered)
+        day = tuple(t.entry_ts.date().toordinal() for t in ordered)
+        starts = np.flatnonzero(np.r_[True, np.diff(np.asarray(day)) != 0])
+        came, of = _came_back_counts(np.asarray(values, dtype=np.int64), starts)
+        if of < BOOK_ROW_MINIMUM:  # the ruling's 30 losing-first days: the book row's own minimum
+            found.append((len(own), CameBack(name, came, of, None, True, False)))
+            continue
+        rates = _shuffled_rates(values, day)
+        if not rates:
+            found.append((len(own), CameBack(name, came, of, None, True, True)))
+            continue
+        low, high = (float(x) for x in np.percentile(rates, leave_out.BAND))
+        rate = came / of
+        inside = leave_out.ChanceBand(rate, (low, high), of, len(rates)).inside
+        found.append((len(own), CameBack(name, came, of, (low, high), inside, True)))
+    return [c for _, c in sorted(found, key=lambda x: (-x[0], x[1].book))]

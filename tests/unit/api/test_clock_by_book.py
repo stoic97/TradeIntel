@@ -8,7 +8,7 @@ Worked by hand from clock_by_book.json, a made-up history. Same-day trades only:
 
   WIDGETOIL options, 132 trades, -13,850
     18:00  29 trades  10 x +100, 19 x -300            -4,700  -162.07 each  no win rate
-    19:00  30 trades  12 x +200, 17 x -100, 1 level     +700   +23.33 each  12 / 29 = 41.4%
+    19:00  30 trades  12 x +200, 17 x -100, 1 level     +700   +23.33 each  12 + 17 = 29 decided: no win rate
     20:00  40 trades  10 x +50,  30 x -200            -5,500  -137.50 each  10 / 40 = 25%
     21:00  30 trades   5 x +100, 25 x -200            -4,500  -150.00 each   5 / 30 = 16.7%
     22:00   3 trades   3 x +50                          +150   +50.00 each  no win rate, few
@@ -126,9 +126,13 @@ def test_30_trades_shows_a_win_rate():
     assert h.win_rate_state is s.ResultState.COUNTED_FACT
 
 
-def test_win_rate_leaves_out_a_trade_that_finished_level():
-    """Thirty trades, so it shows; twelve wins over twenty-nine, as strike_rate reads them."""
-    assert cell(OIL, 19).win_rate == mx.strike_rate(
+def test_a_trade_that_finished_level_does_not_count_towards_the_thirty():
+    """Thirty trades, one level: 12 + 17 = 29 decided, one short, so no rate. The rate over those
+    29 would be 12 / 29 = 41.4, and it is not shown."""
+    h = cell(OIL, 19)
+    assert (h.trips, h.win_rate) == (30, None)
+    assert h.win_rate_state is s.ResultState.INSUFFICIENT_SAMPLE
+    assert mx.strike_rate(
         [t for t in TRIPS if t.symbol == "WIDGETOIL" and t.entry_ts.hour == 19]
     ).rate_percent == Decimal("41.4")
 
@@ -243,7 +247,7 @@ def test_a_table_row_has_all_its_figures():
     row = unescape(fact_page("clock", TRIPS))
     assert ">−₹5,500<" in row
     assert ">25 of 100<" in row  # a rate reads N of 100 (TICKET-1028)
-    assert ">41 of 100<" in row
+    assert ">41 of 100<" not in row  # 19:00 has 29 decided (12 + 17), one level: no rate
     assert ">17 of 100<" in row
 
 
@@ -286,8 +290,8 @@ def test_the_way_into_the_next_chapter_is_the_spines():
     """TICKET-903: no button of its own; Next goes on through the spine. Since TICKET-1001 the
     clock is followed by After you clicked, the chapter's last fact, which crosses into chapter 3."""
     assert "Chapter 3: " not in unescape(fact_page("clock", TRIPS))
-    assert S.next_step("clock")["label"] == "Next: After you clicked"
-    assert S.next_step("after")["label"] == f"Next, chapter 3: {S.FACTS['down'].title}"
+    assert S.next_step("clock", 5)["label"] == "Next: After you clicked"
+    assert S.next_step("after", 5)["label"] == f"Next, chapter 3: {S.FACTS['down'].title}"
 
 
 def test_the_button_is_there_with_nothing_to_show_too():

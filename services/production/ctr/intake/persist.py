@@ -30,7 +30,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import risk_budget as rb
-from services.production.ctr.intake.pipeline import ImportPlan
+from services.production.charges import declared
+from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
 from services.production.db import models as m
 from services.shared.positions import Position
 from services.shared.schemas import scope_v1 as s
@@ -383,3 +384,12 @@ def write_reading(
 
     sess.flush()
     return imp
+
+
+def charges_input(sess: Session, trader: m.Trader) -> ChargesInput:
+    """What a reading needs of him to work out charges: his latest brokerage figure per broker.
+    A broker he has no figure for is priced at its published plan."""
+    got = declared.figures(sess, trader)
+    return ChargesInput(
+        own_by_broker={b: d.per_order for b, d in got.items()},
+        own_declared_at={b: d.declared_at.isoformat() for b, d in got.items()})

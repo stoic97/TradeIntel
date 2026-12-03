@@ -11,6 +11,7 @@ installed the script's tests are skipped, and say so; the layout's are not.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -39,7 +40,7 @@ def test_the_script_loads_in_the_head_without_defer():
     page come back to would replay the motion of the tap that first opened it."""
     html = render(PLAIN)
     head = html.split("</head>")[0]
-    assert '<script src="/static/js/motion.js"></script>' in head
+    assert re.search(r'<script src="/static/js/motion\.js\?v=[0-9a-f]{10}"></script>', head)  # versioned (1131)
     assert head.index("motion.js") < head.index("htmx.min.js")
 
 

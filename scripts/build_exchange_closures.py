@@ -9,7 +9,9 @@ its index (NIFTY 50 and NIFTY BANK on NSE, SENSEX on BSE) was a closure. Through
 existing Fyers connection (ADR 008). Dates only: no price is written.
 
 The token is read from a file outside the repository and never written anywhere. Run it
-monthly with the crude refresh; a closure is never removed, only days added.
+monthly with the crude refresh; a closure is never removed, only days added. The days the
+exchanges announced ahead (the file's ``announced`` block) are kept by hand from their
+circulars, and are carried over unchanged.
 """
 
 from __future__ import annotations
@@ -78,6 +80,15 @@ def render(through: date, found: dict[str, tuple[list[date], list[date]]]) -> st
     return "\n".join(lines) + "\n"
 
 
+ANNOUNCED = "# Days each exchange has announced ahead"
+
+
+def kept_by_hand(old: str) -> str:
+    """The hand-kept block of days announced ahead, from the file as it was, unchanged."""
+    at = old.find(ANNOUNCED)
+    return old[at:] if at >= 0 else ""
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--token-file", type=Path, required=True)
@@ -95,7 +106,8 @@ def main(argv: list[str] | None = None) -> int:
         found[exchange] = closures(days, START, a.through)
         print(f"{exchange}: {len(found[exchange][0])} weekday closures, "
               f"{len(found[exchange][1])} weekend sessions", file=sys.stderr)
-    OUT.write_text(render(a.through, found), encoding="utf-8")
+    old = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
+    OUT.write_text(render(a.through, found) + kept_by_hand(old), encoding="utf-8")
     print(f"written: {OUT}", file=sys.stderr)
     return 0
 

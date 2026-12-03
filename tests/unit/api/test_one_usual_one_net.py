@@ -66,8 +66,9 @@ def test_every_journal_page_prints_the_usual_one_way(demo, monkeypatch):
         page = plain(demo.get(f"/journals/{jid}").text)
         said["against"] |= set(re.findall(r"against your usual (\d+(?:\.\d+)?)", page))
         said["about"] |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots", page))
+    # TICKET-1152: a day's Journal no longer writes the paragraph with "against your usual";
+    # the size line still prints the usual, and wherever either is printed it reads one way.
     assert said["against"] | said["about"] == {"1.3"}, said
-    assert said["against"], "no journal page drew the against-your-usual sentence"
 
 
 # ---------- 5. Home's card: one net figure for the last period ----------

@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -358,6 +359,11 @@ def test_a_disk_it_cannot_read_does_not_shut_uploads(app, engine, monkeypatch):
 # ---------- A body too big to read ----------
 
 
+def refuse_too_large(_scope):
+    """A stand-in for the app's 413 page: these tests are about where the cap stops a body."""
+    return HTMLResponse(limits.TOO_LARGE, status_code=413)
+
+
 def test_a_body_past_the_cap_is_refused_before_it_is_read():
     """The form parser spools a whole body to disk before any route's own size check runs."""
     reached = []
@@ -377,7 +383,7 @@ def test_a_body_past_the_cap_is_refused_before_it_is_read():
 
     scope = {"type": "http", "method": "POST", "path": "/upload", "query_string": b"",
              "headers": [(b"content-length", str(k.MAX_REQUEST_BYTES + 1).encode())]}
-    asyncio.run(limits.BodyCap(app, refuse=limits.plain_refusal)(scope, receive, send))
+    asyncio.run(limits.BodyCap(app, refuse=refuse_too_large)(scope, receive, send))
     assert reached == []
     assert sent[0]["status"] == 413
 
@@ -417,7 +423,7 @@ def test_a_body_with_no_stated_length_is_stopped_at_the_cap():
 
     scope = {"type": "http", "method": "POST", "path": "/upload", "query_string": b"", "headers": []}
     with pytest.raises(HTTPException) as refused:
-        asyncio.run(limits.BodyCap(app, refuse=limits.plain_refusal)(scope, receive, send))
+        asyncio.run(limits.BodyCap(app, refuse=refuse_too_large)(scope, receive, send))
     assert refused.value.status_code == 413
     assert sum(handed_over) <= k.MAX_REQUEST_BYTES
 
