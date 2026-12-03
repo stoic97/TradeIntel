@@ -32,6 +32,7 @@ from services.production.api import charts, formatting
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
+from services.production.journal import constants as k
 from services.production.mirror import metrics as mx
 from services.shared.market import closures
 
@@ -75,8 +76,10 @@ def _rows(groups: list[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
     return rows
 
 
-def build(trips: list[mx.Trip], expiries: dict, *, gross: bool) -> dict:
-    """Everything the page draws; the template computes nothing."""
+def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
+          capital: Decimal | None = None) -> dict:
+    """Everything the page draws; the template computes nothing. ``capital`` is the one he
+    declared last on /budget, None if he has declared none (the deposit line is then hidden)."""
     ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
     # The tiles are trading figures: same-day trades only. A position held past the day is said
     # on its own line (``held``) and mixed into none of them (the ruling of 23 Nov 2026).
@@ -126,6 +129,8 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool) -> dict:
     book_rows = [(name, ts, None if name == mx.OTHER_OPTIONS else _trades(book=name))
                  for name, ts in mx.book_groups(trips)]
 
+    deposit = mx.fixed_deposit(trips, capital, k.FIXED_DEPOSIT_RATE_PERCENT)
+
     return {
         "trades": len(trips), "first": ordered[0].exit_ts.date().isoformat(),
         "last": ordered[-1].exit_ts.date().isoformat(), "gross": gross, "minimum": MINIMUM,
@@ -135,6 +140,9 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool) -> dict:
         # apart: some trades were held past the day and some closed the day they opened.
         "same_day_basis": same is not ordered,
         "no_expiry": no_expiry, "books": _rows(book_rows),
+        # The record beside a fixed deposit on his capital, over the same dates (TICKET-1159),
+        # and the net as an amount, for the sentence that says made or lost.
+        "deposit": deposit, "deposit_amount": abs(deposit.net) if deposit else None,
     }
 
 

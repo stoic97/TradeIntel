@@ -36,7 +36,8 @@ def _declare(client, **extra):
 
 
 def text(html: str) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", html).replace("&#39;", "'").split())
+    """The page's words with its tags taken out, so a figure in its span reads in its sentence."""
+    return " ".join(re.sub(r"<[^>]+>", "", html).replace("&#39;", "'").split())
 
 
 @pytest.fixture()
