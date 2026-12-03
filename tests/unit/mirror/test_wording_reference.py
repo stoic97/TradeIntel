@@ -121,10 +121,14 @@ def test_a_retired_line_is_really_gone(client):
 
 def test_the_sentence_for_a_share_that_is_not_a_percentage_is_kept_too():
     """With no losing day there is no share of losses, so the pages take the other
-    sentence. Rendered from a made-up history: every day on the fixture loses."""
+    sentence. Rendered from a made-up history: every day on the fixture loses.
+
+    Seven days, so two are other days and the plural is read. Six would leave one other day,
+    which reads "The other day was net" (signed by the copy seat, 26 Nov 00:59, TICKET-1081;
+    pinned in tests/unit/api/test_d9_signed_30nov.py)."""
     from tests.helpers.scope_chapters import trips_from
     from tests.helpers.scope_facts import fact_page
 
-    worst = page_text(fact_page("worst-days", trips_from([10, 20, 30, 40, 50, 60])))
+    worst = page_text(fact_page("worst-days", trips_from([10, 20, 30, 40, 50, 60, 70])))
     for sentence in sentences(SHARE_NOT_A_PERCENTAGE):
         assert sentence in figures_out(worst), sentence

@@ -9,7 +9,7 @@
 {% block content %}
   <section class="evidence evidence--page" aria-labelledby="evidence-title">
     <h1 class="heading" id="evidence-title">The trades behind this</h1>
-    {% if not imp.fees_available %}{{ gross_line() }}{% endif %}
+    {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
     {{ uncounted_line(imp.trips_refused) }}
     {%- if listing.filters %}
     <form class="trade-filters" method="get">

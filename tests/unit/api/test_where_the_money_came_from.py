@@ -428,8 +428,8 @@ def next_chapter(page: str) -> str:
 def test_the_next_chapter_is_named_by_the_spine():
     """TICKET-903: the way into chapter 2 is the spine's Next, named from scope_map."""
     assert ">Chapter 2" not in next_chapter(fact_page("money", WHOLE))
-    assert S.next_step("money")["label"] == f"Next: {S.FACTS['charges'].title}"  # 995 follows it
-    assert S.next_step("charges")["label"] == f"Next, chapter 2: {S.FACTS['math'].title}"
+    assert S.next_step("money", 5)["label"] == f"Next: {S.FACTS['charges'].title}"  # 995 follows it
+    assert S.next_step("charges", 5)["label"] == f"Next, chapter 2: {S.FACTS['math'].title}"
 
 
 def test_the_title_is_read_from_the_map(monkeypatch):

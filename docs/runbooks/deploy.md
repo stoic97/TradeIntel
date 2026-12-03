@@ -245,6 +245,41 @@ hour is reset: reconnect before pasting, or the block runs on your laptop.
 | f. Log it | same person | `docs/runbooks/deploys.md` |
 | g. Tell the traders | customer team | the loop tracker |
 
+### Before a train: production against the deploy log
+
+Paste this on **your own machine**, in a TradeIntel checkout, before step a. It reads
+production's `/health` and the newest entry of `docs/runbooks/deploys.md` on `origin/main`,
+and nothing else: it never connects to the droplet. If production runs something the log's
+newest entry does not name, a deploy went unlogged: stop, find out what it was, and log it
+before this train goes. It also says how long production has stood still and how many PRs
+have merged since; past 8 days the train is overdue (production is never more than one train
+behind).
+
+    ( stop() { echo "STOP: $1"; exit 1; }
+      ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || stop "run this in a TradeIntel checkout on your own machine"
+      cd "$ROOT" || stop "cannot enter $ROOT"
+      git fetch --quiet --tags origin || stop "git fetch failed; nothing was compared"
+      LOG=$(git show origin/main:docs/runbooks/deploys.md) || stop "cannot read the deploy log on origin/main"
+      LOGGED=$(printf '%s\n' "$LOG" | sed -n 's/^- \*\*Deployed:\*\* `\([^`]*\)`.*/\1/p' | head -n 1)
+      WHEN=$(printf '%s\n' "$LOG" | sed -n 's/^### \([0-9][0-9-]*\) .*/\1/p' | head -n 1)
+      { test -n "$LOGGED" && test -n "$WHEN"; } || stop "the deploy log's newest entry has no Deployed line or no date"
+      HEALTH=$(curl -fsS --max-time 10 https://scope.plusev.in/health) || stop "could not read production's /health"
+      LIVE=$(printf '%s' "$HEALTH" | sed -n 's/.*"code_version" *: *"\([^"]*\)".*/\1/p')
+      test -n "$LIVE" || stop "production's /health gave no code_version"
+      LIVE_SHA=$(git rev-parse --verify --quiet "$LIVE^{commit}") || stop "production runs $LIVE, which this checkout does not know"
+      LOGGED_SHA=$(git rev-parse --verify --quiet "$LOGGED^{commit}") || stop "the deploy log names $LOGGED, which this checkout does not know"
+      test "$LIVE_SHA" = "$LOGGED_SHA" || stop "production runs $LIVE; the deploy log's newest entry is $LOGGED - a deploy was not logged"
+      DAYS=$(python3 -c 'import datetime, sys; print((datetime.date.today() - datetime.date.fromisoformat(sys.argv[1])).days)' "$WHEN") || stop "cannot count the days since $WHEN"
+      BEHIND=$(git rev-list --first-parent --merges --count "$LIVE_SHA..origin/main") || stop "cannot count the merges since $LIVE"
+      echo "production: $LIVE, the deploy log's newest entry ($WHEN)"
+      echo "production last moved $DAYS days ago; $BEHIND PR merges on origin/main since"
+      test "$DAYS" -le 8 || echo "train overdue: more than 8 days since production last moved"
+      echo "DONE production against the log"
+    )
+
+Expected: two lines and `DONE production against the log`. A `STOP:` line names what to fix;
+the block ends there and your shell stays open.
+
 ### a. Refresh staging at the sha the train will tag
 
     /srv/scope-staging/deploy/refresh-staging.sh
@@ -339,7 +374,7 @@ and what the tag changes:
       git merge-base --is-ancestor "$TAG^{commit}" origin/main || stop "$TAG is not on origin/main; do not deploy it"
       LIVE=$(git describe --tags --exact-match 2>/dev/null || git rev-parse --short HEAD) || stop "cannot tell what is live"; echo "live: $LIVE"
       git diff --stat "$LIVE" "$TAG" -- migrations/versions deploy/ || stop "git diff failed"
-      git show "$TAG":deploy/classify_release.py > /tmp/classify_release.py || stop "CHECK DID NOT RUN - no classifier in $TAG; classify by hand, do not assume Path A"
+      { git show "$TAG":deploy/classify_release.py > /tmp/classify_release.py 2>/dev/null && echo "classifier: from $TAG"; } || { git show origin/main:deploy/classify_release.py > /tmp/classify_release.py && echo "classifier: from origin/main ($TAG predates it)"; } || stop "CHECK DID NOT RUN - classify by hand"
       python3 /tmp/classify_release.py "$LIVE" "$TAG"
       case $? in
         0) echo "PATH A - additive or no migration" ;;
@@ -405,7 +440,7 @@ tag has shipped.
 
 The first block's last line before `DONE where` decides the path: `PATH A` -> **Path A**; `PATH B` -> **Path B**; `READ BY HAND` -> a
 person reads those migrations and rules, and **Path B** applies until they do;
-`CHECK DID NOT RUN` is never Path A. The check reads only the `upgrade()` body of every
+`CHECK DID NOT RUN` is never Path A. A tag older than `deploy/classify_release.py` (train 1's) is classified with the copy on `origin/main`, and the block says so (`classifier: from origin/main`): the classifier only reads the migrations between `$LIVE` and `$TAG`, so a newer copy judges an older range the same way. A tag older than the market units skips them (`<unit>: not in <tag>, skipped`) instead of stopping after the checkout. The check reads only the `upgrade()` body of every
 migration added or changed between `$LIVE` and `$TAG`: a drop that runs only on a
 rollback (in `downgrade()`) does not make a release destructive, and `batch.drop_column`
 counts the same as `op.drop_column`.
@@ -424,7 +459,7 @@ with `git switch main`.
       git checkout --quiet "$TAG" || stop "git checkout $TAG failed; the service was not restarted"
       UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research || stop "uv sync failed"
       cmp -s deploy/scope.service /etc/systemd/system/scope.service || { cp deploy/scope.service /etc/systemd/system/ && systemctl daemon-reload && echo "unit updated"; } || stop "scope.service was not installed"
-      for u in scope-market.service scope-market.timer; do cmp -s deploy/$u /etc/systemd/system/$u || { cp deploy/$u /etc/systemd/system/ && systemctl daemon-reload && echo "$u updated"; } || stop "$u was not installed"; done
+      for u in scope-market.service scope-market.timer; do [ -f deploy/$u ] || { echo "$u: not in $TAG, skipped"; continue; }; cmp -s deploy/$u /etc/systemd/system/$u || { cp deploy/$u /etc/systemd/system/ && systemctl daemon-reload && echo "$u updated"; } || stop "$u was not installed"; done
       cmp -s deploy/backup.sh /etc/cron.daily/scope-backup || { cp deploy/backup.sh /etc/cron.daily/scope-backup && chmod 755 /etc/cron.daily/scope-backup && echo "backup script updated"; } || stop "the backup script was not installed"
       chown -R scope:scope /srv/scope || stop "chown failed"
       systemctl restart scope || stop "systemctl restart scope failed"
@@ -446,7 +481,7 @@ exact restore point; rollback for this release is that snapshot, not a checkout:
       git checkout --quiet "$TAG" || stop "git checkout $TAG failed"
       UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research || stop "uv sync failed"
       cmp -s deploy/scope.service /etc/systemd/system/scope.service || { cp deploy/scope.service /etc/systemd/system/ && systemctl daemon-reload && echo "unit updated"; } || stop "scope.service was not installed"
-      for u in scope-market.service scope-market.timer; do cmp -s deploy/$u /etc/systemd/system/$u || { cp deploy/$u /etc/systemd/system/ && systemctl daemon-reload && echo "$u updated"; } || stop "$u was not installed"; done
+      for u in scope-market.service scope-market.timer; do [ -f deploy/$u ] || { echo "$u: not in $TAG, skipped"; continue; }; cmp -s deploy/$u /etc/systemd/system/$u || { cp deploy/$u /etc/systemd/system/ && systemctl daemon-reload && echo "$u updated"; } || stop "$u was not installed"; done
       cmp -s deploy/backup.sh /etc/cron.daily/scope-backup || { cp deploy/backup.sh /etc/cron.daily/scope-backup && chmod 755 /etc/cron.daily/scope-backup && echo "backup script updated"; } || stop "the backup script was not installed"
       chown -R scope:scope /srv/scope || stop "chown failed"
       systemctl start scope || stop "systemctl start scope failed"

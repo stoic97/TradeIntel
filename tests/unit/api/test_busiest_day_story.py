@@ -493,14 +493,14 @@ def test_the_way_into_chapter_four_uses_its_real_title():
     """TICKET-903: the spine's Next names the chapter it crosses into, from scope_map."""
     assert S.chapter(4).name == "What we read"
     # Chapter 3 now ends on After you closed, so that page crosses into chapter 4.
-    assert S.next_step("busiest")["label"] == "Next: After you closed"
-    assert S.next_step("after-close")["label"] == f"Next, chapter 4: {S.FACTS['unread'].title}"
+    assert S.next_step("busiest", 5)["label"] == "Next: After you closed"
+    assert S.next_step("after-close", 5)["label"] == f"Next, chapter 4: {S.FACTS['unread'].title}"
     assert "Chapter 4: What we read" not in readable(fact_page("busiest", DAY))
 
 
 def test_the_down_page_has_one_way_on():
     """TICKET-903: one next step, the spine's, and no jump to chapter 4 beside it."""
-    assert S.next_step("down")["label"] == f"Next: {S.FACTS['back-in'].title}"
+    assert S.next_step("down", 5)["label"] == f"Next: {S.FACTS['back-in'].title}"
     assert "Chapter 4: What we read" not in readable(fact_page("down", DOWN))
 
 
@@ -512,7 +512,7 @@ def test_the_busiest_page_has_no_button_of_its_own():
 def test_the_chapter_page_goes_on_to_its_first_page():
     """TICKET-903: a chapter goes on to its own first page, not to chapter 4."""
     assert "Chapter 4: What we read" not in readable(chapter_page(3, DAY))
-    assert S.chapter_step(3)["label"] == f"Next: {S.FACTS['down'].title}"
+    assert S.chapter_step(3, 5)["label"] == f"Next: {S.FACTS['down'].title}"
 
 
 @pytest.mark.parametrize("n", [1, 2, 4])
@@ -535,10 +535,10 @@ def test_no_page_offers_the_number_on_the_way_to_chapter_four(page):
 
 def test_a_fact_in_a_state_still_goes_on():
     """TICKET-903: the way on is scope_map's, so a page in a state has it as surely as any."""
-    assert S.next_step("busiest")["href"] == S.fact_href("after-close")
-    assert S.next_step("after-close")["href"] == S.fact_href("unread")
-    assert S.next_step("down")["href"] == S.fact_href("back-in")
-    assert S.next_step("next-day")["href"] == S.fact_href("busiest")
+    assert S.next_step("busiest", 5)["href"] == S.fact_href("after-close")
+    assert S.next_step("after-close", 5)["href"] == S.fact_href("unread")
+    assert S.next_step("down", 5)["href"] == S.fact_href("back-in")
+    assert S.next_step("next-day", 5)["href"] == S.fact_href("busiest")
 
 
 def test_the_opening_card_sentence_is_untouched():

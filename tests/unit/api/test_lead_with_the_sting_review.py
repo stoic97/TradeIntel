@@ -48,7 +48,7 @@ def test_an_mcx_book_keeps_its_evening_line():
 # break-even 42.86 -> 43: 2 more. 9 winners of 200 and 13 losers of 150: win 40.91 -> 41,
 # break-even 43: 2. 10 of 200, 13 of 150: win 43.48 -> 43; 43: none. 9 of 200, 12 of 150:
 # win 42.86 -> 43. 8 of 200 and 11 of 150: win 42.11 -> 42; 43 - 42 = 1 more winner.
-ONE_MORE = trips_from([200] * 8 + [-150] * 11)
+ONE_MORE = trips_from([200] * 16 + [-150] * 22)  # 38 wins and losses: the rate is shown
 
 
 def test_one_more_winner_is_singular():

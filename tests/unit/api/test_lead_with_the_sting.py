@@ -37,7 +37,9 @@ def at(day: int, hhmm: str, net: int, tid: str) -> mx.Trip:
 # 6 winners of 200 and 15 losers of 150: the average winner 200 is bigger than the loser 150.
 # Win rate 6 / 21 = 28.57, "29 of 100". Break-even 150 / (200 + 150) = 42.86, "43 of 100".
 # More winners needed: 43 - 29 = 14 in every 100.
-GAP = trips_from([200] * 6 + [-150] * 15)
+# 42 wins and losses: at least the minimum a rate is shown at (mx.rate_has_enough), so the
+# page prints its two "of 100" figures and the gap between them.
+GAP = trips_from([200] * 12 + [-150] * 30)
 
 
 def test_the_gap_is_worked_from_the_pages_own_figures():
@@ -57,9 +59,15 @@ def test_wins_and_losses_opens_with_the_gap_on_its_card_and_page():
 
 
 def test_no_gap_line_when_the_winner_is_not_bigger():
-    small = trips_from([100] * 6 + [-150] * 15)  # winner 100 against loser 150
+    small = trips_from([100] * 12 + [-150] * 30)  # winner 100 against loser 150
     assert SF.facts(SF.record_context(small), IMP)["math"].get("gap", "missing") is None
     assert "Your winners are bigger" not in readable(chapter_page(2, small))
+
+
+def test_no_gap_line_under_the_rate_minimum():
+    few = trips_from([200] * 6 + [-150] * 15)  # 21 wins and losses: the page shows no rate
+    assert SF.facts(SF.record_context(few), IMP)["math"]["gap"] is None
+    assert "Your winners are bigger" not in readable(fact_page("math", few))
 
 
 # ---------- 2. The clock: the costliest hour, and the evening session rolled up ----------

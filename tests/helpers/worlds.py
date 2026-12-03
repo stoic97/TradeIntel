@@ -1,0 +1,220 @@
+"""Seeded records for tests [TICKET-1121]: built once per worker, copied per test.
+
+A record is a named state of the site -- a trader signed up and consented, say -- built by
+the same requests a trader makes, in a database and file store of its own. Each test that
+asks for it gets its own copy of the database, the stored files and the session cookie, so
+no test sees another's writes, and none pays again for the six requests and three
+redirects of signing up.
+
+Why a copy is the real thing, and what keeps it so:
+
+* The session is a signed cookie, not a row (auth.seal_session). Made once, it is valid on
+  every copy while the secret key and the trader's password hash are the same, and the
+  copy carries the hash.
+* TEST_FILE_KEY is made per process, so the stored files are copied within a worker only;
+  the records themselves are per process too.
+* The WAL is folded into the main file before copying (conftest._settle), or a copy would
+  be missing rows.
+* Rows carry the time they were built, so a record is rebuilt when the date changes.
+* The in-memory limits live on the app, which stays one per test: a copy gets a new app.
+
+Like the migration template of TICKET-886 this is test-only, and test_test_setup.py pins
+that a copy matches what the old way builds, table by table.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.engine import Engine
+
+from services.production.accounts import auth
+from services.production.api import app as app_module
+from services.production.api import limits
+from services.production.api.app import create_app
+from services.production.db.session import make_engine, run_migrations
+from tests import conftest
+from tests.helpers.upload import DUPES, sign_up, upload
+
+LOGIN_ID = "rikk"
+TRADER = "trader"
+SMALL_FILE = "small_file"
+
+
+def _signed_up(client: TestClient, engine: Engine) -> None:
+    """The default trader: signed up, consented, nothing uploaded."""
+    sign_up(client, engine, "U-1", LOGIN_ID)
+
+
+def _small_file(client: TestClient, engine: Engine) -> None:
+    """The default trader, with the small clean file uploaded."""
+    _signed_up(client, engine)
+    upload(client, DUPES / "clean.csv")
+
+
+RECORDS: dict[str, Callable[[TestClient, Engine], None]] = {
+    TRADER: _signed_up,
+    SMALL_FILE: _small_file,
+}
+
+
+@dataclass(frozen=True)
+class Record:
+    name: str
+    day: date
+    database: Path
+    files: Path
+    cookies: tuple[tuple[str, str, str, str], ...]  # (name, value, domain, path)
+
+
+_records: dict[str, Record] = {}
+_root: Path | None = None
+
+
+def today() -> date:
+    return datetime.now(UTC).date()
+
+
+def _default_environment(patch: pytest.MonkeyPatch, database: Path, files: Path) -> None:
+    """What scope_environment sets for a test, with nothing a test file adds on top."""
+    patch.setenv("SCOPE_SECRET_KEY", conftest.TEST_SECRET_KEY)
+    patch.setenv("SCOPE_FILE_KEY", conftest.TEST_FILE_KEY)
+    patch.setenv("SCOPE_DB", f"sqlite:///{database.as_posix()}")
+    patch.setenv("SCOPE_FILES", str(files))
+    patch.delenv("SCOPE_PRODUCTION", raising=False)
+    patch.delenv("ADMIN_LOGIN_IDS", raising=False)
+    patch.setattr(auth, "_hasher", conftest.CHEAP_HASHER)
+    patch.setattr(app_module, "code_version", conftest._cached_code_version)
+    patch.setattr(limits.shutil, "disk_usage",
+                  lambda _path: shutil._ntuple_diskusage(total=100, used=50, free=50))
+
+
+def build_the_old_way(name: str, database: Path, files: Path) -> tuple:
+    """Build a record by a trader's requests into database and files; return its cookies."""
+    with pytest.MonkeyPatch.context() as patch:
+        _default_environment(patch, database, files)
+        engine = make_engine(f"sqlite:///{database.as_posix()}")
+        run_migrations(engine)
+        client = TestClient(create_app())
+        RECORDS[name](client, engine)
+        cookies = tuple((c.name, c.value, c.domain, c.path) for c in client.cookies.jar)
+        client.app.state.engine.dispose()
+        engine.dispose()
+    conftest._settle(database)
+    return cookies
+
+
+def record(name: str) -> Record:
+    """The named record for this worker, built on first use and again on a new day."""
+    global _root
+    found = _records.get(name)
+    if found is not None and found.day == today():
+        return found
+    if _root is None:
+        _root = Path(tempfile.mkdtemp(prefix="scope-worlds-"))
+    day = today()
+    home = _root / f"{name}-{day.isoformat()}"
+    shutil.rmtree(home, ignore_errors=True)
+    database, files = home / "scope.db", home / "files"
+    files.mkdir(parents=True)
+    cookies = build_the_old_way(name, database, files)
+    _records[name] = Record(name, day, database, files, cookies)
+    return _records[name]
+
+
+def copy_record(name: str, database: Path, files: Path) -> Record:
+    """Put a copy of the named record at database and files, replacing what is there."""
+    built = record(name)
+    for side in (database, Path(f"{database}-wal"), Path(f"{database}-shm")):
+        side.unlink(missing_ok=True)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(built.database, database)
+    shutil.copytree(built.files, files, dirs_exist_ok=True)
+    _point_at(database, str(built.files), str(files))
+    return built
+
+
+def _point_at(database: Path, old_root: str, new_root: str) -> None:
+    """A stored file's row names its full path (raw_file.path): point the copy's rows at the
+    copy's own files, where the old way would have stored them, never at the record's."""
+    connection = sqlite3.connect(database)
+    try:
+        tables = [row[0] for row in connection.execute(
+            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]
+        for table in tables:
+            for column in connection.execute(f'pragma table_info("{table}")').fetchall():
+                if not column[2].upper().startswith(("TEXT", "VARCHAR")):
+                    continue
+                connection.execute(
+                    f'update "{table}" set "{column[1]}" = ? || substr("{column[1]}", ?) '
+                    f'where substr("{column[1]}", 1, ?) = ?',
+                    (new_root, len(old_root) + 1, len(old_root), old_root))
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def signed_in(client: TestClient, built: Record) -> TestClient:
+    """Give a client the record's session cookie."""
+    client.cookies.clear()
+    for cookie_name, value, domain, path in built.cookies:
+        client.cookies.set(cookie_name, value, domain=domain, path=path)
+    return client
+
+
+def _database_of(engine: Engine) -> Path | None:
+    url = os.environ.get("SCOPE_DB", "")
+    path = engine.url.database
+    if engine.url.get_backend_name() != "sqlite" or not path or path == ":memory:":
+        return None
+    if url != f"sqlite:///{path}":
+        return None  # not the database the app will read
+    return Path(path)
+
+
+def _is_default_environment() -> bool:
+    return (
+        os.environ.get("SCOPE_SECRET_KEY") == conftest.TEST_SECRET_KEY
+        and os.environ.get("SCOPE_FILE_KEY") == conftest.TEST_FILE_KEY
+        and "SCOPE_PRODUCTION" not in os.environ
+        and "ADMIN_LOGIN_IDS" not in os.environ
+        and auth._hasher is conftest.CHEAP_HASHER
+    )
+
+
+def _is_empty(engine: Engine, files: Path) -> bool:
+    """Migrated and holding no rows, and no stored files: what a fresh test starts from."""
+    if files.exists() and any(files.iterdir()):
+        return False
+    with engine.connect() as connection:
+        tables = [row[0] for row in connection.exec_driver_sql(
+            "select name from sqlite_master where type = 'table' "
+            "and name not like 'sqlite_%' and name != 'alembic_version'")]
+        if not tables:
+            return False
+        return all(
+            connection.exec_driver_sql(f'select count(*) from "{table}"').scalar() == 0
+            for table in tables)
+
+
+def client_from(name: str, engine: Engine) -> TestClient | None:
+    """A new app on a copy of the named record, signed in; None where a copy would not be
+    what the old way builds (another database, a changed setting, rows already there)."""
+    database = _database_of(engine)
+    files = Path(os.environ.get("SCOPE_FILES", ""))
+    if database is None or not os.environ.get("SCOPE_FILES") or not _is_default_environment():
+        return None
+    if not _is_empty(engine, files):
+        return None
+    engine.dispose()
+    built = copy_record(name, database, files)
+    return signed_in(TestClient(create_app()), built)

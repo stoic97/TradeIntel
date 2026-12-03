@@ -460,6 +460,13 @@ def _next_day_too_few(ctx: dict) -> Markup:
         _w(least, "days"), _w(least, "days"))
 
 
+def _head_too_few(strike) -> Markup:
+    """The wins page's head under the minimum: what is missing, and the counts it has."""
+    return Markup("Not enough trades to say how many of 100 made money: {} {} against {} {}.").format(
+        _w(strike.wins, "trades"), "winner" if strike.wins == 1 else "winners",
+        _w(strike.losses, "trades"), "loser" if strike.losses == 1 else "losers")
+
+
 def _trades_said(n: int) -> str:
     return f"{formatting.count(n)} {'trade' if n == 1 else 'trades'}"
 
@@ -745,6 +752,17 @@ def _days_words(days: list[str]) -> str:
     if len(days) == 1:
         return formatting.day(days[0])
     return f"{formatting.day(days[0])} to {formatting.day(days[-1])}"
+
+
+def _run_when_words(days: list[str]) -> str | None:
+    """When the longest run was lost, for the sentence under its journal link: "on <day>"
+    for a run inside one day, "from <first> to <last>" once it crosses days.
+    The days are the run's own, written by the one date formatter; nothing is recounted."""
+    if not days:
+        return None
+    if len(days) == 1:
+        return f"on {formatting.day(days[0])}"
+    return f"from {_days_words(days)}"
 
 
 def _span_words(seconds: int) -> str:
@@ -1118,7 +1136,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         out[key] = {
             "key": key,
             "finding": findings.of(key),  # both labels, or Unlabelled before any page
-            "title": fact.title,
+            "title": S.title_of(key, len(ctx["worst_days"].days)),
             "state": state,
             "figure": str(lead),
             "opens": opens,
@@ -1181,12 +1199,17 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         flagged=_flagged_days(ctx, out),
     )
     out["math"]["held"] = ctx["held_past_day"]
-    out["math"]["gap"] = _math_gap(ctx["strike"], ctx["break_even"])
+    if not out["math"]["state"] and not mx.rate_has_enough(mx.same_day_trips(trips)):
+        out["math"]["head_too_few"] = _head_too_few(ctx["strike"])
+        out["math"]["lead_figure"] = Figure("—", "no figure yet")  # the hero is the rate too
+    # The gap is the difference of the rate and the break-even: not led with when the rate isn't shown.
+    out["math"]["gap"] = None if out["math"].get("head_too_few") else _math_gap(ctx["strike"], ctx["break_even"])
     # The finding bar's line, moved from the hub to "What we have not told you".
     out["not-told"]["checks_run"] = len(mx.CHECKS_RUN)
     out["not-told"]["checks_listed"] = len(multiplicity.family())
     out["run"]["day_count"] = len(ctx["run"].days)
     out["run"]["start_day"] = formatting.day(ctx["run"].days[0]) if ctx["run"].days else None
+    out["run"]["when_lost"] = _run_when_words(ctx["run"].days)
     out["run"].update(_run_view(ctx))
     for key, fact in S.FIGURES.items():  # the fact page's figure: full width, 96 px
         out[key]["page_chart"] = (
@@ -1379,8 +1402,8 @@ def _clock_view(ctx: dict) -> dict:
 
 def wins_needed(ctx: dict) -> str | None:
     """The win rate his own average winner and loser break even at, said as the strike rate is
-    ("needs 47"): only at BOOK_ROW_MINIMUM same-day trades or more."""
-    if ctx["break_even"].percent is None or len(mx.same_day_trips(ctx["trips"])) < mx.BOOK_ROW_MINIMUM:
+    ("needs 47"): only at BOOK_ROW_MINIMUM same-day wins and losses or more."""
+    if ctx["break_even"].percent is None or not mx.rate_has_enough(mx.same_day_trips(ctx["trips"])):
         return None
     return formatting.out_of_a_hundred_beside(ctx["break_even"].percent,
                                               ctx["strike"].rate_percent).removesuffix(" of 100")
@@ -1572,7 +1595,7 @@ def _list_row(f, fig: dict, item: dict) -> dict:
     state = fig["state"]
     return {
         "key": f.key,
-        "title": f.title,
+        "title": fig["title"],
         "href": S.fact_href(f.key),
         "state": state,
         "said": None if state else Figure(item["figure"], item.get("noun") or fig["noun"]),
@@ -1609,7 +1632,7 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     for f in c.facts:
         fig = figs[f.key]
         item = {
-            "name": f.title,
+            "name": fig["title"],
             **fig["wedge"],
             "href": fig["opens"],  # the trades behind the wedge's figure, or nothing (TICKET-905)
             "state": fig["state"],
@@ -1731,7 +1754,7 @@ def _answer_one(ctx: dict) -> dict:
 
 def _answer_two(ctx: dict, figs: dict[str, dict]) -> dict:
     """Your patterns: the strike rate against what it would take, on same-day trades."""
-    too_few = len(mx.same_day_trips(ctx["trips"])) < mx.BOOK_ROW_MINIMUM
+    too_few = not mx.rate_has_enough(mx.same_day_trips(ctx["trips"]))
     state = "not-enough" if too_few else figs["math"]["state"]
     if state:
         return {"state": state, "wedge": _no_answer(state)}
@@ -1839,15 +1862,15 @@ def _hub_opens(n: int, answer: dict, figs: dict[str, dict]) -> str | None:
 
 def home_context(
     ctx: dict, imp, opened: frozenset[int] = frozenset(), number: Decimal | None = None,
-    read: frozenset[str] | None = None,
+    read: frozenset[str] | None = None, calculated: bool = False,
 ) -> dict:
     """What Scope home shows: the verdict, the books, each chapter's answer, a way in."""
     figs = facts(ctx, imp)
     answers = hub_answers(ctx, figs, number)
     return {
-        "view": home_view(ctx, imp, gross=not imp.fees_available, opened=opened, answers=answers,
+        "view": home_view(ctx, imp, gross=not (imp.fees_available or calculated), opened=opened, answers=answers,
                           figs=figs, read=read),
-        "verdict": mx.verdict(ctx["trips"]),
+        "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
         "chapters": [
             {
                 "number": c.number,

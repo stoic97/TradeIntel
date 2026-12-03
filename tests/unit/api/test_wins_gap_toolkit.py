@@ -13,6 +13,17 @@ The record is made up, a bought option that closes five minutes after it opens: 
                      2026   5 wins,  5 losses: 10 trades, too few
                      whole 41 of 90 = 45.6 -> 46 of 100; needs 33; 13 of 100 above break-even
   Stocks and ETFs    2025  10 trades: a book under 30, so no chart at all
+
+After charges [TICKET-1111]: 2024 trades are before 2024-10-01 (not priced) and keep gross
+(break-even 33). 2025 and 2026 are charged (MCX options, Dhan; fees = buy side + sell side +
+brokerage 40 + GST 7.20, worked in tests/unit/api/test_trade_list_pages_proven.py):
+  winner  Vb 1,000 Vs 1,100: fees 48.818282, +100 -> +51.181718
+  loser   Vb 1,000 Vs 950:   fees 48.669119, -50  -> -98.669119
+  2025 break-even 98.669119 / (51.181718 + 98.669119) = 65.8 -> 66 (was 33); win 50 of 100.
+  whole book: needs 74.831 / (70.232 + 74.831) = 51.6 -> 52 (was 33): avg win (16 x 100 +
+    25 x 51.181718) / 41 = 70.232, avg loss (24 x 50 + 25 x 98.669119) / 49 = 74.831.
+    Win rate 45.6 -> 46 of 100 is under break-even by 6 (was 13 above).
+  The years chart spans the rates drawn, 33 .. 66 (was 33 .. 50): its axis runs 30 to 70.
 """
 from __future__ import annotations
 
@@ -133,10 +144,11 @@ def test_the_page_draws_both_lines_the_shaded_gap_and_too_few(client, engine):
     assert years.count('class="wg-you"') == 1 and years.count('class="wg-even"') == 1
     assert years.count('class="wg-band"') == 1
     assert re.findall(r'class="ch-axis ch-axis--x">([^<]+)<', years) == ["2024", "2025"]
-    assert re.findall(r'class="ch-axis">([^<]+)<', years) == ["30", "35", "40", "45", "50"]
+    assert re.findall(r'class="ch-axis">([^<]+)<', years) == ["30", "40", "50", "60", "70"]  # was 30..50 by 5: the 2025 break-even is now 66, header
     assert "%" not in plain(years) and "₹" not in plain(years)  # no sign in what the chart says
     text = plain(section)
-    assert "WIDGETOIL options 46 of 100 · needs 33 of 100 · 13 of 100 above break-even" in text
+    # was "needs 33 of 100 · 13 of 100 above break-even" gross; header: needs 52, 45.6 vs 51.6
+    assert "WIDGETOIL options 46 of 100 · needs 52 of 100 · 6 more winners in every 100" in text
     assert "2026: 10 trades, too few" in text
 
 

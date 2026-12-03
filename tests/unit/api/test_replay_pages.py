@@ -16,9 +16,10 @@ from sqlalchemy import func, select
 
 from services.production.db import models as m
 from services.production.db.session import make_session
-from services.production.mirror.prior_minute import IST, Bar, BarTable
+from services.production.mirror.prior_minute import IST, Bar
 from services.production.replay import blind as B
 from services.production.replay import sources
+from tests.helpers.bar_table import BarTable
 from tests.helpers.read_again import send, words
 
 DAYS = [date(2024, 1, 1) + timedelta(days=i) for i in range(31)]
