@@ -94,7 +94,8 @@ def test_remove_the_link_clears_every_link_of_his(engine):
     with make_session(engine) as sess:
         sess.add(m.Challenge(trader_id=sess.scalars(select(m.Trader.id)).one(), rule_ids="[]", length=10,
                              start_day="2027-01-04", started_at=sess.scalars(select(m.Challenge.started_at)).first(),
-                             ended_at=sess.scalars(select(m.Challenge.ended_at)).first(), ended_how="stopped"))
+                             ended_at=sess.scalars(select(m.Challenge.ended_at)).first(), ended_how="stopped",
+                             main_exchange="MCX", main_sessions="evening,morning"))
         sess.commit()
     share(client)  # B's own link
     assert len(links(engine)) == 2
