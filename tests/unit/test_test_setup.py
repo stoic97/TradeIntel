@@ -276,3 +276,102 @@ def test_ci_puts_the_tests_temp_folder_in_memory():
     workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     step = workflow[workflow.index("- name: Tests"):workflow.index("research-fits:")]
     assert "TMPDIR: /dev/shm" in step
+
+
+# ---------- TICKET-1125: the Mirror's contract record, built once per worker ----------
+
+
+def build_the_contract_history_by_hand(database: Path, files: Path, refused: int, monkeypatch):
+    """The old way, as tests/unit/mirror/conftest.py built it before TICKET-1125: the rows
+    typed in here, one trader and one import and the 40 trips of the contract fixture, then the
+    login by requests. Kept as its own text, not read from worlds, so that a copy is compared
+    with something the copy's code did not write."""
+    import json
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from services.production.accounts.consent import CURRENT as CONSENT_TEXT
+    from services.production.db import models as m
+    from services.production.db.session import make_session
+    from services.shared.schemas import scope_v1 as s_enums
+    from tests.helpers.upload import CSRF
+
+    monkeypatch.setenv("SCOPE_DB", f"sqlite:///{database.as_posix()}")
+    monkeypatch.setenv("SCOPE_FILES", str(files))
+    engine = make_engine(f"sqlite:///{database.as_posix()}")
+    run_migrations(engine)
+    with make_session(engine) as sess:
+        trader = m.Trader(display_name="Fixture", login_id="fx",
+                          password_hash=auth.hash_password("a-long-enough-password"),
+                          created_at=datetime.now(UTC), development_data=True)
+        sess.add(trader)
+        sess.flush()
+        raw = m.RawFile(trader_id=trader.id, sha256="f" * 64, original_name="f.csv",
+                        size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        sess.add(raw)
+        sess.flush()
+        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
+                       adapter_id="dhan_tradebook_v1", adapter_version="1",
+                       filemap_version="1", code_version="fixturesha",
+                       outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+                       rows_in=40, rows_parsed=40, rows_excluded=0, fees_available=False,
+                       version_no=1, trips_reconstructed=40, trips_refused=refused,
+                       density_default_unit="day", created_at=datetime.now(UTC))
+        sess.add(imp)
+        sess.flush()
+        for t in json.loads(Path("tests/fixtures/mirror_contract/main.json").read_text()):
+            sess.add(m.Trip(
+                import_id=imp.id, trip_id=t["trip_id"], trading_day=t["trading_day"],
+                exchange=t["exchange"], symbol=t["symbol"], segment="OPT", direction="LONG",
+                entry_ts=datetime.fromisoformat(t["entry_ts"]),
+                exit_ts=datetime.fromisoformat(t["exit_ts"]), quantity=t["quantity"],
+                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(t["gross"]),
+                fees=Decimal(t["fees"]), net=Decimal(t["net"]), fees_available=False,
+                risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"])))
+        sess.add(m.ConsentEvent(trader_id=trader.id,
+                                purpose=s_enums.ConsentPurpose.DIAGNOSIS, scope="v1",
+                                terms_version=CONSENT_TEXT.version, granted=True,
+                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.commit()
+    client = TestClient(create_app())
+    csrf = CSRF.search(client.get("/login").text).group(1)
+    client.post("/login", data={"login_id": "fx", "password": "a-long-enough-password",
+                                "csrf_token": csrf}, follow_redirects=False)
+    client.app.state.engine.dispose()
+    engine.dispose()
+    conftest._settle(database)
+
+
+@pytest.mark.parametrize("refused", [0, 3])
+def test_a_copied_mirror_record_is_what_the_old_way_builds(refused, tmp_path, monkeypatch):
+    mirror_contract = getattr(worlds, "mirror_contract", None)
+    assert mirror_contract is not None, "worlds has no Mirror contract record"
+    old, copied = tmp_path / "old", tmp_path / "copied"
+    build_the_contract_history_by_hand(old / "scope.db", old / "files", refused, monkeypatch)
+    name = mirror_contract(refused)
+    worlds.copy_record(name, copied / "scope.db", copied / "files")
+    old_rows = rows_of(old / "scope.db", old / "files")
+    copied_rows = rows_of(copied / "scope.db", copied / "files")
+    assert sorted(old_rows) == sorted(copied_rows)
+    for table in old_rows:
+        assert copied_rows[table] == old_rows[table], table
+    assert len(copied_rows["trip"]) == 40
+    assert [row for row in copied_rows["import"]] == [row for row in old_rows["import"]]
+    connection = sqlite3.connect(copied / "scope.db")
+    try:
+        assert connection.execute("select trips_refused from import").fetchall() == [(refused,)]
+        stored = connection.execute("select password_hash from trader").fetchone()[0]
+        paths = [row[0] for row in connection.execute("select stored_path from raw_file")]
+    finally:
+        connection.close()
+    assert auth.verify_password(stored, "a-long-enough-password")
+    assert stored_files(copied / "files") == stored_files(old / "files") == {}
+    assert paths == ["/tmp/f"]  # the old way names a path outside any store; a copy keeps it
+
+
+def test_a_refused_count_gets_a_record_of_its_own():
+    mirror_contract = getattr(worlds, "mirror_contract", None)
+    assert mirror_contract is not None, "worlds has no Mirror contract record"
+    assert mirror_contract(0) != mirror_contract(3)
+    assert mirror_contract(3) == mirror_contract(3)
+    assert worlds.record(mirror_contract(0)).database != worlds.record(mirror_contract(3)).database
