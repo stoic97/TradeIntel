@@ -11,8 +11,6 @@ import re
 import tomllib
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
 README = ROOT / "README.md"
 
@@ -136,7 +134,6 @@ def test_the_readme_points_at_the_docs_index() -> None:
 HAND_RUN = (
     "benchmark_m1_core.py",
     "first_real_run.py",
-    "mirror_report.py",
     "real_shape_check.py",
     "run_null_rate_b2.py",
     "run_sbc_m1.py",
@@ -161,13 +158,6 @@ def test_hand_run_scripts_say_who_runs_them_when_and_what_they_write() -> None:
         if not ok:
             bad.append(name)
     assert not bad, f"first three lines must be {HEADER}, each filled in: {bad}"
-
-
-def test_the_retired_mirror_report_row_names_its_removal_ticket() -> None:
-    if not (ROOT / "scripts" / "mirror_report.py").exists():
-        pytest.skip("mirror_report.py is gone (TICKET-989)")
-    row = script_rows()["mirror_report.py"]
-    assert re.search(r"\bRetired\b.*\bTICKET-\d+", row[-1]), row
 
 
 def test_first_sign_in_is_the_traders_own_signup() -> None:
