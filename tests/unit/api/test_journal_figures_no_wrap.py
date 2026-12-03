@@ -150,6 +150,35 @@ def test_period_words_are_byte_identical_with_the_markup_stripped(engine, client
         assert paragraph in shown, paragraph
 
 
+# ---------- PIN: the week's net, typed by hand ----------
+
+
+def test_pin_week_net_is_exactly_minus_10500_in_one_num_span(engine, client):
+    """A PIN of behaviour that is already green on main, not a RED.
+
+    The expected figure is typed by hand from the contract fixture, not read back from the page.
+    The week of 2026-09-01..04 holds 18 trips whose nets add to -10,500; the next week's 22 trips
+    add to -14,500, and the whole fixture to -25,000 (cross-checks). The sentence reads
+    "Net" then the figure with U+2212 and the thousands comma, the whole figure in one .num span.
+
+    The week is picked as the one containing 2026-09-02, not by .first(): with no ordering the
+    query could return the second week, whose net is -14,500.
+    """
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
+        trips, current = loader.load_for(sess, trader)
+        gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.WEEK)
+        sess.commit()
+        journal_id = next(
+            j.id for j in sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK))
+            if str(j.period_start) <= DAY <= str(j.period_end))
+    page = client.get(f"/journals/{journal_id}").text
+    spans = [htmllib.unescape(text) for _, text in SPAN.findall(page)]
+    assert "−₹10,500" in spans, spans
+    plain = htmllib.unescape(re.sub(r"<[^>]+>", "", page))
+    assert "Net −₹10,500" in plain
+
+
 # ---------- KEEP: already true on main, not a RED ----------
 
 
