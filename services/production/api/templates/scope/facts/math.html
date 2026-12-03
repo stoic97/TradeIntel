@@ -7,7 +7,7 @@
     {%- if f.head_too_few %}
     <p class="mirror">{{ f.head_too_few }}</p>
     {%- else %}
-    <p class="mirror"><span class="num">{{ Figure(strike.rate_percent, "percent")|out_of_a_hundred_beside(break_even.percent) }}</span> trades made money: <span class="num">{{ Figure(strike.wins, "trades")|count }}</span> winners against <span class="num">{{ Figure(strike.losses, "trades")|count }}</span> losers.</p>
+    <p class="mirror"><span class="num">{{ Figure(strike.rate_percent, "percent")|out_of_a_hundred_beside(break_even.percent) }}</span> trades made money: <span class="num">{{ Figure(strike.wins, "trades")|count }}</span> {{ "winner" if strike.wins == 1 else "winners" }} against <span class="num">{{ Figure(strike.losses, "trades")|count }}</span> {{ "loser" if strike.losses == 1 else "losers" }}.</p>
     {%- endif %}
     {%- if strike.scratches %}
     <p class="mirror"><span class="num">{{ Figure(strike.scratches, "trades")|count }}</span> trades finished level and are in neither count.</p>
