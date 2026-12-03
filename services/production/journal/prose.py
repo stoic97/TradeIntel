@@ -22,7 +22,10 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from markupsafe import Markup, escape
+
 from services.production.api import formatting
+from services.production.api.figures import Figure
 
 WORDS = {
     0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six",
@@ -222,3 +225,23 @@ def render(facts: dict[str, Any]) -> str:
     if not facts["fees_available"]:
         body += "\n\n" + GROSS
     return body
+
+
+def render_marked(facts: dict[str, Any]) -> list[Markup]:
+    """``render``'s paragraphs for a page: the words are ``render``'s, escaped, and the one rupee
+    figure in them, the net, is marked as a figure so its sign cannot be parted from its digits."""
+    net = Decimal(str(facts["trades"]["net"]))
+    plain = _rupees(net)
+    written = formatting._FIGURE_FILTERS["rupees"](Figure(net, "rupees"))
+    marked = Markup('<span class="num num--{}">{}</span>').format(formatting.tone(net), written)
+    spoken = f"Net {plain}."
+    paragraphs = []
+    for para in (p.strip() for p in render(facts).split("\n\n")):
+        if not para:
+            continue
+        if spoken in para:
+            before, _, after = para.partition(spoken)
+            paragraphs.append(escape(before) + Markup("Net ") + marked + Markup(".") + escape(after))
+        else:
+            paragraphs.append(escape(para))
+    return paragraphs
