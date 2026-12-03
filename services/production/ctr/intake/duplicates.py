@@ -23,10 +23,8 @@ equals the rows read.
 
 from __future__ import annotations
 
-import csv
 import hashlib
 from dataclasses import dataclass, replace
-from pathlib import Path
 
 from services.shared.schemas import scope_v1 as s
 
@@ -113,21 +111,6 @@ def classify_rows(
             for i, text in enumerate(raw_rows, start=1)
         )
     )
-
-
-def classify_file(path: Path, *, has_fill_id: bool) -> Classification:
-    """Read an export and classify its rows. The header is not a row."""
-    text = Path(path).read_text().splitlines()
-    body = text[1:]
-    if not has_fill_id:
-        return classify_rows(body)
-
-    reader = csv.DictReader(Path(path).read_text().splitlines())
-    column = _find_fill_id_column(reader.fieldnames)
-    ids: list[str | None] = [
-        (record.get(column) if column else None) for record in reader
-    ]
-    return classify_rows(body, ids)
 
 
 def confirm_group(classification: Classification, dup_group: str) -> Classification:

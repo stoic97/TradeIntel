@@ -12,7 +12,7 @@ from tests.unit.api.templating import template_env
 UNREAD = {"excluded": [(3, "A header row repeated mid-file")], "rejected": [], "refused": []}
 
 
-ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}, "note_limit": 2000}
+ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}}
 
 
 def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD) -> str:

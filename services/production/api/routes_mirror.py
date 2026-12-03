@@ -97,7 +97,9 @@ def load_record(request: Request):
         if not shown:
             return page(request, "scope/filtered_empty.html", title="Your record", imp=imp,
                         report_filter=request.state.report_filter), None
-        return None, (shown, imp, _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown)))))
+        context = _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))))
+        context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        return None, (shown, imp, context)
 
 
 def _with_bars(sess, imp, context: dict) -> dict:
@@ -444,7 +446,6 @@ def _ending(request: Request, imp, fact: dict) -> dict:
             },
             "answered": FB.report_answer(sess, trader, imp.id) is not None,
             "answers": FB.ANSWERS,
-            "note_limit": FB.NOTE_LIMIT,
         }
 
 
@@ -457,9 +458,12 @@ def _trading_days(sess, import_id: int) -> int:
 @router.post("/mirror/feedback", response_class=HTMLResponse)
 def report_feedback(request: Request, answer: str = Form(None), note: str = Form(None),
                     csrf_token: str = Form(None)):
-    """The whole report: one answer and an optional note, on the report's last page."""
+    """The whole report: one answer, a tap, on the report's last page. A typed note is refused
+    (rikk, 1 Dec 2026: the trader's input is a tap, never typed text); notes kept before stay."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    if (note or "").strip():
+        return HTMLResponse("", status_code=400)
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
@@ -469,7 +473,7 @@ def report_feedback(request: Request, answer: str = Form(None), note: str = Form
             return HTMLResponse("", status_code=404)
         try:
             FB.record_report_answer(sess, trader=trader, import_id=imp.id,
-                                    answer=answer or "", note=note)
+                                    answer=answer or "", note=None)
         except FB.NotAsked:
             return HTMLResponse("", status_code=400)
         sess.commit()
@@ -480,9 +484,12 @@ def report_feedback(request: Request, answer: str = Form(None), note: str = Form
 @router.post("/mirror/feedback/day", response_class=HTMLResponse)
 def day_feedback(request: Request, trading_day: str = Form(None), note: str = Form(None),
                  csrf_token: str = Form(None)):
-    """"Is this day wrong?" on one of the five worst days, which it must be."""
+    """"Is this day wrong?" on one of the five worst days, which it must be: one tap. A typed note
+    is refused, as on the report's own check."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    if (note or "").strip():
+        return HTMLResponse("", status_code=400)
     early, record = load_record(request)
     if early is not None:
         return early
@@ -491,7 +498,7 @@ def day_feedback(request: Request, trading_day: str = Form(None), note: str = Fo
         return HTMLResponse("", status_code=400)
     with make_session(request.app.state.engine) as sess:
         FB.flag_day(sess, trader=current_trader(request, sess), import_id=imp.id,
-                    trading_day=trading_day, note=note)
+                    trading_day=trading_day, note=None)
         sess.commit()
     return RedirectResponse(f"{SM.fact_href('worst-days', lens=False)}#day-{trading_day}",
                             status_code=303)

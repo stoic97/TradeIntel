@@ -168,7 +168,8 @@ def running_challenge(engine) -> int:
         sess.add(rule)
         sess.flush()
         sess.add(m.Challenge(trader_id=trader.id, rule_ids=json.dumps([rule.id]), length=10,
-                             start_day="2026-08-24", started_at=datetime(2026, 8, 23, tzinfo=UTC)))
+                             start_day="2026-08-24", started_at=datetime(2026, 8, 23, tzinfo=UTC),
+                             main_exchange="MCX", main_sessions="evening,morning"))  # the demo file's: MCX, both sessions
         sess.commit()
         return rule.id
 
