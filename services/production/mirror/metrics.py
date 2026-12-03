@@ -658,10 +658,21 @@ def two_straight_losses(trips: list[Trip]) -> TwoStraightLosses:
     )
 
 
-CHECKS_RUN: tuple[str, ...] = (b2_shuffle.CHECK, r2_shuffle.CHECK)
-"""The core-list checks production runs today: B2, and R2 since TICKET-996. The finding bar
-corrects for the whole list (``multiplicity.family``) whatever runs; the ones that run share one
-shuffle, so each is corrected with the other."""
+CHECKS_RUN: tuple[str, ...] = (b2_shuffle.CHECK,)
+"""The core-list checks production runs today. The finding bar corrects for the whole list
+(``multiplicity.family``), so this only says how many of them a report could hold. R12 (size
+after a loss) is not on the core list: it is corrected within F-Behaviour, so it is never here."""
+
+
+@lru_cache(maxsize=64)
+def _post_loss_gate(obs: tuple[Obs, ...]) -> b2_shuffle.ShuffleResult:
+    return b2_shuffle.shuffle_test(obs)
+
+
+def post_loss_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
+    """B2's test on this file, corrected for the family: its level, p before and after the
+    correction, and the gap in each half of his days. Once per file per process."""
+    return _post_loss_gate(tuple(b2_observations(trips)))
 
 
 def sized_in_lots(trip: Trip) -> bool:
@@ -671,26 +682,16 @@ def sized_in_lots(trip: Trip) -> bool:
 
 
 @lru_cache(maxsize=64)
-def _checks_run(obs: tuple[Obs, ...], lots: tuple[float, ...],
-                sized: tuple[bool, ...]) -> dict[str, b2_shuffle.ShuffleResult]:
-    return r2_shuffle.shuffle_family(obs, lots, sized)
-
-
-def _checks_for(trips: list[Trip]) -> dict[str, b2_shuffle.ShuffleResult]:
-    """B2 and R2 on this file, on one shuffle, corrected together. Once per file per process."""
-    return _checks_run(tuple(b2_observations(trips)), tuple(float(t.lots) for t in trips),
-                       tuple(sized_in_lots(t) for t in trips))
-
-
-def post_loss_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
-    """B2's test on this file, corrected for the family: its level, p before and after the
-    correction, and the gap in each half of his days."""
-    return _checks_for(trips)[b2_shuffle.CHECK]
+def _size_gate(obs: tuple[Obs, ...], lots: tuple[float, ...], sized: tuple[bool, ...],
+               ids: tuple[str, ...]) -> b2_shuffle.ShuffleResult:
+    return r2_shuffle.r12_test(obs, lots, sized, ids)
 
 
 def size_after_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
-    """R2's test on this file: lots after a loss against after a win, corrected with B2."""
-    return _checks_for(trips)[r2_shuffle.CHECK]
+    """R12's test on this file: lots after a loss against after a win, two-sided, on the
+    median, corrected within F-Behaviour. Once per file per process."""
+    return _size_gate(tuple(b2_observations(trips)), tuple(float(t.lots) for t in trips),
+                      tuple(sized_in_lots(t) for t in trips), tuple(t.trip_id for t in trips))
 
 
 R12_SIGNED = False
@@ -699,12 +700,14 @@ no page calls the result a finding (the founder's ruling of 24 Nov 2026, option 
 
 
 def size_sentence_may_show(trips: list[Trip]) -> bool:
-    """May a page say he trades bigger after a loss? Only once R12 is signed, and only if its test
-    is a finding on his own file. Closed, the page states the two averages side by side and
-    claims nothing."""
-    if not R12_SIGNED:
+    """May a page say he trades bigger after a loss? Only once R12 is signed, only if its test
+    is a finding on his own file, and only if the finding is bigger, not smaller: R12 is
+    two-sided, and the page has words for one way. Closed, the page states the two averages
+    side by side and claims nothing."""
+    if not R12_SIGNED or not trips:
         return False
-    return size_after_check(trips).passes if trips else False
+    check = size_after_check(trips)
+    return check.passes and check.difference is not None and check.difference > 0
 
 
 @dataclass(frozen=True)
@@ -728,9 +731,10 @@ def _mean_lots(trips: list[Trip]) -> Decimal | None:
 
 
 def size_after_loss(trips: list[Trip]) -> SizeAfterLoss:
-    """R2's population and groups (``shared.conditions.r2_condition``) on this trader's trips,
+    """R12's population and groups (``shared.conditions.r2_condition``) on this trader's trips,
     with each group's lots counted on options and futures only."""
-    in_pop, after_loss, after_win = r2_condition.population_and_condition(b2_observations(trips))
+    in_pop, after_loss, after_win = r2_condition.population_and_condition(
+        b2_observations(trips), [t.trip_id for t in trips])
     loss = [t for t, flag in zip(trips, after_loss, strict=True) if flag and sized_in_lots(t)]
     win = [t for t, flag in zip(trips, after_win, strict=True) if flag and sized_in_lots(t)]
     scratch = sum(1 for t, p, a, b in zip(trips, in_pop, after_loss, after_win, strict=True)

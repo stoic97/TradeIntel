@@ -309,8 +309,8 @@ def _state(key: str, ctx: dict) -> str:
 
 
 def _size_rows(sz) -> list:
-    """The chart's two rows: lots after a loss, then after a win; a row under R2's minimum is
-    hatched and its average isn't drawn (TICKET-996)."""
+    """The chart's two rows: lots after a loss, then after a win; a row under the page's minimum
+    for an average is hatched and its average isn't drawn (TICKET-996)."""
     return [
         ([t.lots for t in sz.after_loss], sz.loss_mean, len(sz.after_loss) < r2_shuffle.MIN_GROUP),
         ([t.lots for t in sz.after_win], sz.win_mean, len(sz.after_win) < r2_shuffle.MIN_GROUP),
@@ -319,7 +319,8 @@ def _size_rows(sz) -> list:
 
 def _size_view(ctx: dict, same_day: list) -> dict:
     """What "Your size after a loss" says beyond its figure: each group's count and whether it
-    has the minimum for an average, R2's level, and the chart's numbers as a table."""
+    has the minimum for an average, R12's level and what its test still needs, and the chart's
+    numbers as a table."""
     sz = ctx["size_after"]
     check = mx.size_after_check(same_day) if same_day else None
     rows = []
@@ -333,8 +334,8 @@ def _size_view(ctx: dict, same_day: list) -> dict:
         "left_out": sz.left_out,
         "size_level": check.level if check else None,
         "size_needs": None if check is None or check.level != b2_shuffle.NOT_ENOUGH else {
-            "loss": max(0, r2_shuffle.MIN_GROUP - check.n_condition),
-            "win": max(0, r2_shuffle.MIN_GROUP - check.n_comparison),
+            "loss": max(0, r2_shuffle.MIN_LOSS - check.n_condition),
+            "win": max(0, r2_shuffle.MIN_WIN - check.n_comparison),
         },
         "size_sentence": mx.size_sentence_may_show(same_day) and all(r["enough"] for r in rows),
         "table": charts.text_table(

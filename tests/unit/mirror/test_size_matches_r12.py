@@ -234,7 +234,7 @@ def test_a_tie_on_exit_goes_to_the_higher_trip_id():
     _, after_loss, after_win = r2_condition.population_and_condition(obs, [t.trip_id for t in trips])
     assert list(after_win) == [False, False, True] and not after_loss.any()
     assert mx.size_after_loss(trips).group_of == {"q-c": "win"}
-    assert mx.next_trades(trips).group == {"q-c": "win"}  # B1's own prior trip agrees
+    assert mx.next_trades(trips).group_of == {"q-c": "win"}  # B1's own prior trip agrees
 
 
 # ---------- the sentence says "bigger" only when it is bigger ----------

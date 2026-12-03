@@ -27,13 +27,13 @@ Your busiest day had <span class="num">{{ Figure(days.busiest_trips, "trades")|c
 {%- endmacro %}
 
 {#- Your size after a loss (TICKET-996). The counted line states both groups side by side,
-    whichever way they point; an average needs R2's minimum of 30 in its group. -#}
+    whichever way they point; an average needs 30 in its group. -#}
 {% macro size_line(f) -%}
 {%- set loss, win = f.groups[0], f.groups[1] -%}
 After a loss {% if loss.enough %}you traded <span class="num">{{ Figure(loss.mean, "lots")|lots }}</span> lots on average (<span class="num">{{ Figure(loss.trades, "trades")|count }}</span> trades){% else %}you took <span class="num">{{ Figure(loss.trades, "trades")|count }}</span> {{ "trade" if loss.trades == 1 else "trades" }}, too few to average{% endif %}; after a win, {% if win.enough %}<span class="num">{{ Figure(win.mean, "lots")|lots }}</span> (<span class="num">{{ Figure(win.trades, "trades")|count }}</span> trades){% else %}<span class="num">{{ Figure(win.trades, "trades")|count }}</span>, too few to average{% endif %}.
 {%- endmacro %}
 
-{#- The claim, only when R2's finding bar passed on his own file; otherwise nothing. -#}
+{#- The claim, only when R12's bar passed on his own file, sizing up; otherwise nothing. -#}
 {% macro size_sentence(f) -%}
 {%- if f.size_sentence -%}
 You trade bigger right after a loss than right after a win, and it held in both halves of your trading days.

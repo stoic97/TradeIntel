@@ -2,7 +2,7 @@
 {% from "_components.html" import figure %}
 {% from "scope/_opening.html" import size_line, size_sentence, size_level %}
 {#- Your size after a loss (TICKET-996): the lots of the next trade after a loss and after a win,
-    the same day. Both averages stated side by side; a sentence about a pattern only when R2's
+    the same day. Both averages stated side by side; a sentence about a pattern only when R12's
     finding bar passed on his own file. -#}
 {% block head %}
     {%- set claim = size_sentence(f) %}{% if claim|trim %}
