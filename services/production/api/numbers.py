@@ -144,6 +144,8 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
         # and the net as an amount, for the sentence that says made or lost.
         "deposit": deposit, "deposit_amount": abs(deposit.net) if deposit else None,
         "deposit_read_on": k.FIXED_DEPOSIT_RATE_READ_ON,
+        # The interest is said as about a figure, so it is the nearest rupee, not the cut.
+        "deposit_about": formatting.nearest_rupee(deposit.interest) if deposit else None,
     }
 
 
