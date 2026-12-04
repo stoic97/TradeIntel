@@ -13,6 +13,7 @@ ones (strike rate, longest losing run, busiest day) where it did not.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -420,14 +421,31 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
 
 
 def added_up(trips: list[mx.Trip], rows: list[dict]) -> list[dict]:
-    """A list's trade rows as printed beside the list's total (``formatting.printed_parts``), so
-    the rows add up to it to the rupee; a position's legs add up to its row the same way. ``rows``
-    are ``trade(t, ...)`` of these trips, in the same order."""
-    nets = formatting.printed_parts([t.net for t in trips])
+    """A list's trade rows as printed beside the list's total: each trade's one figure
+    (``trade_nets``), so the rows add up to it to the rupee; a position's legs add up to its row
+    (``formatting.printed_parts``). ``rows`` are ``trade(t, ...)`` of these trips, in the same order."""
+    printed = trade_nets(trips)
     out = []
-    for row, net in zip(rows, nets, strict=True):
+    for row, net in zip(rows, (printed[t.trip_id] for t in trips), strict=True):
         legs = formatting.printed_parts([leg["net"] for leg in row["legs"]], total=net) if row["legs"] else []
         out.append(dict(row, net=net, legs=[dict(leg, net=n) for leg, n in zip(row["legs"], legs, strict=True)]))
+    return out
+
+
+def trade_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
+    """Each trade's net as every page prints it, by trip id: the one place a trade is rounded.
+
+    The trades run in the order they closed (``mx.day_path``), and a trade is the step between
+    the running result before it and after it, both as printed (``formatting.printed_parts``):
+    "The day as numbers" rule. So a day's trades add up to the day's total as printed, the first
+    to close is its own cut, and the day page's list, its table and chart, the worst-days fact and
+    the Journal print the same figure for it. Pass a day's trades to get that day's figures.
+    """
+    before = Decimal(0)
+    out: dict[str, Decimal] = {}
+    for p in mx.day_path(list(trips)).points:
+        out[p.trip.trip_id] = formatting.printed_parts([p.running - before], start=before)[0]
+        before = p.running
     return out
 
 

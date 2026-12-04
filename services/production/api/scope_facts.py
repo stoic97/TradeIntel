@@ -1054,10 +1054,13 @@ def _day_span(block: mx.DayBlock) -> str:
     return f"{start}, last trade closed {formatting.day(block.last_out.date().isoformat())}"
 
 
-def _day_went(block: mx.DayBlock) -> str:
+def _day_went(block: mx.DayBlock, only: list[mx.Trip]) -> str:
+    """How the day went from its first trade (the first opened, as the block counts it), that
+    trade printed as the day page prints it (``S.trade_nets``)."""
     if block.trades == 1:
         return f"One trade: {formatting.rupees(block.net)}."
-    return (f"First trade {formatting.rupees(block.first_net)}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
+    first = min(only, key=lambda t: t.entry_ts)  # the block's own first (mx.worst_day_blocks)
+    return (f"First trade {formatting.rupees(S.trade_nets(only)[first.trip_id])}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
             f"{block.later_lost} lost.")
 
 
@@ -1072,7 +1075,7 @@ def _day_block(block: mx.DayBlock, ctx: dict) -> dict:
         "trades": block.trades,
         "span": _day_span(block),
         "net": block.net,
-        "went": _day_went(block),
+        "went": _day_went(block, only),
         "line": day_chart.mini(mx.day_path(only)),  # the day page's path, drawn small
         "story": _story_words(mx.day_story(only)),
         "vs_normal": f"{times}× your normal day's trades" if times else None,

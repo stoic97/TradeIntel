@@ -25,8 +25,9 @@
   <p class="label label--plain home__heading">Your books</p>
   {%- set filter_books = filter_books if filter_books is defined else {} %}
   {%- set by_year = by_year if by_year is defined else {} %}
-  {#- The books as parts of the result printed beside them, and a book's years as parts of it (printed_parts). #}
-  {%- set book_nets = printed_parts(verdict.books|map(attribute="net")|list) %}
+  {#- The books as parts of the result printed beside them (printed_books, as the sentence's
+      groups are their sums), and a book's years as parts of it (printed_parts). #}
+  {%- set book_nets = printed_books(verdict).books %}
   <ul class="home__books">
     {%- for b in verdict.books %}
     <li class="home__book"><span class="home__book-head"><span>{% if b.label in filter_books %}<a class="link" href="{{ filter_books[b.label] }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span> {{ money(book_nets[loop.index0]) }}</span> <span class="body-small"><span class="num">{{ Figure(b.trades, "trades")|count }}</span> trade{{ "" if b.trades == 1 else "s" }}.
