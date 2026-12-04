@@ -86,5 +86,8 @@ def test_the_rate_is_one_constant_with_its_source_and_date():
     assert getattr(k, "FIXED_DEPOSIT_RATE_PERCENT", None) == D("6.25")
     argument = k.ARGUMENTS.get("FIXED_DEPOSIT_RATE_PERCENT", "")
     for words in ("State Bank of India", "one-year fixed deposit", "15 Dec 2025", "3 Dec 2026",
-                  "Proposed", "Pawan confirms"):
+                  "Confirmed by Pawan on the ticket, 4 Dec 2026"):
         assert words in argument, words
+    assert "Proposed" not in argument
+    # The day it was read, printed on the page beside the rate, changes with it in one place.
+    assert getattr(k, "FIXED_DEPOSIT_RATE_READ_ON", None) == "2026-12-03"

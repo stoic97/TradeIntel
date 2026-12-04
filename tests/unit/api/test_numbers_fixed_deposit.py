@@ -12,6 +12,11 @@ First trade day 14 Oct 2026, last 16 Oct 2026: 2 calendar days. Capital ₹1,00,
     exponent 4 x 2/365 = 0.0219178082...
     1.015625 ** 0.0219178082... = 1.000339875531...
     100000 x 0.000339875531... = 33.9875531694...  printed as ₹33
+
+Pawan's ruling on the ticket (4 Dec 2026): the interest is a benchmark worked from a published
+rate, not money anyone held, so it reads "about ₹33" (the page's own word for an approximate
+figure, as on the worst-days share). His net is his own and exact: no "about" on it. The rate,
+its source and the day it was read are on the page, in the same line.
 """
 from __future__ import annotations
 
@@ -23,7 +28,8 @@ from tests.helpers.spread_upload import tradebook
 from tests.helpers.upload import CSRF, upload
 
 SENTENCE = ("From 14 Oct 2026 to 16 Oct 2026 your trades made ₹859. The same ₹1,00,000 in a "
-            "fixed deposit at 6.25% would have earned ₹33.")
+            "fixed deposit at 6.25% would have earned about ₹33.")
+SOURCE = "That rate is SBI's one-year fixed deposit rate for the general public, read 03 Dec 2026."
 NOT_NEAR = ("tuition", "business", "should", "better", "worse", "beat", "lost to")
 NEAR = 400
 """Characters either side of the line that count as near it."""
@@ -95,4 +101,17 @@ def test_a_file_with_no_charges_says_before_charges_in_the_line(engine, client):
     page = text(client.get("/numbers").text)
     assert re.search(r"From \d\d \w{3} \d{4} to \d\d \w{3} \d{4} your trades (made|lost) ₹[\d,]+ "
                      r"before charges\. The same ₹1,00,000 in a fixed deposit at 6\.25% would have "
-                     r"earned ₹[\d,]+\.", page), page[:600]
+                     r"earned about ₹[\d,]+\. " + re.escape(SOURCE), page), page[:600]
+
+
+def test_the_interest_reads_as_about_and_his_net_does_not(loaded):
+    _declare(loaded, capital_amount="100000")
+    page = text(loaded.get("/numbers").text)
+    assert "would have earned about ₹33." in page
+    assert "made about" not in page and "lost about" not in page
+
+
+def test_the_rate_its_source_and_its_read_date_follow_the_line(loaded):
+    _declare(loaded, capital_amount="100000")
+    page = text(loaded.get("/numbers").text)
+    assert SENTENCE + " " + SOURCE in page
