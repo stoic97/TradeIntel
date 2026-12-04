@@ -42,6 +42,8 @@ CLEAN = """{% extends "layout.html" %}
 <section class="hero"><h1 class="display">{{ title }}</h1>
   <p class="body">You traded {{ n }} days.<br>Each one counts.</p>
   {% if a < b and c > d %}<span>{{ x if y < z else w }}</span>{% endif %}
+  <tr{% if row.control %} data-control="{{ row.control }}"{% endif %}><td>1</td></tr>
+  <{{ tag }} class="mirror">{{ line }}</{{ tag }}>
   <svg viewBox="0 0 10 10"><path d="M0 0V5"/><rect width="5" height="5"></rect></svg>
   <input class="field__input" id="value" name="value"
     inputmode="decimal" required>
