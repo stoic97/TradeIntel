@@ -129,6 +129,21 @@ class DayLimitDeclaration(Base, _InsertOnly):
     declared_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
+class BrokerageDeclaration(Base, _InsertOnly):
+    """His own brokerage per executed order for one broker. Insert-only.
+
+    ``per_order`` None is a clearing declaration: it returns that broker to its published
+    plan. The one in force for a broker is the latest by (declared_at, id); earlier ones stay.
+    """
+
+    __tablename__ = "brokerage_declaration"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    broker: Mapped[str] = mapped_column(String(32))
+    per_order: Mapped[Decimal | None] = mapped_column(DecimalText, nullable=True)
+    declared_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class RawFile(Base, _InsertOnly):
     __tablename__ = "raw_file"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -535,6 +550,11 @@ class Challenge(Base):
     share_token: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     card_line: Mapped[str | None] = mapped_column(Text, nullable=True)
     """The card as it read when it ended; a later upload never recounts it."""
+    main_exchange: Mapped[str] = mapped_column(String(16))
+    main_sessions: Mapped[str] = mapped_column(String(32))
+    """The exchange most of his trades were on when he started it, and the sessions he traded there
+    (``closures.main_exchange``), the latter as sorted names joined by commas. Its days are counted
+    on that calendar for as long as it lives; a later upload never moves them."""
 
 
 class PreTradeNote(Base, _InsertOnly):

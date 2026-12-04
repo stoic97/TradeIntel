@@ -12,7 +12,7 @@
   {%- endfor %}
   {%- if wg.years %}
   <h3 class="card-title wg-years__title">Year by year</h3>
-  <p class="body-small">Solid line: you win. Dashed line: break even at. Both of 100, every book on the same scale; a year with too few trades breaks the line.</p>
+  <p class="body-small">Solid line: how many of 100 trades made money that year. Dashed line: how many of 100 needed to make money to break even. Every book is on the same scale. A year with fewer than 30 trades is left out, so the line breaks there.</p>
   {%- for y in wg.years %}
   <div class="wg-book">
     <p class="body wg-book__name">{{ y.book }}</p>

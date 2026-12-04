@@ -30,4 +30,5 @@ sessions:
   - {day: 2026-10-20, kind: evening_only, reason: "Dussehra; morning session closed"}
   - {day: 2026-11-08, kind: special, reason: "Diwali muhurat trading, a Sunday"}
   - {day: 2026-11-10, kind: evening_only, reason: "Diwali Balipratipada; morning session closed"}
+  - {day: 2026-11-24, kind: evening_only, reason: "Guru Nanak Jayanti; morning session closed"}
   - {day: 2026-12-25, kind: closed, reason: Christmas}

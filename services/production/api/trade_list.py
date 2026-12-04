@@ -604,7 +604,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
             "title": title[:1].upper() + title[1:],
             "trade_count": len(ordered),
             "net": sum((t.net for t in ordered), Decimal(0)),
-            "trades": [S.trade(t, numbers[t.trip_id]) for t in ordered[start:start + PAGE_SIZE]],
+            "trades": S.added_up(ordered, [S.trade(t, numbers[t.trip_id]) for t in ordered])[start:start + PAGE_SIZE],
         }] if ordered else []
     else:
         groups = _page_of(S.groups(key, ctx, only=shown), start)

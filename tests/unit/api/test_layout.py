@@ -24,7 +24,8 @@ STYLESHEETS = ["/static/css/fonts.css", "/static/css/tokens.css",
 def test_the_stylesheets_are_the_kits_with_fonts_first_then_ours_last():
     html = render(PLAIN)
     linked = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
-    assert linked == STYLESHEETS
+    # Each carries ?v=<its own hash> (TICKET-1131); the order and the files are what is pinned.
+    assert [href.split("?")[0] for href in linked] == STYLESHEETS
     assert "scope.css" not in html
 
 
@@ -36,13 +37,13 @@ def test_the_dial_page_cannot_scroll_sideways():
 
 def test_htmx_and_the_icons_come_from_this_app():
     html = render(PLAIN)
-    assert '<script src="/static/js/htmx.min.js" defer></script>' in html
+    assert re.search(r'<script src="/static/js/htmx\.min\.js\?v=[0-9a-f]{10}" defer></script>', html)  # versioned (1131)
     for icon in ("favicon.svg", "favicon-32.png", "favicon-16.png", "app-icon-180.png"):
         assert f'href="/static/icons/{icon}"' in html, icon
 
 
 def test_every_file_the_layout_links_exists():
-    for path in re.findall(r'(?:href|src)="/static/([^"]+)"', render(PLAIN)):
+    for path in re.findall(r'(?:href|src)="/static/([^"?]+)', render(PLAIN)):
         assert (STATIC / path).is_file(), path
 
 

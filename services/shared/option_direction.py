@@ -96,6 +96,7 @@ def of_legs(legs) -> Underlying:
     return TABLE[(only.option_type, only.direction)]
 
 
+# Kept with no production caller: this is research spec 4.7.7's own table in code.
 def underlying_direction(trip: ctr_v1.RoundTrip | Position) -> Underlying:
     """One trip or one position: long, short, or none (section 4.7.7, 4.7.8)."""
     legs: tuple[ctr_v1.RoundTrip, ...] = trip.legs if isinstance(trip, Position) else (trip,)

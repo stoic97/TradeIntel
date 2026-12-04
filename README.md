@@ -42,7 +42,35 @@ You need git and [uv](https://docs.astral.sh/uv/); uv installs Python 3.11 itsel
 
        make test            # the whole suite, to the end: the deploy check, and what CI runs
 
+   The suite runs in parallel by default (pytest-xdist, `-n auto` in `pyproject.toml`, one worker per physical core). On a small-RAM PC use `-n 2`. For one core, add `-n 0`: `uv run python -m pytest -n 0 tests`. Where Application Control blocks xdist, even `-n 0` fails at start-up, because addopts still names `-n`; the fallback is `uv run python -m pytest -o addopts= -q tests` (no xdist, one core). On Windows run it as `uv run python -m pytest`. The pass and skip counts are the same every way.
+
    The count line shows a few xfailed: research results known to depend on the platform (TD-023 on macOS, TD-034 on Linux; see `docs/deferrals.md`). `make help` lists every command; `make test-fast` stops at the first failure, for local use only.
+
+## What each test cost: the timing ledger
+
+One switch, the environment variable `TEST_TIMING_LEDGER`, names the file to write. It is off by default, and off it records nothing.
+
+    make test-timing                                      # make test, writing out/timing_ledger.json
+    TEST_TIMING_LEDGER=out/timing_ledger.json uv run pytest tests/unit/api     # any run
+
+On Windows PowerShell, set it for the session and remove it after:
+
+    $env:TEST_TIMING_LEDGER = "out/timing_ledger.json"
+    uv run pytest tests/unit/api
+    Remove-Item Env:TEST_TIMING_LEDGER
+
+`out/` is gitignored. The run ends by printing a table: seconds by phase, seconds by test folder, the 30 slowest tests, the 30 slowest setups, and CPU seconds against wall time. To print it again from a file: `uv run python -m tests.helpers.timing_ledger out/timing_ledger.json`.
+
+CI's `checks` job writes the file on every run, puts the table in the job summary, and uploads the file as the artifact `timing-ledger`.
+
+**"Before and after" on a speed ticket means this file:** one from before the change and one from after, from the same kind of machine and the same test selection.
+
+Reading the JSON:
+
+- `tests`: one row per test, with `setup_`, `test_` and `teardown_` times, each in `_wall` and `_cpu` seconds. `null` is a phase that never ran, such as a skipped test's `test_`.
+- `collection`: the time to collect the tests. With several processes (`-n`, if you have pytest-xdist; the repo does not depend on it), `wall` is the slowest process's, `cpu` is the sum, and `processes` has each one.
+- `run`: `wall` runs from pytest's configure to the end of the run, so it leaves out Python's start and the imports before it. `cpu` is collection plus every test phase.
+- CPU is the test process's own (`time.process_time()`). It does not include programs a test starts, so a test that waits on a subprocess shows far more wall than CPU. With several processes, the phase and folder seconds add up across processes and can exceed the run's wall time.
 
 ## Layout
 
@@ -108,13 +136,12 @@ Each runs from the repo root with `uv run python scripts/<name>`, unless its row
 |---|---|---|---|
 | `benchmark_m1_core.py` | Measures effective samples per second for M1's conjugate core on each sampler backend (ADR-006); writes `docs/phase0/adr-006-benchmark.json` | By hand, when ADR-006's sampler choice is revisited | Yes, research; kept by founder ruling, 19 Nov 2026 |
 | `build_corpus_a.py` | Builds corpus A (planted histories and nulls) into `data/corpus/`; `--quick` for a smoke run | When corpus A is rebuilt (`docs/phase0/corpus-a.md`) | Yes, research |
-| `build_exchange_closures.py` | Writes the NSE and BSE closure days into `services/shared/market/exchange_closures.yaml` from the exchanges' daily bars; run with `uv run --with fyers-apiv3` and a token file | Monthly, with the crude refresh | Yes |
+| `build_exchange_closures.py` | Writes the NSE and BSE closure days into `services/shared/market/exchange_closures.yaml` from the exchanges' daily bars; run with `uv run --with fyers-apiv3` and a token file. It carries over the file's hand-kept `announced` block: the NSE, BSE and MCX holidays ahead, from each exchange's circular (named there), which a challenge counts on. Each December, when the exchanges publish next year's lists, a person adds them with their circulars and moves each `through`; until then a challenge reaching past it says the calendar is not updated yet | Monthly, with the crude refresh; the `announced` block each December | Yes |
 | `check_charge_rates.py` | Prices made-up orders with `rates.yaml` and with two brokers' published rates; exits 1 if they differ; never edits the table | As a job (`docs/runbooks/charge-rates.md`) | Yes |
 | `extend_crude_series.py` | Brings the MCX crude 1-minute series current; run with `uv run --with fyers-apiv3` and a token file | Monthly (`docs/runbooks/crude-series.md`) | Yes |
 | `first_real_run.py` | Runs the import on one real tradebook and prints counts only; writes nothing. The tradebook stays outside the repo and nothing it prints is committed: no real trader's history or figure goes in git (rule 1) | By hand, when an import needs checking on a real file | Yes, by hand; kept by founder ruling, 19 Nov 2026 |
 | `lock_charge_rates.py` | Pins new rows of `rates.yaml` in its lock file; refuses if a pinned row changed | After appending rows to `rates.yaml` | Yes |
 | `make_groww_fixture.py` | Writes the made-up Groww fixture workbook, the same bytes on every OS | When the Groww fixture changes | Yes; the Groww golden test uses it |
-| `mirror_report.py` | The concierge HTML report: a second way of rendering the Mirror, outside the app; writes under `out/` (gitignored); `tests/unit/test_sold_trades_accounted.py` imports it | No longer run: the app's Mirror (`services/production/mirror/`) replaces it | Retired - removal in TICKET-989 |
 | `pr_preflight.py` | Before a PR: merges `origin/main` into the branch in a throwaway worktree and stops on a conflict, runs `tests/unit/repo` (`--suite` for all), lists RED assertions changed after the RED commit, and counts the tests that read a rendered page; writes nothing | By hand, before every PR and after each merge of main (TICKET-1043) | Yes |
 | `real_shape_check.py` | Checks, in aggregates only, whether a trader's data has the shape M1 assumes; prints only, writes nothing, and what it prints is never committed (rule 1) | By hand, when M1's shape assumption is in question; TICKET-897 Stage A cites it | Yes, research; kept by founder ruling, 19 Nov 2026 |
 | `regenerate_golden.py` | Shows the golden diff and, with `--yes`, rewrites `data/golden/` (`--groww` for Groww's) | Only when a behaviour change is intended | Yes |

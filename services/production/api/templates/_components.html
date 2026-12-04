@@ -138,6 +138,12 @@
 {%- if word[0].isdigit() %}<span class="num">{{ Figure(n, "days")|count }}</span>{% else %}{{ word }}{% endif -%}
 {%- endmacro %}
 
+{#- The counted days after "your": "five worst days", and under five "2 trading days" or
+    "only trading day". The noun comes from formatting.worst_days_noun. -#}
+{% macro worst_days_named(n) -%}
+{% if n == 1 %}only{% else %}{{ worst_count(n) }}{% endif %} {{ worst_days_noun(n) }}
+{%- endmacro %}
+
 {% macro trades_behind(n) -%}
 <span class="num">{{ Figure(n, "checks")|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this
 {%- endmacro %}
