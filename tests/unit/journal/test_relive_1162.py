@@ -1,0 +1,353 @@
+"""TICKET-1162: re-live one of his own trades, bar by bar with the future hidden, then one tap.
+
+Gate (approved by rikk, 3 Dec 2026):
+1. From a Journal trade card whose underlying has stored 1-minute bars for that day, "Re-live
+   this trade" opens the underlying's bars up to his entry minute, with his entry marked. Each
+   "Next bar" shows one more closed bar. Nothing after the bar on screen is sent to the page: a
+   test reads the response at each step and finds no later bar.
+2. His exit is marked when its bar is reached. After that, the rest of the day can be shown.
+3. At the end, one question, three chips: "Would you take it again?" Yes · No · Not sure. Kept as
+   a Journal answer on that trade (a new field in fields.CHOICES), stamped after_close, never
+   counted against the trade's result.
+4. It works with JavaScript off: each step is a plain link or form post. The bars are drawn with
+   the one day chart component (the market chart, 1000), not a second one.
+5. A test on a made-up trade over a made-up bar file walks it from the entry to the end.
+
+Every trade and bar here is made up. The words are typed from the gate, not read back from the
+module that renders them. Bar i of the day (09:15 + i minutes) opens at 20000 + 10i, so every
+bar's prices are its own and a later bar's can be looked for on the page.
+"""
+
+from __future__ import annotations
+
+import html as htmllib
+import re
+from datetime import UTC, date, datetime, time, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from services.production.accounts import auth
+from services.production.accounts.consent import CURRENT as CONSENT_TEXT
+from services.production.api import formatting
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.journal import fields as fl
+from services.production.journal import generate as gen
+from services.production.journal import recency, taps
+from services.production.mirror import loader
+from services.shared.market import day_store as ds
+from services.shared.market import series as ms
+from services.shared.schemas import scope_v1 as s
+from tests.helpers.journals import CSRF, PASSWORD, _sign_in, journals_engine
+
+IST = timezone(timedelta(hours=5, minutes=30))
+HEADER = b"timestamp,open,high,low,close,volume\n"
+DAY, NO_BARS_DAY = date(2026, 3, 2), date(2026, 3, 3)
+TODAY = date(2026, 12, 4)
+OPEN, CLOSE = time(9, 15), time(15, 30)
+ENTRY, EXIT = time(9, 20), time(9, 27)
+BARS_BEFORE_ENTRY = 5            # 09:15 to 09:19
+BARS_TO_EXIT = 13                # 09:15 to 09:27, the exit's own bar included
+BARS_IN_DAY = 375                # 09:15 to 15:29
+
+
+def _bar(i: int) -> tuple[int, int, int, int]:
+    o = 20000 + 10 * i
+    return o, o + 7, o - 3, o + 4
+
+
+def _rows(day: date) -> list[bytes]:
+    out, t = [], datetime.combine(day, OPEN)
+    for i in range(BARS_IN_DAY):
+        o, h, low, c = _bar(i)
+        out.append(f"{t + timedelta(minutes=i):%Y-%m-%d %H:%M:%S},{o},{h},{low},{c},10\n".encode())
+    return out
+
+
+def _at(day: date, clock: time) -> datetime:
+    return datetime.combine(day, clock, tzinfo=IST).astimezone(UTC)
+
+
+TRADES = (  # trip id, day, opened, closed, net
+    ("r1", DAY, ENTRY, EXIT, 500),
+    ("r2", NO_BARS_DAY, ENTRY, time(9, 40), -200),
+)
+
+
+@pytest.fixture()
+def market(tmp_path: Path, monkeypatch):
+    root = tmp_path / "market"
+    store = ds.DayStore(root / "NIFTY", "NIFTY")
+    store.put(DAY, HEADER, _rows(DAY))
+    store.save(serves=("NIFTY",), source="made up for a test", roll="", clock=ms.CLOCK,
+               interval="1 minute", built=date(2026, 3, 20))
+    monkeypatch.setenv("SCOPE_MARKET_DIR", str(root))
+    monkeypatch.setattr(recency, "today", lambda: TODAY)
+    return root
+
+
+@pytest.fixture()
+def engine(market):
+    engine = journals_engine()
+    with make_session(engine) as sess:
+        trader = m.Trader(display_name="Fixture", login_id="relive", created_at=datetime.now(UTC),
+                          password_hash=auth.hash_password(PASSWORD), development_data=True)
+        sess.add(trader)
+        sess.flush()
+        raw = m.RawFile(trader_id=trader.id, sha256="e" * 64, original_name="f.csv", size=1,
+                        stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        sess.add(raw)
+        sess.flush()
+        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
+                       adapter_id="dhan_tradebook_v1", adapter_version="1", filemap_version="1",
+                       code_version="fixturesha", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+                       rows_in=2, rows_parsed=2, rows_excluded=0, fees_available=False,
+                       version_no=1, trips_reconstructed=2, density_default_unit="day",
+                       export_date="2026-03-10", created_at=datetime.now(UTC))
+        sess.add(imp)
+        sess.flush()
+        for trip_id, day, opened, closed, net in TRADES:
+            sess.add(m.Trip(
+                import_id=imp.id, trip_id=trip_id, trading_day=day.isoformat(), exchange="NSE",
+                symbol="NIFTY", segment="OPT", direction="LONG", option_type="CE",
+                strike=Decimal(22000), entry_ts=_at(day, opened), exit_ts=_at(day, closed),
+                quantity=65, entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net),
+                fees=Decimal(0), net=Decimal(net), fees_available=False,
+                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS, scope="v1",
+                                terms_version=CONSENT_TEXT.version, granted=True,
+                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.commit()
+        trips, current = loader.load_for(sess, trader)
+        gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.DAY)
+        sess.commit()
+    return engine
+
+
+@pytest.fixture()
+def client(engine):
+    return _sign_in("relive")
+
+
+def _journal_id(engine, day: date) -> int:
+    with make_session(engine) as sess:
+        return sess.scalars(select(m.Journal.id).where(m.Journal.period_start == day.isoformat(),
+                                                       m.Journal.period_end == day.isoformat())).one()
+
+
+def _day_page(client, journal_id: int) -> str:
+    """The Journal day with its cards. A day not new asks "Do you remember this day?" first (906)."""
+    html = client.get(f"/journals/{journal_id}").text
+    if "Do you remember this day?" in html:
+        token = CSRF.search(html).group(1)
+        client.post(f"/journals/{journal_id}/remember", data={"answer": "yes", "csrf_token": token})
+        html = client.get(f"/journals/{journal_id}").text
+    return html
+
+
+def _main(html: str) -> str:
+    return html.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def _readable(html: str) -> str:
+    return htmllib.unescape(" ".join(re.sub(r"<[^>]+>", " ", _main(html)).split()))
+
+
+def _relive_href(html: str) -> str | None:
+    found = re.search(r'<a[^>]*href="([^"]+)"[^>]*>\s*Re-live this trade\s*</a>', html)
+    return htmllib.unescape(found.group(1)) if found else None
+
+
+def _link(html: str, words: str) -> str | None:
+    found = re.search(r'<a[^>]*href="([^"]+)"[^>]*>\s*' + re.escape(words) + r"\s*</a>", _main(html))
+    return htmllib.unescape(found.group(1)) if found else None
+
+
+def _candles(html: str) -> int:
+    return len(re.findall(r'class="dc-body dc-body--', html))
+
+
+def _clock(i: int) -> str:
+    return (datetime.combine(DAY, OPEN) + timedelta(minutes=i)).strftime("%H:%M")
+
+
+def _axis_clocks() -> set[str]:
+    """The time axis labels the hour from the open (the market chart's own axis): not bars."""
+    return {_clock(i) for i in range(0, BARS_IN_DAY + 1, 60)}
+
+
+def _later_bars_absent(html: str, shown: int) -> list[str]:
+    """Anything of a bar after the ones on screen that the response carries: its time or a price."""
+    body = _main(html)
+    leaks = []
+    for i in range(shown, BARS_IN_DAY):
+        clock = _clock(i)
+        if clock not in _axis_clocks() and clock != ENTRY.strftime("%H:%M") and clock in body:
+            leaks.append(f"time {clock}")
+        for price in _bar(i):
+            if formatting.count(price) in body or f'"{price}"' in body:
+                leaks.append(f"bar {clock} price {price}")
+    return leaks
+
+
+# ---------- Gate 1: the link, and the bars up to his entry ----------
+
+
+def test_a_card_whose_day_has_stored_bars_links_to_re_live_it(engine, client):
+    jid = _journal_id(engine, DAY)
+    href = _relive_href(_day_page(client, jid))
+    assert href == f"/journals/{jid}/relive/r1", href
+
+
+def test_no_link_when_the_underlying_has_no_stored_bars_for_that_day(engine, client):
+    html = _day_page(client, _journal_id(engine, NO_BARS_DAY))
+    assert "<main" in html
+    assert _relive_href(html) is None
+
+
+def test_it_opens_on_the_bars_before_his_entry_with_his_entry_marked(engine, client):
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1").text
+    assert _candles(html) == BARS_BEFORE_ENTRY
+    assert 'data-mark="1-in"' in html
+    assert 'data-mark="1-out"' not in html
+    page = _readable(html)
+    assert "Re-live this trade" in page
+    assert "Your entry 09:20" in page, page
+    assert "NIFTY, one-minute bars" in page
+    assert not _later_bars_absent(html, BARS_BEFORE_ENTRY)
+
+
+def test_a_trade_from_the_last_30_days_is_not_re_lived_and_the_page_says_why(engine, client,
+                                                                              monkeypatch):
+    monkeypatch.setattr(recency, "today", lambda: DAY + timedelta(days=30))
+    jid = _journal_id(engine, DAY)
+    assert _relive_href(_day_page(client, jid)) is None
+    html = client.get(f"/journals/{jid}/relive/r1").text
+    page = _readable(html)
+    assert "more than 30 days old" in page, page
+    assert _candles(html) == 0
+    # a day later it is old enough
+    monkeypatch.setattr(recency, "today", lambda: DAY + timedelta(days=31))
+    assert _candles(client.get(f"/journals/{jid}/relive/r1").text) == BARS_BEFORE_ENTRY
+
+
+def test_the_page_states_the_30_day_cutoff(engine, client):
+    page = _readable(client.get(f"/journals/{_journal_id(engine, DAY)}/relive/r1").text)
+    assert ("Only trades more than 30 days old can be re-lived: a recent chart is remembered, "
+            "and memory would decide for you.") in page, page
+
+
+def test_a_trade_not_on_that_journal_is_not_found(engine, client):
+    jid = _journal_id(engine, DAY)
+    assert client.get(f"/journals/{jid}/relive/r2").status_code == 404
+    assert client.get(f"/journals/{jid}/relive/nope").status_code == 404
+
+
+# ---------- Gates 1, 2, 3 and 5: the walk, from his entry to the end ----------
+
+
+def test_the_walk_from_entry_to_the_end_never_sends_a_later_bar(engine, client):
+    jid = _journal_id(engine, DAY)
+    url = _relive_href(_day_page(client, jid))
+    assert url is not None
+    shown = BARS_BEFORE_ENTRY
+    while True:
+        html = client.get(url).text
+        assert "<script" not in _main(html).lower()  # the layout's own scripts are not the page's
+        assert _candles(html) == shown, (url, _candles(html), shown)
+        assert not _later_bars_absent(html, shown), (url, _later_bars_absent(html, shown)[:5])
+        page = _readable(html)
+        assert f"Last bar {_clock(shown - 1)}" in page, page
+        reached = shown >= BARS_TO_EXIT
+        assert ('data-mark="1-out"' in html) is reached, shown
+        assert ("Your exit 09:27" in page) is reached, shown
+        assert ("Would you take it again?" in page) is reached, shown
+        assert "₹" not in page and "500" not in page, shown  # no rupee result, before or after
+        if reached:
+            break
+        url = _link(html, "Next bar")
+        assert url is not None, shown
+        shown += 1
+    # Gate 2: after the exit, the rest of the day can be shown.
+    rest = _link(html, "Show the rest of the day")
+    assert rest is not None
+    whole = client.get(rest).text
+    assert _candles(whole) == BARS_IN_DAY
+    assert 'data-mark="1-out"' in whole
+    assert _link(whole, "Next bar") is None
+    assert "Would you take it again?" in _readable(whole)
+
+
+def test_the_answer_is_kept_on_that_trade_stamped_after_close(engine, client):
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
+    form = re.search(r'<form[^>]*method="post"[^>]*action="([^"]+)"', _main(html))
+    assert form is not None, "no chips form on the re-live page"
+    chips = re.findall(r'<button[^>]*type="submit"[^>]*name="again"[^>]*value="([^"]+)"[^>]*>([^<]+)<',
+                       _main(html))
+    assert [label for _, label in chips] == ["Yes", "No", "Not sure"]
+    value = {label: v for v, label in chips}["Not sure"]
+    token = CSRF.search(html).group(1)
+    done = client.post(form.group(1), data={"again": value, "bar": "8", "csrf_token": token},
+                       follow_redirects=False)
+    assert done.status_code == 303
+    assert done.headers["location"].startswith(f"/journals/{jid}/relive/r1")
+    with make_session(engine) as sess:
+        rows = sess.scalars(select(m.JournalFieldEntry).where(
+            m.JournalFieldEntry.field == "again")).all()
+        assert [(r.trip_id, r.value, r.journal_id) for r in rows] == [("r1", value, jid)]
+        assert rows[0].capture_phase == s.CapturePhase.AFTER_CLOSE
+    again = client.get(done.headers["location"]).text
+    assert re.search(r'value="' + value + r'"[^>]*aria-pressed="true"', again)
+
+
+def test_take_it_again_is_a_journal_field_and_never_counted():
+    choices = fl.CHOICES.get("again")
+    assert choices is not None
+    assert [label for _, label in choices] == ["Yes", "No", "Not sure"]
+    assert fl.QUESTIONS["again"] == "Would you take it again?"
+    assert "again" in fl.PER_TRIP_FIELDS
+    assert "again" not in fl.COUNTED
+
+
+def test_your_journals_never_counts_it_against_the_result(engine, client):
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
+    assert "Would you take it again?" in _readable(html)
+    token = CSRF.search(html).group(1)
+    client.post(f"/journals/{jid}/relive/r1/again", data={"again": "yes", "bar": "8",
+                                                          "csrf_token": token})
+    with make_session(engine) as sess:
+        assert sess.scalars(select(m.JournalFieldEntry).where(
+            m.JournalFieldEntry.field == "again")).first() is not None
+    assert "Would you take it again?" not in _readable(client.get("/journals").text)
+
+
+# ---------- 1151: the field adds no tap to the day's three ----------
+
+
+def test_the_new_field_is_never_one_of_the_days_three_taps(engine, client):
+    assert "again" in fl.CHOICES
+    assert "again" not in taps.ORDER
+    for n in range(1, 8):
+        assert all(name != "again" for _, name in taps.pick([f"t{i}" for i in range(n)]))
+    html = _day_page(client, _journal_id(engine, DAY))
+    assert "<main" in html
+    assert 'name="again"' not in html
+    assert len(re.findall(r'<fieldset class="journal-chips">', _main(html))) <= taps.MAX_A_DAY
+
+
+# ---------- Gate 4: no script, one chart ----------
+
+
+def test_each_step_is_a_plain_link_and_the_bars_are_the_market_charts(engine, client):
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1").text
+    assert "<script" not in _main(html).lower()  # the layout's own scripts are not the page's
+    assert _link(html, "Next bar") == f"/journals/{jid}/relive/r1?bar=1"
+    # The one day chart on the market (1000's): its svg class, its candles, its marks.
+    assert len(re.findall(r'<svg class="dc-chart"', html)) == 1
