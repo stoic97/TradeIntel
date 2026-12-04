@@ -3,16 +3,16 @@
 Insert-only, like risk_budget_declaration. effective_from is the day it was declared and never
 earlier; the app writes it, and no form field can set it.
 
-Revision ID: 0023
-Revises: 0021
+Revision ID: 0025
+Revises: 0024
 """
 import sqlalchemy as sa
 from alembic import op
 
 import services.production.db.types as dbtypes
 
-revision = '0023'
-down_revision = '0021'
+revision = '0025'
+down_revision = '0024'
 branch_labels = None
 depends_on = None
 
