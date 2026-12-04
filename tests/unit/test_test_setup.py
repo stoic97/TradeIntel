@@ -7,13 +7,20 @@ production's password settings weakening with nobody noticing, because tests no 
 from __future__ import annotations
 
 import sqlite3
+from datetime import timedelta
 from pathlib import Path
 
+import pytest
 from argon2 import PasswordHasher
+from fastapi.testclient import TestClient
 
 from services.production.accounts import auth
+from services.production.accounts.file_store import FileStore
+from services.production.api.app import create_app
 from services.production.db.session import make_engine, run_migrations
 from tests import conftest
+from tests.helpers import worlds
+from tests.helpers.upload import DUPES, sign_up, upload, upload_client, upload_engine
 
 
 def schema_of(path: Path) -> list[tuple]:
@@ -82,6 +89,154 @@ def test_each_test_starts_with_its_own_database(tmp_path, monkeypatch):
     assert found == 0
 
 
+# Seeded records [TICKET-1121]: a copy of a record must be what a trader's requests build.
+
+CLOCK_COLUMNS = ("at",)  # and every column ending in _at: the time a row was written
+
+
+def rows_of(path: Path, files: Path | None = None) -> dict[str, list[tuple]]:
+    """Every table's rows, clock columns aside, and the salted password hash aside. A stored
+    file's path is read relative to files: each database names its own store."""
+    connection = sqlite3.connect(path)
+    try:
+        tables = [row[0] for row in connection.execute(
+            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]
+        found = {}
+        for table in sorted(tables):
+            columns = [row[1] for row in connection.execute(f'pragma table_info("{table}")')
+                       if row[1] not in CLOCK_COLUMNS and not row[1].endswith("_at")
+                       and row[1] != "password_hash"]
+            listed = ", ".join(f'"{c}"' for c in columns)
+            rows = connection.execute(f'select {listed} from "{table}"').fetchall()
+            if files is not None:
+                rows = [tuple(v.replace(str(files), "<files>") if isinstance(v, str) else v
+                              for v in row) for row in rows]
+            found[table] = sorted(rows, key=repr)
+        return found
+    finally:
+        connection.close()
+
+
+def stored_files(root: Path) -> dict[str, bytes]:
+    """Stored files by name, opened: Fernet's ciphertext differs every time it is written."""
+    store = FileStore(root, conftest.TEST_FILE_KEY)
+    return {path.name: store.get(path.name.removesuffix(".enc")) for path in root.glob("*.enc")}
+
+
+def build_by_requests(name: str, database: Path, files: Path, monkeypatch) -> None:
+    """The old way, as the fixtures did it before TICKET-1121: sign up by requests here."""
+    monkeypatch.setenv("SCOPE_DB", f"sqlite:///{database.as_posix()}")
+    monkeypatch.setenv("SCOPE_FILES", str(files))
+    engine = make_engine(f"sqlite:///{database.as_posix()}")
+    run_migrations(engine)
+    client = TestClient(create_app())
+    sign_up(client, engine, "U-1", "rikk")
+    if name == worlds.SMALL_FILE:
+        assert upload(client, DUPES / "clean.csv").status_code == 303
+    client.app.state.engine.dispose()
+    engine.dispose()
+    conftest._settle(database)
+
+
+@pytest.mark.parametrize("name", [worlds.TRADER, worlds.SMALL_FILE])
+def test_a_copied_record_is_what_a_traders_requests_build(name, tmp_path, monkeypatch):
+    old, copied = tmp_path / "old", tmp_path / "copied"
+    build_by_requests(name, old / "scope.db", old / "files", monkeypatch)
+    worlds.copy_record(name, copied / "scope.db", copied / "files")
+    old_rows = rows_of(old / "scope.db", old / "files")
+    copied_rows = rows_of(copied / "scope.db", copied / "files")
+    assert sorted(old_rows) == sorted(copied_rows)
+    for table in old_rows:
+        assert copied_rows[table] == old_rows[table], table
+    assert copied_rows["trader"] and copied_rows["consent_event"]
+    assert bool(copied_rows["import"]) == (name == worlds.SMALL_FILE)
+    assert stored_files(copied / "files") == stored_files(old / "files")
+    connection = sqlite3.connect(copied / "scope.db")
+    try:
+        paths = [row[0] for row in connection.execute("select stored_path from raw_file")]
+    finally:
+        connection.close()
+    assert all(path.startswith(str(copied / "files")) for path in paths)
+    assert bool(stored_files(copied / "files")) == (name == worlds.SMALL_FILE)
+
+
+def test_a_copied_record_keeps_the_trader_s_password(tmp_path):
+    worlds.copy_record(worlds.TRADER, tmp_path / "scope.db", tmp_path / "files")
+    connection = sqlite3.connect(tmp_path / "scope.db")
+    try:
+        stored = connection.execute("select password_hash from trader").fetchone()[0]
+    finally:
+        connection.close()
+    assert auth.verify_password(stored, "a-long-enough-password")
+
+
+@pytest.mark.parametrize("name", [worlds.TRADER, worlds.SMALL_FILE])
+def test_a_copy_s_cookie_is_signed_in(name):
+    engine = upload_engine()
+    client = worlds.client_from(name, engine)
+    assert client is not None
+    page = client.get("/account", follow_redirects=False)
+    assert page.status_code == 200
+    assert "rikk" in page.text
+    client.cookies.clear()
+    assert client.get("/account", follow_redirects=False).status_code == 303
+
+
+def test_a_write_to_one_copy_is_seen_by_no_other(tmp_path):
+    built = worlds.record(worlds.TRADER)
+    before = built.database.read_bytes()
+    one, two = tmp_path / "one", tmp_path / "two"
+    worlds.copy_record(worlds.TRADER, one / "scope.db", one / "files")
+    worlds.copy_record(worlds.TRADER, two / "scope.db", two / "files")
+    connection = sqlite3.connect(one / "scope.db")
+    try:
+        connection.execute("update trader set display_name = 'only in one'")
+        connection.commit()
+    finally:
+        connection.close()
+    (one / "files" / "only-in-one.enc").write_bytes(b"x")
+    assert rows_of(two / "scope.db")["trader"] != rows_of(one / "scope.db")["trader"]
+    assert not (two / "files" / "only-in-one.enc").exists()
+    assert not (built.files / "only-in-one.enc").exists()
+    assert built.database.read_bytes() == before
+
+
+def test_the_default_client_is_the_record_signed_up_consented_and_empty():
+    engine = upload_engine()
+    client = upload_client(engine)
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql("select login_id from trader").scalars().all() == ["rikk"]
+        assert connection.exec_driver_sql("select count(*) from consent_event").scalar() >= 1
+        assert connection.exec_driver_sql('select count(*) from "import"').scalar() == 0
+    assert client.get("/upload", follow_redirects=False).status_code == 200
+    assert worlds.record(worlds.TRADER).database.exists()
+
+
+def test_a_database_with_rows_already_takes_the_real_path():
+    engine = upload_engine()
+    sign_up(TestClient(create_app()), engine, "U-2", "someone-else")
+    client = upload_client(engine)
+    with engine.connect() as connection:
+        names = connection.exec_driver_sql("select login_id from trader").scalars().all()
+    assert sorted(names) == ["rikk", "someone-else"]
+    assert client.get("/account", follow_redirects=False).status_code == 200
+
+
+def test_a_changed_setting_takes_the_real_path(monkeypatch):
+    monkeypatch.setenv("ADMIN_LOGIN_IDS", "rikk")
+    assert worlds.client_from(worlds.TRADER, upload_engine()) is None
+
+
+def test_a_record_is_built_again_on_a_new_day(monkeypatch):
+    first = worlds.record(worlds.TRADER)
+    monkeypatch.setattr(worlds, "today", lambda: first.day + timedelta(days=1))
+    later = worlds.record(worlds.TRADER)
+    assert later.day == first.day + timedelta(days=1)
+    assert later.database != first.database
+    monkeypatch.undo()
+    assert worlds.record(worlds.TRADER).day == first.day
+
+
 # ---------- TICKET-1123: no disk sync in tests, temp folders on memory, removed as tests pass ----------
 
 
@@ -121,3 +276,102 @@ def test_ci_puts_the_tests_temp_folder_in_memory():
     workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     step = workflow[workflow.index("- name: Tests"):workflow.index("research-fits:")]
     assert "TMPDIR: /dev/shm" in step
+
+
+# ---------- TICKET-1125: the Mirror's contract record, built once per worker ----------
+
+
+def build_the_contract_history_by_hand(database: Path, files: Path, refused: int, monkeypatch):
+    """The old way, as tests/unit/mirror/conftest.py built it before TICKET-1125: the rows
+    typed in here, one trader and one import and the 40 trips of the contract fixture, then the
+    login by requests. Kept as its own text, not read from worlds, so that a copy is compared
+    with something the copy's code did not write."""
+    import json
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from services.production.accounts.consent import CURRENT as CONSENT_TEXT
+    from services.production.db import models as m
+    from services.production.db.session import make_session
+    from services.shared.schemas import scope_v1 as s_enums
+    from tests.helpers.upload import CSRF
+
+    monkeypatch.setenv("SCOPE_DB", f"sqlite:///{database.as_posix()}")
+    monkeypatch.setenv("SCOPE_FILES", str(files))
+    engine = make_engine(f"sqlite:///{database.as_posix()}")
+    run_migrations(engine)
+    with make_session(engine) as sess:
+        trader = m.Trader(display_name="Fixture", login_id="fx",
+                          password_hash=auth.hash_password("a-long-enough-password"),
+                          created_at=datetime.now(UTC), development_data=True)
+        sess.add(trader)
+        sess.flush()
+        raw = m.RawFile(trader_id=trader.id, sha256="f" * 64, original_name="f.csv",
+                        size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        sess.add(raw)
+        sess.flush()
+        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
+                       adapter_id="dhan_tradebook_v1", adapter_version="1",
+                       filemap_version="1", code_version="fixturesha",
+                       outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+                       rows_in=40, rows_parsed=40, rows_excluded=0, fees_available=False,
+                       version_no=1, trips_reconstructed=40, trips_refused=refused,
+                       density_default_unit="day", created_at=datetime.now(UTC))
+        sess.add(imp)
+        sess.flush()
+        for t in json.loads(Path("tests/fixtures/mirror_contract/main.json").read_text()):
+            sess.add(m.Trip(
+                import_id=imp.id, trip_id=t["trip_id"], trading_day=t["trading_day"],
+                exchange=t["exchange"], symbol=t["symbol"], segment="OPT", direction="LONG",
+                entry_ts=datetime.fromisoformat(t["entry_ts"]),
+                exit_ts=datetime.fromisoformat(t["exit_ts"]), quantity=t["quantity"],
+                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(t["gross"]),
+                fees=Decimal(t["fees"]), net=Decimal(t["net"]), fees_available=False,
+                risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"])))
+        sess.add(m.ConsentEvent(trader_id=trader.id,
+                                purpose=s_enums.ConsentPurpose.DIAGNOSIS, scope="v1",
+                                terms_version=CONSENT_TEXT.version, granted=True,
+                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.commit()
+    client = TestClient(create_app())
+    csrf = CSRF.search(client.get("/login").text).group(1)
+    client.post("/login", data={"login_id": "fx", "password": "a-long-enough-password",
+                                "csrf_token": csrf}, follow_redirects=False)
+    client.app.state.engine.dispose()
+    engine.dispose()
+    conftest._settle(database)
+
+
+@pytest.mark.parametrize("refused", [0, 3])
+def test_a_copied_mirror_record_is_what_the_old_way_builds(refused, tmp_path, monkeypatch):
+    mirror_contract = getattr(worlds, "mirror_contract", None)
+    assert mirror_contract is not None, "worlds has no Mirror contract record"
+    old, copied = tmp_path / "old", tmp_path / "copied"
+    build_the_contract_history_by_hand(old / "scope.db", old / "files", refused, monkeypatch)
+    name = mirror_contract(refused)
+    worlds.copy_record(name, copied / "scope.db", copied / "files")
+    old_rows = rows_of(old / "scope.db", old / "files")
+    copied_rows = rows_of(copied / "scope.db", copied / "files")
+    assert sorted(old_rows) == sorted(copied_rows)
+    for table in old_rows:
+        assert copied_rows[table] == old_rows[table], table
+    assert len(copied_rows["trip"]) == 40
+    assert [row for row in copied_rows["import"]] == [row for row in old_rows["import"]]
+    connection = sqlite3.connect(copied / "scope.db")
+    try:
+        assert connection.execute("select trips_refused from import").fetchall() == [(refused,)]
+        stored = connection.execute("select password_hash from trader").fetchone()[0]
+        paths = [row[0] for row in connection.execute("select stored_path from raw_file")]
+    finally:
+        connection.close()
+    assert auth.verify_password(stored, "a-long-enough-password")
+    assert stored_files(copied / "files") == stored_files(old / "files") == {}
+    assert paths == ["/tmp/f"]  # the old way names a path outside any store; a copy keeps it
+
+
+def test_a_refused_count_gets_a_record_of_its_own():
+    mirror_contract = getattr(worlds, "mirror_contract", None)
+    assert mirror_contract is not None, "worlds has no Mirror contract record"
+    assert mirror_contract(0) != mirror_contract(3)
+    assert mirror_contract(3) == mirror_contract(3)
+    assert worlds.record(mirror_contract(0)).database != worlds.record(mirror_contract(3)).database
