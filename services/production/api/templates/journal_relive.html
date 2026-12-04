@@ -35,7 +35,7 @@
   <a class="btn btn--primary btn--block" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.next_bar }}">Next bar</a>
   {%- endif %}
   {%- if step.rest is not none %}
-  <p class="body-small"><a class="link" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.rest }}&amp;whole=1">Show the rest of the day</a></p>
+  <a class="btn btn--secondary btn--block" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.rest }}&amp;whole=1">Show the rest of the day</a>
   {%- endif %}
   {%- if step.exit_reached %}
   <form class="card journal-trade" id="again" method="post" action="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}/again">
