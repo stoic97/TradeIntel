@@ -171,14 +171,15 @@ def test_two_underlyings_get_chips_the_busier_one_first(client):
 
 def test_marks_sit_at_the_underlyings_close_numbered_in_entry_order(client):
     html = client.get(f"/mirror/day/{MON}").text
-    marks = dict(re.findall(r'data-mark="([0-9]+-(?:in|out))" data-close="([0-9.]+)"', html))
+    marks = dict(re.findall(r'data-mark="((?:[0-9]+|held-[0-9]+)-(?:in|out))" data-close="([0-9.]+)"', html))
     # Numbered across the day's trades in entry order: 1 (09:20), 2 (10:00), 3 the crude trade at
-    # 10:00 (on its own chart), 4 (15:00), then 5, the trade opened on an earlier day.
+    # 10:00 (on its own chart), 4 (15:00); the trade opened on an earlier day is marked unnumbered.
     assert marks["1-in"] == str(P) and marks["1-out"] == str(P + 21)  # 09:20's close, 09:40's close
     assert marks["2-in"] == str(P) and marks["2-out"] == str(P)
     assert "3-in" not in marks  # crude, on the other chart
     assert "4-in" in marks and "4-out" not in marks  # held overnight
-    assert "5-out" in marks and "5-in" not in marks  # opened on an earlier day
+    assert "held-1-out" in marks and "held-1-in" not in marks  # opened on an earlier day
+    assert "5-out" not in marks and 'href="#trade-5"' not in html  # and carries no number (TICKET-1166)
     said = text(html)
     assert "closed on 03 Mar 2026" in said and "opened 27 Feb 2026" in said
 
