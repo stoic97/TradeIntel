@@ -24,6 +24,7 @@ import html as htmllib
 import re
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -435,3 +436,30 @@ def test_show_the_rest_of_the_day_is_a_full_size_tap(engine, client):
     found = re.search(r'<a class="([^"]+)"[^>]*>\s*Show the rest of the day\s*</a>', _main(html))
     assert found is not None
     assert {"btn", "btn--secondary"} <= set(found.group(1).split()), found.group(1)
+
+
+TIME_LABEL = re.compile(r'<text x="([\d.]+)" y="[\d.]+" class="ch-axis ch-axis--x"( text-anchor="start")?>'
+                        r"([^<]+)</text>")
+
+
+def _time_label_boxes(html: str) -> list[tuple[str, float, float]]:
+    """Each time label's text and its left and right edge, laid out as the chart lays it out: a
+    label anchored at its start runs right from x, any other is centred on x."""
+    out = []
+    for x, start, text in TIME_LABEL.findall(html):
+        x, width = float(x), DIGIT_W * len(text)
+        out.append((text, x, x + width) if start else (text, x - width / 2, x + width / 2))
+    return out
+
+
+def test_in_the_whole_day_the_time_labels_never_run_together(engine, client):
+    """rikk's 390 px check, 4 Dec 2026: "09:15" and "10:15" were drawn about a pixel apart and
+    read "09:1510:15". At the chart's own width, any two time labels keep 8 px between them, and
+    the session's open keeps its label."""
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
+    whole = client.get(_link(html, "Show the rest of the day")).text
+    boxes = _time_label_boxes(whole)
+    assert boxes and boxes[0][0] == "09:15", boxes
+    for (a, _, a_right), (b, b_left, _) in pairwise(boxes):
+        assert b_left - a_right >= 8, (a, b, round(b_left - a_right, 1))
