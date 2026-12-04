@@ -69,6 +69,13 @@ def upload_engine():
 
 
 def upload_client(engine):
+    """rikk, signed up and consented: a copy of the seeded record where the database is the
+    app's and still empty [TICKET-1121], and the requests themselves anywhere else."""
+    from tests.helpers import worlds  # worlds builds its records with sign_up, below
+
+    copied = worlds.client_from(worlds.TRADER, engine)
+    if copied is not None:
+        return copied
     return sign_up(TestClient(create_app()), engine, "U-1", "rikk")
 
 
