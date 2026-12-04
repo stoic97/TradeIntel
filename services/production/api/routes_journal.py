@@ -515,7 +515,8 @@ def _relive_trade(sess, trader: m.Trader, journal: m.Journal, trip_id: str, pric
 
 # TICKET-1162: re-live one of his own trades.
 @router.get("/journals/{journal_id}/relive/{trip_id}", response_class=HTMLResponse)
-def journal_relive(request: Request, journal_id: int, trip_id: str, bar: int = 0):
+def journal_relive(request: Request, journal_id: int, trip_id: str, bar: int = 0,
+                   whole: int = 0):
     """One of his own trades again, a bar at a time. Each step is a plain link,
     and a step's page carries only the bars on its screen (relive.step)."""
     with make_session(request.app.state.engine) as sess:
@@ -527,21 +528,21 @@ def journal_relive(request: Request, journal_id: int, trip_id: str, bar: int = 0
         _, trade = _relive_trade(sess, trader, journal, trip_id, prices)
         given = fields.current(sess, journal=journal, field=RL.FIELD, trip_id=trip_id)
     shown = {"title": "Re-live this trade", "journal": journal, "trade": trade,
-             "old_after": RL.OLD_AFTER_DAYS}
+             "old_after": RL.OLD_AFTER_DAYS, "window": RL.WINDOW_BARS}
     if trade is not None and not RL.old_enough(trade.day, RL.today()):
         return page(request, "journal_relive.html", **shown, why="recent")
     series = RL.stored(prices, trade) if trade is not None else None
     if series is None:
         return page(request, "journal_relive.html", **shown, why="no_bars")
     opens, ends = prices.session(trade.underlying)
-    return page(request, "journal_relive.html", **shown, why=None, step=RL.step(series, trade, bar, opens, ends),
+    return page(request, "journal_relive.html", **shown, why=None, step=RL.step(series, trade, bar, opens, ends, whole=bool(whole)),
                 question=fields.QUESTIONS[RL.FIELD], choices=fields.CHOICES[RL.FIELD],
                 given=given.value if given else None)
 
 
 @router.post("/journals/{journal_id}/relive/{trip_id}/again")
 def journal_relive_again(request: Request, journal_id: int, trip_id: str,
-                         again: str = Form(None), bar: int = Form(0),
+                         again: str = Form(None), bar: int = Form(0), whole: int = Form(0),
                          csrf_token: str = Form(None)):
     """"Would you take it again?": one tap, kept on that trade as a Journal answer. Stamped by
     fields.record against the trade's own exit, so after close; a repeat of the answer on
@@ -564,7 +565,8 @@ def journal_relive_again(request: Request, journal_id: int, trip_id: str,
                           trip_entry=min(t.entry_ts for t in legs),
                           trip_exit=max(t.exit_ts for t in legs))
         sess.commit()
-    return RedirectResponse(f"/journals/{journal_id}/relive/{trip_id}?bar={max(bar, 0)}#again",
+    return RedirectResponse(f"/journals/{journal_id}/relive/{trip_id}?bar={max(bar, 0)}"
+                            f"{'&whole=1' if whole else ''}#again",
                             status_code=303)
 
 

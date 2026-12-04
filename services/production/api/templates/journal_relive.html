@@ -17,6 +17,9 @@
   <p class="body-small">Only trades more than <span class="num">{{ Figure(old_after, "days")|count }}</span> days old can be re-lived: a recent chart is remembered, and memory would decide for you.</p>
   <section class="dc" id="chart" aria-label="The market that day">
     <p class="label label--plain">{{ trade.underlying }}, one-minute bars</p>
+    {%- if step.earlier %}
+    <p class="body-small">The latest <span class="num">{{ Figure(window, "bars")|count }}</span> bars are drawn.</p>
+    {%- endif %}
     {%- if step.svg %}<div class="dc-frame">{{ step.svg }}</div>{% endif %}
     {%- if step.last %}
     <p class="body-small">Last bar {{ step.last_at }} · Open <span class="num">{{ Figure(step.last.open, "points")|count }}</span> · High <span class="num">{{ Figure(step.last.high, "points")|count }}</span> · Low <span class="num">{{ Figure(step.last.low, "points")|count }}</span> · Close <span class="num">{{ Figure(step.last.close, "points")|count }}</span></p>
@@ -32,12 +35,13 @@
   <a class="btn btn--primary btn--block" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.next_bar }}">Next bar</a>
   {%- endif %}
   {%- if step.rest is not none %}
-  <p class="body-small"><a class="link" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.rest }}">Show the rest of the day</a></p>
+  <p class="body-small"><a class="link" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.rest }}&amp;whole=1">Show the rest of the day</a></p>
   {%- endif %}
   {%- if step.exit_reached %}
   <form class="card journal-trade" id="again" method="post" action="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}/again">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="bar" value="{{ step.bar }}">
+    {%- if step.whole %}<input type="hidden" name="whole" value="1">{% endif %}
     <fieldset class="journal-chips"><legend class="field__label">{{ question }}</legend>
       {%- for value, label in choices %}<button class="journal-chip{% if given == value %} journal-chip--on{% endif %}" type="submit" name="again" value="{{ value }}" aria-pressed="{{ 'true' if given == value else 'false' }}">{{ label }}</button>{% endfor -%}
     </fieldset>
