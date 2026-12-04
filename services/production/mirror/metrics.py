@@ -23,7 +23,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from itertools import accumulate, pairwise
 from math import ceil
-from statistics import median
+from statistics import median, median_low
 from typing import Any
 
 import numpy as np
@@ -730,6 +730,14 @@ def average_lots(trips: list[Trip]) -> AverageLots:
         mean=_trim(_round(Decimal(total) / Decimal(len(options)), "0.001")),
         state=s.ResultState.COUNTED_FACT,
     )
+
+
+def usual_lots(trips: list[Trip]) -> int | None:
+    """His usual size: the lower middle of his lots on option trades, so it is a size he traded.
+    None without an option trade. Every page that says "your usual" reads this one figure: Home,
+    Your process and the Journal (where a mean once gave 1.5 beside the others' 1)."""
+    options = [t.lots for t in trips if t.is_option]
+    return median_low(options) if options else None
 
 
 def holding_series(trips: list[Trip]) -> HoldingSeries:

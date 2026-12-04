@@ -186,6 +186,14 @@ def lots(value) -> str:
     return str(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+def usual_size(value) -> str:
+    """A usual size in lots, as every page writes it: half up to one decimal, and a whole
+    result whole. A usual of 1.25 is 1.3, of 1 is 1. Home, Your process and both Journal
+    sentences write it here, so one usual can't print as two figures."""
+    cut = Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return str(cut.to_integral_value()) if cut == cut.to_integral_value() else str(cut)
+
+
 def price(value) -> str:
     """A traded price with its paise, as the broker's file writes it: 2,345.50. Not rupees
     with a sign: a price is an amount, and the paise are the point of it."""
@@ -268,7 +276,7 @@ def book_in_a_sentence(book: str) -> str:
 
 _FIGURE_FILTERS = {
     write.__name__: through_figure(write)
-    for write in (rupees_on_a_trade, rupees, count, minutes, hold, lots, price, signed_percent,
+    for write in (rupees_on_a_trade, rupees, count, minutes, hold, lots, usual_size, price, signed_percent,
                   out_of_a_hundred, out_of_a_hundred_beside)
 }
 """One of each, so every environment holds the same filter."""
