@@ -49,6 +49,7 @@ from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.shared.schemas import scope_v1 as s_enums
 from tests import conftest
+from tests.helpers.admin_page import ADMIN, add_trader
 from tests.helpers.upload import CSRF, DUPES, sign_up, upload
 
 LOGIN_ID = "rikk"
@@ -252,12 +253,14 @@ def _database_of(engine: Engine) -> Path | None:
     return Path(path)
 
 
-def _is_default_environment() -> bool:
+def _is_default_environment(allowed: tuple[str, ...] = ()) -> bool:
+    """The settings a test starts with. `allowed` names variables a test may set where the record
+    is read before the app starts: ADMIN_LOGIN_IDS, which the app reads when it is made."""
     return (
         os.environ.get("SCOPE_SECRET_KEY") == conftest.TEST_SECRET_KEY
         and os.environ.get("SCOPE_FILE_KEY") == conftest.TEST_FILE_KEY
         and "SCOPE_PRODUCTION" not in os.environ
-        and "ADMIN_LOGIN_IDS" not in os.environ
+        and ("ADMIN_LOGIN_IDS" in allowed or "ADMIN_LOGIN_IDS" not in os.environ)
         and auth._hasher is conftest.CHEAP_HASHER
     )
 
@@ -289,3 +292,47 @@ def client_from(name: str, engine: Engine) -> TestClient | None:
     engine.dispose()
     built = copy_record(name, database, files)
     return signed_in(TestClient(create_app()), built)
+
+
+# ---------- TICKET-1125: the admin tests' traders, built once per worker ----------
+
+ADMIN_BOSS = "admin_boss"
+ADMIN_PHONE = "admin_phone"
+ADMIN_VISITOR = "admin_visitor"
+
+
+def _admin_boss(client: TestClient, engine: Engine) -> None:
+    """The admin's own account and nothing else: what admin_client adds to an empty database."""
+    add_trader(engine, ADMIN)
+
+
+def _admin_phone(client: TestClient, engine: Engine) -> None:
+    """Two traders, then the admin, in the order test_admin_phone adds them."""
+    add_trader(engine, "first", name="First Madeup")
+    add_trader(engine, "second", name="Second Madeup")
+    add_trader(engine, ADMIN)
+
+
+def _admin_visitor(client: TestClient, engine: Engine) -> None:
+    """The visitor test_admin_health signs up by requests."""
+    sign_up(client, engine, "D-1", "visitor")
+
+
+RECORDS[ADMIN_BOSS] = _admin_boss
+RECORDS[ADMIN_PHONE] = _admin_phone
+RECORDS[ADMIN_VISITOR] = _admin_visitor
+
+
+def copy_into(name: str, engine: Engine) -> Record | None:
+    """Put a copy of the named record into the database the app already has, for an admin test:
+    ADMIN_LOGIN_IDS is set per test and the app reads it when it is made, so it may be set here
+    and nothing else may differ. None where a copy would not be what the old way builds (another
+    setting, a database with rows in it); the caller then builds the old way."""
+    database = _database_of(engine)
+    if database is None or not os.environ.get("SCOPE_FILES"):
+        return None
+    files = Path(os.environ["SCOPE_FILES"])
+    if not _is_default_environment(allowed=("ADMIN_LOGIN_IDS",)) or not _is_empty(engine, files):
+        return None
+    engine.dispose()
+    return copy_record(name, database, files)
