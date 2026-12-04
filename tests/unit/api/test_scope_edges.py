@@ -30,7 +30,9 @@ def test_an_instrument_not_set_up_is_our_gap_said_in_the_apps_words():
         "without those it cannot say which trading day a trade belongs to, or how large "
         "it was. We do not guess them."
     ) in text
-    assert '<p class="num num--label edge__reason">No profile for MCX WIDGETOIL</p>' in page
+    # No raw exception text on any trader-facing page (Pawan's ruling, TICKET-1103).
+    assert "edge__reason" not in page
+    assert "No profile for MCX WIDGETOIL" not in page
     assert (
         "This is our gap, not a problem with your file. Nothing has been discarded; the "
         "record appears as soon as the instrument is added."
