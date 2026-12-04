@@ -1,0 +1,47 @@
+{#- Re-live one of his own trades (TICKET-1162). Everything is decided in relive.step: the page gets
+    the bars on its screen and nothing after them. Each step is a plain link; the one question at
+    the end is a form post, a chip a submit button. No script, and no rupee figure. -#}
+{% extends "layout.html" %}
+{% set nav = "journal" %}
+{% block content %}
+  <p class="label label--plain">Journal</p>
+  <h1 class="title">Re-live this trade</h1>
+  <p class="body-small"><a class="link link--back" href="/journals/{{ journal.id }}">&lsaquo; Back to {{ journal.period_start|day }}</a></p>
+  {%- if why == "recent" %}
+  <p class="body">Not yet: only trades more than <span class="num">{{ Figure(old_after, "days")|count }}</span> days old can be re-lived, because a recent chart is remembered.</p>
+  {%- elif why == "no_bars" %}
+  <p class="body">The market's own one-minute prices for this trade's day aren't here, so it can't be re-lived.</p>
+  {%- else %}
+  <p class="lead">{{ trade.instrument }} · {{ trade.day.isoformat()|day }}</p>
+  <p class="body">One bar at a time, and nothing after the last one.</p>
+  <p class="body-small">Only trades more than <span class="num">{{ Figure(old_after, "days")|count }}</span> days old can be re-lived: a recent chart is remembered, and memory would decide for you.</p>
+  <section class="dc" id="chart" aria-label="The market that day">
+    <p class="label label--plain">{{ trade.underlying }}, one-minute bars</p>
+    {%- if step.svg %}<div class="dc-frame">{{ step.svg }}</div>{% endif %}
+    {%- if step.last %}
+    <p class="body-small">Last bar {{ step.last_at }} · Open <span class="num">{{ Figure(step.last.open, "points")|count }}</span> · High <span class="num">{{ Figure(step.last.high, "points")|count }}</span> · Low <span class="num">{{ Figure(step.last.low, "points")|count }}</span> · Close <span class="num">{{ Figure(step.last.close, "points")|count }}</span></p>
+    {%- endif %}
+    <ol class="dc-rows">
+      <li class="dc-row" id="trade-1">
+        <span class="dc-row__n num">{{ Figure(1, "trade")|count }}</span>
+        <span class="dc-row__what">Your entry {{ step.entry_at }}{% if step.exit_at %} · Your exit {{ step.exit_at }}{% endif %}</span>
+      </li>
+    </ol>
+  </section>
+  {%- if step.next_bar is not none %}
+  <a class="btn btn--primary btn--block" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.next_bar }}">Next bar</a>
+  {%- endif %}
+  {%- if step.rest is not none %}
+  <p class="body-small"><a class="link" href="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}?bar={{ step.rest }}">Show the rest of the day</a></p>
+  {%- endif %}
+  {%- if step.exit_reached %}
+  <form class="card journal-trade" id="again" method="post" action="/journals/{{ journal.id }}/relive/{{ trade.trip_id }}/again">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="bar" value="{{ step.bar }}">
+    <fieldset class="journal-chips"><legend class="field__label">{{ question }}</legend>
+      {%- for value, label in choices %}<button class="journal-chip{% if given == value %} journal-chip--on{% endif %}" type="submit" name="again" value="{{ value }}" aria-pressed="{{ 'true' if given == value else 'false' }}">{{ label }}</button>{% endfor -%}
+    </fieldset>
+  </form>
+  {%- endif %}
+  {%- endif %}
+{% endblock %}

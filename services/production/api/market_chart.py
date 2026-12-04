@@ -209,7 +209,7 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
         marks.extend(row.marks)
 
     opens, ends = prices.session(shown)
-    view["svg"] = _draw(candles, rows, marks, day, opens, ends) if candles else None
+    view["svg"] = draw(candles, rows, marks, day, opens, ends) if candles else None
     view["day"] = None if not candles else {
         "open": candles[0].open, "high": max(c.high for c in candles),
         "low": min(c.low for c in candles), "close": candles[-1].close}
@@ -226,9 +226,12 @@ def _points(value: Decimal | None):
     return "—" if value is None else Figure(value, "points")
 
 
-def _draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, opens: time,
-          ends: time) -> Markup:
-    """The chart: candles, a line from each trade's entry to its exit, and the marks over them."""
+def draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, opens: time,
+         ends: time, *, minutes: int = FIVE) -> Markup:
+    """The chart: candles, a line from each trade's entry to its exit, and the marks over them.
+    ``minutes`` is how long one candle is: five on the day page, one when a trade is re-lived bar
+    by bar. It draws only what it is given: the price range is the candles' and the
+    marks', and the time axis is the session's, so nothing outside them reaches the page."""
     start = datetime.combine(day, opens)
     span = max(1, int((datetime.combine(day, ends) - start).total_seconds() // 60))
     plot_w, plot_h = WIDTH - LEFT - RIGHT, HEIGHT - TOP - BOTTOM
@@ -243,10 +246,11 @@ def _draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, 
     def y(v: Decimal) -> float:
         return TOP + plot_h * float((hi - v) / (hi - lo))
 
-    slot = plot_w * FIVE / span
+    slot = plot_w * minutes / span
     body = max(1.0, slot * 0.7)
     out = [(f'<svg class="dc-chart" viewBox="0 0 {WIDTH} {HEIGHT}" width="100%" role="img" '
-            f'aria-label="The market that day, in five-minute candles, with your trades on it">')]
+            f'aria-label="The market that day, in {"five" if minutes == FIVE else "one"}-minute candles, '
+            f'with your trades on it">')]
     for v in (hi - pad, (hi + lo) / 2, lo + pad):
         out.append(f'<line x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="ch-grid"/>'
                    f'<text x="{LEFT + plot_w + 4}" y="{y(v) + 4:.1f}" class="ch-axis">{formatting.count(v)}</text>')

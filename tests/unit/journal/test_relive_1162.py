@@ -56,7 +56,9 @@ BARS_IN_DAY = 375                # 09:15 to 15:29
 
 def _bar(i: int) -> tuple[int, int, int, int]:
     o = 20000 + 10 * i
-    return o, o + 7, o - 3, o + 4
+    # Ends in 0, 6, 8 and 3: no two bars share a price, and the chart's middle axis label (ends
+    # in 2 or 7) is never one either.
+    return o, o + 6, o - 2, o + 3
 
 
 def _rows(day: date) -> list[bytes]:
