@@ -369,3 +369,69 @@ def test_each_step_is_a_plain_link_and_the_bars_are_the_market_charts(engine, cl
     assert _link(html, "Next bar") == f"/journals/{jid}/relive/r1?bar=1"
     # The one day chart on the market (1000's): its svg class, its candles, its marks.
     assert len(re.findall(r'<svg class="dc-chart"', html)) == 1
+
+
+# ---------- rikk's 390 px check, 4 Dec 2026: what the chart draws must not sit on itself ----------
+
+MARK = re.compile(r'<a href="#trade-1" data-mark="1-(in|out)"[^>]*>'
+                  r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" class="dc-tap"/>'
+                  r'<circle cx="[\d.]+" cy="[\d.]+" r="([\d.]+)"[^>]*/>'
+                  r'<text x="([\d.]+)" y="([\d.]+)"[^>]*>1</text></a>')
+PRICE_LABEL = re.compile(r'<text x="([\d.]+)" y="([\d.]+)" class="ch-axis">([^<]+)</text>')
+DIGIT_W, TEXT_H = 5.5, 9  # the chart's 9 px numbers, a digit at most this wide
+
+
+def _marks(html: str) -> dict[str, dict]:
+    out = {}
+    for side, cx, cy, tap, dot, tx, ty in MARK.findall(html):
+        cx, cy, tap, dot, tx, ty = map(float, (cx, cy, tap, dot, tx, ty))
+        out[side] = {"tap": (cx - tap, cy - tap, cx + tap, cy + tap),
+                     "dot": (cx - dot, cy - dot, cx + dot, cy + dot),
+                     "number": (tx - DIGIT_W / 2, ty - TEXT_H, tx + DIGIT_W / 2, ty)}
+    return out
+
+
+def _price_labels(html: str) -> list[tuple[float, float, float, float]]:
+    return [(float(x), float(y) - TEXT_H, float(x) + DIGIT_W * len(text), float(y))
+            for x, y, text in PRICE_LABEL.findall(html)]
+
+
+def _overlap(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def test_a_mark_on_the_latest_bar_never_sits_on_a_price_label(engine, client):
+    """Fix 1: while stepping, the bar on screen is at the right edge; its mark and its number keep
+    clear of the price labels at every step from the entry to the exit."""
+    jid = _journal_id(engine, DAY)
+    for bar in range(BARS_TO_EXIT - BARS_BEFORE_ENTRY + 1):
+        html = client.get(f"/journals/{jid}/relive/r1?bar={bar}").text
+        marks, labels = _marks(html), _price_labels(html)
+        assert marks and len(labels) == 3, bar
+        for side, boxes in marks.items():
+            for label in labels:
+                assert not _overlap(boxes["tap"], label), (bar, side, boxes["tap"], label)
+                assert not _overlap(boxes["number"], label), (bar, side, boxes["number"], label)
+
+
+def test_in_the_whole_day_the_two_numbers_both_read(engine, client):
+    """Fix 2: a whole day of one-minute candles puts his entry and exit a few px apart; neither
+    number sits on the other, or on the other's mark."""
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
+    whole = client.get(_link(html, "Show the rest of the day")).text
+    marks = _marks(whole)
+    assert set(marks) == {"in", "out"}
+    assert abs(marks["in"]["dot"][0] - marks["out"]["dot"][0]) < 16  # the case: closer than a tap
+    assert not _overlap(marks["in"]["number"], marks["out"]["number"])
+    assert not _overlap(marks["in"]["number"], marks["out"]["dot"])
+    assert not _overlap(marks["out"]["number"], marks["in"]["dot"])
+
+
+def test_show_the_rest_of_the_day_is_a_full_size_tap(engine, client):
+    """Fix 3: a button of the kit's (``.btn``, 48 px tall), not a 17 px text link."""
+    jid = _journal_id(engine, DAY)
+    html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
+    found = re.search(r'<a class="([^"]+)"[^>]*>\s*Show the rest of the day\s*</a>', _main(html))
+    assert found is not None
+    assert {"btn", "btn--secondary"} <= set(found.group(1).split()), found.group(1)
