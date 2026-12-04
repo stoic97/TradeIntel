@@ -349,6 +349,17 @@ def test_with_charges_in_the_file_the_block_does_not_say_gross(limited, engine):
     assert "gross" not in section(limited.get("/budget").text).lower()
 
 
+def test_where_main_calculated_the_charges_the_block_does_not_say_gross(client, engine):
+    # TICKET-1111 retires the gross wording where it calculated the charges (a trade on or after
+    # 1 Oct 2024, which the table prices). The day-limit block follows the page's other losses.
+    rows = [("2026-10-16", "09:30:00", 5201, "BUY", "16.00"), ("2026-10-16", "10:00:00", 5201, "SELL", "5.00")]  # -1100, past
+    assert upload(client, content=tradebook(rows)).status_code == 303
+    declare(engine, "1000", "2026-10-15")
+    with make_session(engine) as sess:
+        assert any(c.source == "calculated" for c in sess.scalars(select(m.TripCharge))), "not priced"
+    assert "gross" not in section(client.get("/budget").text).lower()
+
+
 def figure_links(html: str) -> list[str]:
     block = re.search(r'<section[^>]*id="day-limit".*?</section>', html, re.DOTALL).group(0)
     return re.findall(r'<a class="figure-link" href="([^"]+)"', block)
