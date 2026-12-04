@@ -29,7 +29,7 @@ Limit Rs 1,000, declared on 12 Sep 2024:
     18 Sep  -500, -700 (running -1200), -300, and one
             fill never closed (open: ignored)            day -1500  PAST   after the line -300
 
-Counted days: 15, 16, 19, 20, 21. Past: 12 Sep and 18 Sep. Two days. Ended at -1300 + -1500 =
+Counted days: 12, 13, 16, 17, 18. Past: 12 Sep and 18 Sep. Two days. Ended at -1300 + -1500 =
 -2800 between them. After the line: -200 + -300 = -500.
 
 A second limit of Rs 1,500 declared on 18 Sep leaves 12 Sep on Rs 1,000 and puts 18 Sep on
@@ -198,7 +198,7 @@ def test_two_or_more_days_past_keep_the_plural(limited):
 def test_a_limit_set_in_the_evening_does_not_count_that_day(loaded, engine):
     declare(engine, "1000", "2024-09-12", at="13:30")
     block = section(loaded.get("/budget").text)
-    # 12 Sep began before the limit existed: not counted. 16, 19, 20, 18 Sep are.
+    # 12 Sep began before the limit existed: not counted. 13, 16, 17, 18 Sep are.
     assert "4 days counted" in block
     assert "1 day went past your day limit." in block
     assert "That day ended at −₹1,500" in block
@@ -232,11 +232,26 @@ def test_an_open_position_entered_before_the_limit_stops_that_day_counting(clien
     declare(engine, "1000", "2024-09-12", at="03:40")
     block = section(client.get("/budget").text)
     # 12 Sep began at 09:05, before the limit existed: not counted, though its closed trades
-    # all began after it. 16, 19, 20 and 18 Sep are; 18 Sep is the one day past (-1500).
+    # all began after it. 13, 16, 17 and 18 Sep are; 18 Sep is the one day past (-1500).
     assert "4 days counted" in block
     assert "1 day went past your day limit." in block
     assert "That day ended at −₹1,500" in block
     assert "The trades after the line came to −₹300." in block
+
+
+def test_a_refused_row_before_the_limit_is_not_a_trade_so_it_does_not_stop_that_day_counting(client, engine):
+    # A cancelled order is a row the file refuses: not a trade on his record, so it is not a
+    # day's first entry. Same file as the fixture plus one cancelled buy at 09:05 on 12 Sep, with
+    # the limit set at 09:10 that day. Were the row counted, 12 Sep would begin before the limit
+    # and drop out ("4 days counted"); it is not, so all five days count and two went past.
+    cancelled = ("2024-09-12,09:05:00,WIDGETOIL 19 NOV 5506 CALL,BUY,INTRADAY,MCX,Commodity,100,"
+                 "4.00,400.00,Cancelled")
+    body = tradebook().decode().replace("2024-09-13,", cancelled + "\n2024-09-13,", 1)
+    assert upload(client, content=body.encode()).status_code == 303
+    declare(engine, "1000", "2024-09-12", at="03:40")
+    block = section(client.get("/budget").text)
+    assert "5 days counted" in block
+    assert "2 days went past your day limit." in block
 
 
 def test_an_open_position_entered_after_the_limit_changes_nothing(loaded, engine):
