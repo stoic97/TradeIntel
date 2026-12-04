@@ -2131,6 +2131,55 @@ def capital_shares(trips: list[Trip], capital: Decimal | None) -> CapitalShares:
     )
 
 
+QUARTERS_A_YEAR = 4
+DAYS_A_YEAR = 365
+
+
+def fixed_deposit_interest(capital: Decimal, rate_percent: Decimal, days: int) -> Decimal:
+    """What ``capital`` earns in a fixed deposit at ``rate_percent`` a year over ``days``.
+
+    TICKET-1159. Compounded quarterly, as a bank deposit is, over these days only:
+    capital x ((1 + rate/4) ** (4 x days/365) - 1). Nothing is annualised: a part of a year
+    earns its part. Exact in Decimal; rounding is the page's, as for every rupee figure.
+    """
+    growth = 1 + rate_percent / 100 / QUARTERS_A_YEAR
+    return capital * (growth ** (Decimal(QUARTERS_A_YEAR * days) / DAYS_A_YEAR) - 1)
+
+
+@dataclass(frozen=True)
+class FixedDeposit:
+    """His record's net beside a fixed deposit on his declared capital, over the same dates.
+
+    ``first`` and ``last`` are the first and last trade days of the record, the days Your
+    numbers' top line prints (the day each trade closed). ``days`` is calendar days from the
+    first to the last, last minus first: 14 Oct to 16 Oct is 2. The repo's record span has no
+    inclusive day count to follow (its top line prints the two days, not a count). ``net`` is
+    the record's net, every trade on it, the sum the page prints. A fact, never a verdict.
+    """
+
+    first: str
+    last: str
+    days: int
+    net: Decimal
+    capital: Decimal
+    rate: Decimal
+    interest: Decimal
+
+
+def fixed_deposit(trips: list[Trip], capital: Decimal | None,
+                  rate_percent: Decimal) -> FixedDeposit | None:
+    """The record beside the deposit, as FixedDeposit says; None with no trades or no capital."""
+    if not trips or not capital:
+        return None
+    closed = sorted(t.exit_ts.date() for t in trips)
+    days = (closed[-1] - closed[0]).days
+    return FixedDeposit(
+        first=closed[0].isoformat(), last=closed[-1].isoformat(), days=days,
+        net=sum((t.net for t in trips), Decimal(0)), capital=capital, rate=rate_percent,
+        interest=fixed_deposit_interest(capital, rate_percent, days),
+    )
+
+
 @dataclass(frozen=True)
 class PointsPerLot:
     """A number in points on one lot, for one book he trades (TICKET-907).

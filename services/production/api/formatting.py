@@ -102,6 +102,16 @@ def rupees(value, signed: bool = True, exact: bool = False) -> str:
     return written
 
 
+def nearest_rupee(value) -> Decimal:
+    """An approximate figure to the nearest whole rupee, half up: what "about ₹X" prints.
+
+    Every exact rupee figure is cut toward zero (``rupees``); a figure said as about one is a
+    benchmark, not money held, and about 33.99 is 34. Only such a figure comes here.
+    """
+    # TICKET-1159: the fixed-deposit interest on Your numbers, Pawan's review of 4 Dec 2026.
+    return _exact(value).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+
+
 def rupees_on_a_trade(value) -> str:
     """As rupees, but a real amount under a rupee keeps its paise.
 
