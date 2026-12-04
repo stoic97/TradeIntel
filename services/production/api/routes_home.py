@@ -19,6 +19,7 @@ from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page
 from services.production.api.routes_journal import trades_of, trips_of
 from services.production.api.routes_mirror import read_pages
+from services.production.charges import record as charge_record
 from services.production.db.session import make_session
 from services.production.journal import generate as gen
 from services.production.mirror import loader
@@ -74,11 +75,13 @@ def home(request: Request):
             verdict=mx.verdict(trips),
             latest=latest,
             days_heading="Days worth a look" if named else "Latest Journals",
-            continue_step=SM.continue_step(read_pages(sess, trader)),
+            continue_step=SM.continue_step(read_pages(sess, trader),
+                                           len(mx.five_worst_days(trips).days)),
             process_preview=process.home_preview(trips),
             # Home is the whole record (TICKET-904): the card reads every trade, not the
             # report's filter, and its own chips choose a book and a timeframe.
             how=how.build(trips, imp, request.query_params.get("book"),
-                          request.query_params.get("tf")),
+                          request.query_params.get("tf"),
+                          calculated=charge_record.calculated(sess, imp)),
             challenge=routes_challenge.home_card(sess, trader, trips),
         )

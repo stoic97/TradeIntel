@@ -7,6 +7,8 @@ its card, with its state, on the chapter page (e1, e3).
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from services.shared.schemas import scope_v1 as s
@@ -52,7 +54,7 @@ def test_no_trades_rebuilt_says_so_and_offers_the_upload():
 @pytest.mark.parametrize("name", ["mirror_no_profile.html", "mirror_empty.html"])
 def test_the_edge_pages_are_on_the_kits_layout(name):
     page = render(name, reason="x")
-    assert '<link rel="stylesheet" href="/static/css/components.css">' in page
+    assert re.search(r'<link rel="stylesheet" href="/static/css/components\.css\?v=[0-9a-f]{10}">', page)  # versioned (1131)
     assert "/static/scope.css" not in page
 
 

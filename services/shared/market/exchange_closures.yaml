@@ -14,3 +14,34 @@ exchanges:
   BSE:
     closed: [2017-01-26, 2017-02-24, 2017-03-13, 2017-04-04, 2017-04-14, 2017-05-01, 2017-06-26, 2017-08-15, 2017-08-25, 2017-10-02, 2017-10-20, 2017-12-25, 2018-01-26, 2018-02-13, 2018-03-02, 2018-03-29, 2018-03-30, 2018-05-01, 2018-08-15, 2018-08-22, 2018-09-13, 2018-09-20, 2018-10-02, 2018-10-18, 2018-11-08, 2018-11-23, 2018-12-25, 2019-03-04, 2019-03-21, 2019-04-17, 2019-04-19, 2019-04-29, 2019-05-01, 2019-06-05, 2019-08-12, 2019-08-15, 2019-09-02, 2019-09-10, 2019-10-02, 2019-10-08, 2019-10-21, 2019-10-28, 2019-11-12, 2019-12-25, 2020-02-21, 2020-03-10, 2020-04-02, 2020-04-06, 2020-04-10, 2020-04-14, 2020-05-01, 2020-05-25, 2020-10-02, 2020-11-16, 2020-11-30, 2020-12-25, 2021-01-26, 2021-03-11, 2021-03-29, 2021-04-02, 2021-04-14, 2021-04-21, 2021-05-13, 2021-07-21, 2021-08-19, 2021-09-10, 2021-10-15, 2021-11-05, 2021-11-19, 2022-01-26, 2022-03-01, 2022-03-18, 2022-04-14, 2022-04-15, 2022-05-03, 2022-08-09, 2022-08-15, 2022-08-31, 2022-10-05, 2022-10-26, 2022-11-08, 2023-01-26, 2023-03-07, 2023-03-30, 2023-04-04, 2023-04-07, 2023-04-14, 2023-05-01, 2023-06-29, 2023-08-15, 2023-09-19, 2023-10-02, 2023-10-24, 2023-11-14, 2023-11-27, 2023-12-25, 2024-01-22, 2024-01-26, 2024-03-08, 2024-03-25, 2024-03-29, 2024-04-11, 2024-04-17, 2024-05-01, 2024-05-20, 2024-06-17, 2024-07-17, 2024-08-15, 2024-10-02, 2024-11-15, 2024-11-20, 2024-12-25, 2025-02-26, 2025-03-14, 2025-03-31, 2025-04-10, 2025-04-14, 2025-04-18, 2025-05-01, 2025-08-15, 2025-08-27, 2025-10-02, 2025-10-22, 2025-11-05, 2025-12-25, 2026-01-15, 2026-01-26, 2026-03-03, 2026-03-26, 2026-03-31, 2026-04-03, 2026-04-14, 2026-05-01, 2026-05-28, 2026-06-26, 2026-09-14, 2026-10-02, 2026-10-20, 2026-11-10]
     weekend_sessions: [2019-10-27, 2020-02-01, 2020-11-14, 2023-11-12, 2024-01-20, 2024-03-02, 2024-05-18, 2025-02-01, 2026-02-01, 2026-11-08]
+# Days each exchange has announced ahead, from its own holiday circulars. Kept by hand, not by
+# the build script, which carries this block over unchanged. Each exchange's `through` is the last
+# day its published lists cover: a day after it is not known, and the challenge never counts it
+# ("calendar not updated yet"). `sources` names each year's circular (number and date) so a person
+# can check it. `shut` is per day: `day` (every session) or, on MCX, `morning` or `evening` alone.
+# Days up to the bars' `through` above are read from the bars; MCX has no bars here, so its days
+# so far are mcx_sessions.yaml's (checked against the crude series). To extend: add next year's
+# list with its circular, move `through`, and run the challenge tests.
+announced:
+  NSE:
+    through: 2026-12-31
+    sources:
+      - {year: 2026, circular: "NSE/CMTR/71775 (capital market) and NSE/FAOP/71777 (futures and options)", date: 2025-12-12}
+    shut:
+      - {day: 2026-11-24, shut: day, reason: "Prakash Gurpurb Sri Guru Nanak Dev"}
+      - {day: 2026-12-25, shut: day, reason: Christmas}
+  BSE:
+    through: 2026-12-31
+    sources:
+      - {year: 2026, circular: "BSE notice 20251212-8, 'Trading Holidays for the Calendar Year 2026 for Equity and Equity Derivatives Segments'", date: 2025-12-12}
+    shut:
+      - {day: 2026-11-24, shut: day, reason: "Prakash Gurpurb Sri Guru Nanak Dev"}
+      - {day: 2026-12-25, shut: day, reason: Christmas}
+  MCX:
+    through: 2026-12-31
+    sources:
+      - {year: 2026, circular: MCX/TRD/636/2025, date: 2025-12-15}
+      - {year: 2026, circular: "MCX/TRD/017/2026, amending it (15 Jan 2026, an election holiday)", date: 2026-01-12}
+    shut:
+      - {day: 2026-11-24, shut: morning, reason: "Guru Nanak Jayanti; evening session open"}
+      - {day: 2026-12-25, shut: day, reason: Christmas}

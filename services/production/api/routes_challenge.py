@@ -9,14 +9,15 @@ from __future__ import annotations
 import json
 import logging
 import secrets
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
-from services.production.api import record_words
+from services.production.api import formatting, record_words
+from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import page, require_csrf
 from services.production.api.routes_rules import EXPIRED, _rules, _signed_in
@@ -31,15 +32,39 @@ from services.shared.market import closures
 router = APIRouter()
 LOG = logging.getLogger(__name__)
 
-EXCHANGE = "NSE"
-"""Whose trading days a challenge counts. The closures file holds NSE's and BSE's, which are
-the same days; MCX isn't in it, so a crude trader's challenge reads NSE's (the ticket's
-"NSE when unsure")."""
+NOT_UPDATED = "Calendar not updated yet: days after {} are not counted until it is."
+"""Past his exchange's last announced day: no day is assumed, and no file is asked for."""
 
 
-def _closed() -> frozenset[date]:
-    known = closures.load().get(EXCHANGE)
-    return known.closed if known else frozenset()
+class _Calendar:
+    """The days of the exchange a challenge was started on, in the sessions he trades there.
+
+    Both are worked out once, from his current file, when he starts it (``at_start``) and kept
+    on the challenge row; every count after that reads them back (``of``). A later upload, with
+    another majority of trades on another exchange, never re-dates a challenge's days."""
+
+    def __init__(self, exchange: str, sessions):
+        self.exchange, self.sessions = exchange, frozenset(sessions)
+        self.calendar = closures.calendars()[exchange]
+
+    @classmethod
+    def at_start(cls, sess, trader) -> _Calendar:
+        """The exchange most of his trades are on (``closures.main_exchange``), from his current file."""
+        imp = loader.current_import(sess, trader)
+        rows = [] if imp is None else sess.execute(
+            select(m.Trip.exchange, m.Trip.entry_ts).where(m.Trip.import_id == imp.id)).all()
+        return cls(*closures.main_exchange([tuple(r) for r in rows]))
+
+    @classmethod
+    def of(cls, row: m.Challenge) -> _Calendar:
+        return cls(row.main_exchange, row.main_sessions.split(","))
+
+    @property
+    def stored_sessions(self) -> str:
+        return ",".join(sorted(self.sessions))
+
+    def is_open(self, day: date) -> bool | None:
+        return self.calendar.is_open(day, self.sessions)
 
 
 def _last_file_day(trips) -> date | None:
@@ -51,16 +76,23 @@ def _latest(sess, trader) -> m.Challenge | None:
                         .order_by(m.Challenge.id.desc()).limit(1)).first()
 
 
-def _days(row: m.Challenge) -> list[date]:
-    first = date.fromisoformat(row.start_day)
-    return [first, *C.trading_days(first, row.length - 1, _closed())]
+def _days(row: m.Challenge, cal: _Calendar) -> list[date]:
+    """Its trading days from its first, as far as the calendar can date them."""
+    return C.days_from(date.fromisoformat(row.start_day) - timedelta(days=1), row.length, cal.is_open)
 
 
-def _progress(sess, trader, row: m.Challenge, trips) -> C.Progress:
+def _progress(sess, trader, row: m.Challenge, trips, cal: _Calendar | None = None) -> C.Progress:
     ids = json.loads(row.rule_ids)
     rules = [r for r in _rules(sess, trader) if r.id in ids]
     rules.sort(key=lambda r: ids.index(r.id))
-    return C.progress(_days(row), rules, trips, _last_file_day(trips))
+    cal = cal or _Calendar.of(row)
+    days, last = _days(row, cal), _last_file_day(trips)
+    counted = C.stopped_on(row.card_line) if row.ended_how == "stopped" else None
+    if counted is not None:  # a stopped one counts the days it had when it stopped, never more
+        last = days[counted - 1] if counted else None
+    elif row.ended_at is not None and last is not None:
+        last = min(last, row.ended_at.astimezone(closures.IST).date())
+    return C.progress(days, rules, trips, last, row.length)
 
 
 def _end(row: m.Challenge, progress: C.Progress, how: str) -> None:
@@ -72,14 +104,19 @@ def _end(row: m.Challenge, progress: C.Progress, how: str) -> None:
 
 def _view(sess, trader, row: m.Challenge, trips) -> dict:
     """How far it has got, and the card; a challenge the files now cover ends as finished."""
-    progress = _progress(sess, trader, row, trips)
+    cal = _Calendar.of(row)
+    progress = _progress(sess, trader, row, trips, cal)
     if row.ended_at is None and progress.finished:
         _end(row, progress, "finished")
         sess.commit()
     card = None
     if row.ended_at is not None:
         card = row.card_line or C.card_line(progress, stopped=row.ended_how == "stopped")
-    return {"row": row, "progress": progress, "running": row.ended_at is None, "card": card}
+    not_updated = None
+    if progress.undated:
+        not_updated = NOT_UPDATED.format(formatting.day(cal.calendar.through.isoformat()))
+    return {"row": row, "progress": progress, "running": row.ended_at is None, "card": card,
+            "not_updated": not_updated, "calendar": cal}
 
 
 def home_card(sess, trader, trips) -> dict | None:
@@ -91,8 +128,10 @@ def home_card(sess, trader, trips) -> dict | None:
     view = _view(sess, trader, row, trips)
     if not view["running"]:
         return None
-    waiting = view["progress"].next_day
-    view["waiting"] = (view["progress"].so_far + 1) if waiting is not None and waiting < trader_today() else None
+    waiting, today = view["progress"].next_day, trader_today()
+    # Never on a day his exchange is shut, or one its calendar can't speak for.
+    open_today = view["calendar"].is_open(today)
+    view["waiting"] = (view["progress"].so_far + 1) if waiting is not None and waiting < today and open_today else None
     return view
 
 
@@ -106,8 +145,11 @@ def challenge_page(request: Request):
         row = _latest(sess, trader)
         view = _view(sess, trader, row, trips) if row is not None else None
         rules = sorted(_rules(sess, trader), key=lambda r: (r.declared_at, r.id), reverse=True)
+    # The address he copies and sends: the request's own host, so it opens in a new window.
+    token = view["row"].share_token if view is not None else None
+    share_url = f"{str(request.base_url).rstrip('/')}/c/{token}" if token else None
     return page(request, "challenge.html", title="Your challenge", view=view, rules=rules,
-                lengths=C.LENGTHS, most=C.MAX_RULES)
+                lengths=C.LENGTHS, most=C.MAX_RULES, share_url=share_url)
 
 
 @router.post("/challenge/start")
@@ -130,10 +172,14 @@ def challenge_start(request: Request, length: str = Form(""), rule: Annotated[li
         if latest is not None and latest.ended_at is None:
             return HTMLResponse("A challenge is already running.", status_code=409)
         trips, _imp = loader.load_for(sess, trader)
-        first = C.start_day(trader_today(), _last_file_day(trips), _closed())
+        base = C.first_base(trader_today(), _last_file_day(trips))
+        # Past the calendar the day can't be dated yet: it counts from the first day it can.
+        cal = _Calendar.at_start(sess, trader)
+        first = (C.days_from(base, 1, cal.is_open) or [base + timedelta(days=1)])[0]
         _take_links_down(sess, trader)  # an earlier card's link never outlives the page that removes it
         sess.add(m.Challenge(trader_id=trader.id, rule_ids=json.dumps(chosen), length=int(length),
-                             start_day=first.isoformat(), started_at=datetime.now(UTC)))
+                             start_day=first.isoformat(), started_at=datetime.now(UTC),
+                             main_exchange=cal.exchange, main_sessions=cal.stored_sessions))
         sess.commit()
     return RedirectResponse("/challenge", status_code=303)
 
@@ -209,3 +255,46 @@ def shared_card(request: Request, token: str):
             card = record_words.CARD_UNAVAILABLE
     return page(request, "challenge_shared.html", title="A challenge, finished on Scope",
                 card=card)
+
+
+TRADES_TITLE = "Your challenge: the trades"
+
+
+@router.get("/challenge/trades", response_class=HTMLResponse)
+def challenge_trades(request: Request, rule: str | None = None, days: str | None = None):
+    """The trades behind a count on the challenge page, as every count in Scope opens its trades:
+    the days so far (no query), the trades that broke a rule (``days=broken``), the trades on the
+    days that broke none (``days=kept``, an ended card's count), and one rule's kept days or the
+    trades that broke it (``rule=<id>&days=kept|broken``)."""
+    with make_session(request.app.state.engine) as sess:
+        trader, away = _signed_in(request, sess)
+        if away:
+            return away
+        row = _latest(sess, trader)
+        if row is None:
+            raise HTTPException(status_code=404)
+        trips, _imp = loader.load_for(sess, trader)
+        progress = _progress(sess, trader, row, trips)
+    in_file = {d.day.isoformat() for d in progress.days if d.state != C.NOT_YET}
+    mine = [t for t in trips if t.trading_day in in_file]
+    chosen = None
+    if rule is None and days is None:
+        which, shown = "so-far", mine
+    elif rule is None and days == "broken":
+        broke = set(progress.broken_trades)
+        which, shown = "broken", [t for t in mine if t.trip_id in broke]
+    elif rule is None and days == "kept":
+        off = {d.day.isoformat() for d in progress.days if d.state == C.BROKEN}
+        which, shown = "kept", [t for t in mine if t.trading_day not in off]
+    else:
+        chosen = next((rp for rp in progress.rules if str(rp.rule.id) == rule), None)
+        if chosen is None or days not in ("kept", "broken"):
+            raise HTTPException(status_code=404)
+        if days == "kept":
+            off = {d.isoformat() for d in chosen.broken_days}
+            which, shown = "rule-kept", [t for t in mine if t.trading_day not in off]
+        else:
+            broke = set(chosen.broken_trades)
+            which, shown = "rule-broken", [t for t in mine if t.trip_id in broke]
+    return page(request, "challenge_trades.html", title=TRADES_TITLE, which=which, p=progress,
+                rp=chosen, total=len(shown), groups=SM.groups("challenge", {"trips": trips}, only=shown))

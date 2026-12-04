@@ -269,16 +269,16 @@ def start_button(html: str) -> str:
 
 def test_there_is_a_way_to_start():
     """TICKET-903: Continue names the first page not yet read (scope_map.continue_step)."""
-    assert S.continue_step(frozenset())["label"] == f"Continue: {S.PAGES[0].title}"
+    assert S.continue_step(frozenset(), 5)["label"] == f"Continue: {S.PAGES[0].title}"
     assert "Start with chapter" not in page()
 
 
 def test_once_started_it_points_at_the_next_unread_page():
     """TICKET-903: by page, not by chapter; read pages are skipped, in scope_map's order."""
-    assert S.continue_step(frozenset({S.PAGES[0].key}))["label"] == f"Continue: {S.PAGES[1].title}"
+    assert S.continue_step(frozenset({S.PAGES[0].key}), 5)["label"] == f"Continue: {S.PAGES[1].title}"
     read = frozenset({S.PAGES[0].key, S.PAGES[1].key, S.PAGES[3].key})
-    assert S.continue_step(read)["label"] == f"Continue: {S.PAGES[2].title}"
-    assert S.continue_step(frozenset(f.key for f in S.PAGES)) is None
+    assert S.continue_step(read, 5)["label"] == f"Continue: {S.PAGES[2].title}"
+    assert S.continue_step(frozenset(f.key for f in S.PAGES), 5) is None
 
 
 def test_with_everything_read_there_is_no_button():

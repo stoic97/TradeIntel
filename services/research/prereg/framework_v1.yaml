@@ -134,6 +134,12 @@ evidence:
     method: benjamini_hochberg
     families: [F-Strategy, F-Risk, F-Execution, F-Behaviour, F-Cells]
     q: {established: 0.05, likely: 0.10}
+    # Checks registered to an F-* family (Benjamini-Hochberg, q as above), outside the
+    # §9 core list. Not in library:, so never in multiplicity.family().
+    # No result on this measure was seen before this row was written (gate 3).
+    family_registered:
+      F-Behaviour:
+        - {id: R12, q: post_loss_size_change_same_day, model: M4, null: N-B, theta_min: "log 1.25, median", n_min: 50/50, move: PL-1, condition: "the latest same-day round trip that closed strictly before this one opened was a loss; prior trip as defined under TICKET-1083", comparison: "that prior trip was a win; a trip after a level one is in neither group", measure: lots, sided: two}
   frozen_after_first_real_look: [test_list, conditions, comparisons, thresholds, controls,
     null_generators, robustness_set, tier_thresholds, family_definitions]
   honest_gaps:                              # §5.6

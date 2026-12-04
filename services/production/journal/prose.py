@@ -19,11 +19,13 @@ also keeps a sentence from reading like a spreadsheet: 'Six trades, net -Rs 8,00
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from markupsafe import Markup, escape
+
 from services.production.api import formatting
+from services.production.api.figures import Figure
 
 WORDS = {
     0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six",
@@ -56,22 +58,6 @@ def _rupees(amount: str | Decimal) -> str:
 
 def _clock(hour: int) -> str:
     return f"{hour:02d}:00"
-
-
-def _heading(facts: dict[str, Any]) -> str:
-    period = facts["period"]
-    if period["unit"] == "day":
-        day = date.fromisoformat(period["start"])
-        return day.strftime("%A %-d %B %Y")
-    if period["unit"] == "week":
-        start = date.fromisoformat(period["start"])
-        end = date.fromisoformat(period["end"])
-        return f"{start.strftime('%-d %B')} to {end.strftime('%-d %B %Y')}"
-    start = date.fromisoformat(period["start"])
-    end = date.fromisoformat(period["end"])
-    if period["start"] == period["end"]:
-        return start.strftime("%-d %B %Y")
-    return f"{start.strftime('%-d %B')} to {end.strftime('%-d %B %Y')}"
 
 
 def _date(iso: str) -> str:
@@ -197,14 +183,27 @@ def _against_normal(facts: dict[str, Any]) -> str:
     return sentence.strip()
 
 
-def _the_blank_stop(facts: dict[str, Any]) -> str:
-    """PRD 7.4: said once, without comment. No urging, no explanation."""
-    stop = facts["planned_sl"]
-    missing = stop["losing_trades_without_one"]
-    if not missing or stop["said_before"]:
-        return ""
-    word = "trade that lost has" if missing == 1 else "trades that lost have"
-    return f"No planned stop is recorded on {_count(missing, capital=False)} {word.replace('trade that lost has', 'trade that lost').replace('trades that lost have', 'trades that lost')}."
+GROSS = "Every figure here is gross: your export carries no charges."
+
+
+def day_lines(facts: dict[str, Any]) -> list[str]:
+    """A Journal day's own lines, beside the day page's shape and sentence: the trade count and,
+    where his file has no charges, the gross line. The shape's sentence says how far up, how far
+    down and how it finished, so the paragraphs ``render`` writes for a period are not repeated
+    on a day. A trade held past the day keeps its sentence: the dates it was held across are on
+    no other line of the day."""
+    count = facts["trades"]["count"]
+    held = facts.get("held")
+    if held and count == 1:
+        first = f"One trade, held past the day: {_held_span(held)}."
+    else:
+        first = f"{_count(count)} {'trade' if count == 1 else 'trades'}."
+        if held:
+            first += _held_sentence(held)
+    lines = [first]
+    if not facts["fees_available"]:
+        lines.append(GROSS)
+    return lines
 
 
 def render(facts: dict[str, Any]) -> str:
@@ -218,11 +217,31 @@ def render(facts: dict[str, Any]) -> str:
     if shape:
         opener = f"{opener} {shape}"
 
-    paragraphs = [opener, _the_behaviour(facts), _the_blank_stop(facts)]
+    paragraphs = [opener, _the_behaviour(facts)]
     body = "\n\n".join(p for p in paragraphs if p)
 
     # The charges note is a property of his FILE, not of this day. Said once, at the
     # foot, rather than inside every figure in every Journal he will ever read.
     if not facts["fees_available"]:
-        body += "\n\nEvery figure here is gross: your export carries no charges."
+        body += "\n\n" + GROSS
     return body
+
+
+def render_marked(facts: dict[str, Any]) -> list[Markup]:
+    """``render``'s paragraphs for a page: the words are ``render``'s, escaped, and the one rupee
+    figure in them, the net, is marked as a figure so its sign cannot be parted from its digits."""
+    net = Decimal(str(facts["trades"]["net"]))
+    plain = _rupees(net)
+    written = formatting._FIGURE_FILTERS["rupees"](Figure(net, "rupees"))
+    marked = Markup('<span class="num num--{}">{}</span>').format(formatting.tone(net), written)
+    spoken = f"Net {plain}."
+    paragraphs = []
+    for para in (p.strip() for p in render(facts).split("\n\n")):
+        if not para:
+            continue
+        if spoken in para:
+            before, _, after = para.partition(spoken)
+            paragraphs.append(escape(before) + Markup("Net ") + marked + Markup(".") + escape(after))
+        else:
+            paragraphs.append(escape(para))
+    return paragraphs

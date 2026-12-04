@@ -152,7 +152,7 @@ def test_fewer_than_five_days_are_never_called_five(page_of):
         text = plain(main_of(client.get(href).text)).lower()
         assert "five days" not in text and "five worst" not in text, href  # "the five marks" is the ladder's
     text = plain(main_of(client.get("/mirror/fact/worst-days").text))
-    assert "Your 2 worst days:" in text  # the share line this record draws (it has a losing day)
+    assert "Your 2 trading days:" in text  # the share line this record draws (it has a losing day)
 
 
 # ---------- 6. the text table and the run-page sentences, on the page ----------
@@ -170,5 +170,5 @@ def test_a_worst_days_run_page_sentences_on_the_page(page_of):
     html = main_of(page_of(OVERLAP).get("/mirror/fact/worst-days").text)
     block = re.search(r'<details class="day-block" id="day-2026-03-09">.*?</details>', html, re.DOTALL)
     assert block, "no block for 9 Mar"
-    lines = plain(re.search(r'<div class="run__lines day-block__story">.*?</div>', block.group(0), re.DOTALL).group(0))
+    lines = plain(re.search(r'<span class="run__lines day-block__story">.*?</summary>', block.group(0), re.DOTALL).group(0))
     assert lines.startswith("You switched between calls and puts 2 times.")

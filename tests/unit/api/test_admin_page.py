@@ -352,7 +352,7 @@ def test_the_page_carries_no_script(app, engine):
 
 
 def test_other_pages_keep_the_layouts_scripts(app):
-    assert '<script src="/static/js/htmx.min.js" defer></script>' in signed_in(app).get("/login").text
+    assert re.search(r'<script src="/static/js/htmx\.min\.js\?v=[0-9a-f]{10}" defer></script>', signed_in(app).get("/login").text)  # versioned (1131)
 
 
 def test_no_rupee_sign_or_money_field_on_a_page_seeded_with_them(app, engine):

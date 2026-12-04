@@ -33,6 +33,22 @@
     </li>
     {%- endfor %}
   </ol>
+  {%- if chart.held_rows %}
+  <p class="body-small">Closed this day, opened on an earlier day:</p>
+  <ol class="dc-rows" start="{{ chart.held_rows[0].number }}">
+    {%- for row in chart.held_rows %}
+    <li class="dc-row" id="trade-{{ row.number }}">
+      <span class="dc-row__n num">{{ Figure(row.number, "trade")|count }}</span>
+      <span class="dc-row__what">{{ row.instrument }} · opened {{ row.entry }} · closed {{ row.exit }}</span>
+      {%- if row.reason %}
+      <span class="dc-row__figures body-small">{{ row.reason }}</span>
+      {%- elif row.took is not none %}
+      <span class="dc-row__figures body-small">Went your way <span class="num">{{ Figure(row.way, "points")|count }}</span> pts · Against you <span class="num">{{ Figure(row.against, "points")|count }}</span> pts · You took <span class="num">{{ Figure(row.took, "points")|count }}</span> pts</span>
+      {%- endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- endif %}
   {%- if chart.table %}
   <details class="dc-text"><summary>The chart as a table</summary>{{ chart.table }}</details>
   {%- endif %}

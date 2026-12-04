@@ -64,7 +64,6 @@ from services.shared.schemas.ctr_v1 import Direction, OptionType, Segment
 IST = timezone(timedelta(hours=5, minutes=30))
 HORIZON = 30
 FAINT = 200
-KEEP_AWAY = timedelta(minutes=blind.KEEP_AWAY_MINUTES)
 KEEP_AWAY_MINUTES_MINUS_ONE = blind.KEEP_AWAY_MINUTES - 1  # a moment 30 minutes away is allowed
 MEASURE = "bar figures v1 (TICKET-999)"
 PENDING, WAITING, DONE = "pending", "waiting", "done"

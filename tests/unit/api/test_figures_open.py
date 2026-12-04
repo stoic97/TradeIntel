@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date, timedelta
 
 from markupsafe import Markup
 
@@ -10,10 +11,20 @@ from services.production.api import dial, formatting
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure, through_figure
-from tests.helpers.read_again import send, words
+from tests.helpers.read_again import HEADER, _row, send, words
 from tests.helpers.scope_chapters import FIGS, IMP, TRIPS
 
 CTX = SF.record_context(TRIPS)
+
+# The first 24 days of January in each of four years (the option expires on the 25th), a winner
+# and a loser by turns; what is left after the weekends is over the 30 wins and losses a rate
+# needs, so the math page's head shows its rate and its large figure opens its trades.
+BIG_FILE = "\n".join([HEADER] + [
+    _row((date(year, 1, 1) + timedelta(days=d)).isoformat(), t, side, v)
+    for year in (2021, 2022, 2023, 2024)
+    for d in range(24)
+    for t, side, v in (("09:30:00", "BUY", 5000), ("09:40:00", "SELL", 5100 if d % 2 else 4900))
+]).encode() + b"\n"
 
 
 # ---- the mechanism is the figure's own
@@ -77,7 +88,7 @@ def test_the_hub_wedges_open_the_trades_behind_their_figures():
 # ---- the pages
 
 def test_a_facts_large_figure_opens_its_trades(client):
-    send(client)
+    send(client, BIG_FILE)
     for key in ("math", "risk", "clock"):
         page = client.get(f"/mirror/fact/{key}").text
         if key == "risk" and "num--hero" not in page:
@@ -92,7 +103,7 @@ def test_a_facts_large_figure_opens_its_trades(client):
 def test_what_a_figure_opens_lists_every_trade_it_counted(client):
     """The math figure counts same-day trades; its link lists all of them, none missing."""
     from services.production.mirror import metrics as mx
-    send(client)
+    send(client, BIG_FILE)
     page = client.get("/mirror/fact/math").text
     href = re.search(r'num--hero"><a class="figure-link" href="([^"]+)"', page).group(1)
     listed = client.get(href.replace("&amp;", "&")).text

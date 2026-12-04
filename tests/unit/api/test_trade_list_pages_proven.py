@@ -6,7 +6,16 @@ figure; "Oldest" on a list of several groups and the group headings are read off
 they ship today, until the founder's two rulings on the ticket say otherwise.
 
 Every trade here is made up: a bought option that closes four minutes after it opened, a winner
-sold at 11.00 for +100 and a loser at 9.50 for -50, before charges (no charges file).
+sold at 11.00 for +100 and a loser at 9.50 for -50 gross.
+
+After charges [TICKET-1111] (MCX options, Dhan; fees per trip = buy side + sell side + brokerage
+40 + GST 7.20; buy side 0.000418*Vb + 0.000001*Vb + 0.00003*Vb + 18% GST on the first two; sell side
+0.0005*Vs CTT + 0.000418*Vs + 0.000001*Vs + 18% GST on the last two), the rows show NET, whole
+rupees toward zero:
+  winner  Vb 1,000 Vs 1,100: buy 0.52442, sell 1.093862, +47.2 = 48.818282. +100 -> +51.181718
+          (shows +51).
+  loser   Vb 1,000 Vs 950: buy 0.52442, sell 0.944699, +47.2 = 48.669119. -50 -> -98.669119
+          (shows -98).
 """
 from __future__ import annotations
 
@@ -112,8 +121,17 @@ def test_two_hundred_trades_are_exactly_two_full_pages(client, engine):
 
 
 # ---------- 3. a figure's link into a list of more than a hundred, its pages adding up ----------
-# 150 trades, every fifth a loser: 30 losers, 120 winners of +100 each. Your numbers counts 120
-# winners; their list runs over two pages (100 and 20) and its rows add up to +12,000.
+# 150 trades, every fifth a loser: 30 losers, 120 winners of +100 gross each, +51.181718 net (see
+# the header). Your numbers counts 120 winners; their list runs over two pages (100 and 20) and
+# its rows (+51 each) add up to +6,120 (was +12,000 gross); the heading adds the unrounded nets:
+# 120 x 51.181718 = 6,141.8 -> 6,141.
+# After printed parts (formatting.printed_parts, TICKET-1140), the rows add up to that heading:
+#   parts      120 winners, each exactly 51.181718 (the same fixture trade)
+#   own cuts   51 each, which add up to 120 x 51 = 6,120
+#   total      once-rounded: 120 x 51.181718 = 6,141.80616, cut toward zero = 6,141
+#   short      6,141 - 6,120 = +21, so 21 parts move up a rupee each; every part dropped the same
+#              0.181718 (a tie), so the 21 earliest parts move: 21 rows print 52, 99 print 51.
+#   printed    {51, 52}, adding up to 21 x 52 + 99 x 51 = 1,092 + 5,049 = 6,141.
 
 def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     options(client, 150, loser_every=5)
@@ -123,10 +141,11 @@ def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     pages = follow(client, href)
     assert [rows_on(p) for p in pages] == [100, 20]
     every = [r for p in pages for r in results(p)]
-    assert len(every) == 120 and set(every) == {100}
-    assert sum(every) == 12_000
+    assert len(every) == 120 and set(every) == {51, 52}  # was {51} before 1140, {100} gross
+    assert every.count(52) == 21 and every.count(51) == 99  # the derivation above
+    assert sum(every) == 6_141  # was 6_120 before 1140, 12_000 gross: the heading's own total
     head = re.sub(r"<[^>]+>", "", re.search(r'<div class="trades__title">.*?</div>', pages[0], re.DOTALL).group(0))
-    assert "120 trades" in head and "12,000" in head  # the heading counts the whole list, not a page
+    assert "120 trades" in head and "6,141" in head  # the heading counts the whole list, not a page
 
 
 # ---------- 1, 2. "Oldest" on a list of several groups, and its headings, as shipped ----------
@@ -161,7 +180,19 @@ def test_the_group_headings_read_as_shipped(client, engine):
 
 # ---------- 5. what a position with several legs shows in the dense row ----------
 # A bought 5000 call (10.00 -> 12.00, +200) and a sold 5100 call (4.00 -> 5.00, -100), opened
-# and closed together: one position, +100. Written down as it ships: one row named by the
+# and closed together: one position, +100. After charges [TICKET-1111]: bought leg Vb 1,000 Vs
+# 1,200: buy 0.52442, sell 1.193304, +47.2 = 48.917724, +200 -> +151.082276 (shows +151); sold leg
+# Vb 500 Vs 400: buy 0.26221, sell 0.397768, +47.2 = 47.859978, -100 -> -147.859978 (shows -147);
+# position +3.222298 (shows +3). After printed parts (formatting.printed_parts, TICKET-1140) the
+# legs add up to the position's +3:
+#   parts      bought leg +151.082276, sold leg -147.859978
+#   own cuts   +151 and -147, which add up to +4
+#   total      once-rounded: 151.082276 - 147.859978 = +3.222298, cut toward zero = +3
+#   short      3 - 4 = -1, so one part moves down a rupee: the one whose cut dropped the most of
+#              it (largest remainder): the bought leg dropped 0.082276, the sold leg 0.859978
+#              (cut toward zero raised it from -147.859978 to -147) -> the sold leg.
+#   printed    bought +151, sold -148 (151 - 148 = +3). Was -147 before 1140.
+# Written down as it ships: one row named by the
 # underlying and its count of legs, then each leg's side, strike, result, quantity and prices
 # under it, in the open; only a one-line trade puts its prices behind "Prices".
 
@@ -175,7 +206,7 @@ def test_a_position_of_two_legs_is_one_row_with_its_legs_under_it(client, engine
     html = client.get(LIST).text
     (row,) = re.findall(r'<article class="trade">.*?</article>', html, re.DOTALL)
     text = " ".join(re.sub(r"<[^>]+>", " ", row).split())
-    assert text.startswith("WIDGETOIL · 2 legs 03 Aug 2026 10:00 10:30 30 min +₹100")
-    assert "Bought 5000 CE +₹200 Qty 100 · 10.00 → 12.00" in text
-    assert "Sold 5100 CE −₹100 Qty 100 · 4.00 → 5.00" in text
+    assert text.startswith("WIDGETOIL · 2 legs 03 Aug 2026 10:00 10:30 30 min +₹3")  # was +₹100
+    assert "Bought 5000 CE +₹151 Qty 100 · 10.00 → 12.00" in text
+    assert "Sold 5100 CE −₹148 Qty 100 · 4.00 → 5.00" in text
     assert '<details class="trade__more">' not in row
