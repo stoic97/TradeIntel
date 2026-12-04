@@ -48,9 +48,12 @@ HEADER = b"timestamp,open,high,low,close,volume\n"
 DAY, NO_BARS_DAY = date(2026, 3, 2), date(2026, 3, 3)
 TODAY = date(2026, 12, 4)
 OPEN, CLOSE = time(9, 15), time(15, 30)
-ENTRY, EXIT = time(9, 20), time(9, 27)
-BARS_BEFORE_ENTRY = 5            # 09:15 to 09:19
-BARS_TO_EXIT = 13                # 09:15 to 09:27, the exit's own bar included
+ENTRY, EXIT = time(10, 30), time(10, 37)
+BARS_BEFORE_ENTRY = 75           # 09:15 to 10:29
+BARS_TO_EXIT = 83                # 09:15 to 10:37, the exit's own bar included
+WINDOW = 60
+"""While stepping, only the latest 60 bars are drawn (rikk, 4 Dec 2026: a whole day of one-minute
+candles is about a pixel each at 390 px). Typed from the ruling, not read from the module."""
 BARS_IN_DAY = 375                # 09:15 to 15:29
 
 
@@ -181,6 +184,17 @@ def _axis_clocks() -> set[str]:
     return {_clock(i) for i in range(0, BARS_IN_DAY + 1, 60)}
 
 
+def _drawn(shown: int) -> int:
+    return min(WINDOW, shown)
+
+
+def _earlier_bars_absent(html: str, shown: int) -> list[str]:
+    """Any price of a bar before the drawn window: the window is real, not a crop."""
+    body = _main(html)
+    return [f"bar {_clock(i)} price {price}" for i in range(shown - _drawn(shown))
+            for price in _bar(i) if formatting.count(price) in body or f'"{price}"' in body]
+
+
 def _later_bars_absent(html: str, shown: int) -> list[str]:
     """Anything of a bar after the ones on screen that the response carries: its time or a price."""
     body = _main(html)
@@ -213,12 +227,13 @@ def test_no_link_when_the_underlying_has_no_stored_bars_for_that_day(engine, cli
 def test_it_opens_on_the_bars_before_his_entry_with_his_entry_marked(engine, client):
     jid = _journal_id(engine, DAY)
     html = client.get(f"/journals/{jid}/relive/r1").text
-    assert _candles(html) == BARS_BEFORE_ENTRY
+    assert _candles(html) == _drawn(BARS_BEFORE_ENTRY) == WINDOW
+    assert not _earlier_bars_absent(html, BARS_BEFORE_ENTRY)
     assert 'data-mark="1-in"' in html
     assert 'data-mark="1-out"' not in html
     page = _readable(html)
     assert "Re-live this trade" in page
-    assert "Your entry 09:20" in page, page
+    assert "Your entry 10:30" in page, page
     assert "NIFTY, one-minute bars" in page
     assert not _later_bars_absent(html, BARS_BEFORE_ENTRY)
 
@@ -234,7 +249,7 @@ def test_a_trade_from_the_last_30_days_is_not_re_lived_and_the_page_says_why(eng
     assert _candles(html) == 0
     # a day later it is old enough
     monkeypatch.setattr(recency, "today", lambda: DAY + timedelta(days=31))
-    assert _candles(client.get(f"/journals/{jid}/relive/r1").text) == BARS_BEFORE_ENTRY
+    assert _candles(client.get(f"/journals/{jid}/relive/r1").text) == _drawn(BARS_BEFORE_ENTRY)
 
 
 def test_the_page_states_the_30_day_cutoff(engine, client):
@@ -260,15 +275,16 @@ def test_the_walk_from_entry_to_the_end_never_sends_a_later_bar(engine, client):
     while True:
         html = client.get(url).text
         assert "<script" not in _main(html).lower()  # the layout's own scripts are not the page's
-        assert _candles(html) == shown, (url, _candles(html), shown)
+        assert _candles(html) == _drawn(shown), (url, _candles(html), shown)
+        assert not _earlier_bars_absent(html, shown), (url, _earlier_bars_absent(html, shown)[:5])
         assert not _later_bars_absent(html, shown), (url, _later_bars_absent(html, shown)[:5])
         page = _readable(html)
         assert f"Last bar {_clock(shown - 1)}" in page, page
         reached = shown >= BARS_TO_EXIT
         assert ('data-mark="1-out"' in html) is reached, shown
-        assert ("Your exit 09:27" in page) is reached, shown
+        assert ("Your exit 10:37" in page) is reached, shown
         assert ("Would you take it again?" in page) is reached, shown
-        assert "₹" not in page and "500" not in page, shown  # no rupee result, before or after
+        assert "₹" not in page and not re.search(r"(?<![\d,])500(?![\d,])", page), shown  # no rupee result, before or after
         if reached:
             break
         url = _link(html, "Next bar")
