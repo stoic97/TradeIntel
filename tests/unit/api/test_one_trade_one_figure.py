@@ -1,0 +1,292 @@
+"""TICKET-1167: one trade prints one rupee figure everywhere, and Home's group line adds up.
+
+Found in 1140's train-3 retest (Vishal, 4 Dec 2026, 1140 comments 17869 and 17877):
+
+1. A day's first trade with a fractional rupee read ₹1 more in the day page's trade list than in
+   the chart's caption, "The day as numbers", the worst-days fact and the Journal.
+2. Home's "Option trades" line was ₹1 off the option books' own figures, and its "Stocks, ETFs
+   and futures" line ₹1 off the Stocks and ETFs book.
+
+The cause, in both: the same money was rounded twice, by two allocations of 1140's
+``formatting.printed_parts``. The trade list moved the rupee a day's cuts were short of onto the
+trade with the largest remainder, while the chart prints each trade as the step between two
+printed running results. Home split the record two ways (options/others, and book by book), each
+allocated on its own.
+
+The one rule, 1140's helper unchanged:
+
+* A trade's figure is the step between the printed running result before it and after it, the
+  trades in the order they closed (``scope_map.trade_nets``, the "day as numbers" rule). A day's
+  trades add up to the day's printed total by construction, and every page prints that figure.
+* A book's figure is its part of the whole record (``formatting.printed_books``); a group line is
+  the sum of its books as printed.
+
+Every record is made up, with paise chosen so rounding each figure on its own differs by ₹1, and
+every figure is read off the rendered page. Worked by hand in the comments.
+"""
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime
+from decimal import Decimal
+from html import unescape
+from zoneinfo import ZoneInfo
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from services.production.accounts import auth
+from services.production.accounts.consent import CURRENT as CONSENT_TEXT
+from services.production.api import routes_home as RH
+from services.production.api import routes_mirror as RM
+from services.production.api import scope_facts as SF
+from services.production.api.app import create_app
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.journal import generate as gen
+from services.production.mirror import loader
+from services.production.mirror import metrics as mx
+from services.shared.schemas import scope_v1 as s
+from tests.helpers.journals import PASSWORD
+from tests.helpers.upload import CSRF, sign_up
+
+IST = ZoneInfo("Asia/Kolkata")
+D = Decimal
+MONEY = re.compile(r"([+−]?)₹([\d,]+(?:\.\d+)?)")
+
+
+def text(html: str) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def rupee(written: str) -> Decimal:
+    m_ = MONEY.fullmatch(written.strip())
+    assert m_, f"not a rupee figure: {written!r}"
+    value = D(m_.group(2).replace(",", ""))
+    return -value if m_.group(1) == "−" else value
+
+
+# ---------- one trade, one figure ----------
+#
+# 1 Sep 2026, in the order the trades opened and closed:
+#   A  09:15 to 10:38  +123.50   running +123.50, printed +₹123
+#   B  11:00 to 11:30   −50.00   running  +73.50, printed  +₹73
+#   C  12:00 to 12:30    +0.50   running  +74.00, printed  +₹74
+# The day +74.00, printed +₹74. Each trade cut on its own: +₹123, −₹50, ₹0 = ₹73, a rupee short.
+# Before: the list gave that rupee to the largest remainder (A and C tie at 0.50, the earlier
+# takes it), so A read +₹124 in the list and +₹123 everywhere else; C read +₹0.50 on its Journal
+# card and ₹0 in the list. Now each trade is the step between the printed running results
+# either side of it: A +₹123 (0 to 123), B −₹50 (123 to 73), C +₹1 (73 to 74), on every page.
+# 2 Sep 2026: three trades of −10.00, so the record has two days and two Journals.
+DAY = "2026-09-01"
+TRADES = [
+    ("A", "2026-09-01T09:15", "2026-09-01T10:38", "123.50"),
+    ("B", "2026-09-01T11:00", "2026-09-01T11:30", "-50.00"),
+    ("C", "2026-09-01T12:00", "2026-09-01T12:30", "0.50"),
+    ("D", "2026-09-02T09:30", "2026-09-02T09:40", "-10.00"),
+    ("E", "2026-09-02T10:30", "2026-09-02T10:40", "-10.00"),
+    ("F", "2026-09-02T11:30", "2026-09-02T11:40", "-10.00"),
+]
+SAID = {"A": D(123), "B": D(-50), "C": D(1)}  # each trade's one figure, by hand
+LOGIN = "one-figure"
+
+
+@pytest.fixture()
+def seeded(engine):
+    """A trader whose record is TRADES, read by the real loader, with his Journals written."""
+    with make_session(engine) as sess:
+        trader = m.Trader(display_name="One figure", login_id=LOGIN,
+                          password_hash=auth.hash_password(PASSWORD),
+                          created_at=datetime.now(UTC), development_data=True)
+        sess.add(trader)
+        sess.flush()
+        raw = m.RawFile(trader_id=trader.id, sha256="e" * 64, original_name="f.csv", size=1,
+                        stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        sess.add(raw)
+        sess.flush()
+        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
+                       adapter_id="dhan_tradebook_v1", adapter_version="1", filemap_version="1",
+                       code_version="fixturesha", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+                       rows_in=len(TRADES), rows_parsed=len(TRADES), rows_excluded=0,
+                       fees_available=False, version_no=1, trips_reconstructed=len(TRADES),
+                       density_default_unit="day", created_at=datetime.now(UTC))
+        sess.add(imp)
+        sess.flush()
+        for tid, opened, closed, net in TRADES:
+            entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
+            leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
+            sess.add(m.Trip(
+                import_id=imp.id, trip_id=tid, trading_day=entry.date().isoformat(),
+                exchange="MCX", symbol="WIDGETOIL", segment="OPT", direction="LONG",
+                entry_ts=entry, exit_ts=leave, quantity=100, entry_price=D(100),
+                exit_price=D(100), gross=D(net), fees=D(0), net=D(net), fees_available=False,
+                risk_unit_source=s.RiskUnitSourceV1.DECLARED_BUDGET))
+        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
+                                scope="v1", terms_version=CONSENT_TEXT.version, granted=True,
+                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.commit()
+        trips, current = loader.load_for(sess, trader)
+        gen.generate(sess, trader=trader, imp=current, trips=trips)
+        sess.commit()
+    client = TestClient(create_app())
+    csrf = CSRF.search(client.get("/login").text).group(1)
+    client.post("/login", data={"login_id": LOGIN, "password": PASSWORD, "csrf_token": csrf},
+                follow_redirects=False)
+    return client
+
+
+def _list_rows(html: str) -> dict[str, Decimal]:
+    """The day page's trade list: each row's Result, by the time the trade opened."""
+    out = {}
+    for row in re.findall(r'<div class="trade__row">(.*?)</div>', html, re.DOTALL):
+        cells = re.findall(r"<span[^>]*>(.*?)</span>", row, re.DOTALL)
+        out[text(cells[1])] = rupee(text(cells[-1]))
+    return out
+
+
+OPENED = {"A": "09:15", "B": "11:00", "C": "12:00"}
+CLOSED = {"A": "10:38", "B": "11:30", "C": "12:30"}
+
+
+def _table_rows(html: str) -> dict[str, Decimal]:
+    """"The day as numbers": each row's Result, by the time the trade closed."""
+    table = re.search(r"<caption>The day, trade by trade, as each closed</caption>(.*?)</table>", html, re.DOTALL)
+    assert table, "the day page has its table"
+    rows = [[text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.DOTALL)]
+            for r in re.findall(r"<tr>(.*?)</tr>", table.group(1), re.DOTALL) if "<td" in r]
+    return {r[0]: rupee(r[2]) for r in rows}
+
+
+def test_the_day_pages_list_prints_each_trade_as_the_chart_does(seeded):
+    html = seeded.get(f"/mirror/day/{DAY}").text
+    listed = _list_rows(html)
+    tabled = _table_rows(html)
+    assert {k: listed[OPENED[k]] for k in SAID} == SAID, listed
+    assert {k: tabled[CLOSED[k]] for k in SAID} == SAID, tabled
+    # The caption's best is A's running result, A alone: the same +₹123.
+    assert re.search(r"Up ₹123 at 10:38 at best", text(html)), text(html)[:800]
+    # The list still adds up to the day's total as printed (1140).
+    head = re.search(r'<div class="trades__title">(.*?)</div>', html, re.DOTALL).group(1)
+    assert rupee(text(head).split("·")[-1]) == D(74) == sum(listed.values())
+
+
+def test_the_worst_days_fact_prints_the_first_trade_as_the_day_page(seeded):
+    body = text(seeded.get("/mirror/fact/worst-days").text)
+    assert re.search(r"First trade \+₹123, then 2 more trades", body), body[:1500]
+
+
+def _journal_id(engine) -> int:
+    with make_session(engine) as sess:
+        return next(j.id for j in sess.scalars(select(m.Journal)).all()
+                    if j.period_start == DAY == j.period_end)
+
+
+def test_the_journal_prints_each_trade_as_the_day_page(seeded, engine):
+    journal_id = _journal_id(engine)
+    html = seeded.get(f"/journals/{journal_id}").text
+    if "Do you remember this day?" in html:  # he says yes, and the day's cards open
+        seeded.post(f"/journals/{journal_id}/remember",
+                    data={"answer": "yes", "csrf_token": CSRF.search(html).group(1)})
+        html = seeded.get(f"/journals/{journal_id}").text
+    carded = {}
+    for head in re.findall(r'<p class="journal-trade__head">(.*?)</p>', html, re.DOTALL):
+        said = text(head)
+        opened = re.match(r"(\d\d:\d\d)", said)
+        figure = re.search(r"— (" + MONEY.pattern + ")", said)
+        carded[opened.group(1)] = rupee(figure.group(1))
+    assert set(OPENED.values()) <= set(carded), (carded, text(html)[:1500])
+    assert {k: carded[OPENED[k]] for k in SAID} == SAID, carded
+
+
+# ---------- Home's group line beside its books ----------
+#
+# Three books of 20 trades each (a chip of its own needs 20), all ₹0 but one:
+#   NIFTY options      one +10.50   book +10.50, cut +₹10
+#   BANKNIFTY options  one +20.50   book +20.50, cut +₹20
+#   Stocks and ETFs    one  +5.00   book  +5.00, cut  +₹5
+# The record +36.00, printed +₹36. Before: the split was allocated on its own (options +31.00 =
+# +₹31, others +₹5) and each book chip printed its own cut, so the option books read ₹30 beside
+# "Option trades +₹31", and the chips ₹35 beside All's +₹36. Now the books are the parts of the
+# record (1140's printed_parts: cuts 10, 20, 5 are a rupee short; NIFTY and BANKNIFTY tie at 0.50
+# and the earlier book, NIFTY, takes it): +₹11, +₹20, +₹5. The option trades line is their sum,
+# +₹31, and stocks, ETFs and futures +₹5.
+
+
+def _trip(tid: str, day: int, net: str, symbol: str, option: bool) -> mx.Trip:
+    entry = datetime(2026, 3, day, 9, 30, tzinfo=IST)
+    leave = datetime(2026, 3, day, 9, 50, tzinfo=IST)
+    return mx.Trip(
+        trip_id=tid, symbol=symbol, trading_day=entry.date().isoformat(), entry_ts=entry,
+        exit_ts=leave, holding_seconds=1200, net=D(net), lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=option,
+        lines=(mx.TradeLine(symbol, "OPT" if option else "EQ", "Buy", 1, None, None, D(net)),),
+    )
+
+
+def _book(symbol: str, option: bool, net: str) -> list[mx.Trip]:
+    return [_trip(f"{symbol}{i}", 2 + i, net if i == 0 else "0.00", symbol, option) for i in range(20)]
+
+
+BOOKS = _book("NIFTY", True, "10.50") + _book("BANKNIFTY", True, "20.50") + _book("WIDGETETF", False, "5.00")
+
+
+@pytest.fixture()
+def home(engine, monkeypatch):
+    client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
+    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    real = RM.load_record
+
+    def load(request):
+        early, got = real(request)
+        if early is not None:
+            return early, got
+        _trips, imp, _context = got
+        return None, (BOOKS, imp, SF.record_context(BOOKS))
+
+    monkeypatch.setattr(RM, "load_record", load)
+    real_load_for = RH.loader.load_for
+
+    def load_for(sess, trader):
+        _trips, imp = real_load_for(sess, trader)
+        return BOOKS, imp
+
+    monkeypatch.setattr(RH.loader, "load_for", load_for)
+    return client
+
+
+def _whole(html: str) -> Decimal:
+    """The How card's first figure: the chip's whole record."""
+    fig = re.search(r'<span class="hy-kpi__fig[^"]*">(.*?)</span>', html, re.DOTALL)
+    assert fig, "the How card has its figures"
+    return rupee(text(fig.group(1)))
+
+
+def _after(body: str, words: str) -> Decimal:
+    m_ = re.search(re.escape(words) + r"\s*(" + MONEY.pattern + r")", body)
+    assert m_, f"no figure after {words!r} in: {body[:800]}"
+    return rupee(m_.group(1))
+
+
+def test_homes_group_lines_are_their_books_as_printed(home):
+    page = home.get("/").text
+    body = text(page)
+    options, others = _after(body, "Option trades"), _after(body, "Stocks, ETFs and futures")
+    books = {b: _whole(home.get(f"/?book={b}&tf=m").text)
+             for b in ("nifty-options", "banknifty-options", "stocks-and-etfs")}
+    assert _whole(page) == D(36)
+    assert books == {"nifty-options": D(11), "banknifty-options": D(20), "stocks-and-etfs": D(5)}, books
+    assert options == books["nifty-options"] + books["banknifty-options"], (options, books)
+    assert others == books["stocks-and-etfs"], (others, books)
+    assert options + others == _whole(page)  # and the split still adds up to the record (1140)
+
+
+def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):
+    body = text(home.get("/mirror").text)
+    said = re.search(r"Your option trades made (\S+) \. Your stock, ETF and futures trades made (\S+) \.", body)
+    assert said, body[:600]
+    section = body.split("Your books", 1)[1].split("Four chapters", 1)[0]
+    books = {name: _after(section, name) for name in ("NIFTY options", "BANKNIFTY options", "Stocks and ETFs")}
+    assert books == {"NIFTY options": D(11), "BANKNIFTY options": D(20), "Stocks and ETFs": D(5)}, books
+    assert rupee(said.group(1)) == books["NIFTY options"] + books["BANKNIFTY options"]
+    assert rupee(said.group(2)) == books["Stocks and ETFs"]
