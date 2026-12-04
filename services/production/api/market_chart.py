@@ -41,6 +41,9 @@ CRUDE_LINE = "Trades on the next month's contract are not marked: the chart is t
 WIDTH, HEIGHT = 358, 200
 TOP, BOTTOM, LEFT, RIGHT = 10, 22, 4, 50
 MARK_TAP = 16  # a mark's tap target, in px
+RELIVED_LABEL_GAP = 50
+"""On a re-lived chart, the least distance between two time labels' x, in px: a five-character label
+(about 28 px) anchored at its start, half of the next one centred, and 8 px between them."""
 FIVE = 5
 
 _BASE: dict[str, layer.Prices] = {}
@@ -289,7 +292,11 @@ def draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, o
                    f'{mk.number}</text></a>')
     hours = [(x(start + timedelta(minutes=m)), opens.hour * 60 + opens.minute + m)
              for m in range(0, span + 1, 60 if span <= 7 * 60 else 120)]
-    out.extend(str(label.svg) for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT))
+    # Re-lived, a whole day is about a pixel a minute: an hour's labels would run together (the
+    # open's runs right from its x, the next is centred on its own), so they keep a wider gap.
+    gap = {"gap": RELIVED_LABEL_GAP} if relived else {}
+    out.extend(str(label.svg) for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT,
+                                                              **gap))
     out.append("</svg>")
     return Markup("".join(out))
 
