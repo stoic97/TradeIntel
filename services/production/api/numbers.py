@@ -143,6 +143,7 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
         # The record beside a fixed deposit on his capital, over the same dates (TICKET-1159),
         # and the net as an amount, for the sentence that says made or lost.
         "deposit": deposit, "deposit_amount": abs(deposit.net) if deposit else None,
+        "deposit_read_on": k.FIXED_DEPOSIT_RATE_READ_ON,
     }
 
 

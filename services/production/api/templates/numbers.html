@@ -29,8 +29,10 @@
   <p class="body nb-top numbers__top"><span class="num">{{ Figure(trades, "trades")|count }}</span> trades, {{ first|day }} to {{ last|day }}.{% if gross %} Result before charges.{% endif %}</p>
   {%- if deposit %}
   {#- The record beside a fixed deposit on his declared capital, over the same dates (TICKET-1159).
-      Two figures side by side, never a verdict; the net is said as the verdict says a result. -#}
-  <p class="body-small numbers__basis">From {{ deposit.first|day }} to {{ deposit.last|day }} your trades {{ came(deposit.net, deposit_amount) }}{% if gross %} before charges{% endif %}. The same {{ money(deposit.capital, signed=false) }} in a fixed deposit at {{ Figure(deposit.rate, "percent", of="a year") }}% would have earned {{ money(deposit.interest, signed=false) }}.</p>
+      Two figures side by side, never a verdict; the net is said as the verdict says a result.
+      The interest is about a figure, a benchmark from a published rate; his net is exact. The
+      rate's source and the day it was read follow it, so he can see where it came from. -#}
+  <p class="body-small numbers__basis">From {{ deposit.first|day }} to {{ deposit.last|day }} your trades {{ came(deposit.net, deposit_amount) }}{% if gross %} before charges{% endif %}. The same {{ money(deposit.capital, signed=false) }} in a fixed deposit at {{ Figure(deposit.rate, "percent", of="a year") }}% would have earned about {{ money(deposit.interest, signed=false) }}. That rate is SBI's one-year fixed deposit rate for the general public, read {{ deposit_read_on|day }}.</p>
   {%- endif %}
   {%- if same_day_basis %}
   <p class="body-small numbers__basis">These figures and the calendar read your same-day trades. Held past the day: <span class="num">{{ Figure(held.count, "positions")|count }}</span> {{ "position" if held.count == 1 else "positions" }}, <span class="num num--{{ held.net|tone }}">{{ Figure(held.net, "rupees")|rupees }}</span>, not in them.</p>
