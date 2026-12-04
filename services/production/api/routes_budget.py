@@ -38,6 +38,7 @@ from services.production.accounts import day_limit as dl
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import record as charge_record
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -107,7 +108,9 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     view["day_limit_counts"] = counts
     view["day_limit_days_since"] = mx.trading_days_since(trips, view["day_limit_from"])
     # Whether the file's figures are gross, as the page's other losses are told (definitions 2).
-    view["day_limit_gross"] = imp is not None and not imp.fees_available
+    # The gross wording retires where charges were calculated, as on the page's other losses.
+    view["day_limit_gross"] = (imp is not None and not imp.fees_available
+                               and not charge_record.calculated(sess, imp))
     # Each counted figure opens the trades it adds up, decided here from the counts themselves.
     view["day_limit_opens"] = {
         "days": SM.see_all_href("risk", limit="days") if counts.day_ids else None,
