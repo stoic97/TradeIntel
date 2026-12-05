@@ -35,6 +35,10 @@ class MisdeclaredQuantityUnit(Exception):
     """A quantity that cannot be whole lots under the declared unit."""
 
 
+class LotSizeNotReady(MisdeclaredQuantityUnit):
+    """A contract whose lot size the profile cannot name (a named miss)."""
+
+
 def _number_in_force(
     trading_day: str, declarations: list[m.RiskBudgetDeclaration]
 ) -> Decimal | None:
@@ -68,6 +72,7 @@ def lots_for(
     quantity_unit: str,
     on: date | None = None,
     expiry: date | None = None,
+    cycle: str | None = None,
 ) -> int:
     """The trader's size in lots, from the count his broker exported.
 

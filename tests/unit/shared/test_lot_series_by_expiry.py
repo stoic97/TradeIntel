@@ -1,0 +1,330 @@
+"""A lot size belongs to the contract's expiry, and says where it came from [TICKET-966].
+
+Ruling: Jira comment 17886 (Pawan, 5 Dec 2026, 08:52 IST), which supersedes the trade-date
+amendment in 17854. Every expected value below is read from NSE's own circulars in the specs
+folder, not from the profile it checks:
+
+  NSE/FAOP/61415, 2 Apr 2024   NIFTY 50 -> 25. Contracts available from trade date 26 Apr 2024
+                               carry 25. The first 25-lot weekly expires 2 May 2024. The April
+                               2024 monthly (25 Apr 2024) stays at 50: no 50 entry is written.
+  NSE/FAOP/64625, 18 Oct 2024  NIFTY 25 -> 75. Annexure: last 25-lot weekly 19-Dec-2024, first
+                               75-lot weekly 02-Jan-2025, last 25-lot monthly 30-Jan-2025, first
+                               75-lot monthly 27-Feb-2025. Existing quarterly and half-yearly
+                               contracts change on 26 Dec 2024 (EOD); the one named is 27-Mar-2025.
+  NSE/FAOP/64672, 22 Oct 2024  Corrigendum to 64625's annexure (the same table).
+  NSE/FAOP/64990, 8 Nov 2024   New 75-lot contracts from trade date 21 Nov 2024, not 20 Nov.
+  NSE/FAOP/70616, 3 Oct 2025   NIFTY 75 -> 65. Last 75-lot weekly 23-Dec-2025, first 65-lot weekly
+                               06-Jan-2026, last 75-lot monthly 30-Dec-2025, first 65-lot monthly
+                               27-Jan-2026. Existing quarterly and half-yearly contracts change
+                               on 30 Dec 2025 (EOD); the one named is 31-Mar-2026.
+
+Hand arithmetic for the quantities used: 975 = 13 x 75 = 15 x 65, and 150 = 2 x 75 = 6 x 25.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from services.production.ctr.adapters import dhan_tradebook
+from services.production.ctr.profiles import registry as reg
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.mirror import loader
+from tests.helpers.upload import upload, upload_client, upload_engine
+
+ALL = reg.load_all(loader.PROFILE_DIR)
+NIFTY = ALL[("NSE", "NIFTY")]
+
+
+@pytest.fixture()
+def client(engine):
+    return upload_client(engine)
+
+
+@pytest.fixture()
+def engine():
+    return upload_engine()
+
+
+def lot(expiry: date, traded: date | None = None, cycle: str | None = None):
+    """The size as a number, or the miss itself: a miss must never be read as a number."""
+    found = NIFTY.lot_for_contract(expiry, traded, cycle)
+    return found.units if isinstance(found, reg.LotFound) else found
+
+
+def lots(quantity: int, expiry: date, traded: date, cycle: str | None = None) -> int:
+    return loader.lots_for(quantity, NIFTY, "units", on=traded, expiry=expiry, cycle=cycle)
+
+
+# ---------- ruling 3, the five required cases ----------
+
+
+def test_case_1_the_weekly_either_side_of_the_75_to_65_change():
+    assert lot(date(2025, 12, 23), date(2025, 12, 10)) == Decimal(75)
+    # Traded on 29 Dec 2025, before 65 had a trade-date key: the contract decides, not the day.
+    assert lot(date(2026, 1, 6), date(2025, 12, 29)) == Decimal(65)
+    assert lots(975, date(2025, 12, 23), date(2025, 12, 29)) == 13
+    assert lots(975, date(2026, 1, 6), date(2025, 12, 29)) == 15
+
+
+def test_case_2_the_january_2025_weekly_and_monthly_where_the_cycle_is_readable():
+    assert lot(date(2025, 1, 23), date(2025, 1, 7), cycle="weekly") == Decimal(75)
+    assert lot(date(2025, 1, 30), date(2025, 1, 7), cycle="monthly") == Decimal(25)
+    assert lots(150, date(2025, 1, 23), date(2025, 1, 7), cycle="weekly") == 2
+    assert lots(150, date(2025, 1, 30), date(2025, 1, 7), cycle="monthly") == 6
+
+
+def test_case_3_a_january_2025_expiry_whose_cycle_is_unreadable_is_a_miss_not_a_value():
+    found = lot(date(2025, 1, 30), date(2025, 1, 7))
+    assert isinstance(found, reg.LotMiss)
+    assert found.reason == reg.MISS_CYCLE_UNREADABLE
+    assert not isinstance(found, Decimal)
+    with pytest.raises(loader.LotSizeNotReady):
+        lots(75, date(2025, 1, 30), date(2025, 1, 7))
+
+
+def test_case_4_a_quarterly_reads_its_old_lot_then_its_new_one_across_the_switch_date():
+    mar_2025 = date(2025, 3, 27)  # 64625's annexure: revised from 26 Dec 2024, EOD
+    assert lot(mar_2025, date(2024, 12, 26)) == Decimal(25)
+    assert lot(mar_2025, date(2024, 12, 27)) == Decimal(75)
+    mar_2026 = date(2026, 3, 31)  # 70616's annexure: revised from 30 Dec 2025, EOD
+    assert lot(mar_2026, date(2025, 12, 30)) == Decimal(75)
+    assert lot(mar_2026, date(2025, 12, 31)) == Decimal(65)
+    assert lots(150, mar_2025, date(2024, 12, 26)) == 6
+    assert lots(150, mar_2025, date(2024, 12, 27)) == 2
+
+
+def test_case_5_an_expiry_before_the_earliest_entry_is_a_miss_never_the_nearest_value():
+    for expiry in (date(2024, 4, 25), date(2023, 12, 28)):  # the 50-lot era
+        found = lot(expiry, date(2024, 4, 10))
+        assert isinstance(found, reg.LotMiss), expiry
+        assert found.reason == reg.MISS_BEFORE_EARLIEST, expiry
+    with pytest.raises(loader.LotSizeNotReady):
+        lots(50, date(2024, 4, 25), date(2024, 4, 10))
+
+
+# ---------- the table: boundary expiries written in from the circulars ----------
+
+
+def test_the_series_starts_at_25_and_has_no_50():
+    units = [ls.units for ls in NIFTY.lot_sizes]
+    assert units == [Decimal(25), Decimal(75), Decimal(65)]
+    first = NIFTY.lot_sizes[0]
+    assert first.from_day == date(2024, 4, 26)  # 61415: available for trading from this trade date
+    assert first.expiries_from == date(2024, 5, 2)  # 61415: the first 25-lot weekly expires here
+
+
+def test_the_two_wrong_values_are_corrected():
+    assert len(NIFTY.lot_sizes) == 3
+    seventy_five = NIFTY.lot_sizes[1]
+    assert seventy_five.from_day == date(2024, 11, 21)  # 64990, not 20 Nov
+    sixty_five = NIFTY.lot_sizes[2]
+    assert sixty_five.from_day != date(2025, 12, 29)  # a trade date no circular gives
+    assert sixty_five.expiries_from == date(2026, 1, 6)  # 70616: the first 65-lot weekly
+    assert sixty_five.expiries_until is None
+
+
+def test_the_boundary_expiries_are_the_circulars():
+    assert len(NIFTY.lot_sizes) == 3
+    twenty_five, seventy_five, sixty_five = NIFTY.lot_sizes
+    assert twenty_five.expiries_until == date(2025, 1, 30)  # last 25-lot monthly
+    assert seventy_five.expiries_from == date(2025, 1, 2)  # first 75-lot weekly
+    assert seventy_five.expiries_until == date(2025, 12, 30)  # last 75-lot monthly
+    assert sixty_five.expiries_from == date(2026, 1, 6)  # first 65-lot weekly
+
+
+@pytest.mark.parametrize(
+    ("expiry", "expected"),
+    [
+        (date(2024, 5, 2), 25),    # first 25-lot weekly (61415)
+        (date(2024, 12, 19), 25),  # last 25-lot weekly (64625)
+        (date(2024, 12, 26), 25),  # the December 2024 monthly, before the overlap window opens
+        (date(2025, 2, 6), 75),    # a weekly after the window has closed
+        (date(2025, 2, 27), 75),   # first 75-lot monthly (64625)
+        (date(2025, 12, 30), 75),  # last 75-lot monthly (70616)
+        (date(2026, 1, 27), 65),   # first 65-lot monthly (70616)
+        (date(2026, 11, 26), 65),  # nothing newer supersedes 70616
+    ],
+)
+def test_outside_the_overlap_window_the_expiry_alone_decides(expiry, expected):
+    assert lot(expiry, None) == Decimal(expected)
+    assert lot(expiry, None, cycle="weekly") == Decimal(expected)
+    assert lot(expiry, None, cycle="monthly") == Decimal(expected)
+
+
+@pytest.mark.parametrize("expiry", [date(2025, 1, 2), date(2025, 1, 16), date(2025, 1, 30)])
+def test_inside_the_one_overlap_window_no_cycle_is_a_named_miss(expiry):
+    found = lot(expiry, None)
+    assert isinstance(found, reg.LotMiss)
+    assert found.reason == reg.MISS_CYCLE_UNREADABLE
+
+
+def test_an_expiry_between_the_two_75_and_65_boundaries_is_a_miss():
+    """No weekly or monthly expiry falls in 31 Dec 2025 to 5 Jan 2026, and no circular names one."""
+    found = lot(date(2025, 12, 31), None)
+    assert isinstance(found, reg.LotMiss)
+    assert found.reason == reg.MISS_NO_ENTRY
+
+
+def test_an_unreadable_expiry_is_a_named_miss():
+    found = NIFTY.lot_for_contract(None, date(2025, 6, 1))
+    assert isinstance(found, reg.LotMiss)
+    assert found.reason == reg.MISS_EXPIRY_UNREADABLE
+
+
+def test_a_quarterly_with_no_trade_date_is_a_named_miss():
+    found = lot(date(2025, 3, 27), None)
+    assert isinstance(found, reg.LotMiss)
+    assert found.reason == reg.MISS_TRADE_DATE_NEEDED
+
+
+# ---------- the source travels with the value ----------
+
+CIRCULAR = re.compile(r"NSE/FAOP/\d{5}, \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}")
+
+
+def test_every_entry_and_every_switch_names_its_circular_and_its_date():
+    assert NIFTY.lot_sizes and NIFTY.lot_switches
+    for entry in (*NIFTY.lot_sizes, *NIFTY.lot_switches):
+        assert entry.source and CIRCULAR.search(entry.source), entry
+    cited = " ".join(e.source for e in (*NIFTY.lot_sizes, *NIFTY.lot_switches))
+    for circular in ("61415", "64625", "64672", "64990", "70616"):
+        assert f"NSE/FAOP/{circular}" in cited
+
+
+def test_a_found_size_carries_its_source():
+    found = NIFTY.lot_for_contract(date(2026, 1, 6), date(2025, 12, 29))
+    assert isinstance(found, reg.LotFound)
+    assert "NSE/FAOP/70616, 3 Oct 2025" in found.source
+
+
+def test_nifty_is_the_only_profile_keyed_on_expiry():
+    assert NIFTY.lot_rule == reg.BY_EXPIRY
+    assert [p.key for p in ALL.values() if p.lot_rule is not None] == [("NSE", "NIFTY")]
+
+
+# ---------- the generic shape: any instrument whose specification changes ----------
+
+HEAD = """exchange: NSE
+symbol: WIDGETIDX
+version: "1"
+contract_multiplier: "20"
+tick_size: "0.05"
+currency_per_point: "20"
+currency: INR
+timezone: Asia/Kolkata
+session_start: "09:15"
+session_end: "15:30"
+expiry_rule: from_instrument_name
+lot_rule: by_expiry
+lot_sizes:
+"""
+OLD = ('  - {units: "10", from: "2024-01-01", until: "2024-12-31", expiries_from: "2024-01-01", '
+       'expiries_until: "2024-12-31", source: "NSE/FAOP/10001, 1 Jan 2024"%s}\n')
+NEW = ('  - {units: "20", from: "2024-06-01", expiries_from: "2025-01-01", '
+       'source: "NSE/FAOP/10002, 1 Jun 2024"%s}\n')
+
+
+def _widget(tmp_path: Path, *rows: str) -> Path:
+    path = tmp_path / "NSE_WIDGETIDX.yaml"
+    path.write_text(HEAD + "".join(rows))
+    return path
+
+
+def test_a_profile_states_its_series_and_gets_values_with_sources(tmp_path):
+    widget = reg.load_one(_widget(tmp_path, OLD % "", NEW % ""))
+    found = widget.lot_for_contract(date(2024, 9, 26), date(2024, 8, 1))
+    assert isinstance(found, reg.LotFound)
+    assert (found.units, found.source) == (Decimal(10), "NSE/FAOP/10001, 1 Jan 2024")
+    after = widget.lot_for_contract(date(2025, 2, 27), date(2024, 8, 1))
+    assert isinstance(after, reg.LotFound) and after.units == Decimal(20)
+    early = widget.lot_for_contract(date(2023, 12, 28), date(2023, 12, 1))
+    assert isinstance(early, reg.LotMiss) and early.reason == reg.MISS_BEFORE_EARLIEST
+
+
+def test_an_entry_with_no_source_is_refused(tmp_path):
+    bare = OLD.replace(', source: "NSE/FAOP/10001, 1 Jan 2024"', "")
+    with pytest.raises(reg.InvalidProfile):
+        reg.load_one(_widget(tmp_path, bare % "", NEW % ""))
+
+
+def test_an_entry_with_no_expiry_start_is_refused(tmp_path):
+    """Without it the entry would quietly cover every earlier expiry: the nearest-value mistake."""
+    open_below = NEW.replace('expiries_from: "2025-01-01", ', "")
+    with pytest.raises(reg.InvalidProfile):
+        reg.load_one(_widget(tmp_path, OLD % "", open_below % ""))
+
+
+def test_two_entries_covering_one_expiry_must_each_name_a_cycle(tmp_path):
+    overlap = NEW.replace('"2025-01-01"', '"2024-11-01"')
+    with pytest.raises(reg.InvalidProfile):
+        reg.load_one(_widget(tmp_path, OLD % "", overlap % ""))
+    with pytest.raises(reg.InvalidProfile):  # the same cycle on both is no answer either
+        reg.load_one(_widget(tmp_path, OLD % ', cycle: "monthly"', overlap % ', cycle: "monthly"'))
+
+
+def test_an_overlap_with_a_cycle_on_each_reads_the_cycle_and_misses_without_it(tmp_path):
+    overlap = NEW.replace('"2025-01-01"', '"2024-11-01"')
+    widget = reg.load_one(_widget(tmp_path, OLD % ', cycle: "monthly"', overlap % ', cycle: "weekly"'))
+    inside = date(2024, 11, 28)
+    assert widget.lot_for_contract(inside, None, "monthly").units == Decimal(10)
+    assert widget.lot_for_contract(inside, None, "weekly").units == Decimal(20)
+    assert widget.lot_for_contract(inside, None).reason == reg.MISS_CYCLE_UNREADABLE
+
+
+def test_a_cycle_that_is_neither_weekly_nor_monthly_is_refused(tmp_path):
+    with pytest.raises(reg.InvalidProfile):
+        reg.load_one(_widget(tmp_path, OLD % ', cycle: "daily"', NEW % ""))
+
+
+# ---------- through the loader and a real upload: the existing not-ready path ----------
+
+
+def _tradebook(rows: list[tuple[str, str, str]]) -> bytes:
+    """(time, expiry as the export names it, quantity): one NIFTY round trip each, 7 Jan 2025."""
+    lines = []
+    for time, expiry, quantity in rows:
+        for side, clock in (("BUY", time), ("SELL", time.replace(":00:", ":30:", 1))):
+            lines.append(
+                f"2025-01-07,{clock},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,"
+                f"{quantity},10.00,{10 * int(quantity)}.00,Traded"
+            )
+    return ("\n".join([",".join(dhan_tradebook.HEADER), *lines]) + "\n").encode()
+
+
+def _load(client, engine, content: bytes):
+    assert upload(client, content=content).status_code == 303
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).one()
+        return loader.load_for(sess, trader)
+
+
+def test_a_contract_outside_the_window_reads_through_a_real_upload(client, engine):
+    trips, _ = _load(client, engine, _tradebook([("10:00:00", "6 FEB", "75")]))
+    assert [t.lots for t in trips] == [1]
+
+
+def test_a_dhan_contract_inside_the_window_reaches_the_trader_as_not_ready(client, engine):
+    """The row names an expiry and no cycle, so 30 Jan 2025 is 25 or 75 and nothing here says which."""
+    assert upload(client, content=_tradebook([("10:00:00", "30 JAN", "75")])).status_code == 303
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).one()
+        with pytest.raises(loader.MisdeclaredQuantityUnit):
+            loader.load_for(sess, trader)
+    page = client.get("/mirror").text
+    assert "Your record is not ready yet" in page
+
+
+def test_the_not_ready_page_carries_no_circular_and_no_series(client, engine):
+    """What must never appear on a trader's page: the profile's sources or its other lot sizes."""
+    assert upload(client, content=_tradebook([("10:00:00", "30 JAN", "75")])).status_code == 303
+    page = client.get("/mirror").text
+    assert "Your record is not ready yet" in page
+    for leak in ("FAOP", "circular", "Oct 2025", "Nov 2024"):
+        assert leak not in page, leak

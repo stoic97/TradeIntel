@@ -1,15 +1,15 @@
 """The report's year and book filter (TICKET-904).
 
-The file is synthetic and its figures are worked by hand: NIFTY options in January 2024 and
+The file is synthetic and its figures are worked by hand: NIFTY options bought in September 2024 and
 January 2025, and WIDGETOIL options (the test instrument) in November 2025.
 
-    2024  NIFTY      one lot of 50, bought for 5000, sold for 4500   -500
+    2024  NIFTY      one lot of 25, bought for 5000, sold for 4500   -500
     2025  NIFTY      one lot of 75, bought for 7500, sold for 7800   +300
     2025  WIDGETOIL  100 units, bought at 10.00, sold at 12.00      +200
     later upload:    WIDGETOIL, the next day, 10.00 to 9.00         -100
 
 After charges (TICKET-1111, net = gross - fees; the gross figures above are the designed values):
-    2024  NIFTY      January 2024 is before 1 Oct 2024: not priced, keeps gross   -500 (was -500)
+    2024  NIFTY      September 2024 is before 1 Oct 2024: not priced, keeps gross   -500 (was -500)
     2025  NIFTY      Vb 7500, Vs 7800, NSE options 2025 rates, buy side
                      0.000450434*Vb (0.0003503 exch + 0.000005 IPFT + 0.000001 SEBI + 0.00003
                      stamp, plus 18% on exch+IPFT+SEBI), sell side 0.001420434*Vs (0.001 STT +
@@ -34,7 +34,10 @@ from tests.helpers.read_again import HEADER, send, words
 
 
 def _nifty(day: str, time: str, side: str, value: int, expiry: str, units: int) -> str:
-    """One NIFTY lot: 50 units in January 2024, 75 in January 2025 (profile lot_sizes)."""
+    """One NIFTY lot, on the contract's own expiry: 25 units on a 5 Sep 2024 expiry, 75 on a 6 Feb 2025
+    expiry. NSE/FAOP/61415 puts 25 on every contract expiring from 2 May 2024 and NSE/FAOP/64625
+    puts 75 on the weeklies from 2 Jan 2025 and the monthlies from 27 Feb 2025; neither is in the
+    window where both lots trade, so the lot never depends on weekly or monthly."""
     return (f"{day},{time},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
             f"{value / units:.2f},{value:.2f},Traded")
 
@@ -46,10 +49,10 @@ def _widget(day: str, time: str, side: str, price: str) -> str:
 
 FIRST = "\n".join([
     HEADER,
-    _nifty("2024-01-02", "09:30:00", "BUY", 5000, "25 JAN", 50),
-    _nifty("2024-01-02", "09:40:00", "SELL", 4500, "25 JAN", 50),
-    _nifty("2025-01-07", "09:30:00", "BUY", 7500, "30 JAN", 75),
-    _nifty("2025-01-07", "09:40:00", "SELL", 7800, "30 JAN", 75),
+    _nifty("2024-09-03", "09:30:00", "BUY", 5000, "5 SEP", 25),
+    _nifty("2024-09-03", "09:40:00", "SELL", 4500, "5 SEP", 25),
+    _nifty("2025-01-07", "09:30:00", "BUY", 7500, "6 FEB", 75),
+    _nifty("2025-01-07", "09:40:00", "SELL", 7800, "6 FEB", 75),
     _widget("2025-11-03", "11:00:00", "BUY", "10.00"),
     _widget("2025-11-03", "11:30:00", "SELL", "12.00"),
 ]).encode() + b"\n"

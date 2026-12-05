@@ -53,7 +53,19 @@ _REQUIRED = (
     "expiry_rule",
 )
 
-_LOT_SIZE_FIELDS = frozenset({"units", "from", "until", "expiries_from", "expiries_until"})
+_LOT_SIZE_FIELDS = frozenset(
+    {"units", "from", "until", "expiries_from", "expiries_until", "source", "cycle"}
+)
+
+BY_EXPIRY = "by_expiry"
+KNOWN_CYCLES: frozenset[str] = frozenset({"weekly", "monthly"})
+
+MISS_EXPIRY_UNREADABLE = "expiry_unreadable"
+MISS_BEFORE_EARLIEST = "expiry_before_earliest_entry"
+MISS_NO_ENTRY = "no_entry_for_expiry"
+MISS_CYCLE_UNREADABLE = "cycle_unreadable_in_overlap"
+MISS_TRADE_DATE_NEEDED = "trade_date_needed"
+MISS_TRADED_EARLY = "traded_before_contract_available"
 
 
 class InvalidProfile(Exception):
@@ -93,6 +105,8 @@ class LotSize:
     until_day: date | None
     expiries_from: date | None = None
     expiries_until: date | None = None
+    source: str | None = None
+    cycle: str | None = None
 
     def in_force_on(self, day: date) -> bool:
         return self.from_day <= day and (self.until_day is None or day <= self.until_day)
@@ -102,6 +116,32 @@ class LotSize:
         return (self.expiries_from is not None and expiry < self.expiries_from) or (
             self.expiries_until is not None and expiry > self.expiries_until
         )
+
+
+@dataclass(frozen=True)
+class LotSwitch:
+    """A contract whose lot changes mid-life, on a trade date."""
+
+    expiry: date
+    through_day: date
+    before: Decimal
+    after: Decimal
+    source: str
+    from_day: date | None = None
+
+
+@dataclass(frozen=True)
+class LotFound:
+    units: Decimal
+    source: str
+
+
+@dataclass(frozen=True)
+class LotMiss:
+    """No lot size can be named for this contract. ``reason`` says why."""
+
+    reason: str
+    detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -125,6 +165,13 @@ class InstrumentProfile:
     # Every lot size the contract has had, with its dates. Empty when the lot size
     # has never changed; then ``contract_multiplier`` is the one size, always.
     lot_sizes: tuple[LotSize, ...] = ()
+    lot_rule: str | None = None
+    lot_switches: tuple[LotSwitch, ...] = ()
+
+    def lot_for_contract(
+        self, expiry: date | None, traded: date | None = None, cycle: str | None = None
+    ) -> LotFound | LotMiss:
+        return LotMiss("unresolved")
 
     def lot_sizes_on(self, day: date | None) -> tuple[Decimal, ...]:
         """The lot sizes in force on a day, largest first; today's when no day is given."""
@@ -232,7 +279,8 @@ def _lot_sizes(raw: Any, multiplier: Decimal, where: str) -> tuple[LotSize, ...]
         if expiries_from and expiries_until and expiries_until < expiries_from:
             raise InvalidProfile(f"{where}: lot_sizes[{i}] covers no expiry")
         out.append(LotSize(units=units, from_day=from_day, until_day=until_day,
-                           expiries_from=expiries_from, expiries_until=expiries_until))
+                           expiries_from=expiries_from, expiries_until=expiries_until,
+                           source=entry.get("source"), cycle=entry.get("cycle")))
     current = [ls for ls in out if ls.until_day is None]
     if len(current) != 1:
         raise InvalidProfile(f"{where}: exactly one lot_sizes entry may be open-ended (no until)")
