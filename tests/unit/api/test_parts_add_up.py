@@ -67,9 +67,9 @@ DROP = [
 ]
 
 # A day's trades: three of +0.50, the day +1.50, cut +₹1. Each trade alone keeps its paise
-# (+₹0.50), and three of them read ₹1.50 beside a day of +₹1. In the list, the cuts (₹0 each)
-# miss by a rupee and the tie goes to the earlier trade: +₹1, ₹0, ₹0. In "The day as numbers",
-# each trade sits between two printed running results (₹0, +₹1, +₹1): ₹0, +₹1, ₹0.
+# (+₹0.50), and three of them read ₹1.50 beside a day of +₹1. In the list and in "The day as
+# numbers" alike (one figure per trade, 1167), each trade sits between two printed running
+# results (₹0, +₹1, +₹1): ₹0, +₹1, ₹0.
 DAY = [
     trip("d1", "2026-03-04T09:30", "2026-03-04T09:40", "0.50"),
     trip("d2", "2026-03-04T10:30", "2026-03-04T10:40", "0.50"),
