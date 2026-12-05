@@ -74,7 +74,7 @@
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
     <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.</p>
-    {{ trades(groups) }}
+    <div class="trades-scroll" role="region" aria-labelledby="evidence-title">{{ trades(groups) }}</div>
   </section>
   {%- endif %}
 {% endblock %}
