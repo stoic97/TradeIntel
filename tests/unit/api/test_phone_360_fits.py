@@ -1,4 +1,4 @@
-"""TICKET-1178: /numbers and /mirror/fact/worst-days fit a 360 px phone.
+"""TICKET-1178: /numbers and the fact pages fit a 360 px phone.
 
 Found in the train-3 smoke pass on a vivo Y20 (360 px, Chrome): both pages scrolled sideways.
 Measured locally in headless Chromium at 360 and 320 px on the demo record with a capital:
@@ -10,6 +10,11 @@ Measured locally in headless Chromium at 360 and 320 px on the demo record with 
   with ``min-width: auto``) could not shrink below its one-line crumbs, 450 px, so the page was
   466 px wide. With that fixed, one more at 320 px: an open day's trade rows (the kit's fixed
   columns) left the result 20 px and it spilled, 330 px.
+- Also fixed, same class (a sweep of every /mirror/fact/<key> page at 360 and 320 px):
+  /mirror/fact/hidden's per-book tables (``table.table[data-table=hidden]``, 414 px, page 434 at
+  both widths); at 320 px the clock's hour tables (``.clock-book__table``), the wins-gap figures
+  table on the math page (``.wg-figures .ch-table``, once opened), and the trade lists on money,
+  run and busiest (the kit's fixed trade columns, as on an open worst day).
 
 Pinned here, on both pages as rendered: no element carries a fixed width or minimum width over
 320 px (a ``width``/``min-width`` in px in a style attribute, or a ``width`` attribute such as an
@@ -33,7 +38,10 @@ from services.production.api.app import create_app
 from tests.helpers.upload import CSRF, sign_up
 
 PHONE = 320  # the narrowest common phone: nothing fixed may be wider than this
-PAGES = ("/numbers", "/mirror/fact/worst-days")
+PAGES = ("/numbers", "/mirror/fact/worst-days", "/mirror/fact/hidden")
+# Fact pages whose overflow was a table or a trade list: that table or list scrolls in its box.
+TABLES_THAT_OVERFLOWED = {"/mirror/fact/clock": "clock-book__table", "/mirror/fact/math": "ch-table"}
+TRADE_LISTS = ("/mirror/fact/money", "/mirror/fact/run", "/mirror/fact/busiest")
 CSS_DIR = Path("services/production/api/static/css")
 
 
@@ -70,6 +78,7 @@ class _Walk(HTMLParser):
         self.stack: list[tuple[str, bool]] = []  # (tag, is a labelled scroll box)
         self.too_wide: list[str] = []
         self.loose_tables: list[str] = []
+        self.loose_trade_lists: list[str] = []
 
     def _boxed(self) -> bool:
         return any(box for _, box in self.stack)
@@ -88,6 +97,8 @@ class _Walk(HTMLParser):
                 self.too_wide.append(f'{where} width="{attrs["width"]}"')
             if tag == "table":
                 self.loose_tables.append(where)
+            if tag == "div" and classes & {"trades", "ranked-lists"}:
+                self.loose_trade_lists.append(where)
         return box
 
     def handle_starttag(self, tag, attrs):
@@ -120,7 +131,7 @@ def rendered(engine) -> dict[str, str]:
                                  "value": "2", "unit": "PCT", "capital_amount": "200000",
                                  "effective_from": "2025-01-01"})
     out = {}
-    for path in PAGES:
+    for path in PAGES + tuple(TABLES_THAT_OVERFLOWED) + TRADE_LISTS:
         r = client.get(path)
         assert r.status_code == 200, (path, r.status_code)
         out[path] = r.text
@@ -132,6 +143,11 @@ def test_the_record_draws_what_overflowed(rendered):
     assert 'class="rail"' in rendered["/mirror/fact/worst-days"]
     assert 'class="day-block"' in rendered["/mirror/fact/worst-days"]
     assert 'class="chart' in rendered["/mirror/fact/worst-days"]
+    assert rendered["/mirror/fact/hidden"].count('data-table="hidden"') >= 2
+    for path, cls in TABLES_THAT_OVERFLOWED.items():
+        assert f'class="table {cls}"' in rendered[path], path
+    for path in TRADE_LISTS:
+        assert '<div class="trades' in rendered[path] or 'class="ranked-lists"' in rendered[path], path
 
 
 @pytest.mark.parametrize("path", PAGES)
@@ -144,13 +160,24 @@ def test_every_table_scrolls_inside_its_own_labelled_box(rendered, path):
     assert walk(rendered[path]).loose_tables == []
 
 
+@pytest.mark.parametrize("path", TABLES_THAT_OVERFLOWED)
+def test_a_fact_pages_table_that_overflowed_scrolls_inside_its_own_labelled_box(rendered, path):
+    cls = TABLES_THAT_OVERFLOWED[path]
+    assert [t for t in walk(rendered[path]).loose_tables if cls in t] == []
+
+
+@pytest.mark.parametrize("path", TRADE_LISTS)
+def test_a_fact_pages_trade_list_scrolls_inside_its_own_labelled_box_under_360(rendered, path):
+    assert walk(rendered[path]).loose_trade_lists == []
+
+
 def test_the_scroll_box_scrolls_sideways_and_stays_inside_the_page():
     assert "table-scroll" in SCROLLERS
     assert "max-width: 100%" in rule(".table-scroll")
 
 
 def test_no_rule_on_these_pages_sets_a_width_over_a_phone_without_max_width(rendered):
-    used = {c for html in rendered.values()
+    used = {c for path, html in rendered.items() if path in PAGES
             for attr in re.findall(r'class="([^"]*)"', html) for c in attr.split()}
     bad = []
     for sel, body in BLOCKS:
