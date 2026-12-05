@@ -92,11 +92,11 @@ SAID = {"A": D(123), "B": D(-50), "C": D(1)}  # each trade's one figure, by hand
 LOGIN = "one-figure"
 
 
-@pytest.fixture()
-def seeded(engine):
-    """A trader whose record is TRADES, read by the real loader, with his Journals written."""
+def seed(engine, login: str, trades: list[tuple[str, str, str, str]]) -> TestClient:
+    """A trader whose record is ``trades``, read by the real loader, with his Journals written;
+    signed in."""
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="One figure", login_id=LOGIN,
+        trader = m.Trader(display_name="One figure", login_id=login,
                           password_hash=auth.hash_password(PASSWORD),
                           created_at=datetime.now(UTC), development_data=True)
         sess.add(trader)
@@ -108,12 +108,12 @@ def seeded(engine):
         imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
                        adapter_id="dhan_tradebook_v1", adapter_version="1", filemap_version="1",
                        code_version="fixturesha", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=len(TRADES), rows_parsed=len(TRADES), rows_excluded=0,
-                       fees_available=False, version_no=1, trips_reconstructed=len(TRADES),
+                       rows_in=len(trades), rows_parsed=len(trades), rows_excluded=0,
+                       fees_available=False, version_no=1, trips_reconstructed=len(trades),
                        density_default_unit="day", created_at=datetime.now(UTC))
         sess.add(imp)
         sess.flush()
-        for tid, opened, closed, net in TRADES:
+        for tid, opened, closed, net in trades:
             entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
             leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
             sess.add(m.Trip(
@@ -131,9 +131,14 @@ def seeded(engine):
         sess.commit()
     client = TestClient(create_app())
     csrf = CSRF.search(client.get("/login").text).group(1)
-    client.post("/login", data={"login_id": LOGIN, "password": PASSWORD, "csrf_token": csrf},
+    client.post("/login", data={"login_id": login, "password": PASSWORD, "csrf_token": csrf},
                 follow_redirects=False)
     return client
+
+
+@pytest.fixture()
+def seeded(engine):
+    return seed(engine, LOGIN, TRADES)
 
 
 def _list_rows(html: str) -> dict[str, Decimal]:
@@ -290,3 +295,112 @@ def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):
     assert books == {"NIFTY options": D(11), "BANKNIFTY options": D(20), "Stocks and ETFs": D(5)}, books
     assert rupee(said.group(1)) == books["NIFTY options"] + books["BANKNIFTY options"]
     assert rupee(said.group(2)) == books["Stocks and ETFs"]
+
+
+# ---------- one trade, every surface that names it ----------
+#
+# Pawan's ruling on 1167 (comment 17888): "One trade, one printed figure, on every surface that
+# names it." X is the trade. 2 Mar 2026, by the time each trade closed:
+#   P  opened 10:00, closed 10:05    +0.50   running   +0.50, printed    ₹0
+#   X  opened 09:15, closed 10:38  +123.50   running +124.00, printed +₹124
+#   L  opened 11:00, closed 11:30  −500.00   running −376.00, printed −₹376
+# X's one figure is the step from ₹0 to +₹124: +₹124 (its own cut would be +₹123). X opened
+# first, so it is the worst day's "first trade" (worst-days fact, reveal); it is the best trade
+# (money fact's best five); it opened in the 09:00 hour without P, so a list grouped by hour that
+# rounded within its group would print it +₹123. 3 Mar 2026: three trades of −10.00.
+# Every list's total is the sum of its trades as printed.
+EVERY_DAY = "2026-03-02"
+EVERY = [
+    ("X", "2026-03-02T09:15", "2026-03-02T10:38", "123.50"),
+    ("P", "2026-03-02T10:00", "2026-03-02T10:05", "0.50"),
+    ("L", "2026-03-02T11:00", "2026-03-02T11:30", "-500.00"),
+    ("Q", "2026-03-03T09:30", "2026-03-03T09:40", "-10.00"),
+    ("R", "2026-03-03T10:30", "2026-03-03T10:40", "-10.00"),
+    ("S", "2026-03-03T11:30", "2026-03-03T11:40", "-10.00"),
+]
+X_FIGURE = D(124)
+
+
+def _trade_rows(html: str) -> list[tuple[str, str, Decimal]]:
+    """Every trade row the trades macro drew: (in, out, Result)."""
+    out = []
+    for row in re.findall(r'<div class="trade__row">(.*?)</div>', html, re.DOTALL):
+        cells = [text(c) for c in re.findall(r"<span[^>]*>(.*?)</span>", row, re.DOTALL)]
+        out.append((cells[1], cells[2], rupee(cells[-1])))
+    return out
+
+
+def _x_in(html: str, where: str) -> Decimal:
+    found = [net for opened, closed, net in _trade_rows(html) if (opened, closed) == ("09:15", "10:38")]
+    assert found, f"{where}: X is not listed"
+    assert len(set(found)) == 1, (where, found)
+    return found[0]
+
+
+def _totals_apart(html: str, where: str) -> list:
+    """Each list whose total beside it is not the sum of its trades as printed."""
+    apart = []
+    for group in re.findall(r'<section class="trades__group">(.*?)</section>', html, re.DOTALL):
+        head = text(re.search(r'<div class="trades__title">(.*?)</div>', group, re.DOTALL).group(1))
+        rows = [net for _i, _o, net in _trade_rows(group)]
+        if rupee(head.split("·")[-1]) != sum(rows):
+            apart.append((where, head, rows))
+    return apart
+
+
+def test_one_trade_prints_one_figure_on_every_surface_that_names_it(engine):
+    client = seed(engine, "every-surface", EVERY)
+    seen: dict[str, Decimal] = {}
+    apart: list = []
+
+    day = client.get(f"/mirror/day/{EVERY_DAY}").text
+    seen["day page: the trade list"] = _x_in(day, "day page")
+    apart += _totals_apart(day, "day page")
+    seen["day page: the day as numbers"] = _table_rows(day)["10:38"]
+
+    worst = client.get("/mirror/fact/worst-days").text
+    went = re.search(r"First trade (" + MONEY.pattern + r"), then", text(worst))
+    assert went, text(worst)[:1500]
+    seen["worst-days fact: the day's first trade"] = rupee(went.group(1))
+    seen["worst-days fact: the day's trade list"] = _x_in(worst, "worst-days fact")
+    apart += _totals_apart(worst, "worst-days fact")
+
+    money = client.get("/mirror/fact/money").text
+    seen["money fact: best five"] = _x_in(money, "money fact")
+    best = re.search(r'<h3 class="ranked-list__title">Best five</h3>(.*?)</section>', money, re.DOTALL)
+    came = re.search(r"Your best five trades came to (" + MONEY.pattern + ")", text(money))
+    assert best and came, text(money)[:1500]
+    if rupee(came.group(1)) != sum(n for _i, _o, n in _trade_rows(best.group(1))):
+        apart.append(("money fact: best five came to", came.group(1), _trade_rows(best.group(1))))
+
+    for key in ("money", "clock", "math", "worst-days", "busiest", "run", "risk", "hidden"):
+        listed = client.get(f"/mirror/fact/{key}/trades")
+        if listed.status_code != 200 or "09:15" not in listed.text:
+            continue
+        seen[f"/mirror/fact/{key}/trades"] = _x_in(listed.text, key)
+        apart += _totals_apart(listed.text, key)
+    assert "/mirror/fact/clock/trades" in seen, "a list grouped by hour names X"
+
+    journal_id = next(j.id for j in _journals(engine, "every-surface")
+                      if j.period_start == EVERY_DAY == j.period_end)
+    page = client.get(f"/journals/{journal_id}").text
+    if "Do you remember this day?" in page:
+        client.post(f"/journals/{journal_id}/remember",
+                    data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)})
+        page = client.get(f"/journals/{journal_id}").text
+    cards = {text(h)[:5]: text(h) for h in re.findall(r'<p class="journal-trade__head">(.*?)</p>', page, re.DOTALL)}
+    seen["Journal: the trade's card"] = rupee(re.search(r"— (" + MONEY.pattern + ")", cards["09:15"]).group(1))
+
+    reveal = text(client.get("/mirror/reveal").text)
+    first = re.search(r"your first trade (?:made|lost) (" + MONEY.pattern + ")", reveal)
+    assert first, reveal[:1500]
+    seen["reveal: the worst day's first trade"] = rupee(first.group(1))
+
+    assert seen == dict.fromkeys(seen, X_FIGURE), seen
+    assert not apart, apart
+
+
+def _journals(engine, login: str) -> list[m.Journal]:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == login)).one()
+        return list(sess.scalars(select(m.Journal).where(m.Journal.trader_id == trader.id)).all())
