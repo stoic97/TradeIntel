@@ -188,11 +188,11 @@ def test_the_weights_are_wall_seconds_not_cpu():
     assert shards.weights_from([ledger]) == {"tests/a.py": 6.0}
 
 
-def test_a_shard_lets_an_idle_worker_take_work_from_a_busy_one():
-    """One test can run for most of a shard's time. With the default spread, the tests
-    queued behind it on the same worker would wait for it."""
+def test_a_shard_keeps_each_files_tests_on_one_worker():
+    """A file can build something once per process for its tests to share. Spread over
+    workers, each worker builds it again."""
     run = re.search(r"- name: Tests\n\s+run: (.+)", _job("tests"))
-    assert run and "--dist worksteal" in run.group(1)
+    assert run and "--dist loadfile" in run.group(1) and "worksteal" not in run.group(1)
 
 
 # --- the line the last job prints ---
