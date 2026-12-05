@@ -8,7 +8,8 @@ Measured locally in headless Chromium at 360 and 320 px on the demo record with 
   383 px wide.
 - /mirror/fact/worst-days: in the report's rail the path bar (``.rail .path``, a flex item
   with ``min-width: auto``) could not shrink below its one-line crumbs, 450 px, so the page was
-  466 px wide.
+  466 px wide. With that fixed, one more at 320 px: an open day's trade rows (the kit's fixed
+  columns) left the result 20 px and it spilled, 330 px.
 
 Pinned here, on both pages as rendered: no element carries a fixed width or minimum width over
 320 px (a ``width``/``min-width`` in px in a style attribute, or a ``width`` attribute such as an
@@ -165,6 +166,21 @@ def test_no_rule_on_these_pages_sets_a_width_over_a_phone_without_max_width(rend
 def test_the_rails_path_shrinks_and_its_crumbs_wrap():
     assert "min-width: 0" in rule(".rail .path")
     assert "flex-wrap: wrap" in rule(".rail .path__crumbs")
+
+
+def test_an_open_worst_day_scrolls_its_trades_inside_their_own_box_under_360(rendered):
+    """At 320 px an open day's trade rows (the kit's fixed columns, 260 px before the result)
+    left the result 20 px and it spilled 30 px past the page. Under 360 px the trades scroll in
+    a box labelled by their day; at 360 and over they fit, and keep their sticky heading."""
+    page = rendered["/mirror/fact/worst-days"]
+    blocks = re.findall(r'<details class="day-block" id="day-([\d-]+)">(.*?)</details>', page, re.DOTALL)
+    assert blocks
+    for iso, block in blocks:
+        assert f'<span class="day-block__when" id="day-{iso}-when">' in block
+        assert f'<div class="trades-scroll" role="region" aria-labelledby="day-{iso}-when"><div class="trades' in block
+    narrow = APP_CSS[APP_CSS.index("@media (max-width: 359px) {"):]
+    narrow = narrow[:narrow.index("\n}")]
+    assert re.search(r"\.trades-scroll \{[^}]*overflow-x: auto", narrow)
 
 
 def test_a_numbers_table_row_name_wraps_instead_of_widening_the_table():
