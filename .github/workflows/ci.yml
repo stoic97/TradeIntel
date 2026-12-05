@@ -1,10 +1,11 @@
 # CI (TICKET-928). Every pull request and every push to main runs the checks the tech
 # stack promised for stage 0 (docs/architecture/tech-stack.md, CI row): the import
-# boundary, ruff, and the whole test suite. Branch protection on main requires this
-# job ("CI / checks") to pass before a PR can merge.
+# boundary, ruff, and the whole test suite. Branch protection on main requires the
+# last job ("CI / checks") to pass before a PR can merge.
 #
-# One job on purpose, so branch protection has one check to require. The boundary step
-# runs first and needs nothing installed, so a Rule 5 breach fails in seconds.
+# The suite runs as shards: jobs that start together, each with its own share of the test
+# files (tests/helpers/shards.py). The last job keeps the name "checks", so branch
+# protection still has one check to require; it passes only when lint and every shard did.
 
 name: CI
 
@@ -22,19 +23,15 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: checks
+  # The boundary step runs first and needs nothing installed, so a Rule 5 breach fails in seconds.
+  lint:
+    name: lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     env:
       UV_FROZEN: "1" # never re-lock in CI: install exactly what uv.lock says
-      # The timing ledger's switch: the Tests step writes what each test cost here (TICKET-1120).
-      TEST_TIMING_LEDGER: out/timing_ledger.json
     steps:
       - uses: actions/checkout@v4
-        with:
-          # TICKET-990: the release-path test pins shas in this repo's history
-          fetch-depth: 0
 
       # Methodology Rule 5: production (and shared) code must not import research.
       # TD-008's import-boundary job, unblocked now that more than one engineer merges.
@@ -55,6 +52,42 @@ jobs:
       - name: Set up Python (from .python-version)
         run: uv python install
 
+      - name: Install (uv sync --frozen)
+        run: uv sync --frozen
+
+      - name: Ruff
+        run: uv run ruff check .
+
+  tests:
+    name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # A red run lists every shard's failures, not the first shard's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      UV_FROZEN: "1" # never re-lock in CI: install exactly what uv.lock says
+      # The timing ledger's switch: the Tests step writes what each test cost here (TICKET-1120).
+      TEST_TIMING_LEDGER: out/timing_ledger.json
+      # This shard's passed and skipped counts, for the last job to add up.
+      TEST_SHARD_TOTALS: out/shard_totals.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # TICKET-990: the release-path test pins shas in this repo's history
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python (from .python-version)
+        run: uv python install
+
       # Default groups are dev + research (pyproject [tool.uv]), so this installs the
       # research stack too: tests/unit/engine, evaluation, models and
       # test_sold_trades_accounted.py need scipy and pymc. The server still installs
@@ -62,31 +95,70 @@ jobs:
       - name: Install (uv sync --frozen)
         run: uv sync --frozen
 
-      - name: Ruff
-        run: uv run ruff check .
-
-      # Everything but the research fits, no -x: a red run lists every failure, not the
-      # first. Parallel by default (addopts -n auto, TICKET-1057); no -n here. No -q either: the addopts in pyproject has it, and -qq would drop the line
-      # that counts the results. The fits run in research-fits below (TICKET-954).
+      # This shard's share of everything but the research fits, no -x: a red run lists every
+      # failure, not the first. Parallel by default (addopts -n auto, TICKET-1057); no -n here.
+      # No -q either: the addopts in pyproject has it, and -qq would drop the line that counts
+      # the results. The fits run in research-fits below (TICKET-954).
       - name: Tests
-        run: uv run pytest tests -m "not research_fit"
+        run: uv run pytest tests -m "not research_fit" --shard ${{ matrix.shard }}/${{ strategy.job-total }}
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm
           # The runner has 4 logical CPUs on 2 cores, and -n auto counts cores: one worker per CPU.
           PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
 
-      # A red run's timings are kept too (TICKET-1120).
+      # A red run's totals and timings are kept too (TICKET-1120).
+      - name: Upload this shard's totals and timing ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            out/shard_totals.json
+            out/timing_ledger.json
+
+      - name: Timing table in the job summary
+        if: always() && hashFiles('out/timing_ledger.json') != ''
+        run: uv run python -m tests.helpers.timing_ledger "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
+
+  # The one required check. It runs whatever happened before it, and passes only when lint
+  # and every shard passed: a failed, cancelled or skipped job fails it.
+  checks:
+    name: checks
+    needs: [lint, tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download every shard's totals and timing ledger
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: out/shards
+
+      # One line for the whole suite; fails unless every shard reported once and none was red.
+      - name: Totals
+        run: python3 tests/helpers/shards.py totals out/shards/*/shard_totals.json
+
+      - name: Lint and every shard passed
+        if: always()
+        run: |
+          echo "lint: ${{ needs.lint.result }}, tests: ${{ needs.tests.result }}"
+          test "${{ needs.lint.result }}" = "success"
+          test "${{ needs.tests.result }}" = "success"
+
+      - name: The shards' timing ledgers as one
+        if: always()
+        run: python3 tests/helpers/shards.py ledger out/timing_ledger.json out/shards/*/timing_ledger.json
+
       - name: Upload the timing ledger
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: timing-ledger
           path: out/timing_ledger.json
-
-      - name: Timing table in the job summary
-        if: always() && hashFiles('out/timing_ledger.json') != ''
-        run: uv run python -m tests.helpers.timing_ledger "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
 
   # Not required, and it must never fail the workflow: these are the marginal M1 fits of
   # TICKET-897. Their result is a reading, not a gate, until 897 and the reference

@@ -27,7 +27,7 @@ from services.production.accounts.file_store import generate_key
 from services.production.api import app as app_module
 from services.production.api import limits
 from services.production.db.session import dispose_all_engines, make_engine, run_migrations
-from tests.helpers import timing_ledger
+from tests.helpers import shards, timing_ledger
 
 TEST_SECRET_KEY = "test-secret-key-at-least-32-chars-long"
 TEST_FILE_KEY = generate_key()
@@ -178,3 +178,14 @@ def scope_environment(request, tmp_path, monkeypatch):
 def pytest_configure(config):
     # What each test cost, written only when TEST_TIMING_LEDGER names a file [TICKET-1120].
     timing_ledger.register(config)
+    # This run's passed and skipped counts, written only when TEST_SHARD_TOTALS names a file.
+    shards.register(config)
+
+
+def pytest_addoption(parser):
+    # --shard i/n: one share of the test files, for the CI jobs that run at once.
+    shards.add_option(parser)
+
+
+def pytest_ignore_collect(collection_path, config):
+    return shards.ignore(collection_path, config)
