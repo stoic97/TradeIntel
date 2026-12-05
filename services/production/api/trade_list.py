@@ -571,12 +571,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         if sort != DEFAULT_SORT:
             words.append(SORT_WORDS[sort])
         title = " · ".join(words)
-        groups = [{
-            "title": title[:1].upper() + title[1:],
-            "trade_count": len(ordered),
-            "net": sum((t.net for t in ordered), Decimal(0)),
-            "trades": S.added_up(ordered, [S.trade(t, numbers[t.trip_id]) for t in ordered])[start:start + PAGE_SIZE],
-        }] if ordered else []
+        nets = S.printed(ctx)
+        whole = S.listed(title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered])
+        groups = [dict(whole, trades=whole["trades"][start:start + PAGE_SIZE])] if ordered else []
     else:
         groups = _page_of(S.groups(key, ctx, only=shown), start)
     return {

@@ -125,13 +125,19 @@ def test_two_hundred_trades_are_exactly_two_full_pages(client, engine):
 # the header). Your numbers counts 120 winners; their list runs over two pages (100 and 20) and
 # its rows (+51 each) add up to +6,120 (was +12,000 gross); the heading adds the unrounded nets:
 # 120 x 51.181718 = 6,141.8 -> 6,141.
-# After printed parts (formatting.printed_parts, TICKET-1140), the rows add up to that heading:
-#   parts      120 winners, each exactly 51.181718 (the same fixture trade)
-#   own cuts   51 each, which add up to 120 x 51 = 6,120
-#   total      once-rounded: 120 x 51.181718 = 6,141.80616, cut toward zero = 6,141
-#   short      6,141 - 6,120 = +21, so 21 parts move up a rupee each; every part dropped the same
-#              0.181718 (a tie), so the 21 earliest parts move: 21 rows print 52, 99 print 51.
-#   printed    {51, 52}, adding up to 21 x 52 + 99 x 51 = 1,092 + 5,049 = 6,141.
+# One trade, one figure (1167, Pawan's ruling): each row prints its day page's figure, the step
+# between the day's running result before it and after it, both as printed (paise half-up, then
+# cut toward zero); the heading is the rows as printed. A day runs loser, then four winners, eight
+# times over (forty a day, closed in the order opened). The first five of a day:
+#   L  -98.669119 -> running  -98.67, printed  -98
+#   W  +51.181718 -> running  -47.49, printed  -47: the winner prints -47 - (-98) = +51
+#   W                running   +3.69, printed   +3: +3 - (-47) = +50
+#   W                running  +54.88, printed  +54: +51
+#   W                running +106.06, printed +106: +52
+# Each block of five adds +106.057753, so the running result stays above zero after the first,
+# and the 50 (the crossing of zero) comes once a day. Worked block by block: a forty-trade day's
+# 32 winners print 23 x 51, 8 x 52 and 1 x 50 = 1,639; the last day (thirty trades) 24 winners,
+# 17 x 51, 6 x 52 and 1 x 50 = 1,229. In all: 86 x 51 + 30 x 52 + 4 x 50 = 6,146, the heading.
 
 def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     options(client, 150, loser_every=5)
@@ -141,11 +147,11 @@ def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     pages = follow(client, href)
     assert [rows_on(p) for p in pages] == [100, 20]
     every = [r for p in pages for r in results(p)]
-    assert len(every) == 120 and set(every) == {51, 52}  # was {51} before 1140, {100} gross
-    assert every.count(52) == 21 and every.count(51) == 99  # the derivation above
-    assert sum(every) == 6_141  # was 6_120 before 1140, 12_000 gross: the heading's own total
+    assert len(every) == 120 and set(every) == {50, 51, 52}  # was {51, 52} in 1140, {100} gross
+    assert (every.count(51), every.count(52), every.count(50)) == (86, 30, 4)  # the derivation above
+    assert sum(every) == 6_146  # was 6_141 in 1140 (the unrounded sum, cut): now the rows as printed
     head = re.sub(r"<[^>]+>", "", re.search(r'<div class="trades__title">.*?</div>', pages[0], re.DOTALL).group(0))
-    assert "120 trades" in head and "6,141" in head  # the heading counts the whole list, not a page
+    assert "120 trades" in head and "6,146" in head  # the heading counts the whole list, not a page
 
 
 # ---------- 1, 2. "Oldest" on a list of several groups, and its headings, as shipped ----------

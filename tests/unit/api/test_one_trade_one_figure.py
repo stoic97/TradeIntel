@@ -18,6 +18,10 @@ The one rule, 1140's helper unchanged:
 * A trade's figure is the step between the printed running result before it and after it, the
   trades in the order they closed (``scope_map.trade_nets``, the "day as numbers" rule). A day's
   trades add up to the day's printed total by construction, and every page prints that figure.
+  Pawan's ruling (comment 17888): "One trade, one printed figure, on every surface that names
+  it." The figures are worked out over the whole record, day by day, and looked up, so a list of
+  trades from several days (an hour, an outcome, the best five) prints each trade's day-page
+  figure, and a list's total is the sum of its trades as printed.
 * A book's figure is its part of the whole record (``formatting.printed_books``); a group line is
   the sum of its books as printed.
 
