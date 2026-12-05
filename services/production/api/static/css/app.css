@@ -758,9 +758,10 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 .rail .path { min-width: 0; height: auto; min-height: var(--path-bar-height); }
 .rail .path__crumbs { flex-wrap: wrap; }
 .chart--fluid { width: 100%; }
-/* Under 360 px an open worst day's trade rows (the kit's fixed columns) leave the result too
-   little room, so there they scroll inside their own box; at 360 and over they fit as before,
-   sticky heading and all. */
+/* Under 360 px a trade list's rows (the kit's fixed columns) leave the result too little room,
+   so there they scroll inside their own box: an open worst day, and the trades behind a fact
+   (money, run, busiest and the rest). At 360 and over they fit as before, sticky heading and
+   all. */
 @media (max-width: 359px) {
   .trades-scroll { max-width: 100%; overflow-x: auto; }
 }
