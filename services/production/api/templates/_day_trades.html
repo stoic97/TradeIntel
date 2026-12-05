@@ -1,8 +1,9 @@
 {#- The shape of your days: his days in thirds by how many trades he took, at his own cut points.
     No third is said to be better than another. -#}
 <section class="shape" id="day-trades">
-  <h2 class="card-title numbers__heading">Your days by how many trades you took</h2>
+  <h2 class="card-title numbers__heading" id="day-trades-title">Your days by how many trades you took</h2>
   <p class="body-small numbers__thin">{% if day_trades.thirds|length == 3 %}Your days in three groups, cut where your own days fall. {% endif %}A day is the day you closed.</p>
+  <div class="table-scroll" role="region" aria-labelledby="day-trades-title" tabindex="0">
   <table class="table numbers__table">
     <thead><tr><th></th><th class="table__num">Days</th><th class="table__num">Trades</th><th class="table__num">Days that made money</th><th class="table__num">Result</th></tr></thead>
     <tbody>
@@ -17,5 +18,6 @@
       {%- endfor %}
     </tbody>
   </table>
+  </div>
   <p class="body-small numbers__thin">"Days that made money" needs <span class="num">{{ Figure(day_trades.minimum, "days")|count }}</span> days in a group; below that it says too few.</p>
 </section>

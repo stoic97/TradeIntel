@@ -25,7 +25,7 @@
   <p class="body-small"><a class="link" href="{{ cal.all_href }}">Show all {{ Figure(cal.cut[1], "months")|count }} months</a></p>
   {%- endif %}
   <details class="cal__numbers">
-    <summary class="link">Every day as numbers</summary>
-    {{ cal.table }}
+    <summary class="link" id="cal-numbers-title">Every day as numbers</summary>
+    <div class="table-scroll" role="region" aria-labelledby="cal-numbers-title" tabindex="0">{{ cal.table }}</div>
   </details>
 </section>
