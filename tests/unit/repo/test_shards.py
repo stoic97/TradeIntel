@@ -123,6 +123,78 @@ def test_pytest_collects_each_file_in_one_shard_and_none_twice():
     assert sorted(first + second) == whole
 
 
+# --- a shard's own run ---
+
+def _run_config(shard: str | None, worker: bool = False):
+    registered = []
+    plugins = SimpleNamespace(register=lambda *a: registered.append(a))
+    config = SimpleNamespace(rootpath=ROOT, pluginmanager=plugins,
+                             getoption=lambda name, default=None: shard)
+    if worker:
+        config.workerinput = {"workerid": "gw0"}
+    return config, registered
+
+
+def test_totals_are_written_for_a_shard_when_the_switch_names_a_file(monkeypatch, tmp_path):
+    monkeypatch.setenv(shards.TOTALS_SWITCH, str(tmp_path / "shard_totals.json"))
+    config, registered = _run_config("2/4")
+    shards.register(config)
+    assert len(registered) == 1
+
+
+@pytest.mark.parametrize("shard, worker, switch", [
+    (None, False, True),
+    ("2/4", True, True),
+    ("2/4", False, False),
+], ids=["not a shard", "an xdist worker", "switch off"])
+def test_totals_are_written_by_nothing_else(monkeypatch, tmp_path, shard, worker, switch):
+    """A test can start a pytest run of its own inside a shard. It inherits the switch from
+    the environment but is not a shard, and must write nothing."""
+    monkeypatch.delenv(shards.TOTALS_SWITCH, raising=False)
+    if switch:
+        monkeypatch.setenv(shards.TOTALS_SWITCH, str(tmp_path / "shard_totals.json"))
+    config, registered = _run_config(shard, worker)
+    shards.register(config)
+    assert registered == []
+
+
+def _items(*names: str) -> list:
+    return [SimpleNamespace(nodeid=name) for name in names]
+
+
+def test_a_shard_starts_its_slowest_files_first(monkeypatch):
+    files = ["tests/a.py", "tests/b.py", "tests/c.py"]
+    monkeypatch.setattr(shards, "all_test_files", lambda root: files)
+    monkeypatch.setattr(shards, "recorded_weights", lambda: {"tests/a.py": 1.0, "tests/b.py": 90.0})
+    items = _items("tests/a.py::one", "tests/a.py::two", "tests/b.py::one", "tests/c.py::one",
+                   "tests/b.py::two")
+    shards.order(items, _config("1/2"))
+    assert [item.nodeid for item in items] == [
+        "tests/b.py::one", "tests/b.py::two", "tests/c.py::one",
+        "tests/a.py::one", "tests/a.py::two"]
+
+
+def test_a_run_that_is_not_a_shard_keeps_its_order(monkeypatch):
+    monkeypatch.setattr(shards, "recorded_weights", lambda: {"tests/b.py": 90.0})
+    items = _items("tests/a.py::one", "tests/b.py::one")
+    shards.order(items, _config(None))
+    assert [item.nodeid for item in items] == ["tests/a.py::one", "tests/b.py::one"]
+
+
+def test_the_weights_are_wall_seconds_not_cpu():
+    test = {"id": "tests/a.py::one", "setup_wall": 1.0, "test_wall": 2.0, "teardown_wall": None,
+            "setup_cpu": 0.1, "test_cpu": 0.2, "teardown_cpu": None}
+    ledger = {"tests": [test, test | {"id": "tests/a.py::two"}]}
+    assert shards.weights_from([ledger]) == {"tests/a.py": 6.0}
+
+
+def test_a_shard_lets_an_idle_worker_take_work_from_a_busy_one():
+    """One test can run for most of a shard's time. With the default spread, the tests
+    queued behind it on the same worker would wait for it."""
+    run = re.search(r"- name: Tests\n\s+run: (.+)", _job("tests"))
+    assert run and "--dist worksteal" in run.group(1)
+
+
 # --- the line the last job prints ---
 
 def _totals(shard: str, passed: int = 10, skipped: int = 1, **other) -> dict:

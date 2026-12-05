@@ -110,6 +110,10 @@ def ignore(collection_path: Path, config) -> bool | None:
     return None if name in _shares[key] else True
 
 
+def order(items: list, config) -> None:
+    return None
+
+
 def register(config) -> None:
     """Write this run's totals, if the switch names a file. The xdist controller writes;
     a worker does not."""
