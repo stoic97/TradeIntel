@@ -189,3 +189,7 @@ def pytest_addoption(parser):
 
 def pytest_ignore_collect(collection_path, config):
     return shards.ignore(collection_path, config)
+
+
+def pytest_collection_modifyitems(config, items):
+    shards.order(items, config)

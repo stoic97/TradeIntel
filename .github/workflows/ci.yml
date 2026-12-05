@@ -99,8 +99,10 @@ jobs:
       # failure, not the first. Parallel by default (addopts -n auto, TICKET-1057); no -n here.
       # No -q either: the addopts in pyproject has it, and -qq would drop the line that counts
       # the results. The fits run in research-fits below (TICKET-954).
+      # worksteal: the three whole-site scans each run for most of a shard's time, and an idle
+      # worker takes the tests queued behind one instead of leaving them to wait for it.
       - name: Tests
-        run: uv run pytest tests -m "not research_fit" --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: uv run pytest tests -m "not research_fit" --dist worksteal --shard ${{ matrix.shard }}/${{ strategy.job-total }}
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm

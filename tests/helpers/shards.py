@@ -3,8 +3,9 @@
 `--shard i/n` keeps the i-th of n shares of the test files and skips the others at
 collection, so a job never imports a test file outside its share. The split is a plain
 function of the test files in the commit and the committed weights beside this file
-(seconds per file, from the timing ledger); a file with no weight gets the middle one.
-tests/conftest.py holds three one-line hooks that call into this module.
+(wall seconds per file, from the timing ledger); a file with no weight gets the middle
+one. A shard runs its slowest files first. tests/conftest.py holds four one-line hooks
+that call into this module.
 
 Nothing here imports pytest, so the last CI job can run it on a bare interpreter:
 
@@ -111,16 +112,22 @@ def ignore(collection_path: Path, config) -> bool | None:
 
 
 def order(items: list, config) -> None:
-    return None
+    """A shard starts its slowest files first, so the one long test is running from the
+    start and is not what the shard waits on at the end. Every worker sorts the same way;
+    a run with no --shard keeps pytest's order."""
+    if not config.getoption("shard", None):
+        return
+    weights = weigh(all_test_files(Path(config.rootpath)), recorded_weights())
+    items.sort(key=lambda item: -weights.get(item.nodeid.split("::", 1)[0], 0))
 
 
 def register(config) -> None:
-    """Write this run's totals, if the switch names a file. The xdist controller writes;
-    a worker does not."""
-    named = os.environ.get(TOTALS_SWITCH)
-    if named and not hasattr(config, "workerinput"):
-        recorder = Totals(Path(named).resolve(), config.getoption("shard", None) or "1/1")
-        config.pluginmanager.register(recorder, "shard-totals")
+    """Write this run's totals, if it is a shard and the switch names a file. Both, so a
+    pytest run that a test starts inside a shard inherits the switch and still writes
+    nothing. The xdist controller writes; a worker does not."""
+    named, wanted = os.environ.get(TOTALS_SWITCH), config.getoption("shard", None)
+    if named and wanted and not hasattr(config, "workerinput"):
+        config.pluginmanager.register(Totals(Path(named).resolve(), wanted), "shard-totals")
 
 
 class Totals:
@@ -168,12 +175,13 @@ def merge_ledgers(documents: list[dict]) -> dict:
 
 
 def weights_from(documents: list[dict]) -> dict[str, float]:
-    """CPU seconds per test file, all three phases, to one decimal."""
+    """Wall seconds per test file, all three phases, to one decimal. Wall, not CPU: the
+    shards are evened on the time a runner waits, and the two differ."""
     seconds: dict[str, float] = {}
     for document in documents:
         for test in document["tests"]:
             file = test["id"].split("::", 1)[0]
-            spent = sum(test[f"{phase}_cpu"] or 0.0 for phase in ("setup", "test", "teardown"))
+            spent = sum(test[f"{phase}_wall"] or 0.0 for phase in ("setup", "test", "teardown"))
             seconds[file] = seconds.get(file, 0.0) + spent
     return {file: round(spent, 1) for file, spent in sorted(seconds.items())}
 
