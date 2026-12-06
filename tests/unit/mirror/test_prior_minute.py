@@ -75,10 +75,14 @@ def test_a_trader_who_follows_the_last_minute_reads_all_of_them_agreeing(chased)
 def test_from_the_close_of_the_entry_minute_he_is_about_a_coin_flip(chased):
     """The build note's own test: anything measured from earlier than the entry minute's close
     would read the chase as skill."""
-    # A minute that did not move is neither with him nor against him, so the share sits a little
-    # under a half whatever the trader does (20 seeds: 0.42 to 0.52, centred near 0.47). The claim
-    # is only that the chase reads no skill: the share is not above half by more than chance, and
-    # it is not above its own shuffle control.
+    # No lower bound, on purpose. A move of zero over h minutes agrees with neither side, so with
+    # no edge the share sits near (1 - the flat share) / 2: under a half, and lowest at the short
+    # horizons, where flat moves are commonest. On this file's own walk and chaser (seeds 7 and
+    # 11) +30 reads 251 of 600 = 0.418, so the 0.43 floor this test once had fails here; over walk
+    # seeds 100 to 119, 6 of 80 readings sit at or below 0.43. A floor would also say nothing
+    # about the chase: a count that read the chase as skill reads high, and the two assertions
+    # below catch that. The claim is only that the chase reads no skill: the share is not above
+    # half by more than chance, and it is not above its own shuffle control.
     for horizon in pm.HORIZONS:
         c = chased.after[horizon]
         assert c.agreed / c.measured < 0.57, horizon
