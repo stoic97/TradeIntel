@@ -284,7 +284,7 @@ def test_a_run_across_days_says_the_date_it_started():
 
 def test_figure_one_is_the_run_as_a_timeline_not_the_strip():
     html = fact_page("run", trips=EVENING)
-    assert "Figure 1 · The run, trade by trade" in readable(html)
+    assert "The run, trade by trade" in readable(html)  # no "Figure 1" (TICKET-1028)
     assert "chart__put" in html and "chart__ink" in html and "chart__stroke" in html
 
 
@@ -340,7 +340,7 @@ def test_the_axis_says_when_and_the_line_says_where_it_went():
 
 def test_a_marker_legend_appears_only_for_what_is_drawn():
     def legend(trips):
-        return page_of(trips).split("Figure 1")[1].split("trades behind")[0]
+        return page_of(trips).split("The run, trade by trade")[1].split("trades behind")[0]
 
     assert "call" in legend(EVENING)
     assert "call" not in legend([trip("a", DAY, "09:00:00", "09:10:00", -100, segment="FUT")])
@@ -420,7 +420,11 @@ def test_a_position_of_several_legs_reads_as_one_trade(client, engine):
     html = client.get("/mirror/fact/run").text
     page = readable(html)
     assert "3 losses in a row" in page
-    assert "WIDGETOIL options, −₹1,400." in page
+    # TICKET-1111, net of charges (Dhan MCX options, 100 a lot; formula and a worked trip in
+    # test_spread_upload's header). Run = -549.74047 (5000 CE: -500 - 49.74047)
+    #   + position (5100 CE -600 - 48.122188 = -648.122188; 5000 CE -100 - 51.808962 = -151.808962)
+    #   + 5000 PUT (-200 - 50.038796 = -250.038796) = -1599.71041, cut toward zero. Was -1,400.
+    assert "WIDGETOIL options, −₹1,599." in page
     assert html.count('<article class="trade">') == 3
     assert "WIDGETOIL · 2 legs" in page
     assert "Back in after 1:00" in page  # 10:10:00 to 10:11:00, the position's one gap

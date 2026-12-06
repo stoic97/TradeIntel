@@ -1,7 +1,11 @@
 """Journal fields, and the provenance that keeps them honest (PRD 7.4).
 
-Four fields -- ``planned_sl``, ``rationale``, ``note``, ``stop_existed_at_entry`` --
-prompted and never required.
+Every question on a Journal day is answered by one tap from a fixed list (``CHOICES``), and
+none is required. Four earlier fields -- ``planned_sl``, ``rationale``, ``note``,
+``stop_existed_at_entry`` -- were typed. They are no longer asked (rikk, 1 Dec
+2026: the trader's input is a tap, never typed text, because free text can't be counted or
+shown back). What he typed is kept and shown read-only as written before; the Journal's
+route refuses a new typed answer (``TYPED``).
 
 Every entry carries ``entered_at`` and a ``capture_phase`` **derived here** from that
 timestamp against the trip's own entry and exit. ``record()`` deliberately takes no
@@ -20,14 +24,17 @@ Edits are append-only for the same reason: the first answer is evidence too, and
 changed stop tells you something a single current value cannot.
 
 A later upload that changes a day writes a new version of its Journal. Nothing is copied
-onto it, because a copy would claim to have been written then. A version reads its own
-answers and those of the versions before it. A trade's id is a hash of the trade, so an
-answer follows a trade only while the trade is the same; one about a trade that changed
-stays on the version that listed it.
+onto it, because a copy would claim to have been written then. An answer about a trade is
+read by the trade, with one rule (``latest_answers``): the latest answer he gave on any of
+his Journals stands, so a trade on its day's Journal and its week's has one answer and is
+counted once. A trade's id is a hash of the trade, so an answer follows a trade only while
+the trade is the same; one about a trade that changed stays with the trade it was about. A
+note about a period is read from that version and the versions before it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -36,13 +43,46 @@ from sqlalchemy.orm import Session
 from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
-PER_TRIP_FIELDS = frozenset({"planned_sl", "rationale", "stop_existed_at_entry"})
+CHOICES: dict[str, tuple[tuple[str, str], ...]] = {
+    # The reason list is the one the day questions name; the stop is one question
+    # where it was two typed boxes. Their words wait for D9 on the ticket.
+    "reason": (("setup", "My setup"), ("saw_moving", "Saw it moving, jumped in"),
+               ("win_back", "Win back the last one"), ("tip", "Someone's call or tip"),
+               ("be_in", "Just wanted to be in"), ("dont_remember", "Don't remember")),
+    "stop": (("before_entry", "Set before entry"), ("in_head", "In my head"),
+             ("none", "No stop"), ("dont_remember", "Don't remember")),
+    "exit_how": (("stop", "At my stop"), ("target", "At my target"), ("closed", "I closed it"),
+                 ("expiry", "Held to expiry"), ("dont_remember", "Don't remember")),
+    "target": (("price", "A price I set"), ("none", "No target"), ("dont_remember", "Don't remember")),
+    "planned": (("yes", "Yes"), ("no", "No"), ("dont_remember", "Don't remember")),
+}
+"""The per-trade questions with fixed answers, one tap each, and no free text. A day asks
+three of them at most (journal/taps.py).
+They are Journal answers like the stop question, under consent v1's "the Journals written from
+those trades", and go with "every Journal" when he deletes."""
+
+QUESTIONS = {"reason": "What was the trade?", "stop": "Did it have a stop?",
+             "exit_how": "How did it end?", "target": "Did it have a target?",
+             "planned": "Planned before the session?"}
+DONT_REMEMBER = "dont_remember"
+"""An answer, counted as one, and left out of every rate."""
+
+COUNTED = ("exit_how", "target", "planned")
+"""The answers Your Journals counts against results. The reason and the stop are
+not among them: ask, never score (founder, 12 Nov 2026) bars setting a reason against a result.
+"""
+
+TYPED = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", "note"})
+"""Typed fields from before the taps-only rule. Kept and shown as written before; never asked again."""
+
+PER_TRIP_FIELDS = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", *CHOICES})
 PER_PERIOD_FIELDS = frozenset({"note"})
 KNOWN_FIELDS = PER_TRIP_FIELDS | PER_PERIOD_FIELDS
 
 
 class UnknownField(Exception):
-    """A field name the Journal does not have. The set is closed on purpose."""
+    """A field name the Journal does not have, or an answer one of its fixed questions doesn't
+    offer. Both sets are closed on purpose."""
 
 
 def capture_phase(
@@ -75,15 +115,40 @@ def _lineage(sess: Session, journal: m.Journal) -> list[int]:
     return ids
 
 
+def latest_answers(
+    sess: Session, *, trader_id: int, fields: Iterable[str], trip_ids: Iterable[str] | None = None
+) -> dict[str, dict[str, m.JournalFieldEntry]]:
+    """His answer as it stands to each of these trade questions, by trade: the latest answer
+    he gave on any of his Journals. The one rule every count, card and changed answer reads,
+    so the stop count, the card and Your Journals never disagree about what he said."""
+    query = (
+        select(m.JournalFieldEntry)
+        .join(m.Journal, m.JournalFieldEntry.journal_id == m.Journal.id)
+        .where(m.Journal.trader_id == trader_id,
+               m.JournalFieldEntry.field.in_(tuple(fields)),
+               m.JournalFieldEntry.trip_id.is_not(None))
+        .order_by(m.JournalFieldEntry.id)
+    )
+    if trip_ids is not None:
+        query = query.where(m.JournalFieldEntry.trip_id.in_(tuple(trip_ids)))
+    out: dict[str, dict[str, m.JournalFieldEntry]] = {}
+    for row in sess.scalars(query).all():
+        out.setdefault(row.trip_id, {})[row.field] = row
+    return out
+
+
 def _latest(
     sess: Session, journal: m.Journal, field: str, trip_id: str | None
 ) -> m.JournalFieldEntry | None:
+    if trip_id is not None:
+        found = latest_answers(sess, trader_id=journal.trader_id, fields=(field,),
+                               trip_ids=(trip_id,))
+        return found.get(trip_id, {}).get(field)
     return sess.scalars(
         select(m.JournalFieldEntry)
         .where(m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
                m.JournalFieldEntry.field == field,
-               m.JournalFieldEntry.trip_id.is_(trip_id) if trip_id is None
-               else m.JournalFieldEntry.trip_id == trip_id)
+               m.JournalFieldEntry.trip_id.is_(None))
         .order_by(m.JournalFieldEntry.id.desc())
     ).first()
 
@@ -106,6 +171,9 @@ def record(
         raise UnknownField(
             f"{field!r} is not a Journal field. The set is closed: {sorted(KNOWN_FIELDS)}"
         )
+
+    if field in CHOICES and value not in {v for v, _ in CHOICES[field]}:
+        raise UnknownField(f"{value!r} is not an answer to {field!r}: {[v for v, _ in CHOICES[field]]}")
 
     entered_at = datetime.now(UTC)
     previous = _latest(sess, journal, field, trip_id)
@@ -133,28 +201,38 @@ def current(
 def history(
     sess: Session, *, journal: m.Journal, field: str, trip_id: str | None
 ) -> list[m.JournalFieldEntry]:
-    """Every answer he has given to this field, oldest first."""
+    """Every answer he has given to this field, oldest first: about a trade, on any of his
+    Journals; about a period, on this version and the ones before it."""
+    if trip_id is not None:
+        where = (m.Journal.trader_id == journal.trader_id,
+                 m.JournalFieldEntry.trip_id == trip_id)
+    else:
+        where = (m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
+                 m.JournalFieldEntry.trip_id.is_(None))
     return list(sess.scalars(
         select(m.JournalFieldEntry)
-        .where(m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
-               m.JournalFieldEntry.field == field,
-               m.JournalFieldEntry.trip_id.is_(trip_id) if trip_id is None
-               else m.JournalFieldEntry.trip_id == trip_id)
+        .join(m.Journal, m.JournalFieldEntry.journal_id == m.Journal.id)
+        .where(m.JournalFieldEntry.field == field, *where)
         .order_by(m.JournalFieldEntry.id)
     ).all())
 
 
-def trips_with_a_planned_stop(sess: Session, *, journal: m.Journal) -> set[str]:
-    """Which trips in this Journal have a planned stop recorded.
+def trips_with_a_planned_stop(sess: Session, *, trader_id: int) -> set[str]:
+    """Which of his trades have a planned stop recorded, as his latest answer stands.
 
     The Journal's 'no planned stop recorded on N trades that lost' line counts the
     losses NOT in this set. Counting all losses would tell a trader who recorded
-    every stop that he recorded none.
+    every stop that he recorded none. A stop given on the day counts on its week.
     """
-    rows = sess.scalars(
-        select(m.JournalFieldEntry)
-        .where(m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
-               m.JournalFieldEntry.field == "planned_sl",
-               m.JournalFieldEntry.trip_id.is_not(None))
-    ).all()
-    return {row.trip_id for row in rows if row.value}
+    answers = latest_answers(sess, trader_id=trader_id, fields=("planned_sl",))
+    return {trip_id for trip_id, given in answers.items() if given["planned_sl"].value}
+
+
+def answers_by_trip(sess: Session, trader: m.Trader) -> dict[str, dict[str, str]]:
+    """His answer as it stands to each fixed question, for every trade he has answered, across
+    all his Journals. A trade's id is a hash of the trade, so an answer follows it
+    from one version of a Journal to the next; the latest answer stands."""
+    return {
+        trip_id: {name: row.value for name, row in given.items()}
+        for trip_id, given in latest_answers(sess, trader_id=trader.id, fields=CHOICES).items()
+    }

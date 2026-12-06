@@ -44,6 +44,7 @@ class ResultState(_Vocabulary):
     COULD_NOT_COMPUTE = "could_not_compute"
 
 
+# Kept with no production caller: the schema's guard that v1 never writes a v2 state.
 V1_EMITTABLE_STATES = frozenset(
     {
         ResultState.COUNTED_FACT,
@@ -157,3 +158,4 @@ class ConsentPurpose(_Vocabulary):
     PUBLISHED_RESEARCH = "published_research"
     THIRD_PARTY_SUMMARY = "third_party_summary"
     MARKETING = "marketing"
+    BROKER_PULL = "broker_pull"  # TICKET-896: a standing, read-only fetch of his trades

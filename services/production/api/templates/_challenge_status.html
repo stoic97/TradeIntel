@@ -1,0 +1,5 @@
+{#- How far the challenge has got, each count opening its trades. Reads p, the progress. -#}
+{%- if not p.so_far %}no day of it in a file yet
+{%- elif not p.broken %}kept on every day so far
+{%- else %}broken on <a class="link" href="/challenge/trades?days=broken"><span class="num">{{ Figure(p.broken, "days")|count }}</span></a> of <a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.so_far, "days")|count }}</span></a> days
+{%- endif %}

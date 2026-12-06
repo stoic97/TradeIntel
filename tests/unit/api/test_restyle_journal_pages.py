@@ -30,7 +30,7 @@ SAID = {
         "‹ Home Your upload What we read This looks like a profit-and-loss statement. Upload a different file"
     ),
     "journals.html": (
-        "Journals Your Journals One for every complete trading day in what you have uploaded — 8 Journals so far. Each one is written from your trades and needs nothing from you. 08 Sep 2026 version 2 unread 07 Sep 2026 You have 3 earlier Journals. Read them one at a time, or go to your record."
+        "Journals Your Journals One for every complete trading day in what you have uploaded — 8 Journals so far. 08 Sep 2026 updated 07 Sep 2026 You have 3 earlier Journals. Read them one at a time, or go to your record."
     ),
     "journals.html#none": (
         "Journals Your Journals Your Journals start with your first upload. Send us a tradebook and one is written for every complete trading day in it."
@@ -43,7 +43,7 @@ SAID = {
         "Journals Earlier Journals Back to your Journals. September 2026 Mon Tue Wed Thu Fri Sat Sun 1 2 3 4 5 6 7 8, worth a look, answered 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 Worth a look Answered 01 Sep 2026 – 02 Sep 2026"
     ),
     "journal.html": (
-        "Journal 08 Sep 2026 Your Journals Version 2. A later upload changed this period. The earlier version is kept. You took 8 trades. Your worst came at 10:00. Your own note Nothing on this page is required. Anything you want to add about this period? tired Save The trades, one at a time In the order you opened them. Result is gross — your export carries no charges. Trade 1 — −₹1,200 Where was your stop? What was the trade? Was the stop on the chart when you entered? yes / no Save One question, and it changes nothing about your account Would you pay for this? Yes No Maybe If not, what would change that? Send"
+        "Journal 08 Sep 2026 Your Journals Version 2. A later upload changed this period. The earlier version is kept. You took 8 trades. Your worst came at 10:00. The trades, one at a time Nothing on this page is required. In the order you opened them. Result is gross — your export carries no charges. 10:00 · WIDGETOIL 5000 CE · Buy · 1 lot · Held 10 min — −₹1,200 What was the trade? My setup Just wanted to be in Written before Where was your stop? 100 Your note Written before tired One question, and it changes nothing about your account Would you pay for this? Yes No Maybe Send"
     ),
 }
 
@@ -97,7 +97,7 @@ def test_a_journals_trade_result_is_written_by_the_rupees_filter():
     page = render("journal.html")
     assert '<span class="num num--label num--loss">−₹1,200</span>' in page
     route = Path("services/production/api/routes_journal.py").read_text()
-    assert '"net": t["net"]}' in route
+    assert '"net": t["net"],' in route
 
 
 def test_the_journal_pages_are_on_the_journal_tab():
@@ -106,8 +106,9 @@ def test_the_journal_pages_are_on_the_journal_tab():
 
 
 def test_a_journal_keeps_its_field_names():
+    """TICKET-1151: the card's chips post their field's name; nothing on the page is typed."""
     page = render("journal.html")
     for name, _ in PROMPTS:
         assert f'name="{name}"' in page
-    assert '<textarea class="field__input field__textarea" name="value" rows="3">tired</textarea>' in page
-    assert 'name="free_text"' in page and 'action="/journals/3/wtp"' in page
+    assert "<textarea" not in page
+    assert 'name="free_text"' not in page and 'action="/journals/3/wtp"' in page

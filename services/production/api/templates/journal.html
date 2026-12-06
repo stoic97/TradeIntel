@@ -19,10 +19,17 @@
   {%- for flag in flags %}
   <p class="body-small"><a class="link" href="{{ flag.href }}">{{ flag.label }}</a></p>
   {%- endfor %}
-  <section class="journal__section">
+  <section class="journal__section"{% if path %} id="the-day"{% endif %}>
+    {%- if path %}
+  {% include "scope/_daychart.html" %}
+    {%- endif %}
     {%- for para in paragraphs %}
     <p class="mirror mirror--card">{{ para }}</p>
     {%- endfor %}
+    {%- if moment %}
+    {%- set trades_word = "trade" if moment.after == 1 else "trades" %}
+    <p class="mirror mirror--card" id="the-moment">Your second loss in a row closed at {{ moment.closed }}. You opened {{ Figure(moment.after, trades_word)|count }} more {{ trades_word }} after it.</p>
+    {%- endif %}
     {%- if size_line %}
     <p class="mirror mirror--card">{{ size_line }}</p>
     {%- endif %}
@@ -39,10 +46,14 @@
     </div>
   </form>
   {%- else %}
+  {#- No typed box anywhere on a day. Three taps at most, each saved as it is
+      tapped; a note he typed before shows read-only, after the trades. -#}
   {%- if day_questions %}
-  {#- TICKET-915: up to three questions written from this day's own trades. They describe
-      and never lead, and nothing here sits beside how the day went. Its words wait for D9.
-      A form each, so a link can't store an answer. -#}
+  {#- TICKET-915: questions written from this day's own trades. They describe and never
+      lead. Each is one of the day's three taps (journal/taps.py): the pay question first,
+      then these, then the trade cards. The day's shape and its sentence wait for them like
+      the cards' taps; "Skip the questions and see the day" below skips these too. Its words
+      wait for D9. A form each, so a link can't store an answer. -#}
   <section class="journal__section">
     <h2 class="card-title">From your file</h2>
     {%- for q in day_questions %}
@@ -61,31 +72,20 @@
       {%- endif %}
     </form>
     {%- endfor %}
-    {%- if not show_figures %}
-    <p class="body-small"><a class="link" href="{{ skip_href }}">Skip</a></p>
-    {%- endif %}
     <p class="body-small"><a class="link" href="/journals/answers">What you have said</a></p>
   </section>
   {%- endif %}
-  <form class="journal__section" method="post" action="/journals/{{ journal.id }}/field">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="field" value="note">
-    <input type="hidden" name="trip_id" value="">
-    <h2 class="card-title">Your own note</h2>
-    <p class="body-small">Nothing on this page is required.</p>
-    <label class="field"><span class="field__label">Anything you want to add about this period?</span><textarea class="field__input field__textarea" name="value" rows="3">{% if note %}{{ note.value }}{% endif %}</textarea></label>
-    <button class="btn btn--secondary journal__save" type="submit">Save</button>
-  </form>
   {%- if rows %}
   <section class="journal__section">
     <h2 class="card-title">{{ trades_heading or "The trades, one at a time" }}</h2>
+    <p class="body-small">Nothing on this page is required.</p>
     <p class="body-small">In the order you opened them. Result is {% if fees_available %}net{% else %}gross — your export carries no charges{% endif %}.</p>
     {%- for row in rows %}
     {% include "_journal_trade.html" %}
     {%- endfor %}
     {%- if rest_rows %}
     <details class="journal__rest"{% if rest_answered %} open{% endif %}>
-      <summary class="body-small">The other {{ Figure(rest_rows|length, "trades")|count }} trades</summary>
+      <summary class="body-small">{% if rest_rows|length == 1 %}The other trade{% else %}The other {{ Figure(rest_rows|length, "trades")|count }} trades{% endif %}</summary>
       {%- for row in rest_rows %}
       {% include "_journal_trade.html" %}
       {%- endfor %}
@@ -93,7 +93,17 @@
     {%- endif %}
   </section>
   {%- endif %}
+  {%- if note and (note.value or "").strip() %}
+  <section class="journal__section">
+    <h2 class="card-title">Your note</h2>
+    <p class="field__label">Written before</p>
+    <p class="body">{{ note.value }}</p>
+  </section>
+  {%- endif %}
   {%- endif %}{#- /ask_first -#}
+  {%- if skip_to_day %}
+  <p class="body-small"><a class="link" href="/journals/{{ journal.id }}?then=day#the-day">Skip the questions and see the day</a></p>
+  {%- endif %}
   {%- if ask_wtp %}
   <form class="journal__section question" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -104,7 +114,6 @@
       <label class="choice choice--inline"><input class="choice__input" type="radio" name="answer" value="no"><span class="body">No</span></label>
       <label class="choice choice--inline"><input class="choice__input" type="radio" name="answer" value="maybe"><span class="body">Maybe</span></label>
     </div>
-    <label class="field"><span class="field__label">If not, what would change that?</span><input class="field__input" name="free_text"></label>
     <button class="btn btn--primary journal__save" type="submit">Send</button>
   </form>
   {%- endif %}

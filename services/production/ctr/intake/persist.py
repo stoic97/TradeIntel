@@ -30,7 +30,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import risk_budget as rb
-from services.production.ctr.intake.pipeline import ImportPlan
+from services.production.charges import declared
+from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
 from services.production.db import models as m
 from services.shared.positions import Position
 from services.shared.schemas import scope_v1 as s
@@ -214,6 +215,25 @@ def read_with_newer_code(sess: Session, imp: m.Import) -> bool:
             != (imp.reconstruction_version, imp.adapter_version))
 
 
+def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.Trip]) -> None:
+    """Each trip's charges source, and its components where they were calculated (TICKET-995).
+
+    What the import worked out and used to throw away. A plan from before charges were worked
+    out carries no sources, and writes nothing: its import reads as it always did."""
+    if len(plan.trip_fees_source) != len(rows):
+        return
+    sess.flush()
+    parts = plan.trip_fees_components or ((),) * len(rows)
+    for row, source, components in zip(rows, plan.trip_fees_source, parts, strict=True):
+        if components:
+            for component, amount in components:
+                sess.add(m.TripCharge(import_id=imp.id, trip_row_id=row.id, source=source,
+                                      component=component, amount=amount))
+        else:
+            sess.add(m.TripCharge(import_id=imp.id, trip_row_id=row.id, source=source,
+                                  component=None, amount=None))
+
+
 def write_reading(
     sess: Session, *, trader: m.Trader, plan: ImportPlan, raw: m.RawFile, source_account: str,
     reads: tuple[m.RawFile, ...] | list[m.RawFile] = (),
@@ -257,6 +277,9 @@ def write_reading(
     )
     sess.add(imp)
     sess.flush()
+    # Its bar figures are worked out off the web app (TICKET-999): one pending row, nothing read.
+    sess.add(m.BarFigureJob(import_id=imp.id, trader_id=trader.id, state="pending", waiting_days=0,
+                            requested_at=now))
 
     for row in plan.rows:
         sess.add(
@@ -280,13 +303,13 @@ def write_reading(
 
     position_of = {id(leg): pos for pos in plan.positions for leg in pos.legs}
     seen_trip_ids: dict[str, int] = {}
+    written: list[m.Trip] = []
     for trip in plan.trips:
         occurrence = seen_trip_ids.get(trip.trip_id, 0) + 1
         seen_trip_ids[trip.trip_id] = occurrence
         position = position_of.get(id(trip))
         multi_leg = position is not None and len(position.legs) > 1
-        sess.add(
-            m.Trip(
+        row = m.Trip(
                 import_id=imp.id,
                 trip_id=trip.trip_id,
                 occurrence=occurrence,
@@ -321,7 +344,9 @@ def write_reading(
                     strict=True,
                 )),
             )
-        )
+        sess.add(row)
+        written.append(row)
+    _write_charges(sess, imp, plan, written)
 
     for reason in plan.skipped:
         sess.add(m.SkippedTrip(import_id=imp.id, reason=reason))
@@ -359,3 +384,12 @@ def write_reading(
 
     sess.flush()
     return imp
+
+
+def charges_input(sess: Session, trader: m.Trader) -> ChargesInput:
+    """What a reading needs of him to work out charges: his latest brokerage figure per broker.
+    A broker he has no figure for is priced at its published plan."""
+    got = declared.figures(sess, trader)
+    return ChargesInput(
+        own_by_broker={b: d.per_order for b, d in got.items()},
+        own_declared_at={b: d.declared_at.isoformat() for b, d in got.items()})

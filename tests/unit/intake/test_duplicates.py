@@ -17,6 +17,7 @@ export, dropping deletes a real fill, and deletion is the irreversible wrong.
 
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 from services.production.ctr.intake import duplicates as dup
@@ -29,8 +30,15 @@ def rows(path: Path) -> list[str]:
     return path.read_text().splitlines()
 
 
+def classify(path: Path, *, has_fill_id: bool) -> dup.Classification:
+    """Classify an export's rows as an upload does: the header is not a row."""
+    lines = rows(path)
+    ids = [r.get("Order ID") for r in csv.DictReader(lines)] if has_fill_id else None
+    return dup.classify_rows(lines[1:], ids)
+
+
 def test_repeated_legitimate_fills_are_kept_and_flagged():
-    result = dup.classify_file(FIXTURES / "repeated_legitimate_fills.csv", has_fill_id=False)
+    result = classify(FIXTURES / "repeated_legitimate_fills.csv", has_fill_id=False)
     assert result.excluded == [], "nothing is excluded without a fill id"
     flagged = [r for r in result.rows if r.flag is s.RowFlag.SUSPECTED_DUPLICATE]
     assert len(flagged) == 4, "two pairs of identical rows, all four kept and flagged"
@@ -39,7 +47,7 @@ def test_repeated_legitimate_fills_are_kept_and_flagged():
 
 
 def test_a_duplicated_block_is_kept_and_flagged_not_dropped():
-    result = dup.classify_file(FIXTURES / "duplicated_block.csv", has_fill_id=False)
+    result = classify(FIXTURES / "duplicated_block.csv", has_fill_id=False)
     assert result.excluded == []
     flagged = [r for r in result.rows if r.flag is s.RowFlag.SUSPECTED_DUPLICATE]
     assert len(flagged) == 6, "a three-row block appearing twice flags all six"
@@ -47,13 +55,13 @@ def test_a_duplicated_block_is_kept_and_flagged_not_dropped():
 
 
 def test_a_file_with_no_repeats_flags_nothing():
-    result = dup.classify_file(FIXTURES / "clean.csv", has_fill_id=False)
+    result = classify(FIXTURES / "clean.csv", has_fill_id=False)
     assert all(r.flag is None for r in result.rows)
     assert result.excluded == []
 
 
 def test_with_a_fill_id_the_extras_are_excluded_and_retained():
-    result = dup.classify_file(FIXTURES / "with_fill_ids.csv", has_fill_id=True)
+    result = classify(FIXTURES / "with_fill_ids.csv", has_fill_id=True)
     excluded = result.excluded
     assert excluded, "a repeated fill id is a true duplicate"
     assert all(r.flag is s.RowFlag.DUPLICATE_FILL_ID for r in excluded)
@@ -63,7 +71,7 @@ def test_with_a_fill_id_the_extras_are_excluded_and_retained():
 
 
 def test_confirming_a_group_excludes_it_and_leaves_the_rest_alone():
-    result = dup.classify_file(FIXTURES / "duplicated_block.csv", has_fill_id=False)
+    result = classify(FIXTURES / "duplicated_block.csv", has_fill_id=False)
     group = next(r.dup_group for r in result.rows if r.dup_group)
     confirmed = dup.confirm_group(result, group)
     excluded = [r for r in confirmed.rows if r.flag is s.RowFlag.TRADER_CONFIRMED_DUPLICATE]
@@ -73,8 +81,8 @@ def test_confirming_a_group_excludes_it_and_leaves_the_rest_alone():
 
 
 def test_classification_is_deterministic():
-    a = dup.classify_file(FIXTURES / "duplicated_block.csv", has_fill_id=False)
-    b = dup.classify_file(FIXTURES / "duplicated_block.csv", has_fill_id=False)
+    a = classify(FIXTURES / "duplicated_block.csv", has_fill_id=False)
+    b = classify(FIXTURES / "duplicated_block.csv", has_fill_id=False)
     assert [(r.row_no, r.flag, r.dup_group) for r in a.rows] == [
         (r.row_no, r.flag, r.dup_group) for r in b.rows
     ]
@@ -83,5 +91,5 @@ def test_classification_is_deterministic():
 def test_every_row_is_accounted_for():
     """rows_in == kept + excluded, on every fixture. Nothing vanishes."""
     for name in ("repeated_legitimate_fills.csv", "duplicated_block.csv", "clean.csv"):
-        result = dup.classify_file(FIXTURES / name, has_fill_id=False)
+        result = classify(FIXTURES / name, has_fill_id=False)
         assert result.kept_count + len(result.excluded) == len(rows(FIXTURES / name)) - 1

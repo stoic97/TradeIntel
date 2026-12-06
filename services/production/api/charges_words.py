@@ -1,0 +1,103 @@
+"""The words for charges we calculated, in one place.
+
+D9 signed 30 Nov: the sentences below are the signed ones. Templates fill the figures in
+through ``Figure``, so a placeholder here marks where the number goes, never a number.
+"""
+
+# D9 signed 30 Nov (TICKET-1111)
+CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
+
+# D9 signed 30 Nov (TICKET-1111)
+WHAT_WE_READ = "no — calculated, not from your broker"
+
+# D9 signed 30 Nov (TICKET-1111)
+BEFORE_TABLE_ONE = "1 trade before {day} has no charges counted: the rates start that day."
+
+# D9 signed 30 Nov (TICKET-1111)
+BEFORE_TABLE_MANY = "{n} trades before {day} have no charges counted: the rates start that day."
+
+# D9 signed 30 Nov (TICKET-1111)
+DHAN_ORDERS = ("If you placed more than one order to open or close a trade, your brokerage is "
+               "higher than shown.")
+
+DHAN = "dhan"
+
+
+def table_start() -> str:
+    """The day the rate table starts, written as the pages write a day."""
+    from services.production.api import formatting
+    from services.production.charges import rates
+
+    start, _rows, _raw = rates.load()
+    return formatting.day(start.isoformat())
+
+
+def is_dhan(adapter_id: str | None) -> bool:
+    return bool(adapter_id) and adapter_id.lower().startswith(DHAN)
+
+
+# D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.
+HEADING = "Your brokerage"
+FIELD_LABEL = "Your ₹ per executed order"
+UNDER_FIELD = ("It takes the place of the plan's ₹ per executed order wherever charges are "
+               "counted, on old trades and new. Leave it empty to use the published plan.")
+SAVED = ("Saved. Your charges are calculated again, with {broker} brokerage at {amount} per "
+         "executed order.")
+CLEARED = ("Saved. Your charges are calculated again, with {broker} brokerage from their "
+           "published plan.")
+
+# The plan line's shape is D9 FINAL; the cap and minimum wording and the kind in brackets are
+# D9 signed 1 Dec (TICKET-1113). {amount} and {pct} are filled by the template through Figure.
+PLAN_LINE = "{broker}{kind}: {amount} per executed order"
+PLAN_KIND = " ({kind})"
+PLAN_CAP = ", or {pct}% of the order's value if that is lower"
+PLAN_MIN = ", and at least {amount}"
+PLAN_MIN_LIMIT = " (never more than {pct}% of the order's value)"
+PLAN_TAIL = " — their published plan, as it read on {day}."
+
+# D9 signed 1 Dec (TICKET-1113): the two refusal lines.
+NOT_A_FIGURE = ("That is not an amount in rupees. Nothing was saved. Leave it empty to use "
+                "the published plan.")
+NOT_YOUR_BROKER = "That broker is not in your record. Nothing was saved."
+
+KIND_NAMES = {"OPT": "options", "FUT": "futures", "EQ_INTRADAY": "intraday shares",
+              "EQ_DELIVERY": "delivery shares"}
+
+
+def _rupees(value) -> str:
+    """An amount of his as the pages write one, through Figure, paise kept."""
+    from services.production.api import formatting
+    from services.production.api.figures import Figure, through_figure
+
+    # The page's own |rupees filter is this wrapper over formatting.rupees.
+    return through_figure(formatting.rupees)(Figure(value, "rupees"), signed=False, exact=True)
+
+
+def _percent(value) -> str:
+    from services.production.api.figures import Figure
+
+    return str(Figure(value, "percent"))
+
+
+def saved_line(name: str, own) -> str:
+    """The message after he saves: his figure, or the published plan where he cleared it."""
+    if own is None:
+        return CLEARED.format(broker=name)
+    return SAVED.format(broker=name, amount=_rupees(own))
+
+
+def plan_line(name: str, read_on: str, line) -> str:
+    """One kind's plan, in the signed pieces: the flat, then a cap, then a minimum and its
+    limit where the plan has them, then the day it was read. Built here so the template
+    only prints it (the layout computes nothing)."""
+    from services.production.api import formatting
+
+    kind = PLAN_KIND.format(kind=KIND_NAMES[line.kind])
+    said = PLAN_LINE.format(broker=name, kind=kind, amount=_rupees(line.flat))
+    if line.pct:
+        said += PLAN_CAP.format(pct=_percent(line.pct))
+    if line.minimum:
+        said += PLAN_MIN.format(amount=_rupees(line.minimum))
+        if line.min_pct:
+            said += PLAN_MIN_LIMIT.format(pct=_percent(line.min_pct))
+    return said + PLAN_TAIL.format(day=formatting.day(read_on))

@@ -17,8 +17,10 @@
     <p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
-    {% block gross %}{% if not imp.fees_available %}{{ gross_line() }}{% endif %}{% endblock %}
+    {% block gross %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endblock %}
     {{ uncounted_line(imp.trips_refused) }}
+    {% include "scope/_ladder.html" %}
+    {% include "scope/_ladder_words.html" %}
   </div>
   {% if not f.state %}{% block body %}{% endblock %}{% endif %}
   {% block evidence %}
@@ -38,4 +40,4 @@
 {% endblock %}
 {#- Dwell (PRD decision 12): how long a fact was read, keyed by the fact
     (scope_map.OLD_DWELL_LINES maps the long page's keys onto these). -#}
-{% block scripts %}{% if not sample %}<script src="/static/js/dwell.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if not sample %}<script src="{{ asset('js/dwell.js') }}" defer></script>{% endif %}{% endblock %}

@@ -15,17 +15,20 @@ shared B2 condition, which the research library calls too (PRD 6.3).
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter
-from dataclasses import dataclass, replace
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from functools import lru_cache
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from math import ceil
 from statistics import median
 from typing import Any
 
-from services.shared.conditions import b2_shuffle, halves_shuffle
+import numpy as np
+
+from services.shared.conditions import b2_shuffle, halves_shuffle, leave_out, previous_result
 from services.shared.conditions.b2_condition import Obs, population_and_condition
 from services.shared.schemas import scope_v1 as s
 
@@ -95,6 +98,7 @@ class Trip:
     uncapped: bool = False  # can lose without limit, whatever it is measured against
     premium: Decimal | None = None  # price x quantity on one bought option, never a denominator
     point_value: Decimal | None = None  # rupees a one-point move makes on one lot, today's (TICKET-907)
+    gross: Decimal | None = None  # result before charges; None in fixtures that don't give it
 
     @property
     def is_win(self) -> bool:
@@ -145,6 +149,7 @@ def load_trips(rows: list[dict[str, Any]]) -> list[Trip]:
             lots=int(row["lots"]),
             risk_unit_source=s.RiskUnitSourceV1(row["risk_unit_source"]),
             is_option=row.get("segment", "OPT") == "OPT",
+            gross=Decimal(str(row["gross"])) if row.get("gross") is not None else None,
         )
         for row in rows
     ]
@@ -276,7 +281,7 @@ class ClockHour:
     trips: int
     per_trade: Decimal
     small_sample: bool
-    win_rate: Decimal | None  # as strike_rate reads it; none under CLOCK_MINIMUM_TRADES
+    win_rate: Decimal | None  # as strike_rate reads it; none under 30 wins + losses
     win_rate_state: s.ResultState
 
 
@@ -325,6 +330,11 @@ class JournalUnitDefault:
     state: s.ResultState
 
 
+WORST_DAYS_COUNT_ON = "opened"
+"""The day a trade counts on in the worst days and the sorted days: ``_by_day`` groups by
+``trading_day``, the day the trade was opened. The pages say so from this, not from a template."""
+
+
 def _by_day(trips: list[Trip]) -> dict[str, list[Trip]]:
     days: dict[str, list[Trip]] = {}
     for trip in trips:
@@ -342,6 +352,12 @@ def daily_series(trips: list[Trip]) -> list[DayNet]:
         DayNet(day, sum((t.net for t in day_trips), Decimal(0)), len(day_trips))
         for day, day_trips in _by_day(trips).items()
     ]
+
+
+def closes_on_a_later_day(trips: list[Trip]) -> bool:
+    """Whether any trade closed on a later day than the one it counts on. When none did, the
+    day it was opened and the day it closed are one day, and saying which is counted says nothing."""
+    return any(t.exit_ts.date().isoformat() != t.trading_day for t in trips)
 
 
 def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
@@ -771,7 +787,7 @@ def clock_hour_of(hour: int, trips: list[Trip]) -> ClockHour:
     The total is back to the paise a broker reports in: a fill split across parcels sums to
     -99.99...9, and the whole-rupee cut would then print a rupee less than the file has.
     """
-    rate = strike_rate(trips) if len(trips) >= CLOCK_MINIMUM_TRADES else None
+    rate = strike_rate(trips) if rate_has_enough(trips) else None
     net = _round(sum((t.net for t in trips), Decimal(0)))
     return ClockHour(
         hour=hour,
@@ -949,15 +965,21 @@ def _gaps(trades: list[Trip]) -> dict[str, int]:
     }
 
 
-def _flips(trades: list[Trip]) -> int:
-    """Calls to puts and back, between neighbouring trades on one underlying."""
-    return sum(
-        1
+def _switches(trades: list[Trip]) -> list[Trip]:
+    """The trades that switched from a call to a put or back, against the trade before them on
+    one underlying, in the order given."""
+    return [
+        cur
         for prev, cur in pairwise(trades)
         if call_or_put(prev) and call_or_put(cur)
         and call_or_put(prev) != call_or_put(cur)
         and book_of(prev.symbol) == book_of(cur.symbol)
-    )
+    ]
+
+
+def _flips(trades: list[Trip]) -> int:
+    """Calls to puts and back, between neighbouring trades on one underlying."""
+    return len(_switches(trades))
 
 
 def _size_rise(trades: list[Trip]) -> SizeRise | None:
@@ -1033,6 +1055,105 @@ def run_story(trips: list[Trip], trip_ids: list[str]) -> RunStory | None:
     )
 
 
+@dataclass(frozen=True)
+class DayPoint:
+    """One trade on a day's path: where the running result stood once it closed.
+
+    The points run in the order the trades closed. ``switched`` is counted in the
+    order they were opened, as the "You switched ..." sentence counts it, so a ringed point can
+    sit between two points on the same side; the day page says which order its rings mark."""
+
+    trip: Trip
+    exit_ts: datetime  # when it closed, in the trade's own zone (the loader's)
+    running: Decimal
+    lots: int
+    side: str | None  # "CE", "PE" or None
+    switched: bool  # on the other side from the option opened before it, in one book
+
+
+@dataclass(frozen=True)
+class DayPath:
+    """A day's running result, trade by trade as each closed. Counts only, no cause."""
+
+    points: tuple[DayPoint, ...]
+    started: datetime  # the first trade's entry: where the path starts, at zero
+    peak: DayPoint | None  # the highest it stood, if it was ever above zero
+    trough: DayPoint | None  # the lowest it stood, if it was ever below zero
+    close: Decimal
+
+
+def day_path(day_trips: list[Trip]) -> DayPath:
+    """One day's trades as its running result, in exit order (ties by trip id).
+
+    The one path every page draws a day with: the day page and each of the five worst days.
+    A switch is counted between neighbouring options in one book in the order they were opened,
+    as ``day_story`` and the run page count it, and ringed on the trade that switched.
+    """
+    ordered = sorted(day_trips, key=lambda t: (t.exit_ts, t.trip_id))
+    switched_ids = {t.trip_id for t in _switches(sorted(day_trips, key=lambda t: (t.entry_ts, t.trip_id)))}
+    points: list[DayPoint] = []
+    total = Decimal(0)
+    for t in ordered:
+        total += t.net
+        points.append(DayPoint(t, t.exit_ts, _round(total), t.lots, call_or_put(t), t.trip_id in switched_ids))
+    highest = max(points, key=lambda p: p.running, default=None)
+    lowest = min(points, key=lambda p: p.running, default=None)
+    return DayPath(
+        points=tuple(points),
+        started=min((t.entry_ts for t in day_trips), default=None),
+        peak=highest if highest is not None and highest.running > 0 else None,
+        trough=lowest if lowest is not None and lowest.running < 0 else None,
+        close=points[-1].running if points else Decimal(0),
+    )
+
+
+def day_neighbours(trips: list[Trip], iso: str) -> tuple[str | None, str | None]:
+    """The trading days before and after this one in the record; None at either end."""
+    days = sorted({t.trading_day for t in trips})
+    if iso not in days:
+        return None, None
+    i = days.index(iso)
+    return (days[i - 1] if i > 0 else None), (days[i + 1] if i + 1 < len(days) else None)
+
+
+@dataclass(frozen=True)
+class DayStory:
+    """A day told as the run page tells a run: switches, a size step after losses, re-entries."""
+
+    flips: int
+    size: SizeRise | None
+    back_in: BackIn | None
+
+
+def _size_rise_after_losses(trades: list[Trip]) -> SizeRise | None:
+    """The first rise in size, said only when losses came straight before it.
+
+    Within a run every earlier trade lost; within a day they need not have, so the count of
+    losses is the run of losses just before the rise, and none means nothing is said.
+    """
+    rise = _size_rise(trades)
+    if rise is None:
+        return None
+    losses = 0
+    for t in reversed(trades[:rise.losses_before]):
+        if not t.is_loss:
+            break
+        losses += 1
+    return SizeRise(losses_before=losses, steps=rise.steps) if losses else None
+
+
+def day_story(day_trips: list[Trip]) -> DayStory:
+    """The run page's facts for one day, in the order the trades were opened."""
+    ordered = sorted(day_trips, key=lambda t: (t.entry_ts, t.trip_id))
+    days = sorted({t.trading_day for t in ordered})
+    books = sorted({trade_book(t) for t in ordered})
+    return DayStory(
+        flips=_flips(ordered),
+        size=_size_rise_after_losses(ordered),
+        back_in=_back_in(_gaps(ordered), days, books),
+    )
+
+
 LOSS_SIZES_MINIMUM = 20
 """Below this, "one in twenty" is not something the file can say."""
 
@@ -1094,6 +1215,16 @@ def trade_book(trip: Trip) -> str:
 BOOK_ROW_MINIMUM = 30
 """Below this a book row, or a year of one, says "not enough trades to say". The framework's
 standard n_min (framework_v1.yaml, B-series), reused rather than invented."""
+
+
+def rate_has_enough(trips: list[Trip]) -> bool:
+    """Whether a win rate may be shown for these trades: wins plus losses reach the minimum.
+
+    The rate is wins over wins plus losses, a level trade in neither, so the minimum counts that
+    same population. Every page that shows the rate asks this one question, so the minimum and
+    the rate can never be worked out over different trades."""
+    strike = strike_rate(trips)
+    return strike.wins + strike.losses >= BOOK_ROW_MINIMUM
 
 QUICK_CLOSE_SECONDS = 300
 """Closed within five minutes, five itself included."""
@@ -1200,7 +1331,7 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
     loser); the average winner needed is the same identity solved for the winner instead,
     average loser x losers / winners. Both come from the averages break_even() decides."""
     strike = strike_rate(trips)
-    if len(trips) < BOOK_ROW_MINIMUM or strike.state is not s.ResultState.COUNTED_FACT:
+    if not rate_has_enough(trips) or strike.state is not s.ResultState.COUNTED_FACT:
         return MathRow(label, len(trips), s.ResultState.INSUFFICIENT_SAMPLE)
     wins = [t.net for t in trips if t.is_win]
     losses = [-t.net for t in trips if t.is_loss]
@@ -1523,25 +1654,58 @@ def _standout(others: list[Trip]) -> Standout | None:
     return Standout(symbol, net, held)
 
 
-def verdict(trips: list[Trip]) -> Verdict:
+OTHER_OPTIONS = "Other options"
+
+
+def _option_books(options: list[Trip], chosen: str | None = None) -> tuple[dict[str, list[Trip]], list[Trip]]:
+    """Option books with a row of their own, and the trades pooled into "Other options".
+
+    One rule for every page that splits a record by book: a book under NAMED_BOOK_MINIMUM
+    goes in with the other options, so the rows always add up to the whole record. The book a
+    report is filtered to keeps its own row whatever its count: the page says it is filtered to
+    that book, so the row carries its name.
+    """
+    by_book: dict[str, list[Trip]] = {}
+    for trip in options:
+        by_book.setdefault(trade_book(trip), []).append(trip)
+    named = {b: ts for b, ts in by_book.items() if len(ts) >= NAMED_BOOK_MINIMUM or b == chosen}
+    pooled = [t for b, ts in by_book.items() if b not in named for t in ts]
+    return named, pooled
+
+
+def book_groups(trips: list[Trip]) -> list[tuple[str, list[Trip]]]:
+    """Every book, each trade in exactly one (TICKET-986).
+
+    Named option books first, most trades first; then "Other options"; then the books that
+    are not options (shares, futures), by name. The same split as ``verdict``.
+    """
+    named, pooled = _option_books([t for t in trips if t.is_option])
+    groups = sorted(named.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    if pooled:
+        groups.append((OTHER_OPTIONS, pooled))
+    rest: dict[str, list[Trip]] = {}
+    for trip in trips:
+        if not trip.is_option:
+            rest.setdefault(trade_book(trip), []).append(trip)
+    return groups + sorted(rest.items())
+
+
+def verdict(trips: list[Trip], chosen: str | None = None) -> Verdict:
     """The result by book: every named option book, the other options, then the rest.
 
     Whole history, not same-day: this is what the file came to. A figure pooled into "other"
     is only a sum, which is why a book under the minimum can go there (a median could not).
+    ``chosen`` is the book a filtered report is on: it is never pooled.
     """
     options = [t for t in trips if t.is_option]
     others = [t for t in trips if not t.is_option]
-    by_book: dict[str, list[Trip]] = {}
-    for trip in options:
-        by_book.setdefault(trade_book(trip), []).append(trip)
-    named = {b: ts for b, ts in by_book.items() if len(ts) >= NAMED_BOOK_MINIMUM}
-    pooled = [t for b, ts in by_book.items() if b not in named for t in ts]
+    named, pooled = _option_books(options, chosen)
     rows = sorted(
         (_book_result(b, ts) for b, ts in named.items()),
         key=lambda r: (r.net, r.label),
     )
     if pooled:
-        rows.append(_book_result("Other options", pooled))
+        rows.append(_book_result(OTHER_OPTIONS, pooled))
     standout = _standout(others)
     other_books: dict[str, list[Trip]] = {}
     for trip in others:
@@ -1554,6 +1718,141 @@ def verdict(trips: list[Trip]) -> Verdict:
         others_net=sum((t.net for t in others), Decimal(0)), others_trades=len(others),
         books=tuple(rows), standout=standout,
     )
+
+
+TIMEFRAMES = ("day", "week", "month")
+"""How a running result is grouped into candles. A day is the exit's date in the
+instrument's zone, so a Sunday or muhurat session is a day of its own; a week runs Monday
+to Sunday and is named by its Monday; a month is the calendar month."""
+
+
+@dataclass(frozen=True)
+class Candle:
+    """One period of the running result: where it opened, the best and worst it reached, and
+    where it closed. Open is the previous candle's close, nothing for the first."""
+
+    period: str  # "2026-02-02" for a day or a week (its Monday), "2026-02" for a month
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    trades: int  # positions that closed in it
+
+    @property
+    def net(self) -> Decimal:
+        """What the period itself made."""
+        return self.close - self.open
+
+
+@dataclass(frozen=True)
+class Mark:
+    """A value the running result reached, and the day it first did."""
+
+    value: Decimal
+    day: str | None  # None when nothing was reached: a high that never rose above nothing
+
+
+@dataclass(frozen=True)
+class Drop:
+    """The largest fall from a running high to any later point."""
+
+    value: Decimal  # how far it fell, as a positive amount
+    from_day: str | None  # the high's day; None when the high was the start, nothing
+    to_day: str | None
+    from_value: Decimal = Decimal(0)  # the high it fell from, as it stood then (not his all-time high)
+
+
+@dataclass(frozen=True)
+class RunningResult:
+    """His result after each closed trade, as candles and three marks (TICKET-986).
+
+    Reads only the trips it is given, so whatever filter chose them (the report's year and
+    book, or Home's whole record) it follows. Computes nothing a second way: the total is the
+    trips' own sum, and win rate and break-even are ``strike_rate`` and ``break_even``.
+    """
+
+    book: str
+    trades: int
+    total: Decimal
+    candles: dict[str, tuple[Candle, ...]]
+    high: Mark
+    drop: Drop
+    lowest: Mark
+    strike: StrikeRate
+    even: BreakEven
+
+
+def _period(day: date, timeframe: str) -> str:
+    if timeframe == "day":
+        return day.isoformat()
+    if timeframe == "week":
+        return (day - timedelta(days=day.weekday())).isoformat()
+    return f"{day.year}-{day.month:02d}"
+
+
+def _candles(points: list[tuple[date, Decimal]], timeframe: str) -> tuple[Candle, ...]:
+    groups: dict[str, list[Decimal]] = {}
+    for day, value in points:  # in exit order, so periods arrive in order
+        groups.setdefault(_period(day, timeframe), []).append(value)
+    out, previous = [], Decimal(0)
+    for period, values in groups.items():
+        out.append(Candle(period, previous, max(previous, *values), min(previous, *values),
+                          values[-1], len(values)))
+        previous = values[-1]
+    return tuple(out)
+
+
+def _running_points(trips: list[Trip]) -> list[tuple[date, Decimal]]:
+    """His result after each closed trade, in exit order (ties by trip id)."""
+    points: list[tuple[date, Decimal]] = []
+    running = Decimal(0)
+    for trip in sorted(trips, key=lambda t: (t.exit_ts, t.trip_id)):
+        running += trip.net
+        points.append((trip.exit_ts.date(), running))
+    return points
+
+
+def biggest_drop(trips: list[Trip]) -> Drop:
+    """The largest fall of his running result from a high to any later point, trade by trade
+    in exit order. The one definition of "biggest drop": Home's card and What you risk's
+    "deepest fall" both read it, so the two pages never print two amounts for one drop."""
+    top, top_day = Decimal(0), None
+    drop = Drop(Decimal(0), None, None)
+    for day, value in _running_points(trips):
+        if value > top:
+            top, top_day = value, day.isoformat()
+        if top - value > drop.value:
+            drop = Drop(top - value, top_day, day.isoformat(), top)
+    return drop
+
+
+def running_result(trips: list[Trip], book: str = "All") -> RunningResult:
+    """The running result of these trips, in exit order (ties by trip id)."""
+    points = _running_points(trips)
+    running = points[-1][1] if points else Decimal(0)
+
+    top = Decimal(0)
+    high = Mark(Decimal(0), None)
+    lowest = Mark(Decimal(0), None)
+    for day, value in points:
+        if value > top:
+            top = value
+            high = Mark(value, day.isoformat())
+        if lowest.day is None or value < lowest.value:
+            lowest = Mark(value, day.isoformat())
+    drop = biggest_drop(trips)
+
+    return RunningResult(
+        book=book, trades=len(points), total=running,
+        candles={timeframe: _candles(points, timeframe) for timeframe in TIMEFRAMES},
+        high=high, drop=drop, lowest=lowest,
+        strike=strike_rate(trips), even=break_even(trips),
+    )
+
+
+def running_results(trips: list[Trip]) -> list[RunningResult]:
+    """The whole record first, then each book in ``book_groups`` order."""
+    return [running_result(trips)] + [running_result(ts, name) for name, ts in book_groups(trips)]
 
 
 @dataclass(frozen=True)
@@ -1782,17 +2081,13 @@ class Fall:
 
 
 def deepest_fall(trips: list[Trip]) -> Fall | None:
-    """Day by day through daily_series, the one place a day's net is decided (TICKET-907)."""
-    peak, peak_day, level = Decimal(0), None, Decimal(0)
-    deepest: Fall | None = None
-    for day in daily_series(trips):
-        level += day.net
-        if level > peak:
-            peak, peak_day = level, day.trading_day
-        drop = peak - level
-        if drop > 0 and (deepest is None or drop > deepest.amount):
-            deepest = Fall(amount=drop, from_day=peak_day, to_day=day.trading_day)
-    return deepest
+    """The biggest drop as What you risk words it: ``biggest_drop``, so it is the amount and the
+    days Home's card shows. Day by day it read lower than the card whenever a day rose and fell
+    within itself; one definition now decides both (see biggest_drop)."""
+    drop = biggest_drop(trips)
+    if not drop.value or drop.to_day is None:
+        return None
+    return Fall(amount=drop.value, from_day=drop.from_day, to_day=drop.to_day)
 
 
 @dataclass(frozen=True)
@@ -1873,6 +2168,7 @@ def points_per_lot(trips: list[Trip], amount: Decimal) -> list[PointsPerLot]:
     return sorted(rows, key=lambda r: (-r.trades, r.book))
 
 
+# Kept with no production caller: this is definitions_v1 section 3's own rule in code.
 def journal_unit_default(trips: list[Trip]) -> JournalUnitDefault:
     """Trading day unless the median eligible day is thinner than two trips."""
     counts = day_counts(trips)
@@ -2013,3 +2309,329 @@ def book_halves(trips: list[Trip], minimum: int = BOOK_ROW_MINIMUM) -> list[Book
                                s.ResultState.COUNTED_FACT, one, two,
                                _half_counts(book, book_trips), change, control))
     return rows
+
+
+# ---------- Both figures on the hiding page: previous result (TICKET-919) ----------
+
+THEN_MINIMUM = BOOK_ROW_MINIMUM
+"""How many earlier trades in a state, in the book and exited before the entry, there must be
+before the figure from only what was known then may count a trade. The value is the framework's
+minimum (framework_v1.yaml, minimums.condition: 30, marked arbitrary there), reused rather than
+invented; using it as this warm-up is new to TICKET-919 and is arbitrary (founder, 16 Nov 2026)."""
+
+PREVIOUS_STATES = ("win", "loss")
+"""The two states a previous result puts a trade in. A level previous result is neither."""
+
+
+@dataclass(frozen=True)
+class PreviousResult:
+    """One book's same-day trades after a win, or after a loss, set out two ways (TICKET-919).
+
+    On the record: every trade in the state. With only what was known then: the trades in it
+    opened while the state's earlier trades in the book, exited before the entry, numbered
+    ``minimum`` or more and were down overall. Each figure is set against random sets of the same
+    size from the book's trades that have a previous result (leave_out). Plain counts and their
+    control: never a finding, a saving or a cost. ``reached`` is False while no trade had
+    ``minimum`` earlier ones, and then there is no second figure and no band for it."""
+
+    book: str
+    state: str
+    record_ids: tuple[str, ...]
+    record_net: Decimal
+    record_band: leave_out.ChanceBand
+    reached: bool
+    then_ids: tuple[str, ...] = ()
+    then_net: Decimal = Decimal(0)
+    then_band: leave_out.ChanceBand | None = None
+    minimum: int = THEN_MINIMUM
+
+
+def _result_of(result: Decimal) -> str:
+    return "win" if result > 0 else "loss" if result < 0 else "level"
+
+
+def previous_states(trips: list[Trip], across_books: bool = True) -> dict[str, str]:
+    """Each same-day trade's previous result that day, "win", "loss" or "level"; a trade with
+    none is left out. The result is read before charges (founder, 24 Nov 2026); net stands in
+    only for a fixture that gives no gross: the loader always does. The prior is read across all
+    books by the founder's ruling of 24 Nov 2026 (TICKET-918; across_books)."""
+    groups = [same_day_trips(trips)] if across_books else list(_same_day_by_book(trips).values())
+    out: dict[str, str] = {}
+    for group in groups:
+        priors = previous_result.previous_of(b2_observations(group))
+        for trip, prior in zip(group, priors, strict=True):
+            if prior is not None:
+                before = group[prior]
+                out[trip.trip_id] = _result_of(
+                    before.net if before.gross is None else before.gross)
+    return out
+
+
+def previous_result_figures(trips: list[Trip], minimum: int = THEN_MINIMUM,
+                            across_books: bool = True) -> list[PreviousResult]:
+    """Each book's trades after a win and after a loss, on the record and with only what was
+    known then, each with its band. A state no trade in the book was in has no row."""
+    states = previous_states(trips, across_books)
+    rows: list[PreviousResult] = []
+    for book, book_trips in sorted(_same_day_by_book(trips).items()):
+        pool = [t for t in sorted(book_trips, key=lambda t: (t.entry_ts, t.trip_id))
+                if t.trip_id in states]
+        nets = [float(t.net) for t in pool]
+        for state in PREVIOUS_STATES:
+            in_state = [t for t in pool if states[t.trip_id] == state]
+            if not in_state:
+                continue
+            by_exit = sorted(in_state, key=lambda t: (t.exit_ts, t.trip_id))
+            exits = [t.exit_ts for t in by_exit]
+            earlier_net = list(accumulate((t.net for t in by_exit), initial=Decimal(0)))
+            picked, reached = [], False
+            for trip in in_state:
+                earlier = bisect_left(exits, trip.entry_ts)  # exited before this entry
+                if earlier >= minimum:
+                    reached = True
+                    if earlier_net[earlier] < 0:
+                        picked.append(trip)
+            record_net = sum((t.net for t in in_state), Decimal(0))
+            then_net = sum((t.net for t in picked), Decimal(0))
+            rows.append(PreviousResult(
+                book, state, tuple(t.trip_id for t in in_state), record_net,
+                leave_out.band_of(nets, float(record_net), len(in_state)), reached,
+                tuple(t.trip_id for t in picked), then_net,
+                leave_out.band_of(nets, float(then_net), len(picked)) if reached else None,
+                minimum))
+    return rows
+
+
+# ---------- What you do next: chapter 3's three order facts ----------
+# Counts and his own medians. A trade's previous is the same-day trade that closed most recently
+# before it opened (b2's "resolved": exited before this entry, so an overlapping trade is never
+# previous). Same way again: a trade after one that finished level is in neither group, and
+# counted. How fast you went back in is the registered B1 row (post_loss_latency, the founder's
+# ruling of 24 Nov 2026): after a loss against after a win or a level trade, 30 in each group.
+
+# "Prior trip" is defined in docs/product/definitions_v1.md section 9: the latest trip that closed
+# strictly before this one opened, the same day. This 30 is tied to the framework's B1 n_min (30/30)
+# by tests/unit/mirror/test_b1_minimum_framework.py, not by any read of the research tree here.
+B1_MINIMUM = 30
+"""Trades in each of B1's groups before the two are set side by side (B1's n_min, 30/30)."""
+
+
+@dataclass(frozen=True)
+class NextTrades:
+    after_loss: tuple[Trip, ...]   # the trades that came next, after a losing trade
+    after_win: tuple[Trip, ...]
+    scratch: int                   # trades that came next after one that finished level
+    minutes: dict[str, Decimal]    # each next trade: minutes from the previous one's exit
+    group_of: dict[str, str]       # each next trade: "loss" or "win"
+    loss_median: Decimal | None
+    win_median: Decimal | None
+    same_after_loss: int
+    other_after_loss: int
+    same_after_win: int
+    other_after_win: int
+    no_direction: int              # pairs with a trade of no single direction, left out
+    way_ids: frozenset[str]        # next trades whose pair has both directions
+    after_level: tuple[Trip, ...] = ()       # the trades that came next, after a level trade
+    back_in_group_of: dict[str, str] = field(default_factory=dict)  # B1: "loss" or "win-or-level"
+
+    @property
+    def comparison(self) -> tuple[Trip, ...]:
+        """B1's comparison group: the trades after a win or a level trade."""
+        return self.after_win + self.after_level
+
+    @property
+    def comparison_median(self) -> Decimal | None:
+        group = self.comparison
+        return median([self.minutes[t.trip_id] for t in group]) if group else None
+
+    @property
+    def back_in_enough(self) -> bool:
+        """Both of B1's groups hold its minimum, so the two may be set side by side."""
+        return len(self.after_loss) >= B1_MINIMUM and len(self.comparison) >= B1_MINIMUM
+
+    @property
+    def state(self) -> s.ResultState:
+        return s.ResultState.COUNTED_FACT if self.after_loss else s.ResultState.INSUFFICIENT_SAMPLE
+
+    @property
+    def way_state(self) -> s.ResultState:
+        return (s.ResultState.COUNTED_FACT if self.same_after_loss + self.other_after_loss
+                else s.ResultState.INSUFFICIENT_SAMPLE)
+
+
+def _direction(trip: Trip) -> int | None:
+    from services.production.replay.blind import direction_of  # the shared rule, read once
+    return direction_of(trip) if trip.lines else None
+
+
+def next_trades(same_day: list[Trip]) -> NextTrades:
+    """Each same-day trade and its previous one: how many minutes later, and which way."""
+    by_day: dict[str, list[Trip]] = {}
+    for t in same_day:
+        by_day.setdefault(t.trading_day, []).append(t)
+    loss, win, level, minutes, group, back_in = [], [], [], {}, {}, {}
+    no_dir = scratch = 0
+    way = {("loss", True): 0, ("loss", False): 0, ("win", True): 0, ("win", False): 0}
+    way_ids = set()
+    for members in by_day.values():
+        for t in sorted(members, key=lambda t: (t.entry_ts, t.trip_id)):
+            closed = [p for p in members if p is not t and p.exit_ts < t.entry_ts]
+            if not closed:
+                continue
+            prev = max(closed, key=lambda p: (p.exit_ts, p.trip_id))
+            minutes[t.trip_id] = Decimal((t.entry_ts - prev.exit_ts).total_seconds()) / 60
+            # B1 is the time to the next entry: one observation per previous trade. A trade opened
+            # after an earlier one that already followed the same previous trade is not its next entry.
+            first = not any(o is not t and prev.exit_ts < o.entry_ts
+                            and (o.entry_ts, o.trip_id) < (t.entry_ts, t.trip_id) for o in members)
+            if first:
+                back_in[t.trip_id] = "loss" if prev.is_loss else "win-or-level"
+            g = "level" if prev.is_scratch else "loss" if prev.is_loss else "win"
+            if first:
+                {"loss": loss, "win": win, "level": level}[g].append(t)
+            if g == "level":
+                scratch += 1
+                continue
+            group[t.trip_id] = g
+            a, b = _direction(prev), _direction(t)
+            if a is None or b is None:
+                no_dir += 1
+            else:
+                way[(g, a == b)] += 1
+                way_ids.add(t.trip_id)
+
+    def mid(group_trips):
+        return median([minutes[t.trip_id] for t in group_trips]) if group_trips else None
+
+    return NextTrades(tuple(loss), tuple(win), scratch, minutes, group, mid(loss), mid(win),
+                      way[("loss", True)], way[("loss", False)], way[("win", True)], way[("win", False)],
+                      no_dir, frozenset(way_ids), tuple(level), back_in)
+
+
+BIG_DAYS_AT_LEAST = 3
+"""His best tenth and worst tenth of traded days, at least this many each."""
+
+
+@dataclass(frozen=True)
+class DayAfter:
+    best: tuple[str, ...]          # his best days, by the day he closed, best first
+    worst: tuple[str, ...]
+    groups: dict[str, tuple[Trip, ...]]   # "best", "worst", "other": trades on the day after
+    days_in: dict[str, int]
+    group_of: dict[str, str]
+    state: s.ResultState
+
+
+def day_after(trips: list[Trip]) -> DayAfter:
+    """The next day he traded after each of his best and worst days, and all his other next days.
+
+    Days are the day he closed, as the calendar counts them. A day's group is its previous traded
+    day's: after a best day, after a worst day, or other. Fewer than twice the minimum of traded
+    days, so best and worst can't each have it apart, draws nothing."""
+    nets: dict[str, Decimal] = {}
+    on: dict[str, list[Trip]] = {}
+    for t in trips:
+        day = t.exit_ts.date().isoformat()
+        nets[day] = nets.get(day, Decimal(0)) + t.net
+        on.setdefault(day, []).append(t)
+    days = sorted(nets)
+    empty = {"best": (), "worst": (), "other": ()}
+    if len(days) < 2 * BIG_DAYS_AT_LEAST:
+        return DayAfter((), (), empty, {"best": 0, "worst": 0, "other": 0}, {},
+                        s.ResultState.INSUFFICIENT_SAMPLE)
+    n = max(BIG_DAYS_AT_LEAST, ceil(len(days) / 10))
+    best = tuple(sorted(days, key=lambda d: (-nets[d], d))[:n])
+    worst = tuple(sorted((d for d in days if d not in best), key=lambda d: (nets[d], d))[:n])
+    groups: dict[str, list[Trip]] = {"best": [], "worst": [], "other": []}
+    days_in = {"best": 0, "worst": 0, "other": 0}
+    group_of: dict[str, str] = {}
+    for before, day in pairwise(days):
+        g = "best" if before in best else "worst" if before in worst else "other"
+        groups[g] += on[day]
+        days_in[g] += 1
+        for t in on[day]:
+            group_of[t.trip_id] = g
+    return DayAfter(best, worst, {g: tuple(v) for g, v in groups.items()}, days_in, group_of,
+                    s.ResultState.COUNTED_FACT if groups["best"] else s.ResultState.INSUFFICIENT_SAMPLE)
+
+
+@dataclass(frozen=True)
+class CameBack:
+    """Per book: of the days its first trade lost, how many the rest of the day made back.
+
+    Traced from T-001's words, "came back" = the rest of that book's day made at least what its
+    first trade lost. A day is (book, entry date); its first trade is the earliest
+    entry; it is a losing-first day when that trade's net is below zero; it came back when the rest
+    of the day sums to at least what that trade lost. ``band`` is the middle 95% of the rate when
+    each day's trades are shuffled within the day (b2_shuffle's draws and seed). ``inside`` says the
+    book's own rate is in it, so the day's order explains it; ``reached_minimum`` says there are
+    enough losing-first days to ask at all.
+    """
+
+    book: str
+    came: int
+    of: int
+    band: tuple[float, float] | None
+    inside: bool
+    reached_minimum: bool
+
+    @property
+    def shows(self) -> bool:
+        """The figure is printed only past the shuffle and past the minimum; else the state is."""
+        return self.reached_minimum and not self.inside
+
+
+_UNITS = 10_000
+
+
+def _came_back_counts(values: np.ndarray, starts: np.ndarray) -> tuple[int, int]:
+    """(came back, losing-first days) for trades laid out day after day, each day beginning at
+    ``starts`` with its first trade. A day came back when its rest sums to at least -first."""
+    first = values[starts]
+    rest = np.add.reduceat(values, starts) - first
+    losing = first < 0
+    return int((losing & (rest >= -first)).sum()), int(losing.sum())
+
+
+@lru_cache(maxsize=64)
+def _shuffled_rates(values: tuple[int, ...], day: tuple[int, ...]) -> tuple[float, ...]:
+    """The rate on each draw that has a losing-first day, with every day's trades shuffled within
+    the day and the first trade, the losing-first days and the days that came back worked out
+    again each time. Draws and seed are b2_shuffle's. Cached: one record reads the same draws."""
+    v = np.asarray(values, dtype=np.int64)
+    d = np.asarray(day, dtype=np.int64)
+    starts = np.flatnonzero(np.r_[True, d[1:] != d[:-1]])
+    rng = np.random.default_rng(b2_shuffle.SEED)
+    rates = []
+    for _ in range(b2_shuffle.DRAWS):
+        came, of = _came_back_counts(b2_shuffle.shuffle_within_days(v, d, rng), starts)
+        if of:
+            rates.append(came / of)
+    return tuple(rates)
+
+
+def came_back_by_book(trips: list[Trip]) -> list[CameBack]:
+    """One line per book, the book with most trades first. The figure is a fact about the record;
+    whether it may be shown is ``shows``."""
+    by_book: dict[str, list[Trip]] = {}
+    for trip in same_day_trips(trips):  # a trade held past its day belongs to no day's order
+        by_book.setdefault(trade_book(trip), []).append(trip)
+    found: list[tuple[int, CameBack]] = []
+    for name, own in by_book.items():
+        ordered = sorted(own, key=lambda t: (t.entry_ts.date(), t.entry_ts, t.trip_id))
+        values = tuple(int(t.net * _UNITS) for t in ordered)
+        day = tuple(t.entry_ts.date().toordinal() for t in ordered)
+        starts = np.flatnonzero(np.r_[True, np.diff(np.asarray(day)) != 0])
+        came, of = _came_back_counts(np.asarray(values, dtype=np.int64), starts)
+        if of < BOOK_ROW_MINIMUM:  # the ruling's 30 losing-first days: the book row's own minimum
+            found.append((len(own), CameBack(name, came, of, None, True, False)))
+            continue
+        rates = _shuffled_rates(values, day)
+        if not rates:
+            found.append((len(own), CameBack(name, came, of, None, True, True)))
+            continue
+        low, high = (float(x) for x in np.percentile(rates, leave_out.BAND))
+        rate = came / of
+        inside = leave_out.ChanceBand(rate, (low, high), of, len(rates)).inside
+        found.append((len(own), CameBack(name, came, of, (low, high), inside, True)))
+    return [c for _, c in sorted(found, key=lambda x: (-x[0], x[1].book))]
