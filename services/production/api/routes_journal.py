@@ -293,10 +293,22 @@ def _day_trades(sess, trader: m.Trader, journal: m.Journal) -> list[dict]:
     return trades
 
 
-def _capped(questions: list[day_questions.DayQuestion],
-            ask_wtp: bool) -> list[day_questions.DayQuestion]:
-    """The day questions a page shows: the taps the pay question leaves of the day's three. The
-    page and the answer route both read it, so only a question the page showed is answered."""
+def _asks_first(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip]) -> bool:
+    """TICKET-906: a day neither worth a look nor new asks "Do you remember this day?" first -
+    unless he has answered it, or written on it, already."""
+    how = worth.offer(journal, worth.flags_by_day(record),
+                      recency.new_days([journal.period_start], recency.today()))
+    return (how == worth.REMEMBER
+            and journal.period_start not in remember.answered_days(sess, trader))
+
+
+def _capped(questions: list[day_questions.DayQuestion], ask_wtp: bool,
+            ask_first: bool) -> list[day_questions.DayQuestion]:
+    """The day questions a page shows: none behind the remember door, else the taps the pay
+    question leaves of the day's three. The page and the answer route both read it, so only
+    a question the page showed is answered."""
+    if ask_first:
+        return []
     return questions[:max(taps.MAX_A_DAY - int(ask_wtp), 0)]
 
 
@@ -307,7 +319,9 @@ def _questions_of(sess, trader: m.Trader,
     if journal.period_start != journal.period_end:
         return []
     ask_wtp = wtp.asked_here(sess, trader=trader, journal=journal)
-    return _capped(day_questions.questions_for(_day_trades(sess, trader, journal)), ask_wtp)
+    ask_first = _asks_first(sess, trader, journal, _record(sess, trader))
+    return _capped(day_questions.questions_for(_day_trades(sess, trader, journal)), ask_wtp,
+                   ask_first)
 
 
 @router.get("/journals/answers", response_class=HTMLResponse)
@@ -416,7 +430,9 @@ def journal_page(request: Request, journal_id: int):
         ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
         # TICKET-915's day questions are taps too, after the pay question and before the cards
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
-        questions = _capped(day_questions.questions_for(trades), ask_wtp) if one_day else []
+        ask_first = _asks_first(sess, trader, journal, record)
+        questions = (_capped(day_questions.questions_for(trades), ask_wtp, ask_first)
+                     if one_day else [])
         day_latest = day_answers.latest_by_key(sess, trader, journal.period_start)
         picked: dict[str, list[str]] = {}
         for trip_id, name in taps.pick([row["trip_id"] for row in asked],
@@ -424,12 +440,6 @@ def journal_page(request: Request, journal_id: int):
             picked.setdefault(trip_id, []).append(name)
         cards = {t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]])
                  for t in trades}
-        # TICKET-906: a day neither worth a look nor new asks "Do you remember this day?"
-        # first - unless he has answered it, or written on it, already.
-        how = worth.offer(journal, worth.flags_by_day(record),
-                          recency.new_days([journal.period_start], recency.today()))
-        ask_first = (how == worth.REMEMBER
-                     and journal.period_start not in remember.answered_days(sess, trader))
         # The shape and the day's result open once every question the day asks is answered,
         # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
         day_trips = [t for t in record if t.trip_id in cards] if one_day else []
