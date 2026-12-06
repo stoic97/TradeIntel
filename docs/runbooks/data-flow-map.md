@@ -12,15 +12,15 @@ running server — that happens with the deployment, and this line changes then.
 The uploaded file; anything reconstructed from it (fills, trips, open positions,
 skipped rows); anything written from those (Journals, their field entries, risk
 declarations, dwell events); what he answers about his record (his guess before
-the reveal, whether a chapter matches his trading, and why not, and what he writes on
-the leaving card); and the account that ties them together. A
+the reveal, whether a chapter matches his trading, and why not, what he writes on
+the leaving card, and the taps he gives to a Journal day's questions); and the account that ties them together. A
 count taken from his history is his data too.
 
 ## The systems
 
 | System | What it holds | Encrypted | Retention | Deletion reaches it |
 |---|---|---|---|---|
-| The droplet's disk — SQLite database | Every table: account, consent, imports, rows, trips, Journals, fields, dwell, the guess, chapter feedback, the leaving card (shown once; his answer in his own words), whether he remembered a Journal's day (yes or no, with the day's age; TICKET-906) | No, file permissions only | Until deleted | Yes, `accounts/deletion.py` |
+| The droplet's disk — SQLite database | Every table: account, consent, imports, rows, trips, Journals, fields, dwell, the guess, chapter feedback, the leaving card (shown once; his answer in his own words), whether he remembered a Journal's day (yes or no, with the day's age; TICKET-906), his answers to a Journal day's questions (`journal_day_answer`: yes, no or this looks wrong, with the question as he saw it, the day and when; a changed answer is a new row; never a typed word; TICKET-915) | No, file permissions only | Until deleted | Yes, `accounts/deletion.py` |
 | The droplet's disk — file store | The uploaded file, byte for byte | Yes, Fernet, key in `/etc/scope/`, never in the repo or in Scope's own backups (DigitalOcean's weekly images are of the whole disk, so they hold it too) | Until deleted | Yes, same module |
 | The droplet's disk — SQLite database, `broker_connection` table (TICKET-896; not in use yet) | One trader's connection key for his broker, with the broker's name and the time it was made | Yes, Fernet, the same key as the file store | Only while a fetch is running, then deleted; also on disconnect or account deletion | Yes, `accounts/deletion.py`, and the Disconnect action |
 | Dhan's trading API (TICKET-896; not in use yet) | Receives our request for his trades, carrying his connection key, and sends his trades back. Nothing else of his is sent | In transit, HTTPS | Theirs | No: we delete our key and our copy; what Dhan holds is Dhan's |
