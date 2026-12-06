@@ -159,6 +159,34 @@ def test_a_question_the_tap_cap_hid_cannot_be_answered(engine, client, monkeypat
     assert [r["question_key"] for r in _rows(engine)] == [shown[0]]
 
 
+def test_behind_the_remember_door_no_day_question_can_be_answered(engine, client):
+    """While the page asks "Do you remember this day?" it shows no day question, so the route
+    refuses a day answer and keeps nothing. Past the door, the same answer is kept: the key
+    is one the day really asks, read off the page that shows it."""
+    with make_session(engine) as sess:
+        days = sess.execute(
+            select(m.Journal.id, m.Journal.period_start)
+            .where(m.Journal.period_start == m.Journal.period_end)
+            .order_by(m.Journal.period_start, m.Journal.version_no.desc())).all()
+    door = None
+    for jid, day in days:
+        page = client.get(f"/journals/{jid}").text
+        if "Do you remember this day?" in page and "One trade" not in page:
+            door = (jid, day)
+            break
+    assert door, "control: a day with more than one trade asks the remember question"
+    jid, day = door
+    assert _keys(page) == [], "control: behind the door the page shows no day question"
+
+    assert _answer(client, jid, "first_then_more", "yes").status_code == 400
+    assert _rows(engine) == []
+
+    assert _day(engine, day) == jid
+    assert "first_then_more" in _keys(client.get(f"/journals/{jid}").text), "control"
+    assert _answer(client, jid, "first_then_more", "yes").status_code == 303
+    assert [r["question_key"] for r in _rows(engine)] == ["first_then_more"]
+
+
 def test_without_the_form_token_nothing_is_kept(engine, client):
     jid = _day(engine)
     keys = _keys(client.get(f"/journals/{jid}").text)
