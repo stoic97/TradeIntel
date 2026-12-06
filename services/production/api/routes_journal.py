@@ -293,12 +293,21 @@ def _day_trades(sess, trader: m.Trader, journal: m.Journal) -> list[dict]:
     return trades
 
 
+def _capped(questions: list[day_questions.DayQuestion],
+            ask_wtp: bool) -> list[day_questions.DayQuestion]:
+    """The day questions a page shows: the taps the pay question leaves of the day's three. The
+    page and the answer route both read it, so only a question the page showed is answered."""
+    return questions[:max(taps.MAX_A_DAY - int(ask_wtp), 0)]
+
+
 def _questions_of(sess, trader: m.Trader,
                   journal: m.Journal) -> list[day_questions.DayQuestion]:
-    """TICKET-915: the day's questions. A week or ten-trade Journal is not a day: none."""
+    """TICKET-915: the day's questions as its page shows them. A week or ten-trade Journal is
+    not a day: none."""
     if journal.period_start != journal.period_end:
         return []
-    return day_questions.questions_for(_day_trades(sess, trader, journal))
+    ask_wtp = wtp.asked_here(sess, trader=trader, journal=journal)
+    return _capped(day_questions.questions_for(_day_trades(sess, trader, journal)), ask_wtp)
 
 
 @router.get("/journals/answers", response_class=HTMLResponse)
@@ -407,8 +416,7 @@ def journal_page(request: Request, journal_id: int):
         ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
         # TICKET-915's day questions are taps too, after the pay question and before the cards
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
-        questions = ([] if not one_day else
-                     day_questions.questions_for(trades)[:max(taps.MAX_A_DAY - int(ask_wtp), 0)])
+        questions = _capped(day_questions.questions_for(trades), ask_wtp) if one_day else []
         day_latest = day_answers.latest_by_key(sess, trader, journal.period_start)
         picked: dict[str, list[str]] = {}
         for trip_id, name in taps.pick([row["trip_id"] for row in asked],
