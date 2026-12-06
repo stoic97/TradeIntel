@@ -38,7 +38,9 @@ from services.production.mirror import prior_minute as theirs
 from services.production.prices.layer import load_mapping
 from services.shared import option_direction as od
 from services.shared.positions import group_positions
-from tests.helpers.bar_table import BarTable  # 891's in-memory bars, moved out of prior_minute by 1065
+
+# 891's in-memory bars, moved out of prior_minute by 1065.
+from tests.helpers.bar_table import BarTable
 
 IST = timezone(timedelta(hours=5, minutes=30))
 COUNTS = ("prior", *mine.HORIZONS)

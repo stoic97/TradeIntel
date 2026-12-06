@@ -82,9 +82,11 @@ def _merged(legs) -> Underlying:
 
 def _mine(mine, legs) -> Underlying:
     """My answer, read through my count: the prior minute rose, so long reads "with"."""
-    trips = [mine.Trip(f"L{i}", "MCX_CRUDEOIL", k, s, datetime(2026, 1, 5, 9, 2, 10), "P",
-                       float(strike), units, expiry) for i, (k, s, strike, units, expiry) in enumerate(legs)]
-    bars = {datetime(2026, 1, 5, 9, 0): (100.0, 100.0), datetime(2026, 1, 5, 9, 1): (100.0, 101.0)}
+    trips = [mine.Trip(f"L{i}", "MCX_CRUDEOIL", k, s, datetime(2026, 1, 5, 9, 2, 10, tzinfo=mine.IST),
+                       "P", float(strike), units, expiry)
+             for i, (k, s, strike, units, expiry) in enumerate(legs)]
+    bars = {datetime(2026, 1, 5, 9, 0, tzinfo=mine.IST): (100.0, 100.0),
+            datetime(2026, 1, 5, 9, 1, tzinfo=mine.IST): (100.0, 101.0)}
     got = mine.count(trips, {"CRUDE": mine.Series(bars)}, horizons=()).prior.per_trip
     assert list(got) == ["P"], got  # one position, one row
     return {"with": Underlying.LONG, "against": Underlying.SHORT,
