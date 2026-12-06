@@ -1,20 +1,24 @@
 """My direction table equals the merged one, row for row [TICKET-898].
 
 scripts/independent_count_898.py never imports project code, so it carries its own copy of
-the spec s4.7.7 table. This test is the only place the two meet: if services/shared/
-option_direction.py ever changes a row, or this script does, the test fails.
+the spec s4.7.7 table and its own reading of s4.7.8 for a multi-leg position. This test is
+the only place the two meet: if services/shared/option_direction.py ever changes a row or a
+multi-leg answer, or this script does, the test fails.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import sys
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from services.shared.option_direction import TABLE, Underlying
-from services.shared.schemas.ctr_v1 import Direction
+from services.shared.option_direction import TABLE, Underlying, of_legs
+from services.shared.schemas.ctr_v1 import Direction, OptionType, Segment
 
 _PATH = Path(__file__).resolve().parents[3] / "scripts" / "independent_count_898.py"
 _NAME = "independent_count_898_table_check"
@@ -51,6 +55,42 @@ def test_a_share_takes_its_own_side_like_a_future(mine):
         assert mine.direction("STOCK", side) == mine.direction("FUT", side)
 
 
-def test_a_multi_leg_trip_has_no_single_direction(mine):
-    assert mine.direction("MULTI", "BUY") == mine.NONE
-    assert mine.direction("MULTI", "SELL") == mine.NONE
+# Multi-leg positions (s4.7.8), as (kind, side, strike, units, expiry) per leg.
+SHAPES = [
+    [("CALL", "BUY", 100, 1, "2026-01-27"), ("CALL", "SELL", 110, 1, "2026-01-27")],
+    [("CALL", "SELL", 100, 1, "2026-01-27"), ("CALL", "BUY", 110, 1, "2026-01-27")],
+    [("PUT", "BUY", 110, 1, "2026-01-27"), ("PUT", "SELL", 100, 1, "2026-01-27")],
+    [("PUT", "SELL", 110, 1, "2026-01-27"), ("PUT", "BUY", 100, 1, "2026-01-27")],
+    [("CALL", "BUY", 100, 2, "2026-01-27"), ("CALL", "SELL", 110, 1, "2026-01-27")],
+    [("CALL", "BUY", 100, 1, "2026-01-27"), ("CALL", "SELL", 110, 2, "2026-01-27")],
+    [("PUT", "BUY", 110, 1, "2026-01-27"), ("PUT", "SELL", 100, 3, "2026-01-27")],
+    [("CALL", "BUY", 100, 1, "2026-01-27"), ("PUT", "SELL", 100, 1, "2026-01-27")],
+    [("CALL", "BUY", 100, 1, "2026-01-27"), ("CALL", "SELL", 110, 1, "2026-02-24")],
+    [("CALL", "BUY", 100, 1, "2026-01-27"), ("CALL", "SELL", 110, 2, "2026-01-27"),
+     ("CALL", "BUY", 120, 1, "2026-01-27")],
+    [("CALL", "BUY", 100, 2, "2026-01-27"), ("CALL", "SELL", 100, 1, "2026-01-27"),
+     ("CALL", "SELL", 110, 1, "2026-01-27")],
+]
+
+
+def _merged(legs) -> Underlying:
+    return of_legs([SimpleNamespace(
+        segment=Segment.OPT, option_type=OptionType.CE if k == "CALL" else OptionType.PE,
+        direction=Direction.LONG if s == "BUY" else Direction.SHORT, strike=Decimal(strike),
+        quantity=units, expiry=date.fromisoformat(expiry)) for k, s, strike, units, expiry in legs])
+
+
+def _mine(mine, legs) -> Underlying:
+    """My answer, read through my count: the prior minute rose, so long reads "with"."""
+    trips = [mine.Trip(f"L{i}", "MCX_CRUDEOIL", k, s, datetime(2026, 1, 5, 9, 2, 10), "P",
+                       float(strike), units, expiry) for i, (k, s, strike, units, expiry) in enumerate(legs)]
+    bars = {datetime(2026, 1, 5, 9, 0): (100.0, 100.0), datetime(2026, 1, 5, 9, 1): (100.0, 101.0)}
+    got = mine.count(trips, {"CRUDE": mine.Series(bars)}, horizons=()).prior.per_trip
+    assert list(got) == ["P"], got  # one position, one row
+    return {"with": Underlying.LONG, "against": Underlying.SHORT,
+            "no_single_direction": Underlying.NONE}[got["P"]]
+
+
+def test_every_multi_leg_shape_is_my_answer_and_the_merged_one(mine):
+    for legs in SHAPES:
+        assert _mine(mine, legs) == _merged(legs), legs
