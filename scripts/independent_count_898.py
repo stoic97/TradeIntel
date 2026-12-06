@@ -81,11 +81,19 @@ def direction(kind: str, side: str) -> int:
 
 @dataclass(frozen=True)
 class Trip:
+    """One leg. Legs that share ``position`` are one position: an empty ``position`` is a
+    position of its own. ``strike``, ``units`` and ``expiry`` are read only for a position of
+    two or more legs (s4.7.8)."""
+
     trip_id: str
     profile: str
     kind: str
     side: str
     entry: datetime
+    position: str = ""
+    strike: float | None = None
+    units: int = 0
+    expiry: str = ""
 
 
 class Series:
