@@ -16,7 +16,7 @@ from sqlalchemy import inspect, select, text
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
-from services.production.journal import remember
+from services.production.journal import remember, wtp
 from tests.helpers.journals import CSRF, journals_client, journals_engine
 
 DAY = "2026-09-07"
@@ -133,6 +133,29 @@ def test_an_answer_outside_the_set_or_a_question_not_asked_is_refused(engine, cl
     assert _answer(client, jid, keys[0], "maybe").status_code == 400
     assert _answer(client, jid, "not-a-question", "yes").status_code == 400
     assert _rows(engine) == []
+
+
+def test_a_question_the_tap_cap_hid_cannot_be_answered(engine, client, monkeypatch):
+    """Only a question the page showed can be answered. When the pay question takes one of
+    the day's three taps, the day question it pushed off the page is refused by the route
+    and nothing is kept; one the page showed is still kept. The hidden key is read off the
+    two rendered pages, not from the code that caps them."""
+    jid = _day(engine)
+    monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: False)
+    without_pay = client.get(f"/journals/{jid}").text
+    assert 'id="one-question"' not in without_pay, "control: no pay question on this page"
+    every_key = _keys(without_pay)
+    monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: True)
+    with_pay = client.get(f"/journals/{jid}").text
+    assert 'id="one-question"' in with_pay, "control: the pay question is on this page"
+    shown = _keys(with_pay)
+    hidden = [k for k in every_key if k not in shown]
+    assert shown and hidden, f"control: the cap hid a day question ({every_key} -> {shown})"
+
+    assert _answer(client, jid, hidden[0], "yes").status_code == 400
+    assert _rows(engine) == []
+    assert _answer(client, jid, shown[0], "yes").status_code == 303
+    assert [r["question_key"] for r in _rows(engine)] == [shown[0]]
 
 
 def test_without_the_form_token_nothing_is_kept(engine, client):
