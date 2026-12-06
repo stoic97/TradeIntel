@@ -31,7 +31,7 @@ class Frozen(NamedTuple):
 
 FROZEN: dict[str, Frozen] = {
     "docs/trade_dna_research_spec_v1_0.md": Frozen(
-        "v1.0.5", "52a05a5ecf8d0c19a815ccc8f3121687ecdea6b8175d1d5233cfc62e2d2b0be3"),
+        "v1.0.5", "e141d15861e8799918bd69e7217b9ed0c736d7885fba86db7094e880232db11b"),
     "docs/trade_dna_brainstorm_workbook_v1.1_final.md": Frozen(
         "v1.1.1", "87be5b1133475b76b0854e8f3919710de88a1ea23f6b1c9e4904be3836cff1c7"),
     "docs/trade_dna_product_thesis_v1.5.md": Frozen(
@@ -111,6 +111,14 @@ def test_the_amended_research_spec_and_workbook_record_every_post_freeze_change(
     }.items():
         for commit in commits:
             assert commit in text(path), f"{path}: no record of {commit}"
+
+
+def test_the_research_spec_v1_0_5_is_dated_the_day_its_text_was_written():
+    """The founder's yes to v1.0.5 (24 Nov 2026), condition 1: the version is dated 21 Nov 2026,
+    the day its text was written, in its change-log row and its Annex I entry."""
+    spec = text("docs/trade_dna_research_spec_v1_0.md")
+    assert "| v1.0.5 | 21 Nov 2026 |" in spec
+    assert "### What changed from v1.0.4 → v1.0.5 (21 November 2026)" in spec
 
 
 def accepted_adrs() -> list[Path]:
