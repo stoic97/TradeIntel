@@ -20,9 +20,13 @@ It does not import, and was not written from, services/production/mirror/prior_m
           unmeasured. The nearest bar is never used. A count drops a trip only when a bar that
           count needs is missing, and the reason names the bar (ruling D3): the prior count
           needs bars m0 - 1 and m0 - 2, both on the entry's day; a +N count needs bar m0 and
-          bar m0 + N.
+          bar m0 + N. A series covers the days from its first bar to its last, so a whole day
+          missing inside that range is a missing bar, not a date it does not cover (founder's
+          confirmation of 5 Dec, (b)).
   s4.7.7  the direction table, written here from the spec's words (not imported).
-  s4.7.8  a multi-leg position has no single direction: unmeasured, and counted.
+  s4.7.8  a multi-leg position takes one direction, read from its legs, and is counted once,
+          entering with its first leg (founder's confirmation of 5 Dec, (a)). A shape the
+          section leaves without a direction is unmeasured with that reason, and counted.
 
 A trip's unmeasured reason is the first check it fails, in this order: direction, series,
 coverage, then bars (for the prior count: bar m0 - 1, then bar m0 - 2; for a +N count: the
@@ -65,10 +69,8 @@ MISSING_HORIZON_BAR = "missing_horizon_bar"
 
 
 def direction(kind: str, side: str) -> int:
-    """s4.7.7. kind: CALL | PUT | FUT | STOCK | MULTI; side: BUY | SELL."""
+    """s4.7.7, one leg. kind: CALL | PUT | FUT | STOCK; side: BUY | SELL."""
     kind, side = kind.upper(), side.upper()
-    if kind == "MULTI":
-        return NONE
     if side not in ("BUY", "SELL"):
         raise ValueError(f"side must be BUY or SELL, got {side!r}")
     bought = side == "BUY"
@@ -77,6 +79,39 @@ def direction(kind: str, side: str) -> int:
     if kind == "PUT":
         return SHORT if bought else LONG
     raise ValueError(f"unknown kind {kind!r}")
+
+
+def position_direction(legs: list[Trip]) -> int:
+    """s4.7.8, a position read from its legs alone (founder's confirmation of 5 Dec, (a)).
+
+    One leg takes the s4.7.7 table. Two or more: net the units at each strike. Two strikes
+    left, one option type, one expiry, one strike net bought and the other net sold: the
+    larger-delta strike (the lower one for calls, the higher one for puts) decides when it holds
+    at least as many units as the other, and the position takes that leg's s4.7.7 direction.
+    Fewer units there, or any other shape, is no single direction.
+    """
+    if len(legs) == 1:
+        return direction(legs[0].kind, legs[0].side)
+    kinds = {leg.kind.upper() for leg in legs}
+    if len(kinds) != 1 or len({leg.expiry for leg in legs}) != 1:
+        return NONE
+    kind = kinds.pop()
+    if kind not in ("CALL", "PUT") or any(leg.strike is None for leg in legs):
+        return NONE
+    net: dict[float, int] = {}
+    for leg in legs:
+        bought = leg.side.upper() == "BUY"
+        net[leg.strike] = net.get(leg.strike, 0) + (leg.units if bought else -leg.units)
+    held = {strike: units for strike, units in net.items() if units}
+    if len(held) != 2:
+        return NONE
+    low, high = sorted(held)
+    if (held[low] > 0) == (held[high] > 0):
+        return NONE
+    lead, other = (held[low], held[high]) if kind == "CALL" else (held[high], held[low])
+    if abs(lead) < abs(other):
+        return NONE
+    return direction(kind, "BUY" if lead > 0 else "SELL")
 
 
 @dataclass(frozen=True)
@@ -153,10 +188,17 @@ def load_series(path: Path) -> Series:
 
 
 def load_trips(path: Path) -> list[Trip]:
-    """Simple trips CSV: trip_id,profile,kind,side,entry (entry IST)."""
+    """Trips CSV: trip_id,profile,kind,side,entry (entry IST), and optionally
+    position,strike,units,expiry for the legs of a multi-leg position."""
     with open(path, newline="", encoding="utf-8") as fh:
         return [
-            Trip(r["trip_id"], r["profile"], r["kind"], r["side"], _parse(r["entry"]))
+            Trip(
+                r["trip_id"], r["profile"], r["kind"], r["side"], _parse(r["entry"]),
+                (r.get("position") or "").strip(),
+                float(r["strike"]) if (r.get("strike") or "").strip() else None,
+                int(r["units"]) if (r.get("units") or "").strip() else 0,
+                (r.get("expiry") or "").strip(),
+            )
             for r in csv.DictReader(fh)
         ]
 
@@ -209,13 +251,22 @@ def count(
     series_by_underlying: dict[str, Series],
     horizons: tuple[int, ...] = HORIZONS,
 ) -> Result:
+    """One row per position: a leg with no ``position`` is a position of its own, keyed by its
+    trip id; the legs of a multi-leg position share one row, keyed by the position, with one
+    direction (s4.7.8) and the entry of its first leg."""
     prior, alt = Tally(), Tally()
     after = {h: Tally() for h in horizons}
+    positions: dict[str, list[Trip]] = {}
+    seen: set[str] = set()
     for trip in trips:
-        tid = trip.trip_id
-        if tid in prior.per_trip:
-            raise ValueError(f"duplicate trip id {tid}")
-        d = direction(trip.kind, trip.side)
+        if trip.trip_id in seen:
+            raise ValueError(f"duplicate trip id {trip.trip_id}")
+        seen.add(trip.trip_id)
+        positions.setdefault(trip.position or trip.trip_id, []).append(trip)
+    for tid, legs in positions.items():
+        first = min(legs, key=lambda leg: leg.entry)
+        trip = Trip(tid, first.profile, first.kind, first.side, first.entry)
+        d = position_direction(legs)
         series = series_by_underlying.get(UNDERLYING.get(trip.profile.upper(), ""))
         reason = None
         if d == NONE:
@@ -252,7 +303,7 @@ def count(
             tally.per_trip[tid] = (
                 MISSING_HORIZON_BAR if later is None else _outcome(d, later[1] - entry_bar[1])
             )
-    result = Result(len(trips), prior, alt, after)
+    result = Result(len(positions), prior, alt, after)
     for t in (prior, alt, *after.values()):
         assert t.measured + sum(t.unmeasured.values()) == result.total
     return result

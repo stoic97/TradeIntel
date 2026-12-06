@@ -8,6 +8,14 @@ the figures never go in git.
 Prints, for the prior minute and each horizon: both figures, both denominators, how many
 trips the two scripts classify differently, and each script's reasons for what it could not
 measure. The last line is AGREE or DIVERGE; the exit status is 0 only for AGREE.
+
+Both sides count the same positions (services/shared/positions.group_positions), one row per
+position, but each decides the rest by its own rule, so neither can agree by construction:
+- direction: my script reads each position from its legs (its own s4.7.7 table and s4.7.8);
+  891 is handed services/shared/option_direction.underlying_direction, the 902 rule, as
+  production hands it.
+- underlying: my script maps profiles with its own table; 891 is handed the production
+  mapping, services/production/prices/underlyings.yaml.
 """
 
 from __future__ import annotations
@@ -27,6 +35,8 @@ from scripts import independent_count_898 as mine
 from services.production.ctr.adapters.dhan_tradebook import parse
 from services.production.ctr.reconstruct import reconstruct
 from services.production.mirror import prior_minute as theirs
+from services.production.prices.layer import load_mapping
+from services.shared import option_direction as od
 from services.shared.positions import group_positions
 from tests.helpers.bar_table import BarTable  # 891's in-memory bars, moved out of prior_minute by 1065
 
@@ -79,12 +89,23 @@ def synthetic_bars(seed: int) -> dict[datetime, tuple[float, float]]:
     return bars
 
 
-def _kind(trip, multi: set) -> str:
-    if trip.trip_id in multi:
-        return "MULTI"
+def _kind(trip) -> str:
     if trip.segment.value == "OPT":
         return "CALL" if trip.option_type.value == "CE" else "PUT"
     return {"FUT": "FUT", "EQ": "STOCK"}[trip.segment.value]
+
+
+def _v(x) -> str:
+    return str(getattr(x, "value", x))
+
+
+def _their_direction(position) -> int | None:
+    """891 takes direction from its caller: the shared 902 rule, as production reads it."""
+    try:
+        answer = od.underlying_direction(position)
+    except ValueError:
+        return None
+    return {od.Underlying.LONG: 1, od.Underlying.SHORT: -1}.get(answer)
 
 
 def _naive_ist(ts: datetime) -> datetime:
@@ -146,34 +167,40 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     trips = load_demo_trips()
-    multi = {leg.trip_id for p in group_positions(trips) if len(p.legs) > 1 for leg in p.legs}
+    positions = group_positions(trips)
     my_trips = [
         mine.Trip(
-            t.trip_id, f"{t.exchange}_{t.symbol}", _kind(t, multi),
+            t.trip_id, f"{_v(t.exchange)}_{t.symbol}", _kind(t),
             "BUY" if t.direction.value == "LONG" else "SELL", _naive_ist(t.entry_ts),
+            p.position_id, None if t.strike is None else float(t.strike), int(t.quantity),
+            "" if t.expiry is None else str(t.expiry),
         )
-        for t in trips
+        for p in positions for t in p.legs
     ]
     bars = synthetic_bars(args.seed)
     series = mine.Series(bars)
     result = mine.count(my_trips, {"CRUDE": series})
 
+    mapping = load_mapping().by_profile
     entries = [
         theirs.Entry(
-            trip_id=t.trip_id,
-            underlying="CRUDE" if mine.UNDERLYING.get(mt.profile.upper()) == "CRUDE" else mt.profile,
-            entry_ts=_aware_ist(t.entry_ts),
-            direction=mine.direction(mt.kind, mt.side) or None,
+            trip_id=p.position_id,
+            underlying=mapping.get(f"{_v(p.legs[0].exchange)}:{p.legs[0].symbol}"),
+            entry_ts=_aware_ist(p.entry_ts),
+            direction=_their_direction(p),
         )
-        for t, mt in zip(trips, my_trips)
+        for p in positions
     ]
+    multi = sum(1 for p in positions if len(p.legs) > 1)
+    print(f"positions: {len(positions)} ({multi} of more than one leg)")
     table = BarTable(
         bars={k.replace(tzinfo=IST): theirs.Bar(open=v[0], close=v[1]) for k, v in bars.items()},
         first_day=series.first_day,
         last_day=series.last_day,
     )
-    whole = theirs.count(entries, {"CRUDE": table})
-    a, b = mine_tags(result), theirs_tags(entries, {"CRUDE": table})
+    their_series = {mapping["MCX:CRUDEOIL"]: table}
+    whole = theirs.count(entries, their_series)
+    a, b = mine_tags(result), theirs_tags(entries, their_series)
 
     print(f"synthetic bars: {len(bars)} (seed {args.seed});  trips: {len(trips)}")
     print(f"891 whole-history total: {whole.total}")
