@@ -146,8 +146,8 @@ def _sign(move: float) -> int:
 def _bar_before(bars: MinuteBars, minute: datetime, minutes_before: int) -> Bar | None:
     """The bar that many minutes before the entry minute, or None if it is missing or falls on
     another day: a bar from the night before is never borrowed (D2, D3)."""
-    at = minute - timedelta(minutes=minutes_before)
-    return None if at.date() != minute.date() else bars.bar(at)
+    wanted = minute - timedelta(minutes=minutes_before)  # an IST minute, as ``minute`` is
+    return None if wanted.date() != minute.date() else bars.bar(wanted)
 
 
 def _counted(signs: list[int], directions: list[int], rng: np.random.Generator, draws: int) -> Count:
