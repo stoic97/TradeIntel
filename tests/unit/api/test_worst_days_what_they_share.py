@@ -242,13 +242,13 @@ def test_a_block_is_collapsed_and_opens_on_its_trades():
     "First trade −₹300, then 1 more trade; 1 lost.",
 ])
 def test_a_block_says_the_day_at_a_glance(words):
-    summary = re.search(r"<summary.*?</summary>", fact_page("worst-days", FOUR_CRUDE_EVENINGS),
+    summary = re.search(r"<details class=\"day-block\".*?<summary.*?</summary>", fact_page("worst-days", FOUR_CRUDE_EVENINGS),
                         flags=re.DOTALL).group(0)
     assert words in readable(summary)
 
 
 def test_a_block_draws_its_running_result():
-    summary = re.search(r"<summary.*?</summary>", fact_page("worst-days", FOUR_CRUDE_EVENINGS),
+    summary = re.search(r"<details class=\"day-block\".*?<summary.*?</summary>", fact_page("worst-days", FOUR_CRUDE_EVENINGS),
                         flags=re.DOTALL).group(0)
     assert '<svg class="day-block__line"' in summary and "<polyline" in summary
 
@@ -289,7 +289,7 @@ def test_every_trade_stays_within_reach():
 
 
 def test_chapter_one_has_the_plain_counts_then_its_two_facts():
-    assert [f.key for f in S.chapter(1).facts] == ["hidden", "worst-days", "money"]  # TICKET-910
+    assert [f.key for f in S.chapter(1).facts][:3] == ["hidden", "worst-days", "money"]  # TICKET-910
 
 
 def test_the_dial_says_findings_not_counts():
@@ -297,7 +297,8 @@ def test_the_dial_says_findings_not_counts():
     items = [i for i in SF.chapter_view(1, SF.facts(ctx, _imp()))["items"]
              if i["name"] != S.FACTS["hidden"].title]  # TICKET-910: its wedge is a plain count
     assert [(i["figure"], i["label"].replace("\n", " ")) for i in items] == [
-        ("5 days", "came to −₹2,064"), ("+₹20", "your best trade")]
+        ("5 days", "came to −₹2,064; the other 8 days +₹80"),  # TICKET-1035: its reference
+        ("+₹20", "your best trade; worst −₹300")]
 
 
 def _imp():
@@ -322,10 +323,11 @@ def client(scope_environment):
     return signed_in
 
 
-def _flag(client, day: str, note: str = "It was a spread.", **more):
+def _flag(client, day: str, **more):
+    """One tap on "Tell us" (TICKET-1155: no typed note)."""
     html = client.get("/mirror/fact/worst-days").text
     return client.post("/mirror/feedback/day", data={
-        "trading_day": day, "note": note, "csrf_token": CSRF.search(html).group(1), **more,
+        "trading_day": day, "csrf_token": CSRF.search(html).group(1), **more,
     }, follow_redirects=False)
 
 
@@ -345,12 +347,12 @@ def test_the_chapter_page_leads_on_to_its_first_page(client):
     assert f"Next: {S.chapter(1).facts[0].title}" in readable(client.get("/mirror/chapter/1").text)
 
 
-def test_a_flag_is_kept_with_its_day_and_note(client):
+def test_a_flag_is_kept_with_its_day(client):
     day = _a_worst_day(client)
     assert _flag(client, day).status_code == 303
     with make_session(client.engine_for_test) as sess:
         row = sess.scalars(select(m.ReportFeedback)).one()
-        assert (row.trading_day, row.answer, row.note) == (day, "wrong", "It was a spread.")
+        assert (row.trading_day, row.answer, row.note) == (day, "wrong", None)
 
 
 def test_a_flagged_day_says_so_and_stops_asking(client):
@@ -363,10 +365,11 @@ def test_a_flagged_day_says_so_and_stops_asking(client):
 
 def test_a_second_flag_changes_nothing(client):
     day = _a_worst_day(client)
-    _flag(client, day)
-    _flag(client, day, note="Changed my mind.")
+    first = _flag(client, day)
+    second = _flag(client, day)
+    assert first.status_code == second.status_code == 303
     with make_session(client.engine_for_test) as sess:
-        assert sess.scalars(select(m.ReportFeedback)).one().note == "It was a spread."
+        assert len(sess.scalars(select(m.ReportFeedback)).all()) == 1
 
 
 def test_a_flag_on_a_day_not_on_the_list_is_refused(client):

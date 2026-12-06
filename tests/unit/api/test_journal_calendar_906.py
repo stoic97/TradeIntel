@@ -105,9 +105,12 @@ def _remember(engine, client, journal_id: int, answer: str, token: str | None = 
 
 
 def _write_note(engine, client, day: str) -> int:
+    """He answers the day's first trade with a tap (TICKET-1151: no typed note)."""
     journal_id = _ids(engine)[day]
+    with make_session(engine) as sess:
+        trip = json.loads(sess.get(m.Journal, journal_id).trip_ids)[0]
     client.post(f"/journals/{journal_id}/field", data={
-        "field": "note", "value": "Slow open.", "trip_id": "", "csrf_token": _token(engine, client),
+        "trip_id": trip, "reason": "setup", "csrf_token": _token(engine, client),
     })
     return journal_id
 
@@ -161,7 +164,8 @@ def test_a_date_with_no_journal_is_not_a_link(client):
         assert tag and tag.startswith("<span"), day
 
 
-@pytest.mark.parametrize("day", ["2025-02-04", "2025-02-10", "2025-02-11", "2025-02-12"])
+# TICKET-1111: after charges 5 Feb is the 4th worst day, where 4 Feb was the 5th before them.
+@pytest.mark.parametrize("day", ["2025-02-05", "2025-02-10", "2025-02-11", "2025-02-12"])
 def test_a_day_worth_a_look_is_marked_on_the_calendar(client, day):
     assert 'data-state="worth"' in _tag(client.get("/journals/catch-up").text, "data-day", day)
 
@@ -294,27 +298,27 @@ def test_a_day_is_new_within_seven_calendar_days_of_today():
 def test_a_day_worth_a_look_asks_straight_away(engine, client):
     html = client.get(f"/journals/{_ids(engine)[WORTH]}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="rationale"' in html and 'name="value"' in html
+    assert 'name="reason"' in html
 
 
 def test_a_new_day_asks_straight_away(engine, client):
     html = client.get(f"/journals/{_ids(engine)[NEW_PLAIN]}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="rationale"' in html and 'name="value"' in html
+    assert 'name="reason"' in html
 
 
 def test_a_plain_old_day_asks_if_he_remembers_first(engine, client):
     html = client.get(f"/journals/{_ids(engine)[OLD_PLAIN]}").text
     assert REMEMBER in w._readable(html)
-    assert 'name="rationale"' not in html, "no trade questions before he answers"
-    assert 'name="value"' not in html, "nor the note's question"
+    assert 'name="reason"' not in html, "no trade questions before he answers"
+    assert "journal-chip" not in html, "nor any other tap"
 
 
 def test_the_day_itself_is_still_there_before_he_answers(engine, client):
     journal_id = _ids(engine)[OLD_PLAIN]
     with make_session(engine) as sess:
-        written = prose.render(json.loads(sess.get(m.Journal, journal_id).sections))
-    assert written.split(".")[0] in client.get(f"/journals/{journal_id}").text
+        written = prose.day_lines(json.loads(sess.get(m.Journal, journal_id).sections))
+    assert written[0] in client.get(f"/journals/{journal_id}").text  # its count (1152)
 
 
 def test_the_question_is_a_form_with_yes_and_no(engine, client):
@@ -332,7 +336,7 @@ def test_yes_is_kept_with_the_days_age_and_opens_the_questions(engine, client):
     assert _remembered(engine) == [(OLD_PLAIN, "yes", 17, journal_id)]
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="rationale"' in html and 'name="value"' in html
+    assert 'name="reason"' in html
 
 
 def test_no_is_kept_goes_back_to_the_month_and_the_day_stays_writable(engine, client):
@@ -343,7 +347,7 @@ def test_no_is_kept_goes_back_to_the_month_and_the_day_stays_writable(engine, cl
     assert _remembered(engine) == [(OLD_PLAIN, "no", 17, journal_id)]
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html), "it stops asking"
-    assert 'name="rationale"' in html and 'name="value"' in html, "and can still be written"
+    assert 'name="reason"' in html, "and can still be written"
 
 
 def test_the_first_answer_stands(engine, client):
@@ -377,7 +381,7 @@ def test_a_day_he_has_written_on_does_not_ask_again(engine, client):
     journal_id = _write_note(engine, client, OLD_PLAIN)
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html)
-    assert "Slow open." in html
+    assert re.search(r'value="setup" aria-pressed="true">My setup<', html)
 
 
 # ---------- Previous and next trading day (gate 1) ----------

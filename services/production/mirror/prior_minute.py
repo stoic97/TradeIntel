@@ -76,21 +76,6 @@ class MinuteBars(Protocol):
 
 
 @dataclass(frozen=True)
-class BarTable:
-    """Bars held in memory: what a test or a fixture hands in."""
-
-    bars: Mapping[datetime, Bar]
-    first_day: date
-    last_day: date
-
-    def covers(self, day: date) -> bool:
-        return self.first_day <= day <= self.last_day
-
-    def bar(self, minute: datetime) -> Bar | None:
-        return self.bars.get(minute)
-
-
-@dataclass(frozen=True)
 class Entry:
     """A trip as this count needs it."""
 

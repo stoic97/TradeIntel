@@ -75,11 +75,14 @@ def test_saving_an_unchanged_answer_writes_nothing(engine, client):
     _, v2 = _changed_day(engine)
     page = client.get(f"/journals/{v2}").text
     token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
-    with make_session(engine) as sess:
+    with make_session(engine) as sess:  # a tap given before (TICKET-1151: answers are taps)
+        fl.record(sess, journal=sess.get(m.Journal, v2), field="reason", value="setup",
+                  trip_id="t01")
+        sess.commit()
         before = sess.scalar(select(func.count()).select_from(m.JournalFieldEntry))
     client.post(
         f"/journals/{v2}/field",
-        data={"field": "note", "value": "NOTE-ON-THE-DAY", "csrf_token": token},
+        data={"trip_id": "t01", "reason": "setup", "csrf_token": token},
         follow_redirects=False,
     )
     with make_session(engine) as sess:

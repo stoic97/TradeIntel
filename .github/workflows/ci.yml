@@ -28,8 +28,13 @@ jobs:
     timeout-minutes: 30
     env:
       UV_FROZEN: "1" # never re-lock in CI: install exactly what uv.lock says
+      # The timing ledger's switch: the Tests step writes what each test cost here (TICKET-1120).
+      TEST_TIMING_LEDGER: out/timing_ledger.json
     steps:
       - uses: actions/checkout@v4
+        with:
+          # TICKET-990: the release-path test pins shas in this repo's history
+          fetch-depth: 0
 
       # Methodology Rule 5: production (and shared) code must not import research.
       # TD-008's import-boundary job, unblocked now that more than one engineer merges.
@@ -60,7 +65,61 @@ jobs:
       - name: Ruff
         run: uv run ruff check .
 
-      # The whole suite, no -x: a red run lists every failure, not the first. No -q either:
-      # pyproject's addopts has it, and -qq would drop the line that counts the results.
+      # Everything but the research fits, no -x: a red run lists every failure, not the
+      # first. Parallel by default (addopts -n auto, TICKET-1057); no -n here. No -q either: the addopts in pyproject has it, and -qq would drop the line
+      # that counts the results. The fits run in research-fits below (TICKET-954).
       - name: Tests
-        run: uv run pytest tests
+        run: uv run pytest tests -m "not research_fit"
+        # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
+        env:
+          TMPDIR: /dev/shm
+
+      # A red run's timings are kept too (TICKET-1120).
+      - name: Upload the timing ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: timing-ledger
+          path: out/timing_ledger.json
+
+      - name: Timing table in the job summary
+        if: always() && hashFiles('out/timing_ledger.json') != ''
+        run: uv run python -m tests.helpers.timing_ledger "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
+
+  # Not required, and it must never fail the workflow: these are the marginal M1 fits of
+  # TICKET-897. Their result is a reading, not a gate, until 897 and the reference
+  # environment (TICKET-975) are settled. Then this job becomes required again.
+  research-fits:
+    name: research-fits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      UV_FROZEN: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # TICKET-990: the release-path test pins shas in this repo's history
+          fetch-depth: 0
+
+      # The RCA could not prove what differed between runs and settled on the runner CPU
+      # as most likely, unproven until the logs print it. This prints it.
+      - name: Runner CPU
+        run: lscpu
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python (from .python-version)
+        run: uv python install
+
+      - name: Install (uv sync --frozen)
+        run: uv sync --frozen
+
+      # One core: the MCMC fits are the platform-sensitive reading (TICKET-897); do not
+      # change what they run on in the same change that speeds the rest (TICKET-1057).
+      - name: Research fits
+        run: uv run pytest -n 0 tests -m research_fit

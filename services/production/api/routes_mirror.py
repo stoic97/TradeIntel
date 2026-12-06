@@ -13,14 +13,18 @@ argument is that he should not have to.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import distinct, func, select
 
 from services.production.accounts import risk_budget as rb
-from services.production.api import formatting
+from services.production.api import after_clicked as AC
+from services.production.api import after_closed as ACL
+from services.production.api import charges_words, day_chart, fact_reads, formatting
+from services.production.api import market_chart as MC
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
@@ -28,12 +32,14 @@ from services.production.api import trade_list as TL
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
+from services.production.charges import waterfall
 from services.production.ctr.intake import persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import feedback as FB
 from services.production.mirror import loader
+from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s_enums
 
 router = APIRouter()
@@ -71,6 +77,7 @@ def load_record(request: Request):
         try:
             trips, imp = loader.load_for(sess, trader)
             new_days = None if is_sample(request) or imp is None else _new_days(sess, imp)
+            earlier = not (is_sample(request) or imp is None) and _earlier_upload(sess, imp)
         except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit) as exc:
             # Our gap, not his error, and the import review already recorded it. A
             # page that names the instrument beats a 500 that names nothing.
@@ -78,16 +85,41 @@ def load_record(request: Request):
                         reason=str(exc)), None
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
+        entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
         if is_sample(request):
-            return None, (trips, imp, SF.record_context(trips))
-        chosen = RF.valid(RF.decode(request.cookies.get(RF.COOKIE)), trips, new_days)
-        request.state.report_filter = RF.bar(chosen, trips, new_days, request.url.path)
+            return None, (trips, imp, _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(trips, waterfall.build(entries, trips)))))
+        asked = RF.decode(request.cookies.get(RF.COOKIE))
+        chosen = RF.valid(asked, trips, new_days)
+        request.state.report_chosen = chosen
+        request.state.report_filter = RF.bar(chosen, trips, new_days, request.url.path, asked, earlier)
         request.state.history = trips
         shown = RF.apply(trips, chosen, new_days)
         if not shown:
             return page(request, "scope/filtered_empty.html", title="Your record", imp=imp,
                         report_filter=request.state.report_filter), None
-        return None, (shown, imp, SF.record_context(shown))
+        context = _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))))
+        context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        return None, (shown, imp, context)
+
+
+def _with_bars(sess, imp, context: dict) -> dict:
+    """The import's stored bar figures beside the record's: read, never worked out
+    here, and never a bar."""
+    context["bars"] = AC.load(sess, imp)
+    return context
+
+
+def _with_close_bars(sess, imp, context: dict) -> dict:
+    """The import's stored after-exit paths beside the record: read, never worked
+    out here, and never a bar."""
+    context["bars_after_close"] = ACL.load(sess, imp)
+    return context
+
+
+def _earlier_upload(sess, imp) -> bool:
+    """Whether an upload came before this one. With none, "since your last upload" has nothing to
+    be since, and the page must not say his last upload added no new days."""
+    return persist.earlier_reading(sess, imp) is not None
 
 
 def _new_days(sess, imp) -> set[str] | None:
@@ -105,7 +137,7 @@ def _new_days(sess, imp) -> set[str] | None:
 def choose_filter(request: Request, period: str = RF.ALL, book: str = "", next: str = "/mirror"):
     """Remember the chosen period and book, then go back to the page it was chosen on. Only a
     report address is gone back to; anything else goes to the report's home."""
-    back = next if next.startswith(("/mirror", "/numbers")) and "//" not in next else "/mirror"
+    back = next if next.startswith(("/mirror", "/numbers", "/process")) and "//" not in next else "/mirror"
     response = RedirectResponse(back, status_code=303)
     chosen = RF.ReportFilter(period or RF.ALL, book or None)
     if chosen.active:
@@ -146,6 +178,13 @@ def scope_home(request: Request):
     with make_session(request.app.state.engine) as sess:
         trader = reader(request, sess)
         charges = charge_record.build(sess, trader, imp)
+        calculated = charge_record.calculated(sess, imp)
+        calc = {
+            "total": charge_record.calculated_total(sess, imp),
+            "not_priced": charge_record.not_priced_count(sess, imp),
+            "dhan": charges_words.is_dhan(imp.adapter_id),
+            "since": charges_words.table_start(),
+        } if calculated else None
         declared = rb.in_force(rb.for_trader(sess, trader), trader_today().isoformat())
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
@@ -155,9 +194,10 @@ def scope_home(request: Request):
     return page(request, "scope/home.html", title="Scope", enter_class=enter_class(request),
                 by_year=RF.by_year(history), filter_books=filter_books,
                 imp=imp, trade_count=len(trips), trading_day_count=context["file_trading_days"],
-                charges=charges,
-                continue_step=SM.continue_step(_read_pages(request)),
-                **SF.home_context(context, imp, _opened_chapters(request), number=number))
+                charges=charges, calculated=calculated, calc=calc,
+                continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
+                **SF.home_context(context, imp, _opened_chapters(request), number=number,
+                                  read=_fact_reads(request, imp), calculated=calculated))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
@@ -176,9 +216,8 @@ def scope_chapter(request: Request, n: int):
     figs = SF.facts(context, imp)
     return page(request, "scope/chapter.html", title=chapter.name,
                 enter_class=enter_class(request), chapter=chapter,
-                view=SF.chapter_view(n, figs), facts=figs, imp=imp,
-                next_step=SM.chapter_step(n),
-                trading_day_count=len(context["days"].counts),
+                view=SF.chapter_view(n, figs, read=_fact_reads(request, imp)), facts=figs, imp=imp,
+                next_step=SM.chapter_step(n, len(context["worst_days"].days)),
                 sources=s_enums.RiskUnitSourceV1, **_feedback_context(request, n),
                 **context)
 
@@ -207,6 +246,24 @@ def _read_pages(request: Request) -> frozenset[str]:
         return frozenset()
     with make_session(request.app.state.engine) as sess:
         return read_pages(sess, current_trader(request, sess))
+
+
+def _fact_reads(request: Request, imp) -> frozenset[str]:
+    """The pages he has opened in this upload (fact_reads); the sample has read nothing."""
+    if is_sample(request):
+        return frozenset()
+    with make_session(request.app.state.engine) as sess:
+        return fact_reads.opened(sess, current_trader(request, sess), imp)
+
+
+def _note_fact_read(request: Request, imp, key: str) -> None:
+    """Noted when the page is served, so "opened" doesn't depend on a script running."""
+    if is_sample(request):
+        return
+    chosen = getattr(request.state, "report_chosen", None)
+    with make_session(request.app.state.engine) as sess:
+        fact_reads.record(sess, current_trader(request, sess), imp, key,
+                          chosen.period if chosen else RF.ALL, chosen.book if chosen else None)
 
 
 def _mark_opened(request: Request, chapter: SM.Chapter) -> None:
@@ -292,19 +349,26 @@ def scope_fact(request: Request, key: str):
         return early
     _trips, imp, context = record
     chapter, index = SM.chapter_of(key)
+    _note_fact_read(request, imp, key)
     unread = _unread(request, imp) if key == "unread" else {}
     figs = SF.facts(context, imp)
+    if key == "after" and request.query_params.get("u"):  # the chip he picked
+        figs["after"].update(SF.after_page(context, request.query_params["u"]))
+    if key == "after-close" and request.query_params.get("u"):  # the chip he picked
+        figs["after-close"].update(SF.after_close_page(context, request.query_params["u"]))
     ending = {"ending": _ending(request, imp, figs[key])} if key == "not-told" else {}
     flagged = {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     journals = _journal_links(request, key, figs[key], context)
-    return page(request, f"scope/facts/{key}.html", title=SM.FACTS[key].title,
+    counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
+    fact = SM.named(key, counted_days)
+    return page(request, f"scope/facts/{key}.html", title=fact.title,
                 enter_class=enter_class(request), body_class="screen__body--fact",
-                chapter=chapter, index=index, number=index + 1, fact=SM.FACTS[key],
+                chapter=chapter, index=index, number=index + 1, fact=fact,
                 back_href=SM.chapter_href(chapter.number, fact=index + 1),
-                spine=SM.spine(key, _read_pages(request)), answers=SF.short_answers(figs),
+                spine=SM.spine(key, _read_pages(request), counted_days),
+                answers=SF.short_answers(figs),
                 f=figs[key], facts=figs,
                 groups=[] if figs[key]["see_all"] else SM.groups(key, context), imp=imp,
-                trading_day_count=len(context["days"].counts),
                 sources=s_enums.RiskUnitSourceV1, **unread, **ending, **flagged, **journals,
                 **context)
 
@@ -347,7 +411,10 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
         return {}
     with make_session(request.app.state.engine) as sess:
         opens = _journal_ids(sess, current_trader(request, sess), days)
-    hrefs = {day: f"/journals/{jid}?from={key}" for day, jid in opens.items()}
+    # The losing-run and worst-days pages open the day at its moment (TICKET-1150); the
+    # busiest day's link is about that day's questions and stays at the top.
+    at = "#the-moment" if key in ("worst-days", "run") else ""
+    hrefs = {day: f"/journals/{jid}?from={key}{at}" for day, jid in opens.items()}
     if key == "worst-days":
         return {"journal_hrefs": hrefs}
     if key == "busiest":
@@ -361,14 +428,16 @@ def _ending(request: Request, imp, fact: dict) -> dict:
         trader = reader(request, sess)
         worst = fact["flagged"]["worst"]
         opens = {} if worst is None else _journal_ids(sess, trader, {worst["iso"]})
+        sample = is_sample(request)  # a visitor has no Journal: no link to one
         earlier = sess.scalars(
             select(m.Import).join(m.Trip, m.Trip.import_id == m.Import.id)
             .where(m.Import.trader_id == trader.id, m.Import.id < imp.id)
             .order_by(m.Import.id.desc()).limit(1)
         ).first()
         return {
-            "journal_href": f"/journals/{opens[worst['iso']]}?from=not-told"
-            if worst and worst["iso"] in opens else "/journals",
+            "journal_href": None if sample else (
+                f"/journals/{opens[worst['iso']]}?from=not-told"
+                if worst and worst["iso"] in opens else "/journals"),
             "changed": earlier and {
                 "trades": (imp.trips_reconstructed, earlier.trips_reconstructed),
                 "days": (_trading_days(sess, imp.id), _trading_days(sess, earlier.id)),
@@ -377,7 +446,6 @@ def _ending(request: Request, imp, fact: dict) -> dict:
             },
             "answered": FB.report_answer(sess, trader, imp.id) is not None,
             "answers": FB.ANSWERS,
-            "note_limit": FB.NOTE_LIMIT,
         }
 
 
@@ -390,9 +458,12 @@ def _trading_days(sess, import_id: int) -> int:
 @router.post("/mirror/feedback", response_class=HTMLResponse)
 def report_feedback(request: Request, answer: str = Form(None), note: str = Form(None),
                     csrf_token: str = Form(None)):
-    """The whole report: one answer and an optional note, on the report's last page."""
+    """The whole report: one answer, a tap, on the report's last page. A typed note is refused
+    (rikk, 1 Dec 2026: the trader's input is a tap, never typed text); notes kept before stay."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    if (note or "").strip():
+        return HTMLResponse("", status_code=400)
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
@@ -402,7 +473,7 @@ def report_feedback(request: Request, answer: str = Form(None), note: str = Form
             return HTMLResponse("", status_code=404)
         try:
             FB.record_report_answer(sess, trader=trader, import_id=imp.id,
-                                    answer=answer or "", note=note)
+                                    answer=answer or "", note=None)
         except FB.NotAsked:
             return HTMLResponse("", status_code=400)
         sess.commit()
@@ -413,9 +484,12 @@ def report_feedback(request: Request, answer: str = Form(None), note: str = Form
 @router.post("/mirror/feedback/day", response_class=HTMLResponse)
 def day_feedback(request: Request, trading_day: str = Form(None), note: str = Form(None),
                  csrf_token: str = Form(None)):
-    """"Is this day wrong?" on one of the five worst days, which it must be."""
+    """"Is this day wrong?" on one of the five worst days, which it must be: one tap. A typed note
+    is refused, as on the report's own check."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    if (note or "").strip():
+        return HTMLResponse("", status_code=400)
     early, record = load_record(request)
     if early is not None:
         return early
@@ -424,7 +498,7 @@ def day_feedback(request: Request, trading_day: str = Form(None), note: str = Fo
         return HTMLResponse("", status_code=400)
     with make_session(request.app.state.engine) as sess:
         FB.flag_day(sess, trader=current_trader(request, sess), import_id=imp.id,
-                    trading_day=trading_day, note=note)
+                    trading_day=trading_day, note=None)
         sess.commit()
     return RedirectResponse(f"{SM.fact_href('worst-days', lens=False)}#day-{trading_day}",
                             status_code=303)
@@ -447,11 +521,31 @@ def trading_day(request: Request, iso: str):
     if not that_day:
         raise HTTPException(status_code=404)
     with make_session(request.app.state.engine) as sess:
-        opens = _journal_ids(sess, reader(request, sess), {iso})
+        # The sample's Journals are no visitor's to open, so its day page has no link to one.
+        opens = {} if is_sample(request) else _journal_ids(sess, reader(request, sess), {iso})
+        legs: dict[str, tuple[str, str]] = {}
+        figures: dict = {}
+        if imp is not None:
+            # Which instrument each trade was, and the bar figures stored for it.
+            for trip_id, position_id, exchange, symbol in sess.execute(
+                    select(m.Trip.trip_id, m.Trip.position_id, m.Trip.exchange, m.Trip.symbol)
+                    .where(m.Trip.import_id == imp.id)):
+                legs.setdefault(position_id or trip_id, (exchange, symbol))
+            figures = {f.trip_id: f for f in sess.scalars(
+                select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id))}
+    chart = MC.build(MC.prices(), date.fromisoformat(iso), trips, legs, figures,
+                     request.query_params.get("u"))
+    before, after = mx.day_neighbours(trips, iso)
     return page(request, "scope/day.html", title=formatting.day(iso), imp=imp,
                 when=formatting.day(iso), count=len(that_day),
-                groups=SM.groups("busiest", context, only=that_day),
-                journal_href=f"/journals/{opens[iso]}" if iso in opens else None)
+                groups=SM.groups("busiest", context, only=that_day), chart=chart,
+                journal_href=f"/journals/{opens[iso]}" if iso in opens else None,
+                path=day_chart.view(mx.day_path(that_day)),
+                # What Your numbers gives this day: its same-day trades.
+                same_day_net=sum((t.net for t in that_day if t.closed_same_day), Decimal(0))
+                if any(t.closed_same_day for t in that_day) else None,
+                before=(before, formatting.day(before)) if before else None,
+                after=(after, formatting.day(after)) if after else None)
 
 
 @router.get("/mirror/fact/{key}/trades", response_class=HTMLResponse)
@@ -468,10 +562,15 @@ def scope_fact_trades(request: Request, key: str):
     _trips, imp, context = record
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
+        if key == "risk" and request.query_params.get("line"):
+            from services.production.api import process_bars
+            context = {**context, "stored_bars": process_bars.stored(sess, imp.id),
+                       "stored_ranges": process_bars.ranges(sess, imp.id)}
     chapter, index = SM.chapter_of(key)
-    return page(request, "scope/trades.html", title=f"{SM.FACTS[key].title}: see all trades",
+    fact = SM.named(key, len(context["worst_days"].days))
+    return page(request, "scope/trades.html", title=f"{fact.title}: see all trades",
                 body_class="screen__body--fact", chapter=chapter, index=index,
-                fact=SM.FACTS[key], fact_href=SM.fact_href(key, lens=False), imp=imp,
+                fact=fact, fact_href=SM.fact_href(key, lens=False), imp=imp,
                 listing=TL.listing(key, context, request.query_params, expiries))
 
 

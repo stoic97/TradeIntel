@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from collections import deque
 from decimal import Decimal
-from types import SimpleNamespace
 
 import pytest
 from hypothesis import given, settings
@@ -101,19 +100,64 @@ def test_no_rupee_is_lost_with_sold_options_and_open_positions(seq):
     assert abs(total(r) - (cash(fills) + _open_value(fills))) <= Decimal("0.01")
 
 
-def test_the_mirror_report_counts_sold_trades(monkeypatch, tmp_path):
-    """The report reads the file itself rather than through the upload, so it has its own call.
-    Sold option +1,300, bought option -325, so the result is +975."""
-    pytest.importorskip("scipy")  # the report imports the research library
-    from scripts import mirror_report
+# The Mirror's own figures. The sold trade goes in as a tradebook, through the upload the app
+# uses, and is read back by the loader and metrics.py, which decide every figure the page shows.
+# Worked by hand on invented prices, 100 a lot, one day:
+#   sold option   SELL 100 @ 30, BUY 100 @ 10   +2,000
+#   bought option BUY 100 @ 20, SELL 100 @ 15     -500
+#   gross +1,500 over 2 trades; the app takes charges off each, so net = gross - fees.
+MIRROR_ROWS = [
+    ("2026-10-14", "09:30:00", 5000, "SELL", "30.00"),
+    ("2026-10-14", "10:30:00", 5000, "BUY", "10.00"),
+    ("2026-10-14", "11:00:00", 5100, "BUY", "20.00"),
+    ("2026-10-14", "12:00:00", 5100, "SELL", "15.00"),
+]
 
-    parsed = SimpleNamespace(
-        fills=SOLD_OPTION + BOUGHT_OPTION, rejected=[], fees_available=False, rows_in=4
-    )
-    monkeypatch.setattr(mirror_report, "parse", lambda *a, **k: parsed)
-    monkeypatch.setattr(mirror_report, "OUT", tmp_path)
-    export = tmp_path / "book.csv"
-    export.write_bytes(b"synthetic")
-    page = mirror_report.build(export, "Here").read_text(encoding="utf-8")
-    assert "Rs 975" in page
-    assert "<td>Trades reconstructed</td><td class=n>2</td><td class=n>0</td>" in page
+
+@pytest.fixture()
+def engine():
+    from tests.helpers.upload import upload_engine
+
+    return upload_engine()
+
+
+@pytest.fixture()
+def uploaded(engine):
+    from tests.helpers.upload import DUPES, upload, upload_client
+
+    header = (DUPES / "clean.csv").read_text().splitlines()[0]
+    lines = [
+        f"{day},{time},WIDGETOIL 19 NOV {strike} CALL,{side},INTRADAY,MCX,Commodity,100,"
+        f"{price},{Decimal(price) * 100:.2f},Traded"
+        for day, time, strike, side, price in MIRROR_ROWS
+    ]
+    client = upload_client(engine)
+    assert upload(client, content=("\n".join([header, *lines]) + "\n").encode()).status_code == 303
+    return client
+
+
+def test_the_mirror_counts_sold_trades(uploaded, engine):
+    """The figures the app shows count a trade opened with a SELL: two trades, +1,500 before
+    charges, and the sold one keeps its +2,000."""
+    from sqlalchemy import select
+
+    from services.production.db import models as m
+    from services.production.db.session import make_session
+    from services.production.mirror import loader, metrics
+
+    with make_session(engine) as sess:
+        imp = sess.scalars(select(m.Import)).one()
+        assert (imp.trips_reconstructed, imp.trips_refused) == (2, 0)
+        rows = sess.scalars(select(m.Trip)).all()
+        trips, _ = loader.load_for(sess, sess.scalars(select(m.Trader)).one())
+
+    assert len(trips) == 2
+    assert sorted(t.gross for t in trips) == [Decimal(-500), Decimal(2000)]
+    sold = next(t for t in trips if t.gross == Decimal(2000))
+    assert [line.side for line in sold.lines] == ["Sell"]
+    assert sum((t.gross for t in trips), Decimal(0)) == Decimal(1500)
+
+    result = metrics.option_result(trips)
+    assert result.count == 2
+    assert result.net == sum((r.gross - r.fees for r in rows), Decimal(0))
+    assert sum(d.trips for d in metrics.daily_series(trips)) == 2

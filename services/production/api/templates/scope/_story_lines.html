@@ -1,0 +1,14 @@
+{#- The run page's three lines, said the same way for a run and for each of the five worst days
+    (scope_facts._story_words). "Both lost." is true only of a run, where every trade lost.
+    A worst day says them inside its <summary>, where only phrasing content may go: tag="span". -#}
+{% macro story_lines(story, all_lost=False, tag="p") -%}
+    {%- if story.flips_words %}
+    <{{ tag }} class="mirror">You switched between calls and puts {{ story.flips_words }}.{% if all_lost %} Both lost.{% endif %}</{{ tag }}>
+    {%- endif %}
+    {%- if story.size_words %}
+    <{{ tag }} class="mirror">{{ story.size_words }}</{{ tag }}>
+    {%- endif %}
+    {%- if story.back_in %}
+    <{{ tag }} class="mirror"><span class="num">{{ Figure(story.back_in.within, "times")|count }}</span> of <span class="num">{{ Figure(story.back_in.of, "times")|count }}</span> {{ "time" if story.back_in.of == 1 else "times" }}, you were back in within 2 minutes.</{{ tag }}>
+    {%- endif %}
+{%- endmacro %}

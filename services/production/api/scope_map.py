@@ -12,7 +12,7 @@ ones (strike rate, longest losing run, busiest day) where it did not.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -25,6 +25,10 @@ class Fact:
     key: str  # its URL and its dwell key (/mirror/fact/<key>)
     title: str  # the Mirror's own heading
     chart: str  # the scope_geometry chart that draws it
+    on_phone_dial: bool = True
+    """Whether it has a wedge on its chapter's phone dial. The kit sized the wedges for
+    the facts main has; a fact added after them sits in a list under the phone dial instead, and
+    keeps its wedge on desktop. A new fact sets this on purpose: test_phone_dial_list names the rest."""
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,7 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("hidden", "What your tradebook has been hiding", "notold"),
             Fact("worst-days", "Your worst trading days", "worst"),
             Fact("money", "Where the money came from", "money"),
+            Fact("charges", "Where the money went", "waterfall", on_phone_dial=False),
         ),
         feedback=True,
     ),
@@ -53,6 +58,7 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("math", "Your wins and losses", "strike"),
             Fact("run", "Longest losing run", "run"),
             Fact("clock", "The clock", "clock"),
+            Fact("after", "After you clicked", "after", on_phone_dial=False),
         ),
         feedback=True,
     ),
@@ -61,7 +67,12 @@ CHAPTERS: tuple[Chapter, ...] = (
         "Your behaviour",
         (
             Fact("down", "After two straight losses", "down"),
+            # What you do next: off the phone dial, so the phone keeps the wedges it had.
+            Fact("back-in", "How fast you went back in", "backin", on_phone_dial=False),
+            Fact("same-way", "Same way again", "sameway", on_phone_dial=False),
+            Fact("next-day", "The day after a big day", "nextday", on_phone_dial=False),
             Fact("busiest", "Your busiest day", "busy"),
+            Fact("after-close", "After you closed", "after-close", on_phone_dial=False),
         ),
         feedback=True,
     ),
@@ -78,6 +89,7 @@ CHAPTERS: tuple[Chapter, ...] = (
 )
 
 FACTS: dict[str, Fact] = {f.key: f for c in CHAPTERS for f in c.facts}
+
 
 FIGURES: dict[str, Fact] = {**FACTS, "share": Fact("share", "Share of your losses", "share")}
 """Everything with a figure. The share has no page of its own now: its one new row is a line on
@@ -121,6 +133,23 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
     raise KeyError(key)
 
 
+# ---------- A page's name on one record ----------
+
+
+def title_of(key: str, counted_days: int) -> str:
+    """A page's name on one record. The worst-days page follows its own body: under five counted
+    days it names "trading days", never "worst" (D9)."""
+    if key == "worst-days" and counted_days < 5:
+        only = "only " if counted_days == 1 else ""
+        return f"Your {only}{formatting.worst_days_noun(counted_days)}"
+    return FIGURES[key].title
+
+
+def named(key: str, counted_days: int) -> Fact:
+    """A fact under the name this record's pages give it."""
+    return replace(FACTS[key], title=title_of(key, counted_days))
+
+
 # ---------- Links ----------
 # Each carries the kit's ?enter= so the page knows which transition brought it there
 # (handoff T6). The motion comes in Phase 3; the links are right from the start.
@@ -156,7 +185,7 @@ def see_all_href(key: str, **filters) -> str:
 
 # ---------- The report's pages, in order (TICKET-903) ----------
 # One order, read from here and nowhere else: the rail, Previous and Next, All pages, Continue,
-# each chapter's way on, and the reveal's. Rikk's ruling of 13 Nov 2026 (round 2, section N):
+# each chapter's way on, and the reveal's. Ruled 13 Nov 2026 (round 2, section N):
 # the pages are the facts, chapter by chapter; Next says so when it crosses into a new chapter,
 # and the last page hands over to the Journal, not Home.
 
@@ -176,29 +205,30 @@ def page_number(key: str) -> int:
     return [f.key for f in PAGES].index(key) + 1
 
 
-def _step(to: Fact, small: str) -> dict:
-    return {"key": to.key, "small": small, "title": to.title, "label": f"{small}: {to.title}",
+def _step(to: Fact, small: str, counted_days: int) -> dict:
+    title = title_of(to.key, counted_days)
+    return {"key": to.key, "small": small, "title": title, "label": f"{small}: {title}",
             "href": fact_href(to.key)}
 
 
-def previous_step(key: str) -> dict | None:
+def previous_step(key: str, counted_days: int) -> dict | None:
     i = page_number(key) - 1
-    return _step(PAGES[i - 1], "Previous") if i > 0 else None
+    return _step(PAGES[i - 1], "Previous", counted_days) if i > 0 else None
 
 
-def next_step(key: str) -> dict:
+def next_step(key: str, counted_days: int) -> dict:
     i = page_number(key) - 1
     if i + 1 == len(PAGES):
         return dict(LAST_STEP)
     to = PAGES[i + 1]
     there = chapter_of(to.key)[0].number
     crosses = there != chapter_of(key)[0].number
-    return _step(to, f"Next, chapter {there}" if crosses else "Next")
+    return _step(to, f"Next, chapter {there}" if crosses else "Next", counted_days)
 
 
-def chapter_step(n: int) -> dict:
+def chapter_step(n: int, counted_days: int) -> dict:
     """A chapter's overview goes on to its own first page."""
-    return _step(chapter(n).facts[0], "Next")
+    return _step(chapter(n).facts[0], "Next", counted_days)
 
 
 def read_from(keys) -> frozenset[str]:
@@ -207,32 +237,33 @@ def read_from(keys) -> frozenset[str]:
     return frozenset(OLD_DWELL_LINES.get(k, k) for k in keys) & frozenset(FACTS)
 
 
-def continue_step(read: frozenset[str]) -> dict | None:
+def continue_step(read: frozenset[str], counted_days: int) -> dict | None:
     """The first page not yet read, by name; None once every page has been read."""
     for f in PAGES:
         if f.key not in read:
-            return {"key": f.key, "label": f"Continue: {f.title}", "href": fact_href(f.key)}
+            return {"key": f.key, "label": f"Continue: {title_of(f.key, counted_days)}",
+                    "href": fact_href(f.key)}
     return None
 
 
-def back_from(key: str | None) -> dict:
+def back_from(key: str | None, counted_days: int) -> dict:
     """Where a Journal goes back to: the report page that opened it, or Home when that is not
-    one of the report's pages (Rikk, 13 Nov 2026)."""
+    one of the report's pages (TICKET-903, ruled 13 Nov 2026)."""
     if key in FACTS:
-        return {"href": fact_href(key, lens=False), "title": FACTS[key].title}
+        return {"href": fact_href(key, lens=False), "title": title_of(key, counted_days)}
     return {"href": "/", "title": "Home"}
 
 
-def spine(key: str, read: frozenset[str]) -> dict:
+def spine(key: str, read: frozenset[str], counted_days: int) -> dict:
     """What a report page draws around itself: the rail, Previous and Next, All pages."""
     return {
         "number": page_number(key),
         "total": len(PAGES),
-        "previous": previous_step(key),
-        "next": next_step(key),
+        "previous": previous_step(key, counted_days),
+        "next": next_step(key, counted_days),
         "chapters": [
             {"number": c.number, "name": c.name, "pages": [
-                {"key": f.key, "title": f.title, "number": page_number(f.key),
+                {"key": f.key, "title": title_of(f.key, counted_days), "number": page_number(f.key),
                  "href": fact_href(f.key), "read": f.key in read, "current": f.key == key}
                 for f in c.facts]}
             for c in CHAPTERS
@@ -262,8 +293,17 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
     if key == "money":
         ids = {t.trip_id for t in ctx["best"] + ctx["worst"] + ctx["held_past_day"].trips}
         return [t for t in trips if t.trip_id in ids]
+    if key == "charges":  # the trades the waterfall counts; the left-out ones are counted apart
+        ids = set(ctx["charges"].included)
+        return [t for t in trips if t.trip_id in ids]
     if key == "down":
         return mx.subset(trips, ctx["two_losses"].condition_trip_ids)
+    if key == "back-in":
+        return mx.subset(trips, list(ctx["next_trades"].back_in_group_of))
+    if key == "same-way":
+        return mx.subset(trips, list(ctx["next_trades"].way_ids))
+    if key == "next-day":
+        return mx.subset(trips, list(ctx["day_after"].group_of))
     if key == "run":
         return mx.subset(trips, ctx["run"].trip_ids)
     if key == "busiest":
@@ -274,6 +314,15 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
         return list(trips)
     if key in ("unread", "not-told"):
         return []
+    if key == "after":  # the trades whose 30 minutes after the click were measured
+        stored = (ctx.get("bars") or {}).get("trades", {})
+        return [t for t in trips if (r := stored.get(t.trip_id)) is not None
+                and r["reason"] is None and r["path"]]
+    if key == "after-close":  # the losing trades the market came back past the entry on
+        from services.production.api import after_closed
+
+        back = set(after_closed.view(ctx)["came_back_ids"])
+        return [t for t in trips if t.trip_id in back]
     raise KeyError(key)
 
 
@@ -351,8 +400,10 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
         ]
     else:
         days = sorted({t.trading_day for t in shown})
+        # A list of one day names it by its date: "Day 1" says nothing on a page about that day.
         parts = [
-            (f"Day {i} · {formatting.day(d)}", [t for t in shown if t.trading_day == d])
+            (f"Day {i} · {formatting.day(d)}" if len(days) > 1 else formatting.day(d),
+             [t for t in shown if t.trading_day == d])
             for i, d in enumerate(days, start=1)
         ]
     gaps = mx.run_story(ctx["trips"], ctx["run"].trip_ids).gaps if key == "run" and shown else {}
@@ -361,11 +412,23 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             "title": title,
             "trade_count": len(trips),
             "net": sum(t.net for t in trips),
-            "trades": [trade(t, numbers[t.trip_id], gaps.get(t.trip_id)) for t in trips],
+            "trades": added_up(trips, [trade(t, numbers[t.trip_id], gaps.get(t.trip_id)) for t in trips]),
         }
         for title, trips in parts
         if trips
     ]
+
+
+def added_up(trips: list[mx.Trip], rows: list[dict]) -> list[dict]:
+    """A list's trade rows as printed beside the list's total (``formatting.printed_parts``), so
+    the rows add up to it to the rupee; a position's legs add up to its row the same way. ``rows``
+    are ``trade(t, ...)`` of these trips, in the same order."""
+    nets = formatting.printed_parts([t.net for t in trips])
+    out = []
+    for row, net in zip(rows, nets, strict=True):
+        legs = formatting.printed_parts([leg["net"] for leg in row["legs"]], total=net) if row["legs"] else []
+        out.append(dict(row, net=net, legs=[dict(leg, net=n) for leg, n in zip(row["legs"], legs, strict=True)]))
+    return out
 
 
 def gap_words(seconds: int | None) -> str | None:
@@ -391,6 +454,7 @@ def trade(t: mx.Trip, number: int, gap: int | None = None) -> dict:
         "instrument": t.instrument,
         "side": only_line.side if only_line else None,
         "qty": only_line.quantity if only_line else None,
+        "lots": t.lots if t.is_option and only_line else None,  # an option's size; a share has Qty
         "entry_price": only_line.entry_price if only_line else None,
         "exit_price": only_line.exit_price if only_line else None,
         "paid": t.premium,

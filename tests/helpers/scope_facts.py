@@ -12,7 +12,7 @@ from tests.unit.api.templating import template_env
 UNREAD = {"excluded": [(3, "A header row repeated mid-file")], "rejected": [], "refused": []}
 
 
-ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}, "note_limit": 2000}
+ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}}
 
 
 def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD) -> str:
@@ -20,16 +20,17 @@ def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD) -> str:
     ctx = SF.record_context(trips)
     figs = SF.facts(ctx, imp)
     chapter, index = S.chapter_of(key)
+    fact = S.named(key, len(ctx["worst_days"].days))
     return (
         template_env()
         .get_template(f"scope/facts/{key}.html")
         .render(
-            title=S.FACTS[key].title,
+            title=fact.title,
             body_class="screen__body--fact",
             chapter=chapter,
             index=index,
             number=index + 1,
-            fact=S.FACTS[key],
+            fact=fact,
             back_href=S.chapter_href(chapter.number, fact=index + 1),
             f=figs[key],
             facts=figs,

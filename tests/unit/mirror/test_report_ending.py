@@ -17,6 +17,8 @@ from services.production.api import cli
 from services.production.api import scope_facts as SF
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.mirror import feedback as FB
+from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
@@ -280,6 +282,16 @@ def ask(client, **data):
                        follow_redirects=False)
 
 
+def said_before(engine, answer: str, note: str) -> None:
+    """An answer with a note typed before TICKET-1155. The route refuses typed notes now, so a
+    test that needs one in the record writes it the way the route once did."""
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).first()
+        FB.record_report_answer(sess, trader=trader, import_id=loader.current_import(sess, trader).id,
+                                answer=answer, note=note)
+        sess.commit()
+
+
 def stored(engine) -> list[tuple]:
     with make_session(engine) as sess:
         return [(r.answer, r.note, r.trading_day)
@@ -292,17 +304,18 @@ def test_the_page_asks_about_the_whole_report(client):
     assert "Does this match your trading?" in said
     for label in ("Accurate", "Not sure", "Wrong"):
         assert f">{label}</button>" in check
-    assert "What did we get wrong?" in said
     assert "We use this only to check and fix your report." in said
-    assert '<textarea' in check and 'name="note"' in check
+    # TICKET-1155: one tap, no typed note.
+    assert "What did we get wrong?" not in said
+    assert '<textarea' not in check and 'name="note"' not in check
 
 
-def test_an_answer_and_its_note_are_kept_and_the_page_says_so(client, engine):
-    response = ask(client, answer="wrong", note="  27 Mar is one spread, not two trades  ")
+def test_an_answer_is_kept_and_the_page_says_so(client, engine):
+    response = ask(client, answer="wrong")
     assert response.status_code == 303 and response.headers["location"] == f"{PAGE}#report-check"
-    assert stored(engine) == [("wrong", "27 Mar is one spread, not two trades", "")]
+    assert stored(engine) == [("wrong", None, "")]
     check = section(client.get(PAGE).text, "check")
-    assert "Recorded. Thank you." in check and "<textarea" not in check
+    assert "Recorded. Thank you." in check and 'name="answer"' not in check
 
 
 def test_a_note_is_optional(client, engine):
@@ -311,7 +324,7 @@ def test_a_note_is_optional(client, engine):
 
 
 def test_a_long_note_is_kept_to_the_limit(client, engine):
-    ask(client, answer="wrong", note="x" * 5000)
+    said_before(engine, "wrong", "x" * 5000)
     assert len(stored(engine)[0][1]) == 2000
 
 
@@ -326,7 +339,7 @@ def test_the_first_answer_stands(client, engine):
 def test_a_new_file_is_a_new_report_and_is_asked_again(client, engine):
     ask(client, answer="wrong")
     _a_later_file(engine, 38)
-    assert "<textarea" in section(client.get(PAGE).text, "check")
+    assert 'name="answer"' in section(client.get(PAGE).text, "check")
 
 
 @pytest.mark.parametrize("answer", [None, "nonsense"])
@@ -347,7 +360,7 @@ def test_a_form_with_no_token_is_refused(client, engine):
 def test_the_admin_command_lists_what_needs_checking(client, engine, capsys):
     import os
 
-    ask(client, answer="wrong", note="27 Mar\nis one spread")
+    said_before(engine, "wrong", "27 Mar\nis one spread")
     cli.main(["--db", os.environ["SCOPE_DB"], "wrong-reports"])
     out = capsys.readouterr().out
     assert "fx" in out and "whole report" in out and "27 Mar is one spread" in out
@@ -363,9 +376,9 @@ def test_an_accurate_answer_with_nothing_said_needs_no_checking(client, capsys):
     assert "whole report" not in capsys.readouterr().out
 
 
-def test_a_note_on_any_answer_reaches_the_list(client, capsys):
+def test_a_note_on_any_answer_reaches_the_list(client, engine, capsys):
     import os
 
-    ask(client, answer="not_sure", note="2 Apr looks short")
+    said_before(engine, "not_sure", "2 Apr looks short")
     cli.main(["--db", os.environ["SCOPE_DB"], "wrong-reports"])
     assert "2 Apr looks short" in capsys.readouterr().out
