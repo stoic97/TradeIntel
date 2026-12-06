@@ -28,6 +28,7 @@ from services.production.ctr.adapters.dhan_tradebook import parse
 from services.production.ctr.reconstruct import reconstruct
 from services.production.mirror import prior_minute as theirs
 from services.shared.positions import group_positions
+from tests.helpers.bar_table import BarTable  # 891's in-memory bars, moved out of prior_minute by 1065
 
 IST = timezone(timedelta(hours=5, minutes=30))
 COUNTS = ("prior", *mine.HORIZONS)
@@ -166,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         for t, mt in zip(trips, my_trips)
     ]
-    table = theirs.BarTable(
+    table = BarTable(
         bars={k.replace(tzinfo=IST): theirs.Bar(open=v[0], close=v[1]) for k, v in bars.items()},
         first_day=series.first_day,
         last_day=series.last_day,
