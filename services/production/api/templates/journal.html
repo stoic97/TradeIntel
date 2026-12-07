@@ -49,11 +49,12 @@
   {#- No typed box anywhere on a day. Three taps at most, each saved as it is
       tapped; a note he typed before shows read-only, after the trades. -#}
   {%- if day_questions %}
-  {#- TICKET-915: questions written from this day's own trades. They describe and never
-      lead. Each is one of the day's three taps (journal/taps.py): the pay question first,
-      then these, then the trade cards. The day's shape and its sentence wait for them like
-      the cards' taps; "Skip the questions and see the day" below skips these too. Its words
-      wait for D9. A form each, so a link can't store an answer. -#}
+  {#- TICKET-915: one question written from this day's own trades, as amended 7 Dec 2026.
+      It describes and never leads, and never asks what a card already shows. It is one of
+      the day's three taps (journal/taps.py): the pay question first, then this, then the
+      trade cards. The day's shape and its sentence wait for it like the cards' taps; "Skip
+      the questions and see the day" below skips it too. Its words wait for D9. A form, so a
+      link can't store an answer. -#}
   <section class="journal__section">
     <h2 class="card-title">From your file</h2>
     {%- for q in day_questions %}

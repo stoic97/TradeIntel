@@ -302,14 +302,27 @@ def _asks_first(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip
             and journal.period_start not in remember.answered_days(sess, trader))
 
 
-def _capped(questions: list[day_questions.DayQuestion], ask_wtp: bool,
-            ask_first: bool) -> list[day_questions.DayQuestion]:
-    """The day questions a page shows: none behind the remember door, else the taps the pay
-    question leaves of the day's three. The page and the answer route both read it, so only
-    a question the page showed is answered."""
+def _size_line(journal: m.Journal, trades: list[dict], facts: dict) -> str | None:
+    """The day's size sentence, when it has one (asking.size_line): a week has none."""
+    if journal.period_start != journal.period_end:
+        return None
+    usual = Decimal(facts["against_your_normal"]["lots_usually"]) or None
+    return asking.size_line(journal.period_start, trades, usual)
+
+
+def _capped(questions: list[day_questions.DayQuestion], *, ask_wtp: bool, ask_first: bool,
+            size_said: bool) -> list[day_questions.DayQuestion]:
+    """The day question a page shows, decided here for the page and the answer route alike, so
+    only a question the page showed is answered (TICKET-915, as amended 7 Dec 2026):
+    - none behind the "Do you remember this day?" door;
+    - none that a line already on the page states: the size question when the size line is on;
+    - then one at most, inside what the pay question leaves of the day's three taps."""
     if ask_first:
         return []
-    return questions[:max(taps.MAX_A_DAY - int(ask_wtp), 0)]
+    if size_said:
+        questions = [q for q in questions if q.key != "size_up"]
+    room = max(taps.MAX_A_DAY - int(ask_wtp), 0)
+    return questions[:min(taps.DAY_QUESTIONS, room)]
 
 
 def _questions_of(sess, trader: m.Trader,
@@ -318,10 +331,14 @@ def _questions_of(sess, trader: m.Trader,
     not a day: none."""
     if journal.period_start != journal.period_end:
         return []
-    ask_wtp = wtp.asked_here(sess, trader=trader, journal=journal)
-    ask_first = _asks_first(sess, trader, journal, _record(sess, trader))
-    return _capped(day_questions.questions_for(_day_trades(sess, trader, journal)), ask_wtp,
-                   ask_first)
+    record = _record(sess, trader)
+    trades = _day_trades(sess, trader, journal)
+    stored = json.loads(journal.sections)
+    facts = sec.with_history(stored, record) if record else stored
+    return _capped(day_questions.questions_for(trades),
+                   ask_wtp=wtp.asked_here(sess, trader=trader, journal=journal),
+                   ask_first=_asks_first(sess, trader, journal, record),
+                   size_said=_size_line(journal, trades, facts) is not None)
 
 
 @router.get("/journals/answers", response_class=HTMLResponse)
@@ -431,7 +448,9 @@ def journal_page(request: Request, journal_id: int):
         # TICKET-915's day questions are taps too, after the pay question and before the cards
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
         ask_first = _asks_first(sess, trader, journal, record)
-        questions = (_capped(day_questions.questions_for(trades), ask_wtp, ask_first)
+        size_line = _size_line(journal, trades, facts)
+        questions = (_capped(day_questions.questions_for(trades), ask_wtp=ask_wtp,
+                             ask_first=ask_first, size_said=size_line is not None)
                      if one_day else [])
         day_latest = day_answers.latest_by_key(sess, trader, journal.period_start)
         picked: dict[str, list[str]] = {}
@@ -477,11 +496,7 @@ def journal_page(request: Request, journal_id: int):
                 if rest else None
             ),
             flags=_flags_on(journal, worth.flags_by_day(record)),
-            size_line=(
-                asking.size_line(journal.period_start, trades,
-                                 Decimal(facts["against_your_normal"]["lots_usually"]) or None)
-                if one_day else None
-            ),
+            size_line=size_line,
             changed_ids=gen.changed_by_upload(sess, trader=trader),
             earlier_id=gen.earlier_with_other_trades(sess, journal),
             choice_prompts=CHOICE_PROMPTS,
