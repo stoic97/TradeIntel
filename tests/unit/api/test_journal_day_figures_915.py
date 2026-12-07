@@ -7,8 +7,12 @@ Q1 a and Q2 a; the amendment 17940).
 - Each trade's rupees on its card (1149) and the second-loss line (1150) show from the start.
 - The day asks one question at most, inside the day's three taps: the pay question when the
   page asks it, then the day question, then the cards - which always keep at least one tap.
+- Beside the second-loss line the day asks no question, and the cards keep the three taps
+  (17949, 17956).
 - His answers are never counted or split by result, anywhere (17192's condition).
-Day 2026-09-07 holds eight trades, all losses; its second loss in a row closed at 09:35."""
+Day 2026-09-07 holds eight trades, all losses; its second loss in a row closed at 09:35.
+Day 2026-09-01 (+500 -400 -400) is the fixture's one day without that line, so the day that
+asks a question."""
 
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ from services.production.journal import remember, wtp
 from tests.helpers.journals import CSRF, _journals, journals_client, journals_engine
 
 DAY = "2026-09-07"
+ASKS = "2026-09-01"
 RUPEE = "₹"
 KEY = re.compile(r'name="key" value="([^"]+)"')
 CHIPS = re.compile(r'<fieldset class="journal-chips">')
@@ -100,18 +105,27 @@ def _taps(raw: str) -> int:
 
 
 def test_before_the_day_question_is_answered_the_day_waits_and_the_cards_do_not(engine, client):
-    jid = _day(engine)
+    jid = _day(engine, ASKS)
     raw, page = _read(client, jid)
     assert len(KEY.findall(raw)) == 1, "the day asks its one question"
     assert not SHAPE.search(raw) and 'id="the-day"' not in raw, "the day's shape waits"
     assert RUPEE in page, "each card's result shows from the start (1149)"
-    assert SECOND_LOSS in page, "the second-loss line shows from the start (1150)"
     assert f'href="/journals/{jid}?then=day#the-day"' in raw
     assert "Skip the questions and see the day" in page
 
 
-def test_skip_shows_the_day_for_that_visit_only_and_stores_nothing(engine, client):
+def test_before_the_cards_are_answered_the_second_loss_line_shows_and_the_day_waits(
+        engine, client):
     jid = _day(engine)
+    raw, page = _read(client, jid)
+    assert CHIPS.search(raw), "control: the cards ask"
+    assert not SHAPE.search(raw) and 'id="the-day"' not in raw, "the day's shape waits"
+    assert RUPEE in page, "each card's result shows from the start (1149)"
+    assert SECOND_LOSS in page, "the second-loss line shows from the start (1150)"
+
+
+def test_skip_shows_the_day_for_that_visit_only_and_stores_nothing(engine, client):
+    jid = _day(engine, ASKS)
     raw, _ = _read(client, jid, "?then=day")
     assert SHAPE.search(raw), "skipped: the day's shape is drawn"
     assert KEY.search(raw), "the question is still there after a skip"
@@ -123,7 +137,7 @@ def test_skip_shows_the_day_for_that_visit_only_and_stores_nothing(engine, clien
 
 
 def test_the_cards_alone_do_not_open_the_day_while_its_question_waits(engine, client):
-    jid = _day(engine)
+    jid = _day(engine, ASKS)
     assert _answer_the_cards(client, jid), "control: the cards asked something"
     raw, _ = _read(client, jid)
     assert KEY.search(raw) and not SHAPE.search(raw)
@@ -132,7 +146,7 @@ def test_the_cards_alone_do_not_open_the_day_while_its_question_waits(engine, cl
 @pytest.mark.parametrize("answer", ["yes", "no", "wrong"])
 def test_once_the_day_question_and_the_cards_are_answered_the_day_opens_and_stays(
         engine, client, answer):
-    jid = _day(engine)
+    jid = _day(engine, ASKS)
     raw, _ = _read(client, jid)
     keys = KEY.findall(raw)
     assert keys, "no day question on the page"
@@ -193,7 +207,7 @@ def test_no_day_asks_more_than_three_taps_in_all(engine, client, monkeypatch, pa
 
 
 def test_with_the_pay_question_on_the_cards_still_keep_a_tap(engine, client, monkeypatch):
-    jid = _day(engine)
+    jid = _day(engine, ASKS)
     monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: True)
     raw = client.get(f"/journals/{jid}").text
     assert 'id="one-question"' in raw, "control: the pay question is on this page"

@@ -1,7 +1,8 @@
 """TICKET-915 gates 3 and 4 through the routes: his answers are kept with the words he saw,
 when, and against which day; read back on one list that never shows a result; "Did you know
 this?" is what a day question asks; "This looks wrong" still reports the day.
-Day 2026-09-07 holds eight trades in the synthetic contract fixture."""
+Day 2026-09-01 holds three trades in the synthetic contract fixture (+500 -400 -400) and is the
+fixture's one day without the second-loss line, so the one day that asks a question (17956)."""
 
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from services.production.db.session import make_session
 from services.production.journal import remember, wtp
 from tests.helpers.journals import CSRF, journals_client, journals_engine
 
-DAY = "2026-09-07"
+DAY = "2026-09-01"
 KNEW = "Did you know this?"
 
 
@@ -143,8 +144,7 @@ def test_a_question_the_cap_hid_cannot_be_answered(engine, client, monkeypatch):
     opened: +500 -400 -400, with no second-loss line on that day. Two losses in a row, so it is
     asked about the run; its biggest loss, the first -400, is the second trade with one after
     it, which the cap of one leaves off the page. With the pay question on, the same holds.
-    (2026-09-07 no longer serves: its second-loss line shows, so its run question gives way
-    and only one candidate is left - 17949.)"""
+    (A day with the second-loss line asks no question at all - 17949, 17956.)"""
     jid = _day(engine, "2026-09-01")
     for pay in (False, True):
         monkeypatch.setattr(wtp, "should_ask", lambda *a, pay=pay, **k: pay)

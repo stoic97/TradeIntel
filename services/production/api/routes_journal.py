@@ -315,7 +315,8 @@ def _capped(questions: list[day_questions.DayQuestion], *, ask_wtp: bool, ask_fi
     """The day question a page shows, decided here for the page and the answer route alike, so
     only a question the page showed is answered (TICKET-915, as amended 7 Dec 2026):
     - none behind the "Do you remember this day?" door;
-    - none that a line already on the page states: the size question when the size line is on;
+    - none that a line already on the page states: the size question when the size line is on
+      (and none at all beside the second-loss line, which questions_for decides);
     - then one at most, inside what the pay question leaves of the day's three taps."""
     if ask_first:
         return []
@@ -450,8 +451,8 @@ def journal_page(request: Request, journal_id: int):
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
         ask_first = _asks_first(sess, trader, journal, record)
         size_line = _size_line(journal, trades, facts)
-        # TICKET-1150: only a day, and only where chapter 3's condition held on it. The run
-        # question gives way to it (rikk, 7 Dec 2026).
+        # TICKET-1150: only a day, and only where chapter 3's condition held on it. Beside it
+        # the day asks no question and the cards keep the taps (rikk, 7 Dec 2026).
         the_moment = moment.of_the_day(record, journal.period_start) if one_day else None
         questions = (_capped(day_questions.questions_for(trades, run_said=the_moment is not None),
                              ask_wtp=ask_wtp,

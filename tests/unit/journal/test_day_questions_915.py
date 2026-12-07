@@ -5,6 +5,7 @@ question candidates, written from that day's own trades, which describe and neve
   may not state the day's outcome - that waits with the day's shape.
 - Q1's condition: no question asks what one visible card already shows (a trade's result,
   size or time), so the one-trade and first-trade sentences are gone.
+Beside the second-loss line no candidate is offered at all (rikk, 17949 and 17956).
 The page asks only the first candidate (taps.DAY_QUESTIONS); that cap is tested through the
 route in tests/unit/api. A day is the trade dicts the Journal page builds, in the order
 opened: net, and lots (None on a share)."""
@@ -109,12 +110,12 @@ SECOND_LOSS_RUN = [r"\blosing trades? in a row\b", r"\blosses in a row\b", r"\bi
 
 def test_beside_the_second_loss_line_no_question_restates_its_run():
     """17949: the second-loss line counts as part of the page, so when it shows, no day
-    question names the losing run again. Over every generated day, both ways."""
+    question names the losing run again. Over every generated day, both ways. (17956 goes
+    further - no question at all beside the line - tested below.)"""
     days = list(all_days())
     plain = {s for d in days for s in texts(d)}
     assert any(_matches(SECOND_LOSS_RUN, s) for s in plain), "control: the run is asked without it"
     beside = {q.text for d in days for q in dq.questions_for(d, run_said=True)}
-    assert beside, "control: other questions still qualify beside the line"
     assert {s: _matches(SECOND_LOSS_RUN, s) for s in beside if _matches(SECOND_LOSS_RUN, s)} == {}
 
 
