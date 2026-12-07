@@ -118,6 +118,15 @@ def test_beside_the_second_loss_line_no_question_restates_its_run():
     assert {s: _matches(SECOND_LOSS_RUN, s) for s in beside if _matches(SECOND_LOSS_RUN, s)} == {}
 
 
+def test_beside_the_second_loss_line_no_day_question_is_offered():
+    """17956: beside the second-loss line no other candidate takes the run question's place."""
+    days = list(all_days())
+    assert any(dq.questions_for(d) for d in days), "control: without the line days ask"
+    offered = [([(str(t["net"]), t["lots"]) for t in d],
+                [q.key for q in dq.questions_for(d, run_said=True)]) for d in days]
+    assert [o for o in offered if o[1]] == []
+
+
 def test_the_card_guard_catches_what_one_card_shows():
     assert _matches(CARD_SHOWS, "Your first trade lost and you traded 8 more times.")
     assert _matches(CARD_SHOWS, "You took one trade this day, at 2 lots.")

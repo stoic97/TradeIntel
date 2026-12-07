@@ -159,6 +159,23 @@ def test_beside_the_second_loss_line_the_run_question_gives_way(engine, client):
     assert _rows(engine) == []
 
 
+def test_beside_the_second_loss_line_no_day_question_is_asked_and_the_cards_keep_three(
+        engine, client):
+    """17956 (rikk, 7 Dec 2026, "915 stop: b"): on a day that shows the second-loss line, no day
+    question is asked at all - not the run question, and no other candidate in its place - and
+    the cards keep all three taps. On 2026-09-02 "After the day's biggest loss you traded 3 more
+    times." would otherwise qualify; with it gone the third card tap reaches the stop question."""
+    jid = _day(engine, "2026-09-02")
+    raw, page = _read(client, jid)
+    assert "Your second loss in a row closed at 09:50." in page, "control: the line shows"
+    assert KEY.findall(raw) == []
+    assert "After the day's biggest loss" not in page
+    assert len(CHIPS.findall(raw)) == 3
+    assert "Did it have a stop?" in page
+    assert _answer(client, raw, jid, "after_biggest_loss", "yes").status_code == 400
+    assert _rows(engine) == []
+
+
 @pytest.mark.parametrize("pay", [False, True])
 def test_no_day_asks_more_than_three_taps_in_all(engine, client, monkeypatch, pay):
     """Gate 1: the pay question, the day question and the cards' questions share three."""
