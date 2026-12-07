@@ -23,12 +23,13 @@ from sqlalchemy import inspect, select, text
 
 from services.production.db import models as m
 from services.production.db.session import make_session
-from services.production.journal import remember
-from tests.helpers.journals import CSRF, journals_client, journals_engine
+from services.production.journal import remember, wtp
+from tests.helpers.journals import CSRF, _journals, journals_client, journals_engine
 
 DAY = "2026-09-07"
 RUPEE = "₹"
 KEY = re.compile(r'name="key" value="([^"]+)"')
+CHIPS = re.compile(r'<fieldset class="journal-chips">')
 SHAPE = re.compile(r'<figure class="daychart-figure">')
 SECOND_LOSS = "Your second loss in a row closed at 09:35."
 
@@ -93,6 +94,11 @@ def _answer_the_cards(client, jid: int) -> int:
     return tapped
 
 
+def _taps(raw: str) -> int:
+    """Every tap the page asks for: the day question, the cards' questions, the pay question."""
+    return len(KEY.findall(raw)) + len(CHIPS.findall(raw)) + ('id="one-question"' in raw)
+
+
 def test_before_the_day_question_is_answered_the_day_waits_and_the_cards_do_not(engine, client):
     jid = _day(engine)
     raw, page = _read(client, jid)
@@ -138,6 +144,32 @@ def test_once_the_day_question_and_the_cards_are_answered_the_day_opens_and_stay
     assert "Skip the questions" not in now
     later, _ = _read(client, jid)
     assert SHAPE.search(later)
+
+
+@pytest.mark.parametrize("pay", [False, True])
+def test_no_day_asks_more_than_three_taps_in_all(engine, client, monkeypatch, pay):
+    """Gate 1: the pay question, the day question and the cards' questions share three."""
+    monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: pay)
+    counted = {}
+    for journal in _journals(engine):
+        if journal.period_start != journal.period_end:
+            continue
+        _day(engine, journal.period_start)
+        raw = client.get(f"/journals/{journal.id}").text
+        assert len(KEY.findall(raw)) <= 1, journal.period_start
+        counted[journal.period_start] = _taps(raw)
+    assert counted and max(counted.values()) == 3, f"control: some day uses all three {counted}"
+    assert {d: n for d, n in counted.items() if n > 3} == {}
+
+
+def test_with_the_pay_question_on_the_cards_still_keep_a_tap(engine, client, monkeypatch):
+    jid = _day(engine)
+    monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: True)
+    raw = client.get(f"/journals/{jid}").text
+    assert 'id="one-question"' in raw, "control: the pay question is on this page"
+    assert len(KEY.findall(raw)) == 1
+    assert len(CHIPS.findall(raw)) >= 1
+    assert _taps(raw) == 3
 
 
 ALLOWED = {

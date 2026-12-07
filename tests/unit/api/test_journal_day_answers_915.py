@@ -69,9 +69,10 @@ def test_the_answers_have_their_own_table(engine):
     assert inspect(engine).has_table("journal_day_answer")
 
 
-def test_the_day_asks_up_to_three_questions_and_did_you_know_this(engine, client):
+def test_the_day_asks_one_question_and_did_you_know_this(engine, client):
+    """Gate 1 as amended 7 Dec 2026 (17940): one day question at most."""
     page = client.get(f"/journals/{_day(engine)}").text
-    assert 1 <= len(_keys(page)) <= 3
+    assert len(_keys(page)) == 1
     assert KNEW in page
 
 
@@ -101,8 +102,8 @@ def test_a_changed_answer_is_kept_beside_the_first(engine, client):
 
 def test_his_answers_read_back_with_their_day_and_never_a_result(engine, client):
     jid = _day(engine)
-    journal_page = html.unescape(client.get(f"/journals/{jid}?skip=1").text)
-    assert "\u20b9" in journal_page, "control: the Journal itself shows money"
+    journal_page = html.unescape(client.get(f"/journals/{jid}").text)
+    assert "\u20b9" in journal_page, "control: the Journal itself shows money (its cards, 1149)"
     keys = _keys(journal_page)
     assert keys, "no day question on the page"
     _answer(client, jid, keys[0], "no")
@@ -136,27 +137,22 @@ def test_an_answer_outside_the_set_or_a_question_not_asked_is_refused(engine, cl
     assert _rows(engine) == []
 
 
-def test_a_question_the_tap_cap_hid_cannot_be_answered(engine, client, monkeypatch):
-    """Only a question the page showed can be answered. When the pay question takes one of
-    the day's three taps, the day question it pushed off the page is refused by the route
-    and nothing is kept; one the page showed is still kept. The hidden key is read off the
-    two rendered pages, not from the code that caps them."""
+def test_a_question_the_cap_hid_cannot_be_answered(engine, client, monkeypatch):
+    """Only the question the page showed can be answered (17940: the answer route enforces the
+    page's cap). Worked by hand from the fixture's 2026-09-07, eight losses in the order opened:
+    -1000 -1000 -2000 -2000 -2000 -2000 -1000 -1000. Eight losses in a row, so it is asked
+    about the run; its biggest loss, the first -2000, is the third trade with five after it,
+    which the cap of one leaves off the page. With the pay question on, the same holds."""
     jid = _day(engine)
-    monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: False)
-    without_pay = client.get(f"/journals/{jid}").text
-    assert 'id="one-question"' not in without_pay, "control: no pay question on this page"
-    every_key = _keys(without_pay)
-    monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: True)
-    with_pay = client.get(f"/journals/{jid}").text
-    assert 'id="one-question"' in with_pay, "control: the pay question is on this page"
-    shown = _keys(with_pay)
-    hidden = [k for k in every_key if k not in shown]
-    assert shown and hidden, f"control: the cap hid a day question ({every_key} -> {shown})"
-
-    assert _answer(client, jid, hidden[0], "yes").status_code == 400
-    assert _rows(engine) == []
-    assert _answer(client, jid, shown[0], "yes").status_code == 303
-    assert [r["question_key"] for r in _rows(engine)] == [shown[0]]
+    for pay in (False, True):
+        monkeypatch.setattr(wtp, "should_ask", lambda *a, pay=pay, **k: pay)
+        page = client.get(f"/journals/{jid}").text
+        assert ('id="one-question"' in page) is pay, "control: the pay question as set"
+        assert _keys(page) == ["loss_run"], "control: the page shows the run question only"
+        assert _answer(client, jid, "after_biggest_loss", "yes").status_code == 400
+        assert _rows(engine) == []
+    assert _answer(client, jid, "loss_run", "yes").status_code == 303
+    assert [r["question_key"] for r in _rows(engine)] == ["loss_run"]
 
 
 def test_behind_the_remember_door_no_day_question_can_be_answered(engine, client):
@@ -178,13 +174,16 @@ def test_behind_the_remember_door_no_day_question_can_be_answered(engine, client
     jid, day = door
     assert _keys(page) == [], "control: behind the door the page shows no day question"
 
-    assert _answer(client, jid, "first_then_more", "yes").status_code == 400
+    every = ("loss_run", "after_biggest_loss", "size_up")
+    for key in every:
+        assert _answer(client, jid, key, "yes").status_code == 400, key
     assert _rows(engine) == []
 
     assert _day(engine, day) == jid
-    assert "first_then_more" in _keys(client.get(f"/journals/{jid}").text), "control"
-    assert _answer(client, jid, "first_then_more", "yes").status_code == 303
-    assert [r["question_key"] for r in _rows(engine)] == ["first_then_more"]
+    shown = _keys(client.get(f"/journals/{jid}").text)
+    assert len(shown) == 1 and shown[0] in every, f"control: past the door it asks {shown}"
+    assert _answer(client, jid, shown[0], "yes").status_code == 303
+    assert [r["question_key"] for r in _rows(engine)] == shown
 
 
 def test_without_the_form_token_nothing_is_kept(engine, client):
