@@ -380,7 +380,7 @@ def test_where_main_calculated_the_charges_the_block_does_not_say_gross(client, 
 
 def figure_links(html: str) -> list[str]:
     block = re.search(r'<section[^>]*id="day-limit".*?</section>', html, re.DOTALL).group(0)
-    return re.findall(r'<a class="figure-link" href="([^"]+)"', block)
+    return re.findall(r'<a class="figure-link[^"]*" href="([^"]+)"', block)
 
 
 def test_the_counted_figures_open_their_trades(limited):
