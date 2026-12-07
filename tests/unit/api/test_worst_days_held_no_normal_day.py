@@ -15,8 +15,9 @@ trade closes on the date it opened and the same-day list is empty:
     2025-03-07   2        -500 -100     -600
     2025-03-10 to 2025-03-14, one trade of +10 each, so +50 in all.
 
-The same-day record is the main history of test_worst_days_what_they_share, where the normal day
-is one trade and all five worst days had more.
+The same-day control is the same five worst days, then six quiet days (10 to 14 and 17 March),
+one trade of +10 each. Trades per day, sorted: 1 1 1 1 1 1 2 2 2 2 2. Eleven days, so the median
+is the sixth, 1. The normal day is exactly 1 and every worst day (2 trades) is above it.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ def _day(day: str, at: str, nets: list[int], held: bool, symbol: str = "CRUDEOIL
     return [_trade(day, at, n, net, held, symbol) for n, net in enumerate(nets)]
 
 
-def _record(held: bool, quiet_symbol: str = "NIFTY") -> list[mx.Trip]:
+def _record(held: bool, quiet_days: tuple[str, ...] = ("10", "11", "12", "13", "14")) -> list[mx.Trip]:
     worst = [
         *_day("2025-03-03", "18:05", [-100, -100], held),
         *_day("2025-03-04", "18:30", [-200, -100], held),
@@ -50,13 +51,13 @@ def _record(held: bool, quiet_symbol: str = "NIFTY") -> list[mx.Trip]:
         *_day("2025-03-06", "17:10", [-400, -100], held),
         *_day("2025-03-07", "20:00", [-500, -100], held),
     ]
-    quiet = [t for d in ("10", "11", "12", "13", "14")
-             for t in _day(f"2025-03-{d}", "09:20", [10], held, quiet_symbol)]
+    quiet = [t for d in quiet_days
+             for t in _day(f"2025-03-{d}", "09:20", [10], held, "NIFTY")]
     return worst + quiet
 
 
 HELD = _record(held=True)
-SAME_DAY = _record(held=False)
+SAME_DAY = _record(held=False, quiet_days=("10", "11", "12", "13", "14", "17"))
 
 
 def test_the_fixture_has_five_worst_days_and_no_same_day_trade():
