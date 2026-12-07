@@ -91,10 +91,15 @@ def _open(client, journal_id: int) -> str:
 
 
 def _answer_every_question(client, journal_id: int) -> str:
-    """One tap on every question the day asks: the first chip of each."""
+    """One tap on every question the day asks: the first chip of each, and the day's own
+    question, which is one of the three taps (TICKET-915, ruled 7 Dec 2026)."""
     page = _open(client, journal_id)
     token = CSRF.search(page).group(1)
     asked = 0
+    for key in re.findall(r'name="key" value="([^"]+)"', page):
+        client.post(f"/journals/{journal_id}/day-answer",
+                    data={"key": key, "answer": "yes", "csrf_token": token})
+        asked += 1
     for form in re.findall(r'<form class="card journal-trade".*?</form>', page, re.DOTALL):
         trip = re.search(r'name="trip_id" value="([^"]+)"', form).group(1)
         for fieldset in re.findall(r'<fieldset class="journal-chips">.*?</fieldset>', form, re.DOTALL):
