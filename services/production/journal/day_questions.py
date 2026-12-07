@@ -15,6 +15,9 @@ The rules every question is held to (gate 2, and they go in the PR):
   time from the start, so "Your first trade lost" or "You took one trade this day, at 2 lots"
   would be read off the page, not remembered: data entry, not a question (Pawan, 7 Dec 2026).
   What stays is a pattern across the trades that no single card states.
+- It never repeats a line already on the page. When the day shows the second-loss line, which
+  names the day's losing run, the run question gives way (rikk, 7 Dec 2026) and the next
+  candidate, if any, takes the one place.
 tests/unit/journal/test_day_questions_915.py checks every sentence this module can write
 over more than a thousand days.
 
@@ -72,8 +75,10 @@ def _size_up(trades: list[dict]) -> DayQuestion | None:
     return DayQuestion("size_up", f"Your size went from {_lots(sized[0])} to {_lots(max(sized))}.")
 
 
-def questions_for(trades: list[dict]) -> list[DayQuestion]:
+def questions_for(trades: list[dict], *, run_said: bool = False) -> list[DayQuestion]:
     """The day's candidates, in this order of preference. A day whose only facts are on its
-    cards - a one-trade day among them - offers none, and its cards ask instead."""
-    found = [_loss_run(trades), _after_biggest_loss(trades), _size_up(trades)]
+    cards - a one-trade day among them - offers none, and its cards ask instead. ``run_said``:
+    the page shows the second-loss line, so the losing run is not asked about again."""
+    found = [None if run_said else _loss_run(trades), _after_biggest_loss(trades),
+             _size_up(trades)]
     return [q for q in found if q is not None][:MAX_QUESTIONS]

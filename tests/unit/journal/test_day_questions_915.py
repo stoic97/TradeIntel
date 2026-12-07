@@ -103,6 +103,21 @@ def test_no_question_states_the_days_outcome():
     assert {s: _matches(DAY_OUTCOME, s) for s in sentences if _matches(DAY_OUTCOME, s)} == {}
 
 
+SECOND_LOSS_RUN = [r"\blosing trades? in a row\b", r"\blosses in a row\b", r"\bin a row\b"]
+"""Ways a sentence restates the run the second-loss line (1150) already names (17949)."""
+
+
+def test_beside_the_second_loss_line_no_question_restates_its_run():
+    """17949: the second-loss line counts as part of the page, so when it shows, no day
+    question names the losing run again. Over every generated day, both ways."""
+    days = list(all_days())
+    plain = {s for d in days for s in texts(d)}
+    assert any(_matches(SECOND_LOSS_RUN, s) for s in plain), "control: the run is asked without it"
+    beside = {q.text for d in days for q in dq.questions_for(d, run_said=True)}
+    assert beside, "control: other questions still qualify beside the line"
+    assert {s: _matches(SECOND_LOSS_RUN, s) for s in beside if _matches(SECOND_LOSS_RUN, s)} == {}
+
+
 def test_the_card_guard_catches_what_one_card_shows():
     assert _matches(CARD_SHOWS, "Your first trade lost and you traded 8 more times.")
     assert _matches(CARD_SHOWS, "You took one trade this day, at 2 lots.")

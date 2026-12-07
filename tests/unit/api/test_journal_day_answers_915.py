@@ -139,11 +139,13 @@ def test_an_answer_outside_the_set_or_a_question_not_asked_is_refused(engine, cl
 
 def test_a_question_the_cap_hid_cannot_be_answered(engine, client, monkeypatch):
     """Only the question the page showed can be answered (17940: the answer route enforces the
-    page's cap). Worked by hand from the fixture's 2026-09-07, eight losses in the order opened:
-    -1000 -1000 -2000 -2000 -2000 -2000 -1000 -1000. Eight losses in a row, so it is asked
-    about the run; its biggest loss, the first -2000, is the third trade with five after it,
-    which the cap of one leaves off the page. With the pay question on, the same holds."""
-    jid = _day(engine)
+    page's cap). Worked by hand from the fixture's 2026-09-01, three trades in the order
+    opened: +500 -400 -400, with no second-loss line on that day. Two losses in a row, so it is
+    asked about the run; its biggest loss, the first -400, is the second trade with one after
+    it, which the cap of one leaves off the page. With the pay question on, the same holds.
+    (2026-09-07 no longer serves: its second-loss line shows, so its run question gives way
+    and only one candidate is left - 17949.)"""
+    jid = _day(engine, "2026-09-01")
     for pay in (False, True):
         monkeypatch.setattr(wtp, "should_ask", lambda *a, pay=pay, **k: pay)
         page = client.get(f"/journals/{jid}").text

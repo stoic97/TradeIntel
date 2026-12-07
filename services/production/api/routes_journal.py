@@ -335,7 +335,8 @@ def _questions_of(sess, trader: m.Trader,
     trades = _day_trades(sess, trader, journal)
     stored = json.loads(journal.sections)
     facts = sec.with_history(stored, record) if record else stored
-    return _capped(day_questions.questions_for(trades),
+    run_said = moment.of_the_day(record, journal.period_start) is not None
+    return _capped(day_questions.questions_for(trades, run_said=run_said),
                    ask_wtp=wtp.asked_here(sess, trader=trader, journal=journal),
                    ask_first=_asks_first(sess, trader, journal, record),
                    size_said=_size_line(journal, trades, facts) is not None)
@@ -449,7 +450,11 @@ def journal_page(request: Request, journal_id: int):
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
         ask_first = _asks_first(sess, trader, journal, record)
         size_line = _size_line(journal, trades, facts)
-        questions = (_capped(day_questions.questions_for(trades), ask_wtp=ask_wtp,
+        # TICKET-1150: only a day, and only where chapter 3's condition held on it. The run
+        # question gives way to it (rikk, 7 Dec 2026).
+        the_moment = moment.of_the_day(record, journal.period_start) if one_day else None
+        questions = (_capped(day_questions.questions_for(trades, run_said=the_moment is not None),
+                             ask_wtp=ask_wtp,
                              ask_first=ask_first, size_said=size_line is not None)
                      if one_day else [])
         day_latest = day_answers.latest_by_key(sess, trader, journal.period_start)
@@ -485,8 +490,7 @@ def journal_page(request: Request, journal_id: int):
             back=SM.back_from(request.query_params.get("from"),
                               len(mx.five_worst_days(record).days)),
             journal=journal, paragraphs=paragraphs, rows=asked, answers=answers, cards=cards,
-            # TICKET-1150: only a day, and only where chapter 3's condition held on it.
-            moment=moment.of_the_day(record, journal.period_start) if one_day else None,
+            moment=the_moment,
             rest_rows=rest,
             rest_answered=any(
                 answers[row["trip_id"]][name] for row in rest for name in ANSWERED_ON_A_CARD
