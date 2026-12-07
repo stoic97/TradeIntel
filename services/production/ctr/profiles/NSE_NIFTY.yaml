@@ -1,8 +1,20 @@
-# NSE NIFTY index options. # Contract facts: CHECK AGAINST THE EXCHANGE before merge.
-# Four lot sizes in the first real history's span alone.
+# NSE NIFTY index options. Every lot size below is NSE's own, from the circular named beside it
+# (circular number and date). Nothing here is taken from a broker's page.
+#
+# NSE keys a lot change to the CONTRACT. Existing weekly and monthly contracts keep their lot
+# until their own expiry, so this table is keyed on expiry, not on the day a trade was made.
+# `expiries_from` / `expiries_until` are the circulars' own boundary expiries, written in
+# and not derived. Only where two entries cover one expiry (2 Jan to 30 Jan 2025: the weeklies
+# are 75 and the 30 Jan monthly is still 25) does the cycle decide, and a row that cannot say
+# weekly from monthly there is a named miss, never a guess.
+#
+# Far-month contracts (existing quarterly and half yearly) change lot mid-life on a trade date,
+# not on their own expiry; lot_switches states that rule, and the cycle is read there too.
+#
+# No 50 entry: no circular in hand dates it. An expiry before 2 May 2024 is a named miss.
 exchange: NSE
 symbol: NIFTY
-version: "2"
+version: "3"
 contract_multiplier: "65"
 tick_size: "0.05"
 currency_per_point: "65"
@@ -11,11 +23,55 @@ timezone: Asia/Kolkata
 session_start: "09:15"
 session_end: "15:30"
 expiry_rule: from_instrument_name
-# Lot sizes with the dates they were in force. Windows overlap at a changeover
-# because expiries already listed keep the old lot. Dates marked ~ are the
-# boundary seen in the first real history, not yet confirmed from the circular.
+lot_rule: by_expiry
 lot_sizes:
-  - {units: "50", from: "2000-01-01", until: "2024-07-31"}
-  - {units: "25", from: "2024-04-26", until: "2024-12-31"}     # ~ 50 -> 25, 2024
-  - {units: "75", from: "2024-11-20", until: "2026-01-31"}     # SEBI min contract value, 20 Nov 2024
-  - {units: "65", from: "2025-12-29"}                          # ~ first seen 29 Dec 2025
+  - units: "25"
+    from: "2024-04-26"
+    until: "2025-01-30"
+    expiries_from: "2024-05-02"
+    expiries_until: "2025-01-30"
+    cycle: monthly
+    source: >-
+      NSE/FAOP/61415, 2 Apr 2024 (contracts available from trade date 26 Apr 2024 carry 25;
+      the first 25-lot weekly expires 2 May 2024);
+      NSE/FAOP/64625, 18 Oct 2024 and its corrigendum NSE/FAOP/64672, 22 Oct 2024
+      (the last 25-lot weekly expires 19 Dec 2024, the last 25-lot monthly 30 Jan 2025)
+  - units: "75"
+    from: "2024-11-21"
+    until: "2025-12-30"
+    expiries_from: "2025-01-02"
+    expiries_until: "2025-12-30"
+    cycle: weekly
+    source: >-
+      NSE/FAOP/64625, 18 Oct 2024 and its corrigendum NSE/FAOP/64672, 22 Oct 2024
+      (the first 75-lot weekly expires 2 Jan 2025, the first 75-lot monthly 27 Feb 2025);
+      NSE/FAOP/64990, 8 Nov 2024 (new 75-lot contracts from trade date 21 Nov 2024, not 20 Nov);
+      NSE/FAOP/70616, 3 Oct 2025 (the last 75-lot weekly expires 23 Dec 2025,
+      the last 75-lot monthly 30 Dec 2025)
+  - units: "65"
+    from: "2025-10-28"
+    expiries_from: "2026-01-06"
+    source: >-
+      NSE/FAOP/70616, 3 Oct 2025 (in effect from 28 Oct 2025 EOD; existing weekly and monthly
+      contracts keep 75 until expiry; the first 65-lot weekly expires 6 Jan 2026,
+      the first 65-lot monthly 27 Jan 2026)
+lot_switches:
+  - through: "2024-12-26"
+    before: "25"
+    after: "75"
+    new_contracts_from: "2024-11-21"
+    quarterly_from: "2025-03-27"
+    source: >-
+      NSE/FAOP/64625, 18 Oct 2024 and its corrigendum NSE/FAOP/64672, 22 Oct 2024
+      (existing quarterly and half yearly contracts change lot from 26 Dec 2024 EOD; the
+      earliest, expiring 27 Mar 2025, is named); NSE/FAOP/64990, 8 Nov 2024 (new contracts carry
+      75 from trade date 21 Nov 2024)
+  - through: "2025-12-30"
+    before: "75"
+    after: "65"
+    new_contracts_from: "2025-10-29"
+    quarterly_from: "2026-03-31"
+    source: >-
+      NSE/FAOP/70616, 3 Oct 2025 (in effect from 28 Oct 2025 EOD, so new contracts carry 65
+      from trade date 29 Oct 2025; existing quarterly and half yearly contracts change lot
+      from 30 Dec 2025 EOD; the earliest, expiring 31 Mar 2026, is named)
