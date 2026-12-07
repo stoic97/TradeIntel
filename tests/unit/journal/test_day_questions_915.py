@@ -69,6 +69,14 @@ def all_days():
             yield day(*["-100"] * n, lots=list(lots))
 
 
+DAY_OUTCOME = [
+    r"\u20b9", r"\bdown\b", r"\bup\b", r"\bended\b", r"\bfinished\b", r"\bnet\b",
+    r"\bprofit", r"\bgain", r"\boverall\b", r"\bin total\b", r"\bby (lunch|the close)\b",
+    r"\bthe day'?s (result|net|total|close|outcome)\b", r"\bthe day (closed|finished|ended)\b",
+    r"\b(green|red) day\b", r"\bon the day\b",
+]
+"""Ways a sentence states how the DAY went (17932 Q3). "The day's biggest loss" names a trade."""
+
 CARD_SHOWS = [
     r"\b(first|second|third|last|\d+(st|nd|rd|th)) trade (lost|made money|was flat|won|closed)",
     r"\bone trade this day\b", r"\bat \d+ lots?\b", r"\bheld (for )?\d+",
@@ -78,6 +86,21 @@ CARD_SHOWS = [
 
 def _matches(patterns, text: str) -> list[str]:
     return [p for p in patterns if re.search(p, text.lower())]
+
+
+def test_the_day_outcome_guard_holds_the_line_the_ruling_draws():
+    """17932's own examples: the trade fact passes, the day's outcome does not."""
+    assert _matches(DAY_OUTCOME, "You were down \u20b98,000 by lunch, what happened?")
+    assert _matches(DAY_OUTCOME, "The day finished 2 trades up.")
+    assert _matches(DAY_OUTCOME, "Overall you lost on the day.")
+    assert not _matches(DAY_OUTCOME, "Your first trade lost, did you have a target?")
+    assert not _matches(DAY_OUTCOME, "After the day's biggest loss you traded 2 more times.")
+
+
+def test_no_question_states_the_days_outcome():
+    sentences = {s for d in all_days() for s in texts(d)}
+    assert sentences, "control: the module wrote something"
+    assert {s: _matches(DAY_OUTCOME, s) for s in sentences if _matches(DAY_OUTCOME, s)} == {}
 
 
 def test_the_card_guard_catches_what_one_card_shows():
