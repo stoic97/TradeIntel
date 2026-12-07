@@ -146,6 +146,19 @@ def test_once_the_day_question_and_the_cards_are_answered_the_day_opens_and_stay
     assert SHAPE.search(later)
 
 
+def test_beside_the_second_loss_line_the_run_question_gives_way(engine, client):
+    """17949: when the day shows the second-loss line (1150), the losing-run question is not
+    asked - the line already names that run. On 2026-09-02 (-1000 -1500 -2000 +500 -2000
+    -2000) the line reads "closed at 09:50", and three losses in a row would be the question."""
+    jid = _day(engine, "2026-09-02")
+    raw, page = _read(client, jid)
+    assert "Your second loss in a row closed at 09:50." in page, "control: the line shows"
+    assert "losing trades in a row" not in page
+    assert "loss_run" not in KEY.findall(raw)
+    assert _answer(client, raw, jid, "loss_run", "yes").status_code == 400
+    assert _rows(engine) == []
+
+
 @pytest.mark.parametrize("pay", [False, True])
 def test_no_day_asks_more_than_three_taps_in_all(engine, client, monkeypatch, pay):
     """Gate 1: the pay question, the day question and the cards' questions share three."""
