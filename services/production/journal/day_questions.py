@@ -1,11 +1,20 @@
-"""TICKET-915: up to three questions a day, written from that day's own trades.
+"""TICKET-915: the day's questions, written from that day's own trades.
 
-The rule every question is held to (gate 2, and it goes in the PR): a question describes
-the order and timing of the day and never leads. "Your first trade lost and you traded 8
-more times." is a fact he can answer. "Why did you revenge trade?" is a verdict wearing a
-question mark. So each question is a plain sentence about what his file shows - no cause,
-no grade, no advice, no money, no tally of wins and losses, nothing about how the day
-ended (Pawan, 17 Nov 2026) - and all we ask of it is "Did you know this?".
+This module offers the candidates in order of preference; the page asks the first one, inside
+the day's three taps (journal/taps.py; Pawan, 7 Dec 2026).
+
+The rules every question is held to (gate 2, and they go in the PR):
+- It describes and never leads. "Why did you revenge trade?" is a verdict wearing a question
+  mark. Each question is a plain sentence about what his file shows - no cause, no grade, no
+  advice, no money - and all we ask of it is "Did you know this?".
+- It may name a counted fact about a trade (it lost, it was the day's biggest loss) so he
+  knows which trade is meant. It never states the day's outcome - how far up or down the day
+  went, or how it finished - because the day's shape and its sentence wait for his answer
+  (Pawan, 7 Dec 2026).
+- It never asks what one visible card already shows. A trade card shows its result, size and
+  time from the start, so "Your first trade lost" or "You took one trade this day, at 2 lots"
+  would be read off the page, not remembered: data entry, not a question (Pawan, 7 Dec 2026).
+  What stays is a pattern across the trades that no single card states.
 tests/unit/journal/test_day_questions_915.py checks every sentence this module can write
 over more than a thousand days.
 
@@ -17,6 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 MAX_QUESTIONS = 3
+"""The most candidates one day offers. The page asks only the first (taps.DAY_QUESTIONS)."""
 
 
 @dataclass(frozen=True)
@@ -31,20 +41,6 @@ def _times(n: int) -> str:
 
 def _lots(value) -> str:
     return f"{value:g} {'lot' if value == 1 else 'lots'}"
-
-
-def _one_trade(trades: list[dict]) -> DayQuestion:
-    lots = trades[0]["lots"]
-    at = f", at {_lots(lots)}" if lots is not None else ""
-    return DayQuestion("one_trade", f"You took one trade this day{at}.")
-
-
-def _first_then_more(trades: list[dict]) -> DayQuestion:
-    first = trades[0]["net"]
-    how = "lost" if first < 0 else "made money" if first > 0 else "was flat"
-    return DayQuestion(
-        "first_then_more",
-        f"Your first trade {how} and you traded {_times(len(trades) - 1)}.")
 
 
 def _loss_run(trades: list[dict]) -> DayQuestion | None:
@@ -77,11 +73,7 @@ def _size_up(trades: list[dict]) -> DayQuestion | None:
 
 
 def questions_for(trades: list[dict]) -> list[DayQuestion]:
-    """At most three, in this order of preference. A one-trade day gets its own sentence."""
-    if not trades:
-        return []
-    if len(trades) == 1:
-        return [_one_trade(trades)]
-    found = [_first_then_more(trades), _loss_run(trades), _after_biggest_loss(trades),
-             _size_up(trades)]
+    """The day's candidates, in this order of preference. A day whose only facts are on its
+    cards - a one-trade day among them - offers none, and its cards ask instead."""
+    found = [_loss_run(trades), _after_biggest_loss(trades), _size_up(trades)]
     return [q for q in found if q is not None][:MAX_QUESTIONS]
