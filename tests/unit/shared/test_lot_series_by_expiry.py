@@ -19,6 +19,17 @@ folder, not from the profile it checks:
                                on 30 Dec 2025 (EOD); the one named is 31-Mar-2026.
 
 Hand arithmetic for the quantities used: 975 = 13 x 75 = 15 x 65, and 150 = 2 x 75 = 6 x 25.
+
+Far-month contracts (from the first existing quarterly or half-yearly the annexure names,
+27-Mar-2025 and 31-Mar-2026) follow from the same circulars, read three ways by trade date:
+
+  before 21 Nov 2024   no 75-lot contract has been introduced, so every contract on sale is an
+                       existing one and carries 25 (64625, 64990).
+  21 Nov to 26 Dec     a contract is either an existing quarterly or half-yearly (25 until the
+                       26 Dec 2024 EOD switch) or a new monthly (75). Only its cycle says which.
+  after 26 Dec 2024    75, whatever its cycle.
+
+and the same for 75 -> 65 with 29 Oct 2025 (in effect from 28 Oct EOD) and 30 Dec 2025 EOD (70616).
 """
 
 from __future__ import annotations
@@ -328,3 +339,106 @@ def test_the_not_ready_page_carries_no_circular_and_no_series(client, engine):
     assert "Your record is not ready yet" in page
     for leak in ("FAOP", "circular", "Oct 2025", "Nov 2024"):
         assert leak not in page, leak
+
+
+# ---------- far-month contracts: the existing quarterlies and half-yearlies, by trade date ----------
+
+NOT_NAMED = date(2025, 6, 26)  # a June 2025 expiry: no circular names it
+NOT_NAMED_2026 = date(2026, 6, 30)  # a June 2026 expiry: no circular names it
+QUARTERLY_OR_MONTHLY = "quarterly_or_monthly_unreadable"
+
+
+def test_far_month_before_any_new_lot_contract_existed_is_the_old_lot():
+    for traded in (date(2024, 10, 15), date(2024, 11, 20)):
+        assert lot(NOT_NAMED, traded) == Decimal(25), traded
+    for traded in (date(2025, 10, 1), date(2025, 10, 28)):
+        assert lot(NOT_NAMED_2026, traded) == Decimal(75), traded
+    assert lots(150, NOT_NAMED, date(2024, 10, 15)) == 6
+
+
+def test_far_month_after_its_switch_date_is_the_new_lot_whatever_its_cycle():
+    for cycle in (None, "monthly", "quarterly", "half_yearly"):
+        assert lot(NOT_NAMED, date(2024, 12, 27), cycle) == Decimal(75), cycle
+        assert lot(NOT_NAMED_2026, date(2025, 12, 31), cycle) == Decimal(65), cycle
+    assert lots(150, NOT_NAMED, date(2024, 12, 27)) == 2
+
+
+def test_far_month_between_the_first_new_contract_and_the_switch_date_reads_its_cycle():
+    for traded in (date(2024, 11, 21), date(2024, 12, 10), date(2024, 12, 26)):
+        assert lot(NOT_NAMED, traded, "quarterly") == Decimal(25), traded
+        assert lot(NOT_NAMED, traded, "half_yearly") == Decimal(25), traded
+        assert lot(NOT_NAMED, traded, "monthly") == Decimal(75), traded
+    for traded in (date(2025, 10, 29), date(2025, 12, 10), date(2025, 12, 30)):
+        assert lot(NOT_NAMED_2026, traded, "quarterly") == Decimal(75), traded
+        assert lot(NOT_NAMED_2026, traded, "monthly") == Decimal(65), traded
+    assert lots(150, NOT_NAMED, date(2024, 12, 10), cycle="quarterly") == 6
+    assert lots(150, NOT_NAMED, date(2024, 12, 10), cycle="monthly") == 2
+
+
+def test_far_month_in_that_stretch_with_no_readable_cycle_is_a_named_miss_not_a_value():
+    """A Dhan row names no cycle, and 25 or 75 are both live for this contract on this day."""
+    for traded in (date(2024, 11, 21), date(2024, 12, 10), date(2024, 12, 26)):
+        found = lot(NOT_NAMED, traded)
+        assert isinstance(found, reg.LotMiss), traded
+        assert found.reason == QUARTERLY_OR_MONTHLY, traded
+    found = lot(NOT_NAMED_2026, date(2025, 12, 10))
+    assert isinstance(found, reg.LotMiss)
+    assert found.reason == QUARTERLY_OR_MONTHLY
+    with pytest.raises(loader.LotSizeNotReady):
+        lots(150, NOT_NAMED, date(2024, 12, 10))
+
+
+def test_the_far_month_rule_leaves_contracts_inside_the_old_range_alone():
+    """Weeklies and monthlies up to 30 Jan 2025 are decided by the table, as before."""
+    assert lot(date(2024, 12, 26), date(2024, 12, 10)) == Decimal(25)
+    assert lot(date(2025, 1, 23), date(2024, 12, 10), cycle="weekly") == Decimal(75)
+    assert lot(date(2025, 12, 23), date(2025, 12, 10)) == Decimal(75)
+
+
+def test_the_named_quarterly_needs_no_cycle():
+    """64625 names 27 Mar 2025 as an existing quarterly, so its cycle is known."""
+    assert lot(date(2025, 3, 27), date(2024, 12, 10)) == Decimal(25)
+    assert lot(date(2026, 3, 31), date(2025, 12, 10)) == Decimal(75)
+
+
+SWITCHED = (
+    "lot_switches:\n"
+    '  - {through: "2024-09-30", before: "10", after: "20", '
+    'new_contracts_from: "2024-06-01", quarterly_from: "2025-03-27", '
+    'source: "NSE/FAOP/10003, 1 Jun 2024"%s}\n'
+)
+
+
+def _widget_with(tmp_path: Path, switch: str) -> Path:
+    path = tmp_path / "NSE_WIDGETIDX.yaml"
+    path.write_text(HEAD + (OLD % "") + (NEW % "") + switch)
+    return path
+
+
+def test_the_far_month_rule_is_part_of_the_generic_shape(tmp_path):
+    widget = reg.load_one(_widget_with(tmp_path, SWITCHED % ""))
+    far = date(2025, 6, 26)  # after the named quarterly (27 Mar 2025), so its cycle is not known
+
+    def read(traded, cycle=None):
+        found = widget.lot_for_contract(far, traded, cycle)
+        return found.units if isinstance(found, reg.LotFound) else found
+
+    assert read(date(2024, 5, 1)) == Decimal(10)
+    assert read(date(2024, 7, 1), "quarterly") == Decimal(10)
+    assert read(date(2024, 7, 1), "monthly") == Decimal(20)
+    unreadable = read(date(2024, 7, 1))
+    assert isinstance(unreadable, reg.LotMiss)
+    assert unreadable.reason == QUARTERLY_OR_MONTHLY
+    assert read(date(2024, 10, 1)) == Decimal(20)
+
+
+def test_a_far_month_rule_with_no_source_is_refused(tmp_path):
+    bare = (SWITCHED % "").replace(', source: "NSE/FAOP/10003, 1 Jun 2024"', "")
+    with pytest.raises(reg.InvalidProfile):
+        reg.load_one(_widget_with(tmp_path, bare))
+
+
+def test_a_far_month_rule_naming_a_size_the_series_lacks_is_refused(tmp_path):
+    odd = (SWITCHED % "").replace('before: "10"', 'before: "15"')
+    with pytest.raises(reg.InvalidProfile):
+        reg.load_one(_widget_with(tmp_path, odd))
