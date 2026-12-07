@@ -10,6 +10,7 @@ The record is made up from the contract fixture's four positions held past the d
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,10 @@ ALL_HELD = [
     )
     if t.trip_id in HELD_IDS
 ]
-KEYS = list(S.FIGURES)
+KEYS = [f.key for c in S.CHAPTERS for f in c.facts]  # "share" has no page of its own
+EVIDENCE = re.compile(r'<section class="evidence".*?</section>', re.DOTALL)
+EMPTY_COUNT = re.compile(r"(?<![\d,])0 trades\b")
+THIN = re.compile(r"\d+ (?:losing )?trades? measured[^.;]*; this needs \d+")
 
 
 def test_the_record_has_no_same_day_trade():
@@ -37,10 +41,24 @@ def test_the_record_has_no_same_day_trade():
 
 
 @pytest.mark.parametrize("key", KEYS)
-def test_no_fact_page_prints_zero_trades_or_a_blank_day(key):
-    page = readable(fact_page(key, ALL_HELD))
-    assert "0 trades" not in page
-    assert "on ," not in page
+def test_no_fact_page_draws_an_evidence_section_with_no_trades(key):
+    """Gate line 3's "0 trades" is read as the evidence section's count: a state box's own
+    "0 trades measured; this needs 30" stays (handoff 4), and so do true counts of 0
+    elsewhere, such as the unread page's refused-trades row."""
+    for section in EVIDENCE.findall(fact_page(key, ALL_HELD)):
+        text = readable(section)
+        if "The trades behind this" in text:
+            assert not EMPTY_COUNT.search(text), text
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_no_fact_page_prints_a_blank_day(key):
+    assert "on ," not in readable(fact_page(key, ALL_HELD))
+
+
+@pytest.mark.parametrize("key", ["after", "after-close"])
+def test_the_state_box_sentence_stays_where_it_is_true(key):
+    assert THIN.search(readable(fact_page(key, ALL_HELD)))
 
 
 @pytest.mark.parametrize("key", KEYS)
