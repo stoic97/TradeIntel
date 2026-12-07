@@ -1035,9 +1035,10 @@ def worst_days_in_common(ctx: dict) -> list[str]:
             lines.append(f"{_of_the_five(len(hour[1]))} began {hour[0]}.")
 
     normal = ctx["days"].normal_day
-    busier = sum(b.trades > normal for b in blocks)
-    if busier >= SHARED_BY_AT_LEAST:
-        lines.append(f"{_of_the_five(busier)} had more trades than your normal day of {normal}.")
+    if normal:  # a record with no same-day trade has no normal day; there is nothing to compare with
+        busier = sum(b.trades > normal for b in blocks)
+        if busier >= SHARED_BY_AT_LEAST:
+            lines.append(f"{_of_the_five(busier)} had more trades than your normal day of {normal}.")
 
     runs = sorted(b.longest_run for b in blocks)
     if runs[0] >= SHORTEST_RUN:
