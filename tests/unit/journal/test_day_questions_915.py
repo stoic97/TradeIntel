@@ -1,7 +1,13 @@
-"""TICKET-915 gates 1 and 2: up to three questions a day from that day's own trades, which
-describe and never lead. Pawan, 17 Nov 2026: a question may state order and timing, never
-the day's result in another form - no win/loss tally, no "ended the day down". A day is the
-trade dicts the Journal page builds, in the order opened: net, and lots (None on a share)."""
+"""TICKET-915 gates 1 and 2 as amended on 7 Dec 2026 (ruling 17932, amendment 17940): the day's
+question candidates, written from that day's own trades, which describe and never lead.
+
+- Q3: a question may name a counted fact about a trade (it lost, the day's biggest loss); it
+  may not state the day's outcome - that waits with the day's shape.
+- Q1's condition: no question asks what one visible card already shows (a trade's result,
+  size or time), so the one-trade and first-trade sentences are gone.
+The page asks only the first candidate (taps.DAY_QUESTIONS); that cap is tested through the
+route in tests/unit/api. A day is the trade dicts the Journal page builds, in the order
+opened: net, and lots (None on a share)."""
 
 from __future__ import annotations
 
@@ -63,6 +69,28 @@ def all_days():
             yield day(*["-100"] * n, lots=list(lots))
 
 
+CARD_SHOWS = [
+    r"\b(first|second|third|last|\d+(st|nd|rd|th)) trade (lost|made money|was flat|won|closed)",
+    r"\bone trade this day\b", r"\bat \d+ lots?\b", r"\bheld (for )?\d+",
+]
+"""Ways a sentence restates one trade's card - its result, size or time (17932 Q1)."""
+
+
+def _matches(patterns, text: str) -> list[str]:
+    return [p for p in patterns if re.search(p, text.lower())]
+
+
+def test_the_card_guard_catches_what_one_card_shows():
+    assert _matches(CARD_SHOWS, "Your first trade lost and you traded 8 more times.")
+    assert _matches(CARD_SHOWS, "You took one trade this day, at 2 lots.")
+    assert not _matches(CARD_SHOWS, "You had 3 losing trades in a row.")
+
+
+def test_no_question_asks_what_one_card_already_shows():
+    sentences = {s for d in all_days() for s in texts(d)}
+    assert {s: _matches(CARD_SHOWS, s) for s in sentences if _matches(CARD_SHOWS, s)} == {}
+
+
 def test_the_guard_catches_a_verdict_a_tally_and_a_result_and_passes_a_fact():
     assert leads("Why did you revenge trade?") is not None
     assert leads("7 of 9 trades lost.") is not None
@@ -74,32 +102,34 @@ def test_no_sentence_the_module_can_write_leads_over_a_thousand_days():
     days = list(all_days())
     assert len(days) >= 1000
     sentences = [s for d in days for s in texts(d)]
-    assert len(set(sentences)) > 20, "the guard read almost nothing"
+    assert len(set(sentences)) >= 10, "the guard read almost nothing"
     bad = {s: leads(s) for s in set(sentences) if leads(s)}
     assert bad == {}
 
 
-def test_every_day_with_a_trade_asks_between_one_and_three():
+def test_no_day_offers_more_than_three_candidates():
     for d in all_days():
-        assert 1 <= len(dq.questions_for(d)) <= dq.MAX_QUESTIONS, [t["net"] for t in d]
+        assert len(dq.questions_for(d)) <= dq.MAX_QUESTIONS, [t["net"] for t in d]
 
 
 def test_a_day_with_no_trades_asks_nothing():
     assert dq.questions_for([]) == []
 
 
-def test_a_one_trade_day_says_so_and_not_how_it_went():
-    assert texts(day("-500")) == ["You took one trade this day."]
-    assert texts(day("200")) == ["You took one trade this day."]
-    assert texts(day("-500", lots=[2])) == ["You took one trade this day, at 2 lots."]
+def test_a_one_trade_day_asks_nothing_its_card_shows_it():
+    assert texts(day("-500")) == []
+    assert texts(day("200")) == []
+    assert texts(day("-500", lots=[2])) == []
 
 
-def test_the_tickets_own_example():
-    assert texts(day("-100", *["50"] * 8))[0] == "Your first trade lost and you traded 8 more times."
+def test_the_tickets_old_example_is_no_longer_asked():
+    """"Your first trade lost and you traded 8 more times": the first card shows it lost, and
+    the day's count shows the eight (17932 Q1). That day has no pattern beyond its cards."""
+    assert texts(day("-100", *["50"] * 8)) == []
 
 
 def test_one_more_time_is_singular():
-    assert texts(day("50", "-10"))[0] == "Your first trade made money and you traded 1 more time."
+    assert texts(day("50", "-10", "20")) == ["After the day's biggest loss you traded 1 more time."]
 
 
 def test_a_run_of_losses_is_said():
@@ -118,17 +148,17 @@ def test_a_size_that_went_up_is_said():
 TWELVE = ("50", "-50", "-20", "30", "40", "-90", "10", "20", "-5", "60", "-70", "15")
 
 
-def test_never_more_than_three():
-    assert len(dq.questions_for(day(*TWELVE))) == dq.MAX_QUESTIONS == 3
+def test_never_more_than_three_candidates():
+    # 50 -50 -20 ...: two losses in a row; the biggest loss (-90) is sixth of twelve; sizes 1 to 3.
     sized = day(*TWELVE, lots=[1] * 11 + [3])
-    assert len(dq.questions_for(sized)) == 3
+    assert [q.key for q in dq.questions_for(sized)] == ["loss_run", "after_biggest_loss", "size_up"]
+    assert len(dq.questions_for(sized)) == dq.MAX_QUESTIONS == 3
 
 
 def test_one_trade_and_twelve_trades_get_different_questions():
-    one = dq.questions_for(day("-100"))
-    twelve = dq.questions_for(day(*TWELVE))
-    assert len(one) == 1 and len(twelve) == 3
-    assert {q.key for q in one}.isdisjoint({q.key for q in twelve})
+    """Gate 1: not a fixed questionnaire. One trade: its card says it all. Twelve: a pattern."""
+    assert dq.questions_for(day("-100")) == []
+    assert dq.questions_for(day(*TWELVE))
 
 
 def test_a_days_questions_have_distinct_keys():
