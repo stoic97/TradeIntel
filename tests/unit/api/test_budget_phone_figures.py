@@ -24,9 +24,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.css_nowrap import nowrap as _nowrap
+from tests.helpers.day_limit_page import declare, section, tradebook
 from tests.helpers.upload import upload
-from tests.unit.api.test_day_limit import declare, section, tradebook
-from tests.unit.api.test_journal_figures_no_wrap import _nowrap
 
 CSS = Path("services/production/api/static/css/app.css")
 TOKENS = Path("services/production/api/static/css/tokens.css")
