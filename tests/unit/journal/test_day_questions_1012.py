@@ -74,12 +74,12 @@ def test_a_trade_opened_before_the_last_one_closed_is_not_a_next_trade():
 def test_switching_between_calls_and_puts():
     day = [trade("11:00", "11:05", side="calls"), trade("11:10", "11:15", side="puts"),
            trade("11:20", "11:25", side="calls"), trade("11:30", "11:35", side="puts")]
-    assert "You switched between calls and puts 3 times today." in texts(day)
+    assert "You switched between calls and puts 3 times that day." in texts(day)
 
 
 def test_switching_between_long_and_short_on_futures():
     day = [trade("11:00", "11:05", side="long"), trade("11:10", "11:15", side="short")]
-    assert "You switched between long and short 1 time today." in texts(day)
+    assert "You switched between long and short 1 time that day." in texts(day)
 
 
 def test_the_last_hour_of_the_session():

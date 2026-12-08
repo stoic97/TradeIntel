@@ -156,7 +156,7 @@ def _switching(trades: list[dict]) -> DayQuestion | None:
     if best is None:
         return None
     n, (a, b) = best
-    return DayQuestion("switching", f"You switched between {a} and {b} {n} {'time' if n == 1 else 'times'} today.")
+    return DayQuestion("switching", f"You switched between {a} and {b} {n} {'time' if n == 1 else 'times'} that day.")
 
 
 def _last_hour(trades: list[dict]) -> DayQuestion | None:
