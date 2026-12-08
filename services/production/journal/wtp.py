@@ -34,13 +34,14 @@ JOURNALS_BEFORE_ASKING = 3
 
 QUESTION = (
     f"We are deciding what to charge. Would you pay ₹{k.WTP_PRICE_INR} a month for "
-    "this Journal and a monthly record of how you traded? Yes, no, or maybe — and "
-    "if not, what would change it?"
+    "this Journal and a monthly record of how you traded? Yes, no, or maybe."
 )
+"""The answer is one tap (rikk, 1 Dec 2026). The typed "what would change it" box went with every
+other typed box on a Journal day; the answers already given keep their words."""
 
 
 class NotAnAnswer(Exception):
-    """Yes, no or maybe. A free-text answer goes in the free-text field."""
+    """Yes, no or maybe: one tap, never typed words."""
 
 
 def _journals_opened(sess: Session, trader: m.Trader) -> int:
@@ -111,6 +112,15 @@ def ask_here(sess: Session, *, trader: m.Trader, journal: m.Journal) -> bool:
         except IntegrityError:  # two tabs raced: the other one asked
             sess.rollback()
         asked = _asked_on(sess, trader)
+    return asked is not None and asked.journal_id == journal.id
+
+
+def asked_here(sess: Session, *, trader: m.Trader, journal: m.Journal) -> bool:
+    """``ask_here``'s answer once the page has asked, read without writing: for a route that
+    must agree with what the page showed but must not make this Journal the one that asks."""
+    if not should_ask(sess, trader=trader):
+        return False
+    asked = _asked_on(sess, trader)
     return asked is not None and asked.journal_id == journal.id
 
 

@@ -1,19 +1,20 @@
 """journal_day_answer: his answers to the day's questions (TICKET-915)
 
 Yes, no or wrong, a new row for each answer, with the question as he saw it and the day it
-is about. No typed word: a fixed answer. Numbered 0023 on main's head 0021 (Pawan, 26 Nov 2026);
-first written as 0014 on 0013, before main's chain moved on.
+is about. No typed word: a fixed answer. Written as 0014; renumbered to follow main's head
+(0024) when main was merged in, 6 Dec 2026 (the one that merges second renumbers: Pawan,
+17 Nov 2026).
 
-Revision ID: 0023
-Revises: 0021
+Revision ID: 0025
+Revises: 0024
 """
 import sqlalchemy as sa
 from alembic import op
 
 import services.production.db.types as dbtypes
 
-revision = '0023'
-down_revision = '0021'
+revision = '0025'
+down_revision = '0024'
 branch_labels = None
 depends_on = None
 

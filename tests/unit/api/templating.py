@@ -13,7 +13,15 @@ from pathlib import Path
 
 from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader, select_autoescape
 
-from services.production.api import chance, dial, door, findings, formatting, wins_gap
+from services.production.api import (
+    chance,
+    dial,
+    door,
+    findings,
+    formatting,
+    static_assets,
+    wins_gap,
+)
 
 TEMPLATES = Path("services/production/api/templates")
 
@@ -30,4 +38,5 @@ def template_env(extra: dict[str, str] | None = None) -> Environment:
     chance.register(env)
     door.register(env)
     wins_gap.register(env)
+    static_assets.register(env)
     return env

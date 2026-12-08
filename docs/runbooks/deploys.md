@@ -10,6 +10,29 @@ Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** �
 
 ---
 
+### 2026-11-30 08:40 IST — `v2026.11.26` → `v2026.11.30`, train 2
+
+- **Deployed:** `v2026.11.30` (`b4a9889`) · **Previous:** `v2026.11.26` (`09919b5`)
+- **When:** 08:40 IST (03:10 UTC) · **Run by:** founder, over SSH
+- **Restore point:** `scope-20261130T030958Z.db` · **Schema:** 0013 (0011, 0012, 0013: all additive; Path A; the chain checked by the heads block)
+- **Train:** train 2, `09919b5` to `b4a9889` (50 PR merges, ruled 24 Nov on TICKET-1021). UAT on staging: TICKET-1020.
+- **Checked:** `Application startup complete` at 03:10:05 UTC with no traceback; `/health` reads `code_version` `v2026.11.30`, the tag; `/login` 200. `scope.service` unchanged, so no session was signed out. The market units are not in this tag and were skipped.
+- **Shipped knowingly:** TICKET-912 with its UAT Fail standing (TICKET-1111, ruled on 912). TICKET-1108 not built: admin sessions stay at 30 days.
+- **Also installed:** the nightly backup job, from this tag's `deploy/backup.sh`.
+
+### 2026-11-26 13:54 IST — `7a40e2f` → `v2026.11.26`, train 1
+
+- **Deployed:** `v2026.11.26` (`09919b5`) · **Previous:** `7a40e2f0`
+- **When:** 13:54 IST (08:24 UTC) · **Run by:** founder, over SSH, with the deployer skill's blocks
+- **Restore point:** `scope-20261126T082433Z.db` · **Schema:** 0010 (no migration; Path A)
+- **Train:** the first release train. UAT on staging: TICKET-857, 865, 866, 867, 869, 870, 871, 872,
+  874, 875, 877 passed; TICKET-864 failed (dev list) and is TICKET-1102, run after the deploy.
+- **Found in UAT, shipped anyway:** upload and home return a 500 when a file holds a quantity that is
+  not a whole number of lots (TICKET-1103). The same code is on `7a40e2f`, so it is not a train-1
+  regression; the founder gave the go knowing it.
+- **Pre-flight:** the deployer's where check took the classifier from `origin/main` (the tag predates
+  it) and skipped the market units the tag lacks (#260); the heads check read live head 0010.
+- **Smoke** (Megha, 26 Nov): 8 ✅ synthetic sample read (19 rows, 17 read, 2 kept with reasons, 8 trades; the first try hung during the 15:06–15:10 outage, the retry worked) · 11b ✅ `/admin` 404 for a non-admin · 861 ✅ back links on `/upload` and `/imports`, fact breadcrumbs · 13 ✅ delete and gone (Megha, 30 Nov 10:32 IST): a team account deleted via /account/delete, the "Deleted" page shown, and signing in afterwards fails with "That login id and password do not match an account." Train-1 production smoke complete.
 ### 2026-11-06 14:21 IST — configuration only, no code change
 
 - **Deployed:** `7a40e2f` (unchanged) · **Previous:** `7a40e2f`

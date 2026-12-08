@@ -10,12 +10,9 @@ any threshold is his and never ours. ``enrich`` adds to each trade dict the Jour
 * ``opens`` and ``closes``: the instrument's session, from its profile
 * ``evening``: an MCX trade opened in the evening session, which is not "the open"
 
-``medians`` gives, over his whole record:
-
-* ``median_gap``: minutes from a trade's close to his next trade that day, the next one being
-  the first opened after it closed (the rule of ``shared/conditions/b2_condition.py``)
-* ``median_first``: minutes from the session's open to a day's first trade, evening trades left
-  out
+``medians`` gives, over his whole record, ``median_gap``: minutes from a trade's close to his
+next trade that day, the next one being the first opened after it closed (the rule of
+``shared/conditions/b2_condition.py``).
 
 Nothing here reads a price or a result.
 """
@@ -62,10 +59,6 @@ def _evening(inst: tuple | None, entry: datetime) -> bool:
     return bool(inst) and inst[0] == "MCX" and entry.time() >= EVENING_OPENS
 
 
-def _since_open(entry: datetime, opens: time) -> float:
-    return (entry - datetime.combine(entry.date(), opens, entry.tzinfo)).total_seconds() / 60
-
-
 def enrich(trades: list[dict], record: list, instruments: dict, sessions: dict) -> None:
     """Add each trade's timing, side and session, where his record holds the trade."""
     by_id = {t.trip_id: t for t in record}
@@ -81,25 +74,16 @@ def enrich(trades: list[dict], record: list, instruments: dict, sessions: dict) 
             trade["opens"], trade["closes"] = sessions[inst]
 
 
-def medians(record: list, instruments: dict, sessions: dict) -> dict[str, float | None]:
-    """His median gap to the next trade, and his median minutes from the open to a day's first."""
+def medians(record: list) -> dict[str, float | None]:
+    """His median gap to the next trade, over his whole record."""
     by_day: dict[str, list] = {}
     for trip in record:
         by_day.setdefault(trip.trading_day, []).append(trip)
     gaps: list[float] = []
-    firsts: list[float] = []
     for trips in by_day.values():
         trips = sorted(trips, key=lambda t: t.entry_ts)
         for i, trip in enumerate(trips):
             nxt = next((t for t in trips[i + 1:] if t.entry_ts > trip.exit_ts), None)
             if nxt is not None:
                 gaps.append((nxt.entry_ts - trip.exit_ts).total_seconds() / 60)
-        for trip in trips:
-            inst = instruments.get(trip.trip_id)
-            if inst in sessions and not _evening(inst, trip.entry_ts):
-                since = _since_open(trip.entry_ts, sessions[inst][0])
-                if since >= 0:
-                    firsts.append(since)
-                break
-    return {"median_gap": float(median(gaps)) if gaps else None,
-            "median_first": float(median(firsts)) if firsts else None}
+    return {"median_gap": float(median(gaps)) if gaps else None}

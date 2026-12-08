@@ -139,3 +139,16 @@ def test_the_roll_convention_names_the_contract_and_the_roll_day():
 @pytest.mark.parametrize("kind", ["closed", "evening_only", "morning_only", "special"])
 def test_every_kind_is_known(kind):
     assert kind in ms.KINDS
+
+
+def test_guru_nanak_jayanti_24_nov_2026_is_an_evening_only_session():
+    """Source, independent of this code: MCX circular MCX/TRD/636/2025 (15 Dec 2025), row 15,
+    Guru Nanak Jayanti, Tuesday 24 Nov 2026: morning session Closed, evening session Open."""
+    day = date(2026, 11, 24)
+    assert day.weekday() == 1  # the circular says Tuesday
+    entry = ms.load_calendar().get(day)
+    assert entry is not None, "mcx_sessions.yaml has no line for 24 Nov 2026"
+    assert entry.kind == "evening_only"
+    assert "Guru Nanak" in entry.reason
+    c = ms.check_sessions(evening(day), day, day, ms.load_calendar())
+    assert c.ok and c.listed == ((day, "evening only", entry.reason),)

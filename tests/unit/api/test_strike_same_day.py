@@ -62,9 +62,10 @@ def test_no_winner_means_no_break_even():
     assert mx.break_even(trips_from([-100, -200])).percent is None
 
 
-@pytest.mark.parametrize("page", [lambda: fact_page("math", HELD), lambda: chapter_page(2, HELD)])
-def test_the_page_gives_the_averages_and_the_break_even(page):
-    assert SENTENCE in readable(page())
+def test_the_page_gives_the_averages_and_the_break_even():
+    """The chapter page. The fact page's head hides it under 30 wins and losses, which HELD is
+    under (test_wins_head_minimum reads that head, at and under the minimum)."""
+    assert SENTENCE in readable(chapter_page(2, HELD))
 
 
 @pytest.mark.parametrize("page", [lambda: fact_page("math", HELD), lambda: chapter_page(2, HELD)])
@@ -121,9 +122,12 @@ def test_every_other_trade_reads_as_before(value, written):
 
 
 def test_the_trade_card_uses_it():
+    # Read on the money fact's ranked lists, where a trade is read on its own. Since TICKET-1140 a
+    # list printed beside its total (the clock's hour groups) prints each trade as its part of
+    # that total in whole rupees, so the rows add up to it (formatting.printed_parts).
     trips = trips_from([1, -1, 1])
     small = [replace(trips[0], net=Decimal("0.96")), *trips[1:]]
-    assert "+₹0.96" in readable(fact_page("clock", small))
+    assert "+₹0.96" in readable(fact_page("money", small))
 
 
 def test_totals_keep_the_whole_rupee_cut():
@@ -131,7 +135,7 @@ def test_totals_keep_the_whole_rupee_cut():
 
 
 @pytest.mark.parametrize(
-    ("trips", "shown"), [(HELD, "50"), (trips_from([1] * 10 + [-1] * 10), "50")]
+    ("trips", "shown"), [(trips_from([1] * 15 + [-1] * 15), "50"), (trips_from([1] * 20 + [-1] * 20), "50")]
 )
 def test_a_round_percentage_is_written_as_a_number(trips, shown):
     """5E+1 is what a trimmed 50 came out as, on the page."""
