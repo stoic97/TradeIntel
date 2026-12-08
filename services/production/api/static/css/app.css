@@ -745,3 +745,22 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 .ac-swatch--band { background: var(--color-surface); border: 1px solid var(--color-hairline); }
 .ac-swatch--his { background: var(--color-action-blue); }
 .ac-table { margin-top: var(--space-3); }
+
+/* TICKET-1178: /numbers and the fact pages fit a 360 px phone (and 320). A table that must stay
+   wide scrolls inside its own labelled box, never the page; a numbers row's name wraps rather
+   than widening its table; the rail's path may shrink, its crumbs taking a second line rather
+   than pushing the page wider; a fluid chart is as wide as its column, never wider than its
+   own drawing (the max-width it carries). components.css stays the kit's. */
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.table-scroll:focus-visible { outline: 2px solid var(--color-action-blue); outline-offset: 2px; }
+.numbers__table td:first-child { white-space: normal; }
+.rail .path { min-width: 0; height: auto; min-height: var(--path-bar-height); }
+.rail .path__crumbs { flex-wrap: wrap; }
+.chart--fluid { width: 100%; }
+/* Under 360 px a trade list's rows (the kit's fixed columns) leave the result too little room,
+   so there they scroll inside their own box: an open worst day, and the trades behind a fact
+   (money, run, busiest and the rest). At 360 and over they fit as before, sticky heading and
+   all. */
+@media (max-width: 359px) {
+  .trades-scroll { max-width: 100%; overflow-x: auto; }
+}
