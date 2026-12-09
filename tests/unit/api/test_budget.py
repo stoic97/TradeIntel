@@ -270,7 +270,7 @@ def test_a_refused_form_still_shows_the_stored_capital(client):
 # declaration adds no row and "What you have told us" shows it once; changing any one of
 # the four still adds a line and no earlier line changes. History stays append-only.
 
-TOLD = re.compile(r'<p class="table-label">What you have told us</p>\s*<table.*?</table>', re.S)
+TOLD = re.compile(r'<p class="table-label">What you have told us</p>\s*<table.*?</table>', re.DOTALL)
 
 
 def told_lines(client) -> int:
