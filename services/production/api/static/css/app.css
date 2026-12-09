@@ -123,6 +123,9 @@
 .money-hook__lead { font-family: var(--font-serif); font-size: 18px; line-height: 26px; font-weight: 600; }
 /* A signed figure stays with its sign: "+" never ends a line before "₹47,602". */
 .nowrap { white-space: nowrap; }
+/* A trade list's day, "N trades · −₹X", as the kit draws it, plain: kept on one line so a narrow
+   phone never parts the net's minus from its rupees. The title wraps it whole to a second line. */
+.trades__title span:last-child { white-space: nowrap; }
 
 /* The best and worst five's days, one line per group above the bars (the kit's grid had a column
    per date, which put ten dates in a row that no bar lines up with). */
