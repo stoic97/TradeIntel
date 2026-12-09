@@ -135,6 +135,9 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool) -> dict:
         # apart: some trades were held past the day and some closed the day they opened.
         "same_day_basis": same is not ordered,
         "no_expiry": no_expiry, "books": _rows(book_rows),
+        # The expiry section is drawn only when a trade has an expiry to count: a record of
+        # shares alone would show four empty rows (TICKET-1176).
+        "has_expiry": no_expiry < len(ordered),
     }
 
 
