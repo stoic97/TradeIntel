@@ -4,9 +4,17 @@ Ruling: Jira comment 17886 (Pawan, 5 Dec 2026, 08:52 IST), which supersedes the 
 amendment in 17854. Every expected value below is read from NSE's own circulars in the specs
 folder, not from the profile it checks:
 
+  NSE/FAOP/47854, 31 Mar 2021  NIFTY 75 -> 50. The July 2021 monthly expiry and beyond, and the
+                               August 2021 weekly expiry and beyond, carry 50 (the circular names
+                               the months; 29 Jul and 5 Aug 2021 are their calendar expiries).
+                               Existing long-term contracts change 75 -> 50 after 25 Jun 2021.
+                               There is no 75 entry, so an expiry before 29 Jul 2021 is a named
+                               miss, and so is a trade before 26 Jun 2021 in a 50-lot contract.
   NSE/FAOP/61415, 2 Apr 2024   NIFTY 50 -> 25. Contracts available from trade date 26 Apr 2024
                                carry 25. The first 25-lot weekly expires 2 May 2024. The April
-                               2024 monthly (25 Apr 2024) stays at 50: no 50 entry is written.
+                               2024 monthly (25 Apr 2024) stays at 50 and is the last 50-lot
+                               expiry (the last weekly is the same day by calendar). Ruling
+                               17974 (9 Dec 2026) adds the 50 entry.
   NSE/FAOP/64625, 18 Oct 2024  NIFTY 25 -> 75. Annexure: last 25-lot weekly 19-Dec-2024, first
                                75-lot weekly 02-Jan-2025, last 25-lot monthly 30-Jan-2025, first
                                75-lot monthly 27-Feb-2025. Existing quarterly and half-yearly
@@ -112,38 +120,118 @@ def test_case_4_a_quarterly_reads_its_old_lot_then_its_new_one_across_the_switch
 
 
 def test_case_5_an_expiry_before_the_earliest_entry_is_a_miss_never_the_nearest_value():
-    for expiry in (date(2024, 4, 25), date(2023, 12, 28)):  # the 50-lot era
-        found = lot(expiry, date(2024, 4, 10))
+    """The 75-lot era has no entry (no circular for 75 is in hand), so it is a named miss."""
+    for expiry in (date(2021, 7, 22), date(2021, 7, 1), date(2021, 1, 28)):
+        found = lot(expiry, date(2021, 7, 1))
         assert isinstance(found, reg.LotMiss), expiry
+        assert not isinstance(found, Decimal), expiry
         assert found.reason == reg.MISS_BEFORE_EARLIEST, expiry
     with pytest.raises(loader.LotSizeNotReady):
-        lots(50, date(2024, 4, 25), date(2024, 4, 10))
+        lots(75, date(2021, 7, 22), date(2021, 7, 1))
+
+
+def test_the_first_50_lot_expiries_are_the_monthly_and_the_august_weekly():
+    """47854 names July 2021's monthly and August 2021's weekly; the days are calendar expiries."""
+    monthly = NIFTY.lot_for_contract(date(2021, 7, 29), date(2021, 7, 1), "monthly")
+    assert isinstance(monthly, reg.LotFound) and monthly.units == Decimal(50)
+    assert "NSE/FAOP/47854, 31 Mar 2021" in monthly.source
+    weekly = NIFTY.lot_for_contract(date(2021, 8, 5), date(2021, 7, 20), "weekly")
+    assert isinstance(weekly, reg.LotFound) and weekly.units == Decimal(50)
+    assert lots(100, date(2021, 7, 29), date(2021, 7, 1)) == 2
+    assert lots(100, date(2021, 8, 5), date(2021, 7, 20)) == 2
+
+
+def test_a_weekly_expiring_in_july_2021_before_the_first_50_expiry_is_a_named_miss():
+    for day in (date(2021, 7, 1), date(2021, 7, 8), date(2021, 7, 15), date(2021, 7, 22)):
+        found = lot(day, date(2021, 7, 1), cycle="weekly")
+        assert isinstance(found, reg.LotMiss), day
+        assert found.reason == reg.MISS_BEFORE_EARLIEST, day
+
+
+def test_the_last_50_lot_expiry_and_the_first_25_lot_weekly_meet_at_61415():
+    last = lot(date(2024, 4, 25), date(2024, 4, 10))
+    assert last == Decimal(50)  # the April 2024 monthly: 61415 does not revise it
+    assert lot(date(2024, 4, 25), date(2024, 4, 10), cycle="weekly") == Decimal(50)
+    assert lot(date(2024, 5, 2), date(2024, 4, 29), cycle="weekly") == Decimal(25)
+    assert lot(date(2024, 5, 30), date(2024, 5, 6), cycle="monthly") == Decimal(25)
+    assert lots(100, date(2024, 4, 25), date(2024, 4, 10)) == 2
+    assert lots(100, date(2024, 5, 2), date(2024, 4, 29)) == 4
+
+
+def test_no_expiry_is_claimed_by_both_the_50_and_the_25_entry_and_none_is_left_to_a_guess():
+    fifty, twenty_five = NIFTY.lot_sizes[:2]
+    assert (fifty.units, twenty_five.units) == (Decimal(50), Decimal(25))
+    assert fifty.expiries_until < twenty_five.expiries_from
+    assert fifty.cycle is None and twenty_five.cycle == "monthly"
+    for day in (date(2024, 4, 26), date(2024, 4, 30), date(2024, 5, 1)):  # no NIFTY expiry here
+        found = lot(day, None)
+        assert isinstance(found, reg.LotMiss), day
+        assert found.reason == reg.MISS_NO_ENTRY, day
+
+
+def test_a_trade_before_26_jun_2021_in_a_50_lot_contract_is_a_named_miss_not_a_guess():
+    """47854 moves existing far-month contracts 75 -> 50 after 25 Jun 2021; with no 75 entry an
+    old far-month contract cannot be told from a new one, so every earlier trade is a miss."""
+    for expiry in (date(2021, 7, 29), date(2021, 9, 30), date(2021, 12, 30), date(2022, 3, 31)):
+        for traded in (date(2021, 4, 30), date(2021, 6, 10), date(2021, 6, 25)):
+            found = lot(expiry, traded)
+            assert isinstance(found, reg.LotMiss), (expiry, traded)
+            assert found.reason == reg.MISS_TRADED_EARLY, (expiry, traded)
+    with pytest.raises(loader.LotSizeNotReady):
+        lots(50, date(2021, 9, 30), date(2021, 6, 10))
+    assert lot(date(2021, 9, 30), date(2021, 6, 26)) == Decimal(50)  # the first day it is stated
+
+
+def test_a_trade_before_26_apr_2024_in_a_contract_expiring_after_1_may_2024_stays_a_named_miss():
+    """61415 moves existing contracts 50 -> 25 on a trade date but names no first quarterly, so
+    no 50 -> 25 switch is written: such a trade is a named miss, never 50 and never 25."""
+    for expiry in (date(2024, 5, 2), date(2024, 5, 30), date(2024, 6, 27), date(2024, 9, 26)):
+        found = lot(expiry, date(2024, 4, 10))
+        assert isinstance(found, reg.LotMiss), expiry
+        assert found.reason == reg.MISS_TRADED_EARLY, expiry
+    assert all(sw.before != Decimal(50) and sw.after != Decimal(50) for sw in NIFTY.lot_switches)
+
+
+def test_a_jan_2024_contract_as_the_shared_fixtures_use_reads_50_and_is_ready():
+    """tests/helpers/read_again.py trades 'NIFTY 25 JAN' on 2-4 Jan 2024, 50 units a lot."""
+    for traded in (date(2024, 1, 2), date(2024, 1, 3), date(2024, 1, 4)):
+        assert lot(date(2024, 1, 25), traded) == Decimal(50), traded
+        assert lots(50, date(2024, 1, 25), traded) == 1, traded
+        assert lots(100, date(2024, 1, 25), traded) == 2, traded
 
 
 # ---------- the table: boundary expiries written in from the circulars ----------
 
 
-def test_the_series_starts_at_25_and_has_no_50():
+def test_the_series_starts_at_50_from_47854_and_has_no_75():
     units = [ls.units for ls in NIFTY.lot_sizes]
-    assert units == [Decimal(25), Decimal(75), Decimal(65)]
-    first = NIFTY.lot_sizes[0]
-    assert first.from_day == date(2024, 4, 26)  # 61415: available for trading from this trade date
-    assert first.expiries_from == date(2024, 5, 2)  # 61415: the first 25-lot weekly expires here
+    assert units == [Decimal(50), Decimal(25), Decimal(75), Decimal(65)]
+    first, second = NIFTY.lot_sizes[:2]
+    assert first.from_day == date(2021, 6, 26)  # the day after 47854's 25 Jun 2021 far-month switch
+    assert first.until_day == date(2024, 4, 25)
+    assert first.expiries_from == date(2021, 7, 29)  # 47854: the July 2021 monthly
+    assert first.expiries_until == date(2024, 4, 25)  # 61415: the April 2024 monthly, not revised
+    assert second.from_day == date(2024, 4, 26)  # 61415: available for trading from this trade date
+    assert second.expiries_from == date(2024, 5, 2)  # 61415: the first 25-lot weekly expires here
+    assert all(ls.rules_out(date(2021, 7, 22)) for ls in NIFTY.lot_sizes)  # no 75 entry
 
 
 def test_the_two_wrong_values_are_corrected():
-    assert len(NIFTY.lot_sizes) == 3
-    seventy_five = NIFTY.lot_sizes[1]
+    assert len(NIFTY.lot_sizes) == 4
+    seventy_five = NIFTY.lot_sizes[2]
     assert seventy_five.from_day == date(2024, 11, 21)  # 64990, not 20 Nov
-    sixty_five = NIFTY.lot_sizes[2]
+    sixty_five = NIFTY.lot_sizes[3]
     assert sixty_five.from_day != date(2025, 12, 29)  # a trade date no circular gives
     assert sixty_five.expiries_from == date(2026, 1, 6)  # 70616: the first 65-lot weekly
     assert sixty_five.expiries_until is None
 
 
 def test_the_boundary_expiries_are_the_circulars():
-    assert len(NIFTY.lot_sizes) == 3
-    twenty_five, seventy_five, sixty_five = NIFTY.lot_sizes
+    assert len(NIFTY.lot_sizes) == 4
+    fifty, twenty_five, seventy_five, sixty_five = NIFTY.lot_sizes
+    assert fifty.expiries_from == date(2021, 7, 29)  # 47854: first 50-lot monthly (calendar day)
+    assert fifty.expiries_until == date(2024, 4, 25)  # 61415: last 50-lot monthly
+    assert twenty_five.expiries_from == date(2024, 5, 2)  # 61415: first 25-lot weekly
     assert twenty_five.expiries_until == date(2025, 1, 30)  # last 25-lot monthly
     assert seventy_five.expiries_from == date(2025, 1, 2)  # first 75-lot weekly
     assert seventy_five.expiries_until == date(2025, 12, 30)  # last 75-lot monthly
@@ -153,6 +241,9 @@ def test_the_boundary_expiries_are_the_circulars():
 @pytest.mark.parametrize(
     ("expiry", "expected"),
     [
+        (date(2021, 7, 29), 50),   # first 50-lot monthly (47854; the month's calendar expiry)
+        (date(2021, 8, 5), 50),    # first 50-lot weekly (47854; the month's first calendar weekly)
+        (date(2024, 4, 25), 50),   # last 50-lot expiry (61415: the April 2024 monthly)
         (date(2024, 5, 2), 25),    # first 25-lot weekly (61415)
         (date(2024, 12, 19), 25),  # last 25-lot weekly (64625)
         (date(2024, 12, 26), 25),  # the December 2024 monthly, before the overlap window opens
@@ -205,8 +296,14 @@ def test_every_entry_and_every_switch_names_its_circular_and_its_date():
     for entry in (*NIFTY.lot_sizes, *NIFTY.lot_switches):
         assert entry.source and CIRCULAR.search(entry.source), entry
     cited = " ".join(e.source for e in (*NIFTY.lot_sizes, *NIFTY.lot_switches))
-    for circular in ("61415", "64625", "64672", "64990", "70616"):
+    for circular in ("47854", "61415", "64625", "64672", "64990", "70616"):
         assert f"NSE/FAOP/{circular}" in cited
+
+
+def test_the_50_entry_says_the_days_are_calendar_days_for_the_months_the_circular_names():
+    source = NIFTY.lot_sizes[0].source
+    assert "NSE/FAOP/47854, 31 Mar 2021" in source and "NSE/FAOP/61415, 2 Apr 2024" in source
+    assert "calendar" in source and "29 Jul 2021" in source and "5 Aug 2021" in source
 
 
 def test_a_found_size_carries_its_source():
