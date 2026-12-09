@@ -11,7 +11,17 @@
 # Far-month contracts (existing quarterly and half yearly) change lot mid-life on a trade date,
 # not on their own expiry; lot_switches states that rule, and the cycle is read there too.
 #
-# No 50 entry: no circular in hand dates it. An expiry before 2 May 2024 is a named miss.
+# The 50 entry is NSE/FAOP/47854's, from the July 2021 monthly and the August 2021 weekly expiry
+# to where 61415's 25 starts. No 75 entry: no circular for 75 is in hand, so an expiry before
+# 29 Jul 2021 is a named miss, and so is a trade dated before 26 Jun 2021 in any contract
+# expiring from 29 Jul 2021 (47854 moves the existing far-month contracts 75 -> 50 after
+# 25 Jun 2021, and with no 75 entry an old far-month contract cannot be told from a new one).
+#
+# 61415 moves every contract trading from 26 Apr 2024 to 25, including contracts listed earlier
+# at 50, and names no first existing quarterly. No 50 -> 25 lot_switches entry is written, so a
+# trade dated before 26 Apr 2024 in a contract expiring after 1 May 2024 is a named miss
+# (traded before the contract's lot is stated), never a guess. No NIFTY expiry falls between
+# 26 Apr and 1 May 2024; one named there would be a named miss too.
 exchange: NSE
 symbol: NIFTY
 version: "3"
@@ -25,6 +35,20 @@ session_end: "15:30"
 expiry_rule: from_instrument_name
 lot_rule: by_expiry
 lot_sizes:
+  - units: "50"
+    # from: the day after 47854's 25 Jun 2021 far-month switch; earlier trades are a named miss
+    # because no 75 entry exists to tell old far-month contracts apart.
+    from: "2021-06-26"
+    until: "2024-04-25"
+    expiries_from: "2021-07-29"
+    expiries_until: "2024-04-25"
+    source: >-
+      NSE/FAOP/47854, 31 Mar 2021 (75 -> 50 from the July 2021 monthly expiry and the August 2021
+      weekly expiry; the circular names the months, and the expiry days 29 Jul 2021 and
+      5 Aug 2021 are those months' calendar expiries, not quoted days);
+      NSE/FAOP/61415, 2 Apr 2024 (the April 2024 monthly, expiring 25 Apr 2024, is not revised and
+      is the last 50-lot monthly; the last 50-lot weekly is the same day by calendar, the first
+      25-lot weekly being 2 May 2024)
   - units: "25"
     from: "2024-04-26"
     until: "2025-01-30"
