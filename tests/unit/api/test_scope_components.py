@@ -199,6 +199,10 @@ def test_every_trade_is_listed_as_the_kit_lists_it(screen):
     # "Net (gross)" contradicted itself; the gross line on the page says what the result is.
     fragment = fragment.replace("Net (gross)", "Result")
     want = kit(fragment, trade_groups=[as_the_kit_gives_it(GROUP)])
+    # A day's net is one non-breaking figure, so a narrow phone never parts its sign from it
+    # [TICKET-1183]: the money macro's span, toned by the net, around the kit's words.
+    net = F.rupees(GROUP["net"])
+    want = want.replace(f" · {net}</span>", f' · <span class="num num--{F.tone(GROUP["net"])}">{net}</span></span>')
     got = ours('{% from "_components.html" import trades %}{{ trades(groups) }}', groups=[GROUP])
     assert same(got) == same(want)
 

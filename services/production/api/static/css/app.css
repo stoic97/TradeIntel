@@ -148,9 +148,10 @@
 
 /* The math of your trading: a row per book and a table per book, which the kit does not draw.
    More columns would push a phone sideways, so a table holds five at most, a figure stays
-   whole, only a book's long name may break, and a second figure sits under the first. */
+   whole, and a second figure sits under the first. A book's name wraps at its spaces only,
+   never mid-word; a name too long for that scrolls its table in its own box (.table-scroll). */
 .math__book { margin-top: var(--space-8); }
-.math__table td.table__text { overflow-wrap: anywhere; }
+.math__table td.table__text { overflow-wrap: normal; word-break: normal; }
 .math__under { display: block; color: var(--color-faint); }
 .math__secondary { margin-top: var(--space-4); color: var(--color-faint); }
 

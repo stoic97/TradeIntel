@@ -25,7 +25,6 @@ from typing import Any
 from markupsafe import Markup, escape
 
 from services.production.api import formatting
-from services.production.api.figures import Figure
 
 WORDS = {
     0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six",
@@ -232,8 +231,7 @@ def render_marked(facts: dict[str, Any]) -> list[Markup]:
     figure in them, the net, is marked as a figure so its sign cannot be parted from its digits."""
     net = Decimal(str(facts["trades"]["net"]))
     plain = _rupees(net)
-    written = formatting._FIGURE_FILTERS["rupees"](Figure(net, "rupees"))
-    marked = Markup('<span class="num num--{}">{}</span>').format(formatting.tone(net), written)
+    marked = formatting.figure_whole(net)
     spoken = f"Net {plain}."
     paragraphs = []
     for para in (p.strip() for p in render(facts).split("\n\n")):

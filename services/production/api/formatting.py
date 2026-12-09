@@ -17,6 +17,7 @@ printed as ₹0 is not coloured as a loss.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
@@ -118,6 +119,36 @@ def tone(value) -> str:
     """The kit's class suffix for a signed rupee figure: num--loss, num--gain, num--plain."""
     n = _whole(value)
     return "loss" if n < 0 else "gain" if n > 0 else "plain"
+
+
+def figure_whole(value, written=None):
+    """A signed rupee figure in a sentence, as one unit its sign is never parted from: the
+    non-breaking figure a Journal's net is written as, a .num span toned by the figure, which
+    app.css keeps on one line. A browser may break a line between the minus and the rupee sign,
+    and on a narrow phone it does. ``written`` is the figure as a page already writes it (a link
+    to its trades); left out, the rupees filter writes it."""
+    from markupsafe import Markup
+    if written is None:
+        written = _FIGURE_FILTERS["rupees"](Figure(value, "rupees"))
+    return Markup('<span class="num num--{}">{}</span>').format(tone(value), written)
+
+
+_SIGNED_RUPEES = re.compile(f"[{MINUS}+]{RUPEE}[\\d,]+(?:\\.\\d+)?")
+
+
+def figures_whole(sentence):
+    """A sentence whose words carry signed rupee figures, as rupees() wrote them, with each one
+    written through figure_whole: the words are the sentence's own, escaped; markup it already
+    has is kept, and a figure is looked for in its text, never inside a tag."""
+    from markupsafe import Markup, escape
+
+    def whole_one(m: re.Match) -> str:
+        written = m.group(0)
+        value = Decimal(written.replace(RUPEE, "").replace(",", "").replace(MINUS, "-"))
+        return str(figure_whole(value, written))
+
+    parts = re.split(r"(<[^>]*>)", str(escape(sentence)))
+    return Markup("".join(p if p.startswith("<") else _SIGNED_RUPEES.sub(whole_one, p) for p in parts))
 
 
 def count(value) -> str:

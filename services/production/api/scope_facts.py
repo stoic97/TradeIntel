@@ -631,7 +631,8 @@ def _previous_rows(ctx: dict) -> dict[str, list[dict]]:
         n = len(r.record_ids)
         row = {
             "state": r.state,
-            "record": _hidden_link(formatting.rupees(r.record_net), "rupees", record_href),
+            "record": formatting.figure_whole(
+                r.record_net, _hidden_link(formatting.rupees(r.record_net), "rupees", record_href)),
             "record_words": Markup("net on {} {} opened right after {} that day").format(
                 _count_link(n, record_href), _trades_word(n), after),
             "record_band": r.record_band,
@@ -651,8 +652,8 @@ def _previous_rows(ctx: dict) -> dict[str, list[dict]]:
                     "no trade after {} was opened while your earlier ones after {}, {} or more,"
                     " were down overall").format(after, after, minimum)
             else:
-                row["then"] = formatting.opens(
-                    Figure(formatting.rupees(r.then_net), "rupees", opens=then_href))
+                row["then"] = formatting.figure_whole(r.then_net, formatting.opens(
+                    Figure(formatting.rupees(r.then_net), "rupees", opens=then_href)))
                 row["then_words"] = Markup(
                     "net on {} {} opened right after {} that day while your earlier ones after {},"
                     " {} or more, were down overall").format(
@@ -1054,11 +1055,12 @@ def _day_span(block: mx.DayBlock) -> str:
     return f"{start}, last trade closed {formatting.day(block.last_out.date().isoformat())}"
 
 
-def _day_went(block: mx.DayBlock) -> str:
+def _day_went(block: mx.DayBlock) -> Markup:
     if block.trades == 1:
-        return f"One trade: {formatting.rupees(block.net)}."
-    return (f"First trade {formatting.rupees(block.first_net)}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
-            f"{block.later_lost} lost.")
+        return formatting.figures_whole(f"One trade: {formatting.rupees(block.net)}.")
+    return formatting.figures_whole(
+        f"First trade {formatting.rupees(block.first_net)}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
+        f"{block.later_lost} lost.")
 
 
 def _day_block(block: mx.DayBlock, ctx: dict) -> dict:
@@ -1807,13 +1809,14 @@ def home_context(
     }
 
 
-def short_answers(figs: dict[str, dict]) -> dict[str, str]:
+def short_answers(figs: dict[str, dict]) -> dict[str, Markup]:
     """Each page's answer in a few words, for All pages (TICKET-903): its chapter wedge, read
-    aloud, so the panel and the dial say the same thing."""
+    aloud, so the panel and the dial say the same thing. A signed rupee figure in it is one
+    unit, so a narrow phone never parts its sign from it."""
     out = {}
     for key in S.FACTS:
         wedge = figs[key]["wedge"]
-        out[key] = " ".join(f"{wedge['figure']} {wedge['label']}".split())
+        out[key] = formatting.figures_whole(" ".join(f"{wedge['figure']} {wedge['label']}".split()))
     return out
 
 
