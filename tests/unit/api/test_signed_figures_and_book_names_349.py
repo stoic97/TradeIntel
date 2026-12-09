@@ -145,6 +145,9 @@ def _compound(node: Node, text: str) -> bool | None:
         elif part == ":first-child":
             if not node.first:
                 return False
+        elif part == ":last-child":
+            if node.parent is None or node.parent.children[-1] is not node:
+                return False
         else:
             return None  # :hover, ::before, :not(...): not a rule a resting page shows
     return True
@@ -325,6 +328,22 @@ def test_no_sign_on_any_fact_page_can_part_from_its_rupee_sign(pages):
     parted = {f"{key}@{width}": found for key in KEYS for width in WIDTHS
               if (found := parted_figures(pages[key], width))}
     assert parted == {}
+
+
+TRADES_TITLE = re.compile(r'<div class="trades__title">.*?</div>', re.DOTALL)
+
+
+def test_a_trade_lists_day_net_is_unbreakable_and_drawn_as_the_kit_draws_it(pages):
+    """The kit draws a day's "N trades · −₹X" plain: no figure face, no red or green. It stays
+    so, and only cannot part its sign from its rupees."""
+    titles = [t for key in ("worst-days", "money", "run", "busiest")
+              for t in TRADES_TITLE.findall(pages[key])]
+    assert titles and any(RUPEE in t for t in titles), "the record draws trade lists with a net"
+    assert [t for t in titles if re.search(r'class="[^"]*\bnum\b', t)] == []
+    assert [t for t in titles if "num--" in t] == []
+    for key in ("worst-days", "money", "run", "busiest"):
+        for width in WIDTHS:
+            assert [p for p in parted_figures(pages[key], width) if "trades ·" in p] == [], (key, width)
 
 
 def _book_cells(html: str) -> list[Node]:
