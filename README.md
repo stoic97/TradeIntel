@@ -72,6 +72,8 @@ Reading the JSON:
 - `run`: `wall` runs from pytest's configure to the end of the run, so it leaves out Python's start and the imports before it. `cpu` is collection plus every test phase.
 - CPU is the test process's own (`time.process_time()`). It does not include programs a test starts, so a test that waits on a subprocess shows far more wall than CPU. With several processes, the phase and folder seconds add up across processes and can exceed the run's wall time.
 
+**The time budget.** `tests/time_budget.toml` holds two numbers, both in CPU seconds and never wall time: the whole run's (`run.cpu` in the ledger) and the most any one test may take (its setup, test and teardown together), plus the `tolerance` for runner noise, a share above either number that still passes. `uv run python -m tests.helpers.time_budget out/timing_ledger.json` reads a ledger against it, prints what went over and the ten tests that cost most, and exits 1 when anything is over. CI's `checks` job writes that report to the job summary after the timing table; for now the step never fails the job (it starts failing once five green runs of main are on the ticket). The budget only tightens: lower a number freely, but raising one needs a new `[[change]]` line in the file, dated, saying why and carrying the new number, and `tests/unit/repo/test_time_budget_only_tightens.py` refuses a raise without it.
+
 ## Layout
 
 Layout follows `docs/methodology.md` section 5. A folder is created when its first file exists, not before. **Current methodology stage: 0** (see the activation table at the top of that document).
