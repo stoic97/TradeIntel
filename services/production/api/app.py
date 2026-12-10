@@ -50,8 +50,10 @@ from services.production.api import (
     wins_gap,
 )
 from services.production.api.settings import Settings
+from services.production.ctr.profiles.registry import UnknownInstrument
 from services.production.db.session import make_engine, run_migrations
 from services.production.journal import constants as k
+from services.production.mirror.loader import MisdeclaredQuantityUnit
 
 HERE = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=str(HERE / "templates"))
@@ -122,6 +124,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from services.production.api.routes_identity import page
 
         return page(request, "404.html", status_code=404, title="Not found", demo=None)
+
+    @app.exception_handler(MisdeclaredQuantityUnit)
+    @app.exception_handler(UnknownInstrument)
+    def record_not_readable(request: Request, exc: Exception) -> HTMLResponse:
+        """A record the loader cannot size or place is a page, not a bare 500.
+
+        Our gap, not the trader's error: the page the Mirror shows, so every route that reads
+        his record says the same thing. It speaks signed words, never the exception's text.
+        """
+        return routes_mirror.record_not_ready(request, exc)
 
     @app.exception_handler(405)
     async def method_not_allowed(request: Request, exc: Exception):
