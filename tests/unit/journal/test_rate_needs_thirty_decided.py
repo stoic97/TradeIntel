@@ -13,9 +13,8 @@ Record B: 31 trades, exactly 1 of them level.
   5 winners, 25 losers, 1 level. Wins + losses = 5 + 25 = 30, at the minimum: the rate is shown.
   5 / 30 = 16.67 -> 16.7 -> "17 of 100". (Over all 31 trades it would be 16.1, "16 of 100".)
 
-Both pages say the level trade in the card's existing sentence, "1 trade finished level and is in
-neither count." (Your Journals, singular) / "1 trades finished level and are in neither count."
-(Your wins and losses, the card's own template, whose wording is not changed here).
+Both pages say the level trade in the same sentence, "1 trade finished level and is in neither
+count." (Your Journals and, since the level line's singular, Your wins and losses).
 
 Your Journals: the made-up contract fixture (tests/fixtures/mirror_contract/main.json), group "No"
 to "Did you plan it?": t01 t02 t03 t14..t40 and t13 is 31 trades (Record B: winners t01 t16 t27 t31
@@ -45,7 +44,7 @@ RECORD_A = [100] * 5 + [-50] * 24 + [0]  # 30 trades, 29 decided
 RECORD_B = [100] * 5 + [-50] * 25 + [0]  # 31 trades, 30 decided
 
 LEVEL_ON_JOURNALS = "1 trade finished level and is in neither count."
-LEVEL_ON_WINS = "1 trades finished level and are in neither count."
+LEVEL_ON_WINS = "1 trade finished level and is in neither count."
 
 
 # ---------- Your wins and losses ----------

@@ -7,6 +7,7 @@ and the counts, never a rupee result, his name or his login id, and needs no sig
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
@@ -15,18 +16,21 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
-from services.production.api import formatting
+from services.production.api import formatting, record_words
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import page, require_csrf
 from services.production.api.routes_rules import EXPIRED, _rules, _signed_in
+from services.production.ctr.profiles.registry import UnknownInstrument
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from services.production.mirror.loader import MisdeclaredQuantityUnit
 from services.production.rules import challenge as C
 from services.shared.market import closures
 
 router = APIRouter()
+LOG = logging.getLogger(__name__)
 
 NOT_UPDATED = "Calendar not updated yet: days after {} are not counted until it is."
 """Past his exchange's last announced day: no day is assumed, and no file is asked for."""
@@ -240,10 +244,17 @@ def shared_card(request: Request, token: str):
         if row is None or row.ended_at is None:
             raise HTTPException(status_code=404)
         trader = sess.get(m.Trader, row.trader_id)
-        trips, _imp = loader.load_for(sess, trader)
-        view = _view(sess, trader, row, trips)
+        try:
+            trips, _imp = loader.load_for(sess, trader)
+            card = _view(sess, trader, row, trips)["card"]
+        except (UnknownInstrument, MisdeclaredQuantityUnit) as exc:
+            # A visitor needs no sign-in, so he sees nothing of the owner's file: not the
+            # instrument, quantity, date or lot size the exception names (TICKET-1103). The
+            # text goes to the log.
+            LOG.warning("shared card: owner's record not readable: %s", exc)
+            card = record_words.CARD_UNAVAILABLE
     return page(request, "challenge_shared.html", title="A challenge, finished on Scope",
-                card=view["card"])
+                card=card)
 
 
 TRADES_TITLE = "Your challenge: the trades"

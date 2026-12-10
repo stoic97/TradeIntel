@@ -48,8 +48,8 @@
   {%- if f.story %}
   <section class="run__after">
     {%- if f.story.after %}
-    <h2 class="heading">The first trade after the run</h2>
-    <div class="trades">{{ trade(f.story.after, after=true) }}</div>
+    <h2 class="heading" id="run-after-title">The first trade after the run</h2>
+    <div class="trades-scroll" role="region" aria-labelledby="run-after-title"><div class="trades">{{ trade(f.story.after, after=true) }}</div></div>
     {%- endif %}
     <p class="mirror">{{ f.story.closed_on }} closed at {{ money(f.story.last_day_net) }}.</p>
   </section>

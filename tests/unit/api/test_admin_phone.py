@@ -12,8 +12,19 @@ import re
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
-from tests.helpers.admin_page import add_trader, admin_client, admin_page_app, admin_page_engine
+from services.production.db import models as m
+from services.production.db.session import make_session
+from tests.helpers import worlds
+from tests.helpers.admin_page import (
+    ADMIN,
+    add_trader,
+    admin_client,
+    admin_page_app,
+    admin_page_engine,
+    signed_in,
+)
 
 CSS = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")
 
@@ -26,6 +37,10 @@ def app(monkeypatch):
 @pytest.fixture()
 def html(app):
     engine = admin_page_engine(app)
+    if worlds.copy_into(worlds.ADMIN_PHONE, engine) is not None:
+        with make_session(engine) as sess:
+            boss = sess.scalar(select(m.Trader.id).where(m.Trader.login_id == ADMIN))
+        return signed_in(app, boss).get("/admin?columns=all").text
     add_trader(engine, "first", name="First Madeup")
     add_trader(engine, "second", name="Second Madeup")
     return admin_client(app, engine).get("/admin?columns=all").text
