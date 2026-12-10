@@ -122,12 +122,15 @@ def test_every_other_trade_reads_as_before(value, written):
 
 
 def test_the_trade_card_uses_it():
-    # Read on the money fact's ranked lists, where a trade is read on its own. Since TICKET-1140 a
-    # list printed beside its total (the clock's hour groups) prints each trade as its part of
-    # that total in whole rupees, so the rows add up to it (formatting.printed_parts).
+    # Pawan's ruling on 1167: one trade, one printed figure, on every surface that names it. A
+    # trade prints its day page's figure, in whole rupees, on every list, so no list shows a
+    # trade's paise any more; the filter keeps them only for a figure passed to it unrounded. A
+    # day's first trade of +0.96 runs ₹0 -> ₹0: it prints ₹0 on the money fact, as on its day.
     trips = trips_from([1, -1, 1])
     small = [replace(trips[0], net=Decimal("0.96")), *trips[1:]]
-    assert "+₹0.96" in readable(fact_page("money", small))
+    page = readable(fact_page("money", small))
+    assert "+₹0.96" not in page
+    assert formatting.rupees_on_a_trade(Decimal(0)) == "₹0"
 
 
 def test_totals_keep_the_whole_rupee_cut():

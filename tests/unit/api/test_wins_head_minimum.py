@@ -32,7 +32,7 @@ RECORD_B = [100] * 5 + [-50] * 25 + [0]  # 31 trades, 30 decided
 # The signed sentence of 17804, copied from the comment; the counts are filled in per record.
 SIGNED = "Not enough trades to say how many of 100 made money: {winners} winners against {losers} losers."
 TOO_FEW_A = SIGNED.format(winners=5, losers=24)
-LEVEL = "1 trades finished level and are in neither count."
+LEVEL = "1 trade finished level and is in neither count."
 
 
 def _head(nets) -> str:

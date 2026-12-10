@@ -135,12 +135,14 @@ def step(series: layer.DaySeries, trade: Trade, bar: int, opens, ends, *, whole:
                for t in shown[first:] if (b := series.bar(t))]
     marks = []
     if before - 1 >= first:  # his entry, while the bar before it is drawn
-        marks.append(MC.Mark(1, "in", trade.entry, candles[before - 1 - first].close, "plain"))
+        marks.append(MC.Mark(1, "in", trade.entry, candles[before - 1 - first].close, "plain",
+                             anchor="trade-1"))
     if reached and through_exit - 1 >= first:
-        marks.append(MC.Mark(1, "out", trade.exit, candles[through_exit - 1 - first].close, "plain"))
+        marks.append(MC.Mark(1, "out", trade.exit, candles[through_exit - 1 - first].close, "plain",
+                             anchor="trade-1"))
     row = MC.Row(number=1, trip_id=trade.trip_id, instrument=trade.instrument,
                  entry=f"{trade.entry:%H:%M}", exit=f"{trade.exit:%H:%M}" if reached else "",
-                 note=None, marks=list(marks))
+                 note=None, marks=list(marks), anchor="trade-1")
     if not whole and candles:
         # The window's own time axis: from its first bar to the latest thing drawn, so a candle
         # is wide enough to read and no minute after the bar on screen is on the axis.

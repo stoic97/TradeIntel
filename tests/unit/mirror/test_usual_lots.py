@@ -96,11 +96,12 @@ def test_a_journal_compares_option_size_with_option_size():
 
 
 def test_a_day_above_the_usual_reads_as_above_it():
-    """With day 2's option at 1 lot the usual is (3 + 1 + 1) / 3 = 1.667; day 1 averages 2."""
+    """With day 2's option at 1 lot his lots are 3, 1, 1: the usual is the lower middle, 1
+    (TICKET-1139: as Home and Your process read it; the mean, 1.667, was "1.7"). Day 1 averages 2."""
     trips = history()
     trips[2] = replace(trips[2], lots=1)
     text = prose._against_normal(journal_facts(trips, "2026-09-01"))
-    assert "Your average size was 2.0 lots against your usual 1.7." in text
+    assert "Your average size was 2.0 lots against your usual 1." in text
 
 
 def test_a_day_of_only_shares_says_nothing_about_size():

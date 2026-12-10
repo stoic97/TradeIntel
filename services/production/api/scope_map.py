@@ -13,6 +13,7 @@ ones (strike rate, longest losing run, busiest day) where it did not.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -67,6 +68,7 @@ CHAPTERS: tuple[Chapter, ...] = (
         "Your behaviour",
         (
             Fact("down", "After two straight losses", "down"),
+            Fact("size", "Your size after a loss", "size", on_phone_dial=False),
             # What you do next: off the phone dial, so the phone keeps the wedges it had.
             Fact("back-in", "How fast you went back in", "backin", on_phone_dial=False),
             Fact("same-way", "Same way again", "sameway", on_phone_dial=False),
@@ -298,6 +300,8 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
         return [t for t in trips if t.trip_id in ids]
     if key == "down":
         return mx.subset(trips, ctx["two_losses"].condition_trip_ids)
+    if key == "size":
+        return mx.subset(trips, list(ctx["size_after"].group_of))
     if key == "back-in":
         return mx.subset(trips, list(ctx["next_trades"].back_in_group_of))
     if key == "same-way":
@@ -357,7 +361,8 @@ def _money_parts(ctx: dict, shown: list[mx.Trip]) -> list[tuple[str, list[mx.Tri
 def ranked(trips: list[mx.Trip], ctx: dict) -> list[dict]:
     """One of the money fact's lists, as the trade macro draws it, in the order it was ranked."""
     numbers = {t.trip_id: i for i, t in enumerate(ctx["trips"], start=1)}
-    return [trade(t, numbers[t.trip_id]) for t in trips]
+    nets = printed(ctx)
+    return [trade(t, numbers[t.trip_id], nets) for t in trips]
 
 
 def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]:
@@ -407,28 +412,46 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             for i, d in enumerate(days, start=1)
         ]
     gaps = mx.run_story(ctx["trips"], ctx["run"].trip_ids).gaps if key == "run" and shown else {}
+    nets = printed(ctx)
     return [
-        {
-            "title": title,
-            "trade_count": len(trips),
-            "net": sum(t.net for t in trips),
-            "trades": added_up(trips, [trade(t, numbers[t.trip_id], gaps.get(t.trip_id)) for t in trips]),
-        }
+        listed(title, [trade(t, numbers[t.trip_id], nets, gaps.get(t.trip_id)) for t in trips])
         for title, trips in parts
         if trips
     ]
 
 
-def added_up(trips: list[mx.Trip], rows: list[dict]) -> list[dict]:
-    """A list's trade rows as printed beside the list's total (``formatting.printed_parts``), so
-    the rows add up to it to the rupee; a position's legs add up to its row the same way. ``rows``
-    are ``trade(t, ...)`` of these trips, in the same order."""
-    nets = formatting.printed_parts([t.net for t in trips])
-    out = []
-    for row, net in zip(rows, nets, strict=True):
-        legs = formatting.printed_parts([leg["net"] for leg in row["legs"]], total=net) if row["legs"] else []
-        out.append(dict(row, net=net, legs=[dict(leg, net=n) for leg, n in zip(row["legs"], legs, strict=True)]))
+def listed(title: str, rows: list[dict]) -> dict:
+    """One list of trade rows for the trades macro. Its total is the sum of its rows as printed,
+    so a list adds up to the total beside it to the rupee."""
+    return {"title": title, "trade_count": len(rows),
+            "net": sum((r["net"] for r in rows), Decimal(0)), "trades": rows}
+
+
+def trade_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
+    """Each trade's net as every page prints it, by trip id: the one place a trade is rounded.
+
+    Pass the whole record. Day by day, the trades run in the order they closed
+    (``mx.day_path``), and a trade is the step between the day's running result before it and
+    after it, both as printed (``formatting.printed_parts``): "The day as numbers" rule. So a
+    day's trades add up to the day's total as printed, and the trade prints its day page's figure
+    on every list, card and sentence that names it, whatever else is on that list.
+    """
+    by_day: dict[str, list[mx.Trip]] = {}
+    for t in trips:
+        by_day.setdefault(t.trading_day, []).append(t)
+    out: dict[str, Decimal] = {}
+    for day_trips in by_day.values():
+        before = Decimal(0)
+        for p in mx.day_path(day_trips).points:
+            out[p.trip.trip_id] = formatting.printed_parts([p.running - before], start=before)[0]
+            before = p.running
     return out
+
+
+def printed(ctx: dict) -> dict[str, Decimal]:
+    """The record's trade figures (``trade_nets``): computed once with the context, or here for a
+    context made without them."""
+    return ctx["printed"] if "printed" in ctx else trade_nets(ctx["trips"])
 
 
 def gap_words(seconds: int | None) -> str | None:
@@ -440,15 +463,20 @@ def gap_words(seconds: int | None) -> str | None:
     return f"Back in after {formatting.minutes_seconds(seconds)}"
 
 
-def trade(t: mx.Trip, number: int, gap: int | None = None) -> dict:
+def trade(t: mx.Trip, number: int, nets: dict[str, Decimal] | None = None, gap: int | None = None) -> dict:
     """One trade as the trades macro draws it.
 
     The fills under it (B5) are not kept yet (handoff D4), so the fills table is left off.
     `number` is the trade's place in his record: it identifies a row for code and is not
     drawn, because it means nothing to him (TICKET-822). A position of several legs has
     its side, size and prices on each leg, and no premium. `gap` is on a run's rows only.
+    `nets` is the record's trade figures (``trade_nets``): the row prints the trade's one figure,
+    and a position's legs add up to it (``formatting.printed_parts``). Every page passes its
+    record's; left out, the trade is read as a record of its own.
     """
     only_line = t.lines[0] if len(t.lines) == 1 else None
+    net = (nets if nets is not None else trade_nets([t]))[t.trip_id]
+    legs = formatting.printed_parts([leg.net for leg in t.legs], total=net) if t.legs else []
     return {
         "number": number,
         "instrument": t.instrument,
@@ -463,18 +491,18 @@ def trade(t: mx.Trip, number: int, gap: int | None = None) -> dict:
         "time_in": t.entry_ts.strftime("%H:%M"),
         "time_out": t.exit_ts.strftime("%H:%M"),
         "held_seconds": t.holding_seconds,
-        "net": t.net,
+        "net": net,
         "fill_minutes": [0, t.holding_seconds / 60],
         "fills": [],
         "legs": [
             {
                 "label": leg.label,
-                "net": leg.net,
+                "net": leg_net,
                 "qty": line.quantity,
                 "entry_price": line.entry_price,
                 "exit_price": line.exit_price,
             }
-            for leg, line in zip(t.legs, t.lines, strict=False)
+            for leg, line, leg_net in zip(t.legs, t.lines, legs, strict=False)
         ],
         "uncapped": t.uncapped,
         "gap": gap_words(gap),
