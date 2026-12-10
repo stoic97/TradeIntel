@@ -746,8 +746,10 @@ def _hidden_view(ctx: dict) -> dict:
     for r in ctx["book_halves"]:
         every = S.see_all_href("hidden", book=r.book)
         if r.state is not COUNTED:
+            noun = _trades_word(r.trades)
             books.append({"book": r.book, "counted": False, "n": r.trades,
-                          "trades": _hidden_link(formatting.count(r.trades), "trades", every),
+                          "trades": _hidden_link(formatting.count(r.trades), noun, every),
+                          "trades_word": noun,
                           "previous": previous.get(r.book, [])})
             continue
         halves = (
