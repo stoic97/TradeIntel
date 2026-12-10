@@ -222,7 +222,10 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "first_day": min(t.trading_day for t in mine),
         "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
         "trades": run.trades,
-        "total": run.total,
+        # A book's chip prints the book as the record's part (formatting.printed_books), the
+        # figure Home's group lines add up from, so a group line is its books to the rupee.
+        "total": run.total if run is shown[0]
+        else formatting.printed_books(mx.verdict(trips))["by_label"][run.book],
         "strike": mx.strike_rate(same).rate_percent,
         "even": mx.break_even(same).percent,
         "held": {"count": held.count, "net": held.net},

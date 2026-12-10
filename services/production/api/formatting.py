@@ -64,6 +64,26 @@ def printed_parts(parts, start=0, total=None) -> list[Decimal]:
     return out
 
 
+def printed_books(verdict) -> dict:
+    """A verdict's books as printed beside the whole record, and its two groups (option trades;
+    stocks, ETFs and futures) as the sums of their books as printed.
+
+    The books are the record's parts (``printed_parts``, in the verdict's order), so they add up
+    to the whole record as printed; a group line is never allocated on its own, so it adds up to
+    its books and the two lines still add up to the record. The verdict lists its option books
+    first (``mx.verdict``), so the option group is the books up to its count of option trades.
+    """
+    books = printed_parts([b.net for b in verdict.books])
+    options, counted = Decimal(0), 0
+    for book, shown in zip(verdict.books, books, strict=True):
+        if counted >= verdict.options_trades:
+            break
+        options += shown
+        counted += book.trades
+    return {"books": books, "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
+            "options": options, "others": sum(books, Decimal(0)) - options}
+
+
 def _whole(value) -> int:
     """Whole units, cut toward zero. Floats go through str so 0.1 stays 0.1."""
     if isinstance(value, float):
@@ -326,3 +346,4 @@ def register(env) -> None:
     env.globals["worst_count_text"] = worst_count
     env.globals["worst_days_noun"] = worst_days_noun
     env.globals["printed_parts"] = printed_parts
+    env.globals["printed_books"] = printed_books
