@@ -78,6 +78,12 @@ def _climbed_while_losing(climb: list[dict]) -> bool:
     return sizes == sorted(sizes) and all(t["net"] < 0 for t in climb[:-1])
 
 
+def _times_written(usual: Decimal) -> str:
+    """The usual as every page writes it (``formatting.usual_size``), with its noun: 1 lot."""
+    written = formatting.usual_size(usual)
+    return f"{written} {'lot' if written == '1' else 'lots'}"
+
+
 def size_line(day: str, trades: list[dict], usual: Decimal | None) -> str | None:
     """Going bigger after losing, on this day, as a fact. None if that isn't what happened.
 
@@ -101,4 +107,4 @@ def size_line(day: str, trades: list[dict], usual: Decimal | None) -> str | None
         return None
     return (f"On {formatting.day(day)} you went from {_times(began, 'lot', 'lots')} to "
             f"{trades[up]['lots']} after {_times(losses, 'loss', 'losses')}. "
-            f"Your usual is about {formatting.lots(usual)} lots.")
+            f"Your usual is about {_times_written(usual)}.")
