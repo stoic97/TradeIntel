@@ -115,6 +115,15 @@ def ask_here(sess: Session, *, trader: m.Trader, journal: m.Journal) -> bool:
     return asked is not None and asked.journal_id == journal.id
 
 
+def asked_here(sess: Session, *, trader: m.Trader, journal: m.Journal) -> bool:
+    """``ask_here``'s answer once the page has asked, read without writing: for a route that
+    must agree with what the page showed but must not make this Journal the one that asks."""
+    if not should_ask(sess, trader=trader):
+        return False
+    asked = _asked_on(sess, trader)
+    return asked is not None and asked.journal_id == journal.id
+
+
 def record(
     sess: Session,
     *,

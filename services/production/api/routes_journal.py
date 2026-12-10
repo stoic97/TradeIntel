@@ -24,6 +24,7 @@ the day's shape; the prompts only need to say which trade.
 from __future__ import annotations
 
 import json
+from datetime import timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -41,6 +42,8 @@ from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import (
+    day_answers,
+    day_questions,
     fields,
     leaving,
     moment,
@@ -54,7 +57,7 @@ from services.production.journal import (
 )
 from services.production.journal import generate as gen
 from services.production.journal import sections as sec
-from services.production.mirror import loader
+from services.production.mirror import feedback, loader
 from services.production.mirror import metrics as mx
 
 router = APIRouter()
@@ -278,6 +281,118 @@ def journal_remember(request: Request, journal_id: int, answer: str = Form(None)
     return RedirectResponse(f"/journals/{journal_id}", status_code=303)
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _day_trades(sess, trader: m.Trader, journal: m.Journal) -> list[dict]:
+    """The day's trades as the page lists them: in the order opened, with lots on options."""
+    trades = trades_of(trips_of(sess, trader, journal))
+    sized = {t.trip_id: t.lots for t in _record(sess, trader) if t.is_option}
+    for trade in trades:
+        trade["lots"] = sized.get(trade["trip_id"])
+    return trades
+
+
+def _asks_first(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip]) -> bool:
+    """TICKET-906: a day neither worth a look nor new asks "Do you remember this day?" first -
+    unless he has answered it, or written on it, already."""
+    how = worth.offer(journal, worth.flags_by_day(record),
+                      recency.new_days([journal.period_start], recency.today()))
+    return (how == worth.REMEMBER
+            and journal.period_start not in remember.answered_days(sess, trader))
+
+
+def _size_line(journal: m.Journal, trades: list[dict], facts: dict) -> str | None:
+    """The day's size sentence, when it has one (asking.size_line): a week has none."""
+    if journal.period_start != journal.period_end:
+        return None
+    usual = Decimal(facts["against_your_normal"]["lots_usually"]) or None
+    return asking.size_line(journal.period_start, trades, usual)
+
+
+def _capped(questions: list[day_questions.DayQuestion], *, ask_wtp: bool, ask_first: bool,
+            size_said: bool) -> list[day_questions.DayQuestion]:
+    """The day question a page shows, decided here for the page and the answer route alike, so
+    only a question the page showed is answered (TICKET-915, as amended 7 Dec 2026):
+    - none behind the "Do you remember this day?" door;
+    - none that a line already on the page states: the size question when the size line is on
+      (and none at all beside the second-loss line, which questions_for decides);
+    - then one at most, inside what the pay question leaves of the day's three taps."""
+    if ask_first:
+        return []
+    if size_said:
+        questions = [q for q in questions if q.key != "size_up"]
+    room = max(taps.MAX_A_DAY - int(ask_wtp), 0)
+    return questions[:min(taps.DAY_QUESTIONS, room)]
+
+
+def _questions_of(sess, trader: m.Trader,
+                  journal: m.Journal) -> list[day_questions.DayQuestion]:
+    """TICKET-915: the day's questions as its page shows them. A week or ten-trade Journal is
+    not a day: none."""
+    if journal.period_start != journal.period_end:
+        return []
+    record = _record(sess, trader)
+    trades = _day_trades(sess, trader, journal)
+    stored = json.loads(journal.sections)
+    facts = sec.with_history(stored, record) if record else stored
+    run_said = moment.of_the_day(record, journal.period_start) is not None
+    return _capped(day_questions.questions_for(trades, run_said=run_said),
+                   ask_wtp=wtp.asked_here(sess, trader=trader, journal=journal),
+                   ask_first=_asks_first(sess, trader, journal, record),
+                   size_said=_size_line(journal, trades, facts) is not None)
+
+
+@router.get("/journals/answers", response_class=HTMLResponse)
+def journal_answers(request: Request):
+    """Everything he has said to the day's questions, newest first (TICKET-915, gate 3).
+
+    His words, the day and when - and nothing else: no result beside an answer, no count, no
+    ranking. Declared before /journals/{journal_id}, which would read "answers" as an id.
+    """
+    with make_session(request.app.state.engine) as sess:
+        trader, elsewhere = _gate(request, sess)
+        if elsewhere is not None:
+            return elsewhere
+        rows = [
+            {"journal_id": r.journal_id, "trading_day": r.trading_day,
+             "question_text": r.question_text, "answer": day_answers.LABELS[r.answer],
+             "when": formatting.day(r.answered_at.astimezone(IST).date().isoformat())}
+            for r in day_answers.history(sess, trader)
+        ]
+        return page(request, "journal_answers.html", title="What you have said", rows=rows)
+
+
+@router.post("/journals/{journal_id}/day-answer")
+def journal_day_answer(request: Request, journal_id: int, key: str = Form(None),
+                       answer: str = Form(None), csrf_token: str = Form(None)):
+    """One answer to one of the day's questions (TICKET-915).
+
+    A form, so a link can't store an answer. "This looks wrong" is also reported the way
+    the report's own days are (feedback.flag_day), so there is one place to read it.
+    """
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    with make_session(request.app.state.engine) as sess:
+        trader, elsewhere = _gate(request, sess)
+        if elsewhere is not None:
+            return elsewhere
+        journal = _owned(sess, trader, journal_id)
+        try:
+            day_answers.record(sess, trader=trader, journal=journal, key=key or "",
+                               answer=answer or "",
+                               questions=_questions_of(sess, trader, journal))
+        except (day_answers.NotAnAnswer, day_answers.NotAQuestion, day_answers.NotADay):
+            raise HTTPException(status_code=400) from None
+        if answer == day_answers.WRONG:
+            current = loader.current_import(sess, trader)
+            feedback.flag_day(sess, trader=trader,
+                              import_id=current.id if current else journal.import_id,
+                              trading_day=journal.period_start, note=None)
+        sess.commit()
+    return RedirectResponse(f"/journals/{journal_id}", status_code=303)
+
+
 @router.get("/journals/{journal_id}", response_class=HTMLResponse)
 def journal_page(request: Request, journal_id: int):
     with make_session(request.app.state.engine) as sess:
@@ -332,23 +447,30 @@ def journal_page(request: Request, journal_id: int):
         # Three taps a day at most, picked in one place. The pay question, when this page asks
         # it, is one of the three; the "do you remember" door comes before the page and is not.
         ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
+        # TICKET-915's day questions are taps too, after the pay question and before the cards
+        # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
+        ask_first = _asks_first(sess, trader, journal, record)
+        size_line = _size_line(journal, trades, facts)
+        # TICKET-1150: only a day, and only where chapter 3's condition held on it. Beside it
+        # the day asks no question and the cards keep the taps (rikk, 7 Dec 2026).
+        the_moment = moment.of_the_day(record, journal.period_start) if one_day else None
+        questions = (_capped(day_questions.questions_for(trades, run_said=the_moment is not None),
+                             ask_wtp=ask_wtp,
+                             ask_first=ask_first, size_said=size_line is not None)
+                     if one_day else [])
+        day_latest = day_answers.latest_by_key(sess, trader, journal.period_start)
         picked: dict[str, list[str]] = {}
         for trip_id, name in taps.pick([row["trip_id"] for row in asked],
-                                       day_questions=int(ask_wtp)):
+                                       day_questions=int(ask_wtp) + len(questions)):
             picked.setdefault(trip_id, []).append(name)
         cards = {t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]])
                  for t in trades}
-        # TICKET-906: a day neither worth a look nor new asks "Do you remember this day?"
-        # first - unless he has answered it, or written on it, already.
-        how = worth.offer(journal, worth.flags_by_day(record),
-                          recency.new_days([journal.period_start], recency.today()))
-        ask_first = (how == worth.REMEMBER
-                     and journal.period_start not in remember.answered_days(sess, trader))
         # The shape and the day's result open once every question the day asks is answered,
         # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
         day_trips = [t for t in record if t.trip_id in cards] if one_day else []
-        waiting = ask_first or any(answers[trip_id][name] is None
-                                   for trip_id, names in picked.items() for name in names)
+        waiting = (ask_first or any(q.key not in day_latest for q in questions)
+                   or any(answers[trip_id][name] is None
+                          for trip_id, names in picked.items() for name in names))
         skipped = request.query_params.get("then") == "day"
         path = (day_chart.view(mx.day_path(day_trips))
                 if day_trips and (skipped or not waiting) else None)
@@ -369,8 +491,7 @@ def journal_page(request: Request, journal_id: int):
             back=SM.back_from(request.query_params.get("from"),
                               len(mx.five_worst_days(record).days)),
             journal=journal, paragraphs=paragraphs, rows=asked, answers=answers, cards=cards,
-            # TICKET-1150: only a day, and only where chapter 3's condition held on it.
-            moment=moment.of_the_day(record, journal.period_start) if one_day else None,
+            moment=the_moment,
             rest_rows=rest,
             rest_answered=any(
                 answers[row["trip_id"]][name] for row in rest for name in ANSWERED_ON_A_CARD
@@ -380,11 +501,7 @@ def journal_page(request: Request, journal_id: int):
                 if rest else None
             ),
             flags=_flags_on(journal, worth.flags_by_day(record)),
-            size_line=(
-                asking.size_line(journal.period_start, trades,
-                                 Decimal(facts["against_your_normal"]["lots_usually"]) or None)
-                if one_day else None
-            ),
+            size_line=size_line,
             changed_ids=gen.changed_by_upload(sess, trader=trader),
             earlier_id=gen.earlier_with_other_trades(sess, journal),
             choice_prompts=CHOICE_PROMPTS,
@@ -400,6 +517,7 @@ def journal_page(request: Request, journal_id: int):
             ask_first=ask_first, prev_day=prev_day, next_day=next_day,
             path=path, same_day_net=same_day_net,
             skip_to_day=bool(day_trips) and path is None,
+            day_questions=questions, day_latest=day_latest,
         )
 
 
