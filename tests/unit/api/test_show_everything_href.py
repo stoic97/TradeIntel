@@ -55,6 +55,11 @@ FILTERS = {
     "by period and book": RF.ReportFilter("2025", "WIDGETOIL options"),
 }
 EMPTY = RF.ReportFilter("2024", "WIDGETOIL options")
+FACT = "math"  # wins and losses: a fact with its own trades page
+# Every GET page that reads the record through routes_mirror.load_record, so every page that
+# can render the empty filtered page.
+EMPTY_PAGES = ("/mirror", "/mirror/chapter/1", f"/mirror/fact/{FACT}", f"/mirror/fact/{FACT}/trades",
+               "/mirror/day/2024-01-02", "/mirror/reveal", "/numbers", "/process")
 
 
 class Filtered:
@@ -109,15 +114,16 @@ def test_every_filtered_page_links_show_everything_to_itself_cleared(reader, nam
     assert {p: python_text(body) for p, (_s, body) in pages.items() if python_text(body)} == {}
 
 
-def test_the_empty_filtered_page_links_show_everything_to_itself_cleared(reader):
-    pages = figure_pages.crawl(Filtered(reader, EMPTY), REPORT_PAGES)
-    assert "No trades here" in words(pages["/mirror"][1])
-    for path in REPORT_PAGES:
-        status, body = pages[path]
-        assert status == 200, path
-        if "No trades here" in words(body):  # the filter bar's link and the page's button
-            assert hrefs(body) == [cleared(path)] * 2, path
-    assert {p: python_text(body) for p, (_s, body) in pages.items() if python_text(body)} == {}
+@pytest.mark.parametrize("path", EMPTY_PAGES)
+def test_the_empty_filtered_page_links_show_everything_to_itself_cleared(reader, path):
+    # Every GET page that loads the record serves the empty page when the choice holds no
+    # trades, so each is read here: none may pass by not rendering it.
+    response = Filtered(reader, EMPTY).get(path)
+    assert response.status_code == 200, path
+    assert "No trades here" in words(response.text), path
+    # the filter bar's link and the page's button, both to this page with the filter cleared
+    assert hrefs(response.text) == [cleared(path)] * 2, path
+    assert python_text(response.text) == [], path
 
 
 @pytest.mark.parametrize("chosen", [*FILTERS.values(), EMPTY], ids=[*FILTERS, "empty"])
