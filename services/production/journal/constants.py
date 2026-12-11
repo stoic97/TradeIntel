@@ -52,6 +52,24 @@ ARGUMENTS: dict[str, str] = {
         "that he has either come back or not -- both of which are answers -- and "
         "short enough to ask while the product is still fresh to him."
     ),
+    # Two rules beside the trigger rather than numbers, so no constant above: wtp.py holds them
+    # (shows_worst_day_to_date, day_net_sign), and their arguments live here beside it.
+    "WTP_SKIPS_WORST_DAY_TO_DATE": (
+        "A rule beside the trigger, not a number: the trigger is unchanged, and the question is "
+        "never asked on a Journal showing his worst day to date by net -- of his days up to and "
+        "including that one, the lowest net, the earlier day on a tie. That Journal is passed "
+        "over and the next eligible one he opens asks. Asking a man for money on the page "
+        "showing him his worst day is a bad thing to do to him, and recording that it happened "
+        "would not stop it. Waiting for a winning day instead would never ask a trader without "
+        "one, and losing traders are who Scope is for (the founder's ruling, 5 Dec 2026)."
+    ),
+    "WTP_STORES_DAY_NET_SIGN": (
+        "With each answer the sign of that day's net is stored: 1 won, -1 lost, 0 flat, empty "
+        "where none of his trades on the day could be read. Scope states no price yet, so these "
+        "answers are the input to setting one, and an answer given on a losing day may not mean "
+        "what one given on a winning day does. Kept, the two can be read apart; not kept, the "
+        "bias is in the only data there is (the founder's ruling, 5 Dec 2026)."
+    ),
     "WTP_PRICE_INR": (
         "A placeholder price, not a decided one. It exists so the question is concrete "
         "rather than abstract: 'would you pay for this' gets a polite yes, 'would you "

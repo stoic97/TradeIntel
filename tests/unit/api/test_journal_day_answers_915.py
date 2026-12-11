@@ -146,6 +146,9 @@ def test_a_question_the_cap_hid_cannot_be_answered(engine, client, monkeypatch):
     it, which the cap of one leaves off the page. With the pay question on, the same holds.
     (A day with the second-loss line asks no question at all - 17949, 17956.)"""
     jid = _day(engine, "2026-09-01")
+    # His first day is his worst day to date, which never asks the pay question (TICKET-1185);
+    # this test is about the cap, so that rule is set aside here.
+    monkeypatch.setattr(wtp, "shows_worst_day_to_date", lambda *a, **k: False)
     for pay in (False, True):
         monkeypatch.setattr(wtp, "should_ask", lambda *a, pay=pay, **k: pay)
         page = client.get(f"/journals/{jid}").text
