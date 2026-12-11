@@ -335,10 +335,10 @@ def opens(value):
 def register(env) -> None:
     """Make the filters available to every template the app renders. A figure goes through the
     same filter as a plain value, so writing one changes nothing on the page."""
-    from services.production.api.figures import unlinked
+    from services.production.api.figures import tap_target, unlinked
 
     env.filters.update(tone=tone, day=day, local_day=local_day, book_in_a_sentence=book_in_a_sentence,
-                       day_link=day_link, opens=opens, unlinked=unlinked, identifier=identifier,
+                       day_link=day_link, opens=opens, unlinked=unlinked, tap_target=tap_target, identifier=identifier,
                        **_FIGURE_FILTERS)
     from services.production.api import charges_words
     env.globals["Figure"] = Figure
