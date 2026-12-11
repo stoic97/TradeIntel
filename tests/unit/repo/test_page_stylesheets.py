@@ -14,6 +14,7 @@ from __future__ import annotations
 import difflib
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -99,6 +100,50 @@ def _where_this_branch_left_main() -> str:
     if base.returncode != 0:
         pytest.skip("no origin/main in this checkout to read the branch against")
     return base.stdout.decode().strip()
+
+
+def _commit(repo: Path, name: str) -> None:
+    (repo / name).write_text(name, encoding="utf-8")
+    for args in (("add", name), ("-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                 "commit", "-q", "-m", name)):
+        assert subprocess.run(["git", *args], cwd=repo, capture_output=True).returncode == 0, args
+
+
+def _outcome_in(repo: Path, monkeypatch):
+    """What the branch-point lookup does when the checkout is `repo`: a sha, or the exception."""
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", repo)
+    try:
+        return _where_this_branch_left_main()
+    except BaseException as exc:  # pytest's skip and fail are BaseExceptions
+        return exc
+
+
+def test_a_checkout_with_no_main_to_read_fails_the_guard_rather_than_skipping(tmp_path, monkeypatch):
+    """A check that cannot find main has not checked: it fails, and says why, never skips."""
+    repo = tmp_path / "no-remote"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    _commit(repo, "a.txt")
+    outcome = _outcome_in(repo, monkeypatch)
+    assert type(outcome) is pytest.fail.Exception, f"got {type(outcome).__name__}: {outcome}"
+    assert "origin/main" in str(outcome)
+
+
+def test_a_shallow_checkout_fetches_main_and_finds_the_branch_point(tmp_path, monkeypatch):
+    """CI's checkout could be shallow or lack origin/main: the guard fetches what it needs."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+    for name in ("a.txt", "b.txt", "c.txt"):
+        _commit(origin, name)
+    work = tmp_path / "work"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", origin.as_uri(), str(work)], check=True)
+    subprocess.run(["git", "update-ref", "-d", "refs/remotes/origin/main"], cwd=work, check=True)
+    _commit(work, "branch.txt")
+    outcome = _outcome_in(repo=work, monkeypatch=monkeypatch)
+    main_tip = subprocess.run(["git", "rev-parse", "HEAD"], cwd=origin, capture_output=True,
+                              text=True, check=True).stdout.strip()
+    assert outcome == main_tip, f"got {type(outcome).__name__}: {outcome}"
 
 
 def test_components_css_is_byte_for_byte_what_main_has():
