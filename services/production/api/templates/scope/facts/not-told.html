@@ -7,6 +7,13 @@
 {% block fact_title %}This report counts. It doesn't judge.{% endblock %}
 {% block head %}
     <p class="lead">Here is what your file showed, what this report doesn't do, and where to look next.</p>
+    {%- if f.checks_listed %}
+    <p class="body-small home__bar">Every finding here clears a bar corrected for every check we run on your trades: today <span class="num">{{ Figure(f.checks_run, "checks")|count }}</span> of the <span class="num">{{ Figure(f.checks_listed, "checks")|count }}</span> on our fixed list.</p>
+    {%- endif %}
+    {#- Moved from chapter 1's hiding card (TICKET-1030): the card leads with a count. -#}
+    {%- if not facts["hidden"].state %}
+    <p class="body-small">Plain counts, not a finding: each book's first half of its days beside its second.</p>
+    {%- endif %}
 {% endblock %}
 {% block gross %}{% endblock %}
 {% block body %}
@@ -14,7 +21,7 @@
     <h2 class="heading" id="ending-found">What your file showed</h2>
     <ol class="ending__list">
       {%- if f.options %}
-      <li class="mirror">Your option trades {{ "lost" if f.options.net < 0 else "made" }} {{ money(f.options_amount, signed=false) }}.{% if f.options.net < 0 and f.options.held_gain %} One {{ f.options.held_gain.symbol }} trade you held for <span class="num">{{ Figure(f.options.held_gain_days, "days")|count }}</span> days made {{ money(f.options.held_gain.net, signed=false) }}.{% endif %}</li>
+      <li class="mirror">Your option trades {{ "lost" if f.options.net < 0 else "made" }} {{ money(f.options_amount, signed=false) }}.{% if f.options.net < 0 and f.options.held_gain %} One {{ f.options.held_gain.symbol }} trade you held for <span class="num">{{ Figure(f.options.held_gain_days, "days")|count }}</span> days made {{ money(f.held_gain_net, signed=false) }}.{% endif %}</li>
       {%- elif not facts["worst-days"].state %}
       <li class="mirror">Your {{ worst_days_named(worst_days.days|length) }} came to {{ money(worst_days.sum) }}.</li>
       {%- endif %}

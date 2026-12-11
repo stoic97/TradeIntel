@@ -17,7 +17,7 @@
   {%- for b in f.books if b.n >= book_row_minimum %}
   {%- if not b.counted %}
   <p class="table-label">{{ Figure(b.book, "book") }} &middot; same-day trades, before charges</p>
-  <p class="body">{{ b.trades }} same-day trades, on too few days to split into two halves.</p>
+  <p class="body">{{ b.trades }} same-day {{ b.trades_word }}, on too few days to split into two halves.</p>
   {%- else %}
   <p class="table-label" id="hidden-book-{{ loop.index }}">{{ Figure(b.book, "book") }} &middot; same-day trades, before charges</p>
   <div class="table-scroll" role="region" aria-labelledby="hidden-book-{{ loop.index }}" tabindex="0">
@@ -46,7 +46,7 @@
   {% call books_fold(small|length, book_row_minimum) %}
     {%- for b in small %}
     <p class="table-label">{{ Figure(b.book, "book") }} &middot; same-day trades, before charges</p>
-    <p class="body">{{ b.trades }} same-day trades: not enough trades yet.</p>
+    <p class="body">{{ b.trades }} same-day {{ b.trades_word }}: not enough trades yet.</p>
     {%- endfor %}
   {% endcall %}
   {%- endif %}

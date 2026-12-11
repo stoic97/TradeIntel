@@ -36,7 +36,7 @@
   {% endcall %}
   {%- endif %}
 {% endblock %}
-{% block caption %}Every trade on <span class="num">{{ f.busiest_date }}</span>, in every book.{% endblock %}
+{% block caption %}{% if f.busiest_date %}Every trade on <span class="num">{{ f.busiest_date }}</span>, in every book.{% endif %}{% endblock %}
 {% block lineage %}
   {%- if busiest_journal_href is defined and busiest_journal_href %}
   <p class="body busiest__journal"><a class="link" href="{{ busiest_journal_href }}">That day's questions</a></p>

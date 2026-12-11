@@ -26,9 +26,10 @@ from services.production.ctr.adapters import filemap
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import constants as k
+from tests.helpers import worlds
 from tests.helpers.add_charges import FILE as CHARGES_TRADES
 from tests.helpers.add_charges import FULL
-from tests.helpers.admin_page import ADMIN, TEMPLATES, add_trader, signed_in
+from tests.helpers.admin_page import ADMIN, TEMPLATES, admin_client
 from tests.helpers.rate_limits import sign_up as bare_sign_up
 from tests.helpers.rate_limits import stored_files
 from tests.helpers.upload import DUPES, sign_up, upload
@@ -53,6 +54,9 @@ def engine(app):
 
 @pytest.fixture()
 def client(app, engine):
+    built = worlds.copy_into(worlds.ADMIN_VISITOR, engine)
+    if built is not None:
+        return worlds.signed_in(TestClient(app), built)
     return sign_up(TestClient(app), engine, "D-1", "visitor")
 
 
@@ -84,7 +88,7 @@ def only(app, label: str) -> None:
 
 
 def admin_text(app) -> str:
-    return signed_in(app, add_trader(app.state.engine, ADMIN)).get("/admin").text
+    return admin_client(app, app.state.engine).get("/admin").text
 
 
 # ---------- Would an upload work right now? ----------
@@ -410,7 +414,7 @@ def test_the_template_holds_no_number_of_its_own():
 
 
 def test_a_view_of_the_panel_stores_nothing_of_its_own(app, engine):
-    client = signed_in(app, add_trader(engine, ADMIN))
+    client = admin_client(app, engine)
     assert client.get("/admin").status_code == 200
     with make_session(engine) as sess:
         assert sess.scalar(select(func.count()).select_from(m.AdminAction)) == 1

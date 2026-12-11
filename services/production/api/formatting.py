@@ -64,6 +64,26 @@ def printed_parts(parts, start=0, total=None) -> list[Decimal]:
     return out
 
 
+def printed_books(verdict) -> dict:
+    """A verdict's books as printed beside the whole record, and its two groups (option trades;
+    stocks, ETFs and futures) as the sums of their books as printed.
+
+    The books are the record's parts (``printed_parts``, in the verdict's order), so they add up
+    to the whole record as printed; a group line is never allocated on its own, so it adds up to
+    its books and the two lines still add up to the record. The verdict lists its option books
+    first (``mx.verdict``), so the option group is the books up to its count of option trades.
+    """
+    books = printed_parts([b.net for b in verdict.books])
+    options, counted = Decimal(0), 0
+    for book, shown in zip(verdict.books, books, strict=True):
+        if counted >= verdict.options_trades:
+            break
+        options += shown
+        counted += book.trades
+    return {"books": books, "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
+            "options": options, "others": sum(books, Decimal(0)) - options}
+
+
 def _whole(value) -> int:
     """Whole units, cut toward zero. Floats go through str so 0.1 stays 0.1."""
     if isinstance(value, float):
@@ -100,6 +120,16 @@ def rupees(value, signed: bool = True, exact: bool = False) -> str:
     if n > 0 and signed:
         return "+" + written
     return written
+
+
+def nearest_rupee(value) -> Decimal:
+    """An approximate figure to the nearest whole rupee, half up: what "about ₹X" prints.
+
+    Every exact rupee figure is cut toward zero (``rupees``); a figure said as about one is a
+    benchmark, not money held, and about 33.99 is 34. Only such a figure comes here.
+    """
+    # TICKET-1159: the fixed-deposit interest on Your numbers, Pawan's review of 4 Dec 2026.
+    return _exact(value).quantize(Decimal(1), rounding=ROUND_HALF_UP)
 
 
 def rupees_on_a_trade(value) -> str:
@@ -186,6 +216,14 @@ def lots(value) -> str:
     return str(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+def usual_size(value) -> str:
+    """A usual size in lots, as every page writes it: half up to one decimal, and a whole
+    result whole. A usual of 1.25 is 1.3, of 1 is 1. Home, Your process and both Journal
+    sentences write it here, so one usual can't print as two figures."""
+    cut = Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return str(cut.to_integral_value()) if cut == cut.to_integral_value() else str(cut)
+
+
 def price(value) -> str:
     """A traded price with its paise, as the broker's file writes it: 2,345.50. Not rupees
     with a sign: a price is an amount, and the paise are the point of it."""
@@ -268,7 +306,7 @@ def book_in_a_sentence(book: str) -> str:
 
 _FIGURE_FILTERS = {
     write.__name__: through_figure(write)
-    for write in (rupees_on_a_trade, rupees, count, minutes, hold, lots, price, signed_percent,
+    for write in (rupees_on_a_trade, rupees, count, minutes, hold, lots, usual_size, price, signed_percent,
                   out_of_a_hundred, out_of_a_hundred_beside)
 }
 """One of each, so every environment holds the same filter."""
@@ -297,10 +335,10 @@ def opens(value):
 def register(env) -> None:
     """Make the filters available to every template the app renders. A figure goes through the
     same filter as a plain value, so writing one changes nothing on the page."""
-    from services.production.api.figures import unlinked
+    from services.production.api.figures import tap_target, unlinked
 
     env.filters.update(tone=tone, day=day, local_day=local_day, book_in_a_sentence=book_in_a_sentence,
-                       day_link=day_link, opens=opens, unlinked=unlinked, identifier=identifier,
+                       day_link=day_link, opens=opens, unlinked=unlinked, tap_target=tap_target, identifier=identifier,
                        **_FIGURE_FILTERS)
     from services.production.api import charges_words
     env.globals["Figure"] = Figure
@@ -308,3 +346,4 @@ def register(env) -> None:
     env.globals["worst_count_text"] = worst_count
     env.globals["worst_days_noun"] = worst_days_noun
     env.globals["printed_parts"] = printed_parts
+    env.globals["printed_books"] = printed_books

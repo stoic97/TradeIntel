@@ -14,7 +14,7 @@ from services.production.api import formatting
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as S
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.scope_chapters import TRIPS, readable, trips_from
+from tests.helpers.scope_chapters import IMP, TRIPS, readable, trips_from
 from tests.helpers.scope_facts import fact_page
 
 CTX = SF.record_context(TRIPS)
@@ -44,9 +44,17 @@ def test_a_fact_page_has_its_path_and_no_bottom_nav(key):
 @pytest.mark.parametrize("key", TRADE_FACTS)
 def test_every_trade_behind_a_fact_is_listed_or_a_link_away_and_the_count_matches(key):
     """Handoff 11: every trade, never a sample. A long list is one link away [TICKET-822];
-    tests/unit/api/test_trade_rows.py follows the link through the app."""
+    tests/unit/api/test_trade_rows.py follows the link through the app.
+
+    A fact in a state with no trade behind it draws no evidence section and no caption:
+    TICKET-1173 removed the empty "The trades behind this", so here they must be absent."""
     page = fact_page(key)
     behind = S.trades_behind(key, CTX)
+    if SF.facts(CTX, IMP)[key]["state"] and not behind:
+        assert "The trades behind this" not in page
+        assert "evidence__caption" not in page
+        assert '<article class="trade">' not in page
+        return
     if len(behind) > S.INLINE_TRADES:
         assert page.count('<article class="trade">') == 0
         assert f'href="{S.see_all_href(key)}"' in page

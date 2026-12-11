@@ -23,12 +23,19 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from itertools import accumulate, pairwise
 from math import ceil
-from statistics import median
+from statistics import median, median_low
 from typing import Any
 
 import numpy as np
 
-from services.shared.conditions import b2_shuffle, halves_shuffle, leave_out, previous_result
+from services.shared.conditions import (
+    b2_shuffle,
+    halves_shuffle,
+    leave_out,
+    previous_result,
+    r2_condition,
+    r2_shuffle,
+)
 from services.shared.conditions.b2_condition import Obs, population_and_condition
 from services.shared.schemas import scope_v1 as s
 
@@ -92,6 +99,7 @@ class Trip:
     lots: int
     risk_unit_source: s.RiskUnitSourceV1
     number_in_force: Decimal | None = None  # his number that day, in rupees (TICKET-831)
+    day_limit: Decimal | None = None  # his day limit on the day it was opened, in rupees (TICKET-974)
     is_option: bool = True  # size is counted in lots on options only (TICKET-797)
     legs: tuple[Leg, ...] = ()  # empty for a single leg
     lines: tuple[TradeLine, ...] = ()  # every leg, one for a single trade; none in old fixtures
@@ -321,6 +329,78 @@ class TradesPastNumber:
     before_number: int  # same-day trades with none in force yet
     held_past_day: int  # positions left out, as every same-day figure leaves them out
     state: s.ResultState
+
+
+@dataclass(frozen=True)
+class DayLimitCounts:
+    """The three counts either side of a declared day limit, from trades that happened.
+
+    ``days_counted`` are the trading days with a limit in force; ``past`` those whose net ended
+    past it; ``ended_at`` those days' nets added; ``after_the_line`` the nets of the trades that
+    closed after the running net first fell past the limit. None of it says what would have
+    happened: it adds up what did.
+    """
+
+    days_counted: int
+    past: int
+    day_ids: list[str]
+    ended_at: Decimal
+    after_the_line: Decimal
+    state: s.ResultState
+    after_ids: list[str] = field(default_factory=list)  # the trades that closed after the line
+
+
+def trading_days_since(trips: list[Trip], iso: str) -> int:
+    """How many trading days the file has on or after a date (TICKET-974): what is in the file,
+    whether or not a limit counts it."""
+    return len({t.trading_day for t in trips if t.trading_day >= iso})
+
+
+def day_limit_counts(trips: list[Trip]) -> DayLimitCounts:
+    """The one place the day-limit counts are decided (TICKET-974).
+
+    A day is its entry date's trades (definitions section 1), measured on its net, and counted
+    only when a limit was in force that day: the loader leaves ``day_limit`` empty before the
+    day the limit was declared. "Past" is strict, as trades_past_number's "more than" is: a day
+    that ends exactly on the limit is not past it, and a day that fell past it and came back is
+    not either. For a day that is past, trades are taken in exit order; the first at which the
+    running net is past the limit is the line, and the trades that close after it are the part
+    after the line.
+    """
+    by_day: dict[str, list[Trip]] = {}
+    for t in trips:
+        if t.day_limit is not None:
+            by_day.setdefault(t.trading_day, []).append(t)
+    past_days: list[str] = []
+    ended = Decimal(0)
+    after = Decimal(0)
+    after_ids: list[str] = []
+    for day in sorted(by_day):
+        day_trips = sorted(by_day[day], key=lambda t: (t.exit_ts, t.trip_id))
+        limit = day_trips[0].day_limit
+        net = sum((t.net for t in day_trips), Decimal(0))
+        if _round(-net) <= limit:
+            continue
+        past_days.append(day)
+        ended += net
+        running = Decimal(0)
+        crossed = False
+        for t in day_trips:
+            if crossed:
+                after += t.net
+                after_ids.append(t.trip_id)
+            running += t.net
+            if not crossed and _round(-running) > limit:
+                crossed = True
+    return DayLimitCounts(
+        days_counted=len(by_day),
+        past=len(past_days),
+        day_ids=past_days,
+        ended_at=_round(ended),
+        after_the_line=_round(after),
+        state=s.ResultState.COUNTED_FACT if by_day else s.ResultState.INSUFFICIENT_SAMPLE,
+        after_ids=after_ids,
+    )
 
 
 @dataclass(frozen=True)
@@ -653,7 +733,8 @@ def two_straight_losses(trips: list[Trip]) -> TwoStraightLosses:
 
 CHECKS_RUN: tuple[str, ...] = (b2_shuffle.CHECK,)
 """The core-list checks production runs today. The finding bar corrects for the whole list
-(``multiplicity.family``), so this only says how many of them a report could hold."""
+(``multiplicity.family``), so this only says how many of them a report could hold. R12 (size
+after a loss) is not on the core list: it is corrected within F-Behaviour, so it is never here."""
 
 
 @lru_cache(maxsize=64)
@@ -665,6 +746,76 @@ def post_loss_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
     """B2's test on this file, corrected for the family: its level, p before and after the
     correction, and the gap in each half of his days. Once per file per process."""
     return _post_loss_gate(tuple(b2_observations(trips)))
+
+
+def sized_in_lots(trip: Trip) -> bool:
+    """Is this trade's size a number of lots? Options and futures, yes; a share's "lot" is one
+    share, so shares and ETFs are not (TICKET-797, TICKET-996)."""
+    return trip.is_option or bool(trip.lines) and trip.lines[0].segment == "FUT"
+
+
+@lru_cache(maxsize=64)
+def _size_gate(obs: tuple[Obs, ...], lots: tuple[float, ...], sized: tuple[bool, ...],
+               ids: tuple[str, ...]) -> b2_shuffle.ShuffleResult:
+    return r2_shuffle.r12_test(obs, lots, sized, ids)
+
+
+def size_after_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
+    """R12's test on this file: lots after a loss against after a win, two-sided, on the
+    median, corrected within F-Behaviour. Once per file per process."""
+    return _size_gate(tuple(b2_observations(trips)), tuple(float(t.lots) for t in trips),
+                      tuple(sized_in_lots(t) for t in trips), tuple(t.trip_id for t in trips))
+
+
+R12_SIGNED = False
+"""The measure's own registered row (R12) is not signed yet. Until it is,
+no page calls the result a finding (the founder's ruling of 24 Nov 2026, option B)."""
+
+
+def size_sentence_may_show(trips: list[Trip]) -> bool:
+    """May a page say he trades bigger after a loss? Only once R12 is signed, only if its test
+    is a finding on his own file, and only if the finding is bigger, not smaller: R12 is
+    two-sided, and the page has words for one way. Closed, the page states the two averages
+    side by side and claims nothing."""
+    if not R12_SIGNED or not trips:
+        return False
+    check = size_after_check(trips)
+    return check.passes and check.difference is not None and check.difference > 0
+
+
+@dataclass(frozen=True)
+class SizeAfterLoss:
+    """Lots of the next trade after a loss and after a win, the same day (TICKET-996)."""
+
+    after_loss: list[Trip]
+    after_win: list[Trip]
+    scratch: int  # sized trades whose last earlier trade finished level: in neither group
+    left_out: int  # trades in the population whose size isn't in lots: shares and ETFs
+    loss_mean: Decimal | None
+    win_mean: Decimal | None
+    group_of: dict[str, str]  # trip id -> "loss" or "win", for the trade list's filter
+    state: s.ResultState
+
+
+def _mean_lots(trips: list[Trip]) -> Decimal | None:
+    if not trips:
+        return None
+    return _trim(_round(Decimal(sum(t.lots for t in trips)) / Decimal(len(trips)), "0.1"))
+
+
+def size_after_loss(trips: list[Trip]) -> SizeAfterLoss:
+    """R12's population and groups (``shared.conditions.r2_condition``) on this trader's trips,
+    with each group's lots counted on options and futures only."""
+    in_pop, after_loss, after_win = r2_condition.population_and_condition(
+        b2_observations(trips), [t.trip_id for t in trips])
+    loss = [t for t, flag in zip(trips, after_loss, strict=True) if flag and sized_in_lots(t)]
+    win = [t for t, flag in zip(trips, after_win, strict=True) if flag and sized_in_lots(t)]
+    scratch = sum(1 for t, p, a, b in zip(trips, in_pop, after_loss, after_win, strict=True)
+                  if p and not a and not b and sized_in_lots(t))
+    left_out = sum(1 for t, p in zip(trips, in_pop, strict=True) if p and not sized_in_lots(t))
+    groups = {t.trip_id: "loss" for t in loss} | {t.trip_id: "win" for t in win}
+    state = s.ResultState.COUNTED_FACT if loss or win or scratch else s.ResultState.INSUFFICIENT_SAMPLE
+    return SizeAfterLoss(loss, win, scratch, left_out, _mean_lots(loss), _mean_lots(win), groups, state)
 
 
 def post_loss_sentence_may_show(trips: list[Trip]) -> bool:
@@ -730,6 +881,14 @@ def average_lots(trips: list[Trip]) -> AverageLots:
         mean=_trim(_round(Decimal(total) / Decimal(len(options)), "0.001")),
         state=s.ResultState.COUNTED_FACT,
     )
+
+
+def usual_lots(trips: list[Trip]) -> int | None:
+    """His usual size: the lower middle of his lots on option trades, so it is a size he traded.
+    None without an option trade. Every page that says "your usual" reads this one figure: Home,
+    Your process and the Journal (where a mean once gave 1.5 beside the others' 1)."""
+    options = [t.lots for t in trips if t.is_option]
+    return median_low(options) if options else None
 
 
 def holding_series(trips: list[Trip]) -> HoldingSeries:
@@ -2128,6 +2287,55 @@ def capital_shares(trips: list[Trip], capital: Decimal | None) -> CapitalShares:
         premium=premium,
         premium_percent=share(premium),
         state=s.ResultState.COUNTED_FACT if trips else s.ResultState.INSUFFICIENT_SAMPLE,
+    )
+
+
+QUARTERS_A_YEAR = 4
+DAYS_A_YEAR = 365
+
+
+def fixed_deposit_interest(capital: Decimal, rate_percent: Decimal, days: int) -> Decimal:
+    """What ``capital`` earns in a fixed deposit at ``rate_percent`` a year over ``days``.
+
+    TICKET-1159. Compounded quarterly, as a bank deposit is, over these days only:
+    capital x ((1 + rate/4) ** (4 x days/365) - 1). Nothing is annualised: a part of a year
+    earns its part. Exact in Decimal; rounding is the page's, as for every rupee figure.
+    """
+    growth = 1 + rate_percent / 100 / QUARTERS_A_YEAR
+    return capital * (growth ** (Decimal(QUARTERS_A_YEAR * days) / DAYS_A_YEAR) - 1)
+
+
+@dataclass(frozen=True)
+class FixedDeposit:
+    """His record's net beside a fixed deposit on his declared capital, over the same dates.
+
+    ``first`` and ``last`` are the first and last trade days of the record, the days Your
+    numbers' top line prints (the day each trade closed). ``days`` is calendar days from the
+    first to the last, last minus first: 14 Oct to 16 Oct is 2. The repo's record span has no
+    inclusive day count to follow (its top line prints the two days, not a count). ``net`` is
+    the record's net, every trade on it, the sum the page prints. A fact, never a verdict.
+    """
+
+    first: str
+    last: str
+    days: int
+    net: Decimal
+    capital: Decimal
+    rate: Decimal
+    interest: Decimal
+
+
+def fixed_deposit(trips: list[Trip], capital: Decimal | None,
+                  rate_percent: Decimal) -> FixedDeposit | None:
+    """The record beside the deposit, as FixedDeposit says; None with no trades or no capital."""
+    if not trips or not capital:
+        return None
+    closed = sorted(t.exit_ts.date() for t in trips)
+    days = (closed[-1] - closed[0]).days
+    return FixedDeposit(
+        first=closed[0].isoformat(), last=closed[-1].isoformat(), days=days,
+        net=sum((t.net for t in trips), Decimal(0)), capital=capital, rate=rate_percent,
+        interest=fixed_deposit_interest(capital, rate_percent, days),
     )
 
 

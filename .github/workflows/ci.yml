@@ -73,6 +73,8 @@ jobs:
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm
+          # The runner has 4 logical CPUs on 2 cores, and -n auto counts cores: one worker per CPU.
+          PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
 
       # A red run's timings are kept too (TICKET-1120).
       - name: Upload the timing ledger
@@ -85,6 +87,15 @@ jobs:
       - name: Timing table in the job summary
         if: always() && hashFiles('out/timing_ledger.json') != ''
         run: uv run python -m tests.helpers.timing_ledger "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
+
+      # The same ledger read against tests/time_budget.toml, in CPU seconds (TICKET-1127): what
+      # went over and the ten tests that cost most, in the job summary. Report-only: the step
+      # turns red when over budget but never fails the job, until five green runs of main
+      # are on the ticket and the budget's first real numbers are set after 1097 lands.
+      - name: Time budget in the job summary
+        if: always() && hashFiles('out/timing_ledger.json') != ''
+        continue-on-error: true
+        run: uv run python -m tests.helpers.time_budget "$TEST_TIMING_LEDGER" >> "$GITHUB_STEP_SUMMARY"
 
   # Not required, and it must never fail the workflow: these are the marginal M1 fits of
   # TICKET-897. Their result is a reading, not a gate, until 897 and the reference

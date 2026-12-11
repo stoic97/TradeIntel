@@ -24,12 +24,14 @@
   </div>
   {% if not f.state %}{% block body %}{% endblock %}{% endif %}
   {% block evidence %}
+  {%- if not (f.state and not f.trade_count) %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
     <p class="evidence__caption">{% block caption %}{% endblock %} <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.</p>
     {% block caption_more %}{% endblock %}
     {% if f.see_all %}<p class="evidence__see-all">{{ button("See all trades", f.see_all, "secondary") }}</p>{% else %}<div class="trades-scroll" role="region" aria-labelledby="evidence-title">{{ trades(groups) }}</div>{% endif %}
   </section>
+  {%- endif %}
   {% endblock %}
   {% block lineage %}{% endblock %}
   {%- if spine is defined %}

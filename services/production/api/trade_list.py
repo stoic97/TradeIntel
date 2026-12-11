@@ -171,7 +171,6 @@ other readers find each contract's expiry in the same lookup."""
 
 HALVES = (("first", "First half"), ("second", "Second half"))
 
-
 def _half(t: mx.Trip, lookup: dict) -> Choice | None:
     half = lookup.get(HALF_OF, {}).get(t.trip_id)
     for place, (value, label) in enumerate(HALVES):
@@ -200,6 +199,31 @@ def _line(t: mx.Trip, lookup: dict) -> Choice | None:
     if chosen is None or t.trip_id not in chosen[1]:
         return None
     return 0, chosen[0], process.label(chosen[0])
+
+
+LIMIT_OF = "your day limit"
+"""The lookup's key for the trades behind a day-limit figure (TICKET-974): the figure's name and the
+ids of the trades it adds up. They are read from ``day_limit_counts`` on the same trades the page
+counted, so a figure opens exactly what it counted. The words are the /budget block's own."""
+
+LIMIT_FIGURES = {"days": "Days past your day limit", "after": "The trades after the line"}
+
+
+def _limit(t: mx.Trip, lookup: dict) -> Choice | None:
+    chosen = lookup.get(LIMIT_OF)
+    if chosen is None or t.trip_id not in chosen[1]:
+        return None
+    return 0, chosen[0], LIMIT_FIGURES[chosen[0]]
+
+
+def limit_members(figure: str, trips: list[mx.Trip]) -> frozenset[str]:
+    """The ids of the trades a day-limit figure adds up: every trade of the days past, or the
+    trades that closed after each line."""
+    counts = mx.day_limit_counts(trips)
+    if figure == "days":
+        days = set(counts.day_ids)
+        return frozenset(t.trip_id for t in trips if t.trading_day in days)
+    return frozenset(counts.after_ids)
 
 
 AFTER_OF = "the last trade's result before each trade"
@@ -479,7 +503,9 @@ FILTERS = (
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
-    Filter("after", "After a loss or a win", _after, only=frozenset({"back-in", "same-way", "hidden"})),
+    # Your day limit's counted figures open the trades they add up (TICKET-974).
+    Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
+    Filter("after", "After a loss or a win", _after, only=frozenset({"size", "back-in", "same-way", "hidden"})),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
@@ -513,6 +539,8 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         from services.production.api import process
         lookup[LINE_OF] = (query["line"], process.members(behind, query["line"], figures=ctx.get("stored_bars"),
                                                           ranges=ctx.get("stored_ranges")) or frozenset())
+    if key == "risk" and query.get("limit") in LIMIT_FIGURES:
+        lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
     for f in FILTERS:
         if f.only is not None and key not in f.only:
             continue
@@ -571,12 +599,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         if sort != DEFAULT_SORT:
             words.append(SORT_WORDS[sort])
         title = " · ".join(words)
-        groups = [{
-            "title": title[:1].upper() + title[1:],
-            "trade_count": len(ordered),
-            "net": sum((t.net for t in ordered), Decimal(0)),
-            "trades": S.added_up(ordered, [S.trade(t, numbers[t.trip_id]) for t in ordered])[start:start + PAGE_SIZE],
-        }] if ordered else []
+        nets = S.printed(ctx)
+        whole = S.listed(title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered])
+        groups = [dict(whole, trades=whole["trades"][start:start + PAGE_SIZE])] if ordered else []
     else:
         groups = _page_of(S.groups(key, ctx, only=shown), start)
     return {
