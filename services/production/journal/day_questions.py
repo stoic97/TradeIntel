@@ -42,7 +42,8 @@ from itertools import pairwise
 MAX_QUESTIONS = 3
 """The most candidates one day offers. The page asks only the first (taps.DAY_QUESTIONS)."""
 OPENING_MINUTES = 30
-"""The first half hour of a session, the same first half hour the Your numbers page counts."""
+"""The day's pace counts the trades within 30 minutes of the session's open, and its sentence
+says so (gate 3 as amended on the ticket)."""
 SIDE_PAIRS = (("calls", "puts"), ("long", "short"))
 
 
@@ -74,10 +75,20 @@ def _timed(trades: list[dict]) -> list[dict]:
     return sorted((t for t in trades if t.get("entry") is not None), key=lambda t: t["entry"])
 
 
-def _since_open(t: dict) -> float | None:
-    """Minutes from the session's open to this trade's entry; None in an MCX evening session."""
-    if t.get("opens") is None or t.get("evening"):
-        return None
+def _by_session(trades: list[dict]) -> list[list[dict]]:
+    """The timed trades of each exchange session, in the order the sessions were first traded.
+    A trade without a session (no profile) is in none. A sentence about the open or the last
+    hour reads one of these, so it never mixes one exchange's open or close with another's
+    trades, nor MCX's evening with its day."""
+    out: dict[tuple, list[dict]] = {}
+    for t in _timed(trades):
+        if t.get("session") is not None and t.get("opens") is not None:
+            out.setdefault(t["session"], []).append(t)
+    return list(out.values())
+
+
+def _since_open(t: dict) -> float:
+    """Minutes from the open of the trade's own session to its entry."""
     opened = datetime.combine(t["entry"].date(), t["opens"], t["entry"].tzinfo)
     return (t["entry"] - opened).total_seconds() / 60
 
@@ -116,14 +127,14 @@ def _size_up(trades: list[dict]) -> DayQuestion | None:
 
 
 def _pace(trades: list[dict]) -> DayQuestion | None:
-    """Trades opened in the session's first half hour, when two or more."""
-    early = [t for t in _timed(trades)
-             if (s := _since_open(t)) is not None and 0 <= s < OPENING_MINUTES]
-    if len(early) < 2:
-        return None
-    last = max(_since_open(t) for t in early)
-    return DayQuestion("pace", f"You took {len(early)} trades in the {_span(max(last, 1))} "
-                               f"after {early[0]['opens']:%H:%M}.")
+    """Trades opened within 30 minutes of their session's open, when one session holds two or
+    more of them."""
+    for session in _by_session(trades):
+        early = [t for t in session if 0 <= _since_open(t) < OPENING_MINUTES]
+        if len(early) >= 2:
+            return DayQuestion("pace", f"You took {len(early)} trades in the "
+                                       f"{_span(OPENING_MINUTES)} after {early[0]['opens']:%H:%M}.")
+    return None
 
 
 def _back_in(trades: list[dict], context: dict) -> DayQuestion | None:
@@ -160,18 +171,17 @@ def _switching(trades: list[dict]) -> DayQuestion | None:
 
 
 def _last_hour(trades: list[dict]) -> DayQuestion | None:
-    """Trades opened in the last hour of their own session, when two or more: one trade's time
-    is on its card."""
-    late = []
-    for t in _timed(trades):
-        if t.get("closes") is None:
-            continue
-        closes = datetime.combine(t["entry"].date(), t["closes"], t["entry"].tzinfo)
-        if closes - timedelta(hours=1) <= t["entry"] < closes:
-            late.append(t)
-    if len(late) < 2:
-        return None
-    return DayQuestion("last_hour", f"You opened {len(late)} trades in the last hour of the session.")
+    """Trades opened in the last hour of their session, when one session holds two or more: one
+    trade's time is on its card."""
+    for session in _by_session(trades):
+        late = []
+        for t in session:
+            closes = datetime.combine(t["entry"].date(), t["closes"], t["entry"].tzinfo)
+            if closes - timedelta(hours=1) <= t["entry"] < closes:
+                late.append(t)
+        if len(late) >= 2:
+            return DayQuestion("last_hour", f"You opened {len(late)} trades in the last hour of the session.")
+    return None
 
 
 def questions_for(trades: list[dict], context: dict | None = None, *,

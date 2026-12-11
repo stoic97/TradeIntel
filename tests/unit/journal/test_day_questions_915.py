@@ -231,6 +231,8 @@ def timed_days():
     that step or don't, results that alternate or run, NSE and MCX sessions, with and without
     his medians."""
     from datetime import datetime, time, timedelta, timezone
+
+    from services.production.journal.day_timing import session_of
     ist = timezone(timedelta(hours=5, minutes=30))
     sessions = [(time(9, 15), time(15, 30), False), (time(9, 0), time(23, 30), True)]
     sides = [("calls", "calls"), ("calls", "puts"), ("long", "short")]
@@ -247,12 +249,13 @@ def timed_days():
                                 trades, t = [], t0
                                 for i in range(n):
                                     exit_ = t + timedelta(minutes=4)
+                                    session, s_open, s_close = session_of(
+                                        "MCX" if mcx else "NSE", t, opens, closes)
                                     trades.append({
                                         "trip_id": f"t{i}", "net": Decimal(nets[i % 2]),
                                         "lots": (1 + i) if stepped else 1, "entry": t,
-                                        "exit": exit_, "side": pair[i % 2], "opens": opens,
-                                        "closes": closes,
-                                        "evening": mcx and t.time() >= time(17, 0)})
+                                        "exit": exit_, "side": pair[i % 2], "opens": s_open,
+                                        "closes": s_close, "session": session})
                                     t = exit_ + timedelta(minutes=gap)
                                 for ctx in (None, {"median_gap": 30.0}, {"median_gap": 1.0}):
                                     yield trades, ctx

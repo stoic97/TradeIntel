@@ -126,7 +126,7 @@ def real_day(*specs) -> list[str]:
         tid = f"t{i}"
         record.append(_Trip(tid, "2026-03-02", at(entry), at(exit_), (_Line("FUT", "Buy"),)))
         instruments[tid] = (exchange, symbol, "FUT")
-        trades.append({"trip_id": tid, "net": Decimal("10"), "lots": 1})
+        trades.append({"trip_id": tid, "net": Decimal(10), "lots": 1})
     sessions = dt.sessions_for(instruments, profiles.load_all(loader.PROFILE_DIR), profiles.lookup)
     dt.enrich(trades, record, instruments, sessions)
     return [q.text for q in dq.questions_for(trades)]

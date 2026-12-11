@@ -7,8 +7,12 @@ any threshold is his and never ours. ``enrich`` adds to each trade dict the Jour
 * ``entry`` and ``exit``: in the instrument's own zone, as the report shows them
 * ``side``: "calls" or "puts" for a single-leg option; "long" or "short" for a single-leg
   future or share, by the side that opened it; None for a position of two or more legs
-* ``opens`` and ``closes``: the instrument's session, from its profile
-* ``evening``: an MCX trade opened in the evening session, which is not "the open"
+* ``session``, ``opens`` and ``closes``: the exchange session the trade was opened in, with
+  that session's own open and close. NSE and BSE have one session, from the profile. MCX has
+  two, split where the evening opens (``shared/market/series.EVENING_OPENS``, 17:00): the day
+  session from the profile's open to 17:00, and the evening from 17:00 to the profile's close.
+  A question about the open or the last hour counts each session from its own open and close
+  and never adds trades from two sessions together.
 
 ``medians`` gives, over his whole record, ``median_gap``: minutes from a trade's close to his
 next trade that day, the next one being the first opened after it closed (the rule of
@@ -55,8 +59,14 @@ def sessions_for(instruments: dict, profile_map, lookup) -> dict[tuple, tuple[ti
     return out
 
 
-def _evening(inst: tuple | None, entry: datetime) -> bool:
-    return bool(inst) and inst[0] == "MCX" and entry.time() >= EVENING_OPENS
+def session_of(exchange: str, entry: datetime, opens: time, closes: time) -> tuple[tuple, time, time]:
+    """The session a trade opened in, as (exchange, "day" or "evening"), with its open and close.
+    MCX's evening, from 17:00, is a session of its own: its open is 17:00, not the day's."""
+    if exchange == "MCX" and opens < EVENING_OPENS < closes:
+        if entry.time() >= EVENING_OPENS:
+            return (exchange, "evening"), EVENING_OPENS, closes
+        return (exchange, "day"), opens, EVENING_OPENS
+    return (exchange, "day"), opens, closes
 
 
 def enrich(trades: list[dict], record: list, instruments: dict, sessions: dict) -> None:
@@ -69,9 +79,9 @@ def enrich(trades: list[dict], record: list, instruments: dict, sessions: dict) 
         inst = instruments.get(trade["trip_id"])
         trade["entry"], trade["exit"] = trip.entry_ts, trip.exit_ts
         trade["side"] = side_of(trip)
-        trade["evening"] = _evening(inst, trip.entry_ts)
         if inst in sessions:
-            trade["opens"], trade["closes"] = sessions[inst]
+            trade["session"], trade["opens"], trade["closes"] = session_of(
+                inst[0], trip.entry_ts, *sessions[inst])
 
 
 def medians(record: list) -> dict[str, float | None]:
