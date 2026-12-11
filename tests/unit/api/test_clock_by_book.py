@@ -228,9 +228,11 @@ def test_a_clock_in_another_zone_says_that_zone():
 
 
 def test_the_headline_names_the_hour_as_what_happened():
-    # A loss is "your costliest hour" since 1030; "largest result" stays for a gain.
+    # A loss is "costliest hour" since 1030, on the page's head and on each book's own line;
+    # "largest result" stays for a gain.
     assert "Your costliest hour: −₹5,500 at 20:00, in WIDGETOIL options." in PAGE
-    assert "Its largest result in one hour: −₹5,500 at 20:00, over 40 trades, −₹137 per trade." in PAGE
+    assert "Its costliest hour: −₹5,500 at 20:00, over 40 trades, −₹137 per trade." in PAGE
+    assert "Its largest result in one hour: −" not in PAGE
     assert "Its largest result in one hour: +₹3,000 at 10:00, over 30 trades, +₹100 per trade." in PAGE
 
 
