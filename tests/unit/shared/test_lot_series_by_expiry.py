@@ -241,6 +241,23 @@ def test_the_two_wrong_values_are_corrected():
     assert sixty_five.expiries_until is None
 
 
+def test_the_65_entry_starts_on_the_first_trade_date_a_65_lot_contract_exists():
+    """70616: "This circular shall come into effect from October28, 2025 (EOD)."
+
+    In effect at the end of 28 Oct, so the first trade date a 65-lot contract exists is
+    29 Oct 2025, the day the 65 lot_switches entry already names as its new_contracts_from.
+    The 75 entry works the same way: its from is 64990's new-contracts trade date.
+    """
+    sixty_five = NIFTY.lot_sizes[3]
+    assert sixty_five.from_day == date(2025, 10, 29)
+    assert sixty_five.from_day == NIFTY.lot_switches[1].new_contracts_from
+    weekly = date(2026, 1, 6)  # the first 65-lot weekly
+    found = NIFTY.lot_for_contract(weekly, date(2025, 10, 28))
+    assert isinstance(found, reg.LotMiss), "a 28 Oct 2025 trade is before any 65-lot contract existed"
+    assert found.reason == reg.MISS_TRADED_EARLY
+    assert lot(weekly, date(2025, 10, 29)) == Decimal(65)
+
+
 def test_the_boundary_expiries_are_the_circulars():
     assert len(NIFTY.lot_sizes) == 4
     fifty, twenty_five, seventy_five, sixty_five = NIFTY.lot_sizes
