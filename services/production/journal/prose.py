@@ -114,10 +114,15 @@ def _what_happened(facts: dict[str, Any]) -> str:
             # One outcome covering the whole period would otherwise print the same
             # number in two consecutive sentences -- "Eight trades, all before noon.
             # Net -12,000. Eight closed down." Saying "All eight" makes the second
-            # sentence a fact about the first rather than a repetition of it.
+            # sentence a fact about the first rather than a repetition of it. Two is
+            # "Both", as anyone would say it; "All two" is not English.
             phrase, n = present[0]
-            outcome = (f" It {phrase}." if n == 1
-                       else f" All {_count(n, capital=False)} {phrase}.")
+            if n == 1:
+                outcome = f" It {phrase}."
+            elif n == 2:
+                outcome = f" Both {phrase}."
+            else:
+                outcome = f" All {_count(n, capital=False)} {phrase}."
         else:
             parts = [f"{_count(n, capital=False)} {phrase}" for phrase, n in present]
             outcome = " " + ", ".join(parts).capitalize() + "."

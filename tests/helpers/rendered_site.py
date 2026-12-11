@@ -20,6 +20,7 @@ gives every one of them back before any test runs. All of it is made-up data.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 from collections.abc import Iterator, Mapping
@@ -262,6 +263,7 @@ def params(engine) -> dict[str, list[str]]:
                                .order_by(m.Journal.id)).first()
         from services.production.mirror import loader
         day = loader.load_for(sess, trader)[0][0].trading_day
+        first_trip = json.loads(sess.get(m.Journal, journal).trip_ids)[0]
     return {
         "import_id": [str(imp.id)],
         "journal_id": [str(journal)],
@@ -269,6 +271,7 @@ def params(engine) -> dict[str, list[str]]:
         "key": list(S.FACTS),
         "iso": [str(day)],
         "token": ["no-such-link"],  # the challenge card's share link: none made, so it 404s
+        "trip_id": [first_trip],  # the re-live page: a trade on that Journal
     }
 
 

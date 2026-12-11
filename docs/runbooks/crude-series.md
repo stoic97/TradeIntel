@@ -7,7 +7,7 @@ how the series is built, how to tell how current it is, and how to bring it curr
 ## Refresh it, once a month
 
 ```
-uv run --with fyers-apiv3 python scripts/extend_crude_series.py --token-file <path to a Fyers token>
+uv run python scripts/extend_crude_series.py --token-file <path to a Fyers token>
 ```
 
 It adds a day file to `data/market/CRUDEOIL/` for each finished session after the last day held, up
@@ -76,6 +76,10 @@ extension through 11 November 2026 had:
 - Eleven evening-only sessions, on Indian holidays when the morning session was closed.
 - The Union Budget session on Sunday 1 February.
 - The Diwali muhurat hour on Sunday 8 November.
+
+The file also carries MCX's 2021-2023 sessions (TICKET-1181), each cited to its circular. They are read
+only by the in-sample session check: the calendar starts on `calendar_from` (25 Dec 2025), so the
+extension and the day store never check a day between 2 May 2023 and 24 Dec 2025 against them.
 
 ## What it doesn't touch
 

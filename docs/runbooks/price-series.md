@@ -22,7 +22,10 @@ TICKET-997 every series is stored **one gzip file per trading day**.
   no bars, a full session opening at the open; NSE and BSE: the first bar at the open and no bars on
   a day the exchange closures call closed); and a day held already is replaced only when asked with a
   reason, which the manifest keeps. Each day records what it was checked against. A day older than any
-  calendar we hold is `stamps only`: its session's shape can't be checked.
+  calendar we hold is `stamps only`: its session's shape can't be checked. MCX's calendar starts on
+  `calendar_from` in `mcx_sessions.yaml` (25 Dec 2025), not on that file's first line: its 2021-2023
+  lines (TICKET-1181) are read only by the in-sample session check, so every day from 2 May 2023 to
+  24 Dec 2025 stays `stamps only`.
 - **The manifest is the record.** Day files go to a temporary name and then `os.replace`; the
   manifest is replaced the same way, last. A day file the manifest doesn't list is never read.
 - **Read one day at a time.** Nothing is read when the app starts. The first lookup for an
