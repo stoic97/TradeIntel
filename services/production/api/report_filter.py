@@ -139,7 +139,7 @@ def bar(f: ReportFilter, trips: list[mx.Trip], new_days: set[str] | None, here: 
         "dropped": dropped(asked, f, earlier) if asked is not None else None,
         "current": " · ".join(
             [next(label for p, label in periods if p == f.period), f.book or "All books"]),
-        "clear": href(ALL, None) if f.active else None,
+        "clear_href": href(ALL, None) if f.active else None,  # not "clear": Jinja would read the dict's own .clear method
     }
 
 
