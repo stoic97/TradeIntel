@@ -1,12 +1,12 @@
 {#- One book's clock on the fact page: which book and which time, what happened in its
-    largest hour, its chart if it has one, and every hour with ₹, trades, ₹ per trade and
+    largest hour ("costliest" when it lost, TICKET-1030), its chart if it has one, and every hour with ₹, trades, ₹ per trade and
     win rate. Every figure is one metrics decided. An hour under the minimum shows no win
     rate; ₹ per trade shows at any count. -#}
 {% from "_components.html" import figure, money %}
 <section class="clock-book" aria-label="{{ c.book }}">
   <h2 class="heading">{{ c.book }}</h2>
   <p class="body-small"><span class="num">{{ Figure(c.trades, "trades")|count }}</span> same-day {{ "trade" if c.trades == 1 else "trades" }}, by the hour you opened, {{ c.zone }}.</p>
-  <p class="mirror clock-book__line">Its largest result in one hour: {{ money(c.largest.net) }} at <span class="num">{{ c.largest_label }}</span>, over <span class="num">{{ Figure(c.largest.trips, "trades")|count }}</span> {{ "trade" if c.largest.trips == 1 else "trades" }}, {{ money(c.largest.per_trade) }} per trade.</p>
+  <p class="mirror clock-book__line">{{ "Its costliest hour" if c.costliest else "Its largest result in one hour" }}: {{ money(c.largest.net) }} at <span class="num">{{ c.largest_label }}</span>, over <span class="num">{{ Figure(c.largest.trips, "trades")|count }}</span> {{ "trade" if c.largest.trips == 1 else "trades" }}, {{ money(c.largest.per_trade) }} per trade.</p>
   {%- if with_chart %}
   {% call figure(c.number, "Result by the hour you opened", c.page_chart) %}
     <div class="figure__axis"><span>{{ c.first_hour }}</span><span>one bar per hour</span><span>{{ c.last_hour }}</span></div>
