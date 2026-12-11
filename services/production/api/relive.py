@@ -121,15 +121,21 @@ def href(journal_id: int, trade: Trade | None, prices: layer.Prices, on: date) -
 
 def step(series: layer.DaySeries, trade: Trade, bar: int, opens, ends, *, whole: bool = False) -> Step:
     """What step ``bar`` shows. Only the bars on screen are put in it: while stepping, the latest
-    WINDOW_BARS of them; ``whole``, once his exit is on screen, the whole day."""
+    WINDOW_BARS of them; ``whole``, once his exit is on screen, the whole day.
+
+    ``whole`` is honoured only when step ``bar`` itself has his exit on screen (the step that
+    offers "Show the rest of the day"). Before that it is ignored, and the step is drawn exactly
+    as without it: an address typed by hand never draws a bar after the one on screen."""
     minutes = series.minutes(trade.day)
     before = sum(1 for t in minutes if t < trade.entry)
     through_exit = sum(1 for t in minutes if t <= trade.exit)
     last_step = len(minutes) - before
-    bar = last_step if whole else max(0, min(bar, last_step))
+    bar = max(0, min(bar, last_step))
+    whole = whole and before + bar >= through_exit
+    if whole:
+        bar = last_step
     shown = minutes[:before + bar]
     reached = len(shown) >= through_exit
-    whole = whole and reached
     first = 0 if whole else max(0, len(shown) - WINDOW_BARS)
     candles = [MC.Candle(t, b.open, b.high, b.low, b.close)
                for t in shown[first:] if (b := series.bar(t))]
