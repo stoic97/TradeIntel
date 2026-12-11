@@ -55,21 +55,26 @@ CHOICES: dict[str, tuple[tuple[str, str], ...]] = {
                  ("expiry", "Held to expiry"), ("dont_remember", "Don't remember")),
     "target": (("price", "A price I set"), ("none", "No target"), ("dont_remember", "Don't remember")),
     "planned": (("yes", "Yes"), ("no", "No"), ("dont_remember", "Don't remember")),
+    # Asked only at the end of re-living a trade (TICKET-1162), on its own page reached by a link,
+    # never on the Journal day: taps.ORDER doesn't name it, so it is never one of the day's three.
+    "again": (("yes", "Yes"), ("no", "No"), ("not_sure", "Not sure")),
 }
 """The per-trade questions with fixed answers, one tap each, and no free text. A day asks
-three of them at most (journal/taps.py).
+three of them at most (journal/taps.py); "again" is never one of them.
 They are Journal answers like the stop question, under consent v1's "the Journals written from
 those trades", and go with "every Journal" when he deletes."""
 
 QUESTIONS = {"reason": "What was the trade?", "stop": "Did it have a stop?",
              "exit_how": "How did it end?", "target": "Did it have a target?",
-             "planned": "Planned before the session?"}
+             "planned": "Planned before the session?", "again": "Would you take it again?"}
 DONT_REMEMBER = "dont_remember"
 """An answer, counted as one, and left out of every rate."""
 
+# TICKET-1162: "again" is never in COUNTED.
 COUNTED = ("exit_how", "target", "planned")
 """The answers Your Journals counts against results. The reason and the stop are
 not among them: ask, never score (founder, 12 Nov 2026) bars setting a reason against a result.
+Nor is "again", the re-live question: whether he would take a trade again is asked, never scored.
 """
 
 TYPED = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", "note"})

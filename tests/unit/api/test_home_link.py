@@ -16,6 +16,7 @@ does not know how to fill.
 
 from __future__ import annotations
 
+import json
 import re
 from itertools import product
 
@@ -71,13 +72,15 @@ def params(engine) -> dict[str, list[str]]:
                                .order_by(m.Journal.id)).first()
         from services.production.mirror import loader
         day = loader.load_for(sess, trader)[0][0].trading_day
+        first_trip = json.loads(sess.get(m.Journal, journal).trip_ids)[0]
     return {
         "import_id": [str(imp.id)],
         "journal_id": [str(journal)],
         "n": [str(c.number) for c in S.CHAPTERS],
         "key": list(S.FACTS),
         "iso": [str(day)],
-        "token": ["no-such-link"],  # the challenge card's share link: none made, so it 404s
+        "token": ["no-such-link"],
+        "trip_id": [first_trip],  # the re-live page (TICKET-1162): a trade on that Journal  # the challenge card's share link: none made, so it 404s
     }
 
 

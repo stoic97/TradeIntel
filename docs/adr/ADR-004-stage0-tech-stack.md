@@ -1,6 +1,6 @@
 # ADR 004: Language, runtime and environment
 
-**Status.** Accepted. **Date.** 2026-10-05 (revised the same day after review). **Deciders.** Founder/CEO, Engineering.
+**Status.** Accepted; amended 2026-12-10 (see Amendments, at the end). **Date.** 2026-10-05 (revised the same day after review). **Deciders.** Founder/CEO, Engineering.
 
 ## Context
 Phase 0 needs an importer, a trade-record schema and 18 research tests in eight weeks, built by one or two engineers. The product's Technical Design (API, database, deployment, show, LLM layer) is a week-8 document written from Phase 0 evidence. This ADR fixes the language, runtime and dependency discipline. The settled stack as a whole is in `docs/architecture/tech-stack.md`.
@@ -25,3 +25,23 @@ A first draft of this ADR said the product would "reuse the fund's regime code a
 - **Julia / Rust / Go** — speed without the statistics ecosystem. Rejected.
 - **venv + pip, no lockfile** — "same deps" becomes a wish. Rejected.
 - **Pin to the fund's exact versions** — couples the product to fund code the repo may not contain, and to a numpy the Bayesian stack may not accept. Rejected.
+
+## Amendments
+
+Under SR-011 an Accepted ADR is never edited: the Context and Decision above are as accepted on
+5 October 2026, and each later change is a dated entry here.
+
+### 2026-12-10 — DuckDB and pyarrow wait for the charged research runs; pandas is research-only (TICKET-1066)
+
+- **Fund code**, in the Decision: the fund's Parquet extracts are not read by anything yet. DuckDB
+  and pyarrow are not installed until the charged research runs are built, and are added to the
+  research group then, bounded, by the change that builds them. Until then pyarrow is in `uv.lock`
+  only because nutpie, in the research group, needs it; it is not declared.
+- **pandas** leaves `[project].dependencies` for the research group: only
+  `services/research/evaluation/synthetic/crude.py` imports it, and the server installs with
+  `--no-group research`. The server's list is now what production imports, each with its reason.
+- **Environment**, in the Decision: every package the server installs is bounded above, as the row
+  requires; `fyers-apiv3` gains `<4`.
+- The rest of the Decision is unchanged.
+
+*Recorded on 10 December 2026 (TICKET-1066), on the founder's ruling of 25 November 2026.*
