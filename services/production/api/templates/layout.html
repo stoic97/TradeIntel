@@ -28,6 +28,8 @@
 <link rel="stylesheet" href="{{ asset('css/components.css') }}">
 <link rel="stylesheet" href="{{ asset('css/motion.css') }}">
 <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+{% for sheet in page_stylesheets %}<link rel="stylesheet" href="{{ asset(sheet) }}">
+{% endfor %}
 {% block head_scripts %}<script src="{{ asset('js/motion.js') }}"></script>
 <script src="{{ asset('js/htmx.min.js') }}" defer></script>
 {% endblock %}</head>

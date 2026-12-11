@@ -26,7 +26,8 @@ from tests.helpers.admin_page import (
     signed_in,
 )
 
-CSS = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")
+# The admin pages' rules, moved out of app.css into their own file unchanged.
+CSS = Path("services/production/api/static/css/pages/admin.css").read_text(encoding="utf-8")
 
 
 @pytest.fixture()

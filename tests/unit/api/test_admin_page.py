@@ -1519,14 +1519,16 @@ def test_a_wide_table_scrolls_in_its_own_box(app, engine):
     add_trader(engine, "someone")
     page = admin_page(app, engine)
     assert 'class="admin__scroll"' in page
-    css = Path("services/production/api/static/css/app.css").read_text()
+    # The admin pages' rules moved out of app.css into their own file, unchanged.
+    css = Path("services/production/api/static/css/pages/admin.css").read_text()
     assert ".admin__scroll { overflow-x: auto;" in css
 
 
-def test_the_new_styles_are_not_added_at_the_end_of_the_file():
-    """The end of app.css is where every open PR adds its rules, so a clash is likeliest there."""
-    css = Path("services/production/api/static/css/app.css").read_text()
-    assert css.index(".admin__scroll") < css.index(".day-blocks__next")
+def test_the_admin_styles_are_in_their_own_file_not_at_the_end_of_app_css():
+    """The end of app.css is where every open PR added its rules, so a clash was likeliest there.
+    The admin pages' rules now live in css/pages/admin.css, which no other page's PR edits."""
+    assert ".admin__scroll" in Path("services/production/api/static/css/pages/admin.css").read_text()
+    assert ".admin__" not in Path("services/production/api/static/css/app.css").read_text()
 
 
 # ---------- Who can open this page, and what admins did [TICKET-873] ----------
