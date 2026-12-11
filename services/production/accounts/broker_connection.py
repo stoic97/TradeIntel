@@ -4,12 +4,18 @@ Both write the ledger the way every consent does: a new ``broker_pull`` row, nev
 edit. Disconnecting is one call: the stored key goes and nothing more is fetched, and
 every import, journal and report he already has stays, because they are ordinary records.
 The fetching itself is the connector's ticket and is not here.
+
+The key itself: ``store_key`` writes it only as Fernet ciphertext under the file
+key (``SCOPE_FILE_KEY``, the one the file store and the market token use), and
+``key_for_fetch`` is the one place it is opened. Nothing here logs, and no error raised here
+carries the key.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -33,6 +39,46 @@ def grant(sess: Session, trader: m.Trader) -> m.ConsentEvent:
     sess.add(event)
     sess.flush()
     return event
+
+
+def _row(sess: Session, trader: m.Trader, broker: str) -> m.BrokerConnection | None:
+    return sess.scalars(select(m.BrokerConnection)
+                        .where(m.BrokerConnection.trader_id == trader.id,
+                               m.BrokerConnection.broker == broker)).first()
+
+
+def store_key(sess: Session, trader: m.Trader, broker: str, key: str, file_key: str) -> None:
+    """Encrypt his broker key under the file key and keep it in his one row for that broker.
+
+    A bad file key raises Fernet's own ValueError, which names the file key's shape and never
+    the broker key. Caller commits.
+    """
+    if not key:
+        raise ValueError("there is no broker key to store")
+    ciphertext = Fernet(file_key.encode()).encrypt(key.encode()).decode()
+    now = datetime.now(UTC)
+    row = _row(sess, trader, broker)
+    if row is None:
+        sess.add(m.BrokerConnection(trader_id=trader.id, broker=broker,
+                                    token_ciphertext=ciphertext, connected_at=now))
+    else:
+        row.token_ciphertext, row.connected_at = ciphertext, now
+    sess.flush()
+
+
+def key_for_fetch(sess: Session, trader: m.Trader, broker: str, file_key: str) -> str | None:
+    """His broker key, for the fetch only: None when there is none or the file key can't open it.
+
+    A value that is not Fernet ciphertext under this key (a wrong key, or anything written
+    before the key was encrypted) is refused, never handed out as it is.
+    """
+    row = _row(sess, trader, broker)
+    if row is None:
+        return None
+    try:
+        return Fernet(file_key.encode()).decrypt(row.token_ciphertext.encode()).decode()
+    except (InvalidToken, ValueError):
+        return None
 
 
 def is_connected(sess: Session, trader: m.Trader) -> bool:

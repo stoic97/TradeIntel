@@ -440,9 +440,12 @@ def journal_page(request: Request, journal_id: int):
         # and that trade's row on a list never describe it differently (TICKET-1149).
         its_own = record if current and imp.id == current.id else _record(sess, trader, imp)
         read = {t.trip_id: t for t in its_own}
+        # A card prints its trade's one figure, the day page's (SM.trade_nets over his record,
+        # TICKET-1167), so a card and every list that names the trade never stand a rupee apart.
+        printed = SM.trade_nets(its_own)
         rows = [
-            {"trip_id": t["trip_id"], "net": t["net"],
-             "trade": SM.trade(read[t["trip_id"]], n) if t["trip_id"] in read
+            {"trip_id": t["trip_id"], "net": printed.get(t["trip_id"], t["net"]),
+             "trade": SM.trade(read[t["trip_id"]], n, printed) if t["trip_id"] in read
              else {"instrument": t["symbol"]}}  # unreadable without a profile: its name only
             for n, t in enumerate(trades, start=1)
         ]

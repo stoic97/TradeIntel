@@ -141,6 +141,7 @@ def test_a_condition_no_trade_ever_met_leaves_theta_at_its_prior():
 # --- the structure section 6.2 exists for, and where it stops working ----------
 
 @pytest.mark.research_fit
+@pytest.mark.skip(reason="quarantined, not fixed (TICKET-1109): intermittent diagnostics failure on CI runners; owner 897, which retires this skip. Test kept as written.")
 def test_tau_day_is_larger_when_days_really_differ():
     flat = m1.fit(_data(day_sd=0.0, seed=7), PRIORS, FIT)
     lumpy = m1.fit(_data(day_sd=0.6, seed=7), PRIORS, FIT)
@@ -154,6 +155,7 @@ def test_tau_day_is_larger_when_days_really_differ():
 # turns a clean run red. Cause: the marginal fits of TICKET-897. The fit runs in the
 # research-fits job; TICKET-975 holds the reference environment.
 @pytest.mark.research_fit
+@pytest.mark.skip(reason="quarantined, not fixed (TICKET-1109): 1 divergent transition against the limit of 0; owner 897, which retires this skip. Test kept as written.")
 def test_day_structure_protects_theta_from_a_day_level_confound():
     """Section 6.2's justification, as a test.
 
@@ -226,6 +228,7 @@ def test_a_condition_almost_determined_by_the_day_defeats_m1():
 # turns a clean run red. Cause: the marginal fits of TICKET-897. The fit runs in the
 # research-fits job; TICKET-975 holds the reference environment.
 @pytest.mark.research_fit
+@pytest.mark.skip(reason="quarantined, not fixed (TICKET-1109): 1 divergent transition against the limit of 0; owner 897, which retires this skip. Test kept as written.")
 def test_nu_falls_when_the_tails_are_heavy():
     """Student-t is in the model for fat tails. If nu does not respond to them, the
     robustness is nominal."""

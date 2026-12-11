@@ -22,7 +22,9 @@ until there are five. So 11 Feb, 12 Feb, 10 Feb, 7 Feb, 6 Feb. (Before TICKET-11
 figures were gross, the worst five were 4, 5, 6, 7 and 10 Feb and 11 Feb was +10; the list
 leads with the same days.)
 
-Usual size: 27 option trades, 29 lots (26 of 1 lot, 1 of 3), so 1.074, read as "about 1.1".
+Usual size: 27 option trades (26 of 1 lot, 1 of 3). The usual is the lower middle (TICKET-1139,
+as Home and Your process read it): the 14th of 27 in order, 1 lot. It was the mean, 29 / 27 =
+1.074, read as "about 1.1".
 """
 
 from __future__ import annotations
@@ -215,7 +217,7 @@ def test_an_unflagged_day_claims_nothing(engine, client):
 
 def test_the_size_line_stays_on_the_day(engine, client):
     html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
-    assert ("On 11 Feb 2025 you went from 1 lot to 3 after 3 losses. Your usual is about 1.1 lots."
+    assert ("On 11 Feb 2025 you went from 1 lot to 3 after 3 losses. Your usual is about 1 lot."
             in _readable(html))
 
 

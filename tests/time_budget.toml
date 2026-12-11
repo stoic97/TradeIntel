@@ -1,0 +1,29 @@
+# The suite's time budget [TICKET-1127], read against the timing ledger (1120) by
+# tests/helpers/time_budget.py. Every number is CPU seconds, never wall time.
+#
+# PROVISIONAL UNTIL 1097 LANDS. These numbers are one local reading plus a tenth, taken with
+# the three crawls still in the suite. Once 1097 is on main they are replaced by the first
+# ledger reading of CI's checks job after it, plus a tenth, in a new [[change]] line below.
+# Until then, and until five green runs of main are on the ticket, CI only reports.
+
+[budget]
+# The whole run: collection and every test phase, in every process (the ledger's run.cpu).
+total_cpu_seconds = 1615.5
+# The most one test may take: its setup, test and teardown together.
+slowest_test_cpu_seconds = 113.2
+# Runner noise: a share above either number that still passes (0.05 is five in a hundred).
+tolerance = 0.05
+
+# The change list. A number may go down with no line here. A number that goes up needs a new
+# line: dated, saying why, carrying the new number. tests/unit/repo/test_time_budget_only_tightens.py
+# refuses a raise without one.
+
+[[change]]
+date = 2026-12-03
+why = """Provisional first budget, until 1097 lands: one make test-timing run of main 23891006 \
+on a 6-core Apple A18 Pro Mac (-n auto, 7066 passed, 12 skipped) read run.cpu 1468.62 s and \
+a slowest test of 102.91 s (one of the three crawls 1097 removes); each plus a tenth. \
+Tolerance 0.05 proposed for runner noise."""
+total_cpu_seconds = 1615.5
+slowest_test_cpu_seconds = 113.2
+tolerance = 0.05

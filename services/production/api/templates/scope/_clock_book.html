@@ -13,12 +13,14 @@
   {% endcall %}
   {%- endif %}
   <p class="table-label">{{ c.book }}, hour by hour</p>
+  <div class="table-scroll" role="region" aria-label="{{ c.book }}, hour by hour" tabindex="0">
   <table class="table clock-book__table">
     <thead><tr><th>Hour you opened</th><th class="table__num">Result</th><th class="table__num">Trades</th><th class="table__num">₹ per trade</th><th class="table__num">Win rate</th></tr></thead>
     <tbody>
       {% for hour in c.hours %}<tr><td><a href="{{ hour.href }}">{{ hour.label }}{% if hour.small_sample %} — few trades{% endif %}</a></td><td class="table__num num--{{ hour.net|tone }}">{{ Figure(hour.net, "rupees")|rupees }}</td><td class="table__num">{{ Figure(hour.trades, "trades")|count }}</td><td class="table__num num--{{ hour.per_trade|tone }}">{{ Figure(hour.per_trade, "rupees")|rupees }}</td><td class="table__num">{% if hour.win_rate is none %}—{% else %}{{ Figure(hour.win_rate, "percent")|out_of_a_hundred }}{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
+  </div>
   {%- if c.other %}
   <p class="body-small clock-book__note">Per trade, <span class="num">{{ c.other_label }}</span> is larger: {{ money(c.other.net) }} over <span class="num">{{ Figure(c.other.trips, "trades")|count }}</span> trades is {{ money(c.other.per_trade) }} per trade. The <span class="num">{{ c.largest_label }}</span> hour's {{ money(c.largest.net) }} is spread over <span class="num">{{ Figure(c.largest.trips, "trades")|count }}</span> {{ "trade" if c.largest.trips == 1 else "trades" }}, which is {{ money(c.largest.per_trade) }} per trade.</p>
   {%- endif %}
