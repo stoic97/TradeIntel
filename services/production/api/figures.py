@@ -87,6 +87,12 @@ def unlinked(sentence: Markup) -> Markup:
     return Markup(_FIGURE_LINK.sub(r"\1", str(escape(sentence))))
 
 
+def tap_target(sentence: Markup) -> Markup:
+    """A figure's link with the tap-target class (TICKET-974): on a phone a link in a sentence is
+    one line tall, so CSS gives it the repo's 44 px tap size. Text with no link passes unchanged."""
+    return Markup(str(escape(sentence)).replace('<a class="figure-link"', '<a class="figure-link figure-link--tap"'))
+
+
 def as_text(value) -> str:
     """A figure written as a sentence's own text: through ``opened`` when it is one."""
     if isinstance(value, Figure):

@@ -10,14 +10,16 @@ is history, not his record, and showing both would double-count a re-upload.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from services.production.accounts import day_limit as dl
 from services.production.accounts import risk_budget as rb
+from services.production.ctr import reconstruct as rc
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
@@ -230,6 +232,55 @@ def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
     return expiries
 
 
+def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]:
+    """The day and the moment each position still open at the end of the file was entered
+    (TICKET-974), in the instrument's zone, as a trip's own are.
+
+    A stored open position keeps no time, and rows are insert-only, so a column would leave
+    every import already made without one. The kept raw rows have it, so this reads it there
+    as ``expiries_for`` does and needs no migration. An import with no open position never
+    parses. A position whose instrument has no profile has no zone to say its day in, so it
+    is left out here rather than given a guessed one.
+    """
+    if sess.scalars(select(m.OpenPosition.id).where(m.OpenPosition.import_id == imp.id)
+                    .limit(1)).first() is None:
+        return []
+    adapter = oc.adapter_for(imp.adapter_id)
+    if adapter is None:
+        return []
+    raw = sess.scalars(
+        select(m.ImportRow.raw_text).where(m.ImportRow.import_id == imp.id,
+                                           m.ImportRow.status == "PARSED")
+        .order_by(m.ImportRow.row_no)
+    ).all()
+    parsed = adapter.parse([",".join(adapter.header), *raw], trader_id="open", raw_hash="0" * 64)
+    result = rc.reconstruct(parsed.fills, fees_available=parsed.fees_available, short_options=True)
+    fill_of = {f.fill_id: f for f in parsed.fills}
+    profile_map = profiles.load_all(PROFILE_DIR)
+    entries: list[tuple[str, datetime]] = []
+    for position in result.open_positions:
+        fill = fill_of[position.fill_ids[0]]
+        profile = profiles.lookup(profile_map, fill.exchange, fill.symbol, fill.segment)
+        if profile is None:
+            continue
+        entered = position.opened_at.astimezone(profile.timezone())
+        entries.append((entered.date().isoformat(), entered))
+    return entries
+
+
+def first_entries(trips: list[Trip], open_entries: list[tuple[str, datetime]]) -> dict[str, datetime]:
+    """Each trading day's first entry: the earliest entry of anything entered that day, a
+    position still open included (TICKET-974). Trips are read in (entry_ts, trip_id) order, so
+    the answer is the same whichever of two trips at one moment came first."""
+    first: dict[str, datetime] = {}
+    for t in sorted(trips, key=lambda t: (t.entry_ts, t.trip_id)):
+        first.setdefault(t.trading_day, t.entry_ts)
+    for day, entered in open_entries:
+        if day not in first or entered < first[day]:
+            first[day] = entered
+    return first
+
+
 def current_import(sess: Session, trader: m.Trader) -> m.Import | None:
     """The most recent import that actually has trips.
 
@@ -330,6 +381,7 @@ def load_for(sess: Session, trader: m.Trader,
         quantity_unit = adapter.file_map().quantity_unit
 
     declarations = rb.for_trader(sess, trader)
+    day_limits = dl.for_trader(sess, trader)
 
     read_expiries: dict[tuple, date | None] | None = None
 
@@ -379,7 +431,13 @@ def load_for(sess: Session, trader: m.Trader,
             premium=_premium(legs),
             point_value=profile_for(first).currency_per_point,
         ))
+    # A day's first entry is the earliest entry of anything entered that day, counted or not,
+    # a position still open at the end of the file included (TICKET-974).
+    first_entry = first_entries(trips, open_entries_for(sess, imp) if day_limits else [])
     # Read off each trip's own day, so it holds for whatever trips were built above.
     return [
-        replace(t, number_in_force=_number_in_force(t.trading_day, declarations)) for t in trips
+        replace(t, number_in_force=_number_in_force(t.trading_day, declarations),
+                day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day,
+                                                first_entry[t.trading_day])))
+        for t in trips
     ], imp
