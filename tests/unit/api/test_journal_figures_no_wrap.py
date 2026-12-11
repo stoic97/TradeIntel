@@ -33,6 +33,7 @@ from services.production.journal import generate as gen
 from services.production.journal import prose
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.css_nowrap import nowrap as _nowrap
 from tests.helpers.journals import CSRF, _journals, journals_client, journals_engine
 
 DAY = "2026-09-02"
@@ -77,19 +78,6 @@ def _period_page(engine, client, unit) -> str:
 def _sentences(html: str) -> list[str]:
     main = html.split("<main", 1)[1].split("</main>", 1)[0]
     return SENTENCES.findall(main)
-
-
-def _nowrap(classes: str, inside: str) -> bool:
-    """Whether app.css holds a span of these classes, inside this element, on one line."""
-    own = {f".{c}" for c in classes.split()}
-    for selectors, body in re.findall(r"([^{}]+)\{([^}]*)\}", re.sub(r"/\*.*?\*/", "", CSS.read_text(encoding="utf-8"), flags=re.DOTALL)):
-        if not re.search(r"white-space:\s*nowrap", body):
-            continue
-        for selector in (x.strip() for x in selectors.split(",")):
-            parts = selector.split()
-            if parts[-1] in own and (len(parts) == 1 or parts[0] in {f".{c}" for c in inside.split()}):
-                return True
-    return False
 
 
 def _held_with_its_sign(sentences: list[str], inside_of) -> int:

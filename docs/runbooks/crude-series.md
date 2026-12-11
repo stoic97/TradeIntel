@@ -7,7 +7,7 @@ how the series is built, how to tell how current it is, and how to bring it curr
 ## Refresh it, once a month
 
 ```
-uv run --with fyers-apiv3 python scripts/extend_crude_series.py --token-file <path to a Fyers token>
+uv run python scripts/extend_crude_series.py --token-file <path to a Fyers token>
 ```
 
 It adds a day file to `data/market/CRUDEOIL/` for each finished session after the last day held, up

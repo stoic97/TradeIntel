@@ -30,7 +30,7 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     # words is recorded on 907, so the note is not this ticket's to remove. Owner: rikk (D9).
     ("_against.html", "pending d9"): (1, "907; D9 sign-off owed by rikk; notes added by Megha"),
     ("_capital_shares.html", "pending d9"): (1, "907; D9 sign-off owed by rikk; notes added by Megha"),
-    ("budget.html", "pending d9"): (3, "907; D9 sign-off owed by rikk; notes added by Megha"),
+    ("budget.html", "pending d9"): (2, "907; D9 sign-off owed by rikk; notes added by Megha"),
     # Not a placeholder: the route /admin/traders/<id>, named in a Jinja comment (875, Megha).
     ("admin_trader.html", "<id>"): (1, "875; a route parameter in a comment, owner Megha"),
 }
