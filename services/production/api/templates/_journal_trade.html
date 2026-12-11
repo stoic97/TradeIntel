@@ -22,6 +22,9 @@
       {%- for question, label in card.said %}
       <p class="body-small">{{ question }} {{ label }}</p>
       {%- endfor %}
+      {%- if card.relive %}
+      <p class="body-small"><a class="link" href="{{ card.relive }}">Re-live this trade</a></p>
+      {%- endif %}
       {%- if card.before %}
       <p class="field__label">Written before</p>
       {%- for question, value in card.before %}

@@ -1,5 +1,12 @@
 # PlusEV Scope — engineering kit
 
+> **Snapshot of 27 Oct (screens) / 31 Oct (kit). The live app's `services/production/api/static/` and templates are the source of truth.**
+> This README is the kit as delivered on 31 Oct and is not kept up to date. Known differences:
+> - `screens/preview/` and `08-calculating-done.html` are named below but were never added to the repo.
+> - Calculating does not poll every 2 s; handoff §7 (decision D1) says how it works. Routes are the handoff's (§5), not the proposals below.
+> - The fonts list in `static/fonts/README.md` is not what the app ships; `services/production/api/static/README.md` lists the files, versions and licences.
+> - Since 31 Oct some tickets edited kit files to match the app (`components.css`, `scope-geometry.js`, three screens). `tests/unit/api/test_design_kit.py` keeps `components.css`, `motion.css` and the icons byte for byte the app's; `tokens.css` differs on purpose in its font block.
+
 Plain files for a FastAPI + Jinja + htmx app. No React, no framework, no CDN, no external URLs:
 every asset is served from `/static/`. Built from the PlusEV Scope design canvas and the
 PlusEV Scope Design System (tokens and rules).

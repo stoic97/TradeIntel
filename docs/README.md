@@ -27,8 +27,8 @@ deploy runbook and log) are listed in `docs/references.md` with where each lives
 | [archive/trade_dna_phase0_plan.md](archive/trade_dna_phase0_plan.md) | Phase 0's nine-week plan of 3 October. Superseded by Thesis v1.5, and for the schedule by TICKET-897's plan (Stages A to D). Its two seat rules moved to SR-014 in process_standing_rules.md. Its partner screen (at least 200 crude trades over at least 3 months) was a recruiting screen and is spent; it is not the research spec's adequacy bar (at least 100 trips, at least 3 months) | archived | founder | 2026-11-20 |
 | [archive/trade_dna_product_thesis_v1.4.md](archive/trade_dna_product_thesis_v1.4.md) | Product thesis v1.4. Superseded by Thesis v1.5 | archived | founder | 2026-11-20 |
 | [deferrals.md](deferrals.md) | Index of TD ids and their Jira tickets | live | founder | 2026-11-20 |
-| [design/README.md](design/README.md) | What is in docs/design, and where the kit is not what to build | live | founder | 2026-11-20 |
-| [design/scope-kit/README.md](design/scope-kit/README.md) | The engineering kit from Claude Design: tokens, components, screens | live | founder | 2026-11-20 |
+| [design/README.md](design/README.md) | What is in docs/design (a snapshot: the app is the source of truth), where the kit is not what to build, and the rule of no new PNGs in git | live | founder | 2026-12-10 |
+| [design/scope-kit/README.md](design/scope-kit/README.md) | The engineering kit from Claude Design as delivered on 31 Oct: tokens, components, screens; a snapshot, with its known differences from the app | live | founder | 2026-12-10 |
 | [design/scope-kit/static/fonts/README.md](design/scope-kit/static/fonts/README.md) | The fonts the kit uses, and where they come from | live | founder | 2026-11-20 |
 | [methodology.md](methodology.md) | The repository methodology v1.0, with the rules enforced at each stage | live | Engineering Lead | 2026-11-20 |
 | [phase0/blind-replay-prereg.md](phase0/blind-replay-prereg.md) | Blind replay: what the score may claim, written before anyone plays | live | research seat | 2026-11-20 |

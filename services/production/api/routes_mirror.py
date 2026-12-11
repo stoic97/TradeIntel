@@ -374,6 +374,8 @@ def scope_fact(request: Request, key: str):
         figs["after"].update(SF.after_page(context, request.query_params["u"]))
     if key == "after-close" and request.query_params.get("u"):  # the chip he picked
         figs["after-close"].update(SF.after_close_page(context, request.query_params["u"]))
+    if key == "run" and request.query_params.get("run") == "costliest":  # his choice of run, a link
+        figs["run"]["first"] = "costliest"
     ending = {"ending": _ending(request, imp, figs[key])} if key == "not-told" else {}
     flagged = {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     journals = _journal_links(request, key, figs[key], context)
