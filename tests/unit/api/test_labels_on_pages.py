@@ -6,7 +6,8 @@ A page that worked out its own figure would print a different number on one of t
     ``mx.two_straight_losses(same_day).condition``;
   - "Biggest drop": Home's card, against ``mx.running_result(record).drop``;
   - the usual size: both Journal sentences, "against your usual N" (prose) and "Your usual is about
-    N lots" (``asking.size_line``), against ``formatting.lots(mx.average_lots(record).mean)``;
+    N lots" (``asking.size_line``), against ``formatting.usual_size(mx.usual_lots(record))``, the
+    figure Home and Your process print (TICKET-1139; it was the mean);
   - "N trading days": test_trading_days_one_count.py.
 
 The records are made up and built from a seed: 15 weekdays, two books, sizes of 1 to 4 lots,
@@ -105,7 +106,7 @@ def test_biggest_drop_on_home_is_the_running_results(reader, seed):
 @pytest.mark.parametrize("seed", SEEDS)
 def test_the_usual_size_on_every_journal_page_is_one_figure(reader, seed):
     trips = record(seed)
-    want = formatting.lots(mx.average_lots(trips).mean)
+    want = formatting.usual_size(mx.usual_lots(trips))
     client = reader(trips)
     with make_session(client.engine) as sess:
         ids = sess.scalars(select(m.Journal.id).where(m.Journal.period_start == m.Journal.period_end)).all()
@@ -113,5 +114,5 @@ def test_the_usual_size_on_every_journal_page_is_one_figure(reader, seed):
     for jid in ids:
         page = plain(client.get(f"/journals/{jid}").text)
         printed |= set(re.findall(r"against your usual (\d+(?:\.\d+)?)", page))
-        printed |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots", page))
+        printed |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots?", page))
     assert printed <= {want}, (seed, printed, want)

@@ -22,5 +22,5 @@
   </div>
   {%- endfor %}
   {%- endif %}
-  <details class="wg-figures"><summary class="body-small">The figures</summary>{{ wg.table }}</details>
+  <details class="wg-figures"><summary class="body-small" id="wg-figures-title">The figures</summary><div class="table-scroll" role="region" aria-labelledby="wg-figures-title" tabindex="0">{{ wg.table }}</div></details>
 </section>

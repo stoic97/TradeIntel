@@ -72,11 +72,11 @@ def test_the_numbered_list_holds_only_the_trades_opened_that_day():
     assert [r.trip_id for r in view["held_rows"]] == ["h"]
 
 
-def test_the_held_position_keeps_a_number_after_the_days_trades():
-    # The chart marks each trade by its number, so a held position's mark still has one.
+def test_the_held_position_carries_no_number_after_the_days_trades():
+    # TICKET-1166: the numbers count the trades opened that day; the held row links by its own anchor.
     view = chart()
     assert [r.number for r in view["rows"]] == [1, 2]
-    assert [r.number for r in view["held_rows"]] == [3]
+    assert [(r.number, r.anchor) for r in view["held_rows"]] == [(None, "held-1")]
 
 
 def test_the_held_list_says_what_it_is():
