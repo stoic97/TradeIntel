@@ -1,0 +1,11 @@
+/* The report's Period and Book filter on a navy screen (the reveal). The filter's own rules in
+   app.css are for the white page: blue choices, the chosen one in ink, a pale box for the words
+   under it. On navy those were dark on dark and the chosen "All" could not be seen. On navy,
+   taps are white, never blue (handoff 7): every choice is white, the chosen one still bold and
+   underlined; the labels are the soft white of secondary text; the words under the filter sit
+   on the navy itself, behind a white rule, so their white text and link can be read. */
+.on-navy .report-filter .label { color: var(--color-on-navy-soft); }
+.on-navy .report-filter__choice,
+.on-navy .report-filter__choice[aria-current="true"],
+.on-navy .report-filter__summary { color: var(--color-on-navy); }
+.on-navy .report-filter__words { background: transparent; border-left-color: var(--color-on-navy); color: var(--color-on-navy); }
