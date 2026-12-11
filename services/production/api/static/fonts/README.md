@@ -41,5 +41,7 @@ browser would synthesise a bold from 500. Both files from one Google Fonts reque
 IBM Plex Mono SemiBold, weight 600, with U+20B9 in latin-ext only and U+2212 in
 latin only.
 
-All ten are under the SIL Open Font License 1.1 (`SourceSerif4-OFL.txt`;
-IBM Plex carries the same licence, https://github.com/IBM/plex).
+All ten are under the SIL Open Font License 1.1: `SourceSerif4-OFL.txt` for
+Source Serif 4, and `IBMPlex-OFL.txt` (IBM's own `LICENSE.txt` from
+https://github.com/IBM/plex) for IBM Plex Sans and Mono. `../README.md` lists
+every vendored file with its version and licence.
