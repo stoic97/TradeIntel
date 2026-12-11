@@ -13,10 +13,15 @@ Spec 4.7.8, "The exclusion is reported, never silent": a count reading 4.7.7 cou
 position out with that reason. Two counts read it: the bar figures (from the stored legs) and
 the prior-minute count of 898 (from the direction its caller supplies).
 
-What the product builds today: ``positions._components`` links option legs only within one
+What the product builds: ``positions._components`` links option legs only within one
 (exchange, symbol, expiry), so trips on two expiries never become one position. They stay two
-single-leg positions, each answered by the 4.7.7 table. The last test pins that, so a change
-to the linking that starts building calendars shows up here.
+single-leg positions, each answered by the 4.7.7 table, and since v1.0.6 spec 4.7.8 says so:
+"A position whose legs have different expiries is read as one trade per leg, each with its own
+direction; it is never one position with no single direction." (rikk, as founder, 18026:
+ruling a). That does not contradict the hand-built cases above: they pin what the convention
+and the code answer if such a position were ever held as one, which the product never builds.
+The split test pins that it is never built, so a change to the linking that starts building
+calendars shows up here, and the last test pins the sentence in 4.7.8.
 
 Every leg is made up.
 """

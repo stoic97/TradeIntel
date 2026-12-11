@@ -31,7 +31,7 @@ class Frozen(NamedTuple):
 
 FROZEN: dict[str, Frozen] = {
     "docs/trade_dna_research_spec_v1_0.md": Frozen(
-        "v1.0.5", "e141d15861e8799918bd69e7217b9ed0c736d7885fba86db7094e880232db11b"),
+        "v1.0.6", "139d790a3181d0244c76e12854dfa8d9aa901b299d35e38e818f80fa503dc05d"),
     "docs/trade_dna_brainstorm_workbook_v1.1_final.md": Frozen(
         "v1.1.1", "87be5b1133475b76b0854e8f3919710de88a1ea23f6b1c9e4904be3836cff1c7"),
     "docs/trade_dna_product_thesis_v1.5.md": Frozen(
