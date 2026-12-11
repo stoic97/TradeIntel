@@ -95,18 +95,33 @@ def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
 
 
+# What to fetch when the checkout cannot find where the branch left main: main itself, then the
+# rest of a shallow clone's history. A fetch that fails is reported, never skipped.
+FETCHES = (("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"),
+           ("fetch", "--no-tags", "--unshallow", "origin", "+refs/heads/main:refs/remotes/origin/main"))
+
+
 def _where_this_branch_left_main() -> str:
-    base = _git("merge-base", "HEAD", "origin/main")
-    if base.returncode != 0:
-        pytest.skip("no origin/main in this checkout to read the branch against")
-    return base.stdout.decode().strip()
+    """The commit where this branch left origin/main. Never skips: a guard that could not read
+    main has not checked anything, so it fetches what it needs and fails if it still can't."""
+    tried = []
+    for fetch in (None, *FETCHES):
+        if fetch:
+            got = _git(*fetch)
+            tried.append(f"git {' '.join(fetch)} -> exit {got.returncode}: "
+                         f"{got.stderr.decode(errors='replace').strip()[:200]}")
+        base = _git("merge-base", "HEAD", "origin/main")
+        if base.returncode == 0:
+            return base.stdout.decode().strip()
+    pytest.fail("Could not find where this branch left origin/main, so app.css and components.css "
+                "were NOT checked against main. Tried:\n" + "\n".join(tried))
 
 
 def _commit(repo: Path, name: str) -> None:
     (repo / name).write_text(name, encoding="utf-8")
     for args in (("add", name), ("-c", "user.name=t", "-c", "user.email=t@example.invalid",
                                  "commit", "-q", "-m", name)):
-        assert subprocess.run(["git", *args], cwd=repo, capture_output=True).returncode == 0, args
+        assert subprocess.run(["git", *args], cwd=repo, capture_output=True, check=False).returncode == 0, args
 
 
 def _outcome_in(repo: Path, monkeypatch):
@@ -114,7 +129,7 @@ def _outcome_in(repo: Path, monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "ROOT", repo)
     try:
         return _where_this_branch_left_main()
-    except BaseException as exc:  # pytest's skip and fail are BaseExceptions
+    except (pytest.fail.Exception, pytest.skip.Exception) as exc:
         return exc
 
 
