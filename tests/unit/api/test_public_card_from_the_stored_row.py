@@ -270,8 +270,8 @@ def test_challenge_s_ended_card_keeps_its_count_links(engine):
 @pytest.mark.parametrize("line, want", [
     ("10 trading days · the rules you set: At most 2 trades in a day · kept on 7 of 10 days",
      (False, 10, 10, "At most 2 trades in a day", 7)),
-    ("Stopped on day 4 of 20 · the rules you set: At most 2 trades in a day, No new trade after a "
-     "loss · kept on 1 of 4 days",
+    (("Stopped on day 4 of 20 · the rules you set: At most 2 trades in a day, No new trade after a "
+      "loss · kept on 1 of 4 days"),
      (True, 4, 20, "At most 2 trades in a day, No new trade after a loss", 1)),
     ("Stopped on day 0 of 10 · the rules you set: At most 2 trades in a day · no day of it in a file yet",
      (True, 0, 10, "At most 2 trades in a day", 0)),

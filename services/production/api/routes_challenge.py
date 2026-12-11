@@ -114,8 +114,9 @@ def _view(sess, trader, row: m.Challenge, trips) -> dict:
     not_updated = None
     if progress.undated:
         not_updated = NOT_UPDATED.format(formatting.day(cal.calendar.through.isoformat()))
+    # An ended card reads as it did when it ended, here as on /c/<token>: its stored line.
     return {"row": row, "progress": progress, "running": row.ended_at is None, "card": card,
-            "not_updated": not_updated, "calendar": cal}
+            "stored": C.read_card(card), "not_updated": not_updated, "calendar": cal}
 
 
 def home_card(sess, trader, trips) -> dict | None:
