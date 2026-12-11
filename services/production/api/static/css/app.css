@@ -197,7 +197,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
    The headline is a sentence, so its rupees take the title's font; a figure never breaks
    between its minus and its rupee sign, on a phone least of all. */
 .fact__title .num { font: inherit; }
-.fact__title .num, .run__range .num, .run__lines .num, .run__after .num, .run__next .num, .mirror--card .num, .daychart-figure .num { white-space: nowrap; }
+.fact__title .num, .run__range .num, .run__lines .num, .run__after .num, .run__next .num, .mirror--card .num, .daychart-figure .num, .table-note .num { white-space: nowrap; }
 .chart__band { fill: var(--color-hairline); fill-opacity: .35; }
 .chart__put { fill: var(--color-page); stroke: var(--color-ink); stroke-width: 1.25; }
 .legend__swatch--put { background: none; box-shadow: inset 0 0 0 1.25px var(--color-ink); }
@@ -480,6 +480,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 /* TICKET-905: a wedge with nothing behind it opens nothing, and doesn't look as if it would. */
 .scope__slice--plain { pointer-events: none; }
 .figure-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* TICKET-974: a figure's link that is a small tap on a phone keeps the repo's 44 px target without moving the text (the padding and negative margin of .process__line a). */
+.figure-link--tap { display: inline-block; box-sizing: border-box; min-height: var(--tap-min); padding: 11px 0; margin: -11px 0; }
 /* TICKET-904: the report's year and book filter, under the demo line. */
 .report-filter { margin: 0 0 var(--space-4); }
 .report-filter__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-2); }
@@ -745,3 +747,22 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 .ac-swatch--band { background: var(--color-surface); border: 1px solid var(--color-hairline); }
 .ac-swatch--his { background: var(--color-action-blue); }
 .ac-table { margin-top: var(--space-3); }
+
+/* TICKET-1178: /numbers and the fact pages fit a 360 px phone (and 320). A table that must stay
+   wide scrolls inside its own labelled box, never the page; a numbers row's name wraps rather
+   than widening its table; the rail's path may shrink, its crumbs taking a second line rather
+   than pushing the page wider; a fluid chart is as wide as its column, never wider than its
+   own drawing (the max-width it carries). components.css stays the kit's. */
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.table-scroll:focus-visible { outline: 2px solid var(--color-action-blue); outline-offset: 2px; }
+.numbers__table td:first-child { white-space: normal; }
+.rail .path { min-width: 0; height: auto; min-height: var(--path-bar-height); }
+.rail .path__crumbs { flex-wrap: wrap; }
+.chart--fluid { width: 100%; }
+/* Under 360 px a trade list's rows (the kit's fixed columns) leave the result too little room,
+   so there they scroll inside their own box: an open worst day, and the trades behind a fact
+   (money, run, busiest and the rest). At 360 and over they fit as before, sticky heading and
+   all. */
+@media (max-width: 359px) {
+  .trades-scroll { max-width: 100%; overflow-x: auto; }
+}

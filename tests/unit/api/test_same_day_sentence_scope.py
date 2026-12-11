@@ -144,7 +144,9 @@ def test_the_same_day_sentence_sits_with_the_tiles_and_not_over_the_tables(made)
     said = html.index("read your same-day trades")
     tiles = html.index('class="numbers__grid"')
     assert said < tiles, "the sentence does not lead the tiles"
-    for heading in ("By how close to expiry you closed",):
+    # No trade here has a contract expiry, so the page draws no expiry table (TICKET-1176);
+    # the book table is the one it still has below the tiles.
+    for heading in ("By book",):
         assert said < html.index(heading)
     between = html[said:tiles]
     assert "<h2" not in between, "a heading sits between the sentence and the tiles"

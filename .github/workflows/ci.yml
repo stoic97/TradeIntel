@@ -162,6 +162,17 @@ jobs:
           name: timing-ledger
           path: out/timing_ledger.json
 
+      # The shards' merged ledger read against tests/time_budget.toml, in CPU seconds
+      # (TICKET-1127): the budget is for the whole suite, so it reads the one ledger here, not
+      # each shard's. What went over and the ten tests that cost most, in the job summary.
+      # Report-only: the step turns red when over budget but never fails the job, until five
+      # green runs of main are on the ticket and the budget's first real numbers are set after
+      # 1097 lands. Standard library only, so the runner's own python3 runs it.
+      - name: Time budget in the job summary
+        if: always() && hashFiles('out/timing_ledger.json') != ''
+        continue-on-error: true
+        run: python3 -m tests.helpers.time_budget out/timing_ledger.json >> "$GITHUB_STEP_SUMMARY"
+
   # Not required, and it must never fail the workflow: these are the marginal M1 fits of
   # TICKET-897. Their result is a reading, not a gate, until 897 and the reference
   # environment (TICKET-975) are settled. Then this job becomes required again.

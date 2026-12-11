@@ -14,7 +14,8 @@ Decided here, and each threshold is his own:
 * **Worst trades:** the worst tenth of his losing trades, at least 3. Against them, the fewest
   of his best wins whose sum reaches their loss.
 * **Average winner** is ``mx.break_even``'s. **Days** are the day he closed, as the calendar
-  counts them. **Usual size** is his median lots (the lower middle, so it is a size he traded);
+  counts them. **Usual size** is his median lots (the lower middle, so it is a size he traded;
+  ``mx.usual_lots``, which the Journal reads too);
   **biggest** is his top tenth by lots, from the smallest size among them up.
 * **Lots** are counted on option trades, as ``mx.average_lots`` counts them; every other trade
   is left out of the Sizing row and counted.
@@ -251,12 +252,17 @@ def _lots(n) -> str:
     return _s(n, "lot", "lots")
 
 
+def _usual(n) -> Markup:
+    """His usual size, written as every page writes it (``formatting.usual_size``)."""
+    return _write(n, "lots", "usual_size")
+
+
 def sizing(reading: Reading) -> Row:
     opts = [t for t in reading.trips if t.is_option]
     others = [t for t in reading.trips if not t.is_option]
     if not opts:
         return Row("sizing", "Sizing", (), empty="No trades in lots.")
-    usual = statistics.median_low(t.lots for t in opts)
+    usual = mx.usual_lots(opts)
     top = sorted((t.lots for t in opts), reverse=True)[ceil(len(opts) / 10) - 1]
     at_usual = [t for t in opts if t.lots == usual]
     sets = {"usual": _ids(at_usual)}
@@ -268,7 +274,7 @@ def sizing(reading: Reading) -> Row:
                   *_made_money(biggest, "biggest"), "; at your usual size, "]
     else:
         parts.append("At your usual size, ")
-    parts += [_count(usual, "lots"), f" {_lots(usual)}, ", *_made_money(at_usual, "usual"), "."]
+    parts += [_usual(usual), f" {_lots(usual)}, ", *_made_money(at_usual, "usual"), "."]
     measure = (Measure(Decimal(sum(t.is_win for t in at_usual)) * 100 / len(at_usual), "percent",
                        "out_of_a_hundred") if len(at_usual) >= RATE_AT else None)
     lines = [Line("sizes", tuple(parts), sets, measure, meets=measure is not None)]
@@ -276,7 +282,7 @@ def sizing(reading: Reading) -> Row:
     if len(opts) >= RATE_AT:
         rest = [t.lots for t in opts if t.lots != usual]
         share = ["", _rate(len(at_usual), len(opts), "usual"), " trades at your usual ",
-                 _count(usual, "lots"), f" {_lots(usual)}"]
+                 _usual(usual), f" {_lots(usual)}"]
         if not rest:
             share.append("; every other trade too.")
         elif min(rest) == max(rest):

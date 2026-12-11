@@ -105,6 +105,9 @@ FACTORS: tuple[Factor, ...] = (
     # Size
     F("Size", "Lots", K.AT_CLICK, S.WORKED_OUT, checks=("R1",)),
     F("Size", "Change from the last trade", K.AT_CLICK, S.IN_YOUR_FILE, checks=("R2",)),
+    # The page's own measure (lots after a loss against after a win, same day) is its own row,
+    # R12, in the F-Behaviour family outside the core list, so it names no library check.
+    F("Size", "Lots after a loss", K.AT_CLICK, S.WORKED_OUT, filters=("after",), facts=("size",)),
     F("Size", "Adding to a losing position", K.AT_CLICK, S.IN_YOUR_FILE, checks=("R11",)),
     F("Size", "Risk against your number", K.BEFORE, S.WORKED_OUT, facts=("risk",)),
     F("Size", "Size when the market is moving", K.AT_CLICK, S.NEEDS_BARS, checks=("R8",)),
@@ -125,6 +128,7 @@ FACTORS: tuple[Factor, ...] = (
       facts=("math",)),
     F("Results", "First half of a book's days against its second", K.ONLY_AFTER, S.WORKED_OUT,
       filters=("half",), facts=("hidden",)),
+    F("Results", "Days past your day limit", K.ONLY_AFTER, S.WORKED_OUT, filters=("limit",)),
     F("Results", "Your process: risk, sizing, under a drop, day control, consistency",
       K.ONLY_AFTER, S.WORKED_OUT, filters=("line",)),
     F("Results", "Your result over time", K.ONLY_AFTER, S.IN_YOUR_FILE,

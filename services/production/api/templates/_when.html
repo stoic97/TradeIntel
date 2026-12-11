@@ -24,7 +24,7 @@
   </svg>
   {%- endfor %}
   <details class="when__numbers">
-    <summary class="link">Every hour as numbers</summary>
-    {{ w.table }}
+    <summary class="link" id="when-numbers-title">Every hour as numbers</summary>
+    <div class="table-scroll" role="region" aria-labelledby="when-numbers-title" tabindex="0">{{ w.table }}</div>
   </details>
 </section>

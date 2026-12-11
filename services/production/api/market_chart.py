@@ -3,7 +3,9 @@
 The day page draws the underlying's 5-minute candles for that trading day, folded at page time
 from that one day's 1-minute file (997): this is the one place a page reads bars, and it reads one
 day, never a loop over days. His trades sit on it, marked at the underlying's close of the entry
-and exit minutes (not at his option's price), numbered in entry order across the day's list. Under
+and exit minutes (not at his option's price), numbered in entry order across the trades opened that
+day. A position opened on an earlier day and closed this one is marked and listed apart, unnumbered,
+so the numbers run 1 to the page's "N trades opened this day". Under
 each trade go the figures 999 stored, never worked out here: how far the market went his way, how
 far against him, and what he took, in points.
 
@@ -41,6 +43,9 @@ CRUDE_LINE = "Trades on the next month's contract are not marked: the chart is t
 WIDTH, HEIGHT = 358, 200
 TOP, BOTTOM, LEFT, RIGHT = 10, 22, 4, 50
 MARK_TAP = 16  # a mark's tap target, in px
+RELIVED_LABEL_GAP = 50
+"""On a re-lived chart, the least distance between two time labels' x, in px: a five-character label
+(about 28 px) anchored at its start, half of the next one centred, and 8 px between them."""
 FIVE = 5
 
 _BASE: dict[str, layer.Prices] = {}
@@ -75,18 +80,19 @@ def fold(series, day: date) -> list[Candle]:
 
 @dataclass
 class Mark:
-    number: int
+    number: int | None  # None for a held position's mark: it is drawn, linked, and not numbered
     side: str  # "in" or "out"
     at: datetime
     close: Decimal
     tone: str
     x: float = 0.0
     y: float = 0.0
+    anchor: str = ""
 
 
 @dataclass
 class Row:
-    number: int
+    number: int | None  # None on a held row: the numbers count only the trades opened this day
     trip_id: str
     instrument: str
     entry: str
@@ -101,6 +107,7 @@ class Row:
     underlying: str | None = None
     marks: list[Mark] = field(default_factory=list)
     held: bool = False  # opened on an earlier day and closed this one: listed apart, both dates on it
+    anchor: str = ""  # the row's id: "trade-<number>", or "held-<k>" on a held row
 
 
 def _minute(ts: datetime) -> datetime:
@@ -156,10 +163,14 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
     shown = chosen if chosen in order else order[0]
 
     rows = []
-    for n, t in enumerate(opened + earlier, start=1):
+    for k, t in enumerate(opened + earlier):
         fig = figures.get(t.trip_id)
         exit_day = t.exit_ts.astimezone(IST).date()
         held = t in earlier
+        # The numbers count the trades opened this day and stop there: a held row
+        # under its own label carries none, so the list never runs past the page's heading.
+        n = None if held else k + 1
+        anchor = f"held-{k - len(opened) + 1}" if held else f"trade-{n}"
         note = (None if held
                 else f"closed on {formatting.day(exit_day.isoformat())}" if exit_day != day else None)
         instrument = t.lines[0].instrument if t.lines else t.symbol
@@ -168,7 +179,7 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
         closed = f"{formatting.day(iso)} {t.exit_ts.astimezone(IST):%H:%M}" if held else _when(t.exit_ts, day)
         rows.append(Row(
             number=n, trip_id=t.trip_id, instrument=instrument, entry=_when(t.entry_ts, day),
-            exit=closed, note=note, underlying=underlying(t), held=held,
+            exit=closed, note=note, underlying=underlying(t), held=held, anchor=anchor,
             way=_decimal(getattr(fig, "way", None)), against=_decimal(getattr(fig, "against", None)),
             took=_decimal(getattr(fig, "took", None)), reason=getattr(fig, "reason", None)))
 
@@ -200,21 +211,21 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
             at = _minute(t.entry_ts)
             row.entry_close = _close_at(series, minutes, at)
             if row.entry_close is not None:
-                row.marks.append(Mark(row.number, "in", at, row.entry_close, tone))
+                row.marks.append(Mark(row.number, "in", at, row.entry_close, tone, anchor=row.anchor))
         if t.exit_ts.astimezone(IST).date() == day:
             at = _minute(t.exit_ts)
             row.exit_close = _close_at(series, minutes, at)
             if row.exit_close is not None:
-                row.marks.append(Mark(row.number, "out", at, row.exit_close, tone))
+                row.marks.append(Mark(row.number, "out", at, row.exit_close, tone, anchor=row.anchor))
         marks.extend(row.marks)
 
     opens, ends = prices.session(shown)
-    view["svg"] = _draw(candles, rows, marks, day, opens, ends) if candles else None
+    view["svg"] = draw(candles, rows, marks, day, opens, ends) if candles else None
     view["day"] = None if not candles else {
         "open": candles[0].open, "high": max(c.high for c in candles),
         "low": min(c.low for c in candles), "close": candles[-1].close}
     view["table"] = charts.text_table(
-        [(Figure(r.number, "trade"), r.entry, _points(r.entry_close), r.exit, _points(r.exit_close),
+        [(Figure(r.number, "trade") if r.number is not None else "Opened earlier", r.entry, _points(r.entry_close), r.exit, _points(r.exit_close),
           _points(r.way), _points(r.against), _points(r.took))
          for r in rows if r.underlying == shown and r.reason != CRUDE_MONTH_REASON],
         ("Trade", "Opened", "Market then", "Closed", "Market then", "Went your way", "Against you", "You took"),
@@ -226,27 +237,38 @@ def _points(value: Decimal | None):
     return "—" if value is None else Figure(value, "points")
 
 
-def _draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, opens: time,
-          ends: time) -> Markup:
-    """The chart: candles, a line from each trade's entry to its exit, and the marks over them."""
+def draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, opens: time,
+         ends: time, *, minutes: int = FIVE) -> Markup:
+    """The chart: candles, a line from each trade's entry to its exit, and the marks over them.
+    ``minutes`` is how long one candle is: five on the day page, one when a trade is re-lived bar
+    by bar. It draws only what it is given: the price range is the candles' and the
+    marks', and the time axis is the session's, so nothing outside them reaches the page.
+
+    Re-lived (``minutes`` other than five), two things change so the chart reads at 390 px, and the
+    day page's drawing stays as it is: the candles stop a mark's tap short of the price labels, so
+    a mark on the latest bar never sits on one; and of two marks closer than a tap, the lower one's
+    number goes under it, so the two numbers never collide."""
+    relived = minutes != FIVE
     start = datetime.combine(day, opens)
     span = max(1, int((datetime.combine(day, ends) - start).total_seconds() // 60))
     plot_w, plot_h = WIDTH - LEFT - RIGHT, HEIGHT - TOP - BOTTOM
+    inner = plot_w - MARK_TAP if relived else plot_w  # where candles and marks may go
     lo = min([c.low for c in candles] + [mk.close for mk in marks])
     hi = max([c.high for c in candles] + [mk.close for mk in marks])
     pad = (hi - lo) * Decimal("0.08") or Decimal(1)
     lo, hi = lo - pad, hi + pad
 
     def x(t: datetime) -> float:
-        return LEFT + plot_w * min(span, max(0, (t - start).total_seconds() / 60)) / span
+        return LEFT + inner * min(span, max(0, (t - start).total_seconds() / 60)) / span
 
     def y(v: Decimal) -> float:
         return TOP + plot_h * float((hi - v) / (hi - lo))
 
-    slot = plot_w * FIVE / span
+    slot = inner * minutes / span
     body = max(1.0, slot * 0.7)
     out = [(f'<svg class="dc-chart" viewBox="0 0 {WIDTH} {HEIGHT}" width="100%" role="img" '
-            f'aria-label="The market that day, in five-minute candles, with your trades on it">')]
+            f'aria-label="The market that day, in {"five" if minutes == FIVE else "one"}-minute candles, '
+            f'with your trades on it">')]
     for v in (hi - pad, (hi + lo) / 2, lo + pad):
         out.append(f'<line x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="ch-grid"/>'
                    f'<text x="{LEFT + plot_w + 4}" y="{y(v) + 4:.1f}" class="ch-axis">{formatting.count(v)}</text>')
@@ -266,19 +288,40 @@ def _draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, 
             a, b = row.marks
             out.append(f'<line x1="{a.x:.1f}" y1="{a.y:.1f}" x2="{b.x:.1f}" y2="{b.y:.1f}" '
                        f'class="dc-line dc-line--{a.tone}"/>')
+    under = _under(marks) if relived else set()
     for mk in marks:
-        out.append(f'<a href="#trade-{mk.number}" data-mark="{mk.number}-{mk.side}" '
+        # A held position's mark links to its row and, like the row, carries no number.
+        key = mk.anchor if mk.number is None else mk.number
+        label_y = mk.y + 13 if id(mk) in under else mk.y - 7
+        label = "" if mk.number is None else (
+            f'<text x="{mk.x:.1f}" y="{label_y:.1f}" class="dc-number" text-anchor="middle">{mk.number}</text>')
+        out.append(f'<a href="#{mk.anchor}" data-mark="{key}-{mk.side}" '
                    f'data-close="{mk.close.normalize():f}">'
                    f'<circle cx="{mk.x:.1f}" cy="{mk.y:.1f}" r="{MARK_TAP / 2}" class="dc-tap"/>'
                    f'<circle cx="{mk.x:.1f}" cy="{mk.y:.1f}" r="4" class="dc-mark dc-mark--{mk.side} '
-                   f'dc-mark--{mk.tone}"/>'
-                   f'<text x="{mk.x:.1f}" y="{mk.y - 7:.1f}" class="dc-number" text-anchor="middle">'
-                   f'{mk.number}</text></a>')
+                   f'dc-mark--{mk.tone}"/>{label}</a>')
     hours = [(x(start + timedelta(minutes=m)), opens.hour * 60 + opens.minute + m)
              for m in range(0, span + 1, 60 if span <= 7 * 60 else 120)]
-    out.extend(str(label.svg) for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT))
+    # Re-lived, a whole day is about a pixel a minute: an hour's labels would run together (the
+    # open's runs right from its x, the next is centred on its own), so they keep a wider gap.
+    gap = {"gap": RELIVED_LABEL_GAP} if relived else {}
+    out.extend(str(label.svg) for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT,
+                                                              **gap))
     out.append("</svg>")
     return Markup("".join(out))
+
+
+def _under(marks: list[Mark]) -> set[int]:
+    """The marks whose number goes under them: of two closer than a tap, the lower one (the later
+    one when level). The higher keeps its number above, so neither number sits on the other or on
+    the other's mark."""
+    out: set[int] = set()
+    for i, a in enumerate(marks):
+        for b in marks[i + 1:]:
+            if abs(a.x - b.x) < MARK_TAP and abs(a.y - b.y) < MARK_TAP:
+                lower = a if a.y > b.y else b if b.y > a.y else max(a, b, key=lambda k: k.x)
+                out.add(id(lower))
+    return out
 
 
 def _nudge(marks: list[Mark]) -> None:

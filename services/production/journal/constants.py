@@ -11,6 +11,8 @@ review.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 DENSITY_THRESHOLD_TRIPS_PER_DAY = 2
 JOURNALS_ON_SURFACE = 5
 WTP_DAYS_SINCE_FIRST_UPLOAD = 14
@@ -27,6 +29,9 @@ LOGIN_FAILURES_PER_ID_PER_HOUR = 20
 LOGIN_FAILURES_PER_IP_PER_HOUR = 100
 UPLOADS_PER_ACCOUNT_PER_DAY = 20
 UPLOADS_REFUSED_AT_DISK_PERCENT = 85
+
+FIXED_DEPOSIT_RATE_PERCENT = Decimal("6.25")
+FIXED_DEPOSIT_RATE_READ_ON = "2026-12-03"
 
 ARGUMENTS: dict[str, str] = {
     "DENSITY_THRESHOLD_TRIPS_PER_DAY": (
@@ -46,6 +51,24 @@ ARGUMENTS: dict[str, str] = {
         "the trader has read nothing and used nothing. Fourteen days is long enough "
         "that he has either come back or not -- both of which are answers -- and "
         "short enough to ask while the product is still fresh to him."
+    ),
+    # Two rules beside the trigger rather than numbers, so no constant above: wtp.py holds them
+    # (shows_worst_day_to_date, day_net_sign), and their arguments live here beside it.
+    "WTP_SKIPS_WORST_DAY_TO_DATE": (
+        "A rule beside the trigger, not a number: the trigger is unchanged, and the question is "
+        "never asked on a Journal showing his worst day to date by net -- of his days up to and "
+        "including that one, the lowest net, the earlier day on a tie. That Journal is passed "
+        "over and the next eligible one he opens asks. Asking a man for money on the page "
+        "showing him his worst day is a bad thing to do to him, and recording that it happened "
+        "would not stop it. Waiting for a winning day instead would never ask a trader without "
+        "one, and losing traders are who Scope is for (the founder's ruling, 5 Dec 2026)."
+    ),
+    "WTP_STORES_DAY_NET_SIGN": (
+        "With each answer the sign of that day's net is stored: 1 won, -1 lost, 0 flat, empty "
+        "where none of his trades on the day could be read. Scope states no price yet, so these "
+        "answers are the input to setting one, and an answer given on a losing day may not mean "
+        "what one given on a winning day does. Kept, the two can be read apart; not kept, the "
+        "bias is in the only data there is (the founder's ruling, 5 Dec 2026)."
     ),
     "WTP_PRICE_INR": (
         "A placeholder price, not a decided one. It exists so the question is concrete "
@@ -112,5 +135,17 @@ ARGUMENTS: dict[str, str] = {
         "leaves more than a gigabyte for what must keep writing after uploads stop: the "
         "database, the logs and a deploy. It refuses long before a write could fail halfway "
         "through, and it costs nothing to raise once the disk is bigger."
+    ),
+    "FIXED_DEPOSIT_RATE_PERCENT": (
+        "Confirmed by Pawan on the ticket, 4 Dec 2026. "
+        "Source: State Bank of India, one-year fixed deposit, general public, below ₹3 "
+        "crore, effective 15 Dec 2025 (as published, read 3 Dec 2026). A per cent a year, "
+        "compounded quarterly as a bank deposit is. Your numbers sets what his trades made "
+        "beside what his declared capital would have earned at this rate over the same "
+        "dates: the one benchmark every Indian saver knows, on the same money. It is a "
+        "published figure read on a date, not fitted to anyone. It changes here when the bank "
+        "changes it, with FIXED_DEPOSIT_RATE_READ_ON beside it: the day it was read, which "
+        "the page prints after the line. The interest is shown as about a figure: "
+        "a benchmark worked from a published rate, not money anyone held."
     ),
 }

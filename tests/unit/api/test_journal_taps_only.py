@@ -68,6 +68,12 @@ def _chip_questions(html: str) -> list[str]:
     return re.findall(r'<fieldset class="journal-chips">', _main(html))
 
 
+def _taps_in_view(html: str) -> list[str]:
+    """The chip questions and the day's own question, which is one of the three taps
+    (TICKET-915, ruled 7 Dec 2026). The pay question is counted on its own by the test."""
+    return _chip_questions(html) + re.findall(r'name="key" value="[^"]+"', _main(html))
+
+
 def _input_types(html: str) -> list[str]:
     """Every <input>'s type on the page; an input with no type is a text box."""
     out = []
@@ -113,11 +119,11 @@ def test_the_pay_question_is_one_of_the_three(engine, client, monkeypatch):
     trades get the other two (reviewer's Q1 on #296, ruled on the ticket). The "Do you
     remember this day?" door comes before the page and is not one of the three."""
     html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
-    assert len(_chip_questions(html)) == 3, "without the pay question the day asks three"
+    assert len(_taps_in_view(html)) == 3, "without the pay question the day asks three"
     monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
     html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
     assert 'id="one-question"' in html
-    assert len(_chip_questions(html)) == 2, len(_chip_questions(html))
+    assert len(_taps_in_view(html)) == 2, len(_taps_in_view(html))
 
 
 def test_the_pick_takes_each_question_in_turn_across_the_asked_trades():

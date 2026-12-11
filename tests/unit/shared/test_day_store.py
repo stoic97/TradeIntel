@@ -131,7 +131,7 @@ def test_a_day_goes_through_a_temporary_name_and_os_replace(tmp_path, monkeypatc
 
 # ---------- the session checks ----------
 
-CAL = {  # the calendar starts on its first entry, 26 Jan, so 2 Mar is inside it
+CAL = {  # the calendar starts on calendar_from, 25 Dec 2025 (not its first line), so 2 Mar is inside it
     date(2026, 1, 26): ms.SessionException(date(2026, 1, 26), "closed", "a made-up closure"),
     date(2026, 3, 3): ms.SessionException(date(2026, 3, 3), "evening_only", "a made-up holiday"),
     date(2026, 3, 4): ms.SessionException(date(2026, 3, 4), "closed", "a made-up closure"),

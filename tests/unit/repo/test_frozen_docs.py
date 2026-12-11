@@ -31,7 +31,7 @@ class Frozen(NamedTuple):
 
 FROZEN: dict[str, Frozen] = {
     "docs/trade_dna_research_spec_v1_0.md": Frozen(
-        "v1.0.4", "ee119af38b59851807f4eb31ef44a088b760bbfb3b21132773990bee82ab07c1"),
+        "v1.0.5", "e141d15861e8799918bd69e7217b9ed0c736d7885fba86db7094e880232db11b"),
     "docs/trade_dna_brainstorm_workbook_v1.1_final.md": Frozen(
         "v1.1.1", "87be5b1133475b76b0854e8f3919710de88a1ea23f6b1c9e4904be3836cff1c7"),
     "docs/trade_dna_product_thesis_v1.5.md": Frozen(
@@ -45,9 +45,9 @@ FROZEN: dict[str, Frozen] = {
     "docs/adr/ADR-003-precommitment-hash.md": Frozen(
         "Accepted", "1c47cca5ffb3aaaf39bb82ddbd7a17aae73720a23e81a7c1342540fcd163bb38"),
     "docs/adr/ADR-004-stage0-tech-stack.md": Frozen(
-        "Accepted", "9bfa7ec4207114ca95ac85c3455ce8e69c5145d41fbe33f4a63ea13ad82a7ef8"),
+        "amended 2026-12-10", "ab5be165864dbb4ca44380fed3bc4ca743e7683ca311ae33494930f7ce805eb8"),
     "docs/adr/ADR-005-storage-and-reproducible-runs.md": Frozen(
-        "Accepted", "23f58f0424b35c41c789ce4f88bd0b8ae594d8682fef0fc0677385cf93022865"),
+        "amended 2026-12-10", "5755e4d60b9f9763ada38d98e9604031b382edb962e3c4025d50429eeea8ea50"),
     "docs/adr/ADR-006-sampler.md": Frozen(
         "Accepted", "9125225d6d1f4eb018668c560be2eda0ab071b14cb3f5fe9c8a7832575c0631c"),
     "docs/adr/ADR-007-scope-v1-runtime.md": Frozen(
@@ -111,6 +111,14 @@ def test_the_amended_research_spec_and_workbook_record_every_post_freeze_change(
     }.items():
         for commit in commits:
             assert commit in text(path), f"{path}: no record of {commit}"
+
+
+def test_the_research_spec_v1_0_5_is_dated_the_day_its_text_was_written():
+    """The founder's yes to v1.0.5 (24 Nov 2026), condition 1: the version is dated 21 Nov 2026,
+    the day its text was written, in its change-log row and its Annex I entry."""
+    spec = text("docs/trade_dna_research_spec_v1_0.md")
+    assert "| v1.0.5 | 21 Nov 2026 |" in spec
+    assert "### What changed from v1.0.4 → v1.0.5 (21 November 2026)" in spec
 
 
 def accepted_adrs() -> list[Path]:

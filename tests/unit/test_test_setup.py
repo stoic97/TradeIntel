@@ -375,3 +375,109 @@ def test_a_refused_count_gets_a_record_of_its_own():
     assert mirror_contract(0) != mirror_contract(3)
     assert mirror_contract(3) == mirror_contract(3)
     assert worlds.record(mirror_contract(0)).database != worlds.record(mirror_contract(3)).database
+
+# ---------- TICKET-1125: the admin tests' traders, built once per worker ----------
+
+
+def build_the_admin_way_by_hand(name: str, database: Path, files: Path, monkeypatch) -> None:
+    """The old way, as the admin tests did it before TICKET-1125: ADMIN_LOGIN_IDS set, the app
+    made, then the traders added or signed up inside the test."""
+    from tests.helpers.admin_page import ADMIN, add_trader
+
+    monkeypatch.setenv("SCOPE_DB", f"sqlite:///{database.as_posix()}")
+    monkeypatch.setenv("SCOPE_FILES", str(files))
+    monkeypatch.setenv("ADMIN_LOGIN_IDS", ADMIN)
+    app = create_app()
+    engine = app.state.engine
+    if name == "admin_boss":
+        add_trader(engine, ADMIN)
+    elif name == "admin_phone":
+        add_trader(engine, "first", name="First Madeup")
+        add_trader(engine, "second", name="Second Madeup")
+        add_trader(engine, ADMIN)
+    else:
+        sign_up(TestClient(app), engine, "D-1", "visitor")
+    engine.dispose()
+    conftest._settle(database)
+    monkeypatch.delenv("ADMIN_LOGIN_IDS")
+
+
+ADMIN_RECORDS = ["admin_boss", "admin_phone", "admin_visitor"]
+
+
+@pytest.mark.parametrize("name", ADMIN_RECORDS)
+def test_a_copied_admin_record_is_what_the_old_way_builds(name, tmp_path, monkeypatch):
+    assert getattr(worlds, "copy_into", None) is not None, "worlds has no admin records"
+    old, copied = tmp_path / "old", tmp_path / "copied"
+    build_the_admin_way_by_hand(name, old / "scope.db", old / "files", monkeypatch)
+    worlds.copy_record(name, copied / "scope.db", copied / "files")
+    old_rows = rows_of(old / "scope.db", old / "files")
+    copied_rows = rows_of(copied / "scope.db", copied / "files")
+    assert sorted(old_rows) == sorted(copied_rows)
+    for table in old_rows:
+        assert copied_rows[table] == old_rows[table], table
+    assert len(copied_rows["trader"]) == {"admin_boss": 1, "admin_phone": 3, "admin_visitor": 1}[name]
+    assert bool(copied_rows["consent_event"]) == (name == "admin_visitor")
+    assert stored_files(copied / "files") == stored_files(old / "files")
+    connection = sqlite3.connect(copied / "scope.db")
+    try:
+        hashes = [row[0] for row in connection.execute("select password_hash from trader")]
+    finally:
+        connection.close()
+    if name == "admin_visitor":
+        assert auth.verify_password(hashes[0], "a-long-enough-password")
+    else:
+        assert hashes == ["not-a-real-hash"] * len(hashes)
+
+
+def _admin_app(monkeypatch, tmp_path, admins: str):
+    from tests.helpers.admin_page import admin_page_app
+
+    monkeypatch.setenv("SCOPE_DB", f"sqlite:///{(tmp_path / 'scope.db').as_posix()}")
+    monkeypatch.setenv("SCOPE_FILES", str(tmp_path / "files"))
+    app = admin_page_app(monkeypatch)
+    monkeypatch.setenv("ADMIN_LOGIN_IDS", admins)
+    return app
+
+
+def test_the_admin_list_is_set_per_test_and_not_kept_in_the_record(tmp_path, monkeypatch):
+    """A copy made while ADMIN_LOGIN_IDS names the admin is read by an app made with another
+    list: the account is there, and is no admin."""
+    from tests.helpers.admin_page import ADMIN, signed_in
+
+    copy_into = getattr(worlds, "copy_into", None)
+    assert copy_into is not None, "worlds has no admin records"
+    app = _admin_app(monkeypatch, tmp_path, ADMIN)
+    assert copy_into(worlds.ADMIN_BOSS, app.state.engine) is not None
+    assert signed_in(app, 1).get("/admin").status_code == 200
+    monkeypatch.setenv("ADMIN_LOGIN_IDS", "someone-else")
+    from services.production.api.app import create_app as make_app
+
+    other = make_app()
+    assert signed_in(other, 1).get("/admin").status_code == 404
+
+
+def test_a_database_with_rows_already_takes_the_old_way_for_admin(tmp_path, monkeypatch):
+    from tests.helpers.admin_page import ADMIN, add_trader
+
+    copy_into = getattr(worlds, "copy_into", None)
+    assert copy_into is not None, "worlds has no admin records"
+    app = _admin_app(monkeypatch, tmp_path, ADMIN)
+    add_trader(app.state.engine, "someone")
+    assert copy_into(worlds.ADMIN_BOSS, app.state.engine) is None
+
+
+def test_a_changed_setting_takes_the_old_way_for_admin(tmp_path, monkeypatch):
+    from tests.helpers.admin_page import ADMIN
+
+    copy_into = getattr(worlds, "copy_into", None)
+    assert copy_into is not None, "worlds has no admin records"
+    app = _admin_app(monkeypatch, tmp_path, ADMIN)
+    monkeypatch.setenv("SCOPE_PRODUCTION", "1")
+    assert copy_into(worlds.ADMIN_BOSS, app.state.engine) is None
+
+
+def test_the_admin_list_alone_does_not_move_a_client_from_the_real_path(monkeypatch):
+    """1121's client_from still treats ADMIN_LOGIN_IDS as a changed setting."""
+    monkeypatch.setenv("ADMIN_LOGIN_IDS", "rikk")
+    assert worlds.client_from(worlds.TRADER, upload_engine()) is None

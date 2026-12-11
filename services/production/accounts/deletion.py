@@ -111,6 +111,9 @@ def delete_trader(
     # Whether he remembered a day (TICKET-906). Before the Journals it points at.
     _delete_where(sess, m.JournalRememberAnswer,
                   m.JournalRememberAnswer.trader_id == trader_id, removed)
+    # What he answered to the day's questions (TICKET-915). Before the Journals it points at.
+    _delete_where(sess, m.JournalDayAnswer,
+                  m.JournalDayAnswer.trader_id == trader_id, removed)
     _delete_where(sess, m.Journal, m.Journal.trader_id == trader_id, removed)
 
     # What he said about a whole report (TICKET-825), in his own words.
@@ -140,8 +143,9 @@ def delete_trader(
 
     # A challenge names his rules, so it goes before them; its share link goes with it.
     _delete_where(sess, m.Challenge, m.Challenge.trader_id == trader_id, removed)
-    for model in (m.TradingDayVersion, m.RiskBudgetDeclaration, m.BrokerageDeclaration,
-                  m.DwellEvent, m.RuleDeclaration, m.AdherenceEvent, m.PreTradeNote, m.ConsentEvent,
+    for model in (m.TradingDayVersion, m.RiskBudgetDeclaration, m.DayLimitDeclaration,
+                  m.BrokerageDeclaration, m.DwellEvent, m.RuleDeclaration, m.AdherenceEvent,
+                  m.PreTradeNote, m.ConsentEvent,
                   m.ChargeStatement, m.BrokerConnection, m.RawFile):
         _delete_where(sess, model, model.trader_id == trader_id, removed)
 
@@ -193,7 +197,8 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
 
     journal_ids = _ids(sess, m.Journal.id, m.Journal.import_id.in_(import_ids))
     if journal_ids:
-        for model in (m.JournalFieldEntry, m.WtpAnswer, m.WtpAsked, m.JournalRememberAnswer):
+        for model in (m.JournalFieldEntry, m.WtpAnswer, m.WtpAsked, m.JournalRememberAnswer,
+                      m.JournalDayAnswer):
             _delete_where(sess, model, model.journal_id.in_(journal_ids), removed)
         _delete_where(sess, m.Journal, m.Journal.id.in_(journal_ids), removed)
 
@@ -248,11 +253,13 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
     so the drill checks the same list twice rather than two different ones.
     """
     found: list[str] = []
-    for model in (m.ConsentEvent, m.RiskBudgetDeclaration, m.BrokerageDeclaration,
+    for model in (m.ConsentEvent, m.RiskBudgetDeclaration, m.DayLimitDeclaration,
+                  m.BrokerageDeclaration,
                   m.ChargeStatement, m.BrokerConnection, m.RawFile, m.Import,
                   m.TradingDayVersion, m.Journal, m.WtpAnswer, m.WtpAsked, m.DwellEvent,
                   m.RuleDeclaration, m.AdherenceEvent, m.PreTradeNote, m.ChapterFeedback,
                   m.ReportFeedback, m.GuessAnswer, m.LeavingCardShown, m.LeavingCardAnswer,
+                  m.JournalDayAnswer,
                   m.JournalRememberAnswer, m.FactRead, m.Challenge):
         if sess.scalars(select(model.id)
                         .where(model.trader_id == trader_id).limit(1)).first():

@@ -22,7 +22,7 @@
   {%- endif %}
   <ol class="dc-rows">
     {%- for row in chart.rows %}
-    <li class="dc-row" id="trade-{{ row.number }}">
+    <li class="dc-row" id="{{ row.anchor }}">
       <span class="dc-row__n num">{{ Figure(row.number, "trade")|count }}</span>
       <span class="dc-row__what">{{ row.instrument }} · {{ row.entry }} to {{ row.exit }}{% if row.note %} · {{ row.note }}{% endif %}</span>
       {%- if row.reason %}
@@ -35,10 +35,11 @@
   </ol>
   {%- if chart.held_rows %}
   <p class="body-small">Closed this day, opened on an earlier day:</p>
-  <ol class="dc-rows" start="{{ chart.held_rows[0].number }}">
+  {#- Unnumbered: the numbers above count the trades opened this day and stop there. #}
+  <ul class="dc-rows">
     {%- for row in chart.held_rows %}
-    <li class="dc-row" id="trade-{{ row.number }}">
-      <span class="dc-row__n num">{{ Figure(row.number, "trade")|count }}</span>
+    <li class="dc-row" id="{{ row.anchor }}">
+      <span class="dc-row__n" aria-hidden="true"></span>
       <span class="dc-row__what">{{ row.instrument }} · opened {{ row.entry }} · closed {{ row.exit }}</span>
       {%- if row.reason %}
       <span class="dc-row__figures body-small">{{ row.reason }}</span>
@@ -47,7 +48,7 @@
       {%- endif %}
     </li>
     {%- endfor %}
-  </ol>
+  </ul>
   {%- endif %}
   {%- if chart.table %}
   <details class="dc-text"><summary>The chart as a table</summary>{{ chart.table }}</details>
