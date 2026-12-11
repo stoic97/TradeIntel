@@ -15,6 +15,7 @@ table's full width, and never has to break mid-word in a narrow first column.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from tests.helpers.chapter_three_describes import one_day
 from tests.helpers.math_of_trading import make
@@ -91,12 +92,20 @@ def test_each_name_row_is_followed_by_its_figures_with_no_name_in_their_row():
 
 def test_the_cards_figures_are_unchanged():
     rows = body_rows(card_link(chapter_page(2, long_names())))
-    crude = readable(rows[1])
-    assert crude == "30 40 of 100 54 of 100 ₹150+₹65"
-    assert readable(rows[9]) == "2 not enough trades to say"
+    def cells(row):
+        return [readable(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)]
+    assert cells(rows[1]) == ["", "30", "40 of 100", "54 of 100", "₹150+₹65"]
+    assert cells(rows[9]) == ["", "2", "not enough trades to say"]
 
 
 def test_the_card_holds_no_scroll_box_or_focusable_element_inside_its_link():
     card = card_link(chapter_page(2, long_names()))
     assert "table-scroll" not in card
     assert "tabindex" not in card
+
+
+def test_a_name_and_its_figures_read_as_one_row_with_no_rule_between_them():
+    rows = body_rows(card_link(chapter_page(2, long_names())))
+    assert all('class="table__text math__card-book" colspan="5"' in r for r in rows[::2])
+    css = (Path(__file__).parents[3] / "services/production/api/static/css/app.css").read_text()
+    assert ".table--card td.math__card-book { border-bottom: 0; padding-bottom: 0; }" in css
