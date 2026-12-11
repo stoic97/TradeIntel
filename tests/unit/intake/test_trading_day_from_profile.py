@@ -34,6 +34,7 @@ from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from services.production.mirror import loader
 
 DUPES = Path("data/fixtures/duplicates")
 PROFILES = Path("services/production/ctr/profiles")
@@ -100,3 +101,26 @@ def test_the_stored_days_are_the_days_the_diffs_were_taken_on(tmp_path, chicago_
 def test_an_ist_profile_still_stores_the_stamps_own_date(tmp_path):
     """Nothing moves for IST: both trips enter on 14 Oct in India and in UTC."""
     assert _stored_days(tmp_path) == ["2026-10-14", "2026-10-14"]
+
+
+def test_the_mirror_reads_the_stored_trading_day(tmp_path, chicago_profiles):
+    """Gate 1, the Mirror: one function decides the day, and the Mirror reads what it stored.
+
+    The loader reads its own profile folder, not the one the import used (here the shipped
+    IST profile, as the fixture patches only the pipeline's), so a day it works out for
+    itself comes out as the stamp's IST date, 14 Oct, where the stored trip says 13 Oct.
+    A position's day is its first leg's stored day. Every Mirror trip must carry the day
+    its stored trip carries, whatever the Mirror's own profile says.
+    """
+    with _session(tmp_path) as sess:
+        trader = _trader(sess)
+        persist.write_plan(sess, trader=trader, plan=_plan(), raw_sha256="d" * 64,
+                           original_name="clean.csv", stored_path="/tmp/clean.csv", size=1)
+        sess.commit()
+        rows = sess.scalars(select(m.Trip).order_by(m.Trip.entry_ts, m.Trip.id)).all()
+        stored: dict[str, str] = {}
+        for row in rows:
+            stored.setdefault(row.position_id or row.trip_id, row.trading_day)
+        mirror, _ = loader.load_for(sess, trader)
+    assert stored and {t.trip_id for t in mirror} == set(stored)
+    assert {t.trip_id: t.trading_day for t in mirror} == stored
