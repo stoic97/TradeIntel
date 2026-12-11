@@ -42,9 +42,13 @@ def _count(n: int, *, capital: bool = True) -> str:
 
 
 def _lots(value: Decimal) -> str:
-    """Lots to one decimal place at most, rounded as every page rounds a size
-    (``formatting.lots``, half up): a usual of 1.25 is 1.3 here and in the size line alike."""
+    """A day's average lots to one decimal place, half up (``formatting.lots``)."""
     return formatting.lots(value)
+
+
+def _usual(value: Decimal) -> str:
+    """His usual size as every page writes it (``formatting.usual_size``): 1 on Home is 1 here."""
+    return formatting.usual_size(value)
 
 
 def _plural(n: Decimal | int, word: str) -> str:
@@ -170,7 +174,7 @@ def _against_normal(facts: dict[str, Any]) -> str:
     # Size is only worth a sentence when it actually moved. Comparing 1.0 to 1.075
     # and calling it a change is noise dressed as an observation.
     today_lots = _lots(lots_today)
-    usual_lots = _lots(lots_usually)
+    usual_lots = _usual(lots_usually)
     # Within a tenth of a lot is not a change in size, whatever the raw averages
     # say. "1.0 against your usual 1.1" invites him to read a difference that is an
     # artefact of two round numbers and an odd lot.

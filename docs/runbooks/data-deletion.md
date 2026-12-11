@@ -24,6 +24,10 @@ Both paths run the same code and write the same deletion record. What the code
 reaches is the database and the encrypted file store; see
 `docs/runbooks/data-flow-map.md` for the full list and for what it does not reach.
 
+**His answers to a Journal day's questions go with the account.** The
+`journal_day_answer` rows are removed with everything else of his; the table is listed
+in `docs/runbooks/data-flow-map.md`.
+
 **A file two accounts uploaded identically is kept** until the last of them is
 gone — the store is addressed by the hash of the file's contents, so the blob is
 shared. The deletion record says when this happened.

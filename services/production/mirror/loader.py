@@ -34,7 +34,15 @@ class UnknownAdapter(Exception):
 
 
 class MisdeclaredQuantityUnit(Exception):
-    """A quantity that cannot be whole lots under the declared unit."""
+    """A quantity that cannot be whole lots under the declared unit.
+
+    ``instrument`` is the symbol it was raised on, so a page can name it without ever
+    reading the message, which carries the quantity, the date and the lot size.
+    """
+
+    def __init__(self, message: str, *, instrument: str | None = None):
+        super().__init__(message)
+        self.instrument = instrument
 
 
 def _number_in_force(
@@ -97,13 +105,15 @@ def lots_for(
     candidates = profile.lot_sizes_on(on)
     if not candidates:
         raise MisdeclaredQuantityUnit(
-            f"{profile.exchange}:{profile.symbol} has no lot size in force on {on}"
+            f"{profile.exchange}:{profile.symbol} has no lot size in force on {on}",
+            instrument=profile.symbol,
         )
     covering = profile.lot_sizes_for_expiry(on, expiry) if expiry is not None else ()
     for lot_size in (*covering, *candidates):
         if lot_size <= 0:
             raise MisdeclaredQuantityUnit(
-                f"{profile.exchange}:{profile.symbol} has a lot size of {lot_size}"
+                f"{profile.exchange}:{profile.symbol} has a lot size of {lot_size}",
+                instrument=profile.symbol,
             )
         lots, remainder = divmod(Decimal(quantity), lot_size)
         if remainder == 0:
@@ -113,7 +123,8 @@ def lots_for(
         f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole "
         f"number of lots at any lot size in force"
         f"{f' on {on}' if on else ''} ({sizes}) -- not a position anyone can "
-        "hold, so either the declared quantity unit or the profile's lot history is wrong"
+        "hold, so either the declared quantity unit or the profile's lot history is wrong",
+        instrument=profile.symbol,
     )
 
 

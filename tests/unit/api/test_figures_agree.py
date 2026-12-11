@@ -110,7 +110,9 @@ def test_the_journal_reads_its_history_facts_live():
     stale["against_your_normal"]["lots_usually"] = "9.2"  # what an old version stored
     assert hasattr(sec, "with_history"), "no sections.with_history"
     live = sec.with_history(stale, RECORD)
-    assert D(live["against_your_normal"]["lots_usually"]) == mx.average_lots(RECORD).mean
+    # TICKET-1139: the usual is the lower middle of his lots (mx.usual_lots), as Home and Your
+    # process read it; it was the mean, which put 1.5 on the Journal beside their 1.
+    assert D(live["against_your_normal"]["lots_usually"]) == mx.usual_lots(RECORD)
     assert "9.2" not in prose.render(live)
 
 
@@ -217,7 +219,8 @@ def test_a_journal_page_states_one_usual_size(client):
     for jid in ids:
         page = re.sub(r"<[^>]+>", " ", client.get(f"/journals/{jid}").text)
         usuals |= set(re.findall(r"against your usual (\d+(?:\.\d+)?)", page))
-        usuals |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots", page))
+        # TICKET-1139: a usual of 1 is "1 lot", so the noun may be singular.
+        usuals |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots?", page))
     assert usuals and "9.2" not in usuals and len(usuals) == 1
 
 
@@ -266,4 +269,5 @@ def test_every_paired_figure_reads_one_function(seed):
     assert after["days_it_happened"] == ctx["days_with_the_condition"]
     assert after["your_trading_days"] == ctx["same_day_days"]
     # Eligibility's B2 count is not paired here: it counts every round trip (ruling A, 24 Nov).
-    assert D(facts["against_your_normal"]["lots_usually"]) == (mx.average_lots(record).mean or 0)
+    # TICKET-1139: the usual Home and Your process print (mx.usual_lots), no longer the mean.
+    assert D(facts["against_your_normal"]["lots_usually"]) == (mx.usual_lots(record) or 0)
