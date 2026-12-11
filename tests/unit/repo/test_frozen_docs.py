@@ -45,9 +45,9 @@ FROZEN: dict[str, Frozen] = {
     "docs/adr/ADR-003-precommitment-hash.md": Frozen(
         "Accepted", "1c47cca5ffb3aaaf39bb82ddbd7a17aae73720a23e81a7c1342540fcd163bb38"),
     "docs/adr/ADR-004-stage0-tech-stack.md": Frozen(
-        "Accepted", "9bfa7ec4207114ca95ac85c3455ce8e69c5145d41fbe33f4a63ea13ad82a7ef8"),
+        "amended 2026-12-10", "ab5be165864dbb4ca44380fed3bc4ca743e7683ca311ae33494930f7ce805eb8"),
     "docs/adr/ADR-005-storage-and-reproducible-runs.md": Frozen(
-        "Accepted", "23f58f0424b35c41c789ce4f88bd0b8ae594d8682fef0fc0677385cf93022865"),
+        "amended 2026-12-10", "5755e4d60b9f9763ada38d98e9604031b382edb962e3c4025d50429eeea8ea50"),
     "docs/adr/ADR-006-sampler.md": Frozen(
         "Accepted", "9125225d6d1f4eb018668c560be2eda0ab071b14cb3f5fe9c8a7832575c0631c"),
     "docs/adr/ADR-007-scope-v1-runtime.md": Frozen(
