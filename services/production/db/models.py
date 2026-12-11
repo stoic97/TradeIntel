@@ -328,6 +328,10 @@ class WtpAnswer(Base, _InsertOnly):
     uploads_so_far: Mapped[int] = mapped_column(Integer)
     days_since_first_upload: Mapped[int] = mapped_column(Integer)
     asked_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    day_net_sign: Mapped[int | None] = mapped_column(Integer)
+    """1, -1 or 0: the sign of the net of the day the answer was given on, so
+    winning-day and losing-day answers can be read apart. Empty on answers given before it, and
+    where none of his trades on the day could be read."""
 
 
 class WtpAsked(Base, _InsertOnly):

@@ -449,7 +449,8 @@ def journal_page(request: Request, journal_id: int):
         }
         # Three taps a day at most, picked in one place. The pay question, when this page asks
         # it, is one of the three; the "do you remember" door comes before the page and is not.
-        ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
+        # Never on his worst day to date (the founder's ruling): read against the record this page reads.
+        ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal, trades=record)
         # TICKET-915's day questions are taps too, after the pay question and before the cards
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
         ask_first = _asks_first(sess, trader, journal, record)
@@ -625,7 +626,7 @@ def journal_wtp(
         journal = _owned(sess, trader, journal_id)
         try:
             wtp.record(sess, trader=trader, journal=journal, answer=answer,
-                       free_text=free_text)
+                       free_text=free_text, trades=_record(sess, trader))
         except wtp.NotAnAnswer:
             raise HTTPException(status_code=400) from None
         sess.commit()

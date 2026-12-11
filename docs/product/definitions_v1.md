@@ -74,6 +74,11 @@ The three duplicate fixtures (repeated legitimate fills · a duplicated block ·
 
 density threshold = 2 trips on the median eligible day · Journal surface = latest 5 · WTP floor = second upload or 14 days · WTP price = ₹500 placeholder · default N = 10. All in one module, each with its argument; changed by the kickoff, never fitted to a history. (PRD §13.4, §14.)
 
+**Under the WTP trigger (TICKET-1185, from Pawan's ruling on 1158, 5 Dec 2026).** The trigger is unchanged. Two rules sit beside it, argued in the same module (`WTP_SKIPS_WORST_DAY_TO_DATE`, `WTP_STORES_DAY_NET_SIGN`):
+
+- **Never on his worst day to date.** The question is never asked on a Journal that shows his worst day to date by net: of his trading days up to and including that Journal's day, the one with the lowest day net (the sum of its trades' nets, as the worst-days chart counts it); on a tie, the earlier day is the worst. A later, worse day does not change it. That Journal is passed over without being marked as the one that asked, and the question falls to the next eligible Journal he opens.
+- **The day's net sign is stored with each answer**, in `wtp_answer.day_net_sign`: 1 for a day that made money, -1 for one that lost, 0 for flat, empty where none of his trades on the day could be read and on answers given before it existed.
+
 ## 8. The math of your trading
 
 Strike rate and hold time as one fact, per book, on same-day trades only (section 1). A book is `metrics.trade_book`; a year is the year of the trading day.

@@ -170,7 +170,7 @@ def test_a_tie_makes_the_earlier_day_the_worst(session):
 def test_his_only_day_so_far_is_his_worst_to_date(session):
     """Opened out of order: the third Journal he opens is 1 Sep, his first day. With nothing
     before it, it is his worst day to date, whatever its net."""
-    trades = a_record({DAYS[0]: 400, DAYS[1]: 100, DAYS[2]: 200})
+    trades = a_record({DAYS[0]: 100, DAYS[1]: 400, DAYS[2]: 200})
     trader, imp = a_settled_trader(session)
     first, second, third = day_journals(session, trader, imp, DAYS[:3])
     for journal in (second, third, first):
