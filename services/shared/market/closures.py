@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from services.shared.market import series as ms
+
 CLOSURES = Path(__file__).with_name("exchange_closures.yaml")
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -91,15 +93,24 @@ def _iso(value) -> date:
 
 def _mcx_record(path: Path) -> tuple[date, dict[date, frozenset[str]], set[date]]:
     """MCX's days so far, from mcx_sessions.yaml: MCX has no bars in the file above, and that
-    list is checked against the crude series day by day."""
+    list is checked against the crude series day by day.
+
+    The calendar starts on the file's own ``calendar_from`` (25 Dec 2025), not on its first line:
+    the 2021-2023 lines (TICKET-1181) serve the in-sample session check only, and a day before the
+    start is one this calendar cannot speak for, never one it takes for a normal session.
+    """
+    first = ms.calendar_start(path)
     entries = yaml.safe_load(Path(path).read_text(encoding="utf-8"))["sessions"]
     shut, weekend = {}, set()
     for e in entries:
+        day = _iso(e["day"])
+        if day < first:
+            continue
         if e["kind"] == "special":
-            weekend.add(_iso(e["day"]))
+            weekend.add(day)
         elif e["kind"] in _MCX_KINDS:
-            shut[_iso(e["day"])] = frozenset(_MCX_KINDS[e["kind"]])
-    return min(_iso(e["day"]) for e in entries), shut, weekend
+            shut[day] = frozenset(_MCX_KINDS[e["kind"]])
+    return first, shut, weekend
 
 
 @cache
