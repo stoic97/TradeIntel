@@ -33,8 +33,8 @@ import json
 import math
 import os
 import re
-from datetime import UTC, date, datetime, time, timedelta, timezone
-from decimal import Decimal
+from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -83,7 +83,7 @@ def need(module: str, name: str | None = None):
 
 
 BLOCKS = re.compile(r"</?(?:p|div|li|ul|ol|section|article|h[1-6]|br|figure|figcaption|table|tr|td|th|"
-                    r"thead|tbody|header|footer|nav|main|aside|form|button|label|summary|details)[^>]*>", re.I)
+                    r"thead|tbody|header|footer|nav|main|aside|form|button|label|summary|details)\b[^>]*>", re.IGNORECASE)
 
 
 def readable(page: str) -> str:
@@ -112,7 +112,7 @@ def reading(i: int, before, after) -> dict:
 
 def layout() -> dict[int, dict]:
     rows = {}
-    for i in range(0, 28):
+    for i in range(28):
         rows[i] = ("with", "with" if i < 21 else "against")
     for i in range(28, 36):
         rows[i] = ("against", "against")
@@ -205,7 +205,7 @@ def test_the_page_opens_to_every_trade_it_counts_never_a_sample(client):
     assert "See all trades" in body  # 43 is past the 30 a page lists inline (INLINE_TRADES)
     listing = client.get("/mirror/fact/before/trades")
     assert listing.status_code == 200
-    assert re.search(r"43 trades\.", readable(listing.text)), readable(listing.text)[:400]
+    assert re.search(r"\b43 trades\.", readable(listing.text)), readable(listing.text)[:400]
 
 
 def _context(client):
@@ -467,10 +467,10 @@ def test_a_readings_signs_counted_by_891_give_891s_own_count(tmp_path):
     pm = need("services.production.mirror.prior_minute")
     assert hasattr(pm, "tally") and hasattr(pm, "read_trip"), "prior_minute.tally does not exist yet"
     prices = _prices(tmp_path)
-    legs = [("a", dict(entry=_at(9, 41, 30), exit_=_at(9, 50))),
-            ("b", dict(option_type="PE", entry=_at(10, 11), exit_=_at(10, 20))),
-            ("c", dict(entry=_at(9, 30, 5), exit_=_at(9, 45))),
-            ("d", dict(entry=_at(9, 15, 30), exit_=_at(9, 30)))]
+    legs = [("a", {"entry": _at(9, 41, 30), "exit_": _at(9, 50)}),
+            ("b", {"option_type": "PE", "entry": _at(10, 11), "exit_": _at(10, 20)}),
+            ("c", {"entry": _at(9, 30, 5), "exit_": _at(9, 45)}),
+            ("d", {"entry": _at(9, 15, 30), "exit_": _at(9, 30)})]
     positions = [BF.Position(trip_id=t, legs=(_leg(**kw),)) for t, kw in legs]
     entries = [pm.Entry(p.trip_id, "NIFTY", p.entry_ts, BF.direction(p) or None) for p in positions]
     series = prices.for_count(["NIFTY"])
@@ -492,7 +492,7 @@ def test_a_naive_entry_time_is_refused_not_given_the_machines_zone(tmp_path):
     not paper over it by attaching a zone."""
     pm = need("services.production.mirror.prior_minute")
     assert hasattr(pm, "read_trip"), "prior_minute.read_trip does not exist yet"
-    naive = pm.Entry("n", "NIFTY", datetime(2026, 3, 2, 9, 41), 1)
+    naive = pm.Entry("n", "NIFTY", datetime(2026, 3, 2, 9, 41, tzinfo=None), 1)  # noqa: DTZ001
     with pytest.raises(ValueError):
         pm.read_trip(naive, _prices(tmp_path).for_count(["NIFTY"]))
 
@@ -500,7 +500,7 @@ def test_a_naive_entry_time_is_refused_not_given_the_machines_zone(tmp_path):
 def test_the_page_works_out_no_bar_and_opens_no_series_file():
     """Pages read stored readings only (999): the page's module imports no price layer."""
     mod = need("services.production.api.before_clicked")
-    source = open(mod.__file__, encoding="utf-8").read()
+    source = Path(mod.__file__).read_text(encoding="utf-8")
     assert "prices import layer" not in source and "day_store" not in source and ".bar(" not in source
 
 
