@@ -301,6 +301,32 @@ def test_the_walk_from_entry_to_the_end_never_sends_a_later_bar(engine, client):
     assert "Would you take it again?" in _readable(whole)
 
 
+@pytest.mark.parametrize("bar", [0, 3, BARS_TO_EXIT - BARS_BEFORE_ENTRY - 1])
+def test_whole_typed_into_the_address_before_his_exit_draws_no_later_bar(engine, client, bar):
+    """Gate 1 holds against a hand-edited address: ``&whole=1`` before his exit is on screen is
+    ignored, and the step is drawn exactly as without it."""
+    jid = _journal_id(engine, DAY)
+    shown = BARS_BEFORE_ENTRY + bar
+    plain = client.get(f"/journals/{jid}/relive/r1?bar={bar}").text
+    typed = client.get(f"/journals/{jid}/relive/r1?bar={bar}&whole=1").text
+    assert _candles(typed) == _candles(plain) == _drawn(shown), (bar, _candles(typed))
+    assert not _later_bars_absent(typed, shown), (bar, _later_bars_absent(typed, shown)[:5])
+    assert 'data-mark="1-out"' not in typed
+    assert f"Last bar {_clock(shown - 1)}" in _readable(typed)
+    assert _link(typed, "Show the rest of the day") is None
+    assert _link(typed, "Next bar") == f"/journals/{jid}/relive/r1?bar={bar + 1}"
+
+
+@pytest.mark.parametrize("bar", [BARS_TO_EXIT - BARS_BEFORE_ENTRY, BARS_TO_EXIT - BARS_BEFORE_ENTRY + 5])
+def test_whole_once_his_exit_is_on_screen_still_draws_the_whole_day(engine, client, bar):
+    jid = _journal_id(engine, DAY)
+    whole = client.get(f"/journals/{jid}/relive/r1?bar={bar}&whole=1").text
+    assert _candles(whole) == BARS_IN_DAY
+    assert 'data-mark="1-out"' in whole
+    assert _link(whole, "Next bar") is None
+    assert "Would you take it again?" in _readable(whole)
+
+
 def test_the_answer_is_kept_on_that_trade_stamped_after_close(engine, client):
     jid = _journal_id(engine, DAY)
     html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
