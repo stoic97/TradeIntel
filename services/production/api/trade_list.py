@@ -171,7 +171,6 @@ other readers find each contract's expiry in the same lookup."""
 
 HALVES = (("first", "First half"), ("second", "Second half"))
 
-
 def _half(t: mx.Trip, lookup: dict) -> Choice | None:
     half = lookup.get(HALF_OF, {}).get(t.trip_id)
     for place, (value, label) in enumerate(HALVES):
@@ -479,7 +478,7 @@ FILTERS = (
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
-    Filter("after", "After a loss or a win", _after, only=frozenset({"back-in", "same-way", "hidden"})),
+    Filter("after", "After a loss or a win", _after, only=frozenset({"size", "back-in", "same-way", "hidden"})),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
@@ -571,12 +570,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         if sort != DEFAULT_SORT:
             words.append(SORT_WORDS[sort])
         title = " · ".join(words)
-        groups = [{
-            "title": title[:1].upper() + title[1:],
-            "trade_count": len(ordered),
-            "net": sum((t.net for t in ordered), Decimal(0)),
-            "trades": S.added_up(ordered, [S.trade(t, numbers[t.trip_id]) for t in ordered])[start:start + PAGE_SIZE],
-        }] if ordered else []
+        nets = S.printed(ctx)
+        whole = S.listed(title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered])
+        groups = [dict(whole, trades=whole["trades"][start:start + PAGE_SIZE])] if ordered else []
     else:
         groups = _page_of(S.groups(key, ctx, only=shown), start)
     return {

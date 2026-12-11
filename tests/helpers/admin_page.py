@@ -68,6 +68,13 @@ def signed_in(app, trader_id: int | None = None) -> TestClient:
 
 
 def admin_client(app, engine) -> TestClient:
+    """The admin, signed in: a copy of the admin record where the database is still empty
+    [TICKET-1125], the account added here anywhere else."""
+    from tests.helpers import worlds  # worlds builds its records with add_trader, above
+
+    if worlds.copy_into(worlds.ADMIN_BOSS, engine) is not None:
+        with make_session(engine) as sess:
+            return signed_in(app, sess.scalar(select(m.Trader.id).where(m.Trader.login_id == ADMIN)))
     return signed_in(app, add_trader(engine, ADMIN))
 
 

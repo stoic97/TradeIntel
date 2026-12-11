@@ -14,8 +14,10 @@ its slice and its card - never hidden - and its figure is a dash.
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+from statistics import median
 
 from markupsafe import Markup
 
@@ -27,7 +29,7 @@ from services.production.api import scope_map as S
 from services.production.api.figures import Figure
 from services.production.charges import waterfall as W
 from services.production.mirror import metrics as mx
-from services.shared.conditions import b2_shuffle, multiplicity
+from services.shared.conditions import b2_shuffle, multiplicity, r2_shuffle
 from services.shared.schemas import scope_v1 as s
 
 COUNTED = s.ResultState.COUNTED_FACT
@@ -42,6 +44,7 @@ CARD_H = {
     "run": 40,
     "clock": 84,
     "busy": 84,
+    "size": 84,
     "after": 84,
     "backin": 84,
     "sameway": 56,
@@ -69,18 +72,24 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
     two_losses = mx.two_straight_losses(same_day)
     after = mx.subset(same_day, two_losses.condition_trip_ids)
     rest = mx.complement(same_day, two_losses.condition_trip_ids)
+    # Each trade's one figure, the day page's (TICKET-1167): every list, card and sentence that
+    # names a trade prints it, and a figure made of named trades is made of these.
+    printed = S.trade_nets(trips)
+    best, worst = mx.best_five(same_day), mx.worst_five(same_day)
     return {
+        "printed": printed,
         "worst_days": mx.five_worst_days(trips),
         "share": mx.share_of_losses(trips),
         "day_blocks": mx.worst_day_blocks(trips),
         "days": mx.day_counts(same_day),
         "file_trading_days": len({t.trading_day for t in trips}),
-        "best": mx.best_five(same_day),
-        "worst": mx.worst_five(same_day),
+        "best": best,
+        "worst": worst,
         "held_past_day": mx.held_past_day(trips),
-        "money_found": mx.money_found(trips),
+        "money_found": _money_found(trips, best, worst, printed),
         "past_number": mx.trades_past_number(trips),
         "two_losses": two_losses,
+        "size_after": mx.size_after_loss(same_day),
         "next_trades": mx.next_trades(same_day),
         "day_after": mx.day_after(trips),
         "strike": mx.strike_rate(same_day),
@@ -92,7 +101,7 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
         "run": mx.longest_losing_run(trips),
         "costliest_run": mx.costliest_losing_run(trips),
         "risk": mx.risk_figure_counts(trips),
-        "five_days": mx.five_days_read(trips),
+        "five_days": _five_days(trips, printed),
         "loss_sizes": mx.loss_sizes(same_day),
         "premium_paid": mx.premium_by_book(same_day),
         "book_math": mx.math_by_book(same_day),
@@ -110,6 +119,29 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
         # reads (855), named as such wherever the count is said, the Journal's included.
         "same_day_days": len({t.trading_day for t in same_day}),
     }
+
+
+def _money_found(trips, best, worst, printed) -> mx.MoneyFound:
+    """What the money fact's lists found, its figures made of the listed trades as printed: "came
+    to" is the sum of the rows beside it, and a median of five is one row's figure."""
+    found = mx.money_found(trips)
+    return replace(
+        found,
+        best_net=sum((printed[t.trip_id] for t in best), Decimal(0)),
+        worst_net=sum((printed[t.trip_id] for t in worst), Decimal(0)),
+        worst_median_loss=(median(-printed[t.trip_id] for t in worst)
+                           if found.worst_median_loss is not None else None),
+    )
+
+
+def _five_days(trips, printed) -> mx.FiveDaysRead | None:
+    """The five worst days, the worst day's first trade printed as its day page prints it."""
+    read = mx.five_days_read(trips)
+    if read is None or read.story is None:
+        return read
+    day = read.story.trading_day
+    first = min((t for t in trips if t.trading_day == day), key=lambda t: t.entry_ts)  # mx's own first
+    return replace(read, story=replace(read.story, first_net=printed[first.trip_id]))
 
 
 def _f(value) -> float:
@@ -150,6 +182,8 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
     if kind == "down":
         tl = ctx["two_losses"]
         return G.chart_down(_f(tl.condition_mean), _f(tl.comparison_mean), w, h, mini)
+    if kind == "size":
+        return charts.dot_rows(_size_rows(ctx["size_after"]), w, h, mini)
     if kind == "backin":
         nt = ctx["next_trades"]
         if not nt.back_in_enough:
@@ -292,6 +326,7 @@ def _state(key: str, ctx: dict) -> str:
         "math": "holding",  # both a winner and a loser, or there is nothing to balance
         "run": "run",
         "down": "two_losses",
+        "size": "size_after",
         "back-in": "next_trades",
         "next-day": "day_after",
         "busiest": "days",
@@ -301,6 +336,43 @@ def _state(key: str, ctx: dict) -> str:
     if metric and ctx[metric].state is not COUNTED:
         return "not-enough"
     return ""
+
+
+def _size_rows(sz) -> list:
+    """The chart's two rows: lots after a loss, then after a win; a row under the page's minimum
+    for an average is hatched and its average isn't drawn (TICKET-996)."""
+    return [
+        ([t.lots for t in sz.after_loss], sz.loss_mean, len(sz.after_loss) < r2_shuffle.MIN_GROUP),
+        ([t.lots for t in sz.after_win], sz.win_mean, len(sz.after_win) < r2_shuffle.MIN_GROUP),
+    ]
+
+
+def _size_view(ctx: dict, same_day: list) -> dict:
+    """What "Your size after a loss" says beyond its figure: each group's count and whether it
+    has the minimum for an average, R12's level and what its test still needs, and the chart's
+    numbers as a table."""
+    sz = ctx["size_after"]
+    check = mx.size_after_check(same_day) if same_day else None
+    rows = []
+    for label, group, mean in (("After a loss", sz.after_loss, sz.loss_mean),
+                               ("After a win", sz.after_win, sz.win_mean)):
+        enough = len(group) >= r2_shuffle.MIN_GROUP
+        rows.append({"label": label, "trades": len(group), "enough": enough, "mean": mean if enough else None})
+    return {
+        "groups": rows,
+        "scratch": sz.scratch,
+        "left_out": sz.left_out,
+        "size_level": check.level if check else None,
+        "size_needs": None if check is None or check.level != b2_shuffle.NOT_ENOUGH else {
+            "loss": max(0, r2_shuffle.MIN_LOSS - check.n_condition),
+            "win": max(0, r2_shuffle.MIN_WIN - check.n_comparison),
+        },
+        "size_sentence": mx.size_sentence_may_show(same_day) and all(r["enough"] for r in rows),
+        "table": charts.text_table(
+            [[r["label"], Figure(r["trades"], "trades"),
+              Figure(r["mean"], "lots") if r["mean"] is not None else "too few to average"] for r in rows],
+            ["", "Trades", "Average lots"], caption="Your size after a loss, as numbers"),
+    }
 
 
 # ---------- What you do next (chapter 3): counts and his own medians, never a claim ----------
@@ -512,6 +584,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
     if key == "next-day":
         best = _next_day_rows(ctx["day_after"])[0]
         return Figure(f"{_plain(best['per_day'])} a day", "trades a day")
+    if key == "size":
+        return Figure(_trades_said(len(ctx["size_after"].after_loss)), "trades")
     if key == "busiest":
         return Figure(f"{ctx['days'].busiest_vs_normal}×", "times your normal day")
     if key == "unread":
@@ -672,8 +746,10 @@ def _hidden_view(ctx: dict) -> dict:
     for r in ctx["book_halves"]:
         every = S.see_all_href("hidden", book=r.book)
         if r.state is not COUNTED:
+            noun = _trades_word(r.trades)
             books.append({"book": r.book, "counted": False, "n": r.trades,
-                          "trades": _hidden_link(formatting.count(r.trades), "trades", every),
+                          "trades": _hidden_link(formatting.count(r.trades), noun, every),
+                          "trades_word": noun,
                           "previous": previous.get(r.book, [])})
             continue
         halves = (
@@ -934,7 +1010,7 @@ def _run_view(ctx: dict) -> dict:
         "size_words": _size_words(story.size),
         "back_in": story.back_in,
         "after": S.trade(
-            story.after, trips.index(story.after) + 1, story.gaps.get(story.after.trip_id)
+            story.after, trips.index(story.after) + 1, S.printed(ctx), story.gaps.get(story.after.trip_id)
         ) if story.after else None,
         "closed_on": formatting.day(story.last_day) if closes_with_a_name else "That day",
         "last_day_net": story.last_day_net,
@@ -1035,9 +1111,10 @@ def worst_days_in_common(ctx: dict) -> list[str]:
             lines.append(f"{_of_the_five(len(hour[1]))} began {hour[0]}.")
 
     normal = ctx["days"].normal_day
-    busier = sum(b.trades > normal for b in blocks)
-    if busier >= SHARED_BY_AT_LEAST:
-        lines.append(f"{_of_the_five(busier)} had more trades than your normal day of {normal}.")
+    if normal:  # a record with no same-day trade has no normal day; there is nothing to compare with
+        busier = sum(b.trades > normal for b in blocks)
+        if busier >= SHARED_BY_AT_LEAST:
+            lines.append(f"{_of_the_five(busier)} had more trades than your normal day of {normal}.")
 
     runs = sorted(b.longest_run for b in blocks)
     if runs[0] >= SHORTEST_RUN:
@@ -1054,10 +1131,13 @@ def _day_span(block: mx.DayBlock) -> str:
     return f"{start}, last trade closed {formatting.day(block.last_out.date().isoformat())}"
 
 
-def _day_went(block: mx.DayBlock) -> str:
+def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> str:
+    """How the day went from its first trade (the first opened, as the block counts it), that
+    trade printed as the day page prints it (``S.trade_nets``)."""
     if block.trades == 1:
         return f"One trade: {formatting.rupees(block.net)}."
-    return (f"First trade {formatting.rupees(block.first_net)}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
+    first = min(only, key=lambda t: t.entry_ts)  # the block's own first (mx.worst_day_blocks)
+    return (f"First trade {formatting.rupees(printed[first.trip_id])}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
             f"{block.later_lost} lost.")
 
 
@@ -1072,7 +1152,7 @@ def _day_block(block: mx.DayBlock, ctx: dict) -> dict:
         "trades": block.trades,
         "span": _day_span(block),
         "net": block.net,
-        "went": _day_went(block),
+        "went": _day_went(block, only, S.printed(ctx)),
         "line": day_chart.mini(mx.day_path(only)),  # the day page's path, drawn small
         "story": _story_words(mx.day_story(only)),
         "vs_normal": f"{times}× your normal day's trades" if times else None,
@@ -1136,6 +1216,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         and two_losses.condition_mean is not None
         and two_losses.comparison_mean is not None
     )
+    out["size"].update(_size_view(ctx, same_day))
     out["charges"].update(charges_view.view(ctx["charges"], ctx))
     if not out["back-in"]["state"]:
         out["back-in"].update(_back_in_view(ctx))
@@ -1155,6 +1236,9 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["not-told"].update(
         options=options,
         options_amount=abs(options.net) if options else None,  # the sentence says lost or made
+        # The one held trade it names, printed as its day page prints it (TICKET-1167).
+        held_gain_net=(S.printed(ctx)[options.held_gain.trip_id]
+                       if options and options.held_gain else None),
         flagged=_flagged_days(ctx, out),
     )
     out["math"]["held"] = ctx["held_past_day"]
@@ -1464,6 +1548,16 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         return _wedge(Figure(fig["figure"], "trades", of="the same way after a loss"), shown=fig["figure"])
     if key == "next-day":
         return _wedge(Figure(fig["figure"], "trades", of="trades after your best days"), shown=fig["figure"])
+    if key == "size":
+        n = len(ctx["size_after"].after_loss)
+        if n < 10:  # a lone digit reads as a serial: it keeps a word beside it (TICKET-853)
+            return _wedge(_of(_trades(n), "right after a loss"), phone="a loss",
+                          phone_shown=f"{formatting.count(n)} after")
+        if n >= WIDE_COUNT:  # "113 trades" is too wide for the desktop wedge: the noun moves under
+            return _wedge(_of(_trades(n), "trades right after a loss"), shown=formatting.count(n),
+                          phone="after\na loss", phone_shown=formatting.count(n))
+        return _wedge(_of(_trades(n), "right after a loss"), phone="after\na loss",
+                      phone_shown=formatting.count(n))
     if key == "busiest":
         on_day = fig["busiest_date"].replace(" ", chr(0xA0))  # a date holds together
         normal = ctx["days"].normal_day

@@ -11,9 +11,11 @@ the key with everything else.
 from __future__ import annotations
 
 import json
+import secrets
 from datetime import UTC, datetime
 
 import pytest
+from cryptography.fernet import Fernet
 from sqlalchemy import func, select
 
 from services.production.accounts import broker_connection as bc
@@ -25,7 +27,9 @@ from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
 from tests.unit.accounts.conftest import a_trader
 
-KEY = "ciphertext-of-his-broker-key"
+# Made when the tests run: no key or ciphertext is written in the repo (TICKET-1061).
+FILE_KEY = Fernet.generate_key().decode()
+KEY = secrets.token_urlsafe(32)
 
 
 def connected(sess, store, login_id: str = "connected") -> m.Trader:
@@ -37,9 +41,7 @@ def connected(sess, store, login_id: str = "connected") -> m.Trader:
                             at=datetime.now(UTC), method="web", wording_shown="x" * 100))
     sess.flush()
     bc.grant(sess, trader)
-    sess.add(m.BrokerConnection(trader_id=trader.id, broker="dhan",
-                                token_ciphertext=KEY, connected_at=datetime.now(UTC)))
-    sess.flush()
+    bc.store_key(sess, trader, "dhan", KEY, FILE_KEY)
     return trader
 
 
