@@ -28,10 +28,11 @@ def hm(s: str) -> time:
 
 
 def trade(entry: str, exit_: str, *, side="calls", lots=1, net="10", opens="09:15", closes="15:30",
-          evening=False) -> dict:
+          session=("NSE", "day")) -> dict:
     """A trade the way the Journal hands it to the questions, with its timing added."""
     return {"trip_id": f"{entry}-{exit_}", "net": Decimal(net), "lots": lots, "entry": at(entry),
-            "exit": at(exit_), "side": side, "opens": hm(opens), "closes": hm(closes), "evening": evening}
+            "exit": at(exit_), "side": side, "opens": hm(opens), "closes": hm(closes),
+            "session": session}
 
 
 def texts(trades, **context) -> list[str]:
@@ -42,7 +43,7 @@ def texts(trades, **context) -> list[str]:
 
 def test_the_pace_after_the_open():
     day = [trade("09:16", "09:18"), trade("09:22", "09:25"), trade("09:30", "09:33")]
-    assert "You took 3 trades in the 15 minutes after 09:15." in texts(day)
+    assert "You took 3 trades in the 30 minutes after 09:15." in texts(day)
 
 
 def test_one_trade_in_the_first_half_hour_is_not_a_pace():
@@ -85,10 +86,9 @@ def test_switching_between_long_and_short_on_futures():
 def test_the_last_hour_of_the_session():
     day = [trade("11:00", "11:05"), trade("14:35", "14:40"), trade("14:50", "15:00")]
     assert "You opened 2 trades in the last hour of the session." in texts(day)
-    crude = [trade("11:00", "11:05", opens="09:00", closes="23:30"),
-             trade("22:45", "22:50", opens="09:00", closes="23:30", evening=True)]
     # one trade in the last hour is that trade's own time, on its card (17932 Q1): not asked
-    assert not [t for t in texts(crude) if t.startswith("You opened ")]
+    one = [trade("11:00", "11:05"), trade("14:50", "15:00")]
+    assert not [t for t in texts(one) if t.startswith("You opened ")]
 
 
 def test_the_first_trade_after_the_open_is_not_asked_its_card_shows_its_time():
@@ -98,15 +98,78 @@ def test_the_first_trade_after_the_open_is_not_asked_its_card_shows_its_time():
     assert not [t for t in texts(day, median_gap=600) if t.startswith("Your first trade")]
 
 
-def test_an_mcx_evening_session_is_not_the_open():
-    day = [trade("17:05", "17:08", opens="09:00", closes="23:30", evening=True),
-           trade("17:20", "17:25", opens="09:00", closes="23:30", evening=True)]
-    assert not [t for t in texts(day) if t.startswith("You took ")]
-
-
 def test_size_steps_say_when():
     day = [trade("10:02", "10:05", lots=1), trade("10:41", "10:45", lots=4)]
     assert "Your size went from 1 lot to 4 lots between 10:02 and 10:41." in texts(day)
+
+
+def test_the_pace_counts_only_the_first_30_minutes_and_says_so():
+    """The day's pace is the trades within 30 minutes of the session's open, and the sentence
+    says 30 minutes (gate 3 as amended, 18010). 09:46 is 31 minutes in: not counted."""
+    day = [trade("09:16", "09:18"), trade("09:44", "09:45"), trade("09:46", "09:50")]
+    assert "You took 2 trades in the 30 minutes after 09:15." in texts(day)
+    assert not [t for t in texts([trade("09:16", "09:18"), trade("09:46", "09:50")])
+                if t.startswith("You took ")]
+
+
+# ---------- through day_timing.enrich, with the instruments' own profiles ----------
+
+def real_day(*specs) -> list[str]:
+    """A day built the way the Journal builds it: trips in his record, each with its instrument,
+    its session from that instrument's profile, then day_timing.enrich. ``specs``: (exchange,
+    symbol, entry, exit)."""
+    from services.production.ctr.profiles import registry as profiles
+    from services.production.mirror import loader
+
+    record, instruments, trades = [], {}, []
+    for i, (exchange, symbol, entry, exit_) in enumerate(specs):
+        tid = f"t{i}"
+        record.append(_Trip(tid, "2026-03-02", at(entry), at(exit_), (_Line("FUT", "Buy"),)))
+        instruments[tid] = (exchange, symbol, "FUT")
+        trades.append({"trip_id": tid, "net": Decimal("10"), "lots": 1})
+    sessions = dt.sessions_for(instruments, profiles.load_all(loader.PROFILE_DIR), profiles.lookup)
+    dt.enrich(trades, record, instruments, sessions)
+    return [q.text for q in dq.questions_for(trades)]
+
+
+def test_a_mixed_exchange_day_never_counts_an_nse_trade_from_the_mcx_open():
+    """Megha's example on #196: crude at 09:05 (MCX opens 09:00) and NIFTY at 09:40 (NSE opens
+    09:15, so 25 minutes in). Each exchange has one trade in its first half hour: no pace, and
+    never "2 trades in the 25 minutes after 09:00" (09:40 is 40 minutes after 09:00)."""
+    said = real_day(("MCX", "CRUDEOIL", "09:05", "09:10"), ("NSE", "NIFTY", "09:40", "09:45"))
+    assert not [t for t in said if t.startswith("You took ")]
+
+
+def test_a_mixed_exchange_day_counts_the_pace_on_the_exchange_that_holds_the_trades():
+    said = real_day(("MCX", "CRUDEOIL", "09:05", "09:10"), ("NSE", "NIFTY", "09:16", "09:20"),
+                    ("NSE", "NIFTY", "09:30", "09:35"))
+    assert "You took 2 trades in the 30 minutes after 09:15." in said
+
+
+def test_a_mixed_exchange_day_never_adds_two_sessions_last_hours():
+    """NIFTY at 14:45 is in NSE's last hour (close 15:30) and crude at 22:45 in MCX's (close
+    23:30): one trade each, so no "2 trades in the last hour of the session"."""
+    said = real_day(("NSE", "NIFTY", "14:45", "14:50"), ("MCX", "CRUDEOIL", "22:45", "22:50"))
+    assert not [t for t in said if t.startswith("You opened ")]
+
+
+def test_an_mcx_evening_session_has_its_own_open_from_17_00():
+    """MCX's evening session opens at 17:00 (shared/market/series.EVENING_OPENS). Crude at 17:05
+    and 17:20 is the evening's first half hour, counted from 17:00, never from the 09:00 open of
+    the day session. Without the evening rule these two trades are 485 and 500 minutes after
+    09:00 and no pace sentence is written, so this fails if the rule is removed."""
+    said = real_day(("MCX", "CRUDEOIL", "09:40", "09:45"), ("MCX", "CRUDEOIL", "17:05", "17:08"),
+                    ("MCX", "CRUDEOIL", "17:20", "17:25"))
+    assert "You took 2 trades in the 30 minutes after 17:00." in said
+    assert not [t for t in said if t.startswith("You took ") and "09:00" in t]
+
+
+def test_an_mcx_day_session_closes_where_the_evening_opens():
+    """MCX's day session runs to 17:00, so its last hour is 16:00 to 17:00; crude at 16:10 and
+    16:40 is two trades in it. Without the evening rule the session closes at 23:30 and they are
+    not in its last hour, so this fails if the rule is removed."""
+    said = real_day(("MCX", "CRUDEOIL", "16:10", "16:15"), ("MCX", "CRUDEOIL", "16:40", "16:45"))
+    assert "You opened 2 trades in the last hour of the session." in said
 
 
 # ---------- the choice ----------
@@ -122,7 +185,7 @@ def test_915s_own_questions_come_first_and_a_day_offers_at_most_three():
 def test_a_timing_question_is_first_when_915_has_none():
     day = [trade("09:16", "09:18", net="10"), trade("09:22", "09:25", net="20"),
            trade("09:30", "09:33", net="30")]
-    assert dq.questions_for(day)[0].text == "You took 3 trades in the 15 minutes after 09:15."
+    assert dq.questions_for(day)[0].text == "You took 3 trades in the 30 minutes after 09:15."
 
 
 def test_beside_the_second_loss_line_no_timing_question_is_offered():
