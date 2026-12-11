@@ -17,7 +17,10 @@ the history he uploaded.
 **Zero or less.** Not a budget, and a denominator of zero is not a number.
 
 Declarations are never edited. A new number is a new row, so October's trips keep
-October's -- the lookup is by the declaration in force at each trip's entry.
+October's -- the lookup is by the declaration in force at each trip's entry. The same
+number told again (a second press, a double submit) is not a new number: when the
+number, unit, capital and from-date all equal his latest declaration, nothing is added.
+Rows already stored are never merged or removed.
 
 Once there is a number, this page says how many of his trades lost more than it
 (TICKET-831). metrics.py decides that count and the risk fact reads the same function.
@@ -86,6 +89,28 @@ def _past_number(sess, trader: m.Trader) -> dict:
     if not trips:
         return nothing
     return {"past_number": mx.trades_past_number(trips), "imp": imp}
+
+
+def _latest(sess, trader: m.Trader) -> m.RiskBudgetDeclaration | None:
+    """The declaration he told us most recently, whatever date it runs from."""
+    return sess.scalars(
+        select(m.RiskBudgetDeclaration)
+        .where(m.RiskBudgetDeclaration.trader_id == trader.id)
+        .order_by(m.RiskBudgetDeclaration.declared_at.desc(),
+                  m.RiskBudgetDeclaration.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _repeats(latest: m.RiskBudgetDeclaration | None, amount: Decimal, unit: str,
+             capital: Decimal | None, effective_from: str) -> bool:
+    """Whether this is his latest declaration told again: all four the same.
+
+    Numbers compare as numbers, so 3000 and 3000.00 are the same number.
+    """
+    return latest is not None and (
+        latest.value == amount and latest.unit == unit
+        and latest.capital_amount == capital and latest.effective_from == effective_from)
 
 
 def _day_limit_view(sess, trader: m.Trader) -> dict:
@@ -291,6 +316,10 @@ def budget_submit(
                 "That date is in the future. This is about the trades you have "
                 "already taken."
             )
+
+        if _repeats(_latest(sess, trader), amount, unit, capital, effective.isoformat()):
+            # Already told: the page shows it once, and the earlier line stands as it was.
+            return RedirectResponse("/budget", status_code=303)
 
         sess.add(m.RiskBudgetDeclaration(
             trader_id=trader.id,
