@@ -23,7 +23,14 @@ from services.production.market import fyers
 from services.production.market import token as T
 from services.shared.market import day_store as ds
 from services.shared.market import series as ms
-from tests.helpers.admin_page import ADMIN, add_trader, admin_page_app, admin_page_engine, signed_in
+from tests.helpers.admin_page import (
+    ADMIN,
+    add_trader,
+    admin_client,
+    admin_page_app,
+    admin_page_engine,
+    signed_in,
+)
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 APP_ID, SECRET = "MADEUP-100", "made-up-secret"
@@ -64,7 +71,7 @@ def engine(app):
 
 
 def admin(app, engine):
-    client = signed_in(app, add_trader(engine, ADMIN))
+    client = admin_client(app, engine)
     page = client.get("/admin")
     assert page.status_code == 200
     return client, CSRF.search(page.text)[1]

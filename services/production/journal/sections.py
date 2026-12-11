@@ -60,7 +60,7 @@ def history_facts(history: list[Trip]) -> dict[str, dict[str, Any]]:
     return {
         "against_your_normal": {
             "your_normal_day": str(day_counts.normal_day),
-            "lots_usually": str(mx.average_lots(history).mean or "0"),
+            "lots_usually": str(mx.usual_lots(history) or 0),
         },
         "after_two_straight_losses": {
             "days_it_happened": len({t.trading_day for t in history if t.trip_id in condition_ids}),

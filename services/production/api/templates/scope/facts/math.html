@@ -10,7 +10,7 @@
     <p class="mirror"><span class="num">{{ Figure(strike.rate_percent, "percent")|out_of_a_hundred_beside(break_even.percent) }}</span> trades made money: <span class="num">{{ Figure(strike.wins, "trades")|count }}</span> {{ "winner" if strike.wins == 1 else "winners" }} against <span class="num">{{ Figure(strike.losses, "trades")|count }}</span> {{ "loser" if strike.losses == 1 else "losers" }}.</p>
     {%- endif %}
     {%- if strike.scratches %}
-    <p class="mirror"><span class="num">{{ Figure(strike.scratches, "trades")|count }}</span> trades finished level and are in neither count.</p>
+    <p class="mirror"><span class="num">{{ Figure(strike.scratches, "trades")|count }}</span> {{ "trade finished level and is" if strike.scratches == 1 else "trades finished level and are" }} in neither count.</p>
     {%- endif %}
     {%- if break_even.percent is not none and not f.head_too_few %}
     <p class="mirror">Your average winner was {{ Figure(break_even.average_winner, "rupees")|rupees(signed=false) }} and your average loser {{ Figure(break_even.average_loser, "rupees")|rupees(signed=false) }}. At those sizes, you break even at <span class="num">{{ Figure(break_even.percent, "percent")|out_of_a_hundred_beside(strike.rate_percent) }}</span>.</p>

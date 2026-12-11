@@ -11,7 +11,8 @@
     <span class="label label--soft">Your report · Upload {{ Figure(imp.id, "upload") }} · {{ imported }}</span>
     <span class="scope-card__verdict">{{ verdict_sentence(verdict) }}</span>
     {%- if verdict.options_trades and verdict.others_trades %}
-    {%- set split = printed_parts([verdict.options_net, verdict.others_net]) %}
+    {%- set books = printed_books(verdict) %}
+    {%- set split = [books.options, books.others] %}
     <span class="scope-card__split">
       <span class="body-small">Option trades {{ money(split[0]) }} · <span class="num">{{ Figure(verdict.options_trades, "trades")|count }}</span> {{ "trade" if verdict.options_trades == 1 else "trades" }}</span>
       <span class="body-small">Stocks, ETFs and futures {{ money(split[1]) }} · <span class="num">{{ Figure(verdict.others_trades, "trades")|count }}</span> {{ "trade" if verdict.others_trades == 1 else "trades" }}</span>
