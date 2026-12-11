@@ -86,7 +86,8 @@ OFF_THE_PHONE_DIAL = {"charges",  # Where the money went (995)
                       "size",  # Your size after a loss (996)
                       "back-in", "same-way", "next-day",  # What you do next (1006)
                       "after-close",  # After you closed: added after the phone dial was sized
-                      "after"}  # After you clicked (1001), in chapter 2's list
+                      "after",  # After you clicked (1001), in chapter 2's list
+                      "before"}  # The minute before you bought (899), in chapter 2's list
 
 
 def sha(text) -> str:

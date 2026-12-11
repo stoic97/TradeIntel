@@ -49,7 +49,7 @@ def test_on_the_fixture_every_fact_is_counted():
     # trade's legs. The fixture has neither.
     assert {k: f["state"] for k, f in FIGS.items()} == {**dict.fromkeys(S.FIGURES, ""), "charges": "not-in-file",
                                                          "after": "not-enough", "same-way": "not-enough",
-                                                         "after-close": "not-enough"}
+                                                         "after-close": "not-enough", "before": "not-enough"}
 
 
 # ---------- States: never hidden, never an all-clear ----------
