@@ -11,6 +11,8 @@ review.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 DENSITY_THRESHOLD_TRIPS_PER_DAY = 2
 JOURNALS_ON_SURFACE = 5
 WTP_DAYS_SINCE_FIRST_UPLOAD = 14
@@ -27,6 +29,9 @@ LOGIN_FAILURES_PER_ID_PER_HOUR = 20
 LOGIN_FAILURES_PER_IP_PER_HOUR = 100
 UPLOADS_PER_ACCOUNT_PER_DAY = 20
 UPLOADS_REFUSED_AT_DISK_PERCENT = 85
+
+FIXED_DEPOSIT_RATE_PERCENT = Decimal("6.25")
+FIXED_DEPOSIT_RATE_READ_ON = "2026-12-03"
 
 ARGUMENTS: dict[str, str] = {
     "DENSITY_THRESHOLD_TRIPS_PER_DAY": (
@@ -112,5 +117,17 @@ ARGUMENTS: dict[str, str] = {
         "leaves more than a gigabyte for what must keep writing after uploads stop: the "
         "database, the logs and a deploy. It refuses long before a write could fail halfway "
         "through, and it costs nothing to raise once the disk is bigger."
+    ),
+    "FIXED_DEPOSIT_RATE_PERCENT": (
+        "Confirmed by Pawan on the ticket, 4 Dec 2026. "
+        "Source: State Bank of India, one-year fixed deposit, general public, below ₹3 "
+        "crore, effective 15 Dec 2025 (as published, read 3 Dec 2026). A per cent a year, "
+        "compounded quarterly as a bank deposit is. Your numbers sets what his trades made "
+        "beside what his declared capital would have earned at this rate over the same "
+        "dates: the one benchmark every Indian saver knows, on the same money. It is a "
+        "published figure read on a date, not fitted to anyone. It changes here when the bank "
+        "changes it, with FIXED_DEPOSIT_RATE_READ_ON beside it: the day it was read, which "
+        "the page prints after the line. The interest is shown as about a figure: "
+        "a benchmark worked from a published rate, not money anyone held."
     ),
 }

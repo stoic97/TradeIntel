@@ -97,6 +97,23 @@ def holm(raw: Mapping[str, float | None], checks: tuple[str, ...]) -> dict[str, 
     return adjusted
 
 
+def benjamini_hochberg(raw: Mapping[str, float | None], checks: tuple[str, ...]) -> dict[str, float]:
+    """Benjamini-Hochberg on a family fixed in advance: the framework's ``method`` for the F-*
+    families, outside the core list. Sorted by raw p, the k-th smallest becomes p * m / k, then
+    each takes the smallest value at or above its rank. ``m`` is the whole family: a check with
+    no raw p (None, or missing) can't run for this trader and stays in it at p = 1."""
+    m = len(checks)
+    full = {c: 1.0 if raw.get(c) is None else float(raw[c]) for c in checks}
+    ordered = sorted(checks, key=lambda c: (full[c], c))
+    adjusted: dict[str, float] = {}
+    running = 1.0
+    for rank in range(m, 0, -1):
+        check = ordered[rank - 1]
+        running = min(running, full[check] * m / rank)
+        adjusted[check] = min(1.0, running)
+    return adjusted
+
+
 def bonferroni(p: float, checks: tuple[str, ...]) -> float:
     """For comparison only: the bar the ruling turned down as too strict."""
     return min(1.0, p * len(checks))

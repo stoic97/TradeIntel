@@ -3,7 +3,8 @@ on Home's card for the last period.
 
 Gate 2: ``journal/prose.py`` ("against your usual N") and ``api/asking.py`` ("Your usual is about
 N lots") rounded a usual size two ways: 1.25 was "1.2" in one (half to even) and "1.3" in the
-other (half up). Both now round half up, as a person says a number, through ``formatting.lots``.
+other (half up). Both now round half up, as a person says a number, through one function
+(``formatting.usual_size`` since TICKET-1139, which Home and Your process write through too).
 
 Gate 5: Home's readout printed the last period's net as the candle holds it, while the row beside
 it prints the difference of the closes as written, so the two could stand a rupee apart. The
@@ -13,7 +14,6 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -58,7 +58,8 @@ def demo(engine):
 
 def test_every_journal_page_prints_the_usual_one_way(demo, monkeypatch):
     # The page reads the usual live (sections.with_history): a usual of 1.25 on every page.
-    monkeypatch.setattr(mx, "average_lots", lambda trips: SimpleNamespace(mean=Decimal("1.25")))
+    # TICKET-1139: the usual is mx.usual_lots, the figure Home and Your process print too.
+    monkeypatch.setattr(mx, "usual_lots", lambda trips: Decimal("1.25"))
     with make_session(demo.engine) as sess:
         ids = sess.scalars(select(m.Journal.id).where(m.Journal.period_start == m.Journal.period_end)).all()
     said = {"against": set(), "about": set()}

@@ -7,10 +7,12 @@
 {% macro held(s) -%}
 {%- if s.held_days %}, held up to <span class="num">{{ Figure(s.held_days, "days")|count }}</span> day{{ "" if s.held_days == 1 else "s" }}{% endif -%}
 {%- endmacro %}
-{#- The split as printed beside the whole record (printed_parts): option trades, then stocks,
-    ETFs and futures, adding up to the result to the rupee. Home's split lines read it too. -#}
+{#- The split as printed beside the whole record: option trades, then stocks, ETFs and futures,
+    each the sum of its books as printed (printed_books), so the split adds up to the result and
+    each line to its books, to the rupee. Home's split lines read it too. -#}
 {% macro verdict_sentence(verdict) -%}
-{%- set shown = printed_parts([verdict.options_net, verdict.others_net]) %}
+{%- set books = printed_books(verdict) %}
+{%- set shown = [books.options, books.others] %}
 {%- if verdict.options_trades %}Your option trades {{ came(verdict.options_net, shown[0]|abs) }}.
   {%- if verdict.others_trades %} {% if verdict.made_back %}{{ verdict.standout.symbol }}{{ held(verdict.standout) }}{% if verdict.standout.held_days %},{% endif %} made back {{ money(verdict.standout.net, signed=false) }} of it.{% else %}Your stock, ETF and futures trades {{ came(verdict.others_net, shown[1]|abs) }}.{% endif %}{% endif %}
 {%- else %}Your trades {{ came(verdict.others_net, verdict.others_size) }}.{% endif -%}
