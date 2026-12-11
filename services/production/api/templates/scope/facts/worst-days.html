@@ -33,7 +33,7 @@
     {%- for b in f.blocks %}
     <details class="day-block" id="day-{{ b.iso }}">
       <summary class="day-block__summary">
-        <span class="day-block__when"><span class="num">{{ b.day }}</span> <span class="body-small">{{ b.books }} · {{ Figure(b.trades, "trades")|count }} {{ "trade" if b.trades == 1 else "trades" }} · {{ b.span }}</span></span>
+        <span class="day-block__when" id="day-{{ b.iso }}-when"><span class="num">{{ b.day }}</span> <span class="body-small">{{ b.books }} · {{ Figure(b.trades, "trades")|count }} {{ "trade" if b.trades == 1 else "trades" }} · {{ b.span }}</span></span>
         {{ b.line }}
         <span class="day-block__net">{{ money(b.net) }}</span>
         <span class="body-small day-block__went">{{ b.went }}{% if b.vs_normal %} {{ b.vs_normal }}.{% endif %}</span>
@@ -55,15 +55,15 @@
       {%- if journal_hrefs is defined and b.iso in journal_hrefs %}
       <p class="body-small day-block__journal"><a href="{{ journal_hrefs[b.iso] }}">Your journal for {{ b.day }}</a></p>
       {%- endif %}
-      {{ trades(b.groups) }}
+      <div class="trades-scroll" role="region" aria-labelledby="day-{{ b.iso }}-when">{{ trades(b.groups) }}</div>
     </details>
     {%- endfor %}
   </section>
   <section class="worst-sorted" aria-labelledby="sorted-title">
     <h2 class="heading" id="sorted-title">Your days, worst to best</h2>
     <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is your whole result.</p>
-    {{ chart(f.page_chart) }}
-    <details class="worst-sorted__table"><summary class="body-small">Every day as numbers</summary>{{ f.sorted_days_table }}</details>
+    {{ chart(f.page_chart, fluid=true) }}
+    <details class="worst-sorted__table"><summary class="body-small" id="sorted-numbers-title">Every day as numbers</summary><div class="table-scroll" role="region" aria-labelledby="sorted-numbers-title" tabindex="0">{{ f.sorted_days_table }}</div></details>
   </section>
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
@@ -74,7 +74,7 @@
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
     <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.</p>
-    {{ trades(groups) }}
+    <div class="trades-scroll" role="region" aria-labelledby="evidence-title">{{ trades(groups) }}</div>
   </section>
   {%- endif %}
 {% endblock %}
