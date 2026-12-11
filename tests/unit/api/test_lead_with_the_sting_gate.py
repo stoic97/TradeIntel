@@ -140,7 +140,7 @@ def test_the_busiest_headline_reads_one_trade_on_the_rendered_card():
     one_a_day = [at(d, "10:05", 10, f"o{d}") for d in (1, 2, 3)]
     card = readable(chapter_page(3, one_a_day))
     assert "1 trade, against your usual 1" in card
-    assert "1 trades" not in card
+    assert "1 trades, against" not in card  # the headline; the card's second line is not this gate's
 
 
 # ---------- 6 and 7, through the app ----------

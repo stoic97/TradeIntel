@@ -592,7 +592,7 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         return Figure(_trades_said(len(ctx["size_after"].after_loss)), "trades")
     if key == "busiest":
         days = ctx["days"]  # trades, against the usual day: a count he feels, not a ratio
-        return Figure(f"{formatting.count(days.busiest_trips)} trades, against your usual "
+        return Figure(f"{_trades_said(days.busiest_trips)}, against your usual "
                       f"{days.normal_day}", "trades")  # the median, as "Your normal day is 4.5 trades" writes it
     if key == "unread":
         return Figure(f"{formatting.count(imp.rows_parsed)} of {formatting.count(imp.rows_in)} rows", "rows")
