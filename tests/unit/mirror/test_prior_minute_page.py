@@ -82,8 +82,14 @@ def need(module: str, name: str | None = None):
     return getattr(mod, name)
 
 
+BLOCKS = re.compile(r"</?(?:p|div|li|ul|ol|section|article|h[1-6]|br|figure|figcaption|table|tr|td|th|"
+                    r"thead|tbody|header|footer|nav|main|aside|form|button|label|summary|details)[^>]*>", re.I)
+
+
 def readable(page: str) -> str:
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    """The page as a person reads it: a block ends a line, an inline tag (a link round a figure,
+    a span round a number) does not add a space, so "70 of 100 trades." reads as written."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", BLOCKS.sub(" ", page))).split())
 
 
 def sign_of(i: int, kind: str) -> int:
