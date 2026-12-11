@@ -4,6 +4,7 @@
 is not whole lots, an instrument with no profile) the page must not carry his instrument,
 quantity, trade date or lot size, nor the exception's text: a signed-out visitor sees the
 card's neutral state, and only that. Review of PR #262, 30 Nov: str(exc) was rendered here.
+Since 1180 the card is drawn from the stored challenge row, so it shows in full here.
 
 Synthetic file: a share-option the profile gives a lot of 500, traded 37 units at a time,
 on a date and with a name that cannot appear on any other page by chance.
@@ -76,7 +77,8 @@ def test_a_signed_out_visitor_sees_nothing_of_the_owners_bad_upload(engine):
         assert leaked not in said, leaked
     for leaked in ("RELIANCE", "2026-02-17", "lot size", "whole number of lots"):
         assert leaked not in page.text, leaked  # not hidden in markup either
-    assert SENTENCE in said
+    # The stored card, as before the bad upload (1180: the card never reads his record).
+    assert SENTENCE not in said and said == was
     # Nothing owner-facing beyond what the card already showed before the bad upload.
     assert "holder" not in page.text  # his login id
     assert set(said.split()) <= set(was.split()) | set(SENTENCE.split())
@@ -94,7 +96,8 @@ def test_an_unknown_instrument_shows_a_visitor_nothing_either(engine):
     page = TestClient(create_app(), raise_server_exceptions=False).get(f"/c/{link}")
     assert page.status_code == 200
     assert "ZZQUUX" not in page.text and "no instrument profile" not in page.text
-    assert SENTENCE in words(page.text)
+    assert SENTENCE not in words(page.text)
+    assert "Stopped on day 0 of 10" in words(page.text)  # the stored card (1180)
 
 
 # ---------- the reason text reaches no template ----------
