@@ -137,7 +137,12 @@ def check_sessions(minutes: Iterable[datetime], start: date, end: date,
         seen = _shape(by_day.get(day, []))
         entry = calendar.get(day)
         weekend = day.weekday() >= 5
-        if seen == "full" and not weekend:
+        outside = bars_outside_window(by_day.get(day, []), entry) if entry is not None else []
+        if outside:
+            lo, hi = entry.window
+            unexplained.append((day, f"{seen}, but {len(outside)} bar(s) fall outside the stated window "
+                                     f"{lo:%H:%M}-{hi:%H:%M}, the first at {outside[0]:%H:%M}"))
+        elif seen == "full" and not weekend:
             if entry is not None and entry.kind != "special":
                 unexplained.append((day, f"full session, but the calendar says {entry.kind.replace('_', ' ')}"))
         elif seen == "no bars" and weekend:
