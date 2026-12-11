@@ -163,7 +163,8 @@ def _lots_by_contract(
             f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole number "
             f"of lots at the lot size of the contract expiring {expiry:%d %b %Y} -- not a "
             "position anyone can hold, so either the declared quantity unit or the "
-            "profile's lot history is wrong"
+            "profile's lot history is wrong",
+            instrument=profile.symbol,
         )
     return int(lots)
 
