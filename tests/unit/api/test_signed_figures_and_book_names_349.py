@@ -14,11 +14,18 @@ Pinned here, on pages rendered by the app on the made-up demo record:
 
 1. The hiding page's two figures for previous result, at a made-up loss, are each one
    non-breaking figure: sign and amount inside one ``.num`` span.
-2. On all 17 fact pages, no "−", "–" or "+" is parted from the "₹" after it by a place a line may
+2. On all 18 fact pages (17 at the ticket, 996's size fact since), no "−", "–" or "+" is parted from the "₹" after it by a place a line may
    break: the nearest element holding both computes ``white-space: nowrap`` under the
    stylesheets the page loads, worked out at 349 and 320 px.
 3. The math page's book-name cells compute neither ``overflow-wrap: anywhere``/``break-word``
    nor ``word-break: break-all``/``break-word``, so a name wraps only at its spaces.
+
+4. Gate 1 at a made-up loss on the page as rendered: the hiding page drawn with a made-up loss
+   in its previous-result rows writes both figures as one non-breaking figure, never parted.
+5. Gate 3 on a made-up record with long book names ("CRUDEOIL options", "NIFTY BANK options",
+   "NIFTY MIDCAP SELECT options", "NIFTYNXT50 options"): the math page's name cells wrap at
+   spaces only and every per-book table sits in its labelled scroll box; chapter 2's card, a
+   link that can hold no focusable scroll box, keeps its mid-word fallback.
 
 Whether it fits is a browser fact: measured at 349 and 320 px before and after, on the PR.
 """
@@ -35,6 +42,7 @@ from fastapi.testclient import TestClient
 
 from services.production.api import scope_facts, scope_map
 from services.production.api.app import create_app
+from services.production.mirror import metrics as mx
 from services.production.mirror.metrics import PreviousResult
 from tests.helpers.upload import CSRF, sign_up
 
@@ -306,8 +314,9 @@ def _hidden_lines(row: dict) -> str:
             f'<p class="body">Choosing with only what you knew then: {row["then"]} {row["then_words"]}.</p>')
 
 
-def test_there_are_seventeen_fact_pages():
-    assert len(KEYS) == 17
+def test_there_are_eighteen_fact_pages():
+    # 17 when the ticket was raised; main's size-after-a-loss fact (996) made it 18.
+    assert len(KEYS) == 18
 
 
 def test_the_hiding_pages_figures_at_a_made_up_loss_are_each_one_non_breaking_figure():
@@ -377,3 +386,83 @@ def test_the_math_pages_book_names_wrap_only_at_their_spaces_and_scroll_in_their
     # A name that can't fit at its spaces makes its table scroll in its labelled box (#322).
     assert re.search(r'<div class="table-scroll" role="region" aria-labelledby="[^"]+" tabindex="0">\s*'
                      r'<table class="table math__table', html)
+
+
+# --- gate 1 at a made-up loss, on the page as rendered ----------------------------------------
+
+def _demo_client():
+    app = create_app()
+    client = sign_up(TestClient(app), app.state.engine, "N-1183", "phone349b")
+    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    return client
+
+
+def test_the_hiding_page_as_rendered_at_a_made_up_loss_writes_each_figure_whole(monkeypatch):
+    made_up = [_made_up_loss(),
+               PreviousResult(book="NIFTY options", state="loss", record_ids=("n1", "n2"),
+                              record_net=Decimal("-7020.00"), record_band=None, reached=True,
+                              then_ids=("n2",), then_net=Decimal("-3105.00"), then_band=None)]
+    monkeypatch.setattr(mx, "previous_result_figures", lambda *a, **k: made_up)
+    html = _demo_client().get("/mirror/fact/hidden").text
+    text = re.sub(r"<[^>]+>", "", html)
+    for written in ("−₹48,210", "−₹12,345", "−₹7,020", "−₹3,105"):
+        assert written in text, written
+        unit = re.search(r'<span class="num num--loss">((?:(?!</span>).)*?' + written[2:] + r".*?)</span>",
+                         html, flags=re.DOTALL)
+        assert unit and re.sub(r"<[^>]+>", "", unit.group(1)).startswith("−₹"), (written, unit)
+    assert "Choosing with only what you knew then: " in text
+    for width in WIDTHS:
+        assert parted_figures(html, width) == [], width
+
+
+# --- gate 3 on a made-up record with long book names -------------------------------------------
+
+LONG_NAMES = ("NIFTY BANK options", "NIFTY MIDCAP SELECT options", "NIFTYNXT50 options")
+
+
+def _long_named(trip, _original=mx.trade_book):
+    """The demo's books renamed: crude as CRUDEOIL, NIFTY's trades shared out over three long
+    names, by the trade's own number so every run names it alike."""
+    if not trip.is_option:
+        return _original(trip)
+    if mx.book_of(trip.symbol) == "crude":
+        return "CRUDEOIL options"
+    return LONG_NAMES[sum(map(ord, trip.trip_id)) % 3]
+
+
+@pytest.fixture()
+def long_named(monkeypatch) -> dict[str, str]:
+    monkeypatch.setattr(mx, "trade_book", _long_named)
+    client = _demo_client()
+    return {path: client.get(path).text for path in ("/mirror/fact/math", "/mirror/chapter/2")}
+
+
+def test_a_long_book_name_on_the_math_page_wraps_only_at_its_spaces_in_its_box(long_named):
+    html = long_named["/mirror/fact/math"]
+    for name in ("CRUDEOIL options", *LONG_NAMES):
+        assert name in html, name
+    cells = _book_cells(html)
+    assert cells
+    for width in WIDTHS:
+        rules = _rules(width)
+        for cell in cells:
+            assert computed(cell, "overflow-wrap", rules, unknown_applies=True) not in ("anywhere", "break-word")
+            assert computed(cell, "word-break", rules, unknown_applies=True) not in ("break-all", "break-word")
+    tables = re.findall(r'(<div class="table-scroll"[^>]*>\s*)?<table class="table math__table', html)
+    assert tables and all(tables), "every per-book table on the fact page sits in its scroll box"
+    for box in re.findall(r'<div class="table-scroll" role="region" aria-labelledby="([^"]+)" tabindex="0">\s*'
+                          r'<table class="table math__table', html):
+        assert f'id="{box}"' in html, box
+
+
+def test_chapter_twos_card_keeps_its_fallback_and_holds_no_scroll_box_inside_its_link(long_named):
+    html = long_named["/mirror/chapter/2"]
+    assert "NIFTY MIDCAP SELECT options" in html
+    cards = [c for c in _book_cells(html) if any("table--card" in a.classes for a in c.chain())]
+    assert cards, "chapter 2 draws the math card's table"
+    for width in WIDTHS:
+        rules = _rules(width)
+        assert {computed(c, "overflow-wrap", rules, unknown_applies=False) for c in cards} == {"anywhere"}
+    for card in re.findall(r'<a class="story-card[^"]*"[^>]*>.*?</a>', html, flags=re.DOTALL):
+        if "table--card" in card:
+            assert "tabindex" not in card and "table-scroll" not in card

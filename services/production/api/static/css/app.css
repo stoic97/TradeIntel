@@ -155,6 +155,10 @@
    never mid-word; a name too long for that scrolls its table in its own box (.table-scroll). */
 .math__book { margin-top: var(--space-8); }
 .math__table td.table__text { overflow-wrap: normal; word-break: normal; }
+/* Chapter 2's card draws the same table inside its link, where no focusable scroll box may sit,
+   so the card keeps its mid-word fallback: without it a long name pushes the page sideways.
+   The fact page it opens carries the table whole, in its box. */
+.math__table.table--card td.table__text { overflow-wrap: anywhere; }
 .math__under { display: block; color: var(--color-faint); }
 .math__secondary { margin-top: var(--space-4); color: var(--color-faint); }
 
