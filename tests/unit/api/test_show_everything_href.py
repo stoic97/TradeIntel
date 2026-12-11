@@ -1,0 +1,134 @@
+"""TICKET-1184: "Show everything" links to the same page with the filter cleared.
+
+The filter bar and the empty filtered page read the clearing address off the dict that
+``report_filter.bar`` builds. Under the key ``clear`` Jinja found the dict's own ``.clear``
+method first, so the link's href was the text of a Python object. Each page is read here as a
+trader's browser gets it, filtered by period, by book and by both, on a synthetic file:
+
+    NIFTY options      January 2024 and January 2025
+    WIDGETOIL options  November 2025
+
+so 2024 with WIDGETOIL options is a choice with no trades in it (the empty filtered page).
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from decimal import Decimal
+from urllib.parse import urlencode
+
+import pytest
+
+from services.production.api import report_filter as RF
+from tests.helpers.read_again import HEADER, send, words
+from tests.unit.api import figure_pages
+
+PYTHON_TEXT = ("<built-in method", "object at 0x")
+REPORT_PAGES = ("/mirror", "/mirror/reveal", "/numbers", "/process")
+SHOW_EVERYTHING = re.compile(r'<a\b[^>]*href="([^"]*)"[^>]*>\s*Show everything\s*</a>')
+
+
+def _nifty(day: str, side: str, value: int, expiry: str, units: int, time: str) -> str:
+    return (f"{day},{time},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
+            f"{value / units:.2f},{value:.2f},Traded")
+
+
+def _widget(day: str, side: str, price: str, time: str) -> str:
+    return (f"{day},{time},WIDGETOIL 19 NOV 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
+            f"{Decimal(price) * 100:.2f},Traded")
+
+
+FILE = "\n".join([
+    HEADER,
+    _nifty("2024-01-02", "BUY", 5000, "25 JAN", 50, "09:30:00"),
+    _nifty("2024-01-02", "SELL", 4500, "25 JAN", 50, "09:40:00"),
+    _nifty("2025-01-07", "BUY", 7500, "30 JAN", 75, "09:30:00"),
+    _nifty("2025-01-07", "SELL", 7800, "30 JAN", 75, "09:40:00"),
+    _widget("2025-11-03", "BUY", "10.00", "11:00:00"),
+    _widget("2025-11-03", "SELL", "12.00", "11:30:00"),
+]).encode() + b"\n"
+
+FILTERS = {
+    "by period": RF.ReportFilter("2024", None),
+    "by book": RF.ReportFilter(RF.ALL, "NIFTY options"),
+    "by period and book": RF.ReportFilter("2025", "WIDGETOIL options"),
+}
+EMPTY = RF.ReportFilter("2024", "WIDGETOIL options")
+
+
+class Filtered:
+    """The client with this filter chosen before every page it opens, so a period or book
+    link followed on the way never changes what the next page is filtered to."""
+
+    def __init__(self, client, chosen: RF.ReportFilter):
+        self.client, self.chosen = client, chosen
+
+    def get(self, path: str, **kw):
+        choose(self.client, self.chosen)
+        return self.client.get(path, **kw)
+
+
+def choose(client, chosen: RF.ReportFilter) -> None:
+    """Choose a filter the way the bar does: through /mirror/filter, which sets the cookie."""
+    client.get("/mirror/filter?" + urlencode({"period": chosen.period, "book": chosen.book or "",
+                                              "next": "/mirror"}), follow_redirects=False)
+
+
+def cleared(path: str) -> str:
+    """The same page with the filter cleared: through /mirror/filter, which forgets the choice
+    and comes back to it."""
+    return "/mirror/filter?" + urlencode({"period": RF.ALL, "book": "", "next": path})
+
+
+def hrefs(page: str) -> list[str]:
+    return [html.unescape(h) for h in SHOW_EVERYTHING.findall(page)]
+
+
+def python_text(page: str) -> list[str]:
+    return [t for t in PYTHON_TEXT if t in page or t in html.unescape(page)]
+
+
+@pytest.fixture()
+def reader(client):
+    send(client, FILE)
+    return client
+
+
+@pytest.mark.parametrize("name", FILTERS)
+def test_every_filtered_page_links_show_everything_to_itself_cleared(reader, name):
+    pages = figure_pages.crawl(Filtered(reader, FILTERS[name]), REPORT_PAGES)
+    with_bar = {p: body for p, (status, body) in pages.items()
+                if status == 200 and '<nav class="report-filter"' in body}
+    assert {"/mirror", "/mirror/reveal", "/numbers", "/process"} <= set(with_bar)
+    for kind in ("/mirror/chapter/", "/mirror/fact/", "/mirror/day/"):
+        assert any(p.startswith(kind) for p in with_bar), f"no {kind} page was read"
+    assert any(p.endswith("/trades") for p in with_bar), "no fact's trades page was read"
+    for path, body in with_bar.items():
+        assert hrefs(body) == [cleared(path.split("?")[0])], path
+    assert {p: python_text(body) for p, (_s, body) in pages.items() if python_text(body)} == {}
+
+
+def test_the_empty_filtered_page_links_show_everything_to_itself_cleared(reader):
+    pages = figure_pages.crawl(Filtered(reader, EMPTY), REPORT_PAGES)
+    assert "No trades here" in words(pages["/mirror"][1])
+    for path in REPORT_PAGES:
+        status, body = pages[path]
+        assert status == 200, path
+        if "No trades here" in words(body):  # the filter bar's link and the page's button
+            assert hrefs(body) == [cleared(path)] * 2, path
+    assert {p: python_text(body) for p, (_s, body) in pages.items() if python_text(body)} == {}
+
+
+@pytest.mark.parametrize("chosen", [*FILTERS.values(), EMPTY], ids=[*FILTERS, "empty"])
+def test_the_link_opens_the_unfiltered_page(reader, chosen):
+    for path in ("/mirror", "/mirror/chapter/1", "/numbers"):
+        choose(reader, chosen)
+        (href,) = set(hrefs(reader.get(path).text))
+        assert href == cleared(path), path
+        opened = reader.get(href)
+        assert opened.status_code == 200, path
+        assert str(opened.url).endswith(path), path
+        said = words(opened.text)
+        assert "Show everything" not in said and "No trades here" not in said, path
+        assert not re.search(r"Showing [^.]*\.", said.split("Counted from your file")[0]), path
