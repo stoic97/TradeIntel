@@ -130,6 +130,19 @@ def test_no_server_code_imports_a_package_the_server_no_longer_installs():
     assert {k: v for k, v in found.items() if v} == {}
 
 
+def test_the_time_zone_data_production_reads_is_declared_not_borrowed():
+    """Gate 2's fresh-checkout check: with pandas moved, tzdata no longer arrived on the server,
+    and on Windows ZoneInfo("Asia/Kolkata") failed at import (ZoneInfoNotFoundError)."""
+    uses_zoneinfo = [p for side in ("production", "shared")
+                     for p in (ROOT / "services" / side).rglob("*.py")
+                     if "zoneinfo" in imported_roots(p)]
+    assert uses_zoneinfo, "nothing reads ZoneInfo; then this pin can go"
+    assert "tzdata" in {name(r) for r in project()["project"]["dependencies"]}
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    me = next(p for p in lock["package"] if p["name"] == "tradeintel")
+    assert "tzdata" in {d["name"] for d in me["dependencies"]}
+
+
 def test_the_scan_sees_each_way_of_importing():
     """The negative test above is only as good as its scanner."""
     import tempfile
