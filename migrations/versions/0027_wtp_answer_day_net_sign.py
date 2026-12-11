@@ -5,17 +5,17 @@ decision, so a winning day's answer and a losing day's answer must be readable a
 nullable column: 1, -1 or 0. Answers given before it stay empty; none is worked out for them
 after the fact. Nullable and nothing to fill, so a deploy carrying it is Path A.
 
-Written as 0026 on 0025, while #264 also holds 0026: whichever of the two merges second
-renumbers (Pawan, 17 Nov 2026).
+Written as 0026 on 0025; #264 merged first with 0026_day_limit, so this one is 0027 on 0026
+(the second to merge renumbers, Pawan, 17 Nov 2026).
 
-Revision ID: 0026
-Revises: 0025
+Revision ID: 0027
+Revises: 0026
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = '0026'
-down_revision = '0025'
+revision = '0027'
+down_revision = '0026'
 branch_labels = None
 depends_on = None
 
