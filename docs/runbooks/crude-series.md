@@ -77,6 +77,10 @@ extension through 11 November 2026 had:
 - The Union Budget session on Sunday 1 February.
 - The Diwali muhurat hour on Sunday 8 November.
 
+The file also carries MCX's 2021-2023 sessions (TICKET-1181), each cited to its circular. They are read
+only by the in-sample session check: the calendar starts on `calendar_from` (25 Dec 2025), so the
+extension and the day store never check a day between 2 May 2023 and 24 Dec 2025 against them.
+
 ## What it doesn't touch
 
 - `data/market/crude_1m.csv`, the file Corpus A is pinned to by its digest. It stays as logged
