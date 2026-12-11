@@ -151,6 +151,29 @@ def test_the_muhurat_window_is_the_circulars_trading_hour():
             assert outside(hour + [odd], entry) == [odd], f"{stray} is not inside the circular's 18:15–19:15"
 
 
+def test_check_sessions_refuses_a_bar_outside_the_stated_window_and_names_the_window():
+    cal = ms.load_calendar()
+    for day in MUHURAT:
+        d = D(day)
+        hour = bars(d, time(18, 15), 60)  # 18:15 to 19:14
+        assert ms.check_sessions(hour, d, d, cal).ok
+        for stray in (time(17, 30), time(19, 15), time(19, 30), time(18, 14)):
+            got = ms.check_sessions(hour + [datetime.combine(d, stray)], d, d, cal)
+            assert not got.ok, f"{day}: a bar at {stray} passed against a window of 18:15-19:15"
+            assert [u[0] for u in got.unexplained] == [d]
+            assert "18:15" in got.unexplained[0][1] and "19:15" in got.unexplained[0][1], got.unexplained
+
+
+def test_a_day_without_a_window_is_checked_as_before():
+    cal = ms.load_calendar()
+    d = D("2026-01-15")
+    assert cal[d].kind == "evening_only" and cal[d].window is None
+    # an evening-only day with no window: bars from 17:00 and bars after 19:15 both still pass
+    assert ms.check_sessions(evening(d), d, d, cal).ok
+    assert ms.check_sessions(evening(d) + [datetime.combine(d, time(23, 0))], d, d, cal).ok
+    assert not ms.check_sessions(full(d), d, d, cal).ok
+
+
 def test_a_line_with_no_window_has_nothing_outside_it():
     outside = getattr(ms, "bars_outside_window", None)
     assert outside is not None, "series.bars_outside_window does not exist"
