@@ -81,6 +81,9 @@ DAY_OUTCOME = [
 CARD_SHOWS = [
     r"\b(first|second|third|last|\d+(st|nd|rd|th)) trade (lost|made money|was flat|won|closed)",
     r"\bone trade this day\b", r"\bat \d+ lots?\b", r"\bheld (for )?\d+",
+    # TICKET-1012: one trade's time, which its card shows ("09:17 · NIFTY ...")
+    r"\b(first|second|third|last|\d+(st|nd|rd|th)) trade (came|was opened|opened)\b",
+    r"\b(took|opened) (1|one) trade\b",
 ]
 """Ways a sentence restates one trade's card - its result, size or time (17932 Q1)."""
 
@@ -132,6 +135,12 @@ def test_the_card_guard_catches_what_one_card_shows():
     assert _matches(CARD_SHOWS, "Your first trade lost and you traded 8 more times.")
     assert _matches(CARD_SHOWS, "You took one trade this day, at 2 lots.")
     assert not _matches(CARD_SHOWS, "You had 3 losing trades in a row.")
+    # TICKET-1012: one trade's time is on its card; a pattern across trades is not
+    assert _matches(CARD_SHOWS, "Your first trade came 2 minutes after the open.")
+    assert _matches(CARD_SHOWS, "You opened 1 trade in the last hour of the session.")
+    assert not _matches(CARD_SHOWS, "You opened 2 trades in the last hour of the session.")
+    assert not _matches(CARD_SHOWS, "Your next trade came 2 minutes after you closed the one before.")
+    assert not _matches(CARD_SHOWS, "Your size went from 1 lot to 4 lots between 10:02 and 10:41.")
 
 
 def test_no_question_asks_what_one_card_already_shows():
@@ -212,3 +221,85 @@ def test_one_trade_and_twelve_trades_get_different_questions():
 def test_a_days_questions_have_distinct_keys():
     qs = dq.questions_for(day("50", "-10", "-90", "20", "30"))
     assert qs and len({q.key for q in qs}) == len(qs)
+
+# ---------- TICKET-1012: the same guards over the timing sentences ----------
+
+def timed_days():
+    """TICKET-1012: days with times, sides and sessions, and his medians, so every timing
+    sentence (pace, straight back in, size steps, switching, the last hour) is read too. Starts
+    1 to 400 minutes after the open, gaps of 0 to 45 minutes, sides that switch or don't, sizes
+    that step or don't, results that alternate or run, NSE and MCX sessions, with and without
+    his medians."""
+    from datetime import datetime, time, timedelta, timezone
+
+    from services.production.journal.day_timing import session_of
+    ist = timezone(timedelta(hours=5, minutes=30))
+    sessions = [(time(9, 15), time(15, 30), False), (time(9, 0), time(23, 30), True)]
+    sides = [("calls", "calls"), ("calls", "puts"), ("long", "short")]
+    results = [("100", "-100"), ("-100", "-100")]
+    for opens, closes, mcx in sessions:
+        for start in (1, 7, 29, 75, 330, 400):
+            for gap in (0, 2, 13, 45):
+                for n in (2, 3, 5):
+                    for pair in sides:
+                        for stepped in (False, True):
+                            for nets in results:
+                                t0 = datetime(2026, 3, 2, opens.hour, opens.minute,
+                                              tzinfo=ist) + timedelta(minutes=start)
+                                trades, t = [], t0
+                                for i in range(n):
+                                    exit_ = t + timedelta(minutes=4)
+                                    session, s_open, s_close = session_of(
+                                        "MCX" if mcx else "NSE", t, opens, closes)
+                                    trades.append({
+                                        "trip_id": f"t{i}", "net": Decimal(nets[i % 2]),
+                                        "lots": (1 + i) if stepped else 1, "entry": t,
+                                        "exit": exit_, "side": pair[i % 2], "opens": s_open,
+                                        "closes": s_close, "session": session})
+                                    t = exit_ + timedelta(minutes=gap)
+                                for ctx in (None, {"median_gap": 30.0}, {"median_gap": 1.0}):
+                                    yield trades, ctx
+
+
+TIMING_STARTS = ("You took ", "Your next trade came", "You switched", "You opened ",
+                 "Your size went")
+
+
+def _timed_sentences():
+    cases = list(timed_days())
+    assert len(cases) >= 1000
+    sentences = {q.text for d, ctx in cases for q in dq.questions_for(d, context=ctx)}
+    new = {s for s in sentences if s.startswith(TIMING_STARTS)}
+    assert len(new) > 20, "the guards read almost none of the timing sentences"
+    return cases, sentences
+
+
+def test_no_timing_sentence_leads_over_a_thousand_timed_days():
+    _, sentences = _timed_sentences()
+    assert {s: leads(s) for s in sentences if leads(s)} == {}
+
+
+def test_no_timing_sentence_states_the_days_outcome():
+    _, sentences = _timed_sentences()
+    assert {s: _matches(DAY_OUTCOME, s) for s in sentences if _matches(DAY_OUTCOME, s)} == {}
+
+
+def test_no_timing_sentence_asks_what_one_card_already_shows():
+    _, sentences = _timed_sentences()
+    assert {s: _matches(CARD_SHOWS, s) for s in sentences if _matches(CARD_SHOWS, s)} == {}
+
+
+def test_beside_the_second_loss_line_no_timed_day_offers_a_question():
+    """17949 and 17956 over the timed days: no timing sentence restates the run, and beside the
+    line no candidate at all is offered."""
+    cases, sentences = _timed_sentences()
+    assert {s: _matches(SECOND_LOSS_RUN, s) for s in sentences
+            if s.startswith(TIMING_STARTS) and _matches(SECOND_LOSS_RUN, s)} == {}
+    assert [d for d, ctx in cases if dq.questions_for(d, context=ctx, run_said=True)] == []
+
+
+def test_a_timed_day_offers_at_most_three_and_no_kind_twice():
+    cases, _ = _timed_sentences()
+    for d, ctx in cases:
+        qs = dq.questions_for(d, context=ctx)
+        assert len(qs) <= dq.MAX_QUESTIONS and len({q.key for q in qs}) == len(qs)

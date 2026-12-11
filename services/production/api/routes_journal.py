@@ -46,6 +46,7 @@ from services.production.db.session import make_session
 from services.production.journal import (
     day_answers,
     day_questions,
+    day_timing,
     fields,
     leaving,
     moment,
@@ -312,6 +313,24 @@ def _size_line(journal: m.Journal, trades: list[dict], facts: dict) -> str | Non
     return asking.size_line(journal.period_start, trades, usual)
 
 
+def _candidates(sess, trader: m.Trader, journal: m.Journal, trades: list[dict],
+                record: list[mx.Trip], *, run_said: bool) -> list[day_questions.DayQuestion]:
+    """The day's question candidates, for the page and the answer route alike.
+
+    The timing candidates read each trade's times, side and session (journal/day_timing) and
+    his own median gap over his record, so they are added to copies: the cards' trades are
+    untouched. Beside the second-loss line questions_for offers none (rikk, 7 Dec 2026)."""
+    if run_said:
+        return []
+    rows = trips_of(sess, trader, journal)
+    instruments = day_timing.instruments_of(rows)
+    sessions = day_timing.sessions_for(instruments, profiles.load_all(loader.PROFILE_DIR),
+                                       profiles.lookup)
+    timed = [dict(t) for t in trades]
+    day_timing.enrich(timed, record, instruments, sessions)
+    return day_questions.questions_for(timed, context=day_timing.medians(record))
+
+
 def _capped(questions: list[day_questions.DayQuestion], *, ask_wtp: bool, ask_first: bool,
             size_said: bool) -> list[day_questions.DayQuestion]:
     """The day question a page shows, decided here for the page and the answer route alike, so
@@ -339,7 +358,7 @@ def _questions_of(sess, trader: m.Trader,
     stored = json.loads(journal.sections)
     facts = sec.with_history(stored, record) if record else stored
     run_said = moment.of_the_day(record, journal.period_start) is not None
-    return _capped(day_questions.questions_for(trades, run_said=run_said),
+    return _capped(_candidates(sess, trader, journal, trades, record, run_said=run_said),
                    ask_wtp=wtp.asked_here(sess, trader=trader, journal=journal),
                    ask_first=_asks_first(sess, trader, journal, record),
                    size_said=_size_line(journal, trades, facts) is not None)
@@ -460,7 +479,8 @@ def journal_page(request: Request, journal_id: int):
         # TICKET-1150: only a day, and only where chapter 3's condition held on it. Beside it
         # the day asks no question and the cards keep the taps (rikk, 7 Dec 2026).
         the_moment = moment.of_the_day(record, journal.period_start) if one_day else None
-        questions = (_capped(day_questions.questions_for(trades, run_said=the_moment is not None),
+        questions = (_capped(_candidates(sess, trader, journal, trades, record,
+                                         run_said=the_moment is not None),
                              ask_wtp=ask_wtp,
                              ask_first=ask_first, size_said=size_line is not None)
                      if one_day else [])
