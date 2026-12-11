@@ -23,6 +23,7 @@ from markupsafe import Markup
 
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
+from services.production.api import before_clicked as BC
 from services.production.api import charges_view, charts, day_chart, dial, findings, formatting
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
@@ -308,6 +309,8 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
 
 
 def _state(key: str, ctx: dict) -> str:
+    if key == "before":
+        return BC.state(BC.view(ctx))  # "", "not-enough" (under 30 measured) or "no-prices"
     if key == "after" and not AC.view(ctx)["enough"]:
         return "not-enough"  # under 30 measured trades in every underlying, or none measured yet
     if key == "after-close" and not ACL.view(ctx)["enough"]:
@@ -541,6 +544,8 @@ def _trades_said(n: int) -> str:
 
 def _figure(key: str, ctx: dict, imp) -> Figure:
     """The figure a fact leads with, as its slice and its card show it, and what it counts."""
+    if key == "before":
+        return BC.figure(BC.view(ctx))
     if key == "after":
         return _after_figure(AC.view(ctx))
     if key == "after-close":
@@ -1310,7 +1315,14 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["clock"].update(_clock_view(ctx))
     out["after"].update(after_page(ctx))
     out["after-close"].update(after_close_page(ctx))
+    out["before"].update(before_page(ctx))
     return out
+
+
+def before_page(ctx: dict) -> dict:
+    """The minute-before-you-bought page: its view, and the not-enough box's line with its counts."""
+    v = BC.view(ctx)
+    return {"view": v, "too_few": BC.too_few(v) if BC.state(v) == "not-enough" else ""}
 
 
 def _after_figure(v: dict) -> Figure:
@@ -1570,6 +1582,10 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         measured, _, whole = fig["figure"].removesuffix(" trades").partition(" of ")
         return _wedge(Figure(measured, "trades", of=f"of {whole} trades have a risk figure"),
                       phone=f"of {whole}\ntrades", shown=measured)
+    if key == "before":
+        rate = BC.view(ctx)["before"]["rate"]
+        return _wedge(Figure(rate, "trades", of="trades moved your way the minute before you bought"),
+                      phone="trades moved your\nway the minute before", shown=f"{rate} of 100")
     if key == "after":
         points = fig["figure"].removesuffix(" points")
         return _wedge(Figure(points, "points", of=f"{fig['lead_figure'].of}, 30 minutes after you clicked"),

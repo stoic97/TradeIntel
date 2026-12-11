@@ -136,7 +136,7 @@ FACTORS: tuple[Factor, ...] = (
       S.IN_YOUR_FILE, checks=("C1",)),
     # Market before entry
     F("Market before entry", "The minute before you bought", K.AT_CLICK, S.NEEDS_BARS,
-      sources=("services.production.mirror.prior_minute",)),
+      sources=("services.production.mirror.prior_minute",), facts=("before",)),
     F("Market before entry", "The last 15 minutes", K.AT_CLICK, S.NEEDS_BARS),
     F("Market before entry", "The market's regime", K.AT_CLICK, S.NEEDS_BARS,
       checks=("S5",)),
