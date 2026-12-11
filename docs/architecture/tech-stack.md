@@ -10,10 +10,11 @@ Two independent proposals (an internal one and an outside engineer's review) con
 Language      Python 3.11 — minor pinned; exact patch recorded in uv.lock at lock time        ADR 004
 Environment   uv + committed uv.lock; bounded ranges in pyproject, exact pins in the lock      ADR 004
 Container     Docker, pinned base digest — for charged runs, not daily development            ADR 005
-Data lake     Parquet (every file hashed) · DuckDB for queries                                ADR 005
+Data lake     Parquet (every file hashed) · DuckDB for queries — planned; not installed yet   ADR 005
 Registry      SQLite (Phase 0) → Postgres 16 (Phase 1), schema written portable               ADR 005
 Validation    pydantic v2, strict=True, extra='forbid' on every schema in services/shared     ADR 001
-Tables        pandas + numpy; versions chosen for the product (JAX-compatible), not the fund   ADR 004
+Tables        numpy on the server; pandas in the research group only; versions chosen for
+              the product (JAX-compatible), not the fund                                       ADR 004
 Bayesian      PyMC + nutpie (NumPyro kept as the second backend)                              ADR 006
 Concurrency   ProcessPoolExecutor across tests · content-addressed cache                     ADR 005
 Testing       pytest (xdist, -n auto by default; -n 0 for one core) · ruff · mypy on services/shared from day one · hypothesis on the
@@ -25,14 +26,26 @@ CI            Stage 0: ruff · unit tests · hash-check. Stage 1: reproducibilit
               import-boundaries, research-gate, benchmark, deploy                             Methodology §12
 ```
 
+## What is installed where
+
+- **The server** (`uv sync --frozen --no-group research`): `[project].dependencies` only — pydantic,
+  numpy, pyyaml, FastAPI, uvicorn, Jinja2, python-multipart, SQLAlchemy, Alembic, argon2-cffi,
+  itsdangerous, cryptography and fyers-apiv3. `pyproject.toml` gives each one's reason.
+- **Development and CI** (`uv sync --frozen`): that list, plus the dev group (pytest, ruff, mypy,
+  hypothesis, httpx, pytest-xdist) and the research group (NumPyro, PyMC, nutpie, ArviZ, pandas).
+  pandas is there only for `services/research/evaluation/synthetic/crude.py`.
+- **DuckDB and pyarrow are not installed**: nothing reads or writes Parquet yet. They are added to
+  the research group when the charged research runs are built (ADR 004 and ADR 005, amended
+  10 December 2026). pyarrow is in `uv.lock` only because nutpie needs it.
+
 ## Decided now vs deferred
 
 | Layer | Decided now | Deferred | Trigger |
 |---|---|---|---|
 | Language, environment | Python 3.11, uv + lock | — | — |
 | Validation | pydantic strict | — | — |
-| Lake, registry | Parquet + DuckDB; SQLite | Postgres 16 | Phase 1 |
-| Tables | pandas | polars | Phase 1, on evidence (polars refuses silent nulls — philosophically aligned with "no silent drops") |
+| Lake, registry | Parquet + DuckDB (not installed until the charged research runs); SQLite | Postgres 16 | Phase 1 |
+| Tables | pandas (research group) | polars | Phase 1, on evidence (polars refuses silent nulls — philosophically aligned with "no silent drops") |
 | Bayesian | PyMC + nutpie (ADR 006, 10 Oct 2026) | — | Revisit at step C, on divergence behaviour, not speed |
 | Docker | — | A Dockerfile with a pinned digest (planned at infra/docker/Dockerfile; none is written yet) | The first charged run |
 | CI | Three jobs | Four more | Stage 1 |

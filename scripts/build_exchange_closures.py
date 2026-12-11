@@ -1,6 +1,6 @@
 """Write the weekdays NSE and BSE were shut, from the exchanges' own daily bars (TICKET-895).
 
-    uv run --with fyers-apiv3 python scripts/build_exchange_closures.py --token-file <path>
+    uv run python scripts/build_exchange_closures.py --token-file <path>
 
 A monthly contract's symbol names its month, not its day: the exchange's rule gives the day
 (its last expiry weekday), and a holiday on that day moves the expiry to the trading day

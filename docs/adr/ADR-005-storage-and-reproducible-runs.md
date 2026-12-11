@@ -1,6 +1,6 @@
 # ADR 005: Storage, and the environment for charged runs
 
-**Status.** Accepted. **Date.** 2026-10-05. **Deciders.** Founder/CEO, Engineering.
+**Status.** Accepted; amended 2026-12-10 (see Amendments, at the end). **Date.** 2026-10-05. **Deciders.** Founder/CEO, Engineering.
 
 ## Context
 Two kinds of data with two shapes: the **lake** (raw exports, CTR, features, enriched trades — written once, read by analysis) and the **registry** (evidence objects — transactional, append-only, read by the show). Phase 0 runs on one machine; Phase 1 has a product and a server.
@@ -25,3 +25,18 @@ Two kinds of data with two shapes: the **lake** (raw exports, CTR, features, enr
 - **Postgres from day one** — a server to run, back up and secure before there is a product. Rejected for Phase 0.
 - **One store for everything** — DuckDB is the wrong shape for append-only transactional writes; SQLite is the wrong shape for columnar analysis. Rejected.
 - **Docker for all development** — on a Mac, JAX inside a container is slower and the friction buys nothing until a run is charged. Rejected; Docker for charged runs only.
+
+## Amendments
+
+Under SR-011 an Accepted ADR is never edited: the Context and Decision above are as accepted on
+5 October 2026, and each later change is a dated entry here.
+
+### 2026-12-10 — DuckDB and pyarrow are not installed until the charged research runs are built (TICKET-1066)
+
+- **Lake** and **Market data from the fund**, in the Decision: Parquet files queried with DuckDB
+  remain the plan, but no code reads or writes Parquet yet. DuckDB and pyarrow are not installed
+  until the charged research runs are built, and are added to the research group then (never to
+  the server's list), by the change that builds them.
+- The registry, raw exports, charged runs, cache and parallelism rows are unchanged.
+
+*Recorded on 10 December 2026 (TICKET-1066), on the founder's ruling of 25 November 2026.*
