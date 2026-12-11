@@ -1,18 +1,29 @@
-"""The broker connection's two actions: agree to it, and stop it (TICKET-896).
+"""The broker connection: agree to it, keep his key between visits, fetch on open, and stop it.
 
-Both write the ledger the way every consent does: a new ``broker_pull`` row, never an
-edit. Disconnecting is one call: the stored key goes and nothing more is fetched, and
-every import, journal and report he already has stays, because they are ordinary records.
-The fetching itself is the connector's ticket and is not here.
+TICKET-896 made the two consent actions. Both write the ledger the way every consent does: a
+new ``broker_pull`` row, never an edit. Disconnecting is one call: the stored key goes and
+nothing more is fetched, and every import, journal and report he already has stays, because
+they are ordinary records.
 
-The key itself: ``store_key`` writes it only as Fernet ciphertext under the file
-key (``SCOPE_FILE_KEY``, the one the file store and the market token use), and
-``key_for_fetch`` is the one place it is opened. Nothing here logs, and no error raised here
-carries the key.
+The key itself is encrypted: ``store_key`` writes it only as Fernet ciphertext under the file
+key (``SCOPE_FILE_KEY``, the one the file store and the market token use), and ``_open`` is the
+one place it is opened. Nothing here logs, and no error raised here carries the key.
+
+Kept between visits (the founder's ruling B on keeping the key): the key stays, with the
+broker's own expiry, until whichever comes first: he disconnects, he deletes his account, or the
+broker's key expires. ``fetch_on_open`` is what opening Scope calls: on an expired key it deletes
+Scope's copy and answers that he must connect again; otherwise it hands the key and the time of
+the last fetch to the fetch it is given. The fetch itself (the Dhan client, the connect and
+reconnect pages) is the connector's ticket and is not here.
 """
+
+# Encryption: TICKET-1061. Kept between visits: TICKET-1186, the build of TICKET-1062's ruling B.
+# The connector that calls fetch_on_open: TICKET-1190.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -22,6 +33,25 @@ from sqlalchemy.orm import Session
 from services.production.accounts import consent as cs
 from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
+
+
+class NoConsentInForce(Exception):
+    """He has not agreed to the broker text in force, so no key is kept for him."""
+
+
+@dataclass(frozen=True)
+class Visit:
+    """What opening Scope found for one broker.
+
+    ``reconnect`` is True when the broker's key had expired (or can no longer be opened): Scope's
+    copy is already deleted and he is asked to connect again. Otherwise ``key`` is his key, for
+    this fetch only, and ``since`` is when the last fetch began (None before the first). The key
+    is never in the repr.
+    """
+
+    key: str | None = field(default=None, repr=False)
+    since: datetime | None = None
+    reconnect: bool = False
 
 
 def grant(sess: Session, trader: m.Trader) -> m.ConsentEvent:
@@ -47,38 +77,91 @@ def _row(sess: Session, trader: m.Trader, broker: str) -> m.BrokerConnection | N
                                m.BrokerConnection.broker == broker)).first()
 
 
-def store_key(sess: Session, trader: m.Trader, broker: str, key: str, file_key: str) -> None:
-    """Encrypt his broker key under the file key and keep it in his one row for that broker.
+def _consent_in_force(sess: Session, trader: m.Trader) -> bool:
+    """His latest broker decision is a grant on the text in force (as routes_consent reads it)."""
+    latest = sess.scalars(select(m.ConsentEvent)
+                          .where(m.ConsentEvent.trader_id == trader.id,
+                                 m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL)
+                          .order_by(m.ConsentEvent.id.desc()).limit(1)).first()
+    return (latest is not None and latest.granted
+            and latest.terms_version == cs.version_in_force(s.ConsentPurpose.BROKER_PULL))
 
-    A bad file key raises Fernet's own ValueError, which names the file key's shape and never
-    the broker key. Caller commits.
+
+def store_key(sess: Session, trader: m.Trader, broker: str, key: str, file_key: str, *,
+              expires_at: datetime) -> None:
+    """Encrypt his broker key under the file key and keep it, until ``expires_at``, in his one row.
+
+    ``expires_at`` is the broker's own answer for when this key stops working. Refused when he
+    has not agreed to the broker text in force (a grant on an older version is asked again
+    first), or when the broker's key has already expired. A bad file key raises Fernet's own
+    ValueError, which names the file key's shape and never the broker key. Caller commits.
     """
     if not key:
         raise ValueError("there is no broker key to store")
-    ciphertext = Fernet(file_key.encode()).encrypt(key.encode()).decode()
+    if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+        raise ValueError("the broker key's expiry must carry a timezone")
+    if not _consent_in_force(sess, trader):
+        raise NoConsentInForce(
+            f"no broker grant on the text in force ({cs.BROKER_PULL.version}); nothing is kept")
     now = datetime.now(UTC)
+    if expires_at <= now:
+        raise ValueError("the broker key has already expired; nothing is kept")
+    ciphertext = Fernet(file_key.encode()).encrypt(key.encode()).decode()
     row = _row(sess, trader, broker)
     if row is None:
-        sess.add(m.BrokerConnection(trader_id=trader.id, broker=broker,
-                                    token_ciphertext=ciphertext, connected_at=now))
+        sess.add(m.BrokerConnection(trader_id=trader.id, broker=broker, token_ciphertext=ciphertext,
+                                    connected_at=now, key_expires_at=expires_at))
     else:
-        row.token_ciphertext, row.connected_at = ciphertext, now
+        row.token_ciphertext, row.connected_at, row.key_expires_at = ciphertext, now, expires_at
     sess.flush()
 
 
-def key_for_fetch(sess: Session, trader: m.Trader, broker: str, file_key: str) -> str | None:
-    """His broker key, for the fetch only: None when there is none or the file key can't open it.
-
-    A value that is not Fernet ciphertext under this key (a wrong key, or anything written
-    before the key was encrypted) is refused, never handed out as it is.
-    """
-    row = _row(sess, trader, broker)
-    if row is None:
-        return None
+def _open(row: m.BrokerConnection, file_key: str) -> str | None:
+    """The one decrypt. None for a value that is not Fernet ciphertext under this key (a wrong
+    key, or anything written before the key was encrypted): it is never handed out as it is."""
     try:
         return Fernet(file_key.encode()).decrypt(row.token_ciphertext.encode()).decode()
     except (InvalidToken, ValueError):
         return None
+
+
+def key_for_fetch(sess: Session, trader: m.Trader, broker: str, file_key: str) -> str | None:
+    """His broker key, for the fetch only: None when there is none or the file key can't open it."""
+    row = _row(sess, trader, broker)
+    return None if row is None else _open(row, file_key)
+
+
+def key_for_visit(sess: Session, trader: m.Trader, broker: str, file_key: str,
+                  now: datetime) -> Visit | None:
+    """What a visit at ``now`` may use: None when no key is kept; a reconnect answer, after
+    deleting Scope's copy, when the broker's key has expired or can't be opened; else the key."""
+    row = _row(sess, trader, broker)
+    if row is None:
+        return None
+    key = None if now >= row.key_expires_at else _open(row, file_key)
+    if key is None:
+        sess.delete(row)
+        sess.flush()
+        return Visit(reconnect=True)
+    return Visit(key=key, since=row.last_fetched_at)
+
+
+def fetch_on_open(sess: Session, trader: m.Trader, broker: str, file_key: str,
+                  fetch: Callable[[str, datetime | None], object],
+                  now: datetime | None = None) -> Visit | None:
+    """Opening Scope: fetch the trades since the last fetch with the kept key, or say he must
+    connect again. The since-point moves to when this fetch began, and only once ``fetch``
+    returns: a fetch that raises leaves it where it was. Caller commits."""
+    now = now or datetime.now(UTC)
+    visit = key_for_visit(sess, trader, broker, file_key, now)
+    if visit is None or visit.reconnect:
+        return visit
+    fetch(visit.key, visit.since)
+    row = _row(sess, trader, broker)
+    if row is not None:
+        row.last_fetched_at = now
+        sess.flush()
+    return visit
 
 
 def is_connected(sess: Session, trader: m.Trader) -> bool:

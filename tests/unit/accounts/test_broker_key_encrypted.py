@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -30,6 +30,8 @@ from services.shared.schemas import scope_v1 as s
 from tests.unit.accounts.conftest import a_trader
 
 REPO = Path(__file__).resolve().parents[3]
+# The broker's expiry for a key stored here; TICKET-1186 made it required.
+LATER = datetime.now(UTC) + timedelta(days=1)
 
 
 def _api(name: str):
@@ -64,7 +66,7 @@ def test_the_stored_column_never_holds_the_key(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        _api("store_key")(sess, trader, "dhan", broker_key, file_key)
+        _api("store_key")(sess, trader, "dhan", broker_key, file_key, expires_at=LATER)
         sess.commit()
 
         stored = _stored_column(sess)
@@ -79,7 +81,7 @@ def test_the_fetch_path_gets_the_original_key_back(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        _api("store_key")(sess, trader, "dhan", broker_key, file_key)
+        _api("store_key")(sess, trader, "dhan", broker_key, file_key, expires_at=LATER)
         sess.commit()
         assert _api("key_for_fetch")(sess, trader, "dhan", file_key) == broker_key
 
@@ -89,8 +91,8 @@ def test_storing_again_replaces_the_one_row(engine, store):
     second = secrets.token_urlsafe(32)
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        _api("store_key")(sess, trader, "dhan", first, file_key)
-        _api("store_key")(sess, trader, "dhan", second, file_key)
+        _api("store_key")(sess, trader, "dhan", first, file_key, expires_at=LATER)
+        _api("store_key")(sess, trader, "dhan", second, file_key, expires_at=LATER)
         sess.commit()
         assert len(_stored_column(sess)) == 1
         assert _api("key_for_fetch")(sess, trader, "dhan", file_key) == second
@@ -101,7 +103,7 @@ def test_a_wrong_file_key_opens_nothing(engine, store):
     other_key = Fernet.generate_key().decode()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        _api("store_key")(sess, trader, "dhan", broker_key, file_key)
+        _api("store_key")(sess, trader, "dhan", broker_key, file_key, expires_at=LATER)
         sess.commit()
         assert _api("key_for_fetch")(sess, trader, "dhan", other_key) is None
 
@@ -119,7 +121,8 @@ def test_a_plain_value_already_in_the_column_is_refused_not_used(engine, store):
     with make_session(engine) as sess:
         trader = _trader(sess, store)
         sess.add(m.BrokerConnection(trader_id=trader.id, broker="dhan",
-                                    token_ciphertext=broker_key, connected_at=datetime.now(UTC)))
+                                    token_ciphertext=broker_key, connected_at=datetime.now(UTC),
+                                    key_expires_at=LATER))
         sess.commit()
         assert _api("key_for_fetch")(sess, trader, "dhan", file_key) is None
 
@@ -131,7 +134,7 @@ def test_an_error_while_storing_never_carries_the_key(engine, store):
         trader = _trader(sess, store)
         store_key = _api("store_key")
         with pytest.raises(ValueError) as caught:
-            store_key(sess, trader, "dhan", broker_key, "not-a-fernet-key")
+            store_key(sess, trader, "dhan", broker_key, "not-a-fernet-key", expires_at=LATER)
         assert broker_key not in str(caught.value)
         assert broker_key not in repr(caught.value)
         assert _stored_column(sess) == []
@@ -141,7 +144,7 @@ def test_the_withdrawal_row_never_carries_the_key(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        _api("store_key")(sess, trader, "dhan", broker_key, file_key)
+        _api("store_key")(sess, trader, "dhan", broker_key, file_key, expires_at=LATER)
         sess.commit()
         ciphertext = _stored_column(sess)[0]
 
@@ -160,7 +163,7 @@ def test_disconnect_leaves_no_row(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        _api("store_key")(sess, trader, "dhan", broker_key, file_key)
+        _api("store_key")(sess, trader, "dhan", broker_key, file_key, expires_at=LATER)
         sess.commit()
         bc.disconnect(sess, trader)
         sess.commit()
@@ -173,7 +176,7 @@ def test_deletion_leaves_no_row_and_its_record_never_carries_the_key(engine, sto
     with make_session(engine) as sess:
         trader = _trader(sess, store)
         trader_id = trader.id
-        _api("store_key")(sess, trader, "dhan", broker_key, file_key)
+        _api("store_key")(sess, trader, "dhan", broker_key, file_key, expires_at=LATER)
         sess.commit()
         ciphertext = _stored_column(sess)[0]
 
@@ -200,7 +203,8 @@ def test_only_the_broker_connection_module_touches_the_column():
     assert source.count(".decrypt(") == 1
 
 
-# Gate 4: the consent text stays a draft until this ticket is merged.
+# Gate 4: the consent text stays a draft. Version 2 since TICKET-1186 (ruling B, D9-signed on
+# that ticket); still unreviewed until the order/modify/cancel rejection test (16 Nov ruling).
 def test_the_broker_text_is_still_an_unreviewed_draft():
-    assert cs.BROKER_PULL.version == "broker-1-draft"
+    assert cs.BROKER_PULL.version == "broker-2-draft"
     assert cs.BROKER_PULL.reviewed is False

@@ -144,6 +144,10 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # is a DRAFT: require_reviewed refuses it for a real account until someone who did not
 # write it has read it against the connector, and the order/modify/cancel rejection
 # test (901 note, step 3) has passed on a consenting account, and set reviewed=True.
+#
+# Version 2 (TICKET-1186, the build of TICKET-1062's ruling B): the key is kept, encrypted,
+# between visits until he disconnects or Dhan's key expires, so "only while a fetch is running"
+# is replaced with the sentences D9-signed on TICKET-1186. Still a draft, for the reason above.
 
 READ_ONLY_PROMISE = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
@@ -165,7 +169,7 @@ class BrokerPullText:
 
 
 BROKER_PULL = BrokerPullText(
-    version="broker-1-draft",
+    version="broker-2-draft",
     reviewed=False,
     purpose=Purpose(
         key="broker_pull",
@@ -181,8 +185,9 @@ BROKER_PULL = BrokerPullText(
     what_we_fetch=(
         "Your trades from Dhan, the good months and the bad ones alike. Dhan is an "
         "outside service, and this connection is the one place this product talks to it. "
-        "To fetch, we hold a connection key for your account only while a fetch is running, "
-        "then it is deleted. It is stored encrypted and never shown."
+        "To fetch, we keep a connection key for your account between your visits, stored "
+        "encrypted and never shown, until you disconnect or Dhan's key expires, whichever comes "
+        "first. When Dhan's key expires, we delete our copy and ask you to connect again."
     ),
     how_often="When you open Scope, we fetch the trades you've made since the last time.",
     how_long=CURRENT.how_long,
