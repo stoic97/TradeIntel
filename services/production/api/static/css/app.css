@@ -2,7 +2,16 @@
 
    The kit's stylesheets are served byte for byte (tests/unit/api/test_design_kit.py),
    so a fix to how they render here lives in this file, each rule with the reason it
-   exists. Keep it short: a rule that belongs in the kit goes back to the kit. */
+   exists. Keep it short: a rule that belongs in the kit goes back to the kit.
+
+   This file holds what every page shares. A page's or a feature's own styles go in a file
+   of their own in css/pages/ (pages/admin.css is the first). layout.html links every .css
+   file in that folder after this one, in name order, so a new page adds a file and edits
+   no shared line. The folder is read once at startup (static_assets.page_stylesheets),
+   not per request: a new file is served from the next restart, which every deploy does.
+   Nothing is added at the end of this file: that is where two PRs used to meet and
+   conflict, and tests/unit/repo/test_page_stylesheets.py fails a branch that adds lines
+   there. */
 
 /* The dial's SVG is 80 px wider than its stage on purpose, so slice names can run
    past it (components.css, .scope__svg). On a 390 px phone that is 24 px past each
@@ -24,30 +33,6 @@
   .stage .scope:not(.scope--desktop) { display: none; }
   .stage .scope.scope--desktop { display: block; width: min(100%, var(--stage-desktop-w)); }
 }
-
-/* /admin (TICKET-848) is a working table, not a phone column, so it takes the width. Everything
-   wide scrolls inside its own box and the page itself never does. The selectors are this long
-   so they outrank any later rule for .screen__body, whatever the order. */
-.screen.screen--admin { max-width: none; }
-.screen.screen--admin > .screen__body.admin { max-width: none; min-width: 0; }
-.admin__head { margin-top: var(--space-10); margin-bottom: var(--space-3); }
-.admin__scroll { overflow-x: auto; max-width: 100%; }
-.admin__table th, .admin__table td { padding-right: var(--space-3); white-space: nowrap; }
-.admin__stale { color: var(--color-loss); font-weight: 600; }
-.admin__traders-box { max-height: 80vh; overflow: auto; }
-.admin__traders thead th { position: sticky; top: 0; z-index: 1; background: var(--color-page); }
-.admin__who { position: sticky; left: 0; background: var(--color-page); }
-.admin__traders thead th.admin__who { z-index: 2; }
-.admin__fold { margin-top: var(--space-3); }
-.admin__note, .admin__notes { margin-top: var(--space-3); max-width: 80ch; color: var(--color-muted); }
-.admin__notes { padding-left: var(--space-4); }
-.admin__journey { white-space: nowrap; }
-.admin__todo { color: var(--color-muted); }
-.admin__feed { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }
-.admin__feed-day { font-weight: 600; }
-.admin__feed li { padding: var(--space-1) 0; border-bottom: var(--hairline-thin) solid var(--color-hairline); }
-.admin__quiet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-2) var(--space-3); margin: 0; overflow-wrap: anywhere; }
-.admin__quiet dd { margin: 0; }
 
 /* A trade row names the trade (TICKET-822). The kit's label is a faint caption over a trade
    number; here it is what the trader recognises his trade by, so it reads as text. The

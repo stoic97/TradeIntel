@@ -23,5 +23,19 @@ def asset(path: str) -> str:
     return f"/static/{path}?v={hashlib.sha256(data).hexdigest()[:10]}"
 
 
+PAGES = "css/pages"
+
+
+def page_stylesheets(static: Path = STATIC) -> tuple[str, ...]:
+    """Every ``.css`` file directly in ``static/css/pages/``, in name order, as ``css/pages/<name>``.
+
+    A page's or a feature's own styles are a file there, so a new one is served without a line
+    added to any shared file; the layout links them after app.css (the top of app.css says how)."""
+    folder = static / PAGES
+    return tuple(f"{PAGES}/{p.name}" for p in sorted(folder.glob("*.css"), key=lambda p: p.name)
+                 if p.is_file())
+
+
 def register(env) -> None:
     env.globals["asset"] = asset
+    env.globals["page_stylesheets"] = page_stylesheets()  # read once, here, when the app starts
