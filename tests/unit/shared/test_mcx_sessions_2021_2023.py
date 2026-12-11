@@ -126,7 +126,8 @@ def test_the_check_accepts_each_line_in_the_shape_it_says_and_refuses_a_full_ses
     cal = ms.load_calendar()
     for day, kind, _src, name in LINES:
         assert D(day) in cal, f"{day} ({name}) has no line in mcx_sessions.yaml"
-        seen = [] if kind == "closed" else evening(D(day))
+        # a muhurat day is seen in its window (18:15-19:15), every other evening-only day from 17:00
+        seen = [] if kind == "closed" else bars(D(day), time(18, 15), 60) if day in MUHURAT else evening(D(day))
         assert ms.check_sessions(seen, D(day), D(day), cal).ok, f"{day} ({name}) refused in the shape its line says"
         refused = ms.check_sessions(full(D(day)), D(day), D(day), cal)
         assert not refused.ok, f"{day} ({name}): a full session passed against a line that says {kind}"
