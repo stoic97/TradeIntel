@@ -96,7 +96,7 @@ def _mcx_record(path: Path) -> tuple[date, dict[date, frozenset[str]], set[date]
     list is checked against the crude series day by day.
 
     The calendar starts on the file's own ``calendar_from`` (25 Dec 2025), not on its first line:
-    the 2021-2023 lines (TICKET-1181) serve the in-sample session check only, and a day before the
+    the 2021-2023 lines serve the in-sample session check only, and a day before the
     start is one this calendar cannot speak for, never one it takes for a normal session.
     """
     first = ms.calendar_start(path)

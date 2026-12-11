@@ -41,7 +41,6 @@ ALLOWED: dict[int, str] = {
     5000: "the strike in the synthetic instrument used in examples and fixtures",
     8000: "the port the local development server listens on",
     2006: "the year in the Office Open XML namespace URLs a workbook is read by",
-    1181: "a ticket number (TICKET-1181) in a docstring, where only a # comment has its ticket key blanked",
     2021: "a year in the dates of MCX's circulars (MCX/TRD/931/2020 to 586/2022) that mcx_sessions.yaml cites, and of its 2021-2023 lines",
     2023: "the month BSE's SENSEX monthly expiry moved to Friday (May 2023), in the expiry-weekday table",
     2025: "the months NSE and BSE moved their expiry weekdays (Jan and Sep 2025); and 2025 in symbol examples",

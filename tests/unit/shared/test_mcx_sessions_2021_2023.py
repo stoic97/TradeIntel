@@ -215,3 +215,26 @@ def test_the_day_store_check_does_not_refuse_the_stretch_from_2_may_2023_to_24_d
             assert got == ds.STAMPS_ONLY
         day += timedelta(days=1)
     assert seen > 1000 and not refused, refused[:3]
+
+
+# ---------- the day-19 expiry does not read the old lines ----------
+
+def test_the_day_19_expiry_for_a_month_in_2021_2023_is_what_it_is_without_the_old_lines(monkeypatch):
+    """TICKET-1181: ``mcx_closed()`` feeds the crude futures expiry (the 19th, or the working day
+    before it). The 2021-2023 lines belong to the in-sample session check, so they must not move an
+    expiry: every month from 2021 to 2023 resolves as it does with no closed days, which is what
+    main gave for those months before the lines existed."""
+    from services.production.market import bar_figures as bf
+
+    cal = ms.load_calendar()
+    # Every real closed line in 2021-2023, and a made-up one on a 19th that would move its expiry.
+    cal[D("2022-05-19")] = ms.SessionException(D("2022-05-19"), "closed", "made up, to see whether it is read")
+    monkeypatch.setattr(bf.ms, "load_calendar", lambda: cal)
+    closed = bf.mcx_closed()
+    assert not [d for d in closed if d < CALENDAR_START]
+    for year in (2021, 2022, 2023):
+        for month in range(1, 13):
+            assert bf.crude_future_expiry(year, month, closed) == bf.crude_future_expiry(year, month, frozenset()), (year, month)
+    assert bf.crude_future_expiry(2022, 5, closed) == D("2022-05-19")  # a Thursday the made-up line calls closed
+    assert bf.near_month(D("2022-05-19"), closed) == (2022, 5)
+    assert D("2026-01-26") in closed and CALENDAR_START in closed  # from the start on, the lines still count

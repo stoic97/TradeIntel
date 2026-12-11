@@ -12,7 +12,7 @@
 # A session the series shows that is missing here makes the extension refuse, so add the line, with
 # its reason, rather than loosening the check.
 #
-# Source, 2021-2023 (TICKET-1181): MCX's own circulars, downloaded from mcxindia.com: the trading
+# Source, 2021-2023: MCX's own circulars, downloaded from mcxindia.com: the trading
 # holiday lists MCX/TRD/931/2020 (11 Dec 2020, for 2021), MCX/TRD/764/2021 (10 Dec 2021, for 2022)
 # and MCX/TRD/710/2022 (9 Dec 2022, for 2023), and the muhurat circulars MCX/TRD/671/2021
 # (21 Oct 2021, 4 Nov 2021) and MCX/TRD/586/2022 (11 Oct 2022, 24 Oct 2022): trading session

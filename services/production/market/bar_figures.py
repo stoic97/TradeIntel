@@ -29,7 +29,7 @@ series, a contract month the series doesn't follow, or a day not in yet is store
 unexpired future, whose expiry is the 19th of its month or the working day before
 (``ctr/profiles/registry.py``, rule ``monthly_day_19``; holidays from ``mcx_sessions.yaml``, which
 is read from 25 Dec 2025, its ``calendar_from``, so an older 19th on a holiday is not moved: the
-2021-2023 lines in it are the in-sample session check's, TICKET-1181). A crude option or future on any
+2021-2023 lines in it are the in-sample session check's). A crude option or future on any
 other month moves against a different contract, about 23 points away (TICKET-893), and is left
 out. Gold and silver have no contract-month rule here yet, so their trades are left out with that
 reason rather than measured against a month they may not follow.

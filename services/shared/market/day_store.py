@@ -23,7 +23,7 @@ is never read, so a run that stops half way leaves nothing a reader can see.
 * ``"calendar"``: MCX. The session's shape (full, evening only, morning only) must be the one
   ``mcx_sessions.yaml`` gives a reason for, a closed day has no bars, and a full session's first
   bar is at the open. The calendar starts on its stated ``calendar_from`` (25 Dec 2025), not on its first
-  line (the 2021-2023 lines are the in-sample check's, TICKET-1181); a later day it doesn't list
+  line (the 2021-2023 lines are the in-sample check's); a later day it doesn't list
   must be a full session.
 * ``"open"``: NSE and BSE. The first bar is at the session's open, and a day the exchange
   closures call closed has no bars.
@@ -157,7 +157,7 @@ def mcx_check(calendar: dict[date, ms.SessionException], session_open: time,
     """MCX's session check against ``mcx_sessions.yaml``, from the calendar's stated start on.
 
     The start is ``calendar_from`` in that file (25 Dec 2025) unless one is given. It is not the
-    first line: the 2021-2023 lines (TICKET-1181) are read by the in-sample session check only, so
+    first line: the 2021-2023 lines are read by the in-sample session check only, so
     a day between 2 May 2023 and 24 Dec 2025 is stamps-only here, as it was before they existed.
     """
     start = ms.calendar_start() if start is None else start

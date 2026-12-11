@@ -79,7 +79,7 @@ def _clock(text: str) -> time:
 def calendar_start(path: str | Path = CALENDAR) -> date:
     """The first day the challenge calendar and the day store's session check speak for
     (``calendar_from`` in the file). It is stated, not the file's first line: the 2021-2023 lines
-    (TICKET-1181) come before it and are read only by the in-sample session check."""
+    come before it and are read only by the in-sample session check."""
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if "calendar_from" not in raw:
         raise ValueError(f"{path} has no calendar_from: the calendar's start is stated, never guessed")
