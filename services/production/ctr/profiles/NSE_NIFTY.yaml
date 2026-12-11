@@ -73,10 +73,13 @@ lot_sizes:
       NSE/FAOP/70616, 3 Oct 2025 (the last 75-lot weekly expires 23 Dec 2025,
       the last 75-lot monthly 30 Dec 2025)
   - units: "65"
-    from: "2025-10-28"
+    # from: 70616 takes effect "from October28, 2025 (EOD)", so the first trade date a 65-lot
+    # contract exists is 29 Oct 2025, as the 75 entry's from is 64990's new-contracts date.
+    from: "2025-10-29"
     expiries_from: "2026-01-06"
     source: >-
-      NSE/FAOP/70616, 3 Oct 2025 (in effect from 28 Oct 2025 EOD; existing weekly and monthly
+      NSE/FAOP/70616, 3 Oct 2025 (in effect from 28 Oct 2025 EOD, so new contracts carry 65 from
+      trade date 29 Oct 2025; existing weekly and monthly
       contracts keep 75 until expiry; the first 65-lot weekly expires 6 Jan 2026,
       the first 65-lot monthly 27 Jan 2026)
 lot_switches:
