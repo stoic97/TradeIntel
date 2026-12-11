@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from services.production.market import bar_figures as BF
 from services.production.mirror import prior_minute as pm
@@ -132,3 +133,16 @@ def test_trips_on_two_expiries_stay_two_single_leg_positions():
         built = pos.group_positions(legs)
         assert [len(p.legs) for p in built] == [1, 1]
         assert sorted(od.underlying_direction(p).value for p in built) == ["long", "short"]
+
+
+# ---------- the spec says what the product builds (rikk, as founder, 18026: ruling a) ----------
+
+TWO_EXPIRIES = ("A position whose legs have different expiries is read as one trade per leg, "
+                "each with its own direction; it is never one position with no single direction.")
+
+
+def test_spec_4_7_8_says_legs_on_two_expiries_are_one_trade_each():
+    """The sentence sits in 4.7.8 itself, beside the test above that pins the split."""
+    spec = Path("docs/trade_dna_research_spec_v1_0.md").read_text(encoding="utf-8")
+    section = spec.split("**4.7.8 ·", 1)[1].split("**4.7.9 ·", 1)[0]
+    assert TWO_EXPIRIES in section
