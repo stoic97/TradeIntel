@@ -28,6 +28,7 @@ from services.production.prices import layer as L
 from services.shared.market import day_store as ds
 from services.shared.market import series as ms
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.contracts import give_trips_their_contracts
 
 IST = timezone(timedelta(hours=5, minutes=30))
 HEADER = b"timestamp,open,high,low,close,volume\n"
@@ -65,14 +66,6 @@ TRADES = (  # trip id, symbol, exchange, option, opened, closed, net
     ("t0", "NIFTY", "NSE", "CE", at(date(2026, 2, 27), 15, 0), at(MON, 9, 30), -50),
     ("t5", "NIFTY", "NSE", "CE", at(date(2026, 3, 5), 9, 20), at(date(2026, 3, 5), 9, 30), 10),
 )
-
-
-def raw_row(opened, kind):
-    """The Dhan row a NIFTY trip opened at ``opened`` was read from: the same contract and
-    instant, an expiry (10 Mar 2026) the 65 lot covers, which starts at 6 Jan 2026."""
-    local = opened.astimezone(IST)
-    name = f"NIFTY 10 MAR {P} {'CALL' if kind == 'CE' else 'PUT'}"
-    return f"{local:%Y-%m-%d},{local:%H:%M:%S},{name},BUY,INTRADAY,NSE,Derivative,65,100.00,6500.00,Traded"
 
 
 @pytest.fixture()
@@ -121,11 +114,7 @@ def client(market):
         # A real Dhan upload keeps the row each trade was read from, and a NIFTY lot is read from
         # the expiry on it (TICKET-966), so each hand-built NIFTY trip gets the opening row it
         # would have had.
-        sess.flush()
-        nifty = [t for t in TRADES if t[1] == "NIFTY"]
-        for row_no, (_, _, _, kind, opened, _, _) in enumerate(nifty, start=1):
-            sess.add(m.ImportRow(import_id=imp.id, row_no=row_no, status="PARSED",
-                                 raw_text=raw_row(opened, kind)))
+        give_trips_their_contracts(sess, imp)
         stored = {"t1": ("62", "18", "21", None), "t2": (None, None, None, "waiting for this day's data"),
                   "t3": (None, None, None, DC.CRUDE_MONTH_REASON)}
         for trip_id, (way, against, took, reason) in stored.items():
