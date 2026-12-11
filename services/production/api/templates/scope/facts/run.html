@@ -9,7 +9,11 @@
     <p class="mirror">Your longest run of consecutive losers was <span class="num">{{ Figure(run.length, "losses")|count }}</span> trades{% if run.crosses_days %}, running across <span class="num">{{ Figure(f.day_count, "days")|count }}</span> days{% endif %}.</p>
 {% endblock %}
 {% block body %}
-  {% call figure(1, "The run, trade by trade", f.timeline) %}
+  {#- Both runs are drawn when they differ (TICKET-1030); the choice is two links, no script: the
+      server draws the one he picked first (?run=longest or ?run=costliest), the other below it. -#}
+  {%- macro longest_run(number) %}
+  <section class="run__drawn" id="run-longest" aria-label="Your longest run">
+  {% call figure(number, "The run, trade by trade", f.timeline) %}
     <div class="figure__axis"><span>{{ f.story.axis_from }}</span><span>{{ f.story.axis_to }}</span></div>
     <div class="legend">
       {%- if f.story.has_call %}<span><span class="legend__swatch legend__swatch--ink legend__swatch--dot"></span>call</span>{% endif %}
@@ -29,19 +33,42 @@
   <div class="run__lines">
     {%- if f.story.costliest %}
     <p class="body-small">Your longest run: {{ f.story.summary }}, {{ money(f.story.net) }}.</p>
-    <p class="body-small">Your costliest run: {{ f.story.costliest.summary }}, {{ money(f.story.costliest.net) }}.</p>
-    {%- if f.costliest_timeline %}
-    <details class="run__costliest">
-      <summary class="body">Your costliest run, drawn</summary>
-      {% call figure(2, "Your costliest run, trade by trade", f.costliest_timeline) %}
-        <div class="figure__axis"><span>{{ f.story.costliest.axis_from }}</span><span>{{ f.story.costliest.axis_to }}</span></div>
-      {% endcall %}
-    </details>
-    {%- endif %}
     {%- else %}
     <p class="body-small">Your longest run is also your costliest: {{ f.story.summary }}, {{ money(f.story.net) }}.</p>
     {%- endif %}
   </div>
+  </section>
+  {%- endmacro %}
+  {%- macro costliest_run(number) %}
+  <section class="run__drawn" id="run-costliest" aria-label="Your costliest run">
+  {% call figure(number, "Your costliest run, trade by trade", f.costliest_timeline) %}
+    <div class="figure__axis"><span>{{ f.story.costliest.axis_from }}</span><span>{{ f.story.costliest.axis_to }}</span></div>
+  {% endcall %}
+  <div class="run__lines">
+    <p class="body-small">Your costliest run: {{ f.story.costliest.summary }}, {{ money(f.story.costliest.net) }}.</p>
+  </div>
+  </section>
+  {%- endmacro %}
+  {%- if f.story.costliest and f.costliest_timeline %}
+  <nav class="run__choice" aria-label="Which run to draw first">
+    <a class="link" href="?run=longest#run-longest"{% if f.first != "costliest" %} aria-current="true"{% endif %}>Your longest run</a>
+    <a class="link" href="?run=costliest#run-costliest"{% if f.first == "costliest" %} aria-current="true"{% endif %}>Your costliest run</a>
+  </nav>
+  {%- if f.first == "costliest" %}
+  {{ costliest_run(1) }}
+  {{ longest_run(2) }}
+  {%- else %}
+  {{ longest_run(1) }}
+  {{ costliest_run(2) }}
+  {%- endif %}
+  {%- else %}
+  {{ longest_run(1) }}
+  {%- if f.story.costliest %}
+  <div class="run__lines">
+    <p class="body-small">Your costliest run: {{ f.story.costliest.summary }}, {{ money(f.story.costliest.net) }}.</p>
+  </div>
+  {%- endif %}
+  {%- endif %}
 {% endblock %}
 {% block caption %}The trades in that run.{% endblock %}
 {% block lineage %}

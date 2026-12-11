@@ -1016,7 +1016,8 @@ def _run_view(ctx: dict) -> dict:
     trips = ctx["trips"]
     story = mx.run_story(trips, ctx["run"].trip_ids)
     if story is None:
-        return {"story": None, "timeline": None, "card_timeline": None, "costliest_timeline": None}
+        return {"story": None, "timeline": None, "card_timeline": None, "costliest_timeline": None,
+                "first": "longest"}
     costliest = ctx["costliest_run"]
     other = None
     costliest_timeline = None
@@ -1066,6 +1067,7 @@ def _run_view(ctx: dict) -> dict:
     return {
         "story": view,
         "costliest_timeline": costliest_timeline,
+        "first": "longest",  # the run drawn first; the route takes ?run=costliest (TICKET-1030)
         "timeline": G.chart_run_timeline(**plan, w=PAGE_W, h=TIMELINE_H),
         "card_timeline": G.chart_run_timeline(**plan, w=CARD_W, h=CARD_TIMELINE_H),
     }

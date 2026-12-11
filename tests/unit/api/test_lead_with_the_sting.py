@@ -113,8 +113,8 @@ def test_the_costliest_run_is_drawn_when_it_is_not_the_longest():
     figs = SF.facts(SF.record_context(RUNS), IMP)
     assert figs["run"].get("costliest_timeline") is not None
     page = fact_page("run", RUNS)
-    assert re.search(r'<details class="run__costliest"', page)
-    assert "Your costliest run, drawn" in readable(page)
+    assert 'id="run-costliest"' in page  # drawn open, beside the longest (gate 4, test_lead_with_the_sting_gate)
+    assert "Your costliest run, trade by trade" in readable(page)
 
 
 # ---------- 5. The busiest day's headline is trades, not a ratio ----------
