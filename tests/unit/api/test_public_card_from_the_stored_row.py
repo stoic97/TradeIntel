@@ -92,10 +92,10 @@ def _public(link: str, monkeypatch) -> tuple[int, str, list[str]]:
     def refuse(*_a, **_k):
         raise AssertionError("the public card read the owner's record")
 
-    monkeypatch.setattr(loader, "load_for", refuse)
-    visitor, seen = _visitor()
-    page = visitor.get(f"/c/{link}")
-    monkeypatch.undo()
+    with monkeypatch.context() as patch:  # only this; conftest's environment stays set
+        patch.setattr(loader, "load_for", refuse)
+        visitor, seen = _visitor()
+        page = visitor.get(f"/c/{link}")
     return page.status_code, page.text, seen
 
 

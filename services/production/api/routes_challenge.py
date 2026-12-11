@@ -7,7 +7,6 @@ and the counts, never a rupee result, his name or his login id, and needs no sig
 from __future__ import annotations
 
 import json
-import logging
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
@@ -21,16 +20,13 @@ from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import page, require_csrf
 from services.production.api.routes_rules import EXPIRED, _rules, _signed_in
-from services.production.ctr.profiles.registry import UnknownInstrument
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
-from services.production.mirror.loader import MisdeclaredQuantityUnit
 from services.production.rules import challenge as C
 from services.shared.market import closures
 
 router = APIRouter()
-LOG = logging.getLogger(__name__)
 
 NOT_UPDATED = "Calendar not updated yet: days after {} are not counted until it is."
 """Past his exchange's last announced day: no day is assumed, and no file is asked for."""
@@ -111,7 +107,10 @@ def _view(sess, trader, row: m.Challenge, trips) -> dict:
         sess.commit()
     card = None
     if row.ended_at is not None:
-        card = row.card_line or C.card_line(progress, stopped=row.ended_how == "stopped")
+        if row.card_line is None:  # ended before its line was stored: stored now, once
+            row.card_line = C.card_line(progress, stopped=row.ended_how == "stopped")
+            sess.commit()
+        card = row.card_line
     not_updated = None
     if progress.undated:
         not_updated = NOT_UPDATED.format(formatting.day(cal.calendar.through.isoformat()))
@@ -237,22 +236,19 @@ def challenge_unshare(request: Request, csrf_token: str = Form(None)):
 
 @router.get("/c/{token}", response_class=HTMLResponse)
 def shared_card(request: Request, token: str):
-    """The completion card for anyone with the link: counts and the rules' words, nothing else."""
+    """The completion card for anyone with the link: counts and the rules' words, nothing else.
+
+    Drawn from the challenge row alone, the line stored when it ended. The owner's record is
+    never read here, so nothing of it can reach a visitor, and a record that can't be read
+    leaves the card as it was."""
     with make_session(request.app.state.engine) as sess:
         row = sess.scalars(select(m.Challenge).where(m.Challenge.share_token == token)).first() \
             if token else None
         if row is None or row.ended_at is None:
             raise HTTPException(status_code=404)
-        trader = sess.get(m.Trader, row.trader_id)
-        try:
-            trips, _imp = loader.load_for(sess, trader)
-            card = _view(sess, trader, row, trips)["card"]
-        except (UnknownInstrument, MisdeclaredQuantityUnit) as exc:
-            # A visitor needs no sign-in, so he sees nothing of the owner's file: not the
-            # instrument, quantity, date or lot size the exception names (TICKET-1103). The
-            # text goes to the log.
-            LOG.warning("shared card: owner's record not readable: %s", exc)
-            card = record_words.CARD_UNAVAILABLE
+        # A row that ended before its line was stored has none until the owner's next look at
+        # /challenge stores it; until then a visitor reads the neutral sentence.
+        card = row.card_line or record_words.CARD_UNAVAILABLE
     return page(request, "challenge_shared.html", title="A challenge, finished on Scope",
                 card=card)
 
