@@ -192,6 +192,21 @@ def test_a_trade_before_26_apr_2024_in_a_contract_expiring_after_1_may_2024_stay
     assert all(sw.before != Decimal(50) and sw.after != Decimal(50) for sw in NIFTY.lot_switches)
 
 
+def test_a_nifty_quantity_no_lot_divides_names_its_instrument_for_the_page():
+    """Main's record page names the instrument from this field (TICKET-1103); a by-expiry
+    read must set it too, or a NIFTY file shows the page with no instrument named."""
+    with pytest.raises(loader.MisdeclaredQuantityUnit) as raised:
+        lots(30, date(2024, 1, 25), date(2024, 1, 2))
+    assert not isinstance(raised.value, loader.LotSizeNotReady)
+    assert raised.value.instrument == "NIFTY"
+
+
+def test_a_named_miss_names_no_instrument_because_it_is_not_a_quantity_problem():
+    with pytest.raises(loader.LotSizeNotReady) as raised:
+        lots(50, date(2021, 7, 22), date(2021, 7, 1))
+    assert raised.value.instrument is None
+
+
 def test_a_jan_2024_contract_as_the_shared_fixtures_use_reads_50_and_is_ready():
     """tests/helpers/read_again.py trades 'NIFTY 25 JAN' on 2-4 Jan 2024, 50 units a lot."""
     for traded in (date(2024, 1, 2), date(2024, 1, 3), date(2024, 1, 4)):
