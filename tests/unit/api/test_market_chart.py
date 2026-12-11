@@ -67,6 +67,14 @@ TRADES = (  # trip id, symbol, exchange, option, opened, closed, net
 )
 
 
+def raw_row(opened, kind):
+    """The Dhan row a NIFTY trip opened at ``opened`` was read from: the same contract and
+    instant, an expiry (10 Mar 2026) the 65 lot covers, which starts at 6 Jan 2026."""
+    local = opened.astimezone(IST)
+    name = f"NIFTY 10 MAR {P} {'CALL' if kind == 'CE' else 'PUT'}"
+    return f"{local:%Y-%m-%d},{local:%H:%M:%S},{name},BUY,INTRADAY,NSE,Derivative,65,100.00,6500.00,Traded"
+
+
 @pytest.fixture()
 def market(tmp_path, monkeypatch):
     root = tmp_path / "market"
@@ -110,6 +118,14 @@ def client(market):
                 strike=Decimal(P), entry_ts=opened, exit_ts=closed, quantity=65 if exchange == "NSE" else 100,
                 entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net), fees=Decimal(0),
                 net=Decimal(net), fees_available=False, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+        # A real Dhan upload keeps the row each trade was read from, and a NIFTY lot is read from
+        # the expiry on it (TICKET-966), so each hand-built NIFTY trip gets the opening row it
+        # would have had.
+        sess.flush()
+        nifty = [t for t in TRADES if t[1] == "NIFTY"]
+        for row_no, (_, _, _, kind, opened, _, _) in enumerate(nifty, start=1):
+            sess.add(m.ImportRow(import_id=imp.id, row_no=row_no, status="PARSED",
+                                 raw_text=raw_row(opened, kind)))
         stored = {"t1": ("62", "18", "21", None), "t2": (None, None, None, "waiting for this day's data"),
                   "t3": (None, None, None, DC.CRUDE_MONTH_REASON)}
         for trip_id, (way, against, took, reason) in stored.items():

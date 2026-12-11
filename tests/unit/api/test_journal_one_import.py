@@ -146,6 +146,9 @@ def test_two_identical_trades_in_one_upload_both_stay(engine, client):
     """Guard. PRD 5.4: identical trades share an id and neither may be dropped.
 
     So the fix cannot be "keep one row per id". It has to be "this upload's rows".
+
+    A duplicate is a copy of the real trip, strike and option type included; without them its
+    contract can't be read [TICKET-966].
     """
     _upload(client, FILE)
     written = _first_day_journal(engine)
@@ -160,6 +163,9 @@ def test_two_identical_trades_in_one_upload_both_stay(engine, client):
             exit_ts=first.exit_ts, quantity=first.quantity, entry_price=first.entry_price,
             exit_price=first.exit_price, gross=first.gross, fees=first.fees, net=first.net,
             fees_available=first.fees_available, risk_unit_source=first.risk_unit_source,
+            ctr_risk_source=first.ctr_risk_source, risk_unit_value=first.risk_unit_value,
+            risk_budget_ref=first.risk_budget_ref, position_id=first.position_id,
+            option_type=first.option_type, strike=first.strike, uncapped=first.uncapped,
         ))
         journal = m.Journal(
             trader_id=written.trader_id, import_id=written.import_id, unit=written.unit,
