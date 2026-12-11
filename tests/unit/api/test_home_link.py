@@ -17,29 +17,24 @@ does not know how to fill.
 from __future__ import annotations
 
 import re
-from itertools import product
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from services.production import demo
-from services.production.api import scope_map as S
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
-from tests.helpers.admin_page import every_route
+from tests.helpers.rendered_site import Page, signed_in_urls
 from tests.helpers.upload import sign_up
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 LOCKUP_HOME = re.compile(r'<a class="lockup-link[^"]*" href="/"[^>]*>\s*<span class="lockup">')
 HOME_ENTRY = re.compile(r'<a class="(?:bottom-nav__item|home-bar__home)" href="/"[^>]*>Home</a>')
 
-SIGNED_OUT = {"/login", "/signup", "/health"}
-"""Pages for someone not signed in. The door ("/") is walked signed out below."""
-NOT_A_TRADER_PAGE = {"/admin", "/admin/", "/admin/traders/{trader_id}", "/admin/traders/{trader_id}/"}
-"""The operator's page: a trader gets the 404 (test_admin_page), and nothing links there."""
+# Which routes are walked and how each is filled in (SIGNED_OUT, NOT_A_TRADER_PAGE, params,
+# signed_in_urls) live in tests/helpers/rendered_site.py since TICKET-1097: the session's one
+# render walks them, and the walk below reads what it got.
 
 
 @pytest.fixture()
@@ -63,43 +58,6 @@ def client(engine):
     return c
 
 
-def params(engine) -> dict[str, list[str]]:
-    with make_session(engine) as sess:
-        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "homeward")).one()
-        imp = demo.demo_import(sess, trader)
-        journal = sess.scalars(select(m.Journal.id).where(m.Journal.import_id == imp.id)
-                               .order_by(m.Journal.id)).first()
-        from services.production.mirror import loader
-        day = loader.load_for(sess, trader)[0][0].trading_day
-    return {
-        "import_id": [str(imp.id)],
-        "journal_id": [str(journal)],
-        "n": [str(c.number) for c in S.CHAPTERS],
-        "key": list(S.FACTS),
-        "iso": [str(day)],
-        "token": ["no-such-link"],  # the challenge card's share link: none made, so it 404s
-    }
-
-
-def signed_in_urls(engine) -> list[str]:
-    fill = params(engine)
-    urls = []
-    for route in every_route(create_app().routes):
-        if not isinstance(route, APIRoute) or "GET" not in route.methods:
-            continue
-        if route.path in SIGNED_OUT | NOT_A_TRADER_PAGE:
-            continue
-        names = re.findall(r"\{(\w+)\}", route.path)
-        missing = [n for n in names if n not in fill]
-        assert not missing, f"{route.path}: say here how to fill {missing}"
-        for values in product(*(fill[n] for n in names)):
-            url = route.path
-            for name, value in zip(names, values, strict=True):
-                url = url.replace("{" + name + "}", value)
-            urls.append(url)
-    return urls
-
-
 def assert_a_way_home(html: str, where: str) -> None:
     assert LOCKUP_HOME.search(html), f"{where}: the lockup does not link to Home"
     assert HOME_ENTRY.search(html), f"{where}: no Home entry in its navigation"
@@ -114,12 +72,24 @@ def test_the_walk_reaches_the_report_and_the_pages_around_it(engine, client):
     assert any(u.endswith("/trades") for u in urls)
 
 
-def test_every_signed_in_page_links_to_home(engine, client):
-    for url in signed_in_urls(engine):
-        r = client.get(url)
-        assert r.status_code in (200, 404), (url, r.status_code)
-        if "text/html" in r.headers.get("content-type", ""):
-            assert_a_way_home(r.text, f"{url} -> {r.url.path}")
+def test_every_signed_in_page_links_to_home(rendered_site):
+    """Read from the session's one render (TICKET-1097), which signed "homeward" up on the demo
+    file as ``client`` does and fetched every URL ``signed_in_urls`` gives, in its order."""
+    for url, r in rendered_site.home.items():
+        assert r.status in (200, 404), (url, r.status)
+        if "text/html" in r.content_type:
+            assert_a_way_home(r.html, f"{url} -> {r.path}")
+
+
+def test_the_walk_catches_a_page_with_its_home_entry_taken_out(rendered_site):
+    page = rendered_site.home["/journals"]
+    html = HOME_ENTRY.sub("", page.html)
+    assert html != page.html
+    planted = rendered_site.with_page("home", "/journals", Page(page.status, html, html, page.path,
+                                                                 page.content_type))
+    with pytest.raises(AssertionError) as failed:
+        test_every_signed_in_page_links_to_home(planted)
+    assert "/journals -> /journals: no Home entry in its navigation" in str(failed.value)
 
 
 def test_the_pages_with_no_other_way_out_each_have_a_way_home(engine, client):
