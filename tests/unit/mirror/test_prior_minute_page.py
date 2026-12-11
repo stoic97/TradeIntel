@@ -370,12 +370,19 @@ REFUSED = ("you are chasing", "you buy too late", "your entries are the problem"
 
 
 def test_the_page_names_no_cause_scores_nothing_prices_no_habit_and_recommends_nothing(client):
+    """The page's own words: from its heading to the trades behind it. Other facts' answers in
+    the "All pages" panel (a result in rupees, say) are theirs, not this page's."""
     store(client, lay_out())
-    text = readable(page(client)).lower()
+    body = page(client)
+    own = body[body.index('class="fact__head"'):body.index('id="evidence-title"')]
+    text = readable(own).lower()
+    assert "70 of 100 trades" in text  # the slice is the page's own, not empty
     for phrase in REFUSED:
         assert phrase not in text, phrase
-    chapter = readable(page(client, "/mirror/chapter/2")).lower()
-    assert "chasing" not in chapter and "₹" not in chapter
+    chapter = readable(page(client, "/mirror/chapter/2"))
+    card = chapter[chapter.index(TITLE):].split("After you clicked")[0].lower()
+    assert "70 of 100 trades" in card
+    assert "chasing" not in card and "₹" not in card
 
 
 def test_the_page_describes_the_move_close_to_close_not_as_the_minutes_own_move(client):
