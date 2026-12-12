@@ -7,7 +7,6 @@ than the id. Nothing here depends on how ids are handed out.
 from __future__ import annotations
 
 import json
-import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,8 +18,8 @@ from services.production.accounts.file_store import generate_key
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from tests.helpers.form_token import token_for
 
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 PASSWORD = "a-long-enough-password"
 KEY = "test-secret-key-at-least-32-chars-long"
 
@@ -39,7 +38,7 @@ def engine(tmp_path, monkeypatch):
 
 def sign_up(login_id: str) -> TestClient:
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     client.post("/signup", data={"login_id": login_id, "display_name": login_id,
                                  "password": PASSWORD, "csrf_token": csrf},
                 follow_redirects=False)
@@ -47,7 +46,7 @@ def sign_up(login_id: str) -> TestClient:
 
 
 def delete_account(client: TestClient) -> None:
-    csrf = CSRF.search(client.get("/account/delete").text).group(1)
+    csrf = token_for(client)
     assert client.post("/account/delete", data={"understood": "yes", "csrf_token": csrf},
                        follow_redirects=False).status_code == 200
 
@@ -81,7 +80,7 @@ def test_an_old_session_does_not_open_a_later_account_on_the_same_id(engine):
 def test_an_old_session_cannot_delete_a_later_account(engine):
     first = sign_up("first")
     old_cookie = first.cookies.get(auth.SESSION_COOKIE)
-    old_page = CSRF.search(first.get("/account/delete").text).group(1)
+    old_page = token_for(first)
     delete_account(first)
     sign_up("second")
 
@@ -118,7 +117,7 @@ def test_a_session_from_before_this_change_has_to_sign_in_again(engine):
 def test_signing_in_again_gives_a_working_session(engine):
     first = sign_up("again")
     first.cookies.clear()
-    csrf = CSRF.search(first.get("/login").text).group(1)
+    csrf = token_for(first)
     first.post("/login", data={"login_id": "again", "password": PASSWORD, "csrf_token": csrf},
                follow_redirects=False)
     assert first.get("/account").status_code == 200
@@ -130,7 +129,7 @@ def test_someone_holding_an_old_session_can_still_sign_in(engine):
     delete_account(first)
     sign_up("returning")
     client = holding(old_cookie)
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     response = client.post("/login", data={"login_id": "returning", "password": PASSWORD,
                                            "csrf_token": csrf}, follow_redirects=False)
     assert response.status_code == 303

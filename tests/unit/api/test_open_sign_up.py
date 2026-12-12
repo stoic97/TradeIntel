@@ -21,6 +21,7 @@ from services.production.api import cli
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 PASSWORD = "a-long-enough-password"
@@ -43,7 +44,7 @@ def client(app_env):
 
 
 def sign_up(client, login_id="newcomer", password=PASSWORD, display_name="New Comer", **extra):
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     return client.post("/signup", data={"login_id": login_id, "display_name": display_name,
                                         "password": password, "csrf_token": csrf, **extra},
                        follow_redirects=False)
@@ -132,7 +133,7 @@ def test_a_new_account_is_a_real_account(client, app_env):
 def test_a_new_account_can_sign_out_and_back_in(client):
     sign_up(client)
     client.cookies.clear()
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     response = client.post("/login", data={"login_id": "newcomer", "password": PASSWORD,
                                            "csrf_token": csrf}, follow_redirects=False)
     assert response.status_code == 303
@@ -264,7 +265,7 @@ def test_an_account_made_through_an_invite_still_signs_in(tmp_path, monkeypatch)
     assert "invite_code" not in inspect(engine).get_table_names()
     assert traders(engine) == ["old_door"]
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     response = client.post("/login", data={"login_id": "old_door", "password": PASSWORD,
                                            "csrf_token": csrf}, follow_redirects=False)
     assert response.status_code == 303

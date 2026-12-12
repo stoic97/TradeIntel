@@ -13,6 +13,7 @@ from sqlalchemy import select
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import guess as GU
+from tests.helpers.form_token import token_for
 
 TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
 
@@ -60,7 +61,7 @@ def test_i_dont_know_is_an_answer(client, engine):
 
 def test_one_guess_ever(client, engine):
     guess(client, "option-1")
-    token = TOKEN.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     r = client.post(
         "/guess", data={"answer": "option-2", "csrf_token": token}, follow_redirects=False
     )

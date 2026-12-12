@@ -21,6 +21,7 @@ from tests.helpers.deletion_page import (
     deletion_page_engine,
     deletion_page_store,
 )
+from tests.helpers.form_token import token_for
 
 
 @pytest.fixture()
@@ -83,7 +84,7 @@ def test_pressing_it_empties_every_location(client, engine, store):
 
 
 def test_he_is_signed_out_afterwards(client):
-    csrf = CSRF.search(client.get("/account/delete").text).group(1)
+    csrf = token_for(client)
     client.post("/account/delete", data={"understood": "yes", "csrf_token": csrf})
     assert client.get("/account", follow_redirects=False).status_code in (302, 303)
 

@@ -20,6 +20,7 @@ from services.production.api import charges_words as W
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF, upload, upload_client, upload_engine
 
 DHAN_HEADER = ("Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,"
@@ -342,7 +343,7 @@ def test_deleting_his_data_removes_his_declarations(client, engine):
     first = put(client, DHAN_FILE, "dhan.csv")
     post_brokerage(client, first, "dhan", "15")
     assert declarations(engine) == [("dhan", "15")]
-    token = CSRF.search(client.get("/account/delete").text).group(1)
+    token = token_for(client)
     done = client.post("/account/delete", data={"understood": "yes", "csrf_token": token},
                        follow_redirects=False)
     assert done.status_code in (200, 302, 303), done.text[:300]
@@ -359,7 +360,7 @@ def test_the_demo_stays_gross_while_a_real_upload_is_priced_at_his_figure(client
         sess.add(m.BrokerageDeclaration(trader_id=trader_id, broker="dhan", per_order=D("12.50"),
                                         declared_at=datetime.now(UTC)))
         sess.commit()
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     demo = client.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     assert demo.status_code == 303, demo.text[:300]
     with make_session(engine) as sess:

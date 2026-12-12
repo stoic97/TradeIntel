@@ -22,6 +22,7 @@ from services.production.db.session import make_engine, make_session, run_migrat
 from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -82,7 +83,7 @@ def _seed(sess, login_id: str) -> m.Trader:
 
 def _sign_in(login_id: str) -> TestClient:
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": login_id, "password": PASSWORD,
                                 "csrf_token": csrf}, follow_redirects=False)
     return client

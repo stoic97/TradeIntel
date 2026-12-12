@@ -36,6 +36,7 @@ from services.production.db.session import make_engine, make_session, run_migrat
 from services.production.journal import prose
 from services.shared.schemas import scope_v1 as s
 from tests.helpers import journals_worth_writing as w
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF, sign_up
 
 REMEMBER = "Do you remember this day?"
@@ -66,7 +67,7 @@ def engine(scope_environment):
 @pytest.fixture()
 def client(engine):
     signed_in = sign_up(TestClient(create_app()), engine, "WORTH", "worth")
-    token = CSRF.search(signed_in.get("/upload").text).group(1)
+    token = token_for(signed_in)
     sent = signed_in.post("/upload", files={"file": ("t.csv", w.FILE.encode(), "text/csv")},
                           data={"csrf_token": token}, follow_redirects=False)
     assert sent.status_code == 303, sent.text

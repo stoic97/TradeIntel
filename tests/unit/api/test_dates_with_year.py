@@ -21,8 +21,9 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from tests.helpers.dates_with_year import FILE, MONTHS
+from tests.helpers.form_token import token_for
 from tests.helpers.scope_chapters import TRIPS
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 BARE_DATE = re.compile(rf"\b\d{{1,2}} (?:{MONTHS})\b(?! \d{{4}})", re.IGNORECASE)
 @pytest.fixture()
@@ -30,7 +31,7 @@ def client(scope_environment):
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     signed_in = sign_up(TestClient(create_app()), engine, "YEARS", "years")
-    token = CSRF.search(signed_in.get("/upload").text).group(1)
+    token = token_for(signed_in)
     sent = signed_in.post("/upload", files={"file": ("t.csv", FILE.encode(), "text/csv")},
                           data={"csrf_token": token}, follow_redirects=False)
     assert sent.status_code == 303, sent.text

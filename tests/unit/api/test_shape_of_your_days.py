@@ -22,8 +22,9 @@ from services.production.api import trade_list as TL
 from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -249,7 +250,7 @@ def test_the_new_filters_are_on_the_risk_list_only_and_on_the_map():
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "S-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

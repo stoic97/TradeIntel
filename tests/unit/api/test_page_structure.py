@@ -20,9 +20,10 @@ from services.production.api import scope_map as S
 from services.production.api.app import create_app
 from services.production.db.session import make_engine, run_migrations
 from services.production.mirror import metrics as mx
+from tests.helpers.form_token import token_for
 from tests.helpers.scope_chapters import trips_from
 from tests.helpers.scope_facts import fact_page
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 SAYS = "it appears in your file."  # the first rung's words: on a page once, never per card
 LADDER = re.compile(r'<ol class="ladder[^"]*" data-ladder="([^"]+)">(.*?)</ol>', re.DOTALL)
@@ -33,7 +34,7 @@ def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "S-1", "structurereader")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
+    c.post("/upload/demo", data={"csrf_token": token_for(c)},
            follow_redirects=False)
     return c
 

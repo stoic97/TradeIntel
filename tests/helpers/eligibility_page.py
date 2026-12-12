@@ -7,7 +7,6 @@ below, and the fixture of the same name calls it.
 from __future__ import annotations
 
 import json
-import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -19,9 +18,7 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.shared.schemas import scope_v1 as s
-
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
-
+from tests.helpers.form_token import token_for
 
 PASSWORD = "a-long-enough-password"
 
@@ -75,7 +72,7 @@ def eligibility_page_client(engine, rows=None):
                                 wording_shown="x" * 100))
         sess.commit()
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": "fx", "password": PASSWORD,
                                 "csrf_token": csrf}, follow_redirects=False)
     return client

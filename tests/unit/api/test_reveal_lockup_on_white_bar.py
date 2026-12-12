@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.upload import CSRF
+from tests.helpers.form_token import token_for
 
 CSS_DIR = Path("services/production/api/static/css")
 TOKENS = dict(re.findall(r"(--[\w-]+):\s*([^;/]+?)\s*;", (CSS_DIR / "tokens.css").read_text(encoding="utf-8")))
@@ -113,7 +113,7 @@ def contrast(a: str, b: str) -> float:
 
 @pytest.fixture()
 def reveal(client) -> str:
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     r = client.get("/mirror/reveal", follow_redirects=False)
     assert r.status_code == 200, r.status_code
     return r.text

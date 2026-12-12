@@ -9,14 +9,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services.production.api.app import create_app
+from tests.helpers.form_token import token_for
 
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 MONTHS = "January|February|March|April|June|July|August|September|October|November|December"
 OTHER_FORMATS = (r"\b\d{4}-\d{2}-\d{2}\b", rf"\b\d{{1,2}} (?:{MONTHS})\b", r"\b\d{1,2}/\d{1,2}/\d{2,4}\b")
 
 
 def token(client, path: str) -> str:
-    return CSRF.search(client.get(path).text).group(1)
+    return token_for(client)
 
 
 def text(html: str) -> str:

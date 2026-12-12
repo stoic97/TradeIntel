@@ -21,7 +21,8 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.challenge import set_rule, share, start, stop, token
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 
 def routes():
@@ -30,7 +31,7 @@ def routes():
 
 def signed_in(engine):
     client = sign_up(TestClient(create_app()), engine, "C-2", "holder")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

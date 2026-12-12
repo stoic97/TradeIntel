@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -18,7 +19,7 @@ PASSWORD = "a-long-enough-password"
 
 def sign_up(client, login_id, password=PASSWORD):
     client.cookies.clear()
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     return client.post(
         "/signup",
         data={"login_id": login_id, "display_name": login_id, "password": password,

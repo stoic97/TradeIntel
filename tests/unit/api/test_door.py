@@ -11,8 +11,8 @@ from sqlalchemy import select
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import words
-from tests.helpers.upload import CSRF
 
 QUESTION = "When your first trade of the day loses, what usually happens next?"
 ANSWERS = {"make-back": "I make it back", "break-even": "I break even",
@@ -74,7 +74,7 @@ def test_an_answer_it_does_not_know_is_no_answer(engine):
 
 def test_signing_up_needs_only_a_login_id_and_a_password(engine):
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/?said=unknown").text).group(1)
+    csrf = token_for(client)
     response = client.post("/signup", data={"login_id": "newcomer", "password": "a-long-enough-password",
                                             "csrf_token": csrf}, follow_redirects=False)
     assert response.status_code == 303

@@ -25,7 +25,8 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -83,7 +84,7 @@ BACK_IN = "2 of 2 times, you were back in within 2 minutes."
 def worst_days_page(engine, monkeypatch) -> str:
     """The worst-days page, read from RECORD in place of the demo file's trades."""
     client = sign_up(TestClient(create_app()), engine, "D-9", "worstsentences")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (RECORD, real(sess, trader)[1]))
     response = client.get("/mirror/fact/worst-days")

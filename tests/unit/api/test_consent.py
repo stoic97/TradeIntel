@@ -22,7 +22,8 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.consent import CSRF, consent_app_env, consent_signed_in, token
+from tests.helpers.consent import consent_app_env, consent_signed_in, token
+from tests.helpers.form_token import token_for
 
 
 @pytest.fixture()
@@ -165,11 +166,11 @@ def test_a_real_account_cannot_see_the_draft_text(app_env, monkeypatch):
     monkeypatch.setattr(cs, "CURRENT", DRAFT)
     engine = app_env
     client = TestClient(create_app(), raise_server_exceptions=False)
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     client.post("/signup", data={"login_id": "real", "display_name": "Real",
                                         "password": "a-long-enough-password",
                                         "csrf_token": csrf})
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": "real",
                                 "password": "a-long-enough-password",
                                 "csrf_token": csrf}, follow_redirects=False)

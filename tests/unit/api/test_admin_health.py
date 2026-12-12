@@ -30,11 +30,11 @@ from tests.helpers import worlds
 from tests.helpers.add_charges import FILE as CHARGES_TRADES
 from tests.helpers.add_charges import FULL
 from tests.helpers.admin_page import ADMIN, TEMPLATES, admin_client
+from tests.helpers.form_token import token_for
 from tests.helpers.rate_limits import sign_up as bare_sign_up
 from tests.helpers.rate_limits import stored_files
 from tests.helpers.upload import DUPES, sign_up, upload
 
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 CLEAN = DUPES / "clean.csv"
 STARTED = datetime(2026, 3, 2, 4, 30, tzinfo=UTC)
 LINE = k.UPLOADS_REFUSED_AT_DISK_PERCENT
@@ -321,7 +321,7 @@ def charges_client(app, engine, content: bytes) -> TestClient:
     assert upload(client, content=CHARGES_TRADES).status_code in (302, 303)
     with make_session(engine) as sess:
         url = f"/imports/{sess.scalars(select(m.Import.id)).one()}/charges"
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     client.post(url, files={"file": ("charges.csv", content, "text/csv")},
                 data={"csrf_token": csrf}, follow_redirects=False)
     return client
@@ -332,7 +332,7 @@ def test_the_same_charges_file_again_is_counted(app, engine):
     assert not any(refused(app).values())
     with make_session(engine) as sess:
         url = f"/imports/{sess.scalars(select(m.Import.id)).one()}/charges"
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     client.post(url, files={"file": ("charges.csv", CHARGES, "text/csv")},
                 data={"csrf_token": csrf}, follow_redirects=False)
     only(app, "Same file again")
@@ -346,7 +346,7 @@ def test_a_charges_file_over_the_size_is_counted(app, engine):
 def test_the_charges_step_closed_in_production_is_counted(app, engine):
     client = sign_up(TestClient(app), engine, "C-1", "charges")
     assert upload(client, content=CHARGES_TRADES).status_code in (302, 303)
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     app.state.settings = dataclasses.replace(app.state.settings, production=True)
     with make_session(engine) as sess:
         url = f"/imports/{sess.scalars(select(m.Import.id)).one()}/charges"

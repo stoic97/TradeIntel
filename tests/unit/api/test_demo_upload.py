@@ -25,6 +25,7 @@ from services.production.api import admin_view
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import DUPES, PNL, sign_up, upload
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
@@ -50,7 +51,7 @@ def client(engine):
 
 
 def try_the_demo(client, follow=False):
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     return client.post("/upload/demo", data={"csrf_token": token}, follow_redirects=follow)
 
 
@@ -143,7 +144,7 @@ def test_the_uploads_list_labels_it_demo(client):
 
 def test_delete_everything_takes_the_demo_with_it(client, engine):
     try_the_demo(client)
-    token = CSRF.search(client.get("/account/delete").text).group(1)
+    token = token_for(client)
     client.post("/account/delete", data={"understood": "yes", "csrf_token": token})
     with make_session(engine) as sess:
         assert sess.scalars(select(m.Import)).all() == []

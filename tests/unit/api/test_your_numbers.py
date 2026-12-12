@@ -23,8 +23,9 @@ from services.production.db.session import make_engine, run_migrations
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.rendered_site import Page
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -169,7 +170,7 @@ def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "N-1", "numbersreader")
-    token = CSRF.search(c.get("/upload").text).group(1)
+    token = token_for(c)
     c.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     return c
 

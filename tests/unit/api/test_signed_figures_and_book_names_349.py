@@ -44,7 +44,8 @@ from services.production.api import scope_facts, scope_map
 from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.production.mirror.metrics import PreviousResult
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 CSS_DIR = Path("services/production/api/static/css")
 SHEETS = ("components.css", "motion.css", "app.css")  # the order layout.html loads them
@@ -290,8 +291,8 @@ def signed_figures(html: str) -> int:
 def pages() -> dict[str, str]:
     app = create_app()
     client = sign_up(TestClient(app), app.state.engine, "N-1183", "phone349")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    client.post("/budget", data={"csrf_token": CSRF.search(client.get("/budget").text).group(1),
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
+    client.post("/budget", data={"csrf_token": token_for(client),
                                  "value": "2", "unit": "PCT", "capital_amount": "200000",
                                  "effective_from": "2025-01-01"})
     out = {}
@@ -393,7 +394,7 @@ def test_the_math_pages_book_names_wrap_only_at_their_spaces_and_scroll_in_their
 def _demo_client():
     app = create_app()
     client = sign_up(TestClient(app), app.state.engine, "N-1183", "phone349b")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

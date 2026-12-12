@@ -20,6 +20,7 @@ from sqlalchemy import select
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF, sign_up
 
 HOST = "scope-1143.example.test"
@@ -31,7 +32,7 @@ def text(html: str) -> str:
 
 
 def token(client):
-    return CSRF.search(client.get("/challenge").text).group(1)
+    return token_for(client)
 
 
 def declare_and_start(client, engine):
@@ -44,7 +45,7 @@ def declare_and_start(client, engine):
 
 def shared(engine):
     client = sign_up(TestClient(create_app(), base_url=f"http://{HOST}"), engine, "C-1", "challenger")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     declare_and_start(client, engine)
     client.post("/challenge/stop", data={"csrf_token": token(client)})
     client.post("/challenge/share", data={"csrf_token": token(client)})

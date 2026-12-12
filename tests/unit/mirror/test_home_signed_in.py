@@ -17,7 +17,7 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
-from tests.unit.mirror.conftest import CSRF
+from tests.helpers.form_token import token_for
 
 
 def test_home_opens_the_scope_from_its_headline(client):
@@ -92,7 +92,7 @@ def test_signed_in_without_a_record_goes_where_he_belongs(engine):
         )
         sess.commit()
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post(
         "/login",
         data={"login_id": "new", "password": "a-long-enough-password", "csrf_token": csrf},

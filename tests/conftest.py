@@ -16,11 +16,13 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+import anyio.from_thread
 import pytest
 from alembic import command
 from argon2 import PasswordHasher
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from starlette.testclient import TestClient
 
 from services.production.accounts import auth
 from services.production.accounts.file_store import generate_key
@@ -51,6 +53,24 @@ def _no_disk_sync(dbapi_connection, _record) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA synchronous=OFF")
         cursor.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def one_event_loop():
+    """Speed only [TICKET-1124]: one event loop for every test client in this worker.
+
+    A TestClient used outside a `with` block opens a thread and an event loop for each
+    request and closes them after it (TestClient._portal_factory), and no test uses one
+    inside a `with` block. The factory reuses TestClient.portal when it is set, so setting it
+    once here gives every client the same loop. A client inside a `with` block still opens
+    its own. test_faster_requests.py fails if a Starlette upgrade drops the hook.
+    """
+    with anyio.from_thread.start_blocking_portal() as portal:
+        TestClient.portal = portal
+        try:
+            yield portal
+        finally:
+            TestClient.portal = None
 
 
 _template: tuple[Path, str] | None = None

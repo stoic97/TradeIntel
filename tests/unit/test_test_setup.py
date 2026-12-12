@@ -20,6 +20,7 @@ from services.production.api.app import create_app
 from services.production.db.session import make_engine, run_migrations
 from tests import conftest
 from tests.helpers import worlds
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import DUPES, sign_up, upload, upload_client, upload_engine
 
 
@@ -294,7 +295,6 @@ def build_the_contract_history_by_hand(database: Path, files: Path, refused: int
     from services.production.db import models as m
     from services.production.db.session import make_session
     from services.shared.schemas import scope_v1 as s_enums
-    from tests.helpers.upload import CSRF
 
     monkeypatch.setenv("SCOPE_DB", f"sqlite:///{database.as_posix()}")
     monkeypatch.setenv("SCOPE_FILES", str(files))
@@ -334,7 +334,7 @@ def build_the_contract_history_by_hand(database: Path, files: Path, refused: int
                                 at=datetime.now(UTC), method="web", wording_shown="x" * 100))
         sess.commit()
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": "fx", "password": "a-long-enough-password",
                                 "csrf_token": csrf}, follow_redirects=False)
     client.app.state.engine.dispose()

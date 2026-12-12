@@ -25,7 +25,8 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import prose
 from services.production.mirror import metrics as mx
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 
 def plain(html: str) -> str:
@@ -51,7 +52,7 @@ def test_and_in_the_size_line():
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "U-5", "usualreader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     client.engine = engine
     return client
 

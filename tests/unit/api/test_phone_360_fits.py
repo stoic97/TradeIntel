@@ -35,7 +35,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services.production.api.app import create_app
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 PHONE = 320  # the narrowest common phone: nothing fixed may be wider than this
 PAGES = ("/numbers", "/mirror/fact/worst-days", "/mirror/fact/hidden")
@@ -126,8 +127,8 @@ def walk(html: str) -> _Walk:
 @pytest.fixture()
 def rendered(engine) -> dict[str, str]:
     client = sign_up(TestClient(create_app()), engine, "N-1178", "phone360")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    client.post("/budget", data={"csrf_token": CSRF.search(client.get("/budget").text).group(1),
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
+    client.post("/budget", data={"csrf_token": token_for(client),
                                  "value": "2", "unit": "PCT", "capital_amount": "200000",
                                  "effective_from": "2025-01-01"})
     out = {}

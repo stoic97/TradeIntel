@@ -45,6 +45,7 @@ from services.production.mirror import feedback as FB
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
 from tests.conftest import TEST_FILE_KEY
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import (
     A_LATER_FILE,
     HEADER,
@@ -61,7 +62,7 @@ from tests.helpers.read_again import (
     upload_older,
     words,
 )
-from tests.helpers.upload import CSRF, DUPES, PNL, sign_up, upload
+from tests.helpers.upload import DUPES, PNL, sign_up, upload
 
 READ_WITH_NEWER_CODE = "read with newer code"
 FIGURES_MAY_DIFFER = "figures may differ"
@@ -575,7 +576,7 @@ def test_a_confirmation_on_an_older_import_says_newer_code_read_it(client, engin
 def load_demo(client, monkeypatch):
     with monkeypatch.context() as older:
         older.setattr(rc, "RECONSTRUCTION_VERSION", None, raising=False)
-        csrf = CSRF.search(client.get("/upload").text).group(1)
+        csrf = token_for(client)
         assert client.post("/upload/demo", data={"csrf_token": csrf},
                            follow_redirects=False).status_code == 303
 
@@ -646,7 +647,7 @@ def test_a_rejected_file_cannot_become_current(client, engine, monkeypatch):
 
 def test_consent_is_still_needed(client, engine, monkeypatch):
     upload_older(client, monkeypatch)
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
         sess.add(m.ConsentEvent(
@@ -702,7 +703,7 @@ def test_a_double_click_reads_once(client, engine, monkeypatch):
 def test_two_clicks_at_the_same_moment_read_once(client, engine, monkeypatch):
     upload_older(client, monkeypatch)
     first = imports(engine)[0].id
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     at_once = threading.Barrier(2)
     answers: list[int] = []
 

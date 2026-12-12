@@ -23,9 +23,9 @@ from services.production import demo
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import DUPES, sign_up
 
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 REAL = DUPES / "clean.csv"
 
 
@@ -44,7 +44,7 @@ def client(engine):
 
 
 def token(client) -> str:
-    return CSRF.search(client.get("/upload").text).group(1)
+    return token_for(client)
 
 
 def try_the_demo(client):

@@ -29,10 +29,10 @@ from services.shared.market import day_store as ds
 from services.shared.market import series as ms
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.contracts import give_trips_their_contracts
+from tests.helpers.form_token import token_for
 
 IST = timezone(timedelta(hours=5, minutes=30))
 HEADER = b"timestamp,open,high,low,close,volume\n"
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 MON, TUE = date(2026, 3, 2), date(2026, 3, 3)
 P = 22000
 
@@ -125,7 +125,7 @@ def client(market):
                                 method="web", wording_shown="x" * 100))
         sess.commit()
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post("/login", data={"login_id": "day", "password": "a-long-enough-password", "csrf_token": csrf},
            follow_redirects=False)
     return c

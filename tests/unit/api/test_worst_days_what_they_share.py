@@ -37,6 +37,7 @@ from services.production.mirror import feedback as FB
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.dates_with_year import FILE as UPLOAD_FILE
+from tests.helpers.form_token import token_for
 from tests.helpers.scope_chapters import readable
 from tests.helpers.scope_facts import fact_page
 from tests.helpers.upload import CSRF, sign_up
@@ -315,7 +316,7 @@ def client(scope_environment):
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     signed_in = sign_up(TestClient(create_app()), engine, "WORST", "worst")
-    token = CSRF.search(signed_in.get("/upload").text).group(1)
+    token = token_for(signed_in)
     sent = signed_in.post("/upload", files={"file": ("t.csv", UPLOAD_FILE.encode(), "text/csv")},
                           data={"csrf_token": token}, follow_redirects=False)
     assert sent.status_code == 303, sent.text

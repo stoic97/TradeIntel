@@ -27,6 +27,7 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.production.journal import constants as k
+from tests.helpers.form_token import token_for
 from tests.helpers.rate_limits import CSRF, PASSWORD, sign_up, stored_files, trader_id
 from tests.helpers.upload import sign_up as sign_up_with_consent
 from tests.helpers.upload import upload
@@ -277,7 +278,7 @@ def test_another_traders_files_do_not_count(app, engine):
 def test_a_refusal_still_reaches_the_page_when_htmx_sends_it(app, engine):
     client = sign_up_with_consent(TestClient(app), engine, "U", "rikk")
     stored_files(engine, "rikk", k.UPLOADS_PER_ACCOUNT_PER_DAY, datetime.now(UTC))
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     refused = client.post("/upload", files={"file": ("t.csv", GOOD.read_bytes(), "text/csv")},
                           data={"csrf_token": csrf}, headers={"HX-Request": "true"},
                           follow_redirects=False)
@@ -492,7 +493,7 @@ def test_an_ordinary_trader_doing_ordinary_things_never_meets_a_cap(app, engine)
 
 
 def try_login(client, login_id, password):
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     return client.post("/login", data={"login_id": login_id, "password": password, "csrf_token": csrf},
                        follow_redirects=False)
 

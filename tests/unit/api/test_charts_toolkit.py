@@ -22,7 +22,8 @@ from markupsafe import Markup
 
 from services.production.api.app import create_app
 from services.production.api.figures import Figure
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 D = Decimal
 MINUS = "\u2212"
@@ -294,7 +295,7 @@ def test_the_home_card_draws_through_the_toolkit():
 
 def test_the_home_card_renders_byte_for_byte_as_before(engine):
     client = sign_up(TestClient(create_app()), engine, "D-1", "visitor")
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     client.post("/upload/demo", data={"csrf_token": token})
     now = {"default": hashlib.sha256(_card(client.get("/").text).encode()).hexdigest()}
     for key in BEFORE:

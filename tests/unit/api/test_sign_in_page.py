@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from services.production.api.app import create_app
 from services.production.db.session import make_engine, run_migrations
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 FAILED = "That login id and password do not match an account."
@@ -39,7 +40,7 @@ def words(html: str) -> str:
 
 
 def failed_attempt(client, login_id="nobody-at-all", password="wrong-but-long-enough"):
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     return client.post("/login", data={"login_id": login_id, "password": password,
                                        "csrf_token": csrf})
 

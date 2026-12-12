@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,9 +19,8 @@ from services.production.api import routes_upload
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import DUPES, sign_up, upload
-
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
 SHARES = [o for o in groww.ORDERS if o[2]]
 FNO = [o for o in groww.ORDERS if not o[2] and o[1] != "NOT A CONTRACT"]
@@ -137,7 +135,7 @@ def test_reading_again_reads_every_file(client, engine, monkeypatch):
     upload(client, content=FNO_FILE, name=FNO_NAME)
     first = latest(engine)
     monkeypatch.setattr(routes_upload.pl, "out_of_date", lambda imp: True)
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     done = client.post(f"/imports/{first.id}/read-again", data={"csrf_token": csrf},
                        follow_redirects=False)
     assert done.status_code == 303, done.text[:300]
@@ -157,7 +155,7 @@ def test_the_report_reads_the_combined_record(client, engine):
 def test_delete_everything_leaves_nothing(client, engine):
     upload(client, content=STOCKS_FILE, name=STOCKS_NAME)
     upload(client, content=FNO_FILE, name=FNO_NAME)
-    token = CSRF.search(client.get("/account/delete").text).group(1)
+    token = token_for(client)
     client.post("/account/delete", data={"understood": "yes", "csrf_token": token})
     with make_session(engine) as sess:
         assert sess.scalars(select(m.Import)).all() == []

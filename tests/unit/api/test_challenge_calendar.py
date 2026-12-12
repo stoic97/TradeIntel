@@ -28,6 +28,7 @@ from services.production.mirror import loader
 from services.production.rules import adherence as A
 from services.production.rules import challenge as C
 from services.shared.market import closures
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -97,7 +98,7 @@ def test_a_crude_trader_is_counted_on_mcx_days():
 
 def signed_in(engine):
     client = sign_up(TestClient(create_app()), engine, "C-2", "calendar")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

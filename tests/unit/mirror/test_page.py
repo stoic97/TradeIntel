@@ -22,9 +22,8 @@ from services.production.api import scope_map as S
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.mirror_page import NEVER_USED
-
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
 # Patterns that ASSERT a cause, a grade or a recommendation. Banned as claims --
 # which is why the test exempts section 6.7, whose whole job is to say the product
@@ -111,7 +110,7 @@ def test_a_record_belongs_to_its_owner_only(client, engine):
         )
         sess.commit()
     other = TestClient(create_app())
-    csrf = CSRF.search(other.get("/login").text).group(1)
+    csrf = token_for(other)
     other.post(
         "/login",
         data={"login_id": "other", "password": "a-long-enough-password", "csrf_token": csrf},
@@ -152,7 +151,7 @@ def test_a_trader_with_no_history_is_told_so_not_shown_zeroes(engine):
         )
         sess.commit()
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/login",
         data={"login_id": "empty", "password": "a-long-enough-password", "csrf_token": csrf},

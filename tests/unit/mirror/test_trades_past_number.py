@@ -40,8 +40,8 @@ from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 
-TOKEN = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 COUNT = re.compile(r"(\d+) trades? lost more than your number\.")
 OLD, NEW = Decimal(500), Decimal(1000)
 
@@ -179,7 +179,7 @@ def add_history(engine, rows=HISTORY, exchange="MCX") -> None:
 
 def record(client, value="500", unit="INR", effective_from="2026-09-03", capital=None,
            follow_redirects=True):
-    token = TOKEN.search(client.get("/budget").text).group(1)
+    token = token_for(client)
     data = {"value": value, "unit": unit, "effective_from": effective_from, "csrf_token": token}
     if capital:
         data["capital_amount"] = capital

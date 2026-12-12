@@ -22,8 +22,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services.production.mirror import loader
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import HEADER, send, words
-from tests.helpers.upload import CSRF, _two_days
+from tests.helpers.upload import _two_days
 
 
 @pytest.fixture()
@@ -110,14 +111,14 @@ def test_each_page_that_reads_his_record_says_so_in_signed_words(client, path):
 
 def test_posting_a_pre_trade_note_says_so_in_signed_words(client):
     send(client, FILE, "first.csv")
-    csrf = CSRF.search(client.get("/rules/set?factor=most_trades").text).group(1)
+    csrf = token_for(client)
     response = client.post("/rules/click", data={"book": "x", "reason": "x", "csrf_token": csrf})
     _not_ready(response, "POST /rules/click")
 
 
 def test_posting_a_budget_says_so_in_signed_words(client):
     send(client, FILE, "first.csv")
-    csrf = CSRF.search(client.get("/rules/set?factor=most_trades").text).group(1)
+    csrf = token_for(client)
     response = client.post("/budget", data={"value": "1", "unit": "percent",
                                             "effective_from": "2026-02-02", "csrf_token": csrf})
     _not_ready(response, "POST /budget")

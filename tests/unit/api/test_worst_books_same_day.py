@@ -33,7 +33,8 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -69,7 +70,7 @@ RECORD = [option(f"n{d}{k}", day, k, net) for d, (day, net) in enumerate(zip(DAY
 @pytest.fixture()
 def numbers_page(engine, monkeypatch):
     client = sign_up(TestClient(create_app()), engine, "N-4", "worstbooks")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (RECORD, real(sess, trader)[1]))
     return client.get("/numbers").text

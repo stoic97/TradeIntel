@@ -21,11 +21,11 @@ from services.production.db.session import make_session
 from services.shared.prereg import reader
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.eligibility_page import (
-    CSRF,
     PASSWORD,
     eligibility_page_client,
     eligibility_page_engine,
 )
+from tests.helpers.form_token import token_for
 
 # PRD 7.5 and the Workbook. "edge" matters here specifically: the library calls
 # two of its own checks overall_edge and edge_persistence, so rendering their
@@ -104,7 +104,7 @@ def test_a_trader_with_no_import_is_sent_to_upload(engine):
                                 wording_shown="x" * 100))
         sess.commit()
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": "nothing", "password": PASSWORD,
                                 "csrf_token": csrf}, follow_redirects=False)
     assert client.get("/eligibility", follow_redirects=False).status_code in (302, 303)

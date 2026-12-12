@@ -26,7 +26,8 @@ from services.production.charges import record
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.add_charges import FILE, FULL
-from tests.helpers.upload import CSRF, sign_up, upload
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up, upload
 
 PART = b"Date,Total Charges\n2020-03-02,50.50\n"
 GROSS_LINE = "every rupee figure below is gross"
@@ -59,7 +60,7 @@ def step(engine) -> str:
 
 def post_file(client, engine, content: bytes, name="charges.csv"):
     url = step(engine)
-    csrf = CSRF.search(client.get("/upload").text).group(1)  # the closed step has no form
+    csrf = token_for(client)  # the closed step has no form
     return client.post(url, files={"file": (name, content, "text/csv")},
                        data={"csrf_token": csrf}, follow_redirects=False)
 
@@ -101,7 +102,7 @@ def test_the_step_is_his_own(client, engine):
     url = step(engine)
     other = sign_up(TestClient(create_app()), engine, "C-2", "someone-else")
     assert other.get(url).status_code == 404
-    csrf = CSRF.search(other.get("/upload").text).group(1)
+    csrf = token_for(other)
     posted = other.post(url, files={"file": ("c.csv", FULL, "text/csv")},
                         data={"csrf_token": csrf}, follow_redirects=False)
     assert posted.status_code == 404

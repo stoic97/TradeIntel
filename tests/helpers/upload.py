@@ -15,6 +15,7 @@ from sqlalchemy import update
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -27,7 +28,7 @@ PNL = b"Symbol,Realised P&L\nWIDGETOIL,1500.00\n"
 
 def sign_up(client, engine, code: str, login_id: str, consent: bool = True):
     client.cookies.clear()  # signing up signs in, and two traders can share a test client
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/signup",
         data={
@@ -36,21 +37,24 @@ def sign_up(client, engine, code: str, login_id: str, consent: bool = True):
             "password": "a-long-enough-password",
             "csrf_token": csrf,
         },
+        follow_redirects=False,
     )
     with make_session(engine) as sess:
         sess.execute(
             update(m.Trader).where(m.Trader.login_id == login_id).values(development_data=True)
         )
         sess.commit()
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/login",
         data={"login_id": login_id, "password": "a-long-enough-password", "csrf_token": csrf},
+        follow_redirects=False,
     )
     if consent:
-        csrf = CSRF.search(client.get("/consent").text).group(1)
+        csrf = token_for(client)
         client.post(
-            "/consent", data={"diagnosis": "yes", "engine_testing": "yes", "csrf_token": csrf}
+            "/consent", data={"diagnosis": "yes", "engine_testing": "yes", "csrf_token": csrf},
+            follow_redirects=False,
         )
     return client
 
@@ -82,7 +86,7 @@ def upload_client(engine):
 def upload(
     client, path: Path | None = None, content: bytes | None = None, name: str = "tradebook.csv"
 ):
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     data = content if content is not None else path.read_bytes()
     return client.post(
         "/upload",

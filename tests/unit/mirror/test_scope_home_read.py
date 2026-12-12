@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
@@ -12,8 +11,7 @@ from services.production.accounts import auth
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
-
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
+from tests.helpers.form_token import token_for
 
 
 def rows(engine) -> list[m.DwellEvent]:
@@ -63,7 +61,7 @@ def test_one_traders_reading_does_not_mark_anothers(client, engine):
                           created_at=datetime.now(UTC), development_data=True))
         sess.commit()
     other = TestClient(create_app())
-    csrf = CSRF.search(other.get("/login").text).group(1)
+    csrf = token_for(other)
     other.post("/login", data={"login_id": "other", "password": "a-long-enough-password", "csrf_token": csrf},
                follow_redirects=False)
     assert "home__chapter--read" not in other.get("/mirror").text

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -12,13 +10,13 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import constants as k
+from tests.helpers.form_token import token_for
 
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 LINK = '<a class="link link--back" href="/">‹ Home</a>'
 
 
 def token(client, path: str) -> str:
-    return CSRF.search(client.get(path).text).group(1)
+    return token_for(client)
 
 
 @pytest.fixture()

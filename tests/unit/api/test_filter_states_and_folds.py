@@ -19,9 +19,10 @@ from services.production.api import report_filter as RF
 from services.production.api import routes_mirror
 from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
+from tests.helpers.form_token import token_for
 from tests.helpers.scope_chapters import trips_from
 from tests.helpers.scope_facts import fact_page
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 LAST_ADDED_NONE = "Your last upload added no new days"
 EVERYTHING = "Your last upload added no new days, so this shows everything."
@@ -42,7 +43,7 @@ def filter_line(html: str) -> str:
 @pytest.fixture()
 def reader(engine):
     client = sign_up(TestClient(create_app()), engine, "F-1", "filterreader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

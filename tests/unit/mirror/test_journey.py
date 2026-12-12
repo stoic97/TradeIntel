@@ -9,7 +9,6 @@ Through the app, with the 40-trade fixture trader signed in.
 
 from __future__ import annotations
 
-import re
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -18,8 +17,7 @@ from services.production.api.routes_identity import landing_for
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
-
-TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
+from tests.helpers.form_token import token_for
 
 
 def the_import(engine) -> int:
@@ -54,7 +52,7 @@ def landing(engine) -> str:
 
 
 def record_a_number(client):
-    token = TOKEN.search(client.get("/budget").text).group(1)
+    token = token_for(client)
     return client.post(
         "/budget",
         data={"value": "3000", "unit": "INR", "effective_from": "2026-09-01",
@@ -106,7 +104,7 @@ def test_a_record_not_yet_walked_through_lands_on_its_import_check(client, engin
 def test_once_he_has_guessed_he_lands_home(client, engine, monkeypatch):
     from services.production.mirror import guess as GU
     monkeypatch.setattr(GU, "PLACEHOLDER", False)  # the guess as it will run once TR-009's labels are written
-    token = TOKEN.search(client.get("/guess").text).group(1)
+    token = token_for(client)
     client.post("/guess", data={"answer": "option-1", "csrf_token": token})
     assert landing(engine) == "/"
 

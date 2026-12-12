@@ -20,9 +20,10 @@ from services.production.db.session import make_engine, run_migrations
 from services.production.mirror import metrics as mx
 from services.shared.conditions import multiplicity
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.scope_chapters import chapter_page, readable
 from tests.helpers.scope_facts import fact_page
-from tests.helpers.upload import CSRF, DUPES, sign_up, upload
+from tests.helpers.upload import DUPES, sign_up, upload
 
 D = Decimal
 
@@ -150,7 +151,7 @@ def demo():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "S-1", "nottoldreader")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)}, follow_redirects=False)
+    c.post("/upload/demo", data={"csrf_token": token_for(c)}, follow_redirects=False)
     return c
 
 

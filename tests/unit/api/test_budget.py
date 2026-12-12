@@ -30,8 +30,7 @@ from services.production.api.app import create_app
 from services.production.api.routes_budget import _today
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
-
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
+from tests.helpers.form_token import token_for
 
 
 @pytest.fixture()
@@ -58,14 +57,14 @@ def client(engine):
                                 wording_shown="x" * 100))
         sess.commit()
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post("/login", data={"login_id": "fx", "password": "a-long-enough-password",
                            "csrf_token": csrf}, follow_redirects=False)
     return c
 
 
 def token(client, path="/budget"):
-    return CSRF.search(client.get(path).text).group(1)
+    return token_for(client)
 
 
 def test_the_form_asks_both_questions(client):
@@ -179,7 +178,7 @@ def test_the_budget_needs_consent(engine):
                           created_at=datetime.now(UTC), development_data=True))
         sess.commit()
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post("/login", data={"login_id": "noconsent",
                            "password": "a-long-enough-password",
                            "csrf_token": csrf}, follow_redirects=False)

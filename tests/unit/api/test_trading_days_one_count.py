@@ -26,7 +26,8 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -58,7 +59,7 @@ OPENED_ON, SAME_DAY = 16, 15
 @pytest.fixture()
 def reader(engine, monkeypatch):
     client = sign_up(TestClient(create_app()), engine, "T-9", "daysreader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (RECORD, real(sess, trader)[1]))
     return client

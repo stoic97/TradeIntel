@@ -25,7 +25,8 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -89,7 +90,7 @@ def test_options_whose_expiry_the_file_does_not_give_count_as_no_expiry():
 
 def _page(engine, monkeypatch, record: list[mx.Trip] | None, name: str) -> str:
     client = sign_up(TestClient(create_app()), engine, name, name.lower().replace("-", ""))
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     if record is not None:
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1]))

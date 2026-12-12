@@ -24,6 +24,7 @@ from services.production.db.session import make_session
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
 from tests.helpers.upload import CSRF, sign_up
 
@@ -144,7 +145,7 @@ def test_the_completion_card_holds_counts_and_the_rules_words_only():
 
 def signed_in(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "challenger")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

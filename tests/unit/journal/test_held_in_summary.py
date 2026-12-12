@@ -29,7 +29,8 @@ from services.production.journal import prose
 from services.production.journal import sections as sec
 from services.production.mirror.metrics import Trip
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 
 def _trip(name: str, opened: str, closed: str, net: int = -100) -> Trip:
@@ -145,7 +146,7 @@ def test_the_journal_page_shows_it_after_a_real_upload(scope_environment):
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     client = sign_up(TestClient(create_app()), engine, "HELD", "held")
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     sent = client.post("/upload", files={"file": ("t.csv", FILE.encode(), "text/csv")},
                        data={"csrf_token": token}, follow_redirects=False)
     assert sent.status_code == 303, sent.text

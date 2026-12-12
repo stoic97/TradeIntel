@@ -19,7 +19,8 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -48,7 +49,7 @@ def months(counts: list[int], net: int = 100) -> list[mx.Trip]:
 def home(engine, monkeypatch):
     def make(trips: list[mx.Trip], query: str = "?book=all&tf=m") -> str:
         client = sign_up(TestClient(create_app()), engine, "H-8", "homereader")
-        client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+        client.post("/upload/demo", data={"csrf_token": token_for(client)})
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
         page = client.get("/" + query).text

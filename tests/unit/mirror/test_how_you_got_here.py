@@ -18,7 +18,8 @@ from fastapi.testclient import TestClient
 from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -115,7 +116,7 @@ def test_the_chart_has_its_numbers_as_text_too(client):
 
 def test_the_demo_opens_on_weeks(engine):
     client = sign_up(TestClient(create_app()), engine, "D-1", "visitor")
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     client.post("/upload/demo", data={"csrf_token": token})
     html = card(client.get("/").text)
     # 63 trading days is over the 60 a phone reads; 14 weeks is not.

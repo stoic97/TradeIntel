@@ -22,9 +22,10 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from tests.helpers.form_token import token_for
 from tests.helpers.scope_chapters import chapter_page, readable, trips_from
 from tests.helpers.scope_facts import fact_page
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 LOSING = {1: [-600], 2: [-600, -200], 4: [-400, -300, -200, -100]}
 WINNING = {1: [600], 2: [600, 200], 4: [400, 300, 200, 100]}
@@ -163,7 +164,7 @@ NAMED = re.compile(r"Your (?:worst |only )?trading days?(?!\w)")
 @pytest.mark.parametrize("nets,title", TITLES.values(), ids=TITLES)
 def test_every_rendered_page_names_the_worst_days_page_by_his_count(engine, monkeypatch, nets, title):
     client = sign_up(TestClient(create_app()), engine, "D-9", "daysreader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for",
                         lambda sess, trader, imp=None: (trips_from(nets), real(sess, trader)[1]))

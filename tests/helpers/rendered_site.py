@@ -51,7 +51,8 @@ from services.production.db import models as m
 from services.production.db.session import dispose_all_engines, make_session
 from tests import conftest as suite
 from tests.helpers.admin_page import every_route
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 from tests.unit.api import figure_pages
 
 # ---------- the marks the bare number scan reads ----------
@@ -237,7 +238,7 @@ def _sample(app) -> dict[str, Page]:
 def _numbers(app) -> dict[str, Page]:
     """test_your_numbers' walk: its reader on the demo file, /numbers and every link on it."""
     c = sign_up(TestClient(app), app.state.engine, "N-1", "numbersreader")
-    token = CSRF.search(c.get("/upload").text).group(1)
+    token = token_for(c)
     c.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     first = c.get("/numbers")
     pages = {"/numbers": _kept(first)}
@@ -299,7 +300,7 @@ def _home(app) -> dict[str, Page]:
     """test_home_link's walk: "homeward" on the demo file, every signed-in GET route."""
     engine = app.state.engine
     c = sign_up(TestClient(app), engine, "H-1", "homeward")
-    token = CSRF.search(c.get("/upload").text).group(1)
+    token = token_for(c)
     uploaded = c.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     if uploaded.status_code != 303:
         raise RuntimeError(f"the demo upload for the home walk answered {uploaded.status_code}")

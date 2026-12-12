@@ -43,6 +43,7 @@ from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.production.journal import wtp
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.journals_worth_writing import FILE, HISTORY, _journal_ids, _readable
 from tests.helpers.upload import CSRF, sign_up
 
@@ -60,7 +61,7 @@ def engine(scope_environment):
 @pytest.fixture()
 def client(engine):
     signed_in = sign_up(TestClient(create_app()), engine, "WORTH", "worth")
-    token = CSRF.search(signed_in.get("/upload").text).group(1)
+    token = token_for(signed_in)
     sent = signed_in.post("/upload", files={"file": ("t.csv", FILE.encode(), "text/csv")},
                           data={"csrf_token": token}, follow_redirects=False)
     assert sent.status_code == 303, sent.text

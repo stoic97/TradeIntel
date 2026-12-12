@@ -55,6 +55,7 @@ from tests.helpers.admin_page import (
     signed_in,
     view,
 )
+from tests.helpers.form_token import token_for
 
 PASSWORD = "a-long-enough-password"
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
@@ -248,7 +249,7 @@ def test_the_page_has_no_form_or_control(app, engine):
 
 def sign_up(app, login_id):
     client = TestClient(app, follow_redirects=False)
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     return client.post("/signup", data={"login_id": login_id, "display_name": "Stranger",
                                         "password": PASSWORD, "csrf_token": csrf})
 
@@ -796,7 +797,7 @@ def test_a_byte_identical_upload_stores_nothing_so_only_the_first_counts(app, en
         add_consent(sess, trader_id)
         sess.commit()
     client = signed_in(app, trader_id)
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     ledger = {"file": ("ledger.csv", b"Date,Narration,Debit,Credit\n2026-03-02,made up,1,2\n", "text/csv")}
     assert client.post("/upload", files=ledger, data={"csrf_token": csrf}).status_code == 303
     assert client.post("/upload", files=ledger, data={"csrf_token": csrf}).status_code == 400

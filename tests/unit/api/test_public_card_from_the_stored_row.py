@@ -25,9 +25,10 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader as file_loader
 from tests.helpers.challenge import set_rule, share, start, stop, token
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import FILE as GOOD
 from tests.helpers.read_again import HEADER, send, words
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 UNAVAILABLE = "This challenge's record isn't available right now."
 
@@ -203,7 +204,7 @@ def test_deleting_the_account_removes_the_stored_card(engine, monkeypatch):
     stop(owner)
     share(owner)
     link = _link(engine)
-    csrf = CSRF.search(owner.get("/account/delete").text).group(1)
+    csrf = token_for(owner)
     assert owner.post("/account/delete", data={"understood": "yes", "csrf_token": csrf}).status_code == 200
     with make_session(engine) as sess:
         assert sess.scalars(select(m.Challenge)).all() == []

@@ -28,8 +28,9 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.journals_worth_writing import FILE
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import sign_up
 
 
 def _readable(html: str) -> str:
@@ -37,7 +38,7 @@ def _readable(html: str) -> str:
 
 
 def _upload(client, body: str) -> None:
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     sent = client.post("/upload", files={"file": ("t.csv", body.encode(), "text/csv")},
                        data={"csrf_token": token}, follow_redirects=False)
     assert sent.status_code == 303, sent.text

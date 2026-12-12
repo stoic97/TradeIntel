@@ -23,7 +23,8 @@ from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.market import closures
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -228,7 +229,7 @@ def test_a_text_table_row_for_every_traded_day():
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     return client
 
 

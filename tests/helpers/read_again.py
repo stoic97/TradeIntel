@@ -13,6 +13,7 @@ from services.production.ctr import reconstruct as rc
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF
 
 HEADER = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
@@ -71,7 +72,7 @@ def upload_older(client, monkeypatch, content=FILE, *, logic=True, name=NAME,
 
 
 def send(client, content=FILE, name=NAME, export_date=None):
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     data = {"csrf_token": csrf}
     if export_date:
         data["export_date"] = export_date
@@ -80,7 +81,7 @@ def send(client, content=FILE, name=NAME, export_date=None):
 
 
 def read_again(client, import_id: int, **kwargs):
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     return client.post(f"/imports/{import_id}/read-again", data={"csrf_token": csrf},
                        follow_redirects=False, **kwargs)
 

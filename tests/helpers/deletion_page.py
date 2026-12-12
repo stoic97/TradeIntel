@@ -17,6 +17,7 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -57,7 +58,7 @@ def deletion_page_client(engine, store):
                                 wording_shown="x" * 100))
         sess.commit()
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post("/login", data={"login_id": "rikk", "password": PASSWORD,
                            "csrf_token": csrf}, follow_redirects=False)
     return c

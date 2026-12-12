@@ -52,6 +52,7 @@ from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.journals import PASSWORD
 from tests.helpers.upload import CSRF, sign_up
 
@@ -134,7 +135,7 @@ def seed(engine, login: str, trades: list[tuple[str, str, str, str]]) -> TestCli
         gen.generate(sess, trader=trader, imp=current, trips=trips)
         sess.commit()
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": login, "password": PASSWORD, "csrf_token": csrf},
                 follow_redirects=False)
     return client
@@ -243,7 +244,7 @@ BOOKS = _book("NIFTY", True, "10.50") + _book("BANKNIFTY", True, "20.50") + _boo
 @pytest.fixture()
 def home(engine, monkeypatch):
     client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     real = RM.load_record
 
     def load(request):

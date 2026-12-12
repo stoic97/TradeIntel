@@ -16,8 +16,8 @@ from services.production.api import scope_map as SM
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import send, words
-from tests.helpers.upload import CSRF
 
 BAR = "Sample trader, invented. These aren't your trades."
 PAGES = ("/sample", *(f"/sample/chapter/{c.number}" for c in SM.CHAPTERS),
@@ -118,7 +118,7 @@ def test_his_own_report_never_shows_the_sample_bar(client):
 def test_the_sample_account_cannot_be_signed_into(engine):
     v = visitor()
     v.get("/sample")
-    csrf = CSRF.search(v.get("/login").text).group(1)
+    csrf = token_for(v)
     response = v.post("/login", data={"login_id": routes_sample.LOGIN_ID, "password": "a-long-enough-password",
                                       "csrf_token": csrf}, follow_redirects=False)
     assert response.status_code != 303
@@ -129,7 +129,7 @@ def test_the_sample_account_cannot_be_signed_into(engine):
 
 def test_no_one_can_sign_up_as_the_sample(engine):
     v = visitor()
-    csrf = CSRF.search(v.get("/signup").text).group(1)
+    csrf = token_for(v)
     v.post("/signup", data={"login_id": routes_sample.LOGIN_ID, "display_name": "x",
                             "password": "a-long-enough-password", "csrf_token": csrf})
     v.get("/sample")

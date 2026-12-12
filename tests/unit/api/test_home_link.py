@@ -25,10 +25,10 @@ from sqlalchemy import select
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.rendered_site import Page, signed_in_urls
 from tests.helpers.upload import sign_up
 
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 LOCKUP_HOME = re.compile(r'<a class="lockup-link[^"]*" href="/"[^>]*>\s*<span class="lockup">')
 HOME_ENTRY = re.compile(r'<a class="(?:bottom-nav__item|home-bar__home)" href="/"[^>]*>Home</a>')
 
@@ -52,7 +52,7 @@ def engine():
 def client(engine):
     """A signed-in trader with a whole record: the synthetic demo file (README rule 1)."""
     c = sign_up(TestClient(create_app()), engine, "H-1", "homeward")
-    token = CSRF.search(c.get("/upload").text).group(1)
+    token = token_for(c)
     assert c.post("/upload/demo", data={"csrf_token": token},
                   follow_redirects=False).status_code == 303
     return c

@@ -23,14 +23,15 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
+from tests.helpers.form_token import token_for
 from tests.helpers.spread_upload import tradebook
-from tests.helpers.upload import CSRF, upload
+from tests.helpers.upload import upload
 
 
 @pytest.fixture()
 def counted(client, engine):
     assert upload(client, content=tradebook()).status_code == 303
-    token = CSRF.search(client.get("/budget").text).group(1)
+    token = token_for(client)
     client.post("/budget", data={"value": "400", "unit": "INR", "effective_from": "2026-10-14",
                                  "csrf_token": token})
     return client

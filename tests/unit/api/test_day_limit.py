@@ -54,7 +54,8 @@ from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.day_limit_page import ROWS, declare, section, text, tradebook
-from tests.helpers.upload import CSRF, upload
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import upload
 
 
 @pytest.fixture()
@@ -374,7 +375,7 @@ def test_no_day_past_means_nothing_to_open(loaded, engine):
 
 
 def post_limit(client, value, **extra):
-    token = CSRF.search(client.get("/budget").text).group(1)
+    token = token_for(client)
     return client.post("/budget/day-limit", data={"value": value, "csrf_token": token, **extra},
                        follow_redirects=False)
 
