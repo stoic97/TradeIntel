@@ -10,6 +10,10 @@ access). Where the two differ, the Project document wins and this file is correc
 See the [README](README.md). Every command runs through `uv` (`make help` lists them); there
 is nothing to activate.
 
+Since TICKET-943 (#355), `default-groups = ["dev"]`, so a plain `uv sync` leaves out the
+research packages. For a full local suite, run `uv sync --group research` first, and run the
+tests with `uv run --group research python -m pytest`.
+
 ## One ticket, one branch, one PR
 
 - Every change starts as a Jira ticket in `Plusev_Engineering` with its gate ("what must be
