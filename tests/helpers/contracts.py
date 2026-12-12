@@ -23,6 +23,7 @@ from services.production.mirror import loader
 IST = timezone(timedelta(hours=5, minutes=30))
 _MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 _WEEK = timedelta(days=7)
+_YEAR = timedelta(days=365)
 
 
 def by_expiry_profile(exchange: str, symbol: str) -> reg.InstrumentProfile | None:
@@ -32,23 +33,39 @@ def by_expiry_profile(exchange: str, symbol: str) -> reg.InstrumentProfile | Non
 
 
 def expiry_for(profile: reg.InstrumentProfile, day: date) -> date:
-    """An expiry, a week or more after ``day``, that ``day``'s lot entry covers."""
+    """An expiry, a week or more after ``day``, that only ``day``'s own lot entry covers.
+
+    An expiry two entries cover (weekly and monthly contracts across a change) needs a cycle a
+    Dhan row never names, so its lot is a named miss; the helper steps past such days.
+    """
     live = [ls for ls in profile.lot_sizes if ls.from_day <= day and (ls.until_day is None or day <= ls.until_day)]
     if not live:
         raise ValueError(f"{profile.symbol}: no lot entry is live on {day}")
     entry = live[-1]
     expiry = max(day + _WEEK, entry.expiries_from)
-    if entry.expiries_until is not None and expiry > entry.expiries_until:
-        expiry = entry.expiries_until
-    return expiry
+    last = entry.expiries_until or expiry + _YEAR
+    while expiry <= last:
+        if [ls for ls in profile.lot_sizes if not ls.rules_out(expiry)] == [entry]:
+            return expiry
+        expiry += timedelta(days=1)
+    raise ValueError(f"{profile.symbol}: no expiry only the {entry.units} entry covers after {day}")
+
+
+def expiry_text(exchange: str, symbol: str, day: date) -> str:
+    """The ``DD MON`` a Dhan row names for a contract such a trade on ``day`` would be in."""
+    profile = by_expiry_profile(exchange, symbol)
+    if profile is None:
+        raise ValueError(f"{exchange}:{symbol} has no lot keyed on expiry")
+    expiry = expiry_for(profile, day)
+    return f"{expiry.day:02d} {_MONTHS[expiry.month - 1]}"
 
 
 def raw_opening_row(trip: m.Trip, profile: reg.InstrumentProfile) -> str:
     """The Dhan tradebook row ``trip`` was opened by: its contract, instant and quantity."""
     local = trip.entry_ts.astimezone(IST)
-    expiry = expiry_for(profile, date.fromisoformat(trip.trading_day))
+    when = expiry_text(trip.exchange, trip.symbol, date.fromisoformat(trip.trading_day))
     kind = "CALL" if trip.option_type == "CE" else "PUT"
-    name = f"{trip.symbol} {expiry.day:02d} {_MONTHS[expiry.month - 1]} {int(trip.strike)} {kind}"
+    name = f"{trip.symbol} {when} {int(trip.strike)} {kind}"
     price = Decimal(trip.entry_price)
     value = price * trip.quantity
     return (f"{local:%Y-%m-%d},{local:%H:%M:%S},{name},BUY,INTRADAY,{trip.exchange},Derivative,"
