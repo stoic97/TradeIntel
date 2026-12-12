@@ -45,16 +45,27 @@ class MisdeclaredQuantityUnit(Exception):
         self.instrument = instrument
 
 
-class LotSizeNotReady(MisdeclaredQuantityUnit, profiles.UnknownInstrument):
+class LotDataFault(MisdeclaredQuantityUnit):
+    """Scope's own lot data cannot size this trade: no lot size in force on its date, a lot
+    size of zero or less, or a contract the profile cannot name a lot for (TICKET-1164).
+
+    His quantity is not the problem, so a page must not say it is. This is the one place the
+    loader tells it apart from a quantity that is not a whole number of lots, which stays a
+    plain :class:`MisdeclaredQuantityUnit`. It is a subclass so every place that already
+    answers the parent answers this too; ``instrument`` names the symbol as before.
+    """
+
+
+class LotSizeNotReady(LotDataFault, profiles.UnknownInstrument):
     """A contract whose lot size the profile cannot name (a named miss).
 
-    It is both a misdeclared unit and a gap in the instrument's profile, so every place
+    It is both a lot-data fault and a gap in the instrument's profile, so every place
     that already answers either one (the "not ready yet" page, an upload that writes no
     Journal rather than failing) answers this the same way. No new path is added.
     """
 
-    def __init__(self, message: str, miss: profiles.LotMiss) -> None:
-        super().__init__(message)
+    def __init__(self, message: str, miss: profiles.LotMiss, *, instrument: str | None = None) -> None:
+        super().__init__(message, instrument=instrument)
         self.miss = miss
 
 
@@ -125,14 +136,14 @@ def lots_for(
         return _lots_by_contract(quantity, profile, on, expiry, cycle)
     candidates = profile.lot_sizes_on(on)
     if not candidates:
-        raise MisdeclaredQuantityUnit(
+        raise LotDataFault(
             f"{profile.exchange}:{profile.symbol} has no lot size in force on {on}",
             instrument=profile.symbol,
         )
     covering = profile.lot_sizes_for_expiry(on, expiry) if expiry is not None else ()
     for lot_size in (*covering, *candidates):
         if lot_size <= 0:
-            raise MisdeclaredQuantityUnit(
+            raise LotDataFault(
                 f"{profile.exchange}:{profile.symbol} has a lot size of {lot_size}",
                 instrument=profile.symbol,
             )
@@ -158,7 +169,10 @@ def _lots_by_contract(
 ) -> int:
     found = profile.lot_for_contract(expiry, on, cycle)
     if isinstance(found, profiles.LotMiss):
-        raise LotSizeNotReady(f"{profile.exchange}:{profile.symbol}: {found.detail}", found)
+        raise LotSizeNotReady(
+            f"{profile.exchange}:{profile.symbol}: {found.detail}", found,
+            instrument=profile.symbol,
+        )
     lots, remainder = divmod(Decimal(quantity), found.units)
     if remainder != 0:
         raise MisdeclaredQuantityUnit(

@@ -75,7 +75,10 @@ def record_not_ready(request: Request, exc: Exception) -> HTMLResponse:
     if isinstance(exc, loader.MisdeclaredQuantityUnit):
         gap = record_words.QUANTITY_OUR_GAP
         if exc.instrument:
-            sentence = record_words.QUANTITY_NOT_LOTS.format(instrument=exc.instrument)
+            # Our own lot data at fault is not his quantity (TICKET-1164).
+            words = (record_words.LOT_SIZE_MISSING if isinstance(exc, loader.LotDataFault)
+                     else record_words.QUANTITY_NOT_LOTS)
+            sentence = words.format(instrument=exc.instrument)
     return page(request, "mirror_no_profile.html", title="Your record",
                 quantity_sentence=sentence, quantity_gap=gap)
 
