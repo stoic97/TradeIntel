@@ -28,7 +28,8 @@ series, a contract month the series doesn't follow, or a day not in yet is store
 **Crude near the roll.** The crude series is MCX's near month (``ROLL_CONVENTION``): the nearest
 unexpired future, whose expiry is the 19th of its month or the working day before
 (``ctr/profiles/registry.py``, rule ``monthly_day_19``; holidays from ``mcx_sessions.yaml``, which
-starts 25 Dec 2025, so an older 19th on a holiday is not moved). A crude option or future on any
+is read from 25 Dec 2025, its ``calendar_from``, so an older 19th on a holiday is not moved: the
+2021-2023 lines in it are the in-sample session check's). A crude option or future on any
 other month moves against a different contract, about 23 points away (TICKET-893), and is left
 out. Gold and silver have no contract-month rule here yet, so their trades are left out with that
 reason rather than measured against a month they may not follow.
@@ -187,7 +188,8 @@ def near_month(day: date, closed: frozenset[date]) -> tuple[int, int]:
 
 
 def mcx_closed() -> frozenset[date]:
-    return frozenset(d for d, e in ms.load_calendar().items() if e.kind == "closed")
+    start = ms.calendar_start()  # the 2021-2023 lines serve the in-sample session check only
+    return frozenset(d for d, e in ms.load_calendar().items() if e.kind == "closed" and d >= start)
 
 
 def _path(series, start: datetime, ref: Decimal, sign: int, ends: time) -> tuple[tuple[Decimal, ...], bool]:
