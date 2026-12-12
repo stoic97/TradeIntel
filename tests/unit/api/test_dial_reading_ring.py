@@ -118,8 +118,9 @@ def test_the_fact_read_table_is_migrated():
     revs = {}
     for f in migration.parent.glob("[0-9]*.py"):
         t = f.read_text(encoding="utf-8")
-        rev = re.search(r"^revision = '([^']+)'", t, re.MULTILINE).group(1)
-        down = re.search(r"^down_revision = '([^']+)'", t, re.MULTILINE)
+        # Either quote style: alembic's template writes 'NNNN', ruff format writes "NNNN".
+        rev = re.search(r"""^revision = ['"]([^'"]+)['"]""", t, re.MULTILINE).group(1)
+        down = re.search(r"""^down_revision = ['"]([^'"]+)['"]""", t, re.MULTILINE)
         revs[rev] = down.group(1) if down else None
     above = {"0020"}
     while True:
@@ -130,7 +131,10 @@ def test_the_fact_read_table_is_migrated():
     rest = {r: d for r, d in revs.items() if r not in above}
     heads = set(rest) - {d for d in rest.values() if d}
     assert len(heads) == 1, heads
-    assert f"down_revision = '{heads.pop()}'" in migration.read_text(encoding="utf-8")
+    head = heads.pop()
+    assert re.search(
+        rf"""down_revision = ['"]{re.escape(head)}['"]""", migration.read_text(encoding="utf-8")
+    ), f"down_revision = '{head}'"
 
 
 @pytest.fixture()
