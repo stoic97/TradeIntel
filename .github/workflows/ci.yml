@@ -88,12 +88,12 @@ jobs:
       - name: Set up Python (from .python-version)
         run: uv python install
 
-      # Default groups are dev + research (pyproject [tool.uv]), so this installs the
-      # research stack too: tests/unit/engine, evaluation, models and
-      # test_sold_trades_accounted.py need scipy and pymc. The server still installs
-      # with --no-group research; this is the test environment, not the server's.
-      - name: Install (uv sync --frozen)
-        run: uv sync --frozen
+      # The default group is dev only (pyproject [tool.uv]), so the research stack is asked
+      # for here: tests/unit/engine, evaluation, models and test_sold_trades_accounted.py
+      # need scipy and pymc. The server still installs with --no-group research; this is
+      # the test environment, not the server's.
+      - name: Install (uv sync --frozen --group research)
+        run: uv sync --frozen --group research
 
       # This shard's share of everything but the research fits, no -x: a red run lists every
       # failure, not the first. Parallel by default (addopts -n auto, TICKET-1057); no -n here.
@@ -203,8 +203,9 @@ jobs:
       - name: Set up Python (from .python-version)
         run: uv python install
 
-      - name: Install (uv sync --frozen)
-        run: uv sync --frozen
+      # The fits need the research stack, which is not a default group.
+      - name: Install (uv sync --frozen --group research)
+        run: uv sync --frozen --group research
 
       # One core: the MCMC fits are the platform-sensitive reading (TICKET-897); do not
       # change what they run on in the same change that speeds the rest (TICKET-1057).
