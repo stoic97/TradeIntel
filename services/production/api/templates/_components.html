@@ -146,6 +146,11 @@
 {% if n == 1 %}only{% else %}{{ worst_count(n) }}{% endif %} {{ worst_days_noun(n) }}
 {%- endmacro %}
 
+{#- "Your normal day is 1 trade" / "… 2 trades": one rule for the busiest card and the last page. -#}
+{% macro normal_day_is(days) -%}
+Your normal day is <span class="num">{{ Figure(days.normal_day, "trades") }}</span> {{ "trade" if days.normal_day == 1 else "trades" }}
+{%- endmacro %}
+
 {% macro trades_behind(n) -%}
 <span class="num">{{ Figure(n, "checks")|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this
 {%- endmacro %}

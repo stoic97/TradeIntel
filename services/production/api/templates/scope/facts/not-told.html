@@ -3,7 +3,7 @@
     way back, and one question about the whole report. It names a cause and a cost only to
     say the product does neither (test_no_claims exempts it by name, from here down). -#}
 {% extends "scope/fact.html" %}
-{% from "_components.html" import money, worst_days_named %}
+{% from "_components.html" import money, normal_day_is, worst_days_named %}
 {% block fact_title %}This report counts. It doesn't judge.{% endblock %}
 {% block head %}
     <p class="lead">Here is what your file showed, what this report doesn't do, and where to look next.</p>
@@ -29,7 +29,7 @@
       <li class="mirror">Your longest run of consecutive losers was <span class="num">{{ Figure(run.length, "losses")|count }}</span> trades{% if run.crosses_days %}, running across <span class="num">{{ Figure(facts["run"].day_count, "days")|count }}</span> days{% endif %}.</li>
       {%- endif %}
       {%- if not facts["busiest"].state %}
-      <li class="mirror">Your normal day is <span class="num">{{ Figure(days.normal_day, "trades") }}</span> trades. Your busiest was <span class="num">{{ facts["busiest"].busiest_date }}</span>, at <span class="num">{{ Figure(days.busiest_trips, "trades")|count }}</span> {{ "trade" if days.busiest_trips == 1 else "trades" }}.</li>
+      <li class="mirror">{{ normal_day_is(days) }}. Your busiest was <span class="num">{{ facts["busiest"].busiest_date }}</span>, at <span class="num">{{ Figure(days.busiest_trips, "trades")|count }}</span> {{ "trade" if days.busiest_trips == 1 else "trades" }}.</li>
       {%- endif %}
     </ol>
   </section>
