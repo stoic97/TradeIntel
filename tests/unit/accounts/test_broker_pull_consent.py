@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from cryptography.fernet import Fernet
@@ -41,7 +41,8 @@ def connected(sess, store, login_id: str = "connected") -> m.Trader:
                             at=datetime.now(UTC), method="web", wording_shown="x" * 100))
     sess.flush()
     bc.grant(sess, trader)
-    bc.store_key(sess, trader, "dhan", KEY, FILE_KEY)
+    bc.store_key(sess, trader, "dhan", KEY, FILE_KEY,
+                 expires_at=datetime.now(UTC) + timedelta(days=1))
     return trader
 
 
@@ -161,7 +162,11 @@ def test_how_often_is_when_he_opens_scope_not_a_schedule():
         assert scheduled not in words, scheduled
 
 
-def test_the_key_is_kept_only_while_a_fetch_runs():
+def test_the_key_is_kept_until_he_disconnects_or_the_brokers_key_expires():
+    """Changed by hand for TICKET-1186: version 1 kept the key only while a fetch ran; ruling B
+    (TICKET-1062) keeps it between visits. The signed sentences are pinned word for word in
+    test_broker_key_kept_between_visits.py."""
     words = cs.broker_pull_wording()
-    assert "only while a fetch is running" in words
-    assert "deleted" in cs.BROKER_PULL.what_we_fetch
+    assert "only while a fetch is running" not in words
+    assert "until you disconnect or Dhan's key expires" in cs.BROKER_PULL.what_we_fetch
+    assert "delete our copy" in cs.BROKER_PULL.what_we_fetch
