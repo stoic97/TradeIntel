@@ -80,8 +80,8 @@ def _seed(sess) -> None:
     for n, (day, exchange, symbol, entry, leave) in enumerate(MADE_UP, start=1):
         sess.add(m.Trip(
             import_id=imp.id, trip_id=f"y{n:02d}", trading_day=day,
-            exchange=exchange, symbol=symbol, segment="FUT", direction="LONG",
-            **OPTION_OF.get(symbol, {}),
+            exchange=exchange, symbol=symbol, segment="OPT" if symbol in OPTION_OF else "FUT",
+            direction="LONG", **OPTION_OF.get(symbol, {}),
             entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),
             exit_ts=datetime.fromisoformat(f"{day}T{leave}:00+05:30"),
             quantity=ONE_LOT[symbol], entry_price=Decimal(100), exit_price=Decimal(101),

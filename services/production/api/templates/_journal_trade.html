@@ -12,6 +12,14 @@
     <div class="card journal-trade">
 {%- endif %}
       <p class="journal-trade__head"><span>{% set t = row.trade %}{% if t.get("time_in") %}{{ t.time_in }} · {% endif %}{{ t.instrument }}{% if t.get("side") %} · {{ t.side }}{% endif %}{% if t.get("lots") %} · {{ Figure(t.lots, "lots")|count }} {{ "lot" if t.lots == 1 else "lots" }}{% elif t.get("qty") %} · Qty {{ Figure(t.qty, "units")|count }}{% endif %}{% if t.get("held_seconds") is not none %} · Held {{ Figure(t.held_seconds, "seconds")|hold }}{% endif %}</span> — {{ money(row.net, "label") }}{% if row.why %} · {{ row.why }}{% endif %}</p>
+      {%- set before = card.minute_before %}
+      {%- if before %}
+      {#- The minute before his entry: 899's prior_minute_move, as returned (points up or down, and
+          your_way). A whole move prints whole ("1 point"), a part move with its paise ("6.50
+          points"). A card with nothing to read says nothing. -#}
+      {%- set n = before.points|abs %}
+      <p class="body-small">The minute before this, {% if before.your_way == 0 %}the market was level.{% else %}the market moved <span class="num">{% if n == n|int %}{{ Figure(n, "points")|count }}{% else %}{{ Figure(n, "points")|price }}{% endif %}</span> {{ "point" if n == 1 else "points" }} {{ "your way" if before.your_way == 1 else "against you" }}.{% endif %}</p>
+      {%- endif %}
       {%- for name in card.asks %}
       {%- set question, choices = choice_prompts[name] %}
       {%- set given = answers[row.trip_id][name] %}
