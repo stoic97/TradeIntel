@@ -3,7 +3,7 @@
     answers in full, then the counts on one line. Every line describes: a post-loss comparison
     shows only where the file's own shuffle test lets it. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import dial, dials, gross_line, uncounted_line, home_lockup, money, button %}
+{% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button %}
 {% set nav = "scope" %}
 {% from "_verdict.html" import came, held, verdict_sentence %}
 {% block stage %}
@@ -17,7 +17,7 @@
   {%- endif %}
 </header>
 {% endblock %}
-{% block content %}{% if calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
+{% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
   <h1 class="title fact__title">{{ verdict_sentence(verdict) }}</h1>
   {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}

@@ -55,6 +55,12 @@
 {%- endif -%}
 {%- endmacro %}
 
+{#- The sample's charges line: only /sample draws it, where a real page carries its charges
+    line. Its words are D9-signed, in charges_words. -#}
+{% macro sample_charges_line() -%}
+<p class="gross-line" data-charges-line="sample">{{ charges_words.SAMPLE_BEFORE_CHARGES }}</p>
+{%- endmacro %}
+
 {% macro gross_line() -%}
 <p class="gross-line">Your export has no charges column, so every rupee figure below is gross — before brokerage and taxes. We do not estimate what is not in your file.</p>
 {%- endmacro %}

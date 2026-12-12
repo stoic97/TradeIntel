@@ -20,6 +20,11 @@ BEFORE_TABLE_MANY = "{n} trades before {day} have no charges counted: the rates 
 DHAN_ORDERS = ("If you placed more than one order to open or close a trade, your brokerage is "
                "higher than shown.")
 
+# D9 signed 7 Dec, word for word: the sample's line, where a real page carries its charges
+# line. The sample's trades are made up, so it stays gross (ruled 1 Dec); a real report counts.
+SAMPLE_BEFORE_CHARGES = ("These figures are before charges, because the sample's trades are "
+                         "made up. Your own report counts your charges.")
+
 DHAN = "dhan"
 
 
