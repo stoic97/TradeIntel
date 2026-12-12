@@ -73,7 +73,7 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "DTZ", "BLE", "RUF100"]
 ignore = [
   # (str, Enum) -> StrEnum changes what str() and format() return for a member, which can change
-  # stored and rendered values; the conversion is its own ticket, not a lint fix.
+  # stored and rendered values; the conversion is its own ticket, not a lint fix. See 1196.
   "UP042",
 ]
 
