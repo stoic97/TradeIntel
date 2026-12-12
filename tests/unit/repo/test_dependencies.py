@@ -24,8 +24,12 @@ PYPROJECT = ROOT / "pyproject.toml"
 REMOVED = ("duckdb", "pyarrow")  # the ruling: out of the server's list, not moved
 MOVED_TO_RESEARCH = ("pandas",)  # the ruling: crude.py imports it
 NOT_ON_SERVER = REMOVED + MOVED_TO_RESEARCH
-WITH_FYERS = ("README.md", "scripts/extend_crude_series.py",
-              "scripts/build_exchange_closures.py", "docs/runbooks/crude-series.md")
+WITH_FYERS = (
+    "README.md",
+    "scripts/extend_crude_series.py",
+    "scripts/build_exchange_closures.py",
+    "docs/runbooks/crude-series.md",
+)
 
 
 def name(requirement: str) -> str:
@@ -59,7 +63,8 @@ def test_pandas_is_in_the_research_group_and_duckdb_pyarrow_in_no_group():
 def test_the_research_group_is_still_left_off_the_server():
     """The move only keeps pandas off the server while the server installs --no-group research."""
     assert "uv sync --frozen --no-group research" in (ROOT / "deploy/refresh-staging.sh").read_text(
-        encoding="utf-8")
+        encoding="utf-8"
+    )
 
 
 def test_the_lock_matches_the_ruling():
@@ -104,6 +109,7 @@ def test_the_tech_stack_says_what_is_installed_where():
 
 # ---------- what must never appear: a server import of a package the server lacks ----------
 
+
 def imported_roots(path: Path) -> set[str]:
     """Top-level modules a file imports, by statement or by a string handed to an importer."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -122,20 +128,25 @@ def imported_roots(path: Path) -> set[str]:
 
 
 def test_no_server_code_imports_a_package_the_server_no_longer_installs():
-    files = [p for side in ("production", "shared")
-             for p in (ROOT / "services" / side).rglob("*.py")]
+    files = [
+        p for side in ("production", "shared") for p in (ROOT / "services" / side).rglob("*.py")
+    ]
     assert len(files) > 30, "the glob matched almost nothing"
-    found = {str(p.relative_to(ROOT)): sorted(imported_roots(p) & set(NOT_ON_SERVER))
-             for p in files}
+    found = {
+        str(p.relative_to(ROOT)): sorted(imported_roots(p) & set(NOT_ON_SERVER)) for p in files
+    }
     assert {k: v for k, v in found.items() if v} == {}
 
 
 def test_the_time_zone_data_production_reads_is_declared_not_borrowed():
     """Gate 2's fresh-checkout check: with pandas moved, tzdata no longer arrived on the server,
     and on Windows ZoneInfo("Asia/Kolkata") failed at import (ZoneInfoNotFoundError)."""
-    uses_zoneinfo = [p for side in ("production", "shared")
-                     for p in (ROOT / "services" / side).rglob("*.py")
-                     if "zoneinfo" in imported_roots(p)]
+    uses_zoneinfo = [
+        p
+        for side in ("production", "shared")
+        for p in (ROOT / "services" / side).rglob("*.py")
+        if "zoneinfo" in imported_roots(p)
+    ]
     assert uses_zoneinfo, "nothing reads ZoneInfo; then this pin can go"
     assert "tzdata" in {name(r) for r in project()["project"]["dependencies"]}
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
@@ -146,10 +157,14 @@ def test_the_time_zone_data_production_reads_is_declared_not_borrowed():
 def test_the_scan_sees_each_way_of_importing():
     """The negative test above is only as good as its scanner."""
     import tempfile
+
     with tempfile.TemporaryDirectory() as tmp:
-        for source in ("import pandas as pd\n", "from pyarrow import parquet\n",
-                       "import importlib\nimportlib.import_module('duckdb')\n",
-                       "__import__('pandas.io')\n"):
+        for source in (
+            "import pandas as pd\n",
+            "from pyarrow import parquet\n",
+            "import importlib\nimportlib.import_module('duckdb')\n",
+            "__import__('pandas.io')\n",
+        ):
             probe = Path(tmp) / "probe.py"
             probe.write_text(source, encoding="utf-8")
             assert imported_roots(probe) & set(NOT_ON_SERVER), source

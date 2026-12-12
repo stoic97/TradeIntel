@@ -49,8 +49,16 @@ def _run_line(summary: dict, underlying: str) -> str:
     return f"{line.get('added', 0)} days added" + (f", {refused} refused" if refused else "")
 
 
-def build(*, root: Path, now: datetime, expires: datetime | None, run_at: datetime | None,
-          run_result: str | None, run_summary: str | None, waiting: int) -> dict:
+def build(
+    *,
+    root: Path,
+    now: datetime,
+    expires: datetime | None,
+    run_at: datetime | None,
+    run_result: str | None,
+    run_summary: str | None,
+    waiting: int,
+) -> dict:
     summary = json.loads(run_summary) if run_summary else {}
     rows = []
     for underlying in KEPT_WHOLE:
@@ -60,12 +68,16 @@ def build(*, root: Path, now: datetime, expires: datetime | None, run_at: dateti
                 held = ds.read_manifest(root / underlying)
             except (ValueError, KeyError, TypeError):
                 held = None
-        rows.append({
-            "underlying": underlying,
-            "last": held.as_of.strftime("%d %b %Y") if held else "no day files yet",
-            "behind": str(held.days_behind(now.astimezone(ZONE).date())) if held else NOT_RECORDED,
-            "run": _run_line(summary, underlying),
-        })
+        rows.append(
+            {
+                "underlying": underlying,
+                "last": held.as_of.strftime("%d %b %Y") if held else "no day files yet",
+                "behind": str(held.days_behind(now.astimezone(ZONE).date()))
+                if held
+                else NOT_RECORDED,
+                "run": _run_line(summary, underlying),
+            }
+        )
     app = fyers.from_env()
     return {
         "configured": app is not None,

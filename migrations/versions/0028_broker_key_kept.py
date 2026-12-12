@@ -22,11 +22,12 @@ type's DDL today, and the migration still runs if the live type changes.
 Revision ID: 0028
 Revises: 0027
 """
+
 import sqlalchemy as sa
 from alembic import op
 
-revision = '0028'
-down_revision = '0027'
+revision = "0028"
+down_revision = "0027"
 branch_labels = None
 depends_on = None
 
@@ -34,12 +35,12 @@ depends_on = None
 def upgrade() -> None:
     op.execute("DELETE FROM broker_connection")
     # SQLite cannot add a NOT NULL column with no default in place; the empty table is rebuilt.
-    with op.batch_alter_table('broker_connection', recreate='always') as batch:
-        batch.add_column(sa.Column('key_expires_at', sa.DateTime(), nullable=False))
-        batch.add_column(sa.Column('last_fetched_at', sa.DateTime(), nullable=True))
+    with op.batch_alter_table("broker_connection", recreate="always") as batch:
+        batch.add_column(sa.Column("key_expires_at", sa.DateTime(), nullable=False))
+        batch.add_column(sa.Column("last_fetched_at", sa.DateTime(), nullable=True))
 
 
 def downgrade() -> None:
-    with op.batch_alter_table('broker_connection', recreate='always') as batch:
-        batch.drop_column('last_fetched_at')
-        batch.drop_column('key_expires_at')
+    with op.batch_alter_table("broker_connection", recreate="always") as batch:
+        batch.drop_column("last_fetched_at")
+        batch.drop_column("key_expires_at")

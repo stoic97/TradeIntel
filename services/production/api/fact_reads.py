@@ -19,13 +19,28 @@ BOOK_LENGTH = 64
 def record(sess, trader, imp, key: str, period: str, book: str | None) -> None:
     """Note that he opened `key` in this upload, once per period and book."""
     book = (book or "")[:BOOK_LENGTH]
-    seen = sess.scalar(select(m.FactRead.id).where(
-        m.FactRead.trader_id == trader.id, m.FactRead.import_id == imp.id,
-        m.FactRead.fact_key == key, m.FactRead.period == period,
-        m.FactRead.book == book).limit(1))
+    seen = sess.scalar(
+        select(m.FactRead.id)
+        .where(
+            m.FactRead.trader_id == trader.id,
+            m.FactRead.import_id == imp.id,
+            m.FactRead.fact_key == key,
+            m.FactRead.period == period,
+            m.FactRead.book == book,
+        )
+        .limit(1)
+    )
     if seen is None:
-        sess.add(m.FactRead(trader_id=trader.id, import_id=imp.id, fact_key=key, period=period,
-                            book=book, opened_at=datetime.now(UTC)))
+        sess.add(
+            m.FactRead(
+                trader_id=trader.id,
+                import_id=imp.id,
+                fact_key=key,
+                period=period,
+                book=book,
+                opened_at=datetime.now(UTC),
+            )
+        )
         sess.commit()
 
 
@@ -33,5 +48,10 @@ def opened(sess, trader, imp) -> frozenset[str]:
     """Every page he has opened in this upload, whatever filter he read it through."""
     if trader is None or imp is None:
         return frozenset()
-    return frozenset(sess.scalars(select(m.FactRead.fact_key).where(
-        m.FactRead.trader_id == trader.id, m.FactRead.import_id == imp.id)))
+    return frozenset(
+        sess.scalars(
+            select(m.FactRead.fact_key).where(
+                m.FactRead.trader_id == trader.id, m.FactRead.import_id == imp.id
+            )
+        )
+    )

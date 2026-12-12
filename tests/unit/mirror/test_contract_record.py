@@ -63,8 +63,15 @@ def test_a_database_with_rows_already_builds_the_history_by_hand(request, engine
     _name()
     _no_copies(monkeypatch)
     with make_session(engine) as sess:
-        sess.add(m.Trader(display_name="Other", login_id="other", password_hash="x",
-                          created_at=worlds.datetime.now(worlds.UTC), development_data=True))
+        sess.add(
+            m.Trader(
+                display_name="Other",
+                login_id="other",
+                password_hash="x",
+                created_at=worlds.datetime.now(worlds.UTC),
+                development_data=True,
+            )
+        )
         sess.commit()
     client = request.getfixturevalue("client")
     with engine.connect() as connection:

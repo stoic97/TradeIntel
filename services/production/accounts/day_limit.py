@@ -28,11 +28,13 @@ def counted_from(declared_at: datetime) -> str:
 
 def for_trader(sess: Session, trader: m.Trader) -> list[m.DayLimitDeclaration]:
     """Every day limit this trader has declared, oldest first."""
-    return list(sess.scalars(
-        select(m.DayLimitDeclaration)
-        .where(m.DayLimitDeclaration.trader_id == trader.id)
-        .order_by(m.DayLimitDeclaration.effective_from, m.DayLimitDeclaration.id)
-    ).all())
+    return list(
+        sess.scalars(
+            select(m.DayLimitDeclaration)
+            .where(m.DayLimitDeclaration.trader_id == trader.id)
+            .order_by(m.DayLimitDeclaration.effective_from, m.DayLimitDeclaration.id)
+        ).all()
+    )
 
 
 def in_force(
@@ -46,6 +48,7 @@ def in_force(
     never re-counts a day already begun. The latest such declaration wins. With no entry time
     to compare, a day on the declaration's own date is treated as already begun.
     """
+
     def applies(d: m.DayLimitDeclaration) -> bool:
         if d.effective_from > trading_day:
             return False

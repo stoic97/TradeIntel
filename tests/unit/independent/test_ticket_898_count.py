@@ -16,6 +16,7 @@ Founder's confirmations on TICKET-898 (5 Dec 2026) that this file pins:
   (a) a multi-leg position takes one direction, by s4.7.8, and is counted once, as one position.
   (b) a whole day missing inside the series' range carries the per-bar reason, as 891 does.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -60,19 +61,21 @@ def _series() -> Series:
 
 # Prior = close(m0 - 2) to close(m0 - 1). The comment on each trip is its prior reading.
 TRIPS = [
-    Trip("A", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20")),    # close 101 to 103 is +2, long: with
-    Trip("B", "MCX_CRUDEOIL", "FUT", "SELL", _t("09:03:00")),   # +2, short: against
-    Trip("C", "MCX_CRUDEOILM", "PUT", "BUY", _t("09:05:10")),   # close 103 to 102 is -1, put=short: with
-    Trip("D", "MCX_CRUDEOIL", "PUT", "SELL", _t("09:04:59")),   # close 103 to 103 is 0: flat
+    Trip("A", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20")),  # close 101 to 103 is +2, long: with
+    Trip("B", "MCX_CRUDEOIL", "FUT", "SELL", _t("09:03:00")),  # +2, short: against
+    Trip(
+        "C", "MCX_CRUDEOILM", "PUT", "BUY", _t("09:05:10")
+    ),  # close 103 to 102 is -1, put=short: with
+    Trip("D", "MCX_CRUDEOIL", "PUT", "SELL", _t("09:04:59")),  # close 103 to 103 is 0: flat
     # E is one position of two legs, a call against a put: s4.7.8 gives it no single direction.
     Trip("E1", "MCX_CRUDEOIL", "CALL", "BUY", _t("09:03:20"), "E", 100.0, 1, EXPIRY),
     Trip("E2", "MCX_CRUDEOIL", "PUT", "BUY", _t("09:03:20"), "E", 100.0, 1, EXPIRY),
     Trip("F", "MCX_NATURALGAS", "FUT", "BUY", _t("09:03:20")),  # no series
     Trip("G", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20", "2026-02-10")),  # not covered
-    Trip("H", "MCX_CRUDEOIL", "CALL", "BUY", _t("09:00:30")),   # prior bar 08:59 missing
-    Trip("I", "MCX_CRUDEOIL", "CALL", "BUY", _t("09:07:30")),   # close 104 to 105 is +1, long: with
-    Trip("J", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:08:10")),    # prior bar 09:07 missing
-    Trip("K", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:06:30")),    # close 102 to 104 is +2, long: with
+    Trip("H", "MCX_CRUDEOIL", "CALL", "BUY", _t("09:00:30")),  # prior bar 08:59 missing
+    Trip("I", "MCX_CRUDEOIL", "CALL", "BUY", _t("09:07:30")),  # close 104 to 105 is +1, long: with
+    Trip("J", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:08:10")),  # prior bar 09:07 missing
+    Trip("K", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:06:30")),  # close 102 to 104 is +2, long: with
 ]
 
 
@@ -215,8 +218,10 @@ def test_an_entry_in_a_minute_with_no_bar_counts_before_and_leaves_every_after_c
 def test_a_missing_bar_two_before_drops_only_the_prior_count_and_names_that_bar():
     # L enters 09:01:30: bar 09:00 is there, bar 08:59 is not. M enters 09:09:20: bar 09:08 is
     # there, bar 09:07 is the gap. Neither can be read close to close.
-    trips = [Trip("L", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:01:30")),
-             Trip("M", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:09:20"))]
+    trips = [
+        Trip("L", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:01:30")),
+        Trip("M", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:09:20")),
+    ]
     r = count(trips, {"CRUDE": _series()}, horizons=(2,))
     assert r.prior.per_trip == {"L": "missing_bar_two_before", "M": "missing_bar_two_before"}
     # +2 needs bar m0 and bar m0 + 2, not the prior bars: L has both (close 101 to close 103 is
@@ -239,7 +244,11 @@ def test_both_bars_must_be_on_the_entry_day_so_nothing_is_borrowed_from_the_nigh
     r = count(trips, {"CRUDE": Series(bars)}, horizons=(2,))
     # X: the minute before is 23:59 of the day before. Y: 00:00 is there, 23:59 is the day before.
     # Z: 00:01 (close 103) against 00:00 (close 102), both on the day: +1, long, with.
-    assert r.prior.per_trip == {"X": "missing_prior_bar", "Y": "missing_bar_two_before", "Z": "with"}
+    assert r.prior.per_trip == {
+        "X": "missing_prior_bar",
+        "Y": "missing_bar_two_before",
+        "Z": "with",
+    }
 
 
 def _leg(tid, kind, side, strike, units=1, hms="09:03:20", expiry=EXPIRY, position="P"):
@@ -263,25 +272,47 @@ def test_a_multi_leg_position_is_counted_once_entering_with_its_first_leg():
 # s4.7.8, each shape read by hand from the section's words. Every position enters at 09:03:20,
 # where the prior minute rose (+2), so a long position reads "with", a short one "against".
 SHAPES = [
-    ("a debit call vertical is long",
-     [("CALL", "BUY", 100.0, 1), ("CALL", "SELL", 110.0, 1)], "with"),
-    ("a credit call vertical short",
-     [("CALL", "SELL", 100.0, 1), ("CALL", "BUY", 110.0, 1)], "against"),
-    ("a debit put vertical is short",
-     [("PUT", "BUY", 110.0, 1), ("PUT", "SELL", 100.0, 1)], "against"),
-    ("a credit put vertical long",
-     [("PUT", "SELL", 110.0, 1), ("PUT", "BUY", 100.0, 1)], "with"),
-    ("the larger-delta leg carries more units than the other: that leg's direction",
-     [("CALL", "BUY", 100.0, 2), ("CALL", "SELL", 110.0, 1)], "with"),
-    ("fewer units on the larger-delta leg: no single direction",
-     [("CALL", "BUY", 100.0, 1), ("CALL", "SELL", 110.0, 2)], "no_single_direction"),
-    ("a call against a put: no single direction",
-     [("CALL", "BUY", 100.0, 1), ("PUT", "SELL", 100.0, 1)], "no_single_direction"),
-    ("a butterfly, three strikes: no single direction",
-     [("CALL", "BUY", 100.0, 1), ("CALL", "SELL", 110.0, 2), ("CALL", "BUY", 120.0, 1)],
-     "no_single_direction"),
-    ("after netting the units at each strike: two units bought and one sold at 100 is one bought",
-     [("CALL", "BUY", 100.0, 2), ("CALL", "SELL", 100.0, 1), ("CALL", "SELL", 110.0, 1)], "with"),
+    (
+        "a debit call vertical is long",
+        [("CALL", "BUY", 100.0, 1), ("CALL", "SELL", 110.0, 1)],
+        "with",
+    ),
+    (
+        "a credit call vertical short",
+        [("CALL", "SELL", 100.0, 1), ("CALL", "BUY", 110.0, 1)],
+        "against",
+    ),
+    (
+        "a debit put vertical is short",
+        [("PUT", "BUY", 110.0, 1), ("PUT", "SELL", 100.0, 1)],
+        "against",
+    ),
+    ("a credit put vertical long", [("PUT", "SELL", 110.0, 1), ("PUT", "BUY", 100.0, 1)], "with"),
+    (
+        "the larger-delta leg carries more units than the other: that leg's direction",
+        [("CALL", "BUY", 100.0, 2), ("CALL", "SELL", 110.0, 1)],
+        "with",
+    ),
+    (
+        "fewer units on the larger-delta leg: no single direction",
+        [("CALL", "BUY", 100.0, 1), ("CALL", "SELL", 110.0, 2)],
+        "no_single_direction",
+    ),
+    (
+        "a call against a put: no single direction",
+        [("CALL", "BUY", 100.0, 1), ("PUT", "SELL", 100.0, 1)],
+        "no_single_direction",
+    ),
+    (
+        "a butterfly, three strikes: no single direction",
+        [("CALL", "BUY", 100.0, 1), ("CALL", "SELL", 110.0, 2), ("CALL", "BUY", 120.0, 1)],
+        "no_single_direction",
+    ),
+    (
+        "after netting the units at each strike: two units bought and one sold at 100 is one bought",
+        [("CALL", "BUY", 100.0, 2), ("CALL", "SELL", 100.0, 1), ("CALL", "SELL", 110.0, 1)],
+        "with",
+    ),
 ]
 
 
@@ -293,7 +324,10 @@ def test_s4_7_8_gives_a_position_one_direction_from_its_legs(why, legs, expected
 
 
 def test_two_expiries_are_not_one_shape_so_no_single_direction():
-    legs = [_leg("P1", "CALL", "BUY", 100.0), _leg("P2", "CALL", "SELL", 110.0, expiry="2026-02-24")]
+    legs = [
+        _leg("P1", "CALL", "BUY", 100.0),
+        _leg("P2", "CALL", "SELL", 110.0, expiry="2026-02-24"),
+    ]
     r = count(legs, {"CRUDE": _series()}, horizons=(2,))
     assert r.prior.per_trip == {"P": "no_single_direction"}
 
@@ -302,8 +336,10 @@ def test_a_whole_day_missing_inside_the_range_is_a_missing_bar_not_a_date_outsid
     # (b): one mechanism for absent data. The series runs 5 to 7 Jan with no bar at all on 6 Jan.
     # Q (6 Jan) is inside the range, so its bars are missing; R (8 Jan) is after the last day.
     bars = {_t(k + ":00", day): v for day in ("2026-01-05", "2026-01-07") for k, v in BARS.items()}
-    trips = [Trip("Q", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20", "2026-01-06")),
-             Trip("R", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20", "2026-01-08"))]
+    trips = [
+        Trip("Q", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20", "2026-01-06")),
+        Trip("R", "MCX_CRUDEOIL", "FUT", "BUY", _t("09:03:20", "2026-01-08")),
+    ]
     r = count(trips, {"CRUDE": Series(bars)}, horizons=(2,))
     assert r.prior.per_trip == {"Q": "missing_prior_bar", "R": "series_does_not_cover"}
     assert r.after[2].per_trip == {"Q": "missing_entry_minute_bar", "R": "series_does_not_cover"}

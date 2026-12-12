@@ -11,6 +11,7 @@ that: a live commit, a tag that has neither file, and an ``origin/main`` that ha
 real (only ``fetch`` is stubbed), as are cmp, cp and python3 running the real classifier;
 uv, systemctl, sqlite3 and chown are stubbed. Tags, shas and paths are made up.
 """
+
 import os
 import re
 import shutil
@@ -23,13 +24,15 @@ DEPLOY = Path("docs/runbooks/deploy.md").read_text(encoding="utf-8")
 CLASSIFIER = Path("deploy/classify_release.py").read_text(encoding="utf-8")
 LIVE_TAG = "v2099.01.01"
 TAG = "v2099.01.02"
-PATHS = re.compile(r"/srv/scope|/etc/systemd/system|/etc/cron\.daily|/var/backups|/opt/uv/python|/tmp")
+PATHS = re.compile(
+    r"/srv/scope|/etc/systemd/system|/etc/cron\.daily|/var/backups|/opt/uv/python|/tmp"
+)
 BASH, GIT, PY = shutil.which("bash"), shutil.which("git"), shutil.which("python3")
 needs_tools = pytest.mark.skipif(not (BASH and GIT and PY), reason="needs bash, git and python3")
 
 
 def _block(found) -> str:
-    sec = DEPLOY[DEPLOY.index("### d. Deploy the tag"):DEPLOY.index("### e. Check production")]
+    sec = DEPLOY[DEPLOY.index("### d. Deploy the tag") : DEPLOY.index("### e. Check production")]
     blocks, cur = [], []
     for line in sec.splitlines():
         if line.startswith("    "):
@@ -55,18 +58,35 @@ class Droplet:
 
     def __init__(self, root: Path, tag_has_new_files: bool):
         self.root = root
-        for d in ("bin", "tmp", "etc/systemd/system", "etc/cron.daily", "var/backups/scope", "srv/scope"):
+        for d in (
+            "bin",
+            "tmp",
+            "etc/systemd/system",
+            "etc/cron.daily",
+            "var/backups/scope",
+            "srv/scope",
+        ):
             (root / d).mkdir(parents=True, exist_ok=True)
         self.srv = root / "srv/scope"
         self.git("init", "-q")
         self.git("config", "user.email", "t@example.invalid")
         self.git("config", "user.name", "t")
-        self._commit({".gitignore": "data/\n", "deploy/scope.service": "unit\n",
-                      "deploy/backup.sh": "backup\n", "migrations/versions/0001_made_up.py": "",
-                      "app.txt": "live\n"}, "live")
+        self._commit(
+            {
+                ".gitignore": "data/\n",
+                "deploy/scope.service": "unit\n",
+                "deploy/backup.sh": "backup\n",
+                "migrations/versions/0001_made_up.py": "",
+                "app.txt": "live\n",
+            },
+            "live",
+        )
         self.git("tag", LIVE_TAG)
-        newer = {"deploy/classify_release.py": CLASSIFIER, "deploy/scope-market.service": "market\n",
-                 "deploy/scope-market.timer": "timer\n"}
+        newer = {
+            "deploy/classify_release.py": CLASSIFIER,
+            "deploy/scope-market.service": "market\n",
+            "deploy/scope-market.timer": "timer\n",
+        }
         self._commit({"app.txt": "tagged\n", **(newer if tag_has_new_files else {})}, "tag")
         self.git("tag", TAG)
         self._commit({"app.txt": "main\n", **newer}, "main")
@@ -74,17 +94,22 @@ class Droplet:
         self.git("checkout", "-q", "--detach", LIVE_TAG)
         (self.srv / "data").mkdir()
         (self.srv / "data/scope.db").write_text("live\n")
-        stubs = {"git": f'case "$1" in fetch) exit 0;; esac\nexec {GIT} "$@"\n',
-                 "uv": "exit 0\n", "systemctl": "exit 0\n", "chown": "exit 0\n",
-                 "sqlite3": 'case "$2" in .backup*) p=${2#*\\\'}; p=${p%\\\'}; : > "$p";; esac\nexit 0\n'}
+        stubs = {
+            "git": f'case "$1" in fetch) exit 0;; esac\nexec {GIT} "$@"\n',
+            "uv": "exit 0\n",
+            "systemctl": "exit 0\n",
+            "chown": "exit 0\n",
+            "sqlite3": 'case "$2" in .backup*) p=${2#*\\\'}; p=${p%\\\'}; : > "$p";; esac\nexit 0\n',
+        }
         for name, body in stubs.items():
             p = root / "bin" / name
             p.write_text(f'#!/usr/bin/env bash\necho "{name} $*" >> "$BOX/calls"\n{body}')
             p.chmod(0o755)
 
     def git(self, *args: str) -> str:
-        return subprocess.run([GIT, "-C", str(self.srv), *args], check=True,
-                              capture_output=True, text=True).stdout
+        return subprocess.run(
+            [GIT, "-C", str(self.srv), *args], check=True, capture_output=True, text=True
+        ).stdout
 
     def _commit(self, files: dict[str, str], msg: str) -> None:
         for path, text in files.items():
@@ -97,8 +122,16 @@ class Droplet:
         block = re.sub(r"(?m)^TAG=[^\s;]*", f"TAG={TAG}", block)
         block = PATHS.sub(lambda m: "$BOX" + m.group(0), block)
         paste = 'export BOX="$PWD"; export PATH="$BOX/bin:$PATH"\n' + block + "\n"
-        done = subprocess.run([BASH, "--noprofile", "--norc"], input=paste, cwd=self.root,
-                              capture_output=True, text=True, timeout=120, env=dict(os.environ), check=False)
+        done = subprocess.run(
+            [BASH, "--noprofile", "--norc"],
+            input=paste,
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env=dict(os.environ),
+            check=False,
+        )
         return done.stdout.splitlines()
 
     @property

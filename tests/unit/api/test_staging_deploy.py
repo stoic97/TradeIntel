@@ -4,6 +4,7 @@ refreshed by one script that never touches production.
 These read the files in deploy/. What only the droplet can show (the 401, the certificate,
 yesterday's traders on staging) is checked on the box, in the PR.
 """
+
 import re
 import shutil
 import subprocess
@@ -28,14 +29,25 @@ def _key(line):
 
 
 def test_the_staging_unit_differs_from_production_in_the_five_permitted_lines_only():
-    prod, staging = _directives(DEPLOY / "scope.service"), _directives(DEPLOY / "scope-staging.service")
+    prod, staging = (
+        _directives(DEPLOY / "scope.service"),
+        _directives(DEPLOY / "scope-staging.service"),
+    )
     assert [_key(ln) for ln in prod] == [_key(ln) for ln in staging]
     changed = {_key(a) for a, b in zip(prod, staging, strict=True) if a != b}
-    assert changed == {"Description", "WorkingDirectory", "EnvironmentFile", "ExecStart", "ReadWritePaths"}
+    assert changed == {
+        "Description",
+        "WorkingDirectory",
+        "EnvironmentFile",
+        "ExecStart",
+        "ReadWritePaths",
+    }
 
 
 def test_the_staging_unit_can_write_only_its_own_data():
-    staging = dict(ln.split("=", 1) for ln in _directives(DEPLOY / "scope-staging.service") if "=" in ln)
+    staging = dict(
+        ln.split("=", 1) for ln in _directives(DEPLOY / "scope-staging.service") if "=" in ln
+    )
     assert staging["ReadWritePaths"] == "/srv/scope-staging/data"
     assert staging["ProtectSystem"] == "strict"
     assert staging["EnvironmentFile"] == "/etc/scope/staging.env"
@@ -57,7 +69,7 @@ def test_the_refresh_script_never_names_production_except_its_backups():
 
 def test_the_refresh_script_does_the_steps_in_order():
     text = SCRIPT.read_text(encoding="utf-8")
-    body = text[text.index("set -Eeuo pipefail"):]
+    body = text[text.index("set -Eeuo pipefail") :]
     steps = [
         'systemctl stop "$SERVICE"',
         '"$BACKUPS"/scope-*.db',
@@ -81,8 +93,8 @@ def test_the_refresh_script_does_the_steps_in_order():
 def test_the_runbook_says_staging_can_run_the_sha_a_train_will_tag():
     """TICKET-1003 gate 6: the Staging section and step a both say it."""
     text = RUNBOOK.read_text(encoding="utf-8")
-    staging = text[text.index("## Staging"):text.index("## The release train")]
-    step_a = text[text.index("### a. "):text.index("### b. ")]
+    staging = text[text.index("## Staging") : text.index("## The release train")]
+    step_a = text[text.index("### a. ") : text.index("### b. ")]
     assert "refresh-staging.sh 09919b5" in staging
     assert "REFRESH_STAGING_CHECK_ONLY" in staging
     assert "refused before" in staging
@@ -91,6 +103,7 @@ def test_the_runbook_says_staging_can_run_the_sha_a_train_will_tag():
     assert "(origin/main)" in step_a
     assert "(ref 09919b5, not" in step_a
     assert "git pull" not in text
+
 
 def test_the_refresh_script_takes_one_optional_ref_defaulting_to_main():
     """TICKET-1003: no argument keeps today's behaviour; one argument is a tag or sha."""
@@ -103,7 +116,7 @@ def test_the_refresh_script_takes_one_optional_ref_defaulting_to_main():
 def test_the_ref_is_judged_before_anything_stops():
     """TICKET-1003: a typo must leave staging running what it was running."""
     text = SCRIPT.read_text(encoding="utf-8")
-    body = text[text.index("set -Eeuo pipefail"):]
+    body = text[text.index("set -Eeuo pipefail") :]
     stop = body.index('systemctl stop "$SERVICE"')
     assert "fetch --quiet --tags --prune origin" in body
     assert body.index("fetch --quiet --tags --prune origin") < stop
@@ -123,7 +136,7 @@ def _ref_rule(text):
 def test_only_a_tag_or_a_sha_is_accepted_as_the_ref():
     """TICKET-1003 review: a branch name moves, so main, HEAD and origin/main~3 are refused."""
     text = SCRIPT.read_text(encoding="utf-8")
-    body = text[text.index("set -Eeuo pipefail"):]
+    body = text[text.index("set -Eeuo pipefail") :]
     assert 'show-ref --verify --quiet "refs/tags/$REF"' in body
     rule = _ref_rule(body)
     for refused in ("main", "HEAD", "origin/main~3", "origin/main", "feat/x"):
@@ -136,14 +149,14 @@ def test_only_a_tag_or_a_sha_is_accepted_as_the_ref():
 
 def test_the_tag_or_sha_rule_runs_after_the_fetch_and_before_the_ancestor_test_and_the_stop():
     text = SCRIPT.read_text(encoding="utf-8")
-    body = text[text.index("set -Eeuo pipefail"):]
+    body = text[text.index("set -Eeuo pipefail") :]
     assert 'show-ref --verify --quiet "refs/tags/$REF"' in body
     rule = body.index('show-ref --verify --quiet "refs/tags/$REF"')
     assert body.index("fetch --quiet --tags --prune origin") < rule
     assert rule < body.index("merge-base --is-ancestor")
     assert rule < body.index('systemctl stop "$SERVICE"')
     assert "neither a tag nor a sha" in body
-    assert "Nothing was stopped." in body[body.index("neither a tag nor a sha"):][:300]
+    assert "Nothing was stopped." in body[body.index("neither a tag nor a sha") :][:300]
 
 
 def test_no_argument_still_means_origin_main():
@@ -185,7 +198,7 @@ def test_the_last_line_says_which_ref_staging_runs():
 def test_a_ref_can_be_checked_without_changing_anything():
     """The droplet rehearsal: judge the ref, stop before step 1/9."""
     text = SCRIPT.read_text(encoding="utf-8")
-    body = text[text.index("set -Eeuo pipefail"):]
+    body = text[text.index("set -Eeuo pipefail") :]
     assert "REFRESH_STAGING_CHECK_ONLY" in body
     assert body.index("REFRESH_STAGING_CHECK_ONLY") < body.index('systemctl stop "$SERVICE"')
 
@@ -194,6 +207,7 @@ def test_the_script_still_sets_up_no_automatic_refresh():
     low = SCRIPT.read_text(encoding="utf-8").lower()
     for banned in ("oncalendar", "crontab", "systemd-run", ".timer"):
         assert banned not in low, banned
+
 
 def test_the_refresh_script_parses():
     bash = shutil.which("bash")
@@ -208,7 +222,7 @@ def _block(caddyfile, host):
     for j in range(i, len(caddyfile)):
         depth += {"{": 1, "}": -1}.get(caddyfile[j], 0)
         if depth == 0:
-            return caddyfile[i:j + 1]
+            return caddyfile[i : j + 1]
     raise AssertionError("unbalanced")
 
 
@@ -216,11 +230,13 @@ def test_every_staging_path_sits_behind_the_password_robots_included():
     caddy = (DEPLOY / "Caddyfile").read_text(encoding="utf-8")
     block = _block(caddy, "staging.scope.plusev.in")
     assert "basic_auth {" in block
-    assert block.index("basic_auth") < block.index("handle /robots.txt") < block.index("reverse_proxy")
+    assert (
+        block.index("basic_auth") < block.index("handle /robots.txt") < block.index("reverse_proxy")
+    )
     assert "reverse_proxy 127.0.0.1:8001" in block
     assert "Disallow: /" in block
     prod = _block(caddy, "scope.plusev.in")
-    for header in re.findall(r"^\t\t(\S+) ", prod[prod.index("header {"):], flags=re.MULTILINE):
+    for header in re.findall(r"^\t\t(\S+) ", prod[prod.index("header {") :], flags=re.MULTILINE):
         assert f"\t\t{header} " in block, header
 
 
@@ -238,8 +254,15 @@ def test_the_env_example_names_every_setting_with_a_comment_and_no_real_value():
             key, value = line.split("=", 1)
             settings[key] = value
             assert lines[n - 1].startswith("#"), f"{key} has no comment above it"
-    assert set(settings) == {"SCOPE_SECRET_KEY", "SCOPE_FILE_KEY", "SCOPE_DB", "SCOPE_FILES",
-                             "SCOPE_PRODUCTION", "ADMIN_LOGIN_IDS", "SCOPE_MARKET_DIR"}
+    assert set(settings) == {
+        "SCOPE_SECRET_KEY",
+        "SCOPE_FILE_KEY",
+        "SCOPE_DB",
+        "SCOPE_FILES",
+        "SCOPE_PRODUCTION",
+        "ADMIN_LOGIN_IDS",
+        "SCOPE_MARKET_DIR",
+    }
     # TICKET-997: staging reads production's day files; its unit can write only its own data.
     assert settings["SCOPE_MARKET_DIR"] == "/srv/scope/data/market"
     assert settings["SCOPE_PRODUCTION"] == "1"

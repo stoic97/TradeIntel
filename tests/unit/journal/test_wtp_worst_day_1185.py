@@ -35,6 +35,7 @@ IST = ZoneInfo("Asia/Kolkata")
 @pytest.fixture()
 def engine():
     import os
+
     e = make_engine(os.environ["SCOPE_DB"])
     run_migrations(e)
     return e
@@ -49,9 +50,17 @@ def session(engine):
 def a_trade(day: str, net: int) -> mx.Trip:
     entry = datetime.fromisoformat(f"{day}T09:20:00").replace(tzinfo=IST)
     leave = entry + timedelta(minutes=15)
-    return mx.Trip(trip_id=f"t-{day}", symbol="NIFTY", trading_day=day, entry_ts=entry,
-                   exit_ts=leave, holding_seconds=900, net=Decimal(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID)
+    return mx.Trip(
+        trip_id=f"t-{day}",
+        symbol="NIFTY",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=900,
+        net=Decimal(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+    )
 
 
 def a_record(nets: dict[str, int]) -> list[mx.Trip]:
@@ -64,15 +73,32 @@ def a_settled_trader(session) -> tuple[m.Trader, m.Import]:
     trader = m.Trader(display_name="F", login_id="f", password_hash="x", created_at=when)
     session.add(trader)
     session.flush()
-    raw = m.RawFile(trader_id=trader.id, sha256="b" * 64, original_name="f", size=1,
-                    stored_path="/tmp/f", uploaded_at=when)
+    raw = m.RawFile(
+        trader_id=trader.id,
+        sha256="b" * 64,
+        original_name="f",
+        size=1,
+        stored_path="/tmp/f",
+        uploaded_at=when,
+    )
     session.add(raw)
     session.flush()
-    imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                   adapter_id="d", adapter_version="1", filemap_version="1",
-                   code_version="c", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                   rows_in=1, rows_parsed=1, rows_excluded=0, fees_available=False,
-                   version_no=1, created_at=when)
+    imp = m.Import(
+        trader_id=trader.id,
+        raw_file_id=raw.id,
+        source_account="A",
+        adapter_id="d",
+        adapter_version="1",
+        filemap_version="1",
+        code_version="c",
+        outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+        rows_in=1,
+        rows_parsed=1,
+        rows_excluded=0,
+        fees_available=False,
+        version_no=1,
+        created_at=when,
+    )
     session.add(imp)
     session.flush()
     return trader, imp
@@ -82,10 +108,18 @@ def day_journals(session, trader, imp, days: list[str]) -> list[m.Journal]:
     """One Journal a day, none opened yet."""
     out = []
     for day in days:
-        journal = m.Journal(trader_id=trader.id, import_id=imp.id, unit=s.JournalUnit.DAY,
-                            period_start=day, period_end=day, version_no=1,
-                            generated_at=datetime.now(UTC), opened_at=None,
-                            trip_ids=json.dumps([]), sections="{}")
+        journal = m.Journal(
+            trader_id=trader.id,
+            import_id=imp.id,
+            unit=s.JournalUnit.DAY,
+            period_start=day,
+            period_end=day,
+            version_no=1,
+            generated_at=datetime.now(UTC),
+            opened_at=None,
+            trip_ids=json.dumps([]),
+            sections="{}",
+        )
         session.add(journal)
         out.append(journal)
     session.flush()
@@ -99,16 +133,19 @@ def opens(session, journal: m.Journal) -> None:
 
 
 def ask_here(session, trader, journal, trades) -> bool:
-    assert "trades" in pyinspect.signature(wtp.ask_here).parameters, \
+    assert "trades" in pyinspect.signature(wtp.ask_here).parameters, (
         "ask_here reads his trades, to know his worst day to date"
+    )
     return wtp.ask_here(session, trader=trader, journal=journal, trades=trades)
 
 
 def answer(session, trader, journal, trades, said: str = "maybe") -> m.WtpAnswer:
-    assert "trades" in pyinspect.signature(wtp.record).parameters, \
+    assert "trades" in pyinspect.signature(wtp.record).parameters, (
         "record reads his trades, to store the day's sign"
-    return wtp.record(session, trader=trader, journal=journal, answer=said, free_text="",
-                      trades=trades)
+    )
+    return wtp.record(
+        session, trader=trader, journal=journal, answer=said, free_text="", trades=trades
+    )
 
 
 DAYS = ["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-09-05"]
@@ -139,8 +176,7 @@ def test_the_third_journal_on_his_worst_day_does_not_ask_and_the_fourth_does(ses
 
 def test_worst_to_date_is_the_day_not_his_whole_history(session):
     """3 Sep is his worst day up to 3 Sep, though 5 Sep is worse: still skipped."""
-    trades = a_record({DAYS[0]: 400, DAYS[1]: -150, DAYS[2]: -900, DAYS[3]: 250,
-                       DAYS[4]: -2000})
+    trades = a_record({DAYS[0]: 400, DAYS[1]: -150, DAYS[2]: -900, DAYS[3]: 250, DAYS[4]: -2000})
     trader, imp = a_settled_trader(session)
     journals = day_journals(session, trader, imp, DAYS[:3])
     for journal in journals:
@@ -198,8 +234,9 @@ def test_a_winning_days_answer_and_a_losing_days_answer_store_their_signs(engine
     with make_session(engine) as sess:
         winner, imp = a_settled_trader(sess)
         won = day_journals(sess, winner, imp, DAYS[3:4])[0]
-        loser = m.Trader(display_name="G", login_id="g", password_hash="x",
-                         created_at=datetime.now(UTC))
+        loser = m.Trader(
+            display_name="G", login_id="g", password_hash="x", created_at=datetime.now(UTC)
+        )
         sess.add(loser)
         sess.flush()
         lost = day_journals(sess, loser, imp, DAYS[1:2])[0]
@@ -219,8 +256,9 @@ def test_a_flat_day_stores_zero_and_an_unread_day_stores_nothing(session):
     flat = day_journals(session, trader, imp, DAYS[:1])[0]
     trades = a_record({DAYS[0]: 0})
     assert getattr(answer(session, trader, flat, trades), "day_net_sign", "absent") == 0
-    other = m.Trader(display_name="H", login_id="h", password_hash="x",
-                     created_at=datetime.now(UTC))
+    other = m.Trader(
+        display_name="H", login_id="h", password_hash="x", created_at=datetime.now(UTC)
+    )
     session.add(other)
     session.flush()
     unread = day_journals(session, other, imp, DAYS[1:2])[0]
@@ -242,13 +280,14 @@ def test_both_rules_are_argued_beside_the_fortnight():
     assert "WTP_STORES_DAY_NET_SIGN" in k.ARGUMENTS, sorted(k.ARGUMENTS)
     names = list(k.ARGUMENTS)
     at = names.index("WTP_DAYS_SINCE_FIRST_UPLOAD")
-    assert set(names[at + 1:at + 4]) >= {"WTP_SKIPS_WORST_DAY_TO_DATE", "WTP_STORES_DAY_NET_SIGN"}
+    assert set(names[at + 1 : at + 4]) >= {"WTP_SKIPS_WORST_DAY_TO_DATE", "WTP_STORES_DAY_NET_SIGN"}
     assert "worst day to date" in k.ARGUMENTS["WTP_SKIPS_WORST_DAY_TO_DATE"]
     assert "sign" in k.ARGUMENTS["WTP_STORES_DAY_NET_SIGN"]
 
 
 def test_both_rules_are_in_definitions_section_7_under_the_trigger():
     from pathlib import Path
+
     text = Path("docs/product/definitions_v1.md").read_text(encoding="utf-8")
     section = text.split("## 7. Product constants named here", 1)[1].split("\n## 8.", 1)[0]
     trigger = section.index("WTP floor")

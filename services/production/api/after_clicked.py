@@ -45,6 +45,7 @@ NOT_WORKED_OUT = "its figures aren't worked out yet"
 
 # ---------- reading what 999 stored ----------
 
+
 def _decimals(raw: str | None) -> tuple[Decimal | None, ...]:
     if not raw:
         return ()
@@ -56,28 +57,44 @@ def load(sess, imp) -> dict:
     if imp is None:
         return {}
     trades = {
-        r.trip_id: {"underlying": r.underlying, "reason": r.reason, "path": _decimals(r.path),
-                    "short": r.short}
+        r.trip_id: {
+            "underlying": r.underlying,
+            "reason": r.reason,
+            "path": _decimals(r.path),
+            "short": r.short,
+        }
         for r in sess.scalars(select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id))
     }
     random = {
-        s.underlying: {"median": _decimals(s.random_median), "lo": _decimals(s.random_lo),
-                       "hi": _decimals(s.random_hi), "count": s.randoms}
+        s.underlying: {
+            "median": _decimals(s.random_median),
+            "lo": _decimals(s.random_lo),
+            "hi": _decimals(s.random_hi),
+            "count": s.randoms,
+        }
         for s in sess.scalars(select(m.BarPathSummary).where(m.BarPathSummary.import_id == imp.id))
     }
     job = sess.scalars(select(m.BarFigureJob).where(m.BarFigureJob.import_id == imp.id)).first()
-    return {"trades": trades, "random": random, "job": job.state if job else None,
-            "waiting_days": job.waiting_days if job else 0}
+    return {
+        "trades": trades,
+        "random": random,
+        "job": job.state if job else None,
+        "waiting_days": job.waiting_days if job else 0,
+    }
 
 
 def measured_trip_ids(ctx: dict) -> set[str]:
     """The trades the fact draws: measured, of whatever underlying, among those the filter keeps."""
     stored = (ctx.get("bars") or {}).get("trades", {})
-    return {t.trip_id for t in ctx["trips"]
-            if (r := stored.get(t.trip_id)) is not None and r["reason"] is None and r["path"]}
+    return {
+        t.trip_id
+        for t in ctx["trips"]
+        if (r := stored.get(t.trip_id)) is not None and r["reason"] is None and r["path"]
+    }
 
 
 # ---------- the numbers ----------
+
 
 def _quantile(values: list[Decimal], q: Decimal) -> Decimal | None:
     if not values:
@@ -90,8 +107,10 @@ def _quantile(values: list[Decimal], q: Decimal) -> Decimal | None:
 
 
 def _at(paths: list[tuple], q: Decimal) -> tuple[Decimal | None, ...]:
-    return tuple(_quantile([p[k] for p in paths if len(p) > k and p[k] is not None], q)
-                 for k in range(HORIZON + 1))
+    return tuple(
+        _quantile([p[k] for p in paths if len(p) > k and p[k] is not None], q)
+        for k in range(HORIZON + 1)
+    )
 
 
 def _evenly(items: list, k: int) -> list:
@@ -140,12 +159,22 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         "reasons": sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])),
         "minimum": mx.CLOCK_MINIMUM_TRADES,
         "enough": len(his) >= mx.CLOCK_MINIMUM_TRADES,
-        "chips": [{"underlying": u, "trades": len(paths[u]), "on": u == chosen,
-                   "href": f"{S.fact_href('after', lens=False)}?u={u}#after"}
-                  for u in order] if len(order) > 1 else [],
-        "his_median": _at(his, Decimal("0.5")), "his_q25": _at(his, Decimal("0.25")),
+        "chips": [
+            {
+                "underlying": u,
+                "trades": len(paths[u]),
+                "on": u == chosen,
+                "href": f"{S.fact_href('after', lens=False)}?u={u}#after",
+            }
+            for u in order
+        ]
+        if len(order) > 1
+        else [],
+        "his_median": _at(his, Decimal("0.5")),
+        "his_q25": _at(his, Decimal("0.25")),
         "his_q75": _at(his, Decimal("0.75")),
-        "random_median": band.get("median", ()), "random_lo": band.get("lo", ()),
+        "random_median": band.get("median", ()),
+        "random_lo": band.get("lo", ()),
         "random_hi": band.get("hi", ()),
         "faint": _evenly(his, FAINT),
     }
@@ -159,11 +188,15 @@ def said(n: int | None, who: str) -> dict:
     """How a sentence says where a line ends: whole points, without a sign, and which way."""
     if n is None:
         return {f"{who}_points": None, f"{who}_way": "", f"{who}_unit": "points"}
-    return {f"{who}_points": abs(n), f"{who}_way": "your way" if n > 0 else "against you" if n < 0 else "",
-            f"{who}_unit": "point" if abs(n) == 1 else "points"}
+    return {
+        f"{who}_points": abs(n),
+        f"{who}_way": "your way" if n > 0 else "against you" if n < 0 else "",
+        f"{who}_unit": "point" if abs(n) == 1 else "points",
+    }
 
 
 # ---------- the chart ----------
+
 
 def _fmt(v: float) -> str:
     return f"{v:.1f}".rstrip("0").rstrip(".")
@@ -176,7 +209,14 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
         return None
     left, right = (0, 0) if mini else (PLOT_LEFT, PLOT_RIGHT)
     top, bottom = (2, 2) if mini else (PLOT_TOP, PLOT_BOTTOM)
-    series = [v["his_median"], v["his_q25"], v["his_q75"], v["random_lo"], v["random_hi"], v["random_median"]]
+    series = [
+        v["his_median"],
+        v["his_q25"],
+        v["his_q75"],
+        v["random_lo"],
+        v["random_hi"],
+        v["random_median"],
+    ]
     seen = [x for s in series for x in s if x is not None]
     seen += [x for p in ([] if mini else v["faint"]) for x in p if x is not None]
     lo, hi, tick = charts.ticks(min(seen + [Decimal(0)]), max(seen + [Decimal(0)]))
@@ -193,14 +233,23 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
 
     def line(s: tuple) -> str:
         pts = [(k, val) for k, val in enumerate(s[: HORIZON + 1]) if val is not None]
-        return "".join(("M" if i == 0 else "L") + f"{_fmt(x(k))} {_fmt(y(val))}" for i, (k, val) in enumerate(pts))
+        return "".join(
+            ("M" if i == 0 else "L") + f"{_fmt(x(k))} {_fmt(y(val))}"
+            for i, (k, val) in enumerate(pts)
+        )
 
     def area(low: tuple, high: tuple) -> str:
-        pts = [(k, a, b) for k, (a, b) in enumerate(zip(low[: HORIZON + 1], high[: HORIZON + 1], strict=False))
-               if a is not None and b is not None]
+        pts = [
+            (k, a, b)
+            for k, (a, b) in enumerate(zip(low[: HORIZON + 1], high[: HORIZON + 1], strict=False))
+            if a is not None and b is not None
+        ]
         if not pts:
             return ""
-        top_edge = "".join(("M" if i == 0 else "L") + f"{_fmt(x(k))} {_fmt(y(b))}" for i, (k, _a, b) in enumerate(pts))
+        top_edge = "".join(
+            ("M" if i == 0 else "L") + f"{_fmt(x(k))} {_fmt(y(b))}"
+            for i, (k, _a, b) in enumerate(pts)
+        )
         return top_edge + "".join(f"L{_fmt(x(k))} {_fmt(y(a))}" for k, a, _b in reversed(pts)) + "Z"
 
     def faint(paths: list[tuple]) -> str:
@@ -234,12 +283,20 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
     parts.append({"role": "ac-his", "d": line(v["his_median"])})
     labels = Markup("")
     if not mini:
-        texts = [lbl.svg for lbl in charts.time_labels(
-            [(x(k), k) for k in range(0, HORIZON + 1, 5)], kind="offset", y=h - 6, p="ac")]
+        texts = [
+            lbl.svg
+            for lbl in charts.time_labels(
+                [(x(k), k) for k in range(0, HORIZON + 1, 5)], kind="offset", y=h - 6, p="ac"
+            )
+        ]
         val = lo
         while val <= hi:
             said = f"{formatting.MINUS if val < 0 else ('+' if val > 0 else '')}{abs(val).normalize():f}"
-            texts.append(Markup(f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="ac-axis">{said}</text>'))
+            texts.append(
+                Markup(
+                    f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="ac-axis">{said}</text>'
+                )
+            )
             val += tick
         labels = Markup("".join(texts))
     return {"w": w, "h": h, "parts": [p for p in parts if p["d"]], "labels": labels}
@@ -252,8 +309,20 @@ def table(v: dict) -> Markup:
         val = whole(series[k]) if len(series) > k else None
         return Figure(val, "points") if val is not None else "—"
 
-    rows = [(f"{k} min", pts(v["his_median"], k), pts(v["his_q25"], k), pts(v["his_q75"], k),
-             pts(v["random_lo"], k), pts(v["random_hi"], k)) for k in SHOWN_MINUTES]
-    return charts.text_table(rows, ("After", "Your median", "Your 25%", "Your 75%",
-                                    "Random 2.5%", "Random 97.5%"),
-                             caption="Points the market moved your way after you clicked", p="ac")
+    rows = [
+        (
+            f"{k} min",
+            pts(v["his_median"], k),
+            pts(v["his_q25"], k),
+            pts(v["his_q75"], k),
+            pts(v["random_lo"], k),
+            pts(v["random_hi"], k),
+        )
+        for k in SHOWN_MINUTES
+    ]
+    return charts.text_table(
+        rows,
+        ("After", "Your median", "Your 25%", "Your 75%", "Random 2.5%", "Random 97.5%"),
+        caption="Points the market moved your way after you clicked",
+        p="ac",
+    )

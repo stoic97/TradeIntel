@@ -28,7 +28,13 @@ from tests.helpers.hub_answers import CTX
 from tests.helpers.scope_chapters import IMP
 from tests.unit.api import figure_pages as P
 
-PAGES = ("/mirror", "/mirror/chapter/1", "/mirror/chapter/2", "/mirror/chapter/3", "/mirror/chapter/4")
+PAGES = (
+    "/mirror",
+    "/mirror/chapter/1",
+    "/mirror/chapter/2",
+    "/mirror/chapter/3",
+    "/mirror/chapter/4",
+)
 FIT_ON_A_PHONE = 0  # the layout's own limit, as test_dial_states_facts holds every dial to it
 FIT_ON_A_DESKTOP = -13  # the desktop dial as it was
 
@@ -39,54 +45,89 @@ def pages():
     from fastapi.testclient import TestClient
 
     from services.production.api.app import create_app
+
     app = create_app()
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
     return {path: client.get(path).text for path in PAGES}
 
 
 def dials(html: str) -> list[str]:
     return re.findall(r'<div class="scope[^"]*">.*?</svg>', html, flags=re.DOTALL)
 
+
 # Every dial on the demo pages, phone then desktop, as main drew them before TICKET-1002, then
 # re-taken when the reading ring replaced the bezel's ticks on every page (TICKET-1037). The
 # views with no reading (CHAPTERS_ON_MAIN below) are unchanged.
 ON_MAIN = {
-    "/mirror": ["7551efe8628dacfcc5fe05a221c9c9c24e816ce68b40090c384f33f93af10ffc",
-                "0ea2070357bbcfbcab4a426f65b23499f94d6729e272695aec8570ad853dd909"],
-    "/mirror/chapter/1": ["25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
-                          "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408"],
-    "/mirror/chapter/2": ["89631ace302a6e1aedd82ad44d127e66117ff4f9c525646eb18bae5926e4ac74",
-                          "9e13b9bcc5ea14c455b9699f5b7d94769cba58ba60fd97c2120e1ddf1b52fc49"],  # desktop: 1001 adds a wedge
-    "/mirror/chapter/3": ["0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
-                          # Desktop: three more wedges since What you do next (1006), and a sixth for After
-                          # you closed; the phone dial is main's.
-                          "e1d2ec13988ec376de651b474768f09eec1f2bc956411bbe0af1b2a5000a6e1f"],
-    "/mirror/chapter/4": ["159ca3ccb811dc84ab6e50a517d6ddc43277622f20d0ce5dca65e96e71fc65d9",
-                          "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572"],
+    "/mirror": [
+        "7551efe8628dacfcc5fe05a221c9c9c24e816ce68b40090c384f33f93af10ffc",
+        "0ea2070357bbcfbcab4a426f65b23499f94d6729e272695aec8570ad853dd909",
+    ],
+    "/mirror/chapter/1": [
+        "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
+        "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
+    ],
+    "/mirror/chapter/2": [
+        "89631ace302a6e1aedd82ad44d127e66117ff4f9c525646eb18bae5926e4ac74",
+        "9e13b9bcc5ea14c455b9699f5b7d94769cba58ba60fd97c2120e1ddf1b52fc49",
+    ],  # desktop: 1001 adds a wedge
+    "/mirror/chapter/3": [
+        "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
+        # Desktop: three more wedges since What you do next (1006), and a sixth for After
+        # you closed; the phone dial is main's.
+        "e1d2ec13988ec376de651b474768f09eec1f2bc956411bbe0af1b2a5000a6e1f",
+    ],
+    "/mirror/chapter/4": [
+        "159ca3ccb811dc84ab6e50a517d6ddc43277622f20d0ce5dca65e96e71fc65d9",
+        "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
+    ],
 }
 CHAPTERS_ON_MAIN = {
     (1, "phone"): "6a3de0a598f2d9704254ac1496900547c2606c3f08cff24f7c77fb87681c401f",
     (1, "desktop"): "8bc0e2a40901ff932580ae6f52cd294b004020d7b289bb34f368379b0d69f941",
     (2, "phone"): "6907a01fd0d283f9381f7e8a9eeab1f9116e013651f2f46a083e771f89bbc948",
-    (2, "desktop"): "d23dc8b3348d3a548a2b9da14ef17bf0c4115ca5f19e27140815f5f66f8498cb",  # 1001's wedge
+    (
+        2,
+        "desktop",
+    ): "d23dc8b3348d3a548a2b9da14ef17bf0c4115ca5f19e27140815f5f66f8498cb",  # 1001's wedge
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
-    (3, "desktop"): "43f6bbb9c7eb81bb952b5dde3b89ae3e8b373bfacad6e8caa3c010541c3070be",  # six wedges (After you closed); back in one per prior (B1 parity); "after a loss, too few (needs 30)" (D9)
+    (
+        3,
+        "desktop",
+    ): "43f6bbb9c7eb81bb952b5dde3b89ae3e8b373bfacad6e8caa3c010541c3070be",  # six wedges (After you closed); back in one per prior (B1 parity); "after a loss, too few (needs 30)" (D9)
     (4, "phone"): "4b04bb18e7f1fa665e722a00f079c8dd4f5c1a0a83b40822b2b7cd622316fae3",
     (4, "desktop"): "255024f97536e6f44aaa175af79421bc03af6c9ebede556ba6159e68704a4196",
 }
 
 # The facts allowed on a phone dial: those main has. A fact added later must decide: join this
 # list on purpose, or set on_phone_dial=False and sit in the list under the dial.
-ON_THE_PHONE_DIAL = {"hidden", "worst-days", "money", "math", "run", "clock", "down", "busiest",
-                     "unread", "risk", "not-told"}
-OFF_THE_PHONE_DIAL = {"charges",  # Where the money went (995)
-                      "size",  # Your size after a loss (996)
-                      "back-in", "same-way", "next-day",  # What you do next (1006)
-                      "after-close",  # After you closed: added after the phone dial was sized
-                      "after"}  # After you clicked (1001), in chapter 2's list
+ON_THE_PHONE_DIAL = {
+    "hidden",
+    "worst-days",
+    "money",
+    "math",
+    "run",
+    "clock",
+    "down",
+    "busiest",
+    "unread",
+    "risk",
+    "not-told",
+}
+OFF_THE_PHONE_DIAL = {
+    "charges",  # Where the money went (995)
+    "size",  # Your size after a loss (996)
+    "back-in",
+    "same-way",
+    "next-day",  # What you do next (1006)
+    "after-close",  # After you closed: added after the phone dial was sized
+    "after",
+}  # After you clicked (1001), in chapter 2's list
 
 
 def sha(text) -> str:
@@ -104,13 +145,16 @@ LATER = S.Fact("down", "After two straight losses", "down", on_phone_dial=False)
 @pytest.fixture()
 def later(monkeypatch):
     two = S.CHAPTERS[1]
-    on_dial = tuple(f for f in two.facts if f.on_phone_dial)  # main's chapter 2, then one later fact
+    on_dial = tuple(
+        f for f in two.facts if f.on_phone_dial
+    )  # main's chapter 2, then one later fact
     chapters = (S.CHAPTERS[0], dataclasses.replace(two, facts=(*on_dial, LATER)), *S.CHAPTERS[2:])
     monkeypatch.setattr(S, "CHAPTERS", chapters)
     return SF.chapter_view(2, SF.facts(CTX, IMP))
 
 
 # ---------- decided once, per fact ----------
+
 
 def test_every_fact_says_whether_it_sits_on_the_phone_dial():
     assert {f.key for c in S.CHAPTERS for f in c.facts if f.on_phone_dial} == ON_THE_PHONE_DIAL
@@ -119,6 +163,7 @@ def test_every_fact_says_whether_it_sits_on_the_phone_dial():
 
 
 # ---------- nothing else moves ----------
+
 
 def test_every_dial_on_the_pages_is_drawn_as_on_main(pages):
     for path, html in pages.items():
@@ -133,12 +178,17 @@ def test_every_chapter_dial_is_drawn_as_on_main():
 
 def test_a_chapter_with_every_fact_on_its_dial_has_no_list(pages):
     for path, html in pages.items():
-        off = any(not f.on_phone_dial for c in S.CHAPTERS for f in c.facts
-                  if path in (f"/mirror/chapter/{c.number}",))
+        off = any(
+            not f.on_phone_dial
+            for c in S.CHAPTERS
+            for f in c.facts
+            if path in (f"/mirror/chapter/{c.number}",)
+        )
         assert ("scope__list" in html) == off, path
 
 
 # ---------- a fact off the phone dial ----------
+
 
 def test_the_phone_dial_leaves_it_out_and_the_desktop_dial_keeps_it(later):
     phone, desk = str(D.scope_dial(later, "phone")), str(D.scope_dial(later, "desktop"))
@@ -152,24 +202,40 @@ def test_the_desktop_keeps_chapter_order_and_clears(later):
     assert [i["name"] for i in later["desktop_items"]] == [f.title for f in S.chapter(2).facts]
     z = G.SIZES["desktop"]
     rr = G.dial_radii("desktop", False)
-    items = D.fitted(later["desktop_items"], z["figSizesChapter"], "desktop")  # as the dial draws it
+    items = D.fitted(
+        later["desktop_items"], z["figSizesChapter"], "desktop"
+    )  # as the dial draws it
     sec = G.sectors(len(items), False)
     lay = G.layout_contents(items, sec, rr, z["figSizesChapter"])
     for i, b in enumerate(lay["blocks"]):
-        assert G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], b, rr) >= FIT_ON_A_DESKTOP
+        assert (
+            G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], b, rr)
+            >= FIT_ON_A_DESKTOP
+        )
 
 
 def test_the_phone_dial_still_clears(later):
     z = G.SIZES["phone"]
     rr = G.dial_radii("phone", False)
-    items = [{**i, "figure": D.phone_rupees(i.get("phone_figure", i["figure"])),  # as the phone draws them
-              "label": D.phone_rupees(i.get("phone_label", i.get("label", "")))} for i in later["items"]]
+    items = [
+        {
+            **i,
+            "figure": D.phone_rupees(i.get("phone_figure", i["figure"])),  # as the phone draws them
+            "label": D.phone_rupees(i.get("phone_label", i.get("label", ""))),
+        }
+        for i in later["items"]
+    ]
     assert len(items) == 3
-    items = D.fitted(items, z["figSizesChapter"])  # each mini as wide as its wedge clears (TICKET-1036)
+    items = D.fitted(
+        items, z["figSizesChapter"]
+    )  # each mini as wide as its wedge clears (TICKET-1036)
     sec = G.sectors(len(items), False)
     lay = G.layout_contents(items, sec, rr, z["figSizesChapter"])
     for i, b in enumerate(lay["blocks"]):
-        assert G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], b, rr) >= FIT_ON_A_PHONE
+        assert (
+            G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], b, rr)
+            >= FIT_ON_A_PHONE
+        )
 
 
 def test_the_list_row_says_what_the_desktop_wedge_says_and_opens_the_fact(later):
@@ -185,11 +251,14 @@ def test_the_list_row_says_what_the_desktop_wedge_says_and_opens_the_fact(later)
 def client_env():
     """The app's own template environment: its filters, its Figure, its dial."""
     from services.production.api.app import TEMPLATES
+
     return TEMPLATES.env
 
 
 def test_the_list_sits_inside_the_phone_dial_and_holds_to_880s_rule(later, client_env):
-    html = client_env.from_string('{% from "_components.html" import dials %}{{ dials(view) }}').render(view=later)
+    html = client_env.from_string(
+        '{% from "_components.html" import dials %}{{ dials(view) }}'
+    ).render(view=later)
     phone, desktop = html.split('<div class="scope scope--desktop">', 1)
     assert "scope__list" in phone and "scope__list" not in desktop
     rows = re.findall(r'<li class="scope__list-row".*?</li>', phone, flags=re.DOTALL)
@@ -205,8 +274,9 @@ def test_the_list_sits_inside_the_phone_dial_and_holds_to_880s_rule(later, clien
 
 def test_a_fact_with_too_few_trades_says_so_in_the_list(later, client_env):
     rows = [{**later["phone_list"][0], "state": "not-enough"}]
-    html = client_env.from_string('{% from "_components.html" import dial %}{{ dial(view) }}').render(
-        view={**later, "phone_list": rows})
+    html = client_env.from_string(
+        '{% from "_components.html" import dial %}{{ dial(view) }}'
+    ).render(view={**later, "phone_list": rows})
     assert "Not enough trades yet." in html
 
 

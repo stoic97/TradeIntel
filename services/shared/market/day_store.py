@@ -121,6 +121,7 @@ def _write(path: Path, data: bytes) -> None:
 
 # ---------- the checks ----------
 
+
 def _stamp_text(row: bytes) -> str:
     return row.split(b",", 1)[0][:25].decode("ascii", "replace")
 
@@ -152,8 +153,9 @@ def check_stamps(day: date, rows: list[bytes]) -> list[datetime]:
     return minutes
 
 
-def mcx_check(calendar: dict[date, ms.SessionException], session_open: time,
-              start: date | None = None) -> SessionCheck:
+def mcx_check(
+    calendar: dict[date, ms.SessionException], session_open: time, start: date | None = None
+) -> SessionCheck:
     """MCX's session check against ``mcx_sessions.yaml``, from the calendar's stated start on.
 
     The start is ``calendar_from`` in that file (25 Dec 2025) unless one is given. It is not the
@@ -167,9 +169,17 @@ def mcx_check(calendar: dict[date, ms.SessionException], session_open: time,
             return STAMPS_ONLY
         got = ms.check_sessions(minutes, day, day, calendar)
         if not got.ok:
-            raise Refused(f"{day}: {got.unexplained[0][1]}, and mcx_sessions.yaml gives no reason for it")
-        if ms._shape(minutes) == "full" and day not in calendar and minutes[0].time() != session_open:
-            raise Refused(f"{day}: the first bar is at {minutes[0]:%H:%M}, not the open, {session_open:%H:%M}")
+            raise Refused(
+                f"{day}: {got.unexplained[0][1]}, and mcx_sessions.yaml gives no reason for it"
+            )
+        if (
+            ms._shape(minutes) == "full"
+            and day not in calendar
+            and minutes[0].time() != session_open
+        ):
+            raise Refused(
+                f"{day}: the first bar is at {minutes[0]:%H:%M}, not the open, {session_open:%H:%M}"
+            )
         return CALENDAR_CHECK
 
     return check
@@ -182,13 +192,16 @@ def open_check(session_open: time, closed: frozenset[date], through: date | None
         if through is not None and day <= through and day in closed:
             raise Refused(f"{day}: the exchange was closed that day, and there are bars")
         if minutes[0].time() != session_open:
-            raise Refused(f"{day}: the first bar is at {minutes[0]:%H:%M}, not the open, {session_open:%H:%M}")
+            raise Refused(
+                f"{day}: the first bar is at {minutes[0]:%H:%M}, not the open, {session_open:%H:%M}"
+            )
         return OPEN_CHECK
 
     return check
 
 
 # ---------- the store ----------
+
 
 class DayStore:
     """One underlying's folder. ``put`` writes days; ``save`` records them in the manifest."""
@@ -200,8 +213,15 @@ class DayStore:
         self.days: dict[str, DayEntry] = dict(self.manifest.days) if self.manifest else {}
         self._replaced: list[str] = list(self.manifest.replaced) if self.manifest else []
 
-    def put(self, day: date, header: bytes, rows: list[bytes], *, check: SessionCheck | None = None,
-            reason: str | None = None) -> DayEntry:
+    def put(
+        self,
+        day: date,
+        header: bytes,
+        rows: list[bytes],
+        *,
+        check: SessionCheck | None = None,
+        reason: str | None = None,
+    ) -> DayEntry:
         """Check one day and write its file. Refuses before anything reaches disk."""
         if not header.endswith(b"\n"):
             raise Refused("the header line must end with a line end")
@@ -227,15 +247,34 @@ class DayStore:
     def text(self, day: date) -> bytes:
         return read_day(self.folder, day, self.days[day.isoformat()])
 
-    def save(self, *, serves: tuple[str, ...], source: str, roll: str, clock: str, interval: str,
-             built: date, sessions: tuple[str, ...] = (), as_of: date | None = None) -> DayManifest:
+    def save(
+        self,
+        *,
+        serves: tuple[str, ...],
+        source: str,
+        roll: str,
+        clock: str,
+        interval: str,
+        built: date,
+        sessions: tuple[str, ...] = (),
+        as_of: date | None = None,
+    ) -> DayManifest:
         """Record every day held in the manifest, replaced after the day files."""
         if not self.days:
             raise Refused(f"{self.underlying}: no days to record")
         m = DayManifest(
-            underlying=self.underlying, serves=tuple(serves), source=source, roll=roll, clock=clock,
-            interval=interval, built=built, as_of=as_of or date.fromisoformat(max(self.days)),
-            sessions=tuple(sessions), days=dict(sorted(self.days.items())), replaced=tuple(self._replaced))
+            underlying=self.underlying,
+            serves=tuple(serves),
+            source=source,
+            roll=roll,
+            clock=clock,
+            interval=interval,
+            built=built,
+            as_of=as_of or date.fromisoformat(max(self.days)),
+            sessions=tuple(sessions),
+            days=dict(sorted(self.days.items())),
+            replaced=tuple(self._replaced),
+        )
         write_manifest(m, self.folder)
         self.manifest = m
         return m
@@ -259,7 +298,10 @@ def write_manifest(m: DayManifest, folder: str | Path) -> None:
         d[k] = d[k].isoformat()
     d["serves"], d["sessions"], d["replaced"] = list(m.serves), list(m.sessions), list(m.replaced)
     Path(folder).mkdir(parents=True, exist_ok=True)
-    _write(Path(folder) / MANIFEST, (json.dumps(d, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    _write(
+        Path(folder) / MANIFEST,
+        (json.dumps(d, indent=1, ensure_ascii=False) + "\n").encode("utf-8"),
+    )
 
 
 def manifest_bytes(folder: str | Path) -> bytes:

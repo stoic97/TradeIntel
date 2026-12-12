@@ -62,18 +62,18 @@ class Trade:
 
 @dataclass(frozen=True)
 class Step:
-    bar: int                     # bars shown after the ones before his entry
+    bar: int  # bars shown after the ones before his entry
     candles: list[MC.Candle]
     svg: Markup | None
     last: MC.Candle | None
     exit_reached: bool
-    next_bar: int | None         # the step "Next bar" opens, None at the day's last bar
-    rest: int | None             # the step that shows the rest of the day, once his exit is on screen
-    whole: bool                  # the whole day drawn, not the window
-    earlier: bool                # bars before the window were left off the chart
-    entry_at: str                # his entry's minute, as written on the page
-    exit_at: str | None          # his exit's, once its bar is on screen; None before
-    last_at: str | None          # the last bar on screen's
+    next_bar: int | None  # the step "Next bar" opens, None at the day's last bar
+    rest: int | None  # the step that shows the rest of the day, once his exit is on screen
+    whole: bool  # the whole day drawn, not the window
+    earlier: bool  # bars before the window were left off the chart
+    entry_at: str  # his entry's minute, as written on the page
+    exit_at: str | None  # his exit's, once its bar is on screen; None before
+    last_at: str | None  # the last bar on screen's
 
 
 def today() -> date:
@@ -104,7 +104,11 @@ def stored(prices: layer.Prices, trade: Trade) -> layer.DaySeries | None:
     if not trade.underlying:
         return None
     series = prices.series(trade.underlying)
-    if not isinstance(series, layer.DaySeries) or not series.held(trade.day) or series.problem(trade.day):
+    if (
+        not isinstance(series, layer.DaySeries)
+        or not series.held(trade.day)
+        or series.problem(trade.day)
+    ):
         return None
     minutes = series.minutes(trade.day)
     before = sum(1 for t in minutes if t < trade.entry)
@@ -119,7 +123,9 @@ def href(journal_id: int, trade: Trade | None, prices: layer.Prices, on: date) -
     return f"/journals/{journal_id}/relive/{trade.trip_id}"
 
 
-def step(series: layer.DaySeries, trade: Trade, bar: int, opens, ends, *, whole: bool = False) -> Step:
+def step(
+    series: layer.DaySeries, trade: Trade, bar: int, opens, ends, *, whole: bool = False
+) -> Step:
     """What step ``bar`` shows. Only the bars on screen are put in it: while stepping, the latest
     WINDOW_BARS of them; ``whole``, once his exit is on screen, the whole day.
 
@@ -134,29 +140,57 @@ def step(series: layer.DaySeries, trade: Trade, bar: int, opens, ends, *, whole:
     whole = whole and before + bar >= through_exit
     if whole:
         bar = last_step
-    shown = minutes[:before + bar]
+    shown = minutes[: before + bar]
     reached = len(shown) >= through_exit
     first = 0 if whole else max(0, len(shown) - WINDOW_BARS)
-    candles = [MC.Candle(t, b.open, b.high, b.low, b.close)
-               for t in shown[first:] if (b := series.bar(t))]
+    candles = [
+        MC.Candle(t, b.open, b.high, b.low, b.close) for t in shown[first:] if (b := series.bar(t))
+    ]
     marks = []
     if before - 1 >= first:  # his entry, while the bar before it is drawn
-        marks.append(MC.Mark(1, "in", trade.entry, candles[before - 1 - first].close, "plain",
-                             anchor="trade-1"))
+        marks.append(
+            MC.Mark(
+                1, "in", trade.entry, candles[before - 1 - first].close, "plain", anchor="trade-1"
+            )
+        )
     if reached and through_exit - 1 >= first:
-        marks.append(MC.Mark(1, "out", trade.exit, candles[through_exit - 1 - first].close, "plain",
-                             anchor="trade-1"))
-    row = MC.Row(number=1, trip_id=trade.trip_id, instrument=trade.instrument,
-                 entry=f"{trade.entry:%H:%M}", exit=f"{trade.exit:%H:%M}" if reached else "",
-                 note=None, marks=list(marks), anchor="trade-1")
+        marks.append(
+            MC.Mark(
+                1,
+                "out",
+                trade.exit,
+                candles[through_exit - 1 - first].close,
+                "plain",
+                anchor="trade-1",
+            )
+        )
+    row = MC.Row(
+        number=1,
+        trip_id=trade.trip_id,
+        instrument=trade.instrument,
+        entry=f"{trade.entry:%H:%M}",
+        exit=f"{trade.exit:%H:%M}" if reached else "",
+        note=None,
+        marks=list(marks),
+        anchor="trade-1",
+    )
     if not whole and candles:
         # The window's own time axis: from its first bar to the latest thing drawn, so a candle
         # is wide enough to read and no minute after the bar on screen is on the axis.
         opens = candles[0].start.time()
         ends = max([candles[-1].start] + [mk.at for mk in marks]).time()
     svg = MC.draw(candles, [row], marks, trade.day, opens, ends, minutes=ONE) if candles else None
-    return Step(bar=bar, candles=candles, svg=svg, last=candles[-1] if candles else None,
-                exit_reached=reached, next_bar=bar + 1 if bar < last_step else None,
-                rest=last_step if reached and not whole else None, whole=whole, earlier=first > 0,
-                entry_at=f"{trade.entry:%H:%M}", exit_at=f"{trade.exit:%H:%M}" if reached else None,
-                last_at=f"{candles[-1].start:%H:%M}" if candles else None)
+    return Step(
+        bar=bar,
+        candles=candles,
+        svg=svg,
+        last=candles[-1] if candles else None,
+        exit_reached=reached,
+        next_bar=bar + 1 if bar < last_step else None,
+        rest=last_step if reached and not whole else None,
+        whole=whole,
+        earlier=first > 0,
+        entry_at=f"{trade.entry:%H:%M}",
+        exit_at=f"{trade.exit:%H:%M}" if reached else None,
+        last_at=f"{candles[-1].start:%H:%M}" if candles else None,
+    )

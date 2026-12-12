@@ -18,8 +18,11 @@ TEMPLATES = Path(__file__).parents[3] / "services/production/api/templates"
 
 
 def record(quiet: int) -> list:
-    return (one_day([10] * quiet, "2026-09-01") + one_day([50, -300, -100, 200, -70, 1000], "2026-09-02")
-            + one_day([10] * quiet, "2026-09-03"))
+    return (
+        one_day([10] * quiet, "2026-09-01")
+        + one_day([50, -300, -100, 200, -70, 1000], "2026-09-02")
+        + one_day([10] * quiet, "2026-09-03")
+    )
 
 
 def test_a_normal_day_of_one_trade_is_written_singular_on_the_last_page():

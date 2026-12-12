@@ -19,11 +19,14 @@ def chapter_three() -> str:
     from fastapi.testclient import TestClient
 
     from services.production.api.app import create_app
+
     app = create_app()
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
     return client.get("/mirror/chapter/3").text
 
 
@@ -48,7 +51,9 @@ def test_after_close_is_a_row_in_the_phone_list_and_not_a_phone_wedge(chapter_th
     phone, _ = _split(chapter_three)
     rows = re.findall(r'<li class="scope__list-row".*?</li>', phone, flags=re.DOTALL)
     assert any(TITLE in row for row in rows), "After you closed has no row under the phone dial"
-    assert not any(f'aria-label="{TITLE}.' in w for w in _slices(phone)), "After you closed is still a phone wedge"
+    assert not any(f'aria-label="{TITLE}.' in w for w in _slices(phone)), (
+        "After you closed is still a phone wedge"
+    )
 
 
 def test_after_close_keeps_its_desktop_wedge(chapter_three):

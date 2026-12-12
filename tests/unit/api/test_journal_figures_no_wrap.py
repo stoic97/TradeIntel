@@ -43,7 +43,9 @@ SPAN = re.compile(r'<span class="([^"]*\bnum\b[^"]*)">([^<]*)</span>')
 FIGURE_TEXT = re.compile(r"^[−+]?₹[\d,]+(\.\d+)?$")
 SENTENCES = re.compile(
     r'(<p class="mirror mirror--card"[^>]*>.*?</p>|<figcaption class="body">.*?</figcaption>'
-    r'|<p class="body-small">[^<]*<span class="num[^>]*>.*?</p>)', re.DOTALL)
+    r'|<p class="body-small">[^<]*<span class="num[^>]*>.*?</p>)',
+    re.DOTALL,
+)
 
 
 @pytest.fixture()
@@ -60,8 +62,10 @@ def _day_page(engine, client) -> str:
     journal_id = next(j.id for j in _journals(engine) if j.period_start == DAY == j.period_end)
     page = client.get(f"/journals/{journal_id}").text
     if "Do you remember this day?" in page:
-        client.post(f"/journals/{journal_id}/remember",
-                    data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)})
+        client.post(
+            f"/journals/{journal_id}/remember",
+            data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)},
+        )
     return client.get(f"/journals/{journal_id}?then=day").text
 
 
@@ -95,8 +99,11 @@ def _held_with_its_sign(sentences: list[str], inside_of) -> int:
 
 
 def _inside(sentence: str) -> str:
-    return "daychart-figure" if sentence.startswith(("<figcaption", '<p class="body-small"')) \
+    return (
+        "daychart-figure"
+        if sentence.startswith(("<figcaption", '<p class="body-small"'))
         else "mirror--card"
+    )
 
 
 # ---------- Gate 1 and 2: the one-day view ----------
@@ -130,6 +137,7 @@ def test_period_words_are_byte_identical_with_the_markup_stripped(engine, client
         import json
 
         from services.production.journal import sections as sec
+
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
         record = loader.load_for(sess, trader)[0]
         facts = sec.with_history(json.loads(journal.sections), record)
@@ -158,8 +166,10 @@ def test_pin_week_net_is_exactly_minus_10500_in_one_num_span(engine, client):
         gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.WEEK)
         sess.commit()
         journal_id = next(
-            j.id for j in sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK))
-            if str(j.period_start) <= DAY <= str(j.period_end))
+            j.id
+            for j in sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK))
+            if str(j.period_start) <= DAY <= str(j.period_end)
+        )
     page = client.get(f"/journals/{journal_id}").text
     spans = [htmllib.unescape(text) for _, text in SPAN.findall(page)]
     assert "−₹10,500" in spans, spans
@@ -187,7 +197,10 @@ def test_keep_the_net_is_written_with_the_true_minus_and_no_en_dash(engine, clie
 def test_day_lines_carry_no_rupee_figure_so_none_can_ship_unmarked():
     """prose.day_lines is escaped text on the page; a rupee figure added there would have no
     markup. It must be marked up first, so this fails until someone does."""
-    facts = {"trades": {"count": 6}, "fees_available": False,
-             "held": {"opened": "2026-08-31", "closed": "2026-09-02", "days": 2, "count": 2}}
+    facts = {
+        "trades": {"count": 6},
+        "fees_available": False,
+        "held": {"opened": "2026-08-31", "closed": "2026-09-02", "days": 2, "count": 2},
+    }
     lines = prose.day_lines(facts)
     assert lines and not any("\u20b9" in line for line in lines), lines

@@ -6,6 +6,7 @@ wall time, with the tolerance written in the file; CI writes the report to the j
 and, until five green runs of main are on the ticket, never fails the job.
 Ledgers here are made up, in the ledger's own format (tests/helpers/timing_ledger.py).
 """
+
 from __future__ import annotations
 
 import importlib
@@ -19,10 +20,18 @@ HELPER = ROOT / "tests" / "helpers" / "time_budget.py"
 BUDGET_FILE = ROOT / "tests" / "time_budget.toml"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
-BUDGET = {"budget": {"total_cpu_seconds": 100.0, "slowest_test_cpu_seconds": 5.0,
-                     "tolerance": 0.05},
-          "change": [{"date": "2026-12-03", "why": "first", "total_cpu_seconds": 100.0,
-                      "slowest_test_cpu_seconds": 5.0, "tolerance": 0.05}]}
+BUDGET = {
+    "budget": {"total_cpu_seconds": 100.0, "slowest_test_cpu_seconds": 5.0, "tolerance": 0.05},
+    "change": [
+        {
+            "date": "2026-12-03",
+            "why": "first",
+            "total_cpu_seconds": 100.0,
+            "slowest_test_cpu_seconds": 5.0,
+            "tolerance": 0.05,
+        }
+    ],
+}
 BUDGET_TOML = """[budget]
 total_cpu_seconds = 100.0
 slowest_test_cpu_seconds = 5.0
@@ -45,16 +54,29 @@ def helper():
 def row(name: str, cpu: float, wall: float | None = None) -> dict:
     """One ledger row: the CPU split over setup and test, teardown nil as a skipped one's."""
     wall = cpu if wall is None else wall
-    return {"id": name, "setup_wall": wall / 2, "setup_cpu": cpu / 2,
-            "test_wall": wall / 2, "test_cpu": cpu / 2, "teardown_wall": None, "teardown_cpu": None}
+    return {
+        "id": name,
+        "setup_wall": wall / 2,
+        "setup_cpu": cpu / 2,
+        "test_wall": wall / 2,
+        "test_cpu": cpu / 2,
+        "teardown_wall": None,
+        "teardown_cpu": None,
+    }
 
 
 def ledger(rows: list[dict], collection_cpu: float = 1.0, wall: float | None = None) -> dict:
     cpu = collection_cpu + sum(r["setup_cpu"] + r["test_cpu"] for r in rows)
-    return {"format": 1, "run": {"wall": cpu if wall is None else wall, "cpu": cpu},
-            "collection": {"wall": collection_cpu, "cpu": collection_cpu,
-                           "processes": {"main": {"wall": collection_cpu, "cpu": collection_cpu}}},
-            "tests": rows}
+    return {
+        "format": 1,
+        "run": {"wall": cpu if wall is None else wall, "cpu": cpu},
+        "collection": {
+            "wall": collection_cpu,
+            "cpu": collection_cpu,
+            "processes": {"main": {"wall": collection_cpu, "cpu": collection_cpu}},
+        },
+        "tests": rows,
+    }
 
 
 def run_cli(tmp_path: Path, document: dict, capsys) -> tuple[int, str]:
@@ -67,11 +89,13 @@ def run_cli(tmp_path: Path, document: dict, capsys) -> tuple[int, str]:
 
 UNDER = ledger([row(f"tests/unit/a/test_x.py::test_{i}", 2.0) for i in range(20)])  # 41 s
 WHOLE_OVER = ledger([row(f"tests/unit/a/test_x.py::test_{i}", 4.0) for i in range(30)])  # 121 s
-ONE_OVER = ledger([row("tests/unit/a/test_x.py::test_fast", 1.0),
-                   row("tests/unit/b/test_y.py::test_crawl", 9.0)])
+ONE_OVER = ledger(
+    [row("tests/unit/a/test_x.py::test_fast", 1.0), row("tests/unit/b/test_y.py::test_crawl", 9.0)]
+)
 
 
 # ---------- line 4: over budget fails, under passes ----------
+
 
 def test_a_ledger_under_budget_passes(tmp_path, capsys):
     assert helper().compare(UNDER, BUDGET).within
@@ -112,6 +136,7 @@ def test_the_report_tables_what_went_over_and_the_ten_that_cost_most(tmp_path, c
 
 # ---------- line 5: CPU seconds, not wall, with the tolerance in the file ----------
 
+
 def test_wall_time_is_never_counted():
     slow_wall = ledger([row("tests/unit/a/test_x.py::test_sleeps", 0.5, wall=500.0)], wall=900.0)
     assert helper().compare(slow_wall, BUDGET).within
@@ -120,6 +145,7 @@ def test_wall_time_is_never_counted():
 def test_the_tolerance_lets_runner_noise_through_and_no_more():
     def total(cpu: float) -> dict:
         return ledger([row(f"t.py::test_{i}", cpu / 40) for i in range(40)], collection_cpu=0.0)
+
     assert helper().compare(total(104.0), BUDGET).within
     assert not helper().compare(total(106.0), BUDGET).within
 

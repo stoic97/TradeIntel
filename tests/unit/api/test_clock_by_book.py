@@ -233,7 +233,9 @@ def test_the_headline_names_the_hour_as_what_happened():
     assert "Your costliest hour: −₹5,500 at 20:00, in WIDGETOIL options." in PAGE
     assert "Its costliest hour: −₹5,500 at 20:00, over 40 trades, −₹137 per trade." in PAGE
     assert "Its largest result in one hour: −" not in PAGE
-    assert "Its largest result in one hour: +₹3,000 at 10:00, over 30 trades, +₹100 per trade." in PAGE
+    assert (
+        "Its largest result in one hour: +₹3,000 at 10:00, over 30 trades, +₹100 per trade." in PAGE
+    )
 
 
 @pytest.mark.parametrize("words", ["worst hour", "best hour", "your worst", "your best"])
@@ -310,7 +312,15 @@ def test_the_button_takes_the_chapters_name_from_the_map(monkeypatch):
 
 @pytest.mark.parametrize(
     "line",
-    ["New York", "5 to 7", "half hour", "half-hour", "After 3 losses", "losses in a row", "Wednesday"],
+    [
+        "New York",
+        "5 to 7",
+        "half hour",
+        "half-hour",
+        "After 3 losses",
+        "losses in a row",
+        "Wednesday",
+    ],
 )
 def test_what_the_research_seat_holds_is_not_on_the_page(line):
     assert line not in PAGE
@@ -341,7 +351,9 @@ def test_a_history_with_only_small_books_shows_the_largest_of_them():
     fig = SF.facts(SF.record_context(small), IMP)["clock"]
     assert [c["book"] for c in fig["clocks"]] == ["WIDGETOIL options"]
     assert fig["other_clocks"] == []
-    assert '<details class="clock-others"' not in fact_page("clock", small)  # the ladder's words are a <details> too
+    assert '<details class="clock-others"' not in fact_page(
+        "clock", small
+    )  # the ladder's words are a <details> too
 
 
 # ---------- The charts and the card ----------

@@ -43,9 +43,13 @@ class Closures:
 @cache
 def load(path: Path = CLOSURES) -> dict[str, Closures]:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    through = raw["through"] if isinstance(raw["through"], date) else date.fromisoformat(raw["through"])
-    return {exchange: Closures(frozenset(entry["closed"]), through)
-            for exchange, entry in raw["exchanges"].items()}
+    through = (
+        raw["through"] if isinstance(raw["through"], date) else date.fromisoformat(raw["through"])
+    )
+    return {
+        exchange: Closures(frozenset(entry["closed"]), through)
+        for exchange, entry in raw["exchanges"].items()
+    }
 
 
 # ---------- the calendar a challenge counts: past days from the bars, days ahead announced ----------
@@ -58,7 +62,11 @@ EVENING_FROM = time(17, 0)
 """MCX's evening session opens at 17:00 India time."""
 FALLBACK = "NSE"
 """Whose days, when nothing in his file says."""
-_MCX_KINDS = {"closed": ("morning", "evening"), "evening_only": ("morning",), "morning_only": ("evening",)}
+_MCX_KINDS = {
+    "closed": ("morning", "evening"),
+    "evening_only": ("morning",),
+    "morning_only": ("evening",),
+}
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,7 @@ class Calendar:
     It speaks for ``first`` to ``through``. Up to the bars' last day it is what the exchange did;
     after that, what the exchange announced in the circulars named in ``sources``.
     """
+
     exchange: str
     first: date
     through: date
@@ -132,11 +141,14 @@ def calendars(path: Path = CLOSURES, mcx: Path = MCX_SESSIONS) -> dict[str, Cale
             day = _iso(e["day"])
             if day <= seen:
                 continue  # a day the bars have seen is read from the bars
-            which = frozenset(SESSIONS[exchange]) if e["shut"] == WHOLE_DAY else frozenset({e["shut"]})
+            which = (
+                frozenset(SESSIONS[exchange]) if e["shut"] == WHOLE_DAY else frozenset({e["shut"]})
+            )
             shut[day] = shut.get(day, frozenset()) | which
         sources = tuple(f"{s['circular']}, {_iso(s['date']).isoformat()}" for s in ahead["sources"])
-        out[exchange] = Calendar(exchange, first, max(_iso(ahead["through"]), seen), shut,
-                                 frozenset(weekend), sources)
+        out[exchange] = Calendar(
+            exchange, first, max(_iso(ahead["through"]), seen), shut, frozenset(weekend), sources
+        )
     return out
 
 

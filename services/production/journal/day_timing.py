@@ -45,7 +45,10 @@ def instruments_of(rows) -> dict[str, tuple[str, str, str]]:
     """Each trade's instrument, by the trade id the Journal uses (a position's, or its trip's)."""
     out: dict[str, tuple[str, str, str]] = {}
     for row in rows:
-        out.setdefault(row.position_id or row.trip_id, (row.exchange or "", row.symbol or "", row.segment or ""))
+        out.setdefault(
+            row.position_id or row.trip_id,
+            (row.exchange or "", row.symbol or "", row.segment or ""),
+        )
     return out
 
 
@@ -59,7 +62,9 @@ def sessions_for(instruments: dict, profile_map, lookup) -> dict[tuple, tuple[ti
     return out
 
 
-def session_of(exchange: str, entry: datetime, opens: time, closes: time) -> tuple[tuple, time, time]:
+def session_of(
+    exchange: str, entry: datetime, opens: time, closes: time
+) -> tuple[tuple, time, time]:
     """The session a trade opened in, as (exchange, "day" or "evening"), with its open and close.
     MCX's evening, from 17:00, is a session of its own: its open is 17:00, not the day's."""
     if exchange == "MCX" and opens < EVENING_OPENS < closes:
@@ -81,7 +86,8 @@ def enrich(trades: list[dict], record: list, instruments: dict, sessions: dict) 
         trade["side"] = side_of(trip)
         if inst in sessions:
             trade["session"], trade["opens"], trade["closes"] = session_of(
-                inst[0], trip.entry_ts, *sessions[inst])
+                inst[0], trip.entry_ts, *sessions[inst]
+            )
 
 
 def medians(record: list) -> dict[str, float | None]:
@@ -93,7 +99,7 @@ def medians(record: list) -> dict[str, float | None]:
     for trips in by_day.values():
         trips = sorted(trips, key=lambda t: t.entry_ts)
         for i, trip in enumerate(trips):
-            nxt = next((t for t in trips[i + 1:] if t.entry_ts > trip.exit_ts), None)
+            nxt = next((t for t in trips[i + 1 :] if t.entry_ts > trip.exit_ts), None)
             if nxt is not None:
                 gaps.append((nxt.entry_ts - trip.exit_ts).total_seconds() / 60)
     return {"median_gap": float(median(gaps)) if gaps else None}

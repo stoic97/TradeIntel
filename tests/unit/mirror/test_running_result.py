@@ -9,6 +9,7 @@ Every expected figure below was worked out by hand from the ticket's text before
 existed (the working is in the comments), never copied from program output. All trades are
 made up.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -29,9 +30,16 @@ def trip(tid: str, when: str, net: str, symbol: str = "NIFTY", segment: str = "O
     entry = leave - timedelta(minutes=20)
     line = mx.TradeLine(symbol, segment, "Buy", 1, None, None, D(net))
     return mx.Trip(
-        trip_id=tid, symbol=symbol, trading_day=entry.date().isoformat(),
-        entry_ts=entry, exit_ts=leave, holding_seconds=1200, net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=segment == "OPT",
+        trip_id=tid,
+        symbol=symbol,
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=1200,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=segment == "OPT",
         lines=(line,),
     )
 
@@ -43,8 +51,8 @@ def record() -> list[mx.Trip]:
     t = [
         trip("t01", "2026-01-30T10:00", "1000"),
         trip("t02", "2026-01-30T14:00", "-400"),
-        trip("t03", "2026-02-01T11:00", "300"),                        # Sunday session
-        trip("t04", "2026-02-02T10:00", "200", "TATASTEEL", "EQ"),     # after 30 of charges
+        trip("t03", "2026-02-01T11:00", "300"),  # Sunday session
+        trip("t04", "2026-02-02T10:00", "200", "TATASTEEL", "EQ"),  # after 30 of charges
         trip("t05", "2026-02-02T15:00", "-1500"),
         trip("t06", "2026-02-03T11:00", "700"),
         trip("t07", "2026-02-05T13:00", "-100", "TATASTEEL", "EQ"),
@@ -117,13 +125,19 @@ def test_his_high_biggest_drop_and_lowest_point():
     assert (run.high.value, run.high.day) == (D(1700), "2026-03-02")
     # Biggest drop: from 1100 (2 Feb, t04) to -400 (2 Feb, t05) = 1500; the later fall from
     # 1700 to 1100 is only 600.
-    assert (run.drop.value, run.drop.from_day, run.drop.to_day) == (D(1500), "2026-02-02", "2026-02-02")
+    assert (run.drop.value, run.drop.from_day, run.drop.to_day) == (
+        D(1500),
+        "2026-02-02",
+        "2026-02-02",
+    )
     # Lowest: -400, on 2 Feb.
     assert (run.lowest.value, run.lowest.day) == (D(-400), "2026-02-02")
 
 
 def test_a_high_that_never_rose_above_nothing_is_zero_and_a_drop_from_the_start_says_so():
-    run = mx.running_result([trip("a", "2026-01-05T10:00", "-100"), trip("b", "2026-01-06T10:00", "-50")])
+    run = mx.running_result(
+        [trip("a", "2026-01-05T10:00", "-100"), trip("b", "2026-01-06T10:00", "-50")]
+    )
     assert (run.high.value, run.high.day) == (D(0), None)
     assert (run.drop.value, run.drop.from_day, run.drop.to_day) == (D(150), None, "2026-01-06")
     assert (run.lowest.value, run.lowest.day) == (D(-150), "2026-01-06")
@@ -141,7 +155,9 @@ def test_win_rate_and_break_even_are_the_reports_own():
 
 
 def test_a_book_with_no_loser_has_no_break_even_and_says_so():
-    run = mx.running_result([trip("a", "2026-01-05T10:00", "100"), trip("b", "2026-01-06T10:00", "50")])
+    run = mx.running_result(
+        [trip("a", "2026-01-05T10:00", "100"), trip("b", "2026-01-06T10:00", "50")]
+    )
     assert run.even.percent is None
 
 
@@ -165,13 +181,24 @@ def test_a_books_candles_start_from_nothing_of_its_own():
         ("2026-02", D(0), D(200), D(0), D(100), 2),
         ("2026-03", D(100), D(500), D(100), D(500), 1),
     ]
-    assert (shares.drop.value, shares.drop.from_day, shares.drop.to_day) == (D(100), "2026-02-02", "2026-02-05")
+    assert (shares.drop.value, shares.drop.from_day, shares.drop.to_day) == (
+        D(100),
+        "2026-02-02",
+        "2026-02-05",
+    )
 
 
 def test_named_option_books_come_first_by_trades_then_other_options_then_the_rest():
     trips = (
-        [trip(f"c{i}", f"2026-01-{5 + i % 20:02d}T10:00", "10", "CRUDEOIL" if i % 2 else "CRUDEOILM")
-         for i in range(21)]
+        [
+            trip(
+                f"c{i}",
+                f"2026-01-{5 + i % 20:02d}T10:00",
+                "10",
+                "CRUDEOIL" if i % 2 else "CRUDEOILM",
+            )
+            for i in range(21)
+        ]
         + [trip(f"b{i}", "2026-02-02T10:00", "-5", "BANKNIFTY") for i in range(4)]
         + [trip(f"n{i}", "2026-02-03T10:00", "-5") for i in range(2)]
         + [trip("f1", "2026-02-04T10:00", "7", "NIFTY", "FUT")]
@@ -180,7 +207,10 @@ def test_named_option_books_come_first_by_trades_then_other_options_then_the_res
     groups = mx.book_groups(trips)
     # Crude and crude mini are one book (21); BANKNIFTY 4 + NIFTY 2 pool into Other options.
     assert [(name, len(ts)) for name, ts in groups] == [
-        ("Crude options", 21), ("Other options", 6), ("Futures", 1), ("Stocks and ETFs", 1),
+        ("Crude options", 21),
+        ("Other options", 6),
+        ("Futures", 1),
+        ("Stocks and ETFs", 1),
     ]
     assert sum(len(ts) for _, ts in groups) == len(trips)
 
@@ -188,7 +218,9 @@ def test_named_option_books_come_first_by_trades_then_other_options_then_the_res
 def test_the_verdict_reads_the_same_books():
     trips = record()
     rows = {r.label: (r.trades, r.net) for r in mx.verdict(trips).books}
-    assert rows == {name: (len(ts), sum((t.net for t in ts), D(0))) for name, ts in mx.book_groups(trips)}
+    assert rows == {
+        name: (len(ts), sum((t.net for t in ts), D(0))) for name, ts in mx.book_groups(trips)
+    }
 
 
 def test_it_follows_the_report_filter_because_it_reads_what_it_is_given():
@@ -202,4 +234,7 @@ def test_figures_are_decimals_never_floats():
     for frame in ("day", "week", "month"):
         for c in run.candles[frame]:
             assert all(isinstance(v, Decimal) for v in (c.open, c.high, c.low, c.close, c.net))
-    assert all(isinstance(v, Decimal) for v in (run.total, run.high.value, run.drop.value, run.lowest.value))
+    assert all(
+        isinstance(v, Decimal)
+        for v in (run.total, run.high.value, run.drop.value, run.lowest.value)
+    )

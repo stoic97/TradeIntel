@@ -84,6 +84,7 @@ MONTHLY_FUTURES = frozenset({"CRUDEOIL", "GOLD", "SILVER"})
 
 # ---------- what is measured ----------
 
+
 @dataclass(frozen=True)
 class Leg:
     exchange: str
@@ -161,10 +162,17 @@ def minute(ts: datetime) -> datetime:
 
 def direction(position: Position) -> int:
     """+1, -1 or 0 by the shared rule, read from the stored legs."""
-    legs = [SimpleNamespace(
-        segment=Segment(leg.segment), direction=Direction(leg.direction), strike=leg.strike,
-        option_type=OptionType(leg.option_type) if leg.option_type else None,
-        quantity=leg.quantity, expiry=leg.expiry) for leg in position.legs]
+    legs = [
+        SimpleNamespace(
+            segment=Segment(leg.segment),
+            direction=Direction(leg.direction),
+            strike=leg.strike,
+            option_type=OptionType(leg.option_type) if leg.option_type else None,
+            quantity=leg.quantity,
+            expiry=leg.expiry,
+        )
+        for leg in position.legs
+    ]
     try:
         answer = od.of_legs(legs)
     except ValueError:
@@ -192,7 +200,9 @@ def mcx_closed() -> frozenset[date]:
     return frozenset(d for d, e in ms.load_calendar().items() if e.kind == "closed" and d >= start)
 
 
-def _path(series, start: datetime, ref: Decimal, sign: int, ends: time) -> tuple[tuple[Decimal, ...], bool]:
+def _path(
+    series, start: datetime, ref: Decimal, sign: int, ends: time
+) -> tuple[tuple[Decimal, ...], bool]:
     out, last = [Decimal(0)], ref
     for k in range(1, HORIZON + 1):
         t = start + timedelta(minutes=k)
@@ -209,13 +219,20 @@ def _span(first: date, last: date) -> list[date]:
     return [first + timedelta(days=i) for i in range((last - first).days + 1)]
 
 
-def measure(position: Position, prices: layer.Prices, *, closed: frozenset[date] | None = None) -> Measured:
+def measure(
+    position: Position, prices: layer.Prices, *, closed: frozenset[date] | None = None
+) -> Measured:
     """One position's figures, or the reason it has none."""
     first = position.legs[0]
     underlying = prices.underlying_of(first.exchange, first.symbol)
     entry, exit_ = minute(position.entry_ts), minute(position.exit_ts)
     sign = direction(position)
-    base = {"trip_id": position.trip_id, "underlying": underlying, "direction": sign, "entry_minute": entry}
+    base = {
+        "trip_id": position.trip_id,
+        "underlying": underlying,
+        "direction": sign,
+        "entry_minute": entry,
+    }
     if underlying is None:
         return Measured(**base, reason=NO_SERIES)
     if sign == 0:
@@ -223,7 +240,9 @@ def measure(position: Position, prices: layer.Prices, *, closed: frozenset[date]
     if underlying in MONTHLY_FUTURES:
         if underlying not in NEAR_MONTH_SERIES:
             return Measured(**base, reason=NO_MONTH_RULE)
-        months = {(leg.expiry.year, leg.expiry.month) if leg.expiry else None for leg in position.legs}
+        months = {
+            (leg.expiry.year, leg.expiry.month) if leg.expiry else None for leg in position.legs
+        }
         if None in months:
             return Measured(**base, reason=NO_MONTH)
         if months != {near_month(entry.date(), mcx_closed() if closed is None else closed)}:
@@ -261,8 +280,13 @@ def measure(position: Position, prices: layer.Prices, *, closed: frozenset[date]
             read.append((d.isoformat(), series.manifest.days[d.isoformat()].sha256))
             minutes = series.minutes(d)
         else:
-            minutes = [t for t in (datetime.combine(d, time()) + timedelta(minutes=i) for i in range(24 * 60))
-                       if series.bar(t) is not None]
+            minutes = [
+                t
+                for t in (
+                    datetime.combine(d, time()) + timedelta(minutes=i) for i in range(24 * 60)
+                )
+                if series.bar(t) is not None
+            ]
         for t in minutes:
             if entry < t <= exit_:
                 bar = series.bar(t)
@@ -272,9 +296,16 @@ def measure(position: Position, prices: layer.Prices, *, closed: frozenset[date]
     ends_at = prices.session(underlying)[1]
     path, short = _path(series, entry, ref, sign, ends_at)
     after_exit, _cut = _path(series, exit_, last, sign, ends_at)
-    return Measured(**base, way=max(way, Decimal(0)), against=max(against, Decimal(0)),
-                    took=(last - ref) * sign, path=path, short=short, after_exit=after_exit,
-                    days_read=tuple(read))
+    return Measured(
+        **base,
+        way=max(way, Decimal(0)),
+        against=max(against, Decimal(0)),
+        took=(last - ref) * sign,
+        path=path,
+        short=short,
+        after_exit=after_exit,
+        days_read=tuple(read),
+    )
 
 
 def day_range(prices: layer.Prices, underlying: str, day: date) -> tuple[Decimal, str] | None:
@@ -286,10 +317,14 @@ def day_range(prices: layer.Prices, underlying: str, day: date) -> tuple[Decimal
     bars = [b for b in (series.bar(t) for t in series.minutes(day)) if b is not None]
     if not bars:
         return None
-    return max(b.high for b in bars) - min(b.low for b in bars), series.manifest.days[day.isoformat()].sha256
+    return max(b.high for b in bars) - min(b.low for b in bars), series.manifest.days[
+        day.isoformat()
+    ].sha256
 
 
-def day_ranges(positions: list[Position], prices: layer.Prices) -> dict[tuple[str, str], tuple[Decimal, str]]:
+def day_ranges(
+    positions: list[Position], prices: layer.Prices
+) -> dict[tuple[str, str], tuple[Decimal, str]]:
     """Each (underlying, day) a position was opened on and its range. A trade left out of the
     figures (a crude contract month, no single direction) still gives its day a range: the range is
     the series' day, not the trade's."""
@@ -310,6 +345,7 @@ def day_ranges(positions: list[Position], prices: layer.Prices) -> dict[tuple[st
 
 # ---------- the comparison ----------
 
+
 def random_paths(measured: list[Measured], prices: layer.Prices, *, key: str) -> list[RandomPath]:
     """One random moment per measured trade: same underlying, month and hour, away from his entries."""
     rng = random.Random(f"{blind.SEED}:{key}")
@@ -325,18 +361,26 @@ def random_paths(measured: list[Measured], prices: layer.Prices, *, key: str) ->
         group = (x.underlying, x.entry_minute.year, x.entry_minute.month, x.entry_minute.hour)
         if group not in pools:
             month = f"{group[1]:04d}-{group[2]:02d}"
-            days = sorted(k for k in getattr(series, "manifest", SimpleNamespace(days={})).days if k[:7] == month)
-            pools[group] = [t for k in days for t in series.minutes(date.fromisoformat(k))
-                            if t.hour == group[3] and t not in near[x.underlying]]
+            days = sorted(
+                k
+                for k in getattr(series, "manifest", SimpleNamespace(days={})).days
+                if k[:7] == month
+            )
+            pools[group] = [
+                t
+                for k in days
+                for t in series.minutes(date.fromisoformat(k))
+                if t.hour == group[3] and t not in near[x.underlying]
+            ]
         pool = pools[group]
         if not pool:
             continue
         moment = rng.choice(pool)
-        path, short = _path(series, moment, series.bar(moment).close, x.direction,
-                            prices.session(x.underlying)[1])
+        path, short = _path(
+            series, moment, series.bar(moment).close, x.direction, prices.session(x.underlying)[1]
+        )
         out.append(RandomPath(x.underlying, moment, x.direction, path, short))
     return out
-
 
 
 def _quantile(values: list[Decimal], q: Decimal) -> Decimal | None:
@@ -366,13 +410,21 @@ def summarise(underlying: str, measured: list[Measured], randoms: list[RandomPat
     his = [x.path for x in measured if x.reason is None and x.underlying == underlying]
     rand = [r.path for r in randoms if r.underlying == underlying]
     return Summary(
-        underlying=underlying, measured=len(his), randoms=len(rand),
-        his_median=_at(his, Decimal("0.5")), his_q25=_at(his, Decimal("0.25")), his_q75=_at(his, Decimal("0.75")),
-        random_median=_at(rand, Decimal("0.5")), random_lo=_at(rand, Decimal("0.025")),
-        random_hi=_at(rand, Decimal("0.975")), faint=tuple(evenly(his, FAINT)))
+        underlying=underlying,
+        measured=len(his),
+        randoms=len(rand),
+        his_median=_at(his, Decimal("0.5")),
+        his_q25=_at(his, Decimal("0.25")),
+        his_q75=_at(his, Decimal("0.75")),
+        random_median=_at(rand, Decimal("0.5")),
+        random_lo=_at(rand, Decimal("0.025")),
+        random_hi=_at(rand, Decimal("0.975")),
+        faint=tuple(evenly(his, FAINT)),
+    )
 
 
 # ---------- the job ----------
+
 
 def _text(value: Decimal | None) -> str | None:
     return None if value is None else f"{value.normalize():f}"
@@ -384,7 +436,9 @@ def _series_json(values) -> str:
 
 def positions_of(sess: Session, imp: m.Import) -> list[Position]:
     """The import's trips as positions, grouped the way the loader groups them."""
-    rows = sess.scalars(select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts)).all()
+    rows = sess.scalars(
+        select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts)
+    ).all()
     try:
         expiries = loader.expiries_for(sess, imp)
     except (KeyError, ValueError):
@@ -394,15 +448,32 @@ def positions_of(sess: Session, imp: m.Import) -> list[Position]:
         grouped.setdefault(row.position_id or row.id, []).append(row)
     out = []
     for legs in grouped.values():
-        out.append(Position(trip_id=legs[0].position_id or legs[0].trip_id, legs=tuple(
-            Leg(exchange=r.exchange or "", symbol=r.symbol or "", segment=r.segment or "EQ",
-                direction=r.direction or "LONG", option_type=r.option_type, strike=r.strike,
-                quantity=r.quantity or 1, expiry=expiries.get(loader.expiry_key(loader._line(r))),
-                entry_ts=r.entry_ts, exit_ts=r.exit_ts) for r in legs)))
+        out.append(
+            Position(
+                trip_id=legs[0].position_id or legs[0].trip_id,
+                legs=tuple(
+                    Leg(
+                        exchange=r.exchange or "",
+                        symbol=r.symbol or "",
+                        segment=r.segment or "EQ",
+                        direction=r.direction or "LONG",
+                        option_type=r.option_type,
+                        strike=r.strike,
+                        quantity=r.quantity or 1,
+                        expiry=expiries.get(loader.expiry_key(loader._line(r))),
+                        entry_ts=r.entry_ts,
+                        exit_ts=r.exit_ts,
+                    )
+                    for r in legs
+                ),
+            )
+        )
     return out
 
 
-def _ask_for_days(sess: Session, measured: list[Measured], now: datetime) -> dict[tuple[str, str], str]:
+def _ask_for_days(
+    sess: Session, measured: list[Measured], now: datetime
+) -> dict[tuple[str, str], str]:
     """Ask the sync for every stock day a trade is waiting on. Returns each day's request status."""
     status: dict[tuple[str, str], str] = {}
     for x in measured:
@@ -412,19 +483,34 @@ def _ask_for_days(sess: Session, measured: list[Measured], now: datetime) -> dic
             k = (x.underlying, day.isoformat())
             if k in status:
                 continue
-            req = sess.scalars(select(m.MarketDayRequest).where(
-                m.MarketDayRequest.underlying == k[0], m.MarketDayRequest.trading_day == k[1])).first()
+            req = sess.scalars(
+                select(m.MarketDayRequest).where(
+                    m.MarketDayRequest.underlying == k[0], m.MarketDayRequest.trading_day == k[1]
+                )
+            ).first()
             if req is None:
-                req = m.MarketDayRequest(underlying=k[0], trading_day=k[1], requested_at=now,
-                                         status=sync.WAITING, tries=0)
+                req = m.MarketDayRequest(
+                    underlying=k[0],
+                    trading_day=k[1],
+                    requested_at=now,
+                    status=sync.WAITING,
+                    tries=0,
+                )
                 sess.add(req)
             status[k] = req.status
     sess.flush()
     return status
 
 
-def work(sess: Session, job: m.BarFigureJob, prices: layer.Prices, *, now: datetime,
-         closed: frozenset[date], code_version: str) -> str:
+def work(
+    sess: Session,
+    job: m.BarFigureJob,
+    prices: layer.Prices,
+    *,
+    now: datetime,
+    closed: frozenset[date],
+    code_version: str,
+) -> str:
     """Work out one import's figures and store them. Returns the job's new state."""
     imp = sess.get(m.Import, job.import_id)
     positions = positions_of(sess, imp)
@@ -432,8 +518,11 @@ def work(sess: Session, job: m.BarFigureJob, prices: layer.Prices, *, now: datet
     asked = _ask_for_days(sess, measured, now)
     settled = []
     for x in measured:
-        if (x.reason == WAITING_FOR_DAY and x.underlying not in sync.KEPT_WHOLE
-                and all(asked.get((x.underlying, d.isoformat())) == sync.GAVE_UP for d in x.waiting)):
+        if (
+            x.reason == WAITING_FOR_DAY
+            and x.underlying not in sync.KEPT_WHOLE
+            and all(asked.get((x.underlying, d.isoformat())) == sync.GAVE_UP for d in x.waiting)
+        ):
             x = Measured(x.trip_id, x.underlying, x.direction, x.entry_minute, reason=NO_DAY)
         settled.append(x)
     randoms = random_paths(settled, prices, key=f"bars:{imp.trader_id}:{imp.id}")
@@ -441,24 +530,51 @@ def work(sess: Session, job: m.BarFigureJob, prices: layer.Prices, *, now: datet
     for model in (m.BarTradeFigure, m.BarPathSummary, m.BarDayRange):
         sess.execute(delete(model).where(model.import_id == imp.id))
     for (underlying, day), (points, sha) in sorted(day_ranges(positions, prices).items()):
-        sess.add(m.BarDayRange(import_id=imp.id, underlying=underlying, day=day,
-                               range_points=_text(points), sha256=sha))
+        sess.add(
+            m.BarDayRange(
+                import_id=imp.id,
+                underlying=underlying,
+                day=day,
+                range_points=_text(points),
+                sha256=sha,
+            )
+        )
     for x in settled:
-        sess.add(m.BarTradeFigure(
-            import_id=imp.id, trip_id=x.trip_id, underlying=x.underlying, reason=x.reason,
-            way=_text(x.way), against=_text(x.against), took=_text(x.took),
-            path=_series_json(x.path) if x.path else None, short=x.short,
-            after_exit=_series_json(x.after_exit) if x.after_exit else None))
+        sess.add(
+            m.BarTradeFigure(
+                import_id=imp.id,
+                trip_id=x.trip_id,
+                underlying=x.underlying,
+                reason=x.reason,
+                way=_text(x.way),
+                against=_text(x.against),
+                took=_text(x.took),
+                path=_series_json(x.path) if x.path else None,
+                short=x.short,
+                after_exit=_series_json(x.after_exit) if x.after_exit else None,
+            )
+        )
     for underlying in sorted({x.underlying for x in settled if x.reason is None}):
         s = summarise(underlying, settled, randoms)
-        sess.add(m.BarPathSummary(
-            import_id=imp.id, underlying=underlying, measured=s.measured, randoms=s.randoms,
-            his_median=_series_json(s.his_median), his_q25=_series_json(s.his_q25),
-            his_q75=_series_json(s.his_q75), random_median=_series_json(s.random_median),
-            random_lo=_series_json(s.random_lo), random_hi=_series_json(s.random_hi),
-            faint=json.dumps([[_text(v) for v in p] for p in s.faint])))
+        sess.add(
+            m.BarPathSummary(
+                import_id=imp.id,
+                underlying=underlying,
+                measured=s.measured,
+                randoms=s.randoms,
+                his_median=_series_json(s.his_median),
+                his_q25=_series_json(s.his_q25),
+                his_q75=_series_json(s.his_q75),
+                random_median=_series_json(s.random_median),
+                random_lo=_series_json(s.random_lo),
+                random_hi=_series_json(s.random_hi),
+                faint=json.dumps([[_text(v) for v in p] for p in s.faint]),
+            )
+        )
 
-    waiting = sorted({(x.underlying, d) for x in settled if x.reason == WAITING_FOR_DAY for d in x.waiting})
+    waiting = sorted(
+        {(x.underlying, d) for x in settled if x.reason == WAITING_FOR_DAY for d in x.waiting}
+    )
     days: dict[str, dict[str, str]] = defaultdict(dict)
     for x in settled:
         for day, sha in x.days_read:
@@ -466,24 +582,40 @@ def work(sess: Session, job: m.BarFigureJob, prices: layer.Prices, *, now: datet
     job.state = WAITING if waiting else DONE
     job.waiting_days = len(waiting)
     job.updated_at = now
-    job.provenance = json.dumps({
-        "code_version": code_version, "measure": MEASURE, "underlying_map": prices.mapping.version,
-        "not_measured": dict(Counter(x.reason for x in settled if x.reason)), "days": days,
-    }, sort_keys=True)
+    job.provenance = json.dumps(
+        {
+            "code_version": code_version,
+            "measure": MEASURE,
+            "underlying_map": prices.mapping.version,
+            "not_measured": dict(Counter(x.reason for x in settled if x.reason)),
+            "days": days,
+        },
+        sort_keys=True,
+    )
     sess.flush()
     return job.state
 
 
-def run(sess: Session, prices: layer.Prices | None = None, *, now: datetime,
-        closed: frozenset[date] | None = None, code_version: str | None = None) -> dict[str, int]:
+def run(
+    sess: Session,
+    prices: layer.Prices | None = None,
+    *,
+    now: datetime,
+    closed: frozenset[date] | None = None,
+    code_version: str | None = None,
+) -> dict[str, int]:
     """Every pending or waiting import, one at a time. Returns how many ended in each state."""
     prices = prices or layer.Prices()
     closed = mcx_closed() if closed is None else closed
     if code_version is None:
         from services.production.api import version
+
         code_version = version.describe(Path(__file__).resolve().parent, dirty=True)
-    jobs = sess.scalars(select(m.BarFigureJob).where(m.BarFigureJob.state.in_((PENDING, WAITING)))
-                        .order_by(m.BarFigureJob.id)).all()
+    jobs = sess.scalars(
+        select(m.BarFigureJob)
+        .where(m.BarFigureJob.state.in_((PENDING, WAITING)))
+        .order_by(m.BarFigureJob.id)
+    ).all()
     counts: Counter = Counter()
     for job in jobs:
         counts[work(sess, job, prices, now=now, closed=closed, code_version=code_version)] += 1

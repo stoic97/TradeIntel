@@ -4,6 +4,7 @@ Production never reads services/research at run time. The tie is this test, whic
 registered row through the product's own reader (services.shared.prereg), so a change on either
 side fails here, not on a page.
 """
+
 from services.production.mirror import metrics as mx
 from services.shared.prereg import reader
 

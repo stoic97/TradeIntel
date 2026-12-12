@@ -14,6 +14,7 @@ Decided here:
 * **Nothing says what he would have made** without charges. The bars show what happened, in
   order: before charges, each charge, after charges.
 """
+
 from __future__ import annotations
 
 from decimal import Decimal
@@ -53,22 +54,29 @@ def chart(wf: W.Waterfall) -> Markup:
     def y(v: Decimal) -> float:
         return TOP + float((hi - v) / span) * (BOTTOM - TOP)
 
-    behind, in_front = charts.axis(lo, hi, tick, y, left=LEFT, right=RIGHT, width=CHART_W,
-                                   last=wf.after)
+    behind, in_front = charts.axis(
+        lo, hi, tick, y, left=LEFT, right=RIGHT, width=CHART_W, last=wf.after
+    )
     step = (CHART_W - LEFT - RIGHT) / len(bars)
-    out = [(f'<svg class="wf-chart" viewBox="0 0 {CHART_W} {CHART_H}" role="img" '
-            f'aria-label="Where the money went: before charges, each charge, after charges">'),
-           behind]
+    out = [
+        (
+            f'<svg class="wf-chart" viewBox="0 0 {CHART_W} {CHART_H}" role="img" '
+            f'aria-label="Where the money went: before charges, each charge, after charges">'
+        ),
+        behind,
+    ]
     for i, (name, a, b, kind, href) in enumerate(bars):
         top, bottom = sorted((y(a), y(b)))
         x = LEFT + step * i + step * 0.15
         tone = formatting.tone(b) if kind == "total" else "loss"
         amount = b if kind == "total" else b - a
         title = f"{name}: {formatting.rupees(amount)}"
-        out.append(f'<a href="{escape(href)}" class="wf-bar wf-bar--{kind} wf-bar--{tone}">'
-                   f'<title>{escape(title)}</title>'
-                   f'<rect x="{x:.1f}" y="{top:.1f}" width="{step * 0.7:.1f}" '
-                   f'height="{max(1.2, bottom - top):.1f}"/></a>')
+        out.append(
+            f'<a href="{escape(href)}" class="wf-bar wf-bar--{kind} wf-bar--{tone}">'
+            f"<title>{escape(title)}</title>"
+            f'<rect x="{x:.1f}" y="{top:.1f}" width="{step * 0.7:.1f}" '
+            f'height="{max(1.2, bottom - top):.1f}"/></a>'
+        )
     out.append(in_front + Markup("</svg>"))
     return Markup("".join(out))
 
@@ -87,8 +95,16 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         "waterfall": wf,
         "before": wf.before,
         "after": wf.after,
-        "rows": [{"name": s.name, "amount": s.amount, "stepped": -s.amount,
-                  "href": step_href(s.key), "trades": len(s.trip_ids)} for s in wf.steps],
+        "rows": [
+            {
+                "name": s.name,
+                "amount": s.amount,
+                "stepped": -s.amount,
+                "href": step_href(s.key),
+                "trades": len(s.trip_ids),
+            }
+            for s in wf.steps
+        ],
         "svg": chart(wf),  # the page's own; "chart" is the card's, from CHARTS
         "jolt": jolt,
         "left_out": wf.left_out,

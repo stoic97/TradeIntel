@@ -78,12 +78,18 @@ def test_the_title_names_the_condition_and_carries_no_verdict(page, read):
 )
 def test_closed_the_page_opens_with_no_difference_we_can_stand_behind(page, read):
     html = page()
-    assert read(html)[1] == "After two straight losses you averaged +₹137.5 a trade; on your other trades after two had closed, −₹100.5."  # the averages lead since 1030, then the honest line
+    assert (
+        read(html)[1]
+        == "After two straight losses you averaged +₹137.5 a trade; on your other trades after two had closed, −₹100.5."
+    )  # the averages lead since 1030, then the honest line
     assert CLOSED in readable(html)
 
 
-@pytest.mark.parametrize("page", [lambda: fact_page("down", DOWN), lambda: chapter_page(3, DOWN)],
-                         ids=["fact page", "card"])
+@pytest.mark.parametrize(
+    "page",
+    [lambda: fact_page("down", DOWN), lambda: chapter_page(3, DOWN)],
+    ids=["fact page", "card"],
+)
 def test_closed_the_numbers_are_still_shown_and_no_pattern_is_invented(page):
     text = readable(page())
     assert "+₹137.5" in text
@@ -146,8 +152,11 @@ def test_open_a_side_with_no_trades_has_no_average_so_the_closed_sentence_stands
 # ---------- The busiest day: not a post-loss sentence, so not gated ----------
 
 
-BUSY = (one_day([10, 10, 10, 10], "2026-09-01") + one_day([10], "2026-09-02")
-        + one_day([10, 10], "2026-09-03"))
+BUSY = (
+    one_day([10, 10, 10, 10], "2026-09-01")
+    + one_day([10], "2026-09-02")
+    + one_day([10, 10], "2026-09-03")
+)
 """Days of 4, 1 and 2 trades: the normal (median) day is 2, the busiest 4."""
 
 
@@ -156,7 +165,9 @@ def test_the_busiest_card_opens_with_what_its_chart_shows(opened, monkeypatch):
     """The card has the chart. The fact page opens with the day's story (test_busiest_day_story)."""
     if opened:
         monkeypatch.setattr(mx, "post_loss_sentence_may_show", lambda trips: True)
-    title, sentence = card_of(chapter_page(3, BUSY), 6)  # down, size, the three of 1006, then busiest
+    title, sentence = card_of(
+        chapter_page(3, BUSY), 6
+    )  # down, size, the three of 1006, then busiest
     assert title == "Your busiest day"
     assert sentence == "Your busiest day had 4 trades, against 2 on your normal day."
 

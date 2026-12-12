@@ -20,6 +20,7 @@ the trade list reads it (``trade_list.left_bucket``), so a row and the list it o
 ones its figure adds up: the day page lists the trades opened that day, which can be others.
 "Other options" pools several books and has no single filter, so it is plain text.
 """
+
 from __future__ import annotations
 
 import calendar as _calendar
@@ -71,13 +72,23 @@ def _rows(groups: list[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
     for (name, trips, href), net in zip(groups, nets, strict=True):
         rate = mx.strike_rate(trips).rate_percent if mx.rate_has_enough(trips) else None
         width = (abs(net) / scale * 50).quantize(TENTH, ROUND_HALF_UP) if scale else Decimal(0)
-        rows.append({"name": name, "href": href if trips else None, "trades": len(trips),
-                     "rate": rate, "net": net, "bar_side": _side(net), "bar_width": width})
+        rows.append(
+            {
+                "name": name,
+                "href": href if trips else None,
+                "trades": len(trips),
+                "rate": rate,
+                "net": net,
+                "bar_side": _side(net),
+                "bar_width": width,
+            }
+        )
     return rows
 
 
-def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
-          capital: Decimal | None = None) -> dict:
+def build(
+    trips: list[mx.Trip], expiries: dict, *, gross: bool, capital: Decimal | None = None
+) -> dict:
     """Everything the page draws; the template computes nothing. ``capital`` is the one he
     declared last on /budget, None if he has declared none (the deposit line is then hidden)."""
     ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
@@ -90,6 +101,7 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
         """The trades a tile counts: closed that day and, when the tiles read same-day trades,
         closed the day they opened too, so a tile opens exactly the trades it counts."""
         return _trades(closed_day=iso, **only)
+
     by_day: dict[str, Decimal] = {}
     per_day: Counter[str] = Counter()
     for t in same:  # in date order, so a tie goes to the earlier day
@@ -104,16 +116,29 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
     held = mx.held_past_day(trips)
 
     tiles = {
-        "winner": {"value": even.average_winner, "count": strike.wins,
-                   "href": _trades(result="winners", **only)},
-        "loser": {"value": None if even.average_loser is None else -even.average_loser,
-                  "count": strike.losses, "href": _trades(result="losers", **only)},
+        "winner": {
+            "value": even.average_winner,
+            "count": strike.wins,
+            "href": _trades(result="winners", **only),
+        },
+        "loser": {
+            "value": None if even.average_loser is None else -even.average_loser,
+            "count": strike.losses,
+            "href": _trades(result="losers", **only),
+        },
         "best_day": {"value": best[1], "day": best[0], "href": tile_href(best[0])},
         "worst_day": {"value": worst[1], "day": worst[0], "href": tile_href(worst[0])},
-        "months": {"made": sum(1 for c in months if c.net > 0), "of": len(months),
-                   "href": _trades(**only)},
-        "per_day": {"value": (Decimal(len(same)) / len(by_day)).quantize(TENTH, ROUND_HALF_UP),
-                    "most": busiest[1], "day": busiest[0], "href": tile_href(busiest[0])},
+        "months": {
+            "made": sum(1 for c in months if c.net > 0),
+            "of": len(months),
+            "href": _trades(**only),
+        },
+        "per_day": {
+            "value": (Decimal(len(same)) / len(by_day)).quantize(TENTH, ROUND_HALF_UP),
+            "most": busiest[1],
+            "day": busiest[0],
+            "href": tile_href(busiest[0]),
+        },
     }
 
     left: dict[str, list[mx.Trip]] = {value: [] for value, _, _, _ in TL.LEFT_BUCKETS}
@@ -124,28 +149,38 @@ def build(trips: list[mx.Trip], expiries: dict, *, gross: bool,
             no_expiry += 1
         else:
             left[bucket[1]].append(t)
-    expiry_rows = [(label, left[value], _trades(left=value)) for value, label, _, _ in TL.LEFT_BUCKETS]
+    expiry_rows = [
+        (label, left[value], _trades(left=value)) for value, label, _, _ in TL.LEFT_BUCKETS
+    ]
 
-    book_rows = [(name, ts, None if name == mx.OTHER_OPTIONS else _trades(book=name))
-                 for name, ts in mx.book_groups(trips)]
+    book_rows = [
+        (name, ts, None if name == mx.OTHER_OPTIONS else _trades(book=name))
+        for name, ts in mx.book_groups(trips)
+    ]
 
     deposit = mx.fixed_deposit(trips, capital, k.FIXED_DEPOSIT_RATE_PERCENT)
 
     return {
-        "trades": len(trips), "first": ordered[0].exit_ts.date().isoformat(),
-        "last": ordered[-1].exit_ts.date().isoformat(), "gross": gross, "minimum": MINIMUM,
-        "tiles": tiles, "expiry": _rows(expiry_rows),
+        "trades": len(trips),
+        "first": ordered[0].exit_ts.date().isoformat(),
+        "last": ordered[-1].exit_ts.date().isoformat(),
+        "gross": gross,
+        "minimum": MINIMUM,
+        "tiles": tiles,
+        "expiry": _rows(expiry_rows),
         "held": {"count": held.count, "net": held.net},
         # The sentence above the figures names same-day trades only when that is what sets them
         # apart: some trades were held past the day and some closed the day they opened.
         "same_day_basis": same is not ordered,
-        "no_expiry": no_expiry, "books": _rows(book_rows),
+        "no_expiry": no_expiry,
+        "books": _rows(book_rows),
         # The expiry section is drawn only when a trade has an expiry to count: a record of
         # shares alone would show four empty rows (TICKET-1176).
         "has_expiry": no_expiry < len(ordered),
         # The record beside a fixed deposit on his capital, over the same dates (TICKET-1159),
         # and the net as an amount, for the sentence that says made or lost.
-        "deposit": deposit, "deposit_amount": abs(deposit.net) if deposit else None,
+        "deposit": deposit,
+        "deposit_amount": abs(deposit.net) if deposit else None,
         "deposit_read_on": k.FIXED_DEPOSIT_RATE_READ_ON,
         # The interest is said as about a figure, so it is the nearest rupee, not the cut.
         "deposit_about": formatting.nearest_rupee(deposit.interest) if deposit else None,
@@ -227,27 +262,49 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
                 href = None
                 if traded:
                     href = _trades(closed_day=iso, **only)
-                row.append({
-                    "day": d.day, "iso": iso,
-                    "net": c.net if traded else None,
-                    "trades": c.trades if traded else 0,
-                    "tone": charts.cell_tone(c.net if traded else None, scale),
-                    "href": href,
-                    "closed": not traded and d.weekday() < 5 and d in shut,
-                    "short": _cell_short(c.net) if traded else None,
-                })
+                row.append(
+                    {
+                        "day": d.day,
+                        "iso": iso,
+                        "net": c.net if traded else None,
+                        "trades": c.trades if traded else 0,
+                        "tone": charts.cell_tone(c.net if traded else None, scale),
+                        "href": href,
+                        "closed": not traded and d.weekday() < 5 and d in shut,
+                        "short": _cell_short(c.net) if traded else None,
+                    }
+                )
             weeks.append(row)
-        blocks.append({"period": m.period, "label": date(year, month, 1).strftime("%b %Y"),
-                       "net": m.net, "trades": m.trades, "weeks": weeks})
+        blocks.append(
+            {
+                "period": m.period,
+                "label": date(year, month, 1).strftime("%b %Y"),
+                "net": m.net,
+                "trades": m.trades,
+                "weeks": weeks,
+            }
+        )
 
-    rows = [[formatting.day(c.period), Figure(c.trades, "trades"), Figure(c.net, "rupees")]
-            for c in sorted(in_view, key=lambda c: c.period, reverse=True) if c.trades]
+    rows = [
+        [formatting.day(c.period), Figure(c.trades, "trades"), Figure(c.net, "rupees")]
+        for c in sorted(in_view, key=lambda c: c.period, reverse=True)
+        if c.trades
+    ]
     return {
-        "months": blocks, "cut": cut, "all_href": "?months=all#calendar", "scale": scale,
+        "months": blocks,
+        "cut": cut,
+        "all_href": "?months=all#calendar",
+        "scale": scale,
         "letters": WEEKDAY_LETTERS,
-        "table": charts.text_table(rows, ["Day", "Trades", "Result"],
-                                   caption=("Every day you closed a trade in the months shown, as numbers"
-                                            if cut else "Every day you closed a trade, as numbers")),
+        "table": charts.text_table(
+            rows,
+            ["Day", "Trades", "Result"],
+            caption=(
+                "Every day you closed a trade in the months shown, as numbers"
+                if cut
+                else "Every day you closed a trade, as numbers"
+            ),
+        ),
     }
 
 
@@ -271,8 +328,11 @@ def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all") -> dict:
     days = days if days in dict(DAYS) else "all"
     side = {t.trip_id: TL.expiry_day_or_not(t, expiries) for t in trips}
     left_out = sum(1 for choice in side.values() if choice is None)
-    shown = trips if days == "all" else [
-        t for t in trips if side[t.trip_id] is not None and side[t.trip_id][1] == days]
+    shown = (
+        trips
+        if days == "all"
+        else [t for t in trips if side[t.trip_id] is not None and side[t.trip_id][1] == days]
+    )
 
     cells: dict[tuple[int, int], list[mx.Trip]] = {}
     for t in shown:
@@ -293,22 +353,41 @@ def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all") -> dict:
         hatched = 0 < len(ts) < mx.SMALL_SAMPLE_TRIPS
         chip = {"days": days} if days != "all" else {}
         return {
-            "hour": hour, "trades": len(ts), "net": net if ts else None, "x": x, "y": y,
-            "tone": charts.cell_tone(net if ts else None, scale), "hatched": hatched,
+            "hour": hour,
+            "trades": len(ts),
+            "net": net if ts else None,
+            "x": x,
+            "y": y,
+            "tone": charts.cell_tone(net if ts else None, scale),
+            "hatched": hatched,
             "hatch": charts.hatch(x, y, CELL_W - 2, CELL_H - 2) if hatched else None,
-            "href": _trades(opened=TL.WEEKDAYS[day].lower(), hour=str(hour), **chip) if ts else None,
+            "href": _trades(opened=TL.WEEKDAYS[day].lower(), hour=str(hour), **chip)
+            if ts
+            else None,
         }
 
     blocks = []
     for part in splits:
-        rows = [{"weekday": TL.WEEKDAYS[d], "short": TL.WEEKDAYS[d][:3], "y": HEAD_H + CELL_H * r,
-                 "cells": [cell(d, h, c, r) for c, h in enumerate(part)]}
-                for r, d in enumerate(weekdays)]
-        blocks.append({
-            "hours": list(part), "rows": rows,
-            "columns": [{"hour": h, "x": LABEL_W + CELL_W * c + CELL_W // 2} for c, h in enumerate(part)],
-            "width": LABEL_W + CELL_W * len(part), "height": HEAD_H + CELL_H * len(weekdays),
-        })
+        rows = [
+            {
+                "weekday": TL.WEEKDAYS[d],
+                "short": TL.WEEKDAYS[d][:3],
+                "y": HEAD_H + CELL_H * r,
+                "cells": [cell(d, h, c, r) for c, h in enumerate(part)],
+            }
+            for r, d in enumerate(weekdays)
+        ]
+        blocks.append(
+            {
+                "hours": list(part),
+                "rows": rows,
+                "columns": [
+                    {"hour": h, "x": LABEL_W + CELL_W * c + CELL_W // 2} for c, h in enumerate(part)
+                ],
+                "width": LABEL_W + CELL_W * len(part),
+                "height": HEAD_H + CELL_H * len(weekdays),
+            }
+        )
 
     table = []
     for d in weekdays:
@@ -317,16 +396,31 @@ def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all") -> dict:
             if not ts:
                 continue
             rate = mx.strike_rate(ts).rate_percent if mx.rate_has_enough(ts) else None
-            table.append([TL.WEEKDAYS[d], f"{h:02d}:00", Figure(len(ts), "trades"),
-                          Figure(nets[(d, h)], "rupees"),
-                          Figure(rate, "percent") if rate is not None else "too few"])
+            table.append(
+                [
+                    TL.WEEKDAYS[d],
+                    f"{h:02d}:00",
+                    Figure(len(ts), "trades"),
+                    Figure(nets[(d, h)], "rupees"),
+                    Figure(rate, "percent") if rate is not None else "too few",
+                ]
+            )
     return {
-        "days": days, "left_out": left_out, "scale": scale, "blocks": blocks,
-        "chips": [{"label": label, "href": f"?days={value}#when", "on": value == days}
-                  for value, label in DAYS],
-        "cell_w": CELL_W - 2, "cell_h": CELL_H - 2,
-        "table": charts.text_table(table, ["Day", "Hour", "Trades", "Result", "Made money"],
-                                   caption="Every hour you opened trades in, as numbers"),
+        "days": days,
+        "left_out": left_out,
+        "scale": scale,
+        "blocks": blocks,
+        "chips": [
+            {"label": label, "href": f"?days={value}#when", "on": value == days}
+            for value, label in DAYS
+        ],
+        "cell_w": CELL_W - 2,
+        "cell_h": CELL_H - 2,
+        "table": charts.text_table(
+            table,
+            ["Day", "Hour", "Trades", "Result", "Made money"],
+            caption="Every hour you opened trades in, as numbers",
+        ),
     }
 
 
@@ -362,7 +456,9 @@ def worst_books(trips: list[mx.Trip]) -> dict:
     only = {"same_day": "yes"} if len(same) < len(trips) else {}
     days = _closed_days(same)
     nets = {d: sum((t.net for t in ts), Decimal(0)) for d, ts in days.items()}
-    losing = [d for d in days if nets[d] < 0]  # a day he made money or finished level is never worst
+    losing = [
+        d for d in days if nets[d] < 0
+    ]  # a day he made money or finished level is never worst
     n = min(len(losing), max(WORST_AT_LEAST, math.ceil(len(days) * WORST_SHARE)))
     if not n:
         return {"shown": False}
@@ -373,18 +469,40 @@ def worst_books(trips: list[mx.Trip]) -> dict:
         for name, _ in books:
             ts = [t for t in days[d] if book_of[t.trip_id] == name]
             if not ts:
-                cells.append({"book": name, "state": "none", "net": None, "trades": 0,
-                              "tone": charts.cell_tone(None, Decimal(1)), "href": None})
+                cells.append(
+                    {
+                        "book": name,
+                        "state": "none",
+                        "net": None,
+                        "trades": 0,
+                        "tone": charts.cell_tone(None, Decimal(1)),
+                        "href": None,
+                    }
+                )
                 continue
             net = sum((t.net for t in ts), Decimal(0))
-            cells.append({"book": name, "state": _state(net), "net": net, "trades": len(ts),
-                          "tone": charts.cell_tone(net, abs(net) or Decimal(1)),
-                          "href": _trades(closed_day=d, book_group=name, **only)})
+            cells.append(
+                {
+                    "book": name,
+                    "state": _state(net),
+                    "net": net,
+                    "trades": len(ts),
+                    "tone": charts.cell_tone(net, abs(net) or Decimal(1)),
+                    "href": _trades(closed_day=d, book_group=name, **only),
+                }
+            )
         traded = [c for c in cells if c["state"] != "none"]
         all_lost += all(c["state"] == "lost" for c in traded)
-        rows.append({"day": d, "net": nets[d], "href": _trades(closed_day=d, **only), "cells": cells})
-    return {"shown": True, "books": [name for name, _ in books], "days": rows, "count": n,
-            "all_lost": all_lost}
+        rows.append(
+            {"day": d, "net": nets[d], "href": _trades(closed_day=d, **only), "cells": cells}
+        )
+    return {
+        "shown": True,
+        "books": [name for name, _ in books],
+        "days": rows,
+        "count": n,
+        "all_lost": all_lost,
+    }
 
 
 def day_trades(trips: list[mx.Trip]) -> dict:
@@ -397,11 +515,19 @@ def day_trades(trips: list[mx.Trip]) -> dict:
         mine = {d: ts for d, ts in days.items() if choice[ts[0].trip_id][0] == place}
         nets = [sum((t.net for t in ts), Decimal(0)) for ts in mine.values()]
         made = sum(1 for n in nets if n > 0)
-        out.append({"label": label, "value": value, "days": len(mine),
-                    "trades": sum(len(ts) for ts in mine.values()), "net": sum(nets, Decimal(0)),
-                    "rate": (Decimal(made * 100) / len(mine)).quantize(TENTH, ROUND_HALF_UP)
-                    if len(mine) >= MINIMUM else None,
-                    "href": _trades(day_trades=value)})
+        out.append(
+            {
+                "label": label,
+                "value": value,
+                "days": len(mine),
+                "trades": sum(len(ts) for ts in mine.values()),
+                "net": sum(nets, Decimal(0)),
+                "rate": (Decimal(made * 100) / len(mine)).quantize(TENTH, ROUND_HALF_UP)
+                if len(mine) >= MINIMUM
+                else None,
+                "href": _trades(day_trades=value),
+            }
+        )
     return {"thirds": out, "minimum": MINIMUM}
 
 
@@ -421,7 +547,10 @@ def first_half_hour(trips: list[mx.Trip]) -> dict:
     """Your first 30 minutes: trades opened within 30 minutes of their own session's open
     (NSE 09:15, MCX 09:00), against the rest. A trade no profile gives an open for is apart."""
     groups, left_out = _split(trips, TL.opening, TL.OPENINGS)
-    groups = [(n, ts, _trades(opening=v)) for (n, ts, _), (_, v, _) in zip(groups, TL.OPENINGS, strict=True)]
+    groups = [
+        (n, ts, _trades(opening=v))
+        for (n, ts, _), (_, v, _) in zip(groups, TL.OPENINGS, strict=True)
+    ]
     return {"rows": _rows(groups), "left_out": left_out, "opens": TL.session_opens(trips)}
 
 
@@ -430,9 +559,18 @@ def overnight(trips: list[mx.Trip]) -> dict:
     same-day ones; shares are counted apart. The longest hold in calendar days."""
     groups, shares = _split(trips, TL.overnight, TL.OVERNIGHTS)
     held = groups[0][1]
-    longest = max(held, key=lambda t: ((t.exit_ts.date() - t.entry_ts.date()).days, t.trip_id), default=None)
-    groups = [(n, ts, _trades(overnight=v)) for (n, ts, _), (_, v, _) in zip(groups, TL.OVERNIGHTS, strict=True)]
-    return {"rows": _rows(groups), "shares": shares,
-            "longest": (longest.exit_ts.date() - longest.entry_ts.date()).days if longest else None,
-            "longest_href": _trades(held_days=(longest.exit_ts.date() - longest.entry_ts.date()).days)
-            if longest else None}
+    longest = max(
+        held, key=lambda t: ((t.exit_ts.date() - t.entry_ts.date()).days, t.trip_id), default=None
+    )
+    groups = [
+        (n, ts, _trades(overnight=v))
+        for (n, ts, _), (_, v, _) in zip(groups, TL.OVERNIGHTS, strict=True)
+    ]
+    return {
+        "rows": _rows(groups),
+        "shares": shares,
+        "longest": (longest.exit_ts.date() - longest.entry_ts.date()).days if longest else None,
+        "longest_href": _trades(held_days=(longest.exit_ts.date() - longest.entry_ts.date()).days)
+        if longest
+        else None,
+    }

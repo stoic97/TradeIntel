@@ -21,6 +21,7 @@ Decided here:
 Classes are ``<prefix>-<role>``. The prefix is ``ch`` (styled in ``app.css`` under
 ``/* charts toolkit */``); the home card (987) passes its own ``hy`` so its markup stays as it was.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
@@ -50,6 +51,7 @@ RUPEE_NOUNS = frozenset({"rupees", "rupee"})
 
 # ---------- labels and ticks ----------
 
+
 def short(value: Decimal) -> str:
     """An axis label, as a trader's chart writes it: ₹20k, −₹47.5k, ₹1.5L."""
     if not value:
@@ -58,7 +60,11 @@ def short(value: Decimal) -> str:
     a = abs(value)
     if a >= LAKH:
         lakh = a / LAKH
-        return f"{sign}₹{lakh.normalize():f}L" if lakh == lakh.to_integral_value() else f"{sign}₹{lakh:.1f}L"
+        return (
+            f"{sign}₹{lakh.normalize():f}L"
+            if lakh == lakh.to_integral_value()
+            else f"{sign}₹{lakh:.1f}L"
+        )
     if a >= THOUSAND:
         k = a / THOUSAND
         return f"{sign}₹{int(k)}k" if k == k.to_integral_value() else f"{sign}₹{k:.1f}k"
@@ -78,10 +84,22 @@ def ticks(lo: Decimal, hi: Decimal) -> tuple[Decimal, Decimal, Decimal]:
 
 # ---------- the price axis ----------
 
-def axis(lo: Decimal, hi: Decimal, tick: Decimal, y: Callable[[Decimal], float], *, left: float,
-         right: float, width: float, ref: tuple[Decimal, str] | None = None,
-         last: Decimal | None = None, p: str = "ch", ref_cls: str | None = None,
-         hide_under_last: bool = False) -> tuple[Markup, Markup]:
+
+def axis(
+    lo: Decimal,
+    hi: Decimal,
+    tick: Decimal,
+    y: Callable[[Decimal], float],
+    *,
+    left: float,
+    right: float,
+    width: float,
+    ref: tuple[Decimal, str] | None = None,
+    last: Decimal | None = None,
+    p: str = "ch",
+    ref_cls: str | None = None,
+    hide_under_last: bool = False,
+) -> tuple[Markup, Markup]:
     """The right-hand price axis, as two layers: what sits behind the marks (gridlines with their
     labels, the ₹0 line when ₹0 is in range, a dashed reference line with its label) and what
     sits in front (the last value's tag, coloured by its sign).
@@ -93,27 +111,37 @@ def axis(lo: Decimal, hi: Decimal, tick: Decimal, y: Callable[[Decimal], float],
     v = lo
     under = y(last) if (hide_under_last and last is not None) else None
     while v <= hi:
-        label = (f'<text x="{x1 + 6}" y="{y(v) + 4:.1f}" class="{p}-axis">{short(v)}</text>'
-                 if under is None or abs(y(v) - under) >= 16 else "")
-        back.append(f'<line x1="{x0}" x2="{x1}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="{p}-grid"/>' + label)
+        label = (
+            f'<text x="{x1 + 6}" y="{y(v) + 4:.1f}" class="{p}-axis">{short(v)}</text>'
+            if under is None or abs(y(v) - under) >= 16
+            else ""
+        )
+        back.append(
+            f'<line x1="{x0}" x2="{x1}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="{p}-grid"/>' + label
+        )
         v += tick
     if lo <= 0 <= hi:
         zero = y(Decimal(0))
         back.append(f'<line x1="{x0}" x2="{x1}" y1="{zero:.1f}" y2="{zero:.1f}" class="{p}-zero"/>')
     if ref is not None and lo <= ref[0] <= hi:
         ry = y(ref[0])
-        back.append(f'<line x1="{x0}" x2="{x1}" y1="{ry:.1f}" y2="{ry:.1f}" class="{ref_cls or p + "-ref"}"/>'
-                    f'<text x="{x1 - 2}" y="{ry - 4:.1f}" class="{p}-tag" text-anchor="end">{escape(ref[1])}</text>')
+        back.append(
+            f'<line x1="{x0}" x2="{x1}" y1="{ry:.1f}" y2="{ry:.1f}" class="{ref_cls or p + "-ref"}"/>'
+            f'<text x="{x1 - 2}" y="{ry - 4:.1f}" class="{p}-tag" text-anchor="end">{escape(ref[1])}</text>'
+        )
     front = ""
     if last is not None:
         ly = y(last)
-        front = (f'<rect x="{x1 + 1}" y="{ly - 8:.1f}" width="{right - 1}" height="16" rx="3" '
-                 f'class="{p}-last {p}-last--{formatting.tone(last)}"/>'
-                 f'<text x="{x1 + 5}" y="{ly + 4:.1f}" class="{p}-last-text">{short(last)}</text>')
+        front = (
+            f'<rect x="{x1 + 1}" y="{ly - 8:.1f}" width="{right - 1}" height="16" rx="3" '
+            f'class="{p}-last {p}-last--{formatting.tone(last)}"/>'
+            f'<text x="{x1 + 5}" y="{ly + 4:.1f}" class="{p}-last-text">{short(last)}</text>'
+        )
     return Markup("".join(back)), Markup(front)
 
 
 # ---------- the rate axis ----------
+
 
 def rate_scale(lo, hi, start: float, end: float) -> Callable[[object], float]:
     """Where a rate ("N of 100") sits between two edges of a drawing: ``lo`` at ``start``, ``hi``
@@ -123,22 +151,34 @@ def rate_scale(lo, hi, start: float, end: float) -> Callable[[object], float]:
     return lambda v: start + (v - lo) * (end - start) / span
 
 
-def rate_axis(lo, hi, tick, y: Callable[[object], float], *, left: float, right: float,
-              width: float, p: str = "ch") -> Markup:
+def rate_axis(
+    lo,
+    hi,
+    tick,
+    y: Callable[[object], float],
+    *,
+    left: float,
+    right: float,
+    width: float,
+    p: str = "ch",
+) -> Markup:
     """The right-hand axis of a chart of rates: a gridline at each tick with its label, written as
     the whole number of 100 it is, with no rupee and no percent sign."""
     x0, x1 = left, width - right
     out = []
     v = lo
     while v <= hi:
-        out.append(f'<line x1="{x0}" x2="{x1}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="{p}-grid"/>'
-                   f'<text x="{x1 + 6}" y="{y(v) + 4:.1f}" class="{p}-axis">{v}</text>')
+        out.append(
+            f'<line x1="{x0}" x2="{x1}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="{p}-grid"/>'
+            f'<text x="{x1 + 6}" y="{y(v) + 4:.1f}" class="{p}-axis">{v}</text>'
+        )
         v += tick
     return Markup("".join(out))
 
 
-def rate_axis_across(lo, hi, tick, x: Callable[[object], float], *, top: float, bottom: float,
-                     p: str = "ch") -> Markup:
+def rate_axis_across(
+    lo, hi, tick, x: Callable[[object], float], *, top: float, bottom: float, p: str = "ch"
+) -> Markup:
     """The axis along a bar of rates: a gridline at each tick from ``top`` to ``bottom``, and its
     label under the bar as the whole number of 100 it is. The two edge labels hang inward, so
     neither runs past the drawing."""
@@ -146,8 +186,10 @@ def rate_axis_across(lo, hi, tick, x: Callable[[object], float], *, top: float, 
     v = lo
     while v <= hi:
         anchor = ' text-anchor="start"' if v == lo else ' text-anchor="end"' if v == hi else ""
-        out.append(f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{top}" y2="{bottom}" class="{p}-grid"/>'
-                   f'<text x="{x(v):.1f}" y="{bottom + 12}"{anchor} class="{p}-axis {p}-axis--x">{v}</text>')
+        out.append(
+            f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{top}" y2="{bottom}" class="{p}-grid"/>'
+            f'<text x="{x(v):.1f}" y="{bottom + 12}"{anchor} class="{p}-axis {p}-axis--x">{v}</text>'
+        )
         v += tick
     return Markup("".join(out))
 
@@ -155,11 +197,14 @@ def rate_axis_across(lo, hi, tick, x: Callable[[object], float], *, top: float, 
 def rate_chart(cls: str, width: float, height: float, label: str, parts: Iterable) -> Markup:
     """A chart of rates as one drawing: its class, its size, the name a screen reader reads, then
     its parts in order. The drawing scales to its card, so a phone never scrolls it."""
-    return Markup(f'<svg class="{cls}" viewBox="0 0 {width} {height}" width="100%" role="img" '
-                  f'aria-label="{escape(label)}">' + "".join(str(part) for part in parts) + "</svg>")
+    return Markup(
+        f'<svg class="{cls}" viewBox="0 0 {width} {height}" width="100%" role="img" '
+        f'aria-label="{escape(label)}">' + "".join(str(part) for part in parts) + "</svg>"
+    )
 
 
 # ---------- time labels ----------
+
 
 @dataclass(frozen=True)
 class Label:
@@ -177,8 +222,15 @@ def _month_text(key: str, kind: str, first: bool) -> str | None:
     return year if month == "01" else date(int(year), int(month), 1).strftime("%b")
 
 
-def time_labels(points: Sequence[tuple[float, object]], *, kind: str, y: float, left: float = 6,
-                gap: float = MIN_GAP, p: str = "ch") -> list[Label]:
+def time_labels(
+    points: Sequence[tuple[float, object]],
+    *,
+    kind: str,
+    y: float,
+    left: float = 6,
+    gap: float = MIN_GAP,
+    p: str = "ch",
+) -> list[Label]:
     """Labels under a time axis, skipping any closer than ``gap`` to the one before.
 
     ``points`` are (x, key) in order. ``kind``:
@@ -205,13 +257,16 @@ def time_labels(points: Sequence[tuple[float, object]], *, kind: str, y: float, 
             raise ValueError(f"unknown time label kind {kind!r}")
         if text and x - last_x >= gap:
             anchor = ' text-anchor="start"' if x < 18 else ""
-            svg = Markup(f'<text x="{max(x, left):.1f}" y="{y}" class="{p}-axis {p}-axis--x"{anchor}>{text}</text>')
+            svg = Markup(
+                f'<text x="{max(x, left):.1f}" y="{y}" class="{p}-axis {p}-axis--x"{anchor}>{text}</text>'
+            )
             out.append(Label(i, x, text, svg))
             last_x = x
     return out
 
 
 # ---------- cells ----------
+
 
 def _rupees(value) -> Decimal | None:
     """The value as rupees, or None when it isn't rupees (a count, a rate) and must stay ink."""
@@ -235,13 +290,17 @@ def cell_tone(value, scale: Decimal, p: str = "ch") -> str:
         return f"{p}-cell {p}-cell--surface"
     scale = abs(Decimal(scale))
     share = abs(rupees) / scale if scale else Decimal(TONE_STEPS)
-    step = min(TONE_STEPS, max(1, int((share * TONE_STEPS).to_integral_value(rounding=ROUND_CEILING))))
+    step = min(
+        TONE_STEPS, max(1, int((share * TONE_STEPS).to_integral_value(rounding=ROUND_CEILING)))
+    )
     return f"{p}-cell {p}-cell--{'gain' if rupees > 0 else 'loss'}-{step}"
 
 
 def hatch(x: float, y: float, w: float, h: float) -> Markup:
     """A group under the minimum, hatched with the kit's pattern, as the clock hatches an hour."""
-    return Markup(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" class="chart__hatch"/>')
+    return Markup(
+        f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" class="chart__hatch"/>'
+    )
 
 
 # ---------- the chart as text ----------
@@ -264,14 +323,17 @@ def _cell(value) -> str:
     return f"<td>{escape(value)}</td>"
 
 
-def text_table(rows: Iterable[Sequence], headings: Sequence[str], *, caption: str | None = None,
-               p: str = "ch") -> Markup:
+def text_table(
+    rows: Iterable[Sequence], headings: Sequence[str], *, caption: str | None = None, p: str = "ch"
+) -> Markup:
     """A chart's figures as a plain table, for a screen reader and for anyone who reads numbers
     rather than shapes. Text cells are labels; every number is a Figure."""
     out = [f'<table class="table {p}-table">']
     if caption:
         out.append(f"<caption>{escape(caption)}</caption>")
-    out.append("<thead><tr>" + "".join(f"<th>{escape(h)}</th>" for h in headings) + "</tr></thead><tbody>")
+    out.append(
+        "<thead><tr>" + "".join(f"<th>{escape(h)}</th>" for h in headings) + "</tr></thead><tbody>"
+    )
     for row in rows:
         out.append("<tr>" + "".join(_cell(v) for v in row) + "</tr>")
     out.append("</tbody></table>")
@@ -280,12 +342,17 @@ def text_table(rows: Iterable[Sequence], headings: Sequence[str], *, caption: st
 
 # ---------- dots by row (kit format) ----------
 
+
 def _dot(cx: float, cy: float, r: float) -> str:
     return f"M{cx - r:.1f} {cy:.1f}a{r:g} {r:g} 0 1 0 {2 * r:g} 0a{r:g} {r:g} 0 1 0 {-2 * r:g} 0"
 
 
-def dot_rows(rows: Sequence[tuple[Sequence[float], Decimal | None, bool]], w: float, h: float,
-             mini: bool = False) -> dict:
+def dot_rows(
+    rows: Sequence[tuple[Sequence[float], Decimal | None, bool]],
+    w: float,
+    h: float,
+    mini: bool = False,
+) -> dict:
     """Two rows of dots, one per trade at its size, each row's average as a tick: the shape of
     the kit's "how long you hold" chart, in the kit's format (``{"w", "h", "parts"}``) so a card,
     a fact page and the dial's mini draw it the same way. A row flagged thin (under the
@@ -304,12 +371,15 @@ def dot_rows(rows: Sequence[tuple[Sequence[float], Decimal | None, bool]], w: fl
     for y, (_vals, _avg, thin) in zip(ys, rows, strict=False):
         if thin:
             parts.append({"role": "hatch", "d": f"M0 {y - t:.1f}H{w:g}V{y + t:.1f}H0Z"})
-    parts.append({"role": "axis", "d": "".join(f"M0 {y:.1f}H{w:g}" for y in ys[:len(rows)])})
+    parts.append({"role": "axis", "d": "".join(f"M0 {y:.1f}H{w:g}" for y in ys[: len(rows)])})
     for role, y, (vals, _avg, _thin) in zip(("ink", "faint"), ys, rows, strict=False):
         if vals:
             parts.append({"role": role, "d": "".join(_dot(x(v), y, r) for v in vals)})
-    ticks_d = "".join(f"M{x(avg):.1f} {y - t:.1f}V{y + t:.1f}"
-                      for y, (_vals, avg, thin) in zip(ys, rows, strict=False) if avg is not None and not thin)
+    ticks_d = "".join(
+        f"M{x(avg):.1f} {y - t:.1f}V{y + t:.1f}"
+        for y, (_vals, avg, thin) in zip(ys, rows, strict=False)
+        if avg is not None and not thin
+    )
     if ticks_d:
         parts.append({"role": "stroke", "d": ticks_d})
     return {"w": w, "h": h, "parts": parts}

@@ -3,6 +3,7 @@
 pytest runs in a subprocess on a throwaway project of two made-up tests, with the repo's real
 tests/conftest.py loaded, once with the switch on and once with it off. No network.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -18,12 +19,18 @@ from _pytest.reports import TestReport
 ROOT = Path(__file__).resolve().parents[3]
 SWITCH = "TEST_TIMING_LEDGER"
 HELPER = ROOT / "tests" / "helpers" / "timing_ledger.py"
-SECTIONS = ("seconds by phase", "seconds by test folder", "30 slowest tests",
-            "30 slowest setups", "CPU against wall time")
-TIMES = tuple(f"{phase}_{clock}" for phase in ("setup", "test", "teardown")
-              for clock in ("wall", "cpu"))
+SECTIONS = (
+    "seconds by phase",
+    "seconds by test folder",
+    "30 slowest tests",
+    "30 slowest setups",
+    "CPU against wall time",
+)
+TIMES = tuple(
+    f"{phase}_{clock}" for phase in ("setup", "test", "teardown") for clock in ("wall", "cpu")
+)
 
-TINY = '''import time
+TINY = """import time
 from pathlib import Path
 
 import pytest
@@ -43,7 +50,7 @@ def test_tiny(slow_setup):
 @pytest.mark.parametrize("where", [Path(__file__).parent.as_posix()])
 def test_named_after_a_path(where):
     pass
-'''
+"""
 
 
 def run_tiny(project: Path, ledger: Path | None) -> str:
@@ -55,9 +62,29 @@ def run_tiny(project: Path, ledger: Path | None) -> str:
     if ledger is not None:
         env[SWITCH] = str(ledger)
     run = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "no:hypothesispytest", "-p", "no:zarr",
-         "-p", "no:cacheprovider", "-p", "tests.conftest", "-c", "pytest.ini", "tests"],
-        cwd=project, env=env, capture_output=True, text=True, encoding="utf-8", check=False)
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "no:hypothesispytest",
+            "-p",
+            "no:zarr",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "tests.conftest",
+            "-c",
+            "pytest.ini",
+            "tests",
+        ],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
     assert run.returncode == 0, run.stdout + run.stderr
     return run.stdout
 
@@ -120,10 +147,19 @@ def test_a_workers_report_keeps_its_times_on_the_way_to_the_controller(tmp_path)
     recorder = helper().Recorder(tmp_path / "l.json", ROOT)
     for worker, collected in (("gw0", 2.0), ("gw1", 3.0)):
         report = TestReport(
-            nodeid=f"tests/unit/a/test_{worker}.py::test_x", location=("f", 0, "test_x"),
-            keywords={}, outcome="passed", longrepr=None, when="call", duration=1.5)
-        report.timing_ledger = {"worker": worker, "cpu": 1.0,
-                                "collection": {"wall": collected, "cpu": 0.5}}
+            nodeid=f"tests/unit/a/test_{worker}.py::test_x",
+            location=("f", 0, "test_x"),
+            keywords={},
+            outcome="passed",
+            longrepr=None,
+            when="call",
+            duration=1.5,
+        )
+        report.timing_ledger = {
+            "worker": worker,
+            "cpu": 1.0,
+            "collection": {"wall": collected, "cpu": 0.5},
+        }
         recorder.pytest_runtest_logreport(TestReport._from_json(report._to_json()))
     document = recorder.document()
     assert [(t["test_wall"], t["test_cpu"]) for t in document["tests"]] == [(1.5, 1.0)] * 2

@@ -65,12 +65,15 @@ def _today() -> date:
 
 
 def _history(sess, trader: m.Trader) -> list[m.RiskBudgetDeclaration]:
-    return list(sess.scalars(
-        select(m.RiskBudgetDeclaration)
-        .where(m.RiskBudgetDeclaration.trader_id == trader.id)
-        .order_by(m.RiskBudgetDeclaration.effective_from.desc(),
-                  m.RiskBudgetDeclaration.id.desc())
-    ).all())
+    return list(
+        sess.scalars(
+            select(m.RiskBudgetDeclaration)
+            .where(m.RiskBudgetDeclaration.trader_id == trader.id)
+            .order_by(
+                m.RiskBudgetDeclaration.effective_from.desc(), m.RiskBudgetDeclaration.id.desc()
+            )
+        ).all()
+    )
 
 
 def _past_number(sess, trader: m.Trader) -> dict:
@@ -96,21 +99,28 @@ def _latest(sess, trader: m.Trader) -> m.RiskBudgetDeclaration | None:
     return sess.scalars(
         select(m.RiskBudgetDeclaration)
         .where(m.RiskBudgetDeclaration.trader_id == trader.id)
-        .order_by(m.RiskBudgetDeclaration.declared_at.desc(),
-                  m.RiskBudgetDeclaration.id.desc())
+        .order_by(m.RiskBudgetDeclaration.declared_at.desc(), m.RiskBudgetDeclaration.id.desc())
         .limit(1)
     ).first()
 
 
-def _repeats(latest: m.RiskBudgetDeclaration | None, amount: Decimal, unit: str,
-             capital: Decimal | None, effective_from: str) -> bool:
+def _repeats(
+    latest: m.RiskBudgetDeclaration | None,
+    amount: Decimal,
+    unit: str,
+    capital: Decimal | None,
+    effective_from: str,
+) -> bool:
     """Whether this is his latest declaration told again: all four the same.
 
     Numbers compare as numbers, so 3000 and 3000.00 are the same number.
     """
     return latest is not None and (
-        latest.value == amount and latest.unit == unit
-        and latest.capital_amount == capital and latest.effective_from == effective_from)
+        latest.value == amount
+        and latest.unit == unit
+        and latest.capital_amount == capital
+        and latest.effective_from == effective_from
+    )
 
 
 def _day_limit_view(sess, trader: m.Trader) -> dict:
@@ -120,9 +130,13 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     file that cannot be read leaves none either: the Mirror says what is wrong with the file.
     """
     declared = dl.for_trader(sess, trader)
-    view = {"day_limits": list(reversed(declared)), "day_limit_counts": None,
-            "day_limit_from": (max(declared, key=lambda d: (d.declared_at, d.id)).effective_from
-                               if declared else None)}
+    view = {
+        "day_limits": list(reversed(declared)),
+        "day_limit_counts": None,
+        "day_limit_from": (
+            max(declared, key=lambda d: (d.declared_at, d.id)).effective_from if declared else None
+        ),
+    }
     if not declared:
         return view
     try:
@@ -134,8 +148,9 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     view["day_limit_days_since"] = mx.trading_days_since(trips, view["day_limit_from"])
     # Whether the file's figures are gross, as the page's other losses are told (definitions 2).
     # The gross wording retires where charges were calculated, as on the page's other losses.
-    view["day_limit_gross"] = (imp is not None and not imp.fees_available
-                               and not charge_record.calculated(sess, imp))
+    view["day_limit_gross"] = (
+        imp is not None and not imp.fees_available and not charge_record.calculated(sess, imp)
+    )
     # Each counted figure opens the trades it adds up, decided here from the counts themselves.
     view["day_limit_opens"] = {
         "days": SM.see_all_href("risk", limit="days") if counts.day_ids else None,
@@ -246,15 +261,19 @@ def budget_form(request: Request, against: str | None = None):
             return RedirectResponse("/login", status_code=303)
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
-        return page(request, "budget.html", title="What you risk",
-                    **_past_number(sess, trader),
-                    declarations=_history(sess, trader),
-                    today=_today().isoformat(),
-                    default_from=_default_from(sess, trader),
-                    capital=_latest_capital(_history(sess, trader)),
-                    sizes=_loss_sizes(sess, trader),
-                    **_day_limit_view(sess, trader),
-                    **_history_reads(sess, trader, against))
+        return page(
+            request,
+            "budget.html",
+            title="What you risk",
+            **_past_number(sess, trader),
+            declarations=_history(sess, trader),
+            today=_today().isoformat(),
+            default_from=_default_from(sess, trader),
+            capital=_latest_capital(_history(sess, trader)),
+            sizes=_loss_sizes(sess, trader),
+            **_day_limit_view(sess, trader),
+            **_history_reads(sess, trader, against),
+        )
 
 
 @router.post("/budget")
@@ -277,16 +296,21 @@ def budget_submit(
             return RedirectResponse("/consent", status_code=303)
 
         def refuse(message: str) -> HTMLResponse:
-            return page(request, "budget.html", status_code=400,
-                        title="What you risk", error=message,
-                        **_past_number(sess, trader),
-                        declarations=_history(sess, trader),
-                        today=_today().isoformat(),
-                        default_from=_default_from(sess, trader),
-                        capital=_latest_capital(_history(sess, trader)),
-                    sizes=_loss_sizes(sess, trader),
-                    **_day_limit_view(sess, trader),
-                    **_history_reads(sess, trader, None))
+            return page(
+                request,
+                "budget.html",
+                status_code=400,
+                title="What you risk",
+                error=message,
+                **_past_number(sess, trader),
+                declarations=_history(sess, trader),
+                today=_today().isoformat(),
+                default_from=_default_from(sess, trader),
+                capital=_latest_capital(_history(sess, trader)),
+                sizes=_loss_sizes(sess, trader),
+                **_day_limit_view(sess, trader),
+                **_history_reads(sess, trader, None),
+            )
 
         try:
             amount = Decimal(value)
@@ -313,23 +337,24 @@ def budget_submit(
             return refuse("That is not a date.")
         if effective > _today():
             return refuse(
-                "That date is in the future. This is about the trades you have "
-                "already taken."
+                "That date is in the future. This is about the trades you have already taken."
             )
 
         if _repeats(_latest(sess, trader), amount, unit, capital, effective.isoformat()):
             # Already told: the page shows it once, and the earlier line stands as it was.
             return RedirectResponse("/budget", status_code=303)
 
-        sess.add(m.RiskBudgetDeclaration(
-            trader_id=trader.id,
-            value=amount,
-            unit=unit,
-            capital_amount=capital,
-            effective_from=effective.isoformat(),
-            declared_at=datetime.now(UTC),
-            retrospective=effective < _today(),
-        ))
+        sess.add(
+            m.RiskBudgetDeclaration(
+                trader_id=trader.id,
+                value=amount,
+                unit=unit,
+                capital_amount=capital,
+                effective_from=effective.isoformat(),
+                declared_at=datetime.now(UTC),
+                retrospective=effective < _today(),
+            )
+        )
         sess.commit()
     # The one number comes straight after the reveal (TR-008). Recorded, it lands back
     # here to show what it counts (TICKET-831), and the page links on to the Scope.
@@ -357,19 +382,29 @@ def day_limit_submit(
             return RedirectResponse("/consent", status_code=303)
         amount = _typed_capital(value)
         if amount is None:
-            return page(request, "budget.html", status_code=400, title="What you risk",
-                        day_limit_error="A day limit has to be a number above zero, in rupees.",
-                        **_past_number(sess, trader),
-                        declarations=_history(sess, trader),
-                        today=_today().isoformat(),
-                        default_from=_default_from(sess, trader),
-                        capital=_latest_capital(_history(sess, trader)),
-                        sizes=_loss_sizes(sess, trader),
-                        **_day_limit_view(sess, trader),
-                        **_history_reads(sess, trader, None))
+            return page(
+                request,
+                "budget.html",
+                status_code=400,
+                title="What you risk",
+                day_limit_error="A day limit has to be a number above zero, in rupees.",
+                **_past_number(sess, trader),
+                declarations=_history(sess, trader),
+                today=_today().isoformat(),
+                default_from=_default_from(sess, trader),
+                capital=_latest_capital(_history(sess, trader)),
+                sizes=_loss_sizes(sess, trader),
+                **_day_limit_view(sess, trader),
+                **_history_reads(sess, trader, None),
+            )
         declared_at = datetime.now(UTC)
-        sess.add(m.DayLimitDeclaration(trader_id=trader.id, value=amount,
-                                       effective_from=dl.counted_from(declared_at),
-                                       declared_at=declared_at))
+        sess.add(
+            m.DayLimitDeclaration(
+                trader_id=trader.id,
+                value=amount,
+                effective_from=dl.counted_from(declared_at),
+                declared_at=declared_at,
+            )
+        )
         sess.commit()
     return RedirectResponse("/budget", status_code=303)

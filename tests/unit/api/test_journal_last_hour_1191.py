@@ -59,38 +59,81 @@ MADE_UP = [
 def _seed(sess) -> None:
     from services.production.accounts import auth
 
-    trader = m.Trader(display_name="Made up", login_id="lh",
-                      password_hash=auth.hash_password(PASSWORD),
-                      created_at=datetime.now(UTC), development_data=True)
+    trader = m.Trader(
+        display_name="Made up",
+        login_id="lh",
+        password_hash=auth.hash_password(PASSWORD),
+        created_at=datetime.now(UTC),
+        development_data=True,
+    )
     sess.add(trader)
     sess.flush()
-    raw = m.RawFile(trader_id=trader.id, sha256="d" * 64, original_name="f.csv",
-                    size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+    raw = m.RawFile(
+        trader_id=trader.id,
+        sha256="d" * 64,
+        original_name="f.csv",
+        size=1,
+        stored_path="/tmp/f",
+        uploaded_at=datetime.now(UTC),
+    )
     sess.add(raw)
     sess.flush()
-    imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                   adapter_id="dhan_tradebook_v1", adapter_version="1",
-                   filemap_version="1", code_version="fixturesha",
-                   outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                   rows_in=len(MADE_UP), rows_parsed=len(MADE_UP), rows_excluded=0,
-                   fees_available=False, version_no=1, trips_reconstructed=len(MADE_UP),
-                   density_default_unit="day", created_at=datetime.now(UTC))
+    imp = m.Import(
+        trader_id=trader.id,
+        raw_file_id=raw.id,
+        source_account="A",
+        adapter_id="dhan_tradebook_v1",
+        adapter_version="1",
+        filemap_version="1",
+        code_version="fixturesha",
+        outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+        rows_in=len(MADE_UP),
+        rows_parsed=len(MADE_UP),
+        rows_excluded=0,
+        fees_available=False,
+        version_no=1,
+        trips_reconstructed=len(MADE_UP),
+        density_default_unit="day",
+        created_at=datetime.now(UTC),
+    )
     sess.add(imp)
     sess.flush()
     for n, (day, exchange, symbol, entry, leave) in enumerate(MADE_UP, start=1):
-        sess.add(m.Trip(
-            import_id=imp.id, trip_id=f"y{n:02d}", trading_day=day,
-            exchange=exchange, symbol=symbol, segment="FUT", direction="LONG",
-            **OPTION_OF.get(symbol, {}),
-            entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),
-            exit_ts=datetime.fromisoformat(f"{day}T{leave}:00+05:30"),
-            quantity=ONE_LOT[symbol], entry_price=Decimal(100), exit_price=Decimal(101),
-            gross=Decimal(50), fees=Decimal(0), net=Decimal(50), fees_available=False,
-            risk_unit_source=s.RiskUnitSourceV1("declared_budget")))
+        sess.add(
+            m.Trip(
+                import_id=imp.id,
+                trip_id=f"y{n:02d}",
+                trading_day=day,
+                exchange=exchange,
+                symbol=symbol,
+                segment="FUT",
+                direction="LONG",
+                **OPTION_OF.get(symbol, {}),
+                entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),
+                exit_ts=datetime.fromisoformat(f"{day}T{leave}:00+05:30"),
+                quantity=ONE_LOT[symbol],
+                entry_price=Decimal(100),
+                exit_price=Decimal(101),
+                gross=Decimal(50),
+                fees=Decimal(0),
+                net=Decimal(50),
+                fees_available=False,
+                risk_unit_source=s.RiskUnitSourceV1("declared_budget"),
+            )
+        )
     give_trips_their_contracts(sess, imp)
-    sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                            scope="v1", terms_version=CONSENT_TEXT.version, granted=True,
-                            at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+    sess.add(
+        m.ConsentEvent(
+            trader_id=trader.id,
+            purpose=s.ConsentPurpose.DIAGNOSIS,
+            scope="v1",
+            terms_version=CONSENT_TEXT.version,
+            granted=True,
+            at=datetime.now(UTC),
+            method="web",
+            wording_shown="x" * 100,
+        )
+    )
     sess.commit()
     trips, current = loader.load_for(sess, trader)
     gen.generate(sess, trader=trader, imp=current, trips=trips)
@@ -114,12 +157,19 @@ def _day(engine, day: str) -> int:
     """The day's Journal, past TICKET-906's "Do you remember this day?" step."""
     with make_session(engine) as sess:
         journal = sess.scalars(
-            select(m.Journal).where(m.Journal.period_start == day, m.Journal.period_end == day)
-            .order_by(m.Journal.version_no.desc())).first()
+            select(m.Journal)
+            .where(m.Journal.period_start == day, m.Journal.period_end == day)
+            .order_by(m.Journal.version_no.desc())
+        ).first()
         assert journal is not None, f"no day Journal for {day}"
         trader = sess.get(m.Trader, journal.trader_id)
-        remember.record(sess, trader=trader, journal=journal, answer=remember.YES,
-                        on=datetime.now(ZoneInfo("Asia/Kolkata")).date())
+        remember.record(
+            sess,
+            trader=trader,
+            journal=journal,
+            answer=remember.YES,
+            on=datetime.now(ZoneInfo("Asia/Kolkata")).date(),
+        )
         sess.commit()
         return journal.id
 
@@ -127,8 +177,11 @@ def _day(engine, day: str) -> int:
 def _asked(client, jid: int) -> list[str]:
     """The day question's words as the page shows them."""
     raw = client.get(f"/journals/{jid}").text
-    forms = re.findall(r'<form class="card" method="post" action="/journals/\d+/day-answer">.*?</form>',
-                       raw, re.DOTALL)
+    forms = re.findall(
+        r'<form class="card" method="post" action="/journals/\d+/day-answer">.*?</form>',
+        raw,
+        re.DOTALL,
+    )
     return [html.unescape(p) for f in forms for p in re.findall(r'<p class="body">(.*?)</p>', f)]
 
 

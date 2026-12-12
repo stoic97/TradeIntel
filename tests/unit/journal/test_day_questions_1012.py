@@ -27,12 +27,29 @@ def hm(s: str) -> time:
     return time(h, m)
 
 
-def trade(entry: str, exit_: str, *, side="calls", lots=1, net="10", opens="09:15", closes="15:30",
-          session=("NSE", "day")) -> dict:
+def trade(
+    entry: str,
+    exit_: str,
+    *,
+    side="calls",
+    lots=1,
+    net="10",
+    opens="09:15",
+    closes="15:30",
+    session=("NSE", "day"),
+) -> dict:
     """A trade the way the Journal hands it to the questions, with its timing added."""
-    return {"trip_id": f"{entry}-{exit_}", "net": Decimal(net), "lots": lots, "entry": at(entry),
-            "exit": at(exit_), "side": side, "opens": hm(opens), "closes": hm(closes),
-            "session": session}
+    return {
+        "trip_id": f"{entry}-{exit_}",
+        "net": Decimal(net),
+        "lots": lots,
+        "entry": at(entry),
+        "exit": at(exit_),
+        "side": side,
+        "opens": hm(opens),
+        "closes": hm(closes),
+        "session": session,
+    }
 
 
 def texts(trades, **context) -> list[str]:
@@ -40,6 +57,7 @@ def texts(trades, **context) -> list[str]:
 
 
 # ---------- each new sentence ----------
+
 
 def test_the_pace_after_the_open():
     day = [trade("09:16", "09:18"), trade("09:22", "09:25"), trade("09:30", "09:33")]
@@ -61,20 +79,30 @@ def test_straight_back_in_is_asked_only_below_his_own_median_gap():
 
 def test_straight_back_in_within_the_same_minute():
     day = [trade("10:00", "10:10"), trade("10:10", "10:20")]
-    assert "Your next trade came within a minute of you closing the one before." not in texts(day, median_gap=5)
+    assert "Your next trade came within a minute of you closing the one before." not in texts(
+        day, median_gap=5
+    )
     day = [trade("10:00", "10:10"), trade("10:11", "10:20")]
-    assert "Your next trade came 1 minute after you closed the one before." in texts(day, median_gap=5)
+    assert "Your next trade came 1 minute after you closed the one before." in texts(
+        day, median_gap=5
+    )
 
 
 def test_a_trade_opened_before_the_last_one_closed_is_not_a_next_trade():
     day = [trade("10:00", "10:30"), trade("10:05", "10:20"), trade("10:50", "11:00")]
     # 10:05 opened while 10:00 was still open; the next after 10:30 is 10:50, 20 minutes on
-    assert "Your next trade came 20 minutes after you closed the one before." in texts(day, median_gap=25)
+    assert "Your next trade came 20 minutes after you closed the one before." in texts(
+        day, median_gap=25
+    )
 
 
 def test_switching_between_calls_and_puts():
-    day = [trade("11:00", "11:05", side="calls"), trade("11:10", "11:15", side="puts"),
-           trade("11:20", "11:25", side="calls"), trade("11:30", "11:35", side="puts")]
+    day = [
+        trade("11:00", "11:05", side="calls"),
+        trade("11:10", "11:15", side="puts"),
+        trade("11:20", "11:25", side="calls"),
+        trade("11:30", "11:35", side="puts"),
+    ]
     assert "You switched between calls and puts 3 times that day." in texts(day)
 
 
@@ -108,11 +136,15 @@ def test_the_pace_counts_only_the_first_30_minutes_and_says_so():
     says 30 minutes (gate 3 as amended, 18010). 09:46 is 31 minutes in: not counted."""
     day = [trade("09:16", "09:18"), trade("09:44", "09:45"), trade("09:46", "09:50")]
     assert "You took 2 trades in the 30 minutes after 09:15." in texts(day)
-    assert not [t for t in texts([trade("09:16", "09:18"), trade("09:46", "09:50")])
-                if t.startswith("You took ")]
+    assert not [
+        t
+        for t in texts([trade("09:16", "09:18"), trade("09:46", "09:50")])
+        if t.startswith("You took ")
+    ]
 
 
 # ---------- through day_timing.enrich, with the instruments' own profiles ----------
+
 
 def real_day(*specs) -> list[str]:
     """A day built the way the Journal builds it: trips in his record, each with its instrument,
@@ -141,8 +173,11 @@ def test_a_mixed_exchange_day_never_counts_an_nse_trade_from_the_mcx_open():
 
 
 def test_a_mixed_exchange_day_counts_the_pace_on_the_exchange_that_holds_the_trades():
-    said = real_day(("MCX", "CRUDEOIL", "09:05", "09:10"), ("NSE", "NIFTY", "09:16", "09:20"),
-                    ("NSE", "NIFTY", "09:30", "09:35"))
+    said = real_day(
+        ("MCX", "CRUDEOIL", "09:05", "09:10"),
+        ("NSE", "NIFTY", "09:16", "09:20"),
+        ("NSE", "NIFTY", "09:30", "09:35"),
+    )
     assert "You took 2 trades in the 30 minutes after 09:15." in said
 
 
@@ -158,8 +193,11 @@ def test_an_mcx_evening_session_has_its_own_open_from_17_00():
     and 17:20 is the evening's first half hour, counted from 17:00, never from the 09:00 open of
     the day session. Without the evening rule these two trades are 485 and 500 minutes after
     09:00 and no pace sentence is written, so this fails if the rule is removed."""
-    said = real_day(("MCX", "CRUDEOIL", "09:40", "09:45"), ("MCX", "CRUDEOIL", "17:05", "17:08"),
-                    ("MCX", "CRUDEOIL", "17:20", "17:25"))
+    said = real_day(
+        ("MCX", "CRUDEOIL", "09:40", "09:45"),
+        ("MCX", "CRUDEOIL", "17:05", "17:08"),
+        ("MCX", "CRUDEOIL", "17:20", "17:25"),
+    )
     assert "You took 2 trades in the 30 minutes after 17:00." in said
     assert not [t for t in said if t.startswith("You took ") and "09:00" in t]
 
@@ -175,40 +213,62 @@ def test_an_mcx_day_session_closes_where_the_evening_opens():
 
 # ---------- the choice ----------
 
+
 def test_915s_own_questions_come_first_and_a_day_offers_at_most_three():
-    day = [trade("09:16", "09:20", side="calls", net="-10"), trade("09:21", "09:25", side="puts", net="-20"),
-           trade("09:26", "09:30", side="calls", net="30", lots=3), trade("14:40", "14:45", side="puts")]
+    day = [
+        trade("09:16", "09:20", side="calls", net="-10"),
+        trade("09:21", "09:25", side="puts", net="-20"),
+        trade("09:26", "09:30", side="calls", net="30", lots=3),
+        trade("14:40", "14:45", side="puts"),
+    ]
     qs = dq.questions_for(day, context={"median_gap": 30})
     assert [q.key for q in qs] == ["loss_run", "after_biggest_loss", "size_up"]
     assert len(qs) == dq.MAX_QUESTIONS and len({q.key for q in qs}) == len(qs)
 
 
 def test_a_timing_question_is_first_when_915_has_none():
-    day = [trade("09:16", "09:18", net="10"), trade("09:22", "09:25", net="20"),
-           trade("09:30", "09:33", net="30")]
+    day = [
+        trade("09:16", "09:18", net="10"),
+        trade("09:22", "09:25", net="20"),
+        trade("09:30", "09:33", net="30"),
+    ]
     assert dq.questions_for(day)[0].text == "You took 3 trades in the 30 minutes after 09:15."
 
 
 def test_beside_the_second_loss_line_no_timing_question_is_offered():
-    day = [trade("09:16", "09:18", net="-10"), trade("09:22", "09:25", net="-20"),
-           trade("09:30", "09:33", net="30", side="puts")]
+    day = [
+        trade("09:16", "09:18", net="-10"),
+        trade("09:22", "09:25", net="-20"),
+        trade("09:30", "09:33", net="30", side="puts"),
+    ]
     assert dq.questions_for(day, context={"median_gap": 30})
     assert dq.questions_for(day, context={"median_gap": 30}, run_said=True) == []
 
 
 def test_no_kind_is_asked_twice_in_a_day():
-    day = [trade("09:16", "09:18"), trade("09:19", "09:22"), trade("09:23", "09:26"),
-           trade("14:35", "14:40"), trade("14:50", "15:00")]
+    day = [
+        trade("09:16", "09:18"),
+        trade("09:19", "09:22"),
+        trade("09:23", "09:26"),
+        trade("14:35", "14:40"),
+        trade("14:50", "15:00"),
+    ]
     qs = dq.questions_for(day, context={"median_gap": 30})
     assert len({q.key for q in qs}) == len(qs)
 
 
 def test_a_day_without_timing_asks_exactly_what_915_asked():
-    plain = [{"trip_id": "a", "net": Decimal(-10), "lots": None}, {"trip_id": "b", "net": Decimal(10), "lots": None}]
-    assert [q.key for q in dq.questions_for(plain)] == [q.key for q in dq.questions_for(plain, context=None)]
+    plain = [
+        {"trip_id": "a", "net": Decimal(-10), "lots": None},
+        {"trip_id": "b", "net": Decimal(10), "lots": None},
+    ]
+    assert [q.key for q in dq.questions_for(plain)] == [
+        q.key for q in dq.questions_for(plain, context=None)
+    ]
 
 
 # ---------- his own medians, from his record ----------
+
 
 class _Line:
     def __init__(self, segment, side, option_type=None):
@@ -226,10 +286,20 @@ def test_his_median_gap_comes_from_his_whole_record():
         h, m = e
         entry = datetime(2026, 3, d, h, m, tzinfo=IST)
         h2, m2 = x
-        return _Trip(f"t{i}", f"2026-03-{d:02d}", entry, datetime(2026, 3, d, h2, m2, tzinfo=IST),
-                     (_Line("OPT", "Buy", "CE"),))
-    record = [t(1, 2, (9, 20), (9, 30)), t(2, 2, (9, 34), (9, 40)),   # gap 4
-              t(3, 3, (9, 45), (10, 0)), t(4, 3, (10, 10), (10, 20))]  # gap 10
+        return _Trip(
+            f"t{i}",
+            f"2026-03-{d:02d}",
+            entry,
+            datetime(2026, 3, d, h2, m2, tzinfo=IST),
+            (_Line("OPT", "Buy", "CE"),),
+        )
+
+    record = [
+        t(1, 2, (9, 20), (9, 30)),
+        t(2, 2, (9, 34), (9, 40)),  # gap 4
+        t(3, 3, (9, 45), (10, 0)),
+        t(4, 3, (10, 10), (10, 20)),
+    ]  # gap 10
     assert dt.medians(record) == {"median_gap": 7.0}
     assert dt.medians([]) == {"median_gap": None}
 
@@ -238,4 +308,9 @@ def test_the_side_of_a_trade_by_its_one_leg():
     assert dt.side_of(_Trip("a", "", None, None, (_Line("OPT", "Buy", "CE"),))) == "calls"
     assert dt.side_of(_Trip("a", "", None, None, (_Line("OPT", "Sell", "PE"),))) == "puts"
     assert dt.side_of(_Trip("a", "", None, None, (_Line("FUT", "Sell"),))) == "short"
-    assert dt.side_of(_Trip("a", "", None, None, (_Line("OPT", "Buy", "CE"), _Line("OPT", "Sell", "CE")))) is None
+    assert (
+        dt.side_of(
+            _Trip("a", "", None, None, (_Line("OPT", "Buy", "CE"), _Line("OPT", "Sell", "CE")))
+        )
+        is None
+    )

@@ -17,6 +17,7 @@ Decided here:
 * **A day after his latest file's last trading day is "not in a file yet".**
 * **Finished** when the files cover every day; **stopped** when he ends it early.
 """
+
 from __future__ import annotations
 
 import re
@@ -72,7 +73,7 @@ class Day:
 @dataclass(frozen=True)
 class RuleProgress:
     rule: A.Rule
-    days: int                       # days of the challenge in a file so far
+    days: int  # days of the challenge in a file so far
     broken_days: list[date] = field(default_factory=list)
     broken_trades: list[str] = field(default_factory=list)
 
@@ -128,8 +129,13 @@ class Progress:
         return next((d.day for d in self.days if d.state == NOT_YET), None)
 
 
-def progress(days: list[date], rules: list[A.Rule], trips: list, last_file_day: date | None,
-             length: int | None = None) -> Progress:
+def progress(
+    days: list[date],
+    rules: list[A.Rule],
+    trips: list,
+    last_file_day: date | None,
+    length: int | None = None,
+) -> Progress:
     """Each day of the challenge, and each rule's kept and broken days, from his files.
     ``length`` is the challenge's own when the calendar dates fewer days than it."""
     in_file = [d for d in days if last_file_day is not None and d <= last_file_day]
@@ -142,7 +148,9 @@ def progress(days: list[date], rules: list[A.Rule], trips: list, last_file_day: 
         broken = [ch for ch in sorted(c.trades, key=lambda ch: ch.entry_ts) if not ch.kept]
         days_broken = sorted({date.fromisoformat(ch.trading_day) for ch in broken})
         broken_any |= {d.isoformat() for d in days_broken}
-        per_rule.append(RuleProgress(c.rule, len(in_file), days_broken, [ch.trip_id for ch in broken]))
+        per_rule.append(
+            RuleProgress(c.rule, len(in_file), days_broken, [ch.trip_id for ch in broken])
+        )
     order = {r.id: i for i, r in enumerate(rules)}
     per_rule.sort(key=lambda rp: order[rp.rule.id])
     out = []
@@ -173,12 +181,14 @@ def stopped_on(line: str | None) -> int | None:
 CARD = re.compile(
     r"^(?:Stopped on day (?P<so_far>[\d,]+) of (?P<stopped_length>[\d,]+)|(?P<length>[\d,]+) trading days)"
     r" · the rules you set: (?P<rules>.*) · "
-    r"(?:kept on (?P<kept>[\d,]+) of [\d,]+ days|no day of it in a file yet)$")
+    r"(?:kept on (?P<kept>[\d,]+) of [\d,]+ days|no day of it in a file yet)$"
+)
 
 
 @dataclass(frozen=True)
 class StoredCard:
     """An ended card's counts and rules' words, as its stored line says them."""
+
     stopped: bool
     so_far: int
     length: int
@@ -198,8 +208,13 @@ def read_card(line: str | None) -> StoredCard | None:
 
     stopped = found.group("so_far") is not None
     length = number("stopped_length") if stopped else number("length")
-    return StoredCard(stopped, number("so_far") if stopped else length, length, found.group("rules"),
-                      number("kept"))
+    return StoredCard(
+        stopped,
+        number("so_far") if stopped else length,
+        length,
+        found.group("rules"),
+        number("kept"),
+    )
 
 
 def card_line(p: Progress, *, stopped: bool) -> str:
@@ -207,9 +222,16 @@ def card_line(p: Progress, *, stopped: bool) -> str:
     rules = ", ".join(rp.rule.text for rp in p.rules)
     kept = p.so_far - p.broken
     if stopped:
-        tail = (f"kept on {formatting.count(kept)} of {formatting.count(p.so_far)} days"
-                if p.so_far else "no day of it in a file yet")
-        return (f"Stopped on day {formatting.count(p.so_far)} of {formatting.count(p.length)} · "
-                f"the rules you set: {rules} · {tail}")
-    return (f"{formatting.count(p.length)} trading days · the rules you set: {rules} · "
-            f"kept on {formatting.count(kept)} of {formatting.count(p.length)} days")
+        tail = (
+            f"kept on {formatting.count(kept)} of {formatting.count(p.so_far)} days"
+            if p.so_far
+            else "no day of it in a file yet"
+        )
+        return (
+            f"Stopped on day {formatting.count(p.so_far)} of {formatting.count(p.length)} · "
+            f"the rules you set: {rules} · {tail}"
+        )
+    return (
+        f"{formatting.count(p.length)} trading days · the rules you set: {rules} · "
+        f"kept on {formatting.count(kept)} of {formatting.count(p.length)} days"
+    )

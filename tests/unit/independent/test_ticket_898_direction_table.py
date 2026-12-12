@@ -66,31 +66,62 @@ SHAPES = [
     [("PUT", "BUY", 110, 1, "2026-01-27"), ("PUT", "SELL", 100, 3, "2026-01-27")],
     [("CALL", "BUY", 100, 1, "2026-01-27"), ("PUT", "SELL", 100, 1, "2026-01-27")],
     [("CALL", "BUY", 100, 1, "2026-01-27"), ("CALL", "SELL", 110, 1, "2026-02-24")],
-    [("CALL", "BUY", 100, 1, "2026-01-27"), ("CALL", "SELL", 110, 2, "2026-01-27"),
-     ("CALL", "BUY", 120, 1, "2026-01-27")],
-    [("CALL", "BUY", 100, 2, "2026-01-27"), ("CALL", "SELL", 100, 1, "2026-01-27"),
-     ("CALL", "SELL", 110, 1, "2026-01-27")],
+    [
+        ("CALL", "BUY", 100, 1, "2026-01-27"),
+        ("CALL", "SELL", 110, 2, "2026-01-27"),
+        ("CALL", "BUY", 120, 1, "2026-01-27"),
+    ],
+    [
+        ("CALL", "BUY", 100, 2, "2026-01-27"),
+        ("CALL", "SELL", 100, 1, "2026-01-27"),
+        ("CALL", "SELL", 110, 1, "2026-01-27"),
+    ],
 ]
 
 
 def _merged(legs) -> Underlying:
-    return of_legs([SimpleNamespace(
-        segment=Segment.OPT, option_type=OptionType.CE if k == "CALL" else OptionType.PE,
-        direction=Direction.LONG if s == "BUY" else Direction.SHORT, strike=Decimal(strike),
-        quantity=units, expiry=date.fromisoformat(expiry)) for k, s, strike, units, expiry in legs])
+    return of_legs(
+        [
+            SimpleNamespace(
+                segment=Segment.OPT,
+                option_type=OptionType.CE if k == "CALL" else OptionType.PE,
+                direction=Direction.LONG if s == "BUY" else Direction.SHORT,
+                strike=Decimal(strike),
+                quantity=units,
+                expiry=date.fromisoformat(expiry),
+            )
+            for k, s, strike, units, expiry in legs
+        ]
+    )
 
 
 def _mine(mine, legs) -> Underlying:
     """My answer, read through my count: the prior minute rose, so long reads "with"."""
-    trips = [mine.Trip(f"L{i}", "MCX_CRUDEOIL", k, s, datetime(2026, 1, 5, 9, 2, 10, tzinfo=mine.IST),
-                       "P", float(strike), units, expiry)
-             for i, (k, s, strike, units, expiry) in enumerate(legs)]
-    bars = {datetime(2026, 1, 5, 9, 0, tzinfo=mine.IST): (100.0, 100.0),
-            datetime(2026, 1, 5, 9, 1, tzinfo=mine.IST): (100.0, 101.0)}
+    trips = [
+        mine.Trip(
+            f"L{i}",
+            "MCX_CRUDEOIL",
+            k,
+            s,
+            datetime(2026, 1, 5, 9, 2, 10, tzinfo=mine.IST),
+            "P",
+            float(strike),
+            units,
+            expiry,
+        )
+        for i, (k, s, strike, units, expiry) in enumerate(legs)
+    ]
+    bars = {
+        datetime(2026, 1, 5, 9, 0, tzinfo=mine.IST): (100.0, 100.0),
+        datetime(2026, 1, 5, 9, 1, tzinfo=mine.IST): (100.0, 101.0),
+    }
     got = mine.count(trips, {"CRUDE": mine.Series(bars)}, horizons=()).prior.per_trip
     assert list(got) == ["P"], got  # one position, one row
-    return {"with": Underlying.LONG, "against": Underlying.SHORT,
-            "no_single_direction": Underlying.NONE}[got["P"]]
+    return {
+        "with": Underlying.LONG,
+        "against": Underlying.SHORT,
+        "no_single_direction": Underlying.NONE,
+    }[got["P"]]
 
 
 def test_every_multi_leg_shape_is_my_answer_and_the_merged_one(mine):

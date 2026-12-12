@@ -17,6 +17,7 @@ expected values below were worked by hand from that formula, before the code exi
 Days are calendar days from the first trade day of the record to its last, last minus first:
 14 Oct to 16 Oct is 2. Nothing is annualised: the rate is applied over those days only.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -41,9 +42,17 @@ def trip(tid: str, when: str, net: str) -> mx.Trip:
     entry = leave - timedelta(minutes=20)
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net), entry_ts=entry)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=1200, net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,),
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=1200,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
     )
 
 
@@ -64,8 +73,11 @@ def test_no_days_earn_nothing():
 
 
 def test_the_record_read_sets_his_net_beside_the_deposit_over_his_own_span():
-    record = [trip("a", "2026-10-16T11:00", "-300"), trip("b", "2026-10-14T10:00", "500"),
-              trip("c", "2026-10-15T12:00", "50.25")]
+    record = [
+        trip("a", "2026-10-16T11:00", "-300"),
+        trip("b", "2026-10-14T10:00", "500"),
+        trip("c", "2026-10-15T12:00", "50.25"),
+    ]
     read = getattr(mx, "fixed_deposit", lambda *a: None)(record, D(100000), D("6.25"))
     assert read is not None
     # First trade day 14 Oct, last 16 Oct: 2 calendar days. Net 500 - 300 + 50.25 = 250.25.
@@ -85,8 +97,13 @@ def test_with_no_capital_there_is_no_read():
 def test_the_rate_is_one_constant_with_its_source_and_date():
     assert getattr(k, "FIXED_DEPOSIT_RATE_PERCENT", None) == D("6.25")
     argument = k.ARGUMENTS.get("FIXED_DEPOSIT_RATE_PERCENT", "")
-    for words in ("State Bank of India", "one-year fixed deposit", "15 Dec 2025", "3 Dec 2026",
-                  "Confirmed by Pawan on the ticket, 4 Dec 2026"):
+    for words in (
+        "State Bank of India",
+        "one-year fixed deposit",
+        "15 Dec 2025",
+        "3 Dec 2026",
+        "Confirmed by Pawan on the ticket, 4 Dec 2026",
+    ):
         assert words in argument, words
     assert "Proposed" not in argument
     # The day it was read, printed on the page beside the rate, changes with it in one place.

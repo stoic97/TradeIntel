@@ -37,6 +37,7 @@ Over every same-day trade instead (the left-out two included), the average winne
 (20 x 444.404822 + 2 x 2,800) / 22 = 14,488.09644 / 22 = 658.549...: ₹658. That is the
 mismatch the review found; the page must not show it.
 """
+
 from __future__ import annotations
 
 import re
@@ -57,15 +58,18 @@ CONTRACT = "WIDGETOIL 17 OCT 6950 CALL"
 
 def _trade(day: str, sold: str, at: str) -> list[str]:
     value = D(sold) * 100
-    return [f"{day},{at}:00:00,{CONTRACT},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded",
-            f"{day},{at}:30:00,{CONTRACT},SELL,INTRADAY,MCX,Commodity,100,{sold},{value:.2f},Traded"]
+    return [
+        f"{day},{at}:00:00,{CONTRACT},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded",
+        f"{day},{at}:30:00,{CONTRACT},SELL,INTRADAY,MCX,Commodity,100,{sold},{value:.2f},Traded",
+    ]
 
 
 def _record() -> str:
     rows = []
     for i in range(30):
-        rows += _trade(f"2025-10-{1 + i // 2:02d}", "47.00" if i % 3 == 0 else "57.00",
-                       ("10", "12")[i % 2])
+        rows += _trade(
+            f"2025-10-{1 + i // 2:02d}", "47.00" if i % 3 == 0 else "57.00", ("10", "12")[i % 2]
+        )
     rows += _trade("2024-09-30", "80.00", "10") + _trade("2024-09-30", "80.00", "12")
     return "\n".join([DHAN, *rows]) + "\n"
 
@@ -83,10 +87,21 @@ def client(engine):
 def _store(engine, text: str) -> None:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).first()
-        plan = pl.plan_import(text, context=pl.ImportContext(
-            trader_id="t", source_account="A", code_version="test", charges=pl.ChargesInput()))
-        persist.write_plan(sess, trader=trader, plan=plan, raw_sha256="a" * 64,
-                           original_name="made-up.csv", stored_path="x", size=len(text))
+        plan = pl.plan_import(
+            text,
+            context=pl.ImportContext(
+                trader_id="t", source_account="A", code_version="test", charges=pl.ChargesInput()
+            ),
+        )
+        persist.write_plan(
+            sess,
+            trader=trader,
+            plan=plan,
+            raw_sha256="a" * 64,
+            original_name="made-up.csv",
+            stored_path="x",
+            size=len(text),
+        )
         sess.commit()
 
 
@@ -98,8 +113,10 @@ def _text(client) -> str:
 def test_the_average_winner_and_each_trade_s_charges_are_over_the_same_trades(client, engine):
     _store(engine, _record())
     text = _text(client)
-    assert ("Over the 30 trades whose charges we have: your average winner made ₹444 after charges, "
-            "and the average trade paid ₹55 in charges.") in text
+    assert (
+        "Over the 30 trades whose charges we have: your average winner made ₹444 after charges, "
+        "and the average trade paid ₹55 in charges."
+    ) in text
 
 
 def test_a_trade_left_out_of_the_waterfall_is_not_in_the_average_winner(client, engine):
@@ -111,4 +128,5 @@ def test_a_trade_left_out_of_the_waterfall_is_not_in_the_average_winner(client, 
 
 def test_the_ipft_step_is_named_in_full():
     from services.production.charges import waterfall
+
     assert waterfall.NAMES["IPFT"] == "IPFT (investor protection fund charge)"

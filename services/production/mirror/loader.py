@@ -216,8 +216,8 @@ def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
     if adapter is None:
         return {}
     raw = sess.scalars(
-        select(m.ImportRow.raw_text).where(m.ImportRow.import_id == imp.id,
-                                           m.ImportRow.status == "PARSED")
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
         .order_by(m.ImportRow.row_no)
     ).all()
     header = ",".join(adapter.header)
@@ -242,15 +242,19 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
     parses. A position whose instrument has no profile has no zone to say its day in, so it
     is left out here rather than given a guessed one.
     """
-    if sess.scalars(select(m.OpenPosition.id).where(m.OpenPosition.import_id == imp.id)
-                    .limit(1)).first() is None:
+    if (
+        sess.scalars(
+            select(m.OpenPosition.id).where(m.OpenPosition.import_id == imp.id).limit(1)
+        ).first()
+        is None
+    ):
         return []
     adapter = oc.adapter_for(imp.adapter_id)
     if adapter is None:
         return []
     raw = sess.scalars(
-        select(m.ImportRow.raw_text).where(m.ImportRow.import_id == imp.id,
-                                           m.ImportRow.status == "PARSED")
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
         .order_by(m.ImportRow.row_no)
     ).all()
     parsed = adapter.parse([",".join(adapter.header), *raw], trader_id="open", raw_hash="0" * 64)
@@ -268,7 +272,9 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
     return entries
 
 
-def first_entries(trips: list[Trip], open_entries: list[tuple[str, datetime]]) -> dict[str, datetime]:
+def first_entries(
+    trips: list[Trip], open_entries: list[tuple[str, datetime]]
+) -> dict[str, datetime]:
     """Each trading day's first entry: the earliest entry of anything entered that day, a
     position still open included (TICKET-974). Trips are read in (entry_ts, trip_id) order, so
     the answer is the same whichever of two trips at one moment came first."""
@@ -327,8 +333,9 @@ def _premium(legs: list[m.Trip]) -> Decimal | None:
     return row.entry_price * row.quantity
 
 
-def load_for(sess: Session, trader: m.Trader,
-             imp: m.Import | None = None) -> tuple[list[Trip], m.Import | None]:
+def load_for(
+    sess: Session, trader: m.Trader, imp: m.Import | None = None
+) -> tuple[list[Trip], m.Import | None]:
     """His trips and the import that produced them, for the lineage stamp.
 
     The current import unless one is named: an earlier reading is read the same way, so
@@ -394,7 +401,9 @@ def load_for(sess: Session, trader: m.Trader,
         # Weekly or monthly is not carried past parsing, so no cycle is passed here: inside
         # an overlap window the profile answers with a named miss.
         by_contract = profile.lot_rule == profiles.BY_EXPIRY and quantity_unit != "lots"
-        if by_contract or (profile.states_expiries_on(day) and _two_sizes_divide(quantity, profile, day)):
+        if by_contract or (
+            profile.states_expiries_on(day) and _two_sizes_divide(quantity, profile, day)
+        ):
             if read_expiries is None:
                 read_expiries = expiries_for(sess, imp)
             expiry = read_expiries.get(expiry_key(_line(leg)))
@@ -414,31 +423,35 @@ def load_for(sess: Session, trader: m.Trader,
         trading_day = first.trading_day
         entry_ts = min(leg.entry_ts for leg in legs)
         exit_ts = max(leg.exit_ts for leg in legs)
-        trips.append(Trip(
-            trip_id=first.position_id or first.trip_id,
-            symbol=first.symbol,
-            trading_day=trading_day,
-            entry_ts=entry_ts.astimezone(zone),
-            exit_ts=exit_ts.astimezone(zone),
-            holding_seconds=int((exit_ts - entry_ts).total_seconds()),
-            net=sum((leg.net for leg in legs), Decimal(0)),
-            gross=sum((leg.gross for leg in legs), Decimal(0)),
-            lots=max(lots_of(leg, date.fromisoformat(trading_day)) for leg in legs),
-            risk_unit_source=_measured_against(first, trading_day, declarations),
-            is_option=first.segment == "OPT",
-            legs=tuple(Leg(_leg_label(leg), leg.net) for leg in legs) if len(legs) > 1 else (),
-            lines=tuple(_line(leg) for leg in legs),
-            uncapped=any(leg.uncapped for leg in legs),
-            premium=_premium(legs),
-            point_value=profile_for(first).currency_per_point,
-        ))
+        trips.append(
+            Trip(
+                trip_id=first.position_id or first.trip_id,
+                symbol=first.symbol,
+                trading_day=trading_day,
+                entry_ts=entry_ts.astimezone(zone),
+                exit_ts=exit_ts.astimezone(zone),
+                holding_seconds=int((exit_ts - entry_ts).total_seconds()),
+                net=sum((leg.net for leg in legs), Decimal(0)),
+                gross=sum((leg.gross for leg in legs), Decimal(0)),
+                lots=max(lots_of(leg, date.fromisoformat(trading_day)) for leg in legs),
+                risk_unit_source=_measured_against(first, trading_day, declarations),
+                is_option=first.segment == "OPT",
+                legs=tuple(Leg(_leg_label(leg), leg.net) for leg in legs) if len(legs) > 1 else (),
+                lines=tuple(_line(leg) for leg in legs),
+                uncapped=any(leg.uncapped for leg in legs),
+                premium=_premium(legs),
+                point_value=profile_for(first).currency_per_point,
+            )
+        )
     # A day's first entry is the earliest entry of anything entered that day, counted or not,
     # a position still open at the end of the file included (TICKET-974).
     first_entry = first_entries(trips, open_entries_for(sess, imp) if day_limits else [])
     # Read off each trip's own day, so it holds for whatever trips were built above.
     return [
-        replace(t, number_in_force=_number_in_force(t.trading_day, declarations),
-                day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day,
-                                                first_entry[t.trading_day])))
+        replace(
+            t,
+            number_in_force=_number_in_force(t.trading_day, declarations),
+            day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day, first_entry[t.trading_day])),
+        )
         for t in trips
     ], imp

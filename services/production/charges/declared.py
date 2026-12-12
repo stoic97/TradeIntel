@@ -20,8 +20,10 @@ def in_force(sess: Session, trader: m.Trader) -> dict[str, m.BrokerageDeclaratio
     """Each broker's latest declaration, a clearing one included."""
     latest: dict[str, m.BrokerageDeclaration] = {}
     rows = sess.scalars(
-        select(m.BrokerageDeclaration).where(m.BrokerageDeclaration.trader_id == trader.id)
-        .order_by(m.BrokerageDeclaration.declared_at, m.BrokerageDeclaration.id))
+        select(m.BrokerageDeclaration)
+        .where(m.BrokerageDeclaration.trader_id == trader.id)
+        .order_by(m.BrokerageDeclaration.declared_at, m.BrokerageDeclaration.id)
+    )
     for row in rows:
         latest[row.broker] = row
     return latest
@@ -32,10 +34,12 @@ def figures(sess: Session, trader: m.Trader) -> dict[str, m.BrokerageDeclaration
     return {b: d for b, d in in_force(sess, trader).items() if d.per_order is not None}
 
 
-def declare(sess: Session, trader: m.Trader, broker: str,
-            per_order: Decimal | None) -> m.BrokerageDeclaration:
-    row = m.BrokerageDeclaration(trader_id=trader.id, broker=broker, per_order=per_order,
-                                 declared_at=datetime.now(UTC))
+def declare(
+    sess: Session, trader: m.Trader, broker: str, per_order: Decimal | None
+) -> m.BrokerageDeclaration:
+    row = m.BrokerageDeclaration(
+        trader_id=trader.id, broker=broker, per_order=per_order, declared_at=datetime.now(UTC)
+    )
     sess.add(row)
     sess.flush()
     return row

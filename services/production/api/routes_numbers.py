@@ -1,6 +1,7 @@
 """Your numbers (TICKET-988), at /numbers: his scoreboard, and his trades by the day he closed
 them, by days left to expiry and by book. Read from the report's own record, under the report's
 year and book filter, so it says what the report says. Nothing is computed here (numbers.build)."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
@@ -34,8 +35,9 @@ def your_numbers(request: Request):
     view = N.build(trips, expiries, gross=not (imp.fees_available or calculated), capital=capital)
     chosen = getattr(request.state, "report_filter", None) or {}
     year_chosen = any(p["current"] and p["label"].isdigit() for p in chosen.get("periods", []))
-    view["calendar"] = N.calendar(trips, show_all=request.query_params.get("months") == "all",
-                                  year_chosen=year_chosen)
+    view["calendar"] = N.calendar(
+        trips, show_all=request.query_params.get("months") == "all", year_chosen=year_chosen
+    )
     view["when"] = N.when(trips, expiries, days=request.query_params.get("days", "all"))
     view["worst_books"] = N.worst_books(trips)
     view["day_trades"] = N.day_trades(trips)

@@ -57,8 +57,12 @@ def test_a_page_draws_the_dial_the_kit_draws(key):
         view["items"][2]["mini"] = G.chart_notold(dial.MINI_W, dial.MINI_H, True)
         want = G.render_dial_svg(
             G.build_dial(  # each mini as wide as its wedge clears, as the page draws it (TICKET-1036)
-                {**case["view"], "items": dial.fitted(case["view"]["items"],
-                                                      G.SIZES["phone"]["figSizesChapter"])},
+                {
+                    **case["view"],
+                    "items": dial.fitted(
+                        case["view"]["items"], G.SIZES["phone"]["figSizesChapter"]
+                    ),
+                },
                 "phone",
                 dial.OPTS,
             ),
@@ -83,9 +87,13 @@ def test_each_slice_draws_its_own_mini_chart():
     view = with_minis(raw(CASES["chapter_1_phone"]["view"]))
     html = page(view)
     # A wedge that clears only without its mini draws none (dial.fitted); every other keeps its own.
-    kept = [i for i in dial.fitted(view["items"], G.SIZES["phone"]["figSizesChapter"]) if i.get("chart")]
+    kept = [
+        i for i in dial.fitted(view["items"], G.SIZES["phone"]["figSizesChapter"]) if i.get("chart")
+    ]
     assert 2 <= len(kept) <= 3
-    assert html.count('<g class="scope__mini chart chart--on-navy" transform="translate(') == len(kept)
+    assert html.count('<g class="scope__mini chart chart--on-navy" transform="translate(') == len(
+        kept
+    )
     for item in view["items"]:
         if any(k["name"] == item["name"] for k in kept):
             assert G.render_chart(item["mini"]) in html, item["chart"]

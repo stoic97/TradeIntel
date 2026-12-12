@@ -49,9 +49,18 @@ def _fresh() -> tuple[str, str]:
 def _trader(sess, store, login_id: str = "keyholder") -> m.Trader:
     trader = a_trader(sess, login_id, store, b"his own file\n")
     trader.development_data = True
-    sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                            scope="v1", terms_version=cs.CURRENT.version, granted=True,
-                            at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+    sess.add(
+        m.ConsentEvent(
+            trader_id=trader.id,
+            purpose=s.ConsentPurpose.DIAGNOSIS,
+            scope="v1",
+            terms_version=cs.CURRENT.version,
+            granted=True,
+            at=datetime.now(UTC),
+            method="web",
+            wording_shown="x" * 100,
+        )
+    )
     sess.flush()
     bc.grant(sess, trader)
     return trader
@@ -120,9 +129,15 @@ def test_a_plain_value_already_in_the_column_is_refused_not_used(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        sess.add(m.BrokerConnection(trader_id=trader.id, broker="dhan",
-                                    token_ciphertext=broker_key, connected_at=datetime.now(UTC),
-                                    key_expires_at=LATER))
+        sess.add(
+            m.BrokerConnection(
+                trader_id=trader.id,
+                broker="dhan",
+                token_ciphertext=broker_key,
+                connected_at=datetime.now(UTC),
+                key_expires_at=LATER,
+            )
+        )
         sess.commit()
         assert _api("key_for_fetch")(sess, trader, "dhan", file_key) is None
 
@@ -151,8 +166,9 @@ def test_the_withdrawal_row_never_carries_the_key(engine, store):
         bc.disconnect(sess, trader)
         sess.commit()
 
-        ledger = sess.scalars(select(m.ConsentEvent.wording_shown)
-                              .where(m.ConsentEvent.trader_id == trader.id)).all()
+        ledger = sess.scalars(
+            select(m.ConsentEvent.wording_shown).where(m.ConsentEvent.trader_id == trader.id)
+        ).all()
         for words in ledger:
             assert broker_key not in words
             assert ciphertext not in words
@@ -193,13 +209,19 @@ def test_deletion_leaves_no_row_and_its_record_never_carries_the_key(engine, sto
 
 def test_only_the_broker_connection_module_touches_the_column():
     """Decrypted only for the fetch: no other production module reads or writes the column."""
-    allowed = {"services/production/accounts/broker_connection.py",
-               "services/production/db/models.py"}
-    touching = {p.relative_to(REPO).as_posix()
-                for p in (REPO / "services").rglob("*.py")
-                if "token_ciphertext" in p.read_text(encoding="utf-8")}
+    allowed = {
+        "services/production/accounts/broker_connection.py",
+        "services/production/db/models.py",
+    }
+    touching = {
+        p.relative_to(REPO).as_posix()
+        for p in (REPO / "services").rglob("*.py")
+        if "token_ciphertext" in p.read_text(encoding="utf-8")
+    }
     assert touching <= allowed, touching - allowed
-    source = (REPO / "services/production/accounts/broker_connection.py").read_text(encoding="utf-8")
+    source = (REPO / "services/production/accounts/broker_connection.py").read_text(
+        encoding="utf-8"
+    )
     assert source.count(".decrypt(") == 1
 
 

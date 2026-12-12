@@ -18,6 +18,7 @@ presentation, singulars right), pinned literally below with the counts filled in
   "Not enough trades to say how many of 100 made money: {winners} winners against {losers} losers."
 Singular cases (1 winner, 1 loser), in the too-few case and in the shown case, are pinned below.
 """
+
 from __future__ import annotations
 
 import re
@@ -75,8 +76,10 @@ def test_record_b_head_shows_the_rate():
     assert "Not enough trades to say" not in head, head
     assert "17 of 100" in _hero(RECORD_B), _hero(RECORD_B)
     # Break even: average loser 50 over (winner 100 + loser 50) = 1/3 -> 33 of 100, typed before the run.
-    assert ("Your average winner was ₹100 and your average loser ₹50. "
-            "At those sizes, you break even at 33 of 100.") in head, head
+    assert (
+        "Your average winner was ₹100 and your average loser ₹50. "
+        "At those sizes, you break even at 33 of 100."
+    ) in head, head
     assert LEVEL in head, head
 
 
@@ -88,13 +91,17 @@ def _says(nets, sentence: str) -> str:
 
 def test_too_few_with_one_winner_says_1_winner():
     nets = [100] + [-50] * 28 + [0]  # 29 decided: too few
-    head = _says(nets, "Not enough trades to say how many of 100 made money: 1 winner against 28 losers.")
+    head = _says(
+        nets, "Not enough trades to say how many of 100 made money: 1 winner against 28 losers."
+    )
     assert "1 winners" not in head, head
 
 
 def test_too_few_with_one_loser_says_1_loser():
     nets = [100] * 28 + [-50] + [0]  # 29 decided: too few
-    head = _says(nets, "Not enough trades to say how many of 100 made money: 28 winners against 1 loser.")
+    head = _says(
+        nets, "Not enough trades to say how many of 100 made money: 28 winners against 1 loser."
+    )
     assert "1 losers" not in head, head
 
 

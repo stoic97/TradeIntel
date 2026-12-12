@@ -39,18 +39,23 @@ class ChargesView:
 def record_statement(
     sess: Session, trader: m.Trader, raw: m.RawFile, reader: str, days: dict[str, Decimal]
 ) -> None:
-    sess.add(m.ChargeStatement(
-        trader_id=trader.id, raw_file_id=raw.id, reader=reader,
-        days=json.dumps({day: str(amount) for day, amount in days.items()}, sort_keys=True),
-        uploaded_at=datetime.now(UTC),
-    ))
+    sess.add(
+        m.ChargeStatement(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            reader=reader,
+            days=json.dumps({day: str(amount) for day, amount in days.items()}, sort_keys=True),
+            uploaded_at=datetime.now(UTC),
+        )
+    )
 
 
 def statement_days(sess: Session, trader: m.Trader) -> dict[str, Decimal]:
     """Every day any of his files covers; for a day in two, the later file."""
     out: dict[str, Decimal] = {}
     for stored in sess.scalars(
-        select(m.ChargeStatement).where(m.ChargeStatement.trader_id == trader.id)
+        select(m.ChargeStatement)
+        .where(m.ChargeStatement.trader_id == trader.id)
         .order_by(m.ChargeStatement.id)
     ):
         out.update({day: Decimal(amount) for day, amount in json.loads(stored.days).items()})
@@ -59,9 +64,11 @@ def statement_days(sess: Session, trader: m.Trader) -> dict[str, Decimal]:
 
 def trading_days(sess: Session, imp: m.Import) -> set[str]:
     """Every day this upload has a row on, a position's closing day included."""
-    return set(sess.scalars(
-        select(m.TradingDayVersion.trading_day).where(m.TradingDayVersion.import_id == imp.id)
-    ))
+    return set(
+        sess.scalars(
+            select(m.TradingDayVersion.trading_day).where(m.TradingDayVersion.import_id == imp.id)
+        )
+    )
 
 
 def gross_of(sess: Session, imp: m.Import) -> Decimal:
@@ -75,18 +82,27 @@ def calculated(sess: Session, imp: m.Import | None) -> bool:
     # TICKET-1111
     if imp is None:
         return False
-    return sess.scalar(
-        select(m.TripCharge.id).where(m.TripCharge.import_id == imp.id,
-                                      m.TripCharge.source == "calculated").limit(1)
-    ) is not None
+    return (
+        sess.scalar(
+            select(m.TripCharge.id)
+            .where(m.TripCharge.import_id == imp.id, m.TripCharge.source == "calculated")
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def not_priced_count(sess: Session, imp: m.Import) -> int:
     """How many trades the rate table does not reach (before its first day): no charges counted."""
-    return len(set(sess.scalars(
-        select(m.TripCharge.trip_row_id).where(m.TripCharge.import_id == imp.id,
-                                               m.TripCharge.source == "not_priced")
-    )))
+    return len(
+        set(
+            sess.scalars(
+                select(m.TripCharge.trip_row_id).where(
+                    m.TripCharge.import_id == imp.id, m.TripCharge.source == "not_priced"
+                )
+            )
+        )
+    )
 
 
 def calculated_total(sess: Session, imp: m.Import) -> Decimal:
@@ -105,6 +121,11 @@ def build(sess: Session, trader: m.Trader, imp: m.Import) -> ChargesView | None:
         return None
     gross = gross_of(sess, imp)
     charges = sum((stated[day] for day in covered), Decimal(0))
-    return ChargesView(gross=gross, charges=charges, net=gross - charges,
-                       covered_days=len(covered), trading_days=len(days),
-                       unmatched_days=len(stated.keys() - days))
+    return ChargesView(
+        gross=gross,
+        charges=charges,
+        net=gross - charges,
+        covered_days=len(covered),
+        trading_days=len(days),
+        unmatched_days=len(stated.keys() - days),
+    )

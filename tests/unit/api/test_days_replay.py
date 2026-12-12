@@ -5,6 +5,7 @@ close; it links to the day before and after; each of the five worst days carries
 sentences where they hold; and the worst-days chart is sorted worst to best with the cumulative
 result as a line. Every trade here is made up, and every figure is worked by hand below.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -42,11 +43,31 @@ def mod(name: str):
 def trip(tid: str, day: str, opened: str, closed: str, net: int, side: str, qty: int) -> mx.Trip:
     entry = datetime.fromisoformat(f"{day}T{opened}").replace(tzinfo=IST)
     leave = datetime.fromisoformat(f"{day}T{closed}").replace(tzinfo=IST)
-    line = mx.TradeLine("NIFTY", "OPT", "Buy", qty, D(100), D(100), D(net), strike=D(24000),
-                        option_type=side, entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day, entry_ts=entry, exit_ts=leave,
-                   holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=qty // 75,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    line = mx.TradeLine(
+        "NIFTY",
+        "OPT",
+        "Buy",
+        qty,
+        D(100),
+        D(100),
+        D(net),
+        strike=D(24000),
+        option_type=side,
+        entry_ts=entry,
+    )
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=qty // 75,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 # 2 Mar, worked by hand, in exit order:
@@ -74,6 +95,7 @@ RECORD = [
 
 
 # ---------- 1. the day's running result ----------
+
 
 def test_the_path_is_the_running_result_in_exit_order_with_peak_trough_and_close():
     path = need(mx, "day_path")(list(reversed(DAY_A)))  # given in any order, drawn in exit order
@@ -105,6 +127,7 @@ def test_a_day_that_never_went_up_says_no_peak():
 
 # ---------- 2. the day before and after ----------
 
+
 def test_previous_and_next_stop_at_the_record_s_first_and_last_days():
     assert need(mx, "day_neighbours")(RECORD, "2026-03-02") == (None, "2026-03-03")
     assert need(mx, "day_neighbours")(RECORD, "2026-03-03") == ("2026-03-02", "2026-03-04")
@@ -112,6 +135,7 @@ def test_previous_and_next_stop_at_the_record_s_first_and_last_days():
 
 
 # ---------- 3. the worst days told like the run page ----------
+
 
 def test_a_day_s_story_reuses_the_run_page_s_facts():
     story = need(mx, "day_story")(DAY_A)
@@ -139,6 +163,7 @@ def test_each_worst_day_carries_the_run_page_s_sentences_when_they_hold():
 
 # ---------- 4. the worst-days chart, sorted and cumulative ----------
 
+
 def test_the_worst_days_are_sorted_and_cumulative_and_end_at_the_record_s_result():
     sorted_days = need(SF, "days_worst_to_best")(RECORD)
     assert [d["iso"] for d in sorted_days] == ["2026-03-02", "2026-03-04", "2026-03-03"]
@@ -156,10 +181,13 @@ def test_the_card_draws_the_cumulative_line_and_the_dial_keeps_the_kit_bars():
 
 # ---------- on the pages ----------
 
+
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "R-1", "replayer")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -191,14 +219,16 @@ def test_the_worst_days_page_draws_the_sorted_chart(demo):
 # A trade opened 4 Mar 15:10 and closed 5 Mar 09:20, worked by hand: running -200 (c1), -300 (c2),
 # +200 (h1, +500, closed the next morning). It belongs to 4 Mar's page, as the five worst days
 # count it (opened day); its time carries its date, and the page says it closed later.
-HELD = dataclasses.replace(trip("h1", "2026-03-04", "15:10", "15:20", 500, "CE", 75),
-                           exit_ts=datetime(2026, 3, 5, 9, 20, tzinfo=IST))
+HELD = dataclasses.replace(
+    trip("h1", "2026-03-04", "15:10", "15:20", 500, "CE", 75),
+    exit_ts=datetime(2026, 3, 5, 9, 20, tzinfo=IST),
+)
 DAY_C_HELD = [RECORD[-2], RECORD[-1], HELD]
 
 
 def test_a_trade_closed_on_a_later_day_carries_its_date_and_is_counted():
     view = mod("services.production.api.day_chart").view(need(mx, "day_path")(DAY_C_HELD))
-    assert "finished <span class=\"num\">+₹200</span>" in str(view["said"])
+    assert 'finished <span class="num">+₹200</span>' in str(view["said"])
     assert view.get("closed_later") == 1
     assert "5 Mar 09:20" in str(view["table"])
     assert "10:10" in str(view["table"])  # same-day closes keep a bare time
@@ -215,6 +245,7 @@ def _opened_days(client) -> list[str]:
     from services.production.db import models as m
     from services.production.db.session import make_session
     from services.production.mirror import loader
+
     with make_session(client.app.state.engine) as session:
         trips, _ = loader.load_for(session, session.query(m.Trader).one())
     return sorted({t.trading_day for t in trips})

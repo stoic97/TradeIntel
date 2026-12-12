@@ -43,6 +43,7 @@ STEPS = (Decimal(1), Decimal(2), Decimal("2.5"), Decimal(5))
 
 # ---------- reading what the job stored ----------
 
+
 def _decimals(raw: str | None) -> tuple[Decimal | None, ...]:
     if not raw:
         return ()
@@ -54,12 +55,19 @@ def load(sess, imp) -> dict:
     if imp is None:
         return {}
     rows = sess.scalars(select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id))
-    return {r.trip_id: {"underlying": r.underlying, "reason": r.reason,
-                        "took": Decimal(r.took) if r.took is not None else None,
-                        "after_exit": _decimals(r.after_exit)} for r in rows}
+    return {
+        r.trip_id: {
+            "underlying": r.underlying,
+            "reason": r.reason,
+            "took": Decimal(r.took) if r.took is not None else None,
+            "after_exit": _decimals(r.after_exit),
+        }
+        for r in rows
+    }
 
 
 # ---------- the numbers ----------
+
 
 def came_back_at(after_exit: tuple, took: Decimal) -> int | None:
     """The first minute after the exit at which the market stood past his entry, or None."""
@@ -78,8 +86,10 @@ def _median(values: list[Decimal]) -> Decimal | None:
 
 
 def _median_path(paths: list[tuple]) -> tuple[Decimal | None, ...]:
-    return tuple(_median([p[k] for p in paths if len(p) > k and p[k] is not None])
-                 for k in range(HORIZON + 1))
+    return tuple(
+        _median([p[k] for p in paths if len(p) > k and p[k] is not None])
+        for k in range(HORIZON + 1)
+    )
 
 
 def whole(v: Decimal | None) -> int | None:
@@ -118,15 +128,29 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         "reasons": sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])),
         "minimum": mx.CLOCK_MINIMUM_TRADES,
         "enough": len(mine) >= mx.CLOCK_MINIMUM_TRADES,
-        "chips": [{"underlying": u, "trades": len(losers[u]), "on": u == chosen,
-                   "href": f"{S.fact_href(KEY, lens=False)}?u={u}#after-close"}
-                  for u in order] if len(order) > 1 else [],
+        "chips": [
+            {
+                "underlying": u,
+                "trades": len(losers[u]),
+                "on": u == chosen,
+                "href": f"{S.fact_href(KEY, lens=False)}?u={u}#after-close",
+            }
+            for u in order
+        ]
+        if len(order) > 1
+        else [],
         "losers_median": _median_path([row["after_exit"] for _t, row in mine]),
         "winners_median": _median_path([row["after_exit"] for _t, row in winners.get(chosen, [])]),
         "winners": len(winners.get(chosen, [])),
     }
-    out["rows"] = [{"minute": k, "losers": whole(_at(out["losers_median"], k)),
-                    "winners": whole(_at(out["winners_median"], k))} for k in SHOWN_MINUTES]
+    out["rows"] = [
+        {
+            "minute": k,
+            "losers": whole(_at(out["losers_median"], k)),
+            "winners": whole(_at(out["winners_median"], k)),
+        }
+        for k in SHOWN_MINUTES
+    ]
     return out
 
 
@@ -136,10 +160,13 @@ def _at(series: tuple, k: int) -> Decimal | None:
 
 def figure(v: dict) -> Figure:
     """The fact's lead: how many of his measured losing trades came back past the entry."""
-    return Figure(f"{formatting.count(v['came_back'])} of {formatting.count(v['losers'])} trades", "trades")
+    return Figure(
+        f"{formatting.count(v['came_back'])} of {formatting.count(v['losers'])} trades", "trades"
+    )
 
 
 # ---------- the chart ----------
+
 
 def _fmt(v: float) -> str:
     return f"{v:.1f}".rstrip("0").rstrip(".")
@@ -161,7 +188,9 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
     if not v.get("enough"):
         return None
     left, right, top, bottom = (0, 0, 2, 2) if mini else (6, 40, 8, 20)
-    seen = [x for s in (v["losers_median"], v["winners_median"]) for x in s if x is not None] + [Decimal(0)]
+    seen = [x for s in (v["losers_median"], v["winners_median"]) for x in s if x is not None] + [
+        Decimal(0)
+    ]
     lo, hi = min(seen), max(seen)
     step = _step(hi - lo)
     lo = (lo / step).to_integral_value(rounding="ROUND_FLOOR") * step
@@ -178,7 +207,10 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
 
     def line(s: tuple) -> str:
         pts = [(k, val) for k, val in enumerate(s[: HORIZON + 1]) if val is not None]
-        return "".join(("M" if i == 0 else "L") + f"{_fmt(x(k))} {_fmt(y(val))}" for i, (k, val) in enumerate(pts))
+        return "".join(
+            ("M" if i == 0 else "L") + f"{_fmt(x(k))} {_fmt(y(val))}"
+            for i, (k, val) in enumerate(pts)
+        )
 
     parts = []
     if not mini:
@@ -187,7 +219,9 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
             grid.append(f"M{_fmt(left)} {_fmt(y(val))}H{_fmt(w - right)}")
             val += step
         parts.append({"role": "acl-grid", "d": "".join(grid)})
-    parts.append({"role": "acl-zero", "d": f"M{_fmt(left)} {_fmt(y(Decimal(0)))}H{_fmt(w - right)}"})
+    parts.append(
+        {"role": "acl-zero", "d": f"M{_fmt(left)} {_fmt(y(Decimal(0)))}H{_fmt(w - right)}"}
+    )
     parts.append({"role": "acl-winners", "d": line(v["winners_median"])})
     parts.append({"role": "acl-losers", "d": line(v["losers_median"])})
     labels = Markup("")
@@ -195,8 +229,9 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
         texts, val = [], lo
         while val <= hi:
             said = f"{formatting.MINUS if val < 0 else ('+' if val > 0 else '')}{abs(val).normalize():f}"
-            texts.append(f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="acl-axis">{said}</text>')
+            texts.append(
+                f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="acl-axis">{said}</text>'
+            )
             val += step
         labels = Markup("".join(texts))
     return {"w": w, "h": h, "parts": [p for p in parts if p["d"]], "labels": labels}
-

@@ -9,6 +9,7 @@ after the trade" beside every count. "Don't remember" is an answer, and out of e
 These are trade fields. They are not 915's day questions, whose answers nothing counts.
 Every trade here is made up; the expected counts are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -49,18 +50,30 @@ def client(engine):
 
 # ---------- 1. three per-trade fields, one tap each ----------
 
+
 def test_the_three_fields_are_per_trade_with_closed_answers():
     assert {"exit_how", "target", "planned"} <= fl.PER_TRIP_FIELDS
     choices = need(fl, "CHOICES")
     assert [label for _, label in choices["exit_how"]] == [
-        "At my stop", "At my target", "I closed it", "Held to expiry", "Don't remember"]
-    assert [label for _, label in choices["target"]] == ["A price I set", "No target", "Don't remember"]
+        "At my stop",
+        "At my target",
+        "I closed it",
+        "Held to expiry",
+        "Don't remember",
+    ]
+    assert [label for _, label in choices["target"]] == [
+        "A price I set",
+        "No target",
+        "Don't remember",
+    ]
     assert [label for _, label in choices["planned"]] == ["Yes", "No", "Don't remember"]
     questions = need(fl, "QUESTIONS")
     # TICKET-1151 added the reason and the stop beside these three; these keep their words.
     assert {k: questions[k] for k in ("exit_how", "target", "planned")} == {
-        "exit_how": "How did it end?", "target": "Did it have a target?",
-        "planned": "Planned before the session?"}
+        "exit_how": "How did it end?",
+        "target": "Did it have a target?",
+        "planned": "Planned before the session?",
+    }
 
 
 def _day(engine) -> m.Journal:
@@ -82,13 +95,27 @@ def _cards(client, journal: m.Journal) -> str:
 def test_an_answer_is_saved_and_a_changed_one_is_a_new_row(engine, client):
     assert {"exit_how", "target", "planned"} <= fl.KNOWN_FIELDS
     with make_session(engine) as sess:
-        journal = sess.scalars(select(m.Journal).where(m.Journal.period_start == "2026-09-01")).first()
-        first = fl.record(sess, journal=journal, field="exit_how", value="closed", trip_id="t02",
-                          trip_entry=datetime(2026, 9, 1, 9, 30, tzinfo=UTC),
-                          trip_exit=datetime(2026, 9, 1, 10, 0, tzinfo=UTC))
-        second = fl.record(sess, journal=journal, field="exit_how", value="stop", trip_id="t02",
-                           trip_entry=datetime(2026, 9, 1, 9, 30, tzinfo=UTC),
-                           trip_exit=datetime(2026, 9, 1, 10, 0, tzinfo=UTC))
+        journal = sess.scalars(
+            select(m.Journal).where(m.Journal.period_start == "2026-09-01")
+        ).first()
+        first = fl.record(
+            sess,
+            journal=journal,
+            field="exit_how",
+            value="closed",
+            trip_id="t02",
+            trip_entry=datetime(2026, 9, 1, 9, 30, tzinfo=UTC),
+            trip_exit=datetime(2026, 9, 1, 10, 0, tzinfo=UTC),
+        )
+        second = fl.record(
+            sess,
+            journal=journal,
+            field="exit_how",
+            value="stop",
+            trip_id="t02",
+            trip_entry=datetime(2026, 9, 1, 9, 30, tzinfo=UTC),
+            trip_exit=datetime(2026, 9, 1, 10, 0, tzinfo=UTC),
+        )
         sess.commit()
         assert second.previous_entry_id == first.id
         assert first.capture_phase == second.capture_phase == s.CapturePhase.AFTER_CLOSE
@@ -97,7 +124,9 @@ def test_an_answer_is_saved_and_a_changed_one_is_a_new_row(engine, client):
 
 def test_an_answer_off_the_list_is_refused(engine, client):
     with make_session(engine) as sess:
-        journal = sess.scalars(select(m.Journal).where(m.Journal.period_start == "2026-09-01")).first()
+        journal = sess.scalars(
+            select(m.Journal).where(m.Journal.period_start == "2026-09-01")
+        ).first()
         with pytest.raises(fl.UnknownField):
             fl.record(sess, journal=journal, field="planned", value="maybe", trip_id="t01")
 
@@ -109,9 +138,11 @@ def test_one_tap_on_the_card_saves_the_answer(engine, client):
     page = _cards(client, journal)
     assert re.search(r'<button[^>]*name="reason"[^>]*value="setup"', page)
     token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
-    r = client.post(f"/journals/{journal.id}/field",
-                    data={"csrf_token": token, "trip_id": "t02", "exit_how": "closed"},
-                    follow_redirects=False)
+    r = client.post(
+        f"/journals/{journal.id}/field",
+        data={"csrf_token": token, "trip_id": "t02", "exit_how": "closed"},
+        follow_redirects=False,
+    )
     assert r.status_code == 303
     with make_session(engine) as sess:
         j = sess.get(m.Journal, journal.id)
@@ -129,20 +160,37 @@ def test_the_card_carries_no_script(engine, client):
 
 # ---------- 2, 4. counted like planned_sl; "Don't remember" out of the rates ----------
 
+
 def trip(tid: str, net: str) -> mx.Trip:
     at = datetime(2026, 9, 1, 4, 0, tzinfo=UTC)
-    return mx.Trip(trip_id=tid, symbol="WIDGET", trading_day="2026-09-01", entry_ts=at,
-                   exit_ts=at + timedelta(minutes=20), holding_seconds=1200, net=D(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID)
+    return mx.Trip(
+        trip_id=tid,
+        symbol="WIDGET",
+        trading_day="2026-09-01",
+        entry_ts=at,
+        exit_ts=at + timedelta(minutes=20),
+        holding_seconds=1200,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+    )
 
 
 # Ten trades. Answers, worked by hand:
 #   exit_how: closed on a1 (-10) a2 (-20) a3 (+30); stop on a4 (-40); dont_remember on a5 (+50)
 #   -> answered 5 of 10; "I closed it: 3 trades, 2 of them losses"; "At my stop: 1 trade, 1 loss".
 #   Every group is under 30, so every rate says too few.
-TEN = [trip(f"a{i}", n) for i, n in enumerate(["-10", "-20", "30", "-40", "50", "60", "-70", "80", "90", "-5"], 1)]
-ANSWERS = {"a1": {"exit_how": "closed"}, "a2": {"exit_how": "closed"}, "a3": {"exit_how": "closed"},
-           "a4": {"exit_how": "stop"}, "a5": {"exit_how": "dont_remember"}}
+TEN = [
+    trip(f"a{i}", n)
+    for i, n in enumerate(["-10", "-20", "30", "-40", "50", "60", "-70", "80", "90", "-5"], 1)
+]
+ANSWERS = {
+    "a1": {"exit_how": "closed"},
+    "a2": {"exit_how": "closed"},
+    "a3": {"exit_how": "closed"},
+    "a4": {"exit_how": "stop"},
+    "a5": {"exit_how": "dont_remember"},
+}
 
 
 def _row(counted, field, value):
@@ -184,8 +232,10 @@ def test_the_journals_page_says_said_after_the_trade_beside_every_count(engine, 
     page = client.get(f"/journals/{journal.id}").text
     token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
     for tid, value in (("t02", "closed"), ("t03", "closed"), ("t01", "dont_remember")):
-        client.post(f"/journals/{journal.id}/field",
-                    data={"csrf_token": token, "trip_id": tid, "exit_how": value})
+        client.post(
+            f"/journals/{journal.id}/field",
+            data={"csrf_token": token, "trip_id": tid, "exit_how": value},
+        )
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", client.get("/journals").text))
     assert "I closed it: 2 trades, 2 of them losses" in text
     assert "Answered for 3 of 40 trades" in text
@@ -194,6 +244,7 @@ def test_the_journals_page_says_said_after_the_trade_beside_every_count(engine, 
 
 
 # ---------- 3. not 915's day questions ----------
+
 
 def test_no_trade_field_reaches_the_day_questions():
     for path in (ROOT / "services/production/journal").glob("*.py"):
@@ -204,10 +255,12 @@ def test_no_trade_field_reaches_the_day_questions():
 
 # ---------- 6. deletion ----------
 
+
 def test_deleting_him_removes_the_new_answers(engine, client, tmp_path):
     assert {"exit_how", "target", "planned"} <= fl.KNOWN_FIELDS
     from services.production.accounts import deletion
     from services.production.accounts.file_store import FileStore, generate_key
+
     journal = _day(engine)
     with make_session(engine) as sess:
         j = sess.get(m.Journal, journal.id)
@@ -216,6 +269,9 @@ def test_deleting_him_removes_the_new_answers(engine, client, tmp_path):
         trader = sess.get(m.Trader, j.trader_id)
         deletion.delete_trader(sess, FileStore(tmp_path / "files", generate_key()), trader=trader)
         sess.commit()
-        left = sess.scalars(select(m.JournalFieldEntry).where(
-            m.JournalFieldEntry.field.in_(("exit_how", "target", "planned")))).all()
+        left = sess.scalars(
+            select(m.JournalFieldEntry).where(
+                m.JournalFieldEntry.field.in_(("exit_how", "target", "planned"))
+            )
+        ).all()
         assert left == []

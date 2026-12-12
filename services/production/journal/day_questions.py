@@ -114,7 +114,8 @@ def _after_biggest_loss(trades: list[dict]) -> DayQuestion | None:
         return None
     return DayQuestion(
         "after_biggest_loss",
-        f"After the day's biggest loss you traded {_times(len(trades) - 1 - at)}.")
+        f"After the day's biggest loss you traded {_times(len(trades) - 1 - at)}.",
+    )
 
 
 def _size_up(trades: list[dict]) -> DayQuestion | None:
@@ -134,8 +135,11 @@ def _pace(trades: list[dict]) -> DayQuestion | None:
     for session in _by_session(trades):
         early = [t for t in session if 0 <= _since_open(t) < OPENING_MINUTES]
         if len(early) >= 2:
-            return DayQuestion("pace", f"You took {len(early)} trades in the "
-                                       f"{_span(OPENING_MINUTES)} after {early[0]['opens']:%H:%M}.")
+            return DayQuestion(
+                "pace",
+                f"You took {len(early)} trades in the "
+                f"{_span(OPENING_MINUTES)} after {early[0]['opens']:%H:%M}.",
+            )
     return None
 
 
@@ -146,15 +150,19 @@ def _back_in(trades: list[dict], context: dict) -> DayQuestion | None:
     timed = _timed(trades)
     gaps = []
     for i, trade in enumerate(timed):
-        nxt = next((t for t in timed[i + 1:] if t["entry"] > trade["exit"]), None)
+        nxt = next((t for t in timed[i + 1 :] if t["entry"] > trade["exit"]), None)
         if nxt is not None:
             gaps.append((nxt["entry"] - trade["exit"]).total_seconds() / 60)
     if median_gap is None or not gaps or min(gaps) >= median_gap:
         return None
     gap = min(gaps)
     if gap < 1:
-        return DayQuestion("back_in", "Your next trade came within a minute of you closing the one before.")
-    return DayQuestion("back_in", f"Your next trade came {_span(gap)} after you closed the one before.")
+        return DayQuestion(
+            "back_in", "Your next trade came within a minute of you closing the one before."
+        )
+    return DayQuestion(
+        "back_in", f"Your next trade came {_span(gap)} after you closed the one before."
+    )
 
 
 def _switching(trades: list[dict]) -> DayQuestion | None:
@@ -169,7 +177,10 @@ def _switching(trades: list[dict]) -> DayQuestion | None:
     if best is None:
         return None
     n, (a, b) = best
-    return DayQuestion("switching", f"You switched between {a} and {b} {n} {'time' if n == 1 else 'times'} that day.")
+    return DayQuestion(
+        "switching",
+        f"You switched between {a} and {b} {n} {'time' if n == 1 else 'times'} that day.",
+    )
 
 
 def _which_last_hour(t: dict) -> str:
@@ -191,12 +202,15 @@ def _last_hour(trades: list[dict]) -> DayQuestion | None:
             if closes - timedelta(hours=1) <= t["entry"] < closes:
                 late.append(t)
         if len(late) >= 2:
-            return DayQuestion("last_hour", f"You opened {len(late)} trades in {_which_last_hour(late[0])}.")
+            return DayQuestion(
+                "last_hour", f"You opened {len(late)} trades in {_which_last_hour(late[0])}."
+            )
     return None
 
 
-def questions_for(trades: list[dict], context: dict | None = None, *,
-                  run_said: bool = False) -> list[DayQuestion]:
+def questions_for(
+    trades: list[dict], context: dict | None = None, *, run_said: bool = False
+) -> list[DayQuestion]:
     """The day's candidates, in this order of preference. A day whose only facts are on its
     cards - a one-trade day among them - offers none, and its cards ask instead. ``run_said``:
     the page shows the second-loss line, so the day offers none and its cards keep the taps.
@@ -204,7 +218,14 @@ def questions_for(trades: list[dict], context: dict | None = None, *,
     if run_said or len(trades) < 2:
         return []
     context = context or {}
-    found = [_loss_run(trades), _after_biggest_loss(trades), _size_up(trades),
-             # after 915's own, the day's order and timing
-             _pace(trades), _back_in(trades, context), _switching(trades), _last_hour(trades)]
+    found = [
+        _loss_run(trades),
+        _after_biggest_loss(trades),
+        _size_up(trades),
+        # after 915's own, the day's order and timing
+        _pace(trades),
+        _back_in(trades, context),
+        _switching(trades),
+        _last_hour(trades),
+    ]
     return [q for q in found if q is not None][:MAX_QUESTIONS]

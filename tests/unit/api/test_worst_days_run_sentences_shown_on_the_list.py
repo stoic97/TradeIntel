@@ -10,6 +10,7 @@ a day leaves no line, empty or zero, behind.
 Every trade here is made up and every figure is worked by hand below. The record is put behind
 the route in place of the demo file's trades.
 """
+
 from __future__ import annotations
 
 import html as html_lib
@@ -34,12 +35,31 @@ D = Decimal
 def trip(tid: str, opened: str, closed: str, net: int, side: str, quantity: int = 75) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
-    line = mx.TradeLine("NIFTY", "OPT", "Buy", quantity, D(100), D(100), D(net), strike=D(24000),
-                        option_type=side, entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net),
-                   lots=quantity // 75, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(line,))
+    line = mx.TradeLine(
+        "NIFTY",
+        "OPT",
+        "Buy",
+        quantity,
+        D(100),
+        D(100),
+        D(net),
+        strike=D(24000),
+        option_type=side,
+        entry_ts=entry,
+    )
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=quantity // 75,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def plain(fragment: str) -> str:
@@ -83,7 +103,9 @@ BACK_IN = "2 of 2 times, you were back in within 2 minutes."
 def worst_days_page(engine, monkeypatch) -> str:
     """The worst-days page, read from RECORD in place of the demo file's trades."""
     client = sign_up(TestClient(create_app()), engine, "D-9", "worstsentences")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (RECORD, real(sess, trader)[1]))
     response = client.get("/mirror/fact/worst-days")
@@ -141,7 +163,9 @@ def test_a_day_where_no_sentence_holds_shows_no_line(worst_days_page, iso):
 
 
 def test_no_story_line_on_the_page_is_empty_or_zero(worst_days_page):
-    for line in re.findall(r'<(?:p|span) class="mirror[^"]*">(.*?)</(?:p|span)>', worst_days_page, re.DOTALL):
+    for line in re.findall(
+        r'<(?:p|span) class="mirror[^"]*">(.*?)</(?:p|span)>', worst_days_page, re.DOTALL
+    ):
         said = plain(line)
         if "switched" in said or "your size" in said or "back in within" in said:
             assert said, "an empty story line"
@@ -150,5 +174,6 @@ def test_no_story_line_on_the_page_is_empty_or_zero(worst_days_page):
     for block in re.findall(r'<details class="day-block".*?</details>', worst_days_page, re.DOTALL):
         if "day-block__story" in block:
             text = plain(block)
-            assert any(w in text for w in ("switched between calls", "your size", "back in within")), \
-                "a story block with no sentence in it"
+            assert any(
+                w in text for w in ("switched between calls", "your size", "back in within")
+            ), "a story block with no sentence in it"

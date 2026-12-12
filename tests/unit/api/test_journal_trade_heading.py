@@ -39,8 +39,10 @@ SPREAD_LOW = "WIDGETOIL 19 NOV 5100 CALL"
 
 
 def _option(day, time, name, side, qty, price):
-    return (f"{day},{time},{name},{side},INTRADAY,MCX,Commodity,{qty},{price},"
-            f"{float(price) * qty:.2f},Traded")
+    return (
+        f"{day},{time},{name},{side},INTRADAY,MCX,Commodity,{qty},{price},"
+        f"{float(price) * qty:.2f},Traded"
+    )
 
 
 def _share(time, side, price):
@@ -79,7 +81,8 @@ def day_page(client, engine):
     assert sent.status_code == 303
     with make_session(engine) as sess:
         journal = sess.scalars(
-            select(m.Journal).where(m.Journal.period_start == DAY)
+            select(m.Journal)
+            .where(m.Journal.period_start == DAY)
             .order_by(m.Journal.version_no.desc())
         ).first()
         assert journal is not None, "the made-up day has a Journal"

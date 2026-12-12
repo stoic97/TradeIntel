@@ -96,8 +96,9 @@ class BrokerConnection(Base):
 
     # Kept between visits: TICKET-1186.
     __tablename__ = "broker_connection"
-    __table_args__ = (UniqueConstraint("trader_id", "broker",
-                                       name="uq_broker_connection_trader_broker"),)
+    __table_args__ = (
+        UniqueConstraint("trader_id", "broker", name="uq_broker_connection_trader_broker"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
     broker: Mapped[str] = mapped_column(String(32))
@@ -252,9 +253,7 @@ class Trip(Base, _InsertOnly):
     ctr_risk_source: Mapped[str | None] = mapped_column(String(32))
     risk_unit_value: Mapped[Decimal | None] = mapped_column(DecimalText)
     risk_unit_source: Mapped[s.RiskUnitSourceV1] = mapped_column(EnumText(s.RiskUnitSourceV1, 32))
-    risk_budget_ref: Mapped[int | None] = mapped_column(
-        ForeignKey("risk_budget_declaration.id")
-    )
+    risk_budget_ref: Mapped[int | None] = mapped_column(ForeignKey("risk_budget_declaration.id"))
     position_id: Mapped[str | None] = mapped_column(String(64))
     """The position this leg is part of, when it has more than one leg (Annex H). Null
     is a position of its own, which is every trip of an import made before Annex H."""
@@ -722,6 +721,7 @@ class BarDayRange(Base):
     day: Mapped[str] = mapped_column(String(10))
     range_points: Mapped[str] = mapped_column(String(32))
     sha256: Mapped[str] = mapped_column(String(64))
+
 
 class BarPathSummary(Base):
     """An import's after-you-clicked paths for one underlying, beside random moments (TICKET-999):

@@ -81,8 +81,12 @@ def printed_books(verdict) -> dict:
             break
         options += shown
         counted += book.trades
-    return {"books": books, "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
-            "options": options, "others": sum(books, Decimal(0)) - options}
+    return {
+        "books": books,
+        "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
+        "options": options,
+        "others": sum(books, Decimal(0)) - options,
+    }
 
 
 def _whole(value) -> int:
@@ -158,6 +162,7 @@ def figure_whole(value, written=None):
     and on a narrow phone it does. ``written`` is the figure as a page already writes it (a link
     to its trades); left out, the rupees filter writes it."""
     from markupsafe import Markup
+
     if written is None:
         written = _FIGURE_FILTERS["rupees"](Figure(value, "rupees"))
     return Markup('<span class="num num--{}">{}</span>').format(tone(value), written)
@@ -178,7 +183,9 @@ def figures_whole(sentence):
         return str(figure_whole(value, written))
 
     parts = re.split(r"(<[^>]*>)", str(escape(sentence)))
-    return Markup("".join(p if p.startswith("<") else _SIGNED_RUPEES.sub(whole_one, p) for p in parts))
+    return Markup(
+        "".join(p if p.startswith("<") else _SIGNED_RUPEES.sub(whole_one, p) for p in parts)
+    )
 
 
 def count(value) -> str:
@@ -203,7 +210,7 @@ def worst_days_noun(n: int) -> str:
 
 
 def worst_days(n: int) -> str:
-    """"five worst days", "2 trading days" or "only trading day", to follow "your"."""
+    """ "five worst days", "2 trading days" or "only trading day", to follow "your"."""
     return f"{'only' if n == 1 else worst_count(n)} {worst_days_noun(n)}"
 
 
@@ -275,8 +282,11 @@ def out_of_a_hundred_beside(rate, other) -> str:
     hides nothing and stays whole, as does everything else: written as out_of_a_hundred
     writes it."""
     other = getattr(other, "value", other)
-    if (other is not None and out_of_a_hundred(rate) == out_of_a_hundred(other)
-            and Decimal(str(rate)) != Decimal(str(other))):
+    if (
+        other is not None
+        and out_of_a_hundred(rate) == out_of_a_hundred(other)
+        and Decimal(str(rate)) != Decimal(str(other))
+    ):
         return f"{Decimal(str(rate)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)} of 100"
     return out_of_a_hundred(rate)
 
@@ -337,8 +347,19 @@ def book_in_a_sentence(book: str) -> str:
 
 _FIGURE_FILTERS = {
     write.__name__: through_figure(write)
-    for write in (rupees_on_a_trade, rupees, count, minutes, hold, lots, usual_size, price, signed_percent,
-                  out_of_a_hundred, out_of_a_hundred_beside)
+    for write in (
+        rupees_on_a_trade,
+        rupees,
+        count,
+        minutes,
+        hold,
+        lots,
+        usual_size,
+        price,
+        signed_percent,
+        out_of_a_hundred,
+        out_of_a_hundred_beside,
+    )
 }
 """One of each, so every environment holds the same filter."""
 
@@ -346,7 +367,10 @@ _FIGURE_FILTERS = {
 def day_link(iso_date: str):
     """A trading day as day() writes it, opening that day: its trades and its journal (TICKET-905)."""
     from markupsafe import Markup
-    return Markup('<a class="figure-link" href="/mirror/day/{}">{}</a>').format(iso_date, day(iso_date))
+
+    return Markup('<a class="figure-link" href="/mirror/day/{}">{}</a>').format(
+        iso_date, day(iso_date)
+    )
 
 
 def identifier(value):
@@ -354,12 +378,14 @@ def identifier(value):
     never as a figure. A short git hash is all digits about one time in 27 (6145022, noqa: figure), and as a
     bare value it would read, and be checked, as a number (TICKET-952)."""
     from services.production.api.figures import Written
+
     return Written(value)
 
 
 def opens(value):
     """A figure as a link to its trades when it has any, else its plain text (figures.opened)."""
     from services.production.api.figures import as_text
+
     return as_text(value)
 
 
@@ -368,10 +394,21 @@ def register(env) -> None:
     same filter as a plain value, so writing one changes nothing on the page."""
     from services.production.api.figures import tap_target, unlinked
 
-    env.filters.update(tone=tone, day=day, local_day=local_day, book_in_a_sentence=book_in_a_sentence,
-                       day_link=day_link, opens=opens, unlinked=unlinked, tap_target=tap_target, identifier=identifier,
-                       figure_whole=figure_whole, **_FIGURE_FILTERS)
+    env.filters.update(
+        tone=tone,
+        day=day,
+        local_day=local_day,
+        book_in_a_sentence=book_in_a_sentence,
+        day_link=day_link,
+        opens=opens,
+        unlinked=unlinked,
+        tap_target=tap_target,
+        identifier=identifier,
+        figure_whole=figure_whole,
+        **_FIGURE_FILTERS,
+    )
     from services.production.api import charges_words
+
     env.globals["Figure"] = Figure
     env.globals["charges_words"] = charges_words
     env.globals["worst_count_text"] = worst_count

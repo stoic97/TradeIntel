@@ -10,6 +10,7 @@ B1 row (post_loss_latency) exactly.
 Every trade here is made up; each expected figure is worked by hand in the comments, from the
 ruling's words, not from the program's output.
 """
+
 from __future__ import annotations
 
 import re
@@ -33,17 +34,36 @@ IST = ZoneInfo("Asia/Kolkata")
 # not import another test file.
 def leg(kind: str | None, side: str, net) -> mx.TradeLine:
     seg = "OPT" if kind else "FUT"
-    return mx.TradeLine("NIFTY", seg, side, 1, None, None, D(str(net)),
-                        strike=D("24000") if kind else None, option_type=kind)
+    return mx.TradeLine(
+        "NIFTY",
+        seg,
+        side,
+        1,
+        None,
+        None,
+        D(str(net)),
+        strike=D("24000") if kind else None,
+        option_type=kind,
+    )
 
 
 def trip(tid, day, opened, closed, net, *legs, lots=1):
     entry = datetime.fromisoformat(f"{day}T{opened}:00").replace(tzinfo=IST)
     leave = datetime.fromisoformat(f"{day}T{closed}:00").replace(tzinfo=IST)
     lines = legs or (leg("CE", "Buy", net),)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day, entry_ts=entry, exit_ts=leave,
-                   holding_seconds=int((leave - entry).total_seconds()), net=D(str(net)), lots=lots,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=lines)
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(str(net)),
+        lots=lots,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=lines,
+    )
 
 
 PAIRS = [
@@ -63,7 +83,12 @@ def facts_of(record):
 
 
 def words(markup) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split()).replace(" ,", ",").replace(" .", ".").replace(" ;", ";")
+    return (
+        " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split())
+        .replace(" ,", ",")
+        .replace(" .", ".")
+        .replace(" ;", ";")
+    )
 
 
 # ---------- the level trade lands in the comparison group (PAIRS) ----------
@@ -74,17 +99,27 @@ def words(markup) -> str:
 #   sorted 5, 5, 11, 15: the middle two are 5 and 11, so the median is 8.
 
 
-@pytest.mark.skip(reason="superseded by B1 parity (TICKET-1006, 24 Nov): one observation per prior trip; re-pinned in test_b1_one_per_prior.py")
+@pytest.mark.skip(
+    reason="superseded by B1 parity (TICKET-1006, 24 Nov): one observation per prior trip; re-pinned in test_b1_one_per_prior.py"
+)
 def test_a_trade_after_a_level_trade_is_in_the_comparison_group():
     nt = SF.record_context(PAIRS)["next_trades"]
     assert sorted(t.trip_id for t in nt.after_loss) == ["a2", "b2"]
     assert sorted(t.trip_id for t in nt.comparison) == ["a3", "a4", "a5", "a6"]
     assert nt.comparison_median == D(8)
-    assert nt.back_in_group_of == {"a2": "loss", "b2": "loss", "a3": "win-or-level",
-                                   "a4": "win-or-level", "a5": "win-or-level", "a6": "win-or-level"}
+    assert nt.back_in_group_of == {
+        "a2": "loss",
+        "b2": "loss",
+        "a3": "win-or-level",
+        "a4": "win-or-level",
+        "a5": "win-or-level",
+        "a6": "win-or-level",
+    }
 
 
-@pytest.mark.skip(reason="superseded by B1 parity (TICKET-1006, 24 Nov): one observation per prior trip; re-pinned in test_b1_one_per_prior.py")
+@pytest.mark.skip(
+    reason="superseded by B1 parity (TICKET-1006, 24 Nov): one observation per prior trip; re-pinned in test_b1_one_per_prior.py"
+)
 def test_the_back_in_list_holds_both_groups_and_each_opens():
     ctx = SF.record_context(PAIRS)
     every = TL.listing("back-in", ctx, {}, {})["shown"]
@@ -93,12 +128,15 @@ def test_the_back_in_list_holds_both_groups_and_each_opens():
     assert (every, after_loss, comparison) == (6, 2, 4)
 
 
-@pytest.mark.skip(reason="superseded by B1 parity (TICKET-1006, 24 Nov): one observation per prior trip; re-pinned in test_b1_one_per_prior.py")
+@pytest.mark.skip(
+    reason="superseded by B1 parity (TICKET-1006, 24 Nov): one observation per prior trip; re-pinned in test_b1_one_per_prior.py"
+)
 def test_under_thirty_a_group_the_page_says_too_few_and_compares_nothing():
     f = facts_of(PAIRS)["back-in"]
     assert words(f["line"]) == (
         "2 trades came next after a loss and 4 after a win or a flat trade: too few to set "
-        "side by side. Each needs 30.")
+        "side by side. Each needs 30."
+    )
     assert [g["label"] for g in f["groups"]] == ["After a loss", "After a win or a flat trade"]
     assert [g["trades"] for g in f["groups"]] == [2, 4]
     assert all(g["median"] is None for g in f["groups"])
@@ -122,8 +160,10 @@ def paired(n_loss: int, n_win: int, n_level: int) -> list:
             iso = day.isoformat()
             opens = f"09:{30 + gap:02d}" if 30 + gap < 60 else f"10:{30 + gap - 60:02d}"
             closes = f"10:{30 + gap - 60 + 5:02d}" if 30 + gap >= 60 else f"09:{30 + gap + 5:02d}"
-            out += [trip(f"p{iso}", iso, "09:15", "09:30", prior_net),
-                    trip(f"n{iso}", iso, opens, closes, 50)]
+            out += [
+                trip(f"p{iso}", iso, "09:15", "09:30", prior_net),
+                trip(f"n{iso}", iso, opens, closes, 50),
+            ]
             day += timedelta(days=1)
     return out
 
@@ -132,7 +172,8 @@ def test_twenty_nine_in_one_group_is_too_few():
     f = facts_of(paired(30, 20, 9))["back-in"]
     assert words(f["line"]) == (
         "30 trades came next after a loss and 29 after a win or a flat trade: too few to set "
-        "side by side. Each needs 30.")
+        "side by side. Each needs 30."
+    )
     assert all(g["median"] is None for g in f["groups"])
     assert not f.get("page_chart")
 
@@ -145,7 +186,8 @@ def test_thirty_in_each_group_sets_them_side_by_side():
     f = facts_of(record)["back-in"]
     assert words(f["line"]) == (
         "After a loss your next trade came a median 10 minutes later; after a win or a flat "
-        "trade, 20.")
+        "trade, 20."
+    )
     assert [(g["trades"], g["median"]) for g in f["groups"]] == [(30, 10), (30, 20)]
     assert f.get("page_chart")
 

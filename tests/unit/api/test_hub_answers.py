@@ -31,9 +31,16 @@ FIGS = SF.facts(CTX, IMP)
 
 def hub(trips=FORTY, imp=IMP, opened=frozenset(), number=None) -> str:
     ctx = SF.record_context(trips)
-    return template_env().get_template("scope/home.html").render(
-        title="Scope", imp=imp, trade_count=len(trips), trading_day_count=len(ctx["days"].counts),
-        **SF.home_context(ctx, imp, opened, number=number),
+    return (
+        template_env()
+        .get_template("scope/home.html")
+        .render(
+            title="Scope",
+            imp=imp,
+            trade_count=len(trips),
+            trading_day_count=len(ctx["days"].counts),
+            **SF.home_context(ctx, imp, opened, number=number),
+        )
     )
 
 
@@ -41,7 +48,9 @@ def rows(html: str) -> dict[str, str]:
     blocks = re.findall(r'<li class="home__chapter.*?</li>', html, flags=re.DOTALL)
     out = {}
     for block in blocks:
-        label = re.sub(r"<[^>]+>", "", re.search(r'<span class="label">(.*?)</span>', block).group(1))
+        label = re.sub(
+            r"<[^>]+>", "", re.search(r'<span class="label">(.*?)</span>', block).group(1)
+        )
         out[label.split(" · ")[1]] = readable(block)
     return out
 
@@ -70,8 +79,10 @@ def busy_file(per_worst_day: int, normal_days: int = 40):
 def test_row_one_says_the_share_of_losses_with_its_denominators():
     share = CTX["share"]
     row = rows(hub())["Where your results came from"]
-    want = (f"Five of your {share.trading_day_count} trading days carried {share.share_percent}% of your "
-            f"losses — {formatting.rupees(abs(CTX['worst_days'].sum), signed=False)}.")
+    want = (
+        f"Five of your {share.trading_day_count} trading days carried {share.share_percent}% of your "
+        f"losses — {formatting.rupees(abs(CTX['worst_days'].sum), signed=False)}."
+    )
     assert want in row
 
 
@@ -91,7 +102,10 @@ def test_row_one_drops_the_clause_when_a_day_was_under_twice_normal():
 
 
 def test_row_one_with_too_few_days_says_so():
-    assert "Not enough trades yet." in rows(hub([t("2026-01-02", -100)]))["Where your results came from"]
+    assert (
+        "Not enough trades yet."
+        in rows(hub([t("2026-01-02", -100)]))["Where your results came from"]
+    )
 
 
 def test_row_one_when_the_share_is_not_a_percentage_says_the_sum():
@@ -133,7 +147,10 @@ def test_row_two_is_never_hidden():
 def test_row_three_says_the_busiest_day():
     story = FIGS["busiest"]["story"]
     row = rows(hub())["Your behaviour"]
-    assert f"Your busiest day: {story['trades']} trades on {story['day']}, {formatting.rupees(story['net'])}." in row
+    assert (
+        f"Your busiest day: {story['trades']} trades on {story['day']}, {formatting.rupees(story['net'])}."
+        in row
+    )
 
 
 def test_row_three_counts_the_trades_that_actually_followed_two_losses():
@@ -142,9 +159,12 @@ def test_row_three_counts_the_trades_that_actually_followed_two_losses():
     assert tl.population != tl.condition
     # Since 1030 the row says what those trades averaged against the rest, not only how many.
     from services.production.api import formatting
+
     said = rows(hub())["Your behaviour"]
-    assert (f"After two straight losses you averaged {formatting.rupees(tl.condition_mean, exact=True)} a trade; "
-            f"on your other trades after two had closed, {formatting.rupees(tl.comparison_mean, exact=True)}.") in said
+    assert (
+        f"After two straight losses you averaged {formatting.rupees(tl.condition_mean, exact=True)} a trade; "
+        f"on your other trades after two had closed, {formatting.rupees(tl.comparison_mean, exact=True)}."
+    ) in said
 
 
 def test_row_three_becomes_the_comparison_only_when_the_test_passes(monkeypatch):
@@ -171,7 +191,10 @@ def test_row_four_with_no_budget_says_there_is_no_risk_figure_yet():
 def test_row_four_names_the_sold_options_with_no_cap():
     trips = [mx.replace(x, uncapped=True) if i < 2 else x for i, x in enumerate(FORTY)]
     row = rows(hub(trips))["What we read"]
-    assert "2 sold-option trades have no risk cap, and no budget is set, so there is no risk figure yet." in row
+    assert (
+        "2 sold-option trades have no risk cap, and no budget is set, so there is no risk figure yet."
+        in row
+    )
 
 
 def test_row_four_with_one_uncapped_trade_says_it_in_the_singular():
@@ -195,10 +218,14 @@ def test_the_wedges_carry_the_short_form_of_the_four_answers():
     words = [(i["figure"], i["label"].replace("\n", " ")) for i in items]
     assert words[0] == ("5 days", f"lost {share.share_percent}% of all you lost")
     # TICKET-1035: each says what it is read against
-    assert words[1] == (formatting.out_of_a_hundred(strike.rate_percent),
-                        f"made money; break-even {SF.wins_needed(CTX)}")
-    assert words[2] == (f"{CTX['days'].busiest_trips} trades",
-                        f"on your busiest day; usually {CTX['days'].normal_day}")
+    assert words[1] == (
+        formatting.out_of_a_hundred(strike.rate_percent),
+        f"made money; break-even {SF.wins_needed(CTX)}",
+    )
+    assert words[2] == (
+        f"{CTX['days'].busiest_trips} trades",
+        f"on your busiest day; usually {CTX['days'].normal_day}",
+    )
     assert words[3] == ("no number", "is set yet")
 
 
@@ -206,7 +233,10 @@ def test_a_wedge_says_how_many_are_uncapped():
     trips = [mx.replace(x, uncapped=True) if i < 2 else x for i, x in enumerate(FORTY)]
     item = wedges(trips)[3]
     assert (item["figure"], item["label"], item["phone_label"]) == (
-        "2 trades", "we could not\nsize", "not sized")
+        "2 trades",
+        "we could not\nsize",
+        "not sized",
+    )
 
 
 def test_a_wedge_with_a_number_says_how_many_went_past_it():
@@ -222,8 +252,13 @@ FIT_ON_A_PHONE = 0  # the phone dial keeps its spacing whole, "100 of 100" inclu
 def fit(figure, label):
     """How far a wedge's words clear the ring, the rim and the dividers, at their best radius."""
     rr, sec = G.dial_radii("phone", True), G.sectors(4, True)
-    block = G.slice_block({"figure": D.phone_rupees(figure), "label": D.phone_rupees(label)},
-                          min(D.HUB_FIG_SIZES_PHONE), False, rr["stateW"], rr["serialRow"])
+    block = G.slice_block(
+        {"figure": D.phone_rupees(figure), "label": D.phone_rupees(label)},
+        min(D.HUB_FIG_SIZES_PHONE),
+        False,
+        rr["stateW"],
+        rr["serialRow"],
+    )
     best, rc = -1e9, rr["ring"]
     while rc <= rr["inner"]:
         best = max(best, G.block_clearance(sec["slices"][0], sec["span"], rc, block, rr))
@@ -231,10 +266,17 @@ def fit(figure, label):
     return best
 
 
-@pytest.mark.parametrize(("figure", "label"), [
-    ("5 days", "lost 100%"), ("100 of 100", "made money"), ("12 trades", "busiest day"),
-    ("12 trades", "not sized"), ("no number", "is set yet"), ("number", "is set"),
-])
+@pytest.mark.parametrize(
+    ("figure", "label"),
+    [
+        ("5 days", "lost 100%"),
+        ("100 of 100", "made money"),
+        ("12 trades", "busiest day"),
+        ("12 trades", "not sized"),
+        ("no number", "is set yet"),
+        ("number", "is set"),
+    ],
+)
 def test_the_widest_answers_stay_clear_of_the_dials_centre(figure, label):
     """Seen in a browser: a longer form clears by -30 px, so the white centre covers it, and
     block_clearance keeps 4 to 5 px spare. FIT_ON_A_PHONE is where the phone's words stop touching."""
@@ -275,14 +317,18 @@ def test_the_centre_stays_the_result():
 def test_the_counts_are_one_foot_line():
     html = hub()
     foot = readable(re.search(r'<p class="[^"]*home__foot.*?</p>', html, flags=re.DOTALL).group(0))
-    assert (f"{IMP.rows_parsed} of {IMP.rows_in} rows read · {len(FORTY)} trades · "
-            f"{len(CTX['days'].counts)} trading days · before charges") in foot
+    assert (
+        f"{IMP.rows_parsed} of {IMP.rows_in} rows read · {len(FORTY)} trades · "
+        f"{len(CTX['days'].counts)} trading days · before charges"
+    ) in foot
     assert "No buy or sell calls, ever." in foot
 
 
 def test_with_charges_the_foot_line_doesnt_say_before_charges():
     with_fees = type(IMP)(**{**vars(IMP), "fees_available": True})
-    foot = re.search(r'<p class="[^"]*home__foot.*?</p>', hub(imp=with_fees), flags=re.DOTALL).group(0)
+    foot = re.search(
+        r'<p class="[^"]*home__foot.*?</p>', hub(imp=with_fees), flags=re.DOTALL
+    ).group(0)
     assert "before charges" not in readable(foot)
 
 
@@ -303,8 +349,9 @@ def test_row_one_agrees_with_chapter_one():
 def test_row_two_agrees_with_chapter_two():
     page = readable(chapter_page(2))
     from services.production.api import formatting  # a rate reads N of 100 (TICKET-1028)
-    assert formatting.out_of_a_hundred(CTX['strike'].rate_percent) in page
-    assert formatting.out_of_a_hundred(CTX['break_even'].percent) in page
+
+    assert formatting.out_of_a_hundred(CTX["strike"].rate_percent) in page
+    assert formatting.out_of_a_hundred(CTX["break_even"].percent) in page
 
 
 def test_row_three_agrees_with_chapter_three():
@@ -334,7 +381,10 @@ def test_row_four_past_number_count_agrees_with_the_risk_page():
     count = mx.trades_past_number(trips).count
     assert count > 0
     assert f"{count} trades lost more than your number." in readable(fact_page("risk", trips))
-    assert f"Your number is ₹500; {count} trades lost more than it." in rows(hub(trips, number=Decimal(500)))["What we read"]
+    assert (
+        f"Your number is ₹500; {count} trades lost more than it."
+        in rows(hub(trips, number=Decimal(500)))["What we read"]
+    )
 
 
 def test_a_number_with_nothing_measured_against_it_claims_no_clean_record():

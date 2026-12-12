@@ -167,10 +167,30 @@ SIZES = {
         # wedge band runs out to 147 where the bezel ticks were, a state's words take 56 px, and
         # no empty serial row sits above a figure.
         "room": {
-            "home": {"disc": 56, "ring": 56.5, "divStart": 62.5, "inner": 147, "divEnd": 142,
-                     "minorStart": None, "midStart": None, "majorStart": None, "stateW": 56, "serialRow": 0},
-            "chapter": {"disc": 50, "ring": 53, "divStart": 59, "inner": 147, "divEnd": 142,
-                        "minorStart": None, "midStart": None, "majorStart": None, "stateW": 56, "serialRow": 0},
+            "home": {
+                "disc": 56,
+                "ring": 56.5,
+                "divStart": 62.5,
+                "inner": 147,
+                "divEnd": 142,
+                "minorStart": None,
+                "midStart": None,
+                "majorStart": None,
+                "stateW": 56,
+                "serialRow": 0,
+            },
+            "chapter": {
+                "disc": 50,
+                "ring": 53,
+                "divStart": 59,
+                "inner": 147,
+                "divEnd": 142,
+                "minorStart": None,
+                "midStart": None,
+                "majorStart": None,
+                "stateW": 56,
+                "serialRow": 0,
+            },
         },
     },
     "desktop": {
@@ -347,10 +367,14 @@ def slice_block(
     head_w = mono_width(head, fig_size) - (2 * 0.45 * fig_size if tight else 0)
     tail_w = max((mono_width(line, 11) for line in tail_lines), default=0)
     lh = js_round(fig_size * 1.15)
-    lead = 0 if label else serial_row  # the kit's serial row, which a labelled figure has no need of
+    lead = (
+        0 if label else serial_row
+    )  # the kit's serial row, which a labelled figure has no need of
     row_a = lead + lh + 13 * len(tail_lines)
     row_b = 28 if state else ((item.get("miniH") or MINI["h"]) if item.get("chart") else 0)
-    width = max(head_w, tail_w, (state_w if state else (item.get("miniW") or MINI["w"])) if row_b else 0, 8)
+    width = max(
+        head_w, tail_w, (state_w if state else (item.get("miniW") or MINI["w"])) if row_b else 0, 8
+    )
     return {
         "head": head,
         "tail": tail,
@@ -429,7 +453,10 @@ def layout_contents(items: list, sec: dict, rr: dict, fig_sizes: list) -> dict:
             if wi < 0:
                 break
             forms[wi] = True
-            blocks = [slice_block(it, fs, forms[i], rr["stateW"], rr["serialRow"]) for i, it in enumerate(items)]
+            blocks = [
+                slice_block(it, fs, forms[i], rr["stateW"], rr["serialRow"])
+                for i, it in enumerate(items)
+            ]
             r = best(blocks)
             passes += 1
         if r["score"] >= 0:
@@ -438,7 +465,10 @@ def layout_contents(items: list, sec: dict, rr: dict, fig_sizes: list) -> dict:
                     continue
                 f2 = list(forms)
                 f2[i] = False
-                b2 = [slice_block(x, fs, f2[j], rr["stateW"], rr["serialRow"]) for j, x in enumerate(items)]
+                b2 = [
+                    slice_block(x, fs, f2[j], rr["stateW"], rr["serialRow"])
+                    for j, x in enumerate(items)
+                ]
                 r2 = best(b2)
                 if r2["score"] >= 0:
                     forms[i], blocks, r = False, b2, r2
@@ -492,7 +522,9 @@ def build_dial(view: dict, size_name: str = "phone", opts: dict | None = None) -
     # The reader's place: one state a wedge (unread | opened | current). Given, the ring
     # replaces the ticks.
     progress = view.get("progress")
-    reading = progress if isinstance(progress, list) and len(progress) == len(view["items"]) else None
+    reading = (
+        progress if isinstance(progress, list) and len(progress) == len(view["items"]) else None
+    )
     ring_r = ((rr["inner"] if rr["majorStart"] is None else rr["majorStart"]) + rr["tickEnd"]) / 2
     lay = layout_contents(
         view["items"],
@@ -570,7 +602,8 @@ def build_dial(view: dict, size_name: str = "phone", opts: dict | None = None) -
                     "figSize": b["figSize"],
                     "lineHeight": b["lineHeight"],
                     "chart": "" if state else (it.get("chart") or ""),
-                    "miniW": it.get("miniW") or MINI["w"],  # a crowded wedge may draw its mini smaller
+                    "miniW": it.get("miniW")
+                    or MINI["w"],  # a crowded wedge may draw its mini smaller
                     "miniH": it.get("miniH") or MINI["h"],
                     "tone": "state"
                     if state
@@ -708,8 +741,10 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
                 f'aria-label="{_esc(_spoken(s))}">'
             )
         else:
-            o.append(f'<a class="scope__slice scope__slice--plain{state_class}" '
-                     f'aria-label="{_esc(_spoken(s))}">')
+            o.append(
+                f'<a class="scope__slice scope__slice--plain{state_class}" '
+                f'aria-label="{_esc(_spoken(s))}">'
+            )
         o.append(
             f'<path class="scope__hit" d="{s["hit"]}"/><path class="scope__lift" d="{s["lift"]}"/>'
             f'<path class="scope__focus" d="{s["focusRing"]}"/>'
@@ -820,7 +855,12 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
         if read:
             o.append(
                 _text_block(
-                    [read], d["cx"], d["cy"] - tot / 2 + len(lines) * lh + 2, 13, 10, "center",
+                    [read],
+                    d["cx"],
+                    d["cy"] - tot / 2 + len(lines) * lh + 2,
+                    13,
+                    10,
+                    "center",
                     "scope__centre-read",
                 )
             )
@@ -922,7 +962,7 @@ def chart_worst_sorted(nets: list, cumulative: list, w: float, h: float) -> dict
 
     points = [(x(0), y(0))] + [(x(i + 1), y(c)) for i, c in enumerate(cumulative)]
     cut = min(5, n)
-    worst = "M" + "L".join(f"{px} {py}" for px, py in points[:cut + 1])
+    worst = "M" + "L".join(f"{px} {py}" for px, py in points[: cut + 1])
     rest = "M" + "L".join(f"{px} {py}" for px, py in points[cut:]) if n > cut else ""
     return _chart(w, h, {"axis": f"M0 {y(0)}H{js_str(w)}", "rest": rest, "stroke": worst})
 
@@ -1234,7 +1274,13 @@ def chart_call_put(trades: list, w: float, h: float) -> dict:
     gap, bw = 8, w / len(trades)
     top = (h - gap) / 2
     tall, biggest = top - 4, max([abs(net) for _, net in trades] + [1])
-    m = {"axis": f"M0 {fmt(top)}H{js_str(w)}M0 {fmt(h)}H{js_str(w)}", "light": "", "call": "", "put": "", "won": ""}
+    m = {
+        "axis": f"M0 {fmt(top)}H{js_str(w)}M0 {fmt(h)}H{js_str(w)}",
+        "light": "",
+        "call": "",
+        "put": "",
+        "won": "",
+    }
     for i, (side, net) in enumerate(trades):
         bh = max(3, abs(net) / biggest * tall)
         x = i * bw + bw * 0.15
@@ -1249,8 +1295,9 @@ def chart_call_put(trades: list, w: float, h: float) -> dict:
     return _chart(w, h, m)
 
 
-def chart_waterfall(before: float, steps: list, after: float, w: float, h: float,
-                    mini: bool = False) -> dict:
+def chart_waterfall(
+    before: float, steps: list, after: float, w: float, h: float, mini: bool = False
+) -> dict:
     """Where the money went (TICKET-995): before charges, each charge stepping it down, after.
 
     Not the kit's: its kit charts in CHARTS are held to the kit's JavaScript by the parity
@@ -1276,8 +1323,12 @@ def chart_waterfall(before: float, steps: list, after: float, w: float, h: float
     m = {"ink": "", "red": "", "axis": f"M0 {fmt(y(0))}H{js_str(w)}"}
     for i, (a, b) in enumerate(tops):
         top, bottom = sorted((y(a), y(b)))
-        r = _r2(i * bw + bw * (0.1 if mini else 0.18), top, bw * (0.8 if mini else 0.64),
-                max(0.6, bottom - top))
+        r = _r2(
+            i * bw + bw * (0.1 if mini else 0.18),
+            top,
+            bw * (0.8 if mini else 0.64),
+            max(0.6, bottom - top),
+        )
         m["ink" if i in (0, n - 1) else "red"] += r
     return _chart(w, h, m)
 
@@ -1286,8 +1337,15 @@ def _dot(x: float, y: float, r: float) -> str:
     return f"M{fmt(x - r)} {fmt(y)}a{fmt(r)} {fmt(r)} 0 1 0 {fmt(2 * r)} 0a{fmt(r)} {fmt(r)} 0 1 0 {fmt(-2 * r)} 0Z"
 
 
-def chart_backin(after_loss: list, after_win: list, loss_median: float | None,
-                 win_median: float | None, w: float, h: float, mini: bool = False) -> dict:
+def chart_backin(
+    after_loss: list,
+    after_win: list,
+    loss_median: float | None,
+    win_median: float | None,
+    w: float,
+    h: float,
+    mini: bool = False,
+) -> dict:
     """Minutes to the next trade: a dot each, after a loss (top, ink) and after a win (bottom),
     each row's median a mark across it. Not the kit's: added for chapter 3's back-in."""
     top = max([*after_loss, *after_win, 1])
@@ -1298,8 +1356,10 @@ def chart_backin(after_loss: list, after_win: list, loss_median: float | None,
     def x(v):
         return pad + (w - 2 * pad) * v / top
 
-    for role, values, med, y in (("ink", after_loss, loss_median, h * 0.3),
-                                 ("faint", after_win, win_median, h * 0.7)):
+    for role, values, med, y in (
+        ("ink", after_loss, loss_median, h * 0.3),
+        ("faint", after_win, win_median, h * 0.7),
+    ):
         for v in values:
             m[role] += _dot(x(v), y, r)
         if med is not None:
@@ -1307,8 +1367,15 @@ def chart_backin(after_loss: list, after_win: list, loss_median: float | None,
     return _chart(w, h, m)
 
 
-def chart_sameway(loss_same: int, loss_other: int, win_same: int, win_other: int,
-                  w: float, h: float, mini: bool = False) -> dict:
+def chart_sameway(
+    loss_same: int,
+    loss_other: int,
+    win_same: int,
+    win_other: int,
+    w: float,
+    h: float,
+    mini: bool = False,
+) -> dict:
     """The next trade the same way (ink) or the other way (light), after a loss (top) and after
     a win (bottom), each row the whole width. Not the kit's: added for chapter 3's same-way."""
     bh = h * 0.3
@@ -1325,16 +1392,19 @@ def chart_sameway(loss_same: int, loss_other: int, win_same: int, win_other: int
     return _chart(w, h, m)
 
 
-def chart_nextday(after_best: float, after_worst: float, other: float, w: float, h: float,
-                  mini: bool = False) -> dict:
+def chart_nextday(
+    after_best: float, after_worst: float, other: float, w: float, h: float, mini: bool = False
+) -> dict:
     """Trades a day on the day after his best days (ink), his worst days (red) and his other
     next days (light). Not the kit's: added for chapter 3's next-day."""
     top = max(after_best, after_worst, other, 1)
     bh = h * 0.22
-    m = {"ink": _r2(0, h * 0.06, w * after_best / top, bh),
-         "red": _r2(0, h * 0.39, w * after_worst / top, bh),
-         "light": _r2(0, h * 0.72, w * other / top, bh),
-         "axis": f"M0.5 0V{js_str(h)}"}
+    m = {
+        "ink": _r2(0, h * 0.06, w * after_best / top, bh),
+        "red": _r2(0, h * 0.39, w * after_worst / top, bh),
+        "light": _r2(0, h * 0.72, w * other / top, bh),
+        "axis": f"M0.5 0V{js_str(h)}",
+    }
     return _chart(w, h, m)
 
 

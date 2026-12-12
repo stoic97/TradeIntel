@@ -23,12 +23,16 @@ import pytest
 from tests.helpers.upload import CSRF
 
 CSS_DIR = Path("services/production/api/static/css")
-TOKENS = dict(re.findall(r"(--[\w-]+):\s*([^;/]+?)\s*;", (CSS_DIR / "tokens.css").read_text(encoding="utf-8")))
+TOKENS = dict(
+    re.findall(r"(--[\w-]+):\s*([^;/]+?)\s*;", (CSS_DIR / "tokens.css").read_text(encoding="utf-8"))
+)
 DESKTOP = 1440
 
 
 def _media_applies(cond: str, width: int) -> bool:
-    if not re.search(r"(min|max)-width", cond) or re.search(r"\b(print|hover|prefers|orientation)\b", cond):
+    if not re.search(r"(min|max)-width", cond) or re.search(
+        r"\b(print|hover|prefers|orientation)\b", cond
+    ):
         return False
     lo = [int(x) for x in re.findall(r"min-width:\s*(\d+)px", cond)]
     hi = [int(x) for x in re.findall(r"max-width:\s*(\d+)px", cond)]
@@ -37,10 +41,17 @@ def _media_applies(cond: str, width: int) -> bool:
 
 def rules_at(width: int) -> list[tuple[str, str]]:
     """Every served (selector, body), in order, with the @media blocks that apply at ``width``."""
-    names = ["components.css", "app.css", *sorted(p.relative_to(CSS_DIR).as_posix()
-                                                   for p in (CSS_DIR / "pages").glob("*.css"))]
-    css = re.sub(r"/\*.*?\*/", "", "\n".join((CSS_DIR / n).read_text(encoding="utf-8") for n in names),
-                 flags=re.DOTALL)
+    names = [
+        "components.css",
+        "app.css",
+        *sorted(p.relative_to(CSS_DIR).as_posix() for p in (CSS_DIR / "pages").glob("*.css")),
+    ]
+    css = re.sub(
+        r"/\*.*?\*/",
+        "",
+        "\n".join((CSS_DIR / n).read_text(encoding="utf-8") for n in names),
+        flags=re.DOTALL,
+    )
     out, i = [], 0
     while i < len(css):
         m = re.compile(r"\s*(@media[^{]*|[^{}@]+)\{").match(css, i)
@@ -54,7 +65,7 @@ def rules_at(width: int) -> list[tuple[str, str]]:
                 depth += {"{": 1, "}": -1}.get(css[j], 0)
                 j += 1
             if _media_applies(head, width):
-                out.extend(re.findall(r"([^{}]+)\{([^{}]*)\}", css[start:j - 1]))
+                out.extend(re.findall(r"([^{}]+)\{([^{}]*)\}", css[start : j - 1]))
             i = j
         else:
             end = css.index("}", start)
@@ -97,23 +108,26 @@ def resolved(prop: str, chain: list[set[str]], width: int = DESKTOP) -> str | No
 
 
 def hex_of(value: str) -> str:
-    while (m := re.fullmatch(r"var\((--[\w-]+)\)", value.strip())):
+    while m := re.fullmatch(r"var\((--[\w-]+)\)", value.strip()):
         value = TOKENS[m.group(1)]
     return value.upper()
 
 
 def contrast(a: str, b: str) -> float:
     def lum(h: str) -> float:
-        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
         c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
     hi, lo = sorted((lum(a), lum(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
 
 
 @pytest.fixture()
 def reveal(client) -> str:
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     r = client.get("/mirror/reveal", follow_redirects=False)
     assert r.status_code == 200, r.status_code
     return r.text
@@ -126,8 +140,11 @@ HEADER_LOCKUP = [SCREEN, BAR, {"lockup-link", "bottom-nav__mark"}, {"lockup"}]
 
 def test_the_reveals_header_lockup_sits_in_the_nav_bar_on_its_navy_screen(reveal):
     assert '<div class="screen screen--navy on-navy">' in reveal
-    assert re.search(r'<nav class="bottom-nav" aria-label="Main"><a class="lockup-link bottom-nav__mark" '
-                     r'href="/"[^>]*><span class="lockup">', reveal)
+    assert re.search(
+        r'<nav class="bottom-nav" aria-label="Main"><a class="lockup-link bottom-nav__mark" '
+        r'href="/"[^>]*><span class="lockup">',
+        reveal,
+    )
 
 
 def test_the_header_bar_is_the_page_white_at_desktop_width():

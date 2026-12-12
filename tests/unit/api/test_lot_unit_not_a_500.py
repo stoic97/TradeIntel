@@ -38,28 +38,41 @@ NAME = "RELIANCE 26 FEB 2500 CALL"
 
 
 def _row(day: str, time: str, side: str, value: int) -> str:
-    return (f"{day},{time},{NAME},{side},INTRADAY,NSE,Derivative,10,{value / 10:.2f},"
-            f"{value:.2f},Traded")
+    return (
+        f"{day},{time},{NAME},{side},INTRADAY,NSE,Derivative,10,{value / 10:.2f},{value:.2f},Traded"
+    )
 
 
-FILE = "\n".join([
-    HEADER,
-    _row("2026-02-02", "09:30:00", "BUY", 25000),
-    _row("2026-02-02", "10:00:00", "SELL", 26000),
-]).encode() + b"\n"
+FILE = (
+    "\n".join(
+        [
+            HEADER,
+            _row("2026-02-02", "09:30:00", "BUY", 25000),
+            _row("2026-02-02", "10:00:00", "SELL", 26000),
+        ]
+    ).encode()
+    + b"\n"
+)
 
-SECOND = "\n".join([
-    HEADER,
-    _row("2026-02-02", "09:30:00", "BUY", 25000),
-    _row("2026-02-02", "10:00:00", "SELL", 26000),
-    _row("2026-02-03", "09:30:00", "BUY", 25000),
-    _row("2026-02-03", "10:00:00", "SELL", 26500),
-]).encode() + b"\n"
+SECOND = (
+    "\n".join(
+        [
+            HEADER,
+            _row("2026-02-02", "09:30:00", "BUY", 25000),
+            _row("2026-02-02", "10:00:00", "SELL", 26000),
+            _row("2026-02-03", "09:30:00", "BUY", 25000),
+            _row("2026-02-03", "10:00:00", "SELL", 26500),
+        ]
+    ).encode()
+    + b"\n"
+)
 
 
 HEADING = "Your record is not ready yet"
-NAMED = ("Your file has {} in a quantity that is not a whole number of lots, so Scope can't "
-         "read this upload yet.")
+NAMED = (
+    "Your file has {} in a quantity that is not a whole number of lots, so Scope can't "
+    "read this upload yet."
+)
 OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."
 # Not true of a quantity: no earlier reading shows, and the instrument is one Scope carries.
 NOT_SAID = ("earlier reading", "does not yet carry", "as soon as the instrument is added")
@@ -78,14 +91,24 @@ def _not_ready(response, where: str = "") -> None:
     assert f"{NAMED.format('RELIANCE')} {OUR_GAP}" in said, where
     for absent in NOT_SAID:
         assert absent not in said, f"{where}: {absent}"
-    for leaked in ("NSE:", "2500", "lot size", "units of", "at any lot size", "2026-02-02",
-                   "02 Feb", "2 Feb"):
+    for leaked in (
+        "NSE:",
+        "2500",
+        "lot size",
+        "units of",
+        "at any lot size",
+        "2026-02-02",
+        "02 Feb",
+        "2 Feb",
+    ):
         assert leaked not in said, f"{where}: {leaked}"
     assert not re.search(r"\b(10|500)\b", said), f"{where}: the quantity or the lot size"
 
 
 def _land(response, client):
-    return client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    return (
+        client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    )
 
 
 def test_an_upload_of_a_misdeclared_quantity_says_so_in_signed_words(client):
@@ -99,10 +122,21 @@ def test_the_review_after_an_earlier_import_says_so_in_signed_words(client):
     _not_ready(_land(response, client), "review with an earlier import")
 
 
-@pytest.mark.parametrize("path", [
-    "/", "/journals", "/journals/catch-up", "/eligibility", "/replay", "/rules", "/rules/click",
-    "/budget", "/challenge", "/mirror",
-])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/",
+        "/journals",
+        "/journals/catch-up",
+        "/eligibility",
+        "/replay",
+        "/rules",
+        "/rules/click",
+        "/budget",
+        "/challenge",
+        "/mirror",
+    ],
+)
 def test_each_page_that_reads_his_record_says_so_in_signed_words(client, path):
     send(client, FILE, "first.csv")
     _not_ready(client.get(path, follow_redirects=True), path)
@@ -118,12 +152,16 @@ def test_posting_a_pre_trade_note_says_so_in_signed_words(client):
 def test_posting_a_budget_says_so_in_signed_words(client):
     send(client, FILE, "first.csv")
     csrf = CSRF.search(client.get("/rules/set?factor=most_trades").text).group(1)
-    response = client.post("/budget", data={"value": "1", "unit": "percent",
-                                            "effective_from": "2026-02-02", "csrf_token": csrf})
+    response = client.post(
+        "/budget",
+        data={"value": "1", "unit": "percent", "effective_from": "2026-02-02", "csrf_token": csrf},
+    )
     _not_ready(response, "POST /budget")
 
 
-def test_after_a_good_upload_the_bad_one_is_the_record_and_no_page_claims_an_earlier_reading(client):
+def test_after_a_good_upload_the_bad_one_is_the_record_and_no_page_claims_an_earlier_reading(
+    client,
+):
     send(client, _two_days(), "good.csv")
     send(client, FILE, "bad.csv")
     for path in ("/", "/mirror", "/journals", "/journals/1"):
@@ -141,10 +179,11 @@ def test_the_instrument_comes_from_the_field_never_from_the_exceptions_text(clie
 
 
 # An instrument the profiles do not carry: the other exception the handler turns into a page.
-UNKNOWN = (f"{HEADER}\n"
-           "2026-02-02,09:30:00,ZZQUUX 26 FEB 100 CALL,BUY,INTRADAY,NSE,Derivative,10,2500.00,25000.00,Traded\n"
-           "2026-02-02,10:00:00,ZZQUUX 26 FEB 100 CALL,SELL,INTRADAY,NSE,Derivative,10,2600.00,26000.00,Traded\n"
-           ).encode()
+UNKNOWN = (
+    f"{HEADER}\n"
+    "2026-02-02,09:30:00,ZZQUUX 26 FEB 100 CALL,BUY,INTRADAY,NSE,Derivative,10,2500.00,25000.00,Traded\n"
+    "2026-02-02,10:00:00,ZZQUUX 26 FEB 100 CALL,SELL,INTRADAY,NSE,Derivative,10,2600.00,26000.00,Traded\n"
+).encode()
 
 
 @pytest.mark.parametrize("path", ["/", "/rules", "/mirror"])

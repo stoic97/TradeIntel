@@ -5,6 +5,7 @@ on a conflict, naming the files; lists every assertion of the RED commit that a 
 changed; and counts, per test file, the tests that read a rendered page. Each check is run here on
 a made-up git history built in a temporary folder. No network, no real repository.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -28,9 +29,23 @@ def pf():
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
-                           "-c", "commit.gpgsign=false", *args],
-                          check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
 
 
 def commit(repo: Path, files: dict[str, str], message: str) -> str:
@@ -52,7 +67,7 @@ def repo(tmp_path):
     return root
 
 
-RED = '''def test_the_page_says_it(client):
+RED = """def test_the_page_says_it(client):
     page = client.get("/numbers").text
     assert "five worst days" not in page
     assert "Those 2 days came to" in page
@@ -61,10 +76,11 @@ RED = '''def test_the_page_says_it(client):
 def test_the_view_says_it():
     view = build()
     assert view["count"] == 2
-'''
+"""
 
 
 # ---------- 3. RED left as written ----------
+
 
 def test_an_unchanged_red_lists_nothing(repo):
     red = commit(repo, {"tests/test_b.py": RED}, "RED")
@@ -74,10 +90,14 @@ def test_an_unchanged_red_lists_nothing(repo):
 
 def test_a_red_assertion_rewritten_later_is_listed(repo):
     red = commit(repo, {"tests/test_b.py": RED}, "RED")
-    head = commit(repo, {"tests/test_b.py": RED.replace("Those 2 days came to", "Your 2 worst days:")},
-                  "GREEN")
+    head = commit(
+        repo,
+        {"tests/test_b.py": RED.replace("Those 2 days came to", "Your 2 worst days:")},
+        "GREEN",
+    )
     assert pf().red_changes(str(repo), red, head) == {
-        "tests/test_b.py": ['assert "Those 2 days came to" in page']}
+        "tests/test_b.py": ['assert "Those 2 days came to" in page']
+    }
 
 
 def test_an_assertion_added_after_red_is_not_a_change(repo):
@@ -88,11 +108,13 @@ def test_an_assertion_added_after_red_is_not_a_change(repo):
 
 # ---------- 4. tests that read a rendered page ----------
 
+
 def test_a_test_through_a_route_counts_as_reading_the_page():
     assert pf().page_tests(RED) == (1, 2)
 
 
 # ---------- 1. today's main, merged ----------
+
 
 def test_a_branch_that_merges_cleanly_passes(repo):
     commit(repo, {"app.py": "A = 2\n"}, "on the branch")
@@ -101,7 +123,9 @@ def test_a_branch_that_merges_cleanly_passes(repo):
     git(repo, "checkout", "-q", "work")
     ok, files, tree = pf().merged_with(str(repo), "work", base="main")
     assert ok and files == [] and tree
-    assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "work")  # the branch is untouched
+    assert git(repo, "rev-parse", "HEAD") == git(
+        repo, "rev-parse", "work"
+    )  # the branch is untouched
     assert len(git(repo, "worktree", "list").splitlines()) == 1  # the throwaway worktree is gone
 
 

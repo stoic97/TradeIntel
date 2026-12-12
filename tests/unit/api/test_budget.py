@@ -37,6 +37,7 @@ CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 @pytest.fixture()
 def engine():
     import os
+
     e = make_engine(os.environ["SCOPE_DB"])
     run_migrations(e)
     return e
@@ -46,21 +47,37 @@ def engine():
 def client(engine):
     from services.production.accounts import auth
     from services.shared.schemas import scope_v1 as s
+
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="F", login_id="fx",
-                          password_hash=auth.hash_password("a-long-enough-password"),
-                          created_at=datetime.now(UTC), development_data=True)
+        trader = m.Trader(
+            display_name="F",
+            login_id="fx",
+            password_hash=auth.hash_password("a-long-enough-password"),
+            created_at=datetime.now(UTC),
+            development_data=True,
+        )
         sess.add(trader)
         sess.flush()
-        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                                scope="v1", terms_version=CONSENT_TEXT.version, granted=True,
-                                at=datetime.now(UTC), method="web",
-                                wording_shown="x" * 100))
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s.ConsentPurpose.DIAGNOSIS,
+                scope="v1",
+                terms_version=CONSENT_TEXT.version,
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="x" * 100,
+            )
+        )
         sess.commit()
     c = TestClient(create_app())
     csrf = CSRF.search(c.get("/login").text).group(1)
-    c.post("/login", data={"login_id": "fx", "password": "a-long-enough-password",
-                           "csrf_token": csrf}, follow_redirects=False)
+    c.post(
+        "/login",
+        data={"login_id": "fx", "password": "a-long-enough-password", "csrf_token": csrf},
+        follow_redirects=False,
+    )
     return c
 
 
@@ -75,9 +92,15 @@ def test_the_form_asks_both_questions(client):
 
 
 def test_a_rupee_declaration_is_stored(client, engine):
-    client.post("/budget", data={"value": "3000", "unit": "INR",
-                                 "effective_from": "2026-09-01",
-                                 "csrf_token": token(client)})
+    client.post(
+        "/budget",
+        data={
+            "value": "3000",
+            "unit": "INR",
+            "effective_from": "2026-09-01",
+            "csrf_token": token(client),
+        },
+    )
     with make_session(engine) as sess:
         stored = sess.scalars(select(m.RiskBudgetDeclaration)).one()
     assert str(stored.value) == "3000"
@@ -86,9 +109,15 @@ def test_a_rupee_declaration_is_stored(client, engine):
 
 
 def test_a_percentage_without_capital_is_refused(client, engine):
-    response = client.post("/budget", data={"value": "2", "unit": "PCT",
-                                            "effective_from": "2026-09-01",
-                                            "csrf_token": token(client)})
+    response = client.post(
+        "/budget",
+        data={
+            "value": "2",
+            "unit": "PCT",
+            "effective_from": "2026-09-01",
+            "csrf_token": token(client),
+        },
+    )
     assert response.status_code == 400
     assert "capital" in response.text.lower()
     with make_session(engine) as sess:
@@ -96,10 +125,16 @@ def test_a_percentage_without_capital_is_refused(client, engine):
 
 
 def test_a_percentage_with_capital_is_stored(client, engine):
-    client.post("/budget", data={"value": "2", "unit": "PCT",
-                                 "capital_amount": "150000",
-                                 "effective_from": "2026-09-01",
-                                 "csrf_token": token(client)})
+    client.post(
+        "/budget",
+        data={
+            "value": "2",
+            "unit": "PCT",
+            "capital_amount": "150000",
+            "effective_from": "2026-09-01",
+            "csrf_token": token(client),
+        },
+    )
     with make_session(engine) as sess:
         stored = sess.scalars(select(m.RiskBudgetDeclaration)).one()
     assert stored.unit == "PCT"
@@ -107,43 +142,75 @@ def test_a_percentage_with_capital_is_stored(client, engine):
 
 
 def test_a_declaration_effective_in_the_past_is_marked_retrospective(client, engine):
-    client.post("/budget", data={"value": "3000", "unit": "INR",
-                                 "effective_from": "2026-01-01",
-                                 "csrf_token": token(client)})
+    client.post(
+        "/budget",
+        data={
+            "value": "3000",
+            "unit": "INR",
+            "effective_from": "2026-01-01",
+            "csrf_token": token(client),
+        },
+    )
     with make_session(engine) as sess:
         assert sess.scalars(select(m.RiskBudgetDeclaration)).one().retrospective is True
 
 
 def test_a_declaration_effective_today_is_not_retrospective(client, engine):
     today = _today().isoformat()
-    client.post("/budget", data={"value": "3000", "unit": "INR",
-                                 "effective_from": today,
-                                 "csrf_token": token(client)})
+    client.post(
+        "/budget",
+        data={"value": "3000", "unit": "INR", "effective_from": today, "csrf_token": token(client)},
+    )
     with make_session(engine) as sess:
         assert sess.scalars(select(m.RiskBudgetDeclaration)).one().retrospective is False
 
 
 def test_a_new_number_is_a_new_row_not_an_edit(client, engine):
-    client.post("/budget", data={"value": "3000", "unit": "INR",
-                                 "effective_from": "2026-09-01",
-                                 "csrf_token": token(client)})
-    client.post("/budget", data={"value": "5000", "unit": "INR",
-                                 "effective_from": "2026-10-01",
-                                 "csrf_token": token(client)})
+    client.post(
+        "/budget",
+        data={
+            "value": "3000",
+            "unit": "INR",
+            "effective_from": "2026-09-01",
+            "csrf_token": token(client),
+        },
+    )
+    client.post(
+        "/budget",
+        data={
+            "value": "5000",
+            "unit": "INR",
+            "effective_from": "2026-10-01",
+            "csrf_token": token(client),
+        },
+    )
     with make_session(engine) as sess:
-        rows = sess.scalars(select(m.RiskBudgetDeclaration)
-                            .order_by(m.RiskBudgetDeclaration.id)).all()
+        rows = sess.scalars(
+            select(m.RiskBudgetDeclaration).order_by(m.RiskBudgetDeclaration.id)
+        ).all()
     assert len(rows) == 2, "October's trips must keep October's number"
     assert [str(r.value) for r in rows] == ["3000", "5000"]
 
 
 def test_the_history_is_shown(client):
-    client.post("/budget", data={"value": "3000", "unit": "INR",
-                                 "effective_from": "2026-09-01",
-                                 "csrf_token": token(client)})
-    client.post("/budget", data={"value": "5000", "unit": "INR",
-                                 "effective_from": "2026-10-01",
-                                 "csrf_token": token(client)})
+    client.post(
+        "/budget",
+        data={
+            "value": "3000",
+            "unit": "INR",
+            "effective_from": "2026-09-01",
+            "csrf_token": token(client),
+        },
+    )
+    client.post(
+        "/budget",
+        data={
+            "value": "5000",
+            "unit": "INR",
+            "effective_from": "2026-10-01",
+            "csrf_token": token(client),
+        },
+    )
     body = client.get("/budget").text
     assert "3,000" in body or "3000" in body
     assert "5,000" in body or "5000" in body
@@ -152,9 +219,15 @@ def test_the_history_is_shown(client):
 
 def test_a_zero_or_negative_budget_is_refused(client, engine):
     for bad in ("0", "-500"):
-        response = client.post("/budget", data={"value": bad, "unit": "INR",
-                                                "effective_from": "2026-09-01",
-                                                "csrf_token": token(client)})
+        response = client.post(
+            "/budget",
+            data={
+                "value": bad,
+                "unit": "INR",
+                "effective_from": "2026-09-01",
+                "csrf_token": token(client),
+            },
+        )
         assert response.status_code == 400
     with make_session(engine) as sess:
         assert sess.scalars(select(m.RiskBudgetDeclaration)).all() == []
@@ -163,9 +236,10 @@ def test_a_zero_or_negative_budget_is_refused(client, engine):
 def test_a_future_effective_date_is_refused(client, engine):
     """A budget for trades he has not taken is not a declaration about this history."""
     ahead = (_today() + timedelta(days=30)).isoformat()
-    response = client.post("/budget", data={"value": "3000", "unit": "INR",
-                                            "effective_from": ahead,
-                                            "csrf_token": token(client)})
+    response = client.post(
+        "/budget",
+        data={"value": "3000", "unit": "INR", "effective_from": ahead, "csrf_token": token(client)},
+    )
     assert response.status_code == 400
     with make_session(engine) as sess:
         assert sess.scalars(select(m.RiskBudgetDeclaration)).all() == []
@@ -173,16 +247,25 @@ def test_a_future_effective_date_is_refused(client, engine):
 
 def test_the_budget_needs_consent(engine):
     from services.production.accounts import auth
+
     with make_session(engine) as sess:
-        sess.add(m.Trader(display_name="N", login_id="noconsent",
-                          password_hash=auth.hash_password("a-long-enough-password"),
-                          created_at=datetime.now(UTC), development_data=True))
+        sess.add(
+            m.Trader(
+                display_name="N",
+                login_id="noconsent",
+                password_hash=auth.hash_password("a-long-enough-password"),
+                created_at=datetime.now(UTC),
+                development_data=True,
+            )
+        )
         sess.commit()
     c = TestClient(create_app())
     csrf = CSRF.search(c.get("/login").text).group(1)
-    c.post("/login", data={"login_id": "noconsent",
-                           "password": "a-long-enough-password",
-                           "csrf_token": csrf}, follow_redirects=False)
+    c.post(
+        "/login",
+        data={"login_id": "noconsent", "password": "a-long-enough-password", "csrf_token": csrf},
+        follow_redirects=False,
+    )
     assert c.get("/budget", follow_redirects=False).status_code in (302, 303)
 
 
@@ -202,9 +285,16 @@ def capital_shown(client) -> str | None:
 
 
 def declare(client, **fields):
-    return client.post("/budget", data={"value": "3000", "unit": "INR",
-                                        "effective_from": "2026-09-01",
-                                        "csrf_token": token(client), **fields})
+    return client.post(
+        "/budget",
+        data={
+            "value": "3000",
+            "unit": "INR",
+            "effective_from": "2026-09-01",
+            "csrf_token": token(client),
+            **fields,
+        },
+    )
 
 
 def test_capital_typed_with_a_number_in_rupees_is_stored(client, engine):
@@ -228,9 +318,12 @@ def test_with_no_capital_typed_none_is_stored_or_shown(client, engine):
 
 def test_capital_does_not_change_what_a_rupee_number_is_worth(client, engine):
     from services.production.accounts import risk_budget
+
     declare(client, capital_amount="150000")
     with make_session(engine) as sess:
-        assert str(risk_budget.rupees(sess.scalars(select(m.RiskBudgetDeclaration)).one())) == "3000"
+        assert (
+            str(risk_budget.rupees(sess.scalars(select(m.RiskBudgetDeclaration)).one())) == "3000"
+        )
 
 
 def test_a_new_number_without_capital_keeps_the_last_capital_and_edits_no_row(client, engine):
@@ -239,7 +332,8 @@ def test_a_new_number_without_capital_keeps_the_last_capital_and_edits_no_row(cl
     assert capital_shown(client) == "150000"
     with make_session(engine) as sess:
         rows = sess.scalars(
-            select(m.RiskBudgetDeclaration).order_by(m.RiskBudgetDeclaration.id)).all()
+            select(m.RiskBudgetDeclaration).order_by(m.RiskBudgetDeclaration.id)
+        ).all()
     assert [r.capital_amount is None for r in rows] == [False, True]
 
 
@@ -270,7 +364,9 @@ def test_a_refused_form_still_shows_the_stored_capital(client):
 # declaration adds no row and "What you have told us" shows it once; changing any one of
 # the four still adds a line and no earlier line changes. History stays append-only.
 
-TOLD = re.compile(r'<p class="table-label">What you have told us</p>\s*<table.*?</table>', re.DOTALL)
+TOLD = re.compile(
+    r'<p class="table-label">What you have told us</p>\s*<table.*?</table>', re.DOTALL
+)
 
 
 def told_lines(client) -> int:
@@ -282,18 +378,34 @@ def told_lines(client) -> int:
 def stored(engine) -> list[tuple]:
     with make_session(engine) as sess:
         rows = sess.scalars(
-            select(m.RiskBudgetDeclaration).order_by(m.RiskBudgetDeclaration.id)).all()
-        return [(r.id, str(r.value), r.unit, None if r.capital_amount is None
-                 else str(r.capital_amount), r.effective_from, r.declared_at) for r in rows]
+            select(m.RiskBudgetDeclaration).order_by(m.RiskBudgetDeclaration.id)
+        ).all()
+        return [
+            (
+                r.id,
+                str(r.value),
+                r.unit,
+                None if r.capital_amount is None else str(r.capital_amount),
+                r.effective_from,
+                r.declared_at,
+            )
+            for r in rows
+        ]
 
 
 def test_the_same_declaration_twice_is_one_row_then_a_different_one_is_two(client, engine):
-    form = {"value": "3000", "unit": "INR", "capital_amount": "150000",
-            "effective_from": "2026-09-01"}
-    first = client.post("/budget", data={**form, "csrf_token": token(client)},
-                        follow_redirects=False)
-    again = client.post("/budget", data={**form, "csrf_token": token(client)},
-                        follow_redirects=False)
+    form = {
+        "value": "3000",
+        "unit": "INR",
+        "capital_amount": "150000",
+        "effective_from": "2026-09-01",
+    }
+    first = client.post(
+        "/budget", data={**form, "csrf_token": token(client)}, follow_redirects=False
+    )
+    again = client.post(
+        "/budget", data={**form, "csrf_token": token(client)}, follow_redirects=False
+    )
     assert len(stored(engine)) == 1
     assert told_lines(client) == 1
     # A repeat is answered as the first one was: back to the page, nothing refused.
@@ -304,15 +416,22 @@ def test_the_same_declaration_twice_is_one_row_then_a_different_one_is_two(clien
     assert told_lines(client) == 2
 
 
-@pytest.mark.parametrize("changed", [
-    {"value": "5000"},
-    {"unit": "PCT", "value": "2"},
-    {"capital_amount": "200000"},
-    {"effective_from": "2026-10-01"},
-], ids=["number", "unit", "capital", "from-date"])
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"value": "5000"},
+        {"unit": "PCT", "value": "2"},
+        {"capital_amount": "200000"},
+        {"effective_from": "2026-10-01"},
+    ],
+    ids=["number", "unit", "capital", "from-date"],
+)
 def test_changing_any_one_of_the_four_adds_a_line_and_edits_none(client, engine, changed):
-    base = {"value": "2", "unit": "INR", "capital_amount": "150000"} if "unit" in changed \
+    base = (
+        {"value": "2", "unit": "INR", "capital_amount": "150000"}
+        if "unit" in changed
         else {"capital_amount": "150000"}
+    )
     declare(client, **base)
     before = stored(engine)
     declare(client, **{**base, **changed})

@@ -51,8 +51,13 @@ def page(app, engine, query=""):
 
 
 def headers(html: str) -> list[str]:
-    table = re.search(r'<table class="table admin__table admin__traders".*?</thead>', html, re.DOTALL)[0]
-    return [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.DOTALL)]
+    table = re.search(
+        r'<table class="table admin__table admin__traders".*?</thead>', html, re.DOTALL
+    )[0]
+    return [
+        re.sub(r"<[^>]+>", "", h).strip()
+        for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.DOTALL)
+    ]
 
 
 def test_the_default_view_is_the_seven_columns(app, engine):
@@ -62,9 +67,22 @@ def test_the_default_view_is_the_seven_columns(app, engine):
 def test_a_link_shows_every_column_and_loses_nothing(app, engine):
     html = page(app, engine, "?columns=all")
     columns = headers(html)
-    for name in ("Login id", "Files uploaded", "First upload", "Days active", "Rows read",
-                 "Would read differently", "Chapter 1 match?", "Whole report", "Journals opened",
-                 "Journals written", "Budget", "Would pay", "Pay question", "Signed up"):
+    for name in (
+        "Login id",
+        "Files uploaded",
+        "First upload",
+        "Days active",
+        "Rows read",
+        "Would read differently",
+        "Chapter 1 match?",
+        "Whole report",
+        "Journals opened",
+        "Journals written",
+        "Budget",
+        "Would pay",
+        "Pay question",
+        "Signed up",
+    ):
         assert name in columns, name
     assert 'href="/admin"' in html
 
@@ -91,21 +109,40 @@ def test_refused_files_rows_and_duplicates_merge_into_one(app, engine):
     trader = add_trader(engine, "someone")
     with make_session(engine) as sess:
         imp = add_import(sess, trader, rows=(10, 7, 2))
-        add_import(sess, trader, outcome=s.ImportOutcome.REJECTED, rows=(1, 0, 0),
-                   at=THEN + timedelta(hours=1))
-        sess.add(m.ImportRow(import_id=imp.id, row_no=1, raw_text="made-up", status="PARSED",
-                             reason=None, flag=s.RowFlag.SUSPECTED_DUPLICATE))
+        add_import(
+            sess,
+            trader,
+            outcome=s.ImportOutcome.REJECTED,
+            rows=(1, 0, 0),
+            at=THEN + timedelta(hours=1),
+        )
+        sess.add(
+            m.ImportRow(
+                import_id=imp.id,
+                row_no=1,
+                raw_text="made-up",
+                status="PARSED",
+                reason=None,
+                flag=s.RowFlag.SUSPECTED_DUPLICATE,
+            )
+        )
         sess.commit()
     assert row_of(view(app, engine), "someone")["issues"] == (
-        "1 file refused, 1 row refused, 1 duplicate flagged")
+        "1 file refused, 1 row refused, 1 duplicate flagged"
+    )
 
 
 def test_issues_count_in_the_plural(app, engine):
     trader = add_trader(engine, "someone")
     with make_session(engine) as sess:
         add_import(sess, trader, outcome=s.ImportOutcome.REJECTED, rows=(1, 0, 0))
-        add_import(sess, trader, outcome=s.ImportOutcome.REJECTED, rows=(1, 0, 0),
-                   at=THEN + timedelta(hours=1))
+        add_import(
+            sess,
+            trader,
+            outcome=s.ImportOutcome.REJECTED,
+            rows=(1, 0, 0),
+            at=THEN + timedelta(hours=1),
+        )
         sess.commit()
     assert row_of(view(app, engine), "someone")["issues"].startswith("2 files refused")
 
@@ -115,7 +152,9 @@ def test_issues_count_in_the_plural(app, engine):
 
 def order(app, engine, query=""):
     html = page(app, engine, query)
-    body = re.search(r'<table class="table admin__table admin__traders".*?</table>', html, re.DOTALL)[0]
+    body = re.search(
+        r'<table class="table admin__table admin__traders".*?</table>', html, re.DOTALL
+    )[0]
     return re.findall(r'<td class="admin__who">([^<]+)<', body)
 
 
@@ -128,7 +167,10 @@ def test_it_sorts_by_last_activity_by_default_and_by_name_on_a_link(app, engine)
 
 
 def test_issues_sort_the_problems_first(app, engine):
-    fine, broken = add_trader(engine, "fine", name="Fine"), add_trader(engine, "broken", name="Broken")
+    fine, broken = (
+        add_trader(engine, "fine", name="Fine"),
+        add_trader(engine, "broken", name="Broken"),
+    )
     with make_session(engine) as sess:
         add_import(sess, fine, rows=(10, 10, 0), at=THEN + timedelta(days=2))
         add_import(sess, broken, outcome=s.ImportOutcome.REJECTED, rows=(1, 0, 0))
@@ -176,10 +218,15 @@ def test_a_switched_off_feature_draws_no_column_and_the_page_says_so(app, engine
 def test_the_notes_fold_and_keep_their_words(app, engine):
     html = page(app, engine)
     fold = re.search(r"<details class=\"admin__fold\">.*?</details>", html, re.DOTALL)[0]
-    for words in ("what the trader's report reads now", "the same check that offers them a re-read",
-                  "each step with a stored trace", "so these are floors",
-                  "A byte-identical re-upload is refused", "It is a floor: a visit that writes nothing",
-                  "what a trader typed is not shown"):
+    for words in (
+        "what the trader's report reads now",
+        "the same check that offers them a re-read",
+        "each step with a stored trace",
+        "so these are floors",
+        "A byte-identical re-upload is refused",
+        "It is a floor: a visit that writes nothing",
+        "what a trader typed is not shown",
+    ):
         assert words in fold.replace("&#39;", "'"), words
 
 
@@ -192,13 +239,17 @@ def test_the_page_has_a_way_back_and_a_way_to_sign_out(app, engine):
 def test_the_quiet_panel_says_what_it_is(app, engine):
     html = page(app, engine)
     assert "quiet panel" not in html
-    assert "Consent declines and deletions" in html  # would pay moved to "What traders told us" (876)
+    assert (
+        "Consent declines and deletions" in html
+    )  # would pay moved to "What traders told us" (876)
 
 
 def test_a_trader_cell_and_header_stay_in_view():
     from pathlib import Path
 
-    css = Path("services/production/api/static/css/pages/admin.css").read_text()  # out of app.css, unchanged
+    css = Path(
+        "services/production/api/static/css/pages/admin.css"
+    ).read_text()  # out of app.css, unchanged
     assert re.search(r"\.admin__traders thead th \{[^}]*position: sticky", css)
     assert re.search(r"\.admin__who \{[^}]*position: sticky", css)
 

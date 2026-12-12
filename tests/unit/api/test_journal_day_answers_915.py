@@ -39,10 +39,18 @@ def _day(engine, day: str = DAY) -> int:
     """The day's Journal, past TICKET-906's "Do you remember this day?" step."""
     with make_session(engine) as sess:
         journal = sess.scalars(
-            select(m.Journal).where(m.Journal.period_start == day, m.Journal.period_end == day)
-            .order_by(m.Journal.version_no.desc())).first()
+            select(m.Journal)
+            .where(m.Journal.period_start == day, m.Journal.period_end == day)
+            .order_by(m.Journal.version_no.desc())
+        ).first()
         trader = sess.get(m.Trader, journal.trader_id)
-        remember.record(sess, trader=trader, journal=journal, answer=remember.YES, on=datetime.now(ZoneInfo("Asia/Kolkata")).date())
+        remember.record(
+            sess,
+            trader=trader,
+            journal=journal,
+            answer=remember.YES,
+            on=datetime.now(ZoneInfo("Asia/Kolkata")).date(),
+        )
         sess.commit()
         return journal.id
 
@@ -53,17 +61,21 @@ def _keys(page: str) -> list[str]:
 
 def _answer(client, journal_id: int, key: str, answer: str):
     csrf = CSRF.search(client.get(f"/journals/{journal_id}").text).group(1)
-    return client.post(f"/journals/{journal_id}/day-answer",
-                       data={"key": key, "answer": answer, "csrf_token": csrf},
-                       follow_redirects=False)
+    return client.post(
+        f"/journals/{journal_id}/day-answer",
+        data={"key": key, "answer": answer, "csrf_token": csrf},
+        follow_redirects=False,
+    )
 
 
 def _rows(engine) -> list[dict]:
     if not inspect(engine).has_table("journal_day_answer"):
         return []
     with engine.connect() as conn:
-        return [dict(r._mapping) for r in
-                conn.execute(text("select * from journal_day_answer order by id"))]
+        return [
+            dict(r._mapping)
+            for r in conn.execute(text("select * from journal_day_answer order by id"))
+        ]
 
 
 def test_the_answers_have_their_own_table(engine):
@@ -87,7 +99,11 @@ def test_an_answer_is_kept_with_the_words_he_saw_and_his_day(engine, client):
     assert len(rows) == 1
     row = rows[0]
     assert (row["trading_day"], row["journal_id"], row["question_key"], row["answer"]) == (
-        DAY, jid, keys[0], "yes")
+        DAY,
+        jid,
+        keys[0],
+        "yes",
+    )
     assert row["question_text"] and row["question_text"] in page
     assert row["answered_at"]
 
@@ -124,8 +140,9 @@ def test_this_looks_wrong_still_reports_the_day(engine, client):
     assert keys, "no day question on the page"
     _answer(client, jid, keys[0], "wrong")
     with make_session(engine) as sess:
-        flagged = sess.scalars(select(m.ReportFeedback.trading_day)
-                               .where(m.ReportFeedback.answer == "wrong")).all()
+        flagged = sess.scalars(
+            select(m.ReportFeedback.trading_day).where(m.ReportFeedback.answer == "wrong")
+        ).all()
     assert DAY in flagged
 
 
@@ -168,7 +185,8 @@ def test_behind_the_remember_door_no_day_question_can_be_answered(engine, client
         days = sess.execute(
             select(m.Journal.id, m.Journal.period_start)
             .where(m.Journal.period_start == m.Journal.period_end)
-            .order_by(m.Journal.period_start, m.Journal.version_no.desc())).all()
+            .order_by(m.Journal.period_start, m.Journal.version_no.desc())
+        ).all()
     door = None
     for jid, day in days:
         page = client.get(f"/journals/{jid}").text
@@ -195,8 +213,11 @@ def test_without_the_form_token_nothing_is_kept(engine, client):
     jid = _day(engine)
     keys = _keys(client.get(f"/journals/{jid}").text)
     assert keys, "no day question on the page"
-    r = client.post(f"/journals/{jid}/day-answer", data={"key": keys[0], "answer": "yes"},
-                    follow_redirects=False)
+    r = client.post(
+        f"/journals/{jid}/day-answer",
+        data={"key": keys[0], "answer": "yes"},
+        follow_redirects=False,
+    )
     assert r.status_code == 403
     assert _rows(engine) == []
 

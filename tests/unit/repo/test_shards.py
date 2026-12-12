@@ -27,8 +27,9 @@ CI_SHARDS = 4
 
 def _job(name: str) -> str:
     """The text of the workflow job with this key, up to the next job."""
-    match = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", WORKFLOW,
-                      re.MULTILINE | re.DOTALL)
+    match = re.search(
+        rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", WORKFLOW, re.MULTILINE | re.DOTALL
+    )
     assert match, f"no job named '{name}' in ci.yml"
     return match.group(1)
 
@@ -38,6 +39,7 @@ def _config(shard: str | None):
 
 
 # --- the split ---
+
 
 @pytest.mark.parametrize("count", [1, 2, 3, 4, 5, 6, 8])
 def test_every_test_file_is_in_exactly_one_shard(count):
@@ -77,6 +79,7 @@ def test_the_recorded_weights_are_seconds_by_test_file():
 
 # --- the option ---
 
+
 @pytest.mark.parametrize("text, wanted", [("1/1", (1, 1)), ("2/4", (2, 4)), ("4/4", (4, 4))])
 def test_the_option_reads_i_of_n(text, wanted):
     assert shards.parse(text) == wanted
@@ -108,8 +111,19 @@ def test_the_option_leaves_conftest_and_helpers_alone():
 def _collected(*extra: str) -> list[str]:
     """The test files pytest itself collects from this folder, in a process of its own."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("TEST_", "PYTEST_"))}
-    command = [sys.executable, "-m", "pytest", "tests/unit/repo", "--collect-only", "-q",
-               "-o", "addopts=", "-p", "no:cacheprovider", *extra]
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "tests/unit/repo",
+        "--collect-only",
+        "-q",
+        "-o",
+        "addopts=",
+        "-p",
+        "no:cacheprovider",
+        *extra,
+    ]
     done = subprocess.run(command, capture_output=True, text=True, env=env, check=False)
     assert done.returncode == 0, done.stdout + done.stderr
     return sorted({line.split("::", 1)[0] for line in done.stdout.splitlines() if "::" in line})
@@ -125,11 +139,13 @@ def test_pytest_collects_each_file_in_one_shard_and_none_twice():
 
 # --- a shard's own run ---
 
+
 def _run_config(shard: str | None, worker: bool = False):
     registered = []
     plugins = SimpleNamespace(register=lambda *a: registered.append(a))
-    config = SimpleNamespace(rootpath=ROOT, pluginmanager=plugins,
-                             getoption=lambda name, default=None: shard)
+    config = SimpleNamespace(
+        rootpath=ROOT, pluginmanager=plugins, getoption=lambda name, default=None: shard
+    )
     if worker:
         config.workerinput = {"workerid": "gw0"}
     return config, registered
@@ -142,11 +158,15 @@ def test_totals_are_written_for_a_shard_when_the_switch_names_a_file(monkeypatch
     assert len(registered) == 1
 
 
-@pytest.mark.parametrize("shard, worker, switch", [
-    (None, False, True),
-    ("2/4", True, True),
-    ("2/4", False, False),
-], ids=["not a shard", "an xdist worker", "switch off"])
+@pytest.mark.parametrize(
+    "shard, worker, switch",
+    [
+        (None, False, True),
+        ("2/4", True, True),
+        ("2/4", False, False),
+    ],
+    ids=["not a shard", "an xdist worker", "switch off"],
+)
 def test_totals_are_written_by_nothing_else(monkeypatch, tmp_path, shard, worker, switch):
     """A test can start a pytest run of its own inside a shard. It inherits the switch from
     the environment but is not a shard, and must write nothing."""
@@ -166,12 +186,21 @@ def test_a_shard_starts_its_slowest_files_first(monkeypatch):
     files = ["tests/a.py", "tests/b.py", "tests/c.py"]
     monkeypatch.setattr(shards, "all_test_files", lambda root: files)
     monkeypatch.setattr(shards, "recorded_weights", lambda: {"tests/a.py": 1.0, "tests/b.py": 90.0})
-    items = _items("tests/a.py::one", "tests/a.py::two", "tests/b.py::one", "tests/c.py::one",
-                   "tests/b.py::two")
+    items = _items(
+        "tests/a.py::one",
+        "tests/a.py::two",
+        "tests/b.py::one",
+        "tests/c.py::one",
+        "tests/b.py::two",
+    )
     shards.order(items, _config("1/2"))
     assert [item.nodeid for item in items] == [
-        "tests/b.py::one", "tests/b.py::two", "tests/c.py::one",
-        "tests/a.py::one", "tests/a.py::two"]
+        "tests/b.py::one",
+        "tests/b.py::two",
+        "tests/c.py::one",
+        "tests/a.py::one",
+        "tests/a.py::two",
+    ]
 
 
 def test_a_run_that_is_not_a_shard_keeps_its_order(monkeypatch):
@@ -182,8 +211,15 @@ def test_a_run_that_is_not_a_shard_keeps_its_order(monkeypatch):
 
 
 def test_the_weights_are_wall_seconds_not_cpu():
-    test = {"id": "tests/a.py::one", "setup_wall": 1.0, "test_wall": 2.0, "teardown_wall": None,
-            "setup_cpu": 0.1, "test_cpu": 0.2, "teardown_cpu": None}
+    test = {
+        "id": "tests/a.py::one",
+        "setup_wall": 1.0,
+        "test_wall": 2.0,
+        "teardown_wall": None,
+        "setup_cpu": 0.1,
+        "test_cpu": 0.2,
+        "teardown_cpu": None,
+    }
     ledger = {"tests": [test, test | {"id": "tests/a.py::two"}]}
     assert shards.weights_from([ledger]) == {"tests/a.py": 6.0}
 
@@ -197,9 +233,16 @@ def test_a_shard_keeps_each_files_tests_on_one_worker():
 
 # --- the line the last job prints ---
 
+
 def _totals(shard: str, passed: int = 10, skipped: int = 1, **other) -> dict:
-    return {"shard": shard, "exit": 0, "passed": passed, "skipped": skipped,
-            "failed": 0, "error": 0} | other
+    return {
+        "shard": shard,
+        "exit": 0,
+        "passed": passed,
+        "skipped": skipped,
+        "failed": 0,
+        "error": 0,
+    } | other
 
 
 def test_the_total_line_adds_every_shard():
@@ -207,15 +250,19 @@ def test_the_total_line_adds_every_shard():
     assert shards.total_line(documents) == "22 passed, 3 skipped"
 
 
-@pytest.mark.parametrize("documents", [
-    [],
-    [_totals("1/3"), _totals("2/3")],
-    [_totals("1/2"), _totals("1/2")],
-    [_totals("1/2"), _totals("2/3")],
-    [_totals("1/2"), _totals("2/2", failed=1)],
-    [_totals("1/2"), _totals("2/2", error=1)],
-    [_totals("1/2"), _totals("2/2", exit=1)],
-], ids=["none", "one missing", "one twice", "two splits", "a failure", "an error", "a bad exit"])
+@pytest.mark.parametrize(
+    "documents",
+    [
+        [],
+        [_totals("1/3"), _totals("2/3")],
+        [_totals("1/2"), _totals("1/2")],
+        [_totals("1/2"), _totals("2/3")],
+        [_totals("1/2"), _totals("2/2", failed=1)],
+        [_totals("1/2"), _totals("2/2", error=1)],
+        [_totals("1/2"), _totals("2/2", exit=1)],
+    ],
+    ids=["none", "one missing", "one twice", "two splits", "a failure", "an error", "a bad exit"],
+)
 def test_the_total_line_refuses_a_run_that_is_not_whole_and_green(documents):
     with pytest.raises(ValueError):
         shards.total_line(documents)
@@ -230,13 +277,20 @@ def test_the_command_exits_1_when_a_shard_is_missing(tmp_path, capsys):
 
 def test_the_shards_ledgers_merge_into_one_of_the_same_format():
     def ledger(wall, cpu, test):
-        return {"format": 1, "run": {"wall": wall, "cpu": cpu},
-                "collection": {"wall": 2.0, "cpu": 3.0,
-                               "processes": {"gw0": {"wall": 2.0, "cpu": 3.0}}},
-                "tests": [{"id": test}]}
+        return {
+            "format": 1,
+            "run": {"wall": wall, "cpu": cpu},
+            "collection": {
+                "wall": 2.0,
+                "cpu": 3.0,
+                "processes": {"gw0": {"wall": 2.0, "cpu": 3.0}},
+            },
+            "tests": [{"id": test}],
+        }
 
-    merged = shards.merge_ledgers([ledger(50.0, 100.0, "tests/b.py::t"),
-                                   ledger(70.0, 120.0, "tests/a.py::t")])
+    merged = shards.merge_ledgers(
+        [ledger(50.0, 100.0, "tests/b.py::t"), ledger(70.0, 120.0, "tests/a.py::t")]
+    )
     assert merged["format"] == 1
     assert merged["run"] == {"wall": 70.0, "cpu": 220.0}
     assert merged["collection"]["cpu"] == 6.0
@@ -247,14 +301,20 @@ def test_the_shards_ledgers_merge_into_one_of_the_same_format():
 def test_the_helper_runs_without_pytest_installed():
     """The last job runs it on the runner's own interpreter, with nothing installed."""
     tree = ast.parse(Path("tests/helpers/shards.py").read_text(encoding="utf-8"))
-    imported = {alias.name.split(".")[0] for node in tree.body if isinstance(node, ast.Import)
-                for alias in node.names}
-    imported |= {(node.module or "").split(".")[0] for node in tree.body
-                 if isinstance(node, ast.ImportFrom)}
+    imported = {
+        alias.name.split(".")[0]
+        for node in tree.body
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    }
+    imported |= {
+        (node.module or "").split(".")[0] for node in tree.body if isinstance(node, ast.ImportFrom)
+    }
     assert imported <= set(sys.stdlib_module_names) | {"__future__"}, imported
 
 
 # --- the workflow ---
+
 
 def test_the_tests_job_runs_every_shard_and_lets_each_finish():
     job = _job("tests")

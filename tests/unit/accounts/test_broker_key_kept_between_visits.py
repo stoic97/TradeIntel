@@ -42,8 +42,10 @@ SIGNED_V2 = (
     "When Dhan's key expires, we delete our copy and ask you to connect again."
 )
 # The version 1 sentence it replaces (consent.py on main at 3bdf38c2, lines 184-185).
-V1_SENTENCE = ("To fetch, we hold a connection key for your account only while a fetch is running, "
-               "then it is deleted.")
+V1_SENTENCE = (
+    "To fetch, we hold a connection key for your account only while a fetch is running, "
+    "then it is deleted."
+)
 
 # The connection is made now (store_key refuses a key whose expiry is already past); every
 # visit after it is an explicit time handed to fetch_on_open.
@@ -64,16 +66,26 @@ def _api(name: str):
 
 def _store(sess, trader, key: str, file_key: str, *, expires_at: datetime) -> None:
     assert "expires_at" in inspect.signature(bc.store_key).parameters, (
-        "store_key keeps no expiry: a kept key could outlive the broker's")
+        "store_key keeps no expiry: a kept key could outlive the broker's"
+    )
     bc.store_key(sess, trader, "dhan", key, file_key, expires_at=expires_at)
 
 
 def _trader(sess, store, login_id: str = "visitor", grant: bool = True) -> m.Trader:
     trader = a_trader(sess, login_id, store, b"his own file\n")
     trader.development_data = True
-    sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                            scope="v1", terms_version=cs.CURRENT.version, granted=True,
-                            at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+    sess.add(
+        m.ConsentEvent(
+            trader_id=trader.id,
+            purpose=s.ConsentPurpose.DIAGNOSIS,
+            scope="v1",
+            terms_version=cs.CURRENT.version,
+            granted=True,
+            at=datetime.now(UTC),
+            method="web",
+            wording_shown="x" * 100,
+        )
+    )
     sess.flush()
     if grant:
         bc.grant(sess, trader)
@@ -95,6 +107,7 @@ class FakeFetch:
 
 
 # ---------- gate 1: kept between visits; each visit fetches since the last fetch ----------
+
 
 def test_the_key_survives_the_end_of_a_visit_and_opens_on_the_next(engine, store):
     file_key, broker_key = _fresh()
@@ -140,7 +153,9 @@ def test_a_failed_fetch_does_not_move_the_since_point(engine, store):
         _api("fetch_on_open")(sess, trader, "dhan", file_key, FakeFetch(), now=first)
         sess.commit()
         with pytest.raises(RuntimeError):
-            _api("fetch_on_open")(sess, trader, "dhan", file_key, failing, now=T0 + timedelta(hours=2))
+            _api("fetch_on_open")(
+                sess, trader, "dhan", file_key, failing, now=T0 + timedelta(hours=2)
+            )
         sess.rollback()
         fetch = FakeFetch()
         _api("fetch_on_open")(sess, trader, "dhan", file_key, fetch, now=T0 + timedelta(hours=3))
@@ -157,6 +172,7 @@ def test_no_key_means_no_fetch(engine, store):
 
 
 # ---------- gate 2: three deletions, whichever comes first; no row remains ----------
+
 
 def test_disconnect_deletes_the_kept_key(engine, store):
     file_key, broker_key = _fresh()
@@ -211,8 +227,9 @@ def test_a_key_still_alive_one_second_before_expiry_is_used(engine, store):
         _store(sess, trader, broker_key, file_key, expires_at=T0 + DAY)
         sess.commit()
         fetch = FakeFetch()
-        visit = _api("fetch_on_open")(sess, trader, "dhan", file_key, fetch,
-                                 now=T0 + DAY - timedelta(seconds=1))
+        visit = _api("fetch_on_open")(
+            sess, trader, "dhan", file_key, fetch, now=T0 + DAY - timedelta(seconds=1)
+        )
         assert visit is not None and visit.reconnect is False
         assert [k for k, _ in fetch.calls] == [broker_key]
         assert _rows(sess) == 1
@@ -223,8 +240,13 @@ def test_a_key_the_broker_says_is_already_expired_is_not_kept(engine, store):
     with make_session(engine) as sess:
         trader = _trader(sess, store)
         with pytest.raises(ValueError) as caught:
-            _store(sess, trader, broker_key, file_key,
-                   expires_at=datetime.now(UTC) - timedelta(minutes=1))
+            _store(
+                sess,
+                trader,
+                broker_key,
+                file_key,
+                expires_at=datetime.now(UTC) - timedelta(minutes=1),
+            )
         assert broker_key not in str(caught.value)
         assert _rows(sess) == 0
 
@@ -233,7 +255,9 @@ def test_every_kept_key_carries_its_expiry(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        assert "expires_at" in inspect.signature(bc.store_key).parameters, "store_key keeps no expiry"
+        assert "expires_at" in inspect.signature(bc.store_key).parameters, (
+            "store_key keeps no expiry"
+        )
         with pytest.raises(TypeError):
             bc.store_key(sess, trader, "dhan", broker_key, file_key)  # no expires_at
         _store(sess, trader, broker_key, file_key, expires_at=T0 + DAY)
@@ -245,6 +269,7 @@ def test_every_kept_key_carries_its_expiry(engine, store):
 
 # ---------- negative space: the answers never carry the key ----------
 
+
 def test_the_expired_answer_and_the_visit_never_show_the_key(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
@@ -253,16 +278,21 @@ def test_the_expired_answer_and_the_visit_never_show_the_key(engine, store):
         sess.commit()
         live = _api("fetch_on_open")(sess, trader, "dhan", file_key, FakeFetch(), now=T0)
         assert broker_key not in repr(live) and broker_key not in str(live)
-        expired = _api("fetch_on_open")(sess, trader, "dhan", file_key, FakeFetch(), now=T0 + 2 * DAY)
+        expired = _api("fetch_on_open")(
+            sess, trader, "dhan", file_key, FakeFetch(), now=T0 + 2 * DAY
+        )
         assert expired.key is None
         assert broker_key not in repr(expired)
 
 
 # ---------- gate 4: consent version 2, and a trader on version 1 sees it first ----------
 
+
 def test_version_2_says_what_ruling_b_does_in_the_signed_words():
     assert cs.BROKER_PULL.version == "broker-2-draft"
-    assert cs.BROKER_PULL.reviewed is False  # stays a draft until the rejection test (16 Nov ruling)
+    assert (
+        cs.BROKER_PULL.reviewed is False
+    )  # stays a draft until the rejection test (16 Nov ruling)
     assert SIGNED_V2 in cs.BROKER_PULL.what_we_fetch
     words = cs.broker_pull_wording()
     assert SIGNED_V2 in words
@@ -282,19 +312,34 @@ def test_the_rest_of_version_1_is_unchanged():
     text = cs.BROKER_PULL
     assert text.what_we_fetch.startswith(
         "Your trades from Dhan, the good months and the bad ones alike. Dhan is an "
-        "outside service, and this connection is the one place this product talks to it. ")
-    assert text.how_often == "When you open Scope, we fetch the trades you've made since the last time."
-    assert text.how_to_stop == ("Press Disconnect in your settings. Anything held is deleted at once "
-                                "and nothing more is fetched.")
+        "outside service, and this connection is the one place this product talks to it. "
+    )
+    assert (
+        text.how_often
+        == "When you open Scope, we fetch the trades you've made since the last time."
+    )
+    assert text.how_to_stop == (
+        "Press Disconnect in your settings. Anything held is deleted at once "
+        "and nothing more is fetched."
+    )
 
 
 def test_a_grant_on_version_1_cannot_keep_a_key_and_is_asked_again(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store, grant=False)
-        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.BROKER_PULL,
-                                scope="v1", terms_version="broker-1-draft", granted=True,
-                                at=datetime.now(UTC), method="web", wording_shown="[broker-1-draft] x"))
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s.ConsentPurpose.BROKER_PULL,
+                scope="v1",
+                terms_version="broker-1-draft",
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="[broker-1-draft] x",
+            )
+        )
         sess.commit()
         assert _grants_on_an_older_text(sess, trader) == {s.ConsentPurpose.BROKER_PULL}
         assert consent_state(sess, trader)[s.ConsentPurpose.BROKER_PULL] is False
@@ -332,7 +377,9 @@ def test_the_migration_does_not_import_the_live_code():
 def test_the_snapshot_type_is_the_live_type_today():
     """0028 writes sa.DateTime() where the model has AwareDateTime: the same column in SQLite."""
     dialect = sqlite.dialect()
-    assert sa.DateTime().compile(dialect=dialect) == dbtypes.AwareDateTime().compile(dialect=dialect)
+    assert sa.DateTime().compile(dialect=dialect) == dbtypes.AwareDateTime().compile(
+        dialect=dialect
+    )
 
 
 def test_the_migration_adds_the_columns_and_the_key_stays_not_null(tmp_path):
@@ -353,7 +400,9 @@ def test_the_migration_runs_whatever_the_live_type_becomes(tmp_path, monkeypatch
     run_migrations(engine, "0027")  # the earlier migrations still import it; 0028 must not
     monkeypatch.setattr(dbtypes, "AwareDateTime", None)
     run_migrations(engine, "0028")
-    assert "key_expires_at" in {c["name"] for c in sa.inspect(engine).get_columns("broker_connection")}
+    assert "key_expires_at" in {
+        c["name"] for c in sa.inspect(engine).get_columns("broker_connection")
+    }
     engine.dispose()
 
 
@@ -363,10 +412,18 @@ def test_a_row_left_from_version_1_is_not_carried_into_version_2(tmp_path):
     engine = make_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
     run_migrations(engine, "0027")
     with engine.begin() as conn:
-        conn.execute(text("INSERT INTO trader (login_id, display_name, password_hash, created_at, "
-                          "development_data) VALUES ('old', 'old', 'x', '2026-12-01 00:00:00', 1)"))
-        conn.execute(text("INSERT INTO broker_connection (trader_id, broker, token_ciphertext, connected_at) "
-                          "VALUES (1, 'dhan', 'x', '2026-12-01 00:00:00')"))
+        conn.execute(
+            text(
+                "INSERT INTO trader (login_id, display_name, password_hash, created_at, "
+                "development_data) VALUES ('old', 'old', 'x', '2026-12-01 00:00:00', 1)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO broker_connection (trader_id, broker, token_ciphertext, connected_at) "
+                "VALUES (1, 'dhan', 'x', '2026-12-01 00:00:00')"
+            )
+        )
     run_migrations(engine, "0028")
     with engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM broker_connection")).scalar() == 0

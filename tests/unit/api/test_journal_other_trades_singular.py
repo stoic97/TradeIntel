@@ -12,8 +12,10 @@ from pathlib import Path
 
 from services.production.api.app import TEMPLATES
 
-LINE = re.search(r'<summary class="body-small">[^\n]*?The other[^\n]*?</summary>',
-                 Path("services/production/api/templates/journal.html").read_text(encoding="utf-8"))
+LINE = re.search(
+    r'<summary class="body-small">[^\n]*?The other[^\n]*?</summary>',
+    Path("services/production/api/templates/journal.html").read_text(encoding="utf-8"),
+)
 
 
 def summary(n: int) -> str:

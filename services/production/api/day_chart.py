@@ -9,6 +9,7 @@ the five worst days draws the same path small, as a line. The path itself is
 ``metrics.day_path``'s; nothing here is counted, and a sentence says the peak, the trough and
 the close in counts, never a cause.
 """
+
 from __future__ import annotations
 
 import re
@@ -62,6 +63,7 @@ def _x_of(path: mx.DayPath, w: float):
 
     def x(moment) -> float:
         return LEFT + min((moment - start).total_seconds(), span) / span * inner
+
     return x
 
 
@@ -87,7 +89,8 @@ def mini(path: mx.DayPath) -> Markup:
 def _money(value: Decimal, *, signed: bool) -> Markup:
     figure = Figure(value, "rupees")
     return Markup('<span class="num">{}</span>').format(
-        formatting._FIGURE_FILTERS["rupees"](figure, signed=signed))
+        formatting._FIGURE_FILTERS["rupees"](figure, signed=signed)
+    )
 
 
 def _opened_on(path: mx.DayPath) -> str:
@@ -103,14 +106,21 @@ def _when(moment, day: str) -> str:
 
 
 def _said(path: mx.DayPath) -> Markup:
-    """"Up ₹500 at 09:30 at best; down ₹800 at 10:00 at worst; finished −₹700." Counts only."""
+    """ "Up ₹500 at 09:30 at best; down ₹800 at 10:00 at worst; finished −₹700." Counts only."""
     parts: list[Markup] = []
     if path.peak is not None:
-        parts.append(Markup("up {} at {} at best").format(
-            _money(path.peak.running, signed=False), _when(path.peak.exit_ts, _opened_on(path))))
+        parts.append(
+            Markup("up {} at {} at best").format(
+                _money(path.peak.running, signed=False), _when(path.peak.exit_ts, _opened_on(path))
+            )
+        )
     if path.trough is not None:
-        parts.append(Markup("down {} at {} at worst").format(
-            _money(-path.trough.running, signed=False), _when(path.trough.exit_ts, _opened_on(path))))
+        parts.append(
+            Markup("down {} at {} at worst").format(
+                _money(-path.trough.running, signed=False),
+                _when(path.trough.exit_ts, _opened_on(path)),
+            )
+        )
     parts.append(Markup("finished {}").format(_money(path.close, signed=True)))
     sentence = Markup("; ").join(parts) + Markup(".")
     return Markup(str(sentence)[0].upper()) + Markup(str(sentence)[1:])
@@ -131,51 +141,80 @@ def view(path: mx.DayPath, w: float = W, h: float = H) -> dict:
 
     day = _opened_on(path)
     x = _x_of(path, w)
-    ref = (path.peak.running, f"best {_when(path.peak.exit_ts, day)}") if path.peak is not None else None
-    back, front = charts.axis(lo, hi, tick, y, left=LEFT, right=RIGHT, width=w, ref=ref,
-                              last=path.close)
+    ref = (
+        (path.peak.running, f"best {_when(path.peak.exit_ts, day)}")
+        if path.peak is not None
+        else None
+    )
+    back, front = charts.axis(
+        lo, hi, tick, y, left=LEFT, right=RIGHT, width=w, ref=ref, last=path.close
+    )
     tag_y = y(path.close)  # an axis label the close's tag would sit on is left out
-    back = Markup(re.sub(
-        r'<text x="[^"]+" y="([^"]+)" class="ch-axis">[^<]*</text>',
-        lambda m: "" if abs(float(m.group(1)) - 4 - tag_y) < 12 else m.group(0), str(back)))
+    back = Markup(
+        re.sub(
+            r'<text x="[^"]+" y="([^"]+)" class="ch-axis">[^<]*</text>',
+            lambda m: "" if abs(float(m.group(1)) - 4 - tag_y) < 12 else m.group(0),
+            str(back),
+        )
+    )
     line = [f"{x(path.started):.1f},{y(Decimal(0)):.1f}"]
     line += [f"{x(p.exit_ts):.1f},{y(p.running):.1f}" for p in path.points]
     most = max([p.lots for p in path.points] + [1])
     dots = []
     for p in path.points:
         tone = "gain" if p.trip.net > 0 else "loss" if p.trip.net < 0 else "level"
-        cls = f"daychart__dot daychart__dot--{tone}" + (" daychart__dot--switched" if p.switched else "")
+        cls = f"daychart__dot daychart__dot--{tone}" + (
+            " daychart__dot--switched" if p.switched else ""
+        )
         r = 2.5 + 2.5 * (max(p.lots, 1) / most)
-        dots.append(f'<circle class="{cls}" cx="{x(p.exit_ts):.1f}" cy="{y(p.running):.1f}" r="{r:.1f}"/>')
+        dots.append(
+            f'<circle class="{cls}" cx="{x(p.exit_ts):.1f}" cy="{y(p.running):.1f}" r="{r:.1f}"/>'
+        )
         if _later(p, day):  # closed on a later day: drawn at the edge, and said when
             ex, ey = x(p.exit_ts), y(p.running)
-            dots.append(f'<g class="daychart__later"><title>closed {_when(p.exit_ts, day)}</title>'
-                        f'<path d="M{ex - 3:.1f},{ey - r - 7:.1f} L{ex:.1f},{ey - r - 3:.1f} '
-                        f'L{ex + 3:.1f},{ey - r - 7:.1f}"/></g>')  # a caret above, clear of the close's tag
+            dots.append(
+                f'<g class="daychart__later"><title>closed {_when(p.exit_ts, day)}</title>'
+                f'<path d="M{ex - 3:.1f},{ey - r - 7:.1f} L{ex:.1f},{ey - r - 3:.1f} '
+                f'L{ex + 3:.1f},{ey - r - 7:.1f}"/></g>'
+            )  # a caret above, clear of the close's tag
     trough = ""
     if path.trough is not None:
         ty = y(path.trough.running)
-        trough = (f'<line x1="{LEFT}" x2="{w - RIGHT}" y1="{ty:.1f}" y2="{ty:.1f}" class="ch-ref"/>'
-                  f'<text x="{w - RIGHT - 2}" y="{ty + 12:.1f}" class="ch-tag" text-anchor="end">'
-                  f'worst {_when(path.trough.exit_ts, day)}</text>')
+        trough = (
+            f'<line x1="{LEFT}" x2="{w - RIGHT}" y1="{ty:.1f}" y2="{ty:.1f}" class="ch-ref"/>'
+            f'<text x="{w - RIGHT - 2}" y="{ty + 12:.1f}" class="ch-tag" text-anchor="end">'
+            f"worst {_when(path.trough.exit_ts, day)}</text>"
+        )
     svg = Markup(
         f'<svg class="daychart" data-daypath viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
         f'role="img" aria-label="Your running result through the day, trade by trade">'
         f"{back}{trough}"
         f'<polyline class="daychart__run" fill="none" points="{" ".join(line)}"/>'
-        f'{"".join(dots)}{front}</svg>'
+        f"{''.join(dots)}{front}</svg>"
     )
     # Each trade's result is its one figure (scope_map.trade_nets, TICKET-1167): the part between
     # the running result before it and after it, both as printed, so the column adds up to the
     # running result, row by row, and the trade list, the worst-days fact and the Journal agree.
     results = SM.trade_nets([p.trip for p in path.points])
     rows = [
-        (_when(p.exit_ts, day), _instrument(p.trip), Figure(results[p.trip.trip_id], "rupees"),
-         Figure(p.running, "rupees"))
+        (
+            _when(p.exit_ts, day),
+            _instrument(p.trip),
+            Figure(results[p.trip.trip_id], "rupees"),
+            Figure(p.running, "rupees"),
+        )
         for p in path.points
     ]
-    table = charts.text_table(rows, ("Closed", "Trade", "Result", "Running result"),
-                              caption="The day, trade by trade, as each closed")
+    table = charts.text_table(
+        rows,
+        ("Closed", "Trade", "Result", "Running result"),
+        caption="The day, trade by trade, as each closed",
+    )
     closed_later = sum(1 for p in path.points if day and p.exit_ts.date().isoformat() != day)
-    return {"svg": svg, "said": _said(path), "table": table, "closed_later": closed_later,
-            "switched": sum(p.switched for p in path.points)}
+    return {
+        "svg": svg,
+        "said": _said(path),
+        "table": table,
+        "closed_later": closed_later,
+        "switched": sum(p.switched for p in path.points),
+    }

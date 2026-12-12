@@ -32,9 +32,19 @@ START = datetime(2026, 3, 2, 10, 0, tzinfo=IST)
 def trip(n: int, net: int) -> mx.Trip:
     opened = START + timedelta(days=n)
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, D(100), D(100), D(net), entry_ts=opened)
-    return mx.Trip(trip_id=f"t{n}", symbol="NIFTY", trading_day=opened.date().isoformat(), entry_ts=opened,
-                   exit_ts=opened + timedelta(minutes=10), holding_seconds=600, net=D(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=f"t{n}",
+        symbol="NIFTY",
+        trading_day=opened.date().isoformat(),
+        entry_ts=opened,
+        exit_ts=opened + timedelta(minutes=10),
+        holding_seconds=600,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 RECORD = [trip(0, 1000), trip(1, -600), trip(2, 2000)]

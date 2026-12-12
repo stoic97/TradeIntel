@@ -4,6 +4,7 @@ on "What we have not told you", 7 the worst-days line's own figures.
 
 Every record here is made up, and every expected figure is worked by hand beside its test.
 """
+
 from __future__ import annotations
 
 import os
@@ -30,8 +31,17 @@ D = Decimal
 def at(day: int, hhmm: str, net: int, tid: str) -> mx.Trip:
     """A ten-minute trade on the given September day, opened at hh:mm India time."""
     entry = datetime.fromisoformat(f"2026-09-{day:02d}T{hhmm}:00+05:30")
-    return mx.Trip(tid, "WIDGETOIL", entry.date().isoformat(), entry, entry + timedelta(minutes=10), 600,
-                   D(net), 1, s.RiskUnitSourceV1.DECLARED_BUDGET)
+    return mx.Trip(
+        tid,
+        "WIDGETOIL",
+        entry.date().isoformat(),
+        entry,
+        entry + timedelta(minutes=10),
+        600,
+        D(net),
+        1,
+        s.RiskUnitSourceV1.DECLARED_BUDGET,
+    )
 
 
 def tradebook(days: dict[str, tuple[int, ...]]) -> bytes:
@@ -44,8 +54,10 @@ def tradebook(days: dict[str, tuple[int, ...]]) -> bytes:
             opened = 9 * 60 + 15 + 20 * i
             sell = D("50.00") + D(net) / 100
             for minutes, side, price in ((opened, "BUY", D("50.00")), (opened + 10, "SELL", sell)):
-                rows.append(f"{day},{minutes // 60:02d}:{minutes % 60:02d}:00,WIDGETOIL 19 NOV 5000 CALL,"
-                            f"{side},INTRADAY,MCX,Commodity,100,{price:.2f},{price * 100:.2f},Traded")
+                rows.append(
+                    f"{day},{minutes // 60:02d}:{minutes % 60:02d}:00,WIDGETOIL 19 NOV 5000 CALL,"
+                    f"{side},INTRADAY,MCX,Commodity,100,{price:.2f},{price * 100:.2f},Traded"
+                )
     return ("\n".join([header, *rows]) + "\n").encode()
 
 
@@ -62,8 +74,12 @@ def served(monkeypatch, login: str, days: dict[str, tuple[int, ...]]) -> TestCli
 # ---------- 2(a). Each book's clock line says "costliest hour" for a loss ----------
 # One book, WIDGETOIL options. Hours opened: 10:00 +100 (+60, +40), 18:00 −300, 20:00 −200.
 # Its largest hour is 18:00, −300 over 1 trade, −300 per trade: a loss, so its costliest hour.
-CLOCK = [at(1, "10:05", 60, "a"), at(2, "10:10", 40, "b"), at(3, "18:05", -300, "c"),
-         at(4, "20:05", -200, "d")]
+CLOCK = [
+    at(1, "10:05", 60, "a"),
+    at(2, "10:10", 40, "b"),
+    at(3, "18:05", -300, "c"),
+    at(4, "20:05", -200, "d"),
+]
 
 
 def test_a_books_clock_line_says_costliest_hour_for_a_loss():
@@ -74,8 +90,11 @@ def test_a_books_clock_line_says_costliest_hour_for_a_loss():
 
 # 10:00 +100 over 2 trades (+60, +40) and 18:00 −30: the largest hour is a gain, +50 a trade.
 def test_a_books_clock_line_keeps_largest_result_for_a_gain():
-    page = readable(fact_page("clock", [at(1, "10:05", 60, "a"), at(2, "10:10", 40, "b"),
-                                        at(3, "18:05", -30, "c")]))
+    page = readable(
+        fact_page(
+            "clock", [at(1, "10:05", 60, "a"), at(2, "10:10", 40, "b"), at(3, "18:05", -30, "c")]
+        )
+    )
     assert "Its largest result in one hour: +₹100 at 10:00, over 2 trades, +₹50 per trade." in page
     assert "Its costliest hour" not in page
 
@@ -136,39 +155,60 @@ def test_an_unknown_choice_draws_the_longest_first(runs):
 # ---------- 5. The busiest headline, in the singular ----------
 # Three days of one trade each: the busiest day is 1 trade, the usual (median) day is 1.
 
+
 def test_the_busiest_headline_reads_one_trade_on_the_rendered_card():
     one_a_day = [at(d, "10:05", 10, f"o{d}") for d in (1, 2, 3)]
     card = readable(chapter_page(3, one_a_day))
     assert "1 trade, against your usual 1" in card
-    assert "1 trades, against" not in card  # the headline; the card's second line is not this gate's
+    assert (
+        "1 trades, against" not in card
+    )  # the headline; the card's second line is not this gate's
 
 
 # ---------- 6 and 7, through the app ----------
+
 
 @pytest.fixture()
 def demo():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "S-1", "nottoldreader")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)}, follow_redirects=False)
+    c.post(
+        "/upload/demo",
+        data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
+        follow_redirects=False,
+    )
     return c
 
 
 def test_the_hubs_meta_language_is_on_what_we_have_not_told_you(demo):
     told = readable(demo.get("/mirror/fact/not-told").text)
     checks_run, checks_listed = len(mx.CHECKS_RUN), len(multiplicity.family())
-    assert (f"Every finding here clears a bar corrected for every check we run on your trades: today "
-            f"{checks_run} of the {checks_listed} on our fixed list.") in told
-    assert "Plain counts, not a finding: each book's first half of its days beside its second." in told
-    assert "Plain counts, not a finding: each book" not in readable(demo.get("/mirror/chapter/1").text)
+    assert (
+        f"Every finding here clears a bar corrected for every check we run on your trades: today "
+        f"{checks_run} of the {checks_listed} on our fixed list."
+    ) in told
+    assert (
+        "Plain counts, not a finding: each book's first half of its days beside its second." in told
+    )
+    assert "Plain counts, not a finding: each book" not in readable(
+        demo.get("/mirror/chapter/1").text
+    )
     assert "Every finding here clears a bar" not in readable(demo.get("/mirror").text)
 
 
 # Seven days, one trade a day: +400, +300, −100, −200, −300, −400, −500.
 # Five worst days: −100 − 200 − 300 − 400 − 500 = −₹1,500. Other 2 days: +400 + 300 = +₹700.
 # −1,500 is below +700, so the line holds and leads chapter 1.
-WEEK = {"2026-11-02": (400,), "2026-11-03": (300,), "2026-11-04": (-100,), "2026-11-05": (-200,),
-        "2026-11-06": (-300,), "2026-11-09": (-400,), "2026-11-10": (-500,)}
+WEEK = {
+    "2026-11-02": (400,),
+    "2026-11-03": (300,),
+    "2026-11-04": (-100,),
+    "2026-11-05": (-200,),
+    "2026-11-06": (-300,),
+    "2026-11-09": (-400,),
+    "2026-11-10": (-500,),
+}
 
 
 def test_the_worst_days_line_pins_its_own_figures(monkeypatch):

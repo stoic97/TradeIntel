@@ -76,7 +76,9 @@ def _reaches_a_sampler(node: ast.FunctionDef, src: str) -> bool:
 def test_the_research_fit_marker_is_registered():
     """An unregistered marker only warns, and the test runs anyway - so a misspelled
     mark would put a fit straight back into the required job."""
-    block = re.search(r"^\[tool\.pytest\.ini_options\](.*?)(?=^\[|\Z)", PYPROJECT, re.MULTILINE | re.DOTALL)
+    block = re.search(
+        r"^\[tool\.pytest\.ini_options\](.*?)(?=^\[|\Z)", PYPROJECT, re.MULTILINE | re.DOTALL
+    )
     assert block, "pyproject.toml has no [tool.pytest.ini_options]"
     markers = re.search(r"^markers = \[(.*?)\]", block.group(1), re.MULTILINE | re.DOTALL)
     assert markers, "[tool.pytest.ini_options] declares no markers"

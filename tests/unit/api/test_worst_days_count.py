@@ -28,8 +28,17 @@ from tests.helpers.scope_chapters import readable
 def t(day, net):
     entry = datetime.fromisoformat(f"{day}T10:00:00+05:30")
     return mx.Trip(
-        f"{day}-x", "CRUDEOIL", day, entry, entry + timedelta(minutes=10), 600, Decimal(net), 1,
-        s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(),
+        f"{day}-x",
+        "CRUDEOIL",
+        day,
+        entry,
+        entry + timedelta(minutes=10),
+        600,
+        Decimal(net),
+        1,
+        s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(),
     )
 
 
@@ -43,13 +52,18 @@ SHORT = [(ONE, "1"), (TWO, "2"), (FOUR, "4")]
 
 
 def flag_labels(trips):
-    return [f.label for flags in worth.flags_by_day(trips).values() for f in flags
-            if "worst" in f.label]
+    return [
+        f.label for flags in worth.flags_by_day(trips).values() for f in flags if "worst" in f.label
+    ]
 
 
 def every_flag(trips):
-    return [f.label for flags in worth.flags_by_day(trips).values() for f in flags
-            if "fact/worst-days" in f.href]
+    return [
+        f.label
+        for flags in worth.flags_by_day(trips).values()
+        for f in flags
+        if "fact/worst-days" in f.href
+    ]
 
 
 def row_labels(trips):
@@ -115,6 +129,7 @@ def test_the_flag_and_the_upload_row_say_the_same_words_for_two_days():
 
 def test_no_counted_days_never_reaches_the_reveal(client, monkeypatch):
     from services.production.api import routes_mirror
+
     monkeypatch.setattr(routes_mirror.loader, "load_for", lambda *a, **k: ([], None))
     r = client.get("/mirror/reveal", follow_redirects=True)
     text = r.text.lower()
@@ -127,6 +142,7 @@ def moved_rows(before_trips, now_trips):
     before, now = object(), object()
     by_import = {before: before_trips, now: now_trips}
     from services.production.api import routes_upload
+
     original = routes_upload.loader.load_for
     routes_upload.loader.load_for = lambda sess, trader, imp: (by_import[imp], None)
     try:

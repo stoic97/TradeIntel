@@ -106,13 +106,16 @@ def _shown(client, journal_id: int) -> str:
     """The day with its result open: he skips the questions (1152's plain link)."""
     page = client.get(f"/journals/{journal_id}").text
     if "Do you remember this day?" in page:
-        client.post(f"/journals/{journal_id}/remember",
-                    data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)})
+        client.post(
+            f"/journals/{journal_id}/remember",
+            data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)},
+        )
     return client.get(f"/journals/{journal_id}?then=day").text
 
 
-LINE = ("Across your 8 losing days, the usual one ended about ₹1,000 down. "
-        "This one ended ₹8,000 down.")
+LINE = (
+    "Across your 8 losing days, the usual one ended about ₹1,000 down. This one ended ₹8,000 down."
+)
 
 
 def test_a_losing_day_says_where_it_sits(engine, client, monkeypatch):
@@ -140,8 +143,10 @@ def test_a_winning_day_says_nothing(engine, client, monkeypatch):
     real = mx.daily_series
 
     def one_day_won(trips):
-        return [mx.DayNet(d.trading_day, -d.net if d.trading_day == WINNING_DAY else d.net, d.trips)
-                for d in real(trips)]
+        return [
+            mx.DayNet(d.trading_day, -d.net if d.trading_day == WINNING_DAY else d.net, d.trips)
+            for d in real(trips)
+        ]
 
     monkeypatch.setattr(mx, "daily_series", one_day_won)
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 7)
@@ -157,5 +162,5 @@ def test_the_line_carries_no_verdict(engine, client, monkeypatch, word):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 8)
     page = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
     assert "the usual one ended" in page
-    line = page[page.index("the usual one ended"):][:160]
+    line = page[page.index("the usual one ended") :][:160]
     assert word not in line.lower(), line

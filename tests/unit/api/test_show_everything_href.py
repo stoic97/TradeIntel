@@ -35,24 +35,33 @@ def _nifty(day: str, side: str, value: int, units: int, time: str) -> str:
     # The expiry is one only the day's own lot entry covers (TICKET-966): a "30 JAN" 2025 expiry
     # is covered by two entries, and a Dhan row names no cycle to tell weekly from monthly.
     expiry = expiry_text("NSE", "NIFTY", date.fromisoformat(day))
-    return (f"{day},{time},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
-            f"{value / units:.2f},{value:.2f},Traded")
+    return (
+        f"{day},{time},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
+        f"{value / units:.2f},{value:.2f},Traded"
+    )
 
 
 def _widget(day: str, side: str, price: str, time: str) -> str:
-    return (f"{day},{time},WIDGETOIL 19 NOV 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
-            f"{Decimal(price) * 100:.2f},Traded")
+    return (
+        f"{day},{time},WIDGETOIL 19 NOV 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
+        f"{Decimal(price) * 100:.2f},Traded"
+    )
 
 
-FILE = "\n".join([
-    HEADER,
-    _nifty("2024-01-02", "BUY", 5000, 50, "09:30:00"),
-    _nifty("2024-01-02", "SELL", 4500, 50, "09:40:00"),
-    _nifty("2025-01-07", "BUY", 7500, 75, "09:30:00"),
-    _nifty("2025-01-07", "SELL", 7800, 75, "09:40:00"),
-    _widget("2025-11-03", "BUY", "10.00", "11:00:00"),
-    _widget("2025-11-03", "SELL", "12.00", "11:30:00"),
-]).encode() + b"\n"
+FILE = (
+    "\n".join(
+        [
+            HEADER,
+            _nifty("2024-01-02", "BUY", 5000, 50, "09:30:00"),
+            _nifty("2024-01-02", "SELL", 4500, 50, "09:40:00"),
+            _nifty("2025-01-07", "BUY", 7500, 75, "09:30:00"),
+            _nifty("2025-01-07", "SELL", 7800, 75, "09:40:00"),
+            _widget("2025-11-03", "BUY", "10.00", "11:00:00"),
+            _widget("2025-11-03", "SELL", "12.00", "11:30:00"),
+        ]
+    ).encode()
+    + b"\n"
+)
 
 FILTERS = {
     "by period": RF.ReportFilter("2024", None),
@@ -63,8 +72,16 @@ EMPTY = RF.ReportFilter("2024", "WIDGETOIL options")
 FACT = "math"  # wins and losses: a fact with its own trades page
 # Every GET page that reads the record through routes_mirror.load_record, so every page that
 # can render the empty filtered page.
-EMPTY_PAGES = ("/mirror", "/mirror/chapter/1", f"/mirror/fact/{FACT}", f"/mirror/fact/{FACT}/trades",
-               "/mirror/day/2024-01-02", "/mirror/reveal", "/numbers", "/process")
+EMPTY_PAGES = (
+    "/mirror",
+    "/mirror/chapter/1",
+    f"/mirror/fact/{FACT}",
+    f"/mirror/fact/{FACT}/trades",
+    "/mirror/day/2024-01-02",
+    "/mirror/reveal",
+    "/numbers",
+    "/process",
+)
 
 
 class Filtered:
@@ -81,8 +98,11 @@ class Filtered:
 
 def choose(client, chosen: RF.ReportFilter) -> None:
     """Choose a filter the way the bar does: through /mirror/filter, which sets the cookie."""
-    client.get("/mirror/filter?" + urlencode({"period": chosen.period, "book": chosen.book or "",
-                                              "next": "/mirror"}), follow_redirects=False)
+    client.get(
+        "/mirror/filter?"
+        + urlencode({"period": chosen.period, "book": chosen.book or "", "next": "/mirror"}),
+        follow_redirects=False,
+    )
 
 
 def cleared(path: str) -> str:
@@ -108,8 +128,11 @@ def reader(client):
 @pytest.mark.parametrize("name", FILTERS)
 def test_every_filtered_page_links_show_everything_to_itself_cleared(reader, name):
     pages = figure_pages.crawl(Filtered(reader, FILTERS[name]), REPORT_PAGES)
-    with_bar = {p: body for p, (status, body) in pages.items()
-                if status == 200 and '<nav class="report-filter"' in body}
+    with_bar = {
+        p: body
+        for p, (status, body) in pages.items()
+        if status == 200 and '<nav class="report-filter"' in body
+    }
     assert {"/mirror", "/mirror/reveal", "/numbers", "/process"} <= set(with_bar)
     for kind in ("/mirror/chapter/", "/mirror/fact/", "/mirror/day/"):
         assert any(p.startswith(kind) for p in with_bar), f"no {kind} page was read"

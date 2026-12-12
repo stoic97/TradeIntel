@@ -5,6 +5,7 @@ and trades held overnight. Counts only: no section says which group is better. E
 opens exactly its trades in the trade list. Every trade here is made up and the expected values
 are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -34,16 +35,34 @@ def fn(name: str):
     return getattr(N, name)
 
 
-def trip(tid: str, opened: str, net: str, closed: str | None = None, segment: str = "OPT",
-         symbol: str = "NIFTY") -> mx.Trip:
+def trip(
+    tid: str,
+    opened: str,
+    net: str,
+    closed: str | None = None,
+    segment: str = "OPT",
+    symbol: str = "NIFTY",
+) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
-    leave = datetime.fromisoformat(closed).replace(tzinfo=IST) if closed else entry.replace(
-        minute=min(entry.minute + 5, 59))
+    leave = (
+        datetime.fromisoformat(closed).replace(tzinfo=IST)
+        if closed
+        else entry.replace(minute=min(entry.minute + 5, 59))
+    )
     line = mx.TradeLine(symbol, segment, "Buy", 1, None, None, D(net), entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol=symbol, trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net),
-                   lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
-                   is_option=segment == "OPT", lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol=symbol,
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=segment == "OPT",
+        lines=(line,),
+    )
 
 
 # Three books: NIFTY options (8 trades, under 20, so "Other options"), Futures (CRUDEOIL),
@@ -62,7 +81,9 @@ RECORD = [
     trip("a3", "2026-02-02T10:00", "30", segment="EQ", symbol="TATASTEEL"),
     trip("b1", "2026-02-03T09:50", "-200"),
     trip("b2", "2026-02-03T17:05", "-100", segment="FUT", symbol="CRUDEOIL"),
-    trip("g1", "2026-02-03T22:00", "-60", closed="2026-02-04T10:00", segment="FUT", symbol="CRUDEOIL"),
+    trip(
+        "g1", "2026-02-03T22:00", "-60", closed="2026-02-04T10:00", segment="FUT", symbol="CRUDEOIL"
+    ),
     trip("c1", "2026-02-04T11:00", "500"),
     trip("d1", "2026-02-05T09:15", "-40"),
     trip("e2", "2026-02-06T10:00", "10", segment="EQ", symbol="TATASTEEL"),
@@ -94,10 +115,16 @@ def _query(href: str) -> dict:
 #   9 Feb: options -30 lost (f1-f3), nothing else             -> every book traded lost
 # "On your 4 worst days, every book you traded lost on 3."
 
+
 def test_the_worst_tenth_of_days_at_least_five_worst_first():
     view = fn("worst_books")(RECORD)
     assert view["shown"] is True
-    assert [d["day"] for d in view["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05", "2026-02-09"]
+    assert [d["day"] for d in view["days"]] == [
+        "2026-02-03",
+        "2026-02-02",
+        "2026-02-05",
+        "2026-02-09",
+    ]
     assert view["books"] == ["Other options", "Futures", "Stocks and ETFs"]
 
 
@@ -111,7 +138,10 @@ def test_each_book_on_a_worst_day_lost_made_money_or_didnt_trade():
 
 def test_the_line_counts_days_every_book_he_traded_lost():
     view = fn("worst_books")(RECORD)
-    assert (view["count"], view["all_lost"]) == (4, 3)  # the sentence is the template's (TICKET-1050; 1134)
+    assert (view["count"], view["all_lost"]) == (
+        4,
+        3,
+    )  # the sentence is the template's (TICKET-1050; 1134)
 
 
 def test_cells_are_toned_by_sign():
@@ -133,7 +163,11 @@ def test_a_worst_day_and_its_book_cells_open_exactly_their_trades():
     assert _query(day["href"]) == {"closed_day": "2026-02-03", "same_day": "yes"}  # TICKET-1134
     assert _listed(day["href"]) == 2
     futures = day["cells"][1]
-    assert _query(futures["href"]) == {"closed_day": "2026-02-03", "book_group": "Futures", "same_day": "yes"}
+    assert _query(futures["href"]) == {
+        "closed_day": "2026-02-03",
+        "book_group": "Futures",
+        "same_day": "yes",
+    }
     assert _listed(futures["href"]) == 1
     assert day["cells"][2]["href"] is None  # no trades: nothing to open
 
@@ -145,10 +179,14 @@ def test_a_worst_day_and_its_book_cells_open_exactly_their_trades():
 #   2 trades:         3, 4 Feb   2 days, 4 trades, -300+440 = +140
 #   3 or more trades: 2, 9 Feb   2 days, 7 trades, -120+50 = -70
 
+
 def test_days_in_thirds_by_his_own_cut_points():
     thirds = fn("day_trades")(RECORD)["thirds"]
     assert [(t["label"], t["days"], t["trades"], t["net"]) for t in thirds] == [
-        ("1 trade", 2, 2, D(-30)), ("2 trades", 2, 4, D(140)), ("3 or more trades", 2, 7, D(-70))]
+        ("1 trade", 2, 2, D(-30)),
+        ("2 trades", 2, 4, D(140)),
+        ("3 or more trades", 2, 7, D(-70)),
+    ]
     assert all(t["rate"] is None for t in thirds)  # under 30 days: too few
 
 
@@ -156,15 +194,20 @@ def test_ties_at_a_cut_point_stay_together():
     # Days with 1, 2, 2, 2, 3, 5 trades: both cut points fall on 2, so every 2-trade day is in
     # the first third, the middle third is empty and is left out.
     days = [1, 2, 2, 2, 3, 5]
-    record = [trip(f"t{d}{k}", f"2026-03-{d + 1:02d}T10:{k:02d}", "10")
-              for d, n in enumerate(days) for k in range(n)]
+    record = [
+        trip(f"t{d}{k}", f"2026-03-{d + 1:02d}T10:{k:02d}", "10")
+        for d, n in enumerate(days)
+        for k in range(n)
+    ]
     thirds = fn("day_trades")(record)["thirds"]
     assert [(t["label"], t["days"]) for t in thirds] == [("1–2 trades", 4), ("3 or more trades", 2)]
 
 
 def test_made_money_days_from_thirty_days():
-    record = [trip(f"x{i}", f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}T10:00", "10" if i < 20 else "-5")
-              for i in range(31)]
+    record = [
+        trip(f"x{i}", f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}T10:00", "10" if i < 20 else "-5")
+        for i in range(31)
+    ]
     third = fn("day_trades")(record)["thirds"][0]
     assert third["days"] == 31 and third["rate"] == D("64.5")  # 20 of 31 days
 
@@ -181,10 +224,13 @@ def test_a_third_opens_exactly_its_trades():
 #   The rest: a3, b1 09:50, b2 MCX 17:05 (the evening is not a second open), c1, e1, e2, f2,
 #             f3, g1 MCX 22:00 -> 9 trades, +240
 
+
 def test_first_thirty_minutes_from_each_instruments_own_open():
     view = fn("first_half_hour")(RECORD)
     assert [(r["name"], r["trades"], r["net"]) for r in view["rows"]] == [
-        ("First 30 minutes", 4, D(-200)), ("The rest", 9, D(240))]
+        ("First 30 minutes", 4, D(-200)),
+        ("The rest", 9, D(240)),
+    ]
     assert view["left_out"] == 0
 
 
@@ -205,10 +251,13 @@ def test_the_opening_rows_open_exactly_their_trades():
 #   Overnight: e1 +80 (Fri to Mon, 3 days), g1 -60 (1 day)       -> 2 trades, +20
 #   Same day: a1 a2 b1 b2 c1 d1 f1 f2 f3                         -> 9 trades, -20
 
+
 def test_overnight_against_same_day_with_shares_apart():
     view = fn("overnight")(RECORD)
     assert [(r["name"], r["trades"], r["net"]) for r in view["rows"]] == [
-        ("Held overnight", 2, D(20)), ("Closed the same day", 9, D(-20))]
+        ("Held overnight", 2, D(20)),
+        ("Closed the same day", 9, D(-20)),
+    ]
     assert view["shares"] == 2
 
 
@@ -234,8 +283,10 @@ def test_the_overnight_rows_open_exactly_their_trades():
 
 # ---------- 6. the filters: on the risk list only, and on the map ----------
 
+
 def test_the_new_filters_are_on_the_risk_list_only_and_on_the_map():
     from services.production.api import factor_map
+
     named = {f.name: f for f in TL.FILTERS}
     for name in ("day_trades", "opening", "overnight"):
         assert name in named, name
@@ -246,10 +297,13 @@ def test_the_new_filters_are_on_the_risk_list_only_and_on_the_map():
 
 # ---------- 1, 7, 8. on the page ----------
 
+
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "S-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -263,8 +317,12 @@ def test_four_sections_after_when_you_trade(demo):
     at = [html.index(f'id="{s}"') for s in SECTIONS]
     assert html.index('id="when"') < at[0] < at[1] < at[2] < at[3]
     assert at[3] < html.index("By how close to expiry you closed")
-    for heading in ("Your books on your worst days", "Your days by how many trades you took",
-                    "Your first 30 minutes", "Held overnight"):
+    for heading in (
+        "Your books on your worst days",
+        "Your days by how many trades you took",
+        "Your first 30 minutes",
+        "Held overnight",
+    ):
         assert heading in html
 
 
