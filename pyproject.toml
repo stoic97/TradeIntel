@@ -67,6 +67,22 @@ markers = [
 line-length = 100
 target-version = "py311"
 
+[tool.ruff.lint]
+# The rule set agreed on TICKET-943: pycodestyle and pyflakes, import order, bugbear, pyupgrade,
+# naive datetimes, blind except, and unused noqa directives.
+select = ["E", "F", "I", "B", "UP", "DTZ", "BLE", "RUF100"]
+ignore = [
+  # (str, Enum) -> StrEnum changes what str() and format() return for a member, which can change
+  # stored and rendered values; the conversion is its own ticket, not a lint fix.
+  "UP042",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests pin long expected sentences, routes and fixture rows; splitting them hurts reading the pin.
+"tests/**" = ["E501"]
+# One-off scripts print long report lines and carry long argparse help; not product code.
+"scripts/**" = ["E501"]
+
 [tool.mypy]
 python_version = "3.11"
 files = ["services/shared"]

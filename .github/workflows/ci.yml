@@ -55,8 +55,13 @@ jobs:
       - name: Install (uv sync --frozen)
         run: uv sync --frozen
 
+      # The rule set agreed on TICKET-943 (pyproject [tool.ruff.lint]).
       - name: Ruff
         run: uv run ruff check .
+
+      # The tree stays as ruff format writes it, at line-length 100.
+      - name: Ruff format
+        run: uv run ruff format --check .
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
