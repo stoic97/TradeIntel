@@ -1,5 +1,5 @@
 {#- The minute before you bought, as a card: how many of 100 trades the market was already moving
-    his way on in the last full minute. Stored readings only. Words signed under D9 (17999) from the draft in 17997. -#}
+    his way on in the last full minute. Stored readings only. Words signed under D9. -#}
 {% from "_components.html" import story_card, trades_behind %}
 {% call story_card(number, f.title, f.href, Figure(f.figure, f.noun), trades_behind(f.trade_count)) %}
   {%- if not f.state %}

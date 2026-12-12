@@ -60,9 +60,10 @@ ON_MAIN = {
     "/mirror/chapter/1": ["25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
                           "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408"],
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
-    # dial gains a wedge for The minute before you bought (1001 added the one before it).
+    # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
+    # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
     "/mirror/chapter/2": ["d453be890d40d98b1472bb1ee763122a0656aa30064582a90feef4ebdbad0544",
-                          "8deae7a3459a0d0fc6854cdad016ecd5f39194ad19fbdafc0f35a2479284ac10"],
+                          "85423ad9dec44b9168ad6766100c936bf59fe604e4d1da5d9fcc354399eca0d6"],
     "/mirror/chapter/3": ["0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
                           # Desktop: three more wedges since What you do next (1006), and a sixth for After
                           # you closed; the phone dial is main's.
