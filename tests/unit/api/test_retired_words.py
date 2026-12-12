@@ -18,8 +18,7 @@ from html import unescape
 import pytest
 
 from services.production.api import glossary as GL
-from services.production.api.app import create_app
-from tests.unit.api import figure_pages
+from tests.helpers.rendered_site import Page
 
 STARTING_LIST = {"strike", "uncapped", "of losses", "past it"}
 """The dial's words, the first retired. The list only grows, so this stays in it."""
@@ -70,16 +69,29 @@ def retired_words_on(page: str, html: str, entries) -> list[str]:
 # ---------- Every page, in every scene ----------
 
 
-def test_no_retired_word_is_on_any_page():
-    app = create_app()
-    scenes = figure_pages.scenes(app, app.state.engine)
+def test_no_retired_word_is_on_any_page(rendered_site):
+    """Every page of every scene, read from the one render the session shares (TICKET-1097)."""
+    scenes = rendered_site.scenes
     found = []
     for scene, pages in scenes.items():
-        for path, (_status, html) in pages.items():
+        for path, page in pages.items():
+            html = page.html
             found += retired_words_on(f"{scene} {path}", html, GL.GLOSSARY)
             assert "{%" not in html, f"{scene} {path}: Jinja's own syntax reached a page"
     assert found == []
-    assert DIAL.findall(scenes["demo"]["/mirror"][1]), "no dial found, so its words prove nothing"
+    assert DIAL.findall(scenes["demo"]["/mirror"].html), "no dial found, so its words prove nothing"
+
+
+def test_the_scan_catches_a_retired_word_planted_in_the_shared_render(rendered_site):
+    """"uncapped" put back into the dial on the demo's /mirror: the scan above fails on it."""
+    page = rendered_site.scenes["demo"]["/mirror"]
+    dial = DIAL.search(page.html)
+    at = dial.end() - len("</svg>")
+    html = f"{page.html[:at]}<text>uncapped</text>{page.html[at:]}"
+    planted = rendered_site.with_page("scenes", "/mirror", Page(page.status, html, html), scene="demo")
+    with pytest.raises(AssertionError) as failed:
+        test_no_retired_word_is_on_any_page(planted)
+    assert 'demo /mirror: "uncapped" is retired from the dial' in str(failed.value)
 
 
 # ---------- What the test does ----------

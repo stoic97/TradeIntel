@@ -20,6 +20,7 @@ from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.rendered_site import Page
 from tests.unit.api import figure_pages as P
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -52,19 +53,22 @@ def demo_trips(app):
 
 # ---------- 1, 2. every link on every sample page opens; the sample has no Journal links ----------
 
-def test_every_link_on_every_sample_page_opens(app):
-    client = TestClient(app)
+def test_every_link_on_every_sample_page_opens(rendered_site):
+    """Read from the session's one render of the sample (TICKET-1097), which fetched it signed
+    out by this same walk. A link the render never fetched is a link that does not open."""
+    walk = rendered_site.sample
     seen, queue, bad, journal_links = set(), ["/sample"], [], []
     while queue:
         path = queue.pop(0)
         if path in seen:
             continue
         seen.add(path)
-        r = client.get(path)
-        if r.status_code != 200:
-            bad.append((path, r.status_code))
+        r = walk.get(path)
+        status = r.status if r is not None else None
+        if status != 200:
+            bad.append((path, status))
             continue
-        for href in HREF.findall(r.text):
+        for href in HREF.findall(r.html):
             href = unescape(href)
             if re.match(r"/journals/\d", href):  # one of his Journals; the nav's tab is every page's
                 journal_links.append((path, href))
@@ -73,6 +77,27 @@ def test_every_link_on_every_sample_page_opens(app):
     assert any(p.startswith("/sample/day/") for p in seen), "no sample day page was reached"
     assert bad == []
     assert journal_links == []  # a visitor has no Journal to open
+
+
+def _sample_page_with_link(rendered_site, href: str):
+    page = rendered_site.sample["/sample"]
+    html = f'{page.html}<a href="{href}">More</a>'
+    return rendered_site.with_page("sample", "/sample", Page(page.status, html, html, page.path))
+
+
+def test_the_walk_catches_a_link_to_a_sample_page_that_is_not_there(rendered_site):
+    planted = _sample_page_with_link(rendered_site, "/sample/no-such-page")
+    planted = planted.with_page("sample", "/sample/no-such-page", Page(404, "Not found", "Not found"))
+    with pytest.raises(AssertionError) as failed:
+        test_every_link_on_every_sample_page_opens(planted)
+    assert "('/sample/no-such-page', 404)" in str(failed.value)
+
+
+def test_the_walk_counts_a_link_it_never_fetched_as_one_that_does_not_open(rendered_site):
+    planted = _sample_page_with_link(rendered_site, "/sample/never-fetched")
+    with pytest.raises(AssertionError) as failed:
+        test_every_link_on_every_sample_page_opens(planted)
+    assert "('/sample/never-fetched', None)" in str(failed.value)
 
 
 # ---------- 3. one trade, not "1 trades" ----------

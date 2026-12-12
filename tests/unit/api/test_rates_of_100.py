@@ -20,10 +20,8 @@ import re
 from html import unescape
 
 import pytest
-from fastapi.testclient import TestClient
 
-from services.production.api.app import create_app
-from tests.unit.api import figure_pages
+from tests.helpers.rendered_site import Page
 
 RATE_HEADERS = ("You win", "Break even at", "Win rate", "Made money")
 """Table columns whose cells are rates."""
@@ -100,32 +98,19 @@ def unnamed_percents(html: str) -> list[str]:
             if not beside.match(said, p.end()) and not any(a <= p.start() and p.end() <= b for a, b in spans)]
 
 
-_RENDERED: dict[str, str] = {}
-
-
-def _budget_in_per_cent(app) -> str:
-    """The number page with capital and a number in per cent, which no scene sets: it prints
-    percents of its own. The demo's trader, as every scene is made up."""
-    client = TestClient(app)
-    figure_pages._sign_up(client, app.state.engine, "percenter")
-    figure_pages._consent(client)
-    client.post("/upload/demo", data={"csrf_token": figure_pages._token(client, "/upload")})
-    client.post("/budget", data={"csrf_token": figure_pages._token(client, "/budget"), "value": "2", "unit": "PCT",
-                                 "capital_amount": "100000", "effective_from": "2024-01-01"})
-    return client.get("/budget").text
+def pages_of(site) -> dict[str, str]:
+    """Every page in every scene ``figure_pages`` renders, and the number page in per cent
+    (which no scene sets: it prints percents of its own), as a trader's browser gets them."""
+    found = {f"{scene} {path}": page.html for scene, walk in site.scenes.items() for path, page in walk.items()}
+    found["a number in per cent /budget"] = site.percenter.html
+    return found
 
 
 @pytest.fixture()
-def pages() -> dict[str, str]:
-    """Every page in every scene ``figure_pages`` renders, rendered once for this module (the
-    environment the suite's autouse fixture sets up is in place by then)."""
-    if not _RENDERED:
-        app = create_app()
-        for scene, rendered in figure_pages.scenes(app, app.state.engine).items():
-            for path, (_status, html) in rendered.items():
-                _RENDERED[f"{scene} {path}"] = html
-        _RENDERED["a number in per cent /budget"] = _budget_in_per_cent(app)
-    return _RENDERED
+def pages(rendered_site) -> dict[str, str]:
+    """Read from the one render the session shares (TICKET-1097); this test's own copy of
+    the index, so nothing here can change what another test reads."""
+    return pages_of(rendered_site)
 
 
 # ---------- the guard ----------
@@ -133,6 +118,17 @@ def pages() -> dict[str, str]:
 def test_no_page_writes_a_rate_as_a_percent(pages):
     offenders = {where: found for where, html in pages.items() if (found := rate_cells_as_percent(html))}
     assert offenders == {}, list(offenders.items())[:5]
+
+
+def test_the_guard_catches_a_rate_planted_in_the_shared_render(rendered_site):
+    """A rate written as a percent put on one page of the render: the guard above fails on it."""
+    page = rendered_site.scenes["demo"]["/mirror"]
+    html = page.html.replace("</main>", "<p>You won 45% in this book.</p></main>", 1)
+    assert html != page.html
+    planted = rendered_site.with_page("scenes", "/mirror", Page(page.status, html, html), scene="demo")
+    with pytest.raises(AssertionError) as failed:
+        test_no_page_writes_a_rate_as_a_percent(pages_of(planted))
+    assert "demo /mirror" in str(failed.value) and "won 45%" in str(failed.value)
 
 
 def test_the_guard_catches_a_rate_and_leaves_a_share():
