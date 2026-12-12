@@ -1,7 +1,7 @@
 """TICKET-899: The minute before you bought, a fact page (key ``before``, chapter 2).
 
 Pins the gate and the rulings 17996 (Q1 a, Q2 b, Q3 a+c, Q4 a) and 17136, against the wording
-draft of 17997 (pending D9: every sentence here is the draft's, not signed copy).
+draft of 17997, signed under D9 in 17999 (every sentence here is the signed copy).
 
 Every trade is made up. The stored readings are laid out by hand below, and every expected figure
 is worked from that layout, never read back from the page's own code (non-negotiable 16):
@@ -48,7 +48,7 @@ from tests.helpers.upload import CSRF, sign_up
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
-# D9's draft, 17997 (pending). {…} are figures.
+# D9's words, drafted in 17997, signed in 17999. {…} are figures.
 TITLE = "The minute before you bought"
 BEFORE = ("In the last full minute before you bought, the market had already moved your way on "
           "70 of 100 trades.")
@@ -360,6 +360,23 @@ def test_not_measured_names_both_no_bar_reasons_and_the_rest(client):
     assert f"Not measured: {n - 40} trades." in text.replace(",", "")
     assert f"{NO_BAR_1} (2)" in text and f"{NO_BAR_2} (1)" in text
     assert f"{NO_SERIES} ({n - 43})" in text.replace(",", "")
+
+
+def test_every_reason_reads_as_d9_signed_it():
+    """17997's reasons list (signed in 17999), as literal text: the six words a trader can meet
+    under "Not measured". Two come from 891's module unchanged; the rest are the draft's."""
+    words = need("services.production.api.before_clicked", "WORDS")
+    reason = need("services.production.mirror.prior_minute", "Reason")
+    signed = {
+        reason.NO_PRIOR_BAR: "no bar for the minute before entry",
+        reason.NO_BAR_TWO_BEFORE: "no bar for the minute two before entry",
+        reason.NO_SERIES: "no price series for this market",
+        reason.NOT_COVERED: "these days aren't covered",
+        reason.NO_ENTRY_BAR: "no bar at entry",
+        reason.NO_HORIZON_BAR: "no bar 30 minutes on",
+    }
+    for r, text in signed.items():
+        assert words[r] == text, r
 
 
 # ---------- the hard constraint: describes, never explains ----------
