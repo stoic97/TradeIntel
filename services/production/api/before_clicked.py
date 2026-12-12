@@ -48,7 +48,7 @@ WORDS = {
     pm.Reason.NO_ENTRY_BAR: "no bar at entry",
     pm.Reason.NO_HORIZON_BAR: f"no bar {HORIZON} minutes on",
 }
-"""A reason as the page says it (D9 draft, 17997); the module's own words where the draft has none."""
+"""A reason as the page says it (D9, 17997 signed in 17999); the module's own words where the draft has none."""
 
 
 def _read(trip_id: str, row: dict | None):
