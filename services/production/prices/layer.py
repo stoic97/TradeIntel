@@ -194,7 +194,8 @@ class DaySeries:
         return day.isoformat() in self.manifest.days
 
     def minutes(self, day: date) -> list[datetime]:
-        """Every minute with a bar on this day, in order (TICKET-999 draws random moments from these)."""
+        """Every minute with a bar on this day, in order (TICKET-999 draws random moments from
+        these)."""
         return sorted(self._day(day))
 
     def bar(self, minute: datetime) -> Bar | None:

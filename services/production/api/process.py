@@ -231,7 +231,8 @@ def _small_losses(trips) -> Line:
             "small-losses",
             (
                 _count(len(losses), "losses", "losses"),
-                f" {_s(len(losses), 'loss', 'losses')} against your average winner: too few for a rate.",
+                f" {_s(len(losses), 'loss', 'losses')} against your average winner: too few for a "
+                "rate.",
             ),
             {"losses": _ids(losses)},
             meets=False,
@@ -596,7 +597,10 @@ def execution(reading: Reading) -> Row:
         ids = _ids(t for t, _b in moved)
         trades = _s(len(moved), "trade", "trades")
         if len(moved) < RATE_AT:
-            too_few = f" {trades} held 45 minutes or more where the market moved your way: too few for a rate."
+            too_few = (
+                f" {trades} held 45 minutes or more where the market moved your way: too few "
+                "for a rate."
+            )
             lines.append(
                 Line(
                     kept_key,
@@ -660,7 +664,10 @@ def execution(reading: Reading) -> Row:
             )
         )
     are = "is" if len(short) == 1 else "are"
-    too_short = f"{len(short)} {_s(len(short), 'trade', 'trades')} under 45 minutes {are} too short to measure"
+    too_short = (
+        f"{len(short)} {_s(len(short), 'trade', 'trades')} under 45 minutes {are} too "
+        "short to measure"
+    )
     notes = (f"{too_short} on minute bars.",) if short else ()
     if not lines:
         empty = "No trades held 45 minutes or more with market figures."
@@ -756,7 +763,10 @@ def market(reading: Reading) -> Row:
                 )
             )
     left = "is left out" if apart == 1 else "are left out"
-    apart_line = f"{apart} {_s(apart, 'trade', 'trades')} on a different contract month from the market series {left}."
+    apart_line = (
+        f"{apart} {_s(apart, 'trade', 'trades')} on a different contract month from the "
+        f"market series {left}."
+    )
     notes = (apart_line,) if apart else ()
     if not lines:
         return Row(

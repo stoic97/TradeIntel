@@ -29,6 +29,8 @@ The token is read from a file outside the repository and never written anywhere.
 the fund and the product have separate accounts (ADR 002), the connection is the fund's,
 so each pull is a market-data crossing and is logged like one.
 """
+# Run as a script, the imports below need the sys.path insert above them.
+# ruff: noqa: E402
 
 from __future__ import annotations
 

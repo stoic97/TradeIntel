@@ -2,7 +2,8 @@
 
 The bar-figures worker writes one ``bar_trade_figure`` row per trade of an import: how far its
 underlying went his way while he held, what he took, in points, or the reason it has none. A page
-reads those rows and never bars. Before the worker has worked an import out there is nothing to read,
+reads those rows and never bars. Before the worker has worked an import out there is nothing to
+read,
 and the Execution row says so. The tables are on every database (migrations 0015 and 0022), so a
 database error is raised, never read as "nothing stored".
 """

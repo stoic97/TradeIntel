@@ -126,8 +126,10 @@ def axis(
     if ref is not None and lo <= ref[0] <= hi:
         ry = y(ref[0])
         back.append(
-            f'<line x1="{x0}" x2="{x1}" y1="{ry:.1f}" y2="{ry:.1f}" class="{ref_cls or p + "-ref"}"/>'
-            f'<text x="{x1 - 2}" y="{ry - 4:.1f}" class="{p}-tag" text-anchor="end">{escape(ref[1])}</text>'
+            f'<line x1="{x0}" x2="{x1}" y1="{ry:.1f}" y2="{ry:.1f}" class="{ref_cls or p + "-ref"}'
+            '"/>'
+            f'<text x="{x1 - 2}" y="{ry - 4:.1f}" class="{p}-tag" '
+            f'text-anchor="end">{escape(ref[1])}</text>'
         )
     front = ""
     if last is not None:
@@ -188,7 +190,8 @@ def rate_axis_across(
         anchor = ' text-anchor="start"' if v == lo else ' text-anchor="end"' if v == hi else ""
         out.append(
             f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{top}" y2="{bottom}" class="{p}-grid"/>'
-            f'<text x="{x(v):.1f}" y="{bottom + 12}"{anchor} class="{p}-axis {p}-axis--x">{v}</text>'
+            f'<text x="{x(v):.1f}" y="{bottom + 12}"{anchor} class="{p}-axis {p}-axis--x">{v}'
+            "</text>"
         )
         v += tick
     return Markup("".join(out))
@@ -258,7 +261,8 @@ def time_labels(
         if text and x - last_x >= gap:
             anchor = ' text-anchor="start"' if x < 18 else ""
             svg = Markup(
-                f'<text x="{max(x, left):.1f}" y="{y}" class="{p}-axis {p}-axis--x"{anchor}>{text}</text>'
+                f'<text x="{max(x, left):.1f}" y="{y}" class="{p}-axis {p}-axis--x"{anchor}>{text}'
+                "</text>"
             )
             out.append(Label(i, x, text, svg))
             last_x = x

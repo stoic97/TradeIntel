@@ -347,7 +347,8 @@ def day_ranges(
 
 
 def random_paths(measured: list[Measured], prices: layer.Prices, *, key: str) -> list[RandomPath]:
-    """One random moment per measured trade: same underlying, month and hour, away from his entries."""
+    """One random moment per measured trade: same underlying, month and hour, away from his
+    entries."""
     rng = random.Random(f"{blind.SEED}:{key}")
     taken = [x for x in measured if x.reason is None]
     near: dict[str, set[datetime]] = defaultdict(set)

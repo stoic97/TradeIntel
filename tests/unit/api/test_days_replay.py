@@ -256,7 +256,10 @@ def test_the_day_page_walks_from_the_first_day_to_the_last(demo):
     assert len(days) >= 2
     first = demo.get(f"/mirror/day/{days[0]}").text
     last = demo.get(f"/mirror/day/{days[-1]}").text
-    nav = lambda html: re.search(r'<p class="body-small day-nav".*?</p>', html, re.DOTALL).group(0)
+
+    def nav(html):
+        return re.search(r'<p class="body-small day-nav".*?</p>', html, re.DOTALL).group(0)
+
     assert "‹" not in nav(first) and f'href="/mirror/day/{days[1]}"' in nav(first)
     assert "›" not in nav(last) and f'href="/mirror/day/{days[-2]}"' in nav(last)
     assert '<svg class="daychart' in first

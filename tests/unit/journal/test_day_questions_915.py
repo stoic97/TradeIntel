@@ -32,7 +32,7 @@ def day(*nets, lots=None):
     lots = lots or [None] * len(nets)
     return [
         {"trip_id": f"t{i}", "net": Decimal(n), "lots": size}
-        for i, (n, size) in enumerate(zip(nets, lots), start=1)
+        for i, (n, size) in enumerate(zip(nets, lots, strict=False), start=1)
     ]
 
 

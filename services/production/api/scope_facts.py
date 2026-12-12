@@ -623,7 +623,8 @@ def _next_day_view(ctx: dict) -> dict:
 
 
 def _next_day_too_few(ctx: dict) -> Markup:
-    """With too few traded days for a best and a worst tenth apart: how many, and how many it needs."""
+    """With too few traded days for a best and a worst tenth apart: how many, and how many it
+    needs."""
     have = len({t.exit_ts.date() for t in ctx["trips"]})
     least = mx.BIG_DAYS_AT_LEAST
     return Markup(
@@ -721,7 +722,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         )
     if key == "risk":
         return Figure(
-            f"{formatting.count(ctx['risk'].showable)} of {formatting.count(len(ctx['trips']))} trades",
+            f"{formatting.count(ctx['risk'].showable)} of {formatting.count(len(ctx['trips']))} "
+            "trades",
             "trades",
         )
     return Figure(str(NOT_TOLD), "things we have not told you")
@@ -763,7 +765,8 @@ def _busiest_story(ctx: dict) -> dict | None:
         else None,
         "held_past_day": st.held_past_day,
         "strip": G.chart_call_put(drawn, PAGE_W, PAGE_H) if drawn else None,
-        "strip_caption": f"The {len(drawn)} {what}{'' if len(drawn) == 1 else 's'} that day, in order.",
+        "strip_caption": f"The {len(drawn)} {what}{'' if len(drawn) == 1 else 's'} that day, in "
+        "order.",
         "strip_has_positions": any(t.side == "both" for t in st.strip),
     }
 
@@ -1434,7 +1437,8 @@ def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
         return formatting.figures_whole(f"One trade: {formatting.rupees(block.net)}.")
     first = min(only, key=lambda t: t.entry_ts)  # the block's own first (mx.worst_day_blocks)
     return formatting.figures_whole(
-        f"First trade {formatting.rupees(printed[first.trip_id])}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
+        f"First trade {formatting.rupees(printed[first.trip_id])}, then {block.later} more "
+        f"{'trade' if block.later == 1 else 'trades'}; "
         f"{block.later_lost} lost."
     )
 
@@ -1548,7 +1552,8 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     if not out["math"]["state"] and not mx.rate_has_enough(mx.same_day_trips(trips)):
         out["math"]["head_too_few"] = _head_too_few(ctx["strike"])
         out["math"]["lead_figure"] = Figure("—", "no figure yet")  # the hero is the rate too
-    # The gap is the difference of the rate and the break-even: not led with when the rate isn't shown.
+    # The gap is the difference of the rate and the break-even: not led with when the rate isn't
+    # shown.
     out["math"]["gap"] = (
         None if out["math"].get("head_too_few") else _math_gap(ctx["strike"], ctx["break_even"])
     )
@@ -1768,7 +1773,8 @@ def _hundredths(rate) -> str:
 
 
 def _other_days_words(days: int) -> str:
-    """The days that are not the worst, as a sentence says them: "the other day", "the other 3 days"."""
+    """The days that are not the worst, as a sentence says them: "the other day", "the other 3
+    days"."""
     return "the other day" if days == 1 else f"the other {formatting.count(days)} days"
 
 

@@ -90,7 +90,8 @@ class BrokerConnection(Base):
     Not insert-only: disconnecting deletes the row, so does /delete, and so does the broker's
     key expiring (``broker_connection.key_for_visit``). The key is held
     encrypted (the same Fernet key as uploaded files) and never logged: only
-    ``accounts.broker_connection.store_key`` writes the column and only ``key_for_fetch`` opens it. The consent for it
+    ``accounts.broker_connection.store_key`` writes the column and only ``key_for_fetch`` opens it.
+    The consent for it
     is a ``broker_pull`` row in the ledger, kept apart from the diagnosis consent.
     """
 
@@ -711,7 +712,8 @@ class BarTradeFigure(Base):
 
 
 class BarDayRange(Base):
-    """How far the market moved on a day he traded, for the Market row: the session's highest high less
+    """How far the market moved on a day he traded, for the Market row: the session's highest high
+    less
     its lowest low, in points, as Decimal text, read from that one day file, with its sha256."""
 
     __tablename__ = "bar_day_range"

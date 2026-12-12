@@ -702,7 +702,8 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
     )
     o.append(
         '<defs><pattern id="scope-hatch" width="5" height="5" patternUnits="userSpaceOnUse" '
-        'patternTransform="rotate(45)"><path d="M0 0V5" class="scope__hatch-line"/></pattern></defs>'
+        'patternTransform="rotate(45)"><path d="M0 0V5" '
+        'class="scope__hatch-line"/></pattern></defs>'
     )
     o.append(f'<path class="scope__outer" d="{d["outerRing"]}"/>')
     for s in d["slices"]:
@@ -721,7 +722,8 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
         o.append(f'<g class="scope__progress">{segs}</g>')
     else:
         o.append(
-            f'<g class="scope__bezel"><path class="scope__tick scope__tick--minor" d="{tk["minor"]}"/>'
+            f'<g class="scope__bezel"><path class="scope__tick scope__tick--minor" d="{tk["minor"]}'
+            '"/>'
             f'<path class="scope__tick scope__tick--mid" d="{tk["mid"]}"/>'
             f'<path class="scope__tick scope__tick--major" d="{tk["major"]}"/></g>'
         )
@@ -805,7 +807,8 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
             )
         )
     o.append(
-        f'<path class="scope__disc" d="{d["disc"]}"/><path class="scope__centre-ring" d="{d["centreRing"]}"/>'
+        f'<path class="scope__disc" d="{d["disc"]}"/><path class="scope__centre-ring" '
+        f'd="{d["centreRing"]}"/>'
     )
     R = d["radii"]
     phone = d["size"] == "phone"
@@ -866,9 +869,12 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
             )
         scope_href = d["centre"].get("scopeHref") or "/scope"
         o.append(
-            f'<a class="scope__centre-link" href="{scope_href}" aria-label="Scope out to all four chapters">'
-            f"{_text_block(['Scope'], d['cx'], d['cy'] + tot / 2 - 13, 13, 11, 'center', 'scope__centre-scope')}"
-            f'<circle cx="{fmt(d["cx"])}" cy="{fmt(d["cy"])}" r="{fmt(R["disc"])}" class="scope__centre-hit"/></a>'
+            f'<a class="scope__centre-link" href="{scope_href}" aria-label="Scope out to all four '
+            'chapters">'
+            # One replacement field: Python 3.11 can't break a field across lines.
+            f"{_text_block(['Scope'], d['cx'], d['cy'] + tot / 2 - 13, 13, 11, 'center', 'scope__centre-scope')}"  # noqa: E501
+            f'<circle cx="{fmt(d["cx"])}" cy="{fmt(d["cy"])}" r="{fmt(R["disc"])}" '
+            'class="scope__centre-hit"/></a>'
         )
     o.append("</svg>")
     return "".join(o)
@@ -978,7 +984,8 @@ def chart_share(share: float, w: float, h: float, mini: bool = False) -> dict:
     if not mini:
         y, t = h * 0.8, h * 0.13
         m["stroke"] = (
-            f"M0.5 {fmt(y - t)}V{fmt(y + t)}M0.5 {fmt(y)}H{fmt(w - 0.5)}M{fmt(w - 0.5)} {fmt(y - t)}V{fmt(y + t)}"
+            f"M0.5 {fmt(y - t)}V{fmt(y + t)}M0.5 {fmt(y)}H{fmt(w - 0.5)}M{fmt(w - 0.5)} "
+            f"{fmt(y - t)}V{fmt(y + t)}"
         )
     return _chart(w, h, m)
 
@@ -1015,7 +1022,8 @@ def chart_hold(
     m = {
         "ink": "".join(circle(x(v), ys[0], r) for v in win_mins),
         "faint": "".join(circle(x(v), ys[1], r) for v in loss_mins),
-        "stroke": f"M{fmt(mw)} {fmt(ys[0] - t)}V{fmt(ys[0] + t)}M{fmt(ml)} {fmt(ys[1] - t)}V{fmt(ys[1] + t)}",
+        "stroke": f"M{fmt(mw)} {fmt(ys[0] - t)}V{fmt(ys[0] + t)}M{fmt(ml)} {fmt(ys[1] - t)}"
+        f"V{fmt(ys[1] + t)}",
         "axis": f"M0 {fmt(ys[0])}H{js_str(w)}M0 {fmt(ys[1])}H{js_str(w)}",
     }
     return _chart(w, h, m)
@@ -1334,7 +1342,10 @@ def chart_waterfall(
 
 
 def _dot(x: float, y: float, r: float) -> str:
-    return f"M{fmt(x - r)} {fmt(y)}a{fmt(r)} {fmt(r)} 0 1 0 {fmt(2 * r)} 0a{fmt(r)} {fmt(r)} 0 1 0 {fmt(-2 * r)} 0Z"
+    return (
+        f"M{fmt(x - r)} {fmt(y)}a{fmt(r)} {fmt(r)} 0 1 0 {fmt(2 * r)} 0a{fmt(r)} {fmt(r)} 0 1 0 "
+        f"{fmt(-2 * r)} 0Z"
+    )
 
 
 def chart_backin(
@@ -1440,7 +1451,8 @@ def render_chart(c: dict, cls: str = "", wrap: bool = False) -> str:
     """A chart as SVG: its parts alone, or wrapped in an <svg> when wrap is true."""
     inner = "".join(f'<path class="chart__{p["role"]}" d="{p["d"]}"/>' for p in c["parts"])
     inner += "".join(
-        f'<text class="chart__label" x="{lb["x"]}" y="{lb["y"]}" text-anchor="middle">{_esc(lb["t"])}</text>'
+        f'<text class="chart__label" x="{lb["x"]}" y="{lb["y"]}" '
+        f'text-anchor="middle">{_esc(lb["t"])}</text>'
         for lb in c.get("labels") or ()
     )
     if not wrap:

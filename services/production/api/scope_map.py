@@ -29,7 +29,8 @@ class Fact:
     on_phone_dial: bool = True
     """Whether it has a wedge on its chapter's phone dial. The kit sized the wedges for
     the facts main has; a fact added after them sits in a list under the phone dial instead, and
-    keeps its wedge on desktop. A new fact sets this on purpose: test_phone_dial_list names the rest."""
+    keeps its wedge on desktop. A new fact sets this on purpose: test_phone_dial_list names the
+    rest."""
 
 
 @dataclass(frozen=True)

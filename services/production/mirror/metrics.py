@@ -472,7 +472,8 @@ def usual_losing_day(days: list[DayNet], day: str) -> UsualLosingDay | None:
 
 def closes_on_a_later_day(trips: list[Trip]) -> bool:
     """Whether any trade closed on a later day than the one it counts on. When none did, the
-    day it was opened and the day it closed are one day, and saying which is counted says nothing."""
+    day it was opened and the day it closed are one day, and saying which is counted says
+    nothing."""
     return any(t.exit_ts.date().isoformat() != t.trading_day for t in trips)
 
 
@@ -2845,7 +2846,8 @@ def next_trades(same_day: list[Trip]) -> NextTrades:
             prev = max(closed, key=lambda p: (p.exit_ts, p.trip_id))
             minutes[t.trip_id] = Decimal((t.entry_ts - prev.exit_ts).total_seconds()) / 60
             # B1 is the time to the next entry: one observation per previous trade. A trade opened
-            # after an earlier one that already followed the same previous trade is not its next entry.
+            # after an earlier one that already followed the same previous trade is not its next
+            # entry.
             first = not any(
                 o is not t
                 and prev.exit_ts < o.entry_ts

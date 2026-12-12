@@ -17,6 +17,8 @@ position, but each decides the rest by its own rule, so neither can agree by con
 - underlying: my script maps profiles with its own table; 891 is handed the production
   mapping, services/production/prices/underlyings.yaml.
 """
+# Run as a script, the imports below need the sys.path insert above them.
+# ruff: noqa: E402
 
 from __future__ import annotations
 

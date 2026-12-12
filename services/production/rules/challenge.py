@@ -179,7 +179,8 @@ def stopped_on(line: str | None) -> int | None:
 
 
 CARD = re.compile(
-    r"^(?:Stopped on day (?P<so_far>[\d,]+) of (?P<stopped_length>[\d,]+)|(?P<length>[\d,]+) trading days)"
+    r"^(?:Stopped on day (?P<so_far>[\d,]+) of (?P<stopped_length>[\d,]+)|(?P<length>[\d,]+) "
+    r"trading days)"
     r" · the rules you set: (?P<rules>.*) · "
     r"(?:kept on (?P<kept>[\d,]+) of [\d,]+ days|no day of it in a file yet)$"
 )

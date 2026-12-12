@@ -42,7 +42,7 @@ def blocks(text: str, depth: int = 0):
             k += 1
         body = text[j + 1 : k - 1]
         if head.startswith("@media"):
-            for cond, rule in blocks(body):
+            for _cond, rule in blocks(body):
                 out.append((head[len("@media") :].strip(), rule))
         else:
             out.append((None, f"{head} {{{body}}}"))

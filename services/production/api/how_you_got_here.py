@@ -178,15 +178,19 @@ def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
         kind = "up" if c.close >= c.open else "down"
         top_y, bottom_y = sorted((y(c.open), y(c.close)))
         title = (
-            f"{label(c.period, frame)}: opened {formatting.rupees(c.open)}, high {formatting.rupees(c.high)}, "
+            f"{label(c.period, frame)}: opened {formatting.rupees(c.open)}, high "
+            f"{formatting.rupees(c.high)}, "
             f"low {formatting.rupees(c.low)}, closed {formatting.rupees(c.close)}; "
             f"{formatting.count(c.trades)} {'trade' if c.trades == 1 else 'trades'}"
         )
         target = f"/mirror/day/{opens[c.period]}"
         out.append(
-            f'<a href="{escape(target)}" class="hy-candle hy-candle--{kind}"><title>{escape(title)}</title>'
-            f'<rect x="{cx - step / 2:.1f}" y="{TOP}" width="{step:.1f}" height="{VOL_BOTTOM - TOP}" class="hy-hit"/>'
-            f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y(c.high):.1f}" y2="{y(c.low):.1f}" class="hy-wick"/>'
+            f'<a href="{escape(target)}" class="hy-candle hy-candle--{kind}"><title>{escape(title)}'
+            "</title>"
+            f'<rect x="{cx - step / 2:.1f}" y="{TOP}" width="{step:.1f}" height="{VOL_BOTTOM - TOP}'
+            '" class="hy-hit"/>'
+            f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y(c.high):.1f}" y2="{y(c.low):.1f}" '
+            'class="hy-wick"/>'
             f'<rect x="{cx - body / 2:.1f}" y="{top_y:.1f}" width="{body:.1f}" '
             f'height="{max(1.2, bottom_y - top_y):.1f}" class="hy-body"/>'
             f'<rect x="{cx - body / 2:.1f}" y="{vy(c.trades):.1f}" width="{body:.1f}" '
@@ -197,7 +201,8 @@ def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
             right = cx > (W - RIGHT) * 0.6
             out.append(
                 f'<circle cx="{cx:.1f}" cy="{ly:.1f}" r="2.6" class="hy-lowdot"/>'
-                f'<text x="{cx + (-6 if right else 6):.1f}" y="{min(ly + 12, PRICE_BOTTOM - 2):.1f}" '
+                f'<text x="{cx + (-6 if right else 6):.1f}" y="{min(ly + 12, PRICE_BOTTOM - 2):.1f}'
+                '" '
                 f'class="hy-tag hy-tag--low" text-anchor="{"end" if right else "start"}">'
                 f"Lowest {escape(formatting.rupees(c.low))}</text>"
             )
@@ -285,7 +290,8 @@ def build(
             "held": {"count": held.count, "net": held.net},
             "same_day_basis": same_day_basis,
             # The drop is printed as the step from the high it fell from (not his all-time high), so
-            # "from" and the lowest it reached, each printed as on the chart, are a printed drop apart.
+            # "from" and the lowest it reached, each printed as on the chart, are a printed drop
+            # apart.
             "drop": -formatting.printed_parts([-run.drop.value], start=run.drop.from_value)[0],
             "drop_from": run.drop.from_value,  # the high it fell from, not his all-time high
             "high": run.high.value,

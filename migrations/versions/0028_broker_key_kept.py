@@ -1,4 +1,5 @@
-"""broker_connection: the key kept between visits, with the broker's expiry and the last fetch (TICKET-1186)
+"""broker_connection: the key kept between visits, with the broker's expiry and the last fetch
+(TICKET-1186)
 
 TICKET-1062's ruling B (Pawan, 25 Nov 2026, comment 17392): the key is kept, encrypted, between
 visits, and deleted at whichever comes first: he disconnects, he deletes his account, or the

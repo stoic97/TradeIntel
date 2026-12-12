@@ -7,6 +7,8 @@ is classified, and the merge practice says a migration's down_revision is main's
 import re
 from pathlib import Path
 
+from tests.helpers.migration_chain import chain_problems
+
 VERSIONS = Path("migrations/versions")
 DEPLOY = Path("docs/runbooks/deploy.md").read_text(encoding="utf-8")
 CONTRIBUTING = Path("CONTRIBUTING.md").read_text(encoding="utf-8")
@@ -48,8 +50,6 @@ def test_the_merge_practice_says_down_revision_is_mains_head_today():
 
 
 # --- review of 24 Nov 22:20: the guard must see heads, and the deploy block must not pass on nothing ---
-
-from tests.helpers.migration_chain import chain_problems
 
 
 def _scratch(tmp_path: Path, files: dict[str, tuple[str, str | None]]) -> Path:

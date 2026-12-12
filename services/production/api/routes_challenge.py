@@ -46,7 +46,8 @@ class _Calendar:
 
     @classmethod
     def at_start(cls, sess, trader) -> _Calendar:
-        """The exchange most of his trades are on (``closures.main_exchange``), from his current file."""
+        """The exchange most of his trades are on (``closures.main_exchange``), from his current
+        file."""
         imp = loader.current_import(sess, trader)
         rows = (
             []

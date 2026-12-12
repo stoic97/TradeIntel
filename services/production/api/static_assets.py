@@ -27,7 +27,8 @@ PAGES = "css/pages"
 
 
 def page_stylesheets(static: Path = STATIC) -> tuple[str, ...]:
-    """Every ``.css`` file directly in ``static/css/pages/``, in name order, as ``css/pages/<name>``.
+    """Every ``.css`` file directly in ``static/css/pages/``, in name order, as
+    ``css/pages/<name>``.
 
     A page's or a feature's own styles are a file there, so a new one is served without a line
     added to any shared file; the layout links them after app.css (the top of app.css says how)."""

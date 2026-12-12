@@ -317,7 +317,8 @@ def cmd_market_sync(args: argparse.Namespace) -> None:
     for underlying, line in report.items():
         if underlying == "stocks":
             print(
-                f"  stock days: {line['fetched']} fetched, {line['waiting']} waiting, {line['gave up']} given up"
+                f"  stock days: {line['fetched']} fetched, {line['waiting']} waiting, "
+                f"{line['gave up']} given up"
             )
             continue
         said = (

@@ -22,6 +22,8 @@ describes. What it does, in order, and what makes it stop:
 It never writes over a folder that has a manifest already, and it prints counts and dates only,
 never a price. It reads the old file a day at a time, so it needs little memory.
 """
+# Run as a script, the imports below need the sys.path insert above them.
+# ruff: noqa: E402
 
 from __future__ import annotations
 

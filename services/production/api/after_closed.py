@@ -37,7 +37,8 @@ HORIZON = 30
 SHOWN_MINUTES = (1, 5, 10, 15, 20, 30)
 PAGE_W, PAGE_H = 350, 160
 NOT_WORKED_OUT = "its figures aren't worked out yet"
-"""A trade with no stored after-exit path: the job for its import hasn't run since this was built."""
+"""A trade with no stored after-exit path: the job for its import hasn't run since this was
+built."""
 STEPS = (Decimal(1), Decimal(2), Decimal("2.5"), Decimal(5))
 
 
@@ -228,9 +229,13 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
     if not mini:
         texts, val = [], lo
         while val <= hi:
-            said = f"{formatting.MINUS if val < 0 else ('+' if val > 0 else '')}{abs(val).normalize():f}"
+            said = (
+                f"{formatting.MINUS if val < 0 else ('+' if val > 0 else '')}"
+                f"{abs(val).normalize():f}"
+            )
             texts.append(
-                f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="acl-axis">{said}</text>'
+                f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="acl-axis">{said}'
+                "</text>"
             )
             val += step
         labels = Markup("".join(texts))

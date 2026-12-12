@@ -14,7 +14,7 @@ from services.shared.schemas.ctr_v1 import Direction, Side
 from tests.unit.test_reconstruction import EQ, T0, fill
 
 DAY = 24 * 60
-I, D, M = "INTRADAY", "DELIVERY", "MARGIN"
+INTRA, D, M = "INTRADAY", "DELIVERY", "MARGIN"
 
 
 def eq(side, qty, price, minutes, product):
@@ -34,10 +34,10 @@ def held_share_history():
     """One share held from day 0, then a day of 6 in and out, then a day of 12."""
     return [
         eq(Side.BUY, 1, 100, 0, D),
-        eq(Side.BUY, 6, 110, 2 * DAY, I),
-        eq(Side.SELL, 6, 111, 2 * DAY + 90, I),
-        eq(Side.BUY, 12, 120, 4 * DAY, I),
-        eq(Side.SELL, 12, 115, 4 * DAY + 20, I),
+        eq(Side.BUY, 6, 110, 2 * DAY, INTRA),
+        eq(Side.SELL, 6, 111, 2 * DAY + 90, INTRA),
+        eq(Side.BUY, 12, 120, 4 * DAY, INTRA),
+        eq(Side.SELL, 12, 115, 4 * DAY + 20, INTRA),
         eq(Side.SELL, 1, 130, 4 * DAY + 60, D),
     ]
 
@@ -72,9 +72,9 @@ def test_a_day_that_sells_first_and_nets_flat_keeps_to_itself():
     result = reconstruct(
         [
             eq(Side.BUY, 1, 100, 0, D),
-            eq(Side.SELL, 3, 110, DAY, I),
-            eq(Side.SELL, 3, 110, DAY + 30, I),
-            eq(Side.BUY, 6, 105, DAY + 60, I),
+            eq(Side.SELL, 3, 110, DAY, INTRA),
+            eq(Side.SELL, 3, 110, DAY + 30, INTRA),
+            eq(Side.BUY, 6, 105, DAY + 60, INTRA),
             eq(Side.SELL, 1, 130, 2 * DAY, D),
         ]
     )
@@ -83,7 +83,7 @@ def test_a_day_that_sells_first_and_nets_flat_keeps_to_itself():
 
 def test_with_no_lot_from_that_day_it_closes_the_older_one():
     """A genuine carry: nothing bought today, so the intraday sell has to reach back."""
-    result = reconstruct([eq(Side.BUY, 5, 100, 0, M), eq(Side.SELL, 5, 110, DAY, I)])
+    result = reconstruct([eq(Side.BUY, 5, 100, 0, M), eq(Side.SELL, 5, 110, DAY, INTRA)])
     assert shape(result) == [(0, 1, 5, Decimal(50))]
 
 
@@ -92,8 +92,8 @@ def test_a_close_larger_than_the_day_takes_that_day_then_the_older_lot():
     result = reconstruct(
         [
             eq(Side.BUY, 5, 100, 0, D),
-            eq(Side.BUY, 6, 110, DAY, I),
-            eq(Side.SELL, 8, 120, DAY + 30, I),
+            eq(Side.BUY, 6, 110, DAY, INTRA),
+            eq(Side.SELL, 8, 120, DAY + 30, INTRA),
         ]
     )
     assert shape(result) == [(0, 1, 8, Decimal(100))]
@@ -105,8 +105,8 @@ def test_a_short_day_works_the_same_way():
     result = reconstruct(
         [
             eq(Side.SELL, 1, 100, 0, M),
-            eq(Side.SELL, 4, 105, DAY, I),
-            eq(Side.BUY, 4, 100, DAY + 30, I),
+            eq(Side.SELL, 4, 105, DAY, INTRA),
+            eq(Side.BUY, 4, 100, DAY + 30, INTRA),
             eq(Side.BUY, 1, 90, DAY + 60, M),
         ]
     )
@@ -118,7 +118,7 @@ def test_a_non_intraday_close_is_still_fifo():
     result = reconstruct(
         [
             eq(Side.BUY, 1, 100, 0, D),
-            eq(Side.BUY, 1, 110, DAY, I),
+            eq(Side.BUY, 1, 110, DAY, INTRA),
             eq(Side.SELL, 1, 120, DAY + 30, D),
         ]
     )

@@ -3,7 +3,8 @@
 One row per page per upload (and the period and book it was read through), written when the
 page is served. A new upload starts unread. No figure and no word of his: a page key and a time.
 
-Numbered 0020: 0016 trip_charge, 0017 broker_connection, 0018 challenge, 0019 after_exit_path are reserved; re-pointed at merge if
+Numbered 0020: 0016 trip_charge, 0017 broker_connection, 0018 challenge, 0019 after_exit_path are
+reserved; re-pointed at merge if
 the chain lands differently.
 
 Revision ID: 0020

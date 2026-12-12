@@ -64,7 +64,8 @@ def _side(net: Decimal) -> str:
 
 
 def _rows(groups: list[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
-    """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its bar,
+    """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its
+    bar,
     scaled to the largest result among the rows so each fills its half of the track."""
     nets = [sum((t.net for t in trips), Decimal(0)) for _, trips, _ in groups]
     scale = max((abs(n) for n in nets), default=Decimal(0))

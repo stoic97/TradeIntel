@@ -14,7 +14,10 @@ from __future__ import annotations
 CARD_UNAVAILABLE = "This challenge's record isn't available right now."
 """The public challenge card when the owner's record cannot be read: that, and nothing else."""
 
-QUANTITY_NOT_LOTS = "Your file has {instrument} in a quantity that is not a whole number of lots, so Scope can't read this upload yet."
+QUANTITY_NOT_LOTS = (
+    "Your file has {instrument} in a quantity that is not a whole number of lots, "
+    "so Scope can't read this upload yet."
+)
 """The signed-in not-ready page for a quantity no lot size divides, first paragraph."""
 
 QUANTITY_OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."

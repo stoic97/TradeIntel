@@ -282,7 +282,7 @@ def _read_dwell(sess: Session, real: dict[int, _Reader]) -> None:
             m.DwellEvent.trader_id, m.DwellEvent.surface, m.DwellEvent.key, m.DwellEvent.event
         )
     ).all()
-    for trader_id, surface, key, kind, times, total_ms, last in rows:
+    for trader_id, surface, key, kind, _times, total_ms, last in rows:
         reader = real.get(trader_id)
         if reader is None:
             continue

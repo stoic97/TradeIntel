@@ -1,4 +1,5 @@
-"""The admin page's Market data card (TICKET-998): what the server holds and whether Fyers is connected.
+"""The admin page's Market data card (TICKET-998): what the server holds and whether Fyers is
+connected.
 
 Per underlying the mapping names (``prices/underlyings.yaml``), kept whole by the sync: the last
 day held and how many days behind that is, read from its manifest on disk, and what the last run
@@ -24,7 +25,8 @@ NOT_RECORDED = "—"
 SAID = {
     "connected": "Connected. The next run uses it.",
     "expired": "That code has expired or was used already. Log in again and paste the new address.",
-    "refused": "That login didn't start from this page in the last ten minutes. Press Connect Fyers again.",
+    "refused": "That login didn't start from this page in the last ten minutes. Press Connect "
+    "Fyers again.",
     "no-code": "There was no code in that address. Paste the whole address bar the login ended on.",
 }
 

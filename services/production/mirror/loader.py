@@ -419,7 +419,8 @@ def load_for(
     for legs in positions.values():
         first = legs[0]
         zone = zone_for(first)
-        # The day the import stored: one rule decides it (pipeline._trading_day), never re-derived here.
+        # The day the import stored: one rule decides it (pipeline._trading_day), never re-derived
+        # here.
         trading_day = first.trading_day
         entry_ts = min(leg.entry_ts for leg in legs)
         exit_ts = max(leg.exit_ts for leg in legs)

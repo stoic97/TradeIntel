@@ -79,7 +79,8 @@ def save(sess: Session, file_key: str, token: str, *, actor: str, now: datetime)
 
 
 def read(sess: Session, file_key: str, *, now: datetime) -> str | None:
-    """The token, for the sync only: None when there is none, it has expired, or the key can't open it."""
+    """The token, for the sync only: None when there is none, it has expired, or the key can't open
+    it."""
     row = sess.scalars(select(m.MarketToken)).first()
     if row is None or row.expires_at <= now:
         return None
