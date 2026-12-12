@@ -24,9 +24,9 @@ from tests.unit.api import figure_pages as P
 
 PAGES = ("/mirror", "/mirror/chapter/1", "/mirror/chapter/2", "/mirror/chapter/3", "/mirror/chapter/4")
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
-    "/mirror": "0ea2070357bbcfbcab4a426f65b23499f94d6729e272695aec8570ad853dd909",
+    "/mirror": "3e87cea92d4b2c1d90900a6f559b9931f62b6befb9593594f5e8216eb652d4c3",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
-    "/mirror/chapter/2": "9e13b9bcc5ea14c455b9699f5b7d94769cba58ba60fd97c2120e1ddf1b52fc49",
+    "/mirror/chapter/2": "85423ad9dec44b9168ad6766100c936bf59fe604e4d1da5d9fcc354399eca0d6",
     "/mirror/chapter/3": "e1d2ec13988ec376de651b474768f09eec1f2bc956411bbe0af1b2a5000a6e1f",
     "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
 }

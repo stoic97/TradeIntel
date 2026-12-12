@@ -291,9 +291,11 @@ def test_that_link_opens_the_trades_it_counts():
 
 def test_the_way_into_the_next_chapter_is_the_spines():
     """TICKET-903: no button of its own; Next goes on through the spine. Since TICKET-1001 the
-    clock is followed by After you clicked, the chapter's last fact, which crosses into chapter 3."""
+    clock is followed by The minute before you bought and then After you clicked, the chapter's last
+    fact, which crosses into chapter 3."""
     assert "Chapter 3: " not in unescape(fact_page("clock", TRIPS))
-    assert S.next_step("clock", 5)["label"] == "Next: After you clicked"
+    assert S.next_step("clock", 5)["label"] == "Next: The minute before you bought"
+    assert S.next_step("before", 5)["label"] == "Next: After you clicked"
     assert S.next_step("after", 5)["label"] == f"Next, chapter 3: {S.FACTS['down'].title}"
 
 

@@ -56,10 +56,10 @@ from sqlalchemy.orm import Session
 from services.production.db import models as m
 from services.production.market import sync
 from services.production.mirror import loader
+from services.production.mirror import prior_minute as pm
 from services.production.prices import layer
 from services.production.replay import blind
 from services.shared import option_direction as od
-from services.shared.market import series as ms
 from services.shared.schemas.ctr_v1 import Direction, OptionType, Segment
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -71,15 +71,13 @@ PENDING, WAITING, DONE = "pending", "waiting", "done"
 
 NO_DIRECTION = "no single direction: its legs pull both ways"
 NO_SERIES = "no market data for this underlying"
-MONTH = "contract month differs from the near-month series"
-NO_MONTH = "the contract's month is not known"
-NO_MONTH_RULE = "the series' contract month isn't set for this underlying yet"
+MONTH, NO_MONTH, NO_MONTH_RULE = (r.value for r in pm.MONTH_REASONS)  # the rule is prior_minute's
 WAITING_FOR_DAY = "waiting for this day's data"
 NO_DAY = "the broker has no bars for this day"
 NO_ENTRY_BAR = "no bar at the minute he clicked"
 
-NEAR_MONTH_SERIES = frozenset({"CRUDEOIL"})
-MONTHLY_FUTURES = frozenset({"CRUDEOIL", "GOLD", "SILVER"})
+NEAR_MONTH_SERIES, MONTHLY_FUTURES = pm.NEAR_MONTH_SERIES, pm.MONTHLY_FUTURES
+crude_future_expiry, near_month, mcx_closed = pm.crude_future_expiry, pm.near_month, pm.mcx_closed
 
 
 # ---------- what is measured ----------
@@ -172,26 +170,6 @@ def direction(position: Position) -> int:
     return {od.Underlying.LONG: 1, od.Underlying.SHORT: -1}.get(answer, 0)
 
 
-def crude_future_expiry(year: int, month: int, closed: frozenset[date]) -> date:
-    """The 19th of the contract month, or the working day before when MCX is shut then."""
-    d = date(year, month, 19)
-    while d.weekday() >= 5 or d in closed:
-        d -= timedelta(days=1)
-    return d
-
-
-def near_month(day: date, closed: frozenset[date]) -> tuple[int, int]:
-    """The (year, month) of the nearest unexpired crude future on this day."""
-    if day <= crude_future_expiry(day.year, day.month, closed):
-        return day.year, day.month
-    return (day.year + 1, 1) if day.month == 12 else (day.year, day.month + 1)
-
-
-def mcx_closed() -> frozenset[date]:
-    start = ms.calendar_start()  # the 2021-2023 lines serve the in-sample session check only
-    return frozenset(d for d, e in ms.load_calendar().items() if e.kind == "closed" and d >= start)
-
-
 def _path(series, start: datetime, ref: Decimal, sign: int, ends: time) -> tuple[tuple[Decimal, ...], bool]:
     out, last = [Decimal(0)], ref
     for k in range(1, HORIZON + 1):
@@ -209,6 +187,11 @@ def _span(first: date, last: date) -> list[date]:
     return [first + timedelta(days=i) for i in range((last - first).days + 1)]
 
 
+def contract_months(position: Position) -> frozenset[tuple[int, int] | None]:
+    """The (year, month) of each leg's contract, None for a leg whose expiry isn't known."""
+    return frozenset((leg.expiry.year, leg.expiry.month) if leg.expiry else None for leg in position.legs)
+
+
 def measure(position: Position, prices: layer.Prices, *, closed: frozenset[date] | None = None) -> Measured:
     """One position's figures, or the reason it has none."""
     first = position.legs[0]
@@ -220,14 +203,9 @@ def measure(position: Position, prices: layer.Prices, *, closed: frozenset[date]
         return Measured(**base, reason=NO_SERIES)
     if sign == 0:
         return Measured(**base, reason=NO_DIRECTION)
-    if underlying in MONTHLY_FUTURES:
-        if underlying not in NEAR_MONTH_SERIES:
-            return Measured(**base, reason=NO_MONTH_RULE)
-        months = {(leg.expiry.year, leg.expiry.month) if leg.expiry else None for leg in position.legs}
-        if None in months:
-            return Measured(**base, reason=NO_MONTH)
-        if months != {near_month(entry.date(), mcx_closed() if closed is None else closed)}:
-            return Measured(**base, reason=MONTH)
+    wrong_month = pm.month_reason(underlying, contract_months(position), entry.date(), closed)
+    if wrong_month is not None:
+        return Measured(**base, reason=wrong_month.value)
 
     series = prices.series(underlying)
     stock = underlying not in sync.KEPT_WHOLE
@@ -306,6 +284,37 @@ def day_ranges(positions: list[Position], prices: layer.Prices) -> dict[tuple[st
             if got is not None:
                 out[key] = got
     return out
+
+
+# ---------- the minute before entry (TICKET-899) ----------
+
+MONTH_REASONS = (MONTH, NO_MONTH, NO_MONTH_RULE)
+"""A crude, gold or silver trade the near-month series doesn't follow is left out of the prior
+minute's counts for the same reason it is left out of the paths: its price isn't this series'.
+The rule itself is ``prior_minute.month_reason``; these are its words, as stored."""
+
+
+def prior_minute_json(position: Position, measured: Measured, prices: layer.Prices) -> str:
+    """One position's reading for the prior-minute page, as JSON: the market's sign in the minute
+    before entry and after it, or why there is none (891's ``read_trip``). Stored beside the
+    trade's other bar figures; the page counts them, with the shuffle band, when it is built.
+
+    The entry time is passed as it is stored, with its zone: ``read_trip`` refuses a naive one
+    (on purpose) and the machine's zone is never attached to get past that."""
+    first = position.legs[0]
+    underlying = prices.underlying_of(first.exchange, first.symbol)
+    entry = pm.Entry(position.trip_id, underlying, position.entry_ts, measured.direction or None,
+                     contract_months(position))
+    series = prices.for_count([underlying] if underlying else [])
+    moved = pm.prior_minute_move(entry, series)
+    if moved in pm.MONTH_REASONS:  # the trade's contract isn't the series': left out, as for the paths
+        return json.dumps({"v": 1, "d": measured.direction or None, "m": moved.value})
+    return json.dumps(pm.stored_of(pm.read_trip(entry, series)))
+
+
+def read_of(trip_id: str, stored: dict) -> pm.TripRead:
+    """A stored reading as 891's count reads it."""
+    return pm.read_of_stored(trip_id, stored)
 
 
 # ---------- the comparison ----------
@@ -443,12 +452,14 @@ def work(sess: Session, job: m.BarFigureJob, prices: layer.Prices, *, now: datet
     for (underlying, day), (points, sha) in sorted(day_ranges(positions, prices).items()):
         sess.add(m.BarDayRange(import_id=imp.id, underlying=underlying, day=day,
                                range_points=_text(points), sha256=sha))
+    by_trip = {p.trip_id: p for p in positions}
     for x in settled:
         sess.add(m.BarTradeFigure(
             import_id=imp.id, trip_id=x.trip_id, underlying=x.underlying, reason=x.reason,
             way=_text(x.way), against=_text(x.against), took=_text(x.took),
             path=_series_json(x.path) if x.path else None, short=x.short,
-            after_exit=_series_json(x.after_exit) if x.after_exit else None))
+            after_exit=_series_json(x.after_exit) if x.after_exit else None,
+            prior_minute=prior_minute_json(by_trip[x.trip_id], x, prices)))
     for underlying in sorted({x.underlying for x in settled if x.reason is None}):
         s = summarise(underlying, settled, randoms)
         sess.add(m.BarPathSummary(
