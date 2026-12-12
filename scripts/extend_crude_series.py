@@ -2,7 +2,7 @@
 
 Run once a month (the runbook, ``docs/runbooks/crude-series.md``, has the line):
 
-    uv run --with fyers-apiv3 python scripts/extend_crude_series.py --token-file <path to a Fyers token>
+    uv run python scripts/extend_crude_series.py --token-file <path to a Fyers token>
 
 It extends the day files in ``<SCOPE_MARKET_DIR>/CRUDEOIL/`` (TICKET-997), one gzip file per
 session, written through ``services/shared/market/day_store.py``. The first time, split the old

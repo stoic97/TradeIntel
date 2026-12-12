@@ -25,7 +25,9 @@ def test_the_stylesheets_are_the_kits_with_fonts_first_then_ours_last():
     html = render(PLAIN)
     linked = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
     # Each carries ?v=<its own hash> (TICKET-1131); the order and the files are what is pinned.
-    assert [href.split("?")[0] for href in linked] == STYLESHEETS
+    # After app.css come the page files of css/pages/, in name order (test_page_stylesheets).
+    pages = [f"/static/css/pages/{p.name}" for p in sorted((STATIC / "css" / "pages").glob("*.css"))]
+    assert [href.split("?")[0] for href in linked] == STYLESHEETS + pages
     assert "scope.css" not in html
 
 

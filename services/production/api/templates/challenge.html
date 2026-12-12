@@ -20,12 +20,16 @@
   {%- else %}
   {%- if view %}
   {%- set p = view.progress %}
+  {%- set s = view.stored %}
   <section class="card challenge__card">
     {#- The stored card's words, each count opening its trades; the shared card keeps the plain line. #}
     <p class="body">
-    {%- if view.row.ended_how == "stopped" %}Stopped on day <a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.so_far, "days") }}</span></a> of <span class="num">{{ Figure(p.length, "days") }}</span>
-    {%- else %}<a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.length, "days") }}</span></a> trading days
-    {%- endif %} · the rules you set: {% for r in p.rules %}{{ r.rule.text }}{% if not loop.last %}, {% endif %}{% endfor %} · {% if p.so_far %}kept on <a class="link" href="/challenge/trades?days=kept"><span class="num">{{ Figure(p.kept, "days")|count }}</span></a> of <a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.so_far, "days")|count }}</span></a> days{% else %}no day of it in a file yet{% endif %}</p>
+    {%- if not s %}{{ view.card }}
+    {%- else %}
+    {%- if s.stopped %}Stopped on day <a class="link" href="/challenge/trades"><span class="num">{{ Figure(s.so_far, "days") }}</span></a> of <span class="num">{{ Figure(s.length, "days") }}</span>
+    {%- else %}<a class="link" href="/challenge/trades"><span class="num">{{ Figure(s.length, "days") }}</span></a> trading days
+    {%- endif %} · the rules you set: {{ s.rules }} · {% if s.so_far %}kept on <a class="link" href="/challenge/trades?days=kept"><span class="num">{{ Figure(s.kept, "days")|count }}</span></a> of <a class="link" href="/challenge/trades"><span class="num">{{ Figure(s.so_far, "days")|count }}</span></a> days{% else %}no day of it in a file yet{% endif %}
+    {%- endif %}</p>
     {% include "_challenge_rules.html" %}
     {%- if view.row.share_token %}
     <p class="body-small">Anyone with this link sees this card and nothing else: <a class="link" href="/c/{{ view.row.share_token }}">{{ share_url }}</a></p>

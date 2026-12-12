@@ -55,6 +55,9 @@ class SessionException:
     day: date
     kind: str
     reason: str
+    window: tuple[time, time] | None = None
+    """For a muhurat session: the circular's trading hours, from and to (IST). Bars are stamped at
+    the start of their minute, so the last bar of 18:15-19:15 is at 19:14."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,32 @@ class SessionCheck:
         return not self.unexplained
 
 
+def _clock(text: str) -> time:
+    return time.fromisoformat(str(text))
+
+
+def calendar_start(path: str | Path = CALENDAR) -> date:
+    """The first day the challenge calendar and the day store's session check speak for
+    (``calendar_from`` in the file). It is stated, not the file's first line: the 2021-2023 lines
+    come before it and are read only by the in-sample session check."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if "calendar_from" not in raw:
+        raise ValueError(f"{path} has no calendar_from: the calendar's start is stated, never guessed")
+    d = raw["calendar_from"]
+    return d if isinstance(d, date) else date.fromisoformat(str(d))
+
+
+def bars_outside_window(minutes: Iterable[datetime], entry: SessionException) -> list[datetime]:
+    """The bars that fall outside the line's window, in order; none when the line has no window.
+
+    The window is from-inclusive, to-exclusive: a bar stamped 19:15 is the minute after 18:15-19:15.
+    """
+    if entry.window is None:
+        return []
+    start, end = entry.window
+    return [m for m in minutes if not start <= m.time() < end]
+
+
 def load_calendar(path: str | Path = CALENDAR) -> dict[date, SessionException]:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     out: dict[date, SessionException] = {}
@@ -78,7 +107,10 @@ def load_calendar(path: str | Path = CALENDAR) -> dict[date, SessionException]:
             raise ValueError(f"{d}: kind {e['kind']!r} is not one of {KINDS}")
         if d in out:
             raise ValueError(f"{d} is listed twice")
-        out[d] = SessionException(d, e["kind"], str(e["reason"]).strip())
+        window = tuple(_clock(t) for t in e["window"]) if e.get("window") else None
+        if window is not None and (len(window) != 2 or window[0] >= window[1]):
+            raise ValueError(f"{d}: window {e['window']!r} is not a [from, to] with from before to")
+        out[d] = SessionException(d, e["kind"], str(e["reason"]).strip(), window)
     return out
 
 
@@ -105,7 +137,12 @@ def check_sessions(minutes: Iterable[datetime], start: date, end: date,
         seen = _shape(by_day.get(day, []))
         entry = calendar.get(day)
         weekend = day.weekday() >= 5
-        if seen == "full" and not weekend:
+        outside = bars_outside_window(by_day.get(day, []), entry) if entry is not None else []
+        if outside:
+            lo, hi = entry.window
+            unexplained.append((day, (f"{seen}, but {len(outside)} bar(s) fall outside the stated window "
+                                      f"{lo:%H:%M}-{hi:%H:%M}, the first at {outside[0]:%H:%M}")))
+        elif seen == "full" and not weekend:
             if entry is not None and entry.kind != "special":
                 unexplained.append((day, f"full session, but the calendar says {entry.kind.replace('_', ' ')}"))
         elif seen == "no bars" and weekend:

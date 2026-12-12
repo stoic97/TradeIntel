@@ -33,6 +33,8 @@ from sqlalchemy import or_, select
 
 from services.production.api import asking, day_chart, formatting
 from services.production.api import days_worth_a_look as worth
+from services.production.api import market_chart as MC
+from services.production.api import relive as RL
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
@@ -44,6 +46,7 @@ from services.production.db.session import make_session
 from services.production.journal import (
     day_answers,
     day_questions,
+    day_timing,
     fields,
     leaving,
     moment,
@@ -310,6 +313,24 @@ def _size_line(journal: m.Journal, trades: list[dict], facts: dict) -> str | Non
     return asking.size_line(journal.period_start, trades, usual)
 
 
+def _candidates(sess, trader: m.Trader, journal: m.Journal, trades: list[dict],
+                record: list[mx.Trip], *, run_said: bool) -> list[day_questions.DayQuestion]:
+    """The day's question candidates, for the page and the answer route alike.
+
+    The timing candidates read each trade's times, side and session (journal/day_timing) and
+    his own median gap over his record, so they are added to copies: the cards' trades are
+    untouched. Beside the second-loss line questions_for offers none (rikk, 7 Dec 2026)."""
+    if run_said:
+        return []
+    rows = trips_of(sess, trader, journal)
+    instruments = day_timing.instruments_of(rows)
+    sessions = day_timing.sessions_for(instruments, profiles.load_all(loader.PROFILE_DIR),
+                                       profiles.lookup)
+    timed = [dict(t) for t in trades]
+    day_timing.enrich(timed, record, instruments, sessions)
+    return day_questions.questions_for(timed, context=day_timing.medians(record))
+
+
 def _capped(questions: list[day_questions.DayQuestion], *, ask_wtp: bool, ask_first: bool,
             size_said: bool) -> list[day_questions.DayQuestion]:
     """The day question a page shows, decided here for the page and the answer route alike, so
@@ -337,7 +358,7 @@ def _questions_of(sess, trader: m.Trader,
     stored = json.loads(journal.sections)
     facts = sec.with_history(stored, record) if record else stored
     run_said = moment.of_the_day(record, journal.period_start) is not None
-    return _capped(day_questions.questions_for(trades, run_said=run_said),
+    return _capped(_candidates(sess, trader, journal, trades, record, run_said=run_said),
                    ask_wtp=wtp.asked_here(sess, trader=trader, journal=journal),
                    ask_first=_asks_first(sess, trader, journal, record),
                    size_said=_size_line(journal, trades, facts) is not None)
@@ -449,7 +470,8 @@ def journal_page(request: Request, journal_id: int):
         }
         # Three taps a day at most, picked in one place. The pay question, when this page asks
         # it, is one of the three; the "do you remember" door comes before the page and is not.
-        ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal)
+        # Never on his worst day to date (the founder's ruling): read against the record this page reads.
+        ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal, trades=record)
         # TICKET-915's day questions are taps too, after the pay question and before the cards
         # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
         ask_first = _asks_first(sess, trader, journal, record)
@@ -457,7 +479,8 @@ def journal_page(request: Request, journal_id: int):
         # TICKET-1150: only a day, and only where chapter 3's condition held on it. Beside it
         # the day asks no question and the cards keep the taps (rikk, 7 Dec 2026).
         the_moment = moment.of_the_day(record, journal.period_start) if one_day else None
-        questions = (_capped(day_questions.questions_for(trades, run_said=the_moment is not None),
+        questions = (_capped(_candidates(sess, trader, journal, trades, record,
+                                         run_said=the_moment is not None),
                              ask_wtp=ask_wtp,
                              ask_first=ask_first, size_said=size_line is not None)
                      if one_day else [])
@@ -468,6 +491,14 @@ def journal_page(request: Request, journal_id: int):
             picked.setdefault(trip_id, []).append(name)
         cards = {t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]])
                  for t in trades}
+        # TICKET-1162: "Re-live this trade", on an old trade whose day has stored bars. A link to
+        # its own page, so its one tap is never one of the day's three.
+        prices, on = MC.prices(), RL.today()
+        legs = _legs(trips)
+        for trip_id, card in cards.items():
+            trade = (RL.trade_of(read[trip_id], prices.underlying_of(*legs[trip_id]))
+                     if trip_id in read and trip_id in legs else None)
+            card["relive"] = RL.href(journal.id, trade, prices, on)
         # The shape and the day's result open once every question the day asks is answered,
         # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
         day_trips = [t for t in record if t.trip_id in cards] if one_day else []
@@ -604,6 +635,83 @@ def journal_field(
     return RedirectResponse(f"/journals/{journal_id}", status_code=303)
 
 
+def _legs(trips: list[m.Trip]) -> dict[str, tuple[str, str]]:
+    """Which instrument each trade was, by the id a card uses: a position's legs share one."""
+    legs: dict[str, tuple[str, str]] = {}
+    for trip in trips:
+        legs.setdefault(trip.position_id or trip.trip_id, (trip.exchange, trip.symbol))
+    return legs
+
+
+def _relive_trade(sess, trader: m.Trader, journal: m.Journal, trip_id: str, prices):
+    """(the trade's legs, the trade as the re-live reads it or None). A trade not on this
+    Journal is not found."""
+    legs = [t for t in trips_of(sess, trader, journal) if (t.position_id or t.trip_id) == trip_id]
+    if not legs:
+        raise HTTPException(status_code=404)
+    read = {t.trip_id: t for t in _record(sess, trader, sess.get(m.Import, journal.import_id))}
+    if trip_id not in read:
+        return legs, None
+    return legs, RL.trade_of(read[trip_id], prices.underlying_of(legs[0].exchange, legs[0].symbol))
+
+
+# TICKET-1162: re-live one of his own trades.
+@router.get("/journals/{journal_id}/relive/{trip_id}", response_class=HTMLResponse)
+def journal_relive(request: Request, journal_id: int, trip_id: str, bar: int = 0,
+                   whole: int = 0):
+    """One of his own trades again, a bar at a time. Each step is a plain link,
+    and a step's page carries only the bars on its screen (relive.step)."""
+    with make_session(request.app.state.engine) as sess:
+        trader, elsewhere = _gate(request, sess)
+        if elsewhere is not None:
+            return elsewhere
+        journal = _owned(sess, trader, journal_id)
+        prices = MC.prices()
+        _, trade = _relive_trade(sess, trader, journal, trip_id, prices)
+        given = fields.current(sess, journal=journal, field=RL.FIELD, trip_id=trip_id)
+    shown = {"title": "Re-live this trade", "journal": journal, "trade": trade,
+             "old_after": RL.OLD_AFTER_DAYS, "window": RL.WINDOW_BARS}
+    if trade is not None and not RL.old_enough(trade.day, RL.today()):
+        return page(request, "journal_relive.html", **shown, why="recent")
+    series = RL.stored(prices, trade) if trade is not None else None
+    if series is None:
+        return page(request, "journal_relive.html", **shown, why="no_bars")
+    opens, ends = prices.session(trade.underlying)
+    return page(request, "journal_relive.html", **shown, why=None, step=RL.step(series, trade, bar, opens, ends, whole=bool(whole)),
+                question=fields.QUESTIONS[RL.FIELD], choices=fields.CHOICES[RL.FIELD],
+                given=given.value if given else None)
+
+
+@router.post("/journals/{journal_id}/relive/{trip_id}/again")
+def journal_relive_again(request: Request, journal_id: int, trip_id: str,
+                         again: str = Form(None), bar: int = Form(0), whole: int = Form(0),
+                         csrf_token: str = Form(None)):
+    """"Would you take it again?": one tap, kept on that trade as a Journal answer. Stamped by
+    fields.record against the trade's own exit, so after close; a repeat of the answer on
+    record writes nothing."""
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    if again not in {value for value, _ in fields.CHOICES[RL.FIELD]}:
+        raise HTTPException(status_code=400)
+    with make_session(request.app.state.engine) as sess:
+        trader, elsewhere = _gate(request, sess)
+        if elsewhere is not None:
+            return elsewhere
+        journal = _owned(sess, trader, journal_id)
+        legs, trade = _relive_trade(sess, trader, journal, trip_id, MC.prices())
+        if trade is None or not RL.old_enough(trade.day, RL.today()):
+            raise HTTPException(status_code=400)
+        on_record = fields.current(sess, journal=journal, field=RL.FIELD, trip_id=trip_id)
+        if on_record is None or on_record.value != again:
+            fields.record(sess, journal=journal, field=RL.FIELD, value=again, trip_id=trip_id,
+                          trip_entry=min(t.entry_ts for t in legs),
+                          trip_exit=max(t.exit_ts for t in legs))
+        sess.commit()
+    return RedirectResponse(f"/journals/{journal_id}/relive/{trip_id}?bar={max(bar, 0)}"
+                            f"{'&whole=1' if whole else ''}#again",
+                            status_code=303)
+
+
 @router.post("/journals/{journal_id}/wtp")
 def journal_wtp(
     request: Request,
@@ -625,7 +733,7 @@ def journal_wtp(
         journal = _owned(sess, trader, journal_id)
         try:
             wtp.record(sess, trader=trader, journal=journal, answer=answer,
-                       free_text=free_text)
+                       free_text=free_text, trades=_record(sess, trader))
         except wtp.NotAnAnswer:
             raise HTTPException(status_code=400) from None
         sess.commit()

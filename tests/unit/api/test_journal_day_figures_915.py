@@ -209,6 +209,8 @@ def test_no_day_asks_more_than_three_taps_in_all(engine, client, monkeypatch, pa
 def test_with_the_pay_question_on_the_cards_still_keep_a_tap(engine, client, monkeypatch):
     jid = _day(engine, ASKS)
     monkeypatch.setattr(wtp, "should_ask", lambda *a, **k: True)
+    # About the cap, not the day: the worst-day-to-date skip (TICKET-1185) is set aside here.
+    monkeypatch.setattr(wtp, "shows_worst_day_to_date", lambda *a, **k: False)
     raw = client.get(f"/journals/{jid}").text
     assert 'id="one-question"' in raw, "control: the pay question is on this page"
     assert len(KEY.findall(raw)) == 1

@@ -170,6 +170,38 @@ def stopped_on(line: str | None) -> int | None:
     return int(found.group(1)) if found else None
 
 
+CARD = re.compile(
+    r"^(?:Stopped on day (?P<so_far>[\d,]+) of (?P<stopped_length>[\d,]+)|(?P<length>[\d,]+) trading days)"
+    r" · the rules you set: (?P<rules>.*) · "
+    r"(?:kept on (?P<kept>[\d,]+) of [\d,]+ days|no day of it in a file yet)$")
+
+
+@dataclass(frozen=True)
+class StoredCard:
+    """An ended card's counts and rules' words, as its stored line says them."""
+    stopped: bool
+    so_far: int
+    length: int
+    rules: str
+    kept: int
+
+
+def read_card(line: str | None) -> StoredCard | None:
+    """The stored line (``card_line``'s own words) read back into its counts, so a page draws an
+    ended card as it read when it ended; None for a line that doesn't read as a card."""
+    found = CARD.match(line or "")
+    if not found:
+        return None
+
+    def number(key: str) -> int:
+        return int(found.group(key).replace(",", "")) if found.group(key) else 0
+
+    stopped = found.group("so_far") is not None
+    length = number("stopped_length") if stopped else number("length")
+    return StoredCard(stopped, number("so_far") if stopped else length, length, found.group("rules"),
+                      number("kept"))
+
+
 def card_line(p: Progress, *, stopped: bool) -> str:
     """The completion card: counts and the rules' own words, never a rupee result or a name."""
     rules = ", ".join(rp.rule.text for rp in p.rules)
