@@ -129,9 +129,10 @@ def test_a_history_of_only_shares_renders_the_chapter_three_fact():
     assert "None" not in page
 
 
-def lots(exchange: str, symbol: str, quantity: int, on: str) -> int:
+def lots(exchange: str, symbol: str, quantity: int, on: str, expiry: str | None = None) -> int:
     profile = profiles.lookup(profiles.load_all(loader.PROFILE_DIR), exchange, symbol, "OPT")
-    return loader.lots_for(quantity, profile, "units", on=date.fromisoformat(on))
+    return loader.lots_for(quantity, profile, "units", on=date.fromisoformat(on),
+                           expiry=date.fromisoformat(expiry) if expiry else None)
 
 
 def test_lot_sizes_listed_on_the_broker_today_do_not_refuse_the_record():
@@ -146,8 +147,8 @@ def test_the_sizes_already_traded_still_read_the_same():
     assert lots("NSE", "BANKNIFTY", 35, "2025-10-01") == 1
     assert lots("BSE", "SENSEX", 40, "2026-11-05") == 2
     assert lots("NSE", "HDFCBANK", 650, "2026-11-20") == 1
-    assert lots("NSE", "NIFTY", 65, "2026-11-20") == 1
-    assert lots("NSE", "NIFTY", 75, "2025-06-02") == 1
-    assert lots("NSE", "NIFTY", 25, "2024-08-01") == 1
+    assert lots("NSE", "NIFTY", 65, "2026-11-20", expiry="2026-11-24") == 1
+    assert lots("NSE", "NIFTY", 75, "2025-06-02", expiry="2025-06-26") == 1
+    assert lots("NSE", "NIFTY", 25, "2024-08-01", expiry="2024-08-08") == 1
     assert lots("MCX", "CRUDEOIL", 200, "2026-11-05") == 2
     assert lots("MCX", "CRUDEOILM", 60, "2026-11-05") == 6

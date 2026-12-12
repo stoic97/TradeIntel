@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import date
 from decimal import Decimal
 from urllib.parse import urlencode
 
 import pytest
 
 from services.production.api import report_filter as RF
+from tests.helpers.contracts import expiry_text
 from tests.helpers.read_again import HEADER, send, words
 from tests.unit.api import figure_pages
 
@@ -29,7 +31,10 @@ REPORT_PAGES = ("/mirror", "/mirror/reveal", "/numbers", "/process")
 SHOW_EVERYTHING = re.compile(r'<a\b[^>]*href="([^"]*)"[^>]*>\s*Show everything\s*</a>')
 
 
-def _nifty(day: str, side: str, value: int, expiry: str, units: int, time: str) -> str:
+def _nifty(day: str, side: str, value: int, units: int, time: str) -> str:
+    # The expiry is one only the day's own lot entry covers (TICKET-966): a "30 JAN" 2025 expiry
+    # is covered by two entries, and a Dhan row names no cycle to tell weekly from monthly.
+    expiry = expiry_text("NSE", "NIFTY", date.fromisoformat(day))
     return (f"{day},{time},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
             f"{value / units:.2f},{value:.2f},Traded")
 
@@ -41,10 +46,10 @@ def _widget(day: str, side: str, price: str, time: str) -> str:
 
 FILE = "\n".join([
     HEADER,
-    _nifty("2024-01-02", "BUY", 5000, "25 JAN", 50, "09:30:00"),
-    _nifty("2024-01-02", "SELL", 4500, "25 JAN", 50, "09:40:00"),
-    _nifty("2025-01-07", "BUY", 7500, "30 JAN", 75, "09:30:00"),
-    _nifty("2025-01-07", "SELL", 7800, "30 JAN", 75, "09:40:00"),
+    _nifty("2024-01-02", "BUY", 5000, 50, "09:30:00"),
+    _nifty("2024-01-02", "SELL", 4500, 50, "09:40:00"),
+    _nifty("2025-01-07", "BUY", 7500, 75, "09:30:00"),
+    _nifty("2025-01-07", "SELL", 7800, 75, "09:40:00"),
     _widget("2025-11-03", "BUY", "10.00", "11:00:00"),
     _widget("2025-11-03", "SELL", "12.00", "11:30:00"),
 ]).encode() + b"\n"

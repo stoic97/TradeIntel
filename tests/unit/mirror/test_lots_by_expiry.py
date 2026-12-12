@@ -11,8 +11,9 @@ HDFCBANK has 650 and 750:
   HDFCBANK  9,750 units. 9,750 / 650 = 15 lots, 9,750 / 750 = 13 lots.
   SENSEX    40 units fits 20 only, 50 units fits 25 only.
 
-NIFTY on 10 Jan 2026 has 75 and 65 live and 975 units fits both (13 or 15 lots). Its profile
-does not say which expiries take which, so it stays at the largest that divides.
+A profile that states no expiry boundary (here a synthetic one with 20 and 25 live) stays at the
+largest size that divides, as before. NIFTY now states its boundaries by expiry and is read in
+tests/unit/shared/test_lot_series_by_expiry.py.
 """
 
 from __future__ import annotations
@@ -48,7 +49,6 @@ JAN_2027 = date(2027, 1, 21)
 ALL = profiles.load_all(loader.PROFILE_DIR)
 SENSEX = ALL[("BSE", "SENSEX")]
 HDFCBANK = ALL[("NSE", "HDFCBANK")]
-NIFTY = ALL[("NSE", "NIFTY")]
 CRUDEOIL = ALL[("MCX", "CRUDEOIL")]
 
 
@@ -85,10 +85,13 @@ def test_a_trade_with_no_readable_expiry_keeps_the_largest_that_divides():
     assert loader.lots_for(100, SENSEX, "units", on=TRADED) == 4
 
 
-def test_a_changeover_with_no_stated_boundary_keeps_the_largest_that_divides():
-    day = date(2026, 1, 10)
-    assert lots(NIFTY, 975, date(2026, 1, 27), on=day) == 13
-    assert lots(NIFTY, 975, date(2026, 3, 30), on=day) == 13
+def test_a_changeover_with_no_stated_boundary_keeps_the_largest_that_divides(tmp_path):
+    unstated = profiles.load_one(_profile(tmp_path, (
+        '  - {units: "20", from: "2024-11-20", until: "2026-12-31"}',
+        '  - {units: "25", from: "2026-10-01"}',
+    )))
+    assert lots(unstated, 100, date(2026, 11, 19)) == 4
+    assert lots(unstated, 100, date(2027, 1, 21)) == 4
 
 
 def test_a_profile_with_one_size_ignores_the_expiry():

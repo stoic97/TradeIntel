@@ -28,6 +28,7 @@ from services.production.prices import layer as L
 from services.shared.market import day_store as ds
 from services.shared.market import series as ms
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.contracts import give_trips_their_contracts
 
 IST = timezone(timedelta(hours=5, minutes=30))
 HEADER = b"timestamp,open,high,low,close,volume\n"
@@ -110,6 +111,10 @@ def client(market):
                 strike=Decimal(P), entry_ts=opened, exit_ts=closed, quantity=65 if exchange == "NSE" else 100,
                 entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net), fees=Decimal(0),
                 net=Decimal(net), fees_available=False, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+        # A real Dhan upload keeps the row each trade was read from, and a NIFTY lot is read from
+        # the expiry on it (TICKET-966), so each hand-built NIFTY trip gets the opening row it
+        # would have had.
+        give_trips_their_contracts(sess, imp)
         stored = {"t1": ("62", "18", "21", None), "t2": (None, None, None, "waiting for this day's data"),
                   "t3": (None, None, None, DC.CRUDE_MONTH_REASON)}
         for trip_id, (way, against, took, reason) in stored.items():
