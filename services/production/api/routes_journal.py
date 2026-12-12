@@ -59,6 +59,7 @@ from services.production.journal import (
     wtp,
 )
 from services.production.journal import generate as gen
+from services.production.journal import prior_minute_hook as minute_before
 from services.production.journal import sections as sec
 from services.production.mirror import feedback, loader
 from services.production.mirror import metrics as mx
@@ -496,9 +497,13 @@ def journal_page(request: Request, journal_id: int):
         prices, on = MC.prices(), RL.today()
         legs = _legs(trips)
         for trip_id, card in cards.items():
-            trade = (RL.trade_of(read[trip_id], prices.underlying_of(*legs[trip_id]))
-                     if trip_id in read and trip_id in legs else None)
+            known = trip_id in read and trip_id in legs
+            underlying = prices.underlying_of(*legs[trip_id]) if known else None
+            trade = RL.trade_of(read[trip_id], underlying) if known else None
             card["relive"] = RL.href(journal.id, trade, prices, on)
+            # The minute before his entry, from the one function the prior-minute fact page
+            # reads (prior_minute_hook); None, and no line, where there's nothing to read.
+            card["minute_before"] = minute_before.of(prices, read[trip_id], underlying) if known else None
         # The shape and the day's result open once every question the day asks is answered,
         # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
         day_trips = [t for t in record if t.trip_id in cards] if one_day else []
