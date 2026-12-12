@@ -108,6 +108,9 @@
 .money-hook__lead { font-family: var(--font-serif); font-size: 18px; line-height: 26px; font-weight: 600; }
 /* A signed figure stays with its sign: "+" never ends a line before "₹47,602". */
 .nowrap { white-space: nowrap; }
+/* A trade list's day, "N trades · −₹X", as the kit draws it, plain: kept on one line so a narrow
+   phone never parts the net's minus from its rupees. The title wraps it whole to a second line. */
+.trades__title span:last-child { white-space: nowrap; }
 
 /* The best and worst five's days, one line per group above the bars (the kit's grid had a column
    per date, which put ten dates in a row that no bar lines up with). */
@@ -133,9 +136,14 @@
 
 /* The math of your trading: a row per book and a table per book, which the kit does not draw.
    More columns would push a phone sideways, so a table holds five at most, a figure stays
-   whole, only a book's long name may break, and a second figure sits under the first. */
+   whole, and a second figure sits under the first. A book's name wraps at its spaces only,
+   never mid-word; a name too long for that scrolls its table in its own box (.table-scroll). */
 .math__book { margin-top: var(--space-8); }
-.math__table td.table__text { overflow-wrap: anywhere; }
+.math__table td.table__text { overflow-wrap: normal; word-break: normal; }
+/* Chapter 2's card draws the same table inside its link, where no focusable scroll box may sit,
+   so the card keeps its mid-word fallback: without it a long name pushes the page sideways.
+   The fact page it opens carries the table whole, in its box. */
+.math__table.table--card td.table__text { overflow-wrap: anywhere; }
 .math__under { display: block; color: var(--color-faint); }
 .math__secondary { margin-top: var(--space-4); color: var(--color-faint); }
 
@@ -715,6 +723,9 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 /* Rates read "N of 100" in the wins-and-losses tables: a year and a rate keep to one line. */
 .math__table td.table__num { white-space: nowrap; }
 .math__table[data-table="years"] td.table__text:first-child { overflow-wrap: normal; }
+/* Chapter 2's card: a book's name has its own row above its figures (no scroll box can sit inside
+   the card's link), so the name and its figures read as one row, with no rule between them. */
+.table--card td.math__card-book { border-bottom: 0; padding-bottom: 0; }
 
 /* after you clicked (after you clicked): his paths beside random moments' band, stored figures only */
 .after .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); }

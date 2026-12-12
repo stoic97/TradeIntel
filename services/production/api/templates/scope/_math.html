@@ -14,7 +14,10 @@
 {%- endmacro %}
 
 {#- A row per book, or per year of a book: the win rate and both ways to break even. -#}
-{%- macro math_table(rows, first, name="books", extra="") -%}
+{#- labelledby: the ids naming the table. Given, the table scrolls in its own labelled box, so a
+    name too long for a phone at its spaces moves the table, never the page (#322). -#}
+{%- macro math_table(rows, first, name="books", extra="", labelledby=none) -%}
+{%- if labelledby %}<div class="table-scroll" role="region" aria-labelledby="{{ labelledby }}" tabindex="0">{% endif %}
 <table class="table math__table{{ extra }}" data-table="{{ name }}">
   <thead><tr><th>{{ first }}</th><th class="table__num">Trades</th><th class="table__num">You win</th><th class="table__num">Break even at</th><th class="table__num">Or a bigger winner by</th></tr></thead>
   <tbody>
@@ -26,10 +29,12 @@
   {%- endfor %}
   </tbody>
 </table>
+{%- if labelledby %}</div>{% endif %}
 {%- endmacro %}
 
 {#- Winners and losers per year: the average, the median, and the minutes beside them. -#}
-{%- macro sizes_table(rows) -%}
+{%- macro sizes_table(rows, labelledby=none) -%}
+{%- if labelledby %}<div class="table-scroll" role="region" aria-labelledby="{{ labelledby }}" tabindex="0">{% endif %}
 <table class="table math__table" data-table="sizes">
   <thead><tr><th>Year</th><th></th><th class="table__num">Average</th><th class="table__num">Typical (median)</th><th class="table__num">Open</th></tr></thead>
   <tbody>
@@ -43,4 +48,5 @@
   {%- endfor %}
   </tbody>
 </table>
+{%- if labelledby %}</div>{% endif %}
 {%- endmacro %}

@@ -434,6 +434,38 @@ def daily_series(trips: list[Trip]) -> list[DayNet]:
     ]
 
 
+USUAL_LOSING_DAY_MINIMUM = 10
+"""Losing days below which his usual losing day is not said (definitions section 10). With
+fewer, one day moves the middle by more than "usually" can carry. A product constant, argued
+and fitted to no record."""
+
+
+@dataclass(frozen=True)
+class UsualLosingDay:
+    """His usual losing day beside one losing day: rupees below zero, as the days are."""
+
+    median: Decimal  # the median of his losing days' results
+    days: int  # how many losing days it is the median of
+    this_day: Decimal  # the day being read
+
+
+def usual_losing_day(days: list[DayNet], day: str) -> UsualLosingDay | None:
+    """The median of his losing days, set beside one losing day (definitions section 10).
+
+    ``days`` is ``daily_series``, so a day's result is the one the worst days and the day's
+    shape print. Every losing day counts, the one being read included, and the five worst are
+    not the baseline. Nothing for a winning or level day, a day not in the record, or fewer
+    than USUAL_LOSING_DAY_MINIMUM losing days.
+    """
+    this = next((d.net for d in days if d.trading_day == day), None)
+    if this is None or this >= 0:
+        return None
+    losing = [d.net for d in days if d.net < 0]
+    if len(losing) < USUAL_LOSING_DAY_MINIMUM:
+        return None
+    return UsualLosingDay(median=Decimal(median(losing)), days=len(losing), this_day=this)
+
+
 def closes_on_a_later_day(trips: list[Trip]) -> bool:
     """Whether any trade closed on a later day than the one it counts on. When none did, the
     day it was opened and the day it closed are one day, and saying which is counted says nothing."""

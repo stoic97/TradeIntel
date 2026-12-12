@@ -1,0 +1,7 @@
+/* The lockup in the nav bar on a navy screen (the reveal). The kit turns the lockup white
+   anywhere on a navy screen, so it is white where it sits on navy; but the nav bar is always
+   the page's white, and on a laptop the bar is the header with the lockup in it, which was then
+   white on white and gone. The lockup is ink on white, white on navy (handoff 7, D5): in the
+   bar it is ink, on every screen. On a phone the bar shows no lockup, so nothing changes there. */
+.screen--navy .bottom-nav .lockup,
+.on-navy .bottom-nav .lockup { color: var(--color-ink); }

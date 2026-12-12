@@ -9,22 +9,18 @@ from __future__ import annotations
 
 import hashlib
 import re
-from decimal import Decimal
 from pathlib import Path
 
-import jinja2
 import pytest
 from jinja2 import nodes
-from markupsafe import Markup
 
-from services.production.api.app import TEMPLATES, create_app
-from services.production.api.figures import Figure, NoNoun, Written
+from services.production.api.app import TEMPLATES
+from services.production.api.figures import Figure, NoNoun
 from tests.helpers.figures import KIT_SHA
-from tests.unit.api import figure_pages
+from tests.helpers.rendered_site import CLOSE, OPEN, Page, marked
 
 TEMPLATE_ROOT = Path("services/production/api/templates")
 FORMATS = {"count", "rupees", "rupees_on_a_trade", "minutes", "hold", "price", "lots", "signed_percent"}
-LOOKS_LIKE_A_NUMBER = re.compile(r"[+−-]?₹?\d[\d,]*(\.\d+)?[%×]?")
 
 
 def trader_facing() -> list[Path]:
@@ -140,23 +136,9 @@ def test_the_admin_page_is_no_part_of_it():
 # ---------- Rendering ----------
 
 
-def is_bare(value) -> bool:
-    # A macro's Markup is its own template's output, read for bare numbers in its own right.
-    if isinstance(value, Figure | Written | Markup | bool | jinja2.Undefined):
-        return False
-    if isinstance(value, int | float | Decimal):
-        return True
-    return isinstance(value, str) and LOOKS_LIKE_A_NUMBER.fullmatch(value.strip()) is not None
-
-
-OPEN, CLOSE = "\ue000", "\ue001"
-"""Private-use characters a bare number is wrapped in on its way to a page, so it can be found
-in the HTML. Being on a page is what matters: an id in a link or a size on an SVG is in a tag,
-and is no figure a trader reads."""
-
-
-def marked(value):
-    return f"{OPEN}{value}{CLOSE}" if is_bare(value) else value
+# What counts as a bare number, and the marks it is wrapped in on its way to a page (OPEN,
+# CLOSE, marked), live in tests/helpers/rendered_site.py: the session's one render of every
+# scene marks with the same ones (TICKET-1097).
 
 
 @pytest.fixture()
@@ -177,14 +159,26 @@ def bare_in_text(html: str) -> list[str]:
             for m in re.finditer(f"{OPEN}[^{CLOSE}]*{CLOSE}", text)]
 
 
-def test_no_bare_number_reaches_a_page_in_any_scene(marking):
-    app = create_app()
+def test_no_bare_number_reaches_a_page_in_any_scene(rendered_site):
+    """Every page of every scene as the session's one render marked it (TICKET-1097)."""
     found = {}
-    for scene, pages in figure_pages.scenes(app, app.state.engine).items():
-        for path, (_status, html) in pages.items():
-            for words in bare_in_text(html):
+    for scene, pages in rendered_site.scenes.items():
+        for path, page in pages.items():
+            for words in bare_in_text(page.marked):
                 found.setdefault(words, f"{scene} {path}")
     assert found == {}
+
+
+def test_the_scan_catches_a_bare_number_planted_in_the_shared_render(rendered_site):
+    page = rendered_site.scenes["demo"]["/mirror"]
+    html = page.marked.replace("</main>", f"<p>{OPEN}17{CLOSE} trades</p></main>", 1)
+    assert html != page.marked
+    planted = rendered_site.with_page("scenes", "/mirror", Page(page.status, page.html, html), scene="demo")
+    assert any(f"{OPEN}17{CLOSE} trades" in words for words in bare_in_text(html)), "the plant is not read"
+    with pytest.raises(AssertionError) as failed:
+        test_no_bare_number_reaches_a_page_in_any_scene(planted)
+    # pytest shortens the found dict's words; the page it names is whole.
+    assert "demo /mirror" in str(failed.value)
 
 
 def test_a_version_hash_is_an_identifier_even_when_it_is_all_digits(marking):

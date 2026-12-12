@@ -23,6 +23,7 @@ from services.production.db.session import make_engine, run_migrations
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.rendered_site import Page
 from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -196,14 +197,40 @@ def test_it_says_no_verdict(client):
         assert re.search(word, text) is None, word
 
 
-def test_every_link_on_it_opens(client):
-    html = client.get("/numbers").text
+def _status(walk, href: str) -> int | None:
+    """What the session's render got for it; a link it never fetched is one that does not open."""
+    page = walk.get(href)
+    return page.status if page is not None else None
+
+
+def test_every_link_on_it_opens(rendered_site):
+    """Read from the session's one render (TICKET-1097): this file's reader, signed up the same
+    way on the demo file, with /numbers and every link on it fetched."""
+    walk = rendered_site.numbers
+    html = walk["/numbers"].html
     body = html[html.index("Your numbers"):]
     hrefs = {h.replace("&amp;", "&") for h in re.findall(r'href="([^"#]+)"', body)
              if h.startswith(("/mirror", "/numbers"))}
     assert any(h.startswith("/mirror/fact/risk/trades?opened=") for h in hrefs)
     for href in sorted(hrefs):
-        assert client.get(href).status_code == 200, href
+        assert _status(walk, href) == 200, href
+
+
+def test_the_link_check_catches_a_link_the_render_never_fetched(rendered_site):
+    page = rendered_site.numbers["/numbers"]
+    html = f'{page.html}<a href="/mirror/fact/risk/trades?never=fetched">More</a>'
+    planted = rendered_site.with_page("numbers", "/numbers", Page(page.status, html, html, page.path))
+    with pytest.raises(AssertionError) as failed:
+        test_every_link_on_it_opens(planted)
+    assert "/mirror/fact/risk/trades?never=fetched" in str(failed.value)
+
+
+def test_the_link_check_catches_a_link_that_does_not_open(rendered_site):
+    href = next(h for h in rendered_site.numbers if h != "/numbers")
+    planted = rendered_site.with_page("numbers", href, Page(500, "Server error", "Server error"))
+    with pytest.raises(AssertionError) as failed:
+        test_every_link_on_it_opens(planted)
+    assert href in str(failed.value)
 
 
 def trades_on(html: str) -> int:

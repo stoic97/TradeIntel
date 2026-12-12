@@ -167,9 +167,10 @@ def test_an_mcx_evening_session_has_its_own_open_from_17_00():
 def test_an_mcx_day_session_closes_where_the_evening_opens():
     """MCX's day session runs to 17:00, so its last hour is 16:00 to 17:00; crude at 16:10 and
     16:40 is two trades in it. Without the evening rule the session closes at 23:30 and they are
-    not in its last hour, so this fails if the rule is removed."""
+    not in its last hour, so this fails if the rule is removed. The sentence names the day
+    session, since MCX trades on into the evening (TICKET-1191, D9 signed by rikk)."""
     said = real_day(("MCX", "CRUDEOIL", "16:10", "16:15"), ("MCX", "CRUDEOIL", "16:40", "16:45"))
-    assert "You opened 2 trades in the last hour of the session." in said
+    assert "You opened 2 trades in the last hour of MCX's day session, before 17:00." in said
 
 
 # ---------- the choice ----------

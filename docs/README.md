@@ -39,7 +39,7 @@ deploy runbook and log) are listed in `docs/references.md` with where each lives
 | [phase0/recall-b2-prereg.md](phase0/recall-b2-prereg.md) | B2 recall: the predictions, written before the run | live | research seat | 2026-11-20 |
 | [process_standing_rules.md](process_standing_rules.md) | The standing rules, SR-001 onward | live | founder | 2026-11-20 |
 | [product/broker_connector_note_v1.md](product/broker_connector_note_v1.md) | The first read-only broker connector: what the APIs expose (TICKET-901, started) | live | founder | 2026-11-20 |
-| [product/consent_broker_pull_v1.md](product/consent_broker_pull_v1.md) | The consent for a standing, read-only broker pull: the wording, the ledger note, and what deletion removes (TICKET-896, wording pending D9) | live | founder, engineering | 2026-11-21 |
+| [product/consent_broker_pull_v1.md](product/consent_broker_pull_v1.md) | The consent for a standing, read-only broker pull: the wording, the ledger note, what deletion removes, ruling B and each broker's key lifetime (TICKET-896; version 2, TICKET-1186) | live | founder, engineering | 2026-12-11 |
 | [product/definitions_v1.md](product/definitions_v1.md) | Definitions: trading day, the B2 rule, the Journal unit, the import states | live | founder | 2026-11-20 |
 | [product/reconciliation_v1.md](product/reconciliation_v1.md) | Why an outside FIFO count differs from Scope's (TICKET-788) | live | founder | 2026-11-20 |
 | [product/scope_engineering_handoff_v1.md](product/scope_engineering_handoff_v1.md) | The engineering handoff: the build spec for the Scope UI; it wins where others disagree | live | founder | 2026-11-20 |
@@ -68,7 +68,7 @@ deploy runbook and log) are listed in `docs/references.md` with where each lives
 | [runbooks/uat-smoke.md](runbooks/uat-smoke.md) | The fixed UAT pass every release train gets | live | engineering | 2026-11-20 |
 | [trade_dna_brainstorm_workbook_v1.1_final.md](trade_dna_brainstorm_workbook_v1.1_final.md) | The brainstorm workbook, cited as B section | frozen v1.1.1 | founder | 2026-11-20 |
 | [trade_dna_product_thesis_v1.5.md](trade_dna_product_thesis_v1.5.md) | The product thesis, cited as T section | frozen v1.5 | founder | 2026-11-20 |
-| [trade_dna_research_spec_v1_0.md](trade_dna_research_spec_v1_0.md) | The research specification and its annexes | frozen v1.0.5 | founder, research | 2026-11-21 |
+| [trade_dna_research_spec_v1_0.md](trade_dna_research_spec_v1_0.md) | The research specification and its annexes | frozen v1.0.6 | founder, research | 2026-12-12 |
 | [where_things_live.md](where_things_live.md) | Where each kind of record lives: one home for each, and what may sit anywhere else (TICKET-953) | live | founder | 2026-11-24 |
 
 ## Phase 0 result files

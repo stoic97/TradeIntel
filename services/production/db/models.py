@@ -84,12 +84,17 @@ class ConsentEvent(Base, _InsertOnly):
 class BrokerConnection(Base):
     """TICKET-896: the stored key behind a read-only broker pull. One row per trader per broker.
 
-    Not insert-only: disconnecting deletes the row, and so does /delete. The key is held
+    Kept between visits (ruling B): ``key_expires_at`` is the broker's own expiry, and
+    ``last_fetched_at`` is when the last fetch began (None before the first).
+
+    Not insert-only: disconnecting deletes the row, so does /delete, and so does the broker's
+    key expiring (``broker_connection.key_for_visit``). The key is held
     encrypted (the same Fernet key as uploaded files) and never logged: only
     ``accounts.broker_connection.store_key`` writes the column and only ``key_for_fetch`` opens it. The consent for it
     is a ``broker_pull`` row in the ledger, kept apart from the diagnosis consent.
     """
 
+    # Kept between visits: TICKET-1186.
     __tablename__ = "broker_connection"
     __table_args__ = (UniqueConstraint("trader_id", "broker",
                                        name="uq_broker_connection_trader_broker"),)
@@ -98,6 +103,8 @@ class BrokerConnection(Base):
     broker: Mapped[str] = mapped_column(String(32))
     token_ciphertext: Mapped[str] = mapped_column(Text)
     connected_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    key_expires_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    last_fetched_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):
