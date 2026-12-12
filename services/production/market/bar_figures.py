@@ -60,6 +60,9 @@ from services.production.mirror import prior_minute as pm
 from services.production.prices import layer
 from services.production.replay import blind
 from services.shared import option_direction as od
+from services.shared.market import (
+    series as ms,  # noqa: F401 - a test patches bar_figures.ms.load_calendar for mcx_closed
+)
 from services.shared.schemas.ctr_v1 import Direction, OptionType, Segment
 
 IST = timezone(timedelta(hours=5, minutes=30))
