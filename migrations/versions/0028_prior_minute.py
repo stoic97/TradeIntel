@@ -6,14 +6,14 @@ as JSON. Signs and reasons only: no price, no rupee. The page counts them and wo
 shuffle band when it is built, so the report filter and the band stay together. Older rows stay
 empty until their import is worked out again.
 
-Revision ID: 0026
-Revises: 0025
+Revision ID: 0028
+Revises: 0027
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = '0026'
-down_revision = '0025'
+revision = '0028'
+down_revision = '0027'
 branch_labels = None
 depends_on = None
 
