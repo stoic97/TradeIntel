@@ -205,7 +205,7 @@ def current_import(sess: Session, trader: m.Trader) -> m.Import | None:
 
 
 def first_trading_day(sess: Session, trader: m.Trader) -> str | None:
-    """The first day of his current history, in that instrument's zone.
+    """The first day of his current history, as the import stored it (the instrument's own day).
 
     None with nothing uploaded, or when the first trade's instrument has no profile:
     the Mirror refuses and says why, and this caller only needs a starting date.
@@ -219,7 +219,7 @@ def first_trading_day(sess: Session, trader: m.Trader) -> str | None:
     profile = profiles.lookup(profiles.load_all(PROFILE_DIR), row.exchange, row.symbol, row.segment)
     if profile is None:
         return None
-    return row.entry_ts.astimezone(profile.timezone()).date().isoformat()
+    return row.trading_day
 
 
 def _premium(legs: list[m.Trip]) -> Decimal | None:
@@ -312,7 +312,8 @@ def load_for(sess: Session, trader: m.Trader,
     for legs in positions.values():
         first = legs[0]
         zone = zone_for(first)
-        trading_day = first.entry_ts.astimezone(zone).date().isoformat()
+        # The day the import stored: one rule decides it (pipeline._trading_day), never re-derived here.
+        trading_day = first.trading_day
         entry_ts = min(leg.entry_ts for leg in legs)
         exit_ts = max(leg.exit_ts for leg in legs)
         trips.append(Trip(
