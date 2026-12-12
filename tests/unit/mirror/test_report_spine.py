@@ -389,9 +389,10 @@ def test_the_reveal_goes_on_to_the_report():
     assert 'href="/budget"' not in template and "/eligibility" not in template
     assert "worst_href" in template
     route = Path("services/production/api/routes_reveal.py").read_text(encoding="utf-8")
-    assert (
-        'worst_href=SM.fact_href("worst-days")' in route
-    )  # by key, so a reorder cannot move it (TICKET-910)
+    # by key, so a reorder cannot move it (TICKET-910); the same tokens, any line layout
+    assert re.search(r'worst_href\s*=\s*SM\s*\.\s*fact_href\s*\(\s*"worst-days"\s*\)', route), (
+        'worst_href=SM.fact_href("worst-days")'
+    )
 
 
 def test_limits_no_longer_send_on_to_the_checks_page(client):
