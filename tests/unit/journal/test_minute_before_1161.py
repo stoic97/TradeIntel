@@ -13,11 +13,9 @@ Gate (approved by rikk, 3 Dec 2026):
    test that no figure on the card reads a bar after the entry.
 5. A rendered Journal day with and without bars.
 
-899's function is not on main yet, so the card reads it through one hook
-(``journal.prior_minute_hook.prior_minute_for``) that returns nothing until it is wired in. These
-tests put a stand-in for 899's function in that hook: it reads the move close to close over the
-last two bars it is handed and points it the trade's way (a bought leg up, a sold leg down). The
-stand-in is the tests' own; the card's job is to hand it the right bars and print what it says.
+The card reads 899's own pieces through ``journal.prior_minute_hook.of``: the trade's direction
+from ``bar_figures.direction`` and the minute before from 891's ``read_trip`` (close of the bar two
+minutes before the entry minute to the close of the bar one minute before it). Nothing is stubbed.
 
 Every trade and bar here is made up. The expected lines are worked by hand from the bar file below,
 before the run, and typed here; they are not read back from the module that renders them.
@@ -29,6 +27,8 @@ Hand-worked moves (closes typed in BARS_BY_HAND):
 * r2, sold at 10:30: the same minute, 6.50 points, against a short.
 * r3, bought at 11:00: 10:58 and 10:59 both closed 20800.25: level.
 * r4, bought on a day with no stored bars: nothing on its card.
+* Option side, as 899 maps it (hook only, same 10:30 entry): a bought put is short the
+  underlying, so 6.50 up is 6.50 against; a sold put is long it, so 6.50 your way.
 """
 
 from __future__ import annotations
@@ -49,7 +49,10 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import generate as gen
 from services.production.journal import recency
+from services.production.market import bar_figures as bf
 from services.production.mirror import loader
+from services.production.mirror import prior_minute as pm
+from services.production.prices import layer
 from services.shared.market import day_store as ds
 from services.shared.market import series as ms
 from services.shared.schemas import scope_v1 as s
@@ -166,22 +169,11 @@ def hook():
     return importlib.import_module(HOOK)
 
 
-@pytest.fixture()
-def handed(hook, monkeypatch) -> dict[str, list[datetime]]:
-    """A stand-in for 899's function, put in the hook. Records the minutes of the bars it is handed."""
-    seen: dict[str, list[datetime]] = {}
-
-    def stand_in(trip, bars):
-        seen[trip.trip_id] = [t for t, _ in bars]
-        (_, two_before), (_, one_before) = bars[-2], bars[-1]
-        move = Decimal(str(one_before.close)) - Decimal(str(two_before.close))
-        way = 1 if trip.lines[0].side == "Buy" else -1
-        signed = move * way
-        direction = "your way" if signed > 0 else "against you" if signed < 0 else "level"
-        return hook.PriorMinute(points=abs(move), direction=direction)
-
-    monkeypatch.setattr(hook, "prior_minute_for", stand_in)
-    return seen
+def _position(trip_id: str, direction: str, option_type: str, opened: time) -> bf.Position:
+    leg = bf.Leg(exchange="NSE", symbol="NIFTY", segment="OPT", direction=direction,
+                 option_type=option_type, strike=Decimal(22000), quantity=65, expiry=None,
+                 entry_ts=_at(DAY, opened), exit_ts=_at(DAY, time(10, 45)))
+    return bf.Position(trip_id=trip_id, legs=(leg,))
 
 
 def _journal_id(engine, day: date) -> int:
@@ -219,39 +211,49 @@ def _all_text(html: str) -> str:
     return _readable(html.split("<main", 1)[1].split("</main>", 1)[0])
 
 
-# ---------- the hook: one place, and nothing until 899's function is wired in ----------
+# ---------- gate 1: 899's function, no second copy ----------
 
 
-def test_the_hook_returns_nothing_until_899_is_wired_in(hook):
-    assert hook.prior_minute_for(object(), []) is None
+def test_the_hook_reads_899s_read_trip_and_direction(hook, market, monkeypatch):
+    """The card's direction is 891's read_trip sign times 899's trade direction: change either
+    and the line follows, so nothing else is working it out."""
+    position = _position("p", "LONG", "CE", time(10, 30))
+    assert hook.of(layer.Prices(), position) == hook.PriorMinute(Decimal("6.50"), "your way")
+    monkeypatch.setattr(bf, "direction", lambda _p: -1)
+    assert hook.of(layer.Prices(), position).direction == "against you"
+    monkeypatch.setattr(pm, "read_trip", lambda e, _s: pm.TripRead(e.trip_id, e.direction, None, 0, {}))
+    assert hook.of(layer.Prices(), position).direction == "level"
 
 
-def test_a_day_with_bars_shows_no_line_while_the_hook_returns_nothing(engine, client, hook):
-    html = _day_page(client, _journal_id(engine, DAY))
-    text = _all_text(html)
-    assert "<main" in html
-    assert LEAD not in text
-    assert "no data" not in text.lower()
+@pytest.mark.parametrize(("direction", "option_type", "expected"), [
+    ("LONG", "CE", ("6.50", "your way")),
+    ("SHORT", "CE", ("6.50", "against you")),
+    ("LONG", "PE", ("6.50", "against you")),
+    ("SHORT", "PE", ("6.50", "your way")),
+])
+def test_an_options_side_maps_as_899_maps_it(hook, market, direction, option_type, expected):
+    got = hook.of(layer.Prices(), _position("p", direction, option_type, time(10, 30)))
+    assert (f"{got.points:f}", got.direction) == expected
 
 
 # ---------- gates 1, 2 and 4: the line, worked by hand ----------
 
 
-def test_each_card_says_how_the_minute_before_moved(engine, client, handed):
+def test_each_card_says_how_the_minute_before_moved(engine, client):
     cards = _cards(_day_page(client, _journal_id(engine, DAY)))
     assert set(cards) == {"r1", "r2", "r3"}, cards
     for trip_id, line in EXPECTED.items():
         assert line in cards[trip_id], (trip_id, cards[trip_id])
 
 
-def test_your_way_is_up_for_a_long_and_down_for_a_short(engine, client, handed):
+def test_your_way_is_up_for_a_long_and_down_for_a_short(engine, client):
     cards = _cards(_day_page(client, _journal_id(engine, DAY)))
     assert "6.50 points your way" in cards["r1"]
     assert "6.50 points against you" in cards["r2"]
     assert "your way" not in cards["r2"]
 
 
-def test_one_line_per_card(engine, client, handed):
+def test_one_line_per_card(engine, client):
     cards = _cards(_day_page(client, _journal_id(engine, DAY)))
     for trip_id, text in cards.items():
         assert text.count(LEAD) == 1, (trip_id, text)
@@ -260,33 +262,46 @@ def test_one_line_per_card(engine, client, handed):
 # ---------- gate 2 and 5: a day with no stored bars says nothing ----------
 
 
-def test_a_day_without_bars_says_nothing_and_never_no_data(engine, client, handed):
+def test_a_day_without_bars_says_nothing_and_never_no_data(engine, client):
     html = _day_page(client, _journal_id(engine, NO_BARS_DAY))
     text = _all_text(html)
     assert "<main" in html
     assert "journal-trade" in html
     assert LEAD not in text
     assert "no data" not in text.lower()
-    assert "r4" not in handed
 
 
 # ---------- gate 3 and 4: no bar at or after the entry is read ----------
 
 
-def test_the_card_hands_over_no_bar_at_or_after_the_entry_minute(engine, client, handed):
-    _day_page(client, _journal_id(engine, DAY))
-    entries = {trip_id: datetime.combine(day, opened)
-               for trip_id, day, _, opened, _, _ in TRADES if day == DAY}
-    assert set(handed) == set(entries), handed.keys()
-    for trip_id, entry in entries.items():
-        minutes = handed[trip_id]
-        assert minutes, trip_id
-        assert max(minutes) < entry, (trip_id, max(minutes), entry)
-        # The last bar handed over is the one that closed as the entry minute opened.
-        assert max(minutes) == entry - timedelta(minutes=1), (trip_id, max(minutes))
+def test_no_figure_on_the_card_reads_a_bar_at_or_after_the_entry(hook, market, tmp_path, monkeypatch):
+    """Every bar from the entry minute on is rewritten wildly; the line must not move. Every bar
+    before it is nudged by a point; the line must move (so the test can see a change at all)."""
+    position = _position("p", "LONG", "CE", time(10, 30))
+    before = hook.of(layer.Prices(), position)
+    entry = f"{datetime.combine(DAY, time(10, 30)):%Y-%m-%d %H:%M:%S}"
+
+    def rewritten(after_entry: bool) -> layer.Prices:
+        rows = []
+        for row in _rows(DAY):
+            stamp, o, h, low, c, v = row.decode().strip().split(",")
+            if (stamp >= entry) == after_entry:  # the side being changed
+                shift = 9999 if after_entry else int(stamp[15]) % 2  # odd minutes up a point
+                o, h, low, c = (str(Decimal(x) + shift) for x in (o, h, low, c))
+            rows.append(f"{stamp},{o},{h},{low},{c},{v}\n".encode())
+        root = tmp_path / ("after" if after_entry else "before")
+        store = ds.DayStore(root / "NIFTY", "NIFTY")
+        store.put(DAY, HEADER, rows)
+        store.save(serves=("NIFTY",), source="made up for a test", roll="", clock=ms.CLOCK,
+                   interval="1 minute", built=date(2026, 3, 20))
+        monkeypatch.setenv("SCOPE_MARKET_DIR", str(root))
+        return layer.Prices()
+
+    assert hook.of(rewritten(after_entry=True), position) == before
+    assert hook.of(rewritten(after_entry=False), position) != before
 
 
-def test_the_entry_minutes_move_is_not_on_the_card(engine, client, handed):
+def test_the_entry_minutes_move_is_not_on_the_card(engine, client):
     """Read from the entry minute, r1 would say 16.50 against (20506.50 to 20490.00)."""
     cards = _cards(_day_page(client, _journal_id(engine, DAY)))
     assert "16.50" not in cards["r1"]
