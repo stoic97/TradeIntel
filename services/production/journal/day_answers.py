@@ -38,15 +38,24 @@ class NotADay(Exception):
 
 
 def _rows(sess: Session, trader: m.Trader, day: str) -> list[m.JournalDayAnswer]:
-    return list(sess.scalars(
-        select(m.JournalDayAnswer)
-        .where(m.JournalDayAnswer.trader_id == trader.id,
-               m.JournalDayAnswer.trading_day == day)
-        .order_by(m.JournalDayAnswer.id)))
+    return list(
+        sess.scalars(
+            select(m.JournalDayAnswer)
+            .where(m.JournalDayAnswer.trader_id == trader.id, m.JournalDayAnswer.trading_day == day)
+            .order_by(m.JournalDayAnswer.id)
+        )
+    )
 
 
-def record(sess: Session, *, trader: m.Trader, journal: m.Journal, key: str, answer: str,
-           questions: list[dq.DayQuestion]) -> m.JournalDayAnswer:
+def record(
+    sess: Session,
+    *,
+    trader: m.Trader,
+    journal: m.Journal,
+    key: str,
+    answer: str,
+    questions: list[dq.DayQuestion],
+) -> m.JournalDayAnswer:
     """Keep one answer. The same answer said again writes nothing; a different one is a new row."""
     if answer not in ANSWERS:
         raise NotAnAnswer(answer)
@@ -59,9 +68,14 @@ def record(sess: Session, *, trader: m.Trader, journal: m.Journal, key: str, ans
     if said and said[-1].answer == answer:
         return said[-1]
     row = m.JournalDayAnswer(
-        trader_id=trader.id, journal_id=journal.id, trading_day=journal.period_start,
-        question_key=key, question_text=asked[key], answer=answer,
-        answered_at=datetime.now(UTC))
+        trader_id=trader.id,
+        journal_id=journal.id,
+        trading_day=journal.period_start,
+        question_key=key,
+        question_text=asked[key],
+        answer=answer,
+        answered_at=datetime.now(UTC),
+    )
     sess.add(row)
     sess.flush()
     return row
@@ -74,14 +88,19 @@ def latest_by_key(sess: Session, trader: m.Trader, day: str) -> dict[str, str]:
 
 def answered_days(sess: Session, trader: m.Trader) -> set[str]:
     """The days he has answered at least one question of."""
-    return set(sess.scalars(
-        select(m.JournalDayAnswer.trading_day)
-        .where(m.JournalDayAnswer.trader_id == trader.id)))
+    return set(
+        sess.scalars(
+            select(m.JournalDayAnswer.trading_day).where(m.JournalDayAnswer.trader_id == trader.id)
+        )
+    )
 
 
 def history(sess: Session, trader: m.Trader) -> list[m.JournalDayAnswer]:
     """Everything he has said, newest first."""
-    return list(sess.scalars(
-        select(m.JournalDayAnswer)
-        .where(m.JournalDayAnswer.trader_id == trader.id)
-        .order_by(m.JournalDayAnswer.id.desc())))
+    return list(
+        sess.scalars(
+            select(m.JournalDayAnswer)
+            .where(m.JournalDayAnswer.trader_id == trader.id)
+            .order_by(m.JournalDayAnswer.id.desc())
+        )
+    )

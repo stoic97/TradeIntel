@@ -38,7 +38,11 @@ def expiry_for(profile: reg.InstrumentProfile, day: date) -> date:
     An expiry two entries cover (weekly and monthly contracts across a change) needs a cycle a
     Dhan row never names, so its lot is a named miss; the helper steps past such days.
     """
-    live = [ls for ls in profile.lot_sizes if ls.from_day <= day and (ls.until_day is None or day <= ls.until_day)]
+    live = [
+        ls
+        for ls in profile.lot_sizes
+        if ls.from_day <= day and (ls.until_day is None or day <= ls.until_day)
+    ]
     if not live:
         raise ValueError(f"{profile.symbol}: no lot entry is live on {day}")
     entry = live[-1]
@@ -68,8 +72,10 @@ def raw_opening_row(trip: m.Trip, profile: reg.InstrumentProfile) -> str:
     name = f"{trip.symbol} {when} {int(trip.strike)} {kind}"
     price = Decimal(trip.entry_price)
     value = price * trip.quantity
-    return (f"{local:%Y-%m-%d},{local:%H:%M:%S},{name},BUY,INTRADAY,{trip.exchange},Derivative,"
-            f"{trip.quantity},{price:.2f},{value:.2f},Traded")
+    return (
+        f"{local:%Y-%m-%d},{local:%H:%M:%S},{name},BUY,INTRADAY,{trip.exchange},Derivative,"
+        f"{trip.quantity},{price:.2f},{value:.2f},Traded"
+    )
 
 
 def give_trips_their_contracts(sess: Session, imp: m.Import) -> int:
@@ -79,16 +85,26 @@ def give_trips_their_contracts(sess: Session, imp: m.Import) -> int:
     whose lot is not keyed on expiry are left alone: they need no contract.
     """
     sess.flush()
-    next_no = (sess.scalar(select(func.max(m.ImportRow.row_no)).where(m.ImportRow.import_id == imp.id)) or 0) + 1
-    trips = sess.scalars(select(m.Trip).where(m.Trip.import_id == imp.id)
-                         .order_by(m.Trip.entry_ts, m.Trip.trip_id)).all()
+    next_no = (
+        sess.scalar(select(func.max(m.ImportRow.row_no)).where(m.ImportRow.import_id == imp.id))
+        or 0
+    ) + 1
+    trips = sess.scalars(
+        select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts, m.Trip.trip_id)
+    ).all()
     written = 0
     for trip in trips:
         profile = by_expiry_profile(trip.exchange, trip.symbol)
         if profile is None or trip.option_type is None:
             continue
-        sess.add(m.ImportRow(import_id=imp.id, row_no=next_no + written, status="PARSED",
-                             raw_text=raw_opening_row(trip, profile)))
+        sess.add(
+            m.ImportRow(
+                import_id=imp.id,
+                row_no=next_no + written,
+                status="PARSED",
+                raw_text=raw_opening_row(trip, profile),
+            )
+        )
         written += 1
     sess.flush()
     return written

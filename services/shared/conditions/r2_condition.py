@@ -53,8 +53,10 @@ def groups(r: np.ndarray, prior: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return has & (sign < 0), has & (sign > 0)
 
 
-def population_and_condition(obs: Sequence[Obs], ids: Sequence[str] | None = None,
-                             ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def population_and_condition(
+    obs: Sequence[Obs],
+    ids: Sequence[str] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The population, and the after-a-loss and after-a-win groups, per trip, in the order given."""
     prior = last_resolved(obs, ids)
     r = np.array([o.r for o in obs], dtype=float)

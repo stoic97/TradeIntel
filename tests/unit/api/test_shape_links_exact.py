@@ -8,6 +8,7 @@ lines are decided from his record; the session opens come from the instrument pr
 block is read off the rendered page, with his record put behind the routes in place of the demo
 file. Every trade here is made up; the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -33,16 +34,34 @@ IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
 
 
-def trip(tid: str, opened: str, net: str, closed: str | None = None, segment: str = "OPT",
-         symbol: str = "NIFTY") -> mx.Trip:
+def trip(
+    tid: str,
+    opened: str,
+    net: str,
+    closed: str | None = None,
+    segment: str = "OPT",
+    symbol: str = "NIFTY",
+) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
-    leave = datetime.fromisoformat(closed).replace(tzinfo=IST) if closed else entry.replace(
-        minute=min(entry.minute + 5, 59))
+    leave = (
+        datetime.fromisoformat(closed).replace(tzinfo=IST)
+        if closed
+        else entry.replace(minute=min(entry.minute + 5, 59))
+    )
     line = mx.TradeLine(symbol, segment, "Buy", 1, None, None, D(net), entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol=symbol, trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net),
-                   lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
-                   is_option=segment == "OPT", lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol=symbol,
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=segment == "OPT",
+        lines=(line,),
+    )
 
 
 # Three books: NIFTY options (8 trades, under the named-book minimum, so "Other options"),
@@ -62,7 +81,9 @@ RECORD = [
     trip("a3", "2026-02-02T10:00", "30", segment="EQ", symbol="TATASTEEL"),
     trip("b1", "2026-02-03T09:50", "-200"),
     trip("b2", "2026-02-03T17:05", "-100", segment="FUT", symbol="CRUDEOIL"),
-    trip("g1", "2026-02-03T22:00", "-60", closed="2026-02-04T10:00", segment="FUT", symbol="CRUDEOIL"),
+    trip(
+        "g1", "2026-02-03T22:00", "-60", closed="2026-02-04T10:00", segment="FUT", symbol="CRUDEOIL"
+    ),
     trip("c1", "2026-02-04T11:00", "500"),
     trip("d1", "2026-02-05T09:15", "-40"),
     trip("e2", "2026-02-06T10:00", "10", segment="EQ", symbol="TATASTEEL"),
@@ -94,18 +115,25 @@ def kept(href: str, record: list[mx.Trip]) -> list[str]:
     """The trades the list a link opens holds, by id, read through the list itself."""
     ctx = SF.record_context(record)
     view = TL.listing("risk", ctx, query_of(href), {})
-    return sorted(ctx["trips"][t["number"] - 1].trip_id for g in view["groups"] for t in g["trades"])
+    return sorted(
+        ctx["trips"][t["number"] - 1].trip_id for g in view["groups"] for t in g["trades"]
+    )
 
 
 # ---------- 1. every figure opens exactly its trades ----------
 
+
 def test_the_other_options_cells_open_exactly_their_trades():
     wb = N.worst_books(RECORD)
-    other = [c for d in wb["days"] for c in d["cells"] if c["book"] == mx.OTHER_OPTIONS and c["trades"]]
+    other = [
+        c for d in wb["days"] for c in d["cells"] if c["book"] == mx.OTHER_OPTIONS and c["trades"]
+    ]
     assert other, "no Other options cell on a worst day"
     for c in other:
         assert c["href"], "an Other options cell with trades has no link"
-    by_day = {d["day"]: next(c for c in d["cells"] if c["book"] == mx.OTHER_OPTIONS) for d in wb["days"]}
+    by_day = {
+        d["day"]: next(c for c in d["cells"] if c["book"] == mx.OTHER_OPTIONS) for d in wb["days"]
+    }
     assert kept(by_day["2026-02-03"]["href"], RECORD) == ["b1"]
     assert kept(by_day["2026-02-02"]["href"], RECORD) == ["a1"]
     assert kept(by_day["2026-02-05"]["href"], RECORD) == ["d1"]
@@ -113,8 +141,11 @@ def test_the_other_options_cells_open_exactly_their_trades():
 
 def test_every_worst_day_cell_and_row_opens_exactly_its_trades():
     for d in N.worst_books(RECORD)["days"]:
-        closed = sorted(t.trip_id for t in RECORD
-                        if t.exit_ts.date().isoformat() == d["day"] and t.closed_same_day)  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
+        closed = sorted(
+            t.trip_id
+            for t in RECORD
+            if t.exit_ts.date().isoformat() == d["day"] and t.closed_same_day
+        )  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
         assert kept(d["href"], RECORD) == closed
         for c in d["cells"]:
             if c["trades"]:
@@ -129,7 +160,11 @@ def test_the_longest_hold_opens_only_the_trade_it_is_about():
 
 @pytest.mark.parametrize("block", ["day_trades", "first_half_hour", "overnight"])
 def test_every_row_opens_exactly_its_trades(block):
-    rows = N.day_trades(RECORD)["thirds"] if block == "day_trades" else getattr(N, block)(RECORD)["rows"]
+    rows = (
+        N.day_trades(RECORD)["thirds"]
+        if block == "day_trades"
+        else getattr(N, block)(RECORD)["rows"]
+    )
     for r in rows:
         count = r["trades"]
         if count:
@@ -137,6 +172,7 @@ def test_every_row_opens_exactly_its_trades(block):
 
 
 # ---------- 2. a record with one group of each: a link still narrows ----------
+
 
 def test_with_one_group_each_link_still_opens_only_its_trades():
     same = next(r for r in N.overnight(ONE_GROUP)["rows"] if r["name"] == "Closed the same day")
@@ -155,10 +191,13 @@ def test_a_filter_a_link_chose_shows_on_the_list_even_with_one_choice():
 
 # ---------- 3. the lines are decided from his file ----------
 
+
 def test_days_that_made_money_are_never_called_worst():
     wb = N.worst_books(RECORD)
     # 9 Feb is -30 on its same-day trades (f1-f3); e1, held from 6 Feb, is not counted on it.
-    assert [d["day"] for d in wb["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05", "2026-02-09"]  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
+    assert (
+        [d["day"] for d in wb["days"]] == ["2026-02-03", "2026-02-02", "2026-02-05", "2026-02-09"]
+    )  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
     assert all(d["net"] < 0 for d in wb["days"]) and wb["count"] == 4
 
 
@@ -169,11 +208,15 @@ def test_a_record_with_no_losing_day_has_no_worst_days_block():
 
 # ---------- 4. the session opens come from the instrument profiles ----------
 
+
 def test_the_session_opens_are_read_from_the_profiles():
     # CRUDEOIL's profile opens MCX at 09:00; NIFTY's opens NSE at 09:15; a share is read from the
     # cash-equity profiles, NSE's and BSE's, both 09:15.
     opens = N.first_half_hour(RECORD)["opens"]
-    assert opens == [{"time": "09:00", "exchanges": ["MCX"]}, {"time": "09:15", "exchanges": ["BSE", "NSE"]}]
+    assert opens == [
+        {"time": "09:00", "exchanges": ["MCX"]},
+        {"time": "09:15", "exchanges": ["BSE", "NSE"]},
+    ]
 
 
 def test_the_template_types_no_session_time():
@@ -183,16 +226,23 @@ def test_the_template_types_no_session_time():
 
 # ---------- 5. each block on the rendered page ----------
 
+
 @pytest.fixture()
 def page_of(engine, monkeypatch):
     """The routes read the given record in place of the demo file's trades (the demo upload
     gives a real import for the page's header)."""
+
     def make(record: list[mx.Trip]):
         client = sign_up(TestClient(create_app()), engine, "S-2", "shapes")
-        client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+        client.post(
+            "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+        )
         real = loader.load_for
-        monkeypatch.setattr(loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1]))
+        monkeypatch.setattr(
+            loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1])
+        )
         return client
+
     return make
 
 
@@ -219,9 +269,13 @@ def test_the_worst_days_block_on_the_page(page_of):
     block = section(client.get("/numbers").text, "worst-books")
     # Every book he traded lost on 3 Feb (b1, b2), on 5 Feb (d1 alone) and on 9 Feb (f1-f3, its
     # same-day trades); 2 Feb's share made money.
-    assert "On your 4 worst days, every book you traded lost on 3." in plain(block)  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
+    assert (
+        "On your 4 worst days, every book you traded lost on 3." in plain(block)
+    )  # TICKET-1134: counted as the tiles and calendar count, same-day trades only (g1 and e1 were held)
     links = hrefs(block)
-    assert len(links) == 4 + 7  # four days; cells with trades: 3 Feb two, 2 Feb three, 5 Feb one, 9 Feb one
+    assert (
+        len(links) == 4 + 7
+    )  # four days; cells with trades: 3 Feb two, 2 Feb three, 5 Feb one, 9 Feb one
     for href in links:
         assert listed_on_page(client, href) >= 1, href
     assert listed_on_page(client, links[0]) == 2  # 3 Feb: b1 and b2

@@ -29,9 +29,19 @@ D = Decimal
 def trip(n: int, opened: datetime) -> mx.Trip:
     net = D(300) if n % 3 else D(-500)
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, D(100), D(100), net, entry_ts=opened)
-    return mx.Trip(trip_id=f"t{n}", symbol="NIFTY", trading_day=opened.date().isoformat(), entry_ts=opened,
-                   exit_ts=opened + timedelta(minutes=10), holding_seconds=600, net=net, lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=f"t{n}",
+        symbol="NIFTY",
+        trading_day=opened.date().isoformat(),
+        entry_ts=opened,
+        exit_ts=opened + timedelta(minutes=10),
+        holding_seconds=600,
+        net=net,
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def record(days: int) -> list[mx.Trip]:
@@ -53,7 +63,9 @@ def caption(days: int, tf: str) -> tuple[str, tuple[int, int]]:
     return text, view["cut"]
 
 
-@pytest.mark.parametrize(("days", "tf", "unit"), [(100, "d", "days"), (450, "w", "weeks"), (1900, "m", "months")])
+@pytest.mark.parametrize(
+    ("days", "tf", "unit"), [(100, "d", "days"), (450, "w", "weeks"), (1900, "m", "months")]
+)
 def test_the_caption_names_its_unit(days, tf, unit):
     text, cut = caption(days, tf)
     assert cut and cut[0] == 60 and cut[1] > 60
@@ -62,4 +74,6 @@ def test_the_caption_names_its_unit(days, tf, unit):
 
 def test_no_caption_ends_on_a_bare_count():
     text, _ = caption(100, "d")
-    assert not re.search(r"showing your last 60 of [\d,]+(?![\d,])(?! (days|weeks|months))", text), text
+    assert not re.search(
+        r"showing your last 60 of [\d,]+(?![\d,])(?! (days|weeks|months))", text
+    ), text

@@ -4,6 +4,7 @@ Main's migrations chain 0019 -> 0022 -> 0020 -> 0021, so the highest number (002
 0021 is. The block in docs/runbooks/deploy.md is run here as written, against a scratch git repo:
 a tag that is live and a tag to deploy, each holding migration files.
 """
+
 import re
 import shutil
 import subprocess
@@ -14,14 +15,18 @@ import pytest
 
 DEPLOY = Path("docs/runbooks/deploy.md").read_text(encoding="utf-8")
 
-pytestmark = pytest.mark.skipif(shutil.which("bash") is None or shutil.which("git") is None,
-                                reason="needs bash and git")
+pytestmark = pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("git") is None, reason="needs bash and git"
+)
 
 
 def _block() -> str:
     """The head-check block as pasted on the server, its indent removed."""
-    blocks = [b for b in re.findall(r"\n(    \( cd /srv/scope.*?\n    \)\n)", DEPLOY, re.DOTALL)
-              if "DONE migration heads" in b]
+    blocks = [
+        b
+        for b in re.findall(r"\n(    \( cd /srv/scope.*?\n    \)\n)", DEPLOY, re.DOTALL)
+        if "DONE migration heads" in b
+    ]
     assert len(blocks) == 1, "one head-check block in deploy.md"
     return textwrap.dedent(blocks[0])
 

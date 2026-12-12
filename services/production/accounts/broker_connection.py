@@ -62,8 +62,13 @@ def grant(sess: Session, trader: m.Trader) -> m.ConsentEvent:
     """
     text = cs.require_reviewed(cs.BROKER_PULL, development_data=trader.development_data)
     event = m.ConsentEvent(
-        trader_id=trader.id, purpose=s.ConsentPurpose.BROKER_PULL, scope="v1",
-        terms_version=text.version, granted=True, at=datetime.now(UTC), method="web",
+        trader_id=trader.id,
+        purpose=s.ConsentPurpose.BROKER_PULL,
+        scope="v1",
+        terms_version=text.version,
+        granted=True,
+        at=datetime.now(UTC),
+        method="web",
         wording_shown=cs.broker_pull_wording(text),
     )
     sess.add(event)
@@ -72,23 +77,34 @@ def grant(sess: Session, trader: m.Trader) -> m.ConsentEvent:
 
 
 def _row(sess: Session, trader: m.Trader, broker: str) -> m.BrokerConnection | None:
-    return sess.scalars(select(m.BrokerConnection)
-                        .where(m.BrokerConnection.trader_id == trader.id,
-                               m.BrokerConnection.broker == broker)).first()
+    return sess.scalars(
+        select(m.BrokerConnection).where(
+            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == broker
+        )
+    ).first()
 
 
 def _consent_in_force(sess: Session, trader: m.Trader) -> bool:
     """His latest broker decision is a grant on the text in force (as routes_consent reads it)."""
-    latest = sess.scalars(select(m.ConsentEvent)
-                          .where(m.ConsentEvent.trader_id == trader.id,
-                                 m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL)
-                          .order_by(m.ConsentEvent.id.desc()).limit(1)).first()
-    return (latest is not None and latest.granted
-            and latest.terms_version == cs.version_in_force(s.ConsentPurpose.BROKER_PULL))
+    latest = sess.scalars(
+        select(m.ConsentEvent)
+        .where(
+            m.ConsentEvent.trader_id == trader.id,
+            m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL,
+        )
+        .order_by(m.ConsentEvent.id.desc())
+        .limit(1)
+    ).first()
+    return (
+        latest is not None
+        and latest.granted
+        and latest.terms_version == cs.version_in_force(s.ConsentPurpose.BROKER_PULL)
+    )
 
 
-def store_key(sess: Session, trader: m.Trader, broker: str, key: str, file_key: str, *,
-              expires_at: datetime) -> None:
+def store_key(
+    sess: Session, trader: m.Trader, broker: str, key: str, file_key: str, *, expires_at: datetime
+) -> None:
     """Encrypt his broker key under the file key and keep it, until ``expires_at``, in his one row.
 
     ``expires_at`` is the broker's own answer for when this key stops working. Refused when he
@@ -102,15 +118,23 @@ def store_key(sess: Session, trader: m.Trader, broker: str, key: str, file_key: 
         raise ValueError("the broker key's expiry must carry a timezone")
     if not _consent_in_force(sess, trader):
         raise NoConsentInForce(
-            f"no broker grant on the text in force ({cs.BROKER_PULL.version}); nothing is kept")
+            f"no broker grant on the text in force ({cs.BROKER_PULL.version}); nothing is kept"
+        )
     now = datetime.now(UTC)
     if expires_at <= now:
         raise ValueError("the broker key has already expired; nothing is kept")
     ciphertext = Fernet(file_key.encode()).encrypt(key.encode()).decode()
     row = _row(sess, trader, broker)
     if row is None:
-        sess.add(m.BrokerConnection(trader_id=trader.id, broker=broker, token_ciphertext=ciphertext,
-                                    connected_at=now, key_expires_at=expires_at))
+        sess.add(
+            m.BrokerConnection(
+                trader_id=trader.id,
+                broker=broker,
+                token_ciphertext=ciphertext,
+                connected_at=now,
+                key_expires_at=expires_at,
+            )
+        )
     else:
         row.token_ciphertext, row.connected_at, row.key_expires_at = ciphertext, now, expires_at
     sess.flush()
@@ -131,8 +155,9 @@ def key_for_fetch(sess: Session, trader: m.Trader, broker: str, file_key: str) -
     return None if row is None else _open(row, file_key)
 
 
-def key_for_visit(sess: Session, trader: m.Trader, broker: str, file_key: str,
-                  now: datetime) -> Visit | None:
+def key_for_visit(
+    sess: Session, trader: m.Trader, broker: str, file_key: str, now: datetime
+) -> Visit | None:
     """What a visit at ``now`` may use: None when no key is kept; a reconnect answer, after
     deleting Scope's copy, when the broker's key has expired or can't be opened; else the key."""
     row = _row(sess, trader, broker)
@@ -146,9 +171,14 @@ def key_for_visit(sess: Session, trader: m.Trader, broker: str, file_key: str,
     return Visit(key=key, since=row.last_fetched_at)
 
 
-def fetch_on_open(sess: Session, trader: m.Trader, broker: str, file_key: str,
-                  fetch: Callable[[str, datetime | None], object],
-                  now: datetime | None = None) -> Visit | None:
+def fetch_on_open(
+    sess: Session,
+    trader: m.Trader,
+    broker: str,
+    file_key: str,
+    fetch: Callable[[str, datetime | None], object],
+    now: datetime | None = None,
+) -> Visit | None:
     """Opening Scope: fetch the trades since the last fetch with the kept key, or say he must
     connect again. The since-point moves to when this fetch began, and only once ``fetch``
     returns: a fetch that raises leaves it where it was. Caller commits."""
@@ -165,17 +195,26 @@ def fetch_on_open(sess: Session, trader: m.Trader, broker: str, file_key: str,
 
 
 def is_connected(sess: Session, trader: m.Trader) -> bool:
-    return sess.scalars(select(m.BrokerConnection.id)
-                        .where(m.BrokerConnection.trader_id == trader.id).limit(1)).first() is not None
+    return (
+        sess.scalars(
+            select(m.BrokerConnection.id).where(m.BrokerConnection.trader_id == trader.id).limit(1)
+        ).first()
+        is not None
+    )
 
 
 def disconnect(sess: Session, trader: m.Trader) -> m.ConsentEvent:
     """One action: delete the stored key, then write the withdrawal. Caller commits."""
     sess.execute(delete(m.BrokerConnection).where(m.BrokerConnection.trader_id == trader.id))
     event = m.ConsentEvent(
-        trader_id=trader.id, purpose=s.ConsentPurpose.BROKER_PULL, scope="v1",
-        terms_version=cs.BROKER_PULL.version, granted=False, at=datetime.now(UTC),
-        method="web", wording_shown=f"[withdrawn] {cs.BROKER_PULL.purpose.title}",
+        trader_id=trader.id,
+        purpose=s.ConsentPurpose.BROKER_PULL,
+        scope="v1",
+        terms_version=cs.BROKER_PULL.version,
+        granted=False,
+        at=datetime.now(UTC),
+        method="web",
+        wording_shown=f"[withdrawn] {cs.BROKER_PULL.purpose.title}",
     )
     sess.add(event)
     sess.flush()

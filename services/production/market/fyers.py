@@ -46,15 +46,24 @@ class FyersApp:
 
 
 def from_env() -> FyersApp | None:
-    keys = [os.environ.get(k, "").strip() for k in ("FYERS_APP_ID", "FYERS_SECRET_KEY", "FYERS_REDIRECT_URI")]
+    keys = [
+        os.environ.get(k, "").strip()
+        for k in ("FYERS_APP_ID", "FYERS_SECRET_KEY", "FYERS_REDIRECT_URI")
+    ]
     return FyersApp(*keys) if all(keys) else None
 
 
 def _session(app: FyersApp, state: str | None = None):
     from fyers_apiv3 import fyersModel
 
-    return fyersModel.SessionModel(client_id=app.app_id, secret_key=app.secret, redirect_uri=app.redirect_uri,
-                                   response_type="code", grant_type="authorization_code", state=state)
+    return fyersModel.SessionModel(
+        client_id=app.app_id,
+        secret_key=app.secret,
+        redirect_uri=app.redirect_uri,
+        response_type="code",
+        grant_type="authorization_code",
+        state=state,
+    )
 
 
 def login_url(app: FyersApp, state: str) -> str:
@@ -78,15 +87,25 @@ def exchange(app: FyersApp, code: str) -> str:
 def history_client(app: FyersApp, access_token: str):
     from fyers_apiv3 import fyersModel
 
-    logs = tempfile.mkdtemp(prefix="fyers-")  # the library writes request logs; keep them out of the app
-    return fyersModel.FyersModel(client_id=app.app_id, token=access_token, is_async=False, log_path=logs + "/")
+    logs = tempfile.mkdtemp(
+        prefix="fyers-"
+    )  # the library writes request logs; keep them out of the app
+    return fyersModel.FyersModel(
+        client_id=app.app_id, token=access_token, is_async=False, log_path=logs + "/"
+    )
 
 
 class Paced:
     """A history client asked at most once a second, waiting out a busy broker."""
 
-    def __init__(self, client, *, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep, gap: float = 1.0) -> None:
+    def __init__(
+        self,
+        client,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        gap: float = 1.0,
+    ) -> None:
         self.client, self.clock, self.sleep, self.gap = client, clock, sleep, gap
         self._last: float | None = None
 

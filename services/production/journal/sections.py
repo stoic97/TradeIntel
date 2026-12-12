@@ -84,10 +84,12 @@ def own_facts(facts: dict[str, Any]) -> dict[str, Any]:
     return {
         name: (
             {k: v for k, v in body.items() if k not in NOT_THIS_PERIOD[name]}
-            if name in NOT_THIS_PERIOD else body
+            if name in NOT_THIS_PERIOD
+            else body
         )
         for name, body in facts.items()
     }
+
 
 def _days_held(trip: Trip) -> int:
     """Calendar days from the date it opened to the date it closed."""
@@ -135,9 +137,9 @@ def build(
             "last_hour": hours[-1] if hours else None,
             # Exits count too: entry hours alone called a month-long position a morning
             # trade (TICKET-800).
-            "all_before_noon": bool(trips) and all(
-                t.closed_same_day and t.entry_ts.hour < 12 and t.exit_ts.hour < 12
-                for t in trips
+            "all_before_noon": bool(trips)
+            and all(
+                t.closed_same_day and t.entry_ts.hour < 12 and t.exit_ts.hour < 12 for t in trips
             ),
         },
         "against_your_normal": {
@@ -155,8 +157,7 @@ def build(
             # trader who diligently recorded each one that he recorded none -- and
             # the line is meant to show him a gap, not invent one.
             "losing_trades_without_one": sum(
-                1 for t in trips
-                if t.is_loss and t.trip_id not in (trips_with_a_stop or set())
+                1 for t in trips if t.is_loss and t.trip_id not in (trips_with_a_stop or set())
             ),
             "said_before": planned_sl_said_before,
         },
@@ -176,6 +177,7 @@ def build(
 
 
 # ---------- Said after the trade ----------
+
 
 def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
     """His answers to the three fixed trade questions, counted the way planned_sl is: for each
@@ -201,10 +203,23 @@ def said_after(trips: list[Trip], answers: dict[str, dict[str, str]]) -> list[di
                 rate = mx.strike_rate(group).rate_percent
             # Level trades are in neither count, as on the wins-and-losses page, and the line
             # says so in that page's words.
-            rows.append({"value": value, "label": label, "trades": len(group),
-                         "losses": sum(1 for t in group if t.is_loss), "rate": rate,
-                         "level": sum(1 for t in group if t.is_scratch)})
-        out.append({"field": field, "question": fl.QUESTIONS[field],
-                    "answered": sum(1 for v in given.values() if v), "of": len(trips),
-                    "rows": rows})
+            rows.append(
+                {
+                    "value": value,
+                    "label": label,
+                    "trades": len(group),
+                    "losses": sum(1 for t in group if t.is_loss),
+                    "rate": rate,
+                    "level": sum(1 for t in group if t.is_scratch),
+                }
+            )
+        out.append(
+            {
+                "field": field,
+                "question": fl.QUESTIONS[field],
+                "answered": sum(1 for v in given.values() if v),
+                "of": len(trips),
+                "rows": rows,
+            }
+        )
     return out

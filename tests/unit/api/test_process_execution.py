@@ -7,6 +7,7 @@ minutes or more, because on 1-minute bars the best price reached is biased for s
 It reads the bar figures stored off the web app (the bar-figures worker), never bars. Every
 trade and figure here is made up, worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import html
@@ -33,15 +34,28 @@ def P():
 def trip(tid: str, net, minutes: int, i: int = 0) -> mx.Trip:
     entry = datetime(2026, 3, 2, 9, 30, tzinfo=IST) + timedelta(days=i // 5)
     leave = entry + timedelta(minutes=minutes)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=minutes * 60, net=D(str(net)), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=minutes * 60,
+        net=D(str(net)),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),),
+    )
 
 
 def bars(underlying="NIFTY", way=None, took=None, reason=None):
-    return P().Bars(underlying=underlying, way=None if way is None else D(str(way)),
-                    took=None if took is None else D(str(took)), reason=reason)
+    return P().Bars(
+        underlying=underlying,
+        way=None if way is None else D(str(way)),
+        took=None if took is None else D(str(took)),
+        reason=reason,
+    )
 
 
 def record(n=30, way=100, took=34, minutes=60, underlying="NIFTY", prefix="t", net=500):
@@ -58,8 +72,10 @@ def execution(trips, figures, earlier=None):
 
 
 def words(row) -> str:
-    return " ".join(html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
-                    for ln in row.lines)
+    return " ".join(
+        html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
+        for ln in row.lines
+    )
 
 
 def test_the_row_is_in_the_registry_after_the_others():
@@ -84,10 +100,14 @@ def test_kept_points_over_holds_of_45_minutes_or_more():
 def test_holds_under_45_minutes_are_left_out_and_counted():
     long_trips, figures = record()
     short = [trip(f"s{i}", 500, 20, i) for i in range(7)]
-    figures.update({t.trip_id: bars("NIFTY", 500, 1) for t in short})  # would swamp the rate if counted
+    figures.update(
+        {t.trip_id: bars("NIFTY", 500, 1) for t in short}
+    )  # would swamp the rate if counted
     row = execution(long_trips + short, figures)
     assert "you kept 34 of 100 points" in words(row)
-    assert any("7 trades under 45 minutes are too short to measure on minute bars" in n for n in row.notes)
+    assert any(
+        "7 trades under 45 minutes are too short to measure on minute bars" in n for n in row.notes
+    )
 
 
 def test_a_negative_sum_says_he_gave_back_more_than_it_moved_his_way():
@@ -122,7 +142,9 @@ def test_two_underlyings_are_kept_apart():
 def test_trades_the_worker_could_not_measure_are_not_counted():
     trips, figures = record()
     extra = [trip(f"x{i}", 500, 60, i) for i in range(3)]
-    figures.update({t.trip_id: bars("NIFTY", reason="no market data for this underlying") for t in extra})
+    figures.update(
+        {t.trip_id: bars("NIFTY", reason="no market data for this underlying") for t in extra}
+    )
     assert "you kept 34 of 100 points" in words(execution(trips + extra, figures))
 
 
@@ -138,8 +160,11 @@ def test_each_figure_opens_exactly_its_trades():
 def test_the_earlier_reading_is_shown_beside_todays():
     trips, figures = record()
     old_trips, old_figures = record(took=29, prefix="o")
-    kept = next(ln for ln in execution(trips, figures, (old_trips, old_figures)).lines
-                if ln.key.startswith("kept-"))
+    kept = next(
+        ln
+        for ln in execution(trips, figures, (old_trips, old_figures)).lines
+        if ln.key.startswith("kept-")
+    )
     assert kept.was is not None and "29" in str(kept.was)
 
 
@@ -167,18 +192,24 @@ def test_the_page_never_reads_bars(monkeypatch):
 @pytest.mark.parametrize("value", ["34", "155"])
 def test_figures_are_written_through_figure(value):
     trips = [trip(f"m{i}", -100 if i in (16, 18) else 100, 60, i) for i in range(30)]
-    figures = {t.trip_id: bars("NIFTY", 10 * (i + 1), D("3.4") * (i + 1)) for i, t in enumerate(trips)}
+    figures = {
+        t.trip_id: bars("NIFTY", 10 * (i + 1), D("3.4") * (i + 1)) for i, t in enumerate(trips)
+    }
     html = "".join(str(ln.text) for ln in execution(trips, figures).lines)
-    assert re.search(rf'<span class="num">[^<]*{value}', html) or re.search(rf"num[^>]*>.*?{value}", html)
+    assert re.search(rf'<span class="num">[^<]*{value}', html) or re.search(
+        rf"num[^>]*>.*?{value}", html
+    )
 
 
 # ---------- Read from what the worker stored ----------
+
 
 @pytest.fixture()
 def sess():
     import os
 
     from services.production.db.session import make_engine, make_session, run_migrations
+
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     with make_session(engine) as s_:
@@ -189,18 +220,40 @@ def _an_import(sess):
     from datetime import UTC
 
     from services.production.db import models as m
-    trader = m.Trader(display_name="t", login_id="exec-reader", password_hash="x", created_at=datetime.now(UTC))
+
+    trader = m.Trader(
+        display_name="t", login_id="exec-reader", password_hash="x", created_at=datetime.now(UTC)
+    )
     sess.add(trader)
     sess.flush()
-    raw = m.RawFile(trader_id=trader.id, sha256="e" * 64, original_name="t.csv", size=1, stored_path="x",
-                    uploaded_at=datetime.now(UTC))
+    raw = m.RawFile(
+        trader_id=trader.id,
+        sha256="e" * 64,
+        original_name="t.csv",
+        size=1,
+        stored_path="x",
+        uploaded_at=datetime.now(UTC),
+    )
     sess.add(raw)
     sess.flush()
-    imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A", adapter_id="dhan_tradebook_v1",
-                   adapter_version="1", filemap_version="1", code_version="t",
-                   outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS, rows_in=1, rows_parsed=1, rows_excluded=0,
-                   fees_available=False, version_no=1, trips_reconstructed=1, density_default_unit="day",
-                   created_at=datetime.now(UTC))
+    imp = m.Import(
+        trader_id=trader.id,
+        raw_file_id=raw.id,
+        source_account="A",
+        adapter_id="dhan_tradebook_v1",
+        adapter_version="1",
+        filemap_version="1",
+        code_version="t",
+        outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+        rows_in=1,
+        rows_parsed=1,
+        rows_excluded=0,
+        fees_available=False,
+        version_no=1,
+        trips_reconstructed=1,
+        density_default_unit="day",
+        created_at=datetime.now(UTC),
+    )
     sess.add(imp)
     sess.flush()
     return imp
@@ -208,20 +261,43 @@ def _an_import(sess):
 
 def test_nothing_stored_reads_as_none(sess):
     from services.production.api import process_bars
+
     assert process_bars.stored(sess, _an_import(sess).id) is None
 
 
 def test_the_stored_figures_are_read_as_points(sess):
     from services.production.api import process_bars
     from services.production.db import models as m
+
     if not hasattr(m, "BarTradeFigure"):
         pytest.skip("the bar-figures worker's table is not on this branch yet")
     imp = _an_import(sess)
-    sess.add(m.BarTradeFigure(import_id=imp.id, trip_id="a", underlying="NIFTY", reason=None, way="62",
-                              against="18", took="21", path=None, short=False))
-    sess.add(m.BarTradeFigure(import_id=imp.id, trip_id="b", underlying="NIFTY",
-                              reason="no market data for this underlying", way=None, against=None, took=None,
-                              path=None, short=False))
+    sess.add(
+        m.BarTradeFigure(
+            import_id=imp.id,
+            trip_id="a",
+            underlying="NIFTY",
+            reason=None,
+            way="62",
+            against="18",
+            took="21",
+            path=None,
+            short=False,
+        )
+    )
+    sess.add(
+        m.BarTradeFigure(
+            import_id=imp.id,
+            trip_id="b",
+            underlying="NIFTY",
+            reason="no market data for this underlying",
+            way=None,
+            against=None,
+            took=None,
+            path=None,
+            short=False,
+        )
+    )
     sess.flush()
     got = process_bars.stored(sess, imp.id)
     assert got["a"] == P().Bars("NIFTY", D(62), D(21), None)

@@ -33,14 +33,18 @@ SCANS = {
 
 def _arguments(path: Path, name: str) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    found = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == name]
+    found = [
+        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == name
+    ]
     assert len(found) == 1, f"{path.name}: {name} not found once"
     return [a.arg for a in found[0].args.args]
 
 
 @pytest.mark.parametrize(("file", "name"), SCANS.items())
 def test_each_scan_reads_the_shared_render(file, name):
-    assert "rendered_site" in _arguments(API / file, name), f"{file}::{name} renders the site itself"
+    assert "rendered_site" in _arguments(API / file, name), (
+        f"{file}::{name} renders the site itself"
+    )
 
 
 def _helper():
@@ -83,8 +87,14 @@ def test_the_shared_render_is_read_only_all_the_way_down(rendered_site):
 
 
 def test_it_holds_the_six_scenes_and_each_walk_its_scan_walked(rendered_site):
-    assert list(rendered_site.scenes) == ["signed out", "signed up", "consented", "demo",
-                                          "demo with a number", "small file"]
+    assert list(rendered_site.scenes) == [
+        "signed out",
+        "signed up",
+        "consented",
+        "demo",
+        "demo with a number",
+        "small file",
+    ]
     assert "/mirror" in rendered_site.scenes["demo"]
     assert rendered_site.percenter.status == 200
     assert "/sample" in rendered_site.sample
@@ -113,7 +123,9 @@ def test_only_the_scenes_carry_marks_and_the_html_has_none(rendered_site):
             assert RS.OPEN not in page.html and RS.CLOSE not in page.html, f"{name} {path}"
             if not name.startswith("scene "):
                 assert page.marked == page.html, f"{name} {path}"
-    marked = [p for pages in rendered_site.scenes.values() for p in pages.values() if p.marked != p.html]
+    marked = [
+        p for pages in rendered_site.scenes.values() for p in pages.values() if p.marked != p.html
+    ]
     assert marked, "no scene page was rendered with its numbers marked"
 
 
@@ -162,8 +174,13 @@ def _what_is_set():
     from services.production.api import app as app_module
     from services.production.api import limits
 
-    return ({k: os.environ.get(k) for k in SETTINGS}, auth._hasher, app_module.code_version,
-            command.upgrade, limits.shutil.disk_usage("anywhere"))
+    return (
+        {k: os.environ.get(k) for k in SETTINGS},
+        auth._hasher,
+        app_module.code_version,
+        command.upgrade,
+        limits.shutil.disk_usage("anywhere"),
+    )
 
 
 def test_the_render_sets_what_each_test_gets_and_gives_it_back(rendered_site, tmp_path):

@@ -16,6 +16,7 @@ entry in the file's [[change]] list, dated, saying why, and carrying the new num
 unexplained_raises() says which raises lack one; tests/unit/repo reads the file against
 the one on main with it.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -79,22 +80,34 @@ def compare(ledger: dict, budget: dict) -> Verdict:
 def report(verdict: Verdict) -> str:
     numbers = verdict.budget
     tolerance = float(numbers["tolerance"])
-    head = ("**Within the time budget.**" if verdict.within
-            else f"**Over the time budget: {len(verdict.over)} over.**")
+    head = (
+        "**Within the time budget.**"
+        if verdict.within
+        else f"**Over the time budget: {len(verdict.over)} over.**"
+    )
     lines = [
         "### Time budget (CPU seconds, tests/time_budget.toml)",
         "",
         head,
         "",
-        (f"Whole run: {verdict.total_cpu:.2f} CPU s against {numbers['total_cpu_seconds']:.2f}"
-         f"; one test at most {numbers['slowest_test_cpu_seconds']:.2f}"
-         f"; tolerance {tolerance:.0%} above either."),
+        (
+            f"Whole run: {verdict.total_cpu:.2f} CPU s against {numbers['total_cpu_seconds']:.2f}"
+            f"; one test at most {numbers['slowest_test_cpu_seconds']:.2f}"
+            f"; tolerance {tolerance:.0%} above either."
+        ),
     ]
     if verdict.over:
-        lines += ["", "What went over", "", "| what | CPU s | budget | over by |",
-                  "|---|---:|---:|---:|"]
-        lines += [f"| `{o.what}` | {o.spent:.2f} | {o.allowed:.2f} | {o.spent - o.allowed:.2f} |"
-                  for o in verdict.over]
+        lines += [
+            "",
+            "What went over",
+            "",
+            "| what | CPU s | budget | over by |",
+            "|---|---:|---:|---:|",
+        ]
+        lines += [
+            f"| `{o.what}` | {o.spent:.2f} | {o.allowed:.2f} | {o.spent - o.allowed:.2f} |"
+            for o in verdict.over
+        ]
     lines += ["", f"The {TOP} tests that cost most", "", "| test | CPU s |", "|---|---:|"]
     lines += [f"| `{name}` | {cpu:.2f} |" for name, cpu in verdict.costliest]
     return "\n".join(lines) + "\n"
@@ -118,10 +131,14 @@ def unexplained_raises(before: dict, after: dict) -> list[str]:
         old, new = before["budget"][name], after["budget"][name]
         if new <= old:
             continue
-        if not any(_is_date(c.get("date")) and str(c.get("why", "")).strip() and c.get(name) == new
-                   for c in added):
-            found.append(f"{name} went up from {old} to {new} with no new [[change]] line, "
-                         "dated, saying why and carrying the new number")
+        if not any(
+            _is_date(c.get("date")) and str(c.get("why", "")).strip() and c.get(name) == new
+            for c in added
+        ):
+            found.append(
+                f"{name} went up from {old} to {new} with no new [[change]] line, "
+                "dated, saying why and carrying the new number"
+            )
     return found
 
 

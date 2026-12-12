@@ -80,7 +80,10 @@ def test_the_three_counts_read_off_the_trades_that_happened(limited):
 
 
 def test_the_page_says_where_the_counting_starts(limited):
-    assert "Set on 12 Sep 2024. A day counts only if the limit was set before that day's first trade." in section(limited.get("/budget").text)
+    assert (
+        "Set on 12 Sep 2024. A day counts only if the limit was set before that day's first trade."
+        in section(limited.get("/budget").text)
+    )
 
 
 def test_a_day_that_ends_exactly_on_the_limit_is_not_past_it(limited):
@@ -188,13 +191,17 @@ def test_an_open_position_entered_before_the_limit_stops_that_day_counting(clien
     assert "The trades after the line came to −₹300." in block
 
 
-def test_a_refused_row_before_the_limit_is_not_a_trade_so_it_does_not_stop_that_day_counting(client, engine):
+def test_a_refused_row_before_the_limit_is_not_a_trade_so_it_does_not_stop_that_day_counting(
+    client, engine
+):
     # A cancelled order is a row the file refuses: not a trade on his record, so it is not a
     # day's first entry. Same file as the fixture plus one cancelled buy at 09:05 on 12 Sep, with
     # the limit set at 09:10 that day. Were the row counted, 12 Sep would begin before the limit
     # and drop out ("4 days counted"); it is not, so all five days count and two went past.
-    cancelled = ("2024-09-12,09:05:00,WIDGETOIL 19 NOV 5506 CALL,BUY,INTRADAY,MCX,Commodity,100,"
-                 "4.00,400.00,Cancelled")
+    cancelled = (
+        "2024-09-12,09:05:00,WIDGETOIL 19 NOV 5506 CALL,BUY,INTRADAY,MCX,Commodity,100,"
+        "4.00,400.00,Cancelled"
+    )
     body = tradebook().decode().replace("2024-09-13,", cancelled + "\n2024-09-13,", 1)
     assert upload(client, content=body.encode()).status_code == 303
     declare(engine, "1000", "2024-09-12", at="03:40")
@@ -215,7 +222,10 @@ def test_with_no_entry_time_the_declarations_own_date_is_not_counted():
     from services.production.accounts import day_limit as dl
 
     decl = m.DayLimitDeclaration(
-        id=1, trader_id=1, value=Decimal(1000), effective_from="2024-09-12",
+        id=1,
+        trader_id=1,
+        value=Decimal(1000),
+        effective_from="2024-09-12",
         declared_at=datetime(2024, 9, 12, 3, 30, tzinfo=UTC),
     )
     assert dl.in_force([decl], "2024-09-12", None) is None
@@ -237,7 +247,10 @@ def test_a_limit_with_no_day_counted_yet_says_so(loaded, engine):
     declare(engine, "1000", "2024-09-19")
     block = section(loaded.get("/budget").text)
     assert "No trading day on or after 19 Sep 2024 is in your file yet" in block
-    assert "Set on 19 Sep 2024. A day counts only if the limit was set before that day's first trade." in block
+    assert (
+        "Set on 19 Sep 2024. A day counts only if the limit was set before that day's first trade."
+        in block
+    )
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
 
 
@@ -261,7 +274,10 @@ def test_a_limit_set_that_evening_does_not_say_the_day_is_not_in_the_file(client
     block = section(client.get("/budget").text)
     assert "No trading day" not in block
     assert "is in your file yet" not in block
-    assert "Set on 12 Sep 2024. A day counts only if the limit was set before that day's first trade." in block
+    assert (
+        "Set on 12 Sep 2024. A day counts only if the limit was set before that day's first trade."
+        in block
+    )
     assert "Days past your day limit: not counted yet." in block
     assert "days counted" not in block and "day counted" not in block
     assert not re.search(r"(?<![\d,.])0 days|₹0\b", block)
@@ -269,9 +285,18 @@ def test_a_limit_set_that_evening_does_not_say_the_day_is_not_in_the_file(client
 
 def test_a_day_past_with_no_trade_after_the_line_does_not_say_zero_rupees(client, engine):
     # 18 Sep: one trade, -1500, which is the line itself. Nothing closed after it.
-    assert upload(client, content=tradebook([
-        ("2024-09-18", "09:30:00", 5501, "BUY", "20.00"), ("2024-09-18", "10:00:00", 5501, "SELL", "5.00"),
-    ])).status_code == 303
+    assert (
+        upload(
+            client,
+            content=tradebook(
+                [
+                    ("2024-09-18", "09:30:00", 5501, "BUY", "20.00"),
+                    ("2024-09-18", "10:00:00", 5501, "SELL", "5.00"),
+                ]
+            ),
+        ).status_code
+        == 303
+    )
     declare(engine, "1000", "2024-09-12")
     block = section(client.get("/budget").text)
     assert "1 day went past your day limit." in block
@@ -282,11 +307,22 @@ def test_a_day_past_with_no_trade_after_the_line_does_not_say_zero_rupees(client
 
 def test_trades_after_the_line_that_net_to_nothing_still_say_what_they_came_to(client, engine):
     # -1500 is the line; +300 and -300 close after it and net to nothing: two trades, true.
-    assert upload(client, content=tradebook([
-        ("2024-09-18", "09:30:00", 5501, "BUY", "20.00"), ("2024-09-18", "10:00:00", 5501, "SELL", "5.00"),
-        ("2024-09-18", "10:30:00", 5502, "BUY", "5.00"), ("2024-09-18", "11:00:00", 5502, "SELL", "8.00"),
-        ("2024-09-18", "11:30:00", 5503, "BUY", "8.00"), ("2024-09-18", "12:00:00", 5503, "SELL", "5.00"),
-    ])).status_code == 303
+    assert (
+        upload(
+            client,
+            content=tradebook(
+                [
+                    ("2024-09-18", "09:30:00", 5501, "BUY", "20.00"),
+                    ("2024-09-18", "10:00:00", 5501, "SELL", "5.00"),
+                    ("2024-09-18", "10:30:00", 5502, "BUY", "5.00"),
+                    ("2024-09-18", "11:00:00", 5502, "SELL", "8.00"),
+                    ("2024-09-18", "11:30:00", 5503, "BUY", "8.00"),
+                    ("2024-09-18", "12:00:00", 5503, "SELL", "5.00"),
+                ]
+            ),
+        ).status_code
+        == 303
+    )
     declare(engine, "1000", "2024-09-12")
     block = section(client.get("/budget").text)
     assert "The trades after the line came to ₹0" in block
@@ -319,11 +355,16 @@ def test_with_charges_in_the_file_the_block_does_not_say_gross(limited, engine):
 def test_where_main_calculated_the_charges_the_block_does_not_say_gross(client, engine):
     # TICKET-1111 retires the gross wording where it calculated the charges (a trade on or after
     # 1 Oct 2024, which the table prices). The day-limit block follows the page's other losses.
-    rows = [("2026-10-16", "09:30:00", 5201, "BUY", "16.00"), ("2026-10-16", "10:00:00", 5201, "SELL", "5.00")]  # -1100, past
+    rows = [
+        ("2026-10-16", "09:30:00", 5201, "BUY", "16.00"),
+        ("2026-10-16", "10:00:00", 5201, "SELL", "5.00"),
+    ]  # -1100, past
     assert upload(client, content=tradebook(rows)).status_code == 303
     declare(engine, "1000", "2026-10-15")
     with make_session(engine) as sess:
-        assert any(c.source == "calculated" for c in sess.scalars(select(m.TripCharge))), "not priced"
+        assert any(c.source == "calculated" for c in sess.scalars(select(m.TripCharge))), (
+            "not priced"
+        )
     assert "gross" not in section(client.get("/budget").text).lower()
 
 
@@ -375,8 +416,11 @@ def test_no_day_past_means_nothing_to_open(loaded, engine):
 
 def post_limit(client, value, **extra):
     token = CSRF.search(client.get("/budget").text).group(1)
-    return client.post("/budget/day-limit", data={"value": value, "csrf_token": token, **extra},
-                       follow_redirects=False)
+    return client.post(
+        "/budget/day-limit",
+        data={"value": value, "csrf_token": token, **extra},
+        follow_redirects=False,
+    )
 
 
 def rows(engine):
@@ -446,23 +490,36 @@ def test_no_replay_words_in_the_no_limit_state_either(loaded):
 IST = ZoneInfo("Asia/Kolkata")
 
 
-def limited_trip(tid: str, opened: str, closed: str, net: str, limit: str | None = "1000") -> mx.Trip:
+def limited_trip(
+    tid: str, opened: str, closed: str, net: str, limit: str | None = "1000"
+) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="WIDGETOIL", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=Decimal(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="WIDGETOIL",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=Decimal(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         day_limit=Decimal(limit) if limit is not None else None,
     )
 
 
 def test_a_day_ending_exactly_on_the_limit_is_not_past_and_one_paisa_over_is():
     # -600 and -400 end the day at exactly -1000: not past. -1000.01 is.
-    on = [limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-600"),
-          limited_trip("b", "2024-09-13T10:30", "2024-09-13T11:00", "-400")]
-    over = [limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-600"),
-            limited_trip("b", "2024-09-13T10:30", "2024-09-13T11:00", "-400.01")]
+    on = [
+        limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-600"),
+        limited_trip("b", "2024-09-13T10:30", "2024-09-13T11:00", "-400"),
+    ]
+    over = [
+        limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-600"),
+        limited_trip("b", "2024-09-13T10:30", "2024-09-13T11:00", "-400.01"),
+    ]
     assert mx.day_limit_counts(on).past == 0
     assert mx.day_limit_counts(over).past == 1
 
@@ -470,16 +527,19 @@ def test_a_day_ending_exactly_on_the_limit_is_not_past_and_one_paisa_over_is():
 def test_the_line_is_the_trade_that_goes_past_not_the_one_that_reaches_the_limit():
     # running -600, -1000 (on the limit: not past), -1100 (past). The third is the line, so
     # nothing closed after it. If >= were read as >, the second would be the line and c after it.
-    day = [limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-600"),
-           limited_trip("b", "2024-09-13T10:30", "2024-09-13T11:00", "-400"),
-           limited_trip("c", "2024-09-13T11:30", "2024-09-13T12:00", "-100")]
+    day = [
+        limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-600"),
+        limited_trip("b", "2024-09-13T10:30", "2024-09-13T11:00", "-400"),
+        limited_trip("c", "2024-09-13T11:30", "2024-09-13T12:00", "-100"),
+    ]
     counts = mx.day_limit_counts(day)
     assert (counts.past, counts.after_ids, counts.after_the_line) == (1, [], Decimal(0))
 
 
 def decl(declared_at: datetime, day: str = "2024-09-12", id: int = 1) -> m.DayLimitDeclaration:
-    return m.DayLimitDeclaration(id=id, trader_id=1, value=Decimal(1000), effective_from=day,
-                                 declared_at=declared_at)
+    return m.DayLimitDeclaration(
+        id=id, trader_id=1, value=Decimal(1000), effective_from=day, declared_at=declared_at
+    )
 
 
 def test_a_declaration_made_at_the_very_moment_of_the_first_entry_does_not_apply():
@@ -516,9 +576,11 @@ def test_an_earlier_open_position_moves_the_first_entry_and_a_later_one_does_not
 def test_the_counts_do_not_depend_on_the_order_trips_arrive_in():
     # Two trades close at the same minute: the tie is broken by trip id, so either input order
     # gives one answer, the same line and the same part after it.
-    day = [limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-700"),
-           limited_trip("b", "2024-09-13T09:31", "2024-09-13T10:00", "-700"),
-           limited_trip("c", "2024-09-13T10:30", "2024-09-13T11:00", "+100")]
+    day = [
+        limited_trip("a", "2024-09-13T09:30", "2024-09-13T10:00", "-700"),
+        limited_trip("b", "2024-09-13T09:31", "2024-09-13T10:00", "-700"),
+        limited_trip("c", "2024-09-13T10:30", "2024-09-13T11:00", "+100"),
+    ]
     assert mx.day_limit_counts(day) == mx.day_limit_counts(list(reversed(day)))
     # sorted by (exit, id): a -700, b -1400 (the line), c after it
     assert mx.day_limit_counts(day).after_ids == ["c"]

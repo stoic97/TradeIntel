@@ -5,6 +5,7 @@ file's own [[change]] list, dated, saying why, and carrying the new number. The 
 reads this branch's file against the one where it left main; the unit tests feed the rule
 made-up files.
 """
+
 from __future__ import annotations
 
 import copy
@@ -19,11 +20,17 @@ ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "tests" / "helpers" / "time_budget.py"
 BUDGET_PATH = "tests/time_budget.toml"
 
-FIRST = {"date": "2026-12-03", "why": "first reading plus a tenth",
-         "total_cpu_seconds": 100.0, "slowest_test_cpu_seconds": 5.0, "tolerance": 0.05}
-BEFORE = {"budget": {"total_cpu_seconds": 100.0, "slowest_test_cpu_seconds": 5.0,
-                     "tolerance": 0.05},
-          "change": [FIRST]}
+FIRST = {
+    "date": "2026-12-03",
+    "why": "first reading plus a tenth",
+    "total_cpu_seconds": 100.0,
+    "slowest_test_cpu_seconds": 5.0,
+    "tolerance": 0.05,
+}
+BEFORE = {
+    "budget": {"total_cpu_seconds": 100.0, "slowest_test_cpu_seconds": 5.0, "tolerance": 0.05},
+    "change": [FIRST],
+}
 
 
 def helper():
@@ -41,9 +48,10 @@ def test_lowering_a_number_needs_no_reason():
     assert helper().unexplained_raises(BEFORE, after(total_cpu_seconds=90.0, tolerance=0.02)) == []
 
 
-@pytest.mark.parametrize("name, raised", [("total_cpu_seconds", 120.0),
-                                          ("slowest_test_cpu_seconds", 8.0),
-                                          ("tolerance", 0.2)])
+@pytest.mark.parametrize(
+    "name, raised",
+    [("total_cpu_seconds", 120.0), ("slowest_test_cpu_seconds", 8.0), ("tolerance", 0.2)],
+)
 def test_a_raise_without_a_change_line_is_refused(name, raised):
     found = helper().unexplained_raises(BEFORE, after(**{name: raised}))
     assert len(found) == 1 and name in found[0], found
@@ -51,17 +59,25 @@ def test_a_raise_without_a_change_line_is_refused(name, raised):
 
 def test_a_raise_with_a_dated_reason_carrying_the_new_number_is_allowed():
     raised = after(total_cpu_seconds=120.0)
-    raised["change"].append({"date": "2026-12-20", "total_cpu_seconds": 120.0,
-                             "why": "the import tests now load the real broker fixtures"})
+    raised["change"].append(
+        {
+            "date": "2026-12-20",
+            "total_cpu_seconds": 120.0,
+            "why": "the import tests now load the real broker fixtures",
+        }
+    )
     assert helper().unexplained_raises(BEFORE, raised) == []
 
 
-@pytest.mark.parametrize("line", [
-    {"total_cpu_seconds": 120.0, "why": "no date"},
-    {"date": "soon", "total_cpu_seconds": 120.0, "why": "not a date"},
-    {"date": "2026-12-20", "total_cpu_seconds": 120.0, "why": "  "},
-    {"date": "2026-12-20", "total_cpu_seconds": 110.0, "why": "names another number"},
-])
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"total_cpu_seconds": 120.0, "why": "no date"},
+        {"date": "soon", "total_cpu_seconds": 120.0, "why": "not a date"},
+        {"date": "2026-12-20", "total_cpu_seconds": 120.0, "why": "  "},
+        {"date": "2026-12-20", "total_cpu_seconds": 110.0, "why": "names another number"},
+    ],
+)
 def test_a_change_line_missing_its_date_reason_or_number_does_not_explain_a_raise(line):
     raised = after(total_cpu_seconds=120.0)
     raised["change"].append(line)
@@ -77,8 +93,9 @@ def test_an_old_change_line_does_not_explain_a_new_raise():
 
 
 def _git(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
-                          encoding="utf-8", check=False)
+    return subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False
+    )
 
 
 def test_this_branch_raises_no_number_without_a_dated_reason():

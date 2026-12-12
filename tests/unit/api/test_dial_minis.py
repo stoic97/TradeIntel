@@ -145,8 +145,9 @@ def chapters():
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")},
-                follow_redirects=False)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
     return [client.get(f"/mirror/chapter/{n}").text for n in (1, 2, 3, 4)]
 
 

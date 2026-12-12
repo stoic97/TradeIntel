@@ -253,7 +253,9 @@ def test_the_65_entry_starts_on_the_first_trade_date_a_65_lot_contract_exists():
     assert sixty_five.from_day == NIFTY.lot_switches[1].new_contracts_from
     weekly = date(2026, 1, 6)  # the first 65-lot weekly
     found = NIFTY.lot_for_contract(weekly, date(2025, 10, 28))
-    assert isinstance(found, reg.LotMiss), "a 28 Oct 2025 trade is before any 65-lot contract existed"
+    assert isinstance(found, reg.LotMiss), (
+        "a 28 Oct 2025 trade is before any 65-lot contract existed"
+    )
     assert found.reason == reg.MISS_TRADED_EARLY
     assert lot(weekly, date(2025, 10, 29)) == Decimal(65)
 
@@ -273,16 +275,16 @@ def test_the_boundary_expiries_are_the_circulars():
 @pytest.mark.parametrize(
     ("expiry", "expected"),
     [
-        (date(2021, 7, 29), 50),   # first 50-lot monthly (47854; the month's calendar expiry)
-        (date(2021, 8, 5), 50),    # first 50-lot weekly (47854; the month's first calendar weekly)
-        (date(2024, 4, 25), 50),   # last 50-lot expiry (61415: the April 2024 monthly)
-        (date(2024, 5, 2), 25),    # first 25-lot weekly (61415)
+        (date(2021, 7, 29), 50),  # first 50-lot monthly (47854; the month's calendar expiry)
+        (date(2021, 8, 5), 50),  # first 50-lot weekly (47854; the month's first calendar weekly)
+        (date(2024, 4, 25), 50),  # last 50-lot expiry (61415: the April 2024 monthly)
+        (date(2024, 5, 2), 25),  # first 25-lot weekly (61415)
         (date(2024, 12, 19), 25),  # last 25-lot weekly (64625)
         (date(2024, 12, 26), 25),  # the December 2024 monthly, before the overlap window opens
-        (date(2025, 2, 6), 75),    # a weekly after the window has closed
-        (date(2025, 2, 27), 75),   # first 75-lot monthly (64625)
+        (date(2025, 2, 6), 75),  # a weekly after the window has closed
+        (date(2025, 2, 27), 75),  # first 75-lot monthly (64625)
         (date(2025, 12, 30), 75),  # last 75-lot monthly (70616)
-        (date(2026, 1, 27), 65),   # first 65-lot monthly (70616)
+        (date(2026, 1, 27), 65),  # first 65-lot monthly (70616)
         (date(2026, 11, 26), 65),  # nothing newer supersedes 70616
     ],
 )
@@ -320,7 +322,9 @@ def test_a_quarterly_with_no_trade_date_is_a_named_miss():
 
 # ---------- the source travels with the value ----------
 
-CIRCULAR = re.compile(r"NSE/FAOP/\d{5}, \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}")
+CIRCULAR = re.compile(
+    r"NSE/FAOP/\d{5}, \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}"
+)
 
 
 def test_every_entry_and_every_switch_names_its_circular_and_its_date():
@@ -365,10 +369,14 @@ expiry_rule: from_instrument_name
 lot_rule: by_expiry
 lot_sizes:
 """
-OLD = ('  - {units: "10", from: "2024-01-01", until: "2024-12-31", expiries_from: "2024-01-01", '
-       'expiries_until: "2024-12-31", source: "NSE/FAOP/10001, 1 Jan 2024"%s}\n')
-NEW = ('  - {units: "20", from: "2024-06-01", expiries_from: "2025-01-01", '
-       'source: "NSE/FAOP/10002, 1 Jun 2024"%s}\n')
+OLD = (
+    '  - {units: "10", from: "2024-01-01", until: "2024-12-31", expiries_from: "2024-01-01", '
+    'expiries_until: "2024-12-31", source: "NSE/FAOP/10001, 1 Jan 2024"%s}\n'
+)
+NEW = (
+    '  - {units: "20", from: "2024-06-01", expiries_from: "2025-01-01", '
+    'source: "NSE/FAOP/10002, 1 Jun 2024"%s}\n'
+)
 
 
 def _widget(tmp_path: Path, *rows: str) -> Path:
@@ -411,7 +419,9 @@ def test_two_entries_covering_one_expiry_must_each_name_a_cycle(tmp_path):
 
 def test_an_overlap_with_a_cycle_on_each_reads_the_cycle_and_misses_without_it(tmp_path):
     overlap = NEW.replace('"2025-01-01"', '"2024-11-01"')
-    widget = reg.load_one(_widget(tmp_path, OLD % ', cycle: "monthly"', overlap % ', cycle: "weekly"'))
+    widget = reg.load_one(
+        _widget(tmp_path, OLD % ', cycle: "monthly"', overlap % ', cycle: "weekly"')
+    )
     inside = date(2024, 11, 28)
     assert widget.lot_for_contract(inside, None, "monthly").units == Decimal(10)
     assert widget.lot_for_contract(inside, None, "weekly").units == Decimal(20)

@@ -3,6 +3,7 @@
 Copy and order only: every figure here already exists on the page. Every record here is made up,
 and the expected words are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import os
@@ -29,8 +30,17 @@ D = Decimal
 def at(day: int, hhmm: str, net: int, tid: str) -> mx.Trip:
     """A ten-minute trade on the given September day, opened at hh:mm India time."""
     entry = datetime.fromisoformat(f"2026-09-{day:02d}T{hhmm}:00+05:30")
-    return mx.Trip(tid, "WIDGETOIL", entry.date().isoformat(), entry, entry + timedelta(minutes=10), 600,
-                   D(net), 1, s.RiskUnitSourceV1.DECLARED_BUDGET)
+    return mx.Trip(
+        tid,
+        "WIDGETOIL",
+        entry.date().isoformat(),
+        entry,
+        entry + timedelta(minutes=10),
+        600,
+        D(net),
+        1,
+        s.RiskUnitSourceV1.DECLARED_BUDGET,
+    )
 
 
 # ---------- 1. Your wins and losses opens with the gap ----------
@@ -50,8 +60,10 @@ def test_the_gap_is_worked_from_the_pages_own_figures():
 
 
 def test_wins_and_losses_opens_with_the_gap_on_its_card_and_page():
-    line = ("Your winners are bigger than your losers (₹200 against ₹150). At this size you need 14 "
-            "more winners in every 100 to break even.")
+    line = (
+        "Your winners are bigger than your losers (₹200 against ₹150). At this size you need 14 "
+        "more winners in every 100 to break even."
+    )
     assert line in readable(chapter_page(2, GAP))
     page = readable(fact_page("math", GAP))
     assert line in page
@@ -77,8 +89,12 @@ def test_no_gap_line_under_the_rate_minimum():
 #   20:00  -200
 # Largest hour: 18:00, -300, a loss, so "costliest". All hours: -400. From 17:00 (MCX's evening
 # session opens then, services/shared/market/series.EVENING_OPENS): -300 - 200 = -500.
-CLOCK = [at(1, "10:05", 60, "a"), at(2, "10:10", 40, "b"), at(3, "18:05", -300, "c"),
-         at(4, "20:05", -200, "d")]
+CLOCK = [
+    at(1, "10:05", 60, "a"),
+    at(2, "10:10", 40, "b"),
+    at(3, "18:05", -300, "c"),
+    at(4, "20:05", -200, "d"),
+]
 
 
 def test_the_evening_session_is_a_sum_of_the_hour_rows():
@@ -113,14 +129,19 @@ def test_the_costliest_run_is_drawn_when_it_is_not_the_longest():
     figs = SF.facts(SF.record_context(RUNS), IMP)
     assert figs["run"].get("costliest_timeline") is not None
     page = fact_page("run", RUNS)
-    assert 'id="run-costliest"' in page  # drawn open, beside the longest (gate 4, test_lead_with_the_sting_gate)
+    assert (
+        'id="run-costliest"' in page
+    )  # drawn open, beside the longest (gate 4, test_lead_with_the_sting_gate)
     assert "Your costliest run, trade by trade" in readable(page)
 
 
 # ---------- 5. The busiest day's headline is trades, not a ratio ----------
 
+
 def test_the_busiest_headline_is_trades_against_the_usual_day():
-    many = [at(1, f"1{i}:05", 10, f"m{i}") for i in range(6)] + [at(d, "10:05", 10, f"o{d}") for d in (2, 3)]
+    many = [at(1, f"1{i}:05", 10, f"m{i}") for i in range(6)] + [
+        at(d, "10:05", 10, f"o{d}") for d in (2, 3)
+    ]
     # Days: 1 Sep 6 trades, 2 Sep 1, 3 Sep 1. Normal day (median) 1. Busiest 6.
     figs = SF.facts(SF.record_context(many), IMP)
     assert str(figs["busiest"]["figure"]) == "6 trades, against your usual 1"
@@ -128,12 +149,17 @@ def test_the_busiest_headline_is_trades_against_the_usual_day():
 
 # ---------- 3, 6, 7 on the demo, through the app ----------
 
+
 @pytest.fixture()
 def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "S-1", "stingreader")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)}, follow_redirects=False)
+    c.post(
+        "/upload/demo",
+        data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
+        follow_redirects=False,
+    )
     return c
 
 
@@ -160,9 +186,17 @@ def test_the_hidden_card_leads_with_a_count_not_its_scaffolding(client):
 
 # ---------- 8. every new line passes the claims check ----------
 
+
 def test_the_new_lines_make_no_claim(client):
-    for path in ("/mirror", "/mirror/chapter/1", "/mirror/chapter/2", "/mirror/fact/down", "/mirror/fact/clock",
-                 "/mirror/fact/run", "/mirror/fact/busiest"):
+    for path in (
+        "/mirror",
+        "/mirror/chapter/1",
+        "/mirror/chapter/2",
+        "/mirror/fact/down",
+        "/mirror/fact/clock",
+        "/mirror/fact/run",
+        "/mirror/fact/busiest",
+    ):
         # not-told names a cause and a cost only to say the report does neither; test_no_claims
         # exempts it by name, so it is read for the never-used words only, below.
         main = re.search(r"<main.*?</main>", client.get(path).text, re.DOTALL).group(0)

@@ -87,8 +87,7 @@ def _risk_unit_for(
     return s.RiskUnitSourceV1.UNAVAILABLE, None, None
 
 
-def _next_version(sess: Session, trader: m.Trader,
-                  source_account: str) -> tuple[int, int | None]:
+def _next_version(sess: Session, trader: m.Trader, source_account: str) -> tuple[int, int | None]:
     """The next version of this source account's export, and the import it supersedes.
 
     Per source account, as day versions are (``existing_days``): a version of one
@@ -133,28 +132,38 @@ def write_plan(
     )
     sess.add(raw)
     sess.flush()
-    return write_reading(sess, trader=trader, plan=plan, raw=raw, source_account=source_account,
-                         reads=(*also_reads, raw) if also_reads else ())
+    return write_reading(
+        sess,
+        trader=trader,
+        plan=plan,
+        raw=raw,
+        source_account=source_account,
+        reads=(*also_reads, raw) if also_reads else (),
+    )
 
 
 def confirmed_groups(sess: Session, imp: m.Import) -> set[str]:
     """The duplicate groups the trader confirmed on this import."""
-    return set(sess.scalars(
-        select(m.ImportRow.dup_group).where(
-            m.ImportRow.import_id == imp.id,
-            m.ImportRow.flag == s.RowFlag.TRADER_CONFIRMED_DUPLICATE,
+    return set(
+        sess.scalars(
+            select(m.ImportRow.dup_group).where(
+                m.ImportRow.import_id == imp.id,
+                m.ImportRow.flag == s.RowFlag.TRADER_CONFIRMED_DUPLICATE,
+            )
         )
-    ))
+    )
 
 
 def still_suspected(sess: Session, imp: m.Import) -> set[str]:
     """The duplicate groups on this import he has not yet confirmed."""
-    return set(sess.scalars(
-        select(m.ImportRow.dup_group).where(
-            m.ImportRow.import_id == imp.id,
-            m.ImportRow.flag == s.RowFlag.SUSPECTED_DUPLICATE,
+    return set(
+        sess.scalars(
+            select(m.ImportRow.dup_group).where(
+                m.ImportRow.import_id == imp.id,
+                m.ImportRow.flag == s.RowFlag.SUSPECTED_DUPLICATE,
+            )
         )
-    ))
+    )
 
 
 def earlier_reading(sess: Session, imp: m.Import) -> m.Import | None:
@@ -162,9 +171,11 @@ def earlier_reading(sess: Session, imp: m.Import) -> m.Import | None:
     return sess.scalars(
         select(m.Import)
         .join(m.Trip, m.Trip.import_id == m.Import.id)
-        .where(m.Import.trader_id == imp.trader_id,
-               m.Import.source_account == imp.source_account,
-               m.Import.id < imp.id)
+        .where(
+            m.Import.trader_id == imp.trader_id,
+            m.Import.source_account == imp.source_account,
+            m.Import.id < imp.id,
+        )
         .order_by(m.Import.id.desc())
         .limit(1)
     ).first()
@@ -190,8 +201,7 @@ def current_reading(sess: Session, trader: m.Trader, source_account: str) -> m.I
 
 def same_file(sess: Session, one: m.Import, other: m.Import) -> bool:
     """Whether two imports read the same bytes. Older confirmations each wrote a ``RawFile``."""
-    return ([f.sha256 for f in files_read(sess, one)]
-            == [f.sha256 for f in files_read(sess, other)])
+    return [f.sha256 for f in files_read(sess, one)] == [f.sha256 for f in files_read(sess, other)]
 
 
 def reads_same_file_as_before(sess: Session, imp: m.Import) -> bool:
@@ -203,16 +213,22 @@ def reads_same_file_as_before(sess: Session, imp: m.Import) -> bool:
 def set_aside_more(sess: Session, imp: m.Import) -> bool:
     """Whether this import read the file behind the one before it, with more confirmed."""
     earlier = earlier_reading(sess, imp)
-    return (earlier is not None and same_file(sess, imp, earlier)
-            and bool(confirmed_groups(sess, imp) - confirmed_groups(sess, earlier)))
+    return (
+        earlier is not None
+        and same_file(sess, imp, earlier)
+        and bool(confirmed_groups(sess, imp) - confirmed_groups(sess, earlier))
+    )
 
 
 def read_with_newer_code(sess: Session, imp: m.Import) -> bool:
     """Whether this import read the file behind the one before it, with code that moved."""
     earlier = earlier_reading(sess, imp)
-    return (earlier is not None and same_file(sess, imp, earlier)
-            and (earlier.reconstruction_version, earlier.adapter_version)
-            != (imp.reconstruction_version, imp.adapter_version))
+    return (
+        earlier is not None
+        and same_file(sess, imp, earlier)
+        and (earlier.reconstruction_version, earlier.adapter_version)
+        != (imp.reconstruction_version, imp.adapter_version)
+    )
 
 
 def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.Trip]) -> None:
@@ -227,15 +243,30 @@ def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.
     for row, source, components in zip(rows, plan.trip_fees_source, parts, strict=True):
         if components:
             for component, amount in components:
-                sess.add(m.TripCharge(import_id=imp.id, trip_row_id=row.id, source=source,
-                                      component=component, amount=amount))
+                sess.add(
+                    m.TripCharge(
+                        import_id=imp.id,
+                        trip_row_id=row.id,
+                        source=source,
+                        component=component,
+                        amount=amount,
+                    )
+                )
         else:
-            sess.add(m.TripCharge(import_id=imp.id, trip_row_id=row.id, source=source,
-                                  component=None, amount=None))
+            sess.add(
+                m.TripCharge(
+                    import_id=imp.id, trip_row_id=row.id, source=source, component=None, amount=None
+                )
+            )
 
 
 def write_reading(
-    sess: Session, *, trader: m.Trader, plan: ImportPlan, raw: m.RawFile, source_account: str,
+    sess: Session,
+    *,
+    trader: m.Trader,
+    plan: ImportPlan,
+    raw: m.RawFile,
+    source_account: str,
     reads: tuple[m.RawFile, ...] | list[m.RawFile] = (),
 ) -> m.Import:
     """Write the plan as a new version, reading ``raw``. Nothing earlier is touched.
@@ -278,8 +309,11 @@ def write_reading(
     sess.add(imp)
     sess.flush()
     # Its bar figures are worked out off the web app (TICKET-999): one pending row, nothing read.
-    sess.add(m.BarFigureJob(import_id=imp.id, trader_id=trader.id, state="pending", waiting_days=0,
-                            requested_at=now))
+    sess.add(
+        m.BarFigureJob(
+            import_id=imp.id, trader_id=trader.id, state="pending", waiting_days=0, requested_at=now
+        )
+    )
 
     for row in plan.rows:
         sess.add(
@@ -295,11 +329,13 @@ def write_reading(
             )
         )
 
-    declarations = list(sess.scalars(
-        select(m.RiskBudgetDeclaration)
-        .where(m.RiskBudgetDeclaration.trader_id == trader.id)
-        .order_by(m.RiskBudgetDeclaration.effective_from)
-    ).all())
+    declarations = list(
+        sess.scalars(
+            select(m.RiskBudgetDeclaration)
+            .where(m.RiskBudgetDeclaration.trader_id == trader.id)
+            .order_by(m.RiskBudgetDeclaration.effective_from)
+        ).all()
+    )
 
     position_of = {id(leg): pos for pos in plan.positions for leg in pos.legs}
     seen_trip_ids: dict[str, int] = {}
@@ -316,35 +352,36 @@ def write_reading(
         position = position_of.get(id(trip))
         multi_leg = position is not None and len(position.legs) > 1
         row = m.Trip(
-                import_id=imp.id,
-                trip_id=trip.trip_id,
-                occurrence=occurrence,
-                position_id=position.position_id if multi_leg else None,
-                option_type=trip.option_type.value if trip.option_type else None,
-                strike=trip.strike,
-                uncapped=(position or trip).risk_unit_source.value == "UNCAPPED",
-                trading_day=trading_day,
-                exchange=trip.exchange,
-                symbol=trip.symbol,
-                segment=trip.segment.value,
-                direction=trip.direction.value,
-                entry_ts=trip.entry_ts,
-                exit_ts=trip.exit_ts,
-                quantity=trip.quantity,
-                entry_price=trip.entry_price,
-                exit_price=trip.exit_price,
-                gross=trip.gross_pnl,
-                fees=trip.fees,
-                net=trip.net_pnl,
-                fees_available=plan.fees_available,
-                ctr_risk_source=trip.risk_unit_source.value,
-                **dict(zip(
+            import_id=imp.id,
+            trip_id=trip.trip_id,
+            occurrence=occurrence,
+            position_id=position.position_id if multi_leg else None,
+            option_type=trip.option_type.value if trip.option_type else None,
+            strike=trip.strike,
+            uncapped=(position or trip).risk_unit_source.value == "UNCAPPED",
+            trading_day=trading_day,
+            exchange=trip.exchange,
+            symbol=trip.symbol,
+            segment=trip.segment.value,
+            direction=trip.direction.value,
+            entry_ts=trip.entry_ts,
+            exit_ts=trip.exit_ts,
+            quantity=trip.quantity,
+            entry_price=trip.entry_price,
+            exit_price=trip.exit_price,
+            gross=trip.gross_pnl,
+            fees=trip.fees,
+            net=trip.net_pnl,
+            fees_available=plan.fees_available,
+            ctr_risk_source=trip.risk_unit_source.value,
+            **dict(
+                zip(
                     ("risk_unit_source", "risk_unit_value", "risk_budget_ref"),
-                    _risk_unit_for(position if multi_leg else trip,
-                                   trading_day, declarations),
+                    _risk_unit_for(position if multi_leg else trip, trading_day, declarations),
                     strict=True,
-                )),
-            )
+                )
+            ),
+        )
         sess.add(row)
         written.append(row)
     _write_charges(sess, imp, plan, written)
@@ -393,4 +430,5 @@ def charges_input(sess: Session, trader: m.Trader) -> ChargesInput:
     got = declared.figures(sess, trader)
     return ChargesInput(
         own_by_broker={b: d.per_order for b, d in got.items()},
-        own_declared_at={b: d.declared_at.isoformat() for b, d in got.items()})
+        own_declared_at={b: d.declared_at.isoformat() for b, d in got.items()},
+    )

@@ -112,11 +112,14 @@ def test_a_list_row_of_a_journal_never_opened_carries_no_tag():
     from types import SimpleNamespace
 
     from services.production.api.app import TEMPLATES
-    never_opened = SimpleNamespace(id=7, period_start="2026-07-30", period_end="2026-07-30",
-                                   version_no=1, opened_at=None)
+
+    never_opened = SimpleNamespace(
+        id=7, period_start="2026-07-30", period_end="2026-07-30", version_no=1, opened_at=None
+    )
     html = TEMPLATES.env.get_template("_journal_index.html").render(
-        latest=[never_opened], changed_ids=set(), reasons={})
-    assert 'journal-index__row' in html, "the row is drawn"
+        latest=[never_opened], changed_ids=set(), reasons={}
+    )
+    assert "journal-index__row" in html, "the row is drawn"
     assert not TAG.search(html) and 'class="tag"' not in html
 
 

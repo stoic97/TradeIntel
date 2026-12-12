@@ -32,8 +32,11 @@ def page_stylesheets(static: Path = STATIC) -> tuple[str, ...]:
     A page's or a feature's own styles are a file there, so a new one is served without a line
     added to any shared file; the layout links them after app.css (the top of app.css says how)."""
     folder = static / PAGES
-    return tuple(f"{PAGES}/{p.name}" for p in sorted(folder.glob("*.css"), key=lambda p: p.name)
-                 if p.is_file())
+    return tuple(
+        f"{PAGES}/{p.name}"
+        for p in sorted(folder.glob("*.css"), key=lambda p: p.name)
+        if p.is_file()
+    )
 
 
 def register(env) -> None:

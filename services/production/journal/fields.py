@@ -46,14 +46,32 @@ from services.shared.schemas import scope_v1 as s
 CHOICES: dict[str, tuple[tuple[str, str], ...]] = {
     # The reason list is the one the day questions name; the stop is one question
     # where it was two typed boxes. Their words wait for D9 on the ticket.
-    "reason": (("setup", "My setup"), ("saw_moving", "Saw it moving, jumped in"),
-               ("win_back", "Win back the last one"), ("tip", "Someone's call or tip"),
-               ("be_in", "Just wanted to be in"), ("dont_remember", "Don't remember")),
-    "stop": (("before_entry", "Set before entry"), ("in_head", "In my head"),
-             ("none", "No stop"), ("dont_remember", "Don't remember")),
-    "exit_how": (("stop", "At my stop"), ("target", "At my target"), ("closed", "I closed it"),
-                 ("expiry", "Held to expiry"), ("dont_remember", "Don't remember")),
-    "target": (("price", "A price I set"), ("none", "No target"), ("dont_remember", "Don't remember")),
+    "reason": (
+        ("setup", "My setup"),
+        ("saw_moving", "Saw it moving, jumped in"),
+        ("win_back", "Win back the last one"),
+        ("tip", "Someone's call or tip"),
+        ("be_in", "Just wanted to be in"),
+        ("dont_remember", "Don't remember"),
+    ),
+    "stop": (
+        ("before_entry", "Set before entry"),
+        ("in_head", "In my head"),
+        ("none", "No stop"),
+        ("dont_remember", "Don't remember"),
+    ),
+    "exit_how": (
+        ("stop", "At my stop"),
+        ("target", "At my target"),
+        ("closed", "I closed it"),
+        ("expiry", "Held to expiry"),
+        ("dont_remember", "Don't remember"),
+    ),
+    "target": (
+        ("price", "A price I set"),
+        ("none", "No target"),
+        ("dont_remember", "Don't remember"),
+    ),
     "planned": (("yes", "Yes"), ("no", "No"), ("dont_remember", "Don't remember")),
     # Asked only at the end of re-living a trade (TICKET-1162), on its own page reached by a link,
     # never on the Journal day: taps.ORDER doesn't name it, so it is never one of the day's three.
@@ -64,9 +82,14 @@ three of them at most (journal/taps.py); "again" is never one of them.
 They are Journal answers like the stop question, under consent v1's "the Journals written from
 those trades", and go with "every Journal" when he deletes."""
 
-QUESTIONS = {"reason": "What was the trade?", "stop": "Did it have a stop?",
-             "exit_how": "How did it end?", "target": "Did it have a target?",
-             "planned": "Planned before the session?", "again": "Would you take it again?"}
+QUESTIONS = {
+    "reason": "What was the trade?",
+    "stop": "Did it have a stop?",
+    "exit_how": "How did it end?",
+    "target": "Did it have a target?",
+    "planned": "Planned before the session?",
+    "again": "Would you take it again?",
+}
 DONT_REMEMBER = "dont_remember"
 """An answer, counted as one, and left out of every rate."""
 
@@ -129,9 +152,11 @@ def latest_answers(
     query = (
         select(m.JournalFieldEntry)
         .join(m.Journal, m.JournalFieldEntry.journal_id == m.Journal.id)
-        .where(m.Journal.trader_id == trader_id,
-               m.JournalFieldEntry.field.in_(tuple(fields)),
-               m.JournalFieldEntry.trip_id.is_not(None))
+        .where(
+            m.Journal.trader_id == trader_id,
+            m.JournalFieldEntry.field.in_(tuple(fields)),
+            m.JournalFieldEntry.trip_id.is_not(None),
+        )
         .order_by(m.JournalFieldEntry.id)
     )
     if trip_ids is not None:
@@ -146,14 +171,17 @@ def _latest(
     sess: Session, journal: m.Journal, field: str, trip_id: str | None
 ) -> m.JournalFieldEntry | None:
     if trip_id is not None:
-        found = latest_answers(sess, trader_id=journal.trader_id, fields=(field,),
-                               trip_ids=(trip_id,))
+        found = latest_answers(
+            sess, trader_id=journal.trader_id, fields=(field,), trip_ids=(trip_id,)
+        )
         return found.get(trip_id, {}).get(field)
     return sess.scalars(
         select(m.JournalFieldEntry)
-        .where(m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
-               m.JournalFieldEntry.field == field,
-               m.JournalFieldEntry.trip_id.is_(None))
+        .where(
+            m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
+            m.JournalFieldEntry.field == field,
+            m.JournalFieldEntry.trip_id.is_(None),
+        )
         .order_by(m.JournalFieldEntry.id.desc())
     ).first()
 
@@ -178,7 +206,9 @@ def record(
         )
 
     if field in CHOICES and value not in {v for v, _ in CHOICES[field]}:
-        raise UnknownField(f"{value!r} is not an answer to {field!r}: {[v for v, _ in CHOICES[field]]}")
+        raise UnknownField(
+            f"{value!r} is not an answer to {field!r}: {[v for v, _ in CHOICES[field]]}"
+        )
 
     entered_at = datetime.now(UTC)
     previous = _latest(sess, journal, field, trip_id)
@@ -209,17 +239,20 @@ def history(
     """Every answer he has given to this field, oldest first: about a trade, on any of his
     Journals; about a period, on this version and the ones before it."""
     if trip_id is not None:
-        where = (m.Journal.trader_id == journal.trader_id,
-                 m.JournalFieldEntry.trip_id == trip_id)
+        where = (m.Journal.trader_id == journal.trader_id, m.JournalFieldEntry.trip_id == trip_id)
     else:
-        where = (m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
-                 m.JournalFieldEntry.trip_id.is_(None))
-    return list(sess.scalars(
-        select(m.JournalFieldEntry)
-        .join(m.Journal, m.JournalFieldEntry.journal_id == m.Journal.id)
-        .where(m.JournalFieldEntry.field == field, *where)
-        .order_by(m.JournalFieldEntry.id)
-    ).all())
+        where = (
+            m.JournalFieldEntry.journal_id.in_(_lineage(sess, journal)),
+            m.JournalFieldEntry.trip_id.is_(None),
+        )
+    return list(
+        sess.scalars(
+            select(m.JournalFieldEntry)
+            .join(m.Journal, m.JournalFieldEntry.journal_id == m.Journal.id)
+            .where(m.JournalFieldEntry.field == field, *where)
+            .order_by(m.JournalFieldEntry.id)
+        ).all()
+    )
 
 
 def trips_with_a_planned_stop(sess: Session, *, trader_id: int) -> set[str]:

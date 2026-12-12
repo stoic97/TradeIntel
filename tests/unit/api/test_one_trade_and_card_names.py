@@ -25,8 +25,11 @@ from tests.helpers.scope_chapters import chapter_page, readable
 
 
 def busiest_record(quiet: int) -> list:
-    return (one_day([10] * quiet, "2026-09-01") + one_day([50, -300, -100, 200, -70, 1000], "2026-09-02")
-            + one_day([10] * quiet, "2026-09-03"))
+    return (
+        one_day([10] * quiet, "2026-09-01")
+        + one_day([50, -300, -100, 200, -70, 1000], "2026-09-02")
+        + one_day([10] * quiet, "2026-09-03")
+    )
 
 
 def test_a_normal_day_of_one_trade_is_written_singular_on_the_busiest_card():
@@ -69,8 +72,13 @@ def body_rows(card: str) -> list[str]:
 
 def test_each_book_name_on_the_card_has_a_row_of_its_own_across_the_table():
     rows = body_rows(card_link(chapter_page(2, long_names())))
-    for name in ("Crude options", "NIFTY BANK options", "NIFTY MIDCAP SELECT options",
-                 "NIFTYNXT50 options", "SMALL options"):
+    for name in (
+        "Crude options",
+        "NIFTY BANK options",
+        "NIFTY MIDCAP SELECT options",
+        "NIFTYNXT50 options",
+        "SMALL options",
+    ):
         own = [r for r in rows if name in readable(r)]
         assert len(own) == 1, name
         cells = re.findall(r"<td([^>]*)>(.*?)</td>", own[0], re.DOTALL)
@@ -92,8 +100,10 @@ def test_each_name_row_is_followed_by_its_figures_with_no_name_in_their_row():
 
 def test_the_cards_figures_are_unchanged():
     rows = body_rows(card_link(chapter_page(2, long_names())))
+
     def cells(row):
         return [readable(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)]
+
     assert cells(rows[1]) == ["", "30", "40 of 100", "54 of 100", "₹150+₹65"]
     assert cells(rows[9]) == ["", "2", "not enough trades to say"]
 

@@ -4,6 +4,7 @@ or "1 more winners".
 
 Every trade is made up and worked by hand beside its test.
 """
+
 from __future__ import annotations
 
 import re
@@ -22,14 +23,26 @@ D = Decimal
 
 def at(day: int, hhmm: str, net: int, tid: str, symbol: str = "WIDGETOIL") -> mx.Trip:
     entry = datetime.fromisoformat(f"2026-09-{day:02d}T{hhmm}:00+05:30")
-    return mx.Trip(tid, symbol, entry.date().isoformat(), entry, entry + timedelta(minutes=10), 600,
-                   D(net), 1, s.RiskUnitSourceV1.DECLARED_BUDGET)
+    return mx.Trip(
+        tid,
+        symbol,
+        entry.date().isoformat(),
+        entry,
+        entry + timedelta(minutes=10),
+        600,
+        D(net),
+        1,
+        s.RiskUnitSourceV1.DECLARED_BUDGET,
+    )
 
 
 # NIFTY options (an NSE book) with trades opened at 18:00 and 20:00: no evening session is NSE's,
 # so no "from 17:00" line. WIDGETOIL (an MCX profile) keeps its line.
-NSE_LATE = [at(1, "10:05", 60, "a", "NIFTY"), at(2, "18:05", -300, "b", "NIFTY"),
-            at(3, "20:05", -200, "c", "NIFTY")]
+NSE_LATE = [
+    at(1, "10:05", 60, "a", "NIFTY"),
+    at(2, "18:05", -300, "b", "NIFTY"),
+    at(3, "20:05", -200, "c", "NIFTY"),
+]
 
 
 def test_a_book_that_is_not_mcx_has_no_evening_line():
@@ -65,7 +78,11 @@ def days(n: int) -> list[mx.Trip]:
 
 def hub_line(n: int) -> str:
     answer = SF._answer_one(SF.record_context(days(n)))
-    html = template_env().get_template("scope/_hub_answer.html").render(c={"number": 1, "answer": answer})
+    html = (
+        template_env()
+        .get_template("scope/_hub_answer.html")
+        .render(c={"number": 1, "answer": answer})
+    )
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 

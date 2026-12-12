@@ -209,8 +209,13 @@ def page_number(key: str) -> int:
 
 def _step(to: Fact, small: str, counted_days: int) -> dict:
     title = title_of(to.key, counted_days)
-    return {"key": to.key, "small": small, "title": title, "label": f"{small}: {title}",
-            "href": fact_href(to.key)}
+    return {
+        "key": to.key,
+        "small": small,
+        "title": title,
+        "label": f"{small}: {title}",
+        "href": fact_href(to.key),
+    }
 
 
 def previous_step(key: str, counted_days: int) -> dict | None:
@@ -243,8 +248,11 @@ def continue_step(read: frozenset[str], counted_days: int) -> dict | None:
     """The first page not yet read, by name; None once every page has been read."""
     for f in PAGES:
         if f.key not in read:
-            return {"key": f.key, "label": f"Continue: {title_of(f.key, counted_days)}",
-                    "href": fact_href(f.key)}
+            return {
+                "key": f.key,
+                "label": f"Continue: {title_of(f.key, counted_days)}",
+                "href": fact_href(f.key),
+            }
     return None
 
 
@@ -264,10 +272,21 @@ def spine(key: str, read: frozenset[str], counted_days: int) -> dict:
         "previous": previous_step(key, counted_days),
         "next": next_step(key, counted_days),
         "chapters": [
-            {"number": c.number, "name": c.name, "pages": [
-                {"key": f.key, "title": title_of(f.key, counted_days), "number": page_number(f.key),
-                 "href": fact_href(f.key), "read": f.key in read, "current": f.key == key}
-                for f in c.facts]}
+            {
+                "number": c.number,
+                "name": c.name,
+                "pages": [
+                    {
+                        "key": f.key,
+                        "title": title_of(f.key, counted_days),
+                        "number": page_number(f.key),
+                        "href": fact_href(f.key),
+                        "read": f.key in read,
+                        "current": f.key == key,
+                    }
+                    for f in c.facts
+                ],
+            }
             for c in CHAPTERS
         ],
     }
@@ -320,8 +339,11 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
         return []
     if key == "after":  # the trades whose 30 minutes after the click were measured
         stored = (ctx.get("bars") or {}).get("trades", {})
-        return [t for t in trips if (r := stored.get(t.trip_id)) is not None
-                and r["reason"] is None and r["path"]]
+        return [
+            t
+            for t in trips
+            if (r := stored.get(t.trip_id)) is not None and r["reason"] is None and r["path"]
+        ]
     if key == "after-close":  # the losing trades the market came back past the entry on
         from services.production.api import after_closed
 
@@ -336,7 +358,10 @@ RISK_SOURCES = (
     ("Your declared budget", (s.RiskUnitSourceV1.DECLARED_BUDGET,)),
     ("Your stop", (s.RiskUnitSourceV1.DEFINED_STOP,)),
     ("Premium paid", (s.RiskUnitSourceV1.PREMIUM_PAID,)),
-    ("Stocks, ETFs and futures: no premium to measure against", (s.RiskUnitSourceV1.UNAVAILABLE, s.RiskUnitSourceV1.INFERRED_ATR)),
+    (
+        "Stocks, ETFs and futures: no premium to measure against",
+        (s.RiskUnitSourceV1.UNAVAILABLE, s.RiskUnitSourceV1.INFERRED_ATR),
+    ),
     ("A spread's maximum loss", (s.RiskUnitSourceV1.STRUCTURE_MAX_LOSS,)),
     ("Uncapped: a sold option", (s.RiskUnitSourceV1.UNCAPPED,)),
 )
@@ -407,8 +432,10 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
         days = sorted({t.trading_day for t in shown})
         # A list of one day names it by its date: "Day 1" says nothing on a page about that day.
         parts = [
-            (f"Day {i} · {formatting.day(d)}" if len(days) > 1 else formatting.day(d),
-             [t for t in shown if t.trading_day == d])
+            (
+                f"Day {i} · {formatting.day(d)}" if len(days) > 1 else formatting.day(d),
+                [t for t in shown if t.trading_day == d],
+            )
             for i, d in enumerate(days, start=1)
         ]
     gaps = mx.run_story(ctx["trips"], ctx["run"].trip_ids).gaps if key == "run" and shown else {}
@@ -423,8 +450,12 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
 def listed(title: str, rows: list[dict]) -> dict:
     """One list of trade rows for the trades macro. Its total is the sum of its rows as printed,
     so a list adds up to the total beside it to the rupee."""
-    return {"title": title, "trade_count": len(rows),
-            "net": sum((r["net"] for r in rows), Decimal(0)), "trades": rows}
+    return {
+        "title": title,
+        "trade_count": len(rows),
+        "net": sum((r["net"] for r in rows), Decimal(0)),
+        "trades": rows,
+    }
 
 
 def trade_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
@@ -463,7 +494,9 @@ def gap_words(seconds: int | None) -> str | None:
     return f"Back in after {formatting.minutes_seconds(seconds)}"
 
 
-def trade(t: mx.Trip, number: int, nets: dict[str, Decimal] | None = None, gap: int | None = None) -> dict:
+def trade(
+    t: mx.Trip, number: int, nets: dict[str, Decimal] | None = None, gap: int | None = None
+) -> dict:
     """One trade as the trades macro draws it.
 
     The fills under it (B5) are not kept yet (handoff D4), so the fills table is left off.

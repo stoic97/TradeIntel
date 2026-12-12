@@ -22,6 +22,7 @@ Decided here:
 * **A book gets a chip at NAMED_BOOK_MINIMUM trades**, the report's own line; a smaller one is
   still in "Other options" or its own book on the Your numbers page.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -108,8 +109,14 @@ def _day_closed(trips: Iterable[mx.Trip], exit_day: str | None) -> str | None:
     """The trading day of a trade that closed on this exit date (a mark's day opens there)."""
     if exit_day is None:
         return None
-    return next((t.trading_day for t in sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
-                 if t.exit_ts.date().isoformat() == exit_day), None)
+    return next(
+        (
+            t.trading_day
+            for t in sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
+            if t.exit_ts.date().isoformat() == exit_day
+        ),
+        None,
+    )
 
 
 def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
@@ -132,60 +139,98 @@ def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
         return VOL_BOTTOM - (VOL_BOTTOM - VOL_TOP) * n / most
 
     noun = frame
-    out = [(f'<svg class="hy-chart" viewBox="0 0 {W} {H}" role="img" aria-label="'
-            f'{escape(run.book)}: your running result, one candle per {noun}">')]
+    out = [
+        (
+            f'<svg class="hy-chart" viewBox="0 0 {W} {H}" role="img" aria-label="'
+            f'{escape(run.book)}: your running result, one candle per {noun}">'
+        )
+    ]
     high = run.high.value
     behind, in_front = charts.axis(
-        lo, hi, tick, y, left=LEFT, right=RIGHT, width=W, p="hy", ref_cls="hy-high",
-        ref=(high, f"Your high {formatting.rupees(high)}") if high > 0 else None, last=cs[-1].close,
-        hide_under_last=True)
+        lo,
+        hi,
+        tick,
+        y,
+        left=LEFT,
+        right=RIGHT,
+        width=W,
+        p="hy",
+        ref_cls="hy-high",
+        ref=(high, f"Your high {formatting.rupees(high)}") if high > 0 else None,
+        last=cs[-1].close,
+        hide_under_last=True,
+    )
     out.append(behind)
     low_at = None if cut else min(range(len(cs)), key=lambda i: cs[i].low)
     xs = [LEFT + step * (i + 0.5) for i in range(len(cs))]
-    months = {lab.index: lab.svg for lab in charts.time_labels(
-        [(x, c.period) for x, c in zip(xs, cs, strict=True)],
-        kind="month", y=H - 6, left=LEFT, p="hy")}  # month names, each January as its year
+    months = {
+        lab.index: lab.svg
+        for lab in charts.time_labels(
+            [(x, c.period) for x, c in zip(xs, cs, strict=True)],
+            kind="month",
+            y=H - 6,
+            left=LEFT,
+            p="hy",
+        )
+    }  # month names, each January as its year
     for i, c in enumerate(cs):
         cx = xs[i]
         kind = "up" if c.close >= c.open else "down"
         top_y, bottom_y = sorted((y(c.open), y(c.close)))
-        title = (f"{label(c.period, frame)}: opened {formatting.rupees(c.open)}, high {formatting.rupees(c.high)}, "
-                 f"low {formatting.rupees(c.low)}, closed {formatting.rupees(c.close)}; "
-                 f"{formatting.count(c.trades)} {'trade' if c.trades == 1 else 'trades'}")
+        title = (
+            f"{label(c.period, frame)}: opened {formatting.rupees(c.open)}, high {formatting.rupees(c.high)}, "
+            f"low {formatting.rupees(c.low)}, closed {formatting.rupees(c.close)}; "
+            f"{formatting.count(c.trades)} {'trade' if c.trades == 1 else 'trades'}"
+        )
         target = f"/mirror/day/{opens[c.period]}"
-        out.append(f'<a href="{escape(target)}" class="hy-candle hy-candle--{kind}"><title>{escape(title)}</title>'
-                   f'<rect x="{cx - step / 2:.1f}" y="{TOP}" width="{step:.1f}" height="{VOL_BOTTOM - TOP}" class="hy-hit"/>'
-                   f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y(c.high):.1f}" y2="{y(c.low):.1f}" class="hy-wick"/>'
-                   f'<rect x="{cx - body / 2:.1f}" y="{top_y:.1f}" width="{body:.1f}" '
-                   f'height="{max(1.2, bottom_y - top_y):.1f}" class="hy-body"/>'
-                   f'<rect x="{cx - body / 2:.1f}" y="{vy(c.trades):.1f}" width="{body:.1f}" '
-                   f'height="{VOL_BOTTOM - vy(c.trades):.1f}" class="hy-vol"/></a>')
+        out.append(
+            f'<a href="{escape(target)}" class="hy-candle hy-candle--{kind}"><title>{escape(title)}</title>'
+            f'<rect x="{cx - step / 2:.1f}" y="{TOP}" width="{step:.1f}" height="{VOL_BOTTOM - TOP}" class="hy-hit"/>'
+            f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y(c.high):.1f}" y2="{y(c.low):.1f}" class="hy-wick"/>'
+            f'<rect x="{cx - body / 2:.1f}" y="{top_y:.1f}" width="{body:.1f}" '
+            f'height="{max(1.2, bottom_y - top_y):.1f}" class="hy-body"/>'
+            f'<rect x="{cx - body / 2:.1f}" y="{vy(c.trades):.1f}" width="{body:.1f}" '
+            f'height="{VOL_BOTTOM - vy(c.trades):.1f}" class="hy-vol"/></a>'
+        )
         if i == low_at and c.low < 0:
             ly = y(c.low)
             right = cx > (W - RIGHT) * 0.6
-            out.append(f'<circle cx="{cx:.1f}" cy="{ly:.1f}" r="2.6" class="hy-lowdot"/>'
-                       f'<text x="{cx + (-6 if right else 6):.1f}" y="{min(ly + 12, PRICE_BOTTOM - 2):.1f}" '
-                       f'class="hy-tag hy-tag--low" text-anchor="{"end" if right else "start"}">'
-                       f'Lowest {escape(formatting.rupees(c.low))}</text>')
+            out.append(
+                f'<circle cx="{cx:.1f}" cy="{ly:.1f}" r="2.6" class="hy-lowdot"/>'
+                f'<text x="{cx + (-6 if right else 6):.1f}" y="{min(ly + 12, PRICE_BOTTOM - 2):.1f}" '
+                f'class="hy-tag hy-tag--low" text-anchor="{"end" if right else "start"}">'
+                f"Lowest {escape(formatting.rupees(c.low))}</text>"
+            )
         if i in months:
             out.append(months[i])
-    out.append(f'<line x1="{LEFT}" x2="{W - RIGHT}" y1="{VOL_BOTTOM}" y2="{VOL_BOTTOM}" class="hy-grid"/>'
-               f'<text x="{W - 1}" y="{VOL_TOP + 8}" class="hy-axis" text-anchor="end">'
-               f'{formatting.count(most)} {"trade" if most == 1 else "trades"}</text>'
-               f'<text x="{W - RIGHT + 6}" y="{VOL_BOTTOM}" class="hy-axis">0</text>')
+    out.append(
+        f'<line x1="{LEFT}" x2="{W - RIGHT}" y1="{VOL_BOTTOM}" y2="{VOL_BOTTOM}" class="hy-grid"/>'
+        f'<text x="{W - 1}" y="{VOL_TOP + 8}" class="hy-axis" text-anchor="end">'
+        f"{formatting.count(most)} {'trade' if most == 1 else 'trades'}</text>"
+        f'<text x="{W - RIGHT + 6}" y="{VOL_BOTTOM}" class="hy-axis">0</text>'
+    )
     out.append(in_front + Markup("</svg>"))
     return Markup("".join(out))
 
 
-def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = None,
-          calculated: bool = False) -> dict:
+def build(
+    trips: list[mx.Trip],
+    imp,
+    book: str | None = None,
+    tf: str | None = None,
+    calculated: bool = False,
+) -> dict:
     """Everything the card draws, decided here; the template computes nothing."""
     gross = not (getattr(imp, "fees_available", False) or calculated)
     runs = mx.running_results(trips)
     by_name = {"All": trips} | dict(mx.book_groups(trips))
-    named = sorted((r for r in runs[1:] if r.trades >= mx.NAMED_BOOK_MINIMUM and r.book != mx.OTHER_OPTIONS),
-                   key=lambda r: (-r.trades, r.book))
-    other = [r for r in runs[1:] if r.book == mx.OTHER_OPTIONS and r.trades >= mx.NAMED_BOOK_MINIMUM]
+    named = sorted(
+        (r for r in runs[1:] if r.trades >= mx.NAMED_BOOK_MINIMUM and r.book != mx.OTHER_OPTIONS),
+        key=lambda r: (-r.trades, r.book),
+    )
+    other = [
+        r for r in runs[1:] if r.book == mx.OTHER_OPTIONS and r.trades >= mx.NAMED_BOOK_MINIMUM
+    ]
     shown = [runs[0], *named, *other]
     run = next((r for r in shown if slug(r.book) == book), shown[0])
     frame = FRAMES.get(tf or "") or default_frame(run)
@@ -193,7 +238,10 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "anchor": ANCHOR,
         "gross": gross,
         "books": [{"name": r.book, "href": href(r.book, frame), "on": r is run} for r in shown],
-        "frames": [{"name": FRAME_NAME[f], "href": href(run.book, f), "on": f == frame} for f in mx.TIMEFRAMES],
+        "frames": [
+            {"name": FRAME_NAME[f], "href": href(run.book, f), "on": f == frame}
+            for f in mx.TIMEFRAMES
+        ],
         "frame": frame,
         "enough": bool(run.candles[frame]),
         "run": run,
@@ -216,41 +264,60 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
     nets = [formatting.printed_parts([c.net], start=c.open)[0] for c in shown_candles]
     last, usual = latest_usual(shown_candles)
     export = getattr(imp, "export_date", None)
-    so_far = (usual and bool(export) and frame != "day"
-              and period_end(last.period, frame) > date.fromisoformat(export))
-    view.update({
-        "first_day": min(t.trading_day for t in mine),
-        "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
-        "trades": run.trades,
-        # A book's chip prints the book as the record's part (formatting.printed_books), the
-        # figure Home's group lines add up from, so a group line is its books to the rupee.
-        "total": run.total if run is shown[0]
-        else formatting.printed_books(mx.verdict(trips))["by_label"][run.book],
-        "strike": mx.strike_rate(same).rate_percent,
-        "even": mx.break_even(same).percent,
-        "held": {"count": held.count, "net": held.net},
-        "same_day_basis": same_day_basis,
-        # The drop is printed as the step from the high it fell from (not his all-time high), so
-        # "from" and the lowest it reached, each printed as on the chart, are a printed drop apart.
-        "drop": -formatting.printed_parts([-run.drop.value], start=run.drop.from_value)[0],
-        "drop_from": run.drop.from_value,  # the high it fell from, not his all-time high
-        "high": run.high.value,
-        "drop_day": _day_closed(mine, run.drop.to_day),
-        "last": last,
-        "last_label": label(last.period, frame),
-        "last_words": (f"this {frame} so far" if so_far else f"the last {frame}") if usual else None,
-        # The newest period, named when the card passes it over as almost nothing.
-        "passed": None if usual else {"label": label(shown_candles[-1].period, frame),
-                                      "trades": shown_candles[-1].trades},
-        "cut": (len(shown_candles), len(every)) if len(every) > WINDOW else None,
-        "chart": chart(run, frame, opens),
-        # Each row's figure is its period's part of the running result as printed
-        # (formatting.printed_parts), so the column adds up to its own "Ended at": rounding each
-        # period on its own left a few rupees unaccounted.
-        "rows": [{"label": label(c.period, frame), "candle": c, "net_shown": net,
-                  "opens": f"/mirror/day/{opens[c.period]}"}
-                 for c, net in reversed(list(zip(shown_candles, nets, strict=True)))],
-    })
+    so_far = (
+        usual
+        and bool(export)
+        and frame != "day"
+        and period_end(last.period, frame) > date.fromisoformat(export)
+    )
+    view.update(
+        {
+            "first_day": min(t.trading_day for t in mine),
+            "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
+            "trades": run.trades,
+            # A book's chip prints the book as the record's part (formatting.printed_books), the
+            # figure Home's group lines add up from, so a group line is its books to the rupee.
+            "total": run.total
+            if run is shown[0]
+            else formatting.printed_books(mx.verdict(trips))["by_label"][run.book],
+            "strike": mx.strike_rate(same).rate_percent,
+            "even": mx.break_even(same).percent,
+            "held": {"count": held.count, "net": held.net},
+            "same_day_basis": same_day_basis,
+            # The drop is printed as the step from the high it fell from (not his all-time high), so
+            # "from" and the lowest it reached, each printed as on the chart, are a printed drop apart.
+            "drop": -formatting.printed_parts([-run.drop.value], start=run.drop.from_value)[0],
+            "drop_from": run.drop.from_value,  # the high it fell from, not his all-time high
+            "high": run.high.value,
+            "drop_day": _day_closed(mine, run.drop.to_day),
+            "last": last,
+            "last_label": label(last.period, frame),
+            "last_words": (f"this {frame} so far" if so_far else f"the last {frame}")
+            if usual
+            else None,
+            # The newest period, named when the card passes it over as almost nothing.
+            "passed": None
+            if usual
+            else {
+                "label": label(shown_candles[-1].period, frame),
+                "trades": shown_candles[-1].trades,
+            },
+            "cut": (len(shown_candles), len(every)) if len(every) > WINDOW else None,
+            "chart": chart(run, frame, opens),
+            # Each row's figure is its period's part of the running result as printed
+            # (formatting.printed_parts), so the column adds up to its own "Ended at": rounding each
+            # period on its own left a few rupees unaccounted.
+            "rows": [
+                {
+                    "label": label(c.period, frame),
+                    "candle": c,
+                    "net_shown": net,
+                    "opens": f"/mirror/day/{opens[c.period]}",
+                }
+                for c, net in reversed(list(zip(shown_candles, nets, strict=True)))
+            ],
+        }
+    )
     # The readout says its period's result as that period's row does, so the two never stand a
     # rupee apart. Its period is `last`, which is not always the newest row (latest_usual).
     view["last_net"] = nets[shown_candles.index(last)]

@@ -30,7 +30,9 @@ def session(day: date, price: int) -> list[list]:
 
 
 def line(r, *, single_digit=False) -> bytes:
-    stamp = f"{r[0]:%Y-%m-%d} {r[0].hour}:{r[0]:%M:%S}" if single_digit else f"{r[0]:%Y-%m-%d %H:%M:%S}"
+    stamp = (
+        f"{r[0]:%Y-%m-%d} {r[0].hour}:{r[0]:%M:%S}" if single_digit else f"{r[0]:%Y-%m-%d %H:%M:%S}"
+    )
     return (stamp + "," + ",".join(str(x) for x in r[1:]) + "\n").encode()
 
 
@@ -42,8 +44,14 @@ def held_store(folder, rows, *, single_digit=False) -> ds.DayManifest:
         by_day.setdefault(r[0].date(), []).append(line(r, single_digit=single_digit))
     for day, day_rows in by_day.items():
         store.put(day, HEADER, day_rows)
-    return store.save(serves=ms.CRUDE_SERVES, source="made up for a test", roll=ms.ROLL_CONVENTION,
-                      clock=ms.CLOCK, interval="1 minute", built=date(2026, 2, 28))
+    return store.save(
+        serves=ms.CRUDE_SERVES,
+        source="made up for a test",
+        roll=ms.ROLL_CONVENTION,
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=date(2026, 2, 28),
+    )
 
 
 class FakeFyers:
@@ -58,21 +66,32 @@ class FakeFyers:
             return {"s": "error", "message": "Invalid symbol provided"}
         assert data["cont_flag"] == "1" and data["resolution"] == "1"
         lo, hi = int(data["range_from"]), int(data["range_to"])
-        c = [[int(r[0].replace(tzinfo=IST).timestamp()), *[float(x) for x in r[1:5]], r[5]] for r in self.rows]
+        c = [
+            [int(r[0].replace(tzinfo=IST).timestamp()), *[float(x) for x in r[1:5]], r[5]]
+            for r in self.rows
+        ]
         return {"s": "ok", "candles": [x for x in c if lo <= x[0] <= hi]}
 
 
-DAYS = [date(2026, 2, 23) + timedelta(days=i) for i in range(12) if (date(2026, 2, 23) + timedelta(days=i)).weekday() < 5]
+DAYS = [
+    date(2026, 2, 23) + timedelta(days=i)
+    for i in range(12)
+    if (date(2026, 2, 23) + timedelta(days=i)).weekday() < 5
+]
 # Mon 23 Feb .. Fri 6 Mar 2026, ten weekdays. 3 Mar is closed in the test calendar below.
 CAL = {date(2026, 3, 3): ms.SessionException(date(2026, 3, 3), "closed", "a made-up holiday")}
 
 
 def market():
-    return [r for i, d in enumerate(DAYS) if d != date(2026, 3, 3) for r in session(d, 5000 + 10 * i)]
+    return [
+        r for i, d in enumerate(DAYS) if d != date(2026, 3, 3) for r in session(d, 5000 + 10 * i)
+    ]
 
 
 def run(folder, rows, today, calendar=CAL):
-    return ext.extend(folder, FakeFyers(rows), today=today, calendar=calendar, built=today, session_open=OPEN)
+    return ext.extend(
+        folder, FakeFyers(rows), today=today, calendar=calendar, built=today, session_open=OPEN
+    )
 
 
 def test_the_near_month_symbol_is_the_first_contract_the_broker_still_knows():

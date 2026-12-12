@@ -27,7 +27,11 @@ KIT_JS = ROOT / "docs/design/scope-kit/static/js/scope-geometry.js"
 
 def _view(progress=None, label=None, read_line=None):
     items = [{"name": n, "figure": "3 trades", "href": "/x"} for n in ("One", "Two", "Three")]
-    view = {"kind": "chapter", "items": items, "centre": {"name": "Your patterns", "scopeHref": "/s"}}
+    view = {
+        "kind": "chapter",
+        "items": items,
+        "centre": {"name": "Your patterns", "scopeHref": "/s"},
+    }
     if progress is not None:
         view["progress"] = progress
         view["progressLabel"] = label
@@ -45,6 +49,7 @@ def segments(svg: str) -> list[str]:
 
 
 # ---------- the geometry ----------
+
 
 def test_the_ring_replaces_the_ticks_when_the_reading_is_given():
     svg = _svg(_view(["opened", "current", "unread"], "1 of 3 facts read"))
@@ -74,14 +79,20 @@ def test_a_chapter_centre_says_how_many_facts_are_read():
 
 def test_the_kit_draws_the_same_ring():
     js = KIT_JS.read_text(encoding="utf-8")
-    for needle in ("scope__progress-seg scope__progress-seg--", "view.progress", "scope__centre-read",
-                   "progressLabel"):
+    for needle in (
+        "scope__progress-seg scope__progress-seg--",
+        "view.progress",
+        "scope__centre-read",
+        "progressLabel",
+    ):
         assert needle in js, needle
 
 
 def test_the_css_styles_each_state():
-    for css in (ROOT / "services/production/api/static/css/components.css",
-                ROOT / "docs/design/scope-kit/static/css/components.css"):
+    for css in (
+        ROOT / "services/production/api/static/css/components.css",
+        ROOT / "docs/design/scope-kit/static/css/components.css",
+    ):
         text = css.read_text(encoding="utf-8")
         for state in ("unread", "opened", "current"):
             assert f".scope__progress-seg--{state}" in text
@@ -90,8 +101,10 @@ def test_the_css_styles_each_state():
 
 # ---------- the record ----------
 
+
 def test_the_fact_read_table_is_migrated():
     from services.production.db.session import make_engine, run_migrations
+
     engine = make_engine("sqlite:///:memory:")
     run_migrations(engine)
     cols = {c["name"] for c in inspect(engine).get_columns("fact_read")}
@@ -101,6 +114,7 @@ def test_the_fact_read_table_is_migrated():
     # number just below 0020 (main's 0022 revises 0019), so the test reads the chain: set 0020 and
     # anything stacked on it aside, and the one head left is the revision 0020 must revise.
     import re
+
     revs = {}
     for f in migration.parent.glob("[0-9]*.py"):
         t = f.read_text(encoding="utf-8")
@@ -124,12 +138,14 @@ def reader():
     from fastapi.testclient import TestClient
 
     from services.production.api.app import create_app
+
     app = create_app()
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")},
-                follow_redirects=False)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
     return app, client
 
 
@@ -173,6 +189,7 @@ def test_a_new_upload_starts_unread():
     from services.production.api.app import create_app
     from services.production.db import models as m
     from services.production.db.session import make_session
+
     app = create_app()
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "reader")
@@ -182,8 +199,12 @@ def test_a_new_upload_starts_unread():
     client.get(f"/mirror/fact/{key}")
     assert "opened" in segments(_first_dial(client.get("/mirror/chapter/2").text))
     again = P.CLEAN.read_bytes() + b"\n"  # the same trades, a new file: a new upload
-    client.post("/upload", files={"file": (P.CLEAN.name, again, "text/csv")},
-                data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
+    client.post(
+        "/upload",
+        files={"file": (P.CLEAN.name, again, "text/csv")},
+        data={"csrf_token": P._token(client, "/upload")},
+        follow_redirects=False,
+    )
     with make_session(app.state.engine) as sess:
         assert len(sess.scalars(select(m.Import.id)).all()) == 2
     assert "opened" not in segments(_first_dial(client.get("/mirror/chapter/2").text))
@@ -192,6 +213,7 @@ def test_a_new_upload_starts_unread():
 def test_a_fact_page_writes_one_row_per_upload(reader):
     from services.production.db import models as m
     from services.production.db.session import make_session
+
     app, client = reader
     key = S.chapter(1).facts[0].key
     client.get(f"/mirror/fact/{key}")
@@ -208,6 +230,7 @@ def test_the_sample_leaves_nothing_behind():
     from services.production.api.app import create_app
     from services.production.db import models as m
     from services.production.db.session import make_session
+
     app = create_app()
     client = TestClient(app)
     key = S.chapter(1).facts[0].key
@@ -219,6 +242,7 @@ def test_the_sample_leaves_nothing_behind():
 def test_deletion_takes_his_reading():
     from services.production.accounts import deletion
     from services.production.db import models as m
+
     src = Path(deletion.__file__).read_text(encoding="utf-8")
     assert src.count("m.FactRead") >= 2  # deleted, and checked for in nothing_remains
     assert m.FactRead.__tablename__ == "fact_read"

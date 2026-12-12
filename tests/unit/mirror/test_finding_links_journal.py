@@ -30,7 +30,8 @@ OPENED_AT_THE_MOMENT = re.compile(r'href="/journals/\d+\?from=(?:worst-days|run)
 # 2026-09-04 and 8 on 2026-09-07, so it reads "from 04 Sep 2026 to 07 Sep 2026".
 ASKS = re.compile(
     r"You lost (\d+) in a row (?:on (\d{2} \w{3} \d{4})|from (\d{2} \w{3} \d{4}) to \d{2} \w{3} \d{4})"
-    r"\. What do you remember\?")
+    r"\. What do you remember\?"
+)
 
 
 def text_of(html: str) -> str:
@@ -44,10 +45,19 @@ def _journals(engine, *, top: int = 1, skip: set[str] = frozenset()) -> None:
         days = sorted(set(sess.scalars(select(m.Trip.trading_day))) - set(skip))
         for day in days:
             for version in range(1, top + 1):
-                sess.add(m.Journal(
-                    trader_id=imp.trader_id, import_id=imp.id, unit=s.JournalUnit.DAY,
-                    period_start=day, period_end=day, version_no=version,
-                    generated_at=datetime.now(UTC), trip_ids="[]", sections="{}"))
+                sess.add(
+                    m.Journal(
+                        trader_id=imp.trader_id,
+                        import_id=imp.id,
+                        unit=s.JournalUnit.DAY,
+                        period_start=day,
+                        period_end=day,
+                        version_no=version,
+                        generated_at=datetime.now(UTC),
+                        trip_ids="[]",
+                        sections="{}",
+                    )
+                )
         sess.commit()
 
 

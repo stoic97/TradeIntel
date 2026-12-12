@@ -8,20 +8,21 @@ out again.
 Revision ID: 0019
 Revises: 0018
 """
+
 import sqlalchemy as sa
 from alembic import op
 
-revision = '0019'
-down_revision = '0018'
+revision = "0019"
+down_revision = "0018"
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table('bar_trade_figure') as batch:
-        batch.add_column(sa.Column('after_exit', sa.Text(), nullable=True))
+    with op.batch_alter_table("bar_trade_figure") as batch:
+        batch.add_column(sa.Column("after_exit", sa.Text(), nullable=True))
 
 
 def downgrade() -> None:
-    with op.batch_alter_table('bar_trade_figure') as batch:
-        batch.drop_column('after_exit')
+    with op.batch_alter_table("bar_trade_figure") as batch:
+        batch.drop_column("after_exit")

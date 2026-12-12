@@ -133,8 +133,11 @@ def _money_found(trips, best, worst, printed) -> mx.MoneyFound:
         found,
         best_net=sum((printed[t.trip_id] for t in best), Decimal(0)),
         worst_net=sum((printed[t.trip_id] for t in worst), Decimal(0)),
-        worst_median_loss=(median(-printed[t.trip_id] for t in worst)
-                           if found.worst_median_loss is not None else None),
+        worst_median_loss=(
+            median(-printed[t.trip_id] for t in worst)
+            if found.worst_median_loss is not None
+            else None
+        ),
     )
 
 
@@ -144,7 +147,9 @@ def _five_days(trips, printed) -> mx.FiveDaysRead | None:
     if read is None or read.story is None:
         return read
     day = read.story.trading_day
-    first = min((t for t in trips if t.trading_day == day), key=lambda t: t.entry_ts)  # mx's own first
+    first = min(
+        (t for t in trips if t.trading_day == day), key=lambda t: t.entry_ts
+    )  # mx's own first
     return replace(read, story=replace(read.story, first_net=printed[first.trip_id]))
 
 
@@ -163,8 +168,9 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
         if mini:  # the dial's mini is the kit's chart, held to it byte for byte
             return G.chart_worst([_f(d.net) for d in mx.daily_series(trips)], w, h)
         days = days_worst_to_best(trips)
-        return G.chart_worst_sorted([_f(d["net"]) for d in days],
-                                    [_f(d["cumulative"]) for d in days], w, h)
+        return G.chart_worst_sorted(
+            [_f(d["net"]) for d in days], [_f(d["cumulative"]) for d in days], w, h
+        )
     if kind == "share":
         share = ctx["share"]
         if not share.shown_as_percentage:
@@ -192,13 +198,26 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
         nt = ctx["next_trades"]
         if not nt.back_in_enough:
             return None  # under 30 in a group, nothing is set side by side (B1's minimum)
-        return G.chart_backin([_f(nt.minutes[t.trip_id]) for t in nt.after_loss],
-                              [_f(nt.minutes[t.trip_id]) for t in nt.comparison],
-                              _f(nt.loss_median), _f(nt.comparison_median), w, h, mini)
+        return G.chart_backin(
+            [_f(nt.minutes[t.trip_id]) for t in nt.after_loss],
+            [_f(nt.minutes[t.trip_id]) for t in nt.comparison],
+            _f(nt.loss_median),
+            _f(nt.comparison_median),
+            w,
+            h,
+            mini,
+        )
     if kind == "sameway":
         nt = ctx["next_trades"]
-        return G.chart_sameway(nt.same_after_loss, nt.other_after_loss, nt.same_after_win,
-                               nt.other_after_win, w, h, mini)
+        return G.chart_sameway(
+            nt.same_after_loss,
+            nt.other_after_loss,
+            nt.same_after_win,
+            nt.other_after_win,
+            w,
+            h,
+            mini,
+        )
     if kind == "nextday":
         rows = _next_day_rows(ctx["day_after"])
         return G.chart_nextday(*(_f(r["per_day"] or 0) for r in rows), w, h, mini)
@@ -209,14 +228,18 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
         return G.chart_read(imp.rows_parsed, imp.rows_in, w, h, mini)
     if kind == "waterfall":
         wf = ctx["charges"]
-        return G.chart_waterfall(_f(wf.before), [_f(st.amount) for st in wf.steps], _f(wf.after),
-                                 w, h, mini)
+        return G.chart_waterfall(
+            _f(wf.before), [_f(st.amount) for st in wf.steps], _f(wf.after), w, h, mini
+        )
     if kind == "risk":
         c = ctx["risk"].counts
         # The kit's chart has four bands. A spread's maximum loss is recorded and never
         # divided by, as the premium is; an uncapped position has nothing to measure.
-        nothing = (c[s.RiskUnitSourceV1.UNAVAILABLE] + c[s.RiskUnitSourceV1.INFERRED_ATR]
-                   + c[s.RiskUnitSourceV1.UNCAPPED])
+        nothing = (
+            c[s.RiskUnitSourceV1.UNAVAILABLE]
+            + c[s.RiskUnitSourceV1.INFERRED_ATR]
+            + c[s.RiskUnitSourceV1.UNCAPPED]
+        )
         return G.chart_risk(
             c[s.RiskUnitSourceV1.DECLARED_BUDGET],
             c[s.RiskUnitSourceV1.DEFINED_STOP],
@@ -253,8 +276,11 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
             return G.chart_split(_f(sh.five_day_sum), _f(sh.other_days_net), w, h), (
                 f"{words} {rupees(sh.five_day_sum)}."
             )
-        other = (f"; {_other_days_words(sh.other_days_count)} {rupees(sh.other_days_net)}"
-                 if sh.other_days_count else "")
+        other = (
+            f"; {_other_days_words(sh.other_days_count)} {rupees(sh.other_days_net)}"
+            if sh.other_days_count
+            else ""
+        )
         return G.chart_split(_f(sh.five_day_sum), _f(sh.other_days_net), w, h), (
             f"Five worst days {rupees(sh.five_day_sum)}{other}."
         )
@@ -274,7 +300,9 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
         said = f"{formatting.out_of_a_hundred_beside(rate, even)} trades made money"
         if even is not None:
             said += f"; break-even at {formatting.out_of_a_hundred_beside(even, rate)}"
-        return G.chart_meter(_f(rate) / 100, None if even is None else _f(even) / 100, w, h), said + "."
+        return G.chart_meter(
+            _f(rate) / 100, None if even is None else _f(even) / 100, w, h
+        ), said + "."
     if key == "run":
         ids = set(ctx["run"].trip_ids)
         nets = [t.net for t in ctx["trips"] if t.trip_id in ids]
@@ -358,31 +386,53 @@ def _size_view(ctx: dict, same_day: list) -> dict:
     sz = ctx["size_after"]
     check = mx.size_after_check(same_day) if same_day else None
     rows = []
-    for label, group, mean in (("After a loss", sz.after_loss, sz.loss_mean),
-                               ("After a win", sz.after_win, sz.win_mean)):
+    for label, group, mean in (
+        ("After a loss", sz.after_loss, sz.loss_mean),
+        ("After a win", sz.after_win, sz.win_mean),
+    ):
         enough = len(group) >= r2_shuffle.MIN_GROUP
-        rows.append({"label": label, "trades": len(group), "enough": enough, "mean": mean if enough else None})
+        rows.append(
+            {
+                "label": label,
+                "trades": len(group),
+                "enough": enough,
+                "mean": mean if enough else None,
+            }
+        )
     return {
         "groups": rows,
         "scratch": sz.scratch,
         "left_out": sz.left_out,
         "size_level": check.level if check else None,
-        "size_needs": None if check is None or check.level != b2_shuffle.NOT_ENOUGH else {
+        "size_needs": None
+        if check is None or check.level != b2_shuffle.NOT_ENOUGH
+        else {
             "loss": max(0, r2_shuffle.MIN_LOSS - check.n_condition),
             "win": max(0, r2_shuffle.MIN_WIN - check.n_comparison),
         },
         "size_sentence": mx.size_sentence_may_show(same_day) and all(r["enough"] for r in rows),
         "table": charts.text_table(
-            [[r["label"], Figure(r["trades"], "trades"),
-              Figure(r["mean"], "lots") if r["mean"] is not None else "too few to average"] for r in rows],
-            ["", "Trades", "Average lots"], caption="Your size after a loss, as numbers"),
+            [
+                [
+                    r["label"],
+                    Figure(r["trades"], "trades"),
+                    Figure(r["mean"], "lots") if r["mean"] is not None else "too few to average",
+                ]
+                for r in rows
+            ],
+            ["", "Trades", "Average lots"],
+            caption="Your size after a loss, as numbers",
+        ),
     }
 
 
 # ---------- What you do next (chapter 3): counts and his own medians, never a claim ----------
 
-NEXT_DAY_GROUPS = (("best", "After your best days"), ("worst", "After your worst days"),
-                   ("other", "Your other days"))
+NEXT_DAY_GROUPS = (
+    ("best", "After your best days"),
+    ("worst", "After your worst days"),
+    ("other", "Your other days"),
+)
 
 
 def _minutes(m: Decimal | None) -> int | None:
@@ -424,15 +474,21 @@ def _next_day_rows(da) -> list[dict]:
     for g, label in NEXT_DAY_GROUPS:
         trips, days = da.groups[g], da.days_in[g]
         lots = mx.average_lots(list(trips)).mean
-        rows.append({
-            "group": g, "label": label, "trades": len(trips), "days": days,
-            "per_day": Decimal(len(trips)) / days if days else None,
-            "lots": Decimal(lots) if lots is not None else None,
-            "won": sum(t.is_win for t in trips),
-            "rate": _rate(sum(t.is_win for t in trips), len(trips))
-            if len(trips) >= mx.CLOCK_MINIMUM_TRADES else None,
-            "href": S.see_all_href("next-day", next_day=g) if trips else None,
-        })
+        rows.append(
+            {
+                "group": g,
+                "label": label,
+                "trades": len(trips),
+                "days": days,
+                "per_day": Decimal(len(trips)) / days if days else None,
+                "lots": Decimal(lots) if lots is not None else None,
+                "won": sum(t.is_win for t in trips),
+                "rate": _rate(sum(t.is_win for t in trips), len(trips))
+                if len(trips) >= mx.CLOCK_MINIMUM_TRADES
+                else None,
+                "href": S.see_all_href("next-day", next_day=g) if trips else None,
+            }
+        )
     return rows
 
 
@@ -445,25 +501,36 @@ def _back_in_view(ctx: dict) -> dict:
     other_href = S.see_all_href("back-in", after="win-or-level")
     n_loss, n_other = len(nt.after_loss), len(nt.comparison)
     if not nt.back_in_enough:
-        line = Markup("{} {} came next after a loss and {} after a win or a flat trade: too few "
-                      "to set side by side. Each needs {}.").format(
+        line = Markup(
+            "{} {} came next after a loss and {} after a win or a flat trade: too few "
+            "to set side by side. Each needs {}."
+        ).format(
             _w(n_loss, "trades", opens=loss_href if n_loss else None),
             "trade" if n_loss == 1 else "trades",
             _w(n_other, "trades", opens=other_href if n_other else None),
-            _w(mx.B1_MINIMUM, "trades"))
+            _w(mx.B1_MINIMUM, "trades"),
+        )
         m_loss = m_other = None
     else:
         m_loss, m_other = _minutes(nt.loss_median), _minutes(nt.comparison_median)
-        line = Markup("After a loss your next trade came a median {} {} later; "
-                      "after a win or a flat trade, {}.").format(
-            _w(m_loss, "minutes", opens=loss_href), "minute" if m_loss == 1 else "minutes",
-            _w(m_other, "minutes", opens=other_href))
+        line = Markup(
+            "After a loss your next trade came a median {} {} later; "
+            "after a win or a flat trade, {}."
+        ).format(
+            _w(m_loss, "minutes", opens=loss_href),
+            "minute" if m_loss == 1 else "minutes",
+            _w(m_other, "minutes", opens=other_href),
+        )
     return {
         "line": line,
         "groups": [
             {"label": "After a loss", "trades": n_loss, "median": m_loss, "href": loss_href},
-            {"label": "After a win or a flat trade", "trades": n_other, "median": m_other,
-             "href": other_href},
+            {
+                "label": "After a win or a flat trade",
+                "trades": n_other,
+                "median": m_other,
+                "href": other_href,
+            },
         ],
     }
 
@@ -472,30 +539,52 @@ def _same_way_view(ctx: dict) -> dict:
     nt = ctx["next_trades"]
     loss_n = nt.same_after_loss + nt.other_after_loss
     win_n = nt.same_after_win + nt.other_after_win
-    loss_href, win_href = S.see_all_href("same-way", after="loss"), S.see_all_href("same-way", after="win")
+    loss_href, win_href = (
+        S.see_all_href("same-way", after="loss"),
+        S.see_all_href("same-way", after="win"),
+    )
     least = mx.CLOCK_MINIMUM_TRADES
     if loss_n >= least and win_n >= least:
-        line = Markup("After a loss, your next trade went the same way {} times; after a win, {}.").format(
+        line = Markup(
+            "After a loss, your next trade went the same way {} times; after a win, {}."
+        ).format(
             _w(_rate(nt.same_after_loss, loss_n), "trades", "out_of_a_hundred", loss_href),
-            _w(_rate(nt.same_after_win, win_n), "trades", "out_of_a_hundred", win_href))
+            _w(_rate(nt.same_after_win, win_n), "trades", "out_of_a_hundred", win_href),
+        )
     else:
         line = Markup("After a loss, your next trade went the same way {} of {} times; ").format(
-            _w(nt.same_after_loss, "trades", opens=loss_href if loss_n else None), _w(loss_n, "trades"))
+            _w(nt.same_after_loss, "trades", opens=loss_href if loss_n else None),
+            _w(loss_n, "trades"),
+        )
         if win_n:
             line += Markup("after a win, {} of {}.").format(
-                _w(nt.same_after_win, "trades", opens=win_href), _w(win_n, "trades"))
+                _w(nt.same_after_win, "trades", opens=win_href), _w(win_n, "trades")
+            )
         else:
             line += Markup("after a win, no trade came next.")
         line += Markup(" Too few for a rate: a rate needs 30 trades in each group.")
     return {
         "line": line,
         "groups": [
-            {"label": "After a loss", "same": nt.same_after_loss, "other": nt.other_after_loss, "href": loss_href},
-            {"label": "After a win", "same": nt.same_after_win, "other": nt.other_after_win, "href": win_href},
+            {
+                "label": "After a loss",
+                "same": nt.same_after_loss,
+                "other": nt.other_after_loss,
+                "href": loss_href,
+            },
+            {
+                "label": "After a win",
+                "same": nt.same_after_win,
+                "other": nt.other_after_win,
+                "href": win_href,
+            },
         ],
         "rests_on": Markup("Counted over {} {}: {} after a loss, {} after a win.").format(
-            _w(loss_n + win_n, "pairs"), "pair" if loss_n + win_n == 1 else "pairs",
-            _w(loss_n, "pairs"), _w(win_n, "pairs")),
+            _w(loss_n + win_n, "pairs"),
+            "pair" if loss_n + win_n == 1 else "pairs",
+            _w(loss_n, "pairs"),
+            _w(win_n, "pairs"),
+        ),
         "no_direction": nt.no_direction,
         "scratch": nt.scratch,
     }
@@ -509,34 +598,55 @@ def _next_day_view(ctx: dict) -> dict:
     def part(r, full: bool) -> Markup:
         if not r["days"]:
             return Markup("no day")
-        out = Markup("{} trades a day" if full else "{}").format(_amount(r["per_day"], "trades a day", r["href"]))
+        out = Markup("{} trades a day" if full else "{}").format(
+            _amount(r["per_day"], "trades a day", r["href"])
+        )
         if r["lots"] is not None:
             out += Markup(" at {} lots" if full else " at {}").format(_amount(r["lots"], "lots"))
         return out
 
-    line = (Markup("On the days after your best days you took ") + part(best, True)
-            + Markup("; after your worst days, ") + part(worst, False)
-            + Markup("; usually ") + part(other, False) + Markup("."))
-    return {"line": line, "rows": rows,
-            "best_days": [formatting.day(d) for d in da.best],
-            "worst_days": [formatting.day(d) for d in da.worst]}
+    line = (
+        Markup("On the days after your best days you took ")
+        + part(best, True)
+        + Markup("; after your worst days, ")
+        + part(worst, False)
+        + Markup("; usually ")
+        + part(other, False)
+        + Markup(".")
+    )
+    return {
+        "line": line,
+        "rows": rows,
+        "best_days": [formatting.day(d) for d in da.best],
+        "worst_days": [formatting.day(d) for d in da.worst],
+    }
 
 
 def _next_day_too_few(ctx: dict) -> Markup:
     """With too few traded days for a best and a worst tenth apart: how many, and how many it needs."""
     have = len({t.exit_ts.date() for t in ctx["trips"]})
     least = mx.BIG_DAYS_AT_LEAST
-    return Markup("You closed trades on {} {}. This needs at least {}: "
-                  "your {} best days and your {} worst.").format(
-        _w(have, "days"), "day" if have == 1 else "days", _w(2 * least, "days"),
-        _w(least, "days"), _w(least, "days"))
+    return Markup(
+        "You closed trades on {} {}. This needs at least {}: your {} best days and your {} worst."
+    ).format(
+        _w(have, "days"),
+        "day" if have == 1 else "days",
+        _w(2 * least, "days"),
+        _w(least, "days"),
+        _w(least, "days"),
+    )
 
 
 def _head_too_few(strike) -> Markup:
     """The wins page's head under the minimum: what is missing, and the counts it has."""
-    return Markup("Not enough trades to say how many of 100 made money: {} {} against {} {}.").format(
-        _w(strike.wins, "trades"), "winner" if strike.wins == 1 else "winners",
-        _w(strike.losses, "trades"), "loser" if strike.losses == 1 else "losers")
+    return Markup(
+        "Not enough trades to say how many of 100 made money: {} {} against {} {}."
+    ).format(
+        _w(strike.wins, "trades"),
+        "winner" if strike.wins == 1 else "winners",
+        _w(strike.losses, "trades"),
+        "loser" if strike.losses == 1 else "losers",
+    )
 
 
 def _trades_said(n: int) -> str:
@@ -557,17 +667,23 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         share = ctx["share"]
         if share.shown_as_percentage:
             return Figure(f"{share.share_percent}%", "percent", of="your losses")
-        return Figure(formatting.rupees(share.total), "rupees")  # the second state leads with the whole result
+        return Figure(
+            formatting.rupees(share.total), "rupees"
+        )  # the second state leads with the whole result
     if key == "money":
         found = ctx["money_found"]
-        return Figure(formatting.rupees(
-            found.same_day_net if found.same_day_count else ctx["held_past_day"].net
-        ), "rupees")
+        return Figure(
+            formatting.rupees(
+                found.same_day_net if found.same_day_count else ctx["held_past_day"].net
+            ),
+            "rupees",
+        )
     if key == "charges":
-        return Figure(formatting.rupees(ctx["charges"].charges, signed=False), "rupees",
-                      of="in charges")
+        return Figure(
+            formatting.rupees(ctx["charges"].charges, signed=False), "rupees", of="in charges"
+        )
     if key == "math":
-        return Figure(f'{formatting.out_of_a_hundred(ctx["strike"].rate_percent)} trades', "trades")
+        return Figure(f"{formatting.out_of_a_hundred(ctx['strike'].rate_percent)} trades", "trades")
     if key == "run":
         return Figure(f"{formatting.count(ctx['run'].length)} trades", "trades")
     if key == "clock":  # the hour with the largest result across the books: what happened there
@@ -583,8 +699,12 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         nt = ctx["next_trades"]
         after_loss = nt.same_after_loss + nt.other_after_loss
         if after_loss >= mx.CLOCK_MINIMUM_TRADES:
-            return Figure(formatting.out_of_a_hundred(_rate(nt.same_after_loss, after_loss)), "trades")
-        return Figure(f"{formatting.count(nt.same_after_loss)} of {formatting.count(after_loss)}", "trades")
+            return Figure(
+                formatting.out_of_a_hundred(_rate(nt.same_after_loss, after_loss)), "trades"
+            )
+        return Figure(
+            f"{formatting.count(nt.same_after_loss)} of {formatting.count(after_loss)}", "trades"
+        )
     if key == "next-day":
         best = _next_day_rows(ctx["day_after"])[0]
         return Figure(f"{_plain(best['per_day'])} a day", "trades a day")
@@ -592,13 +712,18 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         return Figure(_trades_said(len(ctx["size_after"].after_loss)), "trades")
     if key == "busiest":
         days = ctx["days"]  # trades, against the usual day: a count he feels, not a ratio
-        return Figure(f"{_trades_said(days.busiest_trips)}, against your usual "
-                      f"{days.normal_day}", "trades")  # the median, as "Your normal day is 4.5 trades" writes it
+        return Figure(
+            f"{_trades_said(days.busiest_trips)}, against your usual {days.normal_day}", "trades"
+        )  # the median, as "Your normal day is 4.5 trades" writes it
     if key == "unread":
-        return Figure(f"{formatting.count(imp.rows_parsed)} of {formatting.count(imp.rows_in)} rows", "rows")
+        return Figure(
+            f"{formatting.count(imp.rows_parsed)} of {formatting.count(imp.rows_in)} rows", "rows"
+        )
     if key == "risk":
-        return Figure(f"{formatting.count(ctx['risk'].showable)} of {formatting.count(len(ctx['trips']))} trades",
-                      "trades")
+        return Figure(
+            f"{formatting.count(ctx['risk'].showable)} of {formatting.count(len(ctx['trips']))} trades",
+            "trades",
+        )
     return Figure(str(NOT_TOLD), "things we have not told you")
 
 
@@ -627,15 +752,20 @@ def _busiest_story(ctx: dict) -> dict | None:
         "only_positions": st.only_positions,
         "started": formatting.time_of_day(st.started) if st.started else "",
         "ended": formatting.time_of_day(st.ended) if st.ended else "",
-        "holding_each": formatting.minutes_in_words(st.median_hold_seconds) if st.holds_alike else None,
-        "median_hold": formatting.minutes_in_words(st.median_hold_seconds) if spread_holds else None,
-        "longest_hold": formatting.minutes_in_words(st.longest_hold_seconds, about=False) if spread_holds else None,
+        "holding_each": formatting.minutes_in_words(st.median_hold_seconds)
+        if st.holds_alike
+        else None,
+        "median_hold": formatting.minutes_in_words(st.median_hold_seconds)
+        if spread_holds
+        else None,
+        "longest_hold": formatting.minutes_in_words(st.longest_hold_seconds, about=False)
+        if spread_holds
+        else None,
         "held_past_day": st.held_past_day,
         "strip": G.chart_call_put(drawn, PAGE_W, PAGE_H) if drawn else None,
         "strip_caption": f"The {len(drawn)} {what}{'' if len(drawn) == 1 else 's'} that day, in order.",
         "strip_has_positions": any(t.side == "both" for t in st.strip),
     }
-
 
 
 NOT_ENOUGH_YET = "not enough trades yet"
@@ -667,11 +797,18 @@ def _hidden_cell(half, href: str, row: str):
     if row == "days":
         return _hidden_link(formatting.count(half.days), "days", href)
     if row == "green_days":
-        return (_hidden_link(formatting.count(half.green_days), "days", href) + " ("
-                + _hidden_link(formatting.out_of_a_hundred(half.green_day_percent), "percent", href) + ")")
+        return (
+            _hidden_link(formatting.count(half.green_days), "days", href)
+            + " ("
+            + _hidden_link(formatting.out_of_a_hundred(half.green_day_percent), "percent", href)
+            + ")"
+        )
     if row == "green_months":
-        return (_hidden_link(formatting.count(half.green_months), "months", href) + " of "
-                + _hidden_link(formatting.count(half.months), "months", href))
+        return (
+            _hidden_link(formatting.count(half.green_months), "months", href)
+            + " of "
+            + _hidden_link(formatting.count(half.months), "months", href)
+        )
     if row == "new_high":
         if half.days_since_high is None:
             return "no new high yet"
@@ -681,12 +818,18 @@ def _hidden_cell(half, href: str, row: str):
     if half.math.win_percent is None:
         return NOT_ENOUGH_YET
     if row == "win":
-        return _hidden_link(formatting.out_of_a_hundred_beside(half.math.win_percent, half.math.break_even_percent),
-                            "percent", href)
+        return _hidden_link(
+            formatting.out_of_a_hundred_beside(half.math.win_percent, half.math.break_even_percent),
+            "percent",
+            href,
+        )
     if half.math.break_even_percent is None:
         return "\u2014"
-    return _hidden_link(formatting.out_of_a_hundred_beside(half.math.break_even_percent, half.math.win_percent),
-                        "percent", href)
+    return _hidden_link(
+        formatting.out_of_a_hundred_beside(half.math.break_even_percent, half.math.win_percent),
+        "percent",
+        href,
+    )
 
 
 def _trades_word(n: int) -> str:
@@ -712,9 +855,11 @@ def _previous_rows(ctx: dict) -> dict[str, list[dict]]:
         row = {
             "state": r.state,
             "record": formatting.figure_whole(
-                r.record_net, _hidden_link(formatting.rupees(r.record_net), "rupees", record_href)),
+                r.record_net, _hidden_link(formatting.rupees(r.record_net), "rupees", record_href)
+            ),
             "record_words": Markup("net on {} {} opened right after {} that day").format(
-                _count_link(n, record_href), _trades_word(n), after),
+                _count_link(n, record_href), _trades_word(n), after
+            ),
             "record_band": r.record_band,
             "record_finding": findings.of_figure("hidden.record"),
             "then": NOT_ENOUGH_YET,
@@ -724,20 +869,26 @@ def _previous_rows(ctx: dict) -> dict[str, list[dict]]:
         }
         if r.reached:
             k = len(r.then_ids)
-            then_href = (S.see_all_href("hidden", book=r.book, after=r.state, then="yes")
-                         if k else None)
+            then_href = (
+                S.see_all_href("hidden", book=r.book, after=r.state, then="yes") if k else None
+            )
             minimum = formatting.opens(Figure(formatting.count(r.minimum), "trades"))
             if not k:  # nothing was picked: said plainly, with no figure and no verdict on it
                 row["then"] = Markup(
                     "no trade after {} was opened while your earlier ones after {}, {} or more,"
-                    " were down overall").format(after, after, minimum)
+                    " were down overall"
+                ).format(after, after, minimum)
             else:
-                row["then"] = formatting.figure_whole(r.then_net, formatting.opens(
-                    Figure(formatting.rupees(r.then_net), "rupees", opens=then_href)))
+                row["then"] = formatting.figure_whole(
+                    r.then_net,
+                    formatting.opens(
+                        Figure(formatting.rupees(r.then_net), "rupees", opens=then_href)
+                    ),
+                )
                 row["then_words"] = Markup(
                     "net on {} {} opened right after {} that day while your earlier ones after {},"
-                    " {} or more, were down overall").format(
-                    _count_link(k, then_href), _trades_word(k), after, after, minimum)
+                    " {} or more, were down overall"
+                ).format(_count_link(k, then_href), _trades_word(k), after, after, minimum)
         out.setdefault(r.book, []).append(row)
     return out
 
@@ -754,10 +905,16 @@ def _hidden_view(ctx: dict) -> dict:
         every = S.see_all_href("hidden", book=r.book)
         if r.state is not COUNTED:
             noun = _trades_word(r.trades)
-            books.append({"book": r.book, "counted": False, "n": r.trades,
-                          "trades": _hidden_link(formatting.count(r.trades), noun, every),
-                          "trades_word": noun,
-                          "previous": previous.get(r.book, [])})
+            books.append(
+                {
+                    "book": r.book,
+                    "counted": False,
+                    "n": r.trades,
+                    "trades": _hidden_link(formatting.count(r.trades), noun, every),
+                    "trades_word": noun,
+                    "previous": previous.get(r.book, []),
+                }
+            )
             continue
         halves = (
             (r.first, S.see_all_href("hidden", book=r.book, half="first")),
@@ -766,25 +923,60 @@ def _hidden_view(ctx: dict) -> dict:
         )
         rows = []
         for row, label in HIDDEN_ROWS:
-            rows.append({"label": label, "control": None,
-                         "cells": [_hidden_cell(half, href, row) for half, href in halves]})
+            rows.append(
+                {
+                    "label": label,
+                    "control": None,
+                    "cells": [_hidden_cell(half, href, row) for half, href in halves],
+                }
+            )
             if row == "net_per_trade":
                 change = _hidden_link(formatting.rupees(r.change_in_net_per_trade), "rupees", every)
                 p = r.control.p if r.control is not None else None
-                checked = (NOT_ENOUGH_YET if p is None
-                           else _hidden_link(f"{p:.3f}", "share of shuffles", every))
-                rows.append({"label": "Change, second half against first", "control": None,
-                             "cells": ["", "", change]})
-                rows.append({"label": "Whole days shuffled between the halves: p",
-                             "control": "net-per-trade", "cells": ["", "", checked]})
-        books.append({"book": r.book, "counted": True, "n": r.trades, "columns": HIDDEN_COLUMNS, "rows": rows,
-                      "previous": previous.get(r.book, [])})
+                checked = (
+                    NOT_ENOUGH_YET
+                    if p is None
+                    else _hidden_link(f"{p:.3f}", "share of shuffles", every)
+                )
+                rows.append(
+                    {
+                        "label": "Change, second half against first",
+                        "control": None,
+                        "cells": ["", "", change],
+                    }
+                )
+                rows.append(
+                    {
+                        "label": "Whole days shuffled between the halves: p",
+                        "control": "net-per-trade",
+                        "cells": ["", "", checked],
+                    }
+                )
+        books.append(
+            {
+                "book": r.book,
+                "counted": True,
+                "n": r.trades,
+                "columns": HIDDEN_COLUMNS,
+                "rows": rows,
+                "previous": previous.get(r.book, []),
+            }
+        )
     counted = [r for r in ctx["book_halves"] if r.state is COUNTED and r.first and r.second]
     lead = max(counted, key=lambda r: r.trades) if counted else None
-    return {"books": books, "held": ctx["held_past_day"], "draws": mx.halves_shuffle.DRAWS,
-            # The card's first line: the biggest book's net per trade, first half against second.
-            "lead": {"book": lead.book, "first": lead.first.net_per_trade,
-                     "second": lead.second.net_per_trade} if lead else None}
+    return {
+        "books": books,
+        "held": ctx["held_past_day"],
+        "draws": mx.halves_shuffle.DRAWS,
+        # The card's first line: the biggest book's net per trade, first half against second.
+        "lead": {
+            "book": lead.book,
+            "first": lead.first.net_per_trade,
+            "second": lead.second.net_per_trade,
+        }
+        if lead
+        else None,
+    }
 
 
 def _break_even_lines(ctx: dict) -> list[dict]:
@@ -795,12 +987,25 @@ def _break_even_lines(ctx: dict) -> list[dict]:
     return [
         {"book": row.label, "more": row.winner_gap}
         for row in rows
-        if row.state is s.ResultState.COUNTED_FACT and row.winner_gap is not None and row.winner_gap > 0
+        if row.state is s.ResultState.COUNTED_FACT
+        and row.winner_gap is not None
+        and row.winner_gap > 0
     ]
 
 
-
-NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+NUMBER_WORDS = (
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+)
 """As the ruled lines say them: "After four losses". Past ten, a figure."""
 TIMELINE_H, CARD_TIMELINE_H = 170, 96
 NIGHT_SHARE = 0.06  # the width a left-out night takes on a run's timeline
@@ -888,8 +1093,11 @@ def _flips_words(flips: int) -> str | None:
 def _story_words(story) -> dict:
     """The run page's three lines, from a run or a day: switches, a size step, re-entries.
     The run page and each of the five worst days say them through ``scope/_story_lines.html``."""
-    return {"flips_words": _flips_words(story.flips), "size_words": _size_words(story.size),
-            "back_in": story.back_in}
+    return {
+        "flips_words": _flips_words(story.flips),
+        "size_words": _size_words(story.size),
+        "back_in": story.back_in,
+    }
 
 
 COUNTED_ON_WORDS = {"opened": "A trade counts here on the day you opened it."}
@@ -909,8 +1117,14 @@ def days_worst_to_best(trips: list) -> list[dict]:
     out, total = [], Decimal(0)
     for d in sorted(mx.daily_series(trips), key=lambda d: (d.net, d.trading_day)):
         total += d.net
-        out.append({"iso": d.trading_day, "day": formatting.day(d.trading_day), "net": d.net,
-                    "cumulative": total})
+        out.append(
+            {
+                "iso": d.trading_day,
+                "day": formatting.day(d.trading_day),
+                "net": d.net,
+                "cumulative": total,
+            }
+        )
     return out
 
 
@@ -938,8 +1152,16 @@ def _timeline_x(moments: list) -> dict:
     for m in moments:
         start, width = starts[m.date()]
         d = m.date()
-        placed[m] = start + (width * (m - spans[d][0]).total_seconds() / seconds[d] if seconds[d] else width / 2)
-    return {"x": placed, "breaks": [starts[d][0] - NIGHT_SHARE / 2 for d in dates[1:]], "spans": spans, "starts": starts, "seconds": seconds}
+        placed[m] = start + (
+            width * (m - spans[d][0]).total_seconds() / seconds[d] if seconds[d] else width / 2
+        )
+    return {
+        "x": placed,
+        "breaks": [starts[d][0] - NIGHT_SHARE / 2 for d in dates[1:]],
+        "spans": spans,
+        "starts": starts,
+        "seconds": seconds,
+    }
 
 
 def _timeline(story: mx.RunStory) -> dict:
@@ -958,8 +1180,12 @@ def _timeline(story: mx.RunStory) -> dict:
         if side and t.lines[0].quantity:
             size = t.lines[0].quantity / sizes[t.symbol]
         points.append(
-            {"x": x_of[t.exit_ts], "y": _f(running), "size": size,
-             "kind": {"CE": "call", "PE": "put"}.get(side, "plain")}
+            {
+                "x": x_of[t.exit_ts],
+                "y": _f(running),
+                "size": size,
+                "kind": {"CE": "call", "PE": "put"}.get(side, "plain"),
+            }
         )
     hours = []
     for d, (start, end) in laid["spans"].items():
@@ -968,7 +1194,9 @@ def _timeline(story: mx.RunStory) -> dict:
             if tick >= start:
                 offset, width = laid["starts"][d]
                 seconds = laid["seconds"][d]
-                hours.append(offset + (width * (tick - start).total_seconds() / seconds if seconds else 0))
+                hours.append(
+                    offset + (width * (tick - start).total_seconds() / seconds if seconds else 0)
+                )
             tick = tick + timedelta(hours=1)
     run_end = max(x_of[t.exit_ts] for t in story.trades)
     return {
@@ -1017,8 +1245,13 @@ def _run_view(ctx: dict) -> dict:
     trips = ctx["trips"]
     story = mx.run_story(trips, ctx["run"].trip_ids)
     if story is None:
-        return {"story": None, "timeline": None, "card_timeline": None, "costliest_timeline": None,
-                "first": "longest"}
+        return {
+            "story": None,
+            "timeline": None,
+            "card_timeline": None,
+            "costliest_timeline": None,
+            "first": "longest",
+        }
     costliest = ctx["costliest_run"]
     other = None
     costliest_timeline = None
@@ -1052,11 +1285,18 @@ def _run_view(ctx: dict) -> dict:
         "size_words": _size_words(story.size),
         "back_in": story.back_in,
         "after": S.trade(
-            story.after, trips.index(story.after) + 1, S.printed(ctx), story.gaps.get(story.after.trip_id)
-        ) if story.after else None,
+            story.after,
+            trips.index(story.after) + 1,
+            S.printed(ctx),
+            story.gaps.get(story.after.trip_id),
+        )
+        if story.after
+        else None,
         "closed_on": formatting.day(story.last_day) if closes_with_a_name else "That day",
         "last_day_net": story.last_day_net,
-        "started": f"on {formatting.day(story.days[0])} at {opened}" if len(story.days) > 1 else f"at {opened}",
+        "started": f"on {formatting.day(story.days[0])} at {opened}"
+        if len(story.days) > 1
+        else f"at {opened}",
         "axis_from": _axis_label(min(moments), many_dates),
         "axis_to": _axis_label(max(moments), many_dates),
         "has_call": any(p["kind"] == "call" for p in plan["points"]),
@@ -1091,14 +1331,21 @@ def _flagged_days(ctx: dict, figs: dict) -> dict:
         shown = mx.subset(ctx["trips"], run.trip_ids)
         minutes = (max(t.exit_ts for t in shown) - min(t.entry_ts for t in shown)).seconds // 60
         flagged["run"] = {
-            "iso": run.days[0], "day": formatting.day(run.days[0]), "losses": run.length,
-            "day_count": len(run.days), "span": None if run.crosses_days else span_words(minutes),
+            "iso": run.days[0],
+            "day": formatting.day(run.days[0]),
+            "losses": run.length,
+            "day_count": len(run.days),
+            "span": None if run.crosses_days else span_words(minutes),
         }
     if not figs["worst-days"]["state"]:
         for d in ctx["worst_days"].days:
             if not flagged["run"] or d.trading_day != flagged["run"]["iso"]:
-                flagged["worst"] = {"iso": d.trading_day, "day": formatting.day(d.trading_day),
-                                    "trades": d.trips, "net": d.net}
+                flagged["worst"] = {
+                    "iso": d.trading_day,
+                    "day": formatting.day(d.trading_day),
+                    "trades": d.trips,
+                    "net": d.net,
+                }
                 break
     return flagged
 
@@ -1108,6 +1355,7 @@ SHARED_BY_AT_LEAST = 4
 
 SHORTEST_RUN = 2
 """One loss is not a run."""
+
 
 def _part_of_day(hour: int) -> str:
     """The day as a trader splits it: morning, the NSE afternoon, the crude evening."""
@@ -1155,10 +1403,14 @@ def worst_days_in_common(ctx: dict) -> list[str]:
             lines.append(f"{_of_the_five(len(hour[1]))} began {hour[0]}.")
 
     normal = ctx["days"].normal_day
-    if normal:  # a record with no same-day trade has no normal day; there is nothing to compare with
+    if (
+        normal
+    ):  # a record with no same-day trade has no normal day; there is nothing to compare with
         busier = sum(b.trades > normal for b in blocks)
         if busier >= SHARED_BY_AT_LEAST:
-            lines.append(f"{_of_the_five(busier)} had more trades than your normal day of {normal}.")
+            lines.append(
+                f"{_of_the_five(busier)} had more trades than your normal day of {normal}."
+            )
 
     runs = sorted(b.longest_run for b in blocks)
     if runs[0] >= SHORTEST_RUN:
@@ -1183,7 +1435,8 @@ def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
     first = min(only, key=lambda t: t.entry_ts)  # the block's own first (mx.worst_day_blocks)
     return formatting.figures_whole(
         f"First trade {formatting.rupees(printed[first.trip_id])}, then {block.later} more {'trade' if block.later == 1 else 'trades'}; "
-        f"{block.later_lost} lost.")
+        f"{block.later_lost} lost."
+    )
 
 
 def _day_block(block: mx.DayBlock, ctx: dict) -> dict:
@@ -1252,10 +1505,14 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     same_day = mx.same_day_trips(trips)
     check = mx.post_loss_check(same_day) if same_day else None
     out["down"]["post_loss_level"] = check.level if check else None
-    out["down"]["post_loss_needs"] = None if check is None or check.level != "not_enough" else {
-        "condition": max(0, b2_shuffle.MIN_CONDITION - check.n_condition),
-        "comparison": max(0, b2_shuffle.MIN_COMPARISON - check.n_comparison),
-    }
+    out["down"]["post_loss_needs"] = (
+        None
+        if check is None or check.level != "not_enough"
+        else {
+            "condition": max(0, b2_shuffle.MIN_CONDITION - check.n_condition),
+            "comparison": max(0, b2_shuffle.MIN_COMPARISON - check.n_comparison),
+        }
+    )
     out["down"]["post_loss_sentence"] = (
         mx.post_loss_sentence_may_show(same_day)
         and two_losses.condition_mean is not None
@@ -1282,8 +1539,9 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         options=options,
         options_amount=abs(options.net) if options else None,  # the sentence says lost or made
         # The one held trade it names, printed as its day page prints it (TICKET-1167).
-        held_gain_net=(S.printed(ctx)[options.held_gain.trip_id]
-                       if options and options.held_gain else None),
+        held_gain_net=(
+            S.printed(ctx)[options.held_gain.trip_id] if options and options.held_gain else None
+        ),
         flagged=_flagged_days(ctx, out),
     )
     out["math"]["held"] = ctx["held_past_day"]
@@ -1291,7 +1549,9 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         out["math"]["head_too_few"] = _head_too_few(ctx["strike"])
         out["math"]["lead_figure"] = Figure("—", "no figure yet")  # the hero is the rate too
     # The gap is the difference of the rate and the break-even: not led with when the rate isn't shown.
-    out["math"]["gap"] = None if out["math"].get("head_too_few") else _math_gap(ctx["strike"], ctx["break_even"])
+    out["math"]["gap"] = (
+        None if out["math"].get("head_too_few") else _math_gap(ctx["strike"], ctx["break_even"])
+    )
     # The finding bar's line, moved from the hub to "What we have not told you".
     out["not-told"]["checks_run"] = len(mx.CHECKS_RUN)
     out["not-told"]["checks_listed"] = len(multiplicity.family())
@@ -1318,10 +1578,13 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     sorted_days = days_worst_to_best(trips)
     out["worst-days"].update(
         sorted_days_table=charts.text_table(
-            [(d["day"], Figure(d["net"], "rupees"), Figure(d["cumulative"], "rupees"))
-             for d in sorted_days],
+            [
+                (d["day"], Figure(d["net"], "rupees"), Figure(d["cumulative"], "rupees"))
+                for d in sorted_days
+            ],
             ("Day", "Result", "Running total, worst day first"),
-            caption="Your days, worst to best"),
+            caption="Your days, worst to best",
+        ),
         in_common=worst_days_in_common(ctx),
         blocks=[_day_block(b, ctx) for b in ctx["day_blocks"]],
         counted_on=_counted_on(out["worst-days"]["state"], trips),
@@ -1368,7 +1631,9 @@ def _after_figure(v: dict) -> Figure:
     n = v["his_end"]
     if n is None:
         return Figure("—", "points")
-    return Figure(f"{formatting.count(abs(n))} points", "points", of="your way" if n >= 0 else "against you")
+    return Figure(
+        f"{formatting.count(abs(n))} points", "points", of="your way" if n >= 0 else "against you"
+    )
 
 
 def after_page(ctx: dict, pick: str | None = None) -> dict:
@@ -1407,7 +1672,8 @@ def _chart_of(clock: mx.BookClock, w: float, h: float) -> dict:
 def _mcx_symbols() -> frozenset[str]:
     """The symbols whose instrument profile is on MCX: only there is 17:00 an exchange session."""
     return frozenset(
-        p.symbol for p in (profile_registry.load_one(f) for f in sorted(PROFILE_DIR.glob("*.yaml")))
+        p.symbol
+        for p in (profile_registry.load_one(f) for f in sorted(PROFILE_DIR.glob("*.yaml")))
         if p.exchange == "MCX"
     )
 
@@ -1468,9 +1734,7 @@ def _clock_view(ctx: dict) -> dict:
                 "evening": _evening(c) if symbols.get(c.book, set()) <= _mcx_symbols() else None,
                 "other": c.larger_per_trade,
                 "other_label": _hour_words(c.larger_per_trade.hour) if c.larger_per_trade else "",
-                "hides_a_rate": any(
-                    h.win_rate_state is not COUNTED for h in c.hours
-                ),
+                "hides_a_rate": any(h.win_rate_state is not COUNTED for h in c.hours),
                 "chart": _chart_of(c, CARD_W, CARD_H["clock"]),
                 "page_chart": _chart_of(c, PAGE_W, PAGE_H),
             }
@@ -1479,7 +1743,7 @@ def _clock_view(ctx: dict) -> dict:
     lead = mx.lead_clock(ctx["clocks"])
     return {
         "clocks": wide,
-        "other_clocks": views[len(wide):],
+        "other_clocks": views[len(wide) :],
         "rate_minimum": mx.CLOCK_MINIMUM_TRADES,
         "lead_book": lead.book if lead else "",
         "lead": lead.largest if lead else None,
@@ -1493,8 +1757,9 @@ def wins_needed(ctx: dict) -> str | None:
     ("needs 47"): only at BOOK_ROW_MINIMUM same-day wins and losses or more."""
     if ctx["break_even"].percent is None or not mx.rate_has_enough(mx.same_day_trips(ctx["trips"])):
         return None
-    return formatting.out_of_a_hundred_beside(ctx["break_even"].percent,
-                                              ctx["strike"].rate_percent).removesuffix(" of 100")
+    return formatting.out_of_a_hundred_beside(
+        ctx["break_even"].percent, ctx["strike"].rate_percent
+    ).removesuffix(" of 100")
 
 
 def _hundredths(rate) -> str:
@@ -1531,10 +1796,16 @@ def worse(key: str, ctx: dict, fig: dict) -> bool:
     if key == "worst-days":
         return ctx["worst_days"].sum < other_days(ctx)[1]
     if key == "math":
-        needs = wins_needed(ctx)  # the rates themselves, not their printed words: 40.0 is under 40.08
-        return needs is not None and Decimal(str(ctx["strike"].rate_percent)) < Decimal(str(ctx["break_even"].percent))
+        needs = wins_needed(
+            ctx
+        )  # the rates themselves, not their printed words: 40.0 is under 40.08
+        return needs is not None and Decimal(str(ctx["strike"].rate_percent)) < Decimal(
+            str(ctx["break_even"].percent)
+        )
     if key == "money":
-        return bool(ctx["best"]) and bool(ctx["worst"]) and -ctx["worst"][0].net > ctx["best"][0].net
+        return (
+            bool(ctx["best"]) and bool(ctx["worst"]) and -ctx["worst"][0].net > ctx["best"][0].net
+        )
     if key == "clock":
         lead = mx.lead_clock(ctx["clocks"])
         return lead.largest.net < 0 and lead.largest.net < lead.net
@@ -1566,12 +1837,20 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         came = formatting.rupees(ctx["worst_days"].sum)
         n = len(ctx["worst_days"].days)
         if n < 5:  # every day he has is a worst day: "5 days" or "1 days" would be untrue
-            words = "Your only trading day" if n == 1 else f"Your {formatting.count(n)} trading days"
-            return _wedge(Figure(came, "rupees", of=words), shown=came,
-                          phone=words.replace(" trading", "\ntrading", 1))
-        other = f"; {_other_days_words(days)} {formatting.rupees(net)}" if days else ""  # none: nothing to set against
-        return _wedge(Figure(n, "days", of=f"came to {came}{other}"),
-                      phone=f"came to {came}")  # a phone's wedge has room for two lines (fit test)
+            words = (
+                "Your only trading day" if n == 1 else f"Your {formatting.count(n)} trading days"
+            )
+            return _wedge(
+                Figure(came, "rupees", of=words),
+                shown=came,
+                phone=words.replace(" trading", "\ntrading", 1),
+            )
+        other = (
+            f"; {_other_days_words(days)} {formatting.rupees(net)}" if days else ""
+        )  # none: nothing to set against
+        return _wedge(
+            Figure(n, "days", of=f"came to {came}{other}"), phone=f"came to {came}"
+        )  # a phone's wedge has room for two lines (fit test)
     if key == "money" and ctx["best"]:
         # A phone's wedge: the same words on two lines; a plus may go, never a minus (ruled 14 Nov).
         net = ctx["best"][0].net
@@ -1579,90 +1858,155 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         worst = formatting.rupees(ctx["worst"][0].net) if ctx["worst"] else None
         # Five digits and up run into a phone dial's centre ring: the toolkit's short form there
         # (₹11.5k). The desktop wedge and the page keep the whole figure.
-        phone_best = charts.short(net) if abs(net) >= 10 * charts.THOUSAND else best.removeprefix("+")
-        return _wedge(Figure(best, "rupees", of=f"your best trade; worst {worst}" if worst else "your best trade"),
-                      shown=best, phone="best\ntrade", phone_shown=phone_best)
+        phone_best = (
+            charts.short(net) if abs(net) >= 10 * charts.THOUSAND else best.removeprefix("+")
+        )
+        return _wedge(
+            Figure(
+                best, "rupees", of=f"your best trade; worst {worst}" if worst else "your best trade"
+            ),
+            shown=best,
+            phone="best\ntrade",
+            phone_shown=phone_best,
+        )
     if key == "charges":
         paid = formatting.rupees(ctx["charges"].charges, signed=False)
         return _wedge(Figure(paid, "rupees", of="in charges"), shown=paid)
     if key == "math":
         needs = wins_needed(ctx)
-        return _wedge(Figure(ctx["strike"].rate_percent, "trades",
-                             of=f"made money; break-even {needs}" if needs else "trades made money"),
-                      phone=f"made money,\nbreak-even {needs}" if needs else None,
-                      shown=formatting.out_of_a_hundred_beside(
-                          ctx["strike"].rate_percent, ctx["break_even"].percent if needs else None))
+        return _wedge(
+            Figure(
+                ctx["strike"].rate_percent,
+                "trades",
+                of=f"made money; break-even {needs}" if needs else "trades made money",
+            ),
+            phone=f"made money,\nbreak-even {needs}" if needs else None,
+            shown=formatting.out_of_a_hundred_beside(
+                ctx["strike"].rate_percent, ctx["break_even"].percent if needs else None
+            ),
+        )
     if key == "run":
         n = ctx["run"].length
         lost = formatting.rupees(run_lost(ctx))
-        return _wedge(Figure(formatting.count(n), "loss" if n == 1 else "losses", of=f"in a row, {lost} in all"),
-                      phone="in a row", phone_shown=f"{formatting.count(n)} lost")
+        return _wedge(
+            Figure(
+                formatting.count(n), "loss" if n == 1 else "losses", of=f"in a row, {lost} in all"
+            ),
+            phone="in a row",
+            phone_shown=f"{formatting.count(n)} lost",
+        )
     if key == "clock":
         hour = fig["figure"].removesuffix(" hour")
         lead = mx.lead_clock(ctx["clocks"])
         net = formatting.rupees(lead.largest.net)
         if worse(key, ctx, fig):
-            of, phone = (f"your costliest hour, {net}: more than the whole book lost",
-                         f"hour,\n{net}")
+            of, phone = (
+                f"your costliest hour, {net}: more than the whole book lost",
+                f"hour,\n{net}",
+            )
         else:
             book = formatting.rupees(lead.net)
-            of, phone = (f"largest hour, {net}; the whole book {book}",
-                         f"hour,\n{net}")
+            of, phone = (f"largest hour, {net}; the whole book {book}", f"hour,\n{net}")
         return _wedge(Figure(hour, "hour", of=of), phone=phone, shown=hour)
     if key == "down":
         tl = ctx["two_losses"]
         if not fig.get("post_loss_sentence"):  # the file's own test allows no direction
             return _wedge(_of(_trades(tl.condition), "right after two losses"))
         after, other = formatting.rupees(tl.condition_mean), formatting.rupees(tl.comparison_mean)
-        return _wedge(_of(_trades(tl.condition),
-                          f"right after two losses; {after} a trade, other times {other}"),
-                      phone="right after two losses")
+        return _wedge(
+            _of(
+                _trades(tl.condition),
+                f"right after two losses; {after} a trade, other times {other}",
+            ),
+            phone="right after two losses",
+        )
     if key == "back-in":
         nt = ctx["next_trades"]
         if not nt.back_in_enough:  # under B1's 30 a group, the count and "too few", never a median
             n = len(nt.after_loss)
-            return _wedge(Figure(formatting.count(n), "trade" if n == 1 else "trades",
-                                 of=f"after a loss, too few (needs {mx.B1_MINIMUM})"))
+            return _wedge(
+                Figure(
+                    formatting.count(n),
+                    "trade" if n == 1 else "trades",
+                    of=f"after a loss, too few (needs {mx.B1_MINIMUM})",
+                )
+            )
         m = _minutes(nt.loss_median)
-        return _wedge(Figure(m, "minutes", of="median wait after a loss"), shown=f"{formatting.count(m)} min")
+        return _wedge(
+            Figure(m, "minutes", of="median wait after a loss"), shown=f"{formatting.count(m)} min"
+        )
     if key == "same-way":
-        return _wedge(Figure(fig["figure"], "trades", of="the same way after a loss"), shown=fig["figure"])
+        return _wedge(
+            Figure(fig["figure"], "trades", of="the same way after a loss"), shown=fig["figure"]
+        )
     if key == "next-day":
-        return _wedge(Figure(fig["figure"], "trades", of="trades after your best days"), shown=fig["figure"])
+        return _wedge(
+            Figure(fig["figure"], "trades", of="trades after your best days"), shown=fig["figure"]
+        )
     if key == "size":
         n = len(ctx["size_after"].after_loss)
         if n < 10:  # a lone digit reads as a serial: it keeps a word beside it (TICKET-853)
-            return _wedge(_of(_trades(n), "right after a loss"), phone="a loss",
-                          phone_shown=f"{formatting.count(n)} after")
+            return _wedge(
+                _of(_trades(n), "right after a loss"),
+                phone="a loss",
+                phone_shown=f"{formatting.count(n)} after",
+            )
         if n >= WIDE_COUNT:  # "113 trades" is too wide for the desktop wedge: the noun moves under
-            return _wedge(_of(_trades(n), "trades right after a loss"), shown=formatting.count(n),
-                          phone="after\na loss", phone_shown=formatting.count(n))
-        return _wedge(_of(_trades(n), "right after a loss"), phone="after\na loss",
-                      phone_shown=formatting.count(n))
+            return _wedge(
+                _of(_trades(n), "trades right after a loss"),
+                shown=formatting.count(n),
+                phone="after\na loss",
+                phone_shown=formatting.count(n),
+            )
+        return _wedge(
+            _of(_trades(n), "right after a loss"),
+            phone="after\na loss",
+            phone_shown=formatting.count(n),
+        )
     if key == "busiest":
         on_day = fig["busiest_date"].replace(" ", chr(0xA0))  # a date holds together
         normal = ctx["days"].normal_day
-        return _wedge(_of(_trades(ctx["days"].busiest_trips), f"on your busiest day, {on_day}; usually {normal}"),
-                      phone=f"busiest day,\nusually {normal}")
+        return _wedge(
+            _of(
+                _trades(ctx["days"].busiest_trips),
+                f"on your busiest day, {on_day}; usually {normal}",
+            ),
+            phone=f"busiest day,\nusually {normal}",
+        )
     if key == "unread":
         read, _, whole = fig["figure"].removesuffix(" rows").partition(" of ")
         return _wedge(Figure(read, "rows", of=f"of {whole} rows read"), shown=read)
     if key == "risk":
         measured, _, whole = fig["figure"].removesuffix(" trades").partition(" of ")
-        return _wedge(Figure(measured, "trades", of=f"of {whole} trades have a risk figure"),
-                      phone=f"of {whole}\ntrades", shown=measured)
+        return _wedge(
+            Figure(measured, "trades", of=f"of {whole} trades have a risk figure"),
+            phone=f"of {whole}\ntrades",
+            shown=measured,
+        )
     if key == "after":
         points = fig["figure"].removesuffix(" points")
-        return _wedge(Figure(points, "points", of=f"{fig['lead_figure'].of}, 30 minutes after you clicked"),
-                      phone="after\nyou clicked", shown=points)
+        return _wedge(
+            Figure(points, "points", of=f"{fig['lead_figure'].of}, 30 minutes after you clicked"),
+            phone="after\nyou clicked",
+            shown=points,
+        )
     if key == "after-close":
         v = ACL.view(ctx)
-        return _wedge(Figure(formatting.count(v["came_back"]), "trades",
-                             of=f"of {formatting.count(v['losers'])} losing trades came back past your entry"),
-                      phone="came back\nafter you closed", shown=formatting.count(v["came_back"]))
+        return _wedge(
+            Figure(
+                formatting.count(v["came_back"]),
+                "trades",
+                of=f"of {formatting.count(v['losers'])} losing trades came back past your entry",
+            ),
+            phone="came back\nafter you closed",
+            shown=formatting.count(v["came_back"]),
+        )
     if key == "not-told":
-        return _wedge(Figure(NOT_TOLD, "things", of="we have not told you"), phone="not told",
-                      phone_shown=f"{NOT_TOLD} items")
+        return _wedge(
+            Figure(NOT_TOLD, "things", of="we have not told you"),
+            phone="not told",
+            phone_shown=f"{NOT_TOLD} items",
+        )
     return _wedge(Figure(fig["figure"], fig["noun"], of="on same-day trades"), shown=fig["figure"])
 
 
@@ -1711,7 +2055,7 @@ def reading_states(keys: list[str], read: frozenset[str]) -> list[str]:
 
 
 def read_line(done: int, total: int) -> str:
-    """"1 of 3 read": what the ring says, in words."""
+    """ "1 of 3 read": what the ring says, in words."""
     fig = Figure(done, "read")
     return f"{fig.value} of {total} {fig.noun}"
 
@@ -1784,13 +2128,21 @@ def _lines(words: str) -> str:
     return "\n".join(lines)
 
 
-def _wedge(figure: Figure, phone: str | None = None, shown: str | None = None,
-           phone_shown: str | None = None) -> dict:
+def _wedge(
+    figure: Figure,
+    phone: str | None = None,
+    shown: str | None = None,
+    phone_shown: str | None = None,
+) -> dict:
     """A wedge states a fact: cover its rim label and read it aloud, and it still says something
     (TICKET-880). So it is a figure with its noun, and what that figure is of. A phone's wedge
     has less room than a desktop's, so it can give the same fact in fewer words."""
-    item = {"figure": shown or figure.with_noun, "label": _lines(figure.of or ""), "state": "",
-            "noun": figure.noun}  # the noun its words are in, for a fact said under the phone dial
+    item = {
+        "figure": shown or figure.with_noun,
+        "label": _lines(figure.of or ""),
+        "state": "",
+        "noun": figure.noun,
+    }  # the noun its words are in, for a fact said under the phone dial
     if phone is not None:
         item["phone_label"] = _lines(phone)
     if phone_shown is not None:
@@ -1828,11 +2180,14 @@ def _answer_one(ctx: dict) -> dict:
     share = ctx["share"]
     days = Figure(len(worst.days), "days")
     if share.shown_as_percentage:
-        wedge = _wedge(_of(days, f"lost {share.share_percent}% of all you lost"),
-                       phone=f"lost {share.share_percent}%")
+        wedge = _wedge(
+            _of(days, f"lost {share.share_percent}% of all you lost"),
+            phone=f"lost {share.share_percent}%",
+        )
     else:
-        wedge = _wedge(_of(days, f"came to {formatting.rupees(worst.sum)}"),
-                       phone=formatting.rupees(worst.sum))
+        wedge = _wedge(
+            _of(days, f"came to {formatting.rupees(worst.sum)}"), phone=formatting.rupees(worst.sum)
+        )
     wedge["worse"] = worst.sum < other_days(ctx)[1]
     return {
         "state": "",
@@ -1843,7 +2198,9 @@ def _answer_one(ctx: dict) -> dict:
         "at_least": int(least) if least >= 2 else None,
         # The line that leads chapter 1 when it holds: the five worst days lost more than the
         # other days moved all together.
-        "five_vs_rest": (worst.sum < 0 and share.other_days_count > 0 and worst.sum < share.other_days_net),
+        "five_vs_rest": (
+            worst.sum < 0 and share.other_days_count > 0 and worst.sum < share.other_days_net
+        ),
         "other_count": share.other_days_count,
         "other_net": share.other_days_net,
         "wedge": wedge,
@@ -1858,10 +2215,15 @@ def _answer_two(ctx: dict, figs: dict[str, dict]) -> dict:
         return {"state": state, "wedge": _no_answer(state)}
     strike, even = ctx["strike"], ctx["break_even"]
     needs = wins_needed(ctx)
-    wedge = _wedge(Figure(strike.rate_percent, "trades",
-                          of=f"made money; break-even {needs}" if needs else "trades made money"),
-                   phone="made money",  # the hub's phone wedge has one line of room (fit test)
-                   shown=formatting.out_of_a_hundred(strike.rate_percent))
+    wedge = _wedge(
+        Figure(
+            strike.rate_percent,
+            "trades",
+            of=f"made money; break-even {needs}" if needs else "trades made money",
+        ),
+        phone="made money",  # the hub's phone wedge has one line of room (fit test)
+        shown=formatting.out_of_a_hundred(strike.rate_percent),
+    )
     wedge["worse"] = worse("math", ctx, figs["math"])
     return {"state": "", "strike": strike, "even": even, "wedge": wedge}
 
@@ -1878,9 +2240,14 @@ def _answer_three(ctx: dict, figs: dict[str, dict]) -> dict:
         "story": story,
         "after_two": ctx["two_losses"].condition,
         "says_direction": bool(figs["down"].get("post_loss_sentence")),
-        "wedge": {**_trades_wedge(story["trades"], f"on your busiest day; usually {ctx['days'].normal_day}",
-                                  "busiest day"),
-                  "worse": story["net"] < 0},
+        "wedge": {
+            **_trades_wedge(
+                story["trades"],
+                f"on your busiest day; usually {ctx['days'].normal_day}",
+                "busiest day",
+            ),
+            "worse": story["net"] < 0,
+        },
     }
 
 
@@ -1902,8 +2269,12 @@ def _answer_four(ctx: dict, figs: dict[str, dict], number: Decimal | None) -> di
 def hub_answers(ctx: dict, figs: dict[str, dict], number: Decimal | None = None) -> dict[int, dict]:
     """Each chapter's answer on the hub: the figures its row says and its wedge shortens. All of
     them are the objects the chapter's own page renders, never worked out again."""
-    return {1: _answer_one(ctx), 2: _answer_two(ctx, figs), 3: _answer_three(ctx, figs),
-            4: _answer_four(ctx, figs, number)}
+    return {
+        1: _answer_one(ctx),
+        2: _answer_two(ctx, figs),
+        3: _answer_three(ctx, figs),
+        4: _answer_four(ctx, figs, number),
+    }
 
 
 def home_view(
@@ -1922,16 +2293,20 @@ def home_view(
     figure (TICKET-905); one whose figure has none behind it is drawn plain."""
     figs = figs or facts(ctx, imp)
     answers = answers or hub_answers(ctx, figs, number)
-    items = mark_first([
-        {
-            "name": c.name,
-            **answers[c.number]["wedge"],
-            "opened": c.number in opened,
-            "href": _hub_opens(c.number, answers[c.number], figs),
-        }
-        for c in S.CHAPTERS
-    ])
-    caption = ["your result,", "before charges"] if gross else ["your result for", "the whole period"]
+    items = mark_first(
+        [
+            {
+                "name": c.name,
+                **answers[c.number]["wedge"],
+                "opened": c.number in opened,
+                "href": _hub_opens(c.number, answers[c.number], figs),
+            }
+            for c in S.CHAPTERS
+        ]
+    )
+    caption = (
+        ["your result,", "before charges"] if gross else ["your result for", "the whole period"]
+    )
     centre = {"figure": formatting.rupees(ctx["share"].total), "captionLines": caption}
     view = {"kind": "home", "items": items, "centre": centre}
     if read is not None:  # a chapter is opened once every one of its pages is
@@ -1940,8 +2315,9 @@ def home_view(
         if "unread" in states:
             states[states.index("unread")] = "current"
         every = [f.key for c in S.CHAPTERS for f in c.facts]
-        view.update(progress=states,
-                    progressLabel=read_line(sum(k in read for k in every), len(every)))
+        view.update(
+            progress=states, progressLabel=read_line(sum(k in read for k in every), len(every))
+        )
     return view
 
 
@@ -1952,22 +2328,35 @@ def _hub_opens(n: int, answer: dict, figs: dict[str, dict]) -> str | None:
         return None
     if n == 4:
         past, uncapped = answer.get("past"), answer.get("uncapped")
-        counts_trades = (past is not None and past.count) or (answer.get("number") is None and uncapped)
+        counts_trades = (past is not None and past.count) or (
+            answer.get("number") is None and uncapped
+        )
         if not counts_trades:
             return None
     return figs[HUB_FACT[n]]["opens"]
 
 
 def home_context(
-    ctx: dict, imp, opened: frozenset[int] = frozenset(), number: Decimal | None = None,
-    read: frozenset[str] | None = None, calculated: bool = False,
+    ctx: dict,
+    imp,
+    opened: frozenset[int] = frozenset(),
+    number: Decimal | None = None,
+    read: frozenset[str] | None = None,
+    calculated: bool = False,
 ) -> dict:
     """What Scope home shows: the verdict, the books, each chapter's answer, a way in."""
     figs = facts(ctx, imp)
     answers = hub_answers(ctx, figs, number)
     return {
-        "view": home_view(ctx, imp, gross=not (imp.fees_available or calculated), opened=opened, answers=answers,
-                          figs=figs, read=read),
+        "view": home_view(
+            ctx,
+            imp,
+            gross=not (imp.fees_available or calculated),
+            opened=opened,
+            answers=answers,
+            figs=figs,
+            read=read,
+        ),
         "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
         "chapters": [
             {

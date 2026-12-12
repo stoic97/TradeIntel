@@ -5,6 +5,7 @@ win rate covered his sizes, how deep it went), then his running result as candle
 trades taken under them, by book and by Day / Week / Month. Server links only, no script.
 It reads the series and computes nothing of its own. All trades here are made up.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -36,6 +37,7 @@ def card(html: str) -> str:
 
 # ---------- On home, through the app (the 40-trade fixture trader) ----------
 
+
 def test_the_card_sits_after_the_verdict_and_before_the_days(client):
     body = client.get("/").text
     verdict = body.index('class="scope-card on-navy"')
@@ -49,9 +51,18 @@ def test_the_card_sits_after_the_verdict_and_before_the_days(client):
 
 def test_the_card_reads_top_down_in_its_order(client):
     html = card(client.get("/").text)
-    markers = ["How you got here", 'class="hy-books', ">Result<", ">Made money<", ">Biggest drop<",
-               'class="hy-readout', "<svg", 'class="hy-frames', "Each candle is your running result",
-               "All your numbers"]
+    markers = [
+        "How you got here",
+        'class="hy-books',
+        ">Result<",
+        ">Made money<",
+        ">Biggest drop<",
+        'class="hy-readout',
+        "<svg",
+        'class="hy-frames',
+        "Each candle is your running result",
+        "All your numbers",
+    ]
     at = [html.index(m) for m in markers]
     assert at == sorted(at), markers
 
@@ -124,12 +135,20 @@ def test_the_demo_opens_on_weeks(engine):
 
 # ---------- The view, on made-up records ----------
 
+
 def trip(i: int, day: datetime, net: str, symbol: str = "NIFTY") -> mx.Trip:
     leave = day.replace(hour=11, tzinfo=IST)
     return mx.Trip(
-        trip_id=f"t{i:04d}", symbol=symbol, trading_day=leave.date().isoformat(),
-        entry_ts=leave - timedelta(minutes=15), exit_ts=leave, holding_seconds=900,
-        net=D(net), lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=f"t{i:04d}",
+        symbol=symbol,
+        trading_day=leave.date().isoformat(),
+        entry_ts=leave - timedelta(minutes=15),
+        exit_ts=leave,
+        holding_seconds=900,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine(symbol, "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -176,7 +195,9 @@ def test_axis_ticks_show_their_half_thousand():
 
 
 def test_a_book_under_twenty_trades_gets_no_chip():
-    trips = long_record(30) + [trip(900 + i, datetime(2026, 1, 6 + i, tzinfo=IST), "100", "BANKNIFTY") for i in range(3)]
+    trips = long_record(30) + [
+        trip(900 + i, datetime(2026, 1, 6 + i, tzinfo=IST), "100", "BANKNIFTY") for i in range(3)
+    ]
     view = card_module().build(trips, Imp())
     assert [c["name"] for c in view["books"]] == ["All", "NIFTY options"]
 

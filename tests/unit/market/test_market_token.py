@@ -24,6 +24,7 @@ NOW = datetime(2026, 11, 20, 9, 30, tzinfo=UTC)  # 15:00 IST
 def made_up_token(expires: datetime) -> str:
     def part(d: dict) -> str:
         return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+
     return f"{part({'alg': 'none'})}.{part({'exp': int(expires.timestamp()), 'sub': 'made-up'})}.not-a-signature"
 
 
@@ -73,7 +74,10 @@ def test_an_expired_or_missing_token_reads_as_none():
 def test_the_state_says_never_connected_until_or_expired():
     assert T.state_line(None, now=NOW) == "never connected"
     assert T.state_line(TOMORROW_6, now=NOW) == "connected until 06:00 tomorrow"
-    assert T.state_line(datetime(2026, 11, 20, 12, 30, tzinfo=UTC), now=NOW) == "connected until 18:00 today"
+    assert (
+        T.state_line(datetime(2026, 11, 20, 12, 30, tzinfo=UTC), now=NOW)
+        == "connected until 18:00 today"
+    )
     assert T.state_line(NOW - timedelta(hours=1), now=NOW) == "expired at 14:00 today; log in again"
 
 

@@ -84,22 +84,35 @@ def _held(store: ds.DayStore) -> tuple[dict[datetime, list[str]], datetime, byte
 def _seam(held: dict[datetime, list[str]], got: dict[datetime, list[str]]) -> None:
     both = sorted(held.keys() & got.keys())
     if not both:
-        raise Refused(f"seam: the broker returned none of the bars held over the last {OVERLAP_DAYS} days")
+        raise Refused(
+            f"seam: the broker returned none of the bars held over the last {OVERLAP_DAYS} days"
+        )
     close = [t for t in both if Decimal(held[t][3]) != Decimal(got[t][3])]
     if close:
-        raise Refused(f"seam: {len(close)} of {len(both)} held closes differ from the broker's, first at "
-                      f"{close[0]:%Y-%m-%d %H:%M}; its continuous series is not the one this file was built with")
+        raise Refused(
+            f"seam: {len(close)} of {len(both)} held closes differ from the broker's, first at "
+            f"{close[0]:%Y-%m-%d %H:%M}; its continuous series is not the one this file was built with"
+        )
     ohl = [t for t in both if any(Decimal(held[t][i]) != Decimal(got[t][i]) for i in range(3))]
     if len(ohl) > MAX_OHLC_MISMATCH * len(both):
         raise Refused(f"seam: {len(ohl)} of {len(both)} held bars differ in open, high or low")
 
 
-def extend(folder: str | Path, client, *, today: date, calendar: dict[date, ms.SessionException],
-           built: date, session_open: time = SESSION_OPEN) -> ds.DayManifest:
+def extend(
+    folder: str | Path,
+    client,
+    *,
+    today: date,
+    calendar: dict[date, ms.SessionException],
+    built: date,
+    session_open: time = SESSION_OPEN,
+) -> ds.DayManifest:
     store = ds.DayStore(folder, "CRUDEOIL")
     if store.manifest is None:
-        raise Refused(f"{Path(folder)} holds no day files yet: split the series first with "
-                      "scripts/split_series_by_day.py")
+        raise Refused(
+            f"{Path(folder)} holds no day files yet: split the series first with "
+            "scripts/split_series_by_day.py"
+        )
     held, last, header = _held(store)
     symbol = near_month_symbol(client, today)
     got = fetch(client, symbol, last.date() - timedelta(days=OVERLAP_DAYS), today)
@@ -107,17 +120,23 @@ def extend(folder: str | Path, client, *, today: date, calendar: dict[date, ms.S
 
     new = {t: v for t, v in got.items() if last.date() < t.date() < today}
     if not new:
-        raise Refused(f"nothing new: the series already runs to {last:%Y-%m-%d}, and today's session is unfinished")
+        raise Refused(
+            f"nothing new: the series already runs to {last:%Y-%m-%d}, and today's session is unfinished"
+        )
     added_from, as_of = min(new).date(), max(new).date()
     check = ms.check_sessions(new, last.date() + timedelta(days=1), as_of, calendar)
     if not check.ok:
-        raise Refused("sessions without a reason in mcx_sessions.yaml: "
-                      + "; ".join(f"{d} {seen}" for d, seen in check.unexplained))
+        raise Refused(
+            "sessions without a reason in mcx_sessions.yaml: "
+            + "; ".join(f"{d} {seen}" for d, seen in check.unexplained)
+        )
 
     newline = b"\r\n" if header.endswith(b"\r\n") else b"\n"
     by_day: dict[date, list[bytes]] = {}
     for t in sorted(new):
-        by_day.setdefault(t.date(), []).append((t.strftime(FMT) + "," + ",".join(new[t])).encode() + newline)
+        by_day.setdefault(t.date(), []).append(
+            (t.strftime(FMT) + "," + ",".join(new[t])).encode() + newline
+        )
     day_check = ds.mcx_check(calendar, session_open)
     try:
         for day, rows in by_day.items():
@@ -127,10 +146,17 @@ def extend(folder: str | Path, client, *, today: date, calendar: dict[date, ms.S
 
     before = store.manifest
     return store.save(
-        serves=ms.CRUDE_SERVES, roll=ms.ROLL_CONVENTION, clock=ms.CLOCK, interval="1 minute", built=built,
-        source=(f"{before.source}; then the Fyers history API, {symbol} with cont_flag=1 (near-month continuous), "
-                f"{added_from:%Y-%m-%d} to {as_of:%Y-%m-%d}, pulled {built:%Y-%m-%d}"),
-        sessions=before.sessions + tuple(f"{d:%Y-%m-%d} {seen}: {reason}" for d, seen, reason in check.listed),
+        serves=ms.CRUDE_SERVES,
+        roll=ms.ROLL_CONVENTION,
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=built,
+        source=(
+            f"{before.source}; then the Fyers history API, {symbol} with cont_flag=1 (near-month continuous), "
+            f"{added_from:%Y-%m-%d} to {as_of:%Y-%m-%d}, pulled {built:%Y-%m-%d}"
+        ),
+        sessions=before.sessions
+        + tuple(f"{d:%Y-%m-%d} {seen}: {reason}" for d, seen, reason in check.listed),
         as_of=as_of,
     )
 
@@ -141,35 +167,50 @@ def _client(token_file: Path):
     from fyers_apiv3 import fyersModel  # only the refresh needs the broker's library
 
     tok = json.loads(token_file.read_text(encoding="utf-8"))
-    logs = tempfile.mkdtemp(prefix="fyers-")  # the library writes request logs; keep them out of the repo
-    return fyersModel.FyersModel(client_id=tok["client_id"], token=tok["access_token"], is_async=False,
-                                 log_path=logs + "/")
+    logs = tempfile.mkdtemp(
+        prefix="fyers-"
+    )  # the library writes request logs; keep them out of the repo
+    return fyersModel.FyersModel(
+        client_id=tok["client_id"], token=tok["access_token"], is_async=False, log_path=logs + "/"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--token-file", type=Path, required=True, help="a Fyers token file, outside the repository")
-    p.add_argument("--folder", type=Path, default=DEFAULT_FOLDER,
-                   help="the crude day files to extend (default: %(default)s)")
+    p.add_argument(
+        "--token-file", type=Path, required=True, help="a Fyers token file, outside the repository"
+    )
+    p.add_argument(
+        "--folder",
+        type=Path,
+        default=DEFAULT_FOLDER,
+        help="the crude day files to extend (default: %(default)s)",
+    )
     a = p.parse_args(argv)
     today = datetime.now(IST).date()
     before = ds.read_manifest(a.folder).days.keys() if (a.folder / ds.MANIFEST).exists() else set()
     try:
-        m = extend(a.folder, _client(a.token_file), today=today, calendar=ms.load_calendar(), built=today)
+        m = extend(
+            a.folder, _client(a.token_file), today=today, calendar=ms.load_calendar(), built=today
+        )
     except Refused as e:
         print(f"refused, manifest unchanged: {e}", file=sys.stderr)
         return 2
     added = sorted(set(m.days) - set(before))
     rows = sum(e.rows for e in m.days.values())
     digest = hashlib.sha256(ds.manifest_bytes(a.folder)).hexdigest()
-    print(f"CRUDEOIL: {rows:,} bars in {len(m.days):,} day files, {m.first_day():%Y-%m-%d} to "
-          f"{m.as_of:%Y-%m-%d}; manifest sha256 {digest}")
+    print(
+        f"CRUDEOIL: {rows:,} bars in {len(m.days):,} day files, {m.first_day():%Y-%m-%d} to "
+        f"{m.as_of:%Y-%m-%d}; manifest sha256 {digest}"
+    )
     for s in m.sessions:
         print("  ", s)
     print("\nAdd to data/market/CROSSINGS.md:")
-    print(f"| {m.built:%Y-%m-%d} | `data/market/CRUDEOIL/` | Fyers history API, near-month continuous, "
-          f"through the fund's connection | - | `{digest}` (manifest) | MCX crude 1-min OHLCV, added "
-          f"{added[0]} to {m.as_of:%Y-%m-%d}, {len(added)} day files. Prices only. |")
+    print(
+        f"| {m.built:%Y-%m-%d} | `data/market/CRUDEOIL/` | Fyers history API, near-month continuous, "
+        f"through the fund's connection | - | `{digest}` (manifest) | MCX crude 1-min OHLCV, added "
+        f"{added[0]} to {m.as_of:%Y-%m-%d}, {len(added)} day files. Prices only. |"
+    )
     return 0
 
 

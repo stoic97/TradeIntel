@@ -35,16 +35,26 @@ def token(client):
 
 
 def declare_and_start(client, engine):
-    client.post("/rules/set", data={"factor": "most_trades", "value": "2",
-                                    "csrf_token": CSRF.search(client.get("/rules/set?factor=most_trades").text).group(1)})
+    client.post(
+        "/rules/set",
+        data={
+            "factor": "most_trades",
+            "value": "2",
+            "csrf_token": CSRF.search(client.get("/rules/set?factor=most_trades").text).group(1),
+        },
+    )
     with make_session(engine) as sess:
         ids = [str(i) for i in sess.scalars(select(m.RuleDeclaration.id))]
     client.post("/challenge/start", data={"length": "10", "rule": ids, "csrf_token": token(client)})
 
 
 def shared(engine):
-    client = sign_up(TestClient(create_app(), base_url=f"http://{HOST}"), engine, "C-1", "challenger")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client = sign_up(
+        TestClient(create_app(), base_url=f"http://{HOST}"), engine, "C-1", "challenger"
+    )
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     declare_and_start(client, engine)
     client.post("/challenge/stop", data={"csrf_token": token(client)})
     client.post("/challenge/share", data={"csrf_token": token(client)})

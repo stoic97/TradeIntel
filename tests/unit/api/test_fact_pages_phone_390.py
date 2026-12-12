@@ -39,16 +39,35 @@ def _css(name: str) -> str:
 APP_CSS = _css("app.css")
 KIT_CSS = _css("components.css")
 BLOCKS = re.findall(r"([^{}]+)\{([^{}]*)\}", KIT_CSS + "\n" + APP_CSS)
-SCROLLERS = {sel.strip()[1:] for sel, body in BLOCKS
-             if re.fullmatch(r"\s*\.[\w-]+\s*", sel) and re.search(r"overflow-x:\s*auto", body)}
+SCROLLERS = {
+    sel.strip()[1:]
+    for sel, body in BLOCKS
+    if re.fullmatch(r"\s*\.[\w-]+\s*", sel) and re.search(r"overflow-x:\s*auto", body)
+}
 WIDTH = re.compile(r"(?<![\w-])(?:min-width|width)\s*:\s*(\d+(?:\.\d+)?)px")
-VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
-        "track", "wbr"}
+VOID = {
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "track",
+    "wbr",
+}
 
 
 def rule(selector: str, css: str) -> str:
-    return " ".join(body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
-                    if selector in [x.strip() for x in sel.split(",")])
+    return " ".join(
+        body
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        if selector in [x.strip() for x in sel.split(",")]
+    )
 
 
 class _Walk(HTMLParser):
@@ -61,7 +80,9 @@ class _Walk(HTMLParser):
 
     def _look(self, tag: str, attrs: dict[str, str | None]) -> bool:
         classes = set((attrs.get("class") or "").split())
-        box = bool(classes & SCROLLERS) and bool(attrs.get("aria-label") or attrs.get("aria-labelledby"))
+        box = bool(classes & SCROLLERS) and bool(
+            attrs.get("aria-label") or attrs.get("aria-labelledby")
+        )
         if not any(b for _, b in self.stack):
             where = f"<{tag} class={attrs.get('class')!r}>"
             if any(float(px) > PHONE for px in WIDTH.findall(attrs.get("style") or "")):
@@ -89,10 +110,19 @@ class _Walk(HTMLParser):
 @pytest.fixture()
 def rendered(engine) -> dict[str, str]:
     client = sign_up(TestClient(create_app()), engine, "N-1169", "phone390")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    client.post("/budget", data={"csrf_token": CSRF.search(client.get("/budget").text).group(1),
-                                 "value": "2", "unit": "PCT", "capital_amount": "200000",
-                                 "effective_from": "2025-01-01"})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
+    client.post(
+        "/budget",
+        data={
+            "csrf_token": CSRF.search(client.get("/budget").text).group(1),
+            "value": "2",
+            "unit": "PCT",
+            "capital_amount": "200000",
+            "effective_from": "2025-01-01",
+        },
+    )
     out = {}
     for key in FACTS:
         r = client.get(f"/mirror/fact/{key}")
@@ -104,8 +134,10 @@ def rendered(engine) -> dict[str, str]:
 def test_every_fact_page_draws_its_path_in_the_rail_with_its_links(rendered):
     bad = []
     for key, html in rendered.items():
-        rail = html[html.find('class="rail"'):]
-        crumbs = re.search(r'<span class="path__crumbs[^"]*">(.*?)</span>\s*</nav>', rail, re.DOTALL)
+        rail = html[html.find('class="rail"') :]
+        crumbs = re.search(
+            r'<span class="path__crumbs[^"]*">(.*?)</span>\s*</nav>', rail, re.DOTALL
+        )
         if 'class="rail"' not in html or not crumbs:
             bad.append((key, "no path in the rail"))
             continue

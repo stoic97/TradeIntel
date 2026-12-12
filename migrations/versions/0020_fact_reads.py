@@ -9,32 +9,40 @@ the chain lands differently.
 Revision ID: 0020
 Revises: 0022
 """
+
 import sqlalchemy as sa
 from alembic import op
 
 import services.production.db.types as dbtypes
 
-revision = '0020'
-down_revision = '0022'
+revision = "0020"
+down_revision = "0022"
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table('fact_read',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('trader_id', sa.Integer(), nullable=False),
-    sa.Column('import_id', sa.Integer(), nullable=False),
-    sa.Column('fact_key', sa.String(length=32), nullable=False),
-    sa.Column('period', sa.String(length=16), nullable=False),
-    sa.Column('book', sa.String(length=64), nullable=False),
-    sa.Column('opened_at', dbtypes.AwareDateTime(), nullable=False),
-    sa.ForeignKeyConstraint(['import_id'], ['import.id'], ),
-    sa.ForeignKeyConstraint(['trader_id'], ['trader.id'], ),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('trader_id', 'import_id', 'fact_key', 'period', 'book')
+    op.create_table(
+        "fact_read",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("trader_id", sa.Integer(), nullable=False),
+        sa.Column("import_id", sa.Integer(), nullable=False),
+        sa.Column("fact_key", sa.String(length=32), nullable=False),
+        sa.Column("period", sa.String(length=16), nullable=False),
+        sa.Column("book", sa.String(length=64), nullable=False),
+        sa.Column("opened_at", dbtypes.AwareDateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["import_id"],
+            ["import.id"],
+        ),
+        sa.ForeignKeyConstraint(
+            ["trader_id"],
+            ["trader.id"],
+        ),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("trader_id", "import_id", "fact_key", "period", "book"),
     )
 
 
 def downgrade() -> None:
-    op.drop_table('fact_read')
+    op.drop_table("fact_read")

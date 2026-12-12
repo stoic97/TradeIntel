@@ -54,9 +54,9 @@ def _null_p(null: np.ndarray) -> np.ndarray:
     return at_or_below / len(null)
 
 
-def step_down_min_p(observed: Mapping[str, float | None],
-                    null: Mapping[str, np.ndarray],
-                    checks: tuple[str, ...]) -> dict[str, float]:
+def step_down_min_p(
+    observed: Mapping[str, float | None], null: Mapping[str, np.ndarray], checks: tuple[str, ...]
+) -> dict[str, float]:
     """Adjusted p for every check in ``checks``. A check with no observed statistic (None,
     or missing) can't run for this trader: it stays in the family at p = 1.
 
@@ -97,7 +97,9 @@ def holm(raw: Mapping[str, float | None], checks: tuple[str, ...]) -> dict[str, 
     return adjusted
 
 
-def benjamini_hochberg(raw: Mapping[str, float | None], checks: tuple[str, ...]) -> dict[str, float]:
+def benjamini_hochberg(
+    raw: Mapping[str, float | None], checks: tuple[str, ...]
+) -> dict[str, float]:
     """Benjamini-Hochberg on a family fixed in advance: the framework's ``method`` for the F-*
     families, outside the core list. Sorted by raw p, the k-th smallest becomes p * m / k, then
     each takes the smallest value at or above its rank. ``m`` is the whole family: a check with

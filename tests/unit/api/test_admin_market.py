@@ -39,6 +39,7 @@ APP_ID, SECRET = "MADEUP-100", "made-up-secret"
 def made_up_token(expires: datetime) -> str:
     def part(d: dict) -> str:
         return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+
     return f"{part({'alg': 'none'})}.{part({'exp': int(expires.timestamp())})}.made-up-signature"
 
 
@@ -84,17 +85,29 @@ def stored(engine) -> list[m.MarketToken]:
 
 def actions(engine) -> list[tuple[str, str | None]]:
     with make_session(engine) as sess:
-        return [(a.action, a.target) for a in sess.scalars(select(m.AdminAction).order_by(m.AdminAction.id))]
+        return [
+            (a.action, a.target)
+            for a in sess.scalars(select(m.AdminAction).order_by(m.AdminAction.id))
+        ]
 
 
 # ---------- admins only, and the same 404 for everyone else ----------
 
+
 @pytest.mark.parametrize("who", ["signed out", "trader"])
-@pytest.mark.parametrize(("method", "path"), [
-    ("POST", "/admin/fyers/connect"), ("POST", "/admin/fyers/paste"), ("GET", "/admin/fyers/callback"),
-    ("GET", "/admin/fyers/connect"), ("DELETE", "/admin/fyers/paste"),
-])
-def test_anyone_but_an_admin_gets_the_same_404_as_an_unknown_address(app, engine, who, method, path):
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/admin/fyers/connect"),
+        ("POST", "/admin/fyers/paste"),
+        ("GET", "/admin/fyers/callback"),
+        ("GET", "/admin/fyers/connect"),
+        ("DELETE", "/admin/fyers/paste"),
+    ],
+)
+def test_anyone_but_an_admin_gets_the_same_404_as_an_unknown_address(
+    app, engine, who, method, path
+):
     client = signed_in(app, None if who == "signed out" else add_trader(engine, "someone"))
     unknown, got = client.request(method, "/no-such-page"), client.request(method, path)
     assert got.status_code == 404 and got.text == unknown.text
@@ -108,6 +121,7 @@ def test_a_form_without_the_pages_csrf_token_is_refused_and_nothing_is_stored(ap
 
 
 # ---------- (A) one click, when the redirect comes back here ----------
+
 
 def test_connect_sends_the_admin_to_fyers_login_with_a_signed_state(app, engine):
     client, csrf = admin(app, engine)
@@ -123,9 +137,14 @@ def test_connect_sends_the_admin_to_fyers_login_with_a_signed_state(app, engine)
 
 def test_the_callback_with_the_signed_state_stores_the_token_encrypted(app, engine):
     client, csrf = admin(app, engine)
-    state = parse_qs(urlparse(client.post("/admin/fyers/connect", data={"csrf_token": csrf})
-                              .headers["location"]).query)["state"][0]
-    got = client.get("/admin/fyers/callback", params={"auth_code": "a-good-code", "state": state, "s": "ok"})
+    state = parse_qs(
+        urlparse(
+            client.post("/admin/fyers/connect", data={"csrf_token": csrf}).headers["location"]
+        ).query
+    )["state"][0]
+    got = client.get(
+        "/admin/fyers/callback", params={"auth_code": "a-good-code", "state": state, "s": "ok"}
+    )
     assert got.status_code == 303 and got.headers["location"] == "/admin?fyers=connected#market"
     rows = stored(engine)
     assert len(rows) == 1 and TOKEN not in rows[0].ciphertext
@@ -134,12 +153,15 @@ def test_the_callback_with_the_signed_state_stores_the_token_encrypted(app, engi
 
 def test_a_callback_whose_state_isnt_ours_stores_nothing(app, engine):
     client, _ = admin(app, engine)
-    got = client.get("/admin/fyers/callback", params={"auth_code": "a-good-code", "state": "made.up"})
+    got = client.get(
+        "/admin/fyers/callback", params={"auth_code": "a-good-code", "state": "made.up"}
+    )
     assert got.status_code == 303 and "fyers=refused" in got.headers["location"]
     assert stored(engine) == [] and app.state.exchanged == []
 
 
 # ---------- (B) paste the whole address bar, always there ----------
+
 
 def test_a_pasted_address_bar_is_read_for_its_code_and_stored(app, engine):
     client, csrf = admin(app, engine)
@@ -151,8 +173,10 @@ def test_a_pasted_address_bar_is_read_for_its_code_and_stored(app, engine):
 
 def test_an_expired_code_is_refused_says_so_and_stores_nothing(app, engine):
     client, csrf = admin(app, engine)
-    got = client.post("/admin/fyers/paste", data={"csrf_token": csrf,
-                                                 "address": "https://www.google.com/?auth_code=an-expired-code"})
+    got = client.post(
+        "/admin/fyers/paste",
+        data={"csrf_token": csrf, "address": "https://www.google.com/?auth_code=an-expired-code"},
+    )
     assert "fyers=expired" in got.headers["location"]
     assert stored(engine) == []
     page = client.get("/admin?fyers=expired").text
@@ -161,16 +185,22 @@ def test_an_expired_code_is_refused_says_so_and_stores_nothing(app, engine):
 
 def test_an_address_with_no_code_in_it_is_refused(app, engine):
     client, csrf = admin(app, engine)
-    got = client.post("/admin/fyers/paste", data={"csrf_token": csrf, "address": "https://www.google.com/"})
+    got = client.post(
+        "/admin/fyers/paste", data={"csrf_token": csrf, "address": "https://www.google.com/"}
+    )
     assert "fyers=no-code" in got.headers["location"] and app.state.exchanged == []
 
 
 # ---------- the token is never seen ----------
 
+
 def test_the_token_is_in_no_column_no_page_and_no_log(app, engine, caplog):
     caplog.set_level(logging.DEBUG)
     client, csrf = admin(app, engine)
-    client.post("/admin/fyers/paste", data={"csrf_token": csrf, "address": "https://x/?auth_code=a-pasted-code"})
+    client.post(
+        "/admin/fyers/paste",
+        data={"csrf_token": csrf, "address": "https://x/?auth_code=a-pasted-code"},
+    )
     page = client.get("/admin").text
     assert TOKEN not in page and "a-pasted-code" not in page
     assert TOKEN not in caplog.text and "a-pasted-code" not in caplog.text
@@ -184,28 +214,56 @@ def test_the_token_is_in_no_column_no_page_and_no_log(app, engine, caplog):
 
 # ---------- the card ----------
 
+
 def test_the_card_says_never_connected_then_connected_until(app, engine):
     client, csrf = admin(app, engine)
     assert "never connected" in client.get("/admin").text
-    client.post("/admin/fyers/paste", data={"csrf_token": csrf, "address": "https://x/?auth_code=a-pasted-code"})
+    client.post(
+        "/admin/fyers/paste",
+        data={"csrf_token": csrf, "address": "https://x/?auth_code=a-pasted-code"},
+    )
     assert "connected until" in client.get("/admin").text
 
 
-def test_the_card_shows_each_series_last_day_and_days_behind_and_never_a_price(app, engine, tmp_path):
+def test_the_card_shows_each_series_last_day_and_days_behind_and_never_a_price(
+    app, engine, tmp_path
+):
     store = ds.DayStore(tmp_path / "market" / "CRUDEOIL", "CRUDEOIL")
-    store.put(date(2026, 3, 2), b"timestamp,open,high,low,close,volume\n",
-              [b"2026-03-02 09:00:00,5432,5439,5428,5436,10\n"])
-    store.save(serves=("CRUDEOIL",), source="made up", roll="", clock=ms.CLOCK, interval="1 minute",
-               built=date(2026, 3, 2))
+    store.put(
+        date(2026, 3, 2),
+        b"timestamp,open,high,low,close,volume\n",
+        [b"2026-03-02 09:00:00,5432,5439,5428,5436,10\n"],
+    )
+    store.save(
+        serves=("CRUDEOIL",),
+        source="made up",
+        roll="",
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=date(2026, 3, 2),
+    )
     with make_session(engine) as sess:
-        sess.add(m.MarketSyncRun(started_at=datetime.now(UTC), finished_at=datetime.now(UTC), result="ok",
-                                 summary=json.dumps({"CRUDEOIL": {"added": 1, "refused": []}})))
-        sess.add(m.MarketDayRequest(underlying="INFY", trading_day="2026-03-02", requested_at=datetime.now(UTC),
-                                    status="waiting", tries=0))
+        sess.add(
+            m.MarketSyncRun(
+                started_at=datetime.now(UTC),
+                finished_at=datetime.now(UTC),
+                result="ok",
+                summary=json.dumps({"CRUDEOIL": {"added": 1, "refused": []}}),
+            )
+        )
+        sess.add(
+            m.MarketDayRequest(
+                underlying="INFY",
+                trading_day="2026-03-02",
+                requested_at=datetime.now(UTC),
+                status="waiting",
+                tries=0,
+            )
+        )
         sess.commit()
     client, _ = admin(app, engine)
     page = client.get("/admin").text
-    card = page[page.index('id="market"'):]
+    card = page[page.index('id="market"') :]
     assert "Crude oil" in card or "CRUDEOIL" in card
     assert "02 Mar 2026" in card
     assert "Stock days waiting: 1" in card
@@ -219,6 +277,6 @@ def test_on_a_server_with_no_fyers_keys_the_card_has_no_forms(app, engine, monke
     monkeypatch.delenv("FYERS_APP_ID")
     client = signed_in(app, add_trader(engine, ADMIN))
     page = client.get("/admin").text
-    card = page[page.index('id="market"'):]
+    card = page[page.index('id="market"') :]
     assert "not set up on this server" in card and "<form" not in page and "csrf_token" not in page
     assert client.post("/admin/fyers/connect", data={"csrf_token": "any"}).status_code == 404

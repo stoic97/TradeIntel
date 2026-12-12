@@ -3,13 +3,17 @@
 Two rates that print the same whole number but differ must not read as equal: 45.3 against a
 break-even of 45.0 says "45.3 of 100" and "45.0 of 100", not "45 of 100" twice.
 """
+
 from types import SimpleNamespace
 
 from services.production.api import scope_facts as SF
 
 
 def _ctx(rate, even):
-    return {"strike": SimpleNamespace(rate_percent=rate), "break_even": SimpleNamespace(percent=even)}
+    return {
+        "strike": SimpleNamespace(rate_percent=rate),
+        "break_even": SimpleNamespace(percent=even),
+    }
 
 
 def test_a_near_tie_shows_one_decimal_on_both():

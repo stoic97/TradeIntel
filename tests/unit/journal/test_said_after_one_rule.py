@@ -13,6 +13,7 @@ minimum is not changed here.
 Every trade is the made-up contract fixture (tests/fixtures/mirror_contract/main.json). The
 expected lines are worked by hand below.
 """
+
 from __future__ import annotations
 
 import json
@@ -54,11 +55,17 @@ def _week(engine) -> int:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id != "other")).first()
         trips, current = loader.load_for(sess, trader)
-        gen.generate(sess, trader=trader, imp=current, trips=trips,
-                     preference=s.JournalUnit.WEEK)
+        gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.WEEK)
         sess.commit()
-        return sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK,
-                                                    m.Journal.period_start == WEEK)).one().id
+        return (
+            sess.scalars(
+                select(m.Journal).where(
+                    m.Journal.unit == s.JournalUnit.WEEK, m.Journal.period_start == WEEK
+                )
+            )
+            .one()
+            .id
+        )
 
 
 def _cards(client, journal_id: int) -> str:
@@ -74,16 +81,21 @@ def _cards(client, journal_id: int) -> str:
 
 def _card(page: str, trip_id: str) -> str:
     """The one trade card on the page that is about this trade."""
-    found = [form for form in page.split('<form class="card journal-trade"')[1:]
-             if f'name="trip_id" value="{trip_id}"' in form]
+    found = [
+        form
+        for form in page.split('<form class="card journal-trade"')[1:]
+        if f'name="trip_id" value="{trip_id}"' in form
+    ]
     assert len(found) == 1, (trip_id, len(found))
     return found[0].split("</form>")[0]
 
 
 def _post(client, journal_id: int, token: str, trip_id: str, **answer):
-    return client.post(f"/journals/{journal_id}/field",
-                       data={"csrf_token": token, "trip_id": trip_id, **answer},
-                       follow_redirects=False)
+    return client.post(
+        f"/journals/{journal_id}/field",
+        data={"csrf_token": token, "trip_id": trip_id, **answer},
+        follow_redirects=False,
+    )
 
 
 def _text(html: str) -> str:
@@ -95,12 +107,16 @@ def _text(html: str) -> str:
 def _block(text: str, field: str) -> str:
     """One question's lines on Your Journals, up to the next question."""
     start = text.index(fl.QUESTIONS[field])
-    later = [text.index(q, start + 1) for f, q in fl.QUESTIONS.items()
-             if f != field and q in text[start + 1:]]
-    return text[start:min(later)] if later else text[start:]
+    later = [
+        text.index(q, start + 1)
+        for f, q in fl.QUESTIONS.items()
+        if f != field and q in text[start + 1 :]
+    ]
+    return text[start : min(later)] if later else text[start:]
 
 
 # ---------- Q1: one rule, the latest answer anywhere ----------
+
 
 def test_a_stop_given_on_the_day_counts_on_its_week(engine, client):
     day = _day(engine)
@@ -124,8 +140,9 @@ def test_the_card_shows_the_answer_given_on_another_journal(engine, client):
     token = CSRF.search(_cards(client, day.id)).group(1)
     assert _post(client, week, token, "t02", exit_how="closed").status_code == 303
     with make_session(engine) as sess:  # typed before TICKET-1151, on the week
-        fl.record(sess, journal=sess.get(m.Journal, week), field="planned_sl", value="95",
-                  trip_id="t02")
+        fl.record(
+            sess, journal=sess.get(m.Journal, week), field="planned_sl", value="95", trip_id="t02"
+        )
         sess.commit()
 
     card = _text(_card(_cards(client, day.id), "t02"))
@@ -141,15 +158,19 @@ def test_a_trade_on_two_journals_is_counted_once(engine, client):
     assert _post(client, week, token, "t02", exit_how="stop").status_code == 303
 
     with make_session(engine) as sess:
-        rows = sess.scalars(select(m.JournalFieldEntry)
-                            .where(m.JournalFieldEntry.field == "exit_how")
-                            .order_by(m.JournalFieldEntry.id)).all()
+        rows = sess.scalars(
+            select(m.JournalFieldEntry)
+            .where(m.JournalFieldEntry.field == "exit_how")
+            .order_by(m.JournalFieldEntry.id)
+        ).all()
         # One answer, changed: the week's row follows the day's.
         assert [r.value for r in rows] == ["closed", "stop"]
         assert rows[1].previous_entry_id == rows[0].id
 
     ended = _block(_text(client.get("/journals").text), "exit_how")
-    assert ended.startswith("How did it end? Answered for 1 of 40 trades, said after the trade."), ended
+    assert ended.startswith("How did it end? Answered for 1 of 40 trades, said after the trade."), (
+        ended
+    )
     assert "At my stop: 1 trade, 1 of them loss, made money too few to say" in ended, ended
     assert "I closed it:" not in ended, ended
 
@@ -179,10 +200,16 @@ def test_a_level_trade_is_in_neither_count_and_the_line_says_so(engine, client):
 
     text = _text(client.get("/journals").text)
     planned = _block(text, "planned")
-    assert ("No: 31 trades, 25 of them losses, made money 17 of 100, said after the trade. "
-            "1 trade finished level and is in neither count.") in planned, planned
-    assert ("Yes: 8 trades, 6 of them losses, made money too few to say, said after the trade. "
-            "1 trade finished level and is in neither count.") in planned, planned
+    assert (
+        "No: 31 trades, 25 of them losses, made money 17 of 100, said after the trade. "
+        "1 trade finished level and is in neither count."
+    ) in planned, planned
+    assert (
+        "Yes: 8 trades, 6 of them losses, made money too few to say, said after the trade. "
+        "1 trade finished level and is in neither count."
+    ) in planned, planned
     ended = _block(text, "exit_how")
-    assert ("I closed it: 2 trades, 0 of them losses, made money too few to say, said after the "
-            "trade. 2 trades finished level and are in neither count.") in ended, ended
+    assert (
+        "I closed it: 2 trades, 0 of them losses, made money too few to say, said after the "
+        "trade. 2 trades finished level and are in neither count."
+    ) in ended, ended

@@ -4,6 +4,7 @@ finish or stop it, and, if he wants, share its card by a link he can take away a
 Counts only (``rules.challenge``). The public card at ``/c/<token>`` carries the rules' words
 and the counts, never a rupee result, his name or his login id, and needs no sign-in.
 """
+
 from __future__ import annotations
 
 import json
@@ -47,8 +48,13 @@ class _Calendar:
     def at_start(cls, sess, trader) -> _Calendar:
         """The exchange most of his trades are on (``closures.main_exchange``), from his current file."""
         imp = loader.current_import(sess, trader)
-        rows = [] if imp is None else sess.execute(
-            select(m.Trip.exchange, m.Trip.entry_ts).where(m.Trip.import_id == imp.id)).all()
+        rows = (
+            []
+            if imp is None
+            else sess.execute(
+                select(m.Trip.exchange, m.Trip.entry_ts).where(m.Trip.import_id == imp.id)
+            ).all()
+        )
         return cls(*closures.main_exchange([tuple(r) for r in rows]))
 
     @classmethod
@@ -68,13 +74,19 @@ def _last_file_day(trips) -> date | None:
 
 
 def _latest(sess, trader) -> m.Challenge | None:
-    return sess.scalars(select(m.Challenge).where(m.Challenge.trader_id == trader.id)
-                        .order_by(m.Challenge.id.desc()).limit(1)).first()
+    return sess.scalars(
+        select(m.Challenge)
+        .where(m.Challenge.trader_id == trader.id)
+        .order_by(m.Challenge.id.desc())
+        .limit(1)
+    ).first()
 
 
 def _days(row: m.Challenge, cal: _Calendar) -> list[date]:
     """Its trading days from its first, as far as the calendar can date them."""
-    return C.days_from(date.fromisoformat(row.start_day) - timedelta(days=1), row.length, cal.is_open)
+    return C.days_from(
+        date.fromisoformat(row.start_day) - timedelta(days=1), row.length, cal.is_open
+    )
 
 
 def _progress(sess, trader, row: m.Challenge, trips, cal: _Calendar | None = None) -> C.Progress:
@@ -115,8 +127,15 @@ def _view(sess, trader, row: m.Challenge, trips) -> dict:
     if progress.undated:
         not_updated = NOT_UPDATED.format(formatting.day(cal.calendar.through.isoformat()))
     # An ended card reads as it did when it ended, here as on /c/<token>: its stored line.
-    return {"row": row, "progress": progress, "running": row.ended_at is None, "card": card,
-            "stored": C.read_card(card), "not_updated": not_updated, "calendar": cal}
+    return {
+        "row": row,
+        "progress": progress,
+        "running": row.ended_at is None,
+        "card": card,
+        "stored": C.read_card(card),
+        "not_updated": not_updated,
+        "calendar": cal,
+    }
 
 
 def home_card(sess, trader, trips) -> dict | None:
@@ -131,7 +150,11 @@ def home_card(sess, trader, trips) -> dict | None:
     waiting, today = view["progress"].next_day, trader_today()
     # Never on a day his exchange is shut, or one its calendar can't speak for.
     open_today = view["calendar"].is_open(today)
-    view["waiting"] = (view["progress"].so_far + 1) if waiting is not None and waiting < today and open_today else None
+    view["waiting"] = (
+        (view["progress"].so_far + 1)
+        if waiting is not None and waiting < today and open_today
+        else None
+    )
     return view
 
 
@@ -148,13 +171,25 @@ def challenge_page(request: Request):
     # The address he copies and sends: the request's own host, so it opens in a new window.
     token = view["row"].share_token if view is not None else None
     share_url = f"{str(request.base_url).rstrip('/')}/c/{token}" if token else None
-    return page(request, "challenge.html", title="Your challenge", view=view, rules=rules,
-                lengths=C.LENGTHS, most=C.MAX_RULES, share_url=share_url)
+    return page(
+        request,
+        "challenge.html",
+        title="Your challenge",
+        view=view,
+        rules=rules,
+        lengths=C.LENGTHS,
+        most=C.MAX_RULES,
+        share_url=share_url,
+    )
 
 
 @router.post("/challenge/start")
-def challenge_start(request: Request, length: str = Form(""), rule: Annotated[list[str] | None, Form()] = None,
-                    csrf_token: str = Form(None)):
+def challenge_start(
+    request: Request,
+    length: str = Form(""),
+    rule: Annotated[list[str] | None, Form()] = None,
+    csrf_token: str = Form(None),
+):
     rule = rule or []
     if not require_csrf(request, csrf_token):
         return HTMLResponse(EXPIRED, status_code=403)
@@ -164,10 +199,16 @@ def challenge_start(request: Request, length: str = Form(""), rule: Annotated[li
             return away
         mine = {r.id for r in _rules(sess, trader)}
         chosen = [int(r) for r in dict.fromkeys(rule) if r.isdigit() and int(r) in mine]
-        if not length.isdigit() or int(length) not in C.LENGTHS or not 1 <= len(chosen) <= C.MAX_RULES \
-                or len(chosen) != len(set(rule)):
-            return HTMLResponse("Choose 10 or 20 trading days and one to three of the rules you set.",
-                                status_code=400)
+        if (
+            not length.isdigit()
+            or int(length) not in C.LENGTHS
+            or not 1 <= len(chosen) <= C.MAX_RULES
+            or len(chosen) != len(set(rule))
+        ):
+            return HTMLResponse(
+                "Choose 10 or 20 trading days and one to three of the rules you set.",
+                status_code=400,
+            )
         latest = _latest(sess, trader)
         if latest is not None and latest.ended_at is None:
             return HTMLResponse("A challenge is already running.", status_code=409)
@@ -176,17 +217,30 @@ def challenge_start(request: Request, length: str = Form(""), rule: Annotated[li
         # Past the calendar the day can't be dated yet: it counts from the first day it can.
         cal = _Calendar.at_start(sess, trader)
         first = (C.days_from(base, 1, cal.is_open) or [base + timedelta(days=1)])[0]
-        _take_links_down(sess, trader)  # an earlier card's link never outlives the page that removes it
-        sess.add(m.Challenge(trader_id=trader.id, rule_ids=json.dumps(chosen), length=int(length),
-                             start_day=first.isoformat(), started_at=datetime.now(UTC),
-                             main_exchange=cal.exchange, main_sessions=cal.stored_sessions))
+        _take_links_down(
+            sess, trader
+        )  # an earlier card's link never outlives the page that removes it
+        sess.add(
+            m.Challenge(
+                trader_id=trader.id,
+                rule_ids=json.dumps(chosen),
+                length=int(length),
+                start_day=first.isoformat(),
+                started_at=datetime.now(UTC),
+                main_exchange=cal.exchange,
+                main_sessions=cal.stored_sessions,
+            )
+        )
         sess.commit()
     return RedirectResponse("/challenge", status_code=303)
 
 
 def _take_links_down(sess, trader) -> None:
-    for row in sess.scalars(select(m.Challenge).where(m.Challenge.trader_id == trader.id,
-                                                      m.Challenge.share_token.is_not(None))):
+    for row in sess.scalars(
+        select(m.Challenge).where(
+            m.Challenge.trader_id == trader.id, m.Challenge.share_token.is_not(None)
+        )
+    ):
         row.share_token = None
 
 
@@ -215,6 +269,7 @@ def challenge_stop(request: Request, csrf_token: str = Form(None)):
         trips, _imp = loader.load_for(sess, trader)
         _end(row, _progress(sess, trader, row, trips), "stopped")
         return None
+
     return _ended(request, csrf_token, stop)
 
 
@@ -225,6 +280,7 @@ def challenge_share(request: Request, csrf_token: str = Form(None)):
             return "A challenge can be shared once it has ended."
         row.share_token = row.share_token or secrets.token_urlsafe(16)
         return None
+
     return _ended(request, csrf_token, share)
 
 
@@ -232,6 +288,7 @@ def challenge_share(request: Request, csrf_token: str = Form(None)):
 def challenge_unshare(request: Request, csrf_token: str = Form(None)):
     def unshare(sess, trader, row):
         _take_links_down(sess, trader)  # every link of his, not only the newest card's
+
     return _ended(request, csrf_token, unshare)
 
 
@@ -243,15 +300,17 @@ def shared_card(request: Request, token: str):
     never read here, so nothing of it can reach a visitor, and a record that can't be read
     leaves the card as it was."""
     with make_session(request.app.state.engine) as sess:
-        row = sess.scalars(select(m.Challenge).where(m.Challenge.share_token == token)).first() \
-            if token else None
+        row = (
+            sess.scalars(select(m.Challenge).where(m.Challenge.share_token == token)).first()
+            if token
+            else None
+        )
         if row is None or row.ended_at is None:
             raise HTTPException(status_code=404)
         # A row that ended before its line was stored has none until the owner's next look at
         # /challenge stores it; until then a visitor reads the neutral sentence.
         card = row.card_line or record_words.CARD_UNAVAILABLE
-    return page(request, "challenge_shared.html", title="A challenge, finished on Scope",
-                card=card)
+    return page(request, "challenge_shared.html", title="A challenge, finished on Scope", card=card)
 
 
 TRADES_TITLE = "Your challenge: the trades"
@@ -293,5 +352,13 @@ def challenge_trades(request: Request, rule: str | None = None, days: str | None
         else:
             broke = set(chosen.broken_trades)
             which, shown = "rule-broken", [t for t in mine if t.trip_id in broke]
-    return page(request, "challenge_trades.html", title=TRADES_TITLE, which=which, p=progress,
-                rp=chosen, total=len(shown), groups=SM.groups("challenge", {"trips": trips}, only=shown))
+    return page(
+        request,
+        "challenge_trades.html",
+        title=TRADES_TITLE,
+        which=which,
+        p=progress,
+        rp=chosen,
+        total=len(shown),
+        groups=SM.groups("challenge", {"trips": trips}, only=shown),
+    )

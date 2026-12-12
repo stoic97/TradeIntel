@@ -25,6 +25,7 @@ brokerage 40 + GST 7.20, worked in tests/unit/api/test_trade_list_pages_proven.p
     Win rate 45.6 -> 46 of 100 is under break-even by 6 (was 13 above).
   The years chart spans the rates drawn, 33 .. 66 (was 33 .. 50): its axis runs 30 to 70.
 """
+
 from __future__ import annotations
 
 import ast
@@ -69,12 +70,18 @@ def share_year(year: int, n: int) -> list[str]:
         t = opened(year, i) + timedelta(minutes=2)
         rows += [
             f"{t:%Y-%m-%d,%H:%M:%S}," + SHARE.format(side="BUY", price="100.00", value="1000.00"),
-            f"{t + timedelta(minutes=5):%Y-%m-%d,%H:%M:%S}," + SHARE.format(side="SELL", price="101.00", value="1010.00"),
+            f"{t + timedelta(minutes=5):%Y-%m-%d,%H:%M:%S},"
+            + SHARE.format(side="SELL", price="101.00", value="1010.00"),
         ]
     return rows
 
 
-ROWS = option_year(2024, 16, 24) + option_year(2025, 20, 20) + option_year(2026, 5, 5) + share_year(2025, 10)
+ROWS = (
+    option_year(2024, 16, 24)
+    + option_year(2025, 20, 20)
+    + option_year(2026, 5, 5)
+    + share_year(2025, 10)
+)
 
 
 def math_page(client) -> str:
@@ -94,22 +101,34 @@ def plain(markup: str) -> str:
 
 
 def calls(node) -> set[str]:
-    return {f"{n.func.value.id}.{n.func.attr}" for n in ast.walk(node)
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)}
+    return {
+        f"{n.func.value.id}.{n.func.attr}"
+        for n in ast.walk(node)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and isinstance(n.func.value, ast.Name)
+    }
 
 
 # ---------- 1. the rate axis lives in the toolkit, and both charts use it ----------
 
+
 def test_the_toolkit_places_a_rate_between_two_edges():
     across = charts.rate_scale(0, 100, 0, 358)
     assert (across(0), across(50), across(100)) == (0, 179, 358)
-    up = charts.rate_scale(30, 50, 110, 10)  # a rate axis runs upward: 30 at the foot, 50 at the top
+    up = charts.rate_scale(
+        30, 50, 110, 10
+    )  # a rate axis runs upward: 30 at the foot, 50 at the top
     assert (up(30), up(40), up(50)) == (110, 60, 10)
     assert charts.rate_scale(40, 40, 0, 10)(40) == 0  # one value: no division by nothing
 
 
 def test_the_rate_axis_writes_each_tick_as_a_whole_of_100_with_its_gridline():
-    svg = str(charts.rate_axis(30, 50, 10, charts.rate_scale(30, 50, 110, 10), left=8, right=34, width=358))
+    svg = str(
+        charts.rate_axis(
+            30, 50, 10, charts.rate_scale(30, 50, 110, 10), left=8, right=34, width=358
+        )
+    )
     assert re.findall(r'class="ch-axis">([^<]+)<', svg) == ["30", "40", "50"]
     assert svg.count('class="ch-grid"') == 3
     assert "₹" not in svg and "%" not in svg
@@ -119,7 +138,9 @@ def test_the_rate_axis_writes_each_tick_as_a_whole_of_100_with_its_gridline():
 def test_the_rate_axis_draws_only_classes_the_toolkit_styles():
     css = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")
     block = css.split("/* charts toolkit */", 1)[1].split("\n/*", 1)[0]
-    svg = str(charts.rate_axis(0, 100, 25, charts.rate_scale(0, 100, 100, 0), left=0, right=30, width=200))
+    svg = str(
+        charts.rate_axis(0, 100, 25, charts.rate_scale(0, 100, 100, 0), left=0, right=30, width=200)
+    )
     for cls in {one for c in re.findall(r'class="([^"]+)"', svg) for one in c.split()}:
         assert f".{cls}" in block, cls
 
@@ -127,16 +148,20 @@ def test_the_rate_axis_draws_only_classes_the_toolkit_styles():
 def test_both_charts_on_the_page_draw_through_the_toolkit():
     source = Path("services/production/api/wins_gap.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
-    assert {"charts.rate_scale", "charts.rate_axis", "charts.ticks", "charts.text_table"} <= calls(tree)
+    assert {"charts.rate_scale", "charts.rate_axis", "charts.ticks", "charts.text_table"} <= calls(
+        tree
+    )
     for name in ("_bar_svg", "_years_svg"):
         fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
         assert "charts.rate_scale" in calls(fn), name
         assert not any(isinstance(n, ast.FunctionDef) and n is not fn for n in ast.walk(fn)), (
-            f"{name} keeps a scale of its own")
+            f"{name} keeps a scale of its own"
+        )
     assert 'class="ch-grid"' not in source  # the axis is drawn by the toolkit, not written here
 
 
 # ---------- 3. on the rendered page, a multi-year record ----------
+
 
 def test_the_page_draws_both_lines_the_shaded_gap_and_too_few(client, engine):
     section = math_page(client)
@@ -144,7 +169,13 @@ def test_the_page_draws_both_lines_the_shaded_gap_and_too_few(client, engine):
     assert years.count('class="wg-you"') == 1 and years.count('class="wg-even"') == 1
     assert years.count('class="wg-band"') == 1
     assert re.findall(r'class="ch-axis ch-axis--x">([^<]+)<', years) == ["2024", "2025"]
-    assert re.findall(r'class="ch-axis">([^<]+)<', years) == ["30", "40", "50", "60", "70"]  # was 30..50 by 5: the 2025 break-even is now 66, header
+    assert re.findall(r'class="ch-axis">([^<]+)<', years) == [
+        "30",
+        "40",
+        "50",
+        "60",
+        "70",
+    ]  # was 30..50 by 5: the 2025 break-even is now 66, header
     assert "%" not in plain(years) and "₹" not in plain(years)  # no sign in what the chart says
     text = plain(section)
     # was "needs 33 of 100 · 13 of 100 above break-even" gross; header: needs 52, 45.6 vs 51.6
@@ -160,17 +191,23 @@ def test_a_book_under_thirty_same_day_trades_gets_no_chart(client, engine):
 
 def test_the_first_and_last_year_labels_hang_inside_the_drawing(client, engine):
     years = years_svg(math_page(client))
-    assert '<text x="8.0" y="126" text-anchor="start" class="ch-axis ch-axis--x">2024</text>' in years
-    assert '<text x="324.0" y="126" text-anchor="end" class="ch-axis ch-axis--x">2025</text>' in years
+    assert (
+        '<text x="8.0" y="126" text-anchor="start" class="ch-axis ch-axis--x">2024</text>' in years
+    )
+    assert (
+        '<text x="324.0" y="126" text-anchor="end" class="ch-axis ch-axis--x">2025</text>' in years
+    )
 
 
 # Taken on main at 037410b, before the charts moved into the toolkit: the section draws the same.
 BEFORE = "07af43108373175f03dbb2a77b2f67f417e31c897ef34dad57711509a6714c4e"
 
 
-@pytest.mark.skip(reason="superseded by TICKET-1087: the gap bar now carries its own axis and the page says "
-                         "what the rate and the lines count, so the section is no longer drawn as on 037410b; "
-                         "it proved the move into the toolkit changed nothing, and that move is merged")
+@pytest.mark.skip(
+    reason="superseded by TICKET-1087: the gap bar now carries its own axis and the page says "
+    "what the rate and the lines count, so the section is no longer drawn as on 037410b; "
+    "it proved the move into the toolkit changed nothing, and that move is merged"
+)
 def test_the_section_is_drawn_byte_for_byte_as_before(client, engine):
     assert hashlib.sha256(math_page(client).encode()).hexdigest() == BEFORE
 
@@ -179,6 +216,7 @@ def test_the_section_is_drawn_byte_for_byte_as_before(client, engine):
 # Found by the 390 px check (headless Chrome, 24 Nov 2026): ".ch-axis--x { text-anchor: middle }"
 # outranks the SVG attribute text-anchor="start", so "2024" was centred on the drawing's left
 # edge and cut in half. The stylesheet now lets an edge label keep its own anchor.
+
 
 def test_the_stylesheet_lets_an_edge_label_keep_its_anchor():
     css = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")

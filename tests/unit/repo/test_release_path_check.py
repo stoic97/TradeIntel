@@ -214,6 +214,8 @@ def test_a_check_that_cannot_run_is_not_path_a():
         check=False,
     )
     assert done.returncode == DID_NOT_RUN
+
+
 # ---------- review round, 24 Nov 2026 (PR #219) ----------
 
 RUNBOOK = REPO_ROOT / "docs" / "runbooks" / "deploy.md"

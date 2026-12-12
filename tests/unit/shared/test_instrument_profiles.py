@@ -81,12 +81,16 @@ def test_a_profile_missing_a_field_is_an_error(tmp_path):
         reg.load_all(tmp_path)
 
 
-def test_an_unknown_expiry_rule_is_an_error(tmp_path, ):
+def test_an_unknown_expiry_rule_is_an_error(
+    tmp_path,
+):
     good = (PROFILE_DIR / "MCX_CRUDEOIL.yaml").read_text()
     broken = good.replace("symbol: CRUDEOIL", "symbol: X").replace(
         "expiry_rule: from_instrument_name", "expiry_rule: whatever_i_feel_like"
     )
-    assert "whatever_i_feel_like" in broken, "the corruption did not apply; this test would be vacuous"
+    assert "whatever_i_feel_like" in broken, (
+        "the corruption did not apply; this test would be vacuous"
+    )
     (tmp_path / "MCX_X.yaml").write_text(broken)
     with pytest.raises(reg.InvalidProfile):
         reg.load_all(tmp_path)
@@ -95,7 +99,7 @@ def test_an_unknown_expiry_rule_is_an_error(tmp_path, ):
 def test_money_fields_are_never_floats(tmp_path):
     """ctr_v1 keeps all money in Decimal; a float here would leak into a rupee figure."""
     good = (PROFILE_DIR / "MCX_CRUDEOIL.yaml").read_text()
-    broken = good.replace('symbol: CRUDEOIL', 'symbol: Y').replace(
+    broken = good.replace("symbol: CRUDEOIL", "symbol: Y").replace(
         'tick_size: "1"', "tick_size: 1.1"
     )
     assert "tick_size: 1.1" in broken, "the corruption did not apply; this test would be vacuous"
@@ -163,6 +167,7 @@ def test_a_cash_equity_segment_profile_cannot_declare_an_expiry(tmp_path):
 
 # ---- lot sizes with dates ----
 
+
 def test_lot_history_resolves_by_the_contracts_expiry_and_says_so_at_a_changeover():
     """The lot belongs to the contract (ruling 17886), so one profile answers by expiry."""
     from datetime import date
@@ -191,7 +196,9 @@ def test_lots_pick_the_in_force_size_that_divides_the_quantity():
     nifty = reg.get(profiles, "NSE", "NIFTY")
     assert loader.lots_for(75, nifty, "units", on=date(2025, 6, 1), expiry=date(2025, 6, 26)) == 1
     assert loader.lots_for(130, nifty, "units", on=date(2026, 7, 24), expiry=date(2026, 7, 28)) == 2
-    assert loader.lots_for(150, nifty, "units", on=date(2025, 12, 10), expiry=date(2025, 12, 23)) == 2
+    assert (
+        loader.lots_for(150, nifty, "units", on=date(2025, 12, 10), expiry=date(2025, 12, 23)) == 2
+    )
     hdfc = reg.get(profiles, "NSE", "HDFCBANK")
     assert loader.lots_for(550, hdfc, "units", on=date(2026, 6, 18)) == 1
     assert loader.lots_for(650, hdfc, "units", on=date(2026, 6, 25)) == 1

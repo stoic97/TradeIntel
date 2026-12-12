@@ -34,7 +34,8 @@ LINK = re.compile(r"\]\(([^)\s]+)")
 TICK = re.compile(r"`([^`\n]+)`")
 PATHY = re.compile(r"^[\w.\-/*]+$")
 STATUS = re.compile(
-    r"^(live|archived|target state|frozen (v[\d.]+|Accepted|amended \d{4}-\d\d-\d\d))$")
+    r"^(live|archived|target state|frozen (v[\d.]+|Accepted|amended \d{4}-\d\d-\d\d))$"
+)
 VERSIONED = re.compile(r"^(.+?)_v(\d+(?:[._]\d+)*)(?:_final)?\.md$")
 
 
@@ -43,7 +44,10 @@ def tracked() -> tuple[frozenset[str], frozenset[str]]:
     """Every file git holds or would hold (nothing ignored), and every folder above one."""
     out = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8")
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8")
     files = frozenset(f for f in out.split("\0") if f and (ROOT / f).is_file())
     dirs = frozenset(f.rsplit("/", n)[0] for f in files for n in range(1, f.count("/") + 1))
     return files, dirs
@@ -55,10 +59,10 @@ def read(path: str) -> str:
 
 def documents() -> list[str]:
     """The .md files git holds under docs/. An untracked one is not this branch's to index."""
-    out = subprocess.run(["git", "ls-files", "-z", "docs/"],
-                         cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8")
-    return sorted(f for f in out.split("\0")
-                  if f.endswith(".md") and (ROOT / f).is_file())
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "docs/"], cwd=ROOT, capture_output=True, check=True
+    ).stdout.decode("utf-8")
+    return sorted(f for f in out.split("\0") if f.endswith(".md") and (ROOT / f).is_file())
 
 
 def live_documents() -> list[str]:
@@ -93,8 +97,11 @@ def cited(body: str):
                 continue
             if "/" in token and token.split("/")[0] in ROOTS:
                 yield n, "root", token
-            elif re.match(r"\w", token) and "*" not in token and (
-                    EXT.search(token) or token.endswith("/")):
+            elif (
+                re.match(r"\w", token)
+                and "*" not in token
+                and (EXT.search(token) or token.endswith("/"))
+            ):
                 yield n, "loose", token
 
 
@@ -123,7 +130,8 @@ def index_rows() -> dict[str, list[str]]:
             doc = posixpath.normpath("docs/" + row.group(1))
             cells = [cell.strip() for cell in row.group(2).split("|")]
             assert len(cells) == 4 and all(cells), (
-                f"{doc}: a row is what it is, status, owner, last checked")
+                f"{doc}: a row is what it is, status, owner, last checked"
+            )
             rows[doc] = cells
     return rows
 
@@ -145,8 +153,11 @@ def _repo_with_docs(tmp_path, monkeypatch, indexed, tracked_docs, untracked_docs
     (docs / "README.md").write_text("# Index\n\n" + rows, encoding="utf-8")
     for name in (*tracked_docs, *untracked_docs):
         (docs / name).write_text(f"# {name}\n", encoding="utf-8")
-    subprocess.run(["git", "add", "docs/README.md", *[f"docs/{d}" for d in tracked_docs]],
-                   cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "add", "docs/README.md", *[f"docs/{d}" for d in tracked_docs]],
+        cwd=tmp_path,
+        check=True,
+    )
     monkeypatch.setattr(here, "ROOT", tmp_path)
     monkeypatch.setattr(here, "INDEX", docs / "README.md")
     tracked.cache_clear()
@@ -154,8 +165,13 @@ def _repo_with_docs(tmp_path, monkeypatch, indexed, tracked_docs, untracked_docs
 
 def test_an_untracked_document_under_docs_is_not_asked_for_in_the_index(tmp_path, monkeypatch):
     """TICKET-1094: another branch's .md, not yet in git, is not this branch's fault."""
-    _repo_with_docs(tmp_path, monkeypatch, indexed=["a.md"], tracked_docs=["a.md"],
-                    untracked_docs=["not_yet_added.md"])
+    _repo_with_docs(
+        tmp_path,
+        monkeypatch,
+        indexed=["a.md"],
+        tracked_docs=["a.md"],
+        untracked_docs=["not_yet_added.md"],
+    )
     try:
         test_the_index_lists_every_document_under_docs_and_nothing_else()
     finally:
@@ -175,7 +191,8 @@ def test_a_tracked_document_missing_from_the_index_still_fails(tmp_path, monkeyp
 def test_every_row_has_one_of_the_four_statuses_and_a_date():
     for doc, (_, status, _, checked) in index_rows().items():
         assert STATUS.match(status), (
-            f"{doc}: {status!r} is not live, frozen <version>, archived or target state")
+            f"{doc}: {status!r} is not live, frozen <version>, archived or target state"
+        )
         assert re.fullmatch(r"\d{4}-\d\d-\d\d", checked), f"{doc}: {checked!r} is not a date"
 
 
@@ -214,8 +231,11 @@ def test_only_the_newest_version_of_a_document_sits_outside_the_archive():
 def test_no_gitkeep_is_left_beside_real_files():
     """Finding L1: a placeholder is not needed once its folder holds files."""
     files, _ = tracked()
-    left = [f for f in sorted(files) if f.endswith("/.gitkeep")
-            and any(g != f and g.startswith(f[:-8]) for g in files)]
+    left = [
+        f
+        for f in sorted(files)
+        if f.endswith("/.gitkeep") and any(g != f and g.startswith(f[:-8]) for g in files)
+    ]
     assert left == [], f"{left}: the folder has real files, so delete the placeholder"
 
 
@@ -240,17 +260,26 @@ def test_each_phase0_result_file_names_the_script_and_commit_that_produced_it():
 
 def test_every_link_and_every_backticked_path_in_the_documents_exists():
     """Gate 2."""
-    broken = [f"{doc}:{n} {target}" for doc in live_documents()
-              for n, target in unresolved(doc, read(doc)) if target not in ALLOWED]
+    broken = [
+        f"{doc}:{n} {target}"
+        for doc in live_documents()
+        for n, target in unresolved(doc, read(doc))
+        if target not in ALLOWED
+    ]
     assert broken == [], "cited but not there:\n" + "\n".join(broken)
 
 
 def test_a_planted_bad_link_and_planted_bad_paths_are_caught():
     """Gate 2: the check has been seen to fail."""
-    planted = ("See [the plan](no_such_plan.md), `docs/no_such_file.md` and `no_such_card.md`.\n"
-               "`docs/references.md` and `references.md` are real.\n")
+    planted = (
+        "See [the plan](no_such_plan.md), `docs/no_such_file.md` and `no_such_card.md`.\n"
+        "`docs/references.md` and `references.md` are real.\n"
+    )
     assert unresolved("docs/planted.md", planted) == [
-        (1, "no_such_plan.md"), (1, "docs/no_such_file.md"), (1, "no_such_card.md")]
+        (1, "no_such_plan.md"),
+        (1, "docs/no_such_file.md"),
+        (1, "no_such_card.md"),
+    ]
 
 
 def test_every_allowed_path_is_still_cited_and_still_missing():
@@ -339,5 +368,8 @@ OTHER = {
     "tracker/record_verify.py": "deploy.md: lives in the feedback-loop repository",
 }
 
-ALLOWED = {**dict.fromkeys(TARGET_STATE, "target state"),
-           **dict.fromkeys(ELSEWHERE, "kept elsewhere"), **OTHER}
+ALLOWED = {
+    **dict.fromkeys(TARGET_STATE, "target state"),
+    **dict.fromkeys(ELSEWHERE, "kept elsewhere"),
+    **OTHER,
+}

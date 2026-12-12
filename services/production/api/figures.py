@@ -74,7 +74,8 @@ def opened(figure: Figure, text: str):
     said = str(text) if str(text).endswith(figure.noun) else f"{text} {figure.noun}"
     label = f"{said}: open the trades behind it"
     return Markup('<a class="figure-link" href="{}" aria-label="{}">{}</a>').format(
-        figure.opens, label, text)
+        figure.opens, label, text
+    )
 
 
 _FIGURE_LINK = re.compile(r'<a class="figure-link"[^>]*>(.*?)</a>', re.DOTALL)
@@ -90,7 +91,11 @@ def unlinked(sentence: Markup) -> Markup:
 def tap_target(sentence: Markup) -> Markup:
     """A figure's link with the tap-target class (TICKET-974): on a phone a link in a sentence is
     one line tall, so CSS gives it the repo's 44 px tap size. Text with no link passes unchanged."""
-    return Markup(str(escape(sentence)).replace('<a class="figure-link"', '<a class="figure-link figure-link--tap"'))
+    return Markup(
+        str(escape(sentence)).replace(
+            '<a class="figure-link"', '<a class="figure-link figure-link--tap"'
+        )
+    )
 
 
 def as_text(value) -> str:

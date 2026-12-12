@@ -5,6 +5,7 @@ page hold together.
 Made-up record: 250 trades, every third a loser of -40, the rest winners of +100, so 166
 winners (two pages of 100) and 84 losers.
 """
+
 from __future__ import annotations
 
 import re
@@ -32,7 +33,10 @@ def test_a_filter_a_sort_and_a_second_page_hold_together():
     view = listing(result="winners", sort="newest")
     assert view["shown"] == 166 and view["pages"] == 2
     assert parse_qs(urlparse(view["next_href"]).query) == {
-        "result": ["winners"], "sort": ["newest"], "page": ["2"]}
+        "result": ["winners"],
+        "sort": ["newest"],
+        "page": ["2"],
+    }
     second = listing(result="winners", sort="newest", page=2)
     assert (second["first"], second["last"]) == (101, 166)
 
@@ -46,10 +50,13 @@ def few(client):
     contract = "WIDGETOIL 19 NOV 5000 CALL"
     tail = "INTRADAY,MCX,Commodity,100"
     rows = tuple(
-        line for i in range(6) for line in (
+        line
+        for i in range(6)
+        for line in (
             f"2026-08-0{i + 1},10:00:00,{contract},BUY,{tail},10.00,1000.00,Traded",
             f"2026-08-0{i + 1},10:05:00,{contract},SELL,{tail},{'11.00' if i % 2 else '9.50'},{'1100.00' if i % 2 else '950.00'},Traded",
-        ))
+        )
+    )
     assert upload(client, content=tradebook(rows)).status_code == 303
 
 

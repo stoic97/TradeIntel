@@ -8,6 +8,7 @@ trades it adds up, and the sentence above the figures appears only when it is tr
 
 Every trade here is made up; the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -36,9 +37,16 @@ def trip(tid: str, opened: str, closed: str, net: str) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -89,7 +97,9 @@ def tile_link(html: str, label: str) -> str:
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -118,7 +128,6 @@ def drawn_from(demo, monkeypatch, record):
 @pytest.fixture()
 def made(demo, monkeypatch):
     return drawn_from(demo, monkeypatch, RECORD)
-
 
 
 # Same-day trades: w1 +100, w2 +100, l1 -101, l2 -101; held: h opened 12 Mar, closed 13 Mar, +40.

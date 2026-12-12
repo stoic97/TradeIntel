@@ -17,6 +17,7 @@ The made-up record, worked by hand from the definition:
 
   The Journal's size sentence for 14 Oct: went from 1 lot to 2 after 2 losses.
 """
+
 from __future__ import annotations
 
 import re
@@ -33,7 +34,9 @@ from services.production.db.session import make_session
 from services.production.mirror import metrics as mx
 from tests.helpers.upload import sign_up, upload
 
-HEADER = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+HEADER = (
+    "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+)
 NAME = "WIDGETOIL 19 NOV 5000 CALL"
 
 
@@ -44,13 +47,15 @@ def _fill(day: str, at: str, side: str, qty: int, price: str) -> str:
 
 def _round_trip(day: str, hour: int, lots: int, buy: str, sell: str) -> list[str]:
     qty = 100 * lots  # WIDGETOIL is 100 to a lot
-    return [_fill(day, f"{hour:02d}:10:00", "BUY", qty, buy),
-            _fill(day, f"{hour:02d}:40:00", "SELL", qty, sell)]
+    return [
+        _fill(day, f"{hour:02d}:10:00", "BUY", qty, buy),
+        _fill(day, f"{hour:02d}:40:00", "SELL", qty, sell),
+    ]
 
 
 def record_csv() -> bytes:
     rows = [HEADER]
-    for hour, lots in ((9, 1), (10, 1), (11, 2)):          # 14 Oct: three losses
+    for hour, lots in ((9, 1), (10, 1), (11, 2)):  # 14 Oct: three losses
         rows += _round_trip("2026-10-14", hour, lots, "52.00", "51.00")
     for hour, lots in ((9, 1), (10, 1), (11, 1), (12, 1), (13, 2)):  # 15 Oct: five wins
         rows += _round_trip("2026-10-15", hour, lots, "52.00", "52.50")
@@ -71,16 +76,24 @@ def trader(engine):
 
 def journal_says(client) -> str:
     with make_session(client.engine) as sess:
-        jid = sess.scalars(select(m.Journal.id).where(m.Journal.period_start == "2026-10-14",
-                                                      m.Journal.period_end == "2026-10-14")).one()
+        jid = sess.scalars(
+            select(m.Journal.id).where(
+                m.Journal.period_start == "2026-10-14", m.Journal.period_end == "2026-10-14"
+            )
+        ).one()
     page = plain(client.get(f"/journals/{jid}").text)
     assert "went from 1 lot to 2 after 2 losses" in page, page
     return re.search(r"Your usual is about (\d+(?:\.\d+)?) lots?\.", page).group(1)
 
 
 def usual_on(client, path: str) -> set[str]:
-    return set(re.findall(r"at your usual size, (\d+(?:\.\d+)?) lots?", plain(client.get(path).text),
-                          re.IGNORECASE))
+    return set(
+        re.findall(
+            r"at your usual size, (\d+(?:\.\d+)?) lots?",
+            plain(client.get(path).text),
+            re.IGNORECASE,
+        )
+    )
 
 
 def test_the_journal_and_home_print_one_usual_size(trader):
@@ -103,5 +116,9 @@ def test_one_rounding_for_a_usual_size():
     # Half up to one decimal, as a person says it; a whole result is written whole.
     write = getattr(formatting, "usual_size", None)
     assert write is not None, "no formatting.usual_size"
-    assert [write(Decimal("1.25")), write(1), write(Decimal(2)), write(Decimal("1.04"))] == \
-        ["1.3", "1", "2", "1"]
+    assert [write(Decimal("1.25")), write(1), write(Decimal(2)), write(Decimal("1.04"))] == [
+        "1.3",
+        "1",
+        "2",
+        "1",
+    ]

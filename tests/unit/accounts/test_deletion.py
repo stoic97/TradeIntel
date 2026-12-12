@@ -121,14 +121,15 @@ def test_insert_only_refuses_edits_but_permits_deletion(engine, store):
     with make_session(engine) as sess:
         trader = a_trader(sess, "rikk", store, b"his own file\n")
         with pytest.raises(InsertOnlyViolation):
-            sess.execute(update(m.ConsentEvent)
-                         .where(m.ConsentEvent.trader_id == trader.id)
-                         .values(granted=False))
+            sess.execute(
+                update(m.ConsentEvent)
+                .where(m.ConsentEvent.trader_id == trader.id)
+                .values(granted=False)
+            )
         sess.rollback()
 
     with make_session(engine) as sess:
-        trader = sess.scalars(
-            select(m.Trader).where(m.Trader.login_id == "rikk")).one()
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "rikk")).one()
         deletion.delete_trader(sess, store, trader=trader)
         sess.commit()
 
@@ -157,8 +158,7 @@ def test_the_deletion_drill_the_release_gate_asks_for(engine, store):
         assert sess.scalars(select(m.DeletionRecord)).one().id == record.id
 
 
-def test_an_admin_import_puts_the_file_where_deletion_can_reach_it(engine, store,
-                                                                   tmp_path):
+def test_an_admin_import_puts_the_file_where_deletion_can_reach_it(engine, store, tmp_path):
     """The CLI wrote the raw file in plaintext, outside the encrypted store.
 
     Found by the deletion drill on the dev box: the record said
@@ -191,8 +191,7 @@ def test_an_admin_import_puts_the_file_where_deletion_can_reach_it(engine, store
     assert not list(cli.store_root().glob("*.csv")), "plaintext left behind"
 
     with make_session(engine) as sess:
-        trader = sess.scalars(
-            select(m.Trader).where(m.Trader.login_id == "cli")).one()
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "cli")).one()
         record = deletion.delete_trader(sess, live, trader=trader)
         sess.commit()
     assert json.loads(record.what_removed)["files_deleted"] == 1

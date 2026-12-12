@@ -28,12 +28,20 @@ def test_each_fact_leads_with_the_figure_metrics_decided():
     assert FIGS["worst-days"]["figure"] == formatting.rupees(CTX["worst_days"].sum)
     assert FIGS["share"]["figure"] == f"{share.share_percent}%"
     assert FIGS["money"]["figure"] == formatting.rupees(CTX["money_found"].same_day_net)
-    assert FIGS["math"]["figure"] == f'{formatting.out_of_a_hundred(CTX["strike"].rate_percent)} trades'
+    assert (
+        FIGS["math"]["figure"]
+        == f"{formatting.out_of_a_hundred(CTX['strike'].rate_percent)} trades"
+    )
     assert FIGS["run"]["figure"] == f"{CTX['run'].length} trades"
     assert FIGS["clock"]["figure"] == "10:00 hour"
-    assert FIGS["down"]["figure"] == f"{CTX['two_losses'].condition} trades"  # the fact's own group (1025)
+    assert (
+        FIGS["down"]["figure"] == f"{CTX['two_losses'].condition} trades"
+    )  # the fact's own group (1025)
     days = CTX["days"]  # trades against the usual day since 1030, not a ratio
-    assert FIGS["busiest"]["figure"] == f"{days.busiest_trips} trades, against your usual {days.normal_day}"
+    assert (
+        FIGS["busiest"]["figure"]
+        == f"{days.busiest_trips} trades, against your usual {days.normal_day}"
+    )
     assert FIGS["unread"]["figure"] == "40 of 40 rows"
     assert FIGS["risk"]["figure"] == f"{CTX['risk'].showable} of 40 trades"
     assert FIGS["not-told"]["figure"] == "4"
@@ -48,9 +56,13 @@ def test_on_the_fixture_every_fact_is_counted():
     # The fixture's trades carry no charges, so where the money went (995) is not in its file.
     # After you clicked and After you closed need stored bar figures; same way again needs each
     # trade's legs. The fixture has neither.
-    assert {k: f["state"] for k, f in FIGS.items()} == {**dict.fromkeys(S.FIGURES, ""), "charges": "not-in-file",
-                                                         "after": "not-enough", "same-way": "not-enough",
-                                                         "after-close": "not-enough"}
+    assert {k: f["state"] for k, f in FIGS.items()} == {
+        **dict.fromkeys(S.FIGURES, ""),
+        "charges": "not-in-file",
+        "after": "not-enough",
+        "same-way": "not-enough",
+        "after-close": "not-enough",
+    }
 
 
 # ---------- States: never hidden, never an all-clear ----------
@@ -95,8 +107,12 @@ def test_a_chapter_in_states_still_draws(n):
 def test_the_dial_has_a_slice_per_fact_in_slice_order(n):
     view = SF.chapter_view(n, FIGS)
     # On desktop every fact has its wedge; a fact off the phone dial (1006) is in its list there.
-    assert [i["name"] for i in view.get("desktop_items", view["items"])] == [f.title for f in S.chapter(n).facts]
-    assert [i["name"] for i in view["items"]] == [f.title for f in S.chapter(n).facts if f.on_phone_dial]
+    assert [i["name"] for i in view.get("desktop_items", view["items"])] == [
+        f.title for f in S.chapter(n).facts
+    ]
+    assert [i["name"] for i in view["items"]] == [
+        f.title for f in S.chapter(n).facts if f.on_phone_dial
+    ]
     assert view["centre"] == {"name": S.chapter(n).name, "scopeHref": S.home_href(tap=n)}
     svg = str(dial.scope_dial(view, "desktop"))
     assert svg.count('<a class="scope__slice') == len(S.chapter(n).facts)
@@ -111,8 +127,12 @@ def test_the_dial_has_a_slice_per_fact_in_slice_order(n):
 
 def test_a_slice_in_a_state_is_marked_and_draws_no_mini_chart():
     figs = SF.facts(SF.record_context(trips_from([100, 200, 300, 50])), IMP)
-    svg = str(dial.scope_dial(SF.chapter_view(2, figs), "desktop"))  # after you clicked has its wedge there
-    assert svg.count("scope__slice--not-enough") == 3  # the math, the run, and after you clicked (no bars)
+    svg = str(
+        dial.scope_dial(SF.chapter_view(2, figs), "desktop")
+    )  # after you clicked has its wedge there
+    assert (
+        svg.count("scope__slice--not-enough") == 3
+    )  # the math, the run, and after you clicked (no bars)
     assert svg.count('class="scope__mini') == 1  # the clock
 
 

@@ -10,6 +10,7 @@ Made-up record, worked by hand. By the day he closed:
 Same-day trades by the day he closed: 9 Mar +50 (e), 10 Mar +100 (b), 11 Mar -50 (d).
 Best day 10 Mar +100 over 1 trade; worst day 11 Mar -50 over 1 trade.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -33,9 +34,16 @@ def trip(tid: str, opened: str, closed: str, net: str) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -59,11 +67,14 @@ def opened_by(href: str) -> list[mx.Trip]:
     return [ctx["trips"][n - 1] for n in numbers]
 
 
-@pytest.mark.parametrize("key, iso, ids, net", [
-    ("best_day", "2026-03-10", ["b"], D(100)),
-    ("worst_day", "2026-03-11", ["d"], D(-50)),
-    ("per_day", "2026-03-09", ["e"], None),
-])
+@pytest.mark.parametrize(
+    "key, iso, ids, net",
+    [
+        ("best_day", "2026-03-10", ["b"], D(100)),
+        ("worst_day", "2026-03-11", ["d"], D(-50)),
+        ("per_day", "2026-03-09", ["e"], None),
+    ],
+)
 def test_each_day_tile_counts_same_day_trades_and_its_link_opens_exactly_those(key, iso, ids, net):
     tile = N.build(RECORD, {}, gross=True)["tiles"][key]
     assert tile["day"] == iso

@@ -30,8 +30,10 @@ RESULT = [
 
 def day(*nets, lots=None):
     lots = lots or [None] * len(nets)
-    return [{"trip_id": f"t{i}", "net": Decimal(n), "lots": size}
-            for i, (n, size) in enumerate(zip(nets, lots), start=1)]
+    return [
+        {"trip_id": f"t{i}", "net": Decimal(n), "lots": size}
+        for i, (n, size) in enumerate(zip(nets, lots), start=1)
+    ]
 
 
 def texts(trades):
@@ -71,16 +73,29 @@ def all_days():
 
 
 DAY_OUTCOME = [
-    r"\u20b9", r"\bdown\b", r"\bup\b", r"\bended\b", r"\bfinished\b", r"\bnet\b",
-    r"\bprofit", r"\bgain", r"\boverall\b", r"\bin total\b", r"\bby (lunch|the close)\b",
-    r"\bthe day'?s (result|net|total|close|outcome)\b", r"\bthe day (closed|finished|ended)\b",
-    r"\b(green|red) day\b", r"\bon the day\b",
+    r"\u20b9",
+    r"\bdown\b",
+    r"\bup\b",
+    r"\bended\b",
+    r"\bfinished\b",
+    r"\bnet\b",
+    r"\bprofit",
+    r"\bgain",
+    r"\boverall\b",
+    r"\bin total\b",
+    r"\bby (lunch|the close)\b",
+    r"\bthe day'?s (result|net|total|close|outcome)\b",
+    r"\bthe day (closed|finished|ended)\b",
+    r"\b(green|red) day\b",
+    r"\bon the day\b",
 ]
 """Ways a sentence states how the DAY went (17932 Q3). "The day's biggest loss" names a trade."""
 
 CARD_SHOWS = [
     r"\b(first|second|third|last|\d+(st|nd|rd|th)) trade (lost|made money|was flat|won|closed)",
-    r"\bone trade this day\b", r"\bat \d+ lots?\b", r"\bheld (for )?\d+",
+    r"\bone trade this day\b",
+    r"\bat \d+ lots?\b",
+    r"\bheld (for )?\d+",
     # TICKET-1012: one trade's time, which its card shows ("09:17 · NIFTY ...")
     r"\b(first|second|third|last|\d+(st|nd|rd|th)) trade (came|was opened|opened)\b",
     r"\b(took|opened) (1|one) trade\b",
@@ -126,8 +141,13 @@ def test_beside_the_second_loss_line_no_day_question_is_offered():
     """17956: beside the second-loss line no other candidate takes the run question's place."""
     days = list(all_days())
     assert any(dq.questions_for(d) for d in days), "control: without the line days ask"
-    offered = [([(str(t["net"]), t["lots"]) for t in d],
-                [q.key for q in dq.questions_for(d, run_said=True)]) for d in days]
+    offered = [
+        (
+            [(str(t["net"]), t["lots"]) for t in d],
+            [q.key for q in dq.questions_for(d, run_said=True)],
+        )
+        for d in days
+    ]
     assert [o for o in offered if o[1]] == []
 
 
@@ -139,7 +159,9 @@ def test_the_card_guard_catches_what_one_card_shows():
     assert _matches(CARD_SHOWS, "Your first trade came 2 minutes after the open.")
     assert _matches(CARD_SHOWS, "You opened 1 trade in the last hour of the session.")
     assert not _matches(CARD_SHOWS, "You opened 2 trades in the last hour of the session.")
-    assert not _matches(CARD_SHOWS, "Your next trade came 2 minutes after you closed the one before.")
+    assert not _matches(
+        CARD_SHOWS, "Your next trade came 2 minutes after you closed the one before."
+    )
     assert not _matches(CARD_SHOWS, "Your size went from 1 lot to 4 lots between 10:02 and 10:41.")
 
 
@@ -180,7 +202,7 @@ def test_a_one_trade_day_asks_nothing_its_card_shows_it():
 
 
 def test_the_tickets_old_example_is_no_longer_asked():
-    """"Your first trade lost and you traded 8 more times": the first card shows it lost, and
+    """ "Your first trade lost and you traded 8 more times": the first card shows it lost, and
     the day's count shows the eight (17932 Q1). That day has no pattern beyond its cards."""
     assert texts(day("-100", *["50"] * 8)) == []
 
@@ -195,7 +217,8 @@ def test_a_run_of_losses_is_said():
 
 def test_what_came_after_the_biggest_loss_is_said():
     assert "After the day's biggest loss you traded 2 more times." in texts(
-        day("50", "-10", "-90", "20", "30"))
+        day("50", "-10", "-90", "20", "30")
+    )
 
 
 def test_a_size_that_went_up_is_said():
@@ -222,7 +245,9 @@ def test_a_days_questions_have_distinct_keys():
     qs = dq.questions_for(day("50", "-10", "-90", "20", "30"))
     assert qs and len({q.key for q in qs}) == len(qs)
 
+
 # ---------- TICKET-1012: the same guards over the timing sentences ----------
+
 
 def timed_days():
     """TICKET-1012: days with times, sides and sessions, and his medians, so every timing
@@ -233,6 +258,7 @@ def timed_days():
     from datetime import datetime, time, timedelta, timezone
 
     from services.production.journal.day_timing import session_of
+
     ist = timezone(timedelta(hours=5, minutes=30))
     sessions = [(time(9, 15), time(15, 30), False), (time(9, 0), time(23, 30), True)]
     sides = [("calls", "calls"), ("calls", "puts"), ("long", "short")]
@@ -244,25 +270,40 @@ def timed_days():
                     for pair in sides:
                         for stepped in (False, True):
                             for nets in results:
-                                t0 = datetime(2026, 3, 2, opens.hour, opens.minute,
-                                              tzinfo=ist) + timedelta(minutes=start)
+                                t0 = datetime(
+                                    2026, 3, 2, opens.hour, opens.minute, tzinfo=ist
+                                ) + timedelta(minutes=start)
                                 trades, t = [], t0
                                 for i in range(n):
                                     exit_ = t + timedelta(minutes=4)
                                     session, s_open, s_close = session_of(
-                                        "MCX" if mcx else "NSE", t, opens, closes)
-                                    trades.append({
-                                        "trip_id": f"t{i}", "net": Decimal(nets[i % 2]),
-                                        "lots": (1 + i) if stepped else 1, "entry": t,
-                                        "exit": exit_, "side": pair[i % 2], "opens": s_open,
-                                        "closes": s_close, "session": session})
+                                        "MCX" if mcx else "NSE", t, opens, closes
+                                    )
+                                    trades.append(
+                                        {
+                                            "trip_id": f"t{i}",
+                                            "net": Decimal(nets[i % 2]),
+                                            "lots": (1 + i) if stepped else 1,
+                                            "entry": t,
+                                            "exit": exit_,
+                                            "side": pair[i % 2],
+                                            "opens": s_open,
+                                            "closes": s_close,
+                                            "session": session,
+                                        }
+                                    )
                                     t = exit_ + timedelta(minutes=gap)
                                 for ctx in (None, {"median_gap": 30.0}, {"median_gap": 1.0}):
                                     yield trades, ctx
 
 
-TIMING_STARTS = ("You took ", "Your next trade came", "You switched", "You opened ",
-                 "Your size went")
+TIMING_STARTS = (
+    "You took ",
+    "Your next trade came",
+    "You switched",
+    "You opened ",
+    "Your size went",
+)
 
 
 def _timed_sentences():
@@ -293,8 +334,11 @@ def test_beside_the_second_loss_line_no_timed_day_offers_a_question():
     """17949 and 17956 over the timed days: no timing sentence restates the run, and beside the
     line no candidate at all is offered."""
     cases, sentences = _timed_sentences()
-    assert {s: _matches(SECOND_LOSS_RUN, s) for s in sentences
-            if s.startswith(TIMING_STARTS) and _matches(SECOND_LOSS_RUN, s)} == {}
+    assert {
+        s: _matches(SECOND_LOSS_RUN, s)
+        for s in sentences
+        if s.startswith(TIMING_STARTS) and _matches(SECOND_LOSS_RUN, s)
+    } == {}
     assert [d for d, ctx in cases if dq.questions_for(d, context=ctx, run_said=True)] == []
 
 

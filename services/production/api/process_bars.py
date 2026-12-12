@@ -6,6 +6,7 @@ reads those rows and never bars. Before the worker has worked an import out ther
 and the Execution row says so. The tables are on every database (migrations 0015 and 0022), so a
 database error is raised, never read as "nothing stored".
 """
+
 from __future__ import annotations
 
 from decimal import Decimal
@@ -30,8 +31,14 @@ def ranges(sess: Session, import_id: int) -> dict[tuple[str, str], Decimal] | No
 
 def stored(sess: Session, import_id: int) -> dict[str, Bars] | None:
     """Each trade's stored figures by trip id, or None when none are stored for this import."""
-    rows = sess.scalars(select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == import_id)).all()
+    rows = sess.scalars(
+        select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == import_id)
+    ).all()
     if not rows:
         return None
-    return {r.trip_id: Bars(underlying=r.underlying, way=_point(r.way), took=_point(r.took), reason=r.reason)
-            for r in rows}
+    return {
+        r.trip_id: Bars(
+            underlying=r.underlying, way=_point(r.way), took=_point(r.took), reason=r.reason
+        )
+        for r in rows
+    }

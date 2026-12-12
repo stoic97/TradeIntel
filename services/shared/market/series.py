@@ -82,7 +82,9 @@ def calendar_start(path: str | Path = CALENDAR) -> date:
     come before it and are read only by the in-sample session check."""
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if "calendar_from" not in raw:
-        raise ValueError(f"{path} has no calendar_from: the calendar's start is stated, never guessed")
+        raise ValueError(
+            f"{path} has no calendar_from: the calendar's start is stated, never guessed"
+        )
     d = raw["calendar_from"]
     return d if isinstance(d, date) else date.fromisoformat(str(d))
 
@@ -124,8 +126,9 @@ def _shape(minutes: list[datetime]) -> str:
     return "full"
 
 
-def check_sessions(minutes: Iterable[datetime], start: date, end: date,
-                   calendar: dict[date, SessionException]) -> SessionCheck:
+def check_sessions(
+    minutes: Iterable[datetime], start: date, end: date, calendar: dict[date, SessionException]
+) -> SessionCheck:
     by_day: dict[date, list[datetime]] = {}
     for m in minutes:
         if start <= m.date() <= end:
@@ -140,11 +143,20 @@ def check_sessions(minutes: Iterable[datetime], start: date, end: date,
         outside = bars_outside_window(by_day.get(day, []), entry) if entry is not None else []
         if outside:
             lo, hi = entry.window
-            unexplained.append((day, (f"{seen}, but {len(outside)} bar(s) fall outside the stated window "
-                                      f"{lo:%H:%M}-{hi:%H:%M}, the first at {outside[0]:%H:%M}")))
+            unexplained.append(
+                (
+                    day,
+                    (
+                        f"{seen}, but {len(outside)} bar(s) fall outside the stated window "
+                        f"{lo:%H:%M}-{hi:%H:%M}, the first at {outside[0]:%H:%M}"
+                    ),
+                )
+            )
         elif seen == "full" and not weekend:
             if entry is not None and entry.kind != "special":
-                unexplained.append((day, f"full session, but the calendar says {entry.kind.replace('_', ' ')}"))
+                unexplained.append(
+                    (day, f"full session, but the calendar says {entry.kind.replace('_', ' ')}")
+                )
         elif seen == "no bars" and weekend:
             pass
         elif entry is not None and (entry.kind == "special" or _SEEN.get(entry.kind) == seen):

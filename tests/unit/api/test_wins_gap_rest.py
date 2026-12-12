@@ -29,6 +29,7 @@ buy side + sell side + brokerage 40 + GST 7.20, worked in tests/unit/api/test_tr
     needs 74.831 / (70.232 + 74.831) = 51.6 -> 52 (was 33). Win counts do not change: 46 of 100.
     The rate (45.6) is now under break-even (51.6): 6 more winners in every 100 (was 13 above).
 """
+
 from __future__ import annotations
 
 import ast
@@ -48,7 +49,10 @@ def _opened(year: int, i: int) -> tuple[str, str]:
     day = 4 + (i // 4) * 7 // 5
     minute = 30 + 20 * (i % 4)
     hh, mm = 9 + minute // 60, minute % 60
-    return f"{year}-08-{day:02d},{hh:02d}:{mm:02d}:00", f"{year}-08-{day:02d},{hh:02d}:{mm + 5:02d}:00"
+    return (
+        f"{year}-08-{day:02d},{hh:02d}:{mm:02d}:00",
+        f"{year}-08-{day:02d},{hh:02d}:{mm + 5:02d}:00",
+    )
 
 
 def _option_year(year: int, wins: int, losses: int) -> list[str]:
@@ -56,8 +60,10 @@ def _option_year(year: int, wins: int, losses: int) -> list[str]:
     for i, win in enumerate([True] * wins + [False] * losses):
         t_open, t_close = _opened(year, i)
         out = "11.00" if win else "9.50"
-        rows += [f"{t_open}," + OPTION.format(side="BUY", price="10.00", value="1000.00"),
-                 f"{t_close}," + OPTION.format(side="SELL", price=out, value=f"{float(out) * 100:.2f}")]
+        rows += [
+            f"{t_open}," + OPTION.format(side="BUY", price="10.00", value="1000.00"),
+            f"{t_close}," + OPTION.format(side="SELL", price=out, value=f"{float(out) * 100:.2f}"),
+        ]
     return rows
 
 
@@ -66,12 +72,19 @@ def _share_year(year: int, n: int) -> list[str]:
     for i in range(n):
         t_open, t_close = _opened(year, i)
         t_open, t_close = t_open[:-2] + "02", t_close[:-2] + "02"
-        rows += [f"{t_open}," + SHARE.format(side="BUY", price="100.00", value="1000.00"),
-                 f"{t_close}," + SHARE.format(side="SELL", price="101.00", value="1010.00")]
+        rows += [
+            f"{t_open}," + SHARE.format(side="BUY", price="100.00", value="1000.00"),
+            f"{t_close}," + SHARE.format(side="SELL", price="101.00", value="1010.00"),
+        ]
     return rows
 
 
-ROWS = _option_year(2024, 16, 24) + _option_year(2025, 20, 20) + _option_year(2026, 5, 5) + _share_year(2025, 10)
+ROWS = (
+    _option_year(2024, 16, 24)
+    + _option_year(2025, 20, 20)
+    + _option_year(2026, 5, 5)
+    + _share_year(2025, 10)
+)
 
 
 def _section(client) -> str:
@@ -87,16 +100,28 @@ def _plain(markup: str) -> str:
 
 
 def _calls(node) -> set[str]:
-    return {f"{n.func.value.id}.{n.func.attr}" for n in ast.walk(node)
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)}
+    return {
+        f"{n.func.value.id}.{n.func.attr}"
+        for n in ast.walk(node)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and isinstance(n.func.value, ast.Name)
+    }
 
 
 # ---------- 1. one drawing path for both charts ----------
 
+
 def test_the_toolkit_draws_a_rate_axis_along_a_bar():
     x = charts.rate_scale(0, 100, 0, 358)
     svg = str(charts.rate_axis_across(0, 100, 25, x, top=4, bottom=26))
-    assert re.findall(r'class="ch-axis ch-axis--x"[^>]*>([^<]+)<', svg) == ["0", "25", "50", "75", "100"]
+    assert re.findall(r'class="ch-axis ch-axis--x"[^>]*>([^<]+)<', svg) == [
+        "0",
+        "25",
+        "50",
+        "75",
+        "100",
+    ]
     assert svg.count('class="ch-grid"') == 5
     assert '<line x1="179.0" x2="179.0" y1="4" y2="26" class="ch-grid"/>' in svg
     assert 'text-anchor="start" class="ch-axis ch-axis--x">0<' in svg  # the edge labels hang inward
@@ -106,8 +131,10 @@ def test_the_toolkit_draws_a_rate_axis_along_a_bar():
 
 def test_the_toolkit_wraps_a_chart_with_its_name():
     svg = str(charts.rate_chart("wg-bar", 358, 44, "A & B", ["<rect/>"]))
-    assert svg == ('<svg class="wg-bar" viewBox="0 0 358 44" width="100%" role="img" aria-label="A &amp; B">'
-                   "<rect/></svg>")
+    assert svg == (
+        '<svg class="wg-bar" viewBox="0 0 358 44" width="100%" role="img" aria-label="A &amp; B">'
+        "<rect/></svg>"
+    )
 
 
 def test_the_bar_and_the_years_chart_take_the_same_drawing_path():
@@ -117,18 +144,26 @@ def test_the_bar_and_the_years_chart_take_the_same_drawing_path():
     assert {"charts.rate_scale", "charts.rate_chart", "charts.rate_axis_across"} <= bar
     assert {"charts.rate_scale", "charts.rate_chart", "charts.rate_axis"} <= years
     for name in ("_bar_svg", "_years_svg"):
-        source = ast.get_source_segment(Path("services/production/api/wins_gap.py").read_text(encoding="utf-8"),
-                                        fns[name])
+        source = ast.get_source_segment(
+            Path("services/production/api/wins_gap.py").read_text(encoding="utf-8"), fns[name]
+        )
         assert "<svg" not in source, f"{name} writes its own <svg>"
 
 
 def test_the_bar_on_the_page_carries_its_axis(client, engine):
     bar = re.search(r'<svg class="wg-bar".*?</svg>', _section(client), re.DOTALL).group(0)
-    assert re.findall(r'class="ch-axis ch-axis--x"[^>]*>([^<]+)<', bar) == ["0", "25", "50", "75", "100"]
+    assert re.findall(r'class="ch-axis ch-axis--x"[^>]*>([^<]+)<', bar) == [
+        "0",
+        "25",
+        "50",
+        "75",
+        "100",
+    ]
     assert bar.count('class="wg-win"') == 1 and bar.count('class="wg-need"') == 1
 
 
 # ---------- 3. what each figure counts, said beside it ----------
+
 
 def test_the_page_says_what_the_rate_and_the_lines_each_count(client, engine):
     text = _plain(_section(client))

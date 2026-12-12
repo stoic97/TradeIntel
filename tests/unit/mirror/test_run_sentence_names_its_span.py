@@ -75,47 +75,103 @@ def _signed_in(engine, record) -> TestClient:
     """A trader whose whole history is `record`, with a journal for every day in it, so the
     page shows the sentence under the journal link."""
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="Synthetic", login_id="syn",
-                          password_hash=auth.hash_password("a-long-enough-password"),
-                          created_at=datetime.now(UTC), development_data=True)
+        trader = m.Trader(
+            display_name="Synthetic",
+            login_id="syn",
+            password_hash=auth.hash_password("a-long-enough-password"),
+            created_at=datetime.now(UTC),
+            development_data=True,
+        )
         sess.add(trader)
         sess.flush()
-        raw = m.RawFile(trader_id=trader.id, sha256="e" * 64, original_name="s.csv", size=1,
-                        stored_path="/tmp/s", uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256="e" * 64,
+            original_name="s.csv",
+            size=1,
+            stored_path="/tmp/s",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1",
-                       filemap_version="1", code_version="fixturesha",
-                       outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=len(record), rows_parsed=len(record), rows_excluded=0,
-                       fees_available=False, version_no=1, trips_reconstructed=len(record),
-                       trips_refused=0, density_default_unit="day",
-                       created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=len(record),
+            rows_parsed=len(record),
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=len(record),
+            trips_refused=0,
+            density_default_unit="day",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
         for n, (day, at, net) in enumerate(record):
             entry = datetime.fromisoformat(f"{day}T{at}:00+05:30")
-            sess.add(m.Trip(
-                import_id=imp.id, trip_id=f"s{n:02d}", trading_day=day, exchange="MCX",
-                symbol="WIDGETOIL", segment="OPT", direction="LONG", entry_ts=entry,
-                exit_ts=entry.replace(minute=entry.minute + 10), quantity=100,
-                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net),
-                fees=Decimal(0), net=Decimal(net), fees_available=False,
-                risk_unit_source=s.RiskUnitSourceV1.DECLARED_BUDGET))
+            sess.add(
+                m.Trip(
+                    import_id=imp.id,
+                    trip_id=f"s{n:02d}",
+                    trading_day=day,
+                    exchange="MCX",
+                    symbol="WIDGETOIL",
+                    segment="OPT",
+                    direction="LONG",
+                    entry_ts=entry,
+                    exit_ts=entry.replace(minute=entry.minute + 10),
+                    quantity=100,
+                    entry_price=Decimal(100),
+                    exit_price=Decimal(100),
+                    gross=Decimal(net),
+                    fees=Decimal(0),
+                    net=Decimal(net),
+                    fees_available=False,
+                    risk_unit_source=s.RiskUnitSourceV1.DECLARED_BUDGET,
+                )
+            )
         for day in sorted({d for d, _, _ in record}):
-            sess.add(m.Journal(
-                trader_id=trader.id, import_id=imp.id, unit=s.JournalUnit.DAY,
-                period_start=day, period_end=day, version_no=1,
-                generated_at=datetime.now(UTC), trip_ids="[]", sections="{}"))
-        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                                scope="v1", terms_version=CONSENT_TEXT.version, granted=True,
-                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+            sess.add(
+                m.Journal(
+                    trader_id=trader.id,
+                    import_id=imp.id,
+                    unit=s.JournalUnit.DAY,
+                    period_start=day,
+                    period_end=day,
+                    version_no=1,
+                    generated_at=datetime.now(UTC),
+                    trip_ids="[]",
+                    sections="{}",
+                )
+            )
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s.ConsentPurpose.DIAGNOSIS,
+                scope="v1",
+                terms_version=CONSENT_TEXT.version,
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="x" * 100,
+            )
+        )
         sess.commit()
     client = TestClient(create_app())
     csrf = CSRF.search(client.get("/login").text).group(1)
-    client.post("/login", data={"login_id": "syn", "password": "a-long-enough-password",
-                                "csrf_token": csrf}, follow_redirects=False)
+    client.post(
+        "/login",
+        data={"login_id": "syn", "password": "a-long-enough-password", "csrf_token": csrf},
+        follow_redirects=False,
+    )
     return client
 
 

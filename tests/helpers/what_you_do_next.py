@@ -1,6 +1,7 @@
 """Moved out of tests/unit/api/test_what_you_do_next.py by TICKET-1142, so that no test file imports
 another. Every trade here is made up.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -21,17 +22,36 @@ NEW = ("back-in", "same-way", "next-day")
 
 def leg(kind: str | None, side: str, net) -> mx.TradeLine:
     seg = "OPT" if kind else "FUT"
-    return mx.TradeLine("NIFTY", seg, side, 1, None, None, D(str(net)),
-                        strike=D("24000") if kind else None, option_type=kind)
+    return mx.TradeLine(
+        "NIFTY",
+        seg,
+        side,
+        1,
+        None,
+        None,
+        D(str(net)),
+        strike=D("24000") if kind else None,
+        option_type=kind,
+    )
 
 
 def trip(tid, day, opened, closed, net, *legs, lots=1):
     entry = datetime.fromisoformat(f"{day}T{opened}:00").replace(tzinfo=IST)
     leave = datetime.fromisoformat(f"{day}T{closed}:00").replace(tzinfo=IST)
     lines = legs or (leg("CE", "Buy", net),)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day, entry_ts=entry, exit_ts=leave,
-                   holding_seconds=int((leave - entry).total_seconds()), net=D(str(net)), lots=lots,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=lines)
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(str(net)),
+        lots=lots,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=lines,
+    )
 
 
 # ---------- the pairs: each trade and the last trade that closed before it opened, that day ----------
@@ -60,8 +80,18 @@ PAIRS = [
 ]
 
 
-DAYS = {1: (500, 1, 1), 2: (-400, 4, 2), 3: (50, 1, 1), 4: (300, 2, 1), 5: (-10, 2, 1),
-        6: (-600, 2, 1), 7: (20, 1, 1), 8: (400, 2, 1), 9: (-300, 3, 1), 10: (10, 1, 1)}
+DAYS = {
+    1: (500, 1, 1),
+    2: (-400, 4, 2),
+    3: (50, 1, 1),
+    4: (300, 2, 1),
+    5: (-10, 2, 1),
+    6: (-600, 2, 1),
+    7: (20, 1, 1),
+    8: (400, 2, 1),
+    9: (-300, 3, 1),
+    10: (10, 1, 1),
+}
 
 
 def big_days():
@@ -75,6 +105,7 @@ def big_days():
 
 def facts_of(record):
     from tests.helpers.scope_chapters import IMP
+
     figs = SF.facts(SF.record_context(record), IMP)
     assert all(k in figs for k in NEW), "the three facts are not drawn"
     return figs
@@ -83,9 +114,12 @@ def facts_of(record):
 def demo_client() -> TestClient:
     """A signed-up, consented client with the demo file uploaded."""
     from services.production.api.app import create_app
+
     app = create_app()
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
     return client

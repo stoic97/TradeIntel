@@ -22,8 +22,11 @@ MON = date(2026, 3, 2)
 
 def rows(day: date, start=(9, 15), minutes=5, price=22000, step=1) -> list[bytes]:
     t0 = datetime.combine(day, time(*start))
-    return [f"{t0 + timedelta(minutes=i * step):%Y-%m-%d %H:%M:%S},{price + i},{price + i + 2},"
-            f"{price + i - 1},{price + i + 1},10\n".encode() for i in range(minutes)]
+    return [
+        f"{t0 + timedelta(minutes=i * step):%Y-%m-%d %H:%M:%S},{price + i},{price + i + 2},"
+        f"{price + i - 1},{price + i + 1},10\n".encode()
+        for i in range(minutes)
+    ]
 
 
 def store(tmp_path, underlying="NIFTY") -> ds.DayStore:
@@ -31,11 +34,19 @@ def store(tmp_path, underlying="NIFTY") -> ds.DayStore:
 
 
 def save(s: ds.DayStore, **kw) -> ds.DayManifest:
-    return s.save(serves=(s.underlying,), source="made up for a test", roll="", clock=ms.CLOCK,
-                  interval="1 minute", built=date(2026, 11, 20), **kw)
+    return s.save(
+        serves=(s.underlying,),
+        source="made up for a test",
+        roll="",
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=date(2026, 11, 20),
+        **kw,
+    )
 
 
 # ---------- the layout ----------
+
 
 def test_a_day_is_one_gzip_file_under_its_year_holding_the_header_and_that_days_rows(tmp_path):
     s = store(tmp_path)
@@ -63,9 +74,23 @@ def test_the_manifest_keeps_what_the_single_file_manifest_kept(tmp_path):
     s = store(tmp_path)
     s.put(MON, HEADER, rows(MON))
     m = save(s, sessions=("2026-03-02 evening only: a made-up reason",))
-    for name in ("underlying", "serves", "source", "roll", "clock", "interval", "built", "as_of", "sessions"):
+    for name in (
+        "underlying",
+        "serves",
+        "source",
+        "roll",
+        "clock",
+        "interval",
+        "built",
+        "as_of",
+        "sessions",
+    ):
         assert hasattr(m, name), name
-    assert m.covers(MON) and not m.covers(MON - timedelta(days=1)) and not m.covers(MON + timedelta(days=1))
+    assert (
+        m.covers(MON)
+        and not m.covers(MON - timedelta(days=1))
+        and not m.covers(MON + timedelta(days=1))
+    )
 
 
 def test_the_same_day_always_makes_the_same_bytes(tmp_path):
@@ -84,13 +109,17 @@ def test_rows_with_single_digit_hours_are_kept_byte_for_byte(tmp_path):
 
 # ---------- checked when written ----------
 
-@pytest.mark.parametrize(("why", "bad"), [
-    ("whole minute", [r.replace(b":00,", b":30,", 1) for r in rows(MON)]),
-    ("come after", list(reversed(rows(MON)))),
-    ("not on 2026-03-02", rows(MON) + rows(MON + timedelta(days=1), minutes=1)),
-    ("not a timestamp", [b"yesterday,1,2,3,4,5\n"]),
-    ("no bars", []),
-])
+
+@pytest.mark.parametrize(
+    ("why", "bad"),
+    [
+        ("whole minute", [r.replace(b":00,", b":30,", 1) for r in rows(MON)]),
+        ("come after", list(reversed(rows(MON)))),
+        ("not on 2026-03-02", rows(MON) + rows(MON + timedelta(days=1), minutes=1)),
+        ("not a timestamp", [b"yesterday,1,2,3,4,5\n"]),
+        ("no bars", []),
+    ],
+)
 def test_a_day_that_breaks_a_stamp_rule_is_refused_and_nothing_is_written(tmp_path, why, bad):
     s = store(tmp_path)
     with pytest.raises(ds.Refused, match=why):
@@ -144,12 +173,18 @@ def full(day: date) -> list[bytes]:
 
 
 def test_mcx_a_full_session_inside_the_calendar_is_checked_against_it(tmp_path):
-    assert store(tmp_path, "CRUDEOIL").put(MON, HEADER, full(MON), check=MCX).checked == ds.CALENDAR_CHECK
+    assert (
+        store(tmp_path, "CRUDEOIL").put(MON, HEADER, full(MON), check=MCX).checked
+        == ds.CALENDAR_CHECK
+    )
 
 
 def test_mcx_a_part_session_needs_its_reason_in_the_calendar(tmp_path):
     s = store(tmp_path, "CRUDEOIL")
-    assert s.put(date(2026, 3, 3), HEADER, rows(date(2026, 3, 3), start=(17, 0)), check=MCX).checked == ds.CALENDAR_CHECK
+    assert (
+        s.put(date(2026, 3, 3), HEADER, rows(date(2026, 3, 3), start=(17, 0)), check=MCX).checked
+        == ds.CALENDAR_CHECK
+    )
     with pytest.raises(ds.Refused, match="2026-03-05.*evening only"):
         s.put(date(2026, 3, 5), HEADER, rows(date(2026, 3, 5), start=(17, 0)), check=MCX)
 
@@ -178,7 +213,9 @@ def test_nse_the_first_bar_is_at_the_open(tmp_path):
     s = store(tmp_path)
     assert s.put(MON, HEADER, rows(MON), check=NSE).checked == ds.OPEN_CHECK
     with pytest.raises(ds.Refused, match="09:16"):
-        s.put(MON + timedelta(days=1), HEADER, rows(MON + timedelta(days=1), start=(9, 16)), check=NSE)
+        s.put(
+            MON + timedelta(days=1), HEADER, rows(MON + timedelta(days=1), start=(9, 16)), check=NSE
+        )
 
 
 def test_nse_a_closed_day_has_no_bars(tmp_path):
@@ -187,6 +224,7 @@ def test_nse_a_closed_day_has_no_bars(tmp_path):
 
 
 # ---------- read back ----------
+
 
 def test_a_day_whose_text_no_longer_matches_its_hash_is_refused_when_read(tmp_path):
     s = store(tmp_path)

@@ -45,31 +45,65 @@ HELD_CLOSES = DAYS[1]
 def option(tid: str, day: str, k: int, net: int) -> mx.Trip:
     entry = datetime.fromisoformat(f"{day}T09:30").replace(tzinfo=IST) + timedelta(minutes=20 * k)
     leave = entry + timedelta(minutes=10)
-    line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, D(100), D(100), D(net), strike=D(24000),
-                        option_type="CE", entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day, entry_ts=entry, exit_ts=leave,
-                   holding_seconds=600, net=D(net), lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
-                   is_option=True, lines=(line,))
+    line = mx.TradeLine(
+        "NIFTY",
+        "OPT",
+        "Buy",
+        75,
+        D(100),
+        D(100),
+        D(net),
+        strike=D(24000),
+        option_type="CE",
+        entry_ts=entry,
+    )
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=600,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def held_etf() -> mx.Trip:
     leave = datetime.fromisoformat(f"{HELD_CLOSES}T15:08").replace(tzinfo=IST)
     entry = leave - timedelta(days=40)
     line = mx.TradeLine("NASDAQ ETF", "EQ", "Buy", 10, D(100), D(100), D(-2000), entry_ts=entry)
-    return mx.Trip(trip_id="etf", symbol="NASDAQ ETF", trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(-2000),
-                   lots=None, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=False,
-                   lines=(line,))
+    return mx.Trip(
+        trip_id="etf",
+        symbol="NASDAQ ETF",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(-2000),
+        lots=None,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=False,
+        lines=(line,),
+    )
 
 
-RECORD = [option(f"n{d}{k}", day, k, net) for d, (day, net) in enumerate(zip(DAYS, EACH, strict=True))
-          for k in range(4)] + [held_etf()]
+RECORD = [
+    option(f"n{d}{k}", day, k, net)
+    for d, (day, net) in enumerate(zip(DAYS, EACH, strict=True))
+    for k in range(4)
+] + [held_etf()]
 
 
 @pytest.fixture()
 def numbers_page(engine, monkeypatch):
     client = sign_up(TestClient(create_app()), engine, "N-4", "worstbooks")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (RECORD, real(sess, trader)[1]))
     return client.get("/numbers").text
@@ -97,7 +131,9 @@ def test_the_held_day_reads_its_same_day_result_in_the_grid(numbers_page):
 
 
 def test_the_worst_days_rank_by_same_day_results(numbers_page):
-    rows = re.findall(r'href="[^"]*closed_day=(\d{4}-\d{2}-\d{2})[^"]*"', section(numbers_page, "worst-books"))
+    rows = re.findall(
+        r'href="[^"]*closed_day=(\d{4}-\d{2}-\d{2})[^"]*"', section(numbers_page, "worst-books")
+    )
     first_seen = list(dict.fromkeys(rows))
     # Worst first: day 4 (-1,000), day 3 (-800), day 2 (-600), day 1 (-400), day 5 (-200).
     assert first_seen[:3] == [DAYS[3], DAYS[2], DAYS[1]]

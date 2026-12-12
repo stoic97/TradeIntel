@@ -22,7 +22,13 @@ from services.production.api import dial as D
 from services.production.api import scope_geometry as G
 from tests.unit.api import figure_pages as P
 
-PAGES = ("/mirror", "/mirror/chapter/1", "/mirror/chapter/2", "/mirror/chapter/3", "/mirror/chapter/4")
+PAGES = (
+    "/mirror",
+    "/mirror/chapter/1",
+    "/mirror/chapter/2",
+    "/mirror/chapter/3",
+    "/mirror/chapter/4",
+)
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
     "/mirror": "0ea2070357bbcfbcab4a426f65b23499f94d6729e272695aec8570ad853dd909",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
@@ -38,6 +44,7 @@ def dials(html: str) -> list[str]:
 
 def sha(text) -> str:
     return hashlib.sha256(str(text).encode()).hexdigest()
+
 
 FIT_ON_A_PHONE = 0
 
@@ -65,8 +72,9 @@ def demo():
         client = TestClient(app)
         P._sign_up(client, app.state.engine, "visitor")
         P._consent(client)
-        client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")},
-                    follow_redirects=False)
+        client.post(
+            "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+        )
         pages, views = {}, {}
         for path in PAGES:
             seen["now"] = []
@@ -78,6 +86,7 @@ def demo():
 
 
 # ---------- the geometry ----------
+
 
 def test_the_phone_chapter_dial_has_a_smaller_centre_and_a_wider_band():
     rr, u = G.dial_radii("phone", False), 130 / 150
@@ -107,10 +116,19 @@ def test_the_phone_has_no_bezel_ticks():
 
 # ---------- short rupees on the phone ----------
 
-@pytest.mark.parametrize(("text", "want"), [
-    ("−₹47,780", "−₹47.8k"), ("₹11,492", "₹11.5k"), ("came to\n−₹50,645", "came to\n−₹50.6k"),
-    ("₹620", "₹620"), ("−₹1,23,456", "−₹1.2L"), ("46 of 100", "46 of 100"), ("₹11.5k", "₹11.5k"),
-])
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("−₹47,780", "−₹47.8k"),
+        ("₹11,492", "₹11.5k"),
+        ("came to\n−₹50,645", "came to\n−₹50.6k"),
+        ("₹620", "₹620"),
+        ("−₹1,23,456", "−₹1.2L"),
+        ("46 of 100", "46 of 100"),
+        ("₹11.5k", "₹11.5k"),
+    ],
+)
 def test_phone_rupees_are_the_toolkits_short_form(text, want):
     assert D.phone_rupees(text) == want
 
@@ -122,7 +140,9 @@ def test_one_formatter_writes_them():
 def test_the_phone_dial_writes_rupees_short_and_the_desktop_whole(demo):
     pages, _ = demo
     phone, desk = dials(pages["/mirror/chapter/1"])
-    shown = re.sub(r'aria-label="[^"]*"', "", phone)  # what a phone draws; its spoken names keep the whole figure
+    shown = re.sub(
+        r'aria-label="[^"]*"', "", phone
+    )  # what a phone draws; its spoken names keep the whole figure
     assert "₹11.5k" in shown and "₹11,492" not in shown
     assert "₹11,492" in desk
 
@@ -131,11 +151,15 @@ def test_the_phone_hub_centre_is_short_and_read_out_whole(demo):
     pages, _ = demo
     phone, desk = dials(pages["/mirror"])
     assert ">−₹47.8k<" in phone
-    assert 'aria-label="The Scope: four chapters of your story. −₹47,780 your result, before charges' in phone
+    assert (
+        'aria-label="The Scope: four chapters of your story. −₹47,780 your result, before charges'
+        in phone
+    )
     assert ">−₹47,780<" in desk
 
 
 # ---------- nothing overlaps ----------
+
 
 def test_every_demo_phone_wedge_clears_with_its_spacing_intact(demo):
     _, views = demo
@@ -161,7 +185,7 @@ def test_the_desktop_dials_are_drawn_as_on_main(demo):
 def test_a_phone_figure_can_step_down_to_13px():
     # A hub answer goes one step further: "100 of 100" over "made money" clears only at 12.
     assert G.SIZES["phone"]["figSizesChapter"][-1] == 13 and D.HUB_FIG_SIZES_PHONE[-2:] == [13, 12]
-    css = (P.ROOT if hasattr(P, "ROOT") else __import__("pathlib").Path(__file__).parents[3])
+    css = P.ROOT if hasattr(P, "ROOT") else __import__("pathlib").Path(__file__).parents[3]
     text = (css / "services/production/api/static/css/components.css").read_text()
     assert re.search(r"\.scope__figure--s13 \{ font-size: 13px; \}", text)
     assert re.search(r"\.scope__figure--s12 \{ font-size: 12px; \}", text)

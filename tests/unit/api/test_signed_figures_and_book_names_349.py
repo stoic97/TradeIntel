@@ -53,19 +53,35 @@ KEYS = tuple(f.key for c in scope_map.CHAPTERS for f in c.facts)
 SIGNS = "−–-+"
 RUPEE = "₹"
 SKIP = {"script", "style", "svg", "title", "template", "head"}
-VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
-        "track", "wbr"}
+VOID = {
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "track",
+    "wbr",
+}
 INHERITED = ("white-space", "overflow-wrap", "word-break")
 
 
 # --- the stylesheets, as a phone of a given width applies them --------------------------------
+
 
 def _rules(width: int) -> list[tuple[str, dict[str, tuple[str, bool]], int]]:
     """(selector, {property: (value, important)}, source order) for every rule that applies at
     ``width``. A media query is read for its min-/max-width; any other condition applies."""
     out, order = [], 0
     for name in SHEETS:
-        css = re.sub(r"/\*.*?\*/", "", (CSS_DIR / name).read_text(encoding="utf-8"), flags=re.DOTALL)
+        css = re.sub(
+            r"/\*.*?\*/", "", (CSS_DIR / name).read_text(encoding="utf-8"), flags=re.DOTALL
+        )
         stack: list[bool] = []
         i = 0
         while i < len(css):
@@ -94,7 +110,7 @@ def _rules(width: int) -> list[tuple[str, dict[str, tuple[str, bool]], int]]:
                 i = j + 1
                 continue
             end = css.find("}", j)
-            body = css[j + 1:end]
+            body = css[j + 1 : end]
             i = end + 1
             if not all(stack):
                 continue
@@ -103,8 +119,10 @@ def _rules(width: int) -> list[tuple[str, dict[str, tuple[str, bool]], int]]:
                 if ":" in d:
                     prop, _, value = d.partition(":")
                     value = value.strip()
-                    decls[prop.strip().lower()] = (value.replace("!important", "").strip(),
-                                                   "!important" in value)
+                    decls[prop.strip().lower()] = (
+                        value.replace("!important", "").strip(),
+                        "!important" in value,
+                    )
             for sel in head.split(","):
                 order += 1
                 out.append((sel.strip(), decls, order))
@@ -182,8 +200,11 @@ def matches(node: Node, selector: str) -> bool | None:
 
 def specificity(selector: str) -> tuple[int, int, int]:
     s = re.sub(r"\([^)]*\)", "", selector)
-    return (s.count("#"), len(re.findall(r"\.[\w-]+|\[[^\]]+\]|(?<!:):[\w-]+", s)),
-            len(re.findall(r"(?:^|\s)[a-z][\w-]*", s)))
+    return (
+        s.count("#"),
+        len(re.findall(r"\.[\w-]+|\[[^\]]+\]|(?<!:):[\w-]+", s)),
+        len(re.findall(r"(?:^|\s)[a-z][\w-]*", s)),
+    )
 
 
 def computed(node: Node, prop: str, rules, *, unknown_applies: bool) -> str:
@@ -207,10 +228,15 @@ def computed(node: Node, prop: str, rules, *, unknown_applies: bool) -> str:
             best = (key, value)
     if best is not None and best[1] != "inherit":
         return best[1]
-    return computed(node.parent, prop, rules, unknown_applies=unknown_applies) if node.parent else "normal"
+    return (
+        computed(node.parent, prop, rules, unknown_applies=unknown_applies)
+        if node.parent
+        else "normal"
+    )
 
 
 # --- a page, as its text sits in its elements ---------------------------------------------------
+
 
 class _Tree(HTMLParser):
     def __init__(self):
@@ -273,27 +299,40 @@ def parted_figures(html: str, width: int) -> list[str]:
         if id(holder) not in cache:
             cache[id(holder)] = computed(holder, "white-space", rules, unknown_applies=False)
         if cache[id(holder)] not in ("nowrap", "pre"):
-            around = "".join(ch for ch, _ in t.text[max(0, i - 40):i + 12])
-            bad.append(f"{' '.join(around.split())!r} in <{holder.tag} class={holder.attrs.get('class')!r}>")
+            around = "".join(ch for ch, _ in t.text[max(0, i - 40) : i + 12])
+            bad.append(
+                f"{' '.join(around.split())!r} in <{holder.tag} class={holder.attrs.get('class')!r}>"
+            )
     return bad
 
 
 def signed_figures(html: str) -> int:
     t = tree(html)
-    return sum(1 for i in range(len(t.text) - 1)
-               if t.text[i][0] in SIGNS and t.text[i + 1][0] == RUPEE)
+    return sum(
+        1 for i in range(len(t.text) - 1) if t.text[i][0] in SIGNS and t.text[i + 1][0] == RUPEE
+    )
 
 
 # --- the pages ---------------------------------------------------------------------------------
+
 
 @pytest.fixture()
 def pages() -> dict[str, str]:
     app = create_app()
     client = sign_up(TestClient(app), app.state.engine, "N-1183", "phone349")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    client.post("/budget", data={"csrf_token": CSRF.search(client.get("/budget").text).group(1),
-                                 "value": "2", "unit": "PCT", "capital_amount": "200000",
-                                 "effective_from": "2025-01-01"})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
+    client.post(
+        "/budget",
+        data={
+            "csrf_token": CSRF.search(client.get("/budget").text).group(1),
+            "value": "2",
+            "unit": "PCT",
+            "capital_amount": "200000",
+            "effective_from": "2025-01-01",
+        },
+    )
     out = {}
     for key in KEYS:
         r = client.get(f"/mirror/fact/{key}")
@@ -303,15 +342,25 @@ def pages() -> dict[str, str]:
 
 
 def _made_up_loss() -> PreviousResult:
-    return PreviousResult(book="Crude options", state="loss", record_ids=("t1", "t2", "t3"),
-                          record_net=Decimal("-48210.40"), record_band=None, reached=True,
-                          then_ids=("t2", "t3"), then_net=Decimal("-12345.67"), then_band=None)
+    return PreviousResult(
+        book="Crude options",
+        state="loss",
+        record_ids=("t1", "t2", "t3"),
+        record_net=Decimal("-48210.40"),
+        record_band=None,
+        reached=True,
+        then_ids=("t2", "t3"),
+        then_net=Decimal("-12345.67"),
+        then_band=None,
+    )
 
 
 def _hidden_lines(row: dict) -> str:
     """The two sentences hidden.html writes for one row, as it writes them."""
-    return (f'<p class="body">On your record: {row["record"]} {row["record_words"]}.</p>'
-            f'<p class="body">Choosing with only what you knew then: {row["then"]} {row["then_words"]}.</p>')
+    return (
+        f'<p class="body">On your record: {row["record"]} {row["record_words"]}.</p>'
+        f'<p class="body">Choosing with only what you knew then: {row["then"]} {row["then_words"]}.</p>'
+    )
 
 
 def test_there_are_eighteen_fact_pages():
@@ -334,8 +383,12 @@ def test_no_sign_on_any_fact_page_can_part_from_its_rupee_sign(pages):
     assert signed_figures(pages["hidden"]) >= 2, "the record draws the figures Megha read"
     assert "Choosing with only what you knew then:" in pages["hidden"]
     assert sum(signed_figures(html) for html in pages.values()) >= 50
-    parted = {f"{key}@{width}": found for key in KEYS for width in WIDTHS
-              if (found := parted_figures(pages[key], width))}
+    parted = {
+        f"{key}@{width}": found
+        for key in KEYS
+        for width in WIDTHS
+        if (found := parted_figures(pages[key], width))
+    }
     assert parted == {}
 
 
@@ -345,14 +398,20 @@ TRADES_TITLE = re.compile(r'<div class="trades__title">.*?</div>', re.DOTALL)
 def test_a_trade_lists_day_net_is_unbreakable_and_drawn_as_the_kit_draws_it(pages):
     """The kit draws a day's "N trades · −₹X" plain: no figure face, no red or green. It stays
     so, and only cannot part its sign from its rupees."""
-    titles = [t for key in ("worst-days", "money", "run", "busiest")
-              for t in TRADES_TITLE.findall(pages[key])]
+    titles = [
+        t
+        for key in ("worst-days", "money", "run", "busiest")
+        for t in TRADES_TITLE.findall(pages[key])
+    ]
     assert titles and any(RUPEE in t for t in titles), "the record draws trade lists with a net"
     assert [t for t in titles if re.search(r'class="[^"]*\bnum\b', t)] == []
     assert [t for t in titles if "num--" in t] == []
     for key in ("worst-days", "money", "run", "busiest"):
         for width in WIDTHS:
-            assert [p for p in parted_figures(pages[key], width) if "trades ·" in p] == [], (key, width)
+            assert [p for p in parted_figures(pages[key], width) if "trades ·" in p] == [], (
+                key,
+                width,
+            )
 
 
 def _book_cells(html: str) -> list[Node]:
@@ -360,8 +419,11 @@ def _book_cells(html: str) -> list[Node]:
 
     def walk(n: Node):
         for c in n.children:
-            if c.tag == "td" and "table__text" in c.classes and any(
-                    a.tag == "table" and "math__table" in a.classes for a in c.chain()):
+            if (
+                c.tag == "td"
+                and "table__text" in c.classes
+                and any(a.tag == "table" and "math__table" in a.classes for a in c.chain())
+            ):
                 cells.append(c)
             walk(c)
 
@@ -384,31 +446,50 @@ def test_the_math_pages_book_names_wrap_only_at_their_spaces_and_scroll_in_their
                 bad.append((width, cell.attrs.get("class"), wrap, brk))
     assert bad == []
     # A name that can't fit at its spaces makes its table scroll in its labelled box (#322).
-    assert re.search(r'<div class="table-scroll" role="region" aria-labelledby="[^"]+" tabindex="0">\s*'
-                     r'<table class="table math__table', html)
+    assert re.search(
+        r'<div class="table-scroll" role="region" aria-labelledby="[^"]+" tabindex="0">\s*'
+        r'<table class="table math__table',
+        html,
+    )
 
 
 # --- gate 1 at a made-up loss, on the page as rendered ----------------------------------------
 
+
 def _demo_client():
     app = create_app()
     client = sign_up(TestClient(app), app.state.engine, "N-1183", "phone349b")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
 def test_the_hiding_page_as_rendered_at_a_made_up_loss_writes_each_figure_whole(monkeypatch):
-    made_up = [_made_up_loss(),
-               PreviousResult(book="NIFTY options", state="loss", record_ids=("n1", "n2"),
-                              record_net=Decimal("-7020.00"), record_band=None, reached=True,
-                              then_ids=("n2",), then_net=Decimal("-3105.00"), then_band=None)]
+    made_up = [
+        _made_up_loss(),
+        PreviousResult(
+            book="NIFTY options",
+            state="loss",
+            record_ids=("n1", "n2"),
+            record_net=Decimal("-7020.00"),
+            record_band=None,
+            reached=True,
+            then_ids=("n2",),
+            then_net=Decimal("-3105.00"),
+            then_band=None,
+        ),
+    ]
     monkeypatch.setattr(mx, "previous_result_figures", lambda *a, **k: made_up)
     html = _demo_client().get("/mirror/fact/hidden").text
     text = re.sub(r"<[^>]+>", "", html)
     for written in ("−₹48,210", "−₹12,345", "−₹7,020", "−₹3,105"):
         assert written in text, written
-        unit = re.search(r'<span class="num num--loss">((?:(?!</span>).)*?' + written[2:] + r".*?)</span>",
-                         html, flags=re.DOTALL)
+        unit = re.search(
+            r'<span class="num num--loss">((?:(?!</span>).)*?' + written[2:] + r".*?)</span>",
+            html,
+            flags=re.DOTALL,
+        )
         assert unit and re.sub(r"<[^>]+>", "", unit.group(1)).startswith("−₹"), (written, unit)
     assert "Choosing with only what you knew then: " in text
     for width in WIDTHS:
@@ -446,12 +527,23 @@ def test_a_long_book_name_on_the_math_page_wraps_only_at_its_spaces_in_its_box(l
     for width in WIDTHS:
         rules = _rules(width)
         for cell in cells:
-            assert computed(cell, "overflow-wrap", rules, unknown_applies=True) not in ("anywhere", "break-word")
-            assert computed(cell, "word-break", rules, unknown_applies=True) not in ("break-all", "break-word")
-    tables = re.findall(r'(<div class="table-scroll"[^>]*>\s*)?<table class="table math__table', html)
+            assert computed(cell, "overflow-wrap", rules, unknown_applies=True) not in (
+                "anywhere",
+                "break-word",
+            )
+            assert computed(cell, "word-break", rules, unknown_applies=True) not in (
+                "break-all",
+                "break-word",
+            )
+    tables = re.findall(
+        r'(<div class="table-scroll"[^>]*>\s*)?<table class="table math__table', html
+    )
     assert tables and all(tables), "every per-book table on the fact page sits in its scroll box"
-    for box in re.findall(r'<div class="table-scroll" role="region" aria-labelledby="([^"]+)" tabindex="0">\s*'
-                          r'<table class="table math__table', html):
+    for box in re.findall(
+        r'<div class="table-scroll" role="region" aria-labelledby="([^"]+)" tabindex="0">\s*'
+        r'<table class="table math__table',
+        html,
+    ):
         assert f'id="{box}"' in html, box
 
 
@@ -462,7 +554,9 @@ def test_chapter_twos_card_keeps_its_fallback_and_holds_no_scroll_box_inside_its
     assert cards, "chapter 2 draws the math card's table"
     for width in WIDTHS:
         rules = _rules(width)
-        assert {computed(c, "overflow-wrap", rules, unknown_applies=False) for c in cards} == {"anywhere"}
+        assert {computed(c, "overflow-wrap", rules, unknown_applies=False) for c in cards} == {
+            "anywhere"
+        }
     for card in re.findall(r'<a class="story-card[^"]*"[^>]*>.*?</a>', html, flags=re.DOTALL):
         if "table--card" in card:
             assert "tabindex" not in card and "table-scroll" not in card

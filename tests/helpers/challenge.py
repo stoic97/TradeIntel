@@ -16,15 +16,24 @@ def token(client, path="/challenge"):
 
 
 def set_rule(client):
-    client.post("/rules/set", data={"factor": "most_trades", "value": "2",
-                                    "csrf_token": token(client, "/rules/set?factor=most_trades")})
+    client.post(
+        "/rules/set",
+        data={
+            "factor": "most_trades",
+            "value": "2",
+            "csrf_token": token(client, "/rules/set?factor=most_trades"),
+        },
+    )
 
 
 def start(client, engine):
     with make_session(engine) as sess:
         ids = list(sess.scalars(select(m.RuleDeclaration.id)))
-    return client.post("/challenge/start", data={"length": "10", "rule": [str(i) for i in ids],
-                                                 "csrf_token": token(client)}, follow_redirects=False)
+    return client.post(
+        "/challenge/start",
+        data={"length": "10", "rule": [str(i) for i in ids], "csrf_token": token(client)},
+        follow_redirects=False,
+    )
 
 
 def stop(client):

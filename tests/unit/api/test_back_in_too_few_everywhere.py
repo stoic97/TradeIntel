@@ -9,6 +9,7 @@ pair after a level trade in its comparison group, and Same way again leaves that
 Every trade here is made up; the counts are worked by hand in test_back_in_b1:
 PAIRS has 2 trades after a loss and 4 after a win or a level trade.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,6 +32,7 @@ def text(html: str) -> str:
 @pytest.fixture()
 def env():
     from services.production.api.app import TEMPLATES
+
     return TEMPLATES.env
 
 
@@ -47,9 +49,13 @@ def test_under_thirty_the_phone_list_row_says_the_count_and_too_few(env):
     view = SF.chapter_view(3, facts_of(PAIRS))
     [row] = [r for r in view["phone_list"] if r["title"] == TITLE]
     assert str(row["said"]) == "2 trades" and "too few" in row["of"]
-    html = env.from_string('{% from "_components.html" import dials %}{{ dials(view) }}').render(view=view)
+    html = env.from_string('{% from "_components.html" import dials %}{{ dials(view) }}').render(
+        view=view
+    )
     phone, desktop = html.split('<div class="scope scope--desktop">', 1)
-    rows = [text(r) for r in re.findall(r'<li class="scope__list-row".*?</li>', phone, flags=re.DOTALL)]
+    rows = [
+        text(r) for r in re.findall(r'<li class="scope__list-row".*?</li>', phone, flags=re.DOTALL)
+    ]
     [said] = [r for r in rows if r.startswith(TITLE)]
     assert "2 trades" in said and "too few" in said and "median" not in said, said
     assert "median wait" not in text(desktop)
@@ -72,11 +78,14 @@ def demo():
     from fastapi.testclient import TestClient
 
     from services.production.api.app import create_app
+
     app = create_app()
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
     return client
 
 

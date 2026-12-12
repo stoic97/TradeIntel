@@ -15,18 +15,32 @@ import re
 
 from tests.helpers.eligibility_page import eligibility_page_client, eligibility_page_engine
 
-LINE = ("This page counts every trade. Your report counts same-day trades, so the two can "
-        "differ when a position was held past the day.")
+LINE = (
+    "This page counts every trade. Your report counts same-day trades, so the two can "
+    "differ when a position was held past the day."
+)
 
 
 def _row(tid, entry, exit_, net):
-    return {"trip_id": tid, "trading_day": entry[:10], "exchange": "MCX", "symbol": "WIDGETOIL",
-            "entry_ts": f"{entry}:00+05:30", "exit_ts": f"{exit_}:00+05:30", "quantity": 100,
-            "gross": str(net), "fees": "0", "net": str(net), "risk_unit_source": "declared_budget"}
+    return {
+        "trip_id": tid,
+        "trading_day": entry[:10],
+        "exchange": "MCX",
+        "symbol": "WIDGETOIL",
+        "entry_ts": f"{entry}:00+05:30",
+        "exit_ts": f"{exit_}:00+05:30",
+        "quantity": 100,
+        "gross": str(net),
+        "fees": "0",
+        "net": str(net),
+        "risk_unit_source": "declared_budget",
+    }
 
 
-LOSSES = [_row("l1", "2026-09-01T09:30", "2026-09-01T09:40", -100),
-          _row("l2", "2026-09-01T10:00", "2026-09-01T10:10", -100)]
+LOSSES = [
+    _row("l1", "2026-09-01T09:30", "2026-09-01T09:40", -100),
+    _row("l2", "2026-09-01T10:00", "2026-09-01T10:10", -100),
+]
 DIFFERS = LOSSES + [_row("h1", "2026-09-01T10:20", "2026-09-02T10:00", 50)]
 EQUAL = LOSSES + [_row("s3", "2026-09-01T10:20", "2026-09-01T10:30", 50)]
 

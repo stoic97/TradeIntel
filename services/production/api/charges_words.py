@@ -17,8 +17,10 @@ BEFORE_TABLE_ONE = "1 trade before {day} has no charges counted: the rates start
 BEFORE_TABLE_MANY = "{n} trades before {day} have no charges counted: the rates start that day."
 
 # D9 signed 30 Nov (TICKET-1111)
-DHAN_ORDERS = ("If you placed more than one order to open or close a trade, your brokerage is "
-               "higher than shown.")
+DHAN_ORDERS = (
+    "If you placed more than one order to open or close a trade, your brokerage is "
+    "higher than shown."
+)
 
 DHAN = "dhan"
 
@@ -39,12 +41,17 @@ def is_dhan(adapter_id: str | None) -> bool:
 # D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.
 HEADING = "Your brokerage"
 FIELD_LABEL = "Your ₹ per executed order"
-UNDER_FIELD = ("It takes the place of the plan's ₹ per executed order wherever charges are "
-               "counted, on old trades and new. Leave it empty to use the published plan.")
-SAVED = ("Saved. Your charges are calculated again, with {broker} brokerage at {amount} per "
-         "executed order.")
-CLEARED = ("Saved. Your charges are calculated again, with {broker} brokerage from their "
-           "published plan.")
+UNDER_FIELD = (
+    "It takes the place of the plan's ₹ per executed order wherever charges are "
+    "counted, on old trades and new. Leave it empty to use the published plan."
+)
+SAVED = (
+    "Saved. Your charges are calculated again, with {broker} brokerage at {amount} per "
+    "executed order."
+)
+CLEARED = (
+    "Saved. Your charges are calculated again, with {broker} brokerage from their published plan."
+)
 
 # The plan line's shape is D9 FINAL; the cap and minimum wording and the kind in brackets are
 # D9 signed 1 Dec (TICKET-1113). {amount} and {pct} are filled by the template through Figure.
@@ -56,12 +63,17 @@ PLAN_MIN_LIMIT = " (never more than {pct}% of the order's value)"
 PLAN_TAIL = " — their published plan, as it read on {day}."
 
 # D9 signed 1 Dec (TICKET-1113): the two refusal lines.
-NOT_A_FIGURE = ("That is not an amount in rupees. Nothing was saved. Leave it empty to use "
-                "the published plan.")
+NOT_A_FIGURE = (
+    "That is not an amount in rupees. Nothing was saved. Leave it empty to use the published plan."
+)
 NOT_YOUR_BROKER = "That broker is not in your record. Nothing was saved."
 
-KIND_NAMES = {"OPT": "options", "FUT": "futures", "EQ_INTRADAY": "intraday shares",
-              "EQ_DELIVERY": "delivery shares"}
+KIND_NAMES = {
+    "OPT": "options",
+    "FUT": "futures",
+    "EQ_INTRADAY": "intraday shares",
+    "EQ_DELIVERY": "delivery shares",
+}
 
 
 def _rupees(value) -> str:

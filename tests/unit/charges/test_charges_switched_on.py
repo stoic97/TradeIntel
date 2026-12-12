@@ -19,7 +19,9 @@ from services.production.db.session import make_session
 from tests.helpers.read_again import read_again, upload_older, words
 from tests.helpers.upload import upload, upload_client, upload_engine
 
-HEADER = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+HEADER = (
+    "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+)
 GROSS_LINE = "every rupee figure below is gross"
 BEFORE = "2024-09-30"
 TABLE_STARTS = "2024-10-01"
@@ -35,8 +37,17 @@ def _round_trip(day: str, hour: int) -> list[str]:
     ]
 
 
-FILE = ("\n".join([HEADER, *_round_trip(BEFORE, 10), *_round_trip("2024-10-01", 10),
-                   *_round_trip("2024-10-02", 10)]) + "\n").encode()
+FILE = (
+    "\n".join(
+        [
+            HEADER,
+            *_round_trip(BEFORE, 10),
+            *_round_trip("2024-10-01", 10),
+            *_round_trip("2024-10-02", 10),
+        ]
+    )
+    + "\n"
+).encode()
 
 
 @pytest.fixture()
@@ -57,12 +68,17 @@ def _import_id(response) -> int:
 def _rows(engine, import_id: int) -> list[tuple[m.Trip, str]]:
     """Each trip of the import with the source of its charge rows (one source per trip)."""
     with make_session(engine) as sess:
-        trips = sess.scalars(select(m.Trip).where(m.Trip.import_id == import_id)
-                             .order_by(m.Trip.trading_day)).all()
+        trips = sess.scalars(
+            select(m.Trip).where(m.Trip.import_id == import_id).order_by(m.Trip.trading_day)
+        ).all()
         out = []
         for trip in trips:
-            sources = {c.source for c in sess.scalars(
-                select(m.TripCharge).where(m.TripCharge.trip_row_id == trip.id))}
+            sources = {
+                c.source
+                for c in sess.scalars(
+                    select(m.TripCharge).where(m.TripCharge.trip_row_id == trip.id)
+                )
+            }
             out.append((trip, "/".join(sorted(sources)) or "no rows"))
         return out
 
@@ -106,7 +122,8 @@ def test_home_after_a_fresh_upload_drops_the_gross_sentence(client):
 
 
 def test_a_re_read_stores_calculated_charges_for_the_new_import_version(
-        client, engine, monkeypatch):
+    client, engine, monkeypatch
+):
     first = _import_id(upload_older(client, monkeypatch, content=FILE, logic=False, name=NAME))
     response = read_again(client, first)
     second = _import_id(response)
@@ -122,7 +139,9 @@ def test_a_re_read_stores_calculated_charges_for_the_new_import_version(
 
 
 def _file(*days: str) -> bytes:
-    return ("\n".join([HEADER, *(row for day in days for row in _round_trip(day, 10))]) + "\n").encode()
+    return (
+        "\n".join([HEADER, *(row for day in days for row in _round_trip(day, 10))]) + "\n"
+    ).encode()
 
 
 def _home_words(client, content: bytes) -> str:
@@ -133,12 +152,16 @@ def _home_words(client, content: bytes) -> str:
 
 
 def test_one_trade_before_the_table_is_counted_in_the_singular(client):
-    assert charges_words.BEFORE_TABLE_ONE.replace("{day}", charges_words.table_start()) in _home_words(client, FILE)
+    assert charges_words.BEFORE_TABLE_ONE.replace(
+        "{day}", charges_words.table_start()
+    ) in _home_words(client, FILE)
 
 
 def test_several_trades_before_the_table_are_counted_in_the_plural(client):
     seen = _home_words(client, _file("2024-09-27", BEFORE, "2024-10-01"))
-    tail = charges_words.BEFORE_TABLE_MANY.replace("{day}", charges_words.table_start()).split("{n}")[1]
+    tail = charges_words.BEFORE_TABLE_MANY.replace("{day}", charges_words.table_start()).split(
+        "{n}"
+    )[1]
     assert f"2{tail}" in seen
     assert charges_words.BEFORE_TABLE_ONE.replace("{day}", charges_words.table_start()) not in seen
 
@@ -197,8 +220,10 @@ def test_home_says_the_signed_sentences_and_the_hand_worked_rupees(client):
     seen = _home_as_read(client, FILE)
     assert "Charges (calculated, not from your broker): ₹111." in seen
     assert "1 trade before 01 Oct 2024 has no charges counted: the rates start that day." in seen
-    assert ("If you placed more than one order to open or close a trade, your brokerage is "
-            "higher than shown.") in seen
+    assert (
+        "If you placed more than one order to open or close a trade, your brokerage is "
+        "higher than shown."
+    ) in seen
 
 
 def test_home_says_the_signed_plural_sentence(client):

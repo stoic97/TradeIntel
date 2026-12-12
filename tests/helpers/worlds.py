@@ -85,45 +85,91 @@ def insert_contract_history(engine: Engine, refused: int = 0) -> None:
     has consented, one import, and the 40 trips of the contract fixture (TICKET-1125). refused
     is the import's count of trips set aside. The fixture defines the record, not an upload."""
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="Fixture", login_id=CONTRACT_LOGIN_ID,
-                          password_hash=auth.hash_password(CONTRACT_PASSWORD),
-                          created_at=datetime.now(UTC), development_data=True)
+        trader = m.Trader(
+            display_name="Fixture",
+            login_id=CONTRACT_LOGIN_ID,
+            password_hash=auth.hash_password(CONTRACT_PASSWORD),
+            created_at=datetime.now(UTC),
+            development_data=True,
+        )
         sess.add(trader)
         sess.flush()
-        raw = m.RawFile(trader_id=trader.id, sha256="f" * 64, original_name="f.csv",
-                        size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256="f" * 64,
+            original_name="f.csv",
+            size=1,
+            stored_path="/tmp/f",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1",
-                       filemap_version="1", code_version="fixturesha",
-                       outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=40, rows_parsed=40, rows_excluded=0, fees_available=False,
-                       version_no=1, trips_reconstructed=40, trips_refused=refused,
-                       density_default_unit="day", created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=40,
+            rows_parsed=40,
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=40,
+            trips_refused=refused,
+            density_default_unit="day",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
         for t in json.loads(CONTRACT_FIXTURE.read_text()):
-            sess.add(m.Trip(
-                import_id=imp.id, trip_id=t["trip_id"], trading_day=t["trading_day"],
-                exchange=t["exchange"], symbol=t["symbol"], segment="OPT", direction="LONG",
-                entry_ts=datetime.fromisoformat(t["entry_ts"]),
-                exit_ts=datetime.fromisoformat(t["exit_ts"]), quantity=t["quantity"],
-                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(t["gross"]),
-                fees=Decimal(t["fees"]), net=Decimal(t["net"]), fees_available=False,
-                risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"])))
-        sess.add(m.ConsentEvent(trader_id=trader.id,
-                                purpose=s_enums.ConsentPurpose.DIAGNOSIS, scope="v1",
-                                terms_version=CONSENT_TEXT.version, granted=True,
-                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+            sess.add(
+                m.Trip(
+                    import_id=imp.id,
+                    trip_id=t["trip_id"],
+                    trading_day=t["trading_day"],
+                    exchange=t["exchange"],
+                    symbol=t["symbol"],
+                    segment="OPT",
+                    direction="LONG",
+                    entry_ts=datetime.fromisoformat(t["entry_ts"]),
+                    exit_ts=datetime.fromisoformat(t["exit_ts"]),
+                    quantity=t["quantity"],
+                    entry_price=Decimal(100),
+                    exit_price=Decimal(100),
+                    gross=Decimal(t["gross"]),
+                    fees=Decimal(t["fees"]),
+                    net=Decimal(t["net"]),
+                    fees_available=False,
+                    risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"]),
+                )
+            )
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s_enums.ConsentPurpose.DIAGNOSIS,
+                scope="v1",
+                terms_version=CONSENT_TEXT.version,
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="x" * 100,
+            )
+        )
         sess.commit()
 
 
 def log_in_contract_trader(client: TestClient) -> TestClient:
     """Sign the contract record's trader in by the login form, as a trader does."""
     csrf = CSRF.search(client.get("/login").text).group(1)
-    client.post("/login", data={"login_id": CONTRACT_LOGIN_ID, "password": CONTRACT_PASSWORD,
-                                "csrf_token": csrf}, follow_redirects=False)
+    client.post(
+        "/login",
+        data={"login_id": CONTRACT_LOGIN_ID, "password": CONTRACT_PASSWORD, "csrf_token": csrf},
+        follow_redirects=False,
+    )
     return client
 
 
@@ -138,6 +184,7 @@ def mirror_contract(refused: int = 0) -> str:
     name = MIRROR_CONTRACT if refused == 0 else f"{MIRROR_CONTRACT}_refused_{refused}"
     RECORDS.setdefault(name, partial(_contract, refused=refused))
     return name
+
 
 @dataclass(frozen=True)
 class Record:
@@ -166,8 +213,11 @@ def _default_environment(patch: pytest.MonkeyPatch, database: Path, files: Path)
     patch.delenv("ADMIN_LOGIN_IDS", raising=False)
     patch.setattr(auth, "_hasher", conftest.CHEAP_HASHER)
     patch.setattr(app_module, "code_version", conftest._cached_code_version)
-    patch.setattr(limits.shutil, "disk_usage",
-                  lambda _path: shutil._ntuple_diskusage(total=100, used=50, free=50))
+    patch.setattr(
+        limits.shutil,
+        "disk_usage",
+        lambda _path: shutil._ntuple_diskusage(total=100, used=50, free=50),
+    )
 
 
 def build_the_old_way(name: str, database: Path, files: Path) -> tuple:
@@ -220,8 +270,12 @@ def _point_at(database: Path, old_root: str, new_root: str) -> None:
     copy's own files, where the old way would have stored them, never at the record's."""
     connection = sqlite3.connect(database)
     try:
-        tables = [row[0] for row in connection.execute(
-            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]
+        tables = [
+            row[0]
+            for row in connection.execute(
+                "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'"
+            )
+        ]
         for table in tables:
             for column in connection.execute(f'pragma table_info("{table}")').fetchall():
                 if not column[2].upper().startswith(("TEXT", "VARCHAR")):
@@ -229,7 +283,8 @@ def _point_at(database: Path, old_root: str, new_root: str) -> None:
                 connection.execute(
                     f'update "{table}" set "{column[1]}" = ? || substr("{column[1]}", ?) '
                     f'where substr("{column[1]}", 1, ?) = ?',
-                    (new_root, len(old_root) + 1, len(old_root), old_root))
+                    (new_root, len(old_root) + 1, len(old_root), old_root),
+                )
         connection.commit()
     finally:
         connection.close()
@@ -270,14 +325,19 @@ def _is_empty(engine: Engine, files: Path) -> bool:
     if files.exists() and any(files.iterdir()):
         return False
     with engine.connect() as connection:
-        tables = [row[0] for row in connection.exec_driver_sql(
-            "select name from sqlite_master where type = 'table' "
-            "and name not like 'sqlite_%' and name != 'alembic_version'")]
+        tables = [
+            row[0]
+            for row in connection.exec_driver_sql(
+                "select name from sqlite_master where type = 'table' "
+                "and name not like 'sqlite_%' and name != 'alembic_version'"
+            )
+        ]
         if not tables:
             return False
         return all(
             connection.exec_driver_sql(f'select count(*) from "{table}"').scalar() == 0
-            for table in tables)
+            for table in tables
+        )
 
 
 def client_from(name: str, engine: Engine) -> TestClient | None:

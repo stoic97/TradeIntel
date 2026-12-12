@@ -53,11 +53,18 @@ def _day(engine, day: str = DAY) -> int:
     """The day's Journal, past TICKET-906's "Do you remember this day?" step."""
     with make_session(engine) as sess:
         journal = sess.scalars(
-            select(m.Journal).where(m.Journal.period_start == day, m.Journal.period_end == day)
-            .order_by(m.Journal.version_no.desc())).first()
+            select(m.Journal)
+            .where(m.Journal.period_start == day, m.Journal.period_end == day)
+            .order_by(m.Journal.version_no.desc())
+        ).first()
         trader = sess.get(m.Trader, journal.trader_id)
-        remember.record(sess, trader=trader, journal=journal, answer=remember.YES,
-                        on=datetime.now(ZoneInfo("Asia/Kolkata")).date())
+        remember.record(
+            sess,
+            trader=trader,
+            journal=journal,
+            answer=remember.YES,
+            on=datetime.now(ZoneInfo("Asia/Kolkata")).date(),
+        )
         sess.commit()
         return journal.id
 
@@ -72,15 +79,17 @@ def _rows(engine) -> list:
 def _read(client, jid: int, query: str = ""):
     """The page raw, and as read - without the price question, whose rupee figure is its own."""
     raw = client.get(f"/journals/{jid}{query}").text
-    return raw, html.unescape(re.sub(r'<form[^>]*id="one-question".*?</form>', "", raw,
-                                     flags=re.DOTALL))
+    return raw, html.unescape(
+        re.sub(r'<form[^>]*id="one-question".*?</form>', "", raw, flags=re.DOTALL)
+    )
 
 
 def _answer(client, raw: str, jid: int, key: str, answer: str):
-    return client.post(f"/journals/{jid}/day-answer",
-                       data={"key": key, "answer": answer,
-                             "csrf_token": CSRF.search(raw).group(1)},
-                       follow_redirects=False)
+    return client.post(
+        f"/journals/{jid}/day-answer",
+        data={"key": key, "answer": answer, "csrf_token": CSRF.search(raw).group(1)},
+        follow_redirects=False,
+    )
 
 
 def _answer_the_cards(client, jid: int) -> int:
@@ -90,11 +99,13 @@ def _answer_the_cards(client, jid: int) -> int:
     tapped = 0
     for form in re.findall(r'<form class="card journal-trade".*?</form>', raw, re.DOTALL):
         trip = re.search(r'name="trip_id" value="([^"]+)"', form).group(1)
-        for fieldset in re.findall(r'<fieldset class="journal-chips">.*?</fieldset>', form,
-                                   re.DOTALL):
+        for fieldset in re.findall(
+            r'<fieldset class="journal-chips">.*?</fieldset>', form, re.DOTALL
+        ):
             name, value = re.search(r'name="([^"]+)" value="([^"]+)"', fieldset).groups()
-            client.post(f"/journals/{jid}/field",
-                        data={"trip_id": trip, name: value, "csrf_token": token})
+            client.post(
+                f"/journals/{jid}/field", data={"trip_id": trip, name: value, "csrf_token": token}
+            )
             tapped += 1
     return tapped
 
@@ -114,8 +125,7 @@ def test_before_the_day_question_is_answered_the_day_waits_and_the_cards_do_not(
     assert "Skip the questions and see the day" in page
 
 
-def test_before_the_cards_are_answered_the_second_loss_line_shows_and_the_day_waits(
-        engine, client):
+def test_before_the_cards_are_answered_the_second_loss_line_shows_and_the_day_waits(engine, client):
     jid = _day(engine)
     raw, page = _read(client, jid)
     assert CHIPS.search(raw), "control: the cards ask"
@@ -145,7 +155,8 @@ def test_the_cards_alone_do_not_open_the_day_while_its_question_waits(engine, cl
 
 @pytest.mark.parametrize("answer", ["yes", "no", "wrong"])
 def test_once_the_day_question_and_the_cards_are_answered_the_day_opens_and_stays(
-        engine, client, answer):
+    engine, client, answer
+):
     jid = _day(engine, ASKS)
     raw, _ = _read(client, jid)
     keys = KEY.findall(raw)
@@ -174,7 +185,8 @@ def test_beside_the_second_loss_line_the_run_question_gives_way(engine, client):
 
 
 def test_beside_the_second_loss_line_no_day_question_is_asked_and_the_cards_keep_three(
-        engine, client):
+    engine, client
+):
     """17956 (rikk, 7 Dec 2026, "915 stop: b"): on a day that shows the second-loss line, no day
     question is asked at all - not the run question, and no other candidate in its place - and
     the cards keep all three taps. On 2026-09-02 "After the day's biggest loss you traded 3 more
@@ -231,7 +243,8 @@ def test_nothing_else_reads_his_day_answers():
     seen = set()
     for path in Path("services/production").rglob("*"):
         if path.suffix in {".py", ".html"} and re.search(
-                r"JournalDayAnswer|journal_day_answer", path.read_text(encoding="utf-8")):
+            r"JournalDayAnswer|journal_day_answer", path.read_text(encoding="utf-8")
+        ):
             seen.add(path.as_posix())
     assert seen, "control: the guard found nothing to guard"
     assert seen <= ALLOWED, sorted(seen - ALLOWED)

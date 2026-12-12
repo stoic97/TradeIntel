@@ -18,21 +18,21 @@ from services.production.mirror import metrics as mx
 @dataclass(frozen=True)
 class Moment:
     closed: str  # the clock time the second loss in a row closed, as the Mirror writes a time
-    after: int   # every same-day trade of the day opened after that close
+    after: int  # every same-day trade of the day opened after that close
 
 
 def of_the_day(record: list[mx.Trip], day: str) -> Moment | None:
     """The moment on ``day`` (an ISO date), or None on a day the condition never held."""
     same_day = [t for t in mx.same_day_trips(record) if t.trading_day == day]
     flagged = set(mx.two_straight_losses(mx.same_day_trips(record)).condition_trip_ids)
-    held = sorted((t for t in same_day if t.trip_id in flagged),
-                  key=lambda t: (t.entry_ts, t.trip_id))
+    held = sorted(
+        (t for t in same_day if t.trip_id in flagged), key=lambda t: (t.entry_ts, t.trip_id)
+    )
     if not held:
         return None
     first = held[0]
     # The condition's own rule: the two trades resolved most recently before this entry.
-    resolved = sorted((t for t in same_day if t.exit_ts < first.entry_ts),
-                      key=lambda t: t.exit_ts)
+    resolved = sorted((t for t in same_day if t.exit_ts < first.entry_ts), key=lambda t: t.exit_ts)
     close = resolved[-1].exit_ts
     after = sum(1 for t in same_day if t.entry_ts > close)
     return Moment(closed=close.strftime("%H:%M"), after=after)

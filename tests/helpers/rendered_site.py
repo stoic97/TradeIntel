@@ -139,12 +139,23 @@ def fingerprint_of(site: RenderedSite) -> str:
     """A digest of every page in every walk, so a test that changed one is seen."""
     digest = hashlib.sha256()
     walks = [(f"scene {name}", pages) for name, pages in site.scenes.items()]
-    walks += [("percenter", {"/budget": site.percenter}), ("sample", site.sample),
-              ("numbers", site.numbers), ("home", site.home)]
+    walks += [
+        ("percenter", {"/budget": site.percenter}),
+        ("sample", site.sample),
+        ("numbers", site.numbers),
+        ("home", site.home),
+    ]
     for name, pages in walks:
         for path, page in pages.items():
-            for part in (name, path, str(page.status), page.html, page.marked, page.path,
-                         page.content_type):
+            for part in (
+                name,
+                path,
+                str(page.status),
+                page.html,
+                page.marked,
+                page.path,
+                page.content_type,
+            ):
                 digest.update(part.encode("utf-8"))
                 digest.update(b"\0")
     return digest.hexdigest()
@@ -160,8 +171,11 @@ def environment(root: Path) -> Iterator[None]:
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SCOPE_SECRET_KEY", suite.TEST_SECRET_KEY)
         patch.setenv("SCOPE_FILE_KEY", suite.TEST_FILE_KEY)
-        patch.setattr(limits.shutil, "disk_usage",
-                      lambda _path: shutil._ntuple_diskusage(total=100, used=50, free=50))
+        patch.setattr(
+            limits.shutil,
+            "disk_usage",
+            lambda _path: shutil._ntuple_diskusage(total=100, used=50, free=50),
+        )
         patch.setenv("SCOPE_DB", f"sqlite:///{root / 'scope.db'}")
         patch.setenv("SCOPE_FILES", str(root / "files"))
         patch.delenv("SCOPE_PRODUCTION", raising=False)
@@ -199,16 +213,34 @@ def _budget_in_per_cent(app) -> Page:
     figure_pages._sign_up(client, app.state.engine, "percenter")
     figure_pages._consent(client)
     client.post("/upload/demo", data={"csrf_token": figure_pages._token(client, "/upload")})
-    client.post("/budget", data={"csrf_token": figure_pages._token(client, "/budget"), "value": "2", "unit": "PCT",
-                                 "capital_amount": "100000", "effective_from": "2024-01-01"})
+    client.post(
+        "/budget",
+        data={
+            "csrf_token": figure_pages._token(client, "/budget"),
+            "value": "2",
+            "unit": "PCT",
+            "capital_amount": "100000",
+            "effective_from": "2024-01-01",
+        },
+    )
     response = client.get("/budget")
-    return Page(response.status_code, without_marks(response.text), response.text, "/budget",
-                response.headers.get("content-type", ""))
+    return Page(
+        response.status_code,
+        without_marks(response.text),
+        response.text,
+        "/budget",
+        response.headers.get("content-type", ""),
+    )
 
 
 def _kept(response) -> Page:
-    return Page(response.status_code, response.text, response.text, response.url.path,
-                response.headers.get("content-type", ""))
+    return Page(
+        response.status_code,
+        response.text,
+        response.text,
+        response.url.path,
+        response.headers.get("content-type", ""),
+    )
 
 
 SAMPLE_HREF = re.compile(r'href="([^"#]+)')
@@ -241,9 +273,12 @@ def _numbers(app) -> dict[str, Page]:
     c.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     first = c.get("/numbers")
     pages = {"/numbers": _kept(first)}
-    body = first.text[first.text.index("Your numbers"):]
-    hrefs = {h.replace("&amp;", "&") for h in re.findall(r'href="([^"#]+)"', body)
-             if h.startswith(("/mirror", "/numbers"))}
+    body = first.text[first.text.index("Your numbers") :]
+    hrefs = {
+        h.replace("&amp;", "&")
+        for h in re.findall(r'href="([^"#]+)"', body)
+        if h.startswith(("/mirror", "/numbers"))
+    }
     for href in sorted(hrefs):
         pages.setdefault(href, _kept(c.get(href)))
     return pages
@@ -251,7 +286,12 @@ def _numbers(app) -> dict[str, Page]:
 
 SIGNED_OUT = {"/login", "/signup", "/health"}
 """Pages for someone not signed in. The door ("/") is walked signed out by test_home_link."""
-NOT_A_TRADER_PAGE = {"/admin", "/admin/", "/admin/traders/{trader_id}", "/admin/traders/{trader_id}/"}
+NOT_A_TRADER_PAGE = {
+    "/admin",
+    "/admin/",
+    "/admin/traders/{trader_id}",
+    "/admin/traders/{trader_id}/",
+}
 """The operator's page: a trader gets the 404 (test_admin_page), and nothing links there."""
 
 
@@ -259,9 +299,11 @@ def params(engine) -> dict[str, list[str]]:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "homeward")).one()
         imp = demo.demo_import(sess, trader)
-        journal = sess.scalars(select(m.Journal.id).where(m.Journal.import_id == imp.id)
-                               .order_by(m.Journal.id)).first()
+        journal = sess.scalars(
+            select(m.Journal.id).where(m.Journal.import_id == imp.id).order_by(m.Journal.id)
+        ).first()
         from services.production.mirror import loader
+
         day = loader.load_for(sess, trader)[0][0].trading_day
         first_trip = json.loads(sess.get(m.Journal, journal).trip_ids)[0]
     return {
@@ -320,10 +362,17 @@ def build(root: Path) -> RenderedSite:
             scenes = figure_pages.scenes(app, app.state.engine)
             percenter = _budget_in_per_cent(app)
         site = RenderedSite(
-            scenes=MappingProxyType({
-                scene: walk({path: Page(status, without_marks(html), html)
-                             for path, (status, html) in pages.items()})
-                for scene, pages in scenes.items()}),
+            scenes=MappingProxyType(
+                {
+                    scene: walk(
+                        {
+                            path: Page(status, without_marks(html), html)
+                            for path, (status, html) in pages.items()
+                        }
+                    )
+                    for scene, pages in scenes.items()
+                }
+            ),
             percenter=percenter,
             sample=walk(_sample(app)),
             numbers=walk(_numbers(app)),

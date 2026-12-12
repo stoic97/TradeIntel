@@ -19,8 +19,11 @@ from services.shared.market import day_store as ds
 from services.shared.market import series as ms
 
 D = date.fromisoformat
-H931, H764, H710 = ("MCX/TRD/931/2020", "11 Dec 2020"), ("MCX/TRD/764/2021", "10 Dec 2021"), \
-    ("MCX/TRD/710/2022", "9 Dec 2022")
+H931, H764, H710 = (
+    ("MCX/TRD/931/2020", "11 Dec 2020"),
+    ("MCX/TRD/764/2021", "10 Dec 2021"),
+    ("MCX/TRD/710/2022", "9 Dec 2022"),
+)
 
 # (day, kind, the circular its line cites, its holiday)
 LINES = [
@@ -57,7 +60,10 @@ LINES = [
     ("2023-04-14", "evening_only", H710, "Ambedkar Jayanti"),
     ("2023-05-01", "evening_only", H710, "Maharashtra Day"),
 ]
-MUHURAT = {"2021-11-04": ("MCX/TRD/671/2021", "21 Oct 2021"), "2022-10-24": ("MCX/TRD/586/2022", "11 Oct 2022")}
+MUHURAT = {
+    "2021-11-04": ("MCX/TRD/671/2021", "21 Oct 2021"),
+    "2022-10-24": ("MCX/TRD/586/2022", "11 Oct 2022"),
+}
 IN_SAMPLE = (date(2021, 3, 15), date(2023, 5, 1))
 CALENDAR_START = date(2025, 12, 25)
 
@@ -76,6 +82,7 @@ def evening(day: date) -> list[datetime]:
 
 
 # ---------- the 32 lines ----------
+
 
 def test_there_are_32_lines_and_the_table_here_has_each_once():
     assert len(LINES) == 32 and len({d for d, *_ in LINES}) == 32
@@ -110,14 +117,22 @@ def test_the_muhurat_lines_give_the_window_and_the_muhurat_circular():
 def test_the_lines_before_the_range_are_left_out_and_nothing_else_is_in_it():
     inside = {d for d in ms.load_calendar() if IN_SAMPLE[0] <= d <= IN_SAMPLE[1]}
     assert inside == {D(d) for d, *_ in LINES}
-    assert not [d for d in ms.load_calendar() if d < IN_SAMPLE[0]], "931's three rows before 15 Mar 2021 are outside the gate"
+    assert not [d for d in ms.load_calendar() if d < IN_SAMPLE[0]], (
+        "931's three rows before 15 Mar 2021 are outside the gate"
+    )
     assert not [d for d in ms.load_calendar() if IN_SAMPLE[1] < d < CALENDAR_START]
 
 
 def test_the_header_names_the_five_circulars_and_says_who_reads_the_2021_2023_lines():
     head = Path(ms.CALENDAR).read_text(encoding="utf-8").split("sessions:")[0]
-    for number in ("MCX/TRD/931/2020", "MCX/TRD/764/2021", "MCX/TRD/710/2022", "MCX/TRD/671/2021",
-                   "MCX/TRD/586/2022", "mcxindia.com"):
+    for number in (
+        "MCX/TRD/931/2020",
+        "MCX/TRD/764/2021",
+        "MCX/TRD/710/2022",
+        "MCX/TRD/671/2021",
+        "MCX/TRD/586/2022",
+        "mcxindia.com",
+    ):
         assert number in head, number
     assert "in-sample" in head
 
@@ -127,29 +142,46 @@ def test_the_check_accepts_each_line_in_the_shape_it_says_and_refuses_a_full_ses
     for day, kind, _src, name in LINES:
         assert D(day) in cal, f"{day} ({name}) has no line in mcx_sessions.yaml"
         # a muhurat day is seen in its window (18:15-19:15), every other evening-only day from 17:00
-        seen = [] if kind == "closed" else bars(D(day), time(18, 15), 60) if day in MUHURAT else evening(D(day))
-        assert ms.check_sessions(seen, D(day), D(day), cal).ok, f"{day} ({name}) refused in the shape its line says"
+        seen = (
+            []
+            if kind == "closed"
+            else bars(D(day), time(18, 15), 60)
+            if day in MUHURAT
+            else evening(D(day))
+        )
+        assert ms.check_sessions(seen, D(day), D(day), cal).ok, (
+            f"{day} ({name}) refused in the shape its line says"
+        )
         refused = ms.check_sessions(full(D(day)), D(day), D(day), cal)
-        assert not refused.ok, f"{day} ({name}): a full session passed against a line that says {kind}"
+        assert not refused.ok, (
+            f"{day} ({name}): a full session passed against a line that says {kind}"
+        )
 
 
 # ---------- the muhurat window ----------
 
+
 def test_the_muhurat_window_is_the_circulars_trading_hour():
     cal = ms.load_calendar()
     outside = getattr(ms, "bars_outside_window", None)
-    assert outside is not None, "series.bars_outside_window does not exist: nothing checks a muhurat window"
+    assert outside is not None, (
+        "series.bars_outside_window does not exist: nothing checks a muhurat window"
+    )
     for day in MUHURAT:
         entry = cal.get(D(day))
         assert entry is not None, f"{day} has no line in mcx_sessions.yaml"
         assert entry.window == (time(18, 15), time(19, 15)), entry
-        hour = bars(D(day), time(18, 15), 60)  # 18:15 to 19:14, each stamped at the start of its minute
+        hour = bars(
+            D(day), time(18, 15), 60
+        )  # 18:15 to 19:14, each stamped at the start of its minute
         assert hour[-1].time() == time(19, 14)
         assert outside(hour, entry) == []
         assert ms.check_sessions(hour, D(day), D(day), cal).ok
         for stray in (time(17, 30), time(19, 30), time(19, 15), time(18, 14)):
             odd = datetime.combine(D(day), stray)
-            assert outside(hour + [odd], entry) == [odd], f"{stray} is not inside the circular's 18:15–19:15"
+            assert outside(hour + [odd], entry) == [odd], (
+                f"{stray} is not inside the circular's 18:15–19:15"
+            )
 
 
 def test_check_sessions_refuses_a_bar_outside_the_stated_window_and_names_the_window():
@@ -162,7 +194,9 @@ def test_check_sessions_refuses_a_bar_outside_the_stated_window_and_names_the_wi
             got = ms.check_sessions(hour + [datetime.combine(d, stray)], d, d, cal)
             assert not got.ok, f"{day}: a bar at {stray} passed against a window of 18:15-19:15"
             assert [u[0] for u in got.unexplained] == [d]
-            assert "18:15" in got.unexplained[0][1] and "19:15" in got.unexplained[0][1], got.unexplained
+            assert "18:15" in got.unexplained[0][1] and "19:15" in got.unexplained[0][1], (
+                got.unexplained
+            )
 
 
 def test_a_day_without_a_window_is_checked_as_before():
@@ -185,12 +219,15 @@ def test_a_line_with_no_window_has_nothing_outside_it():
 
 # ---------- the calendar keeps its own start ----------
 
+
 def _with_a_2021_line(tmp_path) -> Path:
     """The shipped file with one 2021 line more, one the gate leaves out (26 Jan 2021)."""
     out = tmp_path / "mcx_sessions.yaml"
     text = Path(ms.CALENDAR).read_text(encoding="utf-8")
-    out.write_text(text.rstrip("\n") + "\n  - {day: 2021-01-26, kind: closed, reason: a made-up 2021 line}\n",
-                   encoding="utf-8")
+    out.write_text(
+        text.rstrip("\n") + "\n  - {day: 2021-01-26, kind: closed, reason: a made-up 2021 line}\n",
+        encoding="utf-8",
+    )
     return out
 
 
@@ -221,7 +258,9 @@ def test_the_day_store_check_starts_on_25_dec_2025_with_2021_lines_present():
     except ds.Refused as exc:
         pytest.fail(f"a 2024 day was checked against 2021-2023 lines: {exc}")
     assert got == ds.STAMPS_ONLY
-    with pytest.raises(ds.Refused):  # the first day it checks: Christmas 2025, closed, and these are bars
+    with pytest.raises(
+        ds.Refused
+    ):  # the first day it checks: Christmas 2025, closed, and these are bars
         check(CALENDAR_START, evening(CALENDAR_START))
 
 
@@ -229,7 +268,10 @@ def test_the_day_store_check_does_not_refuse_the_stretch_from_2_may_2023_to_24_d
     check = ds.mcx_check(ms.load_calendar(), time(9, 0))
     day, refused, seen = D("2023-05-02"), [], 0
     while day < CALENDAR_START:
-        for minutes in (evening(day), bars(day, time(9, 0), 5)):  # holidays with evening bars; days not at the open
+        for minutes in (
+            evening(day),
+            bars(day, time(9, 0), 5),
+        ):  # holidays with evening bars; days not at the open
             seen += 1
             try:
                 got = check(day, minutes)
@@ -243,7 +285,10 @@ def test_the_day_store_check_does_not_refuse_the_stretch_from_2_may_2023_to_24_d
 
 # ---------- the day-19 expiry does not read the old lines ----------
 
-def test_the_day_19_expiry_for_a_month_in_2021_2023_is_what_it_is_without_the_old_lines(monkeypatch):
+
+def test_the_day_19_expiry_for_a_month_in_2021_2023_is_what_it_is_without_the_old_lines(
+    monkeypatch,
+):
     """TICKET-1181: ``mcx_closed()`` feeds the crude futures expiry (the 19th, or the working day
     before it). The 2021-2023 lines belong to the in-sample session check, so they must not move an
     expiry: every month from 2021 to 2023 resolves as it does with no closed days, which is what
@@ -252,13 +297,21 @@ def test_the_day_19_expiry_for_a_month_in_2021_2023_is_what_it_is_without_the_ol
 
     cal = ms.load_calendar()
     # Every real closed line in 2021-2023, and a made-up one on a 19th that would move its expiry.
-    cal[D("2022-05-19")] = ms.SessionException(D("2022-05-19"), "closed", "made up, to see whether it is read")
+    cal[D("2022-05-19")] = ms.SessionException(
+        D("2022-05-19"), "closed", "made up, to see whether it is read"
+    )
     monkeypatch.setattr(bf.ms, "load_calendar", lambda: cal)
     closed = bf.mcx_closed()
     assert not [d for d in closed if d < CALENDAR_START]
     for year in (2021, 2022, 2023):
         for month in range(1, 13):
-            assert bf.crude_future_expiry(year, month, closed) == bf.crude_future_expiry(year, month, frozenset()), (year, month)
-    assert bf.crude_future_expiry(2022, 5, closed) == D("2022-05-19")  # a Thursday the made-up line calls closed
+            assert bf.crude_future_expiry(year, month, closed) == bf.crude_future_expiry(
+                year, month, frozenset()
+            ), (year, month)
+    assert bf.crude_future_expiry(2022, 5, closed) == D(
+        "2022-05-19"
+    )  # a Thursday the made-up line calls closed
     assert bf.near_month(D("2022-05-19"), closed) == (2022, 5)
-    assert D("2026-01-26") in closed and CALENDAR_START in closed  # from the start on, the lines still count
+    assert (
+        D("2026-01-26") in closed and CALENDAR_START in closed
+    )  # from the start on, the lines still count

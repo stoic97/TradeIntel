@@ -24,37 +24,51 @@ from tests.helpers.contracts import expiry_text
 from tests.helpers.read_again import HEADER, send, words
 
 CSS_DIR = Path("services/production/api/static/css")
-TOKENS = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", (CSS_DIR / "tokens.css").read_text(encoding="utf-8")))
+TOKENS = dict(
+    re.findall(r"(--[\w-]+):\s*([^;]+);", (CSS_DIR / "tokens.css").read_text(encoding="utf-8"))
+)
 
 
 def _nifty(day: str, side: str, value: int, units: int) -> str:
     # An expiry only the day's own lot entry covers (TICKET-966): "30 JAN" 2025 is covered by two
     # entries, and a Dhan row names no cycle to tell weekly from monthly.
     expiry = expiry_text("NSE", "NIFTY", date.fromisoformat(day))
-    return (f"{day},09:30:00,NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
-            f"{value / units:.2f},{value:.2f},Traded")
+    return (
+        f"{day},09:30:00,NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
+        f"{value / units:.2f},{value:.2f},Traded"
+    )
 
 
 def _widget(day: str, side: str, price: str) -> str:
-    return (f"{day},11:00:00,WIDGETOIL 19 NOV 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
-            f"{Decimal(price) * 100:.2f},Traded")
+    return (
+        f"{day},11:00:00,WIDGETOIL 19 NOV 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
+        f"{Decimal(price) * 100:.2f},Traded"
+    )
 
 
-TWO_YEARS_TWO_BOOKS = "\n".join([
-    HEADER,
-    _nifty("2024-01-02", "BUY", 5000, 50),
-    _nifty("2024-01-02", "SELL", 4500, 50),
-    _nifty("2025-01-07", "BUY", 7500, 75),
-    _nifty("2025-01-07", "SELL", 7800, 75),
-    _widget("2025-11-03", "BUY", "10.00"),
-    _widget("2025-11-03", "SELL", "12.00"),
-]).encode() + b"\n"
+TWO_YEARS_TWO_BOOKS = (
+    "\n".join(
+        [
+            HEADER,
+            _nifty("2024-01-02", "BUY", 5000, 50),
+            _nifty("2024-01-02", "SELL", 4500, 50),
+            _nifty("2025-01-07", "BUY", 7500, 75),
+            _nifty("2025-01-07", "SELL", 7800, 75),
+            _widget("2025-11-03", "BUY", "10.00"),
+            _widget("2025-11-03", "SELL", "12.00"),
+        ]
+    ).encode()
+    + b"\n"
+)
 
 
 def served_css() -> str:
     """Every sheet the layout links, in its order, comments dropped."""
-    names = ["components.css", "app.css", *sorted(p.relative_to(CSS_DIR).as_posix()
-                                                   for p in (CSS_DIR / "pages").glob("*.css"))]
+    names = [
+        "components.css",
+        "app.css",
+        *sorted(p.relative_to(CSS_DIR).as_posix() for p in (CSS_DIR / "pages").glob("*.css")),
+    ]
     text = "\n".join((CSS_DIR / n).read_text(encoding="utf-8") for n in names)
     return re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
 
@@ -71,7 +85,7 @@ def declared(selector: str, prop: str) -> str | None:
 
 
 def hex_of(value: str) -> str:
-    while (m := re.fullmatch(r"var\((--[\w-]+)\)", value.strip())):
+    while m := re.fullmatch(r"var\((--[\w-]+)\)", value.strip()):
         value = TOKENS[m.group(1)].split("/*")[0].strip()
     assert re.fullmatch(r"#[0-9A-Fa-f]{6}", value), value
     return value
@@ -79,9 +93,10 @@ def hex_of(value: str) -> str:
 
 def contrast(a: str, b: str) -> float:
     def lum(h: str) -> float:
-        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
         c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
     hi, lo = sorted((lum(a), lum(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
 

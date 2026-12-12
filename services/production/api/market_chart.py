@@ -74,8 +74,10 @@ def fold(series, day: date) -> list[Candle]:
     groups: dict[datetime, list] = {}
     for t in series.minutes(day):
         groups.setdefault(t.replace(minute=t.minute - t.minute % FIVE), []).append(series.bar(t))
-    return [Candle(k, bars[0].open, max(b.high for b in bars), min(b.low for b in bars), bars[-1].close)
-            for k, bars in sorted(groups.items())]
+    return [
+        Candle(k, bars[0].open, max(b.high for b in bars), min(b.low for b in bars), bars[-1].close)
+        for k, bars in sorted(groups.items())
+    ]
 
 
 @dataclass
@@ -106,7 +108,9 @@ class Row:
     exit_close: Decimal | None = None
     underlying: str | None = None
     marks: list[Mark] = field(default_factory=list)
-    held: bool = False  # opened on an earlier day and closed this one: listed apart, both dates on it
+    held: bool = (
+        False  # opened on an earlier day and closed this one: listed apart, both dates on it
+    )
     anchor: str = ""  # the row's id: "trade-<number>", or "held-<k>" on a held row
 
 
@@ -141,16 +145,30 @@ def _state(series, underlying: str, day: date) -> str | None:
 
 def _when(t: datetime, day: date) -> str:
     local = t.astimezone(IST)
-    return f"{local:%H:%M}" if local.date() == day else f"{formatting.day(local.date().isoformat())} {local:%H:%M}"
+    return (
+        f"{local:%H:%M}"
+        if local.date() == day
+        else f"{formatting.day(local.date().isoformat())} {local:%H:%M}"
+    )
 
 
-def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[str, str]],
-          figures: dict, chosen: str | None) -> dict | None:
+def build(
+    prices: layer.Prices,
+    day: date,
+    trips: list,
+    legs: dict[str, tuple[str, str]],
+    figures: dict,
+    chosen: str | None,
+) -> dict | None:
     """Everything the chart section draws. None when no trade that day has an underlying."""
     iso = day.isoformat()
-    opened = sorted((t for t in trips if t.trading_day == iso), key=lambda t: (t.entry_ts, t.trip_id))
-    earlier = sorted((t for t in trips if t.trading_day < iso and t.exit_ts.astimezone(IST).date() == day),
-                     key=lambda t: (t.entry_ts, t.trip_id))
+    opened = sorted(
+        (t for t in trips if t.trading_day == iso), key=lambda t: (t.entry_ts, t.trip_id)
+    )
+    earlier = sorted(
+        (t for t in trips if t.trading_day < iso and t.exit_ts.astimezone(IST).date() == day),
+        key=lambda t: (t.entry_ts, t.trip_id),
+    )
 
     def underlying(t):
         exchange, symbol = legs.get(t.trip_id, (None, None))
@@ -171,27 +189,57 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
         # under its own label carries none, so the list never runs past the page's heading.
         n = None if held else k + 1
         anchor = f"held-{k - len(opened) + 1}" if held else f"trade-{n}"
-        note = (None if held
-                else f"closed on {formatting.day(exit_day.isoformat())}" if exit_day != day else None)
+        note = (
+            None
+            if held
+            else f"closed on {formatting.day(exit_day.isoformat())}"
+            if exit_day != day
+            else None
+        )
         instrument = t.lines[0].instrument if t.lines else t.symbol
         # A held position's closing time carries this day's date, so its row reads as months, not
         # an hour: "opened 31 Dec 2025 14:01 · closed 02 Mar 2026 15:08".
-        closed = f"{formatting.day(iso)} {t.exit_ts.astimezone(IST):%H:%M}" if held else _when(t.exit_ts, day)
-        rows.append(Row(
-            number=n, trip_id=t.trip_id, instrument=instrument, entry=_when(t.entry_ts, day),
-            exit=closed, note=note, underlying=underlying(t), held=held, anchor=anchor,
-            way=_decimal(getattr(fig, "way", None)), against=_decimal(getattr(fig, "against", None)),
-            took=_decimal(getattr(fig, "took", None)), reason=getattr(fig, "reason", None)))
+        closed = (
+            f"{formatting.day(iso)} {t.exit_ts.astimezone(IST):%H:%M}"
+            if held
+            else _when(t.exit_ts, day)
+        )
+        rows.append(
+            Row(
+                number=n,
+                trip_id=t.trip_id,
+                instrument=instrument,
+                entry=_when(t.entry_ts, day),
+                exit=closed,
+                note=note,
+                underlying=underlying(t),
+                held=held,
+                anchor=anchor,
+                way=_decimal(getattr(fig, "way", None)),
+                against=_decimal(getattr(fig, "against", None)),
+                took=_decimal(getattr(fig, "took", None)),
+                reason=getattr(fig, "reason", None),
+            )
+        )
 
     series = prices.series(shown)
     message = _state(series, shown, day)
-    view = {"chips": [{"underlying": u, "href": f"?u={u}#chart", "current": u == shown} for u in order]
-            if len(order) > 1 else [],
-            "underlying": shown, "message": message, "unmarked": 0,
-            # The numbered list is the trades opened this day, the ones the page's heading counts;
-            # positions opened earlier and closed this day follow in a list of their own.
-            "rows": [r for r in rows if not r.held], "held_rows": [r for r in rows if r.held],
-            "crude_line": CRUDE_LINE, "svg": None, "table": None, "day": None}
+    view = {
+        "chips": [{"underlying": u, "href": f"?u={u}#chart", "current": u == shown} for u in order]
+        if len(order) > 1
+        else [],
+        "underlying": shown,
+        "message": message,
+        "unmarked": 0,
+        # The numbered list is the trades opened this day, the ones the page's heading counts;
+        # positions opened earlier and closed this day follow in a list of their own.
+        "rows": [r for r in rows if not r.held],
+        "held_rows": [r for r in rows if r.held],
+        "crude_line": CRUDE_LINE,
+        "svg": None,
+        "table": None,
+        "day": None,
+    }
     if message:
         return view
 
@@ -211,25 +259,57 @@ def build(prices: layer.Prices, day: date, trips: list, legs: dict[str, tuple[st
             at = _minute(t.entry_ts)
             row.entry_close = _close_at(series, minutes, at)
             if row.entry_close is not None:
-                row.marks.append(Mark(row.number, "in", at, row.entry_close, tone, anchor=row.anchor))
+                row.marks.append(
+                    Mark(row.number, "in", at, row.entry_close, tone, anchor=row.anchor)
+                )
         if t.exit_ts.astimezone(IST).date() == day:
             at = _minute(t.exit_ts)
             row.exit_close = _close_at(series, minutes, at)
             if row.exit_close is not None:
-                row.marks.append(Mark(row.number, "out", at, row.exit_close, tone, anchor=row.anchor))
+                row.marks.append(
+                    Mark(row.number, "out", at, row.exit_close, tone, anchor=row.anchor)
+                )
         marks.extend(row.marks)
 
     opens, ends = prices.session(shown)
     view["svg"] = draw(candles, rows, marks, day, opens, ends) if candles else None
-    view["day"] = None if not candles else {
-        "open": candles[0].open, "high": max(c.high for c in candles),
-        "low": min(c.low for c in candles), "close": candles[-1].close}
+    view["day"] = (
+        None
+        if not candles
+        else {
+            "open": candles[0].open,
+            "high": max(c.high for c in candles),
+            "low": min(c.low for c in candles),
+            "close": candles[-1].close,
+        }
+    )
     view["table"] = charts.text_table(
-        [(Figure(r.number, "trade") if r.number is not None else "Opened earlier", r.entry, _points(r.entry_close), r.exit, _points(r.exit_close),
-          _points(r.way), _points(r.against), _points(r.took))
-         for r in rows if r.underlying == shown and r.reason != CRUDE_MONTH_REASON],
-        ("Trade", "Opened", "Market then", "Closed", "Market then", "Went your way", "Against you", "You took"),
-        caption=f"{shown}, your trades on the chart, in points")
+        [
+            (
+                Figure(r.number, "trade") if r.number is not None else "Opened earlier",
+                r.entry,
+                _points(r.entry_close),
+                r.exit,
+                _points(r.exit_close),
+                _points(r.way),
+                _points(r.against),
+                _points(r.took),
+            )
+            for r in rows
+            if r.underlying == shown and r.reason != CRUDE_MONTH_REASON
+        ],
+        (
+            "Trade",
+            "Opened",
+            "Market then",
+            "Closed",
+            "Market then",
+            "Went your way",
+            "Against you",
+            "You took",
+        ),
+        caption=f"{shown}, your trades on the chart, in points",
+    )
     return view
 
 
@@ -237,8 +317,16 @@ def _points(value: Decimal | None):
     return "—" if value is None else Figure(value, "points")
 
 
-def draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, opens: time,
-         ends: time, *, minutes: int = FIVE) -> Markup:
+def draw(
+    candles: list[Candle],
+    rows: list[Row],
+    marks: list[Mark],
+    day: date,
+    opens: time,
+    ends: time,
+    *,
+    minutes: int = FIVE,
+) -> Markup:
     """The chart: candles, a line from each trade's entry to its exit, and the marks over them.
     ``minutes`` is how long one candle is: five on the day page, one when a trade is re-lived bar
     by bar. It draws only what it is given: the price range is the candles' and the
@@ -266,47 +354,68 @@ def draw(candles: list[Candle], rows: list[Row], marks: list[Mark], day: date, o
 
     slot = inner * minutes / span
     body = max(1.0, slot * 0.7)
-    out = [(f'<svg class="dc-chart" viewBox="0 0 {WIDTH} {HEIGHT}" width="100%" role="img" '
+    out = [
+        (
+            f'<svg class="dc-chart" viewBox="0 0 {WIDTH} {HEIGHT}" width="100%" role="img" '
             f'aria-label="The market that day, in {"five" if minutes == FIVE else "one"}-minute candles, '
-            f'with your trades on it">')]
+            f'with your trades on it">'
+        )
+    ]
     for v in (hi - pad, (hi + lo) / 2, lo + pad):
-        out.append(f'<line x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="ch-grid"/>'
-                   f'<text x="{LEFT + plot_w + 4}" y="{y(v) + 4:.1f}" class="ch-axis">{formatting.count(v)}</text>')
+        out.append(
+            f'<line x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="ch-grid"/>'
+            f'<text x="{LEFT + plot_w + 4}" y="{y(v) + 4:.1f}" class="ch-axis">{formatting.count(v)}</text>'
+        )
     for c in candles:
         cx = x(c.start) + slot / 2
         kind = "up" if c.close >= c.open else "down"
         top, bottom = y(max(c.open, c.close)), y(min(c.open, c.close))
-        out.append(f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y(c.high):.1f}" y2="{y(c.low):.1f}" '
-                   f'class="dc-wick dc-wick--{kind}"/>'
-                   f'<rect x="{cx - body / 2:.1f}" y="{top:.1f}" width="{body:.1f}" '
-                   f'height="{max(1.0, bottom - top):.1f}" class="dc-body dc-body--{kind}"/>')
+        out.append(
+            f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y(c.high):.1f}" y2="{y(c.low):.1f}" '
+            f'class="dc-wick dc-wick--{kind}"/>'
+            f'<rect x="{cx - body / 2:.1f}" y="{top:.1f}" width="{body:.1f}" '
+            f'height="{max(1.0, bottom - top):.1f}" class="dc-body dc-body--{kind}"/>'
+        )
     for mk in marks:
         mk.x, mk.y = x(mk.at) + slot / 2, y(mk.close)
     _nudge(marks)
     for row in rows:
         if len(row.marks) == 2:
             a, b = row.marks
-            out.append(f'<line x1="{a.x:.1f}" y1="{a.y:.1f}" x2="{b.x:.1f}" y2="{b.y:.1f}" '
-                       f'class="dc-line dc-line--{a.tone}"/>')
+            out.append(
+                f'<line x1="{a.x:.1f}" y1="{a.y:.1f}" x2="{b.x:.1f}" y2="{b.y:.1f}" '
+                f'class="dc-line dc-line--{a.tone}"/>'
+            )
     under = _under(marks) if relived else set()
     for mk in marks:
         # A held position's mark links to its row and, like the row, carries no number.
         key = mk.anchor if mk.number is None else mk.number
         label_y = mk.y + 13 if id(mk) in under else mk.y - 7
-        label = "" if mk.number is None else (
-            f'<text x="{mk.x:.1f}" y="{label_y:.1f}" class="dc-number" text-anchor="middle">{mk.number}</text>')
-        out.append(f'<a href="#{mk.anchor}" data-mark="{key}-{mk.side}" '
-                   f'data-close="{mk.close.normalize():f}">'
-                   f'<circle cx="{mk.x:.1f}" cy="{mk.y:.1f}" r="{MARK_TAP / 2}" class="dc-tap"/>'
-                   f'<circle cx="{mk.x:.1f}" cy="{mk.y:.1f}" r="4" class="dc-mark dc-mark--{mk.side} '
-                   f'dc-mark--{mk.tone}"/>{label}</a>')
-    hours = [(x(start + timedelta(minutes=m)), opens.hour * 60 + opens.minute + m)
-             for m in range(0, span + 1, 60 if span <= 7 * 60 else 120)]
+        label = (
+            ""
+            if mk.number is None
+            else (
+                f'<text x="{mk.x:.1f}" y="{label_y:.1f}" class="dc-number" text-anchor="middle">{mk.number}</text>'
+            )
+        )
+        out.append(
+            f'<a href="#{mk.anchor}" data-mark="{key}-{mk.side}" '
+            f'data-close="{mk.close.normalize():f}">'
+            f'<circle cx="{mk.x:.1f}" cy="{mk.y:.1f}" r="{MARK_TAP / 2}" class="dc-tap"/>'
+            f'<circle cx="{mk.x:.1f}" cy="{mk.y:.1f}" r="4" class="dc-mark dc-mark--{mk.side} '
+            f'dc-mark--{mk.tone}"/>{label}</a>'
+        )
+    hours = [
+        (x(start + timedelta(minutes=m)), opens.hour * 60 + opens.minute + m)
+        for m in range(0, span + 1, 60 if span <= 7 * 60 else 120)
+    ]
     # Re-lived, a whole day is about a pixel a minute: an hour's labels would run together (the
     # open's runs right from its x, the next is centred on its own), so they keep a wider gap.
     gap = {"gap": RELIVED_LABEL_GAP} if relived else {}
-    out.extend(str(label.svg) for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT,
-                                                              **gap))
+    out.extend(
+        str(label.svg)
+        for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT, **gap)
+    )
     out.append("</svg>")
     return Markup("".join(out))
 
@@ -317,7 +426,7 @@ def _under(marks: list[Mark]) -> set[int]:
     the other's mark."""
     out: set[int] = set()
     for i, a in enumerate(marks):
-        for b in marks[i + 1:]:
+        for b in marks[i + 1 :]:
             if abs(a.x - b.x) < MARK_TAP and abs(a.y - b.y) < MARK_TAP:
                 lower = a if a.y > b.y else b if b.y > a.y else max(a, b, key=lambda k: k.x)
                 out.add(id(lower))
@@ -328,7 +437,9 @@ def _nudge(marks: list[Mark]) -> None:
     """Marks that would sit on one another move apart, never hidden: each is kept a tap apart."""
     placed: list[Mark] = []
     for mk in sorted(marks, key=lambda k: (k.x, k.y)):
-        while any(abs(mk.x - p.x) < MARK_TAP / 2 and abs(mk.y - p.y) < MARK_TAP / 2 for p in placed):
+        while any(
+            abs(mk.x - p.x) < MARK_TAP / 2 and abs(mk.y - p.y) < MARK_TAP / 2 for p in placed
+        ):
             mk.y = max(TOP, mk.y - MARK_TAP / 2)
             if mk.y == TOP:
                 mk.x += MARK_TAP / 2
