@@ -56,8 +56,9 @@ AFTER = ("In the 30 minutes from the end of the minute you bought, it moved your
          "49 of 100 trades.")
 FLATS = ("A minute that didn't move counts as neither with you nor against you, but it is "
          "still one of the trades.")
-NO_EDGE = ("Someone with no edge who buys the way the last minute moved would show this same "
-           "picture.")
+# Re-signed by rikk on 18040 (D9), replacing 17999's line that used the never-use word.
+NO_EDGE = ("Someone who buys the way the last minute moved, with no skill behind it, would show "
+           "this same picture.")
 CHANCE = "Can't be told apart from chance."
 NO_PRICES_TAG = "No price series for your dates"
 NO_PRICES_LINE = ("We don't hold minute prices for the market and days of these trades, so this "
