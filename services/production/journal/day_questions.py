@@ -39,6 +39,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import pairwise
 
+from services.shared.market.series import EVENING_OPENS
+
 MAX_QUESTIONS = 3
 """The most candidates one day offers. The page asks only the first (taps.DAY_QUESTIONS)."""
 OPENING_MINUTES = 30
@@ -170,6 +172,15 @@ def _switching(trades: list[dict]) -> DayQuestion | None:
     return DayQuestion("switching", f"You switched between {a} and {b} {n} {'time' if n == 1 else 'times'} that day.")
 
 
+def _which_last_hour(t: dict) -> str:
+    """Whose last hour: MCX's day session closes where its evening opens, and he may know crude
+    trades on into the evening, so that session is named with its close. An NSE day and MCX's
+    evening read "the session"."""
+    if t["session"] == ("MCX", "day") and t["closes"] == EVENING_OPENS:
+        return f"the last hour of MCX's day session, before {EVENING_OPENS:%H:%M}"
+    return "the last hour of the session"
+
+
 def _last_hour(trades: list[dict]) -> DayQuestion | None:
     """Trades opened in the last hour of their session, when one session holds two or more: one
     trade's time is on its card."""
@@ -180,7 +191,7 @@ def _last_hour(trades: list[dict]) -> DayQuestion | None:
             if closes - timedelta(hours=1) <= t["entry"] < closes:
                 late.append(t)
         if len(late) >= 2:
-            return DayQuestion("last_hour", f"You opened {len(late)} trades in the last hour of the session.")
+            return DayQuestion("last_hour", f"You opened {len(late)} trades in {_which_last_hour(late[0])}.")
     return None
 
 

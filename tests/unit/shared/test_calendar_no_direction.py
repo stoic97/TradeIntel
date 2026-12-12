@@ -13,10 +13,15 @@ Spec 4.7.8, "The exclusion is reported, never silent": a count reading 4.7.7 cou
 position out with that reason. Two counts read it: the bar figures (from the stored legs) and
 the prior-minute count of 898 (from the direction its caller supplies).
 
-What the product builds today: ``positions._components`` links option legs only within one
+What the product builds: ``positions._components`` links option legs only within one
 (exchange, symbol, expiry), so trips on two expiries never become one position. They stay two
-single-leg positions, each answered by the 4.7.7 table. The last test pins that, so a change
-to the linking that starts building calendars shows up here.
+single-leg positions, each answered by the 4.7.7 table, and since v1.0.6 spec 4.7.8 says so:
+"A position whose legs have different expiries is read as one trade per leg, each with its own
+direction; it is never one position with no single direction." (rikk, as founder, 18026:
+ruling a). That does not contradict the hand-built cases above: they pin what the convention
+and the code answer if such a position were ever held as one, which the product never builds.
+The split test pins that it is never built, so a change to the linking that starts building
+calendars shows up here, and the last test pins the sentence in 4.7.8.
 
 Every leg is made up.
 """
@@ -25,6 +30,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from services.production.market import bar_figures as BF
 from services.production.mirror import prior_minute as pm
@@ -132,3 +138,16 @@ def test_trips_on_two_expiries_stay_two_single_leg_positions():
         built = pos.group_positions(legs)
         assert [len(p.legs) for p in built] == [1, 1]
         assert sorted(od.underlying_direction(p).value for p in built) == ["long", "short"]
+
+
+# ---------- the spec says what the product builds (rikk, as founder, 18026: ruling a) ----------
+
+TWO_EXPIRIES = ("A position whose legs have different expiries is read as one trade per leg, "
+                "each with its own direction; it is never one position with no single direction.")
+
+
+def test_spec_4_7_8_says_legs_on_two_expiries_are_one_trade_each():
+    """The sentence sits in 4.7.8 itself, beside the test above that pins the split."""
+    spec = Path("docs/trade_dna_research_spec_v1_0.md").read_text(encoding="utf-8")
+    section = spec.split("**4.7.8 ·", 1)[1].split("**4.7.9 ·", 1)[0]
+    assert TWO_EXPIRIES in section

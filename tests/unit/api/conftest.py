@@ -7,6 +7,8 @@ defines its own, and that one wins.
 
 import pytest
 
+from tests.helpers.rendered_site import build as build_rendered_site
+from tests.helpers.rendered_site import check_untouched
 from tests.helpers.upload import upload_client, upload_engine
 
 
@@ -18,3 +20,12 @@ def engine():
 @pytest.fixture()
 def client(engine):
     return upload_client(engine)
+
+
+@pytest.fixture(scope="session")
+def rendered_site(tmp_path_factory):
+    """Every page the whole-site scans read, rendered once a session; under xdist, once a
+    worker (TICKET-1097). Read-only: the session's end checks that no test changed it."""
+    site = build_rendered_site(tmp_path_factory.mktemp("rendered-site"))
+    yield site
+    check_untouched(site)
