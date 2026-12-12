@@ -456,7 +456,6 @@ def _route(call: ast.Call) -> str | None:
 
 def offences(path: Path, root: Path) -> set[str]:
     """Every pattern ``path`` holds, as file::what."""
-    return set()  # RED: the scanner is not written yet
     rel = path.relative_to(root).as_posix()
     found: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), str(path))):
@@ -523,37 +522,49 @@ def test_every_pattern_names_a_helper():
 
 PLANTED = {
     "test_builds_an_app.py": (
-        "from services.production.api import app as app_module\n"
-        "def test_page():\n"
-        "    app = app_module.create_app()\n",
+        (
+            "from services.production.api import app as app_module\n"
+            "def test_page():\n"
+            "    app = app_module.create_app()\n"
+        ),
         APP,
     ),
     "test_builds_a_client.py": (
-        "from fastapi.testclient import TestClient\n"
-        "def client(app):\n"
-        "    return TestClient(app)\n",
+        (
+            "from fastapi.testclient import TestClient\n"
+            "def client(app):\n"
+            "    return TestClient(app)\n"
+        ),
         CLIENT,
     ),
     "test_signs_up.py": (
-        "def test_page(client):\n"
-        "    client.post(\n"
-        "        '/signup', data={'login_id': 'made-up'})\n",
+        (
+            "def test_page(client):\n"
+            "    client.post(\n"
+            "        '/signup', data={'login_id': 'made-up'})\n"
+        ),
         SIGNUP,
     ),
     "test_signs_up_by_helper.py": (
-        "from tests.helpers.upload import sign_up\n"
-        "def test_page(client, engine):\n"
-        "    sign_up(client, engine, 'U-1', 'made-up')\n",
+        (
+            "from tests.helpers.upload import sign_up\n"
+            "def test_page(client, engine):\n"
+            "    sign_up(client, engine, 'U-1', 'made-up')\n"
+        ),
         SIGNUP,
     ),
     "test_consents.py": (
-        "def test_page(client):\n"
-        "    client.post(url=f'/consent?next=/', data={'diagnosis': 'yes'})\n",
+        (
+            "def test_page(client):\n"
+            "    client.post(url=f'/consent?next=/', data={'diagnosis': 'yes'})\n"
+        ),
         CONSENT,
     ),
     "test_posts_the_demo.py": (
-        "def test_page(c, token):\n"
-        "    c.post('/upload/demo', data={'csrf_token': token}, follow_redirects=False)\n",
+        (
+            "def test_page(c, token):\n"
+            "    c.post('/upload/demo', data={'csrf_token': token}, follow_redirects=False)\n"
+        ),
         DEMO,
     ),
 }

@@ -51,6 +51,8 @@ You need git and [uv](https://docs.astral.sh/uv/); uv installs Python 3.11 itsel
 
    The count line shows a few xfailed: research results known to depend on the platform (TD-023 on macOS, TD-034 on Linux; see `docs/deferrals.md`). `make help` lists every command; `make test-fast` stops at the first failure, for local use only.
 
+   A new page test gets its record from `tests/helpers/worlds.py`: a seeded record (a trader signed up and consented, a file uploaded, the Mirror's 40 trips) is built once per worker, and `worlds.client_from(<record>, engine)` gives the test a signed-in client on its own copy. It does not build its own app or client, sign up, consent or post the demo; `tests/unit/repo/test_tests_use_shared_records.py` refuses a new file that does, and its list of older files only shrinks.
+
 ## What each test cost: the timing ledger
 
 One switch, the environment variable `TEST_TIMING_LEDGER`, names the file to write. It is off by default, and off it records nothing.
