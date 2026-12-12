@@ -21,8 +21,11 @@ DAY_QUESTIONS = 1
 """The day's own questions a page asks, at most. The cards are where the per-trade behaviours
 are asked, so the day question never takes more than one of the three."""
 
+# TICKET-1162: "again" is a CHOICES field kept out of ORDER, so out of the day's three.
 ORDER = ("reason", "stop", "exit_how", "target", "planned")
-"""A trade's questions in the order they are asked. Every name is a field in fields.CHOICES."""
+"""A trade's questions in the order they are asked. Every name is a field in fields.CHOICES.
+"again" (the re-live question) is left out on purpose: it is asked on the re-live page, after close, and
+never on the Journal day, so it never takes one of the day's three."""
 
 
 def pick(trip_ids: Sequence[str], day_questions: int = 0) -> list[tuple[str, str]]:

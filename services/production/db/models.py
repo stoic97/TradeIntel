@@ -114,6 +114,22 @@ class RiskBudgetDeclaration(Base, _InsertOnly):
     retrospective: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class DayLimitDeclaration(Base, _InsertOnly):
+    """The most he will let a day lose, in rupees, as he declared it (TICKET-974).
+
+    Kept as risk_budget_declaration is: never edited, a new limit is a new row. It counts from
+    ``effective_from``, which is the day it was declared in India and never earlier, so trades
+    before it are not counted and nothing reads them as if it had been in force.
+    """
+
+    __tablename__ = "day_limit_declaration"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    value: Mapped[Decimal] = mapped_column(DecimalText)
+    effective_from: Mapped[str] = mapped_column(String(10))
+    declared_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class BrokerageDeclaration(Base, _InsertOnly):
     """His own brokerage per executed order for one broker. Insert-only.
 
@@ -328,6 +344,10 @@ class WtpAnswer(Base, _InsertOnly):
     uploads_so_far: Mapped[int] = mapped_column(Integer)
     days_since_first_upload: Mapped[int] = mapped_column(Integer)
     asked_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    day_net_sign: Mapped[int | None] = mapped_column(Integer)
+    """1, -1 or 0: the sign of the net of the day the answer was given on, so
+    winning-day and losing-day answers can be read apart. Empty on answers given before it, and
+    where none of his trades on the day could be read."""
 
 
 class WtpAsked(Base, _InsertOnly):

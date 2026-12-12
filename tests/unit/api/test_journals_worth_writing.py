@@ -41,6 +41,7 @@ from sqlalchemy import select
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from services.production.journal import wtp
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.journals_worth_writing import FILE, HISTORY, _journal_ids, _readable
 from tests.helpers.upload import CSRF, sign_up
@@ -295,14 +296,18 @@ def _open_three(engine, client) -> list[int]:
     return ids
 
 
-def test_the_question_is_on_one_journal_not_every_journal(engine, client):
+def test_the_question_is_on_one_journal_not_every_journal(engine, client, monkeypatch):
+    # About asking once, not about the day: the worst-day-to-date skip (TICKET-1185) is set
+    # aside here, and tested on its own in tests/unit/journal/test_wtp_worst_day_1185.py.
+    monkeypatch.setattr(wtp, "shows_worst_day_to_date", lambda *a, **k: False)
     ids = _open_three(engine, client)
     assert 'id="one-question"' in client.get(f"/journals/{ids[3]}").text
     for other in (ids[0], ids[4], ids[5]):
         assert 'id="one-question"' not in client.get(f"/journals/{other}").text
 
 
-def test_the_question_stays_on_that_journal_until_answered(engine, client):
+def test_the_question_stays_on_that_journal_until_answered(engine, client, monkeypatch):
+    monkeypatch.setattr(wtp, "shows_worst_day_to_date", lambda *a, **k: False)
     ids = _open_three(engine, client)
     first = client.get(f"/journals/{ids[3]}").text
     assert 'id="one-question"' in client.get(f"/journals/{ids[3]}").text

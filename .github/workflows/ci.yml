@@ -73,6 +73,8 @@ jobs:
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm
+          # The runner has 4 logical CPUs on 2 cores, and -n auto counts cores: one worker per CPU.
+          PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
 
       # A red run's timings are kept too (TICKET-1120).
       - name: Upload the timing ledger

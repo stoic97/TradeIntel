@@ -128,6 +128,7 @@ FACTORS: tuple[Factor, ...] = (
       facts=("math",)),
     F("Results", "First half of a book's days against its second", K.ONLY_AFTER, S.WORKED_OUT,
       filters=("half",), facts=("hidden",)),
+    F("Results", "Days past your day limit", K.ONLY_AFTER, S.WORKED_OUT, filters=("limit",)),
     F("Results", "Your process: risk, sizing, under a drop, day control, consistency",
       K.ONLY_AFTER, S.WORKED_OUT, filters=("line",)),
     F("Results", "Your result over time", K.ONLY_AFTER, S.IN_YOUR_FILE,

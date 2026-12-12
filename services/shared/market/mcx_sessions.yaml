@@ -6,13 +6,63 @@
 #   morning_only  evening session closed, usually for a holiday in the overseas markets
 #   special       a session on a weekend or at an unusual hour, such as Diwali muhurat trading
 #
-# Source: MCX's holiday list for 2026 (circular MCX/TRD/636/2025, 15 Dec 2025, as reproduced by
+# Source, 2025-2026: MCX's holiday list for 2026 (circular MCX/TRD/636/2025, 15 Dec 2025, as reproduced by
 # brokers), checked against the bars: every entry below up to 12 Nov 2026 matches what the series
 # shows on that day. A date not seen yet is listed only when the exchange closes on it every year.
 # A session the series shows that is missing here makes the extension refuse, so add the line, with
 # its reason, rather than loosening the check.
+#
+# Source, 2021-2023: MCX's own circulars, downloaded from mcxindia.com: the trading
+# holiday lists MCX/TRD/931/2020 (11 Dec 2020, for 2021), MCX/TRD/764/2021 (10 Dec 2021, for 2022)
+# and MCX/TRD/710/2022 (9 Dec 2022, for 2023), and the muhurat circulars MCX/TRD/671/2021
+# (21 Oct 2021, 4 Nov 2021) and MCX/TRD/586/2022 (11 Oct 2022, 24 Oct 2022): trading session
+# 18:15-19:15, special session 18:00-18:14. Each line cites its circular by number and date. The
+# lines run from 15 Mar 2021 to 1 May 2023, the in-sample range, and are read only by the in-sample
+# session check (check_sessions over those bars): the challenge calendar and the day store's
+# session check start on calendar_from, below, so a day between 2 May 2023 and 24 Dec 2025 has no
+# line here and is never taken for a normal session.
+#
+# window: an optional [from, to] in IST, from the circular's trading session; bars outside it are
+# not the session the circular describes (series.bars_outside_window). Each bar is stamped at the
+# start of its minute, so 18:15-19:15 means bars from 18:15 to 19:14.
+
+# The first day the challenge calendar and the day store's session check speak for. Not the first
+# line in the file: the 2021-2023 lines come before it.
+calendar_from: 2025-12-25
 
 sessions:
+  - {day: 2021-03-29, kind: evening_only, reason: "Holi (2nd day); morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-04-02, kind: closed, reason: "Good Friday; closed all day, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-04-14, kind: evening_only, reason: "Ambedkar Jayanti; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-04-21, kind: evening_only, reason: "Ram Navami; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-05-13, kind: evening_only, reason: "Id-Ul-Fitr (Ramzan Id); morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-07-21, kind: evening_only, reason: "Bakri Id; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-08-19, kind: evening_only, reason: "Moharram; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-09-10, kind: evening_only, reason: "Ganesh Chaturthi; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-10-15, kind: evening_only, reason: "Dussehra; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-11-04, kind: evening_only, window: ["18:15", "19:15"], reason: "Diwali Laxmi Pujan; morning session closed; muhurat 18:15–19:15, MCX/TRD/671/2021, 21 Oct 2021 (holiday list MCX/TRD/931/2020, 11 Dec 2020)"}
+  - {day: 2021-11-05, kind: evening_only, reason: "Diwali Balipratipada; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2021-11-19, kind: evening_only, reason: "Guru Nanak Jayanti; morning session closed, MCX/TRD/931/2020, 11 Dec 2020"}
+  - {day: 2022-01-26, kind: closed, reason: "Republic Day; closed all day, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-03-01, kind: evening_only, reason: "Mahashivratri; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-03-18, kind: evening_only, reason: "Holi (2nd day); morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-04-14, kind: evening_only, reason: "Mahavir Jayanti / Ambedkar Jayanti; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-04-15, kind: closed, reason: "Good Friday; closed all day, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-05-03, kind: evening_only, reason: "Id-Ul-Fitr (Ramzan Id); morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-08-09, kind: evening_only, reason: "Moharram; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-08-15, kind: closed, reason: "Independence Day; closed all day, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-08-31, kind: evening_only, reason: "Ganesh Chaturthi; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-10-05, kind: evening_only, reason: "Dussehra; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-10-24, kind: evening_only, window: ["18:15", "19:15"], reason: "Diwali Laxmi Pujan; morning session closed; muhurat 18:15–19:15, MCX/TRD/586/2022, 11 Oct 2022 (holiday list MCX/TRD/764/2021, 10 Dec 2021)"}
+  - {day: 2022-10-26, kind: evening_only, reason: "Diwali Balipratipada; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2022-11-08, kind: evening_only, reason: "Guru Nanak Jayanti; morning session closed, MCX/TRD/764/2021, 10 Dec 2021"}
+  - {day: 2023-01-26, kind: closed, reason: "Republic Day; closed all day, MCX/TRD/710/2022, 9 Dec 2022"}
+  - {day: 2023-03-07, kind: evening_only, reason: "Holi (2nd day); morning session closed, MCX/TRD/710/2022, 9 Dec 2022"}
+  - {day: 2023-03-30, kind: evening_only, reason: "Ram Navami; morning session closed, MCX/TRD/710/2022, 9 Dec 2022"}
+  - {day: 2023-04-04, kind: evening_only, reason: "Mahavir Jayanti; morning session closed, MCX/TRD/710/2022, 9 Dec 2022"}
+  - {day: 2023-04-07, kind: closed, reason: "Good Friday; closed all day, MCX/TRD/710/2022, 9 Dec 2022"}
+  - {day: 2023-04-14, kind: evening_only, reason: "Ambedkar Jayanti; morning session closed, MCX/TRD/710/2022, 9 Dec 2022"}
+  - {day: 2023-05-01, kind: evening_only, reason: "Maharashtra Day; morning session closed, MCX/TRD/710/2022, 9 Dec 2022"}
   - {day: 2025-12-25, kind: closed, reason: Christmas}
   - {day: 2026-01-15, kind: evening_only, reason: "Maharashtra municipal elections; morning session closed"}
   - {day: 2026-01-26, kind: closed, reason: Republic Day}

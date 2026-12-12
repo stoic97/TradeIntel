@@ -137,7 +137,7 @@ def test_it_is_asked_once(session):
     session.commit()
     assert wtp.should_ask(session, trader=trader) is True
     wtp.record(session, trader=trader, journal=written[0], answer="maybe",
-               free_text="Depends what else is in it.")
+               free_text="Depends what else is in it.", trades=[])
     session.commit()
     assert wtp.should_ask(session, trader=trader) is False
 
@@ -148,7 +148,7 @@ def test_the_answer_is_stored_with_its_context(session):
     an_upload(session, trader, days_ago=2)
     written = journals(session, trader, imp, count=10, opened=3)
     session.commit()
-    wtp.record(session, trader=trader, journal=written[0], answer="yes", free_text="")
+    wtp.record(session, trader=trader, journal=written[0], answer="yes", free_text="", trades=[])
     session.commit()
 
     answer = session.scalars(select(m.WtpAnswer)).one()
@@ -164,7 +164,7 @@ def test_an_answer_outside_the_three_is_refused(session):
     session.commit()
     with pytest.raises(wtp.NotAnAnswer):
         wtp.record(session, trader=trader, journal=written[0], answer="probably",
-                   free_text="")
+                   free_text="", trades=[])
 
 
 def test_the_question_names_the_placeholder_price(session):
@@ -180,7 +180,7 @@ def test_it_is_asked_on_the_first_journal_it_may_be_asked_on(session):
     imp = an_upload(session, trader, days_ago=30)
     written = journals(session, trader, imp, count=10, opened=3)
     session.commit()
-    assert wtp.ask_here(session, trader=trader, journal=written[0]) is True
+    assert wtp.ask_here(session, trader=trader, journal=written[0], trades=[]) is True
 
 
 def test_it_is_not_asked_on_any_other_journal(session):
@@ -188,10 +188,10 @@ def test_it_is_not_asked_on_any_other_journal(session):
     imp = an_upload(session, trader, days_ago=30)
     written = journals(session, trader, imp, count=10, opened=3)
     session.commit()
-    wtp.ask_here(session, trader=trader, journal=written[0])
+    wtp.ask_here(session, trader=trader, journal=written[0], trades=[])
     session.commit()
-    assert wtp.ask_here(session, trader=trader, journal=written[1]) is False
-    assert wtp.ask_here(session, trader=trader, journal=written[0]) is True, "same page, again"
+    assert wtp.ask_here(session, trader=trader, journal=written[1], trades=[]) is False
+    assert wtp.ask_here(session, trader=trader, journal=written[0], trades=[]) is True, "same page, again"
 
 
 def test_a_journal_before_the_trigger_does_not_use_up_the_asking(session):
@@ -199,7 +199,7 @@ def test_a_journal_before_the_trigger_does_not_use_up_the_asking(session):
     imp = an_upload(session, trader, days_ago=30)
     written = journals(session, trader, imp, count=10, opened=2)
     session.commit()
-    assert wtp.ask_here(session, trader=trader, journal=written[0]) is False
+    assert wtp.ask_here(session, trader=trader, journal=written[0], trades=[]) is False
     assert session.scalars(select(m.WtpAsked)).first() is None
 
 
@@ -208,7 +208,7 @@ def test_once_answered_it_is_not_asked_on_that_journal_either(session):
     imp = an_upload(session, trader, days_ago=30)
     written = journals(session, trader, imp, count=10, opened=3)
     session.commit()
-    wtp.ask_here(session, trader=trader, journal=written[0])
-    wtp.record(session, trader=trader, journal=written[0], answer="no", free_text="")
+    wtp.ask_here(session, trader=trader, journal=written[0], trades=[])
+    wtp.record(session, trader=trader, journal=written[0], answer="no", free_text="", trades=[])
     session.commit()
-    assert wtp.ask_here(session, trader=trader, journal=written[0]) is False
+    assert wtp.ask_here(session, trader=trader, journal=written[0], trades=[]) is False

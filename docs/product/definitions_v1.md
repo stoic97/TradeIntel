@@ -53,6 +53,7 @@ The enum has exactly three values: `REJECTED`, `ACCEPTED_WITH_EXCLUSIONS`, `ACCE
 - Fields: value · unit (rupees or % of trading capital) · `effective_from` (trader-set, may be in the past) · `declared_at` (system time). A declaration whose `effective_from` precedes its `declared_at` is **retrospective** and the record says so. Full history kept. (PRD §5.5.)
 - **(closed here)** A **% declaration requires the trading capital in rupees** as of `effective_from`; the form will not save a percentage without it, because without it no trip has a rupee denominator. The rupee value is derived at use time and labelled as derived from the percentage.
 - **(closed here) The declaration in force at a trip's entry** is the one with the latest `effective_from` ≤ the trip's trading day; among equal `effective_from`, the latest `declared_at`. A trip in no declaration's range has no declared-budget denominator (`risk_unit_source = unavailable` unless a stop or premium applies).
+- Day limit (TICKET-974). A day limit takes no retrospective effective_from. A declaration applies to a trading day (§1) only if its declared_at is earlier than that day's first entry. Each trading day is counted, on its whole net, against the latest such declaration, or against none. A limit set or changed after a day's first entry starts with the next trading day and never re-counts a day already begun. Where a file gives no entry time, a day on the declaration's own date is treated as already begun. The retrospective allowance above is for the per-trade risk budget only.
 
 ## 6. The Appendix A fixture — specification
 
@@ -73,6 +74,11 @@ The three duplicate fixtures (repeated legitimate fills · a duplicated block ·
 ## 7. Product constants named here
 
 density threshold = 2 trips on the median eligible day · Journal surface = latest 5 · WTP floor = second upload or 14 days · WTP price = ₹500 placeholder · default N = 10. All in one module, each with its argument; changed by the kickoff, never fitted to a history. (PRD §13.4, §14.)
+
+**Under the WTP trigger (TICKET-1185, from Pawan's ruling on 1158, 5 Dec 2026).** The trigger is unchanged. Two rules sit beside it, argued in the same module (`WTP_SKIPS_WORST_DAY_TO_DATE`, `WTP_STORES_DAY_NET_SIGN`):
+
+- **Never on his worst day to date.** The question is never asked on a Journal that shows his worst day to date by net: of his trading days up to and including that Journal's day, the one with the lowest day net (the sum of its trades' nets, as the worst-days chart counts it); on a tie, the earlier day is the worst. A later, worse day does not change it. That Journal is passed over without being marked as the one that asked, and the question falls to the next eligible Journal he opens.
+- **The day's net sign is stored with each answer**, in `wtp_answer.day_net_sign`: 1 for a day that made money, -1 for one that lost, 0 for flat, empty where none of his trades on the day could be read and on answers given before it existed.
 
 ## 8. The math of your trading
 

@@ -198,7 +198,7 @@ def test_the_quiet_panel_says_what_it_is(app, engine):
 def test_a_trader_cell_and_header_stay_in_view():
     from pathlib import Path
 
-    css = Path("services/production/api/static/css/app.css").read_text()
+    css = Path("services/production/api/static/css/pages/admin.css").read_text()  # out of app.css, unchanged
     assert re.search(r"\.admin__traders thead th \{[^}]*position: sticky", css)
     assert re.search(r"\.admin__who \{[^}]*position: sticky", css)
 

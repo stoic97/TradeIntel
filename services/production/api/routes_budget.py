@@ -17,7 +17,10 @@ the history he uploaded.
 **Zero or less.** Not a budget, and a denominator of zero is not a number.
 
 Declarations are never edited. A new number is a new row, so October's trips keep
-October's -- the lookup is by the declaration in force at each trip's entry.
+October's -- the lookup is by the declaration in force at each trip's entry. The same
+number told again (a second press, a double submit) is not a new number: when the
+number, unit, capital and from-date all equal his latest declaration, nothing is added.
+Rows already stored are never merged or removed.
 
 Once there is a number, this page says how many of his trades lost more than it
 (TICKET-831). metrics.py decides that count and the risk fact reads the same function.
@@ -34,8 +37,11 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
+from services.production.accounts import day_limit as dl
+from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import record as charge_record
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -83,6 +89,59 @@ def _past_number(sess, trader: m.Trader) -> dict:
     if not trips:
         return nothing
     return {"past_number": mx.trades_past_number(trips), "imp": imp}
+
+
+def _latest(sess, trader: m.Trader) -> m.RiskBudgetDeclaration | None:
+    """The declaration he told us most recently, whatever date it runs from."""
+    return sess.scalars(
+        select(m.RiskBudgetDeclaration)
+        .where(m.RiskBudgetDeclaration.trader_id == trader.id)
+        .order_by(m.RiskBudgetDeclaration.declared_at.desc(),
+                  m.RiskBudgetDeclaration.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _repeats(latest: m.RiskBudgetDeclaration | None, amount: Decimal, unit: str,
+             capital: Decimal | None, effective_from: str) -> bool:
+    """Whether this is his latest declaration told again: all four the same.
+
+    Numbers compare as numbers, so 3000 and 3000.00 are the same number.
+    """
+    return latest is not None and (
+        latest.value == amount and latest.unit == unit
+        and latest.capital_amount == capital and latest.effective_from == effective_from)
+
+
+def _day_limit_view(sess, trader: m.Trader) -> dict:
+    """The day limit's declarations and the three counts they give on his trades (TICKET-974).
+
+    mx.day_limit_counts decides every figure. With no limit declared there are no counts, and a
+    file that cannot be read leaves none either: the Mirror says what is wrong with the file.
+    """
+    declared = dl.for_trader(sess, trader)
+    view = {"day_limits": list(reversed(declared)), "day_limit_counts": None,
+            "day_limit_from": (max(declared, key=lambda d: (d.declared_at, d.id)).effective_from
+                               if declared else None)}
+    if not declared:
+        return view
+    try:
+        trips, imp = loader.load_for(sess, trader)
+    except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit, loader.UnknownAdapter):
+        return view
+    counts = mx.day_limit_counts(trips)
+    view["day_limit_counts"] = counts
+    view["day_limit_days_since"] = mx.trading_days_since(trips, view["day_limit_from"])
+    # Whether the file's figures are gross, as the page's other losses are told (definitions 2).
+    # The gross wording retires where charges were calculated, as on the page's other losses.
+    view["day_limit_gross"] = (imp is not None and not imp.fees_available
+                               and not charge_record.calculated(sess, imp))
+    # Each counted figure opens the trades it adds up, decided here from the counts themselves.
+    view["day_limit_opens"] = {
+        "days": SM.see_all_href("risk", limit="days") if counts.day_ids else None,
+        "after": SM.see_all_href("risk", limit="after") if counts.after_ids else None,
+    }
+    return view
 
 
 def _latest_capital(declarations: list[m.RiskBudgetDeclaration]) -> Decimal | None:
@@ -194,6 +253,7 @@ def budget_form(request: Request, against: str | None = None):
                     default_from=_default_from(sess, trader),
                     capital=_latest_capital(_history(sess, trader)),
                     sizes=_loss_sizes(sess, trader),
+                    **_day_limit_view(sess, trader),
                     **_history_reads(sess, trader, against))
 
 
@@ -225,6 +285,7 @@ def budget_submit(
                         default_from=_default_from(sess, trader),
                         capital=_latest_capital(_history(sess, trader)),
                     sizes=_loss_sizes(sess, trader),
+                    **_day_limit_view(sess, trader),
                     **_history_reads(sess, trader, None))
 
         try:
@@ -256,6 +317,10 @@ def budget_submit(
                 "already taken."
             )
 
+        if _repeats(_latest(sess, trader), amount, unit, capital, effective.isoformat()):
+            # Already told: the page shows it once, and the earlier line stands as it was.
+            return RedirectResponse("/budget", status_code=303)
+
         sess.add(m.RiskBudgetDeclaration(
             trader_id=trader.id,
             value=amount,
@@ -268,4 +333,43 @@ def budget_submit(
         sess.commit()
     # The one number comes straight after the reveal (TR-008). Recorded, it lands back
     # here to show what it counts (TICKET-831), and the page links on to the Scope.
+    return RedirectResponse("/budget", status_code=303)
+
+
+@router.post("/budget/day-limit")
+def day_limit_submit(
+    request: Request,
+    value: str = Form(""),
+    csrf_token: str = Form(None),
+):
+    """Declare a day limit (TICKET-974).
+
+    The form carries no date, and one sent anyway is not read: a day limit counts from the day
+    it was declared, in India, never from an earlier one. A new limit is a new row.
+    """
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return RedirectResponse("/login", status_code=303)
+        if not has_diagnosis_consent(sess, trader):
+            return RedirectResponse("/consent", status_code=303)
+        amount = _typed_capital(value)
+        if amount is None:
+            return page(request, "budget.html", status_code=400, title="What you risk",
+                        day_limit_error="A day limit has to be a number above zero, in rupees.",
+                        **_past_number(sess, trader),
+                        declarations=_history(sess, trader),
+                        today=_today().isoformat(),
+                        default_from=_default_from(sess, trader),
+                        capital=_latest_capital(_history(sess, trader)),
+                        sizes=_loss_sizes(sess, trader),
+                        **_day_limit_view(sess, trader),
+                        **_history_reads(sess, trader, None))
+        declared_at = datetime.now(UTC)
+        sess.add(m.DayLimitDeclaration(trader_id=trader.id, value=amount,
+                                       effective_from=dl.counted_from(declared_at),
+                                       declared_at=declared_at))
+        sess.commit()
     return RedirectResponse("/budget", status_code=303)
