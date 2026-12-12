@@ -304,7 +304,13 @@ def write_reading(
     position_of = {id(leg): pos for pos in plan.positions for leg in pos.legs}
     seen_trip_ids: dict[str, int] = {}
     written: list[m.Trip] = []
-    for trip in plan.trips:
+    # One rule decides a trip's trading day, and the plan has applied it (pipeline._trading_day).
+    # A plan whose days don't line up with its trips is refused, never re-derived here.
+    if len(plan.trip_trading_days) != len(plan.trips):
+        raise ValueError(
+            f"the plan has {len(plan.trips)} trips but {len(plan.trip_trading_days)} trading days"
+        )
+    for trip, trading_day in zip(plan.trips, plan.trip_trading_days, strict=True):
         occurrence = seen_trip_ids.get(trip.trip_id, 0) + 1
         seen_trip_ids[trip.trip_id] = occurrence
         position = position_of.get(id(trip))
@@ -317,12 +323,7 @@ def write_reading(
                 option_type=trip.option_type.value if trip.option_type else None,
                 strike=trip.strike,
                 uncapped=(position or trip).risk_unit_source.value == "UNCAPPED",
-                # The stored timestamp's own date. Correct while every profile is
-                # IST (MCX, NSE); for a non-IST instrument the trading day must come
-                # from the profile's timezone, as the plan already computes it for
-                # the day diffs. Carried per trip when the first such history lands
-                # (TD-026).
-                trading_day=trip.entry_ts.date().isoformat(),
+                trading_day=trading_day,
                 exchange=trip.exchange,
                 symbol=trip.symbol,
                 segment=trip.segment.value,
@@ -340,7 +341,7 @@ def write_reading(
                 **dict(zip(
                     ("risk_unit_source", "risk_unit_value", "risk_budget_ref"),
                     _risk_unit_for(position if multi_leg else trip,
-                                   trip.entry_ts.date().isoformat(), declarations),
+                                   trading_day, declarations),
                     strict=True,
                 )),
             )

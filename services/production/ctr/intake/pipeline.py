@@ -189,6 +189,11 @@ class ImportPlan:
     """Per trip, in ``trips`` order: what the charges were made of, by component, where they
     were calculated (TICKET-995); empty for every other source. Not in the digest: it is the
     total's breakdown, and the total already is."""
+    trip_trading_days: tuple[str, ...] = ()
+    """Per trip, in ``trips`` order: its trading day, the entry's date in the instrument
+    profile's timezone (definitions_v1.md section 1). Worked out once, here, and stored as
+    it is. Not in the digest: it follows from the trips and the profiles, and the day diffs
+    that are in the digest are taken on the same days."""
     charges_provenance: str | None = None
     """JSON: the rate table's as-of day, the broker's plan and the day it was read, his own
     brokerage figure if he set one, and how orders were counted."""
@@ -538,6 +543,7 @@ def plan_import(
         trip_fees_source=trip_sources,
         trips_not_priced=not_priced,
         trip_fees_components=trip_parts,
+        trip_trading_days=tuple(days),
         charges_provenance=provenance,
         day_scales=day_scales,
     )
