@@ -362,7 +362,7 @@ def test_the_busiest_page_says_none_of_its_cards_sentences():
 
 def test_the_busiest_card_keeps_the_frozen_line_true():
     page = readable(chapter_page(3, DAY))
-    assert "Your normal day is 1 trades. Your busiest was 02 Sep 2026, at 6 — 6.00× that." in page
+    assert "Your normal day is 1 trade. Your busiest was 02 Sep 2026, at 6 — 6.00× that." in page
 
 
 def test_the_down_page_says_only_the_opening_sentence_of_its_card():

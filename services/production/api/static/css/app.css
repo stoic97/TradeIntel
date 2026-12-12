@@ -723,6 +723,9 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 /* Rates read "N of 100" in the wins-and-losses tables: a year and a rate keep to one line. */
 .math__table td.table__num { white-space: nowrap; }
 .math__table[data-table="years"] td.table__text:first-child { overflow-wrap: normal; }
+/* Chapter 2's card: a book's name has its own row above its figures (no scroll box can sit inside
+   the card's link), so the name and its figures read as one row, with no rule between them. */
+.table--card td.math__card-book { border-bottom: 0; padding-bottom: 0; }
 
 /* after you clicked (after you clicked): his paths beside random moments' band, stored figures only */
 .after .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); }
