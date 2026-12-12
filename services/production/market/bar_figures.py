@@ -301,7 +301,7 @@ def prior_minute_json(position: Position, measured: Measured, prices: layer.Pric
     trade's other bar figures; the page counts them, with the shuffle band, when it is built.
 
     The entry time is passed as it is stored, with its zone: ``read_trip`` refuses a naive one
-    (17136, section 3) and the machine's zone is never attached to get past that."""
+    (on purpose) and the machine's zone is never attached to get past that."""
     first = position.legs[0]
     underlying = prices.underlying_of(first.exchange, first.symbol)
     entry = pm.Entry(position.trip_id, underlying, position.entry_ts, measured.direction or None,

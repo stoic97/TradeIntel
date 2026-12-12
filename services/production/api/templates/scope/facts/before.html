@@ -1,9 +1,8 @@
 {#- The minute before you bought (TICKET-899): did the market already move his way in the last
     full minute before the entry minute (close to close, both bars on his day), and in the 30
     minutes from the end of the minute he bought. Counts out of the trades measured, each beside
-    its shuffle band; stored readings only, nothing here reads a bar. Words are D9's, drafted
-    in 17997 and signed in 17999. A figure inside its band still shows, with the chance line
-    (17996, Q3 a). A flat minute counts in the total and agrees with neither side. -#}
+    its shuffle band; stored readings only, nothing here reads a bar. Words are D9-signed. A figure
+    inside its band still shows, with the chance line (as ruled). A flat minute counts in the total and agrees with neither side. -#}
 {% extends "scope/fact.html" %}
 {% set v = f.view %}
 {% macro not_measured(n, reasons) -%}
