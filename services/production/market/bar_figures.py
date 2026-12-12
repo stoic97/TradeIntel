@@ -56,6 +56,7 @@ from sqlalchemy.orm import Session
 from services.production.db import models as m
 from services.production.market import sync
 from services.production.mirror import loader
+from services.production.mirror import prior_minute as pm
 from services.production.prices import layer
 from services.production.replay import blind
 from services.shared import option_direction as od
@@ -308,6 +309,34 @@ def day_ranges(positions: list[Position], prices: layer.Prices) -> dict[tuple[st
     return out
 
 
+# ---------- the minute before entry (TICKET-899) ----------
+
+MONTH_REASONS = (MONTH, NO_MONTH, NO_MONTH_RULE)
+"""A crude, gold or silver trade the near-month series doesn't follow is left out of the prior
+minute's counts for the same reason it is left out of the paths: its price isn't this series'."""
+
+
+def prior_minute_json(position: Position, measured: Measured, prices: layer.Prices) -> str:
+    """One position's reading for the prior-minute page, as JSON: the market's sign in the minute
+    before entry and after it, or why there is none (891's ``read_trip``). Stored beside the
+    trade's other bar figures; the page counts them, with the shuffle band, when it is built.
+
+    The entry time is passed as it is stored, with its zone: ``read_trip`` refuses a naive one
+    (17136, section 3) and the machine's zone is never attached to get past that."""
+    if measured.reason in MONTH_REASONS:
+        return json.dumps({"v": 1, "d": measured.direction or None, "m": measured.reason})
+    first = position.legs[0]
+    underlying = prices.underlying_of(first.exchange, first.symbol)
+    entry = pm.Entry(position.trip_id, underlying, position.entry_ts, measured.direction or None)
+    read = pm.read_trip(entry, prices.for_count([underlying] if underlying else []))
+    return json.dumps(pm.stored_of(read))
+
+
+def read_of(trip_id: str, stored: dict) -> pm.TripRead:
+    """A stored reading as 891's count reads it."""
+    return pm.read_of_stored(trip_id, stored)
+
+
 # ---------- the comparison ----------
 
 def random_paths(measured: list[Measured], prices: layer.Prices, *, key: str) -> list[RandomPath]:
@@ -443,12 +472,14 @@ def work(sess: Session, job: m.BarFigureJob, prices: layer.Prices, *, now: datet
     for (underlying, day), (points, sha) in sorted(day_ranges(positions, prices).items()):
         sess.add(m.BarDayRange(import_id=imp.id, underlying=underlying, day=day,
                                range_points=_text(points), sha256=sha))
+    by_trip = {p.trip_id: p for p in positions}
     for x in settled:
         sess.add(m.BarTradeFigure(
             import_id=imp.id, trip_id=x.trip_id, underlying=x.underlying, reason=x.reason,
             way=_text(x.way), against=_text(x.against), took=_text(x.took),
             path=_series_json(x.path) if x.path else None, short=x.short,
-            after_exit=_series_json(x.after_exit) if x.after_exit else None))
+            after_exit=_series_json(x.after_exit) if x.after_exit else None,
+            prior_minute=prior_minute_json(by_trip[x.trip_id], x, prices)))
     for underlying in sorted({x.underlying for x in settled if x.reason is None}):
         s = summarise(underlying, settled, randoms)
         sess.add(m.BarPathSummary(

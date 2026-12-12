@@ -162,9 +162,85 @@ def _counted(signs: list[int], directions: list[int], rng: np.random.Generator, 
     return Count(int((s * d > 0).sum()), len(signs), (int(np.floor(low)), int(np.ceil(high))))
 
 
-def count(entries: Sequence[Entry], series: Mapping[str, MinuteBars], *,
-          seed: int = SEED, draws: int = DRAWS) -> PriorMinute:
-    """Count each trip before and after its entry minute, beside its shuffle control."""
+@dataclass(frozen=True)
+class TripRead:
+    """One trip as the counts read it: the sign of each move, or the reason there is none.
+
+    ``left_out`` is set when the trip is out of every count (no series, not covered, no single
+    direction); then nothing else is read. Otherwise ``before`` is the sign of the minute before
+    entry (-1, 0 or +1) or the ``Reason`` it has none, and ``after`` the same for each horizon.
+    Signs are the market's, not yet the trip's: a count multiplies by ``direction``."""
+
+    trip_id: str
+    direction: int | None
+    left_out: Reason | None = None
+    before: int | Reason | None = None
+    after: dict[int, int | Reason] = field(default_factory=dict)
+
+
+def read_trip(e: Entry, series: Mapping[str, MinuteBars]) -> TripRead:
+    """Read one trip against its underlying's bars. Raises ValueError for a naive entry time."""
+    bars = series.get(e.underlying) if e.underlying else None
+    minute = _minute(e.entry_ts)
+    if bars is None:
+        return TripRead(e.trip_id, e.direction, Reason.NO_SERIES)
+    if not bars.covers(minute.date()):
+        return TripRead(e.trip_id, e.direction, Reason.NOT_COVERED)
+    if e.direction not in (1, -1):
+        return TripRead(e.trip_id, e.direction, Reason.NO_DIRECTION)
+    # Each count asks only for the bars it reads (ruling on TICKET-898, D3). The before count
+    # reads the minute before the entry minute close to close (D2, ruled b): the close of the
+    # bar two minutes before the entry minute to the close of the bar one minute before it,
+    # both on the entry's day. Each after count reads the entry-minute bar and the bar ``h``
+    # minutes later. A trip missing a bar a count needs is left out of that count alone, and
+    # the reason names the bar.
+    previous, earlier = _bar_before(bars, minute, 1), _bar_before(bars, minute, 2)
+    entered = bars.bar(minute)
+    if previous is None:
+        before: int | Reason = Reason.NO_PRIOR_BAR
+    elif earlier is None:
+        before = Reason.NO_BAR_TWO_BEFORE
+    else:
+        before = _sign(previous.close - earlier.close)
+    after: dict[int, int | Reason] = {}
+    for h in HORIZONS:
+        if entered is None:
+            after[h] = Reason.NO_ENTRY_BAR
+            continue
+        later = bars.bar(minute + timedelta(minutes=h))
+        after[h] = Reason.NO_HORIZON_BAR if later is None else _sign(later.close - entered.close)
+    return TripRead(e.trip_id, e.direction, None, before, after)
+
+
+def stored_of(r: TripRead) -> dict:
+    """A read as plain JSON-able values, for the bar-figure job to store (TICKET-899). Signs and
+    reasons only: no price, no rupee."""
+    if r.left_out is not None:
+        return {"v": 1, "d": r.direction, "x": r.left_out.value}
+    word = lambda v: v.value if isinstance(v, Reason) else v
+    return {"v": 1, "d": r.direction, "x": None, "b": word(r.before),
+            "a": {str(h): word(v) for h, v in r.after.items()}}
+
+
+def read_of_stored(trip_id: str, stored: dict) -> TripRead:
+    """The read ``stored_of`` wrote, as ``tally`` counts it."""
+    if stored.get("x") is not None:
+        return TripRead(trip_id, stored.get("d"), Reason(stored["x"]))
+
+    def back(v):
+        return v if is_sign(v) else Reason(v)
+
+    return TripRead(trip_id, stored["d"], None, back(stored["b"]),
+                    {int(h): back(v) for h, v in stored["a"].items()})
+
+
+def is_sign(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, Reason)
+
+
+def tally(reads: Sequence[TripRead], *, seed: int = SEED, draws: int = DRAWS) -> PriorMinute:
+    """Count the reads beside their shuffle control: what ``count`` does once the trips are read.
+    The page counts stored reads with this, so its figures and band are 891's own."""
     unmeasured: list[Unmeasured] = []
     before_out: list[Unmeasured] = []
     before_signs: list[int] = []
@@ -173,48 +249,35 @@ def count(entries: Sequence[Entry], series: Mapping[str, MinuteBars], *,
     after_dirs: dict[int, list[int]] = {h: [] for h in HORIZONS}
     after_out: dict[int, list[Unmeasured]] = {h: [] for h in HORIZONS}
 
-    for e in entries:
-        bars = series.get(e.underlying) if e.underlying else None
-        minute = _minute(e.entry_ts)
-        if bars is None:
-            unmeasured.append(Unmeasured(e.trip_id, Reason.NO_SERIES))
+    for r in reads:
+        if r.left_out is not None:
+            unmeasured.append(Unmeasured(r.trip_id, r.left_out))
             continue
-        if not bars.covers(minute.date()):
-            unmeasured.append(Unmeasured(e.trip_id, Reason.NOT_COVERED))
-            continue
-        if e.direction not in (1, -1):
-            unmeasured.append(Unmeasured(e.trip_id, Reason.NO_DIRECTION))
-            continue
-        # Each count asks only for the bars it reads (ruling on TICKET-898, D3). The before count
-        # reads the minute before the entry minute close to close (D2, ruled b): the close of the
-        # bar two minutes before the entry minute to the close of the bar one minute before it,
-        # both on the entry's day. Each after count reads the entry-minute bar and the bar ``h``
-        # minutes later. A trip missing a bar a count needs is left out of that count alone, and
-        # the reason names the bar.
-        previous, earlier = _bar_before(bars, minute, 1), _bar_before(bars, minute, 2)
-        entered = bars.bar(minute)
-        if previous is None:
-            before_out.append(Unmeasured(e.trip_id, Reason.NO_PRIOR_BAR))
-        elif earlier is None:
-            before_out.append(Unmeasured(e.trip_id, Reason.NO_BAR_TWO_BEFORE))
+        if is_sign(r.before):
+            before_signs.append(r.before)
+            before_dirs.append(r.direction)
         else:
-            before_signs.append(_sign(previous.close - earlier.close))
-            before_dirs.append(e.direction)
+            before_out.append(Unmeasured(r.trip_id, r.before))
         for h in HORIZONS:
-            if entered is None:
-                after_out[h].append(Unmeasured(e.trip_id, Reason.NO_ENTRY_BAR))
+            got = r.after.get(h)
+            if got is None:  # a reading that holds fewer horizons than this count asks for
                 continue
-            later = bars.bar(minute + timedelta(minutes=h))
-            if later is None:
-                after_out[h].append(Unmeasured(e.trip_id, Reason.NO_HORIZON_BAR))
-                continue
-            after_signs[h].append(_sign(later.close - entered.close))
-            after_dirs[h].append(e.direction)
+            if is_sign(got):
+                after_signs[h].append(got)
+                after_dirs[h].append(r.direction)
+            else:
+                after_out[h].append(Unmeasured(r.trip_id, got))
 
     rng = np.random.default_rng(seed)  # one generator, drawn in a fixed order
     before = _counted(before_signs, before_dirs, rng, draws)
     after = {h: _counted(after_signs[h], after_dirs[h], rng, draws) for h in HORIZONS}
-    return PriorMinute(total=len(entries), before=before, after=after,
+    return PriorMinute(total=len(reads), before=before, after=after,
                        unmeasured=tuple(unmeasured), unmeasured_before=tuple(before_out),
                        unmeasured_after={h: tuple(after_out[h]) for h in HORIZONS},
                        seed=seed, draws=draws)
+
+
+def count(entries: Sequence[Entry], series: Mapping[str, MinuteBars], *,
+          seed: int = SEED, draws: int = DRAWS) -> PriorMinute:
+    """Count each trip before and after its entry minute, beside its shuffle control."""
+    return tally([read_trip(e, series) for e in entries], seed=seed, draws=draws)
