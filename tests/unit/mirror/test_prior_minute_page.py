@@ -394,7 +394,7 @@ def test_the_page_names_no_cause_scores_nothing_prices_no_habit_and_recommends_n
     own = body[body.index('class="fact__head"'):body.index('id="evidence-title"')]
     # The shared "no charges column, every rupee figure below is gross" line is the layout's, on
     # every fact page of a file without a charges column; it is not this page's wording.
-    own = re.sub(r'<p class="gross-line">.*?</p>', "", own, flags=re.S)
+    own = re.sub(r'<p class="gross-line">.*?</p>', "", own, flags=re.DOTALL)
     text = readable(own).lower()
     assert "70 of 100 trades" in text  # the slice is the page's own, not empty
     for phrase in REFUSED:
