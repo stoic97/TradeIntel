@@ -234,6 +234,10 @@ def _a_later_file_with_two_more_trades_on_4_jan(engine) -> None:
         assert len(extra) == 2
         for t in trips:
             sess.add(_copy(t, import_id=imp.id))
+        # A real later upload keeps the rows its trips were read from, and a NIFTY lot is read
+        # from the expiry on them (TICKET-966); the copy keeps them too.
+        for r in sess.scalars(select(m.ImportRow).where(m.ImportRow.import_id == old.id)):
+            sess.add(_copy(r, import_id=imp.id))
         for i, t in enumerate(extra):
             sess.add(_copy(t, import_id=imp.id, trip_id=f"{t.trip_id}-again{i}"))
         sess.commit()

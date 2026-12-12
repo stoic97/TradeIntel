@@ -16,16 +16,21 @@ Measured in headless Chromium at 1280, 1440 and 390 px, before and after, on the
 from __future__ import annotations
 
 import re
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from tests.helpers.contracts import expiry_text
 from tests.helpers.read_again import HEADER, send, words
 
 CSS_DIR = Path("services/production/api/static/css")
 TOKENS = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", (CSS_DIR / "tokens.css").read_text(encoding="utf-8")))
 
 
-def _nifty(day: str, side: str, value: int, expiry: str, units: int) -> str:
+def _nifty(day: str, side: str, value: int, units: int) -> str:
+    # An expiry only the day's own lot entry covers (TICKET-966): "30 JAN" 2025 is covered by two
+    # entries, and a Dhan row names no cycle to tell weekly from monthly.
+    expiry = expiry_text("NSE", "NIFTY", date.fromisoformat(day))
     return (f"{day},09:30:00,NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
             f"{value / units:.2f},{value:.2f},Traded")
 
@@ -37,10 +42,10 @@ def _widget(day: str, side: str, price: str) -> str:
 
 TWO_YEARS_TWO_BOOKS = "\n".join([
     HEADER,
-    _nifty("2024-01-02", "BUY", 5000, "25 JAN", 50),
-    _nifty("2024-01-02", "SELL", 4500, "25 JAN", 50),
-    _nifty("2025-01-07", "BUY", 7500, "30 JAN", 75),
-    _nifty("2025-01-07", "SELL", 7800, "30 JAN", 75),
+    _nifty("2024-01-02", "BUY", 5000, 50),
+    _nifty("2024-01-02", "SELL", 4500, 50),
+    _nifty("2025-01-07", "BUY", 7500, 75),
+    _nifty("2025-01-07", "SELL", 7800, 75),
     _widget("2025-11-03", "BUY", "10.00"),
     _widget("2025-11-03", "SELL", "12.00"),
 ]).encode() + b"\n"

@@ -16,12 +16,14 @@ from tests.helpers.scope_chapters import FIGS, IMP, TRIPS
 
 CTX = SF.record_context(TRIPS)
 
-# The first 24 days of January in each of four years (the option expires on the 25th), a winner
+# The first 24 days of January in each of three years (the option expires on the 25th), a winner
 # and a loser by turns; what is left after the weekends is over the 30 wins and losses a rate
-# needs, so the math page's head shows its rate and its large figure opens its trades.
+# needs, so the math page's head shows its rate and its large figure opens its trades. The years
+# are the ones whose lot is stated: a January 2021 expiry is before the first 50-lot expiry
+# (29 Jul 2021) and is a named miss, which would leave the record not ready (TICKET-966).
 BIG_FILE = "\n".join([HEADER] + [
     _row((date(year, 1, 1) + timedelta(days=d)).isoformat(), t, side, v)
-    for year in (2021, 2022, 2023, 2024)
+    for year in (2022, 2023, 2024)
     for d in range(24)
     for t, side, v in (("09:30:00", "BUY", 5000), ("09:40:00", "SELL", 5100 if d % 2 else 4900))
 ]).encode() + b"\n"

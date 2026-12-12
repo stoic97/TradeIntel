@@ -32,11 +32,16 @@ from services.production.journal import generate as gen
 from services.production.journal import remember
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.contracts import give_trips_their_contracts
 from tests.helpers.journals import PASSWORD, _sign_in, journals_engine
 
 MCX_DAY = "You opened 2 trades in the last hour of MCX's day session, before 17:00."
 UNCHANGED = "You opened 2 trades in the last hour of the session."
 ONE_LOT = {"CRUDEOIL": 100, "NIFTY": 65}  # one lot of each on these days, from its profile
+
+# A NIFTY lot is read from its contract's expiry (TICKET-966), which a hand-built trip keeps only
+# in the raw row of a real upload, and a Dhan row names an option; so NIFTY's trips are options.
+OPTION_OF = {"NIFTY": {"option_type": "CE", "strike": Decimal(22000)}}
 
 # (day, exchange, symbol, entry, exit) in IST.
 MADE_UP = [
@@ -76,11 +81,13 @@ def _seed(sess) -> None:
         sess.add(m.Trip(
             import_id=imp.id, trip_id=f"y{n:02d}", trading_day=day,
             exchange=exchange, symbol=symbol, segment="FUT", direction="LONG",
+            **OPTION_OF.get(symbol, {}),
             entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),
             exit_ts=datetime.fromisoformat(f"{day}T{leave}:00+05:30"),
             quantity=ONE_LOT[symbol], entry_price=Decimal(100), exit_price=Decimal(101),
             gross=Decimal(50), fees=Decimal(0), net=Decimal(50), fees_available=False,
             risk_unit_source=s.RiskUnitSourceV1("declared_budget")))
+    give_trips_their_contracts(sess, imp)
     sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
                             scope="v1", terms_version=CONSENT_TEXT.version, granted=True,
                             at=datetime.now(UTC), method="web", wording_shown="x" * 100))

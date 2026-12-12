@@ -42,6 +42,7 @@ from services.production.mirror import loader
 from services.shared.market import day_store as ds
 from services.shared.market import series as ms
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.contracts import give_trips_their_contracts
 from tests.helpers.journals import CSRF, PASSWORD, _sign_in, journals_engine
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -123,6 +124,9 @@ def engine(market):
                 quantity=65, entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net),
                 fees=Decimal(0), net=Decimal(net), fees_available=False,
                 risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+        # A real upload keeps the row each trade was read from, and a NIFTY lot is read from the
+        # expiry on it (TICKET-966); a hand-built trip gets the opening row it would have had.
+        give_trips_their_contracts(sess, imp)
         sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS, scope="v1",
                                 terms_version=CONSENT_TEXT.version, granted=True,
                                 at=datetime.now(UTC), method="web", wording_shown="x" * 100))

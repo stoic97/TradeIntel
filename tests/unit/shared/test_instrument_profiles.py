@@ -163,15 +163,22 @@ def test_a_cash_equity_segment_profile_cannot_declare_an_expiry(tmp_path):
 
 # ---- lot sizes with dates ----
 
-def test_lot_history_resolves_by_the_day_and_overlaps_at_a_changeover():
+def test_lot_history_resolves_by_the_contracts_expiry_and_says_so_at_a_changeover():
+    """The lot belongs to the contract (ruling 17886), so one profile answers by expiry."""
     from datetime import date
 
     profiles = reg.load_all(PROFILE_DIR)
     nifty = reg.get(profiles, "NSE", "NIFTY")
-    assert nifty.lot_sizes_on(date(2024, 10, 5)) == (Decimal(25),)
-    assert nifty.lot_sizes_on(date(2025, 6, 1)) == (Decimal(75),)
-    # Both live at the turn of 2025: expiries already listed keep 75.
-    assert nifty.lot_sizes_on(date(2026, 1, 10)) == (Decimal(75), Decimal(65))
+
+    def size(expiry, traded):
+        return nifty.lot_for_contract(expiry, traded).units
+
+    assert size(date(2024, 10, 31), date(2024, 10, 5)) == Decimal(25)
+    assert size(date(2025, 6, 26), date(2025, 6, 1)) == Decimal(75)
+    # Traded on the same day, one expiry each side of the turn of 2026: expiries already
+    # listed keep 75 until they expire, and the next ones are 65.
+    assert size(date(2025, 12, 23), date(2025, 12, 10)) == Decimal(75)
+    assert size(date(2026, 1, 6), date(2025, 12, 10)) == Decimal(65)
     assert nifty.lot_sizes_on(None) == (nifty.contract_multiplier,)
 
 
@@ -182,14 +189,14 @@ def test_lots_pick_the_in_force_size_that_divides_the_quantity():
 
     profiles = reg.load_all(PROFILE_DIR)
     nifty = reg.get(profiles, "NSE", "NIFTY")
-    assert loader.lots_for(75, nifty, "units", on=date(2025, 6, 1)) == 1
-    assert loader.lots_for(130, nifty, "units", on=date(2026, 7, 24)) == 2
-    assert loader.lots_for(150, nifty, "units", on=date(2026, 1, 10)) == 2
+    assert loader.lots_for(75, nifty, "units", on=date(2025, 6, 1), expiry=date(2025, 6, 26)) == 1
+    assert loader.lots_for(130, nifty, "units", on=date(2026, 7, 24), expiry=date(2026, 7, 28)) == 2
+    assert loader.lots_for(150, nifty, "units", on=date(2025, 12, 10), expiry=date(2025, 12, 23)) == 2
     hdfc = reg.get(profiles, "NSE", "HDFCBANK")
     assert loader.lots_for(550, hdfc, "units", on=date(2026, 6, 18)) == 1
     assert loader.lots_for(650, hdfc, "units", on=date(2026, 6, 25)) == 1
     with pytest.raises(loader.MisdeclaredQuantityUnit):
-        loader.lots_for(25, nifty, "units", on=date(2025, 6, 1))
+        loader.lots_for(25, nifty, "units", on=date(2025, 6, 1), expiry=date(2025, 6, 26))
 
 
 def test_a_profile_without_history_uses_its_one_size_on_any_day():

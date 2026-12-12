@@ -146,9 +146,9 @@ def test_the_map_declares_units_and_is_verified():
 
 def test_one_nifty_lot_in_units_is_one_lot_and_a_size_no_lot_divides_raises():
     nifty = profiles.load_all(pl.PROFILE_DIR)[("NSE", "NIFTY")]
-    assert loader.lots_for(65, nifty, "units", on=date(2026, 11, 12)) == 1
+    assert loader.lots_for(65, nifty, "units", on=date(2026, 11, 12), expiry=date(2026, 11, 17)) == 1
     with pytest.raises(loader.MisdeclaredQuantityUnit):
-        loader.lots_for(1, nifty, "units", on=date(2026, 11, 12))
+        loader.lots_for(1, nifty, "units", on=date(2026, 11, 12), expiry=date(2026, 11, 17))
 
 
 def test_a_share_quantity_that_is_not_whole_is_rejected():

@@ -45,6 +45,19 @@ class MisdeclaredQuantityUnit(Exception):
         self.instrument = instrument
 
 
+class LotSizeNotReady(MisdeclaredQuantityUnit, profiles.UnknownInstrument):
+    """A contract whose lot size the profile cannot name (a named miss).
+
+    It is both a misdeclared unit and a gap in the instrument's profile, so every place
+    that already answers either one (the "not ready yet" page, an upload that writes no
+    Journal rather than failing) answers this the same way. No new path is added.
+    """
+
+    def __init__(self, message: str, miss: profiles.LotMiss) -> None:
+        super().__init__(message)
+        self.miss = miss
+
+
 def _number_in_force(
     trading_day: str, declarations: list[m.RiskBudgetDeclaration]
 ) -> Decimal | None:
@@ -78,6 +91,7 @@ def lots_for(
     quantity_unit: str,
     on: date | None = None,
     expiry: date | None = None,
+    cycle: str | None = None,
 ) -> int:
     """The trader's size in lots, from the count his broker exported.
 
@@ -99,9 +113,16 @@ def lots_for(
     size covers, the sizes that cover this ``expiry`` go first. That settles a tie and
     nothing else: with no readable expiry, no stated boundary, or a quantity only
     another live size divides, the answer is the one the date alone gives.
+
+    A profile keyed ``by_expiry`` has no such tie to settle: the contract's expiry names
+    its lot, and ``cycle`` (weekly or monthly) is read only where two lots cover one
+    expiry. Where the profile cannot name the lot the answer is a named miss
+    (:class:`LotSizeNotReady`), never the nearest or the largest size.
     """
     if quantity_unit == "lots":
         return quantity
+    if profile.lot_rule == profiles.BY_EXPIRY:
+        return _lots_by_contract(quantity, profile, on, expiry, cycle)
     candidates = profile.lot_sizes_on(on)
     if not candidates:
         raise MisdeclaredQuantityUnit(
@@ -126,6 +147,28 @@ def lots_for(
         "hold, so either the declared quantity unit or the profile's lot history is wrong",
         instrument=profile.symbol,
     )
+
+
+def _lots_by_contract(
+    quantity: int,
+    profile: profiles.InstrumentProfile,
+    on: date | None,
+    expiry: date | None,
+    cycle: str | None,
+) -> int:
+    found = profile.lot_for_contract(expiry, on, cycle)
+    if isinstance(found, profiles.LotMiss):
+        raise LotSizeNotReady(f"{profile.exchange}:{profile.symbol}: {found.detail}", found)
+    lots, remainder = divmod(Decimal(quantity), found.units)
+    if remainder != 0:
+        raise MisdeclaredQuantityUnit(
+            f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole number "
+            f"of lots at the lot size of the contract expiring {expiry:%d %b %Y} -- not a "
+            "position anyone can hold, so either the declared quantity unit or the "
+            "profile's lot history is wrong",
+            instrument=profile.symbol,
+        )
+    return int(lots)
 
 
 def _two_sizes_divide(quantity: int, profile: profiles.InstrumentProfile, on: date) -> bool:
@@ -348,7 +391,10 @@ def load_for(sess: Session, trader: m.Trader,
         quantity = leg.quantity or 1
         profile = profile_for(leg)
         expiry = None
-        if profile.states_expiries_on(day) and _two_sizes_divide(quantity, profile, day):
+        # Weekly or monthly is not carried past parsing, so no cycle is passed here: inside
+        # an overlap window the profile answers with a named miss.
+        by_contract = profile.lot_rule == profiles.BY_EXPIRY and quantity_unit != "lots"
+        if by_contract or (profile.states_expiries_on(day) and _two_sizes_divide(quantity, profile, day)):
             if read_expiries is None:
                 read_expiries = expiries_for(sess, imp)
             expiry = read_expiries.get(expiry_key(_line(leg)))
