@@ -21,9 +21,7 @@ from sqlalchemy import select
 from services.production.db import models as m
 from services.production.market import bar_figures as BF
 from services.production.prices import layer as L
-from services.shared.market import day_store as ds
-from services.shared.market import series as ms
-from tests.helpers.bar_days import HEADER, NIFTY_MON, P, day_rows, leg, seed
+from tests.helpers.bar_days import NIFTY_MON, P, day_rows, leg, seed
 
 IST = timezone(timedelta(hours=5, minutes=30))
 MON = date(2026, 3, 2)
