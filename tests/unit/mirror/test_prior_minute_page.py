@@ -442,7 +442,7 @@ DAY = date(2026, 3, 2)
 
 def _prices(tmp_path):
     """NIFTY, one made-up Monday: flat at 22000 except the bars set by hand below."""
-    from tests.unit.market.test_bar_figures import NIFTY_MON, P, day_rows, seed
+    from tests.helpers.bar_days import NIFTY_MON, P, day_rows, seed
 
     seed(tmp_path, "NIFTY", {DAY: day_rows(DAY, time(9, 15), time(15, 30), P, NIFTY_MON)})
     from services.production.prices import layer as L
@@ -451,7 +451,7 @@ def _prices(tmp_path):
 
 
 def _leg(**kw):
-    from tests.unit.market.test_bar_figures import leg
+    from tests.helpers.bar_days import leg
 
     return leg(**kw)
 
@@ -462,7 +462,7 @@ def _at(hh, mm, ss=0):
 
 def test_the_job_stores_the_prior_minute_reading_worked_by_hand(tmp_path):
     """NIFTY closes 22000 every minute except 9:40, which closes 22021 (the bars in
-    test_bar_figures.NIFTY_MON), and 10:10, which closes 21990.
+    tests/helpers/bar_days.NIFTY_MON), and 10:10, which closes 21990.
 
     A bought call entered at 9:41:30: the entry minute is 9:41. The prior minute reads close(9:40)
     less close(9:39) = 22021 - 22000 = +21: up, and a bought call needs the market up, so the
