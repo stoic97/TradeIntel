@@ -510,6 +510,9 @@ def journal_page(request: Request, journal_id: int):
                 if day_trips and (skipped or not waiting) else None)
         same_day_net = (sum((t.net for t in day_trips if t.closed_same_day), Decimal(0))
                         if any(t.closed_same_day for t in day_trips) else None)
+        # A losing day beside his usual losing day, with the rest of the day's result.
+        usual = (mx.usual_losing_day(mx.daily_series(record), journal.period_start)
+                 if path is not None else None)
         # Previous and next across trading days: a day with no trades has no page.
         day_list = sorted((j for j in gen.newest_first(sess, trader=trader)
                            if j.period_start == j.period_end), key=lambda j: j.period_start)
@@ -549,7 +552,7 @@ def journal_page(request: Request, journal_id: int):
             note=fields.current(sess, journal=journal, field="note", trip_id=None),
             ask_wtp=ask_wtp, wtp_question=wtp.QUESTION,
             ask_first=ask_first, prev_day=prev_day, next_day=next_day,
-            path=path, same_day_net=same_day_net,
+            path=path, same_day_net=same_day_net, usual=usual,
             skip_to_day=bool(day_trips) and path is None,
             day_questions=questions, day_latest=day_latest,
         )
