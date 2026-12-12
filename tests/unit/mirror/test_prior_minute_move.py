@@ -43,7 +43,7 @@ def fn():
 
 
 def at(hh: int, mm: int, day: date = DAY) -> datetime:
-    return datetime(day.year, day.month, day.day, hh, mm)  # noqa: DTZ001 - a bar's IST minute, as the series labels it
+    return datetime(day.year, day.month, day.day, hh, mm, tzinfo=pm.IST)  # a bar is labelled by its IST minute
 
 
 def bars(closes: dict[tuple[int, int], float], day: date = DAY) -> BarTable:
