@@ -17,9 +17,10 @@ CARD_UNAVAILABLE = "This challenge's record isn't available right now."
 QUANTITY_NOT_LOTS = "Your file has {instrument} in a quantity that is not a whole number of lots, so Scope can't read this upload yet."
 """The signed-in not-ready page for a quantity no lot size divides, first paragraph."""
 
+# TICKET-1164. D9: signed in rikk's ruling on the ticket.
 LOT_SIZE_MISSING = "Scope is missing the lot size for {instrument} on the date of one of your trades, so it can't read this upload yet."
-"""The signed-in not-ready page where Scope's own lot data is at fault, first paragraph (D9,
-TICKET-1164, rikk 18032). It names no date, quantity or lot size, and says nothing of his file."""
+"""The signed-in not-ready page where Scope's own lot data is at fault, first paragraph. It names
+no date, quantity or lot size, and says nothing of his file."""
 
 QUANTITY_OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."
 """Its second paragraph, for a quantity and for a lot-data fault alike."""

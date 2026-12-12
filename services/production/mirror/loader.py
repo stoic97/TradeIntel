@@ -45,9 +45,10 @@ class MisdeclaredQuantityUnit(Exception):
         self.instrument = instrument
 
 
+# TICKET-1164
 class LotDataFault(MisdeclaredQuantityUnit):
     """Scope's own lot data cannot size this trade: no lot size in force on its date, a lot
-    size of zero or less, or a contract the profile cannot name a lot for (TICKET-1164).
+    size of zero or less, or a contract the profile cannot name a lot for.
 
     His quantity is not the problem, so a page must not say it is. This is the one place the
     loader tells it apart from a quantity that is not a whole number of lots, which stays a
