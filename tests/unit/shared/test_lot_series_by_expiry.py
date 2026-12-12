@@ -201,10 +201,13 @@ def test_a_nifty_quantity_no_lot_divides_names_its_instrument_for_the_page():
     assert raised.value.instrument == "NIFTY"
 
 
-def test_a_named_miss_names_no_instrument_because_it_is_not_a_quantity_problem():
+def test_a_named_miss_names_its_instrument_and_is_a_lot_data_fault_not_a_quantity_problem():
+    """TICKET-1164 (rikk, 18032, Q3 a): every miss uses the "Scope is missing the lot size"
+    sentence, which names the instrument. It was None while the page had no sentence of its own."""
     with pytest.raises(loader.LotSizeNotReady) as raised:
         lots(50, date(2021, 7, 22), date(2021, 7, 1))
-    assert raised.value.instrument is None
+    assert isinstance(raised.value, loader.LotDataFault)
+    assert raised.value.instrument == "NIFTY"
 
 
 def test_a_jan_2024_contract_as_the_shared_fixtures_use_reads_50_and_is_ready():
