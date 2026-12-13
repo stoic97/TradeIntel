@@ -189,8 +189,8 @@ def test_a_mix_with_no_charges_in_the_export_counts_both():
     from services.production.charges.record import Basis
 
     line = charges_words.basis_lines(Basis(net=3, before_table=0, gross=1), GROSS)
-    assert line == ["Result is net on 3 trades. Result is gross on 1 trade: your export carries "
-                    "no charges for it."]
+    assert line == [("Result is net on 3 trades. Result is gross on 1 trade: your export carries "
+                     "no charges for it.")]
     assert charges_words.basis_lines(Basis(net=3, before_table=0, gross=0), GROSS) == []
     assert charges_words.basis_lines(Basis(net=0, before_table=0, gross=2), GROSS) == [GROSS]
 
