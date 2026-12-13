@@ -32,8 +32,7 @@ SHOW_EVERYTHING = re.compile(r'<a\b[^>]*href="([^"]*)"[^>]*>\s*Show everything\s
 
 
 def _nifty(day: str, side: str, value: int, units: int, time: str) -> str:
-    # The expiry is one only the day's own lot entry covers (TICKET-966): a "30 JAN" 2025 expiry
-    # is covered by two entries, and a Dhan row names no cycle to tell weekly from monthly.
+    # An expiry the day's own lot entry covers (TICKET-966), from the shared helper.
     expiry = expiry_text("NSE", "NIFTY", date.fromisoformat(day))
     return (f"{day},{time},NIFTY {expiry} 20000 CALL,{side},INTRADAY,NSE,Derivative,{units},"
             f"{value / units:.2f},{value:.2f},Traded")
