@@ -128,13 +128,7 @@ def test_the_upload_route_says_scope_is_missing_the_lot_size(
     fault(monkeypatch, tmp_path)
     send(client, first, "first.csv")
     response = send(client, second, "second.csv")
-    if issubclass(loader.LotSizeNotReady, reg.UnknownInstrument) and fault is _nothing_for_the_expiry:
-        # A named miss is also a gap in the profile, so an upload writes no Journal rather
-        # than failing (TICKET-966): the review reads, and the record page is the not-ready one.
-        review = _land(response, client)
-        assert review.status_code == 200 and "whole number of lots" not in words(review.text)
-        _said_of_a_lot_data_fault(client.get("/mirror"), instrument, leaks, "upload, then record")
-        return
+    # A named miss lands on the not-ready page too, not the review (TICKET-1198).
     _said_of_a_lot_data_fault(_land(response, client), instrument, leaks, "upload")
 
 

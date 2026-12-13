@@ -288,7 +288,9 @@ def _ingest(request: Request, sess, trader: m.Trader, *, content: bytes, file_na
         source_account=source_account, also_reads=tuple(raw for raw, _ in read_with),
     )
     sess.commit()
-    gen.for_import(sess, trader=trader)
+    # A record Scope's own lot data cannot size raises here, to the not-ready page, as a
+    # quantity that is not whole lots does: never the review, which would say neither.
+    gen.for_import(sess, trader=trader, lot_gap_raises=True)
     sess.commit()
     if request.headers.get("HX-Request") == "true":
         return _read(request, sess, imp)

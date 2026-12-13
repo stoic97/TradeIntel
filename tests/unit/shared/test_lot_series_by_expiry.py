@@ -505,7 +505,9 @@ def test_the_january_2025_monthly_reads_through_a_real_upload_at_its_own_lot(cli
 
 def test_a_dhan_contract_no_entry_covers_reaches_the_trader_as_not_ready(client, engine):
     """31 Jan 2025 is a day no NIFTY contract expires, so no entry states a lot for it."""
-    assert upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")])).status_code == 303
+    # The upload itself lands on the not-ready page, not the review (TICKET-1198).
+    landed = upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")]))
+    assert landed.status_code == 200 and "Your record is not ready yet" in landed.text
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
         with pytest.raises(loader.MisdeclaredQuantityUnit):
@@ -516,9 +518,11 @@ def test_a_dhan_contract_no_entry_covers_reaches_the_trader_as_not_ready(client,
 
 def test_the_not_ready_page_carries_no_circular_and_no_series(client, engine):
     """What must never appear on a trader's page: the profile's sources or its other lot sizes."""
-    assert upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")])).status_code == 303
+    landed = upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")])).text
     page = client.get("/mirror").text
     assert "Your record is not ready yet" in page
+    for leak in ("FAOP", "circular", "Oct 2025", "Nov 2024"):
+        assert leak not in landed, leak
     for leak in ("FAOP", "circular", "Oct 2025", "Nov 2024"):
         assert leak not in page, leak
 
