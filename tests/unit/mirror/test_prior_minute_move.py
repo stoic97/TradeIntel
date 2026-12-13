@@ -208,6 +208,15 @@ def test_float_noise_in_the_difference_still_stores_6_50():
     assert got.get("p") == "6.50"
 
 
+def test_a_numpy_float_difference_stores_p_too():
+    """TICKET-899: the bar table hands back numpy floats, whose repr is not a plain number; the
+    stored "p" is still the two-decimal string."""
+    import numpy as np
+
+    got = pm.stored_of(read({(10, 3): np.float64(100.0), (10, 4): np.float64(106.5)}))
+    assert got.get("p") == "6.50"
+
+
 @pytest.mark.parametrize("closes", [UP, DOWN, FLAT])
 def test_the_reads_points_are_the_functions_points_to_two_decimals(closes):
     """TICKET-899: the stored value is the one ``prior_minute_move`` gives, read once."""
