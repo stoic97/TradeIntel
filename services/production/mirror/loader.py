@@ -45,7 +45,6 @@ class MisdeclaredQuantityUnit(Exception):
         self.instrument = instrument
 
 
-# TICKET-1164
 class LotDataFault(MisdeclaredQuantityUnit):
     """Scope's own lot data cannot size this trade: no lot size in force on its date, a lot
     size of zero or less, or a contract the profile cannot name a lot for.

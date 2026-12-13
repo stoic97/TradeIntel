@@ -75,7 +75,7 @@ def record_not_ready(request: Request, exc: Exception) -> HTMLResponse:
     if isinstance(exc, loader.MisdeclaredQuantityUnit):
         gap = record_words.QUANTITY_OUR_GAP
         if exc.instrument:
-            # Our own lot data at fault is not his quantity (TICKET-1164).
+            # Our own lot data at fault is not his quantity.
             words = (record_words.LOT_SIZE_MISSING if isinstance(exc, loader.LotDataFault)
                      else record_words.QUANTITY_NOT_LOTS)
             sentence = words.format(instrument=exc.instrument)
