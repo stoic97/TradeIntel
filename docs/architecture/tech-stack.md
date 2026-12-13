@@ -31,9 +31,10 @@ CI            Stage 0: ruff · unit tests · hash-check. Stage 1: reproducibilit
 - **The server** (`uv sync --frozen --no-group research`): `[project].dependencies` only — pydantic,
   numpy, pyyaml, tzdata, FastAPI, uvicorn, Jinja2, python-multipart, SQLAlchemy, Alembic, argon2-cffi,
   itsdangerous, cryptography and fyers-apiv3. `pyproject.toml` gives each one's reason.
-- **Development and CI** (`uv sync --frozen`): that list, plus the dev group (pytest, ruff, mypy,
-  hypothesis, httpx, pytest-xdist) and the research group (NumPyro, PyMC, nutpie, ArviZ, pandas).
-  pandas is there only for `services/research/evaluation/synthetic/crude.py`.
+- **Development** (`uv sync --frozen`): that list, plus the dev group (pytest, ruff, mypy,
+  hypothesis, httpx, httpx2, pytest-xdist). **Research and CI's test jobs** add
+  `--group research`: NumPyro, PyMC, nutpie, ArviZ, scipy and pandas. pandas is there only for
+  `services/research/evaluation/synthetic/crude.py`.
 - **DuckDB and pyarrow are not installed**: nothing reads or writes Parquet yet. They are added to
   the research group when the charged research runs are built (ADR 004 and ADR 005, amended
   10 December 2026). pyarrow is in `uv.lock` only because nutpie needs it.
