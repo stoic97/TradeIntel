@@ -34,6 +34,7 @@ import math
 import os
 import re
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -486,6 +487,74 @@ def test_the_job_stores_the_prior_minute_reading_worked_by_hand(tmp_path):
     assert first["b"] == "no bar for the minute before entry"
     unmapped = read("u", symbol="NOSUCH", entry=_at(9, 41, 30), exit_=_at(9, 50))
     assert unmapped["x"] == "no series for the underlying"
+
+
+def _crude_prices(tmp_path):
+    """CRUDEOIL, one made-up Tuesday, 10 Mar 2026: flat at 5000 all day."""
+    from tests.helpers.bar_days import day_rows, seed
+
+    day = date(2026, 3, 10)
+    seed(tmp_path, "CRUDEOIL", {day: day_rows(day, time(9, 0), time(23, 30), 5000)})
+    from services.production.prices import layer as L
+
+    return L.Prices(data_dir=tmp_path)
+
+
+def test_the_job_stores_the_move_in_points_as_p_the_page_may_read(tmp_path):
+    """TICKET-899: through ``bar_figures.prior_minute_json`` on real Positions, "p" is the prior
+    minute's move in points, to two places, the market's own (not the trade's direction):
+
+        call at 9:41:30:  close(9:40) 22021 - close(9:39) 22000 = +21   -> "21.00"
+        put  at 10:11:00: close(10:10) 21990 - close(10:09) 22000 = -10  -> "-10.00"
+        call at 9:30:05:  close(9:29) 22000 - close(9:28) 22000 = 0      -> "0.00"
+
+    and it is the very number ``prior_minute_move`` gives."""
+    BF = need("services.production.market.bar_figures")
+    pm = need("services.production.mirror.prior_minute")
+    prices = _prices(tmp_path)
+
+    def stored(trip_id, **kw):
+        pos = BF.Position(trip_id=trip_id, legs=(_leg(**kw),))
+        got = json.loads(BF.prior_minute_json(pos, BF.measure(pos, prices), prices))
+        moved = pm.prior_minute_move(pm.Entry(trip_id, "NIFTY", pos.entry_ts, BF.direction(pos) or None,
+                                              BF.contract_months(pos)), prices.for_count(["NIFTY"]))
+        return got, moved
+
+    for trip_id, kw, want in (("up", {"entry": _at(9, 41, 30), "exit_": _at(9, 50)}, "21.00"),
+                              ("down", {"option_type": "PE", "entry": _at(10, 11), "exit_": _at(10, 20)}, "-10.00"),
+                              ("flat", {"entry": _at(9, 30, 5), "exit_": _at(9, 45)}, "0.00")):
+        got, moved = stored(trip_id, **kw)
+        assert got.get("p") == want, trip_id
+        assert got["p"] == f"{moved.points:.2f}", trip_id
+        assert got["v"] == 1
+
+
+def test_the_job_stores_no_p_for_a_trade_with_no_sign_or_left_out_or_off_month(tmp_path):
+    """TICKET-899: no "p" when the prior bar is missing (the first minute of the day), when the
+    trade has no series, and for a crude option on next month's contract (the month branch keeps
+    its {"m": ...} row). A crude option on the near month stores its flat minute as "0.00"."""
+    BF = need("services.production.market.bar_figures")
+    prices = _prices(tmp_path / "n")
+    crude = _crude_prices(tmp_path / "c")
+
+    def stored(book, trip_id, **kw):
+        pos = BF.Position(trip_id=trip_id, legs=(_leg(**kw),))
+        return json.loads(BF.prior_minute_json(pos, BF.measure(pos, book), book))
+
+    first_minute = stored(prices, "f", entry=_at(9, 15, 30), exit_=_at(9, 30))
+    assert first_minute["b"] == "no bar for the minute before entry"
+    assert "p" not in first_minute
+    unmapped = stored(prices, "u", symbol="NOSUCH", entry=_at(9, 41, 30), exit_=_at(9, 50))
+    assert unmapped["x"] == "no series for the underlying"
+    assert "p" not in unmapped
+    ten = datetime(2026, 3, 10, 10, 0, tzinfo=IST)
+    out = datetime(2026, 3, 10, 10, 20, tzinfo=IST)
+    april = stored(crude, "a", symbol="CRUDEOIL", exchange="MCX", strike=Decimal(5000), quantity=100,
+                   expiry=date(2026, 4, 16), entry=ten, exit_=out)
+    assert april.get("m") and "p" not in april and "b" not in april
+    march = stored(crude, "m", symbol="CRUDEOIL", exchange="MCX", strike=Decimal(5000), quantity=100,
+                   expiry=date(2026, 3, 16), entry=ten, exit_=out)
+    assert march["b"] == 0 and march.get("p") == "0.00"
 
 
 def test_a_readings_signs_counted_by_891_give_891s_own_count(tmp_path):

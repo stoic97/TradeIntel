@@ -172,3 +172,98 @@ def test_the_count_reads_the_same_sign_or_reason_this_function_gives(closes):
     move = fn()(entry(), series)
     read = pm.read_trip(entry(), series)
     assert read.before == (move.sign if not isinstance(move, pm.Reason) else move)
+
+
+# ---------- the stored reading holds the move in points (TICKET-899) ----------
+
+def read(closes, **kw):
+    return pm.read_trip(entry(**kw), {"NIFTY": bars(closes)})
+
+
+def points_of(r):
+    """``TripRead.points`` as an assertion: a RED test fails here, not on an attribute error."""
+    assert hasattr(r, "points"), "TripRead.points does not exist yet"
+    return r.points
+
+
+@pytest.mark.parametrize(("closes", "stored_p"), [
+    (UP, "1.50"),                                    # 101.5 - 100.0
+    (DOWN, "-1.75"),                                 # 98.25 - 100.0
+    (FLAT, "0.00"),                                  # 100.0 - 100.0
+    ({(10, 3): 100.0, (10, 4): 99.999}, "0.00"),     # -0.001 is -0.00 to two places: never written so
+    ({(10, 3): 100.0, (10, 4): 100.125}, "0.13"),    # 0.125 rounds half up, not to the even 0.12
+    ({(10, 3): 100.0, (10, 4): 99.875}, "-0.13"),    # -0.125 rounds half up, away from zero
+])
+def test_the_stored_p_is_the_move_in_points_to_two_decimals_with_its_sign(closes, stored_p):
+    """TICKET-899: "p" is a string, exactly two decimals and its sign, rounded half up."""
+    got = pm.stored_of(read(closes))
+    assert got.get("p") == stored_p
+    assert got["v"] == 1
+
+
+def test_float_noise_in_the_difference_still_stores_6_50():
+    """TICKET-899: closes 106.4999999 and 100.0 differ by 6.4999999 in floats; to two places that
+    is 6.50, written as the string "6.50"."""
+    got = pm.stored_of(read({(10, 3): 100.0, (10, 4): 106.4999999}))
+    assert got.get("p") == "6.50"
+
+
+@pytest.mark.parametrize("closes", [UP, DOWN, FLAT])
+def test_the_reads_points_are_the_functions_points_to_two_decimals(closes):
+    """TICKET-899: the stored value is the one ``prior_minute_move`` gives, read once."""
+    from decimal import Decimal
+
+    series = {"NIFTY": bars(closes)}
+    moved = fn()(entry(), series)
+    got = points_of(pm.read_trip(entry(), series))
+    assert isinstance(got, Decimal)
+    assert got == Decimal(f"{moved.points:.2f}")
+
+
+@pytest.mark.parametrize("closes", [UP, DOWN, FLAT, {(10, 3): 100.0, (10, 4): 106.4999999}])
+def test_a_read_survives_being_stored_and_read_back_with_its_points(closes):
+    """TICKET-899: ``read_of_stored(stored_of(r)).points == r.points``."""
+    r = read(closes)
+    back = pm.read_of_stored(r.trip_id, pm.stored_of(r))
+    assert points_of(r) is not None
+    assert back.points == r.points
+    assert back.before == r.before
+
+
+def test_no_p_when_a_bar_for_the_prior_minute_is_missing():
+    """TICKET-899: no prior bar, and no bar two before, store a reason and no points."""
+    for closes, reason in (({(10, 3): 100.0}, pm.Reason.NO_PRIOR_BAR),
+                           ({(10, 4): 101.5}, pm.Reason.NO_BAR_TWO_BEFORE)):
+        r = read(closes)
+        assert r.before is reason
+        assert points_of(r) is None
+        got = pm.stored_of(r)
+        assert "p" not in got and got["b"] == reason.value
+
+
+def test_no_p_when_the_trip_is_left_out():
+    """TICKET-899: no series, a day the series doesn't cover and no single direction store no points."""
+    other_day = BarTable({}, date(2026, 1, 8), date(2026, 1, 9))
+    for r in (pm.read_trip(entry(), {}),
+              pm.read_trip(entry(), {"NIFTY": other_day}),
+              pm.read_trip(entry(direction=None), {"NIFTY": bars(UP)})):
+        assert r.left_out is not None
+        assert points_of(r) is None
+        assert "p" not in pm.stored_of(r)
+
+
+def test_a_stored_reading_without_p_reads_back_with_points_none():
+    """TICKET-899: an older row, written before the points were stored, still reads."""
+    older = {"v": 1, "d": 1, "x": None, "b": 1, "a": {"30": 0}}
+    back = pm.read_of_stored("t1", older)
+    assert points_of(back) is None
+    assert back.before == 1
+    assert "p" not in pm.stored_of(pm.read_of_stored("t1", older))
+
+
+def test_a_stored_p_reads_back_as_a_decimal():
+    from decimal import Decimal
+
+    back = pm.read_of_stored("t1", {"v": 1, "d": 1, "x": None, "b": 1, "p": "-3.00", "a": {"30": 0}})
+    assert points_of(back) == Decimal("-3.00")
+    assert isinstance(back.points, Decimal)
