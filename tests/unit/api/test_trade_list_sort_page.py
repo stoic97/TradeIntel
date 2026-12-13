@@ -54,10 +54,15 @@ def test_five_sorts_offered_as_links():
                                                    "Longest held"]
     assert [x["value"] for x in view["sorts"]] == ["newest", "oldest", "biggest-loss", "biggest-win",
                                                    "longest-held"]
-    assert next(x for x in view["sorts"] if x["on"])["value"] == "oldest"  # today's order stays the default
+    # No sort is chosen by default (TICKET-1193's amended gate: groups kept, newest first inside
+    # each), so none is marked; each link chooses its sort.
+    assert not any(x["on"] for x in view["sorts"])
+    assert [x["href"] for x in view["sorts"]] == [f"?sort={x['value']}" for x in view["sorts"]]
+    assert next(x for x in listing(RECORD, sort="oldest")["sorts"] if x["on"])["value"] == "oldest"
 
 
 def test_each_sort_with_ties_going_to_the_earlier_trade():
+    assert order(listing(RECORD)) == [5, 4, 3, 2, 1]  # no sort chosen: newest first in its group
     assert order(listing(RECORD, sort="oldest")) == [1, 2, 3, 4, 5]
     assert order(listing(RECORD, sort="newest")) == [5, 4, 3, 2, 1]
     assert order(listing(RECORD, sort="biggest-loss")) == [1, 3, 4, 2, 5]  # -300 t0, -300 t2, -50, then +100s
@@ -66,7 +71,7 @@ def test_each_sort_with_ties_going_to_the_earlier_trade():
 
 
 def test_an_unknown_sort_is_ignored_like_a_stale_filter():
-    assert order(listing(RECORD, sort="nonsense")) == [1, 2, 3, 4, 5]
+    assert order(listing(RECORD, sort="nonsense")) == order(listing(RECORD)) == [5, 4, 3, 2, 1]
 
 
 # ---------- 2. paging ----------
@@ -120,8 +125,9 @@ def test_a_filtered_list_is_headed_by_what_is_in_it():
     assert "Your declared budget" not in titles
 
 
-def test_a_sorted_list_is_one_group_headed_in_words():
-    assert [g["title"] for g in listing(RECORD, sort="biggest-loss")["groups"]] == ["Biggest loss first"]
+def test_a_sorted_list_keeps_its_groups_and_a_filtered_one_is_headed_in_words():
+    # A chosen sort orders the whole list across its groups and keeps their headings (TICKET-1193).
+    assert [g["title"] for g in listing(RECORD, sort="biggest-loss")["groups"]] == ["Your declared budget"]
     assert [g["title"] for g in listing(RECORD, result="losers", sort="newest")["groups"]] == [
         "Losers · newest first"]
 
