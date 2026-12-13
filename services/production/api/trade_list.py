@@ -303,7 +303,7 @@ count line says the whole list: paging splits the list, it never samples it."""
 DEFAULT_SORT = "oldest"
 SORT_KEYS: dict[str, Callable[[list[mx.Trip]], list[mx.Trip]]] = {
     "newest": lambda ts: sorted(ts, key=lambda t: -t.entry_ts.timestamp()),
-    "oldest": lambda ts: list(ts),
+    "oldest": lambda ts: sorted(ts, key=lambda t: t.entry_ts.timestamp()),
     "biggest-loss": lambda ts: sorted(ts, key=lambda t: t.net),
     "biggest-win": lambda ts: sorted(ts, key=lambda t: -t.net),
     "longest-held": lambda ts: sorted(ts, key=lambda t: -t.holding_seconds),
@@ -603,7 +603,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         whole = S.listed(title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered])
         groups = [dict(whole, trades=whole["trades"][start:start + PAGE_SIZE])] if ordered else []
     else:
-        groups = _page_of(S.groups(key, ctx, only=shown), start)
+        groups = _page_in_time(S.groups(key, ctx, only=shown), start, ctx["trips"])
     return {
         "filters": drawn,
         "filtered": len(shown) != len(behind) or any(
@@ -625,18 +625,27 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     }
 
 
-def _page_of(groups: list[dict], start: int) -> list[dict]:
-    """One page of a grouped list: the groups' trades in order, a hundred of them. A group split
-    across pages keeps its whole count and result in its heading and says it continues."""
-    out, seen = [], 0
-    for g in groups:
-        n = len(g["trades"])
-        lo, hi = max(start - seen, 0), min(start + PAGE_SIZE - seen, n)
+def _page_in_time(groups: list[dict], start: int, trips: list[mx.Trip]) -> list[dict]:
+    """One page of a grouped list read "Oldest": every trade of every group in the order it was
+    opened, a hundred of them, so the groups never split the order (the founder's ruling). A
+    heading stands where the group changes and counts the trades under it, up to the next heading;
+    a group met again says it continues, as a run split across two pages does."""
+    opened = {i: (t.entry_ts.timestamp(), i) for i, t in enumerate(trips, start=1)}
+    rows = sorted(((r, n) for n, g in enumerate(groups) for r in g["trades"]),
+                  key=lambda x: opened[x[0]["number"]])
+    runs: list[tuple[int, list[dict]]] = []
+    for r, n in rows:
+        if runs and runs[-1][0] == n:
+            runs[-1][1].append(r)
+        else:
+            runs.append((n, [r]))
+    out, met, seen = [], set(), 0
+    for n, trades in runs:
+        lo, hi = max(start - seen, 0), min(start + PAGE_SIZE - seen, len(trades))
         if lo < hi:
-            part = dict(g, trades=g["trades"][lo:hi])
-            if lo > 0:
-                part["title"] = f"{g['title']} (continued)"
-            out.append(part)
-        seen += n
+            title = groups[n]["title"]
+            part = S.listed(f"{title} (continued)" if n in met or lo > 0 else title, trades)
+            out.append(dict(part, trades=trades[lo:hi]))
+        met.add(n)
+        seen += len(trades)
     return out
-

@@ -155,21 +155,21 @@ def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
 
 
 # ---------- 1, 2. "Oldest" on a list of several groups, and its headings, as shipped ----------
-# Option, share, option, share ... opened in turn: the risk list has two groups. As shipped,
-# "Oldest" (the default) keeps the groups and runs oldest first inside each; any other sort is
-# one list. Which one "Oldest" should be is the founder's ruling on the ticket (line 1).
+# Option, share, option, share ... opened in turn: the risk list has two groups. As ruled (17229,
+# upheld 12 Dec 2026, TICKET-1193), "Oldest" (the default) runs oldest first across the whole
+# list; a heading stands where the group changes. Any other sort is one list.
 
-def test_oldest_on_a_list_of_two_groups_runs_oldest_first_within_each_group(client, engine):
+def test_oldest_on_a_list_of_two_groups_runs_oldest_first_across_the_groups(client, engine):
     send(client, [line for i in range(6) for line in (option(i, True) if i % 2 == 0 else share(i))])
     html = client.get(LIST).text
     titles = [re.sub(r"<[^>]+>", "", t) for t in re.findall(r'<span class="trades__day">(.*?)</span>', html)]
-    assert titles == ["Premium paid", "Stocks, ETFs and futures: no premium to measure against"]
+    stocks = "Stocks, ETFs and futures: no premium to measure against"
+    assert titles == ["Premium paid", stocks] + ["Premium paid (continued)", f"{stocks} (continued)"] * 2
     oldest = client.get(LIST + "?sort=oldest").text
     assert re.findall(r'<span class="trades__day">(.*?)</span>', oldest) == re.findall(
         r'<span class="trades__day">(.*?)</span>', html)  # "Oldest" is the default order
-    for group in re.findall(r'<section class="trades__group">.*?</section>', html, re.DOTALL):
-        times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', group)
-        assert len(times) == 3 and times == sorted(times)
+    times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', html)
+    assert len(times) == 6 and times == sorted(times)
     newest = client.get(LIST + "?sort=newest").text
     assert re.findall(r'<span class="trades__day">(.*?)</span>', newest) == ["Newest first"]
 
