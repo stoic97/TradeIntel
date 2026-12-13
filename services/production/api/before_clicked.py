@@ -61,6 +61,19 @@ def _read(trip_id: str, row: dict | None):
     return pm.read_of_stored(trip_id, prior)
 
 
+def minute_before(trip_id: str, row: dict | None) -> dict | None:
+    """One trade's minute before, for its Journal card: the stored move in points,
+    whatever its sign, and ``your_way`` (+1 the trade's way, -1 against it, 0 level), read from the
+    same stored reading this page counts. None, and no line, when there is no reading, a month
+    reason, no single direction, no sign for the minute before, or no stored points."""
+    got = _read(trip_id, row)
+    if not isinstance(got, pm.TripRead) or got.left_out is not None:
+        return None
+    if got.direction not in (1, -1) or not pm.is_sign(got.before) or got.points is None:
+        return None
+    return {"points": abs(got.points), "your_way": got.before * got.direction}
+
+
 def _of_100(agreed: int, measured: int, how=ROUND_HALF_UP) -> int:
     return int((Decimal(agreed) * 100 / Decimal(measured)).quantize(Decimal(1), rounding=how))
 

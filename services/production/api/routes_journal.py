@@ -31,7 +31,9 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import or_, select
 
+from services.production.api import after_clicked as AC
 from services.production.api import asking, day_chart, formatting
+from services.production.api import before_clicked as BC
 from services.production.api import days_worth_a_look as worth
 from services.production.api import market_chart as MC
 from services.production.api import relive as RL
@@ -495,10 +497,14 @@ def journal_page(request: Request, journal_id: int):
         # its own page, so its one tap is never one of the day's three.
         prices, on = MC.prices(), RL.today()
         legs = _legs(trips)
+        # The minute before his entry: the reading 899's job stored, read as 899's page reads it.
+        # Nothing here touches a bar; no stored reading is no line.
+        readings = AC.load(sess, imp).get("trades", {})
         for trip_id, card in cards.items():
             trade = (RL.trade_of(read[trip_id], prices.underlying_of(*legs[trip_id]))
                      if trip_id in read and trip_id in legs else None)
             card["relive"] = RL.href(journal.id, trade, prices, on)
+            card["minute_before"] = BC.minute_before(trip_id, readings.get(trip_id))
         # The shape and the day's result open once every question the day asks is answered,
         # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
         day_trips = [t for t in record if t.trip_id in cards] if one_day else []
