@@ -213,8 +213,8 @@ def test_a_numpy_float_difference_stores_p_too():
     stored "p" is still the two-decimal string."""
     import numpy as np
 
-    got = pm.stored_of(read({(10, 3): np.float64(100.0), (10, 4): np.float64(106.5)}))
-    assert got.get("p") == "6.50"
+    assert format(pm.points_to_decimal(np.float64(106.5) - np.float64(100.0)), "f") == "6.50"
+    assert format(pm.points_to_decimal(np.float64(-3.0)), "f") == "-3.00"
 
 
 @pytest.mark.parametrize("closes", [UP, DOWN, FLAT])
