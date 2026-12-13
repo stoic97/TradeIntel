@@ -1,0 +1,121 @@
+"""TICKET-1203: two small display fixes found on the trader's-eye read.
+
+Gate (approved by rikk, as founder, 13 Dec 2026):
+1. On a record with no contract expiry, /numbers doesn't offer the "Expiry day" chip and doesn't
+   print the line about "shares, futures, and options whose expiry isn't in your file". It is the
+   same rule 1176 applied to the expiry section (``has_expiry``). An options record is unchanged.
+2. A trade limit of 1 reads "At most 1 trade in a day"; 2 or more stay plural, by the rule's own
+   one-or-many nouns (the rule the chip already says "1 trade" by), not a new copy.
+3. Rendered: a stocks-only /numbers without the chip, an options one with it; the rules page at
+   limit 1 and limit 2.
+
+The records are made up and worked by hand: shares carry no contract, so a stocks-only record has
+no expiry to read; the demo file is NIFTY options, so its page has one.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta
+from decimal import Decimal
+from html import unescape
+from zoneinfo import ZoneInfo
+
+from fastapi.testclient import TestClient
+
+from services.production.api.app import create_app
+from services.production.mirror import loader
+from services.production.mirror import metrics as mx
+from services.shared.schemas import scope_v1 as s
+from tests.helpers.upload import CSRF, sign_up
+
+IST = ZoneInfo("Asia/Kolkata")
+D = Decimal
+
+LEFT_OUT = "shares, futures, and options whose expiry isn't in your file"
+
+
+def share(tid: str, when: str, net: str) -> mx.Trip:
+    """A share bought and sold the same day: no strike, no option type, no contract expiry."""
+    leave = datetime.fromisoformat(when).replace(tzinfo=IST)
+    entry = leave - timedelta(minutes=30)
+    line = mx.TradeLine("TATASTEEL", "EQ", "Buy", 10, D(100), D(100), D(net), entry_ts=entry)
+    return mx.Trip(trip_id=tid, symbol="TATASTEEL", trading_day=entry.date().isoformat(),
+                   entry_ts=entry, exit_ts=leave, holding_seconds=1800, net=D(net), lots=None,
+                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=False, lines=(line,))
+
+
+STOCKS = [share("s1", "2026-03-02T11:00", "120"), share("s2", "2026-03-03T11:00", "-40"),
+          share("s3", "2026-03-04T11:00", "60")]
+
+
+def plain(html: str) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def chips(page: str) -> list[str]:
+    nav = re.search(r'<nav class="when__chips"[^>]*>(.*?)</nav>', page, re.DOTALL)
+    return [] if nav is None else [plain(c) for c in re.findall(r"<a [^>]*>(.*?)</a>", nav.group(1))]
+
+
+def _numbers(engine, monkeypatch, record, name: str, query: str = "") -> str:
+    client = sign_up(TestClient(create_app()), engine, name, name.lower().replace("-", ""))
+    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    if record is not None:
+        real = loader.load_for
+        monkeypatch.setattr(loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1]))
+    r = client.get("/numbers" + query)
+    assert r.status_code == 200
+    return r.text
+
+
+# ---------- 1. Your numbers, When you trade ----------
+
+def test_a_stocks_only_page_offers_no_expiry_day_chip(engine, monkeypatch):
+    page = _numbers(engine, monkeypatch, STOCKS, "X-1")
+    assert "Expiry day" not in plain(page)
+    assert "?days=expiry" not in page
+
+
+def test_a_stocks_only_page_prints_no_line_about_expiry_not_in_the_file(engine, monkeypatch):
+    text = plain(_numbers(engine, monkeypatch, STOCKS, "X-2"))
+    assert LEFT_OUT not in text
+    assert "under All days only" not in text
+
+
+def test_a_stocks_only_page_asked_for_expiry_day_still_shows_every_trade(engine, monkeypatch):
+    # An old link with ?days=expiry draws the grid over all his trades, as All days does.
+    page = _numbers(engine, monkeypatch, STOCKS, "X-3", "?days=expiry")
+    assert "Expiry day" not in plain(page)
+    assert page.count('class="when__cell"') == 3
+
+
+def test_an_options_page_offers_the_chips_as_before(engine, monkeypatch):
+    page = _numbers(engine, monkeypatch, None, "X-4")
+    assert chips(page) == ["All days", "Expiry day", "Other days"]
+
+
+# ---------- 2. The rules page, a trade limit of 1 ----------
+
+def _rules_page(client, value: str) -> str:
+    csrf = CSRF.search(client.get("/rules/today").text).group(1)
+    r = client.post("/rules/today", data={"factor": "most_trades", "value": value, "csrf_token": csrf},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    return plain(client.get("/rules/today").text).replace(" .", ".")
+
+
+def test_a_limit_of_one_reads_one_trade(client):
+    text = _rules_page(client, "1")
+    assert "At most 1 trade in a day" in text
+    assert "1 trades" not in text
+
+
+def test_a_limit_of_two_stays_plural(client):
+    assert "At most 2 trades in a day" in _rules_page(client, "2")
+
+
+def test_the_overview_reads_one_trade_too(client):
+    _rules_page(client, "1")
+    text = plain(client.get("/rules").text)
+    assert "At most 1 trade in a day" in text
+    assert "1 trades" not in text
