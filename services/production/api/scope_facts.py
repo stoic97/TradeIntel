@@ -24,6 +24,7 @@ from markupsafe import Markup
 
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
+from services.production.api import before_clicked as BC
 from services.production.api import charges_view, charts, day_chart, dial, findings, formatting
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
@@ -312,6 +313,8 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
 
 
 def _state(key: str, ctx: dict) -> str:
+    if key == "before":
+        return BC.state(BC.view(ctx))  # "", "not-enough" (under 30 measured) or "no-prices"
     if key == "after" and not AC.view(ctx)["enough"]:
         return "not-enough"  # under 30 measured trades in every underlying, or none measured yet
     if key == "after-close" and not ACL.view(ctx)["enough"]:
@@ -545,6 +548,8 @@ def _trades_said(n: int) -> str:
 
 def _figure(key: str, ctx: dict, imp) -> Figure:
     """The figure a fact leads with, as its slice and its card show it, and what it counts."""
+    if key == "before":
+        return BC.figure(BC.view(ctx))
     if key == "after":
         return _after_figure(AC.view(ctx))
     if key == "after-close":
@@ -1360,7 +1365,14 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["clock"].update(_clock_view(ctx))
     out["after"].update(after_page(ctx))
     out["after-close"].update(after_close_page(ctx))
+    out["before"].update(before_page(ctx))
     return out
+
+
+def before_page(ctx: dict) -> dict:
+    """The minute-before-you-bought page: its view, and the not-enough box's line with its counts."""
+    v = BC.view(ctx)
+    return {"view": v, "too_few": BC.too_few(v) if BC.state(v) == "not-enough" else ""}
 
 
 def _after_figure(v: dict) -> Figure:
@@ -1601,14 +1613,16 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         hour = fig["figure"].removesuffix(" hour")
         lead = mx.lead_clock(ctx["clocks"])
         net = formatting.rupees(lead.largest.net)
+        width = None
         if worse(key, ctx, fig):
             of, phone = (f"your costliest hour, {net}: more than the whole book lost",
                          f"hour,\n{net}")
+            width = CLOCK_LABEL_WIDTH
         else:
             book = formatting.rupees(lead.net)
             of, phone = (f"largest hour, {net}; the whole book {book}",
                          f"hour,\n{net}")
-        return _wedge(Figure(hour, "hour", of=of), phone=phone, shown=hour)
+        return _wedge(Figure(hour, "hour", of=of), phone=phone, shown=hour, width=width)
     if key == "down":
         tl = ctx["two_losses"]
         if not fig.get("post_loss_sentence"):  # the file's own test allows no direction
@@ -1651,6 +1665,10 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         measured, _, whole = fig["figure"].removesuffix(" trades").partition(" of ")
         return _wedge(Figure(measured, "trades", of=f"of {whole} trades have a risk figure"),
                       phone=f"of {whole}\ntrades", shown=measured)
+    if key == "before":
+        rate = BC.view(ctx)["before"]["rate"]
+        return _wedge(Figure(rate, "trades", of="trades moved your way the minute before you bought"),
+                      phone="trades moved your\nway the minute before", shown=f"{rate} of 100")
     if key == "after":
         points = fig["figure"].removesuffix(" points")
         return _wedge(Figure(points, "points", of=f"{fig['lead_figure'].of}, 30 minutes after you clicked"),
@@ -1771,13 +1789,21 @@ LABEL_WIDTH = 12
 """Characters on a wedge's line under its figure, at the kit's 11 px, before it breaks."""
 
 
-def _lines(words: str) -> str:
+CLOCK_LABEL_WIDTH = 16
+"""The clock's line under its figure when it says "your costliest hour, ... more than the whole book
+lost": the longest words on chapter 2's dial, and with five wedges its slice is narrower than it was
+with four. Broken at 16 they stand on four lines, not seven, and clear the slice (the dial then
+draws that wedge without its mini, as it does for any crowded wedge). The words are the same; the
+shorter "largest hour" wording keeps the usual break."""
+
+
+def _lines(words: str, width: int = LABEL_WIDTH) -> str:
     """A wedge's words broken for its width, whole words only, and where they say to break."""
     lines: list[str] = []
     for part in words.split("\n"):
         start = len(lines)
         for word in part.split(" "):
-            if len(lines) > start and len(lines[-1]) + 1 + len(word) <= LABEL_WIDTH:
+            if len(lines) > start and len(lines[-1]) + 1 + len(word) <= width:
                 lines[-1] += f" {word}"
             else:
                 lines.append(word)
@@ -1785,11 +1811,12 @@ def _lines(words: str) -> str:
 
 
 def _wedge(figure: Figure, phone: str | None = None, shown: str | None = None,
-           phone_shown: str | None = None) -> dict:
+           phone_shown: str | None = None, width: int | None = None) -> dict:
     """A wedge states a fact: cover its rim label and read it aloud, and it still says something
     (TICKET-880). So it is a figure with its noun, and what that figure is of. A phone's wedge
     has less room than a desktop's, so it can give the same fact in fewer words."""
-    item = {"figure": shown or figure.with_noun, "label": _lines(figure.of or ""), "state": "",
+    item = {"figure": shown or figure.with_noun, "label": _lines(figure.of or "", width or LABEL_WIDTH),
+            "state": "",
             "noun": figure.noun}  # the noun its words are in, for a fact said under the phone dial
     if phone is not None:
         item["phone_label"] = _lines(phone)

@@ -8,6 +8,7 @@ not a band stops the page, the way findings refuses an unlabelled finding.
 
 from __future__ import annotations
 
+from services.production.mirror.prior_minute import Count
 from services.shared.conditions.leave_out import ChanceBand
 
 
@@ -29,6 +30,22 @@ def inside(value) -> bool:
     return value.inside
 
 
+def inside_shuffle(value) -> bool:
+    """Whether the chance line may be written under the prior-minute figures (TICKET-899).
+
+    Their band is the shuffle control's own (``prior_minute.Count``: counts, in whole trades),
+    not a ``ChanceBand``, so ``inside`` above is left exactly as 919 ruled it and this reads the
+    one other type: only a ``Count`` can say so. A band of one value or none compares the figure
+    with nothing (founder, 24 Nov, 919 Q1: b), so there is no line."""
+    if value is None:
+        return False
+    if not isinstance(value, Count):
+        raise NoComparison(f"the chance line needs the shuffle count it rests on, not {value!r}")
+    if value.band is None or value.band[0] == value.band[1]:
+        return False
+    return value.inside_band
+
+
 def register(env) -> None:
-    """The one filter a template reads the chance line through."""
-    env.filters.update(inside=inside)
+    """The filters a template reads the chance line through."""
+    env.filters.update(inside=inside, inside_shuffle=inside_shuffle)

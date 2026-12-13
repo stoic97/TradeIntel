@@ -138,7 +138,8 @@ def test_it_is_not_one_of_the_kits_charts():
 
 
 def test_chapter_two_lists_it_after_the_clock():
-    assert [f.key for f in S.chapter(2).facts] == ["math", "run", "clock", "after"]
+    # The minute before you bought (899) sits between the clock and this fact.
+    assert [f.key for f in S.chapter(2).facts] == ["math", "run", "clock", "before", "after"]
 
 
 # ---------- the page, on stored rows ----------
