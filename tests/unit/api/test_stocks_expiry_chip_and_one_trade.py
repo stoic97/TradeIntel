@@ -21,11 +21,16 @@ from html import unescape
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
+from sqlalchemy import event, select
 
 from services.production.api.app import create_app
+from services.production.db import models as m
+from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.challenge import share as share_card
+from tests.helpers.challenge import start, stop
 from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -119,3 +124,97 @@ def test_the_overview_reads_one_trade_too(client):
     text = plain(client.get("/rules").text)
     assert "At most 1 trade in a day" in text
     assert "1 trades" not in text
+
+
+# ---------- 2b. A rule saved before the fix: its words are worked out when the page is shown ----------
+# The row keeps the words it was saved with ("At most 1 trades in a day"); the page reads the rule
+# from its kind and value, so it says "1 trade". The stored row is never rewritten.
+
+OLD_ONE = "At most 1 trades in a day"
+
+
+def _saved_before_the_fix(engine, value: int, text: str) -> int:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).one()
+        rule = m.RuleDeclaration(trader_id=trader.id, text=text,
+                                 declared_at=datetime(2026, 3, 1, 9, tzinfo=IST), factor="most_trades",
+                                 value=value, applies_from="2026-03-01", applies_to=None,
+                                 screen="standing")
+        sess.add(rule)
+        sess.commit()
+        return rule.id
+
+
+def _stored_text(engine, rule_id: int) -> str:
+    with make_session(engine) as sess:
+        return sess.get(m.RuleDeclaration, rule_id).text
+
+
+def test_a_limit_of_one_saved_before_the_fix_reads_one_trade(client, engine):
+    rule_id = _saved_before_the_fix(engine, 1, OLD_ONE)
+    text = plain(client.get("/rules").text)
+    assert "At most 1 trade in a day" in text
+    assert "1 trades" not in text
+    assert _stored_text(engine, rule_id) == OLD_ONE  # the row is untouched
+
+
+def test_a_limit_of_two_saved_before_the_fix_stays_plural(client, engine):
+    _saved_before_the_fix(engine, 2, "At most 2 trades in a day")
+    assert "At most 2 trades in a day" in plain(client.get("/rules").text)
+
+
+# ---------- 2c. An ended challenge's card: counts as stored, its rules' words as the rules say now ----------
+# The stored line is a record of the counts it ended with; its rules part is worked out from the
+# challenge's own rule rows when the card is drawn, here and on the signed-out /c/<token>. Neither
+# the stored line nor the rule row is rewritten, and the public page still never reads his record.
+
+OLD_CARD = "Stopped on day 0 of 10 · the rules you set: At most 1 trades in a day · no day of it in a file yet"
+NEW_CARD = "Stopped on day 0 of 10 · the rules you set: At most 1 trade in a day · no day of it in a file yet"
+
+
+def _ended_before_the_fix(client, engine) -> str:
+    """A limit-1 rule and a challenge on it, stopped at once and shared, its rule row and card line
+    holding the words as they were stored before the fix."""
+    _saved_before_the_fix(engine, 1, OLD_ONE)
+    start(client, engine)
+    stop(client)
+    share_card(client)
+    with make_session(engine) as sess:
+        row = sess.scalars(select(m.Challenge)).one()
+        row.card_line = OLD_CARD  # as a challenge ended before the fix stored it
+        sess.commit()
+        return row.share_token
+
+
+def _stored_card(engine) -> str:
+    with make_session(engine) as sess:
+        return sess.scalars(select(m.Challenge.card_line)).one()
+
+
+def test_an_ended_card_saved_before_the_fix_reads_one_trade_on_challenge(client, engine):
+    _ended_before_the_fix(client, engine)
+    text = plain(client.get("/challenge").text)
+    assert NEW_CARD in text
+    assert "1 trades" not in text
+    assert _stored_card(engine) == OLD_CARD  # the stored line is untouched
+
+
+def test_an_ended_card_saved_before_the_fix_reads_one_trade_signed_out(client, engine, monkeypatch):
+    link = _ended_before_the_fix(client, engine)
+
+    def refuse(*_a, **_k):
+        raise AssertionError("the public card read the owner's record")
+
+    monkeypatch.setattr(loader, "load_for", refuse)
+    seen: list[str] = []
+    app = create_app()
+    event.listen(app.state.engine, "before_cursor_execute",
+                 lambda conn, cursor, statement, *a: seen.append(statement.lower()))
+    page = TestClient(app).get(f"/c/{link}")
+    assert page.status_code == 200
+    text = plain(page.text)
+    assert NEW_CARD in text
+    assert "1 trades" not in text
+    for table in ("trip", "import", "raw_file", "import_row"):  # only the challenge and its rules
+        assert not any(f" {table} " in s or f'"{table}"' in s or f" {table}\n" in s for s in seen), table
+    assert _stored_card(engine) == OLD_CARD

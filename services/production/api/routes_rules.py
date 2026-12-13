@@ -52,8 +52,18 @@ def _signed_in(request: Request, sess):
 def _rules(sess, trader) -> list[A.Rule]:
     rows = sess.scalars(select(m.RuleDeclaration).where(
         m.RuleDeclaration.trader_id == trader.id, m.RuleDeclaration.factor.is_not(None))).all()
-    return [A.Rule(r.id, r.factor, r.value, r.declared_at, r.applies_from, r.applies_to, r.text)
-            for r in rows]
+    return [A.Rule(r.id, r.factor, r.value, r.declared_at, r.applies_from, r.applies_to,
+                   rule_words(r)) for r in rows]
+
+
+def rule_words(r) -> str:
+    """The rule's words, worked out from its kind and value each time it is shown, so a rule saved
+    before a fix to the words reads as the rule says now ("At most 1 trade in a day").
+    The row keeps the words it was saved with; a kind the chips no longer hold reads as stored."""
+    f = chips.FACTORS.get(r.factor)
+    if f is None or r.value is None:
+        return r.text
+    return f.words(r.value)
 
 
 def _fees(sess, imp) -> dict[str, Decimal] | None:
