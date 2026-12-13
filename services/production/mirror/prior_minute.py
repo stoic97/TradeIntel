@@ -36,6 +36,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 from typing import Protocol
 from zoneinfo import ZoneInfo
@@ -276,13 +277,30 @@ class TripRead:
     ``left_out`` is set when the trip is out of every count (no series, not covered, no single
     direction); then nothing else is read. Otherwise ``before`` is the sign of the minute before
     entry (-1, 0 or +1) or the ``Reason`` it has none, and ``after`` the same for each horizon.
-    Signs are the market's, not yet the trip's: a count multiplies by ``direction``."""
+    Signs are the market's, not yet the trip's: a count multiplies by ``direction``.
+
+    ``points`` is the size of the minute before entry: the market's move in the underlying's own
+    points, up positive, to two decimals (the value ``PriorMove.points`` gives, rounded half up).
+    It is None when ``before`` is a ``Reason``, when the trip is left out, and for a read stored
+    before the points were kept."""
 
     trip_id: str
     direction: int | None
     left_out: Reason | None = None
     before: int | Reason | None = None
     after: dict[int, int | Reason] = field(default_factory=dict)
+    points: Decimal | None = None
+
+
+POINTS_PLACE = Decimal("0.01")
+
+
+def points_to_decimal(points: float) -> Decimal:
+    """A move in points as the two-decimal value that is stored and shown: the float's shortest
+    decimal form (so 6.4999999 and 6.500000000000364 are both 6.50), rounded half up, and never
+    negative zero."""
+    got = Decimal(repr(float(points))).quantize(POINTS_PLACE, rounding=ROUND_HALF_UP)
+    return Decimal("0.00") if got == 0 else got
 
 
 def read_trip(e: Entry, series: Mapping[str, MinuteBars]) -> TripRead:
@@ -304,6 +322,7 @@ def read_trip(e: Entry, series: Mapping[str, MinuteBars]) -> TripRead:
     entered = bars.bar(minute)
     moved = _prior_move(bars, minute, e.direction)
     before: int | Reason = moved if isinstance(moved, Reason) else moved.sign
+    points = None if isinstance(moved, Reason) else points_to_decimal(moved.points)
     after: dict[int, int | Reason] = {}
     for h in HORIZONS:
         if entered is None:
@@ -311,17 +330,21 @@ def read_trip(e: Entry, series: Mapping[str, MinuteBars]) -> TripRead:
             continue
         later = bars.bar(minute + timedelta(minutes=h))
         after[h] = Reason.NO_HORIZON_BAR if later is None else _sign(later.close - entered.close)
-    return TripRead(e.trip_id, e.direction, None, before, after)
+    return TripRead(e.trip_id, e.direction, None, before, after, points)
 
 
 def stored_of(r: TripRead) -> dict:
-    """A read as plain JSON-able values, for the bar-figure job to store (TICKET-899). Signs and
-    reasons only: no price, no rupee."""
+    """A read as plain JSON-able values, for the bar-figure job to store (TICKET-899). It holds
+    signs, reasons and the prior minute's move in points ("p", a string of exactly two decimals
+    with its sign, only when ``before`` is a sign): a points move, not a price, and never rupees."""
     if r.left_out is not None:
         return {"v": 1, "d": r.direction, "x": r.left_out.value}
     word = lambda v: v.value if isinstance(v, Reason) else v
-    return {"v": 1, "d": r.direction, "x": None, "b": word(r.before),
-            "a": {str(h): word(v) for h, v in r.after.items()}}
+    out = {"v": 1, "d": r.direction, "x": None, "b": word(r.before)}
+    if is_sign(r.before) and r.points is not None:
+        out["p"] = format(r.points, "f")
+    out["a"] = {str(h): word(v) for h, v in r.after.items()}
+    return out
 
 
 def read_of_stored(trip_id: str, stored: dict) -> TripRead:
@@ -332,8 +355,9 @@ def read_of_stored(trip_id: str, stored: dict) -> TripRead:
     def back(v):
         return v if is_sign(v) else Reason(v)
 
+    points = Decimal(stored["p"]) if stored.get("p") is not None else None
     return TripRead(trip_id, stored["d"], None, back(stored["b"]),
-                    {int(h): back(v) for h, v in stored["a"].items()})
+                    {int(h): back(v) for h, v in stored["a"].items()}, points)
 
 
 def is_sign(v) -> bool:
