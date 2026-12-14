@@ -38,8 +38,9 @@ DHAN_ROWS = [
 ]
 DHAN_FILE = "\n".join(DHAN_ROWS)
 
-KEPT = {"deletion_record"}
-"""The one table that keeps a row about him: the record that he asked and it was done."""
+KEPT = {"deletion_record", "deletion_consent_kept"}
+"""The two kept rows the pages promise (TICKET-1209): that he asked and it was done, and that
+he consented (its version and when, tied to the deletion record by its id)."""
 
 
 @pytest.fixture()
@@ -159,10 +160,10 @@ def test_a_train_four_account_is_deleted_and_lands_on_the_deleted_page(client, e
     assert "<h1 class=\"title\">Deleted</h1>" in response.text
 
 
-# ---- gate 2: nothing of his is left but the record that he asked
+# ---- gate 2: nothing of his is left but the two kept rows the pages promise
 
 
-def test_nothing_of_his_is_left_in_any_table_but_the_deletion_record(client, engine, store):
+def test_nothing_of_his_is_left_in_any_table_but_the_two_kept_records(client, engine, store):
     trader_id = train_four_account(client, engine, "rikk")
     other = sign_up(client.__class__(client.app), engine, "U-2", "other")
     other_id = train_four_account(other, engine, "other")
@@ -173,6 +174,7 @@ def test_nothing_of_his_is_left_in_any_table_but_the_deletion_record(client, eng
     assert delete_everything(client).status_code == 200
 
     assert set(_his_rows(engine, trader_id)) == KEPT
+    assert _his_rows(engine, trader_id)["deletion_record"] == 1
     with engine.connect() as conn:
         assert list(conn.execute(text("PRAGMA foreign_key_check"))) == []
     with make_session(engine) as sess:
@@ -199,7 +201,8 @@ def test_every_foreign_key_column_is_indexed(engine):
 def test_every_table_that_can_hold_his_rows_is_named_by_deletion(engine):
     """Read from the migrated schema: a table pointing at the trader, or at any table that
     does, however many steps away. deletion.py must name each, or it is a place nobody
-    checks. The deletion record is the one kept, and it has no foreign key."""
+    checks. The two kept tables are not reached from the trader: the deletion record has no
+    foreign key, and the kept consent row points only at the deletion record."""
     insp = inspect(engine)
     tables = [t for t in insp.get_table_names() if t != "alembic_version"]
     reached, changed = {"trader"}, True
