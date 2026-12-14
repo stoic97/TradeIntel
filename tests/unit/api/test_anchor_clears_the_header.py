@@ -1,6 +1,6 @@
 """A link to a line on a page lands with the line below the header bar [TICKET-1206].
 
-UAT on TICKET-1150 gate 3: the losing-run page's Journal link (...#the-moment) opened with
+UAT on 1150 gate 3: the losing-run page's Journal link (...#the-moment) opened with
 the line under the sticky top bar. The browser scrolls an anchor to the top of the window;
 app.css gives every anchor target (:target) a scroll-margin-top, so the line stops below
 the bar. A unit test can't see layout (the browser check is in the PR); this holds the
@@ -78,7 +78,7 @@ TOKENS = tokens()
 
 def token(name: str) -> float:
     return px(f"var({name})", TOKENS)
-HEADER = "--bottom-nav-height"  # on desktop the bottom nav is the header bar (TICKET-845)
+HEADER = "--bottom-nav-height"  # on desktop the bottom nav is the header bar (845)
 RAIL = ".screen:has(.rail) :target"
 
 
@@ -112,3 +112,13 @@ def test_on_a_report_page_the_target_clears_the_rail_and_the_header():
 def test_the_kits_stylesheet_carries_no_such_rule():
     """components.css stays the kit's: the rule is app.css's."""
     assert "scroll-margin" not in (CSS / "components.css").read_text(encoding="utf-8")
+
+
+def test_the_desktop_margin_comes_after_the_phone_one():
+    """Same selector, same weight: the later rule wins, so the phone's margin must come first
+    or it would undo the desktop's."""
+    plain = _plain(APP)
+    phone_at = plain.index(":target { scroll-margin-top")
+    desktop_at = plain.index(":target", plain.index(DESKTOP, phone_at))
+    assert phone_at < desktop_at
+    assert margin_for(PHONE, ":target") == "var(--space-6)"
