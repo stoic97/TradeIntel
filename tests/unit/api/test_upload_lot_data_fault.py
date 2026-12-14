@@ -100,6 +100,8 @@ def test_a_quantity_no_lot_divides_keeps_its_own_sentence_on_the_upload_route(cl
     assert landed.status_code == 200
     assert _heading(landed.text) == HEADING
     said = words(landed.text)
-    assert f"{QUANTITY.format('RELIANCE')} {OUR_GAP}" in said
+    # His file holds the quantity, so the gap line is not said after it (TICKET-1204).
+    assert f"{QUANTITY.format('RELIANCE')} Nothing has been discarded." in said
+    assert "This is our gap" not in said
     assert "is missing the lot size" not in said
     assert "See your record" not in landed.text

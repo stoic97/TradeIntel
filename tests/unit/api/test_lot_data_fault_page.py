@@ -147,7 +147,9 @@ def _said_of_a_quantity(response, where: str):
     assert response.status_code == 200, f"{where}: {response.status_code}"
     assert _heading(response.text) == HEADING, where
     said = words(response.text)
-    assert f"{QUANTITY.format('RELIANCE')} {OUR_GAP}" in said, where
+    # His file holds the quantity, so the gap line is not said after it (TICKET-1204).
+    assert f"{QUANTITY.format('RELIANCE')} Nothing has been discarded." in said, where
+    assert "This is our gap" not in said, where
     assert "is missing the lot size" not in said, f"{where}: blames our lot data"
 
 

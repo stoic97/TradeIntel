@@ -60,7 +60,8 @@ def test_it_says_what_it_said_before_and_nothing_more(client):
 def test_the_fields_are_the_kits_and_keep_what_the_browser_needs(client):
     html = client.get("/login").text
     assert '<h1 class="title">Sign in</h1>' in html
-    assert 'name="login_id" type="text" autocomplete="username" required>' in html
+    assert ('name="login_id" type="text" autocomplete="username" autocapitalize="none" '
+            'autocorrect="off" spellcheck="false" required>') in html
     assert 'name="password" type="password" autocomplete="current-password" required>' in html
     assert '<button class="btn btn--primary btn--block" type="submit">Sign in</button>' in html
 

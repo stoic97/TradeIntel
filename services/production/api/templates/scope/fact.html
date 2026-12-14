@@ -7,7 +7,7 @@
     the title), `body` (its figures and tables) and `caption` (what the trades below
     are). A fact in a state shows the state in place of its figure and sentences. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import path, gross_line, uncounted_line, trades, button %}
+{% from "_components.html" import path, gross_line, sample_charges_line, uncounted_line, trades, button %}
 {% from "scope/_spine.html" import rail, steps, all_pages, report_bar %}
 {% block stage %}
 {% if spine is defined %}{{ rail(spine, chapter, index, back_href, fact) }}{% else %}{{ path(chapter.facts|length, index, chapter.name, back_href, fact.title) }}{% endif %}
@@ -17,6 +17,7 @@
     <p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
+    {% if sample %}{{ sample_charges_line() }}{% endif %}
     {% block gross %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endblock %}
     {{ uncounted_line(imp.trips_refused) }}
     {% include "scope/_ladder.html" %}

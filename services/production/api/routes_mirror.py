@@ -80,7 +80,9 @@ def record_not_ready(request: Request, exc: Exception) -> HTMLResponse:
     LOG.warning("record not readable: %s", exc)
     sentence = gap = None
     if isinstance(exc, loader.MisdeclaredQuantityUnit):
-        gap = record_words.QUANTITY_OUR_GAP
+        # The gap line only where the gap is ours: his quantity is in his file.
+        gap = (record_words.QUANTITY_OUR_GAP if isinstance(exc, loader.LotDataFault)
+               else record_words.QUANTITY_KEPT)
         if exc.instrument:
             # Our own lot data at fault is not his quantity.
             words = (record_words.LOT_SIZE_MISSING if isinstance(exc, loader.LotDataFault)

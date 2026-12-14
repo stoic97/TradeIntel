@@ -32,7 +32,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import or_, select
 
 from services.production.api import after_clicked as AC
-from services.production.api import asking, day_chart, formatting
+from services.production.api import asking, charges_words, day_chart, formatting
 from services.production.api import before_clicked as BC
 from services.production.api import days_worth_a_look as worth
 from services.production.api import market_chart as MC
@@ -435,9 +435,16 @@ def journal_page(request: Request, journal_id: int):
         one_day = journal.period_start == journal.period_end
         # A day opens with the day page's shape and its sentence, which say how far up, how far
         # down and how it finished; only the count and the gross line stay beside it.
-        paragraphs = prose.day_lines(facts) if one_day else prose.render_marked(facts)
         trips = trips_of(sess, trader, journal)
         imp = sess.get(m.Import, journal.import_id)
+        # The figures' basis is said once on the page, true for these trades: every one after
+        # charges, the trades' line says "Result is net."; otherwise one line here.
+        basis = charge_record.basis_of(sess, imp, trips)
+        known = bool(basis.net or basis.before_table or basis.gross)
+        gross = None if not known else False
+        paragraphs = [*(prose.day_lines(facts, gross=gross) if one_day
+                        else prose.render_marked(facts, gross=gross)),
+                      *charges_words.basis_lines(basis, prose.GROSS)]
         current = loader.current_import(sess, trader)
         trades = trades_of(trips)
         # A card is headed by the view the trade lists draw from (scope_map.trade), so a card
@@ -548,7 +555,7 @@ def journal_page(request: Request, journal_id: int):
             changed_ids=gen.changed_by_upload(sess, trader=trader),
             earlier_id=gen.earlier_with_other_trades(sess, journal),
             choice_prompts=CHOICE_PROMPTS,
-            fees_available=bool(imp and (imp.fees_available or charge_record.calculated(sess, imp))),
+            all_net=basis.all_net,
             # His record's count, not this Journal's upload: one left alone by a later
             # reading keeps its import, and that import's refusals may no longer be his.
             uncounted=current.trips_refused if current else 0,
