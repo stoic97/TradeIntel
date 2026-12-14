@@ -238,9 +238,9 @@ def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(cli
     for value in ("1", "2"):
         client.post("/rules/today", data={"factor": "most_trades", "value": value,
                                           "csrf_token": token(client)})
-    first, second = declarations(engine)
+    _first, second = declarations(engine)
     page = client.get("/rules").text
-    sections = re.findall(r'<section class="import__section">(.*?)</section>', page, re.S)
+    sections = re.findall(r'<section class="import__section">(.*?)</section>', page, re.DOTALL)
     limits = [words(s) for s in sections if "trade in a day" in words(s)
               or "trades in a day" in words(s)]
     assert len(limits) == 2
