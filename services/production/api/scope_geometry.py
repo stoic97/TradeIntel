@@ -545,7 +545,7 @@ def build_dial(view: dict, size_name: str = "phone", opts: dict | None = None) -
                         rr["divStart"] + 3,
                         rr["inner"] - 3,
                     )
-                    if state == "not-in-file"
+                    if state in ("not-in-file", "no-prices")
                     else ""
                 ),
                 # Worse than its own reference: a quiet fill, under the ticks and words.
@@ -751,6 +751,8 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
             words = (
                 ["not enough", "trades yet"]
                 if s["state"] == "not-enough"
+                else ["no price", "series"]
+                if s["state"] == "no-prices"
                 else ["not in", "your file"]
             )
             o.append(_text_block(words, c["x"], c["chartY"], 14, 11, "center", "scope__state"))

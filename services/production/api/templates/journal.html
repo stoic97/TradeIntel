@@ -85,7 +85,7 @@
   <section class="journal__section">
     <h2 class="card-title">{{ trades_heading or "The trades, one at a time" }}</h2>
     <p class="body-small">Nothing on this page is required.</p>
-    <p class="body-small">In the order you opened them. Result is {% if fees_available %}net{% else %}gross — your export carries no charges{% endif %}.</p>
+    <p class="body-small">In the order you opened them.{% if all_net %} Result is net.{% endif %}</p>
     {%- for row in rows %}
     {% include "_journal_trade.html" %}
     {%- endfor %}

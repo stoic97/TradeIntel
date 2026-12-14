@@ -29,14 +29,17 @@ record that he deleted. No name, no trades, no derived figure.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.orm import Session
 
 from services.production.accounts.file_store import FileStore
 from services.production.db import models as m
+
+log = logging.getLogger(__name__)
 
 LOCATIONS = (
     "the application database",
@@ -92,7 +95,8 @@ def delete_trader(
     """Remove this trader and everything derived from him. Returns the record.
 
     Children before parents, so nothing is left pointing at something gone. The
-    caller commits.
+    caller commits, and his stored file goes only when that commit has: until then a
+    failure anywhere leaves everything as it was.
     """
     trader_id = trader.id
     requested_at = requested_at or datetime.now(UTC)
@@ -228,21 +232,48 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
 def _remove_files(
     sess: Session, store: FileStore, digests: list[str], removed: Removed
 ) -> None:
-    """Delete each stored file no other account still points at.
+    """Delete each stored file no other account still points at, once the rows have gone.
 
     The store is keyed by the hash of the plaintext, so identical exports from two
     traders are one blob on disk. Deleting it for one of them would take the
     other's file with it, and nothing would say so until he opened his record.
+
+    The files go after the commit, never before it. Deleted first, a commit
+    that then failed left every row in place pointing at a file that was gone: half a
+    deletion, which is the one outcome the page cannot describe. A rollback drops the list.
     """
+    going: list[str] = []
     for digest in dict.fromkeys(digests):
-        still_referenced = sess.scalars(
-            select(m.RawFile.id).where(m.RawFile.sha256 == digest).limit(1)
-        ).first()
-        if still_referenced is not None:
+        if _still_referenced(sess, digest):
             removed.files_kept_shared.append(digest)
-            continue
-        if store.delete(digest) is not None:
+        elif store.exists(digest):
             removed.files_deleted.append(digest)
+            going.append(digest)
+    if not going:
+        return
+
+    def after_commit(committed: Session) -> None:
+        pending, going[:] = list(going), []
+        with committed.get_bind().connect() as conn:  # a new upload of the same bytes keeps it
+            pending = [d for d in pending if _still_referenced(conn, d) is None]
+        for digest in pending:
+            try:
+                store.delete(digest)
+            except OSError:
+                log.error("a stored file could not be removed after its rows were deleted; "
+                          "the deletion drill will find it")
+
+    def after_rollback(_rolled_back: Session) -> None:
+        going.clear()
+
+    event.listen(sess, "after_commit", after_commit, once=True)
+    event.listen(sess, "after_rollback", after_rollback, once=True)
+
+
+def _still_referenced(conn, digest: str) -> int | None:
+    """Whether any account's row still points at this file; a session or a connection."""
+    return conn.execute(
+        select(m.RawFile.id).where(m.RawFile.sha256 == digest).limit(1)).scalar()
 
 
 def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str]:

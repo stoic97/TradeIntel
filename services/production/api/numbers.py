@@ -261,16 +261,20 @@ MAX_COLUMNS = 13
 CELL_W, CELL_H, LABEL_W, HEAD_H = 24, 22, 34, 14
 
 
-def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all") -> dict:
+def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all", has_expiry: bool = True) -> dict:
     """Weekday x hour, by when he opened the trade, as the trade list's hour filter reads it.
 
     Each cell is its trades' result, toned against the 90th percentile of the cells in view and
     hatched under the clock's own minimum. No cell is called best or worst; the figures are in
     each cell's tap target and in the text table.
+
+    ``has_expiry`` is build's own rule for the expiry section. A record with no contract expiry
+    has no day to split by, so it is offered no day chips and no line about the trades left out
+    of them; every trade is in the grid.
     """
-    days = days if days in dict(DAYS) else "all"
+    days = days if days in dict(DAYS) and has_expiry else "all"
     side = {t.trip_id: TL.expiry_day_or_not(t, expiries) for t in trips}
-    left_out = sum(1 for choice in side.values() if choice is None)
+    left_out = sum(1 for choice in side.values() if choice is None) if has_expiry else 0
     shown = trips if days == "all" else [
         t for t in trips if side[t.trip_id] is not None and side[t.trip_id][1] == days]
 
@@ -323,7 +327,7 @@ def when(trips: list[mx.Trip], expiries: dict, *, days: str = "all") -> dict:
     return {
         "days": days, "left_out": left_out, "scale": scale, "blocks": blocks,
         "chips": [{"label": label, "href": f"?days={value}#when", "on": value == days}
-                  for value, label in DAYS],
+                  for value, label in DAYS] if has_expiry else [],
         "cell_w": CELL_W - 2, "cell_h": CELL_H - 2,
         "table": charts.text_table(table, ["Day", "Hour", "Trades", "Result", "Made money"],
                                    caption="Every hour you opened trades in, as numbers"),

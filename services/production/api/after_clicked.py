@@ -57,7 +57,7 @@ def load(sess, imp) -> dict:
         return {}
     trades = {
         r.trip_id: {"underlying": r.underlying, "reason": r.reason, "path": _decimals(r.path),
-                    "short": r.short}
+                    "short": r.short, "prior": json.loads(r.prior_minute) if r.prior_minute else None}
         for r in sess.scalars(select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id))
     }
     random = {
