@@ -25,6 +25,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -743,6 +744,28 @@ class BarPathSummary(Base):
     random_hi: Mapped[str] = mapped_column(Text)
     faint: Mapped[str] = mapped_column(Text)
 
+
+
+def _index_every_foreign_key() -> None:
+    """An index on every foreign-key column that no index or unique constraint leads with.
+
+    Removing a row makes the database look for rows still pointing at it. Without an index on
+    the pointing column that is a pass over the whole table for each row removed, so deleting
+    one account's trades read every other account's trade charges once per trade, and "Delete
+    everything" held the write lock long enough to fail. Here rather than on each
+    column so that a table added later is indexed the same way; its migration creates them.
+    """
+    for table in Base.metadata.tables.values():
+        leading = {next(iter(ix.columns)).name for ix in table.indexes}
+        leading |= {next(iter(c.columns)).name for c in table.constraints
+                    if isinstance(c, UniqueConstraint) and c.columns}
+        leading |= {col.name for col in table.columns if col.unique}
+        for col in table.columns:
+            if col.foreign_keys and col.name not in leading:
+                Index(f"ix_{table.name}_{col.name}", col)
+
+
+_index_every_foreign_key()
 
 INSERT_ONLY_TABLES = frozenset(
     mapper.class_.__tablename__
