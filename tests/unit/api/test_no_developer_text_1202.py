@@ -26,7 +26,7 @@ AMBIGUOUS_YEAR = ("2026-05-20,10:00:00,CRUDEOILM 14 MAY 9700 CALL,BUY,INTRADAY,M
                   "195.05,1950.50,Traded")
 CANCELLED = ("2026-09-17,10:01:00,NIFTY 22 SEP 23300 PUT,BUY,INTRADAY,NSE,Derivative,65,"
              "135.20,8788.00,Cancelled")
-FILE = "\n".join([HEADER, SELL, BUY, AMBIGUOUS_YEAR, CANCELLED]).encode()
+FILE = f"{HEADER}\n{SELL}\n{BUY}\n{AMBIGUOUS_YEAR}\n{CANCELLED}".encode()
 
 CONTRACT_LINE = "We couldn't tell which contract this row is, so we didn't guess."
 OTHER_LINE = "We couldn't read this row."
@@ -94,15 +94,15 @@ def test_what_is_stored_is_still_the_adapters_sentence(the_import, engine):
 
 
 @pytest.mark.parametrize("reason", [
-    "inferred expiry 2027-05-14 is 359 days after the trade -- the year inference misfired, "
-    "so the contract cannot be identified",
+    ("inferred expiry 2027-05-14 is 359 days after the trade -- the year inference misfired, "
+     "so the contract cannot be identified"),
     "name 'X' is not 'SYMBOL DD MON STRIKE CALL|PUT' -- the contract cannot be identified",
     "unknown month 'XYZ' in name 'N 1 XYZ 5 CALL'",
     "no expiry date on or after the trade date could be formed",
     "symbol 'S' names no real expiry: day is out of range for month",
     "contract 'S' expired 2026-01-01, before the trade",
-    "a monthly contract on X names no expiry day, and there is no rule for that exchange's "
-    "expiry day -- the contract cannot be identified",
+    ("a monthly contract on X names no expiry day, and there is no rule for that exchange's "
+     "expiry day -- the contract cannot be identified"),
     "symbol 'S' is not a contract name and the row has no ISIN -- the instrument cannot be identified",
 ])
 def test_every_contract_refusal_says_the_contract_line(reason):
