@@ -10,11 +10,54 @@ CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
 
-# D9 signed 30 Nov (TICKET-1111)
-BEFORE_TABLE_ONE = "1 trade before {day} has no charges counted: the rates start that day."
+# Reworded from the signed 30 Nov line ("has no charges counted"), which read unclearly; the
+# signed close, "the rates start that day", is kept. New words, for D9 on the ticket.
+BEFORE_TABLE_ONE = ("1 trade is before {day}, so its charges aren't included: the rates start "
+                    "that day.")
 
-# D9 signed 30 Nov (TICKET-1111)
-BEFORE_TABLE_MANY = "{n} trades before {day} have no charges counted: the rates start that day."
+# As above, the plural.
+BEFORE_TABLE_MANY = ("{n} trades are before {day}, so their charges aren't included: the rates "
+                     "start that day.")
+
+# A Journal whose trades are some after charges and some not says how many of each,
+# once. "Result is net" is the Journal's own signed words; the counts are new, for D9.
+NET_ON_ONE = "Result is net on 1 trade."
+NET_ON_MANY = "Result is net on {n} trades."
+GROSS_ON_ONE = "Result is gross on 1 trade: your export carries no charges for it."
+GROSS_ON_MANY = "Result is gross on {n} trades: your export carries no charges for them."
+
+
+def before_table(n: int, day: str) -> str:
+    """The line for trades the rate table does not reach, as text (a Journal's paragraphs are
+    escaped text; the record page fills the count through Figure itself)."""
+    from services.production.api import formatting
+
+    if n == 1:
+        return BEFORE_TABLE_ONE.replace("{day}", day)
+    return BEFORE_TABLE_MANY.replace("{day}", day).replace("{n}", formatting.count(n))
+
+
+def basis_lines(basis, gross_line: str) -> list[str]:
+    """What a Journal says, once, about its figures' basis. Every trade after
+    charges: nothing here, and the trades' line says "Result is net." None: the gross line, or
+    the rate table's line where that is why. Some of each: how many of each."""
+    if basis.all_net or not (basis.net or basis.before_table or basis.gross):
+        return []
+    from services.production.api import formatting
+
+    lines = []
+    if basis.net:
+        lines.append(NET_ON_ONE if basis.net == 1
+                     else NET_ON_MANY.replace("{n}", formatting.count(basis.net)))
+    if basis.before_table:
+        lines.append(before_table(basis.before_table, table_start()))
+    if basis.gross:
+        if not basis.net and not basis.before_table:
+            lines.append(gross_line)
+        else:
+            lines.append(GROSS_ON_ONE if basis.gross == 1
+                         else GROSS_ON_MANY.replace("{n}", formatting.count(basis.gross)))
+    return [" ".join(lines)]
 
 # D9 signed 30 Nov (TICKET-1111)
 DHAN_ORDERS = ("If you placed more than one order to open or close a trade, your brokerage is "
