@@ -102,13 +102,23 @@ def chips(page: str) -> list[str]:
 
 
 def test_books_toggle_gives_a_chip_to_every_book_that_has_a_row_in_your_books(home):
-    """TICKET-1201 line 3: one rule. The chips are All and each row "Your books" would print."""
+    """TICKET-1201 line 3: one rule. The chips are All and each book "Your books" gives a row of its
+    own; the pool, "Other options" (17 trades here), keeps 987's 20-trade line and has no chip."""
     trips = mixed()
     rows = {b.label for b in mx.verdict(trips).books}
     shown = chips(home(trips))
     assert shown[0] == "All"
-    assert set(shown[1:]) == rows
-    assert "Other options" in shown and "Stocks and ETFs" in shown
+    assert set(shown[1:]) == rows - {"Other options"}
+    assert "Stocks and ETFs" in shown and "NIFTY options" in shown
+
+
+def test_the_pool_has_a_chip_from_20_trades_and_never_holds_a_book_with_its_own_row(home):
+    """TICKET-1201 line 3: a pool of 20 or more is a chip, and no named book is inside it."""
+    trips = book("n", "NIFTY", 25, -40) + book("b", "BANKNIFTY", 12, 10, hour=1) + book("s", "SENSEX", 8, -5, hour=2)
+    shown = chips(home(trips))
+    assert shown == ["All", "NIFTY options", "Other options"]
+    pooled = dict(mx.book_groups(trips))["Other options"]
+    assert {t.symbol for t in pooled} == {"BANKNIFTY", "SENSEX"}
 
 
 def test_result_tile_says_whole_record_under_all_and_the_books_name_under_a_chip(home):

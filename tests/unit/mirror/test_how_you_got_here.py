@@ -49,7 +49,7 @@ def test_the_card_sits_after_the_verdict_and_before_the_days(client):
 
 def test_the_card_reads_top_down_in_its_order(client):
     html = card(client.get("/").text)
-    markers = ["How you got here", 'class="hy-books', ">Result<", ">Made money<", ">Biggest drop<",
+    markers = ["How you got here", 'class="hy-books', ">Whole record<", ">Made money<", ">Biggest drop<",
                'class="hy-readout', "<svg", 'class="hy-frames', "Each candle is your running result",
                "All your numbers"]
     at = [html.index(m) for m in markers]
