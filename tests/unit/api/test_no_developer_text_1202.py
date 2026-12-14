@@ -79,11 +79,15 @@ def test_the_review_page_drops_the_two_provenance_identifiers(client, the_import
     assert "Every figure above can be reproduced from your file and these versions." in text
 
 
-def test_the_adapters_own_sentence_goes_to_the_log(the_import, caplog):
-    """The upload runs in the fixture, so its log is the setup phase's."""
+def test_the_log_names_the_row_and_which_line_and_never_the_adapters_sentence(the_import, caplog):
+    """Founder ruling (Jira 18217): the raw reason can hold values from his file, so the log
+    carries the import id, the row number and A or B, and the raw reason stays in import_row.
+    The upload runs in the fixture, so its log is the setup phase's."""
     logged = " ".join(r.getMessage() for r in caplog.get_records("setup"))
-    assert "year inference misfired" in logged
-    assert f"import {the_import.id} row" in logged
+    assert f"import {the_import.id} row 3 not read: A" in logged
+    assert f"import {the_import.id} row 4 not read: B" in logged
+    for raw in ("year inference misfired", "inferred expiry", "Cancelled", "2027-05-14", "CRUDEOILM"):
+        assert raw not in logged
 
 
 def test_what_is_stored_is_still_the_adapters_sentence(the_import, engine):
@@ -118,3 +122,28 @@ def test_every_contract_refusal_says_the_contract_line(reason):
 def test_anything_else_says_the_other_line(reason):
     from services.production.api import row_words
     assert row_words.plain(reason) == OTHER_LINE
+
+
+@pytest.mark.parametrize("reason", [
+    "unknown side 'contract'",
+    "status is 'expiry', not 'Traded'",
+    "unknown segment 'the contract cannot be identified'",
+    'unknown side "instrument cannot be identified"',
+    "quantity is not whole: 1.5 in 'unknown month'",
+])
+def test_a_quoted_value_cannot_make_an_ordinary_reason_an_a(reason):
+    """The match reads the adapter's fixed text, not the values it quotes from his file."""
+    from services.production.api import row_words
+    assert row_words.which(reason) == "B"
+    assert row_words.plain(reason) == OTHER_LINE
+
+
+@pytest.mark.parametrize("reason", [
+    "unknown month 'contract' in name 'expiry'",
+    "symbol 'x' names no real expiry: day is out of range for month",
+    "contract 'expiry' expired 2026-01-01, before the trade",
+])
+def test_the_fixed_text_still_makes_an_a_whatever_is_quoted(reason):
+    from services.production.api import row_words
+    assert row_words.which(reason) == "A"
+    assert row_words.plain(reason) == CONTRACT_LINE
