@@ -18,13 +18,11 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
-from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import DUPES, another_trader, upload
 
 IST = ZoneInfo("Asia/Kolkata")
 START = datetime(2026, 3, 2, 10, 0, tzinfo=IST)
@@ -52,10 +50,9 @@ def plain(html: str) -> str:
 
 
 @pytest.fixture()
-def home(engine, monkeypatch):
+def home(client, monkeypatch):
     def make(trips: list[mx.Trip], query: str = "") -> str:
-        client = sign_up(TestClient(create_app()), engine, "H-8", "homereader")
-        client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+        upload(client, DUPES / "clean.csv")
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
         return client.get("/" + query).text
@@ -79,14 +76,11 @@ def test_30_decided_shows_a_rate_on_home(home):
     assert "Made money 50 of 100" in kpi
 
 
-def test_upload_number_is_the_traders_own_not_the_site_import_id(engine):
+def test_upload_number_is_the_traders_own_not_the_site_import_id(client, engine):
     """TICKET-1201 line 2: a second trader's home reads Upload 1 though the site's import id is 2."""
-    client = TestClient(create_app())
-    sign_up(client, engine, "H-1", "firsttrader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    sign_up(client, engine, "H-2", "secondtrader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    page = plain(client.get("/").text)
+    upload(client, DUPES / "clean.csv")
+    other = another_trader(client, engine, "secondtrader")
+    page = plain(other.get("/").text)
     assert "Your report · Upload 1 ·" in page
 
 

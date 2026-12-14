@@ -232,7 +232,7 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         # figure Home's group lines add up from, so a group line is its books to the rupee.
         "total": run.total if run is shown[0]
         else formatting.printed_books(mx.verdict(trips))["by_label"][run.book],
-        # A rate needs 30 decided trades (1133): the same question every page asks.
+        # A rate needs 30 decided trades: the same rule every page uses (mx.rate_has_enough).
         "strike": mx.strike_rate(same).rate_percent if mx.rate_has_enough(same) else None,
         "rate_few": not mx.rate_has_enough(same),
         "even": mx.break_even(same).percent,
