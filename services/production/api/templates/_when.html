@@ -5,9 +5,11 @@
 <section class="when" id="when">
   <h2 class="card-title numbers__heading">When you trade</h2>
   <p class="body-small numbers__thin">By when you opened the trade.</p>
+  {%- if w.chips %}
   <nav class="when__chips" aria-label="Which days">
     {%- for c in w.chips %}<a class="hy-chip{% if c.on %} hy-chip--on{% endif %}" href="{{ c.href }}"{% if c.on %} aria-current="true"{% endif %}>{{ c.label }}</a>{% endfor -%}
   </nav>
+  {%- endif %}
   {%- if w.left_out %}
   <p class="body-small numbers__thin"><span class="num">{{ Figure(w.left_out, "trades")|count }}</span> {{ "trade is" if w.left_out == 1 else "trades are" }} under All days only: shares, futures, and options whose expiry isn't in your file.</p>
   {%- endif %}
