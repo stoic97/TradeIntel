@@ -108,3 +108,23 @@ def test_a_note_matches_the_first_trade_in_its_book_within_the_window():
              Note(3, "Crude options", at(10, 2)), Note(4, "NIFTY options", at(10, 40))]
     matched = A.match_notes(notes, trips, book_of=lambda t: "NIFTY options")
     assert matched == {1: "t0", 2: "t1"}  # 3: wrong book; 4: nothing within 30 minutes
+
+
+def test_a_newer_rule_of_the_same_kind_replaces_the_one_it_covers():
+    # TICKET-1212: 1 then 2 for the same day; the 1 is replaced from when the 2 was set.
+    first = rule("most_trades", 1, at(9), rid=1)
+    second = rule("most_trades", 2, at(9, 5), rid=2)
+    other = rule("most_lots", 2, at(9, 1), rid=3)
+    by_id = {c.rule.id: c for c in A.count([first, second, other], [])}
+    assert by_id[1].replaced_at == at(9, 5)
+    assert by_id[2].replaced_at is None and by_id[3].replaced_at is None
+
+
+def test_a_rule_for_one_day_does_not_replace_a_standing_one():
+    standing = rule("most_trades", 3, at(9), rid=1, to=None)
+    today = rule("most_trades", 1, at(9, 5), rid=2)
+    by_id = {c.rule.id: c for c in A.count([standing, today], [])}
+    assert by_id[1].replaced_at is None and by_id[2].replaced_at is None
+    later = rule("most_trades", 2, at(9, 10), rid=3, to=None)
+    by_id = {c.rule.id: c for c in A.count([standing, today, later], [])}
+    assert by_id[1].replaced_at == at(9, 10) and by_id[2].replaced_at == at(9, 10)
