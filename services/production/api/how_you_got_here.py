@@ -19,8 +19,10 @@ Decided here:
 * **A candle opens the day page** (``/mirror/day/<day>``, TICKET-905) of the first trade that
   closed in it: a day candle opens its day; a week or month candle opens its first day,
   because no page lists a week's or a month's days yet.
-* **A book gets a chip at NAMED_BOOK_MINIMUM trades**, the report's own line; a smaller one is
-  still in "Other options" or its own book on the Your numbers page.
+* **A book gets a chip when "Your books" gives it a row** (``mx.book_groups``, the split
+  ``mx.verdict`` prints): an option book at NAMED_BOOK_MINIMUM trades, and every other book.
+  A smaller option book stays pooled, here and there; "Other options", the pool, has a chip
+  from NAMED_BOOK_MINIMUM trades.
 """
 from __future__ import annotations
 
@@ -183,8 +185,10 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
     gross = not (getattr(imp, "fees_available", False) or calculated)
     runs = mx.running_results(trips)
     by_name = {"All": trips} | dict(mx.book_groups(trips))
-    named = sorted((r for r in runs[1:] if r.trades >= mx.NAMED_BOOK_MINIMUM and r.book != mx.OTHER_OPTIONS),
-                   key=lambda r: (-r.trades, r.book))
+    # Every book ``book_groups`` gives its own group is a chip, and what it pools stays in "Other
+    # options" (a chip from NAMED_BOOK_MINIMUM trades, 987's line): the rows "Your books" prints
+    # are the same groups (``verdict``), so no book has a row there and is pooled here.
+    named = sorted((r for r in runs[1:] if r.book != mx.OTHER_OPTIONS), key=lambda r: (-r.trades, r.book))
     other = [r for r in runs[1:] if r.book == mx.OTHER_OPTIONS and r.trades >= mx.NAMED_BOOK_MINIMUM]
     shown = [runs[0], *named, *other]
     run = next((r for r in shown if slug(r.book) == book), shown[0])
@@ -222,11 +226,15 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "first_day": min(t.trading_day for t in mine),
         "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
         "trades": run.trades,
+        # What the result tile covers: the whole record under All, else the book's own name.
+        "total_label": run.book if run is not shown[0] else None,
         # A book's chip prints the book as the record's part (formatting.printed_books), the
         # figure Home's group lines add up from, so a group line is its books to the rupee.
         "total": run.total if run is shown[0]
         else formatting.printed_books(mx.verdict(trips))["by_label"][run.book],
-        "strike": mx.strike_rate(same).rate_percent,
+        # A rate needs 30 decided trades (1133): the same question every page asks.
+        "strike": mx.strike_rate(same).rate_percent if mx.rate_has_enough(same) else None,
+        "rate_few": not mx.rate_has_enough(same),
         "even": mx.break_even(same).percent,
         "held": {"count": held.count, "net": held.net},
         "same_day_basis": same_day_basis,
