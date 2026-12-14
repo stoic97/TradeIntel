@@ -26,19 +26,17 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.production.ctr.profiles import registry as reg
 from services.production.mirror import loader
+from tests.helpers import worlds
 from tests.helpers.read_again import HEADER, send, words
 
 
 @pytest.fixture()
 def client(client):
     """The signed-in client, but a server error comes back as a 500, as a trader would get it."""
-    quiet = TestClient(client.app, raise_server_exceptions=False)
-    quiet.cookies.update(client.cookies)
-    return quiet
+    return worlds.quiet(client)
 
 
 HEADING = "Your record is not ready yet"

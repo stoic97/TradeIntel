@@ -26,7 +26,8 @@ from services.production.accounts import deletion
 from services.production.accounts.file_store import FileStore
 from services.production.db import models as m
 from services.production.db.session import make_session
-from tests.helpers.upload import CSRF, sign_up, upload, upload_client, upload_engine
+from tests.helpers import worlds
+from tests.helpers.upload import CSRF, upload, upload_client, upload_engine
 
 DHAN_ROWS = [
     "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status",
@@ -50,6 +51,12 @@ def engine():
 @pytest.fixture()
 def client(engine):
     return upload_client(engine)
+
+
+@pytest.fixture()
+def two_traders(engine):
+    """rikk's client, with a second trader, "other", signed up and consented beside him."""
+    return worlds.client_of(worlds.TWO_TRADERS, engine)
 
 
 @pytest.fixture()
@@ -162,9 +169,10 @@ def test_a_train_four_account_is_deleted_and_lands_on_the_deleted_page(client, e
 # ---- gate 2: nothing of his is left but the record that he asked
 
 
-def test_nothing_of_his_is_left_in_any_table_but_the_deletion_record(client, engine, store):
+def test_nothing_of_his_is_left_in_any_table_but_the_deletion_record(two_traders, engine, store):
+    client = two_traders
     trader_id = train_four_account(client, engine, "rikk")
-    other = sign_up(client.__class__(client.app), engine, "U-2", "other")
+    other = worlds.log_in(client.app, "other")
     other_id = train_four_account(other, engine, "other")
     before = _his_rows(engine, trader_id)
     assert {"import", "trip", "trip_charge", "brokerage_declaration",
