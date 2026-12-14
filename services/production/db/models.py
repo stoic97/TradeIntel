@@ -623,6 +623,22 @@ class DeletionRecord(Base, _InsertOnly):
     locations_checked: Mapped[str | None] = mapped_column(Text)
 
 
+class DeletionConsentKept(Base, _InsertOnly):
+    """That a deleted account had consented: one row per consent it gave, kept with its deletion.
+
+    The pages promise two kept rows, that he agreed and that he asked to be deleted and was.
+    This is the first: the version he agreed to and when, and the deletion record it goes with.
+    No account id, no name, no file, no trade, no figure; his consent ledger itself is deleted.
+    """
+
+    __tablename__ = "deletion_consent_kept"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    deletion_record_id: Mapped[int] = mapped_column(ForeignKey("deletion_record.id"),
+                                                    index=True)
+    terms_version: Mapped[str] = mapped_column(String(32))
+    given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class AdminAction(Base, _InsertOnly):
     """Thesis 19.1: least-privilege access with an audit log."""
 
