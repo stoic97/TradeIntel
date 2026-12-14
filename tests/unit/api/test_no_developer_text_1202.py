@@ -80,8 +80,10 @@ def test_the_review_page_drops_the_two_provenance_identifiers(client, the_import
 
 
 def test_the_adapters_own_sentence_goes_to_the_log(the_import, caplog):
-    assert "year inference misfired" in caplog.text
-    assert f"import {the_import.id}" in caplog.text
+    """The upload runs in the fixture, so its log is the setup phase's."""
+    logged = " ".join(r.getMessage() for r in caplog.get_records("setup"))
+    assert "year inference misfired" in logged
+    assert f"import {the_import.id} row" in logged
 
 
 def test_what_is_stored_is_still_the_adapters_sentence(the_import, engine):
