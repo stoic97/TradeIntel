@@ -23,6 +23,7 @@ superseding is itself an insert followed by the one permitted write -- setting
 from __future__ import annotations
 
 import json
+import logging
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -37,6 +38,8 @@ from services.shared.positions import Position
 from services.shared.schemas import scope_v1 as s
 from services.shared.schemas.ctr_v1 import RiskUnitSource as CtrRiskSource
 from services.shared.schemas.ctr_v1 import RoundTrip
+
+logger = logging.getLogger(__name__)
 
 
 def existing_days(sess: Session, *, trader: m.Trader, source_account: str) -> dict[str, int]:
@@ -282,6 +285,9 @@ def write_reading(
                             requested_at=now))
 
     for row in plan.rows:
+        if row.status == "REJECTED":
+            # The adapter's own sentence is for the team; the trader's page says the signed words.
+            logger.info("import %s row %s not read: %s", imp.id, row.row_no, row.reason)
         sess.add(
             m.ImportRow(
                 import_id=imp.id,

@@ -24,6 +24,7 @@ import logging
 import threading
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -32,7 +33,7 @@ from sqlalchemy import select
 from services.production import demo
 from services.production.accounts import deletion
 from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
-from services.production.api import formatting, limits
+from services.production.api import formatting, limits, row_words
 from services.production.api.routes_consent import (
     has_diagnosis_consent,
     trader_today,
@@ -339,7 +340,8 @@ def import_review(request: Request, import_id: int):
             if row.flag is s.RowFlag.SUSPECTED_DUPLICATE and row.dup_group:
                 groups.setdefault(row.dup_group, []).append(row)
         excluded = [r for r in rows if r.status == "EXCLUDED"]
-        rejected = [r for r in rows if r.status == "REJECTED"]
+        rejected = [SimpleNamespace(row_no=r.row_no, reason=row_words.plain(r.reason))
+                    for r in rows if r.status == "REJECTED"]
 
         # A first upload has nothing to compare against: every day is new, so the page
         # lists them plainly. Decided here rather than summed in the template (T7).
