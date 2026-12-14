@@ -23,4 +23,8 @@ LOT_SIZE_MISSING = "Scope is missing the lot size for {instrument} on the date o
 no date, quantity or lot size, and says nothing of his file."""
 
 QUANTITY_OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."
-"""Its second paragraph, for a quantity and for a lot-data fault alike."""
+"""The second paragraph where Scope's own lot data is at fault: there the gap is ours."""
+
+QUANTITY_KEPT = "Nothing has been discarded."
+"""The second paragraph for a quantity no lot size divides. His file holds that quantity, so
+the gap line is not said after the sentence naming it: only its last sentence is."""
