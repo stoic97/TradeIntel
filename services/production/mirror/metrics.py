@@ -1035,56 +1035,56 @@ def lead_clock(clocks: list[BookClock]) -> BookClock | None:
     return max(clocks, key=lambda c: (abs(c.largest.net), c.largest.trips, c.trips))
 
 
-def longest_losing_run(trips: list[Trip]) -> LosingRun:
-    """Longest run of consecutive losing trips by entry time, across days.
+def losing_runs(trips: list[Trip]) -> list[list[Trip]]:
+    """Every run of losing trades, earliest first: the one rule every page's run is read by.
 
-    Across days on purpose: a run that ends one evening and resumes the next morning
-    is one run to the person who lived it. The drawer says so.
+    A loss is a trade whose result after charges is below zero (``Trip.is_loss``, on ``net``;
+    definitions section 2), so a trade that made a little before charges and lost after them
+    is in the run on every page. Trades are read by the time they were opened, and two opened
+    in the same second by their trade id, decided here and not by the order the caller or the
+    database hands them in: one record then has one longest run on Home, its own page and the
+    Journals. Across days on purpose: a run that ends one evening and resumes the next
+    morning is one run to the person who lived it. The drawer says so.
     """
-    if not trips:
-        return LosingRun(0, [], False, [], s.ResultState.INSUFFICIENT_SAMPLE)
-    best: list[Trip] = []
+    runs: list[list[Trip]] = []
     current: list[Trip] = []
-    for trip in trips:
-        if trip.is_loss:
-            current.append(trip)
-            if len(current) > len(best):
-                best = list(current)
-        else:
+    for trip in sorted(trips, key=lambda t: (t.entry_ts, t.trip_id)):
+        if not trip.is_loss:
             current = []
-    days = sorted({t.trading_day for t in best})
+            continue
+        current.append(trip)
+        if len(current) == 1:
+            runs.append(current)
+    return runs
+
+
+def _losing_run(run: list[Trip]) -> LosingRun:
+    days = sorted({t.trading_day for t in run})
     return LosingRun(
-        length=len(best), trip_ids=[t.trip_id for t in best],
-        crosses_days=len(days) > 1, days=days,
-        state=s.ResultState.COUNTED_FACT if best else s.ResultState.INSUFFICIENT_SAMPLE,
+        length=len(run), trip_ids=[t.trip_id for t in run],
+        crosses_days=len(days) > 1, days=days, state=s.ResultState.COUNTED_FACT,
     )
 
 
+def longest_losing_run(trips: list[Trip]) -> LosingRun:
+    """The longest of ``losing_runs``; two as long read the earlier."""
+    runs = losing_runs(trips)
+    if not runs:
+        return LosingRun(0, [], False, [], s.ResultState.INSUFFICIENT_SAMPLE)
+    return _losing_run(max(runs, key=len))
+
+
 def costliest_losing_run(trips: list[Trip]) -> LosingRun:
-    """The losing run that lost the most rupees, read as longest_losing_run reads a run.
+    """The run of ``losing_runs`` that lost the most rupees.
 
     Two that cost the same read the one with more trades, then the earlier. Each run is
     said alone: the rupees are never added up across runs, because the winners between
     them are left out and the total would mislead.
     """
-    runs: list[list[Trip]] = []
-    current: list[Trip] = []
-    for trip in trips:
-        if trip.is_loss:
-            current.append(trip)
-        else:
-            current = []
-            continue
-        if len(current) == 1:
-            runs.append(current)
+    runs = losing_runs(trips)
     if not runs:
         return LosingRun(0, [], False, [], s.ResultState.INSUFFICIENT_SAMPLE)
-    worst = min(runs, key=lambda run: (_run_net(run), -len(run)))
-    days = sorted({t.trading_day for t in worst})
-    return LosingRun(
-        length=len(worst), trip_ids=[t.trip_id for t in worst],
-        crosses_days=len(days) > 1, days=days, state=s.ResultState.COUNTED_FACT,
-    )
+    return _losing_run(min(runs, key=lambda run: (_run_net(run), -len(run))))
 
 
 def _run_net(trips: list[Trip]) -> Decimal:
