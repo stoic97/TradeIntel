@@ -225,7 +225,7 @@ def signup(
         )
 
     # The door asks for a login id only, and calls him by it (TICKET-914).
-    login_id = login_id.strip()
+    login_id = auth.login_id_as_stored(login_id)
     display_name = display_name.strip() or login_id
     if not login_id:
         return _signup_refused(request, "A login id is needed.")
@@ -281,6 +281,8 @@ def login(
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
 
+    # Read as sign-up stored it: a phone keyboard adds a space after a suggested word.
+    login_id = auth.login_id_as_stored(login_id)
     # Before the password is checked, so a guess past the cap learns nothing even if it is right.
     state, connection = request.app.state, limits.connection(request)
     wait = max(state.login_ids.wait_seconds(login_id), state.login_connections.wait_seconds(connection))

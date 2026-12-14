@@ -361,10 +361,13 @@ def _size_view(ctx: dict, same_day: list) -> dict:
     sz = ctx["size_after"]
     check = mx.size_after_check(same_day) if same_day else None
     rows = []
-    for label, group, mean in (("After a loss", sz.after_loss, sz.loss_mean),
-                               ("After a win", sz.after_win, sz.win_mean)):
+    for label, side, group, mean in (("After a loss", "loss", sz.after_loss, sz.loss_mean),
+                                     ("After a win", "win", sz.after_win, sz.win_mean)):
         enough = len(group) >= r2_shuffle.MIN_GROUP
-        rows.append({"label": label, "trades": len(group), "enough": enough, "mean": mean if enough else None})
+        # Each row opens its own trades, as back-in's and same-way's do.
+        href = S.see_all_href("size", after=side) if group else None
+        rows.append({"label": label, "trades": len(group), "enough": enough,
+                     "mean": mean if enough else None, "href": href})
     return {
         "groups": rows,
         "scratch": sz.scratch,
@@ -376,7 +379,8 @@ def _size_view(ctx: dict, same_day: list) -> dict:
         },
         "size_sentence": mx.size_sentence_may_show(same_day) and all(r["enough"] for r in rows),
         "table": charts.text_table(
-            [[r["label"], Figure(r["trades"], "trades"),
+            [[Markup('<a class="link" href="{}">{}</a>').format(r["href"], r["label"]) if r["href"] else r["label"],
+              Figure(r["trades"], "trades"),
               Figure(r["mean"], "lots") if r["mean"] is not None else "too few to average"] for r in rows],
             ["", "Trades", "Average lots"], caption="Your size after a loss, as numbers"),
     }

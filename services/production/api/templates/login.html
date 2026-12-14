@@ -15,7 +15,7 @@
 {% if error %}<p class="field__error field__error--block" role="alert">{{ error }}</p>{% endif %}
 <form method="post" action="/login">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ field("Login id", "login_id", autocomplete="username", required=true, error=true if error else none) }}
+  {{ field("Login id", "login_id", autocomplete="username", required=true, as_typed=true, error=true if error else none) }}
   {{ field("Password", "password", type="password", autocomplete="current-password", required=true, error=true if error else none) }}
   <div class="screen__actions">{{ button("Sign in", block=true) }}</div>
 </form>
