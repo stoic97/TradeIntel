@@ -66,8 +66,10 @@ class Trader(Base):
 class ConsentEvent(Base, _InsertOnly):
     """Thesis 19.3: one row per consent event, with the exact wording shown.
 
-    A withdrawal is a new row with ``granted`` false, never an edit. These rows and
-    ``deletion_record`` survive a deletion as legal proof (thesis 19.4).
+    A withdrawal is a new row with ``granted`` false, never an edit. A deletion deletes
+    these rows with everything else. What survives as proof (thesis 19.4) is
+    ``deletion_record`` and one ``deletion_consent_kept`` row per consent he gave: its
+    version and when, nothing more.
     """
 
     __tablename__ = "consent_event"
