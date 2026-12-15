@@ -150,10 +150,8 @@ def test_the_gross_line_shows_only_without_a_charges_column():
 
 def test_the_honest_close_carries_the_lineage():
     page = chapter_page(4)
-    assert (
-        "Computed from import 7 by Scope version fixturesha, reading 40 rows with "
-        "dhan_tradebook_v1."
-    ) in page
+    assert "Computed from import 7 by Scope version fixturesha, reading 40 rows." in page
+    assert "dhan_tradebook_v1" not in page
     assert "Computed from import" not in chapter_page(1)
 
 

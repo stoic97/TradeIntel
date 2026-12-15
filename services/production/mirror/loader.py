@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import day_limit as dl
@@ -310,6 +310,18 @@ def current_import(sess: Session, trader: m.Trader) -> m.Import | None:
         .order_by(m.Import.id.desc())
         .limit(1)
     ).first()
+
+
+def upload_number(sess: Session, trader: m.Trader, imp: m.Import) -> int:
+    """How many of his own uploads, this one included, have trips: "Upload 3" is his third.
+
+    Counted from his imports only, so another trader's uploads never move it (the import id
+    is the site's, one sequence for everyone)."""
+    return sess.scalar(
+        select(func.count(func.distinct(m.Import.id)))
+        .join(m.Trip, m.Trip.import_id == m.Import.id)
+        .where(m.Import.trader_id == trader.id, m.Import.id <= imp.id)
+    ) or 1
 
 
 def first_trading_day(sess: Session, trader: m.Trader) -> str | None:

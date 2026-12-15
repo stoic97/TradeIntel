@@ -23,7 +23,9 @@ deliberately, and a test pins that, because tightening it later would turn this
 promise into a silent failure.
 
 What survives, and the consent text says so: the record that he consented, and the
-record that he deleted. No name, no trades, no derived figure.
+record that he deleted. No name, no trades, no derived figure. The first is
+``deletion_consent_kept``: each consent he gave, its version and when, and the id of
+the second. His consent ledger itself goes, wording, purpose and account id with it.
 """
 
 from __future__ import annotations
@@ -106,6 +108,12 @@ def delete_trader(
     journal_ids = _ids(sess, m.Journal.id, m.Journal.trader_id == trader_id)
     digests = list(sess.scalars(
         select(m.RawFile.sha256).where(m.RawFile.trader_id == trader_id)).all())
+    # Read before his ledger goes, written once the deletion record has an id. One
+    # transaction, so a failure anywhere keeps the ledger and writes neither.
+    consents_given = sess.execute(
+        select(m.ConsentEvent.terms_version, m.ConsentEvent.at)
+        .where(m.ConsentEvent.trader_id == trader_id, m.ConsentEvent.granted.is_(True))
+        .order_by(m.ConsentEvent.at, m.ConsentEvent.id)).all()
 
     if journal_ids:
         _delete_where(sess, m.JournalFieldEntry,
@@ -172,6 +180,10 @@ def delete_trader(
         locations_checked=json.dumps(list(LOCATIONS)),
     )
     sess.add(record)
+    sess.flush()
+    sess.add_all(m.DeletionConsentKept(deletion_record_id=record.id, terms_version=version,
+                                       given_at=given_at)
+                 for version, given_at in consents_given)
     sess.flush()
     return record
 
