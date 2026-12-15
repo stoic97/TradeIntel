@@ -8,7 +8,9 @@ sentence. A change of wording needs a new sign-off.
 
 from __future__ import annotations
 
-import re
+from services.production.ctr.intake.row_reason import which
+
+__all__ = ["CONTRACT_NOT_TOLD_APART", "ROW_NOT_READ", "plain", "which"]
 
 CONTRACT_NOT_TOLD_APART = "We couldn't tell which contract this row is, so we didn't guess."
 """Line A: where the row's contract (or instrument) could not be told apart: an expiry that
@@ -16,18 +18,6 @@ cannot be placed, a name that is no contract, a month nobody wrote."""
 
 ROW_NOT_READ = "We couldn't read this row."
 """Line B: any other row the adapter refused."""
-
-_QUOTED = re.compile(r"""'[^']*'|"[^"]*\"""")
-"""A value from his file, as the adapters write it: in quotes."""
-
-_NOT_TOLD_APART = re.compile(r"contract|instrument cannot be identified|expiry|unknown month",
-                             re.IGNORECASE)
-
-
-def which(reason: str | None) -> str:
-    """"A" where the contract could not be told apart, otherwise "B". Read from the adapter's
-    fixed text only: what it quotes from his file is taken out first, so no value can decide."""
-    return "A" if _NOT_TOLD_APART.search(_QUOTED.sub(" ", reason or "")) else "B"
 
 
 def plain(reason: str | None) -> str:
