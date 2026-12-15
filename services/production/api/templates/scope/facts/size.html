@@ -16,7 +16,7 @@
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Your lots on each trade, after a loss and after a win", f.page_chart) %}
-    <div class="legend">{% for g, swatch in ((f.groups[0], "ink"), (f.groups[1], "faint")) %}<span><span class="legend__swatch legend__swatch--{{ swatch }}"></span>{% if g.href %}<a class="link" href="{{ g.href }}">{{ g.label }} {{ Figure(g.trades, "trades")|count }}</a>{% else %}{{ g.label }} {{ Figure(g.trades, "trades")|count }}{% endif %}</span>{% endfor %}<span>| the average, from 30 trades</span></div>
+    <div class="legend">{% for g, swatch in ((f.groups[0], "ink"), (f.groups[1], "faint")) %}<span><span class="legend__swatch legend__swatch--{{ swatch }}"></span>{% if g.href %}<a class="link" href="{{ g.href }}">{{ g.label }} {{ Figure(g.trades, "trades")|count }}</a>{% else %}{{ g.label }} {{ Figure(g.trades, "trades")|count }}{% endif %}</span>{% endfor %}<span><span class="legend__swatch legend__swatch--tick"></span>Average lots, drawn once a group has <span class="num">{{ f.minimum|count }}</span> trades</span>{% if f.thin %}<span><span class="legend__swatch legend__swatch--light legend__swatch--hatch"></span>Under <span class="num">{{ f.minimum|count }}</span> trades: no average</span>{% endif %}</div>
   {% endcall %}{% endif %}
   {{ f.table }}
 {% endblock %}
