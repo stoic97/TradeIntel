@@ -28,6 +28,7 @@ from sqlalchemy import select
 
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import record as charge_record
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
@@ -104,13 +105,15 @@ def rules(request: Request):
         declared = _rules(sess, trader)
         trips, imp = loader.load_for(sess, trader)
         fees = _fees(sess, imp)
+        # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
+        fees_known = fees is not None or charge_record.calculated(sess, imp)
         notes = sess.scalars(select(m.PreTradeNote).where(
             m.PreTradeNote.trader_id == trader.id)).all()
     counts = A.count(declared, trips, fees)
     matched = A.match_notes(list(notes), trips, book_of=mx.trade_book)
     return page(request, "rules.html", title="Rules you set", counts=counts,
                 verdict_at=A.VERDICT_AT, notes=len(notes), notes_matched=len(matched),
-                fees_known=fees is not None)
+                fees_known=fees_known)
 
 
 @router.get("/rules/today", response_class=HTMLResponse)
