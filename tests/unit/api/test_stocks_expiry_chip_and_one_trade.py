@@ -20,18 +20,17 @@ from decimal import Decimal
 from html import unescape
 from zoneinfo import ZoneInfo
 
-from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 
-from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers import worlds
 from tests.helpers.challenge import share as share_card
 from tests.helpers.challenge import start, stop
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.upload import CSRF
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -63,8 +62,7 @@ def chips(page: str) -> list[str]:
 
 
 def _numbers(engine, monkeypatch, record, name: str, query: str = "") -> str:
-    client = sign_up(TestClient(create_app()), engine, name, name.lower().replace("-", ""))
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client = worlds.client_of(worlds.demo(follow=True), engine)
     if record is not None:
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1]))
@@ -207,10 +205,10 @@ def test_an_ended_card_saved_before_the_fix_reads_one_trade_signed_out(client, e
 
     monkeypatch.setattr(loader, "load_for", refuse)
     seen: list[str] = []
-    app = create_app()
-    event.listen(app.state.engine, "before_cursor_execute",
+    visitor = worlds.signed_out()
+    event.listen(visitor.app.state.engine, "before_cursor_execute",
                  lambda conn, cursor, statement, *a: seen.append(statement.lower()))
-    page = TestClient(app).get(f"/c/{link}")
+    page = visitor.get(f"/c/{link}")
     assert page.status_code == 200
     text = plain(page.text)
     assert NEW_CARD in text

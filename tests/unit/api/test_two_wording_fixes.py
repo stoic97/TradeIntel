@@ -21,9 +21,9 @@ import re
 from datetime import timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.production.api.routes_budget import _today
+from tests.helpers import worlds
 from tests.helpers.read_again import HEADER, send, words
 from tests.helpers.upload import CSRF
 
@@ -41,9 +41,7 @@ OLD = "about a period that had already passed"
 @pytest.fixture()
 def quiet(client):
     """The signed-in client, but a server error comes back as a 500, as a trader would get it."""
-    c = TestClient(client.app, raise_server_exceptions=False)
-    c.cookies.update(client.cookies)
-    return c
+    return worlds.quiet(client)
 
 
 def _rows(name: str, day: str, quantity: int) -> bytes:
