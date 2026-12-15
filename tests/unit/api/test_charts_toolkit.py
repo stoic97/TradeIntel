@@ -261,17 +261,20 @@ def test_every_class_the_toolkit_draws_is_styled_in_one_app_css_block():
 # Moved again by 1080 (24 Nov 22:23 ruling): the card lands on the latest period that is not almost
 # nothing, and its readout names the thin period it passes instead of calling the one shown usual;
 # only all/w and the default view (the same card) moved.
+# Re-taken for TICKET-1201: a book "Your books" gives its own row now has a chip (the demo's
+# Stocks and ETFs), and a book's chip names it on the result tile. The demo's rate is unchanged: it
+# has more than 30 decided trades.
 BEFORE = {
-    "all/d": "b1c2870cf1a20cc564894ca317c9613a6a83d8a4408b579ad2ae4c3ce9190e37",
-    "all/w": "9feb86abe2261e2d2e85a9b56add1784bea8596939bff4d27f50604780ff28a2",
-    "all/m": "ee369daa105686167c9c993bd9a468e1514d077e5c8075ad6bcd1fa3346c1cd1",
-    "crude-options/d": "a1868ee5c3ae2d9d5ef6c0d972ba87fc7cdd1d3a88cea3d585604a87e5a42ae5",
-    "crude-options/w": "92a70a895d04fb495bbc086391f07d516d114c042d0e828a39c044a49d473e0d",
-    "crude-options/m": "61291f6168734ed195d477da968f5ce2bdbfd175fb258bff01600548bd249188",
-    "nifty-options/d": "080a6c0c1e61305b0f24ebf9700d0da97482598a3178ca54eaa256e525a86656",
-    "nifty-options/w": "3a3132070b7c9c681d8fda460125d7fc9a1907909edba1c80fe898aa44de6d94",
-    "nifty-options/m": "ca14fa4c39f764b6920e7349b43713a46a15446ea998f0f3cd720165de167f8c",
-    "default": "9feb86abe2261e2d2e85a9b56add1784bea8596939bff4d27f50604780ff28a2",
+    "all/d": "a428e61b2b8f419208a5dbdcb9613b7c74da46b30da469ac8d6d8649b4e7cb7e",
+    "all/w": "1ef99371e25fc3c68bafd99b31c0309f533945a0f5f5336a20135307346965ce",
+    "all/m": "769e138e2e629b9d29863be57440e118f8365517a4fbf0aa20a94be342cb1f84",
+    "crude-options/d": "b637c7d332ad6425d674f451e03c50b0d5974832795d3457031e3cdaacfd4a65",
+    "crude-options/w": "aaab7dd6726bc57a59b2b81a1584c4bd48ba77f91867b12ff2930d6bb01104f4",
+    "crude-options/m": "26113a3a4119da6a45bec2a52968a4dfbaac9f336a64bd8482185710c411a830",
+    "nifty-options/d": "67a7311e38a3e347db90d3e6ac45117d6ee733bc12c2706014d9c09254204415",
+    "nifty-options/w": "682a3d5d7a418a281a65baa435238c8a6422633ff74fa5eda5c1d478b2344e8b",
+    "nifty-options/m": "a9610fa670b43d41b6e7fba1ec26e2934c1f4d15100c39cfed8cebce175f3815",
+    "default": "1ef99371e25fc3c68bafd99b31c0309f533945a0f5f5336a20135307346965ce",
 }
 # Re-taken for TICKET-1138: the held-past-the-day note now keeps only its amount unbreakable
 # ("2 positions, <span class=\"hy-nowrap\">+₹N</span>"), so the phrase can wrap on a phone. The
