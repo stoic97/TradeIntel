@@ -370,7 +370,7 @@ def _size_view(ctx: dict, same_day: list) -> dict:
                      "mean": mean if enough else None, "href": href})
     return {
         "groups": rows,
-        "minimum": Figure(r2_shuffle.MIN_GROUP, "trades"),
+        "minimum": r2_shuffle.MIN_GROUP,
         "thin": not all(r["enough"] for r in rows),
         "scratch": sz.scratch,
         "left_out": sz.left_out,
