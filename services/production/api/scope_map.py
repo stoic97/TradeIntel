@@ -491,6 +491,7 @@ def trade(t: mx.Trip, number: int, nets: dict[str, Decimal] | None = None, gap: 
         "side": only_line.side if only_line else None,
         "qty": only_line.quantity if only_line else None,
         "lots": t.lots if t.is_option and only_line else None,  # an option's size; a share has Qty
+        "lot_read": t.lot_read,
         "entry_price": only_line.entry_price if only_line else None,
         "exit_price": only_line.exit_price if only_line else None,
         "paid": t.premium,
