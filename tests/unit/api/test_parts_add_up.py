@@ -131,7 +131,7 @@ def test_homes_split_adds_up_to_the_result_printed_on_home(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
     options = figure_after(body, "Option trades")
     others = figure_after(body, "Stocks, ETFs and futures")
-    total = figure_after(body, "Result")
+    total = figure_after(body, "Whole record")  # the tile's label under All (a chip names its book)
     assert total == D(4), body
     assert options + others == total, (options, others, total)
 
