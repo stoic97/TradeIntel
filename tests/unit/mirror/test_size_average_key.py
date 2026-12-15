@@ -24,13 +24,10 @@ from html.parser import HTMLParser
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
-from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.conditions import r2_shuffle
 from services.shared.schemas import scope_v1 as s
-from tests.helpers import worlds
 from tests.helpers.scope_facts import fact_page
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -217,19 +214,9 @@ def test_a_group_under_the_minimum_has_no_tick_says_too_few_and_the_hatching_has
     assert "too few to average" in plain(html)
 
 
-@pytest.fixture()
-def contract_client(engine):
-    """The Mirror's contract record, signed in, as tests/unit/mirror/conftest.py gives it."""
-    copied = worlds.client_from(worlds.mirror_contract(), engine)
-    if copied is not None:
-        return copied
-    worlds.insert_contract_history(engine)
-    return worlds.log_in_contract_trader(TestClient(create_app()))
-
-
-def test_on_the_contract_record_both_groups_are_under_the_minimum(contract_client):
+def test_on_the_contract_record_both_groups_are_under_the_minimum(client):
     """Over the real route, signed in: 27 trades after a loss and 3 after a win."""
-    html = contract_client.get("/mirror/fact/size").text
+    html = client.get("/mirror/fact/size").text
     assert OLD_LINE not in html
     items = legend_of(html)
     assert len(key_items(items)) == 1
