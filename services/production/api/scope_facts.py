@@ -2002,6 +2002,9 @@ def home_context(
         "view": home_view(ctx, imp, gross=not (imp.fees_available or calculated), opened=opened, answers=answers,
                           figs=figs, read=read),
         "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
+        # The result as the dial prints it: the books are its parts. A report on one book over
+        # every year prints that book's figure in the whole record (report_filter.printed_total).
+        "record_total": ctx["share"].total,
         "chapters": [
             {
                 "number": c.number,
