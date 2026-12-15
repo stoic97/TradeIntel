@@ -31,6 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import risk_budget as rb
+from services.production.api import row_words
 from services.production.charges import declared
 from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
 from services.production.db import models as m
@@ -286,8 +287,10 @@ def write_reading(
 
     for row in plan.rows:
         if row.status == "REJECTED":
-            # The adapter's own sentence is for the team; the trader's page says the signed words.
-            logger.info("import %s row %s not read: %s", imp.id, row.row_no, row.reason)
+            # Which signed line, never the adapter's sentence: that can hold values from his file
+            # and stays in import_row only.
+            logger.info("import %s row %s not read: %s", imp.id, row.row_no,
+                        row_words.which(row.reason))
         sess.add(
             m.ImportRow(
                 import_id=imp.id,
