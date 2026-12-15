@@ -96,6 +96,10 @@ def _measured_against(
     return row.risk_unit_source
 
 
+LOT_FROM_CONTRACT = "contract"
+LOT_FROM_TRADING_DAY = "trading_day"
+
+
 def lots_for(
     quantity: int,
     profile: profiles.InstrumentProfile,
@@ -104,6 +108,18 @@ def lots_for(
     expiry: date | None = None,
     cycle: str | None = None,
 ) -> int:
+    """The trader's size in lots (see :func:`lots_and_how_read`, which also says how it was read)."""
+    return lots_and_how_read(quantity, profile, quantity_unit, on, expiry, cycle)[0]
+
+
+def lots_and_how_read(
+    quantity: int,
+    profile: profiles.InstrumentProfile,
+    quantity_unit: str,
+    on: date | None = None,
+    expiry: date | None = None,
+    cycle: str | None = None,
+) -> tuple[int, str]:
     """The trader's size in lots, from the count his broker exported.
 
     Appendix A defines lots as "quantity in the instrument profile's lot unit", and
@@ -129,9 +145,14 @@ def lots_for(
     its lot, and ``cycle`` (weekly or monthly) is read only where two lots cover one
     expiry. Where the profile cannot name the lot the answer is a named miss
     (:class:`LotSizeNotReady`), never the nearest or the largest size.
+
+    The second part of the answer says how the size was found: ``contract`` for every size
+    read from the quantity unit, the contract's expiry or the profile's dated sizes, and
+    ``trading_day`` only where a ``by_expiry`` profile had no readable expiry and exactly one
+    lot could be alive that day, so the day alone named it.
     """
     if quantity_unit == "lots":
-        return quantity
+        return quantity, LOT_FROM_CONTRACT
     if profile.lot_rule == profiles.BY_EXPIRY:
         return _lots_by_contract(quantity, profile, on, expiry, cycle)
     candidates = profile.lot_sizes_on(on)
@@ -149,7 +170,7 @@ def lots_for(
             )
         lots, remainder = divmod(Decimal(quantity), lot_size)
         if remainder == 0:
-            return int(lots)
+            return int(lots), LOT_FROM_CONTRACT
     sizes = ", ".join(str(c) for c in candidates)
     raise MisdeclaredQuantityUnit(
         f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole "
@@ -166,8 +187,15 @@ def _lots_by_contract(
     on: date | None,
     expiry: date | None,
     cycle: str | None,
-) -> int:
+) -> tuple[int, str]:
     found = profile.lot_for_contract(expiry, on, cycle)
+    how = LOT_FROM_CONTRACT
+    if isinstance(found, profiles.LotMiss) and found.reason == profiles.MISS_EXPIRY_UNREADABLE and on is not None:
+        # No expiry to read: the day names the lot only when one lot can be alive on it. Any
+        # other answer leaves today's miss, so a switch window stays as it was.
+        by_day = profile.lot_for_trading_day(on)
+        if isinstance(by_day, profiles.LotFound):
+            found, how = by_day, LOT_FROM_TRADING_DAY
     if isinstance(found, profiles.LotMiss):
         raise LotSizeNotReady(
             f"{profile.exchange}:{profile.symbol}: {found.detail}", found,
@@ -177,12 +205,12 @@ def _lots_by_contract(
     if remainder != 0:
         raise MisdeclaredQuantityUnit(
             f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole number "
-            f"of lots at the lot size of the contract expiring {expiry:%d %b %Y} -- not a "
-            "position anyone can hold, so either the declared quantity unit or the "
+            f"of lots at the lot size of the contract{f' expiring {expiry:%d %b %Y}' if expiry else ''}"
+            " -- not a position anyone can hold, so either the declared quantity unit or the "
             "profile's lot history is wrong",
             instrument=profile.symbol,
         )
-    return int(lots)
+    return int(lots), how
 
 
 def _two_sizes_divide(quantity: int, profile: profiles.InstrumentProfile, on: date) -> bool:
@@ -411,8 +439,9 @@ def load_for(sess: Session, trader: m.Trader,
 
     read_expiries: dict[tuple, date | None] | None = None
 
-    def lots_of(leg: m.Trip, day: date) -> int:
-        """A leg's size, reading the raw file only when its contract's expiry can decide it."""
+    def lots_of(leg: m.Trip, day: date) -> tuple[int, str]:
+        """A leg's size and how it was found, reading the raw file only when its contract's
+        expiry can decide it."""
         nonlocal read_expiries
         quantity = leg.quantity or 1
         profile = profile_for(leg)
@@ -424,7 +453,7 @@ def load_for(sess: Session, trader: m.Trader,
             if read_expiries is None:
                 read_expiries = expiries_for(sess, imp)
             expiry = read_expiries.get(expiry_key(_line(leg)))
-        return lots_for(quantity, profile, quantity_unit, on=day, expiry=expiry)
+        return lots_and_how_read(quantity, profile, quantity_unit, on=day, expiry=expiry)
 
     # A position is one decision, so the record reads it as one trade: its legs added up,
     # first in to last out (Annex H section 3). Rows arrive in entry order.
@@ -438,6 +467,7 @@ def load_for(sess: Session, trader: m.Trader,
         zone = zone_for(first)
         # The day the import stored: one rule decides it (pipeline._trading_day), never re-derived here.
         trading_day = first.trading_day
+        sized = [lots_of(leg, date.fromisoformat(trading_day)) for leg in legs]
         entry_ts = min(leg.entry_ts for leg in legs)
         exit_ts = max(leg.exit_ts for leg in legs)
         trips.append(Trip(
@@ -449,7 +479,9 @@ def load_for(sess: Session, trader: m.Trader,
             holding_seconds=int((exit_ts - entry_ts).total_seconds()),
             net=sum((leg.net for leg in legs), Decimal(0)),
             gross=sum((leg.gross for leg in legs), Decimal(0)),
-            lots=max(lots_of(leg, date.fromisoformat(trading_day)) for leg in legs),
+            lots=max(lots for lots, _ in sized),
+            lot_read=LOT_FROM_TRADING_DAY if any(how == LOT_FROM_TRADING_DAY for _, how in sized)
+            else LOT_FROM_CONTRACT,
             risk_unit_source=_measured_against(first, trading_day, declarations),
             is_option=first.segment == "OPT",
             legs=tuple(Leg(_leg_label(leg), leg.net) for leg in legs) if len(legs) > 1 else (),

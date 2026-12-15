@@ -107,6 +107,7 @@ class Trip:
     premium: Decimal | None = None  # price x quantity on one bought option, never a denominator
     point_value: Decimal | None = None  # rupees a one-point move makes on one lot, today's (TICKET-907)
     gross: Decimal | None = None  # result before charges; None in fixtures that don't give it
+    lot_read: str = "contract"  # how its lot was found: "contract", or "trading_day" when deduced
 
     @property
     def is_win(self) -> bool:
