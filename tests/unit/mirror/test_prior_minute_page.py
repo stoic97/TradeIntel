@@ -38,14 +38,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.production.api import scope_map as S
-from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.production.mirror import loader
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers import worlds
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -154,14 +152,11 @@ def store(client, readings: dict[int, dict] | None, *, rest: str = "no series") 
 
 
 @pytest.fixture()
-def client(request):
+def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
-    login = "prior" + re.sub(r"\W", "", request.node.name)[:30]
-    c = sign_up(TestClient(create_app()), engine, "P-1", login)
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
-           follow_redirects=False)
-    c.engine, c.login = engine, login
+    c = worlds.client_of(worlds.demo(), engine)
+    c.engine, c.login = engine, worlds.LOGIN_ID
     return c
 
 
