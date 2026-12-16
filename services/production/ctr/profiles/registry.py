@@ -294,9 +294,7 @@ class InstrumentProfile:
             )
         return LotFound(chosen.units, chosen.source or "")
 
-    def _first_lot_reaches(
-        self, switch: LotSwitch, chosen: LotSize, traded: date | None
-    ) -> bool:
+    def _first_lot_reaches(self, switch: LotSwitch, chosen: LotSize, traded: date | None) -> bool:
         """True where the table's first lot, on its last day, still holds for a far contract.
 
         A trade on or before the day the first lot gives way (``through_day``) is in a contract
