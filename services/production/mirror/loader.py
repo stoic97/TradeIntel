@@ -110,7 +110,8 @@ def lots_for(
     expiry: date | None = None,
     cycle: str | None = None,
 ) -> int:
-    """The trader's size in lots (see :func:`lots_and_how_read`, which also says how it was read)."""
+    """The trader's size in lots (see :func:`lots_and_how_read`, which also says how it was
+    read)."""
     return lots_and_how_read(quantity, profile, quantity_unit, on, expiry, cycle)[0]
 
 
@@ -212,7 +213,8 @@ def _lots_by_contract(
     if remainder != 0:
         raise MisdeclaredQuantityUnit(
             f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole number "
-            f"of lots at the lot size of the contract{f' expiring {expiry:%d %b %Y}' if expiry else ''}"
+            "of lots at the lot size of the contract"
+            f"{f' expiring {expiry:%d %b %Y}' if expiry else ''}"
             " -- not a position anyone can hold, so either the declared quantity unit or the "
             "profile's lot history is wrong",
             instrument=profile.symbol,

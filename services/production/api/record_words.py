@@ -19,7 +19,10 @@ QUANTITY_NOT_LOTS = "Your file has {instrument} in a quantity that is not a whol
 """The signed-in not-ready page for a quantity no lot size divides, first paragraph."""
 
 # Signed wording: Scope's own lot data at fault, not his file.
-LOT_SIZE_MISSING = "Scope is missing the lot size for {instrument} on the date of one of your trades, so it can't read this upload yet."
+LOT_SIZE_MISSING = (
+    "Scope is missing the lot size for {instrument} on the date of one of your trades, "
+    "so it can't read this upload yet."
+)
 """The signed-in not-ready page where Scope's own lot data is at fault, first paragraph. It names
 no date, quantity or lot size, and says nothing of his file."""
 

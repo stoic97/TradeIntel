@@ -1645,7 +1645,8 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
 
 
 def before_page(ctx: dict) -> dict:
-    """The minute-before-you-bought page: its view, and the not-enough box's line with its counts."""
+    """The minute-before-you-bought page: its view, and the not-enough box's line with its
+    counts."""
     v = BC.view(ctx)
     return {"view": v, "too_few": BC.too_few(v) if BC.state(v) == "not-enough" else ""}
 
