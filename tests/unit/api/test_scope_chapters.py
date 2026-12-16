@@ -55,14 +55,15 @@ def test_every_fact_counts_the_trades_behind_it(key):
 def test_on_the_fixture_every_fact_is_counted():
     # The fixture's trades carry no charges, so where the money went (995) is not in its file.
     # After you clicked and After you closed need stored bar figures; same way again needs each
-    # trade's legs. The fixture has neither.
+    # trade's legs. The fixture has neither. With no stored figures at all the three that read them
+    # are "unworked" (TICKET-1214), not short of trades.
     assert {k: f["state"] for k, f in FIGS.items()} == {
         **dict.fromkeys(S.FIGURES, ""),
         "charges": "not-in-file",
-        "after": "not-enough",
+        "after": "unworked",
         "same-way": "not-enough",
-        "after-close": "not-enough",
-        "before": "not-enough",
+        "after-close": "unworked",
+        "before": "unworked",
     }
 
 

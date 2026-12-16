@@ -251,6 +251,8 @@ def test_on_a_phone_they_sit_in_the_list_and_on_desktop_each_has_its_wedge(demo)
     assert len(rows) == 5  # size, the three facts above and After you closed
     for row in rows:
         said = " ".join(re.sub(r"<[^>]+>", " ", row).split()).lower()
+        if said.endswith(" not worked out yet."):
+            continue  # a state says what it is, with no figure to give a noun (TICKET-1214)
         assert set(re.findall(r"[a-z]+", said)) & GL.nouns(), said
     assert (
         len(re.findall(r'<a class="scope__slice', desktop.split("</svg>")[0])) == 7

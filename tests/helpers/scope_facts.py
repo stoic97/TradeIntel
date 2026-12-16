@@ -14,9 +14,11 @@ UNREAD = {"excluded": [(3, "A header row repeated mid-file")], "rejected": [], "
 ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}}
 
 
-def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD) -> str:
-    """What routes_mirror.scope_fact renders, without the app."""
-    ctx = SF.record_context(trips)
+def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD, stored=None) -> str:
+    """What routes_mirror.scope_fact renders, without the app. ``stored`` is what the route reads
+    from the database besides the trades (``bars``, ``bars_after_close``); without it no trade has
+    a stored reading."""
+    ctx = {**SF.record_context(trips), **(stored or {})}
     figs = SF.facts(ctx, imp)
     chapter, index = S.chapter_of(key)
     fact = S.named(key, len(ctx["worst_days"].days))

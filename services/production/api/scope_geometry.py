@@ -565,7 +565,7 @@ def build_dial(view: dict, size_name: str = "phone", opts: dict | None = None) -
                 ),
                 "hatch": (
                     wedge(cx, cy, sl["start"], sl["end"], rr["divStart"], rr["inner"])
-                    if state == "not-enough"
+                    if state in ("not-enough", "unworked")
                     else ""
                 ),
                 "dashed": (
@@ -732,7 +732,15 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
     o.append(f'<g class="scope__dividers">{dividers}</g>')
     for s in d["slices"]:
         c = s["contents"]
-        state_class = f" scope__slice--{s['state']}" if s["state"] else ""
+        # An unworked fact keeps the not-enough fill: the same hatched swatch, its own words.
+        state_class = (
+            (
+                f" scope__slice--{'not-enough' if s['state'] == 'unworked' else s['state']}"
+                f"{' scope__slice--unworked' if s['state'] == 'unworked' else ''}"
+            )
+            if s["state"]
+            else ""
+        )
         # A slice with nothing behind it opens nothing (TICKET-905): an <a> with no href, which
         # HTML and SVG treat as a placeholder, not a link - no focus, no navigation.
         if s["href"]:
@@ -786,6 +794,8 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
             words = (
                 ["not enough", "trades yet"]
                 if s["state"] == "not-enough"
+                else ["not worked", "out yet"]
+                if s["state"] == "unworked"
                 else ["no price", "series"]
                 if s["state"] == "no-prices"
                 else ["not in", "your file"]
