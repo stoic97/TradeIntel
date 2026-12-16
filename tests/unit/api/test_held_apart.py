@@ -6,9 +6,11 @@ trades; held positions are said on their own line and never mixed into a trading
 
 Every trade here is made up, and the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -27,10 +29,19 @@ def trip(tid: str, opened: str, closed: str, net: str, option: bool = True) -> m
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     symbol, seg = ("NIFTY", "OPT") if option else ("WIDGETETF", "EQ")
-    return mx.Trip(trip_id=tid, symbol=symbol, trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=option,
-                   lines=(mx.TradeLine(symbol, seg, "Buy", 1, None, None, D(net)),))
+    return mx.Trip(
+        trip_id=tid,
+        symbol=symbol,
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=option,
+        lines=(mx.TradeLine(symbol, seg, "Buy", 1, None, None, D(net)),),
+    )
 
 
 # Same-day trades:
@@ -60,11 +71,18 @@ RECORD = [
 ]
 
 
+def scaled(record, times):
+    """The record repeated, each copy's trades under their own ids: the same trades, enough of them
+    for Home to show a rate (30 decided, TICKET-1201). Dates repeat, so nothing else moves."""
+    return [replace(t, trip_id=f"{t.trip_id}-{k}") for k in range(times) for t in record]
+
+
 def tiles():
     return N.build(RECORD, {}, gross=True)
 
 
 # ---------- Your numbers: the tiles read same-day trades ----------
+
 
 def test_average_winner_and_loser_are_same_day_trades():
     t = tiles()["tiles"]
@@ -93,14 +111,23 @@ def test_the_held_positions_have_their_own_line():
 
 # ---------- Home's card: made money and needed read same-day trades ----------
 
+
 def card():
     return how.build(RECORD, SimpleNamespace(fees_available=False, export_date=None))
 
 
 def test_home_made_money_and_needed_are_same_day():
-    c = card()
+    # Six copies of the five same-day decided trades: 30 decided, so Home shows the rate.
+    c = how.build(scaled(RECORD, 6), SimpleNamespace(fees_available=False, export_date=None))
     assert c["strike"] == D(60)
     assert round(c["even"]) == 56  # not the 15 a held winner would make it
+
+
+def test_home_shows_no_rate_under_30_decided_trades():
+    """TICKET-1201: the record above has 5 decided trades, so no rate, and the break-even stands."""
+    c = card()
+    assert c["strike"] is None and c["rate_few"]
+    assert round(c["even"]) == 56
 
 
 def test_home_result_says_what_is_held_in_it():
@@ -112,9 +139,13 @@ def test_home_result_says_what_is_held_in_it():
 
 # ---------- The wording names it ----------
 
+
 def test_the_pages_name_same_day_trades_and_the_held_line():
     from pathlib import Path
+
     numbers = Path("services/production/api/templates/numbers.html").read_text(encoding="utf-8")
-    card_t = Path("services/production/api/templates/_how_you_got_here.html").read_text(encoding="utf-8")
+    card_t = Path("services/production/api/templates/_how_you_got_here.html").read_text(
+        encoding="utf-8"
+    )
     assert "Held past the day" in numbers and "Held past the day" in card_t
     assert re.search(r"same-day trades", numbers) and re.search(r"same-day trades", card_t)

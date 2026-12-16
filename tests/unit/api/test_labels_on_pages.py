@@ -13,6 +13,7 @@ A page that worked out its own figure would print a different number on one of t
 The records are made up and built from a seed: 15 weekdays, two books, sizes of 1 to 4 lots,
 results drawn from a fixed set, and now and then a position held past the day.
 """
+
 from __future__ import annotations
 
 import random
@@ -52,10 +53,21 @@ def record(seed: int) -> list[mx.Trip]:
                 held = rnd.random() < 0.08
                 leave = at + (timedelta(days=1, hours=1) if held else timedelta(minutes=9))
                 line = mx.TradeLine(book, "OPT", "Buy", 75 * lots, None, None, net, entry_ts=at)
-                out.append(mx.Trip(trip_id=f"s{seed}-{len(out)}", symbol=book, trading_day=at.date().isoformat(),
-                                   entry_ts=at, exit_ts=leave, holding_seconds=int((leave - at).total_seconds()),
-                                   net=net, lots=lots, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
-                                   is_option=True, lines=(line,)))
+                out.append(
+                    mx.Trip(
+                        trip_id=f"s{seed}-{len(out)}",
+                        symbol=book,
+                        trading_day=at.date().isoformat(),
+                        entry_ts=at,
+                        exit_ts=leave,
+                        holding_seconds=int((leave - at).total_seconds()),
+                        net=net,
+                        lots=lots,
+                        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+                        is_option=True,
+                        lines=(line,),
+                    )
+                )
                 at += timedelta(minutes=rnd.randint(11, 40))
         day += timedelta(days=1)
     return out
@@ -70,9 +82,12 @@ def reader(engine, monkeypatch):
         client = sign_up(TestClient(create_app()), engine, "G-1", "labelreader")
         client.post("/upload/demo", data={"csrf_token": token_for(client)})
         real = loader.load_for
-        monkeypatch.setattr(loader, "load_for", lambda sess, trader, imp=None: (trips, real(sess, trader)[1]))
+        monkeypatch.setattr(
+            loader, "load_for", lambda sess, trader, imp=None: (trips, real(sess, trader)[1])
+        )
         client.engine = engine
         return client
+
     return make
 
 
@@ -88,8 +103,13 @@ def test_after_two_straight_losses_is_one_count_on_every_page(reader, seed):
     hub = plain(client.get("/mirror").text)
     said = re.findall(r"After two straight losses you opened ([\d,]+) trades?", hub)
     card = client.get("/mirror/chapter/3").text
-    row = re.search(r'<td class="table__text">After two straight losses</td><td class="table__num">(.*?)</td>', card)
-    printed = {int(n.replace(",", "")) for n in said} | ({int(plain(row.group(1)).replace(",", ""))} if row else set())
+    row = re.search(
+        r'<td class="table__text">After two straight losses</td><td class="table__num">(.*?)</td>',
+        card,
+    )
+    printed = {int(n.replace(",", "")) for n in said} | (
+        {int(plain(row.group(1)).replace(",", ""))} if row else set()
+    )
     assert printed, "no page printed the count"
     assert printed == {want}, (seed, printed, want)
 
@@ -99,7 +119,10 @@ def test_biggest_drop_on_home_is_the_running_results(reader, seed):
     trips = record(seed)
     drop = mx.running_result(trips).drop.value
     card = reader(trips).get("/?book=all&tf=d").text
-    fig = re.search(r'<span class="hy-kpi__label">Biggest drop</span><span class="hy-kpi__fig[^"]*">(.*?)</span>', card)
+    fig = re.search(
+        r'<span class="hy-kpi__label">Biggest drop</span><span class="hy-kpi__fig[^"]*">(.*?)</span>',
+        card,
+    )
     assert fig, "Home's card has no biggest drop"
     assert plain(fig.group(1)) == formatting.rupees(-drop), (seed, plain(fig.group(1)), drop)
 
@@ -110,7 +133,9 @@ def test_the_usual_size_on_every_journal_page_is_one_figure(reader, seed):
     want = formatting.usual_size(mx.usual_lots(trips))
     client = reader(trips)
     with make_session(client.engine) as sess:
-        ids = sess.scalars(select(m.Journal.id).where(m.Journal.period_start == m.Journal.period_end)).all()
+        ids = sess.scalars(
+            select(m.Journal.id).where(m.Journal.period_start == m.Journal.period_end)
+        ).all()
     printed = set()
     for jid in ids:
         page = plain(client.get(f"/journals/{jid}").text)

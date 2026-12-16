@@ -6,6 +6,7 @@ the trades closed that day instead (the closed_day filter): Best day, Worst day,
 and every traded cell of Your calendar. Every trade here is made up; the expected values are
 worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -36,9 +37,16 @@ def trip(tid: str, opened: str, closed: str, net: str) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -96,6 +104,7 @@ def test_most_in_a_day_opens_the_trades_closed_that_day(tiles):
 
 
 # ---------- on the rendered page ----------
+
 
 @pytest.fixture()
 def demo(engine):
@@ -165,8 +174,12 @@ def on_the_list(html: str) -> tuple[int, list[int]]:
     """What the trade list itself says: how many trades it shows, and each row's result."""
     shown = SHOWN.search(html)
     assert shown, "the list does not say how many trades it shows"
-    nets = [int(n.replace("\u2212", "-").replace("\u20b9", "").replace("+", "").replace(",", "").strip())
-            for n in NET.findall(html)]
+    nets = [
+        int(
+            n.replace("\u2212", "-").replace("\u20b9", "").replace("+", "").replace(",", "").strip()
+        )
+        for n in NET.findall(html)
+    ]
     return int(shown.group(1)), nets
 
 

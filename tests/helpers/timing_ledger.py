@@ -12,6 +12,7 @@ are taken out of the ids. Reading it back, as the table in a CI job summary:
 
     uv run python -m tests.helpers.timing_ledger <file>
 """
+
 from __future__ import annotations
 
 import json
@@ -86,9 +87,11 @@ class Recorder:
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_makereport(self, item, call):
         report = (yield).get_result()
-        report.timing_ledger = {"worker": self.worker or "main",
-                                "cpu": self._cpu.pop((item.nodeid, call.when), 0.0),
-                                "collection": self._collection}
+        report.timing_ledger = {
+            "worker": self.worker or "main",
+            "cpu": self._cpu.pop((item.nodeid, call.when), 0.0),
+            "collection": self._collection,
+        }
 
     # --- in the process that writes: the only one, or the xdist controller ---
 
@@ -100,8 +103,11 @@ class Recorder:
         sent = getattr(report, "timing_ledger", None)
         name = _scrub(report.nodeid, self.root)
         # None stays None for a phase that never ran, such as a skipped test's.
-        test = self.tests.setdefault(name, {"id": name} | {
-            f"{p}_{clock}": None for p in PHASES.values() for clock in ("wall", "cpu")})
+        test = self.tests.setdefault(
+            name,
+            {"id": name}
+            | {f"{p}_{clock}": None for p in PHASES.values() for clock in ("wall", "cpu")},
+        )
         cpu = sent["cpu"] if sent else 0.0
         for key, seconds in ((f"{phase}_wall", report.duration), (f"{phase}_cpu", cpu)):
             test[key] = (test[key] or 0.0) + float(seconds)
@@ -111,15 +117,21 @@ class Recorder:
     def document(self) -> dict:
         processes = self.collections or {"main": self._collection}
         # Workers collect side by side: the longest is the wait, the CPU adds up.
-        collection = {"wall": max(c["wall"] for c in processes.values()),
-                      "cpu": sum(c["cpu"] for c in processes.values()),
-                      "processes": processes}
+        collection = {
+            "wall": max(c["wall"] for c in processes.values()),
+            "cpu": sum(c["cpu"] for c in processes.values()),
+            "processes": processes,
+        }
         tests = list(self.tests.values())
-        return {"format": 1,
-                "run": {"wall": time.perf_counter() - self.started,
-                        "cpu": collection["cpu"] + sum(_sum(t, "cpu") for t in tests)},
-                "collection": collection,
-                "tests": tests}
+        return {
+            "format": 1,
+            "run": {
+                "wall": time.perf_counter() - self.started,
+                "cpu": collection["cpu"] + sum(_sum(t, "cpu") for t in tests),
+            },
+            "collection": collection,
+            "tests": tests,
+        }
 
     def pytest_sessionfinish(self) -> None:
         if not self.worker:
@@ -140,8 +152,11 @@ def _sum(test: dict, clock: str) -> float:
 def table(document: dict) -> str:
     tests, collection, run = document["tests"], document["collection"], document["run"]
 
-    lines = ["seconds by phase", f"{'wall':>10}{'cpu':>10}  phase",
-             f"{collection['wall']:10.2f}{collection['cpu']:10.2f}  collection"]
+    lines = [
+        "seconds by phase",
+        f"{'wall':>10}{'cpu':>10}  phase",
+        f"{collection['wall']:10.2f}{collection['cpu']:10.2f}  collection",
+    ]
     for phase in PHASES.values():
         wall, cpu = (sum(t[f"{phase}_{clock}"] or 0.0 for t in tests) for clock in ("wall", "cpu"))
         lines.append(f"{wall:10.2f}{cpu:10.2f}  {phase}")
@@ -150,24 +165,32 @@ def table(document: dict) -> str:
     for test in tests:
         file = test["id"].split("::", 1)[0]
         folders.setdefault(file.rsplit("/", 1)[0] if "/" in file else ".", []).append(test)
-    lines += ["", "seconds by test folder (wall, all three phases unless named)",
-              f"{'wall':>10}{'setup':>10}{'cpu':>10}{'tests':>7}  folder"]
+    lines += [
+        "",
+        "seconds by test folder (wall, all three phases unless named)",
+        f"{'wall':>10}{'setup':>10}{'cpu':>10}{'tests':>7}  folder",
+    ]
     for folder, held in sorted(folders.items(), key=lambda f: -sum(_sum(t, "wall") for t in f[1])):
         wall, cpu = (sum(_sum(t, clock) for t in held) for clock in ("wall", "cpu"))
         setup = sum(t["setup_wall"] or 0.0 for t in held)
         lines.append(f"{wall:10.2f}{setup:10.2f}{cpu:10.2f}{len(held):7d}  {folder}")
 
     for title, seconds in (
-            (f"{TOP} slowest tests (wall, setup + test + teardown)", lambda t: _sum(t, "wall")),
-            (f"{TOP} slowest setups (wall)", lambda t: t["setup_wall"] or 0.0)):
+        (f"{TOP} slowest tests (wall, setup + test + teardown)", lambda t: _sum(t, "wall")),
+        (f"{TOP} slowest setups (wall)", lambda t: t["setup_wall"] or 0.0),
+    ):
         lines += ["", title]
-        lines += [f"{seconds(t):10.2f}  {t['id']}"
-                  for t in sorted(tests, key=seconds, reverse=True)[:TOP]]
+        lines += [
+            f"{seconds(t):10.2f}  {t['id']}" for t in sorted(tests, key=seconds, reverse=True)[:TOP]
+        ]
 
-    lines += ["", "CPU against wall time",
-              f"{run['cpu']:10.2f}  CPU seconds: collection and every test phase, all processes",
-              f"{run['wall']:10.2f}  wall seconds: the run, from pytest's configure to its end",
-              f"{run['cpu'] / run['wall'] if run['wall'] else 0.0:10.2f}  CPU / wall"]
+    lines += [
+        "",
+        "CPU against wall time",
+        f"{run['cpu']:10.2f}  CPU seconds: collection and every test phase, all processes",
+        f"{run['wall']:10.2f}  wall seconds: the run, from pytest's configure to its end",
+        f"{run['cpu'] / run['wall'] if run['wall'] else 0.0:10.2f}  CPU / wall",
+    ]
     return "\n".join(lines)
 
 

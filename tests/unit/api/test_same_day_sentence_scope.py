@@ -8,9 +8,11 @@ trades it adds up, and the sentence above the figures appears only when it is tr
 
 Every trade here is made up; the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from html import unescape
@@ -37,9 +39,16 @@ def trip(tid: str, opened: str, closed: str, net: str) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -121,7 +130,6 @@ def made(demo, monkeypatch):
     return drawn_from(demo, monkeypatch, RECORD)
 
 
-
 # Same-day trades: w1 +100, w2 +100, l1 -101, l2 -101; held: h opened 12 Mar, closed 13 Mar, +40.
 # Win rate 2 of 4 = 50.0. Break even = 101 / (100 + 101) * 100 = 50.248...
 # Both print "50 of 100" whole, so out_of_a_hundred_beside shows one decimal: 50.0 and 50.2.
@@ -132,6 +140,12 @@ TIE = [
     trip("l2", "2026-03-12T09:40", "2026-03-12T10:00", "-101"),
     trip("h", "2026-03-12T14:00", "2026-03-13T10:00", "40"),
 ]
+
+
+def scaled(record, times):
+    """The record repeated, each copy's trades under their own ids: the same trades, enough of them
+    for Home to show a rate (30 decided, TICKET-1201). Dates repeat, so nothing else moves."""
+    return [replace(t, trip_id=f"{t.trip_id}-{k}") for k in range(times) for t in record]
 
 
 def test_the_same_day_sentence_names_the_figures_it_covers(made):
@@ -154,6 +168,7 @@ def test_the_same_day_sentence_sits_with_the_tiles_and_not_over_the_tables(made)
 
 
 def test_homes_made_money_and_needed_read_beside_each_other(demo, monkeypatch):
-    body = text(drawn_from(demo, monkeypatch, TIE).get("/").text)
+    # Eight copies: 32 same-day decided trades (16 and 16), so Home shows the rate (TICKET-1201).
+    body = text(drawn_from(demo, monkeypatch, scaled(TIE, 8)).get("/").text)
     assert "50.0 of 100" in body, body[:600]
     assert "needed 50.2 of 100" in body

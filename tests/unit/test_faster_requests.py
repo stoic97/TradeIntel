@@ -26,8 +26,7 @@ RENDERED = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
 
 async def _where(_request):
-    return JSONResponse({"loop": id(asyncio.get_running_loop()),
-                         "thread": threading.get_ident()})
+    return JSONResponse({"loop": id(asyncio.get_running_loop()), "thread": threading.get_ident()})
 
 
 def _probe() -> Starlette:
@@ -45,8 +44,10 @@ def _requests_sent(client: TestClient) -> list[tuple[str, str]]:
 
 def test_every_client_without_a_with_block_runs_on_one_event_loop():
     first, second = TestClient(_probe()), TestClient(_probe())
-    seen = {(r["loop"], r["thread"]) for r in
-            (c.get("/where").json() for c in (first, second, first, second))}
+    seen = {
+        (r["loop"], r["thread"])
+        for r in (c.get("/where").json() for c in (first, second, first, second))
+    }
     assert len(seen) == 1, f"{len(seen)} event loops for four requests: one per request again"
 
 
@@ -85,11 +86,13 @@ def test_a_computed_token_is_accepted_and_a_wrong_one_is_not():
     token_for = _token_for()
     engine = upload_engine()
     client = sign_up(TestClient(create_app()), engine, "U-1", "rikk")
-    refused = client.post("/logout", data={"csrf_token": token_for(client) + "x"},
-                          follow_redirects=False)
+    refused = client.post(
+        "/logout", data={"csrf_token": token_for(client) + "x"}, follow_redirects=False
+    )
     assert refused.status_code == 403
-    signed_out = client.post("/logout", data={"csrf_token": token_for(client)},
-                             follow_redirects=False)
+    signed_out = client.post(
+        "/logout", data={"csrf_token": token_for(client)}, follow_redirects=False
+    )
     assert signed_out.status_code == 303
 
 

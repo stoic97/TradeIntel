@@ -23,6 +23,7 @@ CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 @pytest.fixture()
 def engine():
     import os
+
     e = make_engine(os.environ["SCOPE_DB"])
     run_migrations(e)
     return e

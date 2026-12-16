@@ -23,20 +23,25 @@ deliberately, and a test pins that, because tightening it later would turn this
 promise into a silent failure.
 
 What survives, and the consent text says so: the record that he consented, and the
-record that he deleted. No name, no trades, no derived figure.
+record that he deleted. No name, no trades, no derived figure. The first is
+``deletion_consent_kept``: each consent he gave, its version and when, and the id of
+the second. His consent ledger itself goes, wording, purpose and account id with it.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.orm import Session
 
 from services.production.accounts.file_store import FileStore
 from services.production.db import models as m
+
+log = logging.getLogger(__name__)
 
 LOCATIONS = (
     "the application database",
@@ -92,7 +97,8 @@ def delete_trader(
     """Remove this trader and everything derived from him. Returns the record.
 
     Children before parents, so nothing is left pointing at something gone. The
-    caller commits.
+    caller commits, and his stored file goes only when that commit has: until then a
+    failure anywhere leaves everything as it was.
     """
     trader_id = trader.id
     requested_at = requested_at or datetime.now(UTC)
@@ -100,20 +106,29 @@ def delete_trader(
 
     import_ids = _ids(sess, m.Import.id, m.Import.trader_id == trader_id)
     journal_ids = _ids(sess, m.Journal.id, m.Journal.trader_id == trader_id)
-    digests = list(sess.scalars(
-        select(m.RawFile.sha256).where(m.RawFile.trader_id == trader_id)).all())
+    digests = list(
+        sess.scalars(select(m.RawFile.sha256).where(m.RawFile.trader_id == trader_id)).all()
+    )
+    # Read before his ledger goes, written once the deletion record has an id. One
+    # transaction, so a failure anywhere keeps the ledger and writes neither.
+    consents_given = sess.execute(
+        select(m.ConsentEvent.terms_version, m.ConsentEvent.at)
+        .where(m.ConsentEvent.trader_id == trader_id, m.ConsentEvent.granted.is_(True))
+        .order_by(m.ConsentEvent.at, m.ConsentEvent.id)
+    ).all()
 
     if journal_ids:
-        _delete_where(sess, m.JournalFieldEntry,
-                      m.JournalFieldEntry.journal_id.in_(journal_ids), removed)
+        _delete_where(
+            sess, m.JournalFieldEntry, m.JournalFieldEntry.journal_id.in_(journal_ids), removed
+        )
     _delete_where(sess, m.WtpAnswer, m.WtpAnswer.trader_id == trader_id, removed)
     _delete_where(sess, m.WtpAsked, m.WtpAsked.trader_id == trader_id, removed)
     # Whether he remembered a day (TICKET-906). Before the Journals it points at.
-    _delete_where(sess, m.JournalRememberAnswer,
-                  m.JournalRememberAnswer.trader_id == trader_id, removed)
+    _delete_where(
+        sess, m.JournalRememberAnswer, m.JournalRememberAnswer.trader_id == trader_id, removed
+    )
     # What he answered to the day's questions (TICKET-915). Before the Journals it points at.
-    _delete_where(sess, m.JournalDayAnswer,
-                  m.JournalDayAnswer.trader_id == trader_id, removed)
+    _delete_where(sess, m.JournalDayAnswer, m.JournalDayAnswer.trader_id == trader_id, removed)
     _delete_where(sess, m.Journal, m.Journal.trader_id == trader_id, removed)
 
     # What he said about a whole report (TICKET-825), in his own words.
@@ -122,8 +137,12 @@ def delete_trader(
     # imports, which each answer points at.
     feedback_ids = _ids(sess, m.ChapterFeedback.id, m.ChapterFeedback.trader_id == trader_id)
     if feedback_ids:
-        _delete_where(sess, m.ChapterFeedbackReason,
-                      m.ChapterFeedbackReason.feedback_id.in_(feedback_ids), removed)
+        _delete_where(
+            sess,
+            m.ChapterFeedbackReason,
+            m.ChapterFeedbackReason.feedback_id.in_(feedback_ids),
+            removed,
+        )
     _delete_where(sess, m.ChapterFeedback, m.ChapterFeedback.trader_id == trader_id, removed)
     _delete_where(sess, m.GuessAnswer, m.GuessAnswer.trader_id == trader_id, removed)
     # The leaving card (B7): that it was shown, and his words.
@@ -136,17 +155,35 @@ def delete_trader(
     # His bar figures (TICKET-999). The market files hold no trader data and stay.
     _delete_where(sess, m.BarFigureJob, m.BarFigureJob.trader_id == trader_id, removed)
     if import_ids:
-        for model in (m.BarTradeFigure, m.BarPathSummary, m.BarDayRange, m.TripCharge, m.Trip, m.OpenPosition, m.SkippedTrip,
-                      m.ImportRow):
+        for model in (
+            m.BarTradeFigure,
+            m.BarPathSummary,
+            m.BarDayRange,
+            m.TripCharge,
+            m.Trip,
+            m.OpenPosition,
+            m.SkippedTrip,
+            m.ImportRow,
+        ):
             _delete_where(sess, model, model.import_id.in_(import_ids), removed)
     _delete_where(sess, m.Import, m.Import.trader_id == trader_id, removed)
 
     # A challenge names his rules, so it goes before them; its share link goes with it.
     _delete_where(sess, m.Challenge, m.Challenge.trader_id == trader_id, removed)
-    for model in (m.TradingDayVersion, m.RiskBudgetDeclaration, m.DayLimitDeclaration,
-                  m.BrokerageDeclaration, m.DwellEvent, m.RuleDeclaration, m.AdherenceEvent,
-                  m.PreTradeNote, m.ConsentEvent,
-                  m.ChargeStatement, m.BrokerConnection, m.RawFile):
+    for model in (
+        m.TradingDayVersion,
+        m.RiskBudgetDeclaration,
+        m.DayLimitDeclaration,
+        m.BrokerageDeclaration,
+        m.DwellEvent,
+        m.RuleDeclaration,
+        m.AdherenceEvent,
+        m.PreTradeNote,
+        m.ConsentEvent,
+        m.ChargeStatement,
+        m.BrokerConnection,
+        m.RawFile,
+    ):
         _delete_where(sess, model, model.trader_id == trader_id, removed)
 
     _delete_where(sess, m.Trader, m.Trader.id == trader_id, removed)
@@ -158,16 +195,27 @@ def delete_trader(
         trader_id=trader_id,
         requested_at=requested_at,
         completed_at=datetime.now(UTC),
-        what_removed=json.dumps({
-            "rows": removed.rows,
-            "files_deleted": len(removed.files_deleted),
-            "files_kept_because_another_account_has_the_same_bytes":
-                len(removed.files_kept_shared),
-        }, sort_keys=True),
+        what_removed=json.dumps(
+            {
+                "rows": removed.rows,
+                "files_deleted": len(removed.files_deleted),
+                "files_kept_because_another_account_has_the_same_bytes": len(
+                    removed.files_kept_shared
+                ),
+            },
+            sort_keys=True,
+        ),
         what_retained=RETAINED,
         locations_checked=json.dumps(list(LOCATIONS)),
     )
     sess.add(record)
+    sess.flush()
+    sess.add_all(
+        m.DeletionConsentKept(
+            deletion_record_id=record.id, terms_version=version, given_at=given_at
+        )
+        for version, given_at in consents_given
+    )
     sess.flush()
     return record
 
@@ -188,8 +236,11 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
     from services.production import demo  # one name for the demo account, kept with it
 
     removed = Removed()
-    import_ids = _ids(sess, m.Import.id, (m.Import.trader_id == trader.id)
-                      & (m.Import.source_account == demo.ACCOUNT))
+    import_ids = _ids(
+        sess,
+        m.Import.id,
+        (m.Import.trader_id == trader.id) & (m.Import.source_account == demo.ACCOUNT),
+    )
     if not import_ids:
         return removed
     raw_ids = _ids(sess, m.Import.raw_file_id, m.Import.id.in_(import_ids))
@@ -197,22 +248,47 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
 
     journal_ids = _ids(sess, m.Journal.id, m.Journal.import_id.in_(import_ids))
     if journal_ids:
-        for model in (m.JournalFieldEntry, m.WtpAnswer, m.WtpAsked, m.JournalRememberAnswer,
-                      m.JournalDayAnswer):
+        for model in (
+            m.JournalFieldEntry,
+            m.WtpAnswer,
+            m.WtpAsked,
+            m.JournalRememberAnswer,
+            m.JournalDayAnswer,
+        ):
             _delete_where(sess, model, model.journal_id.in_(journal_ids), removed)
         _delete_where(sess, m.Journal, m.Journal.id.in_(journal_ids), removed)
 
     feedback_ids = _ids(sess, m.ChapterFeedback.id, m.ChapterFeedback.import_id.in_(import_ids))
     if feedback_ids:
-        _delete_where(sess, m.ChapterFeedbackReason,
-                      m.ChapterFeedbackReason.feedback_id.in_(feedback_ids), removed)
-    for model in (m.ChapterFeedback, m.ReportFeedback, m.GuessAnswer, m.FactRead, m.BarFigureJob,
-                  m.BarTradeFigure, m.BarPathSummary, m.BarDayRange, m.TripCharge, m.Trip, m.OpenPosition, m.SkippedTrip,
-                  m.ImportRow):
+        _delete_where(
+            sess,
+            m.ChapterFeedbackReason,
+            m.ChapterFeedbackReason.feedback_id.in_(feedback_ids),
+            removed,
+        )
+    for model in (
+        m.ChapterFeedback,
+        m.ReportFeedback,
+        m.GuessAnswer,
+        m.FactRead,
+        m.BarFigureJob,
+        m.BarTradeFigure,
+        m.BarPathSummary,
+        m.BarDayRange,
+        m.TripCharge,
+        m.Trip,
+        m.OpenPosition,
+        m.SkippedTrip,
+        m.ImportRow,
+    ):
         _delete_where(sess, model, model.import_id.in_(import_ids), removed)
-    _delete_where(sess, m.TradingDayVersion,
-                  (m.TradingDayVersion.trader_id == trader.id)
-                  & (m.TradingDayVersion.source_account == demo.ACCOUNT), removed)
+    _delete_where(
+        sess,
+        m.TradingDayVersion,
+        (m.TradingDayVersion.trader_id == trader.id)
+        & (m.TradingDayVersion.source_account == demo.ACCOUNT),
+        removed,
+    )
     # Newest first: a demo version supersedes only an earlier demo version.
     for import_id in sorted(import_ids, reverse=True):
         _delete_where(sess, m.Import, m.Import.id == import_id, removed)
@@ -225,24 +301,50 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
     return removed
 
 
-def _remove_files(
-    sess: Session, store: FileStore, digests: list[str], removed: Removed
-) -> None:
-    """Delete each stored file no other account still points at.
+def _remove_files(sess: Session, store: FileStore, digests: list[str], removed: Removed) -> None:
+    """Delete each stored file no other account still points at, once the rows have gone.
 
     The store is keyed by the hash of the plaintext, so identical exports from two
     traders are one blob on disk. Deleting it for one of them would take the
     other's file with it, and nothing would say so until he opened his record.
+
+    The files go after the commit, never before it. Deleted first, a commit
+    that then failed left every row in place pointing at a file that was gone: half a
+    deletion, which is the one outcome the page cannot describe. A rollback drops the list.
     """
+    going: list[str] = []
     for digest in dict.fromkeys(digests):
-        still_referenced = sess.scalars(
-            select(m.RawFile.id).where(m.RawFile.sha256 == digest).limit(1)
-        ).first()
-        if still_referenced is not None:
+        if _still_referenced(sess, digest):
             removed.files_kept_shared.append(digest)
-            continue
-        if store.delete(digest) is not None:
+        elif store.exists(digest):
             removed.files_deleted.append(digest)
+            going.append(digest)
+    if not going:
+        return
+
+    def after_commit(committed: Session) -> None:
+        pending, going[:] = list(going), []
+        with committed.get_bind().connect() as conn:  # a new upload of the same bytes keeps it
+            pending = [d for d in pending if _still_referenced(conn, d) is None]
+        for digest in pending:
+            try:
+                store.delete(digest)
+            except OSError:
+                log.error(
+                    "a stored file could not be removed after its rows were deleted; "
+                    "the deletion drill will find it"
+                )
+
+    def after_rollback(_rolled_back: Session) -> None:
+        going.clear()
+
+    event.listen(sess, "after_commit", after_commit, once=True)
+    event.listen(sess, "after_rollback", after_rollback, once=True)
+
+
+def _still_referenced(conn, digest: str) -> int | None:
+    """Whether any account's row still points at this file; a session or a connection."""
+    return conn.execute(select(m.RawFile.id).where(m.RawFile.sha256 == digest).limit(1)).scalar()
 
 
 def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str]:
@@ -253,33 +355,55 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
     so the drill checks the same list twice rather than two different ones.
     """
     found: list[str] = []
-    for model in (m.ConsentEvent, m.RiskBudgetDeclaration, m.DayLimitDeclaration,
-                  m.BrokerageDeclaration,
-                  m.ChargeStatement, m.BrokerConnection, m.RawFile, m.Import,
-                  m.TradingDayVersion, m.Journal, m.WtpAnswer, m.WtpAsked, m.DwellEvent,
-                  m.RuleDeclaration, m.AdherenceEvent, m.PreTradeNote, m.ChapterFeedback,
-                  m.ReportFeedback, m.GuessAnswer, m.LeavingCardShown, m.LeavingCardAnswer,
-                  m.JournalDayAnswer,
-                  m.JournalRememberAnswer, m.FactRead, m.Challenge):
-        if sess.scalars(select(model.id)
-                        .where(model.trader_id == trader_id).limit(1)).first():
+    for model in (
+        m.ConsentEvent,
+        m.RiskBudgetDeclaration,
+        m.DayLimitDeclaration,
+        m.BrokerageDeclaration,
+        m.ChargeStatement,
+        m.BrokerConnection,
+        m.RawFile,
+        m.Import,
+        m.TradingDayVersion,
+        m.Journal,
+        m.WtpAnswer,
+        m.WtpAsked,
+        m.DwellEvent,
+        m.RuleDeclaration,
+        m.AdherenceEvent,
+        m.PreTradeNote,
+        m.ChapterFeedback,
+        m.ReportFeedback,
+        m.GuessAnswer,
+        m.LeavingCardShown,
+        m.LeavingCardAnswer,
+        m.JournalDayAnswer,
+        m.JournalRememberAnswer,
+        m.FactRead,
+        m.Challenge,
+    ):
+        if sess.scalars(select(model.id).where(model.trader_id == trader_id).limit(1)).first():
             found.append(model.__tablename__)
 
     if sess.get(m.Trader, trader_id) is not None:
         found.append("trader")
 
     journal_ids = _ids(sess, m.Journal.id, m.Journal.trader_id == trader_id)
-    if journal_ids and sess.scalars(
-        select(m.JournalFieldEntry.id)
-        .where(m.JournalFieldEntry.journal_id.in_(journal_ids)).limit(1)
-    ).first():
+    if (
+        journal_ids
+        and sess.scalars(
+            select(m.JournalFieldEntry.id)
+            .where(m.JournalFieldEntry.journal_id.in_(journal_ids))
+            .limit(1)
+        ).first()
+    ):
         found.append("journal_field_entry")
 
     import_ids = _ids(sess, m.Import.id, m.Import.trader_id == trader_id)
     if import_ids:
         for model in (m.TripCharge, m.Trip, m.OpenPosition, m.SkippedTrip, m.ImportRow):
-            if sess.scalars(select(model.id)
-                            .where(model.import_id.in_(import_ids))
-                            .limit(1)).first():
+            if sess.scalars(
+                select(model.id).where(model.import_id.in_(import_ids)).limit(1)
+            ).first():
                 found.append(model.__tablename__)
     return found

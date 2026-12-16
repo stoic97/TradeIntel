@@ -115,8 +115,7 @@ def test_no_unexplained_large_number_is_in_the_code():
         "large numbers in non-fixture code. Each is either a trader's figure, "
         "which must go, or a constant, which needs a line in ALLOWED saying what "
         "it is:\n"
-        + "\n".join(f"  {value}: {', '.join(where)}"
-                    for value, where in sorted(found.items()))
+        + "\n".join(f"  {value}: {', '.join(where)}" for value, where in sorted(found.items()))
     )
 
 
@@ -137,12 +136,15 @@ def test_a_ticket_number_in_a_comment_is_not_a_figure(tmp_path, monkeypatch):
     _scan_a_tree(tmp_path, monkeypatch, "x = 1  # see TICKET-1053\n# TICKET-1054 explains it\n")
 
 
-@pytest.mark.parametrize("source", [
-    "loss = 48213\n",
-    "loss = 48213  # see TICKET-1053\n",
-    "# TICKET-1053: the loss was 48,213 rupees\n",
-    "price = 1053  # not a ticket\n",
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "loss = 48213\n",
+        "loss = 48213  # see TICKET-1053\n",
+        "# TICKET-1053: the loss was 48,213 rupees\n",
+        "price = 1053  # not a ticket\n",
+    ],
+)
 def test_a_trader_figure_still_fails_beside_a_ticket_number(tmp_path, monkeypatch, source):
     """TICKET-1094: the exemption is the ticket number only, never a figure near it."""
     with pytest.raises(AssertionError):

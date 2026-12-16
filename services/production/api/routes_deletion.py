@@ -14,8 +14,11 @@ still been told; the deletion record is what proves it happened.
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from services.production.accounts import auth, deletion
 from services.production.accounts.file_store import FileStore
@@ -23,6 +26,13 @@ from services.production.api.routes_identity import current_trader, page, requir
 from services.production.db.session import make_session
 
 router = APIRouter()
+log = logging.getLogger(__name__)
+
+NOTHING_DELETED = (
+    "Nothing was deleted. Something went wrong before it finished, so your "
+    "account and your data are as they were. Try again in a minute."
+)
+"""New words, waiting for D9. Shown when a deletion fails and is rolled back."""
 
 
 def _store(request: Request) -> FileStore:
@@ -46,8 +56,7 @@ def delete_submit(
     csrf_token: str = Form(None),
 ):
     if not require_csrf(request, csrf_token):
-        return HTMLResponse("Form expired. Reload the page and try again.",
-                            status_code=403)
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
 
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
@@ -55,20 +64,43 @@ def delete_submit(
             return RedirectResponse("/login", status_code=303)
 
         if understood is None:
-            return page(request, "delete_confirm.html", status_code=400,
-                        title="Delete everything",
-                        error="Tick the box if you want this done.")
+            return page(
+                request,
+                "delete_confirm.html",
+                status_code=400,
+                title="Delete everything",
+                error="Tick the box if you want this done.",
+            )
 
-        record = deletion.delete_trader(sess, _store(request), trader=trader)
-        removed = record.what_removed
-        retained = record.what_retained
-        sess.commit()
+        try:
+            record = deletion.delete_trader(sess, _store(request), trader=trader)
+            removed = record.what_removed
+            retained = record.what_retained
+            sess.commit()
+        except SQLAlchemyError:
+            # One transaction, so a failure anywhere, the commit included, leaves every
+            # row; and his file goes only after the commit. He is told nothing went.
+            sess.rollback()
+            log.exception("delete everything failed and was rolled back")
+            return page(
+                request,
+                "delete_confirm.html",
+                status_code=503,
+                title="Delete everything",
+                error=NOTHING_DELETED,
+            )
 
     # hide_nav: the header would otherwise offer "Your account" and "Sign out"
     # for an account that no longer exists, because the cookie is still on the
     # request that renders this page.
-    response = page(request, "delete_done.html", title="Deleted",
-                    removed=removed, retained=retained, hide_nav=True)
+    response = page(
+        request,
+        "delete_done.html",
+        title="Deleted",
+        removed=removed,
+        retained=retained,
+        hide_nav=True,
+    )
     # His session is for an account that no longer exists. Clearing the cookie is
     # tidiness, not security: current_trader checks a session against its account.
     response.delete_cookie(auth.SESSION_COOKIE)

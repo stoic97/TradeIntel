@@ -45,8 +45,13 @@ SAID = {
     THREE_TRADE_DAY: "Up ₹500 at 10:00 at best; down ₹300 at 11:20 at worst; finished −₹300.",
 }
 # The paragraphs main writes for the six-trade day, sentence by sentence (prose.render).
-OLD_PARAGRAPHS = ("between 09:00 and 11:00", "Net −₹8,000", "One closed up, five closed down",
-                  "Your average size was", "were opened when the two trades before them")
+OLD_PARAGRAPHS = (
+    "between 09:00 and 11:00",
+    "Net −₹8,000",
+    "One closed up, five closed down",
+    "Your average size was",
+    "were opened when the two trades before them",
+)
 
 
 @pytest.fixture()
@@ -60,8 +65,7 @@ def client(engine):
 
 
 def _id_of(engine, day: str) -> int:
-    return next(j.id for j in _journals(engine) if j.period_start == day and
-                j.period_end == day)
+    return next(j.id for j in _journals(engine) if j.period_start == day and j.period_end == day)
 
 
 def _main(html: str) -> str:
@@ -84,8 +88,10 @@ def _open(client, journal_id: int) -> str:
     """The day page; a day not worth a look asks "Do you remember this day?" first, and he says yes."""
     page = client.get(f"/journals/{journal_id}").text
     if "Do you remember this day?" in page:
-        client.post(f"/journals/{journal_id}/remember",
-                    data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)})
+        client.post(
+            f"/journals/{journal_id}/remember",
+            data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)},
+        )
         page = client.get(f"/journals/{journal_id}").text
     return page
 
@@ -97,15 +103,21 @@ def _answer_every_question(client, journal_id: int) -> str:
     token = CSRF.search(page).group(1)
     asked = 0
     for key in re.findall(r'name="key" value="([^"]+)"', page):
-        client.post(f"/journals/{journal_id}/day-answer",
-                    data={"key": key, "answer": "yes", "csrf_token": token})
+        client.post(
+            f"/journals/{journal_id}/day-answer",
+            data={"key": key, "answer": "yes", "csrf_token": token},
+        )
         asked += 1
     for form in re.findall(r'<form class="card journal-trade".*?</form>', page, re.DOTALL):
         trip = re.search(r'name="trip_id" value="([^"]+)"', form).group(1)
-        for fieldset in re.findall(r'<fieldset class="journal-chips">.*?</fieldset>', form, re.DOTALL):
+        for fieldset in re.findall(
+            r'<fieldset class="journal-chips">.*?</fieldset>', form, re.DOTALL
+        ):
             name, value = re.search(r'name="([^"]+)" value="([^"]+)"', fieldset).groups()
-            client.post(f"/journals/{journal_id}/field",
-                        data={"trip_id": trip, name: value, "csrf_token": token})
+            client.post(
+                f"/journals/{journal_id}/field",
+                data={"trip_id": trip, name: value, "csrf_token": token},
+            )
             asked += 1
     assert asked, "the day asked something"
     return client.get(f"/journals/{journal_id}").text
@@ -173,7 +185,9 @@ def test_a_week_journal_keeps_its_paragraphs(engine, client):
         trips, current = loader.load_for(sess, trader)
         gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.WEEK)
         sess.commit()
-        week = sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK)).first().id
+        week = (
+            sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK)).first().id
+        )
     html = client.get(f"/journals/{week}").text
     assert "Net " in _readable(html)
     assert _figure(html) is None
@@ -206,8 +220,10 @@ def test_answering_some_of_the_questions_is_not_enough(engine, client):
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     page = _open(client, journal_id)
     trip = re.search(r'name="trip_id" value="([^"]+)"', page).group(1)
-    client.post(f"/journals/{journal_id}/field",
-                data={"trip_id": trip, "reason": "setup", "csrf_token": CSRF.search(page).group(1)})
+    client.post(
+        f"/journals/{journal_id}/field",
+        data={"trip_id": trip, "reason": "setup", "csrf_token": CSRF.search(page).group(1)},
+    )
     assert _figure(client.get(f"/journals/{journal_id}").text) is None
 
 

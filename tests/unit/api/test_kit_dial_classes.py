@@ -5,6 +5,7 @@ only through one PR whose whole purpose is the kit. These tests pin that every r
 tickets need is in components.css, that the kit's copy and the app's copy stay byte for byte
 the same, and that the pinned fingerprint is the one this change gives.
 """
+
 from __future__ import annotations
 
 import hashlib

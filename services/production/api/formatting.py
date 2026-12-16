@@ -23,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from services.production.api.figures import Figure, through_figure
+from services.production.mirror import metrics as mx
 
 MINUS = "\u2212"
 RUPEE = "\u20b9"
@@ -65,7 +66,7 @@ def printed_parts(parts, start=0, total=None) -> list[Decimal]:
     return out
 
 
-def printed_books(verdict) -> dict:
+def printed_books(verdict, total=None) -> dict:
     """A verdict's books as printed beside the whole record, and its two groups (option trades;
     stocks, ETFs and futures) as the sums of their books as printed.
 
@@ -73,16 +74,61 @@ def printed_books(verdict) -> dict:
     to the whole record as printed; a group line is never allocated on its own, so it adds up to
     its books and the two lines still add up to the record. The verdict lists its option books
     first (``mx.verdict``), so the option group is the books up to its count of option trades.
+    ``total`` is the record as the page prints it when that is not its own cut: a report filtered
+    to one book prints that book's figure from ``printed_record``.
     """
-    books = printed_parts([b.net for b in verdict.books])
+    books = printed_parts(
+        [b.net for b in verdict.books], total=None if total is None else whole(total)
+    )
     options, counted = Decimal(0), 0
     for book, shown in zip(verdict.books, books, strict=True):
         if counted >= verdict.options_trades:
             break
         options += shown
         counted += book.trades
-    return {"books": books, "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
-            "options": options, "others": sum(books, Decimal(0)) - options}
+    return {
+        "books": books,
+        "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
+        "options": options,
+        "others": sum(books, Decimal(0)) - options,
+    }
+
+
+def printed_record(trips) -> dict:
+    """Every book of a whole record as printed, and each book's years, decided once, here.
+
+    The record is rounded once. Its books are its parts (``printed_books``, the rows "Your books"
+    prints); a book folded into "Other options" is its part of that row; a book's years are its
+    parts. Every page that prints a book or one of its years reads it from here: the All books
+    row, the by-year line beside it, and a report filtered to that book over every year. So a
+    book prints one figure on All books and filtered to itself, its years add up to it, and the
+    books add up to their group lines and to the record.
+
+    Returns ``{"books": {book: figure}, "years": {book: {year: figure}}}``, each book named as
+    ``mx.trade_book`` names it, plus "Other options" when the record has that row. A year is the
+    calendar year of the day a trade counts on, as the report filter's year is.
+    """
+    shown = printed_books(mx.verdict(trips))["by_label"]
+    figures = dict(shown)
+    folded: dict[str, Decimal] = {}
+    for t in trips:
+        book = mx.trade_book(t)
+        if book not in shown:
+            folded[book] = folded.get(book, Decimal(0)) + t.net
+    if folded:
+        names = sorted(folded)
+        parts = printed_parts([folded[b] for b in names], total=shown[mx.OTHER_OPTIONS])
+        figures.update(zip(names, parts, strict=True))
+    nets: dict[str, dict[str, Decimal]] = {}
+    for t in trips:
+        mine = nets.setdefault(mx.trade_book(t), {})
+        mine[t.trading_day[:4]] = mine.get(t.trading_day[:4], Decimal(0)) + t.net
+    years = {}
+    for book, mine in nets.items():
+        order = sorted(mine)
+        parts = printed_parts([mine[y] for y in order], total=figures[book])
+        years[book] = dict(zip(order, parts, strict=True))
+    return {"books": figures, "years": years}
 
 
 def _whole(value) -> int:
@@ -158,6 +204,7 @@ def figure_whole(value, written=None):
     and on a narrow phone it does. ``written`` is the figure as a page already writes it (a link
     to its trades); left out, the rupees filter writes it."""
     from markupsafe import Markup
+
     if written is None:
         written = _FIGURE_FILTERS["rupees"](Figure(value, "rupees"))
     return Markup('<span class="num num--{}">{}</span>').format(tone(value), written)
@@ -178,7 +225,9 @@ def figures_whole(sentence):
         return str(figure_whole(value, written))
 
     parts = re.split(r"(<[^>]*>)", str(escape(sentence)))
-    return Markup("".join(p if p.startswith("<") else _SIGNED_RUPEES.sub(whole_one, p) for p in parts))
+    return Markup(
+        "".join(p if p.startswith("<") else _SIGNED_RUPEES.sub(whole_one, p) for p in parts)
+    )
 
 
 def count(value) -> str:
@@ -203,7 +252,7 @@ def worst_days_noun(n: int) -> str:
 
 
 def worst_days(n: int) -> str:
-    """"five worst days", "2 trading days" or "only trading day", to follow "your"."""
+    """ "five worst days", "2 trading days" or "only trading day", to follow "your"."""
     return f"{'only' if n == 1 else worst_count(n)} {worst_days_noun(n)}"
 
 
@@ -275,8 +324,11 @@ def out_of_a_hundred_beside(rate, other) -> str:
     hides nothing and stays whole, as does everything else: written as out_of_a_hundred
     writes it."""
     other = getattr(other, "value", other)
-    if (other is not None and out_of_a_hundred(rate) == out_of_a_hundred(other)
-            and Decimal(str(rate)) != Decimal(str(other))):
+    if (
+        other is not None
+        and out_of_a_hundred(rate) == out_of_a_hundred(other)
+        and Decimal(str(rate)) != Decimal(str(other))
+    ):
         return f"{Decimal(str(rate)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)} of 100"
     return out_of_a_hundred(rate)
 
@@ -337,8 +389,19 @@ def book_in_a_sentence(book: str) -> str:
 
 _FIGURE_FILTERS = {
     write.__name__: through_figure(write)
-    for write in (rupees_on_a_trade, rupees, count, minutes, hold, lots, usual_size, price, signed_percent,
-                  out_of_a_hundred, out_of_a_hundred_beside)
+    for write in (
+        rupees_on_a_trade,
+        rupees,
+        count,
+        minutes,
+        hold,
+        lots,
+        usual_size,
+        price,
+        signed_percent,
+        out_of_a_hundred,
+        out_of_a_hundred_beside,
+    )
 }
 """One of each, so every environment holds the same filter."""
 
@@ -346,7 +409,10 @@ _FIGURE_FILTERS = {
 def day_link(iso_date: str):
     """A trading day as day() writes it, opening that day: its trades and its journal (TICKET-905)."""
     from markupsafe import Markup
-    return Markup('<a class="figure-link" href="/mirror/day/{}">{}</a>').format(iso_date, day(iso_date))
+
+    return Markup('<a class="figure-link" href="/mirror/day/{}">{}</a>').format(
+        iso_date, day(iso_date)
+    )
 
 
 def identifier(value):
@@ -354,12 +420,14 @@ def identifier(value):
     never as a figure. A short git hash is all digits about one time in 27 (6145022, noqa: figure), and as a
     bare value it would read, and be checked, as a number (TICKET-952)."""
     from services.production.api.figures import Written
+
     return Written(value)
 
 
 def opens(value):
     """A figure as a link to its trades when it has any, else its plain text (figures.opened)."""
     from services.production.api.figures import as_text
+
     return as_text(value)
 
 
@@ -368,10 +436,21 @@ def register(env) -> None:
     same filter as a plain value, so writing one changes nothing on the page."""
     from services.production.api.figures import tap_target, unlinked
 
-    env.filters.update(tone=tone, day=day, local_day=local_day, book_in_a_sentence=book_in_a_sentence,
-                       day_link=day_link, opens=opens, unlinked=unlinked, tap_target=tap_target, identifier=identifier,
-                       figure_whole=figure_whole, **_FIGURE_FILTERS)
+    env.filters.update(
+        tone=tone,
+        day=day,
+        local_day=local_day,
+        book_in_a_sentence=book_in_a_sentence,
+        day_link=day_link,
+        opens=opens,
+        unlinked=unlinked,
+        tap_target=tap_target,
+        identifier=identifier,
+        figure_whole=figure_whole,
+        **_FIGURE_FILTERS,
+    )
     from services.production.api import charges_words
+
     env.globals["Figure"] = Figure
     env.globals["charges_words"] = charges_words
     env.globals["worst_count_text"] = worst_count

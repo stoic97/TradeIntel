@@ -27,8 +27,19 @@ from markupsafe import Markup, escape
 from services.production.api import formatting
 
 WORDS = {
-    0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six",
-    7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve",
+    0: "No",
+    1: "One",
+    2: "Two",
+    3: "Three",
+    4: "Four",
+    5: "Five",
+    6: "Six",
+    7: "Seven",
+    8: "Eight",
+    9: "Nine",
+    10: "Ten",
+    11: "Eleven",
+    12: "Twelve",
 }
 
 
@@ -72,17 +83,21 @@ def _later(days: int) -> str:
 
 
 def _held_span(held: dict[str, Any]) -> str:
-    return (f"opened on {_date(held['opened'])}, closed on {_date(held['closed'])}, "
-            f"{_later(held['days'])}")
+    return (
+        f"opened on {_date(held['opened'])}, closed on {_date(held['closed'])}, "
+        f"{_later(held['days'])}"
+    )
 
 
 def _held_sentence(held: dict[str, Any]) -> str:
     """Held trades on a day with other trades. Facts stored before this have no held key."""
     if held["count"] == 1:
         return f" One was held past the day: {_held_span(held)}."
-    return (f" {_count(held['count'])} were held past the day. The longest opened on "
-            f"{_date(held['opened'])} and closed on {_date(held['closed'])}, "
-            f"{_later(held['days'])}.")
+    return (
+        f" {_count(held['count'])} were held past the day. The longest opened on "
+        f"{_date(held['opened'])} and closed on {_date(held['closed'])}, "
+        f"{_later(held['days'])}."
+    )
 
 
 def _what_happened(facts: dict[str, Any]) -> str:
@@ -161,9 +176,7 @@ def _against_normal(facts: dict[str, Any]) -> str:
     # A median of 4.5 is a real figure but "4.5 trades" is not how anyone speaks.
     # A fractional normal day is read aloud as the two counts it sits between.
     floor = int(normal)
-    normal_text = (
-        f"{floor:g}" if normal == floor else f"{floor} or {floor + 1}"
-    )
+    normal_text = f"{floor:g}" if normal == floor else f"{floor} or {floor + 1}"
     # Only worth a sentence when the day was not a normal one. "Four trades against
     # your normal day of four and a half" tells him nothing, and eight Journals all
     # carrying it turns the comparison into wallpaper.
@@ -171,8 +184,7 @@ def _against_normal(facts: dict[str, Any]) -> str:
     if normal > 0 and abs(today - normal) / normal >= Decimal("0.4"):
         direction = "more than" if today > normal else "fewer than"
         sentence = (
-            f"That is {direction} your normal day of {normal_text} "
-            f"{_plural(normal, 'trade')}."
+            f"That is {direction} your normal day of {normal_text} {_plural(normal, 'trade')}."
         )
 
     # Size is only worth a sentence when it actually moved. Comparing 1.0 to 1.075
@@ -194,7 +206,7 @@ def _against_normal(facts: dict[str, Any]) -> str:
 GROSS = "Every figure here is gross: your export carries no charges."
 
 
-def day_lines(facts: dict[str, Any]) -> list[str]:
+def day_lines(facts: dict[str, Any], *, gross: bool | None = None) -> list[str]:
     """A Journal day's own lines, beside the day page's shape and sentence: the trade count and,
     where his file has no charges, the gross line. The shape's sentence says how far up, how far
     down and how it finished, so the paragraphs ``render`` writes for a period are not repeated
@@ -209,12 +221,18 @@ def day_lines(facts: dict[str, Any]) -> list[str]:
         if held:
             first += _held_sentence(held)
     lines = [first]
-    if not facts["fees_available"]:
+    if _gross(facts, gross):
         lines.append(GROSS)
     return lines
 
 
-def render(facts: dict[str, Any]) -> str:
+def _gross(facts: dict[str, Any], gross: bool | None) -> bool:
+    """Whether the gross line is said: as the caller rules (the page that knows which trades
+    carry charges), else as his file says."""
+    return not facts["fees_available"] if gross is None else gross
+
+
+def render(facts: dict[str, Any], *, gross: bool | None = None) -> str:
     """One Journal, as paragraphs. Empty sections produce nothing, not a placeholder."""
     # The day-shape sentence sits with the count it qualifies. Placed after the
     # behaviour paragraph, "That is against a normal day" reads as a comment on the
@@ -230,12 +248,12 @@ def render(facts: dict[str, Any]) -> str:
 
     # The charges note is a property of his FILE, not of this day. Said once, at the
     # foot, rather than inside every figure in every Journal he will ever read.
-    if not facts["fees_available"]:
+    if _gross(facts, gross):
         body += "\n\n" + GROSS
     return body
 
 
-def render_marked(facts: dict[str, Any]) -> list[Markup]:
+def render_marked(facts: dict[str, Any], *, gross: bool | None = None) -> list[Markup]:
     """``render``'s paragraphs for a page: the words are ``render``'s, escaped, and the one rupee
     figure in them, the net, is marked as a figure so its sign cannot be parted from its digits."""
     net = Decimal(str(facts["trades"]["net"]))
@@ -243,12 +261,14 @@ def render_marked(facts: dict[str, Any]) -> list[Markup]:
     marked = formatting.figure_whole(net)
     spoken = f"Net {plain}."
     paragraphs = []
-    for para in (p.strip() for p in render(facts).split("\n\n")):
+    for para in (p.strip() for p in render(facts, gross=gross).split("\n\n")):
         if not para:
             continue
         if spoken in para:
             before, _, after = para.partition(spoken)
-            paragraphs.append(escape(before) + Markup("Net ") + marked + Markup(".") + escape(after))
+            paragraphs.append(
+                escape(before) + Markup("Net ") + marked + Markup(".") + escape(after)
+            )
         else:
             paragraphs.append(escape(para))
     return paragraphs

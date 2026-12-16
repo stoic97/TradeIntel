@@ -51,7 +51,10 @@ class Checked:
 class Count:
     rule: Rule
     trades: tuple[Checked, ...]
-    fees: Decimal | None   # charges on these trades, when his file carries them
+    fees: Decimal | None  # charges on these trades, when his file carries them
+    replaced_at: datetime | None = None
+    """When a newer rule of its kind took over every day it had left, so it is the earlier
+    one: it still counts for the trades before then. None while it is current."""
 
     @property
     def kept(self) -> int:
@@ -91,6 +94,29 @@ def _kept(rule: Rule, trip, same_day_before: list) -> bool:
     raise KeyError(rule.factor)
 
 
+def _covers(newer: Rule, older: Rule) -> bool:
+    """Whether the newer rule starts by the older one's last day and lasts at least as long."""
+    starts = older.applies_to is None or newer.applies_from <= older.applies_to
+    lasts = newer.applies_to is None or (
+        older.applies_to is not None and newer.applies_to >= older.applies_to
+    )
+    return starts and lasts
+
+
+def replaced_at(rules: list[Rule]) -> dict[int, datetime]:
+    """Each rule a newer one of its kind replaced, with when: the first newer rule that starts
+    by its last day and lasts at least as long. A rule for one day leaves a standing one
+    current, as it governs from the next day again."""
+    out: dict[int, datetime] = {}
+    ordered = sorted(rules, key=lambda r: (r.declared_at, r.id))
+    for i, older in enumerate(ordered):
+        for newer in ordered[i + 1 :]:
+            if newer.factor == older.factor and _covers(newer, older):
+                out[older.id] = newer.declared_at
+                break
+    return out
+
+
 def count(rules: list[Rule], trips: list, fees: dict[str, Decimal] | None = None) -> list[Count]:
     """Each rule, with every trade it governed marked kept or broken. Newest rule first."""
     by_day: dict[str, list] = defaultdict(list)
@@ -100,20 +126,25 @@ def count(rules: list[Rule], trips: list, fees: dict[str, Decimal] | None = None
     for day, day_trips in by_day.items():
         for i, trip in enumerate(day_trips):
             for factor in chips.FACTORS:
-                live = [r for r in rules if r.factor == factor and r.declared_at <= trip.entry_ts
-                        and _applies(r, day)]
+                live = [
+                    r
+                    for r in rules
+                    if r.factor == factor and r.declared_at <= trip.entry_ts and _applies(r, day)
+                ]
                 if not live:
                     continue
                 rule = max(live, key=lambda r: (r.declared_at, r.id))
-                governed[rule.id].append(Checked(trip.trip_id, day, trip.entry_ts,
-                                                 _kept(rule, trip, day_trips[:i])))
+                governed[rule.id].append(
+                    Checked(trip.trip_id, day, trip.entry_ts, _kept(rule, trip, day_trips[:i]))
+                )
+    replaced = replaced_at(rules)
     out = []
     for rule in sorted(rules, key=lambda r: (r.declared_at, r.id), reverse=True):
         checked = tuple(governed.get(rule.id, ()))
         paid = None
         if fees is not None:
             paid = sum((fees.get(c.trip_id, Decimal(0)) for c in checked), Decimal(0))
-        out.append(Count(rule, checked, paid))
+        out.append(Count(rule, checked, paid, replaced.get(rule.id)))
     return out
 
 

@@ -2,8 +2,9 @@
 
 Follow-up to the trade lists' first gate. Paging is read at exactly 100, 101 and 200 trades; a
 figure's link is followed into a list of more than a hundred and its pages add up to the
-figure; "Oldest" on a list of several groups and the group headings are read off the page as
-they ship today, until the founder's two rulings on the ticket say otherwise.
+figure; the order of a list of several groups and the group headings are read off the page as
+the founder ruled (17229 "across the whole list", for a chosen sort; the default amended on
+TICKET-1193: groups kept, newest first inside each).
 
 Every trade here is made up: a bought option that closes four minutes after it opened, a winner
 sold at 11.00 for +100 and a loser at 9.50 for -50 gross.
@@ -17,6 +18,7 @@ rupees toward zero:
   loser   Vb 1,000 Vs 950: buy 0.52442, sell 0.944699, +47.2 = 48.669119. -50 -> -98.669119
           (shows -98).
 """
+
 from __future__ import annotations
 
 import re
@@ -42,17 +44,20 @@ def option(i: int, win: bool) -> list[str]:
     opened, closed = at(i), at(i) + timedelta(minutes=4)
     out = "11.00" if win else "9.50"
     return [
-        f"{opened:%Y-%m-%d},{opened:%H:%M:%S}," + OPTION.format(side="BUY", price="10.00", value="1000.00"),
-        f"{closed:%Y-%m-%d},{closed:%H:%M:%S}," + OPTION.format(
-            side="SELL", price=out, value=f"{float(out) * 100:.2f}"),
+        f"{opened:%Y-%m-%d},{opened:%H:%M:%S},"
+        + OPTION.format(side="BUY", price="10.00", value="1000.00"),
+        f"{closed:%Y-%m-%d},{closed:%H:%M:%S},"
+        + OPTION.format(side="SELL", price=out, value=f"{float(out) * 100:.2f}"),
     ]
 
 
 def share(i: int) -> list[str]:
     opened, closed = at(i) + timedelta(minutes=1), at(i) + timedelta(minutes=5)
     return [
-        f"{opened:%Y-%m-%d},{opened:%H:%M:%S}," + SHARE.format(side="BUY", price="100.00", value="1000.00"),
-        f"{closed:%Y-%m-%d},{closed:%H:%M:%S}," + SHARE.format(side="SELL", price="101.00", value="1010.00"),
+        f"{opened:%Y-%m-%d},{opened:%H:%M:%S},"
+        + SHARE.format(side="BUY", price="100.00", value="1000.00"),
+        f"{closed:%Y-%m-%d},{closed:%H:%M:%S},"
+        + SHARE.format(side="SELL", price="101.00", value="1010.00"),
     ]
 
 
@@ -61,7 +66,10 @@ def send(client, rows: list[str]) -> None:
 
 
 def options(client, n: int, loser_every: int = 0) -> None:
-    send(client, [line for i in range(n) for line in option(i, not (loser_every and i % loser_every == 0))])
+    send(
+        client,
+        [line for i in range(n) for line in option(i, not (loser_every and i % loser_every == 0))],
+    )
 
 
 LIST = "/mirror/fact/risk/trades"
@@ -77,7 +85,9 @@ def follow(client, href: str) -> list[str]:
     while href:
         html = client.get(href.replace("&amp;", "&")).text
         pages.append(html)
-        nxt = re.search(r'<a class="btn btn--secondary btn--block" href="([^"]+)">Show the next 100</a>', html)
+        nxt = re.search(
+            r'<a class="btn btn--secondary btn--block" href="([^"]+)">Show the next 100</a>', html
+        )
         href = (LIST + nxt.group(1)) if nxt else None
         assert len(pages) <= 10, "the pages never end"
     return pages
@@ -92,6 +102,7 @@ def results(html: str) -> list[int]:
 
 
 # ---------- 4. paging at exactly 100, 101 and 200 ----------
+
 
 def test_a_hundred_trades_are_one_page_with_no_pager(client, engine):
     options(client, 100)
@@ -139,6 +150,7 @@ def test_two_hundred_trades_are_exactly_two_full_pages(client, engine):
 # 32 winners print 23 x 51, 8 x 52 and 1 x 50 = 1,639; the last day (thirty trades) 24 winners,
 # 17 x 51, 6 x 52 and 1 x 50 = 1,229. In all: 86 x 51 + 30 x 52 + 4 x 50 = 6,146, the heading.
 
+
 def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     options(client, 150, loser_every=5)
     numbers = client.get("/numbers").text
@@ -148,40 +160,79 @@ def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     assert [rows_on(p) for p in pages] == [100, 20]
     every = [r for p in pages for r in results(p)]
     assert len(every) == 120 and set(every) == {50, 51, 52}  # was {51, 52} in 1140, {100} gross
-    assert (every.count(51), every.count(52), every.count(50)) == (86, 30, 4)  # the derivation above
-    assert sum(every) == 6_146  # was 6_141 in 1140 (the unrounded sum, cut): now the rows as printed
-    head = re.sub(r"<[^>]+>", "", re.search(r'<div class="trades__title">.*?</div>', pages[0], re.DOTALL).group(0))
+    assert (every.count(51), every.count(52), every.count(50)) == (
+        86,
+        30,
+        4,
+    )  # the derivation above
+    assert (
+        sum(every) == 6_146
+    )  # was 6_141 in 1140 (the unrounded sum, cut): now the rows as printed
+    head = re.sub(
+        r"<[^>]+>",
+        "",
+        re.search(r'<div class="trades__title">.*?</div>', pages[0], re.DOTALL).group(0),
+    )
     assert "120 trades" in head and "6,146" in head  # the heading counts the whole list, not a page
 
 
-# ---------- 1, 2. "Oldest" on a list of several groups, and its headings, as shipped ----------
-# Option, share, option, share ... opened in turn: the risk list has two groups. As shipped,
-# "Oldest" (the default) keeps the groups and runs oldest first inside each; any other sort is
-# one list. Which one "Oldest" should be is the founder's ruling on the ticket (line 1).
+# ---------- 1, 2. The order of a list of several groups, and its headings ----------
+# Option, share, option, share ... opened in turn: the risk list has two groups. As ruled (17229
+# on 1059, the gate amended on TICKET-1193): with no sort chosen the groups stay, each newest
+# first; a chosen sort orders the whole list across them, a heading where the group changes.
 
-def test_oldest_on_a_list_of_two_groups_runs_oldest_first_within_each_group(client, engine):
+
+def test_a_chosen_oldest_on_a_list_of_two_groups_runs_oldest_first_across_the_groups(
+    client, engine
+):
     send(client, [line for i in range(6) for line in (option(i, True) if i % 2 == 0 else share(i))])
+    stocks = "Stocks, ETFs and futures: no premium to measure against"
     html = client.get(LIST).text
-    titles = [re.sub(r"<[^>]+>", "", t) for t in re.findall(r'<span class="trades__day">(.*?)</span>', html)]
-    assert titles == ["Premium paid", "Stocks, ETFs and futures: no premium to measure against"]
-    oldest = client.get(LIST + "?sort=oldest").text
-    assert re.findall(r'<span class="trades__day">(.*?)</span>', oldest) == re.findall(
-        r'<span class="trades__day">(.*?)</span>', html)  # "Oldest" is the default order
+    titles = [
+        re.sub(r"<[^>]+>", "", t)
+        for t in re.findall(r'<span class="trades__day">(.*?)</span>', html)
+    ]
+    assert titles == ["Premium paid", stocks]  # the default keeps the groups
     for group in re.findall(r'<section class="trades__group">.*?</section>', html, re.DOTALL):
         times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', group)
-        assert len(times) == 3 and times == sorted(times)
+        assert len(times) == 3 and times == sorted(times, reverse=True)  # newest first inside each
+    alternating = ["Premium paid", stocks] + [
+        "Premium paid (continued)",
+        f"{stocks} (continued)",
+    ] * 2
+    oldest = client.get(LIST + "?sort=oldest").text
+    titles = [
+        re.sub(r"<[^>]+>", "", t)
+        for t in re.findall(r'<span class="trades__day">(.*?)</span>', oldest)
+    ]
+    assert titles == alternating
+    times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', oldest)
+    assert len(times) == 6 and times == sorted(times)
     newest = client.get(LIST + "?sort=newest").text
-    assert re.findall(r'<span class="trades__day">(.*?)</span>', newest) == ["Newest first"]
+    titles = [
+        re.sub(r"<[^>]+>", "", t)
+        for t in re.findall(r'<span class="trades__day">(.*?)</span>', newest)
+    ]
+    assert (
+        titles
+        == [stocks, "Premium paid"] + [f"{stocks} (continued)", "Premium paid (continued)"] * 2
+    )
+    times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', newest)
+    assert len(times) == 6 and times == sorted(times, reverse=True)
 
 
-def test_the_group_headings_read_as_shipped(client, engine):
+def test_the_group_headings_read_as_ruled(client, engine):
     options(client, 10, loser_every=2)
+
     def heads(href):
         return re.findall(r'<span class="trades__day">(.*?)</span>', client.get(href).text)
+
     assert heads(LIST) == ["Premium paid"]
     assert heads(LIST + "?result=losers") == ["Losers"]
     assert heads(LIST + "?result=losers&sort=newest") == ["Losers · newest first"]
-    assert heads(LIST + "?sort=biggest-loss") == ["Biggest loss first"]
+    assert heads(LIST + "?sort=biggest-loss") == [
+        "Premium paid"
+    ]  # a chosen sort keeps the group's heading
 
 
 # ---------- 5. what a position with several legs shows in the dense row ----------
@@ -202,13 +253,17 @@ def test_the_group_headings_read_as_shipped(client, engine):
 # underlying and its count of legs, then each leg's side, strike, result, quantity and prices
 # under it, in the open; only a one-line trade puts its prices behind "Prices".
 
+
 def test_a_position_of_two_legs_is_one_row_with_its_legs_under_it(client, engine):
-    send(client, [
-        "2026-08-03,10:00:00,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,10.00,1000.00,Traded",
-        "2026-08-03,10:00:05,WIDGETOIL 19 NOV 5100 CALL,SELL,INTRADAY,MCX,Commodity,100,4.00,400.00,Traded",
-        "2026-08-03,10:30:00,WIDGETOIL 19 NOV 5000 CALL,SELL,INTRADAY,MCX,Commodity,100,12.00,1200.00,Traded",
-        "2026-08-03,10:30:05,WIDGETOIL 19 NOV 5100 CALL,BUY,INTRADAY,MCX,Commodity,100,5.00,500.00,Traded",
-    ])
+    send(
+        client,
+        [
+            "2026-08-03,10:00:00,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,10.00,1000.00,Traded",
+            "2026-08-03,10:00:05,WIDGETOIL 19 NOV 5100 CALL,SELL,INTRADAY,MCX,Commodity,100,4.00,400.00,Traded",
+            "2026-08-03,10:30:00,WIDGETOIL 19 NOV 5000 CALL,SELL,INTRADAY,MCX,Commodity,100,12.00,1200.00,Traded",
+            "2026-08-03,10:30:05,WIDGETOIL 19 NOV 5100 CALL,BUY,INTRADAY,MCX,Commodity,100,5.00,500.00,Traded",
+        ],
+    )
     html = client.get(LIST).text
     (row,) = re.findall(r'<article class="trade">.*?</article>', html, re.DOTALL)
     text = " ".join(re.sub(r"<[^>]+>", " ", row).split())

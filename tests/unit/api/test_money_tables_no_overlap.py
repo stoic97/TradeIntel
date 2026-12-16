@@ -40,10 +40,10 @@ def blocks(text: str, depth: int = 0):
         while d and k < n:
             d += {"{": 1, "}": -1}.get(text[k], 0)
             k += 1
-        body = text[j + 1:k - 1]
+        body = text[j + 1 : k - 1]
         if head.startswith("@media"):
             for cond, rule in blocks(body):
-                out.append((head[len("@media"):].strip(), rule))
+                out.append((head[len("@media") :].strip(), rule))
         else:
             out.append((None, f"{head} {{{body}}}"))
         i = k
@@ -62,7 +62,9 @@ def columns_at(width: int) -> str:
     """What app.css makes of .ranked-lists' columns at this viewport width (last rule wins)."""
     got = None
     for cond, rule in blocks(re.sub(r"/\*.*?\*/", "", css(), flags=re.DOTALL)):
-        m = re.fullmatch(r"\.ranked-lists \{.*?grid-template-columns: ([^;]+);.*\}", rule, re.DOTALL)
+        m = re.fullmatch(
+            r"\.ranked-lists \{.*?grid-template-columns: ([^;]+);.*\}", rule, re.DOTALL
+        )
         if m and applies(cond, width):
             got = m[1].strip()
     return got
@@ -85,7 +87,12 @@ def test_two_lists_do_not_fit_the_evidence_column_but_one_does():
     tracks = re.search(r"\.trades__cols, \.trade__row \{ grid-template-columns: ([^;]+);", text)[1]
     fixed = sum(int(p) for p in re.findall(r"(\d+)px", tracks)) + 4 * 6
     assert fixed == 260
-    evidence = int(re.search(r"\.screen__body--fact \{[^}]*grid-template-columns: minmax\(0, \d+px\) minmax\(0, (\d+)px\)", text)[1])
+    evidence = int(
+        re.search(
+            r"\.screen__body--fact \{[^}]*grid-template-columns: minmax\(0, \d+px\) minmax\(0, (\d+)px\)",
+            text,
+        )[1]
+    )
     assert evidence == 520
     two_lists_each = (evidence - 32) // 2
     assert two_lists_each < fixed

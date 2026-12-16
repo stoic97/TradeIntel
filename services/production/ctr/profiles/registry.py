@@ -53,11 +53,28 @@ _REQUIRED = (
     "expiry_rule",
 )
 
-_LOT_SWITCH_FIELDS = frozenset({
-    "through", "before", "after", "new_contracts_from", "quarterly_from", "source",
-})
+_LOT_SWITCH_FIELDS = frozenset(
+    {
+        "through",
+        "before",
+        "after",
+        "new_contracts_from",
+        "quarterly_from",
+        "source",
+    }
+)
 _LOT_SIZE_FIELDS = frozenset(
-    {"units", "from", "until", "expiries_from", "expiries_until", "source", "cycle"}
+    {
+        "units",
+        "from",
+        "until",
+        "expiries_from",
+        "expiries_until",
+        "source",
+        "cycle",
+        "listed_from",
+        "listed_source",
+    }
 )
 
 BY_EXPIRY = "by_expiry"
@@ -74,6 +91,8 @@ MISS_CYCLE_UNREADABLE = "cycle_unreadable_in_overlap"
 MISS_TRADE_DATE_NEEDED = "trade_date_needed"
 MISS_KIND_UNREADABLE = "quarterly_or_monthly_unreadable"
 MISS_TRADED_EARLY = "traded_before_contract_available"
+MISS_NO_LOT_ALIVE = "no_lot_alive_on_day"
+MISS_TWO_LOTS_ALIVE = "two_lots_alive_on_day"
 
 
 class InvalidProfile(Exception):
@@ -122,6 +141,19 @@ class LotSize:
     expiries_until: date | None = None
     source: str | None = None
     cycle: str | None = None
+    # The first day a contract carrying this lot could trade, where that is not ``from_day``
+    # (``from_day`` is where the read path starts the entry), and the NSE file or circular that
+    # says so. Only :meth:`InstrumentProfile.lot_for_trading_day` reads them.
+    listed_from: date | None = None
+    listed_source: str | None = None
+
+    @property
+    def alive_from(self) -> date:
+        """The first day a contract with this lot could have traded."""
+        return self.listed_from or self.from_day
+
+    def alive_on(self, day: date) -> bool:
+        return self.alive_from <= day and (self.until_day is None or day <= self.until_day)
 
     def in_force_on(self, day: date) -> bool:
         return self.from_day <= day and (self.until_day is None or day <= self.until_day)
@@ -260,6 +292,33 @@ class InstrumentProfile:
             )
         return LotFound(chosen.units, chosen.source or "")
 
+    def lot_for_trading_day(self, day: date) -> LotFound | LotMiss:
+        """The lot of every contract that could have traded on ``day``, only when there is one.
+
+        For a trade whose expiry cannot be read. A miss is better than a wrong lot, so this
+        names a lot only when every contract that could have traded that day carried the same
+        one. A revised lot is alive from the day its first contract was listed (``listed_from``),
+        not from its effective date, so far contracts already listed with it count. Two lots
+        alive, or none, is a named miss.
+        """
+        if self.lot_rule != BY_EXPIRY:
+            raise ValueError(f"{self.exchange}:{self.symbol} is not keyed on expiry")
+        alive = [ls for ls in self.lot_sizes if ls.alive_on(day)]
+        sizes = {ls.units for ls in alive}
+        if not sizes:
+            return LotMiss(
+                MISS_NO_LOT_ALIVE,
+                f"no lot size is stated as alive on {day:%d %b %Y}",
+            )
+        if len(sizes) > 1:
+            return LotMiss(
+                MISS_TWO_LOTS_ALIVE,
+                f"more than one lot size was alive on {day:%d %b %Y}, and the row does not "
+                "give the contract's expiry",
+            )
+        chosen = alive[0]
+        return LotFound(chosen.units, chosen.source or "")
+
     def _far_month(
         self, switch: LotSwitch, expiry: date, traded: date | None, cycle: str | None
     ) -> LotFound | LotMiss | None:
@@ -324,8 +383,7 @@ class InstrumentProfile:
         if day is None:
             return False
         return any(
-            ls.in_force_on(day) and (ls.expiries_from or ls.expiries_until)
-            for ls in self.lot_sizes
+            ls.in_force_on(day) and (ls.expiries_from or ls.expiries_until) for ls in self.lot_sizes
         )
 
     @property
@@ -412,6 +470,22 @@ def _lot_sizes(
             raise InvalidProfile(f"{where}: lot_sizes[{i}] covers no expiry")
         source = entry.get("source")
         cycle = entry.get("cycle")
+        listed_from = _optional_date(entry, "listed_from", f"lot_sizes[{i}]", where)
+        listed_source = entry.get("listed_source")
+        if listed_from is not None and not by_expiry:
+            raise InvalidProfile(
+                f"{where}: lot_sizes[{i}].listed_from is only for a profile keyed by_expiry"
+            )
+        if listed_from is not None and until_day is not None and listed_from > until_day:
+            raise InvalidProfile(f"{where}: lot_sizes[{i}] is listed after it ends")
+        if (listed_from is None) != (listed_source is None) or (
+            listed_source is not None
+            and (not isinstance(listed_source, str) or not listed_source.strip())
+        ):
+            raise InvalidProfile(
+                f"{where}: lot_sizes[{i}] states listed_from and listed_source together, "
+                "the source being the NSE circular or file that names the day"
+            )
         if source is not None and (not isinstance(source, str) or not source.strip()):
             raise InvalidProfile(f"{where}: lot_sizes[{i}].source must be text naming the circular")
         if cycle is not None and (not by_expiry or cycle not in ENTRY_CYCLES):
@@ -420,15 +494,27 @@ def _lot_sizes(
                 f"and must be one of {sorted(ENTRY_CYCLES)}"
             )
         if by_expiry and not source:
-            raise InvalidProfile(f"{where}: lot_sizes[{i}] needs a source: the circular and its date")
+            raise InvalidProfile(
+                f"{where}: lot_sizes[{i}] needs a source: the circular and its date"
+            )
         if by_expiry and expiries_from is None:
             raise InvalidProfile(
                 f"{where}: lot_sizes[{i}] needs expiries_from, or it would cover every earlier "
                 "expiry and read the nearest value"
             )
-        out.append(LotSize(units=units, from_day=from_day, until_day=until_day,
-                           expiries_from=expiries_from, expiries_until=expiries_until,
-                           source=source, cycle=cycle))
+        out.append(
+            LotSize(
+                units=units,
+                from_day=from_day,
+                until_day=until_day,
+                expiries_from=expiries_from,
+                expiries_until=expiries_until,
+                source=source,
+                cycle=cycle,
+                listed_from=listed_from,
+                listed_source=listed_source,
+            )
+        )
     if by_expiry:
         _require_cycles_where_expiries_overlap(out, where)
     current = [ls for ls in out if ls.until_day is None]
@@ -445,7 +531,7 @@ def _lot_sizes(
 def _require_cycles_where_expiries_overlap(entries: list[LotSize], where: str) -> None:
     """Where two entries cover one expiry, each must say which cycle it answers for."""
     for i, first in enumerate(entries):
-        for second in entries[i + 1:]:
+        for second in entries[i + 1 :]:
             starts = max(first.expiries_from, second.expiries_from)
             ends = [e for e in (first.expiries_until, second.expiries_until) if e is not None]
             if ends and starts > min(ends):
@@ -488,11 +574,18 @@ def _lot_switches(raw: Any, sizes: tuple[LotSize, ...], where: str) -> tuple[Lot
         new_from = _date_from(entry["new_contracts_from"], f"{label}.new_contracts_from", where)
         if new_from > through:
             raise InvalidProfile(f"{where}: {label} has new contracts after the switch day")
-        out.append(LotSwitch(
-            through_day=through, before=before, after=after, new_contracts_from=new_from,
-            quarterly_from=_date_from(entry["quarterly_from"], f"{label}.quarterly_from", where),
-            source=source,
-        ))
+        out.append(
+            LotSwitch(
+                through_day=through,
+                before=before,
+                after=after,
+                new_contracts_from=new_from,
+                quarterly_from=_date_from(
+                    entry["quarterly_from"], f"{label}.quarterly_from", where
+                ),
+                source=source,
+            )
+        )
     return tuple(out)
 
 
@@ -551,9 +644,13 @@ def load_one(path: Path) -> InstrumentProfile:
     multiplier = _decimal_from_string(raw["contract_multiplier"], "contract_multiplier", where)
     lot_rule = raw.get("lot_rule")
     if lot_rule is not None and lot_rule != BY_EXPIRY:
-        raise InvalidProfile(f"{where}: lot_rule {lot_rule!r} is not implemented; use {BY_EXPIRY!r}")
+        raise InvalidProfile(
+            f"{where}: lot_rule {lot_rule!r} is not implemented; use {BY_EXPIRY!r}"
+        )
     if raw.get("lot_switches") is not None and lot_rule != BY_EXPIRY:
-        raise InvalidProfile(f"{where}: lot_switches belong to a profile whose lot_rule is {BY_EXPIRY}")
+        raise InvalidProfile(
+            f"{where}: lot_switches belong to a profile whose lot_rule is {BY_EXPIRY}"
+        )
     lot_sizes = _lot_sizes(raw.get("lot_sizes"), multiplier, where, by_expiry=lot_rule == BY_EXPIRY)
     if lot_rule == BY_EXPIRY and not lot_sizes:
         raise InvalidProfile(f"{where}: a profile keyed {BY_EXPIRY} needs lot_sizes")

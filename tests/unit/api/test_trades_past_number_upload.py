@@ -32,8 +32,10 @@ from tests.helpers.upload import upload
 def counted(client, engine):
     assert upload(client, content=tradebook()).status_code == 303
     token = token_for(client)
-    client.post("/budget", data={"value": "400", "unit": "INR", "effective_from": "2026-10-14",
-                                 "csrf_token": token})
+    client.post(
+        "/budget",
+        data={"value": "400", "unit": "INR", "effective_from": "2026-10-14", "csrf_token": token},
+    )
     return client
 
 

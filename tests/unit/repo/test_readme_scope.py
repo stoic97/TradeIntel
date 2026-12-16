@@ -99,8 +99,7 @@ def test_the_top_level_folders_have_a_layout_row() -> None:
 def test_every_script_has_a_full_row_and_no_row_is_stale() -> None:
     rows = script_rows()
     scripts = sorted(
-        p.name for p in (ROOT / "scripts").iterdir()
-        if p.is_file() and not p.name.startswith(".")
+        p.name for p in (ROOT / "scripts").iterdir() if p.is_file() and not p.name.startswith(".")
     )
     missing = [s for s in scripts if s not in rows]
     assert not missing, f"'## Scripts' has no row for: {missing}"
@@ -130,6 +129,7 @@ def test_the_four_rules_are_kept_word_for_word() -> None:
 def test_the_readme_points_at_the_docs_index() -> None:
     assert "docs/README.md" in section(readme(), "Where the docs live")
 
+
 # Founder ruling on TICKET-932 (19 Nov 2026): these stay, each saying who runs it.
 HAND_RUN = (
     "benchmark_m1_core.py",
@@ -153,7 +153,7 @@ def test_hand_run_scripts_say_who_runs_them_when_and_what_they_write() -> None:
             continue
         head = path.read_text(encoding="utf-8").split("\n")[:3]
         ok = len(head) == 3 and all(
-            line.startswith(tag) and line[len(tag):].strip() for line, tag in zip(head, HEADER)
+            line.startswith(tag) and line[len(tag) :].strip() for line, tag in zip(head, HEADER)
         )
         if not ok:
             bad.append(name)

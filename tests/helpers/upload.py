@@ -53,7 +53,8 @@ def sign_up(client, engine, code: str, login_id: str, consent: bool = True):
     if consent:
         csrf = token_for(client)
         client.post(
-            "/consent", data={"diagnosis": "yes", "engine_testing": "yes", "csrf_token": csrf},
+            "/consent",
+            data={"diagnosis": "yes", "engine_testing": "yes", "csrf_token": csrf},
             follow_redirects=False,
         )
     return client
@@ -132,3 +133,12 @@ def _two_days() -> bytes:
         ),
     ]
     return ("\n".join(base + later) + "\n").encode()
+
+
+def another_trader(client, engine, login_id: str):
+    """A second trader on the same site as ``client``: signed up, consented, the clean file
+    uploaded, on a client of their own (TICKET-1201)."""
+    other = TestClient(client.app)
+    sign_up(other, engine, "U-2", login_id)
+    upload(other, DUPES / "clean.csv")
+    return other

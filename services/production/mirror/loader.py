@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import day_limit as dl
@@ -45,16 +45,29 @@ class MisdeclaredQuantityUnit(Exception):
         self.instrument = instrument
 
 
-class LotSizeNotReady(MisdeclaredQuantityUnit, profiles.UnknownInstrument):
+class LotDataFault(MisdeclaredQuantityUnit):
+    """Scope's own lot data cannot size this trade: no lot size in force on its date, a lot
+    size of zero or less, or a contract the profile cannot name a lot for.
+
+    His quantity is not the problem, so a page must not say it is. This is the one place the
+    loader tells it apart from a quantity that is not a whole number of lots, which stays a
+    plain :class:`MisdeclaredQuantityUnit`. It is a subclass so every place that already
+    answers the parent answers this too; ``instrument`` names the symbol as before.
+    """
+
+
+class LotSizeNotReady(LotDataFault, profiles.UnknownInstrument):
     """A contract whose lot size the profile cannot name (a named miss).
 
-    It is both a misdeclared unit and a gap in the instrument's profile, so every place
+    It is both a lot-data fault and a gap in the instrument's profile, so every place
     that already answers either one (the "not ready yet" page, an upload that writes no
     Journal rather than failing) answers this the same way. No new path is added.
     """
 
-    def __init__(self, message: str, miss: profiles.LotMiss) -> None:
-        super().__init__(message)
+    def __init__(
+        self, message: str, miss: profiles.LotMiss, *, instrument: str | None = None
+    ) -> None:
+        super().__init__(message, instrument=instrument)
         self.miss = miss
 
 
@@ -85,6 +98,10 @@ def _measured_against(
     return row.risk_unit_source
 
 
+LOT_FROM_CONTRACT = "contract"
+LOT_FROM_TRADING_DAY = "trading_day"
+
+
 def lots_for(
     quantity: int,
     profile: profiles.InstrumentProfile,
@@ -93,6 +110,18 @@ def lots_for(
     expiry: date | None = None,
     cycle: str | None = None,
 ) -> int:
+    """The trader's size in lots (see :func:`lots_and_how_read`, which also says how it was read)."""
+    return lots_and_how_read(quantity, profile, quantity_unit, on, expiry, cycle)[0]
+
+
+def lots_and_how_read(
+    quantity: int,
+    profile: profiles.InstrumentProfile,
+    quantity_unit: str,
+    on: date | None = None,
+    expiry: date | None = None,
+    cycle: str | None = None,
+) -> tuple[int, str]:
     """The trader's size in lots, from the count his broker exported.
 
     Appendix A defines lots as "quantity in the instrument profile's lot unit", and
@@ -118,27 +147,32 @@ def lots_for(
     its lot, and ``cycle`` (weekly or monthly) is read only where two lots cover one
     expiry. Where the profile cannot name the lot the answer is a named miss
     (:class:`LotSizeNotReady`), never the nearest or the largest size.
+
+    The second part of the answer says how the size was found: ``contract`` for every size
+    read from the quantity unit, the contract's expiry or the profile's dated sizes, and
+    ``trading_day`` only where a ``by_expiry`` profile had no readable expiry and exactly one
+    lot could be alive that day, so the day alone named it.
     """
     if quantity_unit == "lots":
-        return quantity
+        return quantity, LOT_FROM_CONTRACT
     if profile.lot_rule == profiles.BY_EXPIRY:
         return _lots_by_contract(quantity, profile, on, expiry, cycle)
     candidates = profile.lot_sizes_on(on)
     if not candidates:
-        raise MisdeclaredQuantityUnit(
+        raise LotDataFault(
             f"{profile.exchange}:{profile.symbol} has no lot size in force on {on}",
             instrument=profile.symbol,
         )
     covering = profile.lot_sizes_for_expiry(on, expiry) if expiry is not None else ()
     for lot_size in (*covering, *candidates):
         if lot_size <= 0:
-            raise MisdeclaredQuantityUnit(
+            raise LotDataFault(
                 f"{profile.exchange}:{profile.symbol} has a lot size of {lot_size}",
                 instrument=profile.symbol,
             )
         lots, remainder = divmod(Decimal(quantity), lot_size)
         if remainder == 0:
-            return int(lots)
+            return int(lots), LOT_FROM_CONTRACT
     sizes = ", ".join(str(c) for c in candidates)
     raise MisdeclaredQuantityUnit(
         f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole "
@@ -155,20 +189,35 @@ def _lots_by_contract(
     on: date | None,
     expiry: date | None,
     cycle: str | None,
-) -> int:
+) -> tuple[int, str]:
     found = profile.lot_for_contract(expiry, on, cycle)
+    how = LOT_FROM_CONTRACT
+    if (
+        isinstance(found, profiles.LotMiss)
+        and found.reason == profiles.MISS_EXPIRY_UNREADABLE
+        and on is not None
+    ):
+        # No expiry to read: the day names the lot only when one lot can be alive on it. Any
+        # other answer leaves today's miss, so a switch window stays as it was.
+        by_day = profile.lot_for_trading_day(on)
+        if isinstance(by_day, profiles.LotFound):
+            found, how = by_day, LOT_FROM_TRADING_DAY
     if isinstance(found, profiles.LotMiss):
-        raise LotSizeNotReady(f"{profile.exchange}:{profile.symbol}: {found.detail}", found)
+        raise LotSizeNotReady(
+            f"{profile.exchange}:{profile.symbol}: {found.detail}",
+            found,
+            instrument=profile.symbol,
+        )
     lots, remainder = divmod(Decimal(quantity), found.units)
     if remainder != 0:
         raise MisdeclaredQuantityUnit(
             f"{quantity} units of {profile.exchange}:{profile.symbol} is not a whole number "
-            f"of lots at the lot size of the contract expiring {expiry:%d %b %Y} -- not a "
-            "position anyone can hold, so either the declared quantity unit or the "
+            f"of lots at the lot size of the contract{f' expiring {expiry:%d %b %Y}' if expiry else ''}"
+            " -- not a position anyone can hold, so either the declared quantity unit or the "
             "profile's lot history is wrong",
             instrument=profile.symbol,
         )
-    return int(lots)
+    return int(lots), how
 
 
 def _two_sizes_divide(quantity: int, profile: profiles.InstrumentProfile, on: date) -> bool:
@@ -216,8 +265,8 @@ def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
     if adapter is None:
         return {}
     raw = sess.scalars(
-        select(m.ImportRow.raw_text).where(m.ImportRow.import_id == imp.id,
-                                           m.ImportRow.status == "PARSED")
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
         .order_by(m.ImportRow.row_no)
     ).all()
     header = ",".join(adapter.header)
@@ -242,15 +291,19 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
     parses. A position whose instrument has no profile has no zone to say its day in, so it
     is left out here rather than given a guessed one.
     """
-    if sess.scalars(select(m.OpenPosition.id).where(m.OpenPosition.import_id == imp.id)
-                    .limit(1)).first() is None:
+    if (
+        sess.scalars(
+            select(m.OpenPosition.id).where(m.OpenPosition.import_id == imp.id).limit(1)
+        ).first()
+        is None
+    ):
         return []
     adapter = oc.adapter_for(imp.adapter_id)
     if adapter is None:
         return []
     raw = sess.scalars(
-        select(m.ImportRow.raw_text).where(m.ImportRow.import_id == imp.id,
-                                           m.ImportRow.status == "PARSED")
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
         .order_by(m.ImportRow.row_no)
     ).all()
     parsed = adapter.parse([",".join(adapter.header), *raw], trader_id="open", raw_hash="0" * 64)
@@ -268,7 +321,9 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
     return entries
 
 
-def first_entries(trips: list[Trip], open_entries: list[tuple[str, datetime]]) -> dict[str, datetime]:
+def first_entries(
+    trips: list[Trip], open_entries: list[tuple[str, datetime]]
+) -> dict[str, datetime]:
     """Each trading day's first entry: the earliest entry of anything entered that day, a
     position still open included (TICKET-974). Trips are read in (entry_ts, trip_id) order, so
     the answer is the same whichever of two trips at one moment came first."""
@@ -296,6 +351,21 @@ def current_import(sess: Session, trader: m.Trader) -> m.Import | None:
         .order_by(m.Import.id.desc())
         .limit(1)
     ).first()
+
+
+def upload_number(sess: Session, trader: m.Trader, imp: m.Import) -> int:
+    """How many of his own uploads, this one included, have trips: "Upload 3" is his third.
+
+    Counted from his imports only, so another trader's uploads never move it (the import id
+    is the site's, one sequence for everyone)."""
+    return (
+        sess.scalar(
+            select(func.count(func.distinct(m.Import.id)))
+            .join(m.Trip, m.Trip.import_id == m.Import.id)
+            .where(m.Import.trader_id == trader.id, m.Import.id <= imp.id)
+        )
+        or 1
+    )
 
 
 def first_trading_day(sess: Session, trader: m.Trader) -> str | None:
@@ -327,8 +397,9 @@ def _premium(legs: list[m.Trip]) -> Decimal | None:
     return row.entry_price * row.quantity
 
 
-def load_for(sess: Session, trader: m.Trader,
-             imp: m.Import | None = None) -> tuple[list[Trip], m.Import | None]:
+def load_for(
+    sess: Session, trader: m.Trader, imp: m.Import | None = None
+) -> tuple[list[Trip], m.Import | None]:
     """His trips and the import that produced them, for the lineage stamp.
 
     The current import unless one is named: an earlier reading is read the same way, so
@@ -385,8 +456,9 @@ def load_for(sess: Session, trader: m.Trader,
 
     read_expiries: dict[tuple, date | None] | None = None
 
-    def lots_of(leg: m.Trip, day: date) -> int:
-        """A leg's size, reading the raw file only when its contract's expiry can decide it."""
+    def lots_of(leg: m.Trip, day: date) -> tuple[int, str]:
+        """A leg's size and how it was found, reading the raw file only when its contract's
+        expiry can decide it."""
         nonlocal read_expiries
         quantity = leg.quantity or 1
         profile = profile_for(leg)
@@ -394,11 +466,13 @@ def load_for(sess: Session, trader: m.Trader,
         # Weekly or monthly is not carried past parsing, so no cycle is passed here: inside
         # an overlap window the profile answers with a named miss.
         by_contract = profile.lot_rule == profiles.BY_EXPIRY and quantity_unit != "lots"
-        if by_contract or (profile.states_expiries_on(day) and _two_sizes_divide(quantity, profile, day)):
+        if by_contract or (
+            profile.states_expiries_on(day) and _two_sizes_divide(quantity, profile, day)
+        ):
             if read_expiries is None:
                 read_expiries = expiries_for(sess, imp)
             expiry = read_expiries.get(expiry_key(_line(leg)))
-        return lots_for(quantity, profile, quantity_unit, on=day, expiry=expiry)
+        return lots_and_how_read(quantity, profile, quantity_unit, on=day, expiry=expiry)
 
     # A position is one decision, so the record reads it as one trade: its legs added up,
     # first in to last out (Annex H section 3). Rows arrive in entry order.
@@ -412,33 +486,41 @@ def load_for(sess: Session, trader: m.Trader,
         zone = zone_for(first)
         # The day the import stored: one rule decides it (pipeline._trading_day), never re-derived here.
         trading_day = first.trading_day
+        sized = [lots_of(leg, date.fromisoformat(trading_day)) for leg in legs]
         entry_ts = min(leg.entry_ts for leg in legs)
         exit_ts = max(leg.exit_ts for leg in legs)
-        trips.append(Trip(
-            trip_id=first.position_id or first.trip_id,
-            symbol=first.symbol,
-            trading_day=trading_day,
-            entry_ts=entry_ts.astimezone(zone),
-            exit_ts=exit_ts.astimezone(zone),
-            holding_seconds=int((exit_ts - entry_ts).total_seconds()),
-            net=sum((leg.net for leg in legs), Decimal(0)),
-            gross=sum((leg.gross for leg in legs), Decimal(0)),
-            lots=max(lots_of(leg, date.fromisoformat(trading_day)) for leg in legs),
-            risk_unit_source=_measured_against(first, trading_day, declarations),
-            is_option=first.segment == "OPT",
-            legs=tuple(Leg(_leg_label(leg), leg.net) for leg in legs) if len(legs) > 1 else (),
-            lines=tuple(_line(leg) for leg in legs),
-            uncapped=any(leg.uncapped for leg in legs),
-            premium=_premium(legs),
-            point_value=profile_for(first).currency_per_point,
-        ))
+        trips.append(
+            Trip(
+                trip_id=first.position_id or first.trip_id,
+                symbol=first.symbol,
+                trading_day=trading_day,
+                entry_ts=entry_ts.astimezone(zone),
+                exit_ts=exit_ts.astimezone(zone),
+                holding_seconds=int((exit_ts - entry_ts).total_seconds()),
+                net=sum((leg.net for leg in legs), Decimal(0)),
+                gross=sum((leg.gross for leg in legs), Decimal(0)),
+                lots=max(lots for lots, _ in sized),
+                lot_read=LOT_FROM_TRADING_DAY
+                if any(how == LOT_FROM_TRADING_DAY for _, how in sized)
+                else LOT_FROM_CONTRACT,
+                risk_unit_source=_measured_against(first, trading_day, declarations),
+                is_option=first.segment == "OPT",
+                legs=tuple(Leg(_leg_label(leg), leg.net) for leg in legs) if len(legs) > 1 else (),
+                lines=tuple(_line(leg) for leg in legs),
+                uncapped=any(leg.uncapped for leg in legs),
+                premium=_premium(legs),
+                point_value=profile_for(first).currency_per_point,
+            )
+        )
     # A day's first entry is the earliest entry of anything entered that day, counted or not,
     # a position still open at the end of the file included (TICKET-974).
     first_entry = first_entries(trips, open_entries_for(sess, imp) if day_limits else [])
     # Read off each trip's own day, so it holds for whatever trips were built above.
     return [
-        replace(t, number_in_force=_number_in_force(t.trading_day, declarations),
-                day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day,
-                                                first_entry[t.trading_day])))
+        replace(
+            t,
+            number_in_force=_number_in_force(t.trading_day, declarations),
+            day_limit=dl.rupees(dl.in_force(day_limits, t.trading_day, first_entry[t.trading_day])),
+        )
         for t in trips
     ], imp

@@ -36,22 +36,37 @@ def connected(sess, store, login_id: str = "connected") -> m.Trader:
     """A development account with a current diagnosis grant, a broker grant and a key."""
     trader = a_trader(sess, login_id, store, b"his own file\n")
     trader.development_data = True
-    sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                            scope="v1", terms_version=cs.CURRENT.version, granted=True,
-                            at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+    sess.add(
+        m.ConsentEvent(
+            trader_id=trader.id,
+            purpose=s.ConsentPurpose.DIAGNOSIS,
+            scope="v1",
+            terms_version=cs.CURRENT.version,
+            granted=True,
+            at=datetime.now(UTC),
+            method="web",
+            wording_shown="x" * 100,
+        )
+    )
     sess.flush()
     bc.grant(sess, trader)
-    bc.store_key(sess, trader, "dhan", KEY, FILE_KEY,
-                 expires_at=datetime.now(UTC) + timedelta(days=1))
+    bc.store_key(
+        sess, trader, "dhan", KEY, FILE_KEY, expires_at=datetime.now(UTC) + timedelta(days=1)
+    )
     return trader
 
 
 def broker_rows(sess, trader_id: int) -> list[m.ConsentEvent]:
-    return list(sess.scalars(
-        select(m.ConsentEvent)
-        .where(m.ConsentEvent.trader_id == trader_id,
-               m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL)
-        .order_by(m.ConsentEvent.id)).all())
+    return list(
+        sess.scalars(
+            select(m.ConsentEvent)
+            .where(
+                m.ConsentEvent.trader_id == trader_id,
+                m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL,
+            )
+            .order_by(m.ConsentEvent.id)
+        ).all()
+    )
 
 
 def test_broker_pull_is_its_own_kind_and_not_in_the_diagnosis_text():
@@ -71,8 +86,7 @@ def test_the_words_say_what_how_often_read_only_how_long_and_how_to_stop():
         "address you register with Dhan yourself, and nothing in Scope asks you to."
     )
     assert cs.READ_ONLY_PROMISE in words
-    for part in (text.what_we_fetch, text.how_often, text.how_to_stop,
-                 text.what_stopping_keeps):
+    for part in (text.what_we_fetch, text.how_often, text.how_to_stop, text.what_stopping_keeps):
         assert part and part in words
     assert words.startswith(f"[{text.version}]")
 
@@ -91,8 +105,9 @@ def test_the_words_are_a_draft_until_someone_reviews_them():
     cs.require_reviewed(cs.BROKER_PULL, development_data=True)
 
 
-@pytest.mark.parametrize("never", ["guaranteed", "platform", "signal", "you should",
-                                   "we recommend", "profitable"])
+@pytest.mark.parametrize(
+    "never", ["guaranteed", "platform", "signal", "you should", "we recommend", "profitable"]
+)
 def test_the_words_make_no_claim(never):
     assert never not in cs.broker_pull_wording().lower()
 

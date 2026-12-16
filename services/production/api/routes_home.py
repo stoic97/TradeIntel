@@ -41,8 +41,12 @@ def home(request: Request):
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
-            return page(request, "home.html", title="Scope",
-                        said=door.said(request.query_params.get("said")))
+            return page(
+                request,
+                "home.html",
+                title="Scope",
+                said=door.said(request.query_params.get("said")),
+            )
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
@@ -62,12 +66,14 @@ def home(request: Request):
                     "trades": len(trades_of(covered)),
                     "net": sum(t.net for t in covered),
                     "why": " · ".join(f.label for f in flags[journal.period_start])
-                    if named else None,
+                    if named
+                    else None,
                 }
             )
         return page(
             request,
             "home_signed_in.html",
+            upload_number=loader.upload_number(sess, trader, imp),
             title="Home",
             trader_name=trader.display_name,
             imp=imp,
@@ -75,13 +81,18 @@ def home(request: Request):
             verdict=mx.verdict(trips),
             latest=latest,
             days_heading="Days worth a look" if named else "Latest Journals",
-            continue_step=SM.continue_step(read_pages(sess, trader),
-                                           len(mx.five_worst_days(trips).days)),
+            continue_step=SM.continue_step(
+                read_pages(sess, trader), len(mx.five_worst_days(trips).days)
+            ),
             process_preview=process.home_preview(trips),
             # Home is the whole record (TICKET-904): the card reads every trade, not the
             # report's filter, and its own chips choose a book and a timeframe.
-            how=how.build(trips, imp, request.query_params.get("book"),
-                          request.query_params.get("tf"),
-                          calculated=charge_record.calculated(sess, imp)),
+            how=how.build(
+                trips,
+                imp,
+                request.query_params.get("book"),
+                request.query_params.get("tf"),
+                calculated=charge_record.calculated(sess, imp),
+            ),
             challenge=routes_challenge.home_card(sess, trader, trips),
         )

@@ -46,8 +46,9 @@ class ChanceBand:
         return bool(low - _EDGE <= self.figure <= high + _EDGE)
 
 
-def band_of(pool: Sequence[float], figure: float, size: int, draws: int = DRAWS,
-            seed: int = SEED) -> ChanceBand:
+def band_of(
+    pool: Sequence[float], figure: float, size: int, draws: int = DRAWS, seed: int = SEED
+) -> ChanceBand:
     """The middle 95% of what ``size`` of the pool's values, drawn at random without
     replacement, add up to, with the figure set against it. The pool comes in a fixed order
     (the book's trades in entry order), so one file always draws the same sets."""
@@ -57,8 +58,7 @@ def band_of(pool: Sequence[float], figure: float, size: int, draws: int = DRAWS,
 
 
 @lru_cache(maxsize=256)
-def _band(pool: tuple[float, ...], figure: float, size: int, draws: int,
-          seed: int) -> ChanceBand:
+def _band(pool: tuple[float, ...], figure: float, size: int, draws: int, seed: int) -> ChanceBand:
     """Cached: every page of one report reads the same record, so it draws the same sets."""
     if size == 0:
         return ChanceBand(figure, (0.0, 0.0), 0, len(pool), draws, seed)
@@ -70,7 +70,7 @@ def _band(pool: tuple[float, ...], figure: float, size: int, draws: int,
     while done < draws:
         n = min(chunk, draws - done)
         sets = rng.permuted(np.tile(values, (n, 1)), axis=1)[:, :size]
-        sums[done:done + n] = sets.sum(axis=1)
+        sums[done : done + n] = sets.sum(axis=1)
         done += n
     low, high = np.percentile(sums, BAND)
     return ChanceBand(figure, (float(low), float(high)), size, len(pool), draws, seed)
