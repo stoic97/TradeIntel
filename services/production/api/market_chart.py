@@ -357,14 +357,17 @@ def draw(
     out = [
         (
             f'<svg class="dc-chart" viewBox="0 0 {WIDTH} {HEIGHT}" width="100%" role="img" '
-            f'aria-label="The market that day, in {"five" if minutes == FIVE else "one"}-minute candles, '
+            f'aria-label="The market that day, in {"five" if minutes == FIVE else "one"}-minute '
+            "candles, "
             f'with your trades on it">'
         )
     ]
     for v in (hi - pad, (hi + lo) / 2, lo + pad):
         out.append(
-            f'<line x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="ch-grid"/>'
-            f'<text x="{LEFT + plot_w + 4}" y="{y(v) + 4:.1f}" class="ch-axis">{formatting.count(v)}</text>'
+            f'<line x1="{LEFT}" x2="{LEFT + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" '
+            'class="ch-grid"/>'
+            f'<text x="{LEFT + plot_w + 4}" y="{y(v) + 4:.1f}" '
+            f'class="ch-axis">{formatting.count(v)}</text>'
         )
     for c in candles:
         cx = x(c.start) + slot / 2
@@ -395,7 +398,8 @@ def draw(
             ""
             if mk.number is None
             else (
-                f'<text x="{mk.x:.1f}" y="{label_y:.1f}" class="dc-number" text-anchor="middle">{mk.number}</text>'
+                f'<text x="{mk.x:.1f}" y="{label_y:.1f}" class="dc-number" '
+                f'text-anchor="middle">{mk.number}</text>'
             )
         )
         out.append(

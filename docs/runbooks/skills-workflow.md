@@ -46,6 +46,8 @@ and the tagged production deploy decision stay human by the 14 November ruling.
 | night-shift | TICKET-983 | In Progress; not built |
 | deployer | TICKET-984 | saved; In Progress |
 
+Versions as read back on 16 Dec 2026 are recorded on TICKET-977 (TICKET-1095).
+
 ## Prompts off the main path
 
 | Situation | Skill | Prompt |
@@ -68,6 +70,16 @@ and the tagged production deploy decision stay human by the 14 November ruling.
   showed.
 - When a skill says STOP, a person has to act. Do the person-only step; do not reword the
   prompt to get past it.
+- A skill change is done only when the saved copy is read back. A proposal card is not the
+  skill: after saving, read the saved SKILL.md in a new session, quote the changed lines on the
+  ticket, and only then call it done. (TICKET-1095, from the deployer fix of 20 Nov that was
+  offered on a card and never saved.)
+- Every saved SKILL.md starts, under its title, with a version and date line, and every run's
+  report prints that version as `Skill version: <name> <version> · <date>`. A change to a skill
+  moves its version.
+- Every run's report ends with `Corrections: <0 | n: one line each>`, the number of times a
+  person had to correct that run. It is the one per-skill measure of whether a skill still needs
+  work.
 - A ticket is done when its gate is true on the running product, not when its PR merges.
 
 The deploy steps follow `docs/runbooks/deploy.md`, and step 13 follows

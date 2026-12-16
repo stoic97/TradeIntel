@@ -22,7 +22,8 @@ is never read, so a run that stops half way leaves nothing a reader can see.
 
 * ``"calendar"``: MCX. The session's shape (full, evening only, morning only) must be the one
   ``mcx_sessions.yaml`` gives a reason for, a closed day has no bars, and a full session's first
-  bar is at the open. The calendar starts on its stated ``calendar_from`` (25 Dec 2025), not on its first
+  bar is at the open. The calendar starts on its stated ``calendar_from`` (25 Dec 2025), not on its
+  first
   line (the 2021-2023 lines are the in-sample check's); a later day it doesn't list
   must be a full session.
 * ``"open"``: NSE and BSE. The first bar is at the session's open, and a day the exchange

@@ -6,7 +6,8 @@ it rounds a rupee the way every other chart does. Each bar is a link to the trad
 
 Decided here:
 
-* **The jolt line** ("Over the N trades whose charges we have: your average winner made ₹A after charges, and the average trade paid ₹C in charges.") shows only
+* **The jolt line** ("Over the N trades whose charges we have: your average winner made ₹A after
+  charges, and the average trade paid ₹C in charges.") shows only
   with 30 or more trades in the waterfall (``mx.CLOCK_MINIMUM_TRADES``, the report's own
   minimum). Both figures are over the same trades, the waterfall's: its charges over its
   trades, and ``mx.break_even``'s average winner over those trades. A trade left out of the

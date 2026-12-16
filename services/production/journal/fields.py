@@ -101,7 +101,8 @@ Nor is "again", the re-live question: whether he would take a trade again is ask
 """
 
 TYPED = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", "note"})
-"""Typed fields from before the taps-only rule. Kept and shown as written before; never asked again."""
+"""Typed fields from before the taps-only rule. Kept and shown as written before; never asked
+again."""
 
 PER_TRIP_FIELDS = frozenset({"planned_sl", "rationale", "stop_existed_at_entry", *CHOICES})
 PER_PERIOD_FIELDS = frozenset({"note"})

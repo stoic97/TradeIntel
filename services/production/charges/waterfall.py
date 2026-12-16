@@ -1,4 +1,5 @@
-"""Where the money went: from what his trades made, through each charge, to what he kept (TICKET-995).
+"""Where the money went: from what his trades made, through each charge, to what he kept
+(TICKET-995).
 
 Read back from what the import stored (``trip_charge``), never worked out again here. Which
 step a trade's charges sit in depends on where they came from:

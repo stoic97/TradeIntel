@@ -39,6 +39,8 @@
       {%- if listing.next_href %}<a class="btn btn--secondary btn--block" href="{{ listing.next_href }}">Show the next 100</a>{% endif %}
     </nav>
     {%- endif %}
+    {%- elif not listing.filtered and none_why %}
+    {%- with f = none_why %}{% include "scope/_state.html" %}{% endwith %}
     {%- else %}
     <p class="body">No trades match these filters.</p>
     {%- endif %}

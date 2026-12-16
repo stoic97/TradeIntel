@@ -52,7 +52,7 @@ def load(path: Path = CLOSURES) -> dict[str, Closures]:
     }
 
 
-# ---------- the calendar a challenge counts: past days from the bars, days ahead announced ----------
+# ---------- the calendar a challenge counts: past days from the bars, days ahead announced ---
 
 MCX_SESSIONS = Path(__file__).with_name("mcx_sessions.yaml")
 WHOLE_DAY = "day"
