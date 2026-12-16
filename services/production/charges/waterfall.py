@@ -20,6 +20,7 @@ covers. Reading the file again stores the rows.
 Everything is Decimal. Before charges less the steps is after charges, exactly; rounding is for
 display only.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -119,8 +120,11 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
         sources, parts = set(), {}
         for leg in legs:
             rows = stored.get(leg.id, [])
-            source = (("tradebook" if imp.fees_available else "none") if old or not rows
-                      else rows[0].source)
+            source = (
+                ("tradebook" if imp.fees_available else "none")
+                if old or not rows
+                else rows[0].source
+            )
             sources.add(source)
             if source == "calculated":
                 for r in rows:
@@ -136,14 +140,21 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
             source = "tradebook"
         else:
             source = "file"
-        out.append(TripCharge(
-            trip_id=first.position_id or first.trip_id, trading_day=first.trading_day,
-            gross=sum((leg.gross for leg in legs), ZERO), source=source, components=parts))
+        out.append(
+            TripCharge(
+                trip_id=first.position_id or first.trip_id,
+                trading_day=first.trading_day,
+                gross=sum((leg.gross for leg in legs), ZERO),
+                source=source,
+                components=parts,
+            )
+        )
     return _his_file(sess, trader, imp, out)
 
 
-def _his_file(sess: Session, trader: m.Trader, imp: m.Import,
-              trips: list[TripCharge]) -> list[TripCharge]:
+def _his_file(
+    sess: Session, trader: m.Trader, imp: m.Import, trips: list[TripCharge]
+) -> list[TripCharge]:
     """His own charges file outranks the rest on every day it covers (828)."""
     if imp.fees_available:
         return trips
@@ -177,10 +188,17 @@ def build(entries: Iterable[TripCharge], trips: list[mx.Trip]) -> Waterfall:
             totals[key] = totals.get(key, ZERO) + amount
             if amount:
                 charged.setdefault(key, set()).add(e.trip_id)
-    steps = tuple(sorted(
-        (Step(k, NAMES.get(k, k), a, frozenset(charged.get(k, ()))) for k, a in totals.items()),
-        key=lambda s: (-s.amount, s.name)))
+    steps = tuple(
+        sorted(
+            (Step(k, NAMES.get(k, k), a, frozenset(charged.get(k, ()))) for k, a in totals.items()),
+            key=lambda s: (-s.amount, s.name),
+        )
+    )
     before = sum((e.gross for e in kept), ZERO)
-    return Waterfall(before=before, steps=steps,
-                     after=before - sum((s.amount for s in steps), ZERO),
-                     included=tuple(e.trip_id for e in kept), left_out=len(mine) - len(kept))
+    return Waterfall(
+        before=before,
+        steps=steps,
+        after=before - sum((s.amount for s in steps), ZERO),
+        included=tuple(e.trip_id for e in kept),
+        left_out=len(mine) - len(kept),
+    )

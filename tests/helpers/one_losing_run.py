@@ -81,32 +81,73 @@ def write_record(engine: Engine) -> None:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == CONTRACT_LOGIN_ID)).one()
         earlier = sess.scalars(select(m.Import).where(m.Import.trader_id == trader.id)).first()
-        imp = m.Import(trader_id=trader.id, raw_file_id=earlier.raw_file_id, source_account="A",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1", filemap_version="1",
-                       code_version="fixturesha", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=len(TRADES) * 2, rows_parsed=len(TRADES) * 2, rows_excluded=0,
-                       fees_available=False, version_no=2, trips_reconstructed=len(TRADES),
-                       trips_refused=0, density_default_unit="day", created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=earlier.raw_file_id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=len(TRADES) * 2,
+            rows_parsed=len(TRADES) * 2,
+            rows_excluded=0,
+            fees_available=False,
+            version_no=2,
+            trips_reconstructed=len(TRADES),
+            trips_refused=0,
+            density_default_unit="day",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
         for trip_id, day, opened, closed, gross in TRADES:
             row = m.Trip(
-                import_id=imp.id, trip_id=trip_id, trading_day=day, exchange="MCX",
-                symbol="WIDGETOIL", segment="OPT", direction="LONG", entry_ts=_at(day, opened),
-                exit_ts=_at(day, closed), quantity=100, entry_price=Decimal(100),
-                exit_price=Decimal(100), gross=Decimal(gross), fees=CHARGE,
-                net=Decimal(gross) - CHARGE, fees_available=False,
-                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID)
+                import_id=imp.id,
+                trip_id=trip_id,
+                trading_day=day,
+                exchange="MCX",
+                symbol="WIDGETOIL",
+                segment="OPT",
+                direction="LONG",
+                entry_ts=_at(day, opened),
+                exit_ts=_at(day, closed),
+                quantity=100,
+                entry_price=Decimal(100),
+                exit_price=Decimal(100),
+                gross=Decimal(gross),
+                fees=CHARGE,
+                net=Decimal(gross) - CHARGE,
+                fees_available=False,
+                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+            )
             sess.add(row)
             sess.flush()
-            sess.add(m.TripCharge(import_id=imp.id, trip_row_id=row.id, source="calculated",
-                                  component="BROKERAGE", amount=CHARGE))
+            sess.add(
+                m.TripCharge(
+                    import_id=imp.id,
+                    trip_row_id=row.id,
+                    source="calculated",
+                    component="BROKERAGE",
+                    amount=CHARGE,
+                )
+            )
         for day in sorted({t[1] for t in TRADES}):
-            sess.add(m.Journal(
-                trader_id=trader.id, import_id=imp.id, unit=s.JournalUnit.DAY,
-                period_start=day, period_end=day, version_no=1, generated_at=datetime.now(UTC),
-                opened_at=None, trip_ids=json.dumps([t[0] for t in TRADES if t[1] == day]),
-                sections="{}"))
+            sess.add(
+                m.Journal(
+                    trader_id=trader.id,
+                    import_id=imp.id,
+                    unit=s.JournalUnit.DAY,
+                    period_start=day,
+                    period_end=day,
+                    version_no=1,
+                    generated_at=datetime.now(UTC),
+                    opened_at=None,
+                    trip_ids=json.dumps([t[0] for t in TRADES if t[1] == day]),
+                    sections="{}",
+                )
+            )
         sess.commit()
 
 
@@ -114,8 +155,17 @@ def trips_as_written() -> list[mx.Trip]:
     """TRADES as the report's trades, in the order the rows are written: a2 before a1, a6
     before a5."""
     return [
-        mx.Trip(trip_id, "WIDGETOIL", day, _at(day, opened), _at(day, closed),
-                int((_at(day, closed) - _at(day, opened)).total_seconds()),
-                Decimal(gross) - CHARGE, 1, s.RiskUnitSourceV1.PREMIUM_PAID, gross=Decimal(gross))
+        mx.Trip(
+            trip_id,
+            "WIDGETOIL",
+            day,
+            _at(day, opened),
+            _at(day, closed),
+            int((_at(day, closed) - _at(day, opened)).total_seconds()),
+            Decimal(gross) - CHARGE,
+            1,
+            s.RiskUnitSourceV1.PREMIUM_PAID,
+            gross=Decimal(gross),
+        )
         for trip_id, day, opened, closed, gross in TRADES
     ]

@@ -9,20 +9,21 @@ empty until their import is worked out again.
 Revision ID: 0029
 Revises: 0028
 """
+
 import sqlalchemy as sa
 from alembic import op
 
-revision = '0029'
-down_revision = '0028'
+revision = "0029"
+down_revision = "0028"
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table('bar_trade_figure') as batch:
-        batch.add_column(sa.Column('prior_minute', sa.Text(), nullable=True))
+    with op.batch_alter_table("bar_trade_figure") as batch:
+        batch.add_column(sa.Column("prior_minute", sa.Text(), nullable=True))
 
 
 def downgrade() -> None:
-    with op.batch_alter_table('bar_trade_figure') as batch:
-        batch.drop_column('prior_minute')
+    with op.batch_alter_table("bar_trade_figure") as batch:
+        batch.drop_column("prior_minute")

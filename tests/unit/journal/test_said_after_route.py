@@ -12,6 +12,7 @@ Every trade is the made-up contract fixture (tests/fixtures/mirror_contract/main
 expected lines are worked by hand below. The rate case uses no level trade; a level trade is pinned in
 test_said_after_one_rule.py.
 """
+
 from __future__ import annotations
 
 import re
@@ -57,9 +58,11 @@ def _cards(client, journal: m.Journal) -> str:
 
 
 def _post(client, journal_id: int, token: str, trip_id: str, **answer):
-    return client.post(f"/journals/{journal_id}/field",
-                       data={"csrf_token": token, "trip_id": trip_id, **answer},
-                       follow_redirects=False)
+    return client.post(
+        f"/journals/{journal_id}/field",
+        data={"csrf_token": token, "trip_id": trip_id, **answer},
+        follow_redirects=False,
+    )
 
 
 def _text(html: str) -> str:
@@ -71,11 +74,15 @@ def _text(html: str) -> str:
 
 # ---------- gate 4: post, then change, each of the three ----------
 
-@pytest.mark.parametrize("field, first, second", [
-    ("exit_how", "closed", "stop"),
-    ("target", "price", "none"),
-    ("planned", "yes", "no"),
-])
+
+@pytest.mark.parametrize(
+    "field, first, second",
+    [
+        ("exit_how", "closed", "stop"),
+        ("target", "price", "none"),
+        ("planned", "yes", "no"),
+    ],
+)
 def test_each_answer_is_posted_from_the_card_and_changed(engine, client, field, first, second):
     journal = _day(engine)
     page = _cards(client, journal)
@@ -85,10 +92,11 @@ def test_each_answer_is_posted_from_the_card_and_changed(engine, client, field, 
     assert _post(client, journal.id, token, "t02", **{field: second}).status_code == 303
 
     with make_session(engine) as sess:
-        rows = sess.scalars(select(m.JournalFieldEntry)
-                            .where(m.JournalFieldEntry.field == field,
-                                   m.JournalFieldEntry.trip_id == "t02")
-                            .order_by(m.JournalFieldEntry.id)).all()
+        rows = sess.scalars(
+            select(m.JournalFieldEntry)
+            .where(m.JournalFieldEntry.field == field, m.JournalFieldEntry.trip_id == "t02")
+            .order_by(m.JournalFieldEntry.id)
+        ).all()
         assert [r.value for r in rows] == [first, second]
         assert rows[0].previous_entry_id is None
         assert rows[1].previous_entry_id == rows[0].id
@@ -108,51 +116,96 @@ def test_a_value_off_the_list_answers_400_and_stores_nothing(engine, client, fie
     token = CSRF.search(_cards(client, journal)).group(1)
     assert _post(client, journal.id, token, "t02", **{field: "maybe"}).status_code == 400
     with make_session(engine) as sess:
-        assert sess.scalars(select(m.JournalFieldEntry)
-                            .where(m.JournalFieldEntry.field == field)).all() == []
+        assert (
+            sess.scalars(
+                select(m.JournalFieldEntry).where(m.JournalFieldEntry.field == field)
+            ).all()
+            == []
+        )
 
 
 def _another_trader_with_a_trade(engine, trip_id: str) -> None:
     """A second trader whose one trade has an id the signed-in trader does not have."""
     at = datetime(2026, 9, 1, 4, 0, tzinfo=UTC)
     with make_session(engine) as sess:
-        other = m.Trader(display_name="Other", login_id="other", password_hash="x",
-                         created_at=datetime.now(UTC), development_data=True)
+        other = m.Trader(
+            display_name="Other",
+            login_id="other",
+            password_hash="x",
+            created_at=datetime.now(UTC),
+            development_data=True,
+        )
         sess.add(other)
         sess.flush()
-        raw = m.RawFile(trader_id=other.id, sha256="e" * 64, original_name="o.csv",
-                        size=1, stored_path="/tmp/o", uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=other.id,
+            sha256="e" * 64,
+            original_name="o.csv",
+            size=1,
+            stored_path="/tmp/o",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=other.id, raw_file_id=raw.id, source_account="B",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1",
-                       filemap_version="1", code_version="fixturesha",
-                       outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=1, rows_parsed=1, rows_excluded=0,
-                       fees_available=False, version_no=1, trips_reconstructed=1,
-                       density_default_unit="day", created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=other.id,
+            raw_file_id=raw.id,
+            source_account="B",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=1,
+            rows_parsed=1,
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=1,
+            density_default_unit="day",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
-        sess.add(m.Trip(import_id=imp.id, trip_id=trip_id, trading_day="2026-09-01",
-                        exchange="NSE", symbol="WIDGET", segment="OPT", direction="LONG",
-                        entry_ts=at, exit_ts=at, quantity=1,
-                        entry_price=Decimal(100), exit_price=Decimal(100),
-                        gross=Decimal(0), fees=Decimal(0), net=Decimal(0),
-                        fees_available=False,
-                        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+        sess.add(
+            m.Trip(
+                import_id=imp.id,
+                trip_id=trip_id,
+                trading_day="2026-09-01",
+                exchange="NSE",
+                symbol="WIDGET",
+                segment="OPT",
+                direction="LONG",
+                entry_ts=at,
+                exit_ts=at,
+                quantity=1,
+                entry_price=Decimal(100),
+                exit_price=Decimal(100),
+                gross=Decimal(0),
+                fees=Decimal(0),
+                net=Decimal(0),
+                fees_available=False,
+                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+            )
+        )
         sess.commit()
 
 
-@pytest.mark.parametrize("field, value", [("exit_how", "closed"), ("target", "price"),
-                                          ("planned", "yes")])
+@pytest.mark.parametrize(
+    "field, value", [("exit_how", "closed"), ("target", "price"), ("planned", "yes")]
+)
 def test_another_traders_trade_answers_404_and_stores_nothing(engine, client, field, value):
     _another_trader_with_a_trade(engine, "not-his")
     journal = _day(engine)
     token = CSRF.search(_cards(client, journal)).group(1)
     assert _post(client, journal.id, token, "not-his", **{field: value}).status_code == 404
     with make_session(engine) as sess:
-        assert sess.scalars(select(m.JournalFieldEntry)
-                            .where(m.JournalFieldEntry.trip_id == "not-his")).all() == []
+        assert (
+            sess.scalars(
+                select(m.JournalFieldEntry).where(m.JournalFieldEntry.trip_id == "not-his")
+            ).all()
+            == []
+        )
 
 
 # ---------- gate 5: the rate and "too few to say" on the rendered page ----------
@@ -176,10 +229,13 @@ def test_the_rate_and_too_few_to_say_are_on_the_rendered_page(engine, client):
         assert _post(client, journal.id, token, tid, planned="yes").status_code == 303
 
     text = _text(client.get("/journals").text)
-    planned = text[text.index(fl.QUESTIONS["planned"]):]
-    assert planned.startswith("Planned before the session? Answered for 37 of 40 trades, "
-                              "said after the trade."), planned[:120]
-    assert ("No: 30 trades, 25 of them losses, made money 17 of 100, "
-            "said after the trade.") in planned, planned[:400]
-    assert ("Yes: 7 trades, 6 of them losses, made money too few to say, "
-            "said after the trade.") in planned, planned[:400]
+    planned = text[text.index(fl.QUESTIONS["planned"]) :]
+    assert planned.startswith(
+        "Planned before the session? Answered for 37 of 40 trades, said after the trade."
+    ), planned[:120]
+    assert (
+        "No: 30 trades, 25 of them losses, made money 17 of 100, said after the trade."
+    ) in planned, planned[:400]
+    assert (
+        "Yes: 7 trades, 6 of them losses, made money too few to say, said after the trade."
+    ) in planned, planned[:400]

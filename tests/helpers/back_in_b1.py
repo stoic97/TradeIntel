@@ -1,5 +1,6 @@
 """Made-up trades for B1's "back in" (TICKET-1006): the same records test_back_in_b1 writes out,
 shared here so a second test file need not import a test file."""
+
 from __future__ import annotations
 
 import re
@@ -20,17 +21,36 @@ IST = ZoneInfo("Asia/Kolkata")
 # not import another test file.
 def leg(kind: str | None, side: str, net) -> mx.TradeLine:
     seg = "OPT" if kind else "FUT"
-    return mx.TradeLine("NIFTY", seg, side, 1, None, None, D(str(net)),
-                        strike=D("24000") if kind else None, option_type=kind)
+    return mx.TradeLine(
+        "NIFTY",
+        seg,
+        side,
+        1,
+        None,
+        None,
+        D(str(net)),
+        strike=D("24000") if kind else None,
+        option_type=kind,
+    )
 
 
 def trip(tid, day, opened, closed, net, *legs, lots=1):
     entry = datetime.fromisoformat(f"{day}T{opened}:00").replace(tzinfo=IST)
     leave = datetime.fromisoformat(f"{day}T{closed}:00").replace(tzinfo=IST)
     lines = legs or (leg("CE", "Buy", net),)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day, entry_ts=entry, exit_ts=leave,
-                   holding_seconds=int((leave - entry).total_seconds()), net=D(str(net)), lots=lots,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=lines)
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(str(net)),
+        lots=lots,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=lines,
+    )
 
 
 PAIRS = [
@@ -50,7 +70,12 @@ def facts_of(record):
 
 
 def words(markup) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split()).replace(" ,", ",").replace(" .", ".").replace(" ;", ";")
+    return (
+        " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split())
+        .replace(" ,", ",")
+        .replace(" .", ".")
+        .replace(" ;", ";")
+    )
 
 
 # ---------- the level trade lands in the comparison group (PAIRS) ----------
@@ -78,7 +103,9 @@ def paired(n_loss: int, n_win: int, n_level: int) -> list:
             iso = day.isoformat()
             opens = f"09:{30 + gap:02d}" if 30 + gap < 60 else f"10:{30 + gap - 60:02d}"
             closes = f"10:{30 + gap - 60 + 5:02d}" if 30 + gap >= 60 else f"09:{30 + gap + 5:02d}"
-            out += [trip(f"p{iso}", iso, "09:15", "09:30", prior_net),
-                    trip(f"n{iso}", iso, opens, closes, 50)]
+            out += [
+                trip(f"p{iso}", iso, "09:15", "09:30", prior_net),
+                trip(f"n{iso}", iso, opens, closes, 50),
+            ]
             day += timedelta(days=1)
     return out

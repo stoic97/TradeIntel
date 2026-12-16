@@ -5,6 +5,7 @@ market moved that day (the session's high less its low, in points), his own cut 
 The ranges are stored off the web app by the bar-figures worker, one per (underlying, day) he
 traded; the page reads them and never bars. Every day and figure here is made up.
 """
+
 from __future__ import annotations
 
 import html
@@ -30,10 +31,19 @@ def P():
 def trip(tid: str, day: date, net) -> mx.Trip:
     entry = datetime.combine(day, datetime.min.time()).replace(hour=10, tzinfo=IST)
     leave = entry + timedelta(minutes=60)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=day.isoformat(), entry_ts=entry, exit_ts=leave,
-                   holding_seconds=3600, net=D(str(net)), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=day.isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=3600,
+        net=D(str(net)),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),),
+    )
 
 
 def days(n: int) -> list[date]:
@@ -65,8 +75,10 @@ def market(trips, figures, ranges, earlier=None):
 
 
 def words(row) -> str:
-    return " ".join(html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
-                    for ln in row.lines)
+    return " ".join(
+        html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
+        for ln in row.lines
+    )
 
 
 def line(row, key):
@@ -130,7 +142,9 @@ def test_crude_on_another_months_contract_is_counted_apart():
     p = P()
     trips, figures, stored = record(underlying="CRUDEOIL", prefix="c")
     odd = trip("odd", days(1)[0], 900)
-    figures[odd.trip_id] = p.Bars("CRUDEOIL", None, None, "contract month differs from the near-month series")
+    figures[odd.trip_id] = p.Bars(
+        "CRUDEOIL", None, None, "contract month differs from the near-month series"
+    )
     row = market(trips + [odd], figures, stored)
     assert "odd" not in line(row, "range-CRUDEOIL-quiet").sets["range-CRUDEOIL-quiet"]
     # Words signed by the copy seat, 25 Nov 16:29 (TICKET-1081).

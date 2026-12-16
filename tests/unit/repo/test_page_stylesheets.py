@@ -9,6 +9,7 @@ The kit's sheets and app.css keep their order (fonts, tokens, components, motion
 of static/css/ in name order would put app.css first, so the page files live in static/css/pages/
 and are served after app.css.
 """
+
 from __future__ import annotations
 
 import difflib
@@ -29,8 +30,13 @@ APP_CSS = "services/production/api/static/css/app.css"
 COMPONENTS_CSS = "services/production/api/static/css/components.css"
 
 # The order every page had before this ticket; it stays first and in this order.
-SHARED = ["/static/css/fonts.css", "/static/css/tokens.css", "/static/css/components.css",
-          "/static/css/motion.css", "/static/css/app.css"]
+SHARED = [
+    "/static/css/fonts.css",
+    "/static/css/tokens.css",
+    "/static/css/components.css",
+    "/static/css/motion.css",
+    "/static/css/app.css",
+]
 
 
 def linked_sheets(html: str) -> list[str]:
@@ -97,8 +103,10 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 
 # What to fetch when the checkout cannot find where the branch left main: main itself, then the
 # rest of a shallow clone's history. A fetch that fails is reported, never skipped.
-FETCHES = (("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"),
-           ("fetch", "--no-tags", "--unshallow", "origin", "+refs/heads/main:refs/remotes/origin/main"))
+FETCHES = (
+    ("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"),
+    ("fetch", "--no-tags", "--unshallow", "origin", "+refs/heads/main:refs/remotes/origin/main"),
+)
 
 
 def _where_this_branch_left_main() -> str:
@@ -108,20 +116,29 @@ def _where_this_branch_left_main() -> str:
     for fetch in (None, *FETCHES):
         if fetch:
             got = _git(*fetch)
-            tried.append(f"git {' '.join(fetch)} -> exit {got.returncode}: "
-                         f"{got.stderr.decode(errors='replace').strip()[:200]}")
+            tried.append(
+                f"git {' '.join(fetch)} -> exit {got.returncode}: "
+                f"{got.stderr.decode(errors='replace').strip()[:200]}"
+            )
         base = _git("merge-base", "HEAD", "origin/main")
         if base.returncode == 0:
             return base.stdout.decode().strip()
-    pytest.fail("Could not find where this branch left origin/main, so app.css and components.css "
-                "were NOT checked against main. Tried:\n" + "\n".join(tried))
+    pytest.fail(
+        "Could not find where this branch left origin/main, so app.css and components.css "
+        "were NOT checked against main. Tried:\n" + "\n".join(tried)
+    )
 
 
 def _commit(repo: Path, name: str) -> None:
     (repo / name).write_text(name, encoding="utf-8")
-    for args in (("add", name), ("-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                                 "commit", "-q", "-m", name)):
-        assert subprocess.run(["git", *args], cwd=repo, capture_output=True, check=False).returncode == 0, args
+    for args in (
+        ("add", name),
+        ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", name),
+    ):
+        assert (
+            subprocess.run(["git", *args], cwd=repo, capture_output=True, check=False).returncode
+            == 0
+        ), args
 
 
 def _outcome_in(repo: Path, monkeypatch):
@@ -133,7 +150,9 @@ def _outcome_in(repo: Path, monkeypatch):
         return exc
 
 
-def test_a_checkout_with_no_main_to_read_fails_the_guard_rather_than_skipping(tmp_path, monkeypatch):
+def test_a_checkout_with_no_main_to_read_fails_the_guard_rather_than_skipping(
+    tmp_path, monkeypatch
+):
     """A check that cannot find main has not checked: it fails, and says why, never skips."""
     repo = tmp_path / "no-remote"
     repo.mkdir()
@@ -156,8 +175,9 @@ def test_a_shallow_checkout_fetches_main_and_finds_the_branch_point(tmp_path, mo
     subprocess.run(["git", "update-ref", "-d", "refs/remotes/origin/main"], cwd=work, check=True)
     _commit(work, "branch.txt")
     outcome = _outcome_in(repo=work, monkeypatch=monkeypatch)
-    main_tip = subprocess.run(["git", "rev-parse", "HEAD"], cwd=origin, capture_output=True,
-                              text=True, check=True).stdout.strip()
+    main_tip = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=origin, capture_output=True, text=True, check=True
+    ).stdout.strip()
     assert outcome == main_tip, f"got {type(outcome).__name__}: {outcome}"
 
 
@@ -191,7 +211,9 @@ OLD = "/* top */\n.a { color: red; }\n.b { color: blue; }\n.z { color: green; }\
 
 def test_a_block_added_at_the_end_is_caught():
     assert lines_added_at_the_end(OLD, OLD + "/* new page */\n.c { margin: 0; }\n") == [
-        "/* new page */", ".c { margin: 0; }"]
+        "/* new page */",
+        ".c { margin: 0; }",
+    ]
 
 
 def test_a_block_added_after_a_changed_last_line_is_caught():
@@ -199,13 +221,16 @@ def test_a_block_added_after_a_changed_last_line_is_caught():
     assert lines_added_at_the_end(OLD, after)
 
 
-@pytest.mark.parametrize("after", [
-    OLD.replace(".b {", ".c { margin: 0; }\n.b {"),              # a line added in the middle
-    OLD.replace(".z { color: green; }\n", ""),                    # the last rule removed
-    OLD.replace(".z { color: green; }", ".z { color: teal; }"),  # the last line edited in place
-    OLD + "\n\n",                                                  # only blank lines at the end
-    OLD.replace("\n", "\r\n"),                                     # line endings only
-])
+@pytest.mark.parametrize(
+    "after",
+    [
+        OLD.replace(".b {", ".c { margin: 0; }\n.b {"),  # a line added in the middle
+        OLD.replace(".z { color: green; }\n", ""),  # the last rule removed
+        OLD.replace(".z { color: green; }", ".z { color: teal; }"),  # the last line edited in place
+        OLD + "\n\n",  # only blank lines at the end
+        OLD.replace("\n", "\r\n"),  # line endings only
+    ],
+)
 def test_a_change_that_adds_nothing_at_the_end_passes(after):
     assert lines_added_at_the_end(OLD, after) == []
 
@@ -219,4 +244,5 @@ def test_this_branch_adds_no_line_at_the_end_of_app_css():
         "This branch adds lines at the end of app.css, where every styling PR used to add its block "
         "and so conflicted with the next one. A page's or feature's styles go in their own file "
         "under static/css/pages/ (the top of app.css says how); a rule every page shares goes next "
-        "to the rules it belongs with. Added at the end:\n" + "\n".join(added))
+        "to the rules it belongs with. Added at the end:\n" + "\n".join(added)
+    )

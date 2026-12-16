@@ -26,7 +26,9 @@ from tests.helpers.upload import DUPES, sign_up, upload, upload_client, upload_e
 def schema_of(path: Path) -> list[tuple]:
     connection = sqlite3.connect(path)
     try:
-        return sorted(connection.execute("select type, name, sql from sqlite_master").fetchall(), key=str)
+        return sorted(
+            connection.execute("select type, name, sql from sqlite_master").fetchall(), key=str
+        )
     finally:
         connection.close()
 
@@ -35,7 +37,10 @@ def test_production_keeps_argon2_at_its_full_strength():
     defaults = PasswordHasher()
     real = conftest.REAL_HASHER
     assert (real.time_cost, real.memory_cost, real.parallelism) == (
-        defaults.time_cost, defaults.memory_cost, defaults.parallelism)
+        defaults.time_cost,
+        defaults.memory_cost,
+        defaults.parallelism,
+    )
     assert real.verify(real.hash("a-long-enough-password"), "a-long-enough-password")
 
 
@@ -85,7 +90,8 @@ def test_each_test_starts_with_its_own_database(tmp_path, monkeypatch):
     run_migrations(second)
     with second.connect() as connection:
         found = connection.exec_driver_sql(
-            "select count(*) from sqlite_master where name = 'only_in_one'").scalar()
+            "select count(*) from sqlite_master where name = 'only_in_one'"
+        ).scalar()
     assert found == 0
 
 
@@ -99,18 +105,30 @@ def rows_of(path: Path, files: Path | None = None) -> dict[str, list[tuple]]:
     file's path is read relative to files: each database names its own store."""
     connection = sqlite3.connect(path)
     try:
-        tables = [row[0] for row in connection.execute(
-            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]
+        tables = [
+            row[0]
+            for row in connection.execute(
+                "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'"
+            )
+        ]
         found = {}
         for table in sorted(tables):
-            columns = [row[1] for row in connection.execute(f'pragma table_info("{table}")')
-                       if row[1] not in CLOCK_COLUMNS and not row[1].endswith("_at")
-                       and row[1] != "password_hash"]
+            columns = [
+                row[1]
+                for row in connection.execute(f'pragma table_info("{table}")')
+                if row[1] not in CLOCK_COLUMNS
+                and not row[1].endswith("_at")
+                and row[1] != "password_hash"
+            ]
             listed = ", ".join(f'"{c}"' for c in columns)
             rows = connection.execute(f'select {listed} from "{table}"').fetchall()
             if files is not None:
-                rows = [tuple(v.replace(str(files), "<files>") if isinstance(v, str) else v
-                              for v in row) for row in rows]
+                rows = [
+                    tuple(
+                        v.replace(str(files), "<files>") if isinstance(v, str) else v for v in row
+                    )
+                    for row in rows
+                ]
             found[table] = sorted(rows, key=repr)
         return found
     finally:
@@ -262,19 +280,23 @@ def test_production_keeps_its_disk_sync(tmp_path):
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert int(out.stdout.strip()) != 0
-    assert "synchronous" not in Path("services/production/db/session.py").read_text(encoding="utf-8")
+    assert "synchronous" not in Path("services/production/db/session.py").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_a_passed_tests_temp_folder_is_removed_and_a_failed_ones_is_kept():
     import tomllib
 
-    options = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]
+    options = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"][
+        "ini_options"
+    ]
     assert options.get("tmp_path_retention_policy") == "failed"
 
 
 def test_ci_puts_the_tests_temp_folder_in_memory():
     workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
-    step = workflow[workflow.index("- name: Tests"):workflow.index("research-fits:")]
+    step = workflow[workflow.index("- name: Tests") : workflow.index("research-fits:")]
     assert "TMPDIR: /dev/shm" in step
 
 
@@ -301,42 +323,88 @@ def build_the_contract_history_by_hand(database: Path, files: Path, refused: int
     engine = make_engine(f"sqlite:///{database.as_posix()}")
     run_migrations(engine)
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="Fixture", login_id="fx",
-                          password_hash=auth.hash_password("a-long-enough-password"),
-                          created_at=datetime.now(UTC), development_data=True)
+        trader = m.Trader(
+            display_name="Fixture",
+            login_id="fx",
+            password_hash=auth.hash_password("a-long-enough-password"),
+            created_at=datetime.now(UTC),
+            development_data=True,
+        )
         sess.add(trader)
         sess.flush()
-        raw = m.RawFile(trader_id=trader.id, sha256="f" * 64, original_name="f.csv",
-                        size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256="f" * 64,
+            original_name="f.csv",
+            size=1,
+            stored_path="/tmp/f",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1",
-                       filemap_version="1", code_version="fixturesha",
-                       outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=40, rows_parsed=40, rows_excluded=0, fees_available=False,
-                       version_no=1, trips_reconstructed=40, trips_refused=refused,
-                       density_default_unit="day", created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s_enums.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=40,
+            rows_parsed=40,
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=40,
+            trips_refused=refused,
+            density_default_unit="day",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
         for t in json.loads(Path("tests/fixtures/mirror_contract/main.json").read_text()):
-            sess.add(m.Trip(
-                import_id=imp.id, trip_id=t["trip_id"], trading_day=t["trading_day"],
-                exchange=t["exchange"], symbol=t["symbol"], segment="OPT", direction="LONG",
-                entry_ts=datetime.fromisoformat(t["entry_ts"]),
-                exit_ts=datetime.fromisoformat(t["exit_ts"]), quantity=t["quantity"],
-                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(t["gross"]),
-                fees=Decimal(t["fees"]), net=Decimal(t["net"]), fees_available=False,
-                risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"])))
-        sess.add(m.ConsentEvent(trader_id=trader.id,
-                                purpose=s_enums.ConsentPurpose.DIAGNOSIS, scope="v1",
-                                terms_version=CONSENT_TEXT.version, granted=True,
-                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+            sess.add(
+                m.Trip(
+                    import_id=imp.id,
+                    trip_id=t["trip_id"],
+                    trading_day=t["trading_day"],
+                    exchange=t["exchange"],
+                    symbol=t["symbol"],
+                    segment="OPT",
+                    direction="LONG",
+                    entry_ts=datetime.fromisoformat(t["entry_ts"]),
+                    exit_ts=datetime.fromisoformat(t["exit_ts"]),
+                    quantity=t["quantity"],
+                    entry_price=Decimal(100),
+                    exit_price=Decimal(100),
+                    gross=Decimal(t["gross"]),
+                    fees=Decimal(t["fees"]),
+                    net=Decimal(t["net"]),
+                    fees_available=False,
+                    risk_unit_source=s_enums.RiskUnitSourceV1(t["risk_unit_source"]),
+                )
+            )
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s_enums.ConsentPurpose.DIAGNOSIS,
+                scope="v1",
+                terms_version=CONSENT_TEXT.version,
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="x" * 100,
+            )
+        )
         sess.commit()
     client = TestClient(create_app())
     csrf = CSRF.search(client.get("/login").text).group(1)
-    client.post("/login", data={"login_id": "fx", "password": "a-long-enough-password",
-                                "csrf_token": csrf}, follow_redirects=False)
+    client.post(
+        "/login",
+        data={"login_id": "fx", "password": "a-long-enough-password", "csrf_token": csrf},
+        follow_redirects=False,
+    )
     client.app.state.engine.dispose()
     engine.dispose()
     conftest._settle(database)
@@ -375,6 +443,7 @@ def test_a_refused_count_gets_a_record_of_its_own():
     assert mirror_contract(0) != mirror_contract(3)
     assert mirror_contract(3) == mirror_contract(3)
     assert worlds.record(mirror_contract(0)).database != worlds.record(mirror_contract(3)).database
+
 
 # ---------- TICKET-1125: the admin tests' traders, built once per worker ----------
 
@@ -416,7 +485,9 @@ def test_a_copied_admin_record_is_what_the_old_way_builds(name, tmp_path, monkey
     assert sorted(old_rows) == sorted(copied_rows)
     for table in old_rows:
         assert copied_rows[table] == old_rows[table], table
-    assert len(copied_rows["trader"]) == {"admin_boss": 1, "admin_phone": 3, "admin_visitor": 1}[name]
+    assert (
+        len(copied_rows["trader"]) == {"admin_boss": 1, "admin_phone": 3, "admin_visitor": 1}[name]
+    )
     assert bool(copied_rows["consent_event"]) == (name == "admin_visitor")
     assert stored_files(copied / "files") == stored_files(old / "files")
     connection = sqlite3.connect(copied / "scope.db")

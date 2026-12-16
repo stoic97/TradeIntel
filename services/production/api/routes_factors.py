@@ -49,15 +49,28 @@ def _his_file(request: Request) -> dict[str, str] | None:
     # a list (a trade's charge steps) and finds none has seen nothing.
     lookup = {**expiries, TL.CHARGED_ON: TL._charged_on(ctx)}
     seen = frozenset(f.name for f in TL.FILTERS if any(f.choices(t, lookup) for t in trips))
-    return {f.name: FM.in_file(f, enough=enough, short=short, fact_states=states,
-                               filters_seen=seen, has_charges=bool(imp.fees_available)).value
-            for f in FM.FACTORS}
+    return {
+        f.name: FM.in_file(
+            f,
+            enough=enough,
+            short=short,
+            fact_states=states,
+            filters_seen=seen,
+            has_charges=bool(imp.fees_available),
+        ).value
+        for f in FM.FACTORS
+    }
 
 
 @router.get("/factors", response_class=HTMLResponse)
 def factors(request: Request):
     his = _his_file(request)
-    families = [(family, [f for f in FM.FACTORS if f.family == family])
-                for family in FM.FAMILIES]
-    return page(request, "factors.html", title="What Scope looks at", families=families,
-                statuses=FM.STATUS_MEANS, his=his)
+    families = [(family, [f for f in FM.FACTORS if f.family == family]) for family in FM.FAMILIES]
+    return page(
+        request,
+        "factors.html",
+        title="What Scope looks at",
+        families=families,
+        statuses=FM.STATUS_MEANS,
+        his=his,
+    )

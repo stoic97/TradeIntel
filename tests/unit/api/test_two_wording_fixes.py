@@ -28,10 +28,14 @@ from tests.helpers.read_again import HEADER, send, words
 from tests.helpers.upload import CSRF
 
 HEADING = "Your record is not ready yet"
-QUANTITY = ("Your file has RELIANCE in a quantity that is not a whole number of lots, so Scope "
-            "can't read this upload yet.")
-MISSING = ("Scope is missing the lot size for NIFTY on the date of one of your trades, so it "
-           "can't read this upload yet.")
+QUANTITY = (
+    "Your file has RELIANCE in a quantity that is not a whole number of lots, so Scope "
+    "can't read this upload yet."
+)
+MISSING = (
+    "Scope is missing the lot size for NIFTY on the date of one of your trades, so it "
+    "can't read this upload yet."
+)
 GAP = "This is our gap, not a problem with your file."
 KEPT = "Nothing has been discarded."
 
@@ -47,8 +51,10 @@ def quiet(client):
 def _rows(name: str, day: str, quantity: int) -> bytes:
     lines = [HEADER]
     for time, side, value in (("09:30:00", "BUY", 25000), ("10:00:00", "SELL", 26000)):
-        lines.append(f"{day},{time},{name},{side},INTRADAY,NSE,Derivative,{quantity},"
-                     f"{value / quantity:.2f},{value:.2f},Traded")
+        lines.append(
+            f"{day},{time},{name},{side},INTRADAY,NSE,Derivative,{quantity},"
+            f"{value / quantity:.2f},{value:.2f},Traded"
+        )
     return "\n".join(lines).encode() + b"\n"
 
 
@@ -57,7 +63,9 @@ OLD_NIFTY = _rows("NIFTY 23 JUL 10000 CALL", "2020-07-02", 75)
 
 
 def _landed(client, response):
-    return client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    return (
+        client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    )
 
 
 def _not_ready(client, file: bytes) -> str:
@@ -69,6 +77,7 @@ def _not_ready(client, file: bytes) -> str:
 
 
 # ---------- 1. the not-ready page ----------
+
 
 def test_a_quantity_reads_its_sentence_then_nothing_discarded_and_no_gap_line(quiet):
     said = _not_ready(quiet, SHARE_OPTION)
@@ -92,17 +101,21 @@ def test_our_lot_data_at_fault_keeps_the_gap_line(quiet):
 
 # ---------- 2. the budget page ----------
 
+
 def _budget(client, effective_from: str) -> str:
     csrf = CSRF.search(client.get("/budget").text).group(1)
-    client.post("/budget", data={"value": "3000", "unit": "INR", "effective_from": effective_from,
-                                 "csrf_token": csrf})
+    client.post(
+        "/budget",
+        data={"value": "3000", "unit": "INR", "effective_from": effective_from, "csrf_token": csrf},
+    )
     return " ".join(words(client.get("/budget").text).split())
 
 
 def test_a_number_recorded_after_its_start_says_which_trades_it_covers(client):
     said = _budget(client, "2026-09-01")
-    assert ("it covers trades you had already taken, from 01 Sep 2026 to the day you "
-            "recorded it") in said
+    assert (
+        "it covers trades you had already taken, from 01 Sep 2026 to the day you recorded it"
+    ) in said
     assert OLD not in said
 
 

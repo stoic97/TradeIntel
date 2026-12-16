@@ -33,9 +33,16 @@ class Refused(Exception):
 
 
 def history(client, symbol: str, start: datetime, end: datetime) -> dict:
-    return client.history({"symbol": symbol, "resolution": "1", "date_format": "0",
-                           "range_from": str(int(start.timestamp())), "range_to": str(int(end.timestamp())),
-                           "cont_flag": "1"})
+    return client.history(
+        {
+            "symbol": symbol,
+            "resolution": "1",
+            "date_format": "0",
+            "range_from": str(int(start.timestamp())),
+            "range_to": str(int(end.timestamp())),
+            "cont_flag": "1",
+        }
+    )
 
 
 def near_month_symbol(client, today: date, root: str = "CRUDEOIL") -> str:
@@ -64,7 +71,9 @@ def fetch(client, symbol: str, start: date, end: date) -> dict[datetime, list[st
         e = min(s + timedelta(days=CHUNK_DAYS), stop)
         r = history(client, symbol, s, e)
         if r.get("s") != "ok":
-            raise Refused(f"the broker refused {symbol} {s:%Y-%m-%d} to {e:%Y-%m-%d}: {r.get('message', r)}")
+            raise Refused(
+                f"the broker refused {symbol} {s:%Y-%m-%d} to {e:%Y-%m-%d}: {r.get('message', r)}"
+            )
         for c in r.get("candles") or []:
             t = datetime.fromtimestamp(c[0], IST).replace(tzinfo=None)
             out[t] = [price_text(v) for v in c[1:5]] + [str(int(c[5] or 0))]

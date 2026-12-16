@@ -11,6 +11,7 @@ Signed by the copy owner on TICKET-1081:
 
 Every record here is made up and worked by hand in the test.
 """
+
 from __future__ import annotations
 
 import re
@@ -47,15 +48,28 @@ def trip(tid: str, net, minutes: int, i: int = 0) -> mx.Trip:
     """One option trade in NIFTY, held ``minutes``; five trades a day."""
     entry = datetime(2026, 3, 2, 9, 30, tzinfo=IST) + timedelta(days=i // 5)
     leave = entry + timedelta(minutes=minutes)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=minutes * 60, net=D(str(net)), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=minutes * 60,
+        net=D(str(net)),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),),
+    )
 
 
 def bars(underlying="NIFTY", way=None, took=None, reason=None):
-    return p.Bars(underlying=underlying, way=None if way is None else D(str(way)),
-                  took=None if took is None else D(str(took)), reason=reason)
+    return p.Bars(
+        underlying=underlying,
+        way=None if way is None else D(str(way)),
+        took=None if took is None else D(str(took)),
+        reason=reason,
+    )
 
 
 def record(n=30, way=100, took=34, minutes=60):
@@ -69,8 +83,10 @@ def execution(trips, figures):
 
 
 def words(row) -> str:
-    return " ".join(unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
-                    for ln in row.lines)
+    return " ".join(
+        unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(ln.text)))).strip()
+        for ln in row.lines
+    )
 
 
 def market_days(n: int) -> list[date]:
@@ -84,10 +100,19 @@ def market_days(n: int) -> list[date]:
 
 def market_trip(tid: str, day: date, net) -> mx.Trip:
     entry = datetime.combine(day, datetime.min.time()).replace(hour=10, tzinfo=IST)
-    return mx.Trip(trip_id=tid, symbol="CRUDEOIL", trading_day=day.isoformat(), entry_ts=entry,
-                   exit_ts=entry + timedelta(minutes=60), holding_seconds=3600, net=D(str(net)), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(mx.TradeLine("CRUDEOIL", "OPT", "Buy", 1, None, None, D(str(net))),))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="CRUDEOIL",
+        trading_day=day.isoformat(),
+        entry_ts=entry,
+        exit_ts=entry + timedelta(minutes=60),
+        holding_seconds=3600,
+        net=D(str(net)),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(mx.TradeLine("CRUDEOIL", "OPT", "Buy", 1, None, None, D(str(net))),),
+    )
 
 
 def market_record(underlying="CRUDEOIL", prefix="c", n_days=30):
@@ -102,24 +127,34 @@ def market_record(underlying="CRUDEOIL", prefix="c", n_days=30):
 
 
 def market(trips, figures, ranges):
-    return next(r for r in p.build(p.Reading(trips, figures=figures, ranges=ranges)) if r.key == "market")
+    return next(
+        r for r in p.build(p.Reading(trips, figures=figures, ranges=ranges)) if r.key == "market"
+    )
 
 
 # ---------- Execution row 3: "where" ----------
 
+
 def test_one_trade_reads_where_the_market_moved_your_way():
     said = words(execution(*record(n=1)))
-    assert "In NIFTY: 1 trade held 45 minutes or more where the market moved your way: too few for a rate." in said
+    assert (
+        "In NIFTY: 1 trade held 45 minutes or more where the market moved your way: too few for a rate."
+        in said
+    )
     assert "that the market moved" not in said
 
 
 def test_the_plural_reads_where_too():
     said = words(execution(*record(n=29)))
-    assert "In NIFTY: 29 trades held 45 minutes or more where the market moved your way: too few for a rate." in said
+    assert (
+        "In NIFTY: 29 trades held 45 minutes or more where the market moved your way: too few for a rate."
+        in said
+    )
     assert "that the market moved" not in said
 
 
 # ---------- Execution row 4: when the gave-back line shows, and its tail ----------
+
 
 def back_lines(row):
     return [ln for ln in row.lines if ln.key.startswith("gave-back-")]
@@ -153,8 +188,10 @@ def test_at_the_minimum_with_a_count_of_0_the_line_shows_with_its_tail():
     row = execution(*record(n=30))
     (back,) = back_lines(row)
     said = text(str(back.text))
-    assert said == ("In NIFTY, 0 trades went more than your usual 100 points your way and closed at a loss, "
-                    + TAIL)
+    assert said == (
+        "In NIFTY, 0 trades went more than your usual 100 points your way and closed at a loss, "
+        + TAIL
+    )
 
 
 def test_twenty_nine_trades_is_still_below_the_minimum():
@@ -167,22 +204,29 @@ def test_above_the_minimum_the_count_reads_with_its_tail():
     trips = [trip(f"m{i}", -100 if i in (16, 18, 20, 22, 24) else 100, 60, i) for i in range(30)]
     figures = {t.trip_id: bars("NIFTY", 10 * (i + 1), 5) for i, t in enumerate(trips)}
     (back,) = back_lines(execution(trips, figures))
-    assert text(str(back.text)) == ("In NIFTY, 5 trades went more than your usual 155 points your way "
-                                    "and closed at a loss, " + TAIL)
+    assert text(str(back.text)) == (
+        "In NIFTY, 5 trades went more than your usual 155 points your way "
+        "and closed at a loss, " + TAIL
+    )
 
 
 # ---------- The wins chart's year-by-year legend (25 Nov 23:28) ----------
 
-LEGEND = ("Solid line: how many of 100 trades made money that year. Dashed line: how many of 100 "
-          "needed to make money to break even. Every book is on the same scale. A year with fewer "
-          "than 30 trades is left out, so the line breaks there.")
+LEGEND = (
+    "Solid line: how many of 100 trades made money that year. Dashed line: how many of 100 "
+    "needed to make money to break even. Every book is on the same scale. A year with fewer "
+    "than 30 trades is left out, so the line breaks there."
+)
 
 
 def test_the_year_by_year_legend_reads_the_signed_words():
     from services.production.api.app import TEMPLATES
 
-    wg = SimpleNamespace(bars=[SimpleNamespace(book="Options", line="", counts="", svg="")],
-                         years=[SimpleNamespace(book="Options", counts="", svg="", thin="")], table="")
+    wg = SimpleNamespace(
+        bars=[SimpleNamespace(book="Options", line="", counts="", svg="")],
+        years=[SimpleNamespace(book="Options", counts="", svg="", thin="")],
+        table="",
+    )
     said = text(TEMPLATES.env.get_template("scope/_wins_gap.html").render(wg=wg))
     assert LEGEND in said
     assert "you win" not in said and "break even at" not in said
@@ -190,10 +234,22 @@ def test_the_year_by_year_legend_reads_the_signed_words():
 
 # ---------- "The other day was net" (26 Nov 00:59) ----------
 
+
 def day(d: str, net: int, k: int = 0) -> mx.Trip:
     entry = datetime.fromisoformat(f"{d}T10:00:00+05:30") + timedelta(minutes=20 * k)
-    return mx.Trip(f"{d}-{k}", "CRUDEOIL", d, entry, entry + timedelta(minutes=10), 600, Decimal(net), 1,
-                   s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=())
+    return mx.Trip(
+        f"{d}-{k}",
+        "CRUDEOIL",
+        d,
+        entry,
+        entry + timedelta(minutes=10),
+        600,
+        Decimal(net),
+        1,
+        s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(),
+    )
 
 
 def days_of(nets_by_day: list[tuple[str, int]], per_day: int = 6) -> list[mx.Trip]:
@@ -240,6 +296,7 @@ def test_the_fixture_records_still_reach_the_second_sentence():
 
 # ---------- The Market row's contract-month note (25 Nov 16:29) ----------
 
+
 def test_one_trade_on_another_contract_month_is_left_out_in_the_signed_words():
     trips, figures, stored = market_record(underlying="CRUDEOIL", prefix="c")
     odd = market_trip("odd", market_days(1)[0], 900)
@@ -254,7 +311,9 @@ def test_two_trades_on_another_contract_month_read_in_the_plural():
     for t in odd:
         figures[t.trip_id] = p.Bars("CRUDEOIL", None, None, p.MONTH_REASON)
     row = market(trips + odd, figures, stored)
-    assert "2 trades on a different contract month from the market series are left out." in row.notes
+    assert (
+        "2 trades on a different contract month from the market series are left out." in row.notes
+    )
     assert not any("the series doesn't follow" in n for n in row.notes)
 
 

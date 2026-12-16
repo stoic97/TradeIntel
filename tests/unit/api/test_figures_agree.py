@@ -6,6 +6,7 @@ losses off by one between chapter 3 and Eligibility, headlines that weren't the 
 first sentence explains, and month rows that didn't add up to their own total. Every trade here
 is made up, and the expected figures are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import json
@@ -44,12 +45,31 @@ D = Decimal
 def trip(tid, opened, closed, net, lots=1, book="NIFTY"):
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
-    line = mx.TradeLine(book, "OPT", "Buy", lots, None, None, D(str(net)), strike=D("100"),
-                        option_type="CE", entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol=book, trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(str(net)),
-                   lots=lots, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(line,))
+    line = mx.TradeLine(
+        book,
+        "OPT",
+        "Buy",
+        lots,
+        None,
+        None,
+        D(str(net)),
+        strike=D("100"),
+        option_type="CE",
+        entry_ts=entry,
+    )
+    return mx.Trip(
+        trip_id=tid,
+        symbol=book,
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(str(net)),
+        lots=lots,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 # Two books with different sizes, an overnight position and a day of only an overnight trade.
@@ -84,10 +104,13 @@ RECORD = [
 
 
 def day(iso: str) -> Period:
-    return Period(s.JournalUnit.DAY, iso, iso, tuple(t for t in RECORD if t.trading_day == iso), True)
+    return Period(
+        s.JournalUnit.DAY, iso, iso, tuple(t for t in RECORD if t.trading_day == iso), True
+    )
 
 
 # ---------- 1. one biggest drop ----------
+
 
 def test_the_deepest_fall_is_the_running_results_biggest_drop():
     drop = mx.running_result(RECORD).drop
@@ -97,16 +120,21 @@ def test_the_deepest_fall_is_the_running_results_biggest_drop():
 
 
 def test_no_drop_is_no_fall():
-    rising = [trip("u1", "2026-03-02T09:30", "2026-03-02T09:40", 100),
-              trip("u2", "2026-03-03T09:30", "2026-03-03T09:40", 50)]
+    rising = [
+        trip("u1", "2026-03-02T09:30", "2026-03-02T09:40", 100),
+        trip("u2", "2026-03-03T09:30", "2026-03-03T09:40", 50),
+    ]
     assert mx.running_result(rising).drop.value == 0
     assert mx.deepest_fall(rising) is None
 
 
 # ---------- 2. one usual size ----------
 
+
 def test_the_journal_reads_its_history_facts_live():
-    stale = sec.build(day("2026-03-02"), history=RECORD[:2], fees_available=False, trips_with_a_stop=set())
+    stale = sec.build(
+        day("2026-03-02"), history=RECORD[:2], fees_available=False, trips_with_a_stop=set()
+    )
     stale["against_your_normal"]["lots_usually"] = "9.2"  # what an old version stored
     assert hasattr(sec, "with_history"), "no sections.with_history"
     live = sec.with_history(stale, RECORD)
@@ -118,9 +146,12 @@ def test_the_journal_reads_its_history_facts_live():
 
 # ---------- 3, 4. trading days and the count after two straight losses ----------
 
+
 def test_the_journal_counts_the_days_as_chapter_3_does():
     ctx = SF.record_context(RECORD)
-    facts = sec.build(day("2026-03-02"), history=RECORD, fees_available=False, trips_with_a_stop=set())
+    facts = sec.build(
+        day("2026-03-02"), history=RECORD, fees_available=False, trips_with_a_stop=set()
+    )
     after = facts["after_two_straight_losses"]
     assert after["days_it_happened"] == ctx["days_with_the_condition"] == 1
     assert after["your_trading_days"] == ctx["same_day_days"] == 3  # 02, 03, 06 Mar
@@ -152,13 +183,14 @@ def test_eligibility_counts_b2_on_the_trades_the_finding_bar_tests():
 
 # ---------- 5. a headline is the figure its first sentence explains ----------
 
+
 def test_where_the_money_came_froms_card_opens_with_the_figure_it_leads_with():
     """The figure is what he closed the same day (818, 882): the card's first line says so.
     Same-day trades: +1000 -1500 -300 -100 +200 +50 -100 -100 = -850."""
     figs = SF.facts(SF.record_context(RECORD), IMP)
     assert figs["money"]["figure"] == formatting.rupees(D(-850))
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", chapter_page(1, RECORD)))
-    card = text[text.index("Where the money came from"):]
+    card = text[text.index("Where the money came from") :]
     assert card.index("Everything you closed the same day: −₹850.") < card.index("Your best five")
 
 
@@ -170,12 +202,14 @@ def test_after_two_straight_losses_leads_with_the_trades_after_two_losses():
 # ---------- 6. the best/worst five count says what it holds ----------
 
 
-
 # ---------- 7. totals add up as printed ----------
 
+
 def test_month_rows_add_up_to_their_own_ended_at():
-    paise = [trip("p1", "2026-01-10T10:00", "2026-01-10T10:10", "0.6"),
-             trip("p2", "2026-02-10T10:00", "2026-02-10T10:10", "0.6")]
+    paise = [
+        trip("p1", "2026-01-10T10:00", "2026-01-10T10:10", "0.6"),
+        trip("p2", "2026-02-10T10:00", "2026-02-10T10:10", "0.6"),
+    ]
     view = how.build(paise, SimpleNamespace(fees_available=False, export_date=None), None, "m")
     assert all("net_shown" in r for r in view["rows"]), "rows carry no net_shown"
     shown = [int(r["net_shown"]) for r in view["rows"]]
@@ -183,21 +217,32 @@ def test_month_rows_add_up_to_their_own_ended_at():
 
 
 def test_the_day_table_says_it_covers_the_months_shown():
-    long = [trip(f"l{k}", f"{2025 + k // 12}-{k % 12 + 1:02d}-10T10:00",
-                 f"{2025 + k // 12}-{k % 12 + 1:02d}-10T10:10", 100) for k in range(14)]
+    long = [
+        trip(
+            f"l{k}",
+            f"{2025 + k // 12}-{k % 12 + 1:02d}-10T10:00",
+            f"{2025 + k // 12}-{k % 12 + 1:02d}-10T10:10",
+            100,
+        )
+        for k in range(14)
+    ]
     assert "months shown" in str(N.calendar(long)["table"])
     assert "months shown" not in str(N.calendar(long, show_all=True)["table"])
 
 
 # ---------- 2, through the app: one usual on one Journal page ----------
 
+
 @pytest.fixture()
 def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "F-1", "figuresreader")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
-           follow_redirects=False)
+    c.post(
+        "/upload/demo",
+        data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
+        follow_redirects=False,
+    )
     c.engine = engine
     return c
 
@@ -206,13 +251,18 @@ def test_a_journal_page_states_one_usual_size(client):
     # An old version's stored "usual", far from the live one. Journals are insert-only, so the
     # test writes the stored facts the way an earlier version would have left them.
     with make_session(client.engine) as sess:
-        journals = sess.execute(select(m.Journal.id, m.Journal.sections)
-                                .where(m.Journal.period_start == m.Journal.period_end)).all()
+        journals = sess.execute(
+            select(m.Journal.id, m.Journal.sections).where(
+                m.Journal.period_start == m.Journal.period_end
+            )
+        ).all()
         for jid, stored in journals:
             facts = json.loads(stored)
             facts["against_your_normal"]["lots_usually"] = "9.2"
-            sess.execute(sql("UPDATE journal SET sections = :s WHERE id = :i"),
-                         {"s": json.dumps(facts, sort_keys=True), "i": jid})
+            sess.execute(
+                sql("UPDATE journal SET sections = :s WHERE id = :i"),
+                {"s": json.dumps(facts, sort_keys=True), "i": jid},
+            )
         sess.commit()
         ids = [jid for jid, _ in journals]
     usuals = set()
@@ -233,8 +283,10 @@ def test_the_best_and_worst_five_count_names_the_held_positions(client):
 
 # ---------- 8. the guard: one label, one function, on any record ----------
 
+
 def _random_record(seed: int) -> list[mx.Trip]:
     import random
+
     rnd = random.Random(seed)
     out, n = [], 0
     for d in range(rnd.randint(3, 9)):
@@ -244,10 +296,21 @@ def _random_record(seed: int) -> list[mx.Trip]:
             minute += rnd.randint(1, 50)
             held = rnd.random() < 0.15
             opened = f"{day}T{9 + minute // 60:02d}:{minute % 60:02d}"
-            closed = (f"2026-04-{d + 2:02d}T10:00" if held
-                      else f"{day}T{9 + (minute + 9) // 60:02d}:{(minute + 9) % 60:02d}")
-            out.append(trip(f"r{seed}-{n}", opened, closed, rnd.choice([-700, -300, -80, 0, 90, 250, 900]),
-                            lots=rnd.randint(1, 4), book=rnd.choice(["NIFTY", "CRUDEOIL"])))
+            closed = (
+                f"2026-04-{d + 2:02d}T10:00"
+                if held
+                else f"{day}T{9 + (minute + 9) // 60:02d}:{(minute + 9) % 60:02d}"
+            )
+            out.append(
+                trip(
+                    f"r{seed}-{n}",
+                    opened,
+                    closed,
+                    rnd.choice([-700, -300, -80, 0, 90, 250, 900]),
+                    lots=rnd.randint(1, 4),
+                    book=rnd.choice(["NIFTY", "CRUDEOIL"]),
+                )
+            )
             n += 1
             minute += 10
     return out
@@ -262,9 +325,18 @@ def test_every_paired_figure_reads_one_function(seed):
         assert (fall.amount, fall.from_day, fall.to_day) == (drop.value, drop.from_day, drop.to_day)
     ctx = SF.record_context(record)
     days = sorted({t.trading_day for t in record})
-    facts = sec.build(Period(s.JournalUnit.DAY, days[0], days[0],
-                             tuple(t for t in record if t.trading_day == days[0]), True),
-                      history=record, fees_available=False, trips_with_a_stop=set())
+    facts = sec.build(
+        Period(
+            s.JournalUnit.DAY,
+            days[0],
+            days[0],
+            tuple(t for t in record if t.trading_day == days[0]),
+            True,
+        ),
+        history=record,
+        fees_available=False,
+        trips_with_a_stop=set(),
+    )
     after = facts["after_two_straight_losses"]
     assert after["days_it_happened"] == ctx["days_with_the_condition"]
     assert after["your_trading_days"] == ctx["same_day_days"]

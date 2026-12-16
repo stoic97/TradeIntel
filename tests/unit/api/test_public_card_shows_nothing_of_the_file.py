@@ -9,6 +9,7 @@ Since 1180 the card is drawn from the stored challenge row, so it shows in full 
 Synthetic file: a share-option the profile gives a lot of 500, traded 37 units at a time,
 on a date and with a name that cannot appear on any other page by chance.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,19 +32,37 @@ SENTENCE = "This challenge's record isn't available right now."
 
 
 def _row(day: str, time: str, side: str, value: int) -> str:
-    return (f"{day},{time},{NAME},{side},INTRADAY,NSE,Derivative,37,{value / 37:.2f},"
-            f"{value:.2f},Traded")
+    return (
+        f"{day},{time},{NAME},{side},INTRADAY,NSE,Derivative,37,{value / 37:.2f},{value:.2f},Traded"
+    )
 
 
-BAD = "\n".join([
-    HEADER,
-    _row("2026-02-17", "09:30:00", "BUY", 25000),
-    _row("2026-02-17", "10:00:00", "SELL", 26000),
-]).encode() + b"\n"
+BAD = (
+    "\n".join(
+        [
+            HEADER,
+            _row("2026-02-17", "09:30:00", "BUY", 25000),
+            _row("2026-02-17", "10:00:00", "SELL", 26000),
+        ]
+    ).encode()
+    + b"\n"
+)
 
 # What the exception says, and what the file holds: none of it may reach a signed-out visitor.
-LEAKS = ("RELIANCE", "2500", "37", "500", "2026-02-17", "17 Feb", "Feb 2026", "lot size", "units of",
-         "whole number of lots", "NSE:", "not a position")
+LEAKS = (
+    "RELIANCE",
+    "2500",
+    "37",
+    "500",
+    "2026-02-17",
+    "17 Feb",
+    "Feb 2026",
+    "lot size",
+    "units of",
+    "whole number of lots",
+    "NSE:",
+    "not a position",
+)
 
 
 def _owner(engine):
@@ -130,8 +149,10 @@ def test_the_not_ready_pages_carry_only_words_from_the_copy_module(name):
     assert "pending D9" not in words_module  # signed: Pawan's comment of 30 Nov, 14:30
     for signed in (
         "This challenge's record isn't available right now.",
-        ("Your file has {instrument} in a quantity that is not a whole number of lots, so Scope "
-         "can't read this upload yet."),
+        (
+            "Your file has {instrument} in a quantity that is not a whole number of lots, so Scope "
+            "can't read this upload yet."
+        ),
         "This is our gap, not a problem with your file. Nothing has been discarded.",
     ):
         assert signed in words_module, signed

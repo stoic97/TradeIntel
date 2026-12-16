@@ -105,8 +105,9 @@ def reveal(request: Request):
         if guessed is None and GU.ready(_production(request)):
             return RedirectResponse("/guess", status_code=303)
         # A guess stored while the labels were placeholders is never printed (until 973 lands).
-        guessed_label = (GU.label_of(guessed.answer)
-                         if guessed is not None and not GU.PLACEHOLDER else None)
+        guessed_label = (
+            GU.label_of(guessed.answer) if guessed is not None and not GU.PLACEHOLDER else None
+        )
     days = SF.reveal_days(context)
     return page(
         request,
@@ -119,6 +120,8 @@ def reveal(request: Request):
         guessed=guessed_label,
         view=SF.reveal_view(context),
         came_back=mx.came_back_by_book(trips),
-        worst_href=SM.fact_href("worst-days"),  # the days it names: a link opens what it names (TICKET-910)
+        worst_href=SM.fact_href(
+            "worst-days"
+        ),  # the days it names: a link opens what it names (TICKET-910)
         **context,
     )

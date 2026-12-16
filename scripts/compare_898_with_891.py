@@ -142,13 +142,19 @@ def theirs_tags(entries: list, tables: dict) -> dict[str, dict]:
         row: dict = {}
         trip_level = res.unmeasured[0].reason if res.unmeasured else None
         row["prior"] = trip_level or (
-            res.unmeasured_before[0].reason if res.unmeasured_before
-            else WITH if res.before.agreed else NOT_WITH
+            res.unmeasured_before[0].reason
+            if res.unmeasured_before
+            else WITH
+            if res.before.agreed
+            else NOT_WITH
         )
         for h in mine.HORIZONS:
             row[h] = trip_level or (
-                res.unmeasured_after[h][0].reason if res.unmeasured_after[h]
-                else WITH if res.after[h].agreed else NOT_WITH
+                res.unmeasured_after[h][0].reason
+                if res.unmeasured_after[h]
+                else WITH
+                if res.after[h].agreed
+                else NOT_WITH
             )
         tags[entry.trip_id] = row
     return tags
@@ -172,12 +178,18 @@ def main(argv: list[str] | None = None) -> int:
     positions = group_positions(trips)
     my_trips = [
         mine.Trip(
-            t.trip_id, f"{_v(t.exchange)}_{t.symbol}", _kind(t),
-            "BUY" if t.direction.value == "LONG" else "SELL", _naive_ist(t.entry_ts),
-            p.position_id, None if t.strike is None else float(t.strike), int(t.quantity),
+            t.trip_id,
+            f"{_v(t.exchange)}_{t.symbol}",
+            _kind(t),
+            "BUY" if t.direction.value == "LONG" else "SELL",
+            _naive_ist(t.entry_ts),
+            p.position_id,
+            None if t.strike is None else float(t.strike),
+            int(t.quantity),
             "" if t.expiry is None else str(t.expiry),
         )
-        for p in positions for t in p.legs
+        for p in positions
+        for t in p.legs
     ]
     bars = synthetic_bars(args.seed)
     series = mine.Series(bars)
@@ -207,7 +219,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"synthetic bars: {len(bars)} (seed {args.seed});  trips: {len(trips)}")
     print(f"891 whole-history total: {whole.total}")
     print()
-    print(f"{'count':>6} | {'mine with/measured':>20} | {'891 with/measured':>19} | differ per trip")
+    print(
+        f"{'count':>6} | {'mine with/measured':>20} | {'891 with/measured':>19} | differ per trip"
+    )
     headline = {"prior": (whole.before.agreed, whole.before.measured)}
     headline.update({h: (whole.after[h].agreed, whole.after[h].measured) for h in mine.HORIZONS})
     diverged = 0

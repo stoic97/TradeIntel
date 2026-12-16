@@ -13,6 +13,7 @@ Nothing here imports pytest, so the last CI job can run it on a bare interpreter
     python tests/helpers/shards.py ledger <out> <timing_ledger>... the shards' ledgers as one
     python tests/helpers/shards.py weights <timing_ledger>...      rewrite the weights file
 """
+
 from __future__ import annotations
 
 import json
@@ -32,6 +33,7 @@ _shares: dict[tuple[str, str], frozenset[str]] = {}
 
 # --- the split: files and weights in, shards out ---
 
+
 def parse(text: str) -> tuple[int, int]:
     """'2/4' -> (2, 4): the second of four."""
     try:
@@ -49,8 +51,11 @@ def is_test_file(path: Path) -> bool:
 
 def all_test_files(root: Path) -> list[str]:
     """Every test file under tests/, as posix paths from the repo root, in order."""
-    found = {p.relative_to(root).as_posix() for pattern in PATTERNS
-             for p in (root / TESTS).rglob(pattern)}
+    found = {
+        p.relative_to(root).as_posix()
+        for pattern in PATTERNS
+        for p in (root / TESTS).rglob(pattern)
+    }
     return sorted(found)
 
 
@@ -88,9 +93,14 @@ def share(root: Path, index: int, count: int) -> frozenset[str]:
 
 # --- the hooks tests/conftest.py calls ---
 
+
 def add_option(parser) -> None:
-    parser.addoption("--shard", default=None, metavar="i/n",
-                     help="run only the i-th of n shares of the test files")
+    parser.addoption(
+        "--shard",
+        default=None,
+        metavar="i/n",
+        help="run only the i-th of n shares of the test files",
+    )
 
 
 def ignore(collection_path: Path, config) -> bool | None:
@@ -143,6 +153,7 @@ class Totals:
 
 # --- the last CI job: every shard reported, nothing red, one line ---
 
+
 def total_line(documents: list[dict]) -> str:
     """'N passed, M skipped' over every shard, or ValueError naming what is wrong."""
     if not documents:
@@ -162,16 +173,24 @@ def total_line(documents: list[dict]) -> str:
 def merge_ledgers(documents: list[dict]) -> dict:
     """The shards' timing ledgers as one document of the same format. Shards run side by
     side: the longest wall is the wait, the CPU adds up."""
-    processes = {f"shard{n}-{worker}": seconds
-                 for n, d in enumerate(documents, 1)
-                 for worker, seconds in d["collection"]["processes"].items()}
-    return {"format": 1,
-            "run": {"wall": max(d["run"]["wall"] for d in documents),
-                    "cpu": sum(d["run"]["cpu"] for d in documents)},
-            "collection": {"wall": max(d["collection"]["wall"] for d in documents),
-                           "cpu": sum(d["collection"]["cpu"] for d in documents),
-                           "processes": processes},
-            "tests": sorted((t for d in documents for t in d["tests"]), key=lambda t: t["id"])}
+    processes = {
+        f"shard{n}-{worker}": seconds
+        for n, d in enumerate(documents, 1)
+        for worker, seconds in d["collection"]["processes"].items()
+    }
+    return {
+        "format": 1,
+        "run": {
+            "wall": max(d["run"]["wall"] for d in documents),
+            "cpu": sum(d["run"]["cpu"] for d in documents),
+        },
+        "collection": {
+            "wall": max(d["collection"]["wall"] for d in documents),
+            "cpu": sum(d["collection"]["cpu"] for d in documents),
+            "processes": processes,
+        },
+        "tests": sorted((t for d in documents for t in d["tests"]), key=lambda t: t["id"]),
+    }
 
 
 def weights_from(documents: list[dict]) -> dict[str, float]:
@@ -206,8 +225,9 @@ def main(argv: list[str]) -> int:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(merge_ledgers(documents), indent=1), encoding="utf-8")
     elif command == "weights":
-        WEIGHTS_FILE.write_text(json.dumps(weights_from(_read(names)), indent=0) + "\n",
-                                encoding="utf-8")
+        WEIGHTS_FILE.write_text(
+            json.dumps(weights_from(_read(names)), indent=0) + "\n", encoding="utf-8"
+        )
     else:
         print(f"unknown command '{command}'")
         return 2

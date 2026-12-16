@@ -74,8 +74,9 @@ def two_sided_p(observed: float, null: np.ndarray) -> float:
     return (1 + int(np.count_nonzero(np.abs(null) >= abs(observed)))) / (len(null) + 1)
 
 
-def _gap(r: np.ndarray, lots: np.ndarray, sized: np.ndarray,
-         prior: np.ndarray) -> tuple[float, int, int]:
+def _gap(
+    r: np.ndarray, lots: np.ndarray, sized: np.ndarray, prior: np.ndarray
+) -> tuple[float, int, int]:
     """R12's statistic on the sized trades, and the two groups' counts; 0 with a group empty."""
     after_loss, after_win = r2_condition.groups(r, prior)
     loss, win = after_loss & sized, after_win & sized
@@ -85,8 +86,9 @@ def _gap(r: np.ndarray, lots: np.ndarray, sized: np.ndarray,
     return effect(lots[loss], lots[win]), n_loss, n_win
 
 
-def halves(obs: Sequence[Obs], lots: np.ndarray, sized: np.ndarray,
-           ids: Sequence[str] | None = None) -> tuple[float | None, float | None]:
+def halves(
+    obs: Sequence[Obs], lots: np.ndarray, sized: np.ndarray, ids: Sequence[str] | None = None
+) -> tuple[float | None, float | None]:
     """The statistic in each half of his own trading days, in date order; None for a half that
     has no trade after a loss or none after a win."""
     days = sorted({o.day for o in obs})
@@ -100,14 +102,20 @@ def halves(obs: Sequence[Obs], lots: np.ndarray, sized: np.ndarray,
         sub = [obs[i] for i in keep]
         sub_ids = [ids[i] for i in keep] if ids is not None else None
         r = np.array([o.r for o in sub], dtype=float)
-        gap, n_loss, n_win = _gap(r, lots[keep], sized[keep], r2_condition.last_resolved(sub, sub_ids))
+        gap, n_loss, n_win = _gap(
+            r, lots[keep], sized[keep], r2_condition.last_resolved(sub, sub_ids)
+        )
         out.append(gap if n_loss and n_win else None)
     return out[0], out[1]
 
 
-def null_draws(obs: Sequence[Obs], lots: np.ndarray, sized: np.ndarray,
-               ids: Sequence[str] | None = None,
-               draws: int = DRAWS) -> tuple[np.ndarray, np.ndarray]:
+def null_draws(
+    obs: Sequence[Obs],
+    lots: np.ndarray,
+    sized: np.ndarray,
+    ids: Sequence[str] | None = None,
+    draws: int = DRAWS,
+) -> tuple[np.ndarray, np.ndarray]:
     """R12's null: each draw's statistic, and how many sized trades came after a loss on it."""
     lots = np.asarray(lots, dtype=float)
     sized = np.asarray(sized, dtype=bool)
@@ -122,8 +130,13 @@ def null_draws(obs: Sequence[Obs], lots: np.ndarray, sized: np.ndarray,
     return null, counts
 
 
-def r12_test(obs: Sequence[Obs], lots: Sequence[float], sized: Sequence[bool],
-             ids: Sequence[str] | None = None, draws: int = DRAWS) -> ShuffleResult:
+def r12_test(
+    obs: Sequence[Obs],
+    lots: Sequence[float],
+    sized: Sequence[bool],
+    ids: Sequence[str] | None = None,
+    draws: int = DRAWS,
+) -> ShuffleResult:
     """R12 on this file. ``lots``, ``sized`` and ``ids`` run beside ``obs``: a trip's size,
     whether its size is in lots, and its trip id (for the prior trip's tie). ``difference`` is
     the statistic, log(median after a loss / median after a win); ``p_adjusted`` is

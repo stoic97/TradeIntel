@@ -9,6 +9,7 @@ Counts and medians only, each group opening its trades. On a phone each sits in 
 the dial (1002); on desktop each has its wedge. Every trade here is made up, and the expected
 figures are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -62,7 +63,7 @@ def test_each_trade_is_paired_with_the_last_trade_that_closed_before_it():
 def test_an_overlapping_trade_is_not_next():
     nt = next_trades(PAIRS)
     assert nt.minutes["a6"] == D(5)  # after a5, not after a4, which it never overlapped
-    assert "a5" not in nt.group_of   # a5 opened while a4 was open: its previous is a3
+    assert "a5" not in nt.group_of  # a5 opened while a4 was open: its previous is a3
 
 
 def test_the_medians_are_his():
@@ -77,18 +78,22 @@ def test_same_way_counts_and_a_spread_left_out():
     assert nt.no_direction == 1
 
 
-@pytest.mark.skip(reason="superseded by the founder's ruling of 24 Nov 2026 (TICKET-1006): back in is B1, after a loss against after a win or a level trade, 30 each; see test_back_in_b1.py. Assertion kept as it was.")
+@pytest.mark.skip(
+    reason="superseded by the founder's ruling of 24 Nov 2026 (TICKET-1006): back in is B1, after a loss against after a win or a level trade, 30 each; see test_back_in_b1.py. Assertion kept as it was."
+)
 def test_the_back_in_line():
     figs = facts_of(PAIRS)
     assert words(figs["back-in"]["line"]) == (
-        "After a loss your next trade came a median 5 minutes later; after a win, 8.")
+        "After a loss your next trade came a median 5 minutes later; after a win, 8."
+    )
 
 
 def test_the_same_way_line_under_thirty_is_counts():
     figs = facts_of(PAIRS)
     assert words(figs["same-way"]["line"]) == (
         "After a loss, your next trade went the same way 1 of 2 times; after a win, 0 of 1. "
-        "Too few for a rate: a rate needs 30 trades in each group.")
+        "Too few for a rate: a rate needs 30 trades in each group."
+    )
 
 
 # 40 days, each: x loses (bought call), then y wins, then z.
@@ -102,17 +107,22 @@ def many_pairs():
         day = (datetime(2026, 1, 1, tzinfo=IST) + timedelta(days=i)).date().isoformat()
         y_kind = "CE" if i < 30 else "PE"
         z_kind = "CE" if i < 20 or i >= 30 else "PE"
-        out += [trip(f"x{i}", day, "09:15", "09:30", -10),
-                trip(f"y{i}", day, "09:40", "09:50", 20, leg(y_kind, "Buy", 20)),
-                trip(f"z{i}", day, "10:00", "10:10", -5, leg(z_kind, "Buy", -5))]
+        out += [
+            trip(f"x{i}", day, "09:15", "09:30", -10),
+            trip(f"y{i}", day, "09:40", "09:50", 20, leg(y_kind, "Buy", 20)),
+            trip(f"z{i}", day, "10:00", "10:10", -5, leg(z_kind, "Buy", -5)),
+        ]
     return out
 
 
-@pytest.mark.skip(reason="superseded: every rate reads N of 100 in every sentence (the rates-of-100 rule on main); the after-a-win half now reads \"50 of 100\", pinned in test_same_way_pairs_and_day_after_page. Assertion left as written.")
+@pytest.mark.skip(
+    reason='superseded: every rate reads N of 100 in every sentence (the rates-of-100 rule on main); the after-a-win half now reads "50 of 100", pinned in test_same_way_pairs_and_day_after_page. Assertion left as written.'
+)
 def test_the_same_way_rates_from_thirty():
     figs = facts_of(many_pairs())
     assert words(figs["same-way"]["line"]) == (
-        "After a loss, your next trade went the same way 75 of 100 times; after a win, 50.")
+        "After a loss, your next trade went the same way 75 of 100 times; after a win, 50."
+    )
 
 
 # ---------- the day after a big day ----------
@@ -129,7 +139,11 @@ def test_best_and_worst_days_and_their_next_days():
     da = day_after(big_days())
     assert da.best == ("2026-03-02", "2026-03-09", "2026-03-05")
     assert da.worst == ("2026-03-07", "2026-03-03", "2026-03-10")
-    assert {g: len(da.groups[g]) for g in ("best", "worst", "other")} == {"best": 9, "worst": 3, "other": 6}
+    assert {g: len(da.groups[g]) for g in ("best", "worst", "other")} == {
+        "best": 9,
+        "worst": 3,
+        "other": 6,
+    }
     assert da.days_in == {"best": 3, "worst": 3, "other": 3}
 
 
@@ -137,7 +151,8 @@ def test_the_next_day_line():
     figs = facts_of(big_days())
     assert words(figs["next-day"]["line"]) == (
         "On the days after your best days you took 3 trades a day at 1.4 lots; "
-        "after your worst days, 1 at 1; usually 2 at 1.")
+        "after your worst days, 1 at 1; usually 2 at 1."
+    )
 
 
 def test_fewer_than_six_traded_days_draws_nothing():
@@ -148,12 +163,17 @@ def test_fewer_than_six_traded_days_draws_nothing():
 
 # ---------- taps: each group opens its trades ----------
 
+
 def listed(key, record, **query) -> int:
     assert key in S.FACTS, f"no fact {key}"
-    return TL.listing(key, SF.record_context(record), {k: str(v) for k, v in query.items()}, {})["shown"]
+    return TL.listing(key, SF.record_context(record), {k: str(v) for k, v in query.items()}, {})[
+        "shown"
+    ]
 
 
-@pytest.mark.skip(reason="superseded by the founder's ruling of 24 Nov 2026 (TICKET-1006): back in is B1, after a loss against after a win or a level trade, 30 each; see test_back_in_b1.py. Assertion kept as it was.")
+@pytest.mark.skip(
+    reason="superseded by the founder's ruling of 24 Nov 2026 (TICKET-1006): back in is B1, after a loss against after a win or a level trade, 30 each; see test_back_in_b1.py. Assertion kept as it was."
+)
 def test_the_after_filter_opens_each_group():
     assert listed("back-in", PAIRS) == 4
     assert listed("back-in", PAIRS, after="loss") == 2
@@ -161,7 +181,10 @@ def test_the_after_filter_opens_each_group():
     assert listed("same-way", PAIRS) == 3  # a6 has no single direction
     # The after filter is shared with 996's size; only `only` differs, and an unoffered filter
     # fails nothing. Same way again's list, by loss and by win, must make the whole list.
-    by_loss, by_win = listed("same-way", PAIRS, after="loss"), listed("same-way", PAIRS, after="win")
+    by_loss, by_win = (
+        listed("same-way", PAIRS, after="loss"),
+        listed("same-way", PAIRS, after="win"),
+    )
     assert 0 < by_loss < 3 and 0 < by_win < 3 and by_loss + by_win == 3
 
 
@@ -182,9 +205,16 @@ def test_the_filters_and_facts_are_on_the_factor_map():
 
 # ---------- wired as `down` is ----------
 
+
 def test_three_facts_in_chapter_three_after_down():
     three = S.chapter(3)
-    assert [f.key for f in three.facts] == ["down", "size", *NEW, "busiest", "after-close"]  # 996's size sits after down
+    assert [f.key for f in three.facts] == [
+        "down",
+        "size",
+        *NEW,
+        "busiest",
+        "after-close",
+    ]  # 996's size sits after down
     assert all(not S.FACTS[k].on_phone_dial for k in NEW)
     assert all(k in findings.LABELS for k in NEW)
     assert all(S.FACTS[k].chart in G.CHARTS for k in NEW)
@@ -222,7 +252,9 @@ def test_on_a_phone_they_sit_in_the_list_and_on_desktop_each_has_its_wedge(demo)
     for row in rows:
         said = " ".join(re.sub(r"<[^>]+>", " ", row).split()).lower()
         assert set(re.findall(r"[a-z]+", said)) & GL.nouns(), said
-    assert len(re.findall(r'<a class="scope__slice', desktop.split("</svg>")[0])) == 7  # with 996's size
+    assert (
+        len(re.findall(r'<a class="scope__slice', desktop.split("</svg>")[0])) == 7
+    )  # with 996's size
 
 
 def test_the_desktop_dial_clears_with_five_wedges():
@@ -238,11 +270,19 @@ def test_the_desktop_dial_clears_with_five_wedges():
     sec = G.sectors(len(items), False)
     lay = G.layout_contents(items, sec, rr, z["figSizesChapter"])
     for i, b in enumerate(lay["blocks"]):
-        assert G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], b, rr) >= FIT, items[i]["name"]
+        assert G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], b, rr) >= FIT, (
+            items[i]["name"]
+        )
     assert len(Dl.scope_dial(view, "desktop").split('class="scope__slice')) - 1 == 7
 
 
 # ---------- helpers ----------
 
+
 def words(markup) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split()).replace(" ,", ",").replace(" .", ".").replace(" ;", ";")
+    return (
+        " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split())
+        .replace(" ,", ",")
+        .replace(" .", ".")
+        .replace(" ;", ";")
+    )

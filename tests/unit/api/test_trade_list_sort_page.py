@@ -4,6 +4,7 @@ groups in words.
 Every record here is made up. A list still holds every trade behind its fact: paging splits it,
 never samples it, and the count line says the whole.
 """
+
 from __future__ import annotations
 
 import re
@@ -24,9 +25,17 @@ START = datetime.fromisoformat("2026-09-01T09:15:00+05:30")
 
 def trip(i: int, net: int, held_minutes: int = 10) -> mx.Trip:
     entry = START + timedelta(days=i)
-    return mx.Trip(f"t{i}", "WIDGETOIL", entry.date().isoformat(), entry,
-                   entry + timedelta(minutes=held_minutes), held_minutes * 60, Decimal(net), 1,
-                   s.RiskUnitSourceV1.DECLARED_BUDGET)
+    return mx.Trip(
+        f"t{i}",
+        "WIDGETOIL",
+        entry.date().isoformat(),
+        entry,
+        entry + timedelta(minutes=held_minutes),
+        held_minutes * 60,
+        Decimal(net),
+        1,
+        s.RiskUnitSourceV1.DECLARED_BUDGET,
+    )
 
 
 class View(dict):
@@ -35,7 +44,9 @@ class View(dict):
 
 
 def listing(trips, **query):
-    return View(TL.listing("risk", SF.record_context(trips), {k: str(v) for k, v in query.items()}, {}))
+    return View(
+        TL.listing("risk", SF.record_context(trips), {k: str(v) for k, v in query.items()}, {})
+    )
 
 
 def order(view) -> list[int]:
@@ -50,10 +61,20 @@ RECORD = [trip(0, -300, 5), trip(1, 100, 40), trip(2, -300, 40), trip(3, -50, 15
 
 def test_five_sorts_offered_as_links():
     view = listing(RECORD)
-    assert [x["label"] for x in view["sorts"]] == ["Newest", "Oldest", "Biggest loss", "Biggest win",
-                                                   "Longest held"]
-    assert [x["value"] for x in view["sorts"]] == ["newest", "oldest", "biggest-loss", "biggest-win",
-                                                   "longest-held"]
+    assert [x["label"] for x in view["sorts"]] == [
+        "Newest",
+        "Oldest",
+        "Biggest loss",
+        "Biggest win",
+        "Longest held",
+    ]
+    assert [x["value"] for x in view["sorts"]] == [
+        "newest",
+        "oldest",
+        "biggest-loss",
+        "biggest-win",
+        "longest-held",
+    ]
     # No sort is chosen by default (TICKET-1193's amended gate: groups kept, newest first inside
     # each), so none is marked; each link chooses its sort.
     assert not any(x["on"] for x in view["sorts"])
@@ -65,9 +86,27 @@ def test_each_sort_with_ties_going_to_the_earlier_trade():
     assert order(listing(RECORD)) == [5, 4, 3, 2, 1]  # no sort chosen: newest first in its group
     assert order(listing(RECORD, sort="oldest")) == [1, 2, 3, 4, 5]
     assert order(listing(RECORD, sort="newest")) == [5, 4, 3, 2, 1]
-    assert order(listing(RECORD, sort="biggest-loss")) == [1, 3, 4, 2, 5]  # -300 t0, -300 t2, -50, then +100s
-    assert order(listing(RECORD, sort="biggest-win")) == [2, 5, 4, 1, 3]   # +100 t1, +100 t4, -50, -300s
-    assert order(listing(RECORD, sort="longest-held")) == [2, 3, 4, 1, 5]  # 40 t1, 40 t2, 15, 5 t0, 5 t4
+    assert order(listing(RECORD, sort="biggest-loss")) == [
+        1,
+        3,
+        4,
+        2,
+        5,
+    ]  # -300 t0, -300 t2, -50, then +100s
+    assert order(listing(RECORD, sort="biggest-win")) == [
+        2,
+        5,
+        4,
+        1,
+        3,
+    ]  # +100 t1, +100 t4, -50, -300s
+    assert order(listing(RECORD, sort="longest-held")) == [
+        2,
+        3,
+        4,
+        1,
+        5,
+    ]  # 40 t1, 40 t2, 15, 5 t0, 5 t4
 
 
 def test_an_unknown_sort_is_ignored_like_a_stale_filter():
@@ -115,6 +154,7 @@ def test_a_page_past_the_end_shows_the_last_page():
 
 # ---------- 4. group headings in words ----------
 
+
 def test_the_risk_list_unfiltered_keeps_its_own_groups():
     assert [g["title"] for g in listing(RECORD)["groups"]] == ["Your declared budget"]
 
@@ -127,12 +167,16 @@ def test_a_filtered_list_is_headed_by_what_is_in_it():
 
 def test_a_sorted_list_keeps_its_groups_and_a_filtered_one_is_headed_in_words():
     # A chosen sort orders the whole list across its groups and keeps their headings (TICKET-1193).
-    assert [g["title"] for g in listing(RECORD, sort="biggest-loss")["groups"]] == ["Your declared budget"]
+    assert [g["title"] for g in listing(RECORD, sort="biggest-loss")["groups"]] == [
+        "Your declared budget"
+    ]
     assert [g["title"] for g in listing(RECORD, result="losers", sort="newest")["groups"]] == [
-        "Losers · newest first"]
+        "Losers · newest first"
+    ]
 
 
 # ---------- 3, 5. the page: a dense row, its weight ----------
+
 
 def two_thousand(client):
     contract = "WIDGETOIL 19 NOV 5000 CALL"

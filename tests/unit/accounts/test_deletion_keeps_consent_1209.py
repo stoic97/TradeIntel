@@ -32,26 +32,39 @@ WITHDRAWN = datetime(2026, 9, 5, 8, 0, tzinfo=UTC)
 def _with_consents(sess, store, login_id: str) -> m.Trader:
     """A trader whose ledger holds two consents given and one withdrawn, at known times."""
     trader = a_trader(sess, login_id, store, f"{login_id}'s own file\n".encode())
-    sess.execute(m.ConsentEvent.__table__.delete()
-                 .where(m.ConsentEvent.trader_id == trader.id))
+    sess.execute(m.ConsentEvent.__table__.delete().where(m.ConsentEvent.trader_id == trader.id))
     for purpose, version, granted, at in (
         (s.ConsentPurpose.DIAGNOSIS, "1", True, GIVEN),
         (s.ConsentPurpose.BROKER_PULL, "2", True, PULL_GIVEN),
         (s.ConsentPurpose.BROKER_PULL, "2", False, WITHDRAWN),
     ):
-        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=purpose, scope="v1",
-                                terms_version=version, granted=granted, at=at,
-                                method="web", wording_shown="the words he was shown"))
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=purpose,
+                scope="v1",
+                terms_version=version,
+                granted=granted,
+                at=at,
+                method="web",
+                wording_shown="the words he was shown",
+            )
+        )
     sess.commit()
     return trader
 
 
 def _kept(sess) -> list[tuple[int, str, datetime]]:
-    return [tuple(r) for r in sess.execute(
-        select(m.DeletionConsentKept.deletion_record_id,
-               m.DeletionConsentKept.terms_version,
-               m.DeletionConsentKept.given_at)
-        .order_by(m.DeletionConsentKept.given_at)).all()]
+    return [
+        tuple(r)
+        for r in sess.execute(
+            select(
+                m.DeletionConsentKept.deletion_record_id,
+                m.DeletionConsentKept.terms_version,
+                m.DeletionConsentKept.given_at,
+            ).order_by(m.DeletionConsentKept.given_at)
+        ).all()
+    ]
 
 
 def test_each_consent_he_gave_is_kept_with_its_version_and_time(engine, store):
@@ -85,8 +98,14 @@ def test_another_accounts_consents_are_not_kept_for_him(engine, store):
 
         assert {row[0] for row in _kept(sess)} == {record.id}
         assert len(_kept(sess)) == 2
-        assert len(sess.scalars(select(m.ConsentEvent.id)
-                                .where(m.ConsentEvent.trader_id == second_id)).all()) == 3
+        assert (
+            len(
+                sess.scalars(
+                    select(m.ConsentEvent.id).where(m.ConsentEvent.trader_id == second_id)
+                ).all()
+            )
+            == 3
+        )
 
 
 def test_a_rolled_back_delete_keeps_his_consents_and_writes_nothing(engine, store):
@@ -96,8 +115,14 @@ def test_a_rolled_back_delete_keeps_his_consents_and_writes_nothing(engine, stor
         deletion.delete_trader(sess, store, trader=trader)
         sess.rollback()
 
-        assert len(sess.scalars(select(m.ConsentEvent.id)
-                                .where(m.ConsentEvent.trader_id == trader_id)).all()) == 3
+        assert (
+            len(
+                sess.scalars(
+                    select(m.ConsentEvent.id).where(m.ConsentEvent.trader_id == trader_id)
+                ).all()
+            )
+            == 3
+        )
         assert _kept(sess) == []
         assert sess.scalars(select(m.DeletionRecord.id)).all() == []
         assert sess.get(m.Trader, trader_id) is not None

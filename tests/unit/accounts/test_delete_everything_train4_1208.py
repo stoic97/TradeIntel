@@ -87,37 +87,63 @@ def train_four_account(client, engine, login_id: str) -> int:
     assert response.status_code in (302, 303), response.text[:300]
     for figure in ("15", "", "15", ""):
         imp = _newest_import(engine, trader_id)
-        r = client.post(f"/imports/{imp}/brokerage",
-                        data={"csrf_token": _csrf(client, f"/imports/{imp}/charges"),
-                              "broker": "dhan", "per_order": figure},
-                        follow_redirects=False)
+        r = client.post(
+            f"/imports/{imp}/brokerage",
+            data={
+                "csrf_token": _csrf(client, f"/imports/{imp}/charges"),
+                "broker": "dhan",
+                "per_order": figure,
+            },
+            follow_redirects=False,
+        )
         assert r.status_code == 303, r.text[:300]
-    r = client.post("/budget/day-limit", data={"csrf_token": _csrf(client, "/budget"),
-                                               "value": "5000"}, follow_redirects=False)
+    r = client.post(
+        "/budget/day-limit",
+        data={"csrf_token": _csrf(client, "/budget"), "value": "5000"},
+        follow_redirects=False,
+    )
     assert r.status_code == 303, r.text[:300]
-    r = client.post("/budget", data={"csrf_token": _csrf(client, "/budget"), "value": "5000",
-                                     "unit": "INR", "effective_from": "2024-05-07"},
-                    follow_redirects=False)
+    r = client.post(
+        "/budget",
+        data={
+            "csrf_token": _csrf(client, "/budget"),
+            "value": "5000",
+            "unit": "INR",
+            "effective_from": "2024-05-07",
+        },
+        follow_redirects=False,
+    )
     assert r.status_code == 303, r.text[:300]
-    for journal_id in dict.fromkeys(re.findall(r'href="/journals/(\d+)"',
-                                               client.get("/journals").text)):
+    for journal_id in dict.fromkeys(
+        re.findall(r'href="/journals/(\d+)"', client.get("/journals").text)
+    ):
         client.get(f"/journals/{journal_id}")
     client.get("/challenge")
     client.get(f"/imports/{_newest_import(engine, trader_id)}")
     with make_session(engine) as sess:
         mine = m.Import.trader_id == trader_id
         assert len(list(sess.scalars(select(m.Import.id).where(mine)))) == 5
-        assert list(sess.scalars(select(m.BrokerageDeclaration.id)
-                                 .where(m.BrokerageDeclaration.trader_id == trader_id)))
-        assert list(sess.scalars(select(m.DayLimitDeclaration.id)
-                                 .where(m.DayLimitDeclaration.trader_id == trader_id)))
+        assert list(
+            sess.scalars(
+                select(m.BrokerageDeclaration.id).where(
+                    m.BrokerageDeclaration.trader_id == trader_id
+                )
+            )
+        )
+        assert list(
+            sess.scalars(
+                select(m.DayLimitDeclaration.id).where(m.DayLimitDeclaration.trader_id == trader_id)
+            )
+        )
     return trader_id
 
 
 def delete_everything(client):
-    return client.post("/account/delete",
-                       data={"csrf_token": _csrf(client, "/account/delete"),
-                             "understood": "yes"}, follow_redirects=False)
+    return client.post(
+        "/account/delete",
+        data={"csrf_token": _csrf(client, "/account/delete"), "understood": "yes"},
+        follow_redirects=False,
+    )
 
 
 def _his_rows(engine, trader_id: int) -> dict[str, int]:
@@ -132,13 +158,17 @@ def _his_rows(engine, trader_id: int) -> dict[str, int]:
     fks = {t: insp.get_foreign_keys(t) for t in tables}
     ids: dict[str, set[int]] = {}
     with engine.connect() as conn:
-        ids["trader"] = set(conn.execute(text("select id from trader where id = :t"),
-                                         {"t": trader_id}).scalars())
+        ids["trader"] = set(
+            conn.execute(text("select id from trader where id = :t"), {"t": trader_id}).scalars()
+        )
         for t in tables:  # trader_id with no foreign key (the deletion record's) counts too
             cols = {c["name"] for c in insp.get_columns(t)}
             if t != "trader" and "trader_id" in cols:
-                ids.setdefault(t, set()).update(conn.execute(text(
-                    f'select id from "{t}" where trader_id = :t'), {"t": trader_id}).scalars())
+                ids.setdefault(t, set()).update(
+                    conn.execute(
+                        text(f'select id from "{t}" where trader_id = :t'), {"t": trader_id}
+                    ).scalars()
+                )
         changed = True
         while changed:
             changed = False
@@ -148,9 +178,13 @@ def _his_rows(engine, trader_id: int) -> dict[str, int]:
                     if not parents:
                         continue
                     col = fk["constrained_columns"][0]
-                    found = set(conn.execute(text(
-                        f'select id from "{t}" where "{col}" in ({",".join(map(str, parents))})'
-                    )).scalars())
+                    found = set(
+                        conn.execute(
+                            text(
+                                f'select id from "{t}" where "{col}" in ({",".join(map(str, parents))})'
+                            )
+                        ).scalars()
+                    )
                     if not found <= ids.get(t, set()):
                         ids.setdefault(t, set()).update(found)
                         changed = True
@@ -164,7 +198,7 @@ def test_a_train_four_account_is_deleted_and_lands_on_the_deleted_page(client, e
     train_four_account(client, engine, "rikk")
     response = delete_everything(client)
     assert response.status_code == 200, response.text[:500]
-    assert "<h1 class=\"title\">Deleted</h1>" in response.text
+    assert '<h1 class="title">Deleted</h1>' in response.text
 
 
 # ---- gate 2: nothing of his is left but the two kept rows the pages promise
@@ -176,8 +210,14 @@ def test_nothing_of_his_is_left_in_any_table_but_the_two_kept_records(two_trader
     other = worlds.log_in(client.app, "other")
     other_id = train_four_account(other, engine, "other")
     before = _his_rows(engine, trader_id)
-    assert {"import", "trip", "trip_charge", "brokerage_declaration",
-            "day_limit_declaration", "risk_budget_declaration"} <= set(before)
+    assert {
+        "import",
+        "trip",
+        "trip_charge",
+        "brokerage_declaration",
+        "day_limit_declaration",
+        "risk_budget_declaration",
+    } <= set(before)
 
     assert delete_everything(client).status_code == 200
 
@@ -198,8 +238,9 @@ def test_every_foreign_key_column_is_indexed(engine):
     insp = inspect(engine)
     missing = []
     for table in insp.get_table_names():
-        leading = ({ix["column_names"][0] for ix in insp.get_indexes(table)}
-                   | {u["column_names"][0] for u in insp.get_unique_constraints(table)})
+        leading = {ix["column_names"][0] for ix in insp.get_indexes(table)} | {
+            u["column_names"][0] for u in insp.get_unique_constraints(table)
+        }
         for fk in insp.get_foreign_keys(table):
             if fk["constrained_columns"][0] not in leading:
                 missing.append(f"{table}.{fk['constrained_columns'][0]}")
@@ -217,15 +258,16 @@ def test_every_table_that_can_hold_his_rows_is_named_by_deletion(engine):
     while changed:
         changed = False
         for t in tables:
-            if t not in reached and any(fk["referred_table"] in reached
-                                        for fk in insp.get_foreign_keys(t)):
+            if t not in reached and any(
+                fk["referred_table"] in reached for fk in insp.get_foreign_keys(t)
+            ):
                 reached.add(t)
                 changed = True
-    by_table = {mapper.class_.__tablename__: mapper.class_.__name__
-                for mapper in m.Base.registry.mappers}
+    by_table = {
+        mapper.class_.__tablename__: mapper.class_.__name__ for mapper in m.Base.registry.mappers
+    }
     source = Path("services/production/accounts/deletion.py").read_text()
-    unnamed = sorted(t for t in reached
-                     if t not in by_table or f"m.{by_table[t]}" not in source)
+    unnamed = sorted(t for t in reached if t not in by_table or f"m.{by_table[t]}" not in source)
     assert unnamed == []
 
 
@@ -235,14 +277,15 @@ def test_every_table_that_can_hold_his_rows_is_named_by_deletion(engine):
 def _all_rows(engine) -> dict[str, int]:
     insp = inspect(engine)
     with engine.connect() as conn:
-        return {t: conn.execute(text(f'select count(*) from "{t}"')).scalar()
-                for t in insp.get_table_names()}
+        return {
+            t: conn.execute(text(f'select count(*) from "{t}"')).scalar()
+            for t in insp.get_table_names()
+        }
 
 
 def _his_files(engine, trader_id: int) -> list[str]:
     with make_session(engine) as sess:
-        return list(sess.scalars(select(m.RawFile.sha256)
-                                 .where(m.RawFile.trader_id == trader_id)))
+        return list(sess.scalars(select(m.RawFile.sha256).where(m.RawFile.trader_id == trader_id)))
 
 
 def _assert_nothing_deleted_and_he_is_told(response, engine, store, rows, digests):

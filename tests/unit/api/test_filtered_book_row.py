@@ -25,36 +25,55 @@ from urllib.parse import urlencode
 
 from tests.helpers.read_again import HEADER, send, words
 
-JAN_WEEKDAYS = [f"2024-01-{d:02d}" for d in (1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19,
-                                             22, 23, 24, 25, 26)]
+JAN_WEEKDAYS = [
+    f"2024-01-{d:02d}"
+    for d in (1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 22, 23, 24, 25, 26)
+]
 
 
 def _nifty(day: str, time: str, side: str, value: int) -> str:
-    return (f"{day},{time},NIFTY 29 FEB 20000 CALL,{side},INTRADAY,NSE,Derivative,50,"
-            f"{value / 50:.2f},{value:.2f},Traded")
+    return (
+        f"{day},{time},NIFTY 29 FEB 20000 CALL,{side},INTRADAY,NSE,Derivative,50,"
+        f"{value / 50:.2f},{value:.2f},Traded"
+    )
 
 
 def _widget(day: str, time: str, side: str, price: str) -> str:
-    return (f"{day},{time},WIDGETOIL 19 DEC 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
-            f"{int(price.split('.')[0]) * 100:.2f},Traded")
+    return (
+        f"{day},{time},WIDGETOIL 19 DEC 5000 CALL,{side},INTRADAY,MCX,Commodity,100,{price},"
+        f"{int(price.split('.')[0]) * 100:.2f},Traded"
+    )
 
 
-RECORD = "\n".join([
-    HEADER,
-    *(row for day in JAN_WEEKDAYS
-      for row in (_nifty(day, "09:30:00", "BUY", 5000), _nifty(day, "09:40:00", "SELL", 5100))),
-    _widget("2025-11-03", "11:00:00", "BUY", "10.00"),
-    _widget("2025-11-03", "11:30:00", "SELL", "12.00"),
-    _widget("2025-11-04", "11:00:00", "BUY", "10.00"),
-    _widget("2025-11-04", "11:30:00", "SELL", "9.00"),
-]).encode() + b"\n"
+RECORD = (
+    "\n".join(
+        [
+            HEADER,
+            *(
+                row
+                for day in JAN_WEEKDAYS
+                for row in (
+                    _nifty(day, "09:30:00", "BUY", 5000),
+                    _nifty(day, "09:40:00", "SELL", 5100),
+                )
+            ),
+            _widget("2025-11-03", "11:00:00", "BUY", "10.00"),
+            _widget("2025-11-03", "11:30:00", "SELL", "12.00"),
+            _widget("2025-11-04", "11:00:00", "BUY", "10.00"),
+            _widget("2025-11-04", "11:30:00", "SELL", "9.00"),
+        ]
+    ).encode()
+    + b"\n"
+)
 
 SMALL = "WIDGETOIL options"
 
 
 def choose(client, period: str = "all", book: str = ""):
-    return client.get("/mirror/filter?" + urlencode({"period": period, "book": book, "next": "/mirror"}),
-                      follow_redirects=False)
+    return client.get(
+        "/mirror/filter?" + urlencode({"period": period, "book": book, "next": "/mirror"}),
+        follow_redirects=False,
+    )
 
 
 def books_row(client) -> str:
@@ -78,7 +97,7 @@ def _amount(row: str) -> str:
 
 def test_the_filtered_row_holds_only_that_books_figures(client):
     send(client, RECORD)
-    folded = _amount(books_row(client)[books_row(client).index("Other options"):])
+    folded = _amount(books_row(client)[books_row(client).index("Other options") :])
     choose(client, book=SMALL)
     row = books_row(client)
     assert "2 trades" in row and _amount(row) == folded, (row, folded)

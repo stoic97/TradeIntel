@@ -183,8 +183,12 @@ def mcx_closed() -> frozenset[date]:
     return frozenset(d for d, e in ms.load_calendar().items() if e.kind == "closed" and d >= start)
 
 
-def month_reason(underlying: str | None, months: frozenset[tuple[int, int] | None] | None, day: date,
-                 closed: frozenset[date] | None = None) -> Reason | None:
+def month_reason(
+    underlying: str | None,
+    months: frozenset[tuple[int, int] | None] | None,
+    day: date,
+    closed: frozenset[date] | None = None,
+) -> Reason | None:
     """Why a trip's contract month rules it out of a series that follows one month, or None.
 
     Only the monthly futures are asked: any other underlying is never left out for its month."""
@@ -206,7 +210,9 @@ def _bar_before(bars: MinuteBars, minute: datetime, minutes_before: int) -> Bar 
     return None if wanted.date() != minute.date() else bars.bar(wanted)
 
 
-def _counted(signs: list[int], directions: list[int], rng: np.random.Generator, draws: int) -> Count:
+def _counted(
+    signs: list[int], directions: list[int], rng: np.random.Generator, draws: int
+) -> Count:
     """The agreeing count, and the band from recounting with the directions shuffled."""
     if not signs:
         return Count(0, 0, None)
@@ -244,8 +250,9 @@ def _prior_move(bars: MinuteBars, minute: datetime, direction: int) -> PriorMove
     return PriorMove(points, _sign(points), _sign(points) * direction)
 
 
-def prior_minute_move(entry: Entry, series: Mapping[str, MinuteBars], *,
-                      closed: frozenset[date] | None = None) -> PriorMove | Reason:
+def prior_minute_move(
+    entry: Entry, series: Mapping[str, MinuteBars], *, closed: frozenset[date] | None = None
+) -> PriorMove | Reason:
     """A trip's move in the last full minute before it was entered: points and sign, or the reason
     there is none. The contract-month check is inside: a trip in a month the underlying's series
     doesn't follow comes back as a ``Reason`` (``MONTH``, ``NO_MONTH``, ``NO_MONTH_RULE``), never
@@ -356,8 +363,14 @@ def read_of_stored(trip_id: str, stored: dict) -> TripRead:
         return v if is_sign(v) else Reason(v)
 
     points = Decimal(stored["p"]) if stored.get("p") is not None else None
-    return TripRead(trip_id, stored["d"], None, back(stored["b"]),
-                    {int(h): back(v) for h, v in stored["a"].items()}, points)
+    return TripRead(
+        trip_id,
+        stored["d"],
+        None,
+        back(stored["b"]),
+        {int(h): back(v) for h, v in stored["a"].items()},
+        points,
+    )
 
 
 def is_sign(v) -> bool:
@@ -397,13 +410,24 @@ def tally(reads: Sequence[TripRead], *, seed: int = SEED, draws: int = DRAWS) ->
     rng = np.random.default_rng(seed)  # one generator, drawn in a fixed order
     before = _counted(before_signs, before_dirs, rng, draws)
     after = {h: _counted(after_signs[h], after_dirs[h], rng, draws) for h in HORIZONS}
-    return PriorMinute(total=len(reads), before=before, after=after,
-                       unmeasured=tuple(unmeasured), unmeasured_before=tuple(before_out),
-                       unmeasured_after={h: tuple(after_out[h]) for h in HORIZONS},
-                       seed=seed, draws=draws)
+    return PriorMinute(
+        total=len(reads),
+        before=before,
+        after=after,
+        unmeasured=tuple(unmeasured),
+        unmeasured_before=tuple(before_out),
+        unmeasured_after={h: tuple(after_out[h]) for h in HORIZONS},
+        seed=seed,
+        draws=draws,
+    )
 
 
-def count(entries: Sequence[Entry], series: Mapping[str, MinuteBars], *,
-          seed: int = SEED, draws: int = DRAWS) -> PriorMinute:
+def count(
+    entries: Sequence[Entry],
+    series: Mapping[str, MinuteBars],
+    *,
+    seed: int = SEED,
+    draws: int = DRAWS,
+) -> PriorMinute:
     """Count each trip before and after its entry minute, beside its shuffle control."""
     return tally([read_trip(e, series) for e in entries], seed=seed, draws=draws)

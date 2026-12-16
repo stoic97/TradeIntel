@@ -21,6 +21,7 @@ The month rule (crude only, whose series is MCX's near month): the near month on
 January, because the January future expires on the 19th and that is still ahead. On 20 Jan 2026
 it is February. A trip whose contract month is not the near month is left out with a Reason.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
@@ -43,15 +44,26 @@ def fn():
 
 
 def at(hh: int, mm: int, day: date = DAY) -> datetime:
-    return datetime(day.year, day.month, day.day, hh, mm, tzinfo=pm.IST)  # a bar is labelled by its IST minute
+    return datetime(
+        day.year, day.month, day.day, hh, mm, tzinfo=pm.IST
+    )  # a bar is labelled by its IST minute
 
 
 def bars(closes: dict[tuple[int, int], float], day: date = DAY) -> BarTable:
-    return BarTable({at(h, m, day): pm.Bar(open=c, close=c) for (h, m), c in closes.items()}, day, day)
+    return BarTable(
+        {at(h, m, day): pm.Bar(open=c, close=c) for (h, m), c in closes.items()}, day, day
+    )
 
 
-def entry(direction: int | None = 1, underlying: str = "NIFTY", months=None, day: date = DAY,
-          hh: int = 10, mm: int = 5, ss: int = 30) -> pm.Entry:
+def entry(
+    direction: int | None = 1,
+    underlying: str = "NIFTY",
+    months=None,
+    day: date = DAY,
+    hh: int = 10,
+    mm: int = 5,
+    ss: int = 30,
+) -> pm.Entry:
     ts = datetime(day.year, day.month, day.day, hh, mm, ss, tzinfo=IST)
     return pm.Entry("t1", underlying, ts, direction, contract_months=months)
 
@@ -79,17 +91,19 @@ def test_a_flat_minute_is_zero_points_and_sign_zero_not_a_missing_bar():
 
 def test_your_way_is_the_markets_sign_times_the_trades_direction():
     up, down, flat = ({"NIFTY": bars(b)} for b in (UP, DOWN, FLAT))
-    assert fn()(entry(direction=1), up).your_way == 1       # long, market up
-    assert fn()(entry(direction=-1), up).your_way == -1     # short, market up
-    assert fn()(entry(direction=1), down).your_way == -1    # long, market down
-    assert fn()(entry(direction=-1), down).your_way == 1    # short, market down
+    assert fn()(entry(direction=1), up).your_way == 1  # long, market up
+    assert fn()(entry(direction=-1), up).your_way == -1  # short, market up
+    assert fn()(entry(direction=1), down).your_way == -1  # long, market down
+    assert fn()(entry(direction=-1), down).your_way == 1  # short, market down
     assert fn()(entry(direction=1), flat).your_way == 0
     assert fn()(entry(direction=-1), flat).your_way == 0
 
 
 def test_the_points_do_not_depend_on_the_direction():
     series = {"NIFTY": bars(UP)}
-    assert fn()(entry(direction=1), series).points == fn()(entry(direction=-1), series).points == 1.5
+    assert (
+        fn()(entry(direction=1), series).points == fn()(entry(direction=-1), series).points == 1.5
+    )
 
 
 def test_a_missing_bar_one_before_is_a_named_reason_not_a_number():
@@ -129,12 +143,16 @@ JAN, FEB = frozenset({(2026, 1)}), frozenset({(2026, 2)})
 
 
 def test_crude_in_the_near_month_is_measured():
-    got = fn()(entry(underlying="CRUDEOIL", months=JAN), {"CRUDEOIL": bars(UP)}, closed=NOTHING_CLOSED)
+    got = fn()(
+        entry(underlying="CRUDEOIL", months=JAN), {"CRUDEOIL": bars(UP)}, closed=NOTHING_CLOSED
+    )
     assert got.points == 1.5
 
 
 def test_crude_in_another_month_is_left_out_with_the_month_reason_never_a_number():
-    got = fn()(entry(underlying="CRUDEOIL", months=FEB), {"CRUDEOIL": bars(UP)}, closed=NOTHING_CLOSED)
+    got = fn()(
+        entry(underlying="CRUDEOIL", months=FEB), {"CRUDEOIL": bars(UP)}, closed=NOTHING_CLOSED
+    )
     assert got is pm.Reason.MONTH
 
 
@@ -150,9 +168,14 @@ def test_the_near_month_rolls_after_the_19th_so_january_is_then_the_wrong_month(
 
 def test_a_contract_with_no_known_month_is_a_named_reason():
     series = {"CRUDEOIL": bars(UP)}
-    assert fn()(entry(underlying="CRUDEOIL", months=None), series, closed=NOTHING_CLOSED) is pm.Reason.NO_MONTH
-    assert fn()(entry(underlying="CRUDEOIL", months=frozenset({None})), series,
-                closed=NOTHING_CLOSED) is pm.Reason.NO_MONTH
+    assert (
+        fn()(entry(underlying="CRUDEOIL", months=None), series, closed=NOTHING_CLOSED)
+        is pm.Reason.NO_MONTH
+    )
+    assert (
+        fn()(entry(underlying="CRUDEOIL", months=frozenset({None})), series, closed=NOTHING_CLOSED)
+        is pm.Reason.NO_MONTH
+    )
 
 
 def test_a_monthly_future_without_a_month_rule_is_a_named_reason():
@@ -166,6 +189,7 @@ def test_an_underlying_with_no_contract_months_is_not_asked_for_one():
 
 # ---------- one place: the page's sign and this function agree ----------
 
+
 @pytest.mark.parametrize("closes", [UP, DOWN, FLAT, {(10, 3): 100.0}, {(10, 4): 101.5}])
 def test_the_count_reads_the_same_sign_or_reason_this_function_gives(closes):
     series = {"NIFTY": bars(closes)}
@@ -175,6 +199,7 @@ def test_the_count_reads_the_same_sign_or_reason_this_function_gives(closes):
 
 
 # ---------- the stored reading holds the move in points (TICKET-899) ----------
+
 
 def read(closes, **kw):
     return pm.read_trip(entry(**kw), {"NIFTY": bars(closes)})
@@ -186,14 +211,20 @@ def points_of(r):
     return r.points
 
 
-@pytest.mark.parametrize(("closes", "stored_p"), [
-    (UP, "1.50"),                                    # 101.5 - 100.0
-    (DOWN, "-1.75"),                                 # 98.25 - 100.0
-    (FLAT, "0.00"),                                  # 100.0 - 100.0
-    ({(10, 3): 100.0, (10, 4): 99.999}, "0.00"),     # -0.001 is -0.00 to two places: never written so
-    ({(10, 3): 100.0, (10, 4): 100.125}, "0.13"),    # 0.125 rounds half up, not to the even 0.12
-    ({(10, 3): 100.0, (10, 4): 99.875}, "-0.13"),    # -0.125 rounds half up, away from zero
-])
+@pytest.mark.parametrize(
+    ("closes", "stored_p"),
+    [
+        (UP, "1.50"),  # 101.5 - 100.0
+        (DOWN, "-1.75"),  # 98.25 - 100.0
+        (FLAT, "0.00"),  # 100.0 - 100.0
+        (
+            {(10, 3): 100.0, (10, 4): 99.999},
+            "0.00",
+        ),  # -0.001 is -0.00 to two places: never written so
+        ({(10, 3): 100.0, (10, 4): 100.125}, "0.13"),  # 0.125 rounds half up, not to the even 0.12
+        ({(10, 3): 100.0, (10, 4): 99.875}, "-0.13"),  # -0.125 rounds half up, away from zero
+    ],
+)
 def test_the_stored_p_is_the_move_in_points_to_two_decimals_with_its_sign(closes, stored_p):
     """TICKET-899: "p" is a string, exactly two decimals and its sign, rounded half up."""
     got = pm.stored_of(read(closes))
@@ -241,8 +272,10 @@ def test_a_read_survives_being_stored_and_read_back_with_its_points(closes):
 
 def test_no_p_when_a_bar_for_the_prior_minute_is_missing():
     """TICKET-899: no prior bar, and no bar two before, store a reason and no points."""
-    for closes, reason in (({(10, 3): 100.0}, pm.Reason.NO_PRIOR_BAR),
-                           ({(10, 4): 101.5}, pm.Reason.NO_BAR_TWO_BEFORE)):
+    for closes, reason in (
+        ({(10, 3): 100.0}, pm.Reason.NO_PRIOR_BAR),
+        ({(10, 4): 101.5}, pm.Reason.NO_BAR_TWO_BEFORE),
+    ):
         r = read(closes)
         assert r.before is reason
         assert points_of(r) is None
@@ -253,9 +286,11 @@ def test_no_p_when_a_bar_for_the_prior_minute_is_missing():
 def test_no_p_when_the_trip_is_left_out():
     """TICKET-899: no series, a day the series doesn't cover and no single direction store no points."""
     other_day = BarTable({}, date(2026, 1, 8), date(2026, 1, 9))
-    for r in (pm.read_trip(entry(), {}),
-              pm.read_trip(entry(), {"NIFTY": other_day}),
-              pm.read_trip(entry(direction=None), {"NIFTY": bars(UP)})):
+    for r in (
+        pm.read_trip(entry(), {}),
+        pm.read_trip(entry(), {"NIFTY": other_day}),
+        pm.read_trip(entry(direction=None), {"NIFTY": bars(UP)}),
+    ):
         assert r.left_out is not None
         assert points_of(r) is None
         assert "p" not in pm.stored_of(r)
@@ -273,6 +308,8 @@ def test_a_stored_reading_without_p_reads_back_with_points_none():
 def test_a_stored_p_reads_back_as_a_decimal():
     from decimal import Decimal
 
-    back = pm.read_of_stored("t1", {"v": 1, "d": 1, "x": None, "b": 1, "p": "-3.00", "a": {"30": 0}})
+    back = pm.read_of_stored(
+        "t1", {"v": 1, "d": 1, "x": None, "b": 1, "p": "-3.00", "a": {"30": 0}}
+    )
     assert points_of(back) == Decimal("-3.00")
     assert isinstance(back.points, Decimal)

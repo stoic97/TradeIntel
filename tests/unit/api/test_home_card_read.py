@@ -12,6 +12,7 @@ say, so a digest re-taken after a change still has to say the same things.
 
 Every trade here is made up; each month's trades and results are worked by hand below.
 """
+
 from __future__ import annotations
 
 import re
@@ -34,9 +35,19 @@ IST = ZoneInfo("Asia/Kolkata")
 def trip(tid: str, opened: datetime, net: int, closed: datetime | None = None) -> mx.Trip:
     leave = closed or opened + timedelta(minutes=10)
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, None, None, Decimal(net), entry_ts=opened)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=opened.date().isoformat(), entry_ts=opened,
-                   exit_ts=leave, holding_seconds=int((leave - opened).total_seconds()), net=Decimal(net),
-                   lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=opened.date().isoformat(),
+        entry_ts=opened,
+        exit_ts=leave,
+        holding_seconds=int((leave - opened).total_seconds()),
+        net=Decimal(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def months(counts: list[int], net: int = 100) -> list[mx.Trip]:
@@ -55,11 +66,14 @@ def months(counts: list[int], net: int = 100) -> list[mx.Trip]:
 def home(engine, monkeypatch):
     def make(trips: list[mx.Trip], query: str = "?book=all&tf=m") -> str:
         client = sign_up(TestClient(create_app()), engine, "H-8", "homereader")
-        client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+        client.post(
+            "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+        )
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
         page = client.get("/" + query).text
         return re.search(r'<section[^>]*id="how".*?</section>', page, re.DOTALL).group(0)
+
     return make
 
 
@@ -68,12 +82,15 @@ def plain(html: str) -> str:
 
 
 def readout_when(card: str) -> str:
-    return plain(re.search(r'<span class="hy-readout__when">(.*?)</span>', card, re.DOTALL).group(1))
+    return plain(
+        re.search(r'<span class="hy-readout__when">(.*?)</span>', card, re.DOTALL).group(1)
+    )
 
 
 # ---------- 3. the period the card lands on, on the rendered card ----------
 # Months Jan-Apr with 6, 6, 6, 5: April's 5 is a little under his usual 6 (5 x 4 = 20 >= 6), so
 # the card stays on April, his latest month.
+
 
 def test_a_latest_month_a_little_under_his_usual_stays(home):
     card = home(months([6, 6, 6, 5]))
@@ -84,10 +101,13 @@ def test_a_latest_month_a_little_under_his_usual_stays(home):
 # Jan 2, Feb 4, Mar 3 trades of +100: closes 200, 600, 900. The busiest month holds 4 trades;
 # the last close is ₹900, the chart's tag; the month labels are January's year, then Feb, Mar.
 
+
 def test_the_month_view_names_its_months_its_count_and_its_last_value(home):
     card = home(months([2, 4, 3]))
     svg = re.search(r"<svg.*?</svg>", card, re.DOTALL).group(0)
-    labels = [plain(t) for t in re.findall(r'<text[^>]*class="hy-axis hy-axis--x"[^>]*>(.*?)</text>', svg)]
+    labels = [
+        plain(t) for t in re.findall(r'<text[^>]*class="hy-axis hy-axis--x"[^>]*>(.*?)</text>', svg)
+    ]
     assert labels == ["2026", "Feb", "Mar"]
     assert re.search(r'class="hy-axis"[^>]*>4 trades</text>', svg)
     assert re.search(r'class="hy-last-text"[^>]*>₹900</text>', svg)
@@ -97,17 +117,27 @@ def test_the_month_view_names_its_months_its_count_and_its_last_value(home):
 # ---------- 5. held past the day keeps its sign with its figure ----------
 # Twelve same-day trades and one position held for three days that lost 1,250.
 
-HELD = months([6, 6]) + [trip("h1", datetime(2026, 2, 20, 14, 0, tzinfo=IST), -1250,
-                              closed=datetime(2026, 2, 23, 10, 0, tzinfo=IST))]
+HELD = months([6, 6]) + [
+    trip(
+        "h1",
+        datetime(2026, 2, 20, 14, 0, tzinfo=IST),
+        -1250,
+        closed=datetime(2026, 2, 23, 10, 0, tzinfo=IST),
+    )
+]
 
 
 @pytest.mark.parametrize("path", ["/mirror/chapter/1", "/mirror/fact/money"])
 def test_held_past_the_day_keeps_its_sign_with_its_figure(engine, monkeypatch, path):
     client = sign_up(TestClient(create_app()), engine, "H-9", "heldreader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (HELD, real(sess, trader)[1]))
     html = client.get(path).text
     found = re.search(r"Held past the day: .*?, net (.*?)\.", html, re.DOTALL)
     assert found, f"no held-past-the-day line on {path}"
-    assert re.fullmatch(r'<span class="nowrap">−₹1,250</span>', found.group(1).strip()), found.group(1)
+    assert re.fullmatch(r'<span class="nowrap">−₹1,250</span>', found.group(1).strip()), (
+        found.group(1)
+    )
