@@ -154,8 +154,8 @@ def test_a_naive_timestamp_is_refused(session):
     with pytest.raises((ValueError, StatementError)):
         # A naive datetime on purpose: this test exists to prove it is refused.
         session.add(
-            m.AdminAction(actor="cli", action="x", target=str(trader.id), at=datetime.now())
-        )  # noqa: DTZ005
+            m.AdminAction(actor="cli", action="x", target=str(trader.id), at=datetime.now())  # noqa: DTZ005
+        )
         session.flush()
 
 
