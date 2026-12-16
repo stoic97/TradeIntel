@@ -10,6 +10,30 @@ Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** �
 
 ---
 
+### 2026-12-16 16:47 IST — `v2026.12.10` → `v2026.12.16`, train 4
+
+- **Deployed:** `v2026.12.16` (`4aec04d6`) · **Previous:** `v2026.12.10` (`5c9d4b09`)
+- **When:** 16:47 IST (11:17 UTC); `Application startup complete` at 11:17:41 UTC · **Run by:** founder, over SSH, with the deployer skill's blocks
+- **Restore point:** `scope-20261216T111733Z.db`, `integrity_check` ok · **Schema:** 0021 → **0031**
+- **Path B**, approved by the founder by name. The classifier said READ BY HAND: `0024` adds two NOT NULL columns to `challenge` and backfills every row; `0028` empties `broker_connection` and rebuilds it. Both tables held **0 rows** in production (counted before the stop), and the `broker_connection` export before the migration was empty. The other seven (`0023`, `0025`, `0026`, `0027`, `0029`, `0030`, `0031`) are additive. The heads block read one chain, `0021 → 0023 → … → 0031`, with no reused revision. The service was stopped before the snapshot; downtime was seconds.
+- **Train:** 93 tickets, all labelled `train-4` and all `uat-pass` (signed off on TICKET-950, 16 Dec). The pin moved three times during UAT: `97bfbd57` → `1d206238` (#359, January 2025 NIFTY contracts read their own lot; found on staging, a regression against train 3) → `9ff52030` (UAT fixes 1198, 1199, 1203–1205, 1208–1210) → `4aec04d6` (1201, 1202, 1206, 1207, 1211, 1212). Each pin was rehearsed on staging from that day's production backup, migrations included.
+- **Packages:** `uv sync` removed `duckdb`, `pandas`, `pyarrow`, `pytz` and added `execnet`, `httpcore2`, `httpx2`, `psutil`, `pytest-xdist`, `truststore`. `deploy/` unchanged since train 3, so no unit or backup-script install and **no sessions were signed out**.
+- **Checked:** no Traceback; `alembic_version = 0031`; `/health` → `{"status":"ok","code_version":"v2026.12.16"}`; `/login`, `/` and `/signup` all 200.
+- **Shipped knowingly:** 899, 1161 and 1162 need minute bars, which production does not have (`scope-market.timer` is installed but not enabled), so those figures cannot appear yet. 1185 and 1191 accepted on their tests; 1157, 1172, 1173, 1179 and 1212 on their PR tests. The iPhone half of 1210 is owed. TICKET-912 gate 5 (charges reconciled against a real contract note) is still not done. The broker connector stays behind `require_reviewed`: no real account can grant the broker consent (TICKET-896, 1197).
+- **Open after this deploy:** the founder's production smoke on a phone; staging moves on to train 5.
+
+### 2026-12-10 11:49 IST — `v2026.11.30` → `v2026.12.10`, train 3
+
+- **Deployed:** `v2026.12.10` (`5c9d4b09`) · **Previous:** `v2026.11.30` (`b4a9889`)
+- **When:** 11:49 IST; `Application startup complete` at 06:19:10 UTC · **Run by:** founder, over SSH, with the deployer skill's blocks
+- **Restore point:** `scope-20261210T061901Z.db` · **Schema:** 0013 → **0021**
+- **Path A**, all eight migrations additive. The chain is `0013 → 0014 → 0015 → 0017 → 0018 → 0019 → 0022 → 0020 → 0021`: the head is 0021, not the highest-numbered file (0022), and there is no 0016. Read from the chain by the heads block.
+- **Train:** the pin was `release/train-3-pin` (`470519af` plus #322, cherry-picked), because main had already run 199 commits ahead. It merged into main as #331 so `refresh-staging` would take it. Full suite on the pin: 6850 passed, 0 failed. Ten of the eleven tickets carried `uat-pass`.
+- **Packages and units:** `uv sync` installed 23 packages (`fyers-apiv3`, `boto3`, `aiohttp` and their dependencies). `scope-market.service` and `scope-market.timer` installed, new in this tag. `backup.sh` reinstalled. `scope.service` unchanged, so no sessions were signed out.
+- **Checked:** no Traceback; `alembic_version = 0021`; `/health` → `v2026.12.10`; `/login`, `/` and `/signup` all 200.
+- **Shipped knowingly:** TICKET-1137 with its gate 1 unmet (the held row numbered 19 under "18 trades opened this day"), under a written exception; fixed as 1166 in train 4.
+- **Learned:** `refresh-staging` refuses any ref `origin/main` does not hold, so a staging refresh has the same precondition as the tag. Not noticing it cost about four hours of waiting.
+
 ### 2026-11-30 08:40 IST — `v2026.11.26` → `v2026.11.30`, train 2
 
 - **Deployed:** `v2026.11.30` (`b4a9889`) · **Previous:** `v2026.11.26` (`09919b5`)
