@@ -7,6 +7,8 @@ Each expectation is the ticket's or the ruling's words, not read back from pypro
 - the ruling (20 Nov, D1 = c): E501 stays on; tests/** and scripts/** ignore it per file; anywhere
   else a line is split by hand, and `# noqa: E501` with a reason only where a line can't be split,
   no more than about three of them; line-length = 100, declared once;
+- scripts/** also ignore E402 (rikk, 16 Dec): run as scripts, they import after a sys.path
+  insert, so no file-level noqa is needed;
 - UP042 is ignored with its reason: (str, Enum) -> StrEnum changes what str() returns.
 These tests read config and workflow text; the lint job itself proves the tree is clean.
 """
@@ -24,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PYPROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 AGREED = ["E", "F", "I", "B", "UP", "DTZ", "BLE", "RUF100"]
-PER_FILE = {"tests/**": ["E501"], "scripts/**": ["E501"]}
+PER_FILE = {"tests/**": ["E501"], "scripts/**": ["E501", "E402"]}
 MOST_E501_NOQA = 3  # the ruling's "about three"; past that, the ruling reopens
 
 

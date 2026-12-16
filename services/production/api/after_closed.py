@@ -129,6 +129,7 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         "reasons": sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])),
         "minimum": mx.CLOCK_MINIMUM_TRADES,
         "enough": len(mine) >= mx.CLOCK_MINIMUM_TRADES,
+        "unworked": bool(ctx["trips"]) and reasons[NOT_WORKED_OUT] == len(ctx["trips"]),
         "chips": [
             {
                 "underlying": u,

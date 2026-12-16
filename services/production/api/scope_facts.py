@@ -342,11 +342,16 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
 
 def _state(key: str, ctx: dict) -> str:
     if key == "before":
-        return BC.state(BC.view(ctx))  # "", "not-enough" (under 30 measured) or "no-prices"
+        return BC.state(
+            BC.view(ctx)
+        )  # "", "not-enough" (under 30 measured), "unworked" or "no-prices"
     if key == "after" and not AC.view(ctx)["enough"]:
-        return "not-enough"  # under 30 measured trades in every underlying, or none measured yet
+        # Under 30 measured trades in every underlying; "unworked" when no trade's figures are
+        # worked out.
+        return "unworked" if AC.view(ctx)["unworked"] else "not-enough"
     if key == "after-close" and not ACL.view(ctx)["enough"]:
-        return "not-enough"  # under 30 measured losing trades, or none worked out yet
+        # Under 30 measured losing trades; "unworked" when no trade's figures are worked out.
+        return "unworked" if ACL.view(ctx)["unworked"] else "not-enough"
     if key == "clock" and not ctx["hours"]:
         return "not-enough"  # every trade was held past its day
     if key == "hidden" and not any(r.state is COUNTED for r in ctx["book_halves"]):
@@ -1648,7 +1653,10 @@ def before_page(ctx: dict) -> dict:
     """The minute-before-you-bought page: its view, and the not-enough box's line with its
     counts."""
     v = BC.view(ctx)
-    return {"view": v, "too_few": BC.too_few(v) if BC.state(v) == "not-enough" else ""}
+    return {
+        "view": v,
+        "too_few": BC.too_few(v) if BC.state(v) in ("not-enough", "unworked") else "",
+    }
 
 
 def _after_figure(v: dict) -> Figure:

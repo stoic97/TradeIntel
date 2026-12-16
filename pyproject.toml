@@ -83,8 +83,9 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Tests pin long expected sentences, routes and fixture rows; splitting them hurts reading the pin.
 "tests/**" = ["E501"]
-# One-off scripts print long report lines and carry long argparse help; not product code.
-"scripts/**" = ["E501"]
+# One-off scripts print long report lines and carry long argparse help; not product code. Run as
+# scripts, their imports come after the sys.path insert (E402).
+"scripts/**" = ["E501", "E402"]
 
 [tool.mypy]
 python_version = "3.11"

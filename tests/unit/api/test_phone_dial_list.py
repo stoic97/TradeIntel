@@ -78,19 +78,21 @@ ON_MAIN = {
     # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
     "/mirror/chapter/2": [
         "d453be890d40d98b1472bb1ee763122a0656aa30064582a90feef4ebdbad0544",
-        "85423ad9dec44b9168ad6766100c936bf59fe604e4d1da5d9fcc354399eca0d6",
+        "f9f597407647833ab16f5feb7ea1f5aa9459b48a1acc11a3a7326375bd21a128",  # TICKET-1214: its unworked wedges' words
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
         # Desktop: three more wedges since What you do next (1006), and a sixth for After
         # you closed; the phone dial is main's.
-        "e1d2ec13988ec376de651b474768f09eec1f2bc956411bbe0af1b2a5000a6e1f",
+        "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: After you closed's words
     ],
     "/mirror/chapter/4": [
         "159ca3ccb811dc84ab6e50a517d6ddc43277622f20d0ce5dca65e96e71fc65d9",
         "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
     ],
 }
+# TICKET-1214: the two desktop pins below changed only in the words "not worked out yet" and a class on
+# the unworked wedges; put "not enough trades yet" back and the old digests come out.
 CHAPTERS_ON_MAIN = {
     (1, "phone"): "6a3de0a598f2d9704254ac1496900547c2606c3f08cff24f7c77fb87681c401f",
     (1, "desktop"): "8bc0e2a40901ff932580ae6f52cd294b004020d7b289bb34f368379b0d69f941",
@@ -98,12 +100,12 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "0bea18d13828bc931c4a2bb41401bdc47f8cd907d34ff029383b40bed2304a81",  # 1001's wedge, and 899's
+    ): "0cbc710ada59505a4a04ef6d076952eafe7fc4384a9349f4e8f10dbb56195091",  # 1001's wedge, and 899's
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,
         "desktop",
-    ): "43f6bbb9c7eb81bb952b5dde3b89ae3e8b373bfacad6e8caa3c010541c3070be",  # six wedges (After you closed); back in one per prior (B1 parity); "after a loss, too few (needs 30)" (D9)
+    ): "da8ba225cdfbce11764d208a3eb4085f7c15a186d0991a46b81f2a8fa4c89886",  # six wedges (After you closed); back in one per prior (B1 parity); "after a loss, too few (needs 30)" (D9)
     (4, "phone"): "4b04bb18e7f1fa665e722a00f079c8dd4f5c1a0a83b40822b2b7cd622316fae3",
     (4, "desktop"): "255024f97536e6f44aaa175af79421bc03af6c9ebede556ba6159e68704a4196",
 }
