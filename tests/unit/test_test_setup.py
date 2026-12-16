@@ -6,6 +6,7 @@ production's password settings weakening with nobody noticing, because tests no 
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import timedelta
 from pathlib import Path
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from services.production.accounts import auth
 from services.production.accounts.file_store import FileStore
@@ -552,3 +554,26 @@ def test_the_admin_list_alone_does_not_move_a_client_from_the_real_path(monkeypa
     """1121's client_from still treats ADMIN_LOGIN_IDS as a changed setting."""
     monkeypatch.setenv("ADMIN_LOGIN_IDS", "rikk")
     assert worlds.client_from(worlds.TRADER, upload_engine()) is None
+
+
+# ---------- TICKET-1124: the form token computed, through whatever wraps the app ----------
+
+RENDERED = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
+
+
+def test_the_computed_token_reaches_the_app_through_middleware_wrapped_round_it():
+    """test_rate_limits.py puts uvicorn's proxy handling in front of the app, as the box does:
+    the client's app is then the middleware, and the settings are on the app inside it."""
+    app = create_app()
+    wrapped = TestClient(ProxyHeadersMiddleware(app, trusted_hosts="127.0.0.1"))
+    assert RENDERED.search(wrapped.get("/signup").text).group(1) == token_for(wrapped)
+    sign_up(wrapped, app.state.engine, "U-1", "rikk")
+    assert RENDERED.search(wrapped.get("/account").text).group(1) == token_for(wrapped)
+
+
+def test_a_client_with_no_app_holding_settings_is_refused_by_name():
+    async def bare(scope, receive, send):  # an ASGI callable: no .state, wraps nothing
+        raise AssertionError("never called")
+
+    with pytest.raises(TypeError, match="no app with .state"):
+        token_for(TestClient(bare))
