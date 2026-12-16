@@ -208,16 +208,16 @@ def test_a_folded_book_filtered_to_itself_is_its_part_of_other_options(report):
     assert D(-31) + D(-5) == rows["Other options"]["figure"]
 
 
-def test_a_year_alone_still_prints_that_years_own_result(report, monkeypatch):
-    """Only a book over every year reads the whole record's figure: a year is its own record."""
+def test_a_year_alone_prints_its_books_years_added_up(report, monkeypatch):
+    """A year is the sum of its books' printed years (TICKET-1216): 1216 reads it from
+    printed_record, so no year is rounded as a record of its own."""
     monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
     choose(report, period="2025")
     page = read(report)
-    # 2025: -20.40 - 5.40 - 2.70 = -28.50, printed -28. Its books' own cuts -20, -5, -2 add to
-    # -27, a rupee short; stocks dropped the most (0.70 against 0.40 and 0.40): stocks -3.
-    assert page["centre"] == D(-28)
+    # 2025: NIFTY -20, BANKNIFTY -5, stocks -2 (their years in printed_record) add to -27.
+    assert page["centre"] == D(-27)
     assert {k: v["figure"] for k, v in page["rows"].items()} == {
         "NIFTY options": D(-20),
         "BANKNIFTY options": D(-5),
-        "Stocks and ETFs": D(-3),
+        "Stocks and ETFs": D(-2),
     }, page["rows"]
