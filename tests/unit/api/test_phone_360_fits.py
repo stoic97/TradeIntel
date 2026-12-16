@@ -40,7 +40,10 @@ from tests.helpers.upload import CSRF, sign_up
 PHONE = 320  # the narrowest common phone: nothing fixed may be wider than this
 PAGES = ("/numbers", "/mirror/fact/worst-days", "/mirror/fact/hidden")
 # Fact pages whose overflow was a table or a trade list: that table or list scrolls in its box.
-TABLES_THAT_OVERFLOWED = {"/mirror/fact/clock": "clock-book__table", "/mirror/fact/math": "ch-table"}
+TABLES_THAT_OVERFLOWED = {
+    "/mirror/fact/clock": "clock-book__table",
+    "/mirror/fact/math": "ch-table",
+}
 TRADE_LISTS = ("/mirror/fact/money", "/mirror/fact/run", "/mirror/fact/busiest")
 CSS_DIR = Path("services/production/api/static/css")
 
@@ -56,16 +59,35 @@ BLOCKS = re.findall(r"([^{}]+)\{([^{}]*)\}", CSS)
 
 def rule(selector: str, css: str = APP_CSS) -> str:
     """Every declaration block whose selector list names ``selector``, joined."""
-    return " ".join(body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
-                    if selector in [x.strip() for x in sel.split(",")])
+    return " ".join(
+        body
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        if selector in [x.strip() for x in sel.split(",")]
+    )
 
 
 # A class whose own rule makes it scroll sideways by itself.
-SCROLLERS = {sel.strip()[1:] for sel, body in BLOCKS
-             if re.fullmatch(r"\s*\.[\w-]+\s*", sel) and re.search(r"overflow-x:\s*auto", body)}
+SCROLLERS = {
+    sel.strip()[1:]
+    for sel, body in BLOCKS
+    if re.fullmatch(r"\s*\.[\w-]+\s*", sel) and re.search(r"overflow-x:\s*auto", body)
+}
 
-VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
-        "track", "wbr"}
+VOID = {
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "track",
+    "wbr",
+}
 STYLE_WIDTH = re.compile(r"(?<![\w-])(min-width|width)\s*:\s*(\d+(?:\.\d+)?)px")
 ATTR_WIDTH = re.compile(r"(\d+(?:\.\d+)?)(px)?")
 
@@ -126,10 +148,19 @@ def walk(html: str) -> _Walk:
 @pytest.fixture()
 def rendered(engine) -> dict[str, str]:
     client = sign_up(TestClient(create_app()), engine, "N-1178", "phone360")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
-    client.post("/budget", data={"csrf_token": CSRF.search(client.get("/budget").text).group(1),
-                                 "value": "2", "unit": "PCT", "capital_amount": "200000",
-                                 "effective_from": "2025-01-01"})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
+    client.post(
+        "/budget",
+        data={
+            "csrf_token": CSRF.search(client.get("/budget").text).group(1),
+            "value": "2",
+            "unit": "PCT",
+            "capital_amount": "200000",
+            "effective_from": "2025-01-01",
+        },
+    )
     out = {}
     for path in PAGES + tuple(TABLES_THAT_OVERFLOWED) + TRADE_LISTS:
         r = client.get(path)
@@ -147,7 +178,9 @@ def test_the_record_draws_what_overflowed(rendered):
     for path, cls in TABLES_THAT_OVERFLOWED.items():
         assert f'class="table {cls}"' in rendered[path], path
     for path in TRADE_LISTS:
-        assert '<div class="trades' in rendered[path] or 'class="ranked-lists"' in rendered[path], path
+        assert '<div class="trades' in rendered[path] or 'class="ranked-lists"' in rendered[path], (
+            path
+        )
 
 
 @pytest.mark.parametrize("path", PAGES)
@@ -177,8 +210,13 @@ def test_the_scroll_box_scrolls_sideways_and_stays_inside_the_page():
 
 
 def test_no_rule_on_these_pages_sets_a_width_over_a_phone_without_max_width(rendered):
-    used = {c for path, html in rendered.items() if path in PAGES
-            for attr in re.findall(r'class="([^"]*)"', html) for c in attr.split()}
+    used = {
+        c
+        for path, html in rendered.items()
+        if path in PAGES
+        for attr in re.findall(r'class="([^"]*)"', html)
+        for c in attr.split()
+    }
     bad = []
     for sel, body in BLOCKS:
         named = set(re.findall(r"\.([\w-]+)", sel))
@@ -200,13 +238,18 @@ def test_an_open_worst_day_scrolls_its_trades_inside_their_own_box_under_360(ren
     left the result 20 px and it spilled 30 px past the page. Under 360 px the trades scroll in
     a box labelled by their day; at 360 and over they fit, and keep their sticky heading."""
     page = rendered["/mirror/fact/worst-days"]
-    blocks = re.findall(r'<details class="day-block" id="day-([\d-]+)">(.*?)</details>', page, re.DOTALL)
+    blocks = re.findall(
+        r'<details class="day-block" id="day-([\d-]+)">(.*?)</details>', page, re.DOTALL
+    )
     assert blocks
     for iso, block in blocks:
         assert f'<span class="day-block__when" id="day-{iso}-when">' in block
-        assert f'<div class="trades-scroll" role="region" aria-labelledby="day-{iso}-when"><div class="trades' in block
-    narrow = APP_CSS[APP_CSS.index("@media (max-width: 359px) {"):]
-    narrow = narrow[:narrow.index("\n}")]
+        assert (
+            f'<div class="trades-scroll" role="region" aria-labelledby="day-{iso}-when"><div class="trades'
+            in block
+        )
+    narrow = APP_CSS[APP_CSS.index("@media (max-width: 359px) {") :]
+    narrow = narrow[: narrow.index("\n}")]
     assert re.search(r"\.trades-scroll \{[^}]*overflow-x: auto", narrow)
 
 

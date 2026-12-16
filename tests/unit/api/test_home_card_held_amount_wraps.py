@@ -32,18 +32,33 @@ LONGEST_UNBREAKABLE = 14
 
 def trip(tid: str, opened: datetime, closed: datetime, net: int) -> mx.Trip:
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, D(100), D(100), D(net), entry_ts=opened)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=opened.date().isoformat(), entry_ts=opened,
-                   exit_ts=closed, holding_seconds=int((closed - opened).total_seconds()), net=D(net),
-                   lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=opened.date().isoformat(),
+        entry_ts=opened,
+        exit_ts=closed,
+        holding_seconds=int((closed - opened).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def record() -> list[mx.Trip]:
     """Thirty same-day trades of +100 on thirty days, and three positions each held three days
     for +22,914 (three of them: +68,742, five digits)."""
     start = datetime(2026, 3, 2, 9, 30, tzinfo=IST)
-    out = [trip(f"d{i}", start + timedelta(days=i), start + timedelta(days=i, minutes=10), 100)
-           for i in range(30)]
-    out += [trip(f"h{i}", start + timedelta(days=i), start + timedelta(days=i + 3), 22914) for i in range(3)]
+    out = [
+        trip(f"d{i}", start + timedelta(days=i), start + timedelta(days=i, minutes=10), 100)
+        for i in range(30)
+    ]
+    out += [
+        trip(f"h{i}", start + timedelta(days=i), start + timedelta(days=i + 3), 22914)
+        for i in range(3)
+    ]
     return out
 
 
@@ -77,5 +92,7 @@ def test_no_unbreakable_span_is_wider_than_a_third_of_a_phone_card():
 def test_the_count_and_the_amount_may_break_apart():
     note = plain(re.search(r"Held past the day:.*?</span></a>", card(), re.DOTALL).group(0))
     assert "3 positions, +₹68,742" in note
-    nowraps = [plain(x) for x in re.findall(r'<span class="hy-nowrap">(.*?)</span>', card(), re.DOTALL)]
+    nowraps = [
+        plain(x) for x in re.findall(r'<span class="hy-nowrap">(.*?)</span>', card(), re.DOTALL)
+    ]
     assert not any("positions" in x and "₹" in x for x in nowraps), nowraps

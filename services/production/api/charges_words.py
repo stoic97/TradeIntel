@@ -12,12 +12,14 @@ WHAT_WE_READ = "no — calculated, not from your broker"
 
 # Reworded from the signed 30 Nov line ("has no charges counted"), which read unclearly; the
 # signed close, "the rates start that day", is kept. New words, for D9 on the ticket.
-BEFORE_TABLE_ONE = ("1 trade is before {day}, so its charges aren't included: the rates start "
-                    "that day.")
+BEFORE_TABLE_ONE = (
+    "1 trade is before {day}, so its charges aren't included: the rates start that day."
+)
 
 # As above, the plural.
-BEFORE_TABLE_MANY = ("{n} trades are before {day}, so their charges aren't included: the rates "
-                     "start that day.")
+BEFORE_TABLE_MANY = (
+    "{n} trades are before {day}, so their charges aren't included: the rates start that day."
+)
 
 # A Journal whose trades are some after charges and some not says how many of each,
 # once. "Result is net" is the Journal's own signed words; the counts are new, for D9.
@@ -47,26 +49,37 @@ def basis_lines(basis, gross_line: str) -> list[str]:
 
     lines = []
     if basis.net:
-        lines.append(NET_ON_ONE if basis.net == 1
-                     else NET_ON_MANY.replace("{n}", formatting.count(basis.net)))
+        lines.append(
+            NET_ON_ONE
+            if basis.net == 1
+            else NET_ON_MANY.replace("{n}", formatting.count(basis.net))
+        )
     if basis.before_table:
         lines.append(before_table(basis.before_table, table_start()))
     if basis.gross:
         if not basis.net and not basis.before_table:
             lines.append(gross_line)
         else:
-            lines.append(GROSS_ON_ONE if basis.gross == 1
-                         else GROSS_ON_MANY.replace("{n}", formatting.count(basis.gross)))
+            lines.append(
+                GROSS_ON_ONE
+                if basis.gross == 1
+                else GROSS_ON_MANY.replace("{n}", formatting.count(basis.gross))
+            )
     return [" ".join(lines)]
 
+
 # D9 signed 30 Nov (TICKET-1111)
-DHAN_ORDERS = ("If you placed more than one order to open or close a trade, your brokerage is "
-               "higher than shown.")
+DHAN_ORDERS = (
+    "If you placed more than one order to open or close a trade, your brokerage is "
+    "higher than shown."
+)
 
 # D9 signed 7 Dec, word for word: the sample's line, where a real page carries its charges
 # line. The sample's trades are made up, so it stays gross (ruled 1 Dec); a real report counts.
-SAMPLE_BEFORE_CHARGES = ("These figures are before charges, because the sample's trades are "
-                         "made up. Your own report counts your charges.")
+SAMPLE_BEFORE_CHARGES = (
+    "These figures are before charges, because the sample's trades are "
+    "made up. Your own report counts your charges."
+)
 
 DHAN = "dhan"
 
@@ -87,12 +100,17 @@ def is_dhan(adapter_id: str | None) -> bool:
 # D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.
 HEADING = "Your brokerage"
 FIELD_LABEL = "Your ₹ per executed order"
-UNDER_FIELD = ("It takes the place of the plan's ₹ per executed order wherever charges are "
-               "counted, on old trades and new. Leave it empty to use the published plan.")
-SAVED = ("Saved. Your charges are calculated again, with {broker} brokerage at {amount} per "
-         "executed order.")
-CLEARED = ("Saved. Your charges are calculated again, with {broker} brokerage from their "
-           "published plan.")
+UNDER_FIELD = (
+    "It takes the place of the plan's ₹ per executed order wherever charges are "
+    "counted, on old trades and new. Leave it empty to use the published plan."
+)
+SAVED = (
+    "Saved. Your charges are calculated again, with {broker} brokerage at {amount} per "
+    "executed order."
+)
+CLEARED = (
+    "Saved. Your charges are calculated again, with {broker} brokerage from their published plan."
+)
 
 # The plan line's shape is D9 FINAL; the cap and minimum wording and the kind in brackets are
 # D9 signed 1 Dec (TICKET-1113). {amount} and {pct} are filled by the template through Figure.
@@ -104,12 +122,17 @@ PLAN_MIN_LIMIT = " (never more than {pct}% of the order's value)"
 PLAN_TAIL = " — their published plan, as it read on {day}."
 
 # D9 signed 1 Dec (TICKET-1113): the two refusal lines.
-NOT_A_FIGURE = ("That is not an amount in rupees. Nothing was saved. Leave it empty to use "
-                "the published plan.")
+NOT_A_FIGURE = (
+    "That is not an amount in rupees. Nothing was saved. Leave it empty to use the published plan."
+)
 NOT_YOUR_BROKER = "That broker is not in your record. Nothing was saved."
 
-KIND_NAMES = {"OPT": "options", "FUT": "futures", "EQ_INTRADAY": "intraday shares",
-              "EQ_DELIVERY": "delivery shares"}
+KIND_NAMES = {
+    "OPT": "options",
+    "FUT": "futures",
+    "EQ_INTRADAY": "intraday shares",
+    "EQ_DELIVERY": "delivery shares",
+}
 
 
 def _rupees(value) -> str:

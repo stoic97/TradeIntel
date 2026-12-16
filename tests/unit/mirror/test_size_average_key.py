@@ -15,6 +15,7 @@ trade (not in any group) and a second that follows it.
 So with 32 loss days and 31 win days: after a loss 32 trades, average 2; after a win 31 trades,
 average 3. With 5 win days: after a win 5 trades, too few to average.
 """
+
 from __future__ import annotations
 
 import re
@@ -38,9 +39,16 @@ def _trip(tid: str, day: str, opened: str, closed: str, net: str, lots: int) -> 
     entry = datetime.fromisoformat(f"{day}T{opened}:00").replace(tzinfo=IST)
     leave = datetime.fromisoformat(f"{day}T{closed}:00").replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="WIDGET", trading_day=day, entry_ts=entry, exit_ts=leave,
-        holding_seconds=int((leave - entry).total_seconds()), net=Decimal(net), lots=lots,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="WIDGET",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=Decimal(net),
+        lots=lots,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("WIDGET", "OPT", "Buy", lots, None, None, Decimal(net)),),
     )
 
@@ -114,9 +122,14 @@ def n(text: str) -> int:
 def counted_line(html: str) -> tuple[int, int]:
     """The two trade counts in the counted line under the title."""
     text = plain(html)
-    loss = re.search(r"After a loss (?:you traded [\d.]+ lots on average \(([\d,]+) trades\)"
-                     r"|you took ([\d,]+) trades?, too few to average)", text)
-    win = re.search(r"; after a win, (?:[\d.]+ \(([\d,]+) trades\)|([\d,]+), too few to average)", text)
+    loss = re.search(
+        r"After a loss (?:you traded [\d.]+ lots on average \(([\d,]+) trades\)"
+        r"|you took ([\d,]+) trades?, too few to average)",
+        text,
+    )
+    win = re.search(
+        r"; after a win, (?:[\d.]+ \(([\d,]+) trades\)|([\d,]+), too few to average)", text
+    )
     assert loss and win, "the counted line states both groups"
     return n(loss.group(1) or loss.group(2)), n(win.group(1) or win.group(2))
 
@@ -130,7 +143,9 @@ def table_trades(html: str) -> list[int]:
 
 def ticks(html: str) -> int:
     """How many average ticks the chart draws: the stroke part's moves."""
-    got = re.search(r'class="chart__stroke"[^>]*\sd="([^"]*)"|\sd="([^"]*)"[^>]*class="chart__stroke"', html)
+    got = re.search(
+        r'class="chart__stroke"[^>]*\sd="([^"]*)"|\sd="([^"]*)"[^>]*class="chart__stroke"', html
+    )
     return 0 if not got else (got.group(1) or got.group(2)).count("M")
 
 
@@ -152,11 +167,14 @@ def key_items(items: list[dict]) -> list[dict]:
 
 # ---------- both groups at or over the minimum ----------
 
+
 def test_the_old_line_is_gone_and_the_key_is_its_own_legend_item():
     html = fact_page("size", record(32, 31))
     assert OLD_LINE not in html
     items = legend_of(html)
-    assert "|" not in " ".join(i["text"] for i in items), "no bar standing for the tick in the words"
+    assert "|" not in " ".join(i["text"] for i in items), (
+        "no bar standing for the tick in the words"
+    )
     keys = key_items(items)
     assert len(keys) == 1, f"one key for the tick, in its own legend item; legend is {items}"
     assert "legend__swatch--tick" in keys[0]["swatch"], "the key shows the tick"
@@ -175,11 +193,15 @@ def test_the_key_carries_no_figure_but_the_minimum_and_it_is_the_codes():
 def test_the_minimum_shown_follows_the_constant(monkeypatch):
     monkeypatch.setattr(r2_shuffle, "MIN_GROUP", 31)
     items = legend_of(fact_page("size", record(32, 31)))
-    assert [i["text"] for i in key_items(items)] == ["Average lots, drawn once a group has 31 trades"]
+    assert [i["text"] for i in key_items(items)] == [
+        "Average lots, drawn once a group has 31 trades"
+    ]
     monkeypatch.setattr(r2_shuffle, "MIN_GROUP", 32)
     html = fact_page("size", record(32, 31))
     assert "too few to average" in plain(html), "31 is under a minimum of 32"
-    assert [i["text"] for i in key_items(legend_of(html))] == ["Average lots, drawn once a group has 32 trades"]
+    assert [i["text"] for i in key_items(legend_of(html))] == [
+        "Average lots, drawn once a group has 32 trades"
+    ]
 
 
 def test_the_legend_counts_are_the_counted_lines_and_the_tables_and_the_hand_count():
@@ -188,7 +210,10 @@ def test_the_legend_counts_are_the_counted_lines_and_the_tables_and_the_hand_cou
     assert legend == [32, 31]
     assert counted_line(html) == (32, 31)
     assert table_trades(html) == [32, 31]
-    assert re.search(r"you traded 2(?:\.0)? lots on average \(32 trades\); after a win, 3(?:\.0)? \(31 trades\)", plain(html))
+    assert re.search(
+        r"you traded 2(?:\.0)? lots on average \(32 trades\); after a win, 3(?:\.0)? \(31 trades\)",
+        plain(html),
+    )
     assert ticks(html) == 2
 
 
@@ -198,6 +223,7 @@ def test_with_both_groups_at_the_minimum_there_is_no_hatching_key():
 
 
 # ---------- a group under the minimum ----------
+
 
 def test_a_group_under_the_minimum_has_no_tick_says_too_few_and_the_hatching_has_a_key():
     html = fact_page("size", record(32, 5))
@@ -223,8 +249,9 @@ def test_on_the_contract_record_both_groups_are_under_the_minimum(client):
     assert [i["text"] for i in items if i["text"] == hatch_text()] == [hatch_text()]
     assert ticks(html) == 0
     assert plain(html).count("too few to average") >= 3  # the counted line, twice, and the table
-    assert [n(re.search(r"([\d,]+)$", i["text"]).group(1)) for i in group_items(items)] == \
-           list(counted_line(html))
+    assert [n(re.search(r"([\d,]+)$", i["text"]).group(1)) for i in group_items(items)] == list(
+        counted_line(html)
+    )
 
 
 @pytest.mark.parametrize("loss_days,win_days", [(32, 31), (32, 5), (3, 3)])

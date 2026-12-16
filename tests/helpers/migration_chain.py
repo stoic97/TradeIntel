@@ -2,6 +2,7 @@
 
 Used by tests/unit/repo/test_migration_heads.py, on main's own files and on scratch ones.
 """
+
 import re
 from pathlib import Path
 
@@ -48,7 +49,9 @@ def chain_problems(versions: Path) -> list[str]:
     for down, kids in sorted(children.items()):
         if len(kids) > 1:
             names = ", ".join(files[k] for k in sorted(kids))
-            problems.append(f"two heads: {names} all revise {down}; the later one is behind the head")
+            problems.append(
+                f"two heads: {names} all revise {down}; the later one is behind the head"
+            )
     heads = [r for r in parent if r not in children]
     if len(heads) != 1 and not any(p.startswith("two heads") for p in problems):
         problems.append(f"{len(heads)} heads: {sorted(heads)}")

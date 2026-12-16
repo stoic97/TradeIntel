@@ -40,7 +40,9 @@ def engine():
 def client(engine):
     # Server errors come back as a 500 response, so the test reads the status rather than
     # stopping on the exception.
-    return sign_up(TestClient(create_app(), raise_server_exceptions=False), engine, "D-9", "visitor")
+    return sign_up(
+        TestClient(create_app(), raise_server_exceptions=False), engine, "D-9", "visitor"
+    )
 
 
 def token(client) -> str:
@@ -52,9 +54,12 @@ def try_the_demo(client):
 
 
 def upload_real(client):
-    return client.post("/upload", data={"csrf_token": token(client)},
-                       files={"file": ("tradebook.csv", REAL.read_bytes(), "text/csv")},
-                       follow_redirects=False)
+    return client.post(
+        "/upload",
+        data={"csrf_token": token(client)},
+        files={"file": ("tradebook.csv", REAL.read_bytes(), "text/csv")},
+        follow_redirects=False,
+    )
 
 
 def imports(engine) -> list[m.Import]:
@@ -112,6 +117,8 @@ def test_nothing_of_the_demo_points_at_an_import_that_is_gone(client, engine):
             column = getattr(model, "import_id", None)
             if column is None or model is m.Import:
                 continue
-            if sess.scalars(select(model.id).where(column.is_not(None), column.not_in(live)).limit(1)).first():
+            if sess.scalars(
+                select(model.id).where(column.is_not(None), column.not_in(live)).limit(1)
+            ).first():
                 left.append(model.__tablename__)
     assert left == []

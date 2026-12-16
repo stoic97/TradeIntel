@@ -32,7 +32,9 @@ NONE_MATCH = "No trades match these filters."
 CLEAR = "Clear filters"
 UNWORKED = "Its figures aren't worked out yet."
 NOT_ENOUGH_TAG = "Not enough trades yet"
-NO_CHARGE = "No trade in this upload carries a charge: your file has none, and none were worked out for it."
+NO_CHARGE = (
+    "No trade in this upload carries a charge: your file has none, and none were worked out for it."
+)
 
 FIXTURE = Path("tests/fixtures/mirror_contract/main.json")
 UNWORKED_FACTS = ("before", "after", "after-close")
@@ -59,6 +61,7 @@ def an_hour_no_winner_opened_in() -> int:
 
 
 # ---------- gate 1: no filter, no trades: the page says why ----------
+
 
 @pytest.mark.parametrize("key", UNWORKED_FACTS)
 def test_an_unworked_fact_with_no_filter_says_its_figures_are_not_worked_out(client, key):
@@ -92,6 +95,7 @@ def test_a_fact_not_in_the_file_says_so_when_no_trade_is_behind_it(client):
 
 # ---------- gate 2: a filter set and nothing matching: as today ----------
 
+
 def test_a_filter_that_matches_nothing_still_says_no_trades_match_and_offers_clear_filters(client):
     hour = an_hour_no_winner_opened_in()
     page = trades_page(client, "risk", f"?result=winners&hour={hour}")
@@ -103,6 +107,7 @@ def test_a_filter_that_matches_nothing_still_says_no_trades_match_and_offers_cle
 
 
 # ---------- gate 3: a fact with trades is unchanged ----------
+
 
 def test_a_fact_with_trades_lists_them_and_says_neither(client):
     page = trades_page(client, "risk")

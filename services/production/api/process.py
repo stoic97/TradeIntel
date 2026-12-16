@@ -34,6 +34,7 @@ Only holds of 45 minutes or more: on 1-minute bars the best price reached is bia
 holds (TD-004). Per underlying, because points never add across markets. Kept is Σ took ÷ Σ way
 over the trades the market moved his way, written as what happened, never as money left over.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -89,7 +90,9 @@ class Reading:
     trips: list
     capital: Decimal | None = None
     figures: dict[str, Bars] | None = None  # by trip id; None when none are stored for this file
-    ranges: dict[tuple[str, str], Decimal] | None = None  # (underlying, day) -> the day's range, points
+    ranges: dict[tuple[str, str], Decimal] | None = (
+        None  # (underlying, day) -> the day's range, points
+    )
 
 
 @dataclass(frozen=True)
@@ -105,10 +108,10 @@ class Measure:
 @dataclass(frozen=True)
 class Line:
     key: str
-    parts: tuple            # words and written figures, in order
+    parts: tuple  # words and written figures, in order
     sets: dict[str, frozenset[str]] = field(default_factory=dict)  # what each figure opens
     measure: Measure | None = None
-    meets: bool = True      # this reading meets the line's minimum
+    meets: bool = True  # this reading meets the line's minimum
     was: Markup | None = None
 
     @property
@@ -122,7 +125,7 @@ class Row:
     key: str
     name: str
     lines: tuple[Line, ...]
-    empty: str | None = None      # why the row has nothing to show
+    empty: str | None = None  # why the row has nothing to show
     notes: tuple[str, ...] = ()
 
 
@@ -170,20 +173,30 @@ def _closed(t) -> str:
 
 
 def _made_money(group, key: str) -> tuple:
-    """"you made money N of 100", or the group's count and "too few for a rate"."""
+    """ "you made money N of 100", or the group's count and "too few for a rate"."""
     if len(group) >= RATE_AT:
         return ("you made money ", _rate(sum(t.is_win for t in group), len(group), key))
-    return (_count(len(group), "trades", key), f" {_s(len(group), 'trade', 'trades')}: too few for a rate")
+    return (
+        _count(len(group), "trades", key),
+        f" {_s(len(group), 'trade', 'trades')}: too few for a rate",
+    )
 
 
 # ---------- Risk ----------
 
+
 def _worst(trips) -> Line:
     losses = sorted((t for t in trips if t.is_loss), key=lambda t: (t.net, t.trip_id))
     if len(losses) < WORST_AT_LEAST:
-        return Line("worst", (_count(len(losses), "losing trades", "losses" if losses else None),
-                              f" losing {_s(len(losses), 'trade', 'trades')}: too few for this line."),
-                    {"losses": _ids(losses)}, meets=False)
+        return Line(
+            "worst",
+            (
+                _count(len(losses), "losing trades", "losses" if losses else None),
+                f" losing {_s(len(losses), 'trade', 'trades')}: too few for this line.",
+            ),
+            {"losses": _ids(losses)},
+            meets=False,
+        )
     n = max(WORST_AT_LEAST, ceil(len(losses) / 10))
     worst = losses[:n]
     lost = -sum((t.net for t in worst), Decimal(0))
@@ -197,7 +210,11 @@ def _worst(trips) -> Line:
     parts = ["Your ", _count(n, "trades", "worst"), " worst trades lost ", _rupees(lost, "worst")]
     sets = {"worst": _ids(worst)}
     if reached >= lost:
-        parts += [", as much as your best ", _count(m, "wins", "best-wins"), f" {_s(m, 'win', 'wins')} made."]
+        parts += [
+            ", as much as your best ",
+            _count(m, "wins", "best-wins"),
+            f" {_s(m, 'win', 'wins')} made.",
+        ]
         sets["best-wins"] = _ids(wins[:m])
     else:
         parts.append(", more than all your wins made.")
@@ -210,14 +227,26 @@ def _small_losses(trips) -> Line:
     if winner is None:
         return Line("small-losses", ("No winners to set your losses against.",), meets=False)
     if len(losses) < RATE_AT:
-        return Line("small-losses", (_count(len(losses), "losses", "losses"),
-                                     f" {_s(len(losses), 'loss', 'losses')} against your average winner: too few for a rate."),
-                    {"losses": _ids(losses)}, meets=False)
+        return Line(
+            "small-losses",
+            (
+                _count(len(losses), "losses", "losses"),
+                f" {_s(len(losses), 'loss', 'losses')} against your average winner: too few for a rate.",
+            ),
+            {"losses": _ids(losses)},
+            meets=False,
+        )
     smaller = [t for t in losses if -t.net < winner]
     rate = Decimal(len(smaller)) * 100 / len(losses)
-    return Line("small-losses", (_rate(len(smaller), len(losses), "small-losses"),
-                                 " losses were smaller than your average winner."),
-                {"small-losses": _ids(smaller)}, Measure(rate, "percent", "out_of_a_hundred"))
+    return Line(
+        "small-losses",
+        (
+            _rate(len(smaller), len(losses), "small-losses"),
+            " losses were smaller than your average winner.",
+        ),
+        {"small-losses": _ids(smaller)},
+        Measure(rate, "percent", "out_of_a_hundred"),
+    )
 
 
 def _best_days(trips) -> Line:
@@ -225,17 +254,30 @@ def _best_days(trips) -> Line:
     for t in trips:
         by_day[_closed(t)] += t.net
     if len(by_day) < BEST_DAYS:
-        return Line("best-days", (_count(len(by_day), "days"),
-                                  f" {_s(len(by_day), 'day', 'days')} with a trade closed: too few for this line."),
-                    meets=False)
+        return Line(
+            "best-days",
+            (
+                _count(len(by_day), "days"),
+                f" {_s(len(by_day), 'day', 'days')} with a trade closed: too few for this line.",
+            ),
+            meets=False,
+        )
     best = sorted(by_day, key=lambda d: (-by_day[d], d))[:BEST_DAYS]
     made = sum((by_day[d] for d in best), Decimal(0))
     total = sum((t.net for t in trips), Decimal(0))
     sets = {"best-days": _ids(t for t in trips if _closed(t) in best)}
-    parts = ["Your ", _count(BEST_DAYS, "days", "best-days"), " best days made ",
-             _rupees(made, "best-days", signed=made < 0)]
+    parts = [
+        "Your ",
+        _count(BEST_DAYS, "days", "best-days"),
+        " best days made ",
+        _rupees(made, "best-days", signed=made < 0),
+    ]
     if total > 0:
-        parts += [", ", _write(made * 100 / total, "percent", "out_of_a_hundred"), " of your total."]
+        parts += [
+            ", ",
+            _write(made * 100 / total, "percent", "out_of_a_hundred"),
+            " of your total.",
+        ]
     else:
         parts += ["; your record overall ", _rupees(total, signed=True), "."]
     return Line("best-days", tuple(parts), sets, Measure(made, "rupees", "rupees", signed=made < 0))
@@ -247,6 +289,7 @@ def risk(reading: Reading) -> Row:
 
 
 # ---------- Sizing ----------
+
 
 def _lots(n) -> str:
     return _s(n, "lot", "lots")
@@ -270,45 +313,106 @@ def sizing(reading: Reading) -> Row:
     if top > usual:
         biggest = [t for t in opts if t.lots >= top]
         sets["biggest"] = _ids(biggest)
-        parts += ["At your biggest sizes, ", _count(top, "lots"), f" {_lots(top)} or more, ",
-                  *_made_money(biggest, "biggest"), "; at your usual size, "]
+        parts += [
+            "At your biggest sizes, ",
+            _count(top, "lots"),
+            f" {_lots(top)} or more, ",
+            *_made_money(biggest, "biggest"),
+            "; at your usual size, ",
+        ]
     else:
         parts.append("At your usual size, ")
     parts += [_usual(usual), f" {_lots(usual)}, ", *_made_money(at_usual, "usual"), "."]
-    measure = (Measure(Decimal(sum(t.is_win for t in at_usual)) * 100 / len(at_usual), "percent",
-                       "out_of_a_hundred") if len(at_usual) >= RATE_AT else None)
+    measure = (
+        Measure(
+            Decimal(sum(t.is_win for t in at_usual)) * 100 / len(at_usual),
+            "percent",
+            "out_of_a_hundred",
+        )
+        if len(at_usual) >= RATE_AT
+        else None
+    )
     lines = [Line("sizes", tuple(parts), sets, measure, meets=measure is not None)]
 
     if len(opts) >= RATE_AT:
         rest = [t.lots for t in opts if t.lots != usual]
-        share = ["", _rate(len(at_usual), len(opts), "usual"), " trades at your usual ",
-                 _usual(usual), f" {_lots(usual)}"]
+        share = [
+            "",
+            _rate(len(at_usual), len(opts), "usual"),
+            " trades at your usual ",
+            _usual(usual),
+            f" {_lots(usual)}",
+        ]
         if not rest:
             share.append("; every other trade too.")
         elif min(rest) == max(rest):
             share += ["; the rest at ", _count(min(rest), "lots"), f" {_lots(min(rest))}."]
         else:
-            share += ["; the rest from ", _count(min(rest), "lots"), " to ", _count(max(rest), "lots"), " lots."]
-        lines.append(Line("usual-share", tuple(share), {"usual": _ids(at_usual)},
-                          Measure(Decimal(len(at_usual)) * 100 / len(opts), "percent", "out_of_a_hundred")))
+            share += [
+                "; the rest from ",
+                _count(min(rest), "lots"),
+                " to ",
+                _count(max(rest), "lots"),
+                " lots.",
+            ]
+        lines.append(
+            Line(
+                "usual-share",
+                tuple(share),
+                {"usual": _ids(at_usual)},
+                Measure(Decimal(len(at_usual)) * 100 / len(opts), "percent", "out_of_a_hundred"),
+            )
+        )
     else:
-        lines.append(Line("usual-share", (_count(len(opts), "trades"),
-                                          f" {_s(len(opts), 'trade', 'trades')} in lots: too few for a rate."),
-                          meets=False))
+        lines.append(
+            Line(
+                "usual-share",
+                (
+                    _count(len(opts), "trades"),
+                    f" {_s(len(opts), 'trade', 'trades')} in lots: too few for a rate.",
+                ),
+                meets=False,
+            )
+        )
     if others:
-        kinds = " or ".join(sorted({"futures" if t.lines and t.lines[0].segment == "FUT" else "shares"
-                                    for t in others}, reverse=True))
-        lines.append(Line("left-out", (_count(len(others), "trades", "left-out"),
-                                       (f" {_s(len(others), 'trade', 'trades')} in {kinds} "
-                                        f"{_s(len(others), 'is', 'are')} left out of this row.")),
-                          {"left-out": _ids(others)}))
+        kinds = " or ".join(
+            sorted(
+                {
+                    "futures" if t.lines and t.lines[0].segment == "FUT" else "shares"
+                    for t in others
+                },
+                reverse=True,
+            )
+        )
+        lines.append(
+            Line(
+                "left-out",
+                (
+                    _count(len(others), "trades", "left-out"),
+                    (
+                        f" {_s(len(others), 'trade', 'trades')} in {kinds} "
+                        f"{_s(len(others), 'is', 'are')} left out of this row."
+                    ),
+                ),
+                {"left-out": _ids(others)},
+            )
+        )
     if "size" in S.FACTS:
-        lines.append(Line("size-after", (Markup('<a class="link" href="{}">Your size after a loss</a>')
-                                         .format(S.fact_href("size")),)))
+        lines.append(
+            Line(
+                "size-after",
+                (
+                    Markup('<a class="link" href="{}">Your size after a loss</a>').format(
+                        S.fact_href("size")
+                    ),
+                ),
+            )
+        )
     return Row("sizing", "Sizing", tuple(lines))
 
 
 # ---------- Under drawdown ----------
+
 
 def _group(trips, key: str) -> tuple:
     days = len({_closed(t) for t in trips})
@@ -318,7 +422,10 @@ def _group(trips, key: str) -> tuple:
     if lots is None:
         out.append("no trades in lots, ")
     else:
-        out += [_amount(Decimal(lots), "lots on average"), f" {_s(lots, 'lot', 'lots')} on average, "]
+        out += [
+            _amount(Decimal(lots), "lots on average"),
+            f" {_s(lots, 'lot', 'lots')} on average, ",
+        ]
     return (*out, *_made_money(trips, key))
 
 
@@ -327,27 +434,55 @@ def under_drawdown(reading: Reading) -> Row:
     drop = mx.running_result(trips).drop
     notes = () if reading.capital else ("No capital told.",)
     if not drop.value or drop.to_day is None:
-        return Row("drawdown", "Under drawdown", (), empty="No drop: your result never fell from a high.",
-                   notes=notes)
+        return Row(
+            "drawdown",
+            "Under drawdown",
+            (),
+            empty="No drop: your result never fell from a high.",
+            notes=notes,
+        )
     start = drop.from_day or min(_closed(t) for t in trips)
     inside = [t for t in trips if start <= _closed(t) <= drop.to_day]
     rest = [t for t in trips if t not in inside]
-    parts = ["In your biggest drop, ", formatting.day(start), " to ", formatting.day(drop.to_day), ": ",
-             *_group(inside, "drop"), ". The rest of your record: "]
+    parts = [
+        "In your biggest drop, ",
+        formatting.day(start),
+        " to ",
+        formatting.day(drop.to_day),
+        ": ",
+        *_group(inside, "drop"),
+        ". The rest of your record: ",
+    ]
     parts += [*_group(rest, "rest"), "."] if rest else ["no trades."]
     per_day = Decimal(len(inside)) / len({_closed(t) for t in inside})
-    lines = [Line("drop", tuple(parts), {"drop": _ids(inside), "rest": _ids(rest)},
-                  Measure(per_day, "trades a day", "lots"))]
+    lines = [
+        Line(
+            "drop",
+            tuple(parts),
+            {"drop": _ids(inside), "rest": _ids(rest)},
+            Measure(per_day, "trades a day", "lots"),
+        )
+    ]
     if reading.capital:
-        lines.append(Line("capital", ("Your biggest drop was ",
-                                      _write(drop.value * 100 / reading.capital, "percent", "out_of_a_hundred", "drop"),
-                                      " of the capital you told us."),
-                          {"drop": _ids(inside)},
-                          Measure(drop.value * 100 / reading.capital, "percent", "out_of_a_hundred")))
+        lines.append(
+            Line(
+                "capital",
+                (
+                    "Your biggest drop was ",
+                    _write(
+                        drop.value * 100 / reading.capital, "percent", "out_of_a_hundred", "drop"
+                    ),
+                    " of the capital you told us.",
+                ),
+                {"drop": _ids(inside)},
+                Measure(drop.value * 100 / reading.capital, "percent", "out_of_a_hundred"),
+            )
+        )
     return Row("drawdown", "Under drawdown", tuple(lines), notes=notes)
 
 
 # ---------- Day control ----------
+
 
 def day_control(reading: Reading) -> Row:
     by_day: dict[str, list] = defaultdict(list)
@@ -366,39 +501,70 @@ def day_control(reading: Reading) -> Row:
     usual = statistics.median(losing)
     dipped = [d for d in by_day if low[d] < usual]
     fell = [d for d in dipped if final[d] < usual]
-    sets = {"dipped": _ids(t for d in dipped for t in by_day[d]),
-            "fell": _ids(t for d in fell for t in by_day[d])}
-    parts = ("Your usual losing day: ", _rupees(usual, signed=True), ". On ",
-             _count(len(dipped), "days", "dipped"), (f" {_s(len(dipped), 'day', 'days')} you were down more than "
-              "that at some point; on "), _count(len(fell), "days", "fell"),
-             " of them you finished lower than that.")
-    return Row("day-control", "Day control", (Line("day-control", parts, sets,
-                                                   Measure(usual, "rupees", "rupees", signed=True)),))
+    sets = {
+        "dipped": _ids(t for d in dipped for t in by_day[d]),
+        "fell": _ids(t for d in fell for t in by_day[d]),
+    }
+    parts = (
+        "Your usual losing day: ",
+        _rupees(usual, signed=True),
+        ". On ",
+        _count(len(dipped), "days", "dipped"),
+        (f" {_s(len(dipped), 'day', 'days')} you were down more than that at some point; on "),
+        _count(len(fell), "days", "fell"),
+        " of them you finished lower than that.",
+    )
+    return Row(
+        "day-control",
+        "Day control",
+        (Line("day-control", parts, sets, Measure(usual, "rupees", "rupees", signed=True)),),
+    )
 
 
 # ---------- Consistency ----------
 
+
 def consistency(reading: Reading) -> Row:
     months = mx.running_result(reading.trips).candles["month"]
     made = {c.period for c in months if c.net > 0}
-    lines = [Line("months", ("Made money in ", _count(len(made), "months", "months"), " of ",
-                             _count(len(months), "months"), f" {_s(len(months), 'month', 'months')}."),
-                  {"months": _ids(t for t in reading.trips if _closed(t)[:7] in made)},
-                  Measure(len(made), "months", "count")),
-             Line("halves", (Markup('<a class="link" href="{}">What your tradebook has been hiding</a>')
-                             .format(S.fact_href("hidden")), ": each book's first half against its second."))]
+    lines = [
+        Line(
+            "months",
+            (
+                "Made money in ",
+                _count(len(made), "months", "months"),
+                " of ",
+                _count(len(months), "months"),
+                f" {_s(len(months), 'month', 'months')}.",
+            ),
+            {"months": _ids(t for t in reading.trips if _closed(t)[:7] in made)},
+            Measure(len(made), "months", "count"),
+        ),
+        Line(
+            "halves",
+            (
+                Markup('<a class="link" href="{}">What your tradebook has been hiding</a>').format(
+                    S.fact_href("hidden")
+                ),
+                ": each book's first half against its second.",
+            ),
+        ),
+    ]
     return Row("consistency", "Consistency", tuple(lines))
 
 
 # ---------- Execution ----------
+
 
 def _median(values: list[Decimal]) -> Decimal:
     return Decimal(str(statistics.median(values))) if values else Decimal(0)
 
 
 def _points(value: Decimal) -> Markup:
-    return _amount(value.normalize() if value == value.to_integral_value() else value.quantize(Decimal("0.1")),
-                   "points")
+    return _amount(
+        value.normalize() if value == value.to_integral_value() else value.quantize(Decimal("0.1")),
+        "points",
+    )
 
 
 UNDERLYING_POINTS = "in the underlying's points, not your option's price."
@@ -409,9 +575,14 @@ def execution(reading: Reading) -> Row:
     figures = reading.figures
     if figures is None:
         return Row("execution", "Execution", (), empty="No market figures for this file yet.")
-    measured = [(t, figures[t.trip_id]) for t in reading.trips
-                if t.trip_id in figures and figures[t.trip_id].reason is None
-                and figures[t.trip_id].way is not None and figures[t.trip_id].took is not None]
+    measured = [
+        (t, figures[t.trip_id])
+        for t in reading.trips
+        if t.trip_id in figures
+        and figures[t.trip_id].reason is None
+        and figures[t.trip_id].way is not None
+        and figures[t.trip_id].took is not None
+    ]
     short = [t for t, _b in measured if t.holding_seconds < MEASURED_HOLD]
     held = [(t, b) for t, b in measured if t.holding_seconds >= MEASURED_HOLD]
     by_underlying: dict[str, list] = defaultdict(list)
@@ -426,21 +597,46 @@ def execution(reading: Reading) -> Row:
         trades = _s(len(moved), "trade", "trades")
         if len(moved) < RATE_AT:
             too_few = f" {trades} held 45 minutes or more where the market moved your way: too few for a rate."
-            lines.append(Line(kept_key, (f"In {name}: ", _count(len(moved), "trades", kept_key), too_few),
-                              {kept_key: ids}, meets=False))
+            lines.append(
+                Line(
+                    kept_key,
+                    (f"In {name}: ", _count(len(moved), "trades", kept_key), too_few),
+                    {kept_key: ids},
+                    meets=False,
+                )
+            )
         else:
             way = sum((b.way for _t, b in moved), Decimal(0))
             took = sum((b.took for _t, b in moved), Decimal(0))
             if took < 0:
                 gave = f"In {name} you gave back more than it moved your way while you held, over "
-                lines.append(Line(kept_key, (gave, _count(len(moved), "trades", kept_key),
-                                             f" {trades}, {UNDERLYING_POINTS}"), {kept_key: ids}, meets=False))
+                lines.append(
+                    Line(
+                        kept_key,
+                        (
+                            gave,
+                            _count(len(moved), "trades", kept_key),
+                            f" {trades}, {UNDERLYING_POINTS}",
+                        ),
+                        {kept_key: ids},
+                        meets=False,
+                    )
+                )
             else:
                 rate = took * 100 / way
                 kept = f" points the market moved your way while you held, {UNDERLYING_POINTS}"
-                lines.append(Line(kept_key, (f"In {name} you kept ",
-                                             _write(rate, "percent", "out_of_a_hundred", kept_key), kept),
-                                  {kept_key: ids}, Measure(rate, "percent", "out_of_a_hundred")))
+                lines.append(
+                    Line(
+                        kept_key,
+                        (
+                            f"In {name} you kept ",
+                            _write(rate, "percent", "out_of_a_hundred", kept_key),
+                            kept,
+                        ),
+                        {kept_key: ids},
+                        Measure(rate, "percent", "out_of_a_hundred"),
+                    )
+                )
         # "Your usual" is the middle of his moves, so it needs as many trades behind it as the kept
         # line needs for a rate (D9, 30 Nov). Shown or hidden by how many trades it rests on, never
         # by what it counted: at or above the minimum it shows whatever the count, 0 included.
@@ -449,9 +645,20 @@ def execution(reading: Reading) -> Row:
         usual = _median([b.way for _t, b in group])
         back = [t for t, b in group if b.way > usual and t.net < 0]
         went = f" {_s(len(back), 'trade', 'trades')} went more than your usual "
-        lines.append(Line(back_key, (f"In {name}, ", _count(len(back), "trades", back_key), went, _points(usual),
-                                     f" points your way and closed at a loss, {UNDERLYING_POINTS}"),
-                          {back_key: _ids(back)}, Measure(len(back), "trades", "count")))
+        lines.append(
+            Line(
+                back_key,
+                (
+                    f"In {name}, ",
+                    _count(len(back), "trades", back_key),
+                    went,
+                    _points(usual),
+                    f" points your way and closed at a loss, {UNDERLYING_POINTS}",
+                ),
+                {back_key: _ids(back)},
+                Measure(len(back), "trades", "count"),
+            )
+        )
     are = "is" if len(short) == 1 else "are"
     too_short = f"{len(short)} {_s(len(short), 'trade', 'trades')} under 45 minutes {are} too short to measure"
     notes = (f"{too_short} on minute bars.",) if short else ()
@@ -459,7 +666,6 @@ def execution(reading: Reading) -> Row:
         empty = "No trades held 45 minutes or more with market figures."
         return Row("execution", "Execution", (), empty=empty, notes=notes)
     return Row("execution", "Execution", tuple(lines), notes=notes)
-
 
 
 # ---------- Market ----------
@@ -498,47 +704,93 @@ def market(reading: Reading) -> Row:
         traded = by_day[name]
         if len(traded) < DAYS_AT:
             few = f" {_s(len(traded), 'day', 'days')} with the market's range: too few days."
-            lines.append(Line(f"range-{name}", (f"In {name}: ", _count(len(traded), "days"), few), meets=False))
+            lines.append(
+                Line(
+                    f"range-{name}", (f"In {name}: ", _count(len(traded), "days"), few), meets=False
+                )
+            )
             continue
         quiet_to, wide_from = _cut([ranges[(name, d)] for d in traded])
-        cut = (f"In {name}, by how far the market moved on the days you traded: quiet: up to ",
-               _points(quiet_to), " points · middle · wide: over ", _points(wide_from), " points.")
+        cut = (
+            f"In {name}, by how far the market moved on the days you traded: quiet: up to ",
+            _points(quiet_to),
+            " points · middle · wide: over ",
+            _points(wide_from),
+            " points.",
+        )
         lines.append(Line(f"range-{name}", cut))
         for third in THIRDS:
-            chosen = [d for d in traded if (ranges[(name, d)] <= quiet_to if third == "quiet"
-                                           else ranges[(name, d)] > wide_from if third == "wide"
-                                           else quiet_to < ranges[(name, d)] <= wide_from)]
+            chosen = [
+                d
+                for d in traded
+                if (
+                    ranges[(name, d)] <= quiet_to
+                    if third == "quiet"
+                    else ranges[(name, d)] > wide_from
+                    if third == "wide"
+                    else quiet_to < ranges[(name, d)] <= wide_from
+                )
+            ]
             trades = [t for d in chosen for t in traded[d]]
             made = sum(1 for d in chosen if sum((t.net for t in traded[d]), Decimal(0)) > 0)
             key = f"range-{name}-{third}"
             result = sum((t.net for t in trades), Decimal(0))
-            lines.append(Line(key, (f"{third.capitalize()} days: ", _count(len(chosen), "days", key),
-                                    f" {_s(len(chosen), 'day', 'days')}, ", _count(len(trades), "trades", key),
-                                    f" {_s(len(trades), 'trade', 'trades')}, ", _rupees(result, signed=True),
-                                    "; made money on ", _count(made, "days"), " of ", _count(len(chosen), "days"),
-                                    f" {_s(len(chosen), 'day', 'days')}."),
-                              {key: _ids(trades)}, Measure(made, "days", "count")))
+            lines.append(
+                Line(
+                    key,
+                    (
+                        f"{third.capitalize()} days: ",
+                        _count(len(chosen), "days", key),
+                        f" {_s(len(chosen), 'day', 'days')}, ",
+                        _count(len(trades), "trades", key),
+                        f" {_s(len(trades), 'trade', 'trades')}, ",
+                        _rupees(result, signed=True),
+                        "; made money on ",
+                        _count(made, "days"),
+                        " of ",
+                        _count(len(chosen), "days"),
+                        f" {_s(len(chosen), 'day', 'days')}.",
+                    ),
+                    {key: _ids(trades)},
+                    Measure(made, "days", "count"),
+                )
+            )
     left = "is left out" if apart == 1 else "are left out"
     apart_line = f"{apart} {_s(apart, 'trade', 'trades')} on a different contract month from the market series {left}."
     notes = (apart_line,) if apart else ()
     if not lines:
-        return Row("market", "Market", (), empty="No traded days with the market's range yet.", notes=notes)
+        return Row(
+            "market", "Market", (), empty="No traded days with the market's range yet.", notes=notes
+        )
     return Row("market", "Market", tuple(lines), notes=notes)
 
 
-ROWS: list[Callable[[Reading], Row]] = [risk, sizing, under_drawdown, day_control, consistency, execution,
-                                        market]
+ROWS: list[Callable[[Reading], Row]] = [
+    risk,
+    sizing,
+    under_drawdown,
+    day_control,
+    consistency,
+    execution,
+    market,
+]
 """The page's rows, in order. A later row is one more builder here."""
 
 HOME_ROWS = ("risk", "sizing", "consistency")
 
 
 def _was(today: Line, earlier: Line | None) -> Line:
-    if earlier is None or not (today.meets and earlier.meets) or not (today.measure and earlier.measure):
+    if (
+        earlier is None
+        or not (today.meets and earlier.meets)
+        or not (today.measure and earlier.measure)
+    ):
         return today
     m, e = today.measure, earlier.measure
-    was = Markup("{}, was {}.").format(_write(m.value, m.noun, m.how, signed=m.signed),
-                                       _write(e.value, e.noun, e.how, signed=e.signed))
+    was = Markup("{}, was {}.").format(
+        _write(m.value, m.noun, m.how, signed=m.signed),
+        _write(e.value, e.noun, e.how, signed=e.signed),
+    )
     return dataclasses.replace(today, was=was)
 
 
@@ -559,12 +811,18 @@ def build(reading: Reading, earlier: Reading | None = None) -> list[Row]:
     if earlier is None or not earlier.trips:
         return rows
     before = {ln.key: ln for row in (builder(earlier) for builder in ROWS) for ln in row.lines}
-    return [dataclasses.replace(row, lines=tuple(_was(ln, before.get(ln.key)) for ln in row.lines))
-            for row in rows]
+    return [
+        dataclasses.replace(row, lines=tuple(_was(ln, before.get(ln.key)) for ln in row.lines))
+        for row in rows
+    ]
 
 
-def members(trips, key: str, figures: dict[str, Bars] | None = None,
-            ranges: dict[tuple[str, str], Decimal] | None = None) -> frozenset[str] | None:
+def members(
+    trips,
+    key: str,
+    figures: dict[str, Bars] | None = None,
+    ranges: dict[tuple[str, str], Decimal] | None = None,
+) -> frozenset[str] | None:
     """The trades behind one figure, asked of the same builders the page drew it from."""
     reading = Reading(list(trips), figures=figures, ranges=ranges)
     for builder in ROWS:

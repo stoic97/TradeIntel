@@ -53,8 +53,10 @@ def client(engine):
     """A signed-in trader with a whole record: the synthetic demo file (README rule 1)."""
     c = sign_up(TestClient(create_app()), engine, "H-1", "homeward")
     token = CSRF.search(c.get("/upload").text).group(1)
-    assert c.post("/upload/demo", data={"csrf_token": token},
-                  follow_redirects=False).status_code == 303
+    assert (
+        c.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False).status_code
+        == 303
+    )
     return c
 
 
@@ -65,8 +67,16 @@ def assert_a_way_home(html: str, where: str) -> None:
 
 def test_the_walk_reaches_the_report_and_the_pages_around_it(engine, client):
     urls = signed_in_urls(engine)
-    for expected in ("/", "/mirror", "/mirror/chapter/1", "/mirror/fact/worst-days",
-                     "/journals", "/account", "/upload", "/consent"):
+    for expected in (
+        "/",
+        "/mirror",
+        "/mirror/chapter/1",
+        "/mirror/fact/worst-days",
+        "/journals",
+        "/account",
+        "/upload",
+        "/consent",
+    ):
         assert expected in urls, expected
     assert any(u.startswith("/journals/") and u[10:].isdigit() for u in urls)
     assert any(u.endswith("/trades") for u in urls)
@@ -85,8 +95,9 @@ def test_the_walk_catches_a_page_with_its_home_entry_taken_out(rendered_site):
     page = rendered_site.home["/journals"]
     html = HOME_ENTRY.sub("", page.html)
     assert html != page.html
-    planted = rendered_site.with_page("home", "/journals", Page(page.status, html, html, page.path,
-                                                                 page.content_type))
+    planted = rendered_site.with_page(
+        "home", "/journals", Page(page.status, html, html, page.path, page.content_type)
+    )
     with pytest.raises(AssertionError) as failed:
         test_every_signed_in_page_links_to_home(planted)
     assert "/journals -> /journals: no Home entry in its navigation" in str(failed.value)
@@ -109,10 +120,15 @@ def test_a_trader_before_consent_has_a_way_home_too(engine):
 
 
 def test_the_bottom_nav_leads_with_home_and_keeps_its_three_tabs(client):
-    tabs = re.findall(r'<a class="bottom-nav__item" href="([^"]+)"[^>]*>([^<]+)</a>',
-                      client.get("/journals").text)
-    assert tabs == [("/", "Home"), ("/mirror", "Scope"), ("/journals", "Journal"),
-                    ("/account", "Account")]
+    tabs = re.findall(
+        r'<a class="bottom-nav__item" href="([^"]+)"[^>]*>([^<]+)</a>', client.get("/journals").text
+    )
+    assert tabs == [
+        ("/", "Home"),
+        ("/mirror", "Scope"),
+        ("/journals", "Journal"),
+        ("/account", "Account"),
+    ]
 
 
 def test_signed_out_the_door_is_unchanged(engine):
@@ -137,8 +153,12 @@ def test_an_address_with_nothing_at_it_still_has_a_way_home(client):
     """A dead address is the last place to leave a trader without one: the app's Not found
     page, and the Scope's own not-found answers (an unknown chapter, an unknown fact, a fact
     with no list of trades), all say Not found and carry the way back."""
-    for url in ("/no-such-page", "/mirror/chapter/9", "/mirror/fact/nope",
-                "/mirror/fact/unread/trades"):
+    for url in (
+        "/no-such-page",
+        "/mirror/chapter/9",
+        "/mirror/fact/nope",
+        "/mirror/fact/unread/trades",
+    ):
         r = client.get(url)
         assert r.status_code == 404, url
         assert "Not found" in r.text, url

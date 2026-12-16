@@ -28,8 +28,9 @@ RUNG = re.compile(r'<li[^>]*data-rung="([^"]+)" data-reached="(yes|no)"[^>]*>(.*
 
 CHAPTER_FACTS = {c.number: [f.key for f in c.facts] for c in SM.CHAPTERS}
 FACT_KEYS = [key for keys in CHAPTER_FACTS.values() for key in keys]
-FINDING_PAGES = ([f"/mirror/chapter/{n}" for n in CHAPTER_FACTS]
-                 + [f"/mirror/fact/{key}" for key in FACT_KEYS])
+FINDING_PAGES = [f"/mirror/chapter/{n}" for n in CHAPTER_FACTS] + [
+    f"/mirror/fact/{key}" for key in FACT_KEYS
+]
 OTHER_PAGES = ["/", "/mirror", "/rules", "/factors", "/eligibility", "/budget", "/journals"]
 
 
@@ -43,8 +44,10 @@ def ladders(text: str) -> list[tuple[str, list[tuple[str, bool, str]]]]:
     """Each ladder on a page: the fact it is for, then its rungs as (key, reached, words)."""
     out = []
     for key, inner in LADDER.findall(text):
-        rungs = [(rung, reached == "yes", html.unescape(re.sub(r"<[^>]+>", " ", words)))
-                 for rung, reached, words in RUNG.findall(inner)]
+        rungs = [
+            (rung, reached == "yes", html.unescape(re.sub(r"<[^>]+>", " ", words)))
+            for rung, reached, words in RUNG.findall(inner)
+        ]
         out.append((key, rungs))
     return out
 
@@ -60,6 +63,7 @@ def the_ladder():
 
 # ---- gate 1: the spec's tiers reach no page (rendered HTML, not template source)
 
+
 def test_no_page_prints_a_tier_of_the_research_spec(client):
     for path in FINDING_PAGES:
         assert not tiers_in(page(client, path)), path
@@ -73,6 +77,7 @@ def test_that_reading_catches_a_tier_and_leaves_a_longer_word_alone():
 
 
 # ---- every finding on every page shows its ladder
+
 
 def test_every_fact_page_draws_the_ladder_of_its_own_finding(client):
     for key in FACT_KEYS:
@@ -89,18 +94,20 @@ def test_every_card_on_a_chapter_draws_the_ladder_of_its_own_finding(client):
 
 # ---- gate 2: no finding displays a rung above the one its label carries
 
+
 def test_no_finding_shows_a_rung_above_the_one_its_label_carries(client):
     drawn = 0
     for path in FINDING_PAGES:
         for key, rungs in ladders(page(client, path)):
             top = RUNGS.index(F.LABELS[key].rung.name)
             reached = [rung for rung, is_reached, _ in rungs if is_reached]
-            assert reached == RUNGS[:top + 1], (path, key)
+            assert reached == RUNGS[: top + 1], (path, key)
             drawn += 1
     assert drawn, "no ladder was drawn on any page"
 
 
 # ---- gate 3: the rungs not reached are visible and plainly marked
+
 
 def test_the_rungs_not_reached_are_drawn_and_say_so(client):
     drawn = 0
@@ -116,10 +123,14 @@ def test_the_rungs_not_reached_are_drawn_and_say_so(client):
 
 # ---- the rung comes from the type, not from a string in a template
 
+
 def test_the_ladder_is_read_from_the_label_in_the_type():
     ladder = the_ladder()
-    for label, count in ((F.Rung.SEEN, 1), (F.Rung.WOULD_YOU_HAVE_KNOWN, 2),
-                         (F.Rung.RUN_FORWARD, 4)):
+    for label, count in (
+        (F.Rung.SEEN, 1),
+        (F.Rung.WOULD_YOU_HAVE_KNOWN, 2),
+        (F.Rung.RUN_FORWARD, 4),
+    ):
         steps = ladder(F.Finding("clock", F.Known.AT_CLICK, label))
         assert [s.key for s in steps] == RUNGS
         assert [s.name for s in steps] == NAMES

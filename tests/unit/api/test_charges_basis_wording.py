@@ -32,7 +32,9 @@ from services.shared.schemas import scope_v1 as s
 from tests.helpers.journals import CSRF, _journals, journals_client, journals_engine
 from tests.helpers.upload import upload, upload_client, upload_engine
 
-HEADER = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+HEADER = (
+    "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+)
 NAME = "tradebook_basis.csv"
 BEFORE, FIRST, SECOND = "2024-09-30", "2024-10-01", "2024-10-02"
 LATER = "2024-10-08"  # the next week: it completes the days and the week before it
@@ -41,9 +43,12 @@ GROSS = "Every figure here is gross: your export carries no charges."
 NET = "Result is net."
 OLD_GROSS_CLAUSE = "Result is gross — your export carries no charges"
 OLD_NOTE = "no charges counted"
-ONE_BEFORE = "1 trade is before 01 Oct 2024, so its charges aren't included: the rates start that day."
-TWO_BEFORE = ("2 trades are before 01 Oct 2024, so their charges aren't included: the rates start "
-              "that day.")
+ONE_BEFORE = (
+    "1 trade is before 01 Oct 2024, so its charges aren't included: the rates start that day."
+)
+TWO_BEFORE = (
+    "2 trades are before 01 Oct 2024, so their charges aren't included: the rates start that day."
+)
 
 
 def _round_trip(day: str, hour: int) -> list[str]:
@@ -96,9 +101,11 @@ def _written(engine, unit: s.JournalUnit) -> None:
 def _day_journal(engine, day: str) -> int:
     _written(engine, s.JournalUnit.DAY)
     with make_session(engine) as sess:
-        found = sess.scalars(select(m.Journal).where(m.Journal.period_start == day,
-                                                     m.Journal.period_end == day)
-                             .order_by(m.Journal.id.desc())).first()
+        found = sess.scalars(
+            select(m.Journal)
+            .where(m.Journal.period_start == day, m.Journal.period_end == day)
+            .order_by(m.Journal.id.desc())
+        ).first()
         assert found is not None, day
         return found.id
 
@@ -106,16 +113,25 @@ def _day_journal(engine, day: str) -> int:
 def _week_journal(engine) -> int:
     _written(engine, s.JournalUnit.WEEK)
     with make_session(engine) as sess:
-        return sess.scalars(select(m.Journal).where(m.Journal.unit == s.JournalUnit.WEEK)
-                            .order_by(m.Journal.id.desc())).first().id
+        return (
+            sess.scalars(
+                select(m.Journal)
+                .where(m.Journal.unit == s.JournalUnit.WEEK)
+                .order_by(m.Journal.id.desc())
+            )
+            .first()
+            .id
+        )
 
 
 def _page(client, journal_id: int) -> str:
     """The Journal as read; an old day asks "Do you remember this day?" first, and he says yes."""
     page = client.get(f"/journals/{journal_id}")
     if "Do you remember this day?" in page.text:
-        client.post(f"/journals/{journal_id}/remember",
-                    data={"answer": "yes", "csrf_token": CSRF.search(page.text).group(1)})
+        client.post(
+            f"/journals/{journal_id}/remember",
+            data={"answer": "yes", "csrf_token": CSRF.search(page.text).group(1)},
+        )
         page = client.get(f"/journals/{journal_id}")
     assert page.status_code == 200
     return _readable(page.text)
@@ -189,8 +205,12 @@ def test_a_mix_with_no_charges_in_the_export_counts_both():
     from services.production.charges.record import Basis
 
     line = charges_words.basis_lines(Basis(net=3, before_table=0, gross=1), GROSS)
-    assert line == [("Result is net on 3 trades. Result is gross on 1 trade: your export carries "
-                     "no charges for it.")]
+    assert line == [
+        (
+            "Result is net on 3 trades. Result is gross on 1 trade: your export carries "
+            "no charges for it."
+        )
+    ]
     assert charges_words.basis_lines(Basis(net=3, before_table=0, gross=0), GROSS) == []
     assert charges_words.basis_lines(Basis(net=0, before_table=0, gross=2), GROSS) == [GROSS]
 

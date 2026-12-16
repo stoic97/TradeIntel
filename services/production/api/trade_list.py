@@ -171,6 +171,7 @@ other readers find each contract's expiry in the same lookup."""
 
 HALVES = (("first", "First half"), ("second", "Second half"))
 
+
 def _half(t: mx.Trip, lookup: dict) -> Choice | None:
     half = lookup.get(HALF_OF, {}).get(t.trip_id)
     for place, (value, label) in enumerate(HALVES):
@@ -185,7 +186,9 @@ charged on, in waterfall order. A trade is charged on several, so this filter re
 
 
 def _charge(t: mx.Trip, lookup: dict) -> list[Choice]:
-    return [(place, key, name) for place, key, name in lookup.get(CHARGED_ON, {}).get(t.trip_id, ())]
+    return [
+        (place, key, name) for place, key, name in lookup.get(CHARGED_ON, {}).get(t.trip_id, ())
+    ]
 
 
 LINE_OF = "your process line"
@@ -195,6 +198,7 @@ row builders say which trades a figure counted (process.members), and this filte
 
 def _line(t: mx.Trip, lookup: dict) -> Choice | None:
     from services.production.api import process
+
     chosen = lookup.get(LINE_OF)
     if chosen is None or t.trip_id not in chosen[1]:
         return None
@@ -231,8 +235,11 @@ AFTER_OF = "the last trade's result before each trade"
 opened, the same day. One filter for every fact that groups trades this way (Your size after a
 loss, How fast you went back in, Same way again); a fact joins it by adding its key to ``only``."""
 
-AFTERS = (("loss", "After a loss"), ("win", "After a win"),
-          ("win-or-level", "After a win or a flat trade"))
+AFTERS = (
+    ("loss", "After a loss"),
+    ("win", "After a win"),
+    ("win-or-level", "After a win or a flat trade"),
+)
 """How fast you went back in reads B1's two groups (the founder's ruling of 24 Nov 2026): after a
 loss, and after a win or a level trade. Size and Same way again read loss and win only."""
 
@@ -243,6 +250,7 @@ def _after(t: mx.Trip, lookup: dict) -> Choice | None:
         if group == value:
             return place, value, label
     return None
+
 
 AFTER_SOURCE = {"size": "size_after"}
 """Whose loss-or-win groups a fact's list reads: its own page's. Size reads size_after; How fast
@@ -257,7 +265,6 @@ def after_groups(key: str, ctx: dict) -> dict:
         return ctx["next_trades"].back_in_group_of if "next_trades" in ctx else {}
     source = AFTER_SOURCE.get(key, "next_trades")
     return ctx[source].group_of if source in ctx else {}
-
 
 
 NEXT_DAY_OF = "the day each trade's day came after"
@@ -284,8 +291,10 @@ THENS = (("yes", "Opened while earlier ones were down"), ("no", "The others"))
 
 def _previous_lookup(ctx: dict) -> dict:
     rows = ctx.get("previous_result", ())
-    return {PREVIOUS_OF: {i: r.state for r in rows for i in r.record_ids},
-            CHOSEN: {i for r in rows for i in r.then_ids}}
+    return {
+        PREVIOUS_OF: {i: r.state for r in rows for i in r.record_ids},
+        CHOSEN: {i for r in rows for i in r.then_ids},
+    }
 
 
 def _then(t: mx.Trip, lookup: dict) -> Choice | None:
@@ -313,8 +322,13 @@ SORT_KEYS: dict[str, Callable[[list[mx.Trip]], list[mx.Trip]]] = {
 }
 """Each sort is stable over the list's own order (the order the trades were opened), so a tie
 goes to the earlier trade."""
-SORT_LABELS = {"newest": "Newest", "oldest": "Oldest", "biggest-loss": "Biggest loss",
-               "biggest-win": "Biggest win", "longest-held": "Longest held"}
+SORT_LABELS = {
+    "newest": "Newest",
+    "oldest": "Oldest",
+    "biggest-loss": "Biggest loss",
+    "biggest-win": "Biggest win",
+    "longest-held": "Longest held",
+}
 SORT_WORDS = {k: f"{v.lower()} first" for k, v in SORT_LABELS.items()}
 
 
@@ -332,7 +346,9 @@ def _trades_label(lo: int, hi: int | None) -> str:
     return f"{lo}–{hi} trades"
 
 
-def day_thirds(trips: list[mx.Trip]) -> tuple[list[tuple[str, str, int, int | None]], dict[str, Choice]]:
+def day_thirds(
+    trips: list[mx.Trip],
+) -> tuple[list[tuple[str, str, int, int | None]], dict[str, Choice]]:
     """His traded days in thirds by how many trades he closed that day, at his own cut points.
 
     The cut points are the counts on the days a third and two thirds of the way up, his days in
@@ -357,7 +373,11 @@ def day_thirds(trips: list[mx.Trip]) -> tuple[list[tuple[str, str, int, int | No
         thirds.append((value, _trades_label(lo, hi), lo, hi))
 
     def third_of(count: int) -> int:
-        return next(i for i, (_, _, lo, hi) in enumerate(thirds) if count >= lo and (hi is None or count <= hi))
+        return next(
+            i
+            for i, (_, _, lo, hi) in enumerate(thirds)
+            if count >= lo and (hi is None or count <= hi)
+        )
 
     choice: dict[str, Choice] = {}
     for t in trips:
@@ -430,12 +450,20 @@ def session_opens(trips: list[mx.Trip]) -> list[dict]:
     against the cash-equity profiles, so it names every exchange they cover."""
     by_time: dict[time, set[str]] = {}
     for (exchange, symbol), profile in profiles.load_all(loader.PROFILE_DIR).items():
-        wanted = (symbol == profiles.SEGMENT_WILDCARD and profile.segment == "EQ"
-                  and any(is_share(t) for t in trips)) or any(
-            t.symbol == symbol and not is_share(t) and session_open(t) == profile.session_start for t in trips)
+        wanted = (
+            symbol == profiles.SEGMENT_WILDCARD
+            and profile.segment == "EQ"
+            and any(is_share(t) for t in trips)
+        ) or any(
+            t.symbol == symbol and not is_share(t) and session_open(t) == profile.session_start
+            for t in trips
+        )
         if wanted:
             by_time.setdefault(profile.session_start, set()).add(exchange)
-    return [{"time": f"{start:%H:%M}", "exchanges": sorted(names)} for start, names in sorted(by_time.items())]
+    return [
+        {"time": f"{start:%H:%M}", "exchanges": sorted(names)}
+        for start, names in sorted(by_time.items())
+    ]
 
 
 def overnight(t: mx.Trip, _lookup: dict) -> Choice | None:
@@ -508,7 +536,12 @@ FILTERS = (
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
     # Your day limit's counted figures open the trades they add up (TICKET-974).
     Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
-    Filter("after", "After a loss or a win", _after, only=frozenset({"size", "back-in", "same-way", "hidden"})),
+    Filter(
+        "after",
+        "After a loss or a win",
+        _after,
+        only=frozenset({"size", "back-in", "same-way", "hidden"}),
+    ),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
@@ -532,16 +565,29 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     """
     behind = S.trades_behind(key, ctx)
     drawn, shown = [], list(behind)
-    lookup = {**expiries, HALF_OF: mx.half_of(behind), DAY_THIRD_OF: day_thirds(behind)[1],
-              CHARGED_ON: _charged_on(ctx),
-              BOOK_GROUP_OF: {t.trip_id: name for name, ts in mx.book_groups(behind) for t in ts},
-              AFTER_OF: after_groups(key, ctx),
-              NEXT_DAY_OF: ctx["day_after"].group_of if "day_after" in ctx else {},
-              **_previous_lookup(ctx)}
+    lookup = {
+        **expiries,
+        HALF_OF: mx.half_of(behind),
+        DAY_THIRD_OF: day_thirds(behind)[1],
+        CHARGED_ON: _charged_on(ctx),
+        BOOK_GROUP_OF: {t.trip_id: name for name, ts in mx.book_groups(behind) for t in ts},
+        AFTER_OF: after_groups(key, ctx),
+        NEXT_DAY_OF: ctx["day_after"].group_of if "day_after" in ctx else {},
+        **_previous_lookup(ctx),
+    }
     if key == "risk" and query.get("line"):
         from services.production.api import process
-        lookup[LINE_OF] = (query["line"], process.members(behind, query["line"], figures=ctx.get("stored_bars"),
-                                                          ranges=ctx.get("stored_ranges")) or frozenset())
+
+        lookup[LINE_OF] = (
+            query["line"],
+            process.members(
+                behind,
+                query["line"],
+                figures=ctx.get("stored_bars"),
+                ranges=ctx.get("stored_ranges"),
+            )
+            or frozenset(),
+        )
     if key == "risk" and query.get("limit") in LIMIT_FIGURES:
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
     for f in FILTERS:
@@ -560,14 +606,16 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         wanted = query.get(f.name, "")
         if wanted not in {value for _, value, _ in offered}:
             wanted = ""
-        drawn.append({
-            "name": f.name,
-            "label": f.label,
-            "choices": [
-                {"value": value, "label": label, "selected": value == wanted}
-                for _, value, label in offered
-            ],
-        })
+        drawn.append(
+            {
+                "name": f.name,
+                "label": f.label,
+                "choices": [
+                    {"value": value, "label": label, "selected": value == wanted}
+                    for _, value, label in offered
+                ],
+            }
+        )
         if wanted:
             kept = {id(t) for t, chs in read if any(c[1] == wanted for c in chs)}
             shown = [t for t in shown if id(t) in kept]
@@ -580,7 +628,11 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     # Only plain ASCII digits of a sensible length are a page; "²", "1.5", a 5,000-digit number
     # or anything else opens page 1, as a stale filter does, never a server error.
     raw_page = str(raw_page)
-    page = min(max(int(raw_page), 1), pages) if raw_page.isascii() and raw_page.isdigit() and len(raw_page) <= 6 else 1
+    page = (
+        min(max(int(raw_page), 1), pages)
+        if raw_page.isascii() and raw_page.isdigit() and len(raw_page) <= 6
+        else 1
+    )
     start = (page - 1) * PAGE_SIZE
 
     def href(**changes) -> str:
@@ -602,28 +654,36 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
             words.append(SORT_WORDS[sort])
         title = " · ".join(words)
         nets = S.printed(ctx)
-        whole = S.listed(title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered])
-        groups = [dict(whole, trades=whole["trades"][start:start + PAGE_SIZE])] if ordered else []
+        whole = S.listed(
+            title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered]
+        )
+        groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
         place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}
         parts = S.groups(key, ctx, only=shown)
         if sort:
             groups = _page_across(parts, start, place)
         else:
-            groups = _page_of([dict(g, trades=sorted(g["trades"], key=lambda r: place[r["number"]]))
-                               for g in parts], start)
+            groups = _page_of(
+                [
+                    dict(g, trades=sorted(g["trades"], key=lambda r: place[r["number"]]))
+                    for g in parts
+                ],
+                start,
+            )
     return {
         "filters": drawn,
-        "filtered": len(shown) != len(behind) or any(
-            c["selected"] for f in drawn for c in f["choices"]
-        ),
+        "filtered": len(shown) != len(behind)
+        or any(c["selected"] for f in drawn for c in f["choices"]),
         "shown": len(shown),
         "total": len(behind),
         "groups": groups,
         "clear_href": S.see_all_href(key, **({"sort": sort} if sort else {})),
         "sort": sort,  # the filter form carries it, so a filter keeps the sort
-        "sorts": [{"value": v, "label": SORT_LABELS[v], "on": v == sort,
-                   "href": href(sort=v, page=None)} for v in SORT_KEYS],
+        "sorts": [
+            {"value": v, "label": SORT_LABELS[v], "on": v == sort, "href": href(sort=v, page=None)}
+            for v in SORT_KEYS
+        ],
         "page": page,
         "pages": pages,
         "first": start + 1 if shown else 0,
@@ -644,9 +704,14 @@ def none_why(key: str, f: dict) -> dict | None:
     if not f.get("state"):
         return None
     v = f.get("view")
-    if (key in ("after", "after-close") and f["state"] == "not-enough" and v
-            and v["measured"] == 0 and v["reasons"]
-            and all(reason == AC.NOT_WORKED_OUT for reason, _n in v["reasons"])):
+    if (
+        key in ("after", "after-close")
+        and f["state"] == "not-enough"
+        and v
+        and v["measured"] == 0
+        and v["reasons"]
+        and all(reason == AC.NOT_WORKED_OUT for reason, _n in v["reasons"])
+    ):
         return {**f, "too_few": BC.too_few({"unworked": True})}
     return f
 
@@ -673,8 +738,10 @@ def _page_across(groups: list[dict], start: int, place: dict[int, int]) -> list[
     order, a hundred of them, so the groups never split the order (the founder's ruling). A
     heading stands where the group changes and counts the trades under it, up to the next heading;
     a group met again says it continues, as a run split across two pages does."""
-    rows = sorted(((r, n) for n, g in enumerate(groups) for r in g["trades"]),
-                  key=lambda x: place[x[0]["number"]])
+    rows = sorted(
+        ((r, n) for n, g in enumerate(groups) for r in g["trades"]),
+        key=lambda x: place[x[0]["number"]],
+    )
     runs: list[tuple[int, list[dict]]] = []
     for r, n in rows:
         if runs and runs[-1][0] == n:

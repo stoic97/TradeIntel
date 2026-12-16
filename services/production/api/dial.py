@@ -57,9 +57,14 @@ def fitted(items: list, fig_sizes: list, size: str = "phone") -> list:
             break
         i = worst[0]
         if _step(items[i]) == len(SMALLER):
-            bare = items[:i] + [{**items[i], "chart": ""}] + items[i + 1:]
+            bare = items[:i] + [{**items[i], "chart": ""}] + items[i + 1 :]
             lay = G.layout_contents(bare, sec, rr, fig_sizes)
-            if G.block_clearance(sec["slices"][i], sec["span"], lay["radius"][i], lay["blocks"][i], rr) >= limit:
+            if (
+                G.block_clearance(
+                    sec["slices"][i], sec["span"], lay["radius"][i], lay["blocks"][i], rr
+                )
+                >= limit
+            ):
                 items = bare  # only dropping the mini clears this wedge
             else:
                 settled.add(i)
@@ -73,10 +78,18 @@ def _step(item: dict) -> int:
     """How many sizes down from MINI a wedge's mini already is."""
     now = (item.get("miniW") or MINI_W, item.get("miniH") or MINI_H)
     return SMALLER.index(now) + 1 if now in SMALLER else 0
+
+
 OPTS = {"threeLineNames": G.THREE_LINE_NAMES}
 CRUMB_LIMIT = 44  # characters in "Scope › chapter › fact" on the phone (the kit's path note)
 STRIP_W = 350  # a trade strip's drawing width; the SVG stretches it to the column
-HUB_FIG_SIZES_PHONE = [22, 18, 15, 13, 12]  # a hub wedge's figure has a noun now; "100 of 100" needs 12
+HUB_FIG_SIZES_PHONE = [
+    22,
+    18,
+    15,
+    13,
+    12,
+]  # a hub wedge's figure has a noun now; "100 of 100" needs 12
 RUPEES = re.compile(r"([−-]?)₹(\d[\d,]*)(?![\d.])")
 """A whole-rupee amount as formatting.rupees writes it."""
 
@@ -92,7 +105,6 @@ def phone_rupees(text: str) -> str:
         return charts.short(-value if m.group(1) else value)
 
     return RUPEES.sub(short, text or "")
-
 
 
 def _text(value: str, what: str) -> str:
@@ -124,17 +136,26 @@ def scope_dial(view: dict, size: str = "phone") -> Markup:
         if centre["figure"] != full:  # read out whole: the figure and what it is
             centre["spoken"] = " ".join([full, *(centre.get("captionLines") or ())])
 
-    if size == "desktop" and view.get("desktop_items"):  # every fact keeps its wedge (Fact.on_phone_dial)
+    if size == "desktop" and view.get(
+        "desktop_items"
+    ):  # every fact keeps its wedge (Fact.on_phone_dial)
         view = {**view, "items": view["desktop_items"]}
         if view.get("desktop_progress"):
             view["progress"] = view["desktop_progress"]
     items, minis = [], {}
-    if view["kind"] == "home" and size == "phone" and any("phone_label" in i for i in view["items"]):
+    if (
+        view["kind"] == "home"
+        and size == "phone"
+        and any("phone_label" in i for i in view["items"])
+    ):
         view = {**view, "figSizes": HUB_FIG_SIZES_PHONE}  # all of them the kit's own classes
     for item in view["items"]:
         if size == "phone":  # a phone's wedge can say the same fact in fewer words
-            item = {**item, "figure": phone_rupees(item.get("phone_figure", item["figure"])),
-                    "label": phone_rupees(item.get("phone_label", item.get("label", "")))}
+            item = {
+                **item,
+                "figure": phone_rupees(item.get("phone_figure", item["figure"])),
+                "label": phone_rupees(item.get("phone_label", item.get("label", ""))),
+            }
         _text(item["name"], "name")
         _text(item["figure"], "figure")
         _text(item.get("label") or "", "label")

@@ -3,6 +3,7 @@ then its honest line, and its headline figure is the after-two-losses group (wit
 
 Read off the served pages of a made-up record, worked by hand below.
 """
+
 from __future__ import annotations
 
 import os
@@ -35,8 +36,10 @@ from tests.helpers.upload import DUPES, sign_up, upload
 NETS = (-100, -200, 300, -50, -151, -25)
 
 HEADLINE = "2 trades"  # the group, not the 4 opened after two closes
-AVERAGES = ("After two straight losses you averaged +₹137.5 a trade; "
-            "on your other trades after two had closed, −₹100.5.")
+AVERAGES = (
+    "After two straight losses you averaged +₹137.5 a trade; "
+    "on your other trades after two had closed, −₹100.5."
+)
 HONEST = "No difference we can stand behind."
 
 
@@ -46,9 +49,14 @@ def _tradebook() -> bytes:
     for i, net in enumerate(NETS):
         opened = 9 * 60 + 15 + 20 * i
         sell = Decimal("50.00") + Decimal(net) / 100
-        for minutes, side, price in ((opened, "BUY", Decimal("50.00")), (opened + 10, "SELL", sell)):
-            rows.append(f"2026-11-02,{minutes // 60:02d}:{minutes % 60:02d}:00,WIDGETOIL 19 NOV 5000 CALL,"
-                        f"{side},INTRADAY,MCX,Commodity,100,{price:.2f},{price * 100:.2f},Traded")
+        for minutes, side, price in (
+            (opened, "BUY", Decimal("50.00")),
+            (opened + 10, "SELL", sell),
+        ):
+            rows.append(
+                f"2026-11-02,{minutes // 60:02d}:{minutes % 60:02d}:00,WIDGETOIL 19 NOV 5000 CALL,"
+                f"{side},INTRADAY,MCX,Commodity,100,{price:.2f},{price * 100:.2f},Traded"
+            )
     return ("\n".join([header, *rows]) + "\n").encode()
 
 
@@ -64,7 +72,9 @@ def client(monkeypatch):
 
 def test_the_down_page_opens_with_the_group_then_the_averages_then_the_honest_line(client):
     page = client.get("/mirror/fact/down").text
-    hero = re.search(r'<div class="fact__figure"><span class="num num--hero">(.*?)</span></div>', page, re.DOTALL)
+    hero = re.search(
+        r'<div class="fact__figure"><span class="num num--hero">(.*?)</span></div>', page, re.DOTALL
+    )
     assert hero, "the page has no headline figure"
     assert readable(hero[1]) == HEADLINE
     head = readable(page)

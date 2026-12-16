@@ -30,27 +30,55 @@ def day_rows(day: date, start: time, end: time, price: int, overrides=None) -> l
     return out
 
 
-def seed(root: Path, underlying: str, days: dict[date, list[bytes]], as_of: date | None = None) -> None:
+def seed(
+    root: Path, underlying: str, days: dict[date, list[bytes]], as_of: date | None = None
+) -> None:
     store = ds.DayStore(root / underlying, underlying)
     for day, rows in days.items():
         store.put(day, HEADER, rows)
-    store.save(serves=(underlying,), source="made up for a test", roll="", clock=ms.CLOCK,
-               interval="1 minute", built=date(2026, 3, 20), as_of=as_of)
+    store.save(
+        serves=(underlying,),
+        source="made up for a test",
+        roll="",
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=date(2026, 3, 20),
+        as_of=as_of,
+    )
 
 
 NIFTY_MON = {
-    time(9, 25): (P, P + 62, P, P),        # trade 1's best
-    time(9, 30): (P, P, P - 18, P),        # trade 1's worst
-    time(9, 40): (P, P + 21, P, P + 21),   # trade 1's exit close
-    time(10, 5): (P, P, P - 50, P),        # trade 2 (a bought put): its best
-    time(10, 7): (P, P + 10, P, P),        # and its worst
+    time(9, 25): (P, P + 62, P, P),  # trade 1's best
+    time(9, 30): (P, P, P - 18, P),  # trade 1's worst
+    time(9, 40): (P, P + 21, P, P + 21),  # trade 1's exit close
+    time(10, 5): (P, P, P - 50, P),  # trade 2 (a bought put): its best
+    time(10, 7): (P, P + 10, P, P),  # and its worst
     time(10, 10): (P, P, P - 10, P - 10),  # its exit close
-    time(11, 5): (P, P + 5, P, P + 5),     # trade 3 (a sold call): against him at the exit
+    time(11, 5): (P, P + 5, P, P + 5),  # trade 3 (a sold call): against him at the exit
 }
 
 
-def leg(symbol="NIFTY", exchange="NSE", segment="OPT", direction="LONG", option_type="CE",
-        strike=Decimal(22000), quantity=75, expiry=date(2026, 3, 26), entry=None, exit_=None):
-    return BF.Leg(exchange=exchange, symbol=symbol, segment=segment, direction=direction,
-                  option_type=option_type, strike=strike, quantity=quantity, expiry=expiry,
-                  entry_ts=entry, exit_ts=exit_)
+def leg(
+    symbol="NIFTY",
+    exchange="NSE",
+    segment="OPT",
+    direction="LONG",
+    option_type="CE",
+    strike=Decimal(22000),
+    quantity=75,
+    expiry=date(2026, 3, 26),
+    entry=None,
+    exit_=None,
+):
+    return BF.Leg(
+        exchange=exchange,
+        symbol=symbol,
+        segment=segment,
+        direction=direction,
+        option_type=option_type,
+        strike=strike,
+        quantity=quantity,
+        expiry=expiry,
+        entry_ts=entry,
+        exit_ts=exit_,
+    )

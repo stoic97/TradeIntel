@@ -30,17 +30,23 @@ def client(client):
 
 HEADING = "Your record is not ready yet"
 OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."
-MISSING = ("Scope is missing the lot size for {} on the date of one of your trades, so it "
-           "can't read this upload yet.")
-QUANTITY = ("Your file has {} in a quantity that is not a whole number of lots, so Scope "
-            "can't read this upload yet.")
+MISSING = (
+    "Scope is missing the lot size for {} on the date of one of your trades, so it "
+    "can't read this upload yet."
+)
+QUANTITY = (
+    "Your file has {} in a quantity that is not a whole number of lots, so Scope "
+    "can't read this upload yet."
+)
 
 
 def _rows(name: str, day: str, quantity: int) -> bytes:
     lines = [HEADER]
     for time, side, value in (("09:30:00", "BUY", 25000), ("10:00:00", "SELL", 26000)):
-        lines.append(f"{day},{time},{name},{side},INTRADAY,NSE,Derivative,{quantity},"
-                     f"{value / quantity:.2f},{value:.2f},Traded")
+        lines.append(
+            f"{day},{time},{name},{side},INTRADAY,NSE,Derivative,{quantity},"
+            f"{value / quantity:.2f},{value:.2f},Traded"
+        )
     return "\n".join(lines).encode() + b"\n"
 
 
@@ -56,7 +62,9 @@ def _heading(text: str) -> str | None:
 
 
 def _land(response, client):
-    return client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    return (
+        client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    )
 
 
 def _says_the_lot_size_is_missing(response, where: str):
@@ -79,9 +87,13 @@ def test_an_upload_with_no_lot_for_its_contract_lands_on_the_not_ready_page(clie
 
 def test_an_htmx_upload_with_no_lot_for_its_contract_gets_the_not_ready_page(client):
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', client.get("/upload").text).group(1)
-    response = client.post("/upload", data={"csrf_token": csrf},
-                           files={"file": ("old_nifty.csv", OLD_NIFTY, "text/csv")},
-                           headers={"HX-Request": "true"}, follow_redirects=False)
+    response = client.post(
+        "/upload",
+        data={"csrf_token": csrf},
+        files={"file": ("old_nifty.csv", OLD_NIFTY, "text/csv")},
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
     assert "HX-Redirect" not in response.headers
     _says_the_lot_size_is_missing(response, "htmx upload")
     assert "See your record" not in response.text

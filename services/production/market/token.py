@@ -62,9 +62,18 @@ def save(sess: Session, file_key: str, token: str, *, actor: str, now: datetime)
     ciphertext = Fernet(file_key.encode()).encrypt(token.encode()).decode()
     row = sess.scalars(select(m.MarketToken)).first()
     if row is None:
-        sess.add(m.MarketToken(ciphertext=ciphertext, expires_at=expires, connected_at=now, connected_by=actor))
+        sess.add(
+            m.MarketToken(
+                ciphertext=ciphertext, expires_at=expires, connected_at=now, connected_by=actor
+            )
+        )
     else:
-        row.ciphertext, row.expires_at, row.connected_at, row.connected_by = ciphertext, expires, now, actor
+        row.ciphertext, row.expires_at, row.connected_at, row.connected_by = (
+            ciphertext,
+            expires,
+            now,
+            actor,
+        )
     sess.flush()
     return expires
 
@@ -99,7 +108,9 @@ def state_line(expires: datetime | None, *, now: datetime) -> str:
 
 
 def _sign(secret: str, actor: str, stamp: str) -> str:
-    return hmac.new(secret.encode(), f"fyers-login|{actor}|{stamp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(
+        secret.encode(), f"fyers-login|{actor}|{stamp}".encode(), hashlib.sha256
+    ).hexdigest()[:32]
 
 
 def sign_state(secret: str, actor: str, now: datetime) -> str:

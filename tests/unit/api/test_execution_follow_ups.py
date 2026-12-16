@@ -8,6 +8,7 @@
 
 Every trade here is made up. The route test's figures are worked by hand below.
 """
+
 from __future__ import annotations
 
 import html
@@ -42,6 +43,7 @@ def PB():
 
 # ---------- 1. a database error is raised ----------
 
+
 class _Broken:
     def scalars(self, *_a, **_k):
         raise OperationalError("SELECT bar_trade_figure", {}, Exception("no such table"))
@@ -59,13 +61,23 @@ def test_a_database_error_reading_the_stored_day_ranges_is_raised():
 
 # ---------- 3. the short-holds note for one trade ----------
 
+
 def _trip(tid: str, net, minutes: int) -> mx.Trip:
     entry = datetime(2026, 3, 2, 9, 30, tzinfo=IST)
     leave = entry + timedelta(minutes=minutes)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day="2026-03-02", entry_ts=entry, exit_ts=leave,
-                   holding_seconds=minutes * 60, net=D(str(net)), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day="2026-03-02",
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=minutes * 60,
+        net=D(str(net)),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(str(net))),),
+    )
 
 
 def test_one_short_hold_reads_in_the_singular():
@@ -78,13 +90,17 @@ def test_one_short_hold_reads_in_the_singular():
 
 # ---------- 2. kept and gave-back open exactly their trades, end to end ----------
 
+
 @pytest.fixture()
 def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "Y-1", "execfollowup")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
-           follow_redirects=False)
+    c.post(
+        "/upload/demo",
+        data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
+        follow_redirects=False,
+    )
     c.engine = engine
     return c
 
@@ -120,12 +136,29 @@ def test_kept_and_gave_back_open_exactly_their_trades_on_the_page(client):
         held = [t for t in trips if t.holding_seconds >= 45 * 60]
         winners = [t for t in held if t.net > 0][:3]
         losers = [t for t in held if t.net < 0][:1]
-        assert len(winners) == 3 and len(losers) == 1, "the demo needs 3 winners and 1 loser held 45 minutes or more"
-        figures = [(winners[0], "20", "10"), (winners[1], "30", "15"), (winners[2], "10", "4"),
-                   (losers[0], "40", "-5")]
+        assert len(winners) == 3 and len(losers) == 1, (
+            "the demo needs 3 winners and 1 loser held 45 minutes or more"
+        )
+        figures = [
+            (winners[0], "20", "10"),
+            (winners[1], "30", "15"),
+            (winners[2], "10", "4"),
+            (losers[0], "40", "-5"),
+        ]
         for t, way, took in figures:
-            sess.add(m.BarTradeFigure(import_id=imp.id, trip_id=t.trip_id, underlying="NIFTY", reason=None,
-                                      way=way, against="0", took=took, path=None, short=False))
+            sess.add(
+                m.BarTradeFigure(
+                    import_id=imp.id,
+                    trip_id=t.trip_id,
+                    underlying="NIFTY",
+                    reason=None,
+                    way=way,
+                    against="0",
+                    took=took,
+                    path=None,
+                    short=False,
+                )
+            )
         sess.commit()
 
     kept = client.get("/mirror/fact/risk/trades", params={"line": "kept-NIFTY"})

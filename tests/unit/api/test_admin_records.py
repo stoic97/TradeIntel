@@ -66,5 +66,7 @@ def test_the_admin_client_adds_the_account_where_other_traders_are_already_there
     client = admin_client(app, app.state.engine)
     assert client.get("/admin").status_code == 200
     with app.state.engine.connect() as connection:
-        names = connection.exec_driver_sql("select login_id from trader order by id").scalars().all()
+        names = (
+            connection.exec_driver_sql("select login_id from trader order by id").scalars().all()
+        )
     assert names == ["someone", ADMIN]

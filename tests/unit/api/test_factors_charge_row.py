@@ -5,6 +5,7 @@ because the trade list's charge filter answers with a list and an empty list was
 seen. A file whose trades carry no charge must read "Not in your file"; one whose trades carry
 charges must read "Yes". Made-up trades only.
 """
+
 from __future__ import annotations
 
 import re
@@ -27,27 +28,47 @@ CONTRACT = "WIDGETOIL 17 OCT 6950 CALL"
 def _dhan(*days: str) -> str:
     rows = []
     for day in days:
-        rows.append(f"{day},10:00:00,{CONTRACT},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded")
-        rows.append(f"{day},10:30:00,{CONTRACT},SELL,INTRADAY,MCX,Commodity,100,57.00,"
-                    f"{D('57.00') * 100:.2f},Traded")
+        rows.append(
+            f"{day},10:00:00,{CONTRACT},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded"
+        )
+        rows.append(
+            f"{day},10:30:00,{CONTRACT},SELL,INTRADAY,MCX,Commodity,100,57.00,"
+            f"{D('57.00') * 100:.2f},Traded"
+        )
     return "\n".join([DHAN, *rows]) + "\n"
 
 
 def _store(engine, charges: pl.ChargesInput | None) -> None:
     text = _dhan("2024-09-30", "2024-10-01", "2024-10-02")
-    plan = pl.plan_import(text, context=pl.ImportContext(
-        trader_id="t", source_account="A", code_version="test", charges=charges))
+    plan = pl.plan_import(
+        text,
+        context=pl.ImportContext(
+            trader_id="t", source_account="A", code_version="test", charges=charges
+        ),
+    )
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).first()
-        persist.write_plan(sess, trader=trader, plan=plan, raw_sha256="a" * 64,
-                           original_name="made-up.csv", stored_path="x", size=len(text))
+        persist.write_plan(
+            sess,
+            trader=trader,
+            plan=plan,
+            raw_sha256="a" * 64,
+            original_name="made-up.csv",
+            stored_path="x",
+            size=len(text),
+        )
         sess.commit()
 
 
 def _row(client) -> str:
     page = client.get("/factors").text
-    rows = dict(re.findall(r'<tr data-factor="([^"]+)">.*?<td class="factor-map__file">([^<]+)</td>',
-                           page, re.DOTALL))
+    rows = dict(
+        re.findall(
+            r'<tr data-factor="([^"]+)">.*?<td class="factor-map__file">([^<]+)</td>',
+            page,
+            re.DOTALL,
+        )
+    )
     return rows[ROW]
 
 
