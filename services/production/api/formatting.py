@@ -23,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from services.production.api.figures import Figure, through_figure
+from services.production.mirror import metrics as mx
 
 MINUS = "\u2212"
 RUPEE = "\u20b9"
@@ -65,7 +66,7 @@ def printed_parts(parts, start=0, total=None) -> list[Decimal]:
     return out
 
 
-def printed_books(verdict) -> dict:
+def printed_books(verdict, total=None) -> dict:
     """A verdict's books as printed beside the whole record, and its two groups (option trades;
     stocks, ETFs and futures) as the sums of their books as printed.
 
@@ -73,8 +74,10 @@ def printed_books(verdict) -> dict:
     to the whole record as printed; a group line is never allocated on its own, so it adds up to
     its books and the two lines still add up to the record. The verdict lists its option books
     first (``mx.verdict``), so the option group is the books up to its count of option trades.
+    ``total`` is the record as the page prints it when that is not its own cut: a report filtered
+    to one book prints that book's figure from ``printed_record``.
     """
-    books = printed_parts([b.net for b in verdict.books])
+    books = printed_parts([b.net for b in verdict.books], total=None if total is None else whole(total))
     options, counted = Decimal(0), 0
     for book, shown in zip(verdict.books, books, strict=True):
         if counted >= verdict.options_trades:
@@ -83,6 +86,43 @@ def printed_books(verdict) -> dict:
         counted += book.trades
     return {"books": books, "by_label": {b.label: n for b, n in zip(verdict.books, books, strict=True)},
             "options": options, "others": sum(books, Decimal(0)) - options}
+
+
+def printed_record(trips) -> dict:
+    """Every book of a whole record as printed, and each book's years, decided once, here.
+
+    The record is rounded once. Its books are its parts (``printed_books``, the rows "Your books"
+    prints); a book folded into "Other options" is its part of that row; a book's years are its
+    parts. Every page that prints a book or one of its years reads it from here: the All books
+    row, the by-year line beside it, and a report filtered to that book over every year. So a
+    book prints one figure on All books and filtered to itself, its years add up to it, and the
+    books add up to their group lines and to the record.
+
+    Returns ``{"books": {book: figure}, "years": {book: {year: figure}}}``, each book named as
+    ``mx.trade_book`` names it, plus "Other options" when the record has that row. A year is the
+    calendar year of the day a trade counts on, as the report filter's year is.
+    """
+    shown = printed_books(mx.verdict(trips))["by_label"]
+    figures = dict(shown)
+    folded: dict[str, Decimal] = {}
+    for t in trips:
+        book = mx.trade_book(t)
+        if book not in shown:
+            folded[book] = folded.get(book, Decimal(0)) + t.net
+    if folded:
+        names = sorted(folded)
+        parts = printed_parts([folded[b] for b in names], total=shown[mx.OTHER_OPTIONS])
+        figures.update(zip(names, parts, strict=True))
+    nets: dict[str, dict[str, Decimal]] = {}
+    for t in trips:
+        mine = nets.setdefault(mx.trade_book(t), {})
+        mine[t.trading_day[:4]] = mine.get(t.trading_day[:4], Decimal(0)) + t.net
+    years = {}
+    for book, mine in nets.items():
+        order = sorted(mine)
+        parts = printed_parts([mine[y] for y in order], total=figures[book])
+        years[book] = dict(zip(order, parts, strict=True))
+    return {"books": figures, "years": years}
 
 
 def _whole(value) -> int:

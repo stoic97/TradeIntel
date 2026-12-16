@@ -228,10 +228,10 @@ def build(trips: list[mx.Trip], imp, book: str | None = None, tf: str | None = N
         "trades": run.trades,
         # What the result tile covers: the whole record under All, else the book's own name.
         "total_label": run.book if run is not shown[0] else None,
-        # A book's chip prints the book as the record's part (formatting.printed_books), the
+        # A book's chip prints the book as the record's part (formatting.printed_record), the
         # figure Home's group lines add up from, so a group line is its books to the rupee.
         "total": run.total if run is shown[0]
-        else formatting.printed_books(mx.verdict(trips))["by_label"][run.book],
+        else formatting.printed_record(trips)["books"][run.book],
         # A rate needs 30 decided trades: the same rule every page uses (mx.rate_has_enough).
         "strike": mx.strike_rate(same).rate_percent if mx.rate_has_enough(same) else None,
         "rate_few": not mx.rate_has_enough(same),
