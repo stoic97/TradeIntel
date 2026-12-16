@@ -342,7 +342,9 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
 
 def _state(key: str, ctx: dict) -> str:
     if key == "before":
-        return BC.state(BC.view(ctx))  # "", "not-enough" (under 30 measured), "unworked" or "no-prices"
+        return BC.state(
+            BC.view(ctx)
+        )  # "", "not-enough" (under 30 measured), "unworked" or "no-prices"
     if key == "after" and not AC.view(ctx)["enough"]:
         # Under 30 measured trades in every underlying; "unworked" when no trade's figures are worked out.
         return "unworked" if AC.view(ctx)["unworked"] else "not-enough"
@@ -1644,7 +1646,10 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
 def before_page(ctx: dict) -> dict:
     """The minute-before-you-bought page: its view, and the not-enough box's line with its counts."""
     v = BC.view(ctx)
-    return {"view": v, "too_few": BC.too_few(v) if BC.state(v) in ("not-enough", "unworked") else ""}
+    return {
+        "view": v,
+        "too_few": BC.too_few(v) if BC.state(v) in ("not-enough", "unworked") else "",
+    }
 
 
 def _after_figure(v: dict) -> Figure:

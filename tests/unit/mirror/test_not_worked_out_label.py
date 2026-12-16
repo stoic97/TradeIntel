@@ -45,13 +45,33 @@ def _stored(rest: str) -> dict:
     bars, closed = {}, {}
     for i, tid in enumerate(ids):
         if i < MEASURED:
-            bars[tid] = {"underlying": "NIFTY", "reason": None, "path": FLAT, "short": False,
-                         "prior": {"d": 1, "x": None, "b": 1, "a": {"30": 1}}}
-            closed[tid] = {"underlying": "NIFTY", "reason": None, "after_exit": FLAT, "took": Decimal(1)}
+            bars[tid] = {
+                "underlying": "NIFTY",
+                "reason": None,
+                "path": FLAT,
+                "short": False,
+                "prior": {"d": 1, "x": None, "b": 1, "a": {"30": 1}},
+            }
+            closed[tid] = {
+                "underlying": "NIFTY",
+                "reason": None,
+                "after_exit": FLAT,
+                "took": Decimal(1),
+            }
         elif rest == "reason":
-            bars[tid] = {"underlying": "NIFTY", "reason": NO_SERIES, "path": (), "short": False,
-                         "prior": {"d": 1, "x": "no series for the underlying"}}
-            closed[tid] = {"underlying": "NIFTY", "reason": NO_SERIES, "after_exit": (), "took": None}
+            bars[tid] = {
+                "underlying": "NIFTY",
+                "reason": NO_SERIES,
+                "path": (),
+                "short": False,
+                "prior": {"d": 1, "x": "no series for the underlying"},
+            }
+            closed[tid] = {
+                "underlying": "NIFTY",
+                "reason": NO_SERIES,
+                "after_exit": (),
+                "took": None,
+            }
     return {"bars": {"trades": bars, "random": {}}, "bars_after_close": closed}
 
 
@@ -62,19 +82,28 @@ MIXED_RECORD = _stored("none")
 
 def _tags(page: str) -> list[str]:
     """The words on each result-state tag, as a person reads them."""
-    return [html.unescape(t).strip()
-            for t in re.findall(r'class="result-state__tag">(?:<svg.*?</svg>)?([^<]+)<', page, flags=re.DOTALL)]
+    return [
+        html.unescape(t).strip()
+        for t in re.findall(
+            r'class="result-state__tag">(?:<svg.*?</svg>)?([^<]+)<', page, flags=re.DOTALL
+        )
+    ]
 
 
 def _row(page: str, key: str) -> str:
     """The chapter's phone-list row for a fact, as text."""
-    got = re.search(rf'<li class="scope__list-row" data-fact="{key}".*?</li>', page, flags=re.DOTALL)
+    got = re.search(
+        rf'<li class="scope__list-row" data-fact="{key}".*?</li>', page, flags=re.DOTALL
+    )
     assert got, f"no list row for {key}"
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", got.group(0))).split())
 
 
-BLOCKS = re.compile(r"</?(?:p|div|li|ul|ol|section|article|h[1-6]|br|figure|figcaption|table|tr|td|th|thead|"
-                    r"tbody|header|footer|nav|main|aside|form|button|label|summary|details)\b[^>]*>", re.IGNORECASE)
+BLOCKS = re.compile(
+    r"</?(?:p|div|li|ul|ol|section|article|h[1-6]|br|figure|figcaption|table|tr|td|th|thead|"
+    r"tbody|header|footer|nav|main|aside|form|button|label|summary|details)\b[^>]*>",
+    re.IGNORECASE,
+)
 
 
 def _plain(page: str) -> str:
@@ -84,6 +113,7 @@ def _plain(page: str) -> str:
 
 
 # ---------- gate 1 and 3: the box of an unworked fact ----------
+
 
 @pytest.mark.parametrize("key", KEYS)
 def test_a_fact_with_no_figures_worked_out_says_not_worked_out_yet(key):
@@ -100,6 +130,7 @@ def test_the_unworked_box_keeps_the_sentence_it_always_had():
 
 # ---------- gate 2 and 3: the box of a fact with too few trades ----------
 
+
 @pytest.mark.parametrize("key", KEYS)
 @pytest.mark.parametrize("record", [TOO_FEW_RECORD, MIXED_RECORD], ids=["reasons", "mixed"])
 def test_a_fact_with_too_few_trades_still_says_not_enough_trades_yet(key, record):
@@ -110,9 +141,15 @@ def test_a_fact_with_too_few_trades_still_says_not_enough_trades_yet(key, record
 
 
 def test_the_counts_stay_with_the_too_few_state():
-    assert "10 trades measured; this needs 30." in _plain(fact_page("before", stored=TOO_FEW_RECORD))
-    assert "10 trades measured in NIFTY; this needs 30." in _plain(fact_page("after", stored=TOO_FEW_RECORD))
-    assert "8 losing trades measured in NIFTY; this needs 30." in _plain(fact_page("after-close", stored=TOO_FEW_RECORD))
+    assert "10 trades measured; this needs 30." in _plain(
+        fact_page("before", stored=TOO_FEW_RECORD)
+    )
+    assert "10 trades measured in NIFTY; this needs 30." in _plain(
+        fact_page("after", stored=TOO_FEW_RECORD)
+    )
+    assert "8 losing trades measured in NIFTY; this needs 30." in _plain(
+        fact_page("after-close", stored=TOO_FEW_RECORD)
+    )
 
 
 def test_a_mixed_fact_lists_what_isnt_worked_out_under_the_too_few_label():
@@ -121,6 +158,7 @@ def test_a_mixed_fact_lists_what_isnt_worked_out_under_the_too_few_label():
 
 
 # ---------- the same state said short: the chapter's list rows ----------
+
 
 @pytest.mark.parametrize("key", KEYS)
 def test_the_list_row_of_an_unworked_fact_says_not_worked_out_yet(key):
@@ -138,6 +176,7 @@ def test_the_list_row_of_a_too_few_fact_says_not_enough_trades_yet(key):
 
 # ---------- the card and the dial ----------
 
+
 @pytest.mark.parametrize("key", KEYS)
 def test_the_card_and_the_dial_say_the_same(key):
     n = CHAPTER_OF[key]
@@ -150,9 +189,21 @@ def test_the_card_and_the_dial_say_the_same(key):
 
 def test_a_chapter_with_one_unworked_and_one_too_few_fact_keeps_each_its_own_words():
     """After you clicked has no reading at all; the minute before has too few: one chapter, two reasons."""
-    stored = {"bars": {"trades": {t.trip_id: {"underlying": "NIFTY", "reason": None, "path": FLAT,
-                                              "short": False, "prior": None}
-                                  for t in TRIPS[:MEASURED]}, "random": {}}}
+    stored = {
+        "bars": {
+            "trades": {
+                t.trip_id: {
+                    "underlying": "NIFTY",
+                    "reason": None,
+                    "path": FLAT,
+                    "short": False,
+                    "prior": None,
+                }
+                for t in TRIPS[:MEASURED]
+            },
+            "random": {},
+        }
+    }
     page = chapter_page(2, stored=stored)
     assert _row(page, "before").endswith(UNWORKED + ".")  # no stored prior-minute reading
     assert _row(page, "after").endswith(TOO_FEW + ".")  # ten measured paths
