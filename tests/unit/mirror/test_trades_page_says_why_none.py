@@ -31,7 +31,6 @@ import pytest
 NONE_MATCH = "No trades match these filters."
 CLEAR = "Clear filters"
 UNWORKED = "Its figures aren't worked out yet."
-NOT_ENOUGH_TAG = "Not enough trades yet"
 NO_CHARGE = (
     "No trade in this upload carries a charge: your file has none, and none were worked out for it."
 )
@@ -42,6 +41,14 @@ UNWORKED_FACTS = ("before", "after", "after-close")
 
 def readable(page: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+
+BOX = re.compile(r'<div class="result-state[^"]*">.*?</div>', re.DOTALL)
+
+
+def state_box(page: str) -> list[str]:
+    """The state boxes on a page, each as a reader gets it. The label is not pinned here."""
+    return [readable(box) for box in BOX.findall(page)]
 
 
 def trades_page(client, key: str, query: str = "") -> str:
@@ -73,10 +80,14 @@ def test_an_unworked_fact_with_no_filter_says_its_figures_are_not_worked_out(cli
 
 @pytest.mark.parametrize("key", UNWORKED_FACTS)
 def test_the_unworked_page_says_what_its_fact_page_says_of_the_state(client, key):
-    fact = readable(client.get(f"/mirror/fact/{key}").text)
-    assert NOT_ENOUGH_TAG in fact  # the fact page's own box, so the trades page is its twin
-    text = readable(trades_page(client, key))
-    assert NOT_ENOUGH_TAG in text
+    """The trades page is the fact page's twin: its one state box is the fact page's, word for word.
+    Where the fact page's box has no unworked line of its own (after you clicked, after you closed)
+    the trades page adds it, so the line is taken out of both before they are compared."""
+    fact = state_box(client.get(f"/mirror/fact/{key}").text)
+    here = state_box(trades_page(client, key))
+    assert len(fact) == 1 and len(here) == 1, (fact, here)
+    assert UNWORKED in here[0]
+    assert here[0].replace(UNWORKED, "").split() == fact[0].replace(UNWORKED, "").split()
 
 
 @pytest.mark.parametrize("key", UNWORKED_FACTS)
@@ -115,5 +126,5 @@ def test_a_fact_with_trades_lists_them_and_says_neither(client):
     assert "40 trades." in text
     assert NONE_MATCH not in text
     assert UNWORKED not in text
-    assert NOT_ENOUGH_TAG not in text
+    assert state_box(page) == []
     assert CLEAR not in text
