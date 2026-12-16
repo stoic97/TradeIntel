@@ -693,6 +693,20 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     }
 
 
+def none_why(key: str, f: dict) -> dict | None:
+    """The fact's own state, for its trades page to show when no filter is set and no trade is
+    behind it: the box its fact page shows, in its words. An unworked after-click or after-close
+    fact has no line of its own there, so it takes the one the minute-before page says. None when
+    the fact has no state: the page keeps its filters sentence."""
+    from services.production.api import before_clicked as BC
+
+    if not f.get("state"):
+        return None
+    if key in ("after", "after-close") and f["state"] == "unworked":
+        return {**f, "too_few": BC.too_few({"unworked": True})}
+    return f
+
+
 def _page_of(groups: list[dict], start: int) -> list[dict]:
     """One page of a grouped list with no sort chosen: the groups' trades in order, a hundred of
     them. A group split across pages keeps its whole count and result in its heading and says it
