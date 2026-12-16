@@ -191,9 +191,20 @@ def by_year(trips: list[mx.Trip]) -> dict[str, list[dict]]:
 
 def printed_total(trips: list[mx.Trip], f: ReportFilter):
     """What the report prints as its result under this filter, when that is not the filtered
-    trades' own cut: one book over every year is that book's figure in the whole record
-    (``formatting.printed_record``), so the book reads the same on All books and on its own.
-    Any other filter is a record of its own, rounded once as it is: None."""
-    if f.book is None or f.period != ALL:
+    trades' own cut. It is decided once, in ``formatting.printed_record``: one book over every
+    year is that book's figure; a year with a book is that book's by-year line; a year with no
+    book is its books' years added up. Since your last upload is not a year and is rounded as
+    the trades it holds: None."""
+    if f.period == SINCE or (f.period == ALL and f.book is None):
         return None
-    return formatting.printed_record(trips)["books"][f.book]
+    if f.period == ALL:
+        return formatting.printed_record(trips)["books"][f.book]
+    return formatting.printed_year(trips, f.period, f.book)[0]
+
+
+def printed_rows(trips: list[mx.Trip], f: ReportFilter):
+    """The rows of a year's page as ``printed_record`` decides them, or None for any other
+    filter, whose rows are allocated on the total above."""
+    if f.period in (ALL, SINCE):
+        return None
+    return formatting.printed_year(trips, f.period, f.book)[1]

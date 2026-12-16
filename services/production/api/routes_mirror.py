@@ -167,6 +167,7 @@ def load_record(request: Request):
             # One book over every year prints its figure in the whole record, the one All books
             # prints for it: the dial, the headline, the row and every "whole period" line read it.
             context["share"] = replace(context["share"], total=total)
+        context["record_books"] = RF.printed_rows(trips, chosen)
         return None, (shown, imp, context)
 
 
