@@ -31,6 +31,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from services.production.api import formatting
 from services.production.mirror import metrics as mx
 
 COOKIE = "scope_filter"
@@ -146,13 +147,27 @@ def bar(f: ReportFilter, trips: list[mx.Trip], new_days: set[str] | None, here: 
 def by_year(trips: list[mx.Trip]) -> dict[str, list[dict]]:
     """Each book's result in each year of his file: the same sum the books' rows make (the net
     of its trades), year by year, to answer "is it still happening?". Whole history, whatever
-    the filter, because it is the view across time. A year with no trades in a book says so."""
+    the filter, because it is the view across time. A year with no trades in a book says so.
+    ``shown`` is the year as printed: its part of the book as printed (``formatting.printed_record``),
+    so the line adds up to the book's row on All books and filtered to the book."""
     from decimal import Decimal
+    printed = formatting.printed_record(trips)["years"]
     out: dict[str, list[dict]] = {}
     for book in books(trips):
         mine = [t for t in trips if mx.trade_book(t) == book]
         out[book] = [{"year": y,
                       "trades": sum(1 for t in mine if t.trading_day.startswith(y)),
-                      "net": sum((t.net for t in mine if t.trading_day.startswith(y)), Decimal(0))}
+                      "net": sum((t.net for t in mine if t.trading_day.startswith(y)), Decimal(0)),
+                      "shown": printed[book].get(y, Decimal(0))}
                      for y in years(trips)]
     return out
+
+
+def printed_total(trips: list[mx.Trip], f: ReportFilter):
+    """What the report prints as its result under this filter, when that is not the filtered
+    trades' own cut: one book over every year is that book's figure in the whole record
+    (``formatting.printed_record``), so the book reads the same on All books and on its own.
+    Any other filter is a record of its own, rounded once as it is: None."""
+    if f.book is None or f.period != ALL:
+        return None
+    return formatting.printed_record(trips)["books"][f.book]

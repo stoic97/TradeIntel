@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -129,6 +130,11 @@ def load_record(request: Request):
                         report_filter=request.state.report_filter), None
         context = _with_close_bars(sess, imp, _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))))
         context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        total = RF.printed_total(trips, chosen)
+        if total is not None:
+            # One book over every year prints its figure in the whole record, the one All books
+            # prints for it: the dial, the headline, the row and every "whole period" line read it.
+            context["share"] = replace(context["share"], total=total)
         return None, (shown, imp, context)
 
 
