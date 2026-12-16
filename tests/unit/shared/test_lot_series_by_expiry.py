@@ -194,14 +194,14 @@ def test_a_trade_before_26_jun_2021_in_a_50_lot_contract_is_a_named_miss_not_a_g
     assert lot(date(2021, 9, 30), date(2021, 6, 26)) == Decimal(50)  # the first day it is stated
 
 
-def test_a_trade_before_26_apr_2024_in_a_contract_expiring_after_1_may_2024_stays_a_named_miss():
-    """61415 moves existing contracts 50 -> 25 on a trade date but names no first quarterly, so
-    no 50 -> 25 switch is written: such a trade is a named miss, never 50 and never 25."""
+def test_a_trade_before_26_apr_2024_in_a_contract_expiring_after_1_may_2024_reads_50():
+    """61415 lists the 25 lot on the day it takes effect (26 Apr 2024), so up to 25 Apr 2024 every
+    contract is 50, a far one too. This was a named miss until TICKET-1189 wrote the 50 -> 25
+    switch from 61415's own words."""
     for expiry in (date(2024, 5, 2), date(2024, 5, 30), date(2024, 6, 27), date(2024, 9, 26)):
-        found = lot(expiry, date(2024, 4, 10))
-        assert isinstance(found, reg.LotMiss), expiry
-        assert found.reason == reg.MISS_TRADED_EARLY, expiry
-    assert all(sw.before != Decimal(50) and sw.after != Decimal(50) for sw in NIFTY.lot_switches)
+        assert lot(expiry, date(2024, 4, 10)) == Decimal(50), expiry
+        assert lots(100, expiry, date(2024, 4, 10)) == 2, expiry
+    assert lot(date(2024, 5, 30), date(2024, 4, 26)) == Decimal(25)
 
 
 def test_a_nifty_quantity_no_lot_divides_names_its_instrument_for_the_page():
