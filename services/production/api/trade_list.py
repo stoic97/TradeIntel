@@ -695,23 +695,14 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
 
 def none_why(key: str, f: dict) -> dict | None:
     """The fact's own state, for its trades page to show when no filter is set and no trade is
-    behind it: the box its fact page shows, in its words. An unworked after-click
-    or after-close fact has no line of its own there, so it takes the one the minute-before page
-    says. None when the fact has no state: the page keeps its filters sentence."""
-    from services.production.api import after_clicked as AC
+    behind it: the box its fact page shows, in its words. An unworked after-click or after-close
+    fact has no line of its own there, so it takes the one the minute-before page says. None when
+    the fact has no state: the page keeps its filters sentence."""
     from services.production.api import before_clicked as BC
 
     if not f.get("state"):
         return None
-    v = f.get("view")
-    if (
-        key in ("after", "after-close")
-        and f["state"] == "not-enough"
-        and v
-        and v["measured"] == 0
-        and v["reasons"]
-        and all(reason == AC.NOT_WORKED_OUT for reason, _n in v["reasons"])
-    ):
+    if key in ("after", "after-close") and f["state"] == "unworked":
         return {**f, "too_few": BC.too_few({"unworked": True})}
     return f
 
