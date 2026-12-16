@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 
+from services.production.api import formatting
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.rules import adherence as A
@@ -250,3 +251,80 @@ def test_deleting_the_account_takes_his_rules_and_notes(client, engine, tmp_path
 def test_home_leads_to_the_rules(client):
     send(client)
     assert 'href="/rules"' in client.get("/").text
+
+
+# TICKET-1212: charges Scope calculated are known, so the page never says they aren't.
+NO_CHARGES = "Your file has no charges, so their cost isn't known."
+PRICED = "WIDGETOIL 17 OCT 6950 CALL"
+PRICED_FILE = (
+    "\n".join(
+        [
+            "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status",
+            f"2024-10-01,10:00:00,{PRICED},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded",
+            f"2024-10-01,10:30:00,{PRICED},SELL,INTRADAY,MCX,Commodity,100,57.00,5700.00,Traded",
+            f"2024-10-02,10:00:00,{PRICED},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded",
+            f"2024-10-02,10:30:00,{PRICED},SELL,INTRADAY,MCX,Commodity,100,57.00,5700.00,Traded",
+        ]
+    )
+    + "\n"
+).encode()
+
+
+def _standing_lots_rule(engine, day: str) -> None:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).one()
+        sess.add(
+            m.RuleDeclaration(
+                trader_id=trader.id,
+                text="At most 5 lots a trade",
+                declared_at=datetime.fromisoformat(f"{day}T00:00:00+00:00"),
+                factor="most_lots",
+                value=5,
+                applies_from=day,
+                applies_to=None,
+                screen="standing",
+            )
+        )
+        sess.commit()
+
+
+def test_calculated_charges_are_known_so_the_no_charges_sentence_is_not_said(client, engine):
+    assert send(client, content=PRICED_FILE, name="tradebook_charges.csv").status_code in (302, 303)
+    with make_session(engine) as sess:
+        assert (
+            sess.scalar(select(m.TripCharge.id).where(m.TripCharge.source == "calculated").limit(1))
+            is not None
+        )
+    _standing_lots_rule(engine, "2024-09-30")
+    said = words(client.get("/rules").text)
+    assert "2 trades counted." in said
+    assert NO_CHARGES not in said
+
+
+def test_a_record_with_no_charges_at_all_still_says_so(client, engine):
+    send(client)  # January 2024: before the rate table starts, and no charges column
+    _standing_lots_rule(engine, "2024-01-01")
+    assert NO_CHARGES in words(client.get("/rules").text)
+
+
+def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(client, engine):
+    for value in ("1", "2"):
+        client.post(
+            "/rules/today",
+            data={"factor": "most_trades", "value": value, "csrf_token": token(client)},
+        )
+    _first, second = declarations(engine)
+    page = client.get("/rules").text
+    sections = re.findall(r'<section class="import__section">(.*?)</section>', page, re.DOTALL)
+    limits = [
+        words(s) for s in sections if "trade in a day" in words(s) or "trades in a day" in words(s)
+    ]
+    assert len(limits) == 2
+    current = [s for s in limits if "Replaced" not in s]
+    assert len(current) == 1 and current[0].startswith("At most 2 trades in a day")
+    (earlier,) = [s for s in limits if "Replaced" in s]
+    day = formatting.local_day(second.declared_at.replace(tzinfo=UTC))
+    assert earlier.startswith("At most 1 trade in a day")
+    assert (
+        f"Replaced {day} by the newer one above; it still counts for the trades before it."
+    ) in earlier

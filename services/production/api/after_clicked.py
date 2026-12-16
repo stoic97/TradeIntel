@@ -62,6 +62,7 @@ def load(sess, imp) -> dict:
             "reason": r.reason,
             "path": _decimals(r.path),
             "short": r.short,
+            "prior": json.loads(r.prior_minute) if r.prior_minute else None,
         }
         for r in sess.scalars(select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id))
     }

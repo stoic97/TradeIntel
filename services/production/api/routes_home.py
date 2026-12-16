@@ -73,6 +73,7 @@ def home(request: Request):
         return page(
             request,
             "home_signed_in.html",
+            upload_number=loader.upload_number(sess, trader, imp),
             title="Home",
             trader_name=trader.display_name,
             imp=imp,

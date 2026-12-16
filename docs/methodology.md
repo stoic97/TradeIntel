@@ -633,7 +633,7 @@ The product environment and the fund environment have **separate secret stores**
 2. Revokes all broker connections.
 3. Deletes the CTR, features, evidence objects, and Trader Model.
 4. Removes the trader from future population priors (effective at next prior recomputation).
-5. Retains the consent ledger rows and the deletion record itself (legal proof).
+5. Deletes the consent ledger rows; retains the deletion record itself and, per consent given, only its version and date (`deletion_consent_kept`) as legal proof.
 6. Writes to the audit log (append-only, never deleted).
 7. Sends a confirmation email that names what was removed and what was retained, with the reason.
 

@@ -25,6 +25,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -65,8 +66,10 @@ class Trader(Base):
 class ConsentEvent(Base, _InsertOnly):
     """Thesis 19.3: one row per consent event, with the exact wording shown.
 
-    A withdrawal is a new row with ``granted`` false, never an edit. These rows and
-    ``deletion_record`` survive a deletion as legal proof (thesis 19.4).
+    A withdrawal is a new row with ``granted`` false, never an edit. A deletion deletes
+    these rows with everything else. What survives as proof (thesis 19.4) is
+    ``deletion_record`` and one ``deletion_consent_kept`` row per consent he gave: its
+    version and when, nothing more.
     """
 
     __tablename__ = "consent_event"
@@ -622,6 +625,21 @@ class DeletionRecord(Base, _InsertOnly):
     locations_checked: Mapped[str | None] = mapped_column(Text)
 
 
+class DeletionConsentKept(Base, _InsertOnly):
+    """That a deleted account had consented: one row per consent it gave, kept with its deletion.
+
+    The pages promise two kept rows, that he agreed and that he asked to be deleted and was.
+    This is the first: the version he agreed to and when, and the deletion record it goes with.
+    No account id, no name, no file, no trade, no figure; his consent ledger itself is deleted.
+    """
+
+    __tablename__ = "deletion_consent_kept"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    deletion_record_id: Mapped[int] = mapped_column(ForeignKey("deletion_record.id"), index=True)
+    terms_version: Mapped[str] = mapped_column(String(32))
+    given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class AdminAction(Base, _InsertOnly):
     """Thesis 19.1: least-privilege access with an audit log."""
 
@@ -709,6 +727,8 @@ class BarTradeFigure(Base):
     short: Mapped[bool] = mapped_column(Boolean, default=False)
     after_exit: Mapped[str | None] = mapped_column(Text)
     """The 30 minutes after the exit, as JSON, the exit's close as zero."""
+    prior_minute: Mapped[str | None] = mapped_column(Text)
+    """The minute before entry and the moves after it, as signs or reasons, as JSON (TICKET-899)."""
 
 
 class BarDayRange(Base):
@@ -743,6 +763,30 @@ class BarPathSummary(Base):
     random_hi: Mapped[str] = mapped_column(Text)
     faint: Mapped[str] = mapped_column(Text)
 
+
+def _index_every_foreign_key() -> None:
+    """An index on every foreign-key column that no index or unique constraint leads with.
+
+    Removing a row makes the database look for rows still pointing at it. Without an index on
+    the pointing column that is a pass over the whole table for each row removed, so deleting
+    one account's trades read every other account's trade charges once per trade, and "Delete
+    everything" held the write lock long enough to fail. Here rather than on each
+    column so that a table added later is indexed the same way; its migration creates them.
+    """
+    for table in Base.metadata.tables.values():
+        leading = {next(iter(ix.columns)).name for ix in table.indexes}
+        leading |= {
+            next(iter(c.columns)).name
+            for c in table.constraints
+            if isinstance(c, UniqueConstraint) and c.columns
+        }
+        leading |= {col.name for col in table.columns if col.unique}
+        for col in table.columns:
+            if col.foreign_keys and col.name not in leading:
+                Index(f"ix_{table.name}_{col.name}", col)
+
+
+_index_every_foreign_key()
 
 INSERT_ONLY_TABLES = frozenset(
     mapper.class_.__tablename__

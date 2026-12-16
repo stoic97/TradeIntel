@@ -122,7 +122,7 @@ CONTEXT = {
             "t1": {"asks": ["reason"], "said": [], "before": [("Where was your stop?", "100")]}
         },
         "choice_prompts": CHOICE_PROMPTS,
-        "fees_available": False,
+        "all_net": False,
         "note": NS(value="tired"),
         "ask_wtp": True,
         "wtp_question": "Would you pay for this?",

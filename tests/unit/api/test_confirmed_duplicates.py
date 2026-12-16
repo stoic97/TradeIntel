@@ -336,7 +336,7 @@ def test_a_confirmation_moves_the_digest_even_when_no_trip_moved():
         (
             "this file",
             "35bc41bad8dee244ea14fecd7a4722cc1714f0dbd718c521c3864327eb7bc43d",
-            "467d969f1e214982c4af25f64825b3de52e126b4d5ae5864fbb3078a24444a6c",
+            "9f7c57bd1cb9539678a095fe3114c1be02e10aa54a3288012964d12bae9cc751",
         ),
         (
             "duplicated_block.csv",
@@ -349,7 +349,9 @@ def test_a_file_with_none_confirmed_reads_byte_for_byte_as_before(source, trips_
     """The two hashes were taken from the code before this change.
 
     The digest also names the profile versions the read used, so the first one moved when
-    NIFTY's profile went from version 2 to 3 (TICKET-966); its trips hash did not move.
+    NIFTY's profile went from version 2 to 3 (TICKET-966), and again from 3 to 4 when its
+    January 2025 contracts were written one by one, and from 4 to 5 when its listing days were
+    added (TICKET-1187); its trips hash did not move any time.
     """
     text = TEXT if source == "this file" else (DUPES / source).read_text()
     assert bytes_of(plan(text).trips) == trips_sha256

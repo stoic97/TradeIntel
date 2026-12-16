@@ -46,6 +46,16 @@ class Session:
     account: str = ""  # account_mark of the account it was issued for
 
 
+def login_id_as_stored(typed: str) -> str:
+    """A login id as sign-up stores it and sign-in looks it up: the one reading for both.
+
+    The spaces around it go, since a phone keyboard adds one after a suggested word. Its
+    case stays: sign-up has always kept the case he chose, so folding it here would make
+    two stored ids answer to one.
+    """
+    return typed.strip()
+
+
 def hash_password(password: str) -> str:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise PasswordTooShort(f"A password needs at least {MIN_PASSWORD_LENGTH} characters.")

@@ -73,7 +73,9 @@ NAMED = (
     "Your file has {} in a quantity that is not a whole number of lots, so Scope can't "
     "read this upload yet."
 )
-OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."
+# His file holds the quantity, so the gap line is not said after it (TICKET-1204).
+KEPT = "Nothing has been discarded."
+GAP = "This is our gap, not a problem with your file."
 # Not true of a quantity: no earlier reading shows, and the instrument is one Scope carries.
 NOT_SAID = ("earlier reading", "does not yet carry", "as soon as the instrument is added")
 
@@ -84,11 +86,12 @@ def _heading(text: str) -> str | None:
 
 
 def _not_ready(response, where: str = "") -> None:
-    """200, the page's own heading, the two signed paragraphs, and only the instrument of the file."""
+    """200, the page's own heading, the signed sentence and "Nothing has been discarded.", and only the instrument of the file."""
     assert response.status_code == 200, f"{where}: {response.status_code}"
     assert _heading(response.text) == HEADING, where
     said = words(response.text)
-    assert f"{NAMED.format('RELIANCE')} {OUR_GAP}" in said, where
+    assert f"{NAMED.format('RELIANCE')} {KEPT}" in said, where
+    assert GAP not in said, where
     for absent in NOT_SAID:
         assert absent not in said, f"{where}: {absent}"
     for leaked in (

@@ -45,7 +45,9 @@ def expiry_for(profile: reg.InstrumentProfile, day: date) -> date:
     ]
     if not live:
         raise ValueError(f"{profile.symbol}: no lot entry is live on {day}")
-    entry = live[-1]
+    # An entry for one named contract (the January 2025 monthly) is not a day's series.
+    series = [ls for ls in live if ls.expiries_from != ls.expiries_until] or live
+    entry = series[-1]
     expiry = max(day + _WEEK, entry.expiries_from)
     last = entry.expiries_until or expiry + _YEAR
     while expiry <= last:

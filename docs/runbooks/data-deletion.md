@@ -24,6 +24,11 @@ Both paths run the same code and write the same deletion record. What the code
 reaches is the database and the encrypted file store; see
 `docs/runbooks/data-flow-map.md` for the full list and for what it does not reach.
 
+**Two rows are kept, as both pages say** (TICKET-1209). The `deletion_record` row,
+and one `deletion_consent_kept` row per consent he gave: its version, when, and the
+deletion record's id. No account id, name, file, trade or figure. His consent ledger
+(`consent_event`) is deleted with everything else.
+
 **His answers to a Journal day's questions go with the account.** The
 `journal_day_answer` rows are removed with everything else of his; the table is listed
 in `docs/runbooks/data-flow-map.md`.

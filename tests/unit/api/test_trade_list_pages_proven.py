@@ -2,8 +2,9 @@
 
 Follow-up to the trade lists' first gate. Paging is read at exactly 100, 101 and 200 trades; a
 figure's link is followed into a list of more than a hundred and its pages add up to the
-figure; "Oldest" on a list of several groups and the group headings are read off the page as
-they ship today, until the founder's two rulings on the ticket say otherwise.
+figure; the order of a list of several groups and the group headings are read off the page as
+the founder ruled (17229 "across the whole list", for a chosen sort; the default amended on
+TICKET-1193: groups kept, newest first inside each).
 
 Every trade here is made up: a bought option that closes four minutes after it opened, a winner
 sold at 11.00 for +100 and a loser at 9.50 for -50 gross.
@@ -175,32 +176,52 @@ def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     assert "120 trades" in head and "6,146" in head  # the heading counts the whole list, not a page
 
 
-# ---------- 1, 2. "Oldest" on a list of several groups, and its headings, as shipped ----------
-# Option, share, option, share ... opened in turn: the risk list has two groups. As shipped,
-# "Oldest" (the default) keeps the groups and runs oldest first inside each; any other sort is
-# one list. Which one "Oldest" should be is the founder's ruling on the ticket (line 1).
+# ---------- 1, 2. The order of a list of several groups, and its headings ----------
+# Option, share, option, share ... opened in turn: the risk list has two groups. As ruled (17229
+# on 1059, the gate amended on TICKET-1193): with no sort chosen the groups stay, each newest
+# first; a chosen sort orders the whole list across them, a heading where the group changes.
 
 
-def test_oldest_on_a_list_of_two_groups_runs_oldest_first_within_each_group(client, engine):
+def test_a_chosen_oldest_on_a_list_of_two_groups_runs_oldest_first_across_the_groups(
+    client, engine
+):
     send(client, [line for i in range(6) for line in (option(i, True) if i % 2 == 0 else share(i))])
+    stocks = "Stocks, ETFs and futures: no premium to measure against"
     html = client.get(LIST).text
     titles = [
         re.sub(r"<[^>]+>", "", t)
         for t in re.findall(r'<span class="trades__day">(.*?)</span>', html)
     ]
-    assert titles == ["Premium paid", "Stocks, ETFs and futures: no premium to measure against"]
-    oldest = client.get(LIST + "?sort=oldest").text
-    assert re.findall(r'<span class="trades__day">(.*?)</span>', oldest) == re.findall(
-        r'<span class="trades__day">(.*?)</span>', html
-    )  # "Oldest" is the default order
+    assert titles == ["Premium paid", stocks]  # the default keeps the groups
     for group in re.findall(r'<section class="trades__group">.*?</section>', html, re.DOTALL):
         times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', group)
-        assert len(times) == 3 and times == sorted(times)
+        assert len(times) == 3 and times == sorted(times, reverse=True)  # newest first inside each
+    alternating = ["Premium paid", stocks] + [
+        "Premium paid (continued)",
+        f"{stocks} (continued)",
+    ] * 2
+    oldest = client.get(LIST + "?sort=oldest").text
+    titles = [
+        re.sub(r"<[^>]+>", "", t)
+        for t in re.findall(r'<span class="trades__day">(.*?)</span>', oldest)
+    ]
+    assert titles == alternating
+    times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', oldest)
+    assert len(times) == 6 and times == sorted(times)
     newest = client.get(LIST + "?sort=newest").text
-    assert re.findall(r'<span class="trades__day">(.*?)</span>', newest) == ["Newest first"]
+    titles = [
+        re.sub(r"<[^>]+>", "", t)
+        for t in re.findall(r'<span class="trades__day">(.*?)</span>', newest)
+    ]
+    assert (
+        titles
+        == [stocks, "Premium paid"] + [f"{stocks} (continued)", "Premium paid (continued)"] * 2
+    )
+    times = re.findall(r'<div class="trade__row"><span>[^<]*</span><span>([^<]+)</span>', newest)
+    assert len(times) == 6 and times == sorted(times, reverse=True)
 
 
-def test_the_group_headings_read_as_shipped(client, engine):
+def test_the_group_headings_read_as_ruled(client, engine):
     options(client, 10, loser_every=2)
 
     def heads(href):
@@ -209,7 +230,9 @@ def test_the_group_headings_read_as_shipped(client, engine):
     assert heads(LIST) == ["Premium paid"]
     assert heads(LIST + "?result=losers") == ["Losers"]
     assert heads(LIST + "?result=losers&sort=newest") == ["Losers · newest first"]
-    assert heads(LIST + "?sort=biggest-loss") == ["Biggest loss first"]
+    assert heads(LIST + "?sort=biggest-loss") == [
+        "Premium paid"
+    ]  # a chosen sort keeps the group's heading
 
 
 # ---------- 5. what a position with several legs shows in the dense row ----------

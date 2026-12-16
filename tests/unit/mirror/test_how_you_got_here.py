@@ -54,7 +54,7 @@ def test_the_card_reads_top_down_in_its_order(client):
     markers = [
         "How you got here",
         'class="hy-books',
-        ">Result<",
+        ">Whole record<",
         ">Made money<",
         ">Biggest drop<",
         'class="hy-readout',

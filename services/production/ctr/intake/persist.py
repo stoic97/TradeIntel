@@ -23,6 +23,7 @@ superseding is itself an insert followed by the one permitted write -- setting
 from __future__ import annotations
 
 import json
+import logging
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -32,11 +33,14 @@ from sqlalchemy.orm import Session
 from services.production.accounts import risk_budget as rb
 from services.production.charges import declared
 from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
+from services.production.ctr.intake.row_reason import which
 from services.production.db import models as m
 from services.shared.positions import Position
 from services.shared.schemas import scope_v1 as s
 from services.shared.schemas.ctr_v1 import RiskUnitSource as CtrRiskSource
 from services.shared.schemas.ctr_v1 import RoundTrip
+
+logger = logging.getLogger(__name__)
 
 
 def existing_days(sess: Session, *, trader: m.Trader, source_account: str) -> dict[str, int]:
@@ -316,6 +320,10 @@ def write_reading(
     )
 
     for row in plan.rows:
+        if row.status == "REJECTED":
+            # Which signed line, never the adapter's sentence: that can hold values from his file
+            # and stays in import_row only.
+            logger.info("import %s row %s not read: %s", imp.id, row.row_no, which(row.reason))
         sess.add(
             m.ImportRow(
                 import_id=imp.id,

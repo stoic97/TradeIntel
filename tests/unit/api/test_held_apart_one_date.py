@@ -11,6 +11,7 @@ Every trade here is made up; the expected values are worked by hand in the comme
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from html import unescape
@@ -71,6 +72,13 @@ RECORD = [
 NONE_HELD = [RECORD[0], RECORD[2], RECORD[4]]
 # Every trade held past its day: there are no same-day trades for a sentence to name.
 ALL_HELD = [RECORD[1], RECORD[3]]
+
+
+def scaled(record, times):
+    """The record repeated, each copy's trades under their own ids: the same trades, enough of them
+    for Home to show a rate (30 decided, TICKET-1201). Dates repeat, so nothing else moves."""
+    return [replace(t, trip_id=f"{t.trip_id}-{k}") for k in range(times) for t in record]
+
 
 TILE = re.compile(r'<div class="numbers__tile">(.*?)</div>', re.DOTALL)
 HREF = re.compile(r'href="([^"]*)"')
@@ -171,9 +179,10 @@ def test_no_sentence_when_nothing_was_held(demo, monkeypatch):
 
 
 def test_homes_needed_line_names_same_day_trades_only_when_held_positions_exist(demo, monkeypatch):
-    held = text(drawn_from(demo, monkeypatch, RECORD).get("/").text)
+    # Ten copies: 30 same-day decided trades, so Home's rate and its "needed" line are shown.
+    held = text(drawn_from(demo, monkeypatch, scaled(RECORD, 10)).get("/").text)
     assert "same-day trades" in held
-    none = text(drawn_from(demo, monkeypatch, NONE_HELD).get("/").text)
+    none = text(drawn_from(demo, monkeypatch, scaled(NONE_HELD, 10)).get("/").text)
     assert "same-day trades" not in none
 
 

@@ -28,6 +28,7 @@ from sqlalchemy import select
 
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import record as charge_record
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
@@ -56,9 +57,19 @@ def _rules(sess, trader) -> list[A.Rule]:
         )
     ).all()
     return [
-        A.Rule(r.id, r.factor, r.value, r.declared_at, r.applies_from, r.applies_to, r.text)
+        A.Rule(r.id, r.factor, r.value, r.declared_at, r.applies_from, r.applies_to, rule_words(r))
         for r in rows
     ]
+
+
+def rule_words(r) -> str:
+    """The rule's words, worked out from its kind and value each time it is shown, so a rule saved
+    before a fix to the words reads as the rule says now ("At most 1 trade in a day").
+    The row keeps the words it was saved with; a kind the chips no longer hold reads as stored."""
+    f = chips.FACTORS.get(r.factor)
+    if f is None or r.value is None:
+        return r.text
+    return f.words(r.value)
 
 
 def _fees(sess, imp) -> dict[str, Decimal] | None:
@@ -106,6 +117,8 @@ def rules(request: Request):
         declared = _rules(sess, trader)
         trips, imp = loader.load_for(sess, trader)
         fees = _fees(sess, imp)
+        # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
+        fees_known = fees is not None or charge_record.calculated(sess, imp)
         notes = sess.scalars(
             select(m.PreTradeNote).where(m.PreTradeNote.trader_id == trader.id)
         ).all()
@@ -119,7 +132,7 @@ def rules(request: Request):
         verdict_at=A.VERDICT_AT,
         notes=len(notes),
         notes_matched=len(matched),
-        fees_known=fees is not None,
+        fees_known=fees_known,
     )
 
 

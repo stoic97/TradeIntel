@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -24,7 +25,14 @@ from sqlalchemy import distinct, func, select
 from services.production.accounts import risk_budget as rb
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
-from services.production.api import charges_words, day_chart, fact_reads, formatting, record_words
+from services.production.api import (
+    charges_words,
+    day_chart,
+    fact_reads,
+    formatting,
+    record_words,
+    row_words,
+)
 from services.production.api import market_chart as MC
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
@@ -73,9 +81,20 @@ def record_not_ready(request: Request, exc: Exception) -> HTMLResponse:
     LOG.warning("record not readable: %s", exc)
     sentence = gap = None
     if isinstance(exc, loader.MisdeclaredQuantityUnit):
-        gap = record_words.QUANTITY_OUR_GAP
+        # The gap line only where the gap is ours: his quantity is in his file.
+        gap = (
+            record_words.QUANTITY_OUR_GAP
+            if isinstance(exc, loader.LotDataFault)
+            else record_words.QUANTITY_KEPT
+        )
         if exc.instrument:
-            sentence = record_words.QUANTITY_NOT_LOTS.format(instrument=exc.instrument)
+            # Our own lot data at fault is not his quantity.
+            words = (
+                record_words.LOT_SIZE_MISSING
+                if isinstance(exc, loader.LotDataFault)
+                else record_words.QUANTITY_NOT_LOTS
+            )
+            sentence = words.format(instrument=exc.instrument)
     return page(
         request,
         "mirror_no_profile.html",
@@ -143,6 +162,11 @@ def load_record(request: Request):
             _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))),
         )
         context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        total = RF.printed_total(trips, chosen)
+        if total is not None:
+            # One book over every year prints its figure in the whole record, the one All books
+            # prints for it: the dial, the headline, the row and every "whole period" line read it.
+            context["share"] = replace(context["share"], total=total)
         return None, (shown, imp, context)
 
 
@@ -795,6 +819,8 @@ def _unread(request: Request, imp) -> dict:
             "excluded": [
                 (r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"
             ],
-            "rejected": [(r.row_no, r.reason) for r in rows if r.status == "REJECTED"],
+            "rejected": [
+                (r.row_no, row_words.plain(r.reason)) for r in rows if r.status == "REJECTED"
+            ],
             "refused": [_plain_refusal(t.reason) for t in refused],
         }

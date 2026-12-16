@@ -206,7 +206,7 @@ def _against_normal(facts: dict[str, Any]) -> str:
 GROSS = "Every figure here is gross: your export carries no charges."
 
 
-def day_lines(facts: dict[str, Any]) -> list[str]:
+def day_lines(facts: dict[str, Any], *, gross: bool | None = None) -> list[str]:
     """A Journal day's own lines, beside the day page's shape and sentence: the trade count and,
     where his file has no charges, the gross line. The shape's sentence says how far up, how far
     down and how it finished, so the paragraphs ``render`` writes for a period are not repeated
@@ -221,12 +221,18 @@ def day_lines(facts: dict[str, Any]) -> list[str]:
         if held:
             first += _held_sentence(held)
     lines = [first]
-    if not facts["fees_available"]:
+    if _gross(facts, gross):
         lines.append(GROSS)
     return lines
 
 
-def render(facts: dict[str, Any]) -> str:
+def _gross(facts: dict[str, Any], gross: bool | None) -> bool:
+    """Whether the gross line is said: as the caller rules (the page that knows which trades
+    carry charges), else as his file says."""
+    return not facts["fees_available"] if gross is None else gross
+
+
+def render(facts: dict[str, Any], *, gross: bool | None = None) -> str:
     """One Journal, as paragraphs. Empty sections produce nothing, not a placeholder."""
     # The day-shape sentence sits with the count it qualifies. Placed after the
     # behaviour paragraph, "That is against a normal day" reads as a comment on the
@@ -242,12 +248,12 @@ def render(facts: dict[str, Any]) -> str:
 
     # The charges note is a property of his FILE, not of this day. Said once, at the
     # foot, rather than inside every figure in every Journal he will ever read.
-    if not facts["fees_available"]:
+    if _gross(facts, gross):
         body += "\n\n" + GROSS
     return body
 
 
-def render_marked(facts: dict[str, Any]) -> list[Markup]:
+def render_marked(facts: dict[str, Any], *, gross: bool | None = None) -> list[Markup]:
     """``render``'s paragraphs for a page: the words are ``render``'s, escaped, and the one rupee
     figure in them, the net, is marked as a figure so its sign cannot be parted from its digits."""
     net = Decimal(str(facts["trades"]["net"]))
@@ -255,7 +261,7 @@ def render_marked(facts: dict[str, Any]) -> list[Markup]:
     marked = formatting.figure_whole(net)
     spoken = f"Net {plain}."
     paragraphs = []
-    for para in (p.strip() for p in render(facts).split("\n\n")):
+    for para in (p.strip() for p in render(facts, gross=gross).split("\n\n")):
         if not para:
             continue
         if spoken in para:

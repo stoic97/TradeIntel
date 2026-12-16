@@ -12,6 +12,7 @@ Every trade here is made up; the expected values are worked by hand in the comme
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from html import unescape
@@ -142,6 +143,12 @@ TIE = [
 ]
 
 
+def scaled(record, times):
+    """The record repeated, each copy's trades under their own ids: the same trades, enough of them
+    for Home to show a rate (30 decided, TICKET-1201). Dates repeat, so nothing else moves."""
+    return [replace(t, trip_id=f"{t.trip_id}-{k}") for k in range(times) for t in record]
+
+
 def test_the_same_day_sentence_names_the_figures_it_covers(made):
     body = text(made.get("/numbers").text)
     assert "These figures and the calendar read your same-day trades." in body
@@ -162,6 +169,7 @@ def test_the_same_day_sentence_sits_with_the_tiles_and_not_over_the_tables(made)
 
 
 def test_homes_made_money_and_needed_read_beside_each_other(demo, monkeypatch):
-    body = text(drawn_from(demo, monkeypatch, TIE).get("/").text)
+    # Eight copies: 32 same-day decided trades (16 and 16), so Home shows the rate (TICKET-1201).
+    body = text(drawn_from(demo, monkeypatch, scaled(TIE, 8)).get("/").text)
     assert "50.0 of 100" in body, body[:600]
     assert "needed 50.2 of 100" in body

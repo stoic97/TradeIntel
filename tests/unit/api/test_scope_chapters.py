@@ -62,6 +62,7 @@ def test_on_the_fixture_every_fact_is_counted():
         "after": "not-enough",
         "same-way": "not-enough",
         "after-close": "not-enough",
+        "before": "not-enough",
     }
 
 
@@ -131,8 +132,8 @@ def test_a_slice_in_a_state_is_marked_and_draws_no_mini_chart():
         dial.scope_dial(SF.chapter_view(2, figs), "desktop")
     )  # after you clicked has its wedge there
     assert (
-        svg.count("scope__slice--not-enough") == 3
-    )  # the math, the run, and after you clicked (no bars)
+        svg.count("scope__slice--not-enough") == 4
+    )  # the math, the run, the minute before you bought and after you clicked (no bars)
     assert svg.count('class="scope__mini') == 1  # the clock
 
 
@@ -170,10 +171,8 @@ def test_the_gross_line_shows_only_without_a_charges_column():
 
 def test_the_honest_close_carries_the_lineage():
     page = chapter_page(4)
-    assert (
-        "Computed from import 7 by Scope version fixturesha, reading 40 rows with "
-        "dhan_tradebook_v1."
-    ) in page
+    assert "Computed from import 7 by Scope version fixturesha, reading 40 rows." in page
+    assert "dhan_tradebook_v1" not in page
     assert "Computed from import" not in chapter_page(1)
 
 

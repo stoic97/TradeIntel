@@ -105,6 +105,51 @@ def not_priced_count(sess: Session, imp: m.Import) -> int:
     )
 
 
+@dataclass(frozen=True)
+class Basis:
+    """A page's trades by what their result counts: after charges, or without them because
+    the rate table starts later (``not_priced``), or because nothing gave any (``none``).
+    A trade is its position's legs together; one leg without charges leaves the trade out,
+    as the waterfall reads it."""
+
+    net: int
+    before_table: int
+    gross: int
+
+    @property
+    def all_net(self) -> bool:
+        return self.net > 0 and not (self.before_table or self.gross)
+
+
+def basis_of(sess: Session, imp: m.Import | None, rows: list[m.Trip]) -> Basis:
+    """Read from what the import stored, the figures the page prints: never his charges file
+    read on another page, which changes no stored net. An import stored before trip charges
+    were kept counts as its file says."""
+    if imp is None or not rows:
+        return Basis(0, 0, 0)
+    stored: dict[int, str] = {}
+    for trip_row_id, source in sess.execute(
+        select(m.TripCharge.trip_row_id, m.TripCharge.source).where(
+            m.TripCharge.import_id == imp.id, m.TripCharge.trip_row_id.in_([r.id for r in rows])
+        )
+    ):
+        stored[trip_row_id] = source
+    old = "tradebook" if imp.fees_available else "none"
+    trades: dict[object, set[str]] = {}
+    for row in rows:
+        key = row.position_id or row.id
+        trades.setdefault(key, set()).add(stored.get(row.id, old))
+    net = before = gross = 0
+    for sources in trades.values():
+        if "none" in sources:
+            gross += 1
+        elif "not_priced" in sources:
+            before += 1
+        else:
+            net += 1
+    return Basis(net, before, gross)
+
+
 def calculated_total(sess: Session, imp: m.Import) -> Decimal:
     """What we worked out across the import's trades; a not-priced trade adds nothing."""
     return sum(sess.scalars(select(m.Trip.fees).where(m.Trip.import_id == imp.id)), Decimal(0))

@@ -10,6 +10,7 @@ Every trade here is made up, and the expected values are worked by hand in the c
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -70,6 +71,12 @@ RECORD = [
 ]
 
 
+def scaled(record, times):
+    """The record repeated, each copy's trades under their own ids: the same trades, enough of them
+    for Home to show a rate (30 decided, TICKET-1201). Dates repeat, so nothing else moves."""
+    return [replace(t, trip_id=f"{t.trip_id}-{k}") for k in range(times) for t in record]
+
+
 def tiles():
     return N.build(RECORD, {}, gross=True)
 
@@ -110,9 +117,17 @@ def card():
 
 
 def test_home_made_money_and_needed_are_same_day():
-    c = card()
+    # Six copies of the five same-day decided trades: 30 decided, so Home shows the rate.
+    c = how.build(scaled(RECORD, 6), SimpleNamespace(fees_available=False, export_date=None))
     assert c["strike"] == D(60)
     assert round(c["even"]) == 56  # not the 15 a held winner would make it
+
+
+def test_home_shows_no_rate_under_30_decided_trades():
+    """TICKET-1201: the record above has 5 decided trades, so no rate, and the break-even stands."""
+    c = card()
+    assert c["strike"] is None and c["rate_few"]
+    assert round(c["even"]) == 56
 
 
 def test_home_result_says_what_is_held_in_it():

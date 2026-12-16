@@ -20,7 +20,7 @@ from services.production.api import formatting, record_words
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import page, require_csrf
-from services.production.api.routes_rules import EXPIRED, _rules, _signed_in
+from services.production.api.routes_rules import EXPIRED, _rules, _signed_in, rule_words
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
@@ -111,6 +111,28 @@ def _end(row: m.Challenge, progress: C.Progress, how: str) -> None:
     row.card_line = C.card_line(progress, stopped=how == "stopped")
 
 
+def _shown_card(sess, row: m.Challenge) -> str | None:
+    """An ended card as it is shown: the counts its stored line keeps, and its rules' words worked
+    out from the challenge's own rules, as the rules page says them. Only the challenge row and its
+    rules are read, never his record. A rule no longer there leaves the stored words, and the
+    stored line itself is never rewritten."""
+    ids = json.loads(row.rule_ids)
+    found = {
+        r.id: r
+        for r in sess.scalars(
+            select(m.RuleDeclaration).where(
+                m.RuleDeclaration.trader_id == row.trader_id, m.RuleDeclaration.id.in_(ids)
+            )
+        )
+    }
+    words = (
+        ", ".join(rule_words(found[i]) for i in sorted(ids))
+        if ids and all(i in found for i in ids)
+        else None
+    )
+    return C.with_rules(row.card_line, words)
+
+
 def _view(sess, trader, row: m.Challenge, trips) -> dict:
     """How far it has got, and the card; a challenge the files now cover ends as finished."""
     cal = _Calendar.of(row)
@@ -123,11 +145,11 @@ def _view(sess, trader, row: m.Challenge, trips) -> dict:
         if row.card_line is None:  # ended before its line was stored: stored now, once
             row.card_line = C.card_line(progress, stopped=row.ended_how == "stopped")
             sess.commit()
-        card = row.card_line
+        card = _shown_card(sess, row)
     not_updated = None
     if progress.undated:
         not_updated = NOT_UPDATED.format(formatting.day(cal.calendar.through.isoformat()))
-    # An ended card reads as it did when it ended, here as on /c/<token>: its stored line.
+    # An ended card keeps the counts it ended with, here as on /c/<token>: its stored line's.
     return {
         "row": row,
         "progress": progress,
@@ -297,7 +319,8 @@ def challenge_unshare(request: Request, csrf_token: str = Form(None)):
 def shared_card(request: Request, token: str):
     """The completion card for anyone with the link: counts and the rules' words, nothing else.
 
-    Drawn from the challenge row alone, the line stored when it ended. The owner's record is
+    Drawn from the challenge row and its rules: the counts stored when it ended, the rules'
+    words as the rules page says them. The owner's record is
     never read here, so nothing of it can reach a visitor, and a record that can't be read
     leaves the card as it was."""
     with make_session(request.app.state.engine) as sess:
@@ -310,7 +333,7 @@ def shared_card(request: Request, token: str):
             raise HTTPException(status_code=404)
         # A row that ended before its line was stored has none until the owner's next look at
         # /challenge stores it; until then a visitor reads the neutral sentence.
-        card = row.card_line or record_words.CARD_UNAVAILABLE
+        card = _shown_card(sess, row) or record_words.CARD_UNAVAILABLE
     return page(request, "challenge_shared.html", title="A challenge, finished on Scope", card=card)
 
 

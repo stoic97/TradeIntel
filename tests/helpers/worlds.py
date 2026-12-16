@@ -396,3 +396,70 @@ def copy_into(name: str, engine: Engine) -> Record | None:
         return None
     engine.dispose()
     return copy_record(name, database, files)
+
+
+# ---------- TICKET-1126: the records and clients the files merged after the guard built ----------
+
+DEMO = "demo"
+TWO_TRADERS = "two_traders"
+PASSWORD = "a-long-enough-password"  # what upload.sign_up gives every trader
+
+
+def _demo(client: TestClient, engine: Engine, follow: bool) -> None:
+    """The default trader with the demo file uploaded; `follow` reads the page it lands on."""
+    _signed_up(client, engine)
+    client.post(
+        "/upload/demo",
+        data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)},
+        follow_redirects=follow,
+    )
+
+
+def demo(follow: bool = False) -> str:
+    """The name of the demo-file record, made known to RECORDS on first ask: posted without
+    following its redirect, or (follow=True) with the review page it lands on read once."""
+    name = DEMO if not follow else f"{DEMO}_read"
+    RECORDS.setdefault(name, partial(_demo, follow=follow))
+    return name
+
+
+def log_in(app, login_id: str) -> TestClient:
+    """A new client on the same app, signed in as login_id by the login form."""
+    client = TestClient(app)
+    csrf = CSRF.search(client.get("/login").text).group(1)
+    client.post("/login", data={"login_id": login_id, "password": PASSWORD, "csrf_token": csrf})
+    return client
+
+
+def _two_traders(client: TestClient, engine: Engine) -> None:
+    """rikk, then "other", both signed up and consented, in that order; the client is rikk's."""
+    _signed_up(client, engine)
+    sign_up(client, engine, "U-2", "other")
+    client.cookies.clear()
+    client.cookies.update(log_in(client.app, LOGIN_ID).cookies)
+
+
+RECORDS[TWO_TRADERS] = _two_traders
+
+
+def client_of(name: str, engine: Engine) -> TestClient:
+    """A copy of the named record where one can be taken (client_from); elsewhere the record
+    is built in place by its own requests, as the test did before."""
+    copied = client_from(name, engine)
+    if copied is not None:
+        return copied
+    client = TestClient(create_app())
+    RECORDS[name](client, engine)
+    return client
+
+
+def quiet(client: TestClient) -> TestClient:
+    """The same signed-in client, but a server error comes back as a 500, as a trader gets it."""
+    calm = TestClient(client.app, raise_server_exceptions=False)
+    calm.cookies.update(client.cookies)
+    return calm
+
+
+def signed_out() -> TestClient:
+    """A visitor with no session, on an app of its own."""
+    return TestClient(create_app())

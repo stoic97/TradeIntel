@@ -309,10 +309,13 @@ PAGE_SIZE = 100
 """Trades on one page of a list. Every trade is on exactly one page, and the
 count line says the whole list: paging splits the list, it never samples it."""
 
-DEFAULT_SORT = "oldest"
+DEFAULT_SORT = ""
+"""No sort chosen: the list keeps its groups, and each group's trades run newest first, as a
+broker's trade book reads (the founder's amended ruling). A sort the trader chooses orders the
+whole list, across its groups."""
 SORT_KEYS: dict[str, Callable[[list[mx.Trip]], list[mx.Trip]]] = {
     "newest": lambda ts: sorted(ts, key=lambda t: -t.entry_ts.timestamp()),
-    "oldest": lambda ts: list(ts),
+    "oldest": lambda ts: sorted(ts, key=lambda t: t.entry_ts.timestamp()),
     "biggest-loss": lambda ts: sorted(ts, key=lambda t: t.net),
     "biggest-win": lambda ts: sorted(ts, key=lambda t: -t.net),
     "longest-held": lambda ts: sorted(ts, key=lambda t: -t.holding_seconds),
@@ -634,23 +637,20 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
 
     def href(**changes) -> str:
         params = {name: c["value"] for name, c in chosen.items()}
-        params.update(
-            {"sort": sort if sort != DEFAULT_SORT else None, "page": page if page > 1 else None}
-        )
+        params.update({"sort": sort or None, "page": page if page > 1 else None})
         params.update(changes)
         kept = {k: v for k, v in params.items() if v not in (None, "")}
         return "?" + urlencode(kept) if kept else "?"
 
     # A filtered risk list was opened from another page (Your numbers, the calendar, a process
     # line): its risk-measure groups would say nothing about what is in it, so it reads as one
-    # group named by its filters. Any sort but the default reads as one group too, since a
-    # sort across groups is no longer the groups' order.
-    flat = sort != DEFAULT_SORT or (key == "risk" and bool(chosen))
-    if flat:
-        numbers = {t.trip_id: i for i, t in enumerate(ctx["trips"], start=1)}
-        ordered = SORT_KEYS[sort](shown)
+    # group named by its filters. Every other list keeps its groups: with no sort chosen they
+    # come one after another, each newest first; a chosen sort orders the whole list across them.
+    numbers = {t.trip_id: i for i, t in enumerate(ctx["trips"], start=1)}
+    ordered = SORT_KEYS[sort or "newest"](shown)
+    if key == "risk" and chosen:
         words = [c["label"] for c in chosen.values()]
-        if sort != DEFAULT_SORT:
+        if sort:
             words.append(SORT_WORDS[sort])
         title = " · ".join(words)
         nets = S.printed(ctx)
@@ -659,7 +659,18 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         )
         groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
-        groups = _page_of(S.groups(key, ctx, only=shown), start)
+        place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}
+        parts = S.groups(key, ctx, only=shown)
+        if sort:
+            groups = _page_across(parts, start, place)
+        else:
+            groups = _page_of(
+                [
+                    dict(g, trades=sorted(g["trades"], key=lambda r: place[r["number"]]))
+                    for g in parts
+                ],
+                start,
+            )
     return {
         "filters": drawn,
         "filtered": len(shown) != len(behind)
@@ -667,17 +678,10 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         "shown": len(shown),
         "total": len(behind),
         "groups": groups,
-        "clear_href": S.see_all_href(key, **({"sort": sort} if sort != DEFAULT_SORT else {})),
-        "sort": sort
-        if sort != DEFAULT_SORT
-        else "",  # the filter form carries it, so a filter keeps the sort
+        "clear_href": S.see_all_href(key, **({"sort": sort} if sort else {})),
+        "sort": sort,  # the filter form carries it, so a filter keeps the sort
         "sorts": [
-            {
-                "value": v,
-                "label": SORT_LABELS[v],
-                "on": v == sort,
-                "href": href(sort=v if v != DEFAULT_SORT else None, page=None),
-            }
+            {"value": v, "label": SORT_LABELS[v], "on": v == sort, "href": href(sort=v, page=None)}
             for v in SORT_KEYS
         ],
         "page": page,
@@ -690,8 +694,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
 
 
 def _page_of(groups: list[dict], start: int) -> list[dict]:
-    """One page of a grouped list: the groups' trades in order, a hundred of them. A group split
-    across pages keeps its whole count and result in its heading and says it continues."""
+    """One page of a grouped list with no sort chosen: the groups' trades in order, a hundred of
+    them. A group split across pages keeps its whole count and result in its heading and says it
+    continues."""
     out, seen = [], 0
     for g in groups:
         n = len(g["trades"])
@@ -702,4 +707,31 @@ def _page_of(groups: list[dict], start: int) -> list[dict]:
                 part["title"] = f"{g['title']} (continued)"
             out.append(part)
         seen += n
+    return out
+
+
+def _page_across(groups: list[dict], start: int, place: dict[int, int]) -> list[dict]:
+    """One page of a grouped list in the sort the trader chose: every trade of every group in that
+    order, a hundred of them, so the groups never split the order (the founder's ruling). A
+    heading stands where the group changes and counts the trades under it, up to the next heading;
+    a group met again says it continues, as a run split across two pages does."""
+    rows = sorted(
+        ((r, n) for n, g in enumerate(groups) for r in g["trades"]),
+        key=lambda x: place[x[0]["number"]],
+    )
+    runs: list[tuple[int, list[dict]]] = []
+    for r, n in rows:
+        if runs and runs[-1][0] == n:
+            runs[-1][1].append(r)
+        else:
+            runs.append((n, [r]))
+    out, met, seen = [], set(), 0
+    for n, trades in runs:
+        lo, hi = max(start - seen, 0), min(start + PAGE_SIZE - seen, len(trades))
+        if lo < hi:
+            title = groups[n]["title"]
+            part = S.listed(f"{title} (continued)" if n in met or lo > 0 else title, trades)
+            out.append(dict(part, trades=trades[lo:hi]))
+        met.add(n)
+        seen += len(trades)
     return out

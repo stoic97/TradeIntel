@@ -33,14 +33,19 @@ class RuleFactor:
             return f"{value:02d}:00"
         return str(value)
 
+    def counts(self, value: int) -> str:
+        """The noun for this value: one rule, for the chip and the rule's words alike."""
+        return self.one if value == 1 else self.noun
+
     def chip(self, value: int) -> str:
         """What the button says: the value with what it counts, never a bare number."""
         if not self.noun:
             return self.shown(value)
-        return f"{value} {self.one if value == 1 else self.noun}"
+        return f"{value} {self.counts(value)}"
 
     def words(self, value: int) -> str:
-        return self.phrase.format(v=self.shown(value))
+        """The rule in words; {n}, where the phrase has it, is the noun said for the value."""
+        return self.phrase.format(v=self.shown(value), n=self.counts(value))
 
 
 FACTORS: dict[str, RuleFactor] = {
@@ -55,7 +60,7 @@ FACTORS: dict[str, RuleFactor] = {
         RuleFactor(
             "most_trades",
             "Most trades",
-            "At most {v} trades in a day",
+            "At most {v} {n} in a day",
             (1, 2, 3, 4, 5, 6, 8, 10),
             noun="trades",
             one="trade",

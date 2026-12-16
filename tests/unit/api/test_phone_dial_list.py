@@ -64,18 +64,22 @@ def dials(html: str) -> list[str]:
 # re-taken when the reading ring replaced the bezel's ticks on every page (TICKET-1037). The
 # views with no reading (CHAPTERS_ON_MAIN below) are unchanged.
 ON_MAIN = {
+    # The reading line counts pages: one more page (TICKET-899), so "of 18" is "of 19" on Home.
     "/mirror": [
-        "7551efe8628dacfcc5fe05a221c9c9c24e816ce68b40090c384f33f93af10ffc",
-        "0ea2070357bbcfbcab4a426f65b23499f94d6729e272695aec8570ad853dd909",
+        "086287f9f7e448c851c2e0d6a9271be03cca2bd16aaf608a346af577dcf4d04c",
+        "3e87cea92d4b2c1d90900a6f559b9931f62b6befb9593594f5e8216eb652d4c3",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
         "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
     ],
+    # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
+    # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
+    # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
     "/mirror/chapter/2": [
-        "89631ace302a6e1aedd82ad44d127e66117ff4f9c525646eb18bae5926e4ac74",
-        "9e13b9bcc5ea14c455b9699f5b7d94769cba58ba60fd97c2120e1ddf1b52fc49",
-    ],  # desktop: 1001 adds a wedge
+        "d453be890d40d98b1472bb1ee763122a0656aa30064582a90feef4ebdbad0544",
+        "85423ad9dec44b9168ad6766100c936bf59fe604e4d1da5d9fcc354399eca0d6",
+    ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
         # Desktop: three more wedges since What you do next (1006), and a sixth for After
@@ -94,7 +98,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "d23dc8b3348d3a548a2b9da14ef17bf0c4115ca5f19e27140815f5f66f8498cb",  # 1001's wedge
+    ): "0bea18d13828bc931c4a2bb41401bdc47f8cd907d34ff029383b40bed2304a81",  # 1001's wedge, and 899's
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,
@@ -126,8 +130,9 @@ OFF_THE_PHONE_DIAL = {
     "same-way",
     "next-day",  # What you do next (1006)
     "after-close",  # After you closed: added after the phone dial was sized
-    "after",
-}  # After you clicked (1001), in chapter 2's list
+    "after",  # After you clicked (1001), in chapter 2's list
+    "before",
+}  # The minute before you bought (899), in chapter 2's list
 
 
 def sha(text) -> str:

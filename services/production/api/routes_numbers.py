@@ -38,7 +38,9 @@ def your_numbers(request: Request):
     view["calendar"] = N.calendar(
         trips, show_all=request.query_params.get("months") == "all", year_chosen=year_chosen
     )
-    view["when"] = N.when(trips, expiries, days=request.query_params.get("days", "all"))
+    view["when"] = N.when(
+        trips, expiries, days=request.query_params.get("days", "all"), has_expiry=view["has_expiry"]
+    )
     view["worst_books"] = N.worst_books(trips)
     view["day_trades"] = N.day_trades(trips)
     view["first_half_hour"] = N.first_half_hour(trips)

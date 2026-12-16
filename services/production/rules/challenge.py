@@ -218,6 +218,15 @@ def read_card(line: str | None) -> StoredCard | None:
     )
 
 
+def with_rules(line: str | None, rules: str | None) -> str | None:
+    """A stored line with its rules' words said as the rules say them now; its counts stay as
+    stored. A line that doesn't read as a card, or no words to put in, leaves it as stored."""
+    found = CARD.match(line or "")
+    if not found or rules is None:
+        return line
+    return line[: found.start("rules")] + rules + line[found.end("rules") :]
+
+
 def card_line(p: Progress, *, stopped: bool) -> str:
     """The completion card: counts and the rules' own words, never a rupee result or a name."""
     rules = ", ".join(rp.rule.text for rp in p.rules)

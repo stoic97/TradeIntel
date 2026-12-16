@@ -33,7 +33,7 @@ from tests.helpers.upload import CSRF, sign_up
 UNAVAILABLE = "This challenge's record isn't available right now."
 
 # Hand-worked from the shipped card words (rules/challenge.py card_line, 1004) and the rule's chip
-# words (rules/chips.py "At most {v} trades in a day", v = 2):
+# words (rules/chips.py "At most {v} {n} in a day", v = 2):
 # - started today and stopped at once: no day of it is in his 2024 file, so day 0 of 10.
 DAY_0 = "Stopped on day 0 of 10 · the rules you set: At most 2 trades in a day · no day of it in a file yet"
 # - started on Tue 2 Jan 2024 and the rule set on 1 Dec 2023 (both moved back by hand), then

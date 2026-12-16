@@ -109,7 +109,7 @@
     {
       "key": "section-9",
       "blocks": [
-        "Computed from import [N] by Scope version fixturesha, reading [N] rows with dhan_tradebook_v1. Every figure above can be reproduced from your file and these versions."
+        "Computed from import [N] by Scope version fixturesha, reading [N] rows. Every figure above can be reproduced from your file and these versions."
       ]
     }
   ]

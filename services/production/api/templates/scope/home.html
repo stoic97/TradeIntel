@@ -3,7 +3,7 @@
     answers in full, then the counts on one line. Every line describes: a post-loss comparison
     shows only where the file's own shuffle test lets it. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import dial, dials, gross_line, uncounted_line, home_lockup, money, button %}
+{% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button %}
 {% set nav = "scope" %}
 {% from "_verdict.html" import came, held, verdict_sentence %}
 {% block stage %}
@@ -17,25 +17,25 @@
   {%- endif %}
 </header>
 {% endblock %}
-{% block content %}{% if calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
+{% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
-  <h1 class="title fact__title">{{ verdict_sentence(verdict) }}</h1>
+  <h1 class="title fact__title">{{ verdict_sentence(verdict, record_total) }}</h1>
   {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
   <p class="label label--plain home__heading">Your books</p>
   {%- set filter_books = filter_books if filter_books is defined else {} %}
   {%- set by_year = by_year if by_year is defined else {} %}
   {#- The books as parts of the result printed beside them (printed_books, as the sentence's
-      groups are their sums), and a book's years as parts of it (printed_parts). #}
-  {%- set book_nets = printed_books(verdict).books %}
+      groups are their sums), and a book's years as parts of it as printed (printed_record, by way
+      of by_year's shown), so the years add up to the book on All books and filtered to it. #}
+  {%- set book_nets = printed_books(verdict, record_total).books %}
   <ul class="home__books">
     {%- for b in verdict.books %}
     <li class="home__book"><span class="home__book-head"><span>{% if b.label in filter_books %}<a class="link" href="{{ filter_books[b.label] }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span> {{ money(book_nets[loop.index0]) }}</span> <span class="body-small"><span class="num">{{ Figure(b.trades, "trades")|count }}</span> trade{{ "" if b.trades == 1 else "s" }}.
       {%- if b.standout %} {{ b.standout.symbol }} made {{ money(b.standout.net, signed=false) }}{{ held(b.standout) }}.
       {%- elif b.worst_day %} Worst day: {{ b.worst_day|day_link }}, {{ money(b.worst_net) }}.{% endif %}</span>
       {%- if by_year.get(b.label) and by_year[b.label]|length > 1 %}
-      {%- set year_nets = printed_parts(by_year[b.label]|map(attribute="net")|list) %}
-      <span class="body-small home__book-years">By year: {% for y in by_year[b.label] %}{{ Figure(y.year, "year") }} {% if y.trades %}{{ money(year_nets[loop.index0]) }}{% else %}no trades{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+      <span class="body-small home__book-years">By year: {% for y in by_year[b.label] %}{{ Figure(y.year, "year") }} {% if y.trades %}{{ money(y.shown) }}{% else %}no trades{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
       {%- endif %}</li>
     {%- endfor %}
   </ul>

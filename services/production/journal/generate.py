@@ -200,7 +200,7 @@ def mark_opened(sess: Session, journal: m.Journal) -> None:
     sess.expire(journal, ["opened_at"])
 
 
-def for_import(sess: Session, *, trader: m.Trader) -> list[m.Journal]:
+def for_import(sess: Session, *, trader: m.Trader, lot_gap_raises: bool = False) -> list[m.Journal]:
     """Write the Journals for this trader's current import.
 
     Every path that writes an import calls this: the upload route, the re-run after
@@ -213,10 +213,16 @@ def for_import(sess: Session, *, trader: m.Trader) -> list[m.Journal]:
     trading day in the instrument's timezone, so without the profile there is no day
     to write. The import review already tells the trader which profiles are missing
     (PRD 5.3, partial fields), so this writes nothing rather than failing his upload.
+
+    A contract whose lot the profile cannot name is such a gap too, but the review does
+    not say so. With ``lot_gap_raises`` it is raised, as a quantity that is not whole lots
+    already is, so the upload lands on the not-ready page that names it.
     """
     try:
         trips, imp = loader.load_for(sess, trader)
-    except profiles.UnknownInstrument:
+    except profiles.UnknownInstrument as exc:
+        if lot_gap_raises and isinstance(exc, loader.LotDataFault):
+            raise
         return []
     if imp is None or not trips:
         return []

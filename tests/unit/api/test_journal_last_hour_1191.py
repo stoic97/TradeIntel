@@ -106,7 +106,7 @@ def _seed(sess) -> None:
                 trading_day=day,
                 exchange=exchange,
                 symbol=symbol,
-                segment="FUT",
+                segment="OPT" if symbol in OPTION_OF else "FUT",
                 direction="LONG",
                 **OPTION_OF.get(symbol, {}),
                 entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),

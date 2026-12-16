@@ -195,6 +195,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .chart__put { fill: var(--color-page); stroke: var(--color-ink); stroke-width: 1.25; }
 .legend__swatch--put { background: none; box-shadow: inset 0 0 0 1.25px var(--color-ink); }
 .legend__swatch--band { background: var(--color-hairline); opacity: .6; }
+/* The average's tick on the size card, drawn as the chart draws it: a thin upright stroke. */
+.legend__swatch--tick { width: 1.25px; height: 12px; margin: 0 7px 0 3px; vertical-align: -2px; background: var(--color-ink); }
 .run__range { margin-top: var(--space-2); }
 .run__lines { margin-top: var(--space-6); }
 .run__lines .body-small + .body-small { margin-top: var(--space-2); }
@@ -376,7 +378,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   .screen__body:not(.screen__body--with-nav):not(.screen__body--fact) { max-width: 760px; }
   .screen__body--with-nav { padding-bottom: var(--space-16); }
 
-  .bottom-nav { order: -1; position: sticky; top: 0; max-width: none; width: 100%; height: 72px; margin: 0; padding: 0 var(--space-16); display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); box-shadow: var(--elevation-1); }
+  .bottom-nav { order: -1; position: sticky; top: 0; max-width: none; width: 100%; height: var(--bottom-nav-height); margin: 0; padding: 0 var(--space-16); display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); box-shadow: var(--elevation-1); }
   .bottom-nav__mark { display: inline-flex; margin-right: auto; color: var(--color-ink); }
   .home-bar { min-height: 72px; padding-inline: var(--space-16); }
   .bottom-nav__item { height: 44px; margin-top: 0; padding: 0 14px; border-top: 0; font-size: 15px; color: var(--color-ink); }
@@ -465,9 +467,18 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   .rbar .rbar__next { text-align: right; background: var(--color-ink); color: var(--color-page); }
   .rbar .rbar__next small { color: var(--color-hairline); }
 }
+/* A link to a line on the page (a Journal day's #the-moment, #the-day, a fact's
+   #when...) scrolls that line to the top of the window, where the sticky bars would cover it.
+   The margin stops it below them: on a desktop the header bar (the bottom nav, as tall as its
+   token), on a report page the rail too, its path at least --path-bar-height. */
+:target { scroll-margin-top: var(--space-6); }
+.screen:has(.rail) :target { scroll-margin-top: calc(var(--path-bar-height) + var(--space-16)); }
+
 @media (min-width: 1024px) {
   .rail { top: 72px; padding-inline: max(var(--space-4), calc((100vw - 1284px) / 2)); }
   body:not(:has(.bottom-nav)) .rail { top: 0; } /* TICKET-903: no header bar above the rail (/sample) */
+  :target { scroll-margin-top: calc(var(--bottom-nav-height) + var(--space-6)); }
+  .screen:has(.rail) :target { scroll-margin-top: calc(var(--bottom-nav-height) + var(--path-bar-height) + var(--space-16)); }
 }
 
 /* TICKET-905: a wedge with nothing behind it opens nothing, and doesn't look as if it would. */

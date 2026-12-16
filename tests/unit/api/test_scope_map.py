@@ -33,7 +33,7 @@ def test_the_chapters_and_facts_are_the_handoffs():
     share as a line on worst days."""
     assert [(c.number, c.name, [f.key for f in c.facts]) for c in S.CHAPTERS] == [
         (1, "Where your results came from", ["hidden", "worst-days", "money", "charges"]),
-        (2, "Your patterns", ["math", "run", "clock", "after"]),
+        (2, "Your patterns", ["math", "run", "clock", "before", "after"]),
         (
             3,
             "Your behaviour",
@@ -51,7 +51,11 @@ def test_every_fact_has_a_chart_the_geometry_draws():
     from services.production.api import after_clicked, after_closed
     from services.production.api import scope_geometry as G
 
-    assert {f.chart for f in S.FIGURES.values()} - {"after", "after-close"} <= set(G.CHARTS)
+    # The minute before you bought (899) is counts and words: it draws no chart at all.
+    assert {f.chart for f in S.FIGURES.values()} - {"after", "after-close", "before"} <= set(
+        G.CHARTS
+    )
+    assert "before" not in G.CHARTS
     assert "after" not in G.CHARTS and callable(after_clicked.geometry)
     assert "after-close" not in G.CHARTS and callable(after_closed.geometry)
 
@@ -69,6 +73,7 @@ def test_every_fact_title_is_a_heading_the_mirror_already_uses():
             "size",
             "charges",
             "after",
+            "before",
             "back-in",
             "same-way",
             "next-day",

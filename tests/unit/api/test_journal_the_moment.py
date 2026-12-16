@@ -371,3 +371,19 @@ def test_the_link_lands_on_an_anchor_the_day_page_holds(client, engine):
     page = client.get(path).text
     assert re.search(rf'id="{re.escape(fragment)}"', page), fragment
     assert fragment == ANCHOR
+
+
+# ---------- TICKET-1206: the losing-run page's link lands on a line the day holds ----------
+
+
+def test_the_run_pages_link_lands_on_the_line_the_day_page_holds(client, engine):
+    """UAT on gate 3 opened the run page's link with the line under the header bar. The
+    stylesheet's half is in test_anchor_clears_the_header; this is the page's half: the run
+    page links its day at #the-moment, and that day's page holds the id on the line itself."""
+    links = journal_links(client.get("/mirror/fact/run").text)
+    assert links, "the run page links no Journal"
+    path, fragment = links[0].split("#", 1)
+    assert fragment == ANCHOR
+    page = client.get(path).text
+    assert page.count(f'id="{ANCHOR}"') == 1
+    assert the_line(page) and "second loss in a row" in the_line(page)
