@@ -29,13 +29,15 @@
 # 25 Jun 2021, and with no 75 entry an old far-month contract cannot be told from a new one).
 #
 # 61415 moves every contract trading from 26 Apr 2024 to 25, including contracts listed earlier
-# at 50, and names no first existing quarterly. No 50 -> 25 lot_switches entry is written, so a
-# trade dated before 26 Apr 2024 in a contract expiring after 1 May 2024 is a named miss
-# (traded before the contract's lot is stated), never a guess. No NIFTY expiry falls between
-# 26 Apr and 1 May 2024; one named there would be a named miss too.
+# at 50, and lists the 25 lot on the day it takes effect, so no window opens where both are
+# alive: every contract, a far one too, is 50 on every trade date up to and including
+# 25 Apr 2024. The first lot_switches entry says so. It names no first existing quarterly, so
+# its quarterly_from is the day after the last 50-lot expiry (no NIFTY expiry falls between
+# 26 Apr and 1 May 2024) and every later expiry traded up to 25 Apr 2024 reads 50, whichever
+# entry its expiry falls in. A trade dated before 26 Jun 2021 stays a named miss.
 exchange: NSE
 symbol: NIFTY
-version: "5"
+version: "6"
 contract_multiplier: "65"
 tick_size: "0.05"
 currency_per_point: "65"
@@ -150,3 +152,14 @@ lot_switches:
       NSE/FAOP/70616, 3 Oct 2025 (in effect from 28 Oct 2025 EOD, so new contracts carry 65
       from trade date 29 Oct 2025; existing quarterly and half yearly contracts change lot
       from 30 Dec 2025 EOD; the earliest, expiring 31 Mar 2026, is named)
+  - through: "2024-04-25"
+    before: "50"
+    after: "25"
+    # 61415 lists the 25 lot the day it takes effect, so new contracts start the day after the
+    # switch day and no trade date falls between the two.
+    new_contracts_from: "2024-04-26"
+    quarterly_from: "2024-04-26"
+    source: >-
+      NSE/FAOP/61415, 2 Apr 2024 (the lot was 50 until the 25 lot took effect for every
+      contract available from trade date 26 Apr 2024, so a contract expiring after 25 Apr 2024
+      and traded on or before it carries 50)
