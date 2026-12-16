@@ -42,13 +42,16 @@ def locked() -> dict[str, Version]:
 
 
 def group(name: str) -> dict[str, Requirement]:
-    return {Requirement(r).name.lower(): Requirement(r) for r in pyproject()["dependency-groups"][name]}
+    return {
+        Requirement(r).name.lower(): Requirement(r) for r in pyproject()["dependency-groups"][name]
+    }
 
 
 def test_scipy_is_declared_in_the_research_group():
     for path in SCIPY_IMPORTERS:
-        assert re.search(r"^\s*(from|import) scipy", (ROOT / path).read_text(encoding="utf-8"),
-                         re.MULTILINE), f"{path} no longer imports scipy: revisit the evidence list"
+        assert re.search(
+            r"^\s*(from|import) scipy", (ROOT / path).read_text(encoding="utf-8"), re.MULTILINE
+        ), f"{path} no longer imports scipy: revisit the evidence list"
     assert "scipy" in group("research")
 
 
@@ -60,7 +63,8 @@ def test_each_research_dep_is_bounded_below_the_next_major_of_its_locked_version
         uppers = [s for s in spec if s.operator == "<"]
         assert len(uppers) == 1, f"{name}: no single upper bound in {spec} (ADR-004)"
         assert Version(uppers[0].version) == Version(f"{held.major + 1}"), (
-            f"{name}: upper bound {uppers[0].version} is not the next major after {held}")
+            f"{name}: upper bound {uppers[0].version} is not the next major after {held}"
+        )
 
 
 def test_the_default_install_is_the_dev_group_only():
@@ -88,6 +92,7 @@ def test_ci_installs_the_research_group_where_the_research_tests_run():
 
 
 # ---------- what must never appear ----------
+
 
 def test_the_server_list_gains_no_research_or_test_package():
     server = {Requirement(r).name.lower() for r in pyproject()["project"]["dependencies"]}

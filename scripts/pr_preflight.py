@@ -20,6 +20,7 @@ Read-only on the branch: the merge happens in a throwaway worktree that is remov
 
 It ends "OK to raise." or "STOP: no PR until the lines above are fixed." with exit 0 or 1.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,19 +30,25 @@ import sys
 import tempfile
 from pathlib import Path
 
-PAGE_READ = re.compile(r"""\b(client|demo|page_of\([^)]*\)|c)\.(get|post)\(|\bfact_page\(|\bchapter_page\(""")
+PAGE_READ = re.compile(
+    r"""\b(client|demo|page_of\([^)]*\)|c)\.(get|post)\(|\bfact_page\(|\bchapter_page\("""
+)
 """A test reads the page when it goes through a route (the test client) or renders a page helper."""
 
 
 def _git(repo: str, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    out = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", check=False)
+    out = subprocess.run(
+        ["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", check=False
+    )
     if check and out.returncode:
         raise SystemExit(f"git {' '.join(args)} failed:\n{out.stderr}")
     return out
 
 
 def _asserts(text: str) -> list[str]:
-    return [" ".join(line.split()) for line in text.splitlines() if line.strip().startswith("assert ")]
+    return [
+        " ".join(line.split()) for line in text.splitlines() if line.strip().startswith("assert ")
+    ]
 
 
 def red_changes(repo: str, red: str, head: str) -> dict[str, list[str]]:
@@ -87,10 +94,28 @@ class on_merged:
     def __enter__(self) -> tuple[bool, list[str], str]:
         _git(self.repo, "worktree", "add", "-q", "--detach", str(self.path), self.head)
         merge = subprocess.run(
-            ["git", "-C", str(self.path), "-c", "user.name=preflight", "-c", "user.email=preflight@local",
-             "merge", "-q", "--no-edit", self.base], capture_output=True, text=True, encoding="utf-8", check=False)
+            [
+                "git",
+                "-C",
+                str(self.path),
+                "-c",
+                "user.name=preflight",
+                "-c",
+                "user.email=preflight@local",
+                "merge",
+                "-q",
+                "--no-edit",
+                self.base,
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
         if merge.returncode:
-            conflicts = _git(str(self.path), "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
+            conflicts = _git(
+                str(self.path), "diff", "--name-only", "--diff-filter=U", check=False
+            ).stdout.split()
             return False, sorted(conflicts), str(self.path)
         return True, [], str(self.path)
 
@@ -119,8 +144,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         sha = _git(path, "rev-parse", "--short", "HEAD").stdout.strip()
         target = ["tests"] if a.suite else ["tests/unit/repo"]
-        run = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", *target],
-                             cwd=path, capture_output=True, text=True, encoding="utf-8", check=False)
+        run = subprocess.run(
+            [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", *target],
+            cwd=path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
         last = ([line for line in run.stdout.splitlines() if line.strip()] or ["(no output)"])[-1]
         print(f"    merged tree {sha} · {' '.join(target)}: exit {run.returncode} · {last}")
         stop |= run.returncode != 0
@@ -135,7 +166,10 @@ def main(argv: list[str] | None = None) -> int:
     print("\n[4] tests that read a rendered page")
     # The branch's own test files: what it changed since main, merges of main left out. A head
     # already on main (a dry run on a merged ticket) has none of its own: read from its RED on.
-    changed = _git(a.repo, "diff", "--name-only", f"{a.base}...{a.head}", "--", "tests").stdout.split() or         _git(a.repo, "diff", "--name-only", f"{a.red}^", a.head, "--", "tests").stdout.split()
+    changed = (
+        _git(a.repo, "diff", "--name-only", f"{a.base}...{a.head}", "--", "tests").stdout.split()
+        or _git(a.repo, "diff", "--name-only", f"{a.red}^", a.head, "--", "tests").stdout.split()
+    )
     for path in changed:
         source = _git(a.repo, "show", f"{a.head}:{path}", check=False)
         if source.returncode == 0 and path.endswith(".py"):

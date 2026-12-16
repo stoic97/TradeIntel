@@ -48,14 +48,16 @@ def eligibility_page(request: Request):
         if framework.lock is reader.LockState.TAMPERED:
             # The case the lock exists to catch. Every threshold below would be a
             # number nobody agreed to, shown as one everybody did.
-            return page(request, "eligibility_unreadable.html", status_code=503,
-                        title="We cannot say yet")
+            return page(
+                request, "eligibility_unreadable.html", status_code=503, title="We cannot say yet"
+            )
 
         try:
             trips, imp = loader.load_for(sess, trader)
         except profiles.UnknownInstrument:
-            return page(request, "eligibility_unreadable.html", status_code=503,
-                        title="We cannot say yet")
+            return page(
+                request, "eligibility_unreadable.html", status_code=503, title="We cannot say yet"
+            )
 
         if imp is None:
             return RedirectResponse("/upload", status_code=303)
@@ -68,10 +70,15 @@ def eligibility_page(request: Request):
         report_count = mx.two_straight_losses(mx.same_day_trips(trips)).condition
         b2_differs = b2 is not None and b2.have is not None and b2.have != report_count
         return page(
-            request, "eligibility.html", title="What we can check",
-            result=result, trips=len(trips),
+            request,
+            "eligibility.html",
+            title="What we can check",
+            result=result,
+            trips=len(trips),
             days=len({t.trading_day for t in trips}),
-            framework=framework, b2_differs=b2_differs,
-            b2_page_count=b2.have if b2 else None, b2_report_count=report_count,
+            framework=framework,
+            b2_differs=b2_differs,
+            b2_page_count=b2.have if b2 else None,
+            b2_report_count=report_count,
             draft=framework.lock is not reader.LockState.LOCKED,
         )

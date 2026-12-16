@@ -66,12 +66,22 @@ def _built(obj, name: str):
     return getattr(obj, name)
 
 
-def trip(i: int, day: str, net: int, symbol: str = "WIDGETOIL", minute: int = 0,
-         length: int = 5) -> mx.Trip:
+def trip(
+    i: int, day: str, net: int, symbol: str = "WIDGETOIL", minute: int = 0, length: int = 5
+) -> mx.Trip:
     entry = datetime.fromisoformat(day).replace(hour=10, minute=minute, tzinfo=IST)
     leave = entry + timedelta(minutes=length)
-    return mx.Trip(f"T{i}", symbol, day, entry, leave, int((leave - entry).total_seconds()),
-                   Decimal(net), 1, s.RiskUnitSourceV1.PREMIUM_PAID)
+    return mx.Trip(
+        f"T{i}",
+        symbol,
+        day,
+        entry,
+        leave,
+        int((leave - entry).total_seconds()),
+        Decimal(net),
+        1,
+        s.RiskUnitSourceV1.PREMIUM_PAID,
+    )
 
 
 # Every trade closes the day it opens. Previous result: the last trade that day exited before
@@ -96,14 +106,22 @@ def trip(i: int, day: str, net: int, symbol: str = "WIDGETOIL", minute: int = 0,
 #   middle 95% runs lowest to highest: (-95, +165), and +65 is inside.
 #   1 of the 7: each net 1 time in 7: (-60, +200), and +200 (the end) and +40 are inside.
 BOOK = [
-    trip(1, "2026-01-05", 100), trip(2, "2026-01-05", -40, minute=10),
-    trip(3, "2026-01-06", 100), trip(4, "2026-01-06", -60, minute=10),
-    trip(5, "2026-01-07", 100), trip(6, "2026-01-07", 200, minute=10),
-    trip(7, "2026-01-08", 100), trip(8, "2026-01-08", -10, minute=10),
-    trip(9, "2026-01-09", 100), trip(10, "2026-01-09", -5, minute=10),
-    trip(11, "2026-01-12", -100, length=30), trip(12, "2026-01-12", -30, minute=10),
-    trip(13, "2026-01-13", 50, symbol="WIDGETIDX"), trip(14, "2026-01-13", -20, minute=10),
-    trip(15, "2026-01-14", -100), trip(16, "2026-01-14", 40, minute=10),
+    trip(1, "2026-01-05", 100),
+    trip(2, "2026-01-05", -40, minute=10),
+    trip(3, "2026-01-06", 100),
+    trip(4, "2026-01-06", -60, minute=10),
+    trip(5, "2026-01-07", 100),
+    trip(6, "2026-01-07", 200, minute=10),
+    trip(7, "2026-01-08", 100),
+    trip(8, "2026-01-08", -10, minute=10),
+    trip(9, "2026-01-09", 100),
+    trip(10, "2026-01-09", -5, minute=10),
+    trip(11, "2026-01-12", -100, length=30),
+    trip(12, "2026-01-12", -30, minute=10),
+    trip(13, "2026-01-13", 50, symbol="WIDGETIDX"),
+    trip(14, "2026-01-13", -20, minute=10),
+    trip(15, "2026-01-14", -100),
+    trip(16, "2026-01-14", 40, minute=10),
 ]
 
 # The 40-trip fixture: one book, WIDGETOIL options, every trade closed the day it opened.
@@ -115,9 +133,39 @@ BOOK = [
 #   2 Sep -7,000, t11 t13 0, 4 Sep -1,500, 7 Sep -11,000, 8 Sep -1,000, 9 Sep -500, 10 Sep -750
 #   = -22,150 on 27 trades. At 30, no trade after a loss has more than 26 such trades before
 #   it and none after a win more than 2, so neither real-time figure is reached.
-POOL = [-400, -1500, -2000, 500, -2000, -2000, 0, -100, 0, -500, 1000, -1000, -1000,
-        -1000, -2000, -2000, -2000, -2000, -1000, -1000, -1000, -500, -500, -500, -500, -500,
-        500, -1000, -250, -250, -250]
+POOL = [
+    -400,
+    -1500,
+    -2000,
+    500,
+    -2000,
+    -2000,
+    0,
+    -100,
+    0,
+    -500,
+    1000,
+    -1000,
+    -1000,
+    -1000,
+    -2000,
+    -2000,
+    -2000,
+    -2000,
+    -1000,
+    -1000,
+    -1000,
+    -500,
+    -500,
+    -500,
+    -500,
+    -500,
+    500,
+    -1000,
+    -250,
+    -250,
+    -250,
+]
 """The fixture's 31 trades with a previous result, in entry order: what both bands draw from."""
 
 
@@ -171,14 +219,21 @@ PARA = re.compile(r'<p\b([^>]*\bdata-figure="[^"]+"[^>]*)>(.*?)</p>', re.DOTALL)
 
 
 def _paras(html: str) -> list[tuple[dict, str]]:
-    return [(dict(re.findall(r'(data-[\w-]+)="([^"]*)"', attrs)), _text(body))
-            for attrs, body in PARA.findall(html)]
+    return [
+        (dict(re.findall(r'(data-[\w-]+)="([^"]*)"', attrs)), _text(body))
+        for attrs, body in PARA.findall(html)
+    ]
 
 
 def test_the_previous_result_is_the_last_trade_exited_before_entry_that_day():
     previous_of = _built(_module("services.shared.conditions.previous_result"), "previous_of")
-    obs = [Obs(0, 0.0, 10.0, 1.0), Obs(0, 5.0, 8.0, -1.0), Obs(0, 12.0, 20.0, -1.0),
-           Obs(0, 10.0, 11.0, 1.0), Obs(1, 1.0, 2.0, 1.0)]
+    obs = [
+        Obs(0, 0.0, 10.0, 1.0),
+        Obs(0, 5.0, 8.0, -1.0),
+        Obs(0, 12.0, 20.0, -1.0),
+        Obs(0, 10.0, 11.0, 1.0),
+        Obs(1, 1.0, 2.0, 1.0),
+    ]
     # 0: nothing before. 1: nothing exited by 5. 2: 0, 1 and 3 exited by 12, 3 last (11).
     # 3: only 1 exited before 10 (0 exits at 10, not before). 4: a new day.
     assert previous_of(obs) == [None, None, 3, 1, None]
@@ -239,14 +294,17 @@ def test_each_figure_reads_as_a_fact_with_its_label_covered():  # gate 1
     _, p = _view()
     # the counts inside the words are figures too, so the words are read as the page reads them
     assert _text(str(p["win"]["record_words"])) == (
-        "net on 6 trades opened right after a win that day")
+        "net on 6 trades opened right after a win that day"
+    )
     assert _text(str(p["win"]["then_words"])) == (
         "net on 1 trade opened right after a win that day while your earlier ones after a win,"
-        " 2 or more, were down overall")
+        " 2 or more, were down overall"
+    )
     assert formatting.rupees(Decimal(65)) in str(p["win"]["record"])
     assert formatting.rupees(Decimal(200)) in str(p["win"]["then"])
     assert _text(str(p["loss"]["record_words"])) == (
-        "net on 1 trade opened right after a loss that day")
+        "net on 1 trade opened right after a loss that day"
+    )
     assert p["loss"]["then"] == "not enough trades yet" and not p["loss"]["then_words"]
 
 
@@ -255,10 +313,14 @@ def test_both_figures_carry_both_labels():
     for row in p.values():
         assert isinstance(row["record_finding"], F.Finding)
         assert (row["record_finding"].known, row["record_finding"].rung) == (
-            F.Known.ONLY_AFTER, F.Rung.SEEN)
+            F.Known.ONLY_AFTER,
+            F.Rung.SEEN,
+        )
         assert isinstance(row["then_finding"], F.Finding)
         assert (row["then_finding"].known, row["then_finding"].rung) == (
-            F.Known.AT_CLICK, F.Rung.SEEN)
+            F.Known.AT_CLICK,
+            F.Rung.SEEN,
+        )
 
 
 def test_both_figures_open_their_trades():  # gate 3
@@ -284,7 +346,7 @@ def test_the_chance_line_cannot_be_written_without_its_band():  # gate 2
     source = HIDDEN.read_text(encoding="utf-8")
     assert CHANCE in source
     for said in re.finditer(re.escape(CHANCE), source):
-        tag = source[source.rfind("{%", 0, said.start()):]
+        tag = source[source.rfind("{%", 0, said.start()) :]
         assert re.match(r"\{%-?\s*if\s+[\w.]+\s*\|\s*inside\s*-?%\}", tag), tag[:80]
 
 
@@ -297,8 +359,10 @@ def test_the_page_on_the_40_trip_fixture(client):
     assert set(got) == {("win", "record"), ("win", "then"), ("loss", "record"), ("loss", "then")}
     for state, net, n in (("win", -2500, 3), ("loss", -22150, 27)):
         attrs, said = got[(state, "record")]
-        assert said.startswith(f"{RECORD} {formatting.rupees(Decimal(net))} net on {n} trades"
-                               f" opened right after a {state} that day.")
+        assert said.startswith(
+            f"{RECORD} {formatting.rupees(Decimal(net))} net on {n} trades"
+            f" opened right after a {state} that day."
+        )
         inside = LO.band_of([float(x) for x in POOL], float(net), n).inside
         assert (CHANCE in said) is inside  # inside the band is the result, never a blank
         assert (attrs["data-known"], attrs["data-rung"]) == ("ONLY_AFTER", "SEEN")
@@ -314,9 +378,12 @@ def test_the_page_on_the_40_trip_fixture(client):
 #   2026-02-04  T25 +100, T26 -10 after a win
 # At a minimum of 2, T26 has T22 and T24 before it at +100: up, so nothing is picked.
 ZERO = [
-    trip(21, "2026-02-02", 100), trip(22, "2026-02-02", 40, minute=10),
-    trip(23, "2026-02-03", 100), trip(24, "2026-02-03", 60, minute=10),
-    trip(25, "2026-02-04", 100), trip(26, "2026-02-04", -10, minute=10),
+    trip(21, "2026-02-02", 100),
+    trip(22, "2026-02-02", 40, minute=10),
+    trip(23, "2026-02-03", 100),
+    trip(24, "2026-02-03", 60, minute=10),
+    trip(25, "2026-02-04", 100),
+    trip(26, "2026-02-04", -10, minute=10),
 ]
 
 
@@ -332,8 +399,10 @@ def test_a_rule_that_picked_nothing_says_so_and_draws_no_verdict():
     books = {b["book"]: b for b in SF._hidden_view(ctx)["books"]}
     p = {q["state"]: q for q in books[OIL]["previous"]}
     said = _text(str(p["win"]["then"]))
-    assert said == ("no trade after a win was opened while your earlier ones after a win,"
-                    " 2 or more, were down overall")
+    assert said == (
+        "no trade after a win was opened while your earlier ones after a win,"
+        " 2 or more, were down overall"
+    )
     assert not p["win"]["then_words"] and "0 trades" not in said
 
 
@@ -341,14 +410,26 @@ def test_a_rule_that_picked_nothing_says_so_and_draws_no_verdict():
 #   A 09:20-09:30 gross +100, net -50: a win before charges, a loss after them.
 #   B 09:40-09:50 gross -200, net -230: its previous result is A.
 def _charged(**gross: str) -> list[mx.Trip]:
-    return mx.load_trips([
-        {"trip_id": i, "symbol": "WIDGETOIL", "trading_day": "2026-03-02",
-         "entry_ts": f"2026-03-02T{opened}:00+05:30", "exit_ts": f"2026-03-02T{closed}:00+05:30",
-         "holding_seconds": 600, "net": net, "lots": 1, "risk_unit_source": "premium_paid",
-         **({"gross": gross[i]} if i in gross else {})}
-        for i, opened, closed, net in (("A", "09:20", "09:30", "-50"),
-                                       ("B", "09:40", "09:50", "-230"))
-    ])
+    return mx.load_trips(
+        [
+            {
+                "trip_id": i,
+                "symbol": "WIDGETOIL",
+                "trading_day": "2026-03-02",
+                "entry_ts": f"2026-03-02T{opened}:00+05:30",
+                "exit_ts": f"2026-03-02T{closed}:00+05:30",
+                "holding_seconds": 600,
+                "net": net,
+                "lots": 1,
+                "risk_unit_source": "premium_paid",
+                **({"gross": gross[i]} if i in gross else {}),
+            }
+            for i, opened, closed, net in (
+                ("A", "09:20", "09:30", "-50"),
+                ("B", "09:40", "09:50", "-230"),
+            )
+        ]
+    )
 
 
 def test_the_previous_result_is_judged_before_charges():
@@ -369,15 +450,30 @@ def test_the_loader_carries_the_result_before_charges_over_every_leg(client, eng
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
         imp = loader.current_import(sess, trader)
         for leg, strike, gross, net in (("leg-1", 5100, 300, 250), ("leg-2", 5000, -100, -140)):
-            sess.add(m.Trip(
-                import_id=imp.id, trip_id=leg, position_id="P919", trading_day="2026-10-01",
-                exchange="MCX", symbol="WIDGETOIL", segment="OPT", direction="LONG",
-                option_type="CE", strike=Decimal(strike),
-                entry_ts=datetime(2026, 10, 1, 10, 0, tzinfo=IST),
-                exit_ts=datetime(2026, 10, 1, 10, 5, tzinfo=IST), quantity=100,
-                entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(gross),
-                fees=Decimal(gross - net), net=Decimal(net), fees_available=True,
-                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+            sess.add(
+                m.Trip(
+                    import_id=imp.id,
+                    trip_id=leg,
+                    position_id="P919",
+                    trading_day="2026-10-01",
+                    exchange="MCX",
+                    symbol="WIDGETOIL",
+                    segment="OPT",
+                    direction="LONG",
+                    option_type="CE",
+                    strike=Decimal(strike),
+                    entry_ts=datetime(2026, 10, 1, 10, 0, tzinfo=IST),
+                    exit_ts=datetime(2026, 10, 1, 10, 5, tzinfo=IST),
+                    quantity=100,
+                    entry_price=Decimal(100),
+                    exit_price=Decimal(100),
+                    gross=Decimal(gross),
+                    fees=Decimal(gross - net),
+                    net=Decimal(net),
+                    fees_available=True,
+                    risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+                )
+            )
         sess.commit()
         trips, _ = loader.load_for(sess, trader)
     (position,) = [t for t in trips if t.trip_id == "P919"]
@@ -418,9 +514,12 @@ def test_a_band_whose_ends_barely_differ_is_still_compared():
 # 15 days, each 10:00 +100 and 10:10 +40 or -60 in turn. Every trade with a previous result is
 # after a win: 8 at +40 and 7 at -60 = -100 on 15 trades, which is the whole pool.
 WHOLE = [
-    t for d in range(1, 16) for t in (
+    t
+    for d in range(1, 16)
+    for t in (
         trip(2 * d + 99, f"2026-04-{d:02d}", 100),
-        trip(2 * d + 100, f"2026-04-{d:02d}", 40 if d % 2 else -60, minute=10))
+        trip(2 * d + 100, f"2026-04-{d:02d}", 40 if d % 2 else -60, minute=10),
+    )
 ]
 
 
@@ -432,8 +531,10 @@ def test_the_page_draws_no_verdict_on_a_whole_pool(client, monkeypatch):
     got = {(a.get("data-previous"), a.get("data-figure")): said for a, said in _paras(page.text)}
     assert set(got) == {("win", "record"), ("win", "then")}
     said = got[("win", "record")]
-    assert said.startswith(f"{RECORD} {formatting.rupees(Decimal(-100))} net on 15 trades"
-                           " opened right after a win that day.")
+    assert said.startswith(
+        f"{RECORD} {formatting.rupees(Decimal(-100))} net on 15 trades"
+        " opened right after a win that day."
+    )
     assert CHANCE not in said
 
 
@@ -443,10 +544,21 @@ def test_the_page_draws_no_verdict_on_a_whole_pool(client, monkeypatch):
 #   down overall, so the warm-up is reached and the 30 is shown.
 PICKED = "The 30 is a starting point we picked, not one learned from your trades."
 REACHED = [
-    t for d in range(40) for t in (
-        trip(2 * d + 500, (datetime.fromisoformat("2026-01-01") + timedelta(days=d)).date().isoformat(), 100),
-        trip(2 * d + 501, (datetime.fromisoformat("2026-01-01") + timedelta(days=d)).date().isoformat(), -50,
-             minute=10))
+    t
+    for d in range(40)
+    for t in (
+        trip(
+            2 * d + 500,
+            (datetime.fromisoformat("2026-01-01") + timedelta(days=d)).date().isoformat(),
+            100,
+        ),
+        trip(
+            2 * d + 501,
+            (datetime.fromisoformat("2026-01-01") + timedelta(days=d)).date().isoformat(),
+            -50,
+            minute=10,
+        ),
+    )
 ]
 
 
@@ -458,8 +570,8 @@ def test_the_30_is_labelled_as_picked_not_learned(client, monkeypatch):
     assert then and "30 or more" in _text(then.group(0))  # the block shows the 30
     own = re.findall(r"<p\b[^>]*>\s*" + re.escape(PICKED) + r"\s*</p>", html)
     assert len(own) == 1 and html.count(PICKED) == 1  # once, and on a line of its own
-    assert 'data-figure' not in own[0]  # a label, never a figure
-    after = html[then.end():]
+    assert "data-figure" not in own[0]  # a label, never a figure
+    after = html[then.end() :]
     assert re.match(r"\s*" + re.escape(own[0]), after)  # directly under the block
 
 
@@ -477,21 +589,21 @@ def DAY(d: int) -> str:
 
 
 REACHED_NOTHING_PICKED = [
-    t for d in range(31) for t in (
-        trip(2 * d + 700, DAY(d), 100),
-        trip(2 * d + 701, DAY(d), 40,
-             minute=10))
+    t
+    for d in range(31)
+    for t in (trip(2 * d + 700, DAY(d), 100), trip(2 * d + 701, DAY(d), 40, minute=10))
 ]
 
 
 def test_the_30_label_shows_when_the_warm_up_is_reached_and_nothing_is_picked(client, monkeypatch):
     real = loader.load_for
-    monkeypatch.setattr(loader, "load_for",
-                        lambda *a, **kw: (REACHED_NOTHING_PICKED, real(*a, **kw)[1]))
+    monkeypatch.setattr(
+        loader, "load_for", lambda *a, **kw: (REACHED_NOTHING_PICKED, real(*a, **kw)[1])
+    )
     html = client.get(S.fact_href("hidden")).text
     then = re.search(r'<p\b[^>]*data-figure="then"[^>]*>.*?</p>', html, re.DOTALL)
     assert then and "30 or more" in _text(then.group(0))  # the 30 is shown, with no trade picked
     assert "no trade after a win was opened" in _text(then.group(0))
     own = re.findall(r"<p\b[^>]*>\s*" + re.escape(PICKED) + r"\s*</p>", html)
     assert len(own) == 1 and html.count(PICKED) == 1
-    assert re.match(r"\s*" + re.escape(own[0]), html[then.end():])  # directly under the block
+    assert re.match(r"\s*" + re.escape(own[0]), html[then.end() :])  # directly under the block

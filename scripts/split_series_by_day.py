@@ -47,15 +47,18 @@ class Refused(Exception):
     """No manifest was written, and the message says why."""
 
 
-def session_check(prices: layer.Prices, underlying: str,
-                  calendar: dict[date, ms.SessionException] | None) -> ds.SessionCheck:
+def session_check(
+    prices: layer.Prices, underlying: str, calendar: dict[date, ms.SessionException] | None
+) -> ds.SessionCheck:
     """The day writer's session check for this underlying's exchange."""
     opens = prices.session(underlying)[0]
     exchange = prices.exchange(underlying)
     if exchange == "MCX":
         return ds.mcx_check(ms.load_calendar() if calendar is None else calendar, opens)
     known = closures.load().get(exchange)
-    return ds.open_check(opens, known.closed if known else frozenset(), known.through if known else None)
+    return ds.open_check(
+        opens, known.closed if known else frozenset(), known.through if known else None
+    )
 
 
 def _days(path: Path):
@@ -77,9 +80,15 @@ def _days(path: Path):
             yield date.fromisoformat(day.decode()), rows
 
 
-def split(src: str | Path, underlying: str, out_root: str | Path, *, built: date,
-          calendar: dict[date, ms.SessionException] | None = None,
-          prices: layer.Prices | None = None) -> ds.DayManifest:
+def split(
+    src: str | Path,
+    underlying: str,
+    out_root: str | Path,
+    *,
+    built: date,
+    calendar: dict[date, ms.SessionException] | None = None,
+    prices: layer.Prices | None = None,
+) -> ds.DayManifest:
     src, out_root = Path(src), Path(out_root)
     prices = prices or layer.Prices(data_dir=out_root)
     try:
@@ -106,26 +115,44 @@ def split(src: str | Path, underlying: str, out_root: str | Path, *, built: date
 
     counted = sum(e.rows for e in store.days.values())
     if not (rows == counted == old.manifest.rows):
-        raise Refused(f"rows don't add up: {rows:,} read, {counted:,} in day files, "
-                      f"{old.manifest.rows:,} in {src.with_suffix('.json').name}")
+        raise Refused(
+            f"rows don't add up: {rows:,} read, {counted:,} in day files, "
+            f"{old.manifest.rows:,} in {src.with_suffix('.json').name}"
+        )
     joined = hashlib.sha256(header)
     for key in sorted(store.days):
         text = ds.read_day(folder, date.fromisoformat(key), store.days[key])
-        joined.update(text[len(header):])
+        joined.update(text[len(header) :])
     if joined.hexdigest() != old.manifest.sha256:
         raise Refused("the day files joined in order are not the series' rows byte for byte")
 
     m = old.manifest
     return store.save(
-        serves=m.serves, source=f"{m.source}; split into day files by scripts/split_series_by_day.py on {built}",
-        roll=m.roll, clock=m.clock, interval=m.interval, built=built, sessions=m.sessions, as_of=m.as_of)
+        serves=m.serves,
+        source=f"{m.source}; split into day files by scripts/split_series_by_day.py on {built}",
+        roll=m.roll,
+        clock=m.clock,
+        interval=m.interval,
+        built=built,
+        sessions=m.sessions,
+        as_of=m.as_of,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("series", type=Path, help="the single-file series, its manifest beside it as <name>.json")
-    p.add_argument("underlying", help="the underlying's name in underlyings.yaml, which is also its folder")
-    p.add_argument("--out", type=Path, default=layer.market_dir(), help="where its folder goes (default: %(default)s)")
+    p.add_argument(
+        "series", type=Path, help="the single-file series, its manifest beside it as <name>.json"
+    )
+    p.add_argument(
+        "underlying", help="the underlying's name in underlyings.yaml, which is also its folder"
+    )
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=layer.market_dir(),
+        help="where its folder goes (default: %(default)s)",
+    )
     a = p.parse_args(argv)
     today = datetime.now(IST).date()
     try:
@@ -138,8 +165,10 @@ def main(argv: list[str] | None = None) -> int:
     checked: dict[str, int] = {}
     for e in m.days.values():
         checked[e.checked] = checked.get(e.checked, 0) + 1
-    print(f"{a.underlying}: {sum(e.rows for e in m.days.values()):,} rows in {len(m.days):,} day files, "
-          f"{m.first_day():%Y-%m-%d} to {max(m.days)}, as of {m.as_of:%Y-%m-%d}, {size / 1e6:.1f} MB")
+    print(
+        f"{a.underlying}: {sum(e.rows for e in m.days.values()):,} rows in {len(m.days):,} day files, "
+        f"{m.first_day():%Y-%m-%d} to {max(m.days)}, as of {m.as_of:%Y-%m-%d}, {size / 1e6:.1f} MB"
+    )
     print("  checked: " + ", ".join(f"{n:,} {k}" for k, n in sorted(checked.items())))
     print(f"  manifest sha256 {hashlib.sha256(ds.manifest_bytes(folder)).hexdigest()}")
     return 0

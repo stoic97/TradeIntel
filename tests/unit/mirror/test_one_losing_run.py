@@ -26,7 +26,9 @@ from tests.helpers.one_losing_run import (
 )
 
 ONE_DAY_LABEL = f"Your longest losing run: {RUN_LENGTH} losses in a row"
-NAMED = re.compile(r"(\d\d \w{3} \d{4}) (?:Part of your|Your) longest losing run: (\d+) losses in a row")
+NAMED = re.compile(
+    r"(\d\d \w{3} \d{4}) (?:Part of your|Your) longest losing run: (\d+) losses in a row"
+)
 
 
 def _text(html: str) -> str:
@@ -82,7 +84,10 @@ def test_your_journals_name_the_run_on_its_day(pages):
 def test_the_run_page_names_the_same_run(pages):
     run_page = pages["/mirror/fact/run"]
     # a2 opened 09:45, a5 closed 10:40: 55 minutes; -70 -60 -10 -50 = -190
-    assert f"{RUN_LENGTH} losses in a row, in 55 minutes: {RUN_DAY}, WIDGETOIL options, {RUN_LOST}" in run_page
+    assert (
+        f"{RUN_LENGTH} losses in a row, in 55 minutes: {RUN_DAY}, WIDGETOIL options, {RUN_LOST}"
+        in run_page
+    )
     assert f"You lost {RUN_LENGTH} in a row on {RUN_DAY}" in run_page
     assert f"This run started at {RUN_STARTED}" in run_page
     assert "03 Mar 2026" not in run_page.split("You lost")[0].split("CHAPTER 2")[-1]
@@ -90,5 +95,7 @@ def test_the_run_page_names_the_same_run(pages):
 
 def test_home_the_run_page_and_your_journals_agree(pages):
     home, journals = NAMED.findall(pages["/"]), NAMED.findall(pages["/journals"])
-    run_page = re.search(r"You lost (\d+) in a row on (\d\d \w{3} \d{4})", pages["/mirror/fact/run"])
+    run_page = re.search(
+        r"You lost (\d+) in a row on (\d\d \w{3} \d{4})", pages["/mirror/fact/run"]
+    )
     assert home == journals == [(run_page[2], run_page[1])] == [(RUN_DAY, str(RUN_LENGTH))]

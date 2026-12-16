@@ -49,8 +49,10 @@ def _typed(form: str) -> list[str]:
 
 def _stored(engine) -> list[tuple]:
     with make_session(engine) as sess:
-        return [(r.trading_day, r.answer, r.note)
-                for r in sess.scalars(select(m.ReportFeedback).order_by(m.ReportFeedback.id))]
+        return [
+            (r.trading_day, r.answer, r.note)
+            for r in sess.scalars(select(m.ReportFeedback).order_by(m.ReportFeedback.id))
+        ]
 
 
 # ---------- Gate 1 and 4: the report's check ----------
@@ -67,23 +69,27 @@ def test_the_report_check_keeps_its_words(client):
     check = _check(client.get(REPORT).text)
     assert "Does this match your trading?" in check
     for label in ("Accurate", "Not sure", "Wrong"):
-        assert re.search(rf'<button[^>]*type="submit" name="answer" value="[a-z_]+">{label}</button>',
-                         check), label
+        assert re.search(
+            rf'<button[^>]*type="submit" name="answer" value="[a-z_]+">{label}</button>', check
+        ), label
 
 
 def test_one_tap_on_the_report_check_is_kept(client, engine):
     token = TOKEN.search(_check(client.get(REPORT).text)).group(1)
-    sent = client.post("/mirror/feedback", data={"csrf_token": token, "answer": "wrong"},
-                       follow_redirects=False)
+    sent = client.post(
+        "/mirror/feedback", data={"csrf_token": token, "answer": "wrong"}, follow_redirects=False
+    )
     assert sent.status_code == 303
     assert _stored(engine) == [(FB.WHOLE_REPORT, "wrong", None)]
 
 
 def test_the_report_check_refuses_a_typed_note(client, engine):
     token = TOKEN.search(_check(client.get(REPORT).text)).group(1)
-    sent = client.post("/mirror/feedback",
-                       data={"csrf_token": token, "answer": "wrong", "note": "typed words"},
-                       follow_redirects=False)
+    sent = client.post(
+        "/mirror/feedback",
+        data={"csrf_token": token, "answer": "wrong", "note": "typed words"},
+        follow_redirects=False,
+    )
     assert sent.status_code == 400
     assert _stored(engine) == []
 
@@ -103,8 +109,11 @@ def test_is_this_day_wrong_has_no_text_box(client):
 def test_one_tap_flags_the_day(client, engine):
     html = client.get(DAYS).text
     day = re.search(r'name="trading_day" value="([\d-]+)"', html).group(1)
-    sent = client.post("/mirror/feedback/day", data={
-        "trading_day": day, "csrf_token": TOKEN.search(html).group(1)}, follow_redirects=False)
+    sent = client.post(
+        "/mirror/feedback/day",
+        data={"trading_day": day, "csrf_token": TOKEN.search(html).group(1)},
+        follow_redirects=False,
+    )
     assert sent.status_code == 303
     assert _stored(engine) == [(day, "wrong", None)]
     assert "You told us this day looks wrong." in client.get(DAYS).text
@@ -113,9 +122,11 @@ def test_one_tap_flags_the_day(client, engine):
 def test_is_this_day_wrong_refuses_a_typed_note(client, engine):
     html = client.get(DAYS).text
     day = re.search(r'name="trading_day" value="([\d-]+)"', html).group(1)
-    sent = client.post("/mirror/feedback/day", data={
-        "trading_day": day, "note": "typed words", "csrf_token": TOKEN.search(html).group(1)},
-        follow_redirects=False)
+    sent = client.post(
+        "/mirror/feedback/day",
+        data={"trading_day": day, "note": "typed words", "csrf_token": TOKEN.search(html).group(1)},
+        follow_redirects=False,
+    )
     assert sent.status_code == 400
     assert _stored(engine) == []
 
@@ -127,8 +138,9 @@ def test_a_note_typed_before_stays(client, engine):
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).first()
         imp = sess.scalars(select(m.Import).where(m.Import.trader_id == trader.id)).first()
-        FB.record_report_answer(sess, trader=trader, import_id=imp.id, answer="wrong",
-                                note="NOTE-TYPED-EARLIER")
+        FB.record_report_answer(
+            sess, trader=trader, import_id=imp.id, answer="wrong", note="NOTE-TYPED-EARLIER"
+        )
         sess.commit()
     assert _stored(engine) == [(FB.WHOLE_REPORT, "wrong", "NOTE-TYPED-EARLIER")]
     assert "Recorded. Thank you." in _check(client.get(REPORT).text)

@@ -21,6 +21,7 @@ to "Did you plan it?": t01 t02 t03 t14..t40 and t13 is 31 trades (Record B: winn
 t35 = 5, losers 25, t13 level). Without t02, a loser, it is 30 trades (Record A: 5, 24, 1).
 Your wins and losses: made-up trades, one a day, 5 winners of 100, the losers of 50, the level 0.
 """
+
 from __future__ import annotations
 
 import re
@@ -58,7 +59,7 @@ def _wins_page(nets) -> str:
 
 def _book_row(page: str) -> str:
     """The summary table's row for the one book, as HTML."""
-    found = re.search(r'<tr[^>]*>\s*<td[^>]*>WIDGET options</td>.*?</tr>', page, re.DOTALL)
+    found = re.search(r"<tr[^>]*>\s*<td[^>]*>WIDGET options</td>.*?</tr>", page, re.DOTALL)
     assert found
     return found[0]
 
@@ -86,6 +87,7 @@ def test_wins_page_record_b_shows_the_rate():
 
 
 # ---------- Your Journals ----------
+
 
 @pytest.fixture()
 def engine():
@@ -116,27 +118,33 @@ def _planned_block(engine, client, trade_ids) -> str:
         page = client.get(f"/journals/{journal_id}").text
     token = CSRF.search(page).group(1)
     for tid in trade_ids:
-        done = client.post(f"/journals/{journal_id}/field",
-                           data={"csrf_token": token, "trip_id": tid, "planned": "no"},
-                           follow_redirects=False)
+        done = client.post(
+            f"/journals/{journal_id}/field",
+            data={"csrf_token": token, "trip_id": tid, "planned": "no"},
+            follow_redirects=False,
+        )
         assert done.status_code == 303
     text = _text(client.get("/journals").text)
     start = text.index("No: ")
-    return text[start:text.index("said after the trade.", start) + 120]
+    return text[start : text.index("said after the trade.", start) + 120]
 
 
 def test_journals_record_a_is_too_few(engine, client):
     assert len(NO_A) == 30
     block = _planned_block(engine, client, NO_A)
-    assert ("No: 30 trades, 24 of them losses, made money too few to say, said after the trade. "
-            + LEVEL_ON_JOURNALS) in block, block
+    assert (
+        "No: 30 trades, 24 of them losses, made money too few to say, said after the trade. "
+        + LEVEL_ON_JOURNALS
+    ) in block, block
 
 
 def test_journals_record_b_shows_the_rate(engine, client):
     assert len(NO_B) == 31
     block = _planned_block(engine, client, NO_B)
-    assert ("No: 31 trades, 25 of them losses, made money 17 of 100, said after the trade. "
-            + LEVEL_ON_JOURNALS) in block, block
+    assert (
+        "No: 31 trades, 25 of them losses, made money 17 of 100, said after the trade. "
+        + LEVEL_ON_JOURNALS
+    ) in block, block
 
 
 # ---------- The "needs N" line and the chapter answer ----------
@@ -150,6 +158,7 @@ def test_journals_record_b_shows_the_rate(engine, client):
 #     "needs N" = "33"; the home page's row says "17 of 100 same-day trades made money.
 #     Break-even at your average winner and loser: 33 of 100."; the wedge says "break-even".
 
+
 def _hub_row(nets) -> str:
     from services.production.api import scope_facts as SF
     from tests.helpers.scope_chapters import IMP
@@ -157,9 +166,16 @@ def _hub_row(nets) -> str:
 
     trips = make(nets)
     ctx = SF.record_context(trips)
-    html = template_env().get_template("scope/home.html").render(
-        title="Scope", imp=IMP, trade_count=len(trips), trading_day_count=len(ctx["days"].counts),
-        **SF.home_context(ctx, IMP, frozenset(), number=None),
+    html = (
+        template_env()
+        .get_template("scope/home.html")
+        .render(
+            title="Scope",
+            imp=IMP,
+            trade_count=len(trips),
+            trading_day_count=len(ctx["days"].counts),
+            **SF.home_context(ctx, IMP, frozenset(), number=None),
+        )
     )
     blocks = re.findall(r'<li class="home__chapter.*?</li>', html, flags=re.DOTALL)
     return next(readable(b) for b in blocks if "Your patterns" in b)
@@ -167,6 +183,7 @@ def _hub_row(nets) -> str:
 
 def _needs(nets):
     from services.production.api import scope_facts as SF
+
     return SF.wins_needed(SF.record_context(make(nets)))
 
 
@@ -181,8 +198,10 @@ def test_record_a_has_no_needs_line_and_no_chapter_answer():
 def test_record_b_has_its_needs_line_and_chapter_answer():
     assert _needs(RECORD_B) == "33"
     row = _hub_row(RECORD_B)
-    assert ("17 of 100 same-day trades made money. Break-even at your average winner and loser: "
-            "33 of 100.") in row, row
+    assert (
+        "17 of 100 same-day trades made money. Break-even at your average winner and loser: "
+        "33 of 100."
+    ) in row, row
     assert "break-even" in readable(chapter_page(2, make(RECORD_B)))
 
 
@@ -195,19 +214,41 @@ def test_record_b_has_its_needs_line_and_chapter_answer():
 #   When you trade: all on Mondays at 10:xx, one cell; its row says "too few" (A), "17 of 100" (B).
 #   The clock: all opened at 09:15, one hour; no rate in its row (A), "17 of 100" (B).
 
+
 def _numbers_trip(i: int, net: int) -> mx.Trip:
     from datetime import datetime, timedelta
     from decimal import Decimal as D
     from zoneinfo import ZoneInfo
 
     from services.shared.schemas import scope_v1 as s
+
     day = datetime(2026, 2, 2, 10, i % 50, tzinfo=ZoneInfo("Asia/Kolkata")) + timedelta(days=7 * i)
     leave = day + timedelta(minutes=15)
-    line = mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net), strike=D(24000),
-                        option_type="CE", entry_ts=day)
-    return mx.Trip(trip_id=f"n{i:02d}", symbol="NIFTY", trading_day=day.date().isoformat(),
-                   entry_ts=day, exit_ts=leave, holding_seconds=900, net=D(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    line = mx.TradeLine(
+        "NIFTY",
+        "OPT",
+        "Buy",
+        1,
+        None,
+        None,
+        D(net),
+        strike=D(24000),
+        option_type="CE",
+        entry_ts=day,
+    )
+    return mx.Trip(
+        trip_id=f"n{i:02d}",
+        symbol="NIFTY",
+        trading_day=day.date().isoformat(),
+        entry_ts=day,
+        exit_ts=leave,
+        holding_seconds=900,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def _numbers_record(nets) -> list:
@@ -218,6 +259,7 @@ def test_your_numbers_row_rate_needs_30_decided():
     from decimal import Decimal as D
 
     from services.production.api import numbers as N
+
     a = N.build(_numbers_record(RECORD_A), {}, gross=True)["books"][0]
     b = N.build(_numbers_record(RECORD_B), {}, gross=True)["books"][0]
     assert (a["trades"], a["rate"]) == (30, None)
@@ -226,6 +268,7 @@ def test_your_numbers_row_rate_needs_30_decided():
 
 def test_when_you_trade_cell_rate_needs_30_decided():
     from services.production.api import numbers as N
+
     a = str(N.when(_numbers_record(RECORD_A), {}, days="all")["table"])
     b = str(N.when(_numbers_record(RECORD_B), {}, days="all")["table"])
     assert "too few" in a and "of 100" not in a, a

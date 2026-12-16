@@ -55,15 +55,21 @@ def folder_of(prices: layer.Prices, underlying: str) -> str:
     return entry["folder"] if entry else prices.mapping.stocks["folder"].format(symbol=underlying)
 
 
-def session_check(prices: layer.Prices, underlying: str, calendar: dict[date, ms.SessionException],
-                  closures: dict[str, shared_closures.Closures]) -> ds.SessionCheck:
+def session_check(
+    prices: layer.Prices,
+    underlying: str,
+    calendar: dict[date, ms.SessionException],
+    closures: dict[str, shared_closures.Closures],
+) -> ds.SessionCheck:
     """The day writer's session check for this underlying's exchange."""
     opens = prices.session(underlying)[0]
     exchange = prices.exchange(underlying)
     if exchange == "MCX":
         return ds.mcx_check(calendar, opens)
     known = closures.get(exchange)
-    return ds.open_check(opens, known.closed if known else frozenset(), known.through if known else None)
+    return ds.open_check(
+        opens, known.closed if known else frozenset(), known.through if known else None
+    )
 
 
 def _header_of(store: ds.DayStore) -> bytes:
@@ -73,17 +79,22 @@ def _header_of(store: ds.DayStore) -> bytes:
     return text.split(b"\n", 1)[0] + b"\n"
 
 
-def _by_day(bars: dict[datetime, list[str]], header: bytes, after: date, before: date) -> dict[date, list[bytes]]:
+def _by_day(
+    bars: dict[datetime, list[str]], header: bytes, after: date, before: date
+) -> dict[date, list[bytes]]:
     newline = b"\r\n" if header.endswith(b"\r\n") else b"\n"
     out: dict[date, list[bytes]] = {}
     for t in sorted(bars):
         if after < t.date() < before:
             out.setdefault(t.date(), []).append(
-                (t.strftime("%Y-%m-%d %H:%M:%S") + "," + ",".join(bars[t])).encode() + newline)
+                (t.strftime("%Y-%m-%d %H:%M:%S") + "," + ",".join(bars[t])).encode() + newline
+            )
     return out
 
 
-def _part_sessions(days: dict[date, list[bytes]], calendar: dict[date, ms.SessionException]) -> tuple[str, ...]:
+def _part_sessions(
+    days: dict[date, list[bytes]], calendar: dict[date, ms.SessionException]
+) -> tuple[str, ...]:
     lines = []
     for day, rows in days.items():
         shape = ms._shape([ds._stamp(r) for r in rows])
@@ -92,12 +103,23 @@ def _part_sessions(days: dict[date, list[bytes]], calendar: dict[date, ms.Sessio
     return tuple(lines)
 
 
-def _one(client, root: Path, underlying: str, today: date, prices: layer.Prices,
-         calendar: dict[date, ms.SessionException], closures: dict) -> dict:
+def _one(
+    client,
+    root: Path,
+    underlying: str,
+    today: date,
+    prices: layer.Prices,
+    calendar: dict[date, ms.SessionException],
+    closures: dict,
+) -> dict:
     kind, name = KEPT_WHOLE[underlying]
     folder = root / folder_of(prices, underlying)
     if not (folder / ds.MANIFEST).exists():
-        return {"added": 0, "refused": [], "note": "no day files yet: seed it with scripts/split_series_by_day.py"}
+        return {
+            "added": 0,
+            "refused": [],
+            "note": "no day files yet: seed it with scripts/split_series_by_day.py",
+        }
     store = ds.DayStore(folder, underlying)
     held = store.manifest
     start, end = held.as_of + timedelta(days=1), today - timedelta(days=1)
@@ -120,24 +142,53 @@ def _one(client, root: Path, underlying: str, today: date, prices: layer.Prices,
         except ds.Refused as exc:
             refused.append((day.isoformat(), str(exc)))
     if added:
-        source = held.source if MARK in held.source else (
-            f"{held.source}; then {MARK}: the Fyers history API, near-month continuous for futures "
-            f"(cont_flag=1), from {min(added):%Y-%m-%d}")
-        store.save(serves=held.serves, source=source, roll=held.roll, clock=held.clock, interval=held.interval,
-                   built=today, sessions=held.sessions + _part_sessions({d: days[d] for d in added}, calendar))
-    return {"added": len(added), "refused": refused, "first": min(added).isoformat() if added else None,
-            "last": max(store.days)}
+        source = (
+            held.source
+            if MARK in held.source
+            else (
+                f"{held.source}; then {MARK}: the Fyers history API, near-month continuous for futures "
+                f"(cont_flag=1), from {min(added):%Y-%m-%d}"
+            )
+        )
+        store.save(
+            serves=held.serves,
+            source=source,
+            roll=held.roll,
+            clock=held.clock,
+            interval=held.interval,
+            built=today,
+            sessions=held.sessions + _part_sessions({d: days[d] for d in added}, calendar),
+        )
+    return {
+        "added": len(added),
+        "refused": refused,
+        "first": min(added).isoformat() if added else None,
+        "last": max(store.days),
+    }
 
 
-def _stock_days(sess: Session, client, root: Path, today: date, prices: layer.Prices,
-                closures: dict, now: datetime) -> dict:
+def _stock_days(
+    sess: Session,
+    client,
+    root: Path,
+    today: date,
+    prices: layer.Prices,
+    closures: dict,
+    now: datetime,
+) -> dict:
     counts = {FETCHED: 0, GAVE_UP: 0, WAITING: 0}
-    for req in sess.scalars(select(m.MarketDayRequest).where(m.MarketDayRequest.status == WAITING)
-                            .order_by(m.MarketDayRequest.id)).all():
+    for req in sess.scalars(
+        select(m.MarketDayRequest)
+        .where(m.MarketDayRequest.status == WAITING)
+        .order_by(m.MarketDayRequest.id)
+    ).all():
         day = date.fromisoformat(req.trading_day)
         req.updated_at = now
         if req.underlying in KEPT_WHOLE:
-            req.status, req.reason = GAVE_UP, "an index or commodity is kept whole, never fetched a day at a time"
+            req.status, req.reason = (
+                GAVE_UP,
+                "an index or commodity is kept whole, never fetched a day at a time",
+            )
             counts[GAVE_UP] += 1
             continue
         if day >= today:
@@ -152,18 +203,33 @@ def _stock_days(sess: Session, client, root: Path, today: date, prices: layer.Pr
         why = None
         try:
             header = _header_of(store)
-            rows = _by_day(fetch(client, f"NSE:{req.underlying}-EQ", day, day), header,
-                           day - timedelta(days=1), day + timedelta(days=1)).get(day)
+            rows = _by_day(
+                fetch(client, f"NSE:{req.underlying}-EQ", day, day),
+                header,
+                day - timedelta(days=1),
+                day + timedelta(days=1),
+            ).get(day)
             if not rows:
                 why = "the broker has no bars for that day"
             else:
-                store.put(day, header, rows, check=session_check(prices, req.underlying, {}, closures))
+                store.put(
+                    day, header, rows, check=session_check(prices, req.underlying, {}, closures)
+                )
                 held = store.manifest
-                store.save(serves=(req.underlying,), roll="", clock=ms.CLOCK, interval="1 minute", built=today,
-                           source=held.source if held else (
-                               f"the Fyers history API, NSE:{req.underlying}-EQ, one day at a time as trades "
-                               f"need them ({MARK})"),
-                           sessions=held.sessions if held else ())
+                store.save(
+                    serves=(req.underlying,),
+                    roll="",
+                    clock=ms.CLOCK,
+                    interval="1 minute",
+                    built=today,
+                    source=held.source
+                    if held
+                    else (
+                        f"the Fyers history API, NSE:{req.underlying}-EQ, one day at a time as trades "
+                        f"need them ({MARK})"
+                    ),
+                    sessions=held.sessions if held else (),
+                )
         except (fh.Refused, ds.Refused) as exc:
             why = str(exc)
         if why is None:
@@ -175,9 +241,17 @@ def _stock_days(sess: Session, client, root: Path, today: date, prices: layer.Pr
     return counts
 
 
-def run(sess: Session, client, *, root: Path, today: date, prices: layer.Prices | None = None,
-        calendar: dict[date, ms.SessionException] | None = None, closures: dict | None = None,
-        now: datetime | None = None) -> dict:
+def run(
+    sess: Session,
+    client,
+    *,
+    root: Path,
+    today: date,
+    prices: layer.Prices | None = None,
+    calendar: dict[date, ms.SessionException] | None = None,
+    closures: dict | None = None,
+    now: datetime | None = None,
+) -> dict:
     """One run: every series kept whole, then the stock days asked for. Records the run."""
     now = now or datetime.now(UTC)
     prices = prices or layer.Prices(data_dir=root)
@@ -191,8 +265,14 @@ def run(sess: Session, client, *, root: Path, today: date, prices: layer.Prices 
         result = "some days refused"
     else:
         result = "ok"
-    sess.add(m.MarketSyncRun(started_at=now, finished_at=datetime.now(UTC), result=result,
-                             summary=json.dumps(report, sort_keys=True)))
+    sess.add(
+        m.MarketSyncRun(
+            started_at=now,
+            finished_at=datetime.now(UTC),
+            result=result,
+            summary=json.dumps(report, sort_keys=True),
+        )
+    )
     sess.flush()
     return report
 

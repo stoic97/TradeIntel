@@ -13,6 +13,7 @@ between a high and the lowest, a trade between two running results) is their dif
 Every record here is made up, with halves that a cut takes each way, and every figure is read
 off the rendered page, never off a view's dict. Worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -41,9 +42,16 @@ def trip(tid: str, opened: str, closed: str, net: str, option: bool = True) -> m
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     symbol, seg = ("NIFTY", "OPT") if option else ("WIDGETETF", "EQ")
     return mx.Trip(
-        trip_id=tid, symbol=symbol, trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=option,
+        trip_id=tid,
+        symbol=symbol,
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=option,
         lines=(mx.TradeLine(symbol, seg, "Buy", 1, None, None, D(net)),),
     )
 
@@ -100,7 +108,9 @@ def figure_after(body: str, words: str) -> Decimal:
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -127,6 +137,7 @@ def drawn_from(demo, monkeypatch, record):
 
 # ---------- Home's split beside the card's result ----------
 
+
 def test_homes_split_adds_up_to_the_result_printed_on_home(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
     options = figure_after(body, "Option trades")
@@ -138,13 +149,18 @@ def test_homes_split_adds_up_to_the_result_printed_on_home(demo, monkeypatch):
 
 def test_the_verdict_sentence_says_the_split_as_printed(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
-    said = re.search(r"Your option trades made (\S+) \. Your stock, ETF and futures trades made (\S+) \.", body)
+    said = re.search(
+        r"Your option trades made (\S+) \. Your stock, ETF and futures trades made (\S+) \.", body
+    )
     assert said, body[:600]
     assert (rupee(said.group(1)), rupee(said.group(2))) == (
-        figure_after(body, "Option trades"), figure_after(body, "Stocks, ETFs and futures"))
+        figure_after(body, "Option trades"),
+        figure_after(body, "Stocks, ETFs and futures"),
+    )
 
 
 # ---------- the card's biggest drop, beside its high and its lowest ----------
+
 
 def test_the_biggest_drop_is_the_high_less_the_lowest_as_printed(demo, monkeypatch):
     html = drawn_from(demo, monkeypatch, DROP).get("/").text
@@ -158,12 +174,16 @@ def test_the_biggest_drop_is_the_high_less_the_lowest_as_printed(demo, monkeypat
 
 # ---------- a day's trades beside that day's total ----------
 
+
 def day_groups(html: str) -> list[tuple[Decimal, list[Decimal]]]:
     out = []
     for group in re.findall(r'<section class="trades__group">(.*?)</section>', html, re.DOTALL):
         head = text(re.search(r'<div class="trades__title">(.*?)</div>', group, re.DOTALL).group(1))
         total = rupee(head.split("·")[-1])
-        rows = [rupee(text(x)) for x in re.findall(r'<span class="trade__net[^"]*">(.*?)</span>', group, re.DOTALL)]
+        rows = [
+            rupee(text(x))
+            for x in re.findall(r'<span class="trade__net[^"]*">(.*?)</span>', group, re.DOTALL)
+        ]
         out.append((total, rows))
     return out
 
@@ -179,10 +199,15 @@ def test_a_days_trades_add_up_to_its_total_on_the_day_page(demo, monkeypatch):
 
 def test_the_day_as_numbers_adds_up_to_its_running_result(demo, monkeypatch):
     html = drawn_from(demo, monkeypatch, DAY).get("/mirror/day/2026-03-04").text
-    table = re.search(r"<caption>The day, trade by trade, as each closed</caption>(.*?)</table>", html, re.DOTALL)
+    table = re.search(
+        r"<caption>The day, trade by trade, as each closed</caption>(.*?)</table>", html, re.DOTALL
+    )
     assert table, "the day page has its table"
-    rows = [[text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.DOTALL)]
-            for r in re.findall(r"<tr>(.*?)</tr>", table.group(1), re.DOTALL) if "<td" in r]
+    rows = [
+        [text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.DOTALL)]
+        for r in re.findall(r"<tr>(.*?)</tr>", table.group(1), re.DOTALL)
+        if "<td" in r
+    ]
     results = [rupee(r[2]) for r in rows]
     running = [rupee(r[3]) for r in rows]
     assert running[-1] == D(1)
@@ -202,6 +227,7 @@ def test_the_trades_behind_a_fact_add_up_to_their_group(demo, monkeypatch):
 
 
 # ---------- Scope home: the books beside the result ----------
+
 
 def test_the_books_add_up_to_the_result_on_scope_home(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/mirror").text)

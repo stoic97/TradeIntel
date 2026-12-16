@@ -61,6 +61,7 @@ def held_as_one(legs) -> pos.Position:
 
 # ---------- gate 1 and 2: underlying_direction ----------
 
+
 def test_a_calendar_has_no_single_direction():
     legs = calendar()
     assert {t.expiry for t in legs} == {NEAR, FAR} and {t.strike for t in legs} == {Decimal(23000)}
@@ -82,12 +83,26 @@ def test_the_same_legs_on_one_expiry_are_long():
 
 # ---------- gate 3: a count reading 4.7.7 reports it, never silently ----------
 
+
 def _stored(legs) -> BF.Position:
-    return BF.Position(trip_id="p1", legs=tuple(
-        BF.Leg(exchange=t.exchange, symbol=t.symbol, segment=t.segment.value,
-               direction=t.direction.value, option_type=t.option_type.value, strike=t.strike,
-               quantity=t.quantity, expiry=t.expiry, entry_ts=t.entry_ts, exit_ts=t.exit_ts)
-        for t in legs))
+    return BF.Position(
+        trip_id="p1",
+        legs=tuple(
+            BF.Leg(
+                exchange=t.exchange,
+                symbol=t.symbol,
+                segment=t.segment.value,
+                direction=t.direction.value,
+                option_type=t.option_type.value,
+                strike=t.strike,
+                quantity=t.quantity,
+                expiry=t.expiry,
+                entry_ts=t.entry_ts,
+                exit_ts=t.exit_ts,
+            )
+            for t in legs
+        ),
+    )
 
 
 class _Prices:
@@ -120,18 +135,22 @@ class _Covered:
 def test_the_prior_minute_count_reports_it_as_left_out():
     sign = {U.LONG: 1, U.SHORT: -1}
     entries = [
-        pm.Entry(name, "NIFTY", legs[0].entry_ts,
-                 sign.get(od.underlying_direction(held_as_one(legs))))
+        pm.Entry(
+            name, "NIFTY", legs[0].entry_ts, sign.get(od.underlying_direction(held_as_one(legs)))
+        )
         for name, legs in (("calendar", calendar()), ("diagonal", diagonal()))
     ]
     result = pm.count(entries, {"NIFTY": _Covered()})
     assert result.total == 2
     assert [(u.trip_id, u.reason.value) for u in result.unmeasured] == [
-        ("calendar", "no single direction"), ("diagonal", "no single direction")]
+        ("calendar", "no single direction"),
+        ("diagonal", "no single direction"),
+    ]
     assert result.before.measured == 0 and result.unmeasured_before == ()
 
 
 # ---------- what the product builds from such trips today ----------
+
 
 def test_trips_on_two_expiries_stay_two_single_leg_positions():
     for legs in (calendar(), diagonal()):
@@ -142,8 +161,10 @@ def test_trips_on_two_expiries_stay_two_single_leg_positions():
 
 # ---------- the spec says what the product builds (rikk, as founder, 18026: ruling a) ----------
 
-TWO_EXPIRIES = ("A position whose legs have different expiries is read as one trade per leg, "
-                "each with its own direction; it is never one position with no single direction.")
+TWO_EXPIRIES = (
+    "A position whose legs have different expiries is read as one trade per leg, "
+    "each with its own direction; it is never one position with no single direction."
+)
 
 
 def test_spec_4_7_8_says_legs_on_two_expiries_are_one_trade_each():

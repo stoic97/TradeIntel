@@ -36,8 +36,14 @@ from tests.helpers.journals import CSRF, _journals, journals_client, journals_en
 SIX_TRADE_DAY = "2026-09-02"
 
 # From the gate, line 2, word for word.
-REASONS = ("My setup", "Saw it moving, jumped in", "Win back the last one",
-           "Someone's call or tip", "Just wanted to be in", "Don't remember")
+REASONS = (
+    "My setup",
+    "Saw it moving, jumped in",
+    "Win back the last one",
+    "Someone's call or tip",
+    "Just wanted to be in",
+    "Don't remember",
+)
 STOPS = ("Set before entry", "In my head", "No stop", "Don't remember")
 TYPED = ("planned_sl", "rationale", "stop_existed_at_entry", "note")
 
@@ -85,8 +91,11 @@ def _input_types(html: str) -> list[str]:
 
 def _entries(engine, field: str) -> list[m.JournalFieldEntry]:
     with make_session(engine) as sess:
-        return list(sess.scalars(
-            select(m.JournalFieldEntry).where(m.JournalFieldEntry.field == field)).all())
+        return list(
+            sess.scalars(
+                select(m.JournalFieldEntry).where(m.JournalFieldEntry.field == field)
+            ).all()
+        )
 
 
 def _asked_trip(html: str) -> str:
@@ -164,7 +173,7 @@ def test_the_one_pay_question_takes_no_typed_words(engine, client, monkeypatch):
 def test_what_was_the_trade_is_the_one_reason_list(engine, client):
     page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
     at = page.index("What was the trade?")
-    assert all(label in page[at:at + 200] for label in REASONS), page[at:at + 200]
+    assert all(label in page[at : at + 200] for label in REASONS), page[at : at + 200]
 
 
 def test_the_stop_is_one_question_with_four_answers(engine, client):
@@ -172,7 +181,7 @@ def test_the_stop_is_one_question_with_four_answers(engine, client):
     assert "Where was your stop?" not in page
     assert "Was the stop on the chart" not in page
     at = page.index("Did it have a stop?")
-    assert all(label in page[at:at + 120] for label in STOPS), page[at:at + 120]
+    assert all(label in page[at : at + 120] for label in STOPS), page[at : at + 120]
 
 
 # ---------- Gate 3: the note goes; what he typed before is read-only ----------
@@ -189,18 +198,19 @@ def test_typed_answers_already_stored_show_read_only_as_written_before(engine, c
     trip = _asked_trip(client.get(f"/journals/{journal_id}").text)
     with make_session(engine) as sess:
         journal = sess.get(m.Journal, journal_id)
-        fl.record(sess, journal=journal, field="planned_sl", value="STOP-TYPED-EARLIER",
-                  trip_id=trip)
-        fl.record(sess, journal=journal, field="note", value="NOTE-TYPED-EARLIER",
-                  trip_id=None)
+        fl.record(
+            sess, journal=journal, field="planned_sl", value="STOP-TYPED-EARLIER", trip_id=trip
+        )
+        fl.record(sess, journal=journal, field="note", value="NOTE-TYPED-EARLIER", trip_id=None)
         sess.commit()
     html = client.get(f"/journals/{journal_id}").text
     page = _readable(html)
     assert "Written before" in page
     assert "STOP-TYPED-EARLIER" in page and "NOTE-TYPED-EARLIER" in page
     # Shown, never offered for editing: not inside any input or textarea.
-    assert not re.search(r"<(input|textarea)\b[^>]*>[^<]*TYPED-EARLIER|value=\"[^\"]*TYPED-EARLIER",
-                         html)
+    assert not re.search(
+        r"<(input|textarea)\b[^>]*>[^<]*TYPED-EARLIER|value=\"[^\"]*TYPED-EARLIER", html
+    )
 
 
 @pytest.mark.parametrize("field", TYPED)
@@ -209,9 +219,16 @@ def test_the_route_refuses_a_typed_answer(engine, client, field):
     html = client.get(f"/journals/{journal_id}").text
     trip = "" if field == "note" else _asked_trip(html)
     before = len(_entries(engine, field))
-    response = client.post(f"/journals/{journal_id}/field", data={
-        "field": field, "value": "typed words", "trip_id": trip,
-        "csrf_token": CSRF.search(html).group(1)}, follow_redirects=False)
+    response = client.post(
+        f"/journals/{journal_id}/field",
+        data={
+            "field": field,
+            "value": "typed words",
+            "trip_id": trip,
+            "csrf_token": CSRF.search(html).group(1),
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 400
     assert len(_entries(engine, field)) == before, "nothing was written"
 
@@ -219,9 +236,16 @@ def test_the_route_refuses_a_typed_answer(engine, client, field):
 def test_the_route_refuses_a_typed_answer_sent_beside_a_tap(engine, client):
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = client.get(f"/journals/{journal_id}").text
-    response = client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": _asked_trip(html), "reason": "setup", "rationale": "typed words",
-        "csrf_token": CSRF.search(html).group(1)}, follow_redirects=False)
+    response = client.post(
+        f"/journals/{journal_id}/field",
+        data={
+            "trip_id": _asked_trip(html),
+            "reason": "setup",
+            "rationale": "typed words",
+            "csrf_token": CSRF.search(html).group(1),
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 400
     assert _entries(engine, "reason") == [] and _entries(engine, "rationale") == []
 
@@ -230,9 +254,15 @@ def test_the_pay_question_refuses_typed_words(engine, client, monkeypatch):
     monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = client.get(f"/journals/{journal_id}").text
-    response = client.post(f"/journals/{journal_id}/wtp", data={
-        "answer": "maybe", "free_text": "typed words",
-        "csrf_token": CSRF.search(html).group(1)}, follow_redirects=False)
+    response = client.post(
+        f"/journals/{journal_id}/wtp",
+        data={
+            "answer": "maybe",
+            "free_text": "typed words",
+            "csrf_token": CSRF.search(html).group(1),
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 400
     with make_session(engine) as sess:
         assert sess.scalars(select(m.WtpAnswer)).first() is None
@@ -255,17 +285,20 @@ def test_every_chip_is_a_submit_button_in_a_plain_post_form(engine, client):
     chips = [c for f in forms for c in re.findall(r'<button class="journal-chip[^"]*"[^>]*>', f)]
     assert chips
     assert all('type="submit"' in c for c in chips)
-    assert all(f'action="/journals/{journal_id}/field"' in f and 'method="post"' in f
-               for f in forms)
+    assert all(
+        f'action="/journals/{journal_id}/field"' in f and 'method="post"' in f for f in forms
+    )
 
 
 def test_one_tap_saves_the_reason(engine, client):
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = client.get(f"/journals/{journal_id}").text
     trip = _asked_trip(html)
-    response = client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": trip, "reason": "win_back", "csrf_token": CSRF.search(html).group(1)},
-        follow_redirects=False)
+    response = client.post(
+        f"/journals/{journal_id}/field",
+        data={"trip_id": trip, "reason": "win_back", "csrf_token": CSRF.search(html).group(1)},
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     saved = _entries(engine, "reason")
     assert [(e.trip_id, e.value) for e in saved] == [(trip, "win_back")]
@@ -277,17 +310,25 @@ def test_one_tap_saves_the_stop(engine, client):
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = client.get(f"/journals/{journal_id}").text
     trip = _asked_trip(html)
-    client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": trip, "stop": "in_head", "csrf_token": CSRF.search(html).group(1)})
+    client.post(
+        f"/journals/{journal_id}/field",
+        data={"trip_id": trip, "stop": "in_head", "csrf_token": CSRF.search(html).group(1)},
+    )
     assert [(e.trip_id, e.value) for e in _entries(engine, "stop")] == [(trip, "in_head")]
 
 
 def test_a_value_the_list_does_not_offer_is_refused(engine, client):
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = client.get(f"/journals/{journal_id}").text
-    response = client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": _asked_trip(html), "reason": "something he typed",
-        "csrf_token": CSRF.search(html).group(1)}, follow_redirects=False)
+    response = client.post(
+        f"/journals/{journal_id}/field",
+        data={
+            "trip_id": _asked_trip(html),
+            "reason": "something he typed",
+            "csrf_token": CSRF.search(html).group(1),
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 400
     assert _entries(engine, "reason") == []
 
@@ -300,8 +341,14 @@ def test_reasons_and_stops_are_never_counted_against_results(engine, client):
     by result; the reason and the stop are not among them."""
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = client.get(f"/journals/{journal_id}").text
-    client.post(f"/journals/{journal_id}/field", data={
-        "trip_id": _asked_trip(html), "reason": "setup", "csrf_token": CSRF.search(html).group(1)})
+    client.post(
+        f"/journals/{journal_id}/field",
+        data={
+            "trip_id": _asked_trip(html),
+            "reason": "setup",
+            "csrf_token": CSRF.search(html).group(1),
+        },
+    )
     listing = _readable(client.get("/journals").text)
     assert "My setup" not in listing and "What was the trade?" not in listing
     assert "Did it have a stop?" not in listing

@@ -12,11 +12,12 @@ import re
 _QUOTED = re.compile(r"""'[^']*'|"[^"]*\"""")
 """A value from his file, as the adapters write it: in quotes."""
 
-_NOT_TOLD_APART = re.compile(r"contract|instrument cannot be identified|expiry|unknown month",
-                             re.IGNORECASE)
+_NOT_TOLD_APART = re.compile(
+    r"contract|instrument cannot be identified|expiry|unknown month", re.IGNORECASE
+)
 
 
 def which(reason: str | None) -> str:
-    """"A" where the contract could not be told apart, otherwise "B". What the adapter quotes
+    """ "A" where the contract could not be told apart, otherwise "B". What the adapter quotes
     from his file is taken out first."""
     return "A" if _NOT_TOLD_APART.search(_QUOTED.sub(" ", reason or "")) else "B"

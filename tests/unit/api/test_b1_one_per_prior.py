@@ -8,6 +8,7 @@ Hand-worked: e1 loses, closing 09:30. e2 opens 09:40 (10 minutes); e3 opens 09:5
 so its previous is still e1, but it is not e1's next entry. e2 wins at 10:30; e4 opens 10:35.
 Back in: after a loss, e2 only (10 min); after a win or level, e4 only (5 min).
 """
+
 from decimal import Decimal
 
 from services.production.mirror import metrics as mx
@@ -53,7 +54,9 @@ from tests.helpers.scope_chapters import IMP
 
 
 def _words(markup) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split()).replace(" ,", ",").replace(" .", ".")
+    return (
+        " ".join(re.sub(r"<[^>]+>", " ", str(markup)).split()).replace(" ,", ",").replace(" .", ".")
+    )
 
 
 def test_the_fixture_counts_each_prior_once():
@@ -62,7 +65,10 @@ def test_the_fixture_counts_each_prior_once():
     assert sorted(t.trip_id for t in nt.comparison) == ["a3", "a4", "a6"]
     assert nt.comparison_median == Decimal(5)
     ctx = SF.record_context(PAIRS)
-    shown = [TL.listing("back-in", ctx, q, {})["shown"] for q in ({}, {"after": "loss"}, {"after": "win-or-level"})]
+    shown = [
+        TL.listing("back-in", ctx, q, {})["shown"]
+        for q in ({}, {"after": "loss"}, {"after": "win-or-level"})
+    ]
     assert shown == [5, 2, 3]
 
 
@@ -70,5 +76,6 @@ def test_the_page_says_the_counts_of_one_per_prior():
     f = SF.facts(SF.record_context(PAIRS), IMP)["back-in"]
     assert _words(f["line"]) == (
         "2 trades came next after a loss and 3 after a win or a flat trade: too few to set "
-        "side by side. Each needs 30.")
+        "side by side. Each needs 30."
+    )
     assert [g["trades"] for g in f["groups"]] == [2, 3]

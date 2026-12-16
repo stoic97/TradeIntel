@@ -45,8 +45,11 @@ def test_it_reads_the_files_it_means_to():
 
 
 def test_no_file_under_ctr_imports_the_api():
-    leaks = {p.as_posix(): hit for p in sorted(CTR.rglob("*.py"))
-             if (hit := reaches_api(p.read_text(encoding="utf-8"), module_of(p)))}
+    leaks = {
+        p.as_posix(): hit
+        for p in sorted(CTR.rglob("*.py"))
+        if (hit := reaches_api(p.read_text(encoding="utf-8"), module_of(p)))
+    }
     assert leaks == {}
 
 
@@ -61,7 +64,9 @@ def test_the_guard_catches_every_way_of_importing_it():
 
 def test_the_guard_leaves_the_rest_alone():
     here = ["services", "production", "ctr", "intake"]
-    ok = ('from services.production.db import models\nfrom . import pipeline\n'
-          'from ..adapters import filemap\nfrom services.production import demo\n'
-          '# from services.production.api import row_words\nX = "services.production.api"\n')
+    ok = (
+        "from services.production.db import models\nfrom . import pipeline\n"
+        "from ..adapters import filemap\nfrom services.production import demo\n"
+        '# from services.production.api import row_words\nX = "services.production.api"\n'
+    )
     assert reaches_api(ok, here) == []

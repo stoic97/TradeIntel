@@ -50,14 +50,21 @@ def said(item: dict, phone: bool = False) -> str:
 
 
 def marked(items) -> list[str]:
-    return [i["name"] for i in (items.values() if isinstance(items, dict) else items) if i.get("marked")]
+    return [
+        i["name"] for i in (items.values() if isinstance(items, dict) else items) if i.get("marked")
+    ]
 
 
 # ---------- the break-even reference: worked by hand ----------
 
+
 def test_the_break_even_is_worked_by_hand():
     be = mx.break_even(mx.same_day_trips(trips_from(EVEN)))
-    assert (be.average_winner, be.average_loser, be.percent) == (Decimal(300), Decimal(200), Decimal(40))
+    assert (be.average_winner, be.average_loser, be.percent) == (
+        Decimal(300),
+        Decimal(200),
+        Decimal(40),
+    )
 
 
 @pytest.mark.parametrize("phone", [False, True])
@@ -141,6 +148,7 @@ def test_one_wedge_at_most_is_marked_on_a_chapter(n):
 
 # ---------- the hub ----------
 
+
 def hub_items(trips) -> list[dict]:
     return SF.home_view(SF.record_context(trips), IMP)["items"]
 
@@ -161,15 +169,23 @@ def test_the_hub_busiest_wedge_says_the_usual_day():
 def test_one_wedge_at_most_is_marked_on_the_hub():
     assert len(marked(hub_items(TRIPS))) <= 1
     under = hub_items(trips_from(UNDER))
-    assert [i["name"] for i in under if i.get("worse")][:2] == ["Where your results came from", "Your patterns"]
-    assert marked(under) == ["Where your results came from"], "the first in reading order, and only it"
+    assert [i["name"] for i in under if i.get("worse")][:2] == [
+        "Where your results came from",
+        "Your patterns",
+    ]
+    assert marked(under) == ["Where your results came from"], (
+        "the first in reading order, and only it"
+    )
 
 
 # ---------- the fill: the kit and its port draw it alike ----------
 
+
 def test_a_marked_slice_is_filled_quietly_and_an_unmarked_one_is_not():
-    items = [{"name": n, "figure": "5 days", "href": "", "marked": i == 1}
-             for i, n in enumerate(("One", "Two", "Three"))]
+    items = [
+        {"name": n, "figure": "5 days", "href": "", "marked": i == 1}
+        for i, n in enumerate(("One", "Two", "Three"))
+    ]
     d = G.build_dial({"kind": "chapter", "items": items, "centre": {"name": "C"}}, "phone")
     svg = G.render_dial_svg(d)
     rr, s = d["radii"], d["slices"][1]
@@ -186,10 +202,13 @@ def test_the_kit_draws_the_same_fill():
 
 
 def test_the_fill_has_its_class_in_components_css():
-    assert re.search(r"^\.scope__marked \{[^}]*fill-opacity", Path(CSS).read_text(encoding="utf-8"), re.MULTILINE)
+    assert re.search(
+        r"^\.scope__marked \{[^}]*fill-opacity", Path(CSS).read_text(encoding="utf-8"), re.MULTILINE
+    )
 
 
 # ---------- the demo file, as a trader meets it ----------
+
 
 @pytest.fixture()
 def demo():
@@ -197,8 +216,16 @@ def demo():
     client = TestClient(app)
     P._sign_up(client, app.state.engine, "visitor")
     P._consent(client)
-    client.post("/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False)
-    paths = ("/mirror", "/mirror/chapter/1", "/mirror/chapter/2", "/mirror/chapter/3", "/mirror/chapter/4")
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
+    paths = (
+        "/mirror",
+        "/mirror/chapter/1",
+        "/mirror/chapter/2",
+        "/mirror/chapter/3",
+        "/mirror/chapter/4",
+    )
     return {p: client.get(p).text for p in paths}
 
 

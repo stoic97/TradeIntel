@@ -5,6 +5,7 @@ toolkit; one block a month, newest first; the latest 12 months unless he asks fo
 traded cell opens its trades. Counted cells only, no sentence. Every trade here is made up and
 the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -38,9 +39,16 @@ def trip(tid: str, opened: str, closed: str, net: str) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -85,6 +93,7 @@ def record_view() -> dict:
 
 # ---------- 2, 3. a block a month, newest first, seven columns; a day is the exit date ----------
 
+
 def test_one_block_a_month_newest_first():
     view = record_view()
     assert [m["period"] for m in view["months"]] == ["2026-03", "2026-02", "2026-01"]
@@ -106,6 +115,7 @@ def test_a_month_is_seven_columns_monday_first():
 #   Tones against 1100: +600 -> 3, +300 -> 2, -1500 -> 4, +700 -> 3, +200 -> 1, -200 -> 1.
 SAME_DAY = "&same_day=yes"
 
+
 def test_month_totals_are_the_month_candles_own():
     """Rewritten for TICKET-1026: the months read same-day trades, the same totals as the month
     candles of his same-day trades."""
@@ -113,7 +123,11 @@ def test_month_totals_are_the_month_candles_own():
     candles = {c.period: c for c in mx.running_result(mx.same_day_trips(RECORD)).candles["month"]}
     for m in view["months"]:
         assert m["net"] == candles[m["period"]].net and m["trades"] == candles[m["period"]].trades
-    assert [(m["net"], m["trades"]) for m in view["months"]] == [(D(-200), 2), (D(-300), 5), (D(600), 2)]
+    assert [(m["net"], m["trades"]) for m in view["months"]] == [
+        (D(-200), 2),
+        (D(-300), 5),
+        (D(600), 2),
+    ]
 
 
 def test_a_day_is_the_day_he_closed_and_a_sunday_is_its_own_cell():
@@ -129,6 +143,7 @@ def test_a_day_is_the_day_he_closed_and_a_sunday_is_its_own_cell():
 
 # ---------- 4. colour ----------
 
+
 def test_the_scale_is_the_90th_percentile_of_the_days_in_view():
     """Rewritten for TICKET-1026: the 90th percentile of the same-day days, 1100 by hand."""
     view = record_view()
@@ -139,8 +154,14 @@ def test_each_cell_is_toned_by_its_result_against_the_scale():
     """Rewritten for TICKET-1026: tones against the same-day scale of 1100; held-only days are surface."""
     view = record_view()
     c = cells(view)
-    want = {"2026-01-30": "gain-3", "2026-02-01": "gain-2", "2026-02-02": "loss-4",
-            "2026-02-03": "gain-3", "2026-02-09": "gain-1", "2026-03-02": "loss-1"}
+    want = {
+        "2026-01-30": "gain-3",
+        "2026-02-01": "gain-2",
+        "2026-02-02": "loss-4",
+        "2026-02-03": "gain-3",
+        "2026-02-09": "gain-1",
+        "2026-03-02": "loss-1",
+    }
     for iso, tone in want.items():
         assert c[iso]["tone"] == f"ch-cell ch-cell--{tone}", iso
     for iso in ("2026-02-04", "2026-02-05", "2026-02-27"):
@@ -159,6 +180,7 @@ def test_an_exchange_holiday_with_no_trades_is_greyed_and_nothing_moves():
 
 
 # ---------- 5. how many months ----------
+
 
 def _long(months: int) -> list[mx.Trip]:
     out = []
@@ -187,10 +209,14 @@ def test_a_chosen_year_shows_that_years_months():
 
 # ---------- 6. every traded cell opens its trades ----------
 
+
 def test_a_day_with_a_trade_opened_still_opens_the_trades_closed_that_day():
     """Rewritten for TICKET-1026: the cell opens the same-day trades closed that day, the ones it counts."""
     view = record_view()
-    assert cells(view)["2026-02-03"]["href"] == "/mirror/fact/risk/trades?closed_day=2026-02-03" + SAME_DAY
+    assert (
+        cells(view)["2026-02-03"]["href"]
+        == "/mirror/fact/risk/trades?closed_day=2026-02-03" + SAME_DAY
+    )
 
 
 def test_a_day_with_no_trades_opens_nothing():
@@ -203,17 +229,25 @@ def test_the_best_and_worst_day_tiles_take_the_same_link():
     tile takes its cell's link."""
     v = N.build(RECORD, {}, gross=True)
     assert v["tiles"]["best_day"]["day"] == "2026-02-03"
-    assert v["tiles"]["best_day"]["href"] == "/mirror/fact/risk/trades?closed_day=2026-02-03" + SAME_DAY
-    assert v["tiles"]["worst_day"]["href"] == "/mirror/fact/risk/trades?closed_day=2026-02-02" + SAME_DAY
+    assert (
+        v["tiles"]["best_day"]["href"]
+        == "/mirror/fact/risk/trades?closed_day=2026-02-03" + SAME_DAY
+    )
+    assert (
+        v["tiles"]["worst_day"]["href"]
+        == "/mirror/fact/risk/trades?closed_day=2026-02-02" + SAME_DAY
+    )
 
 
 def test_closed_day_is_a_filter_on_the_map():
     from services.production.api import factor_map
+
     assert any(f.name == "closed_day" for f in TL.FILTERS)
     assert any("closed_day" in f.filters for f in factor_map.FACTORS)
 
 
 # ---------- 9. the screen reader's table ----------
+
 
 def test_a_text_table_row_for_every_traded_day():
     """Rewritten for TICKET-1026: the heading and the six same-day traded days."""
@@ -225,10 +259,13 @@ def test_a_text_table_row_for_every_traded_day():
 
 # ---------- 1, 7, 8. on the page ----------
 
+
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -269,5 +306,11 @@ def test_the_best_day_tile_reads_same_day_trades_and_opens_its_day():
     # 3 Feb. Each tile opens the trades closed that day that closed the day they opened.
     v = N.build(RECORD, {}, gross=True)
     assert v["tiles"]["best_day"]["day"] == "2026-02-03"
-    assert v["tiles"]["best_day"]["href"] == "/mirror/fact/risk/trades?closed_day=2026-02-03&same_day=yes"
-    assert v["tiles"]["worst_day"]["href"] == "/mirror/fact/risk/trades?closed_day=2026-02-02&same_day=yes"
+    assert (
+        v["tiles"]["best_day"]["href"]
+        == "/mirror/fact/risk/trades?closed_day=2026-02-03&same_day=yes"
+    )
+    assert (
+        v["tiles"]["worst_day"]["href"]
+        == "/mirror/fact/risk/trades?closed_day=2026-02-02&same_day=yes"
+    )

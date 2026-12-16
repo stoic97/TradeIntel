@@ -1,4 +1,3 @@
-
 """TICKET-1009: after you closed.
 
 The bar-figure job stores the 30 minutes after each exit, in points in the trade's direction, the
@@ -42,12 +41,12 @@ def day(day_: date, closes: dict[tuple[time, time], int]) -> list[bytes]:
 
 
 SPANS = {
-    (time(9, 30), time(9, 42)): P - 10,   # long 1 closes at 09:30, 10 down; flat until 09:42
-    (time(9, 42), time(9, 45)): P + 1,    # 12 minutes after its exit: past the entry
+    (time(9, 30), time(9, 42)): P - 10,  # long 1 closes at 09:30, 10 down; flat until 09:42
+    (time(9, 42), time(9, 45)): P + 1,  # 12 minutes after its exit: past the entry
     (time(11, 10), time(11, 45)): P - 20,  # long 2 closes at 11:10, 20 down, and stays there
     (time(13, 10), time(13, 15)): P + 10,  # the put closes at 13:10 with NIFTY 10 up
-    (time(13, 15), time(13, 20)): P - 1,   # 5 minutes after its exit: past its entry, the other way
-    (time(15, 20), time(15, 30)): P - 5,   # long 4 closes at 15:20; the session ends at 15:30
+    (time(13, 15), time(13, 20)): P - 1,  # 5 minutes after its exit: past its entry, the other way
+    (time(15, 20), time(15, 30)): P - 5,  # long 4 closes at 15:20; the session ends at 15:30
 }
 
 
@@ -55,8 +54,14 @@ SPANS = {
 def prices(tmp_path):
     store = ds.DayStore(tmp_path / "NIFTY", "NIFTY")
     store.put(MON, HEADER, day(MON, SPANS))
-    store.save(serves=("NIFTY",), source="made up for a test", roll="", clock=ms.CLOCK,
-               interval="1 minute", built=date(2026, 3, 20))
+    store.save(
+        serves=("NIFTY",),
+        source="made up for a test",
+        roll="",
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=date(2026, 3, 20),
+    )
     return L.Prices(data_dir=tmp_path)
 
 
@@ -65,12 +70,27 @@ def at(hh: int, mm: int) -> datetime:
 
 
 def trade(trip_id: str, entry: datetime, exit_: datetime, option_type="CE", direction="LONG"):
-    return BF.Position(trip_id=trip_id, legs=(BF.Leg(
-        exchange="NSE", symbol="NIFTY", segment="OPT", direction=direction, option_type=option_type,
-        strike=Decimal(P), quantity=75, expiry=date(2026, 3, 26), entry_ts=entry, exit_ts=exit_),))
+    return BF.Position(
+        trip_id=trip_id,
+        legs=(
+            BF.Leg(
+                exchange="NSE",
+                symbol="NIFTY",
+                segment="OPT",
+                direction=direction,
+                option_type=option_type,
+                strike=Decimal(P),
+                quantity=75,
+                expiry=date(2026, 3, 26),
+                entry_ts=entry,
+                exit_ts=exit_,
+            ),
+        ),
+    )
 
 
 # ---------- the worker stores the 30 minutes after the exit ----------
+
 
 def test_a_losing_long_comes_back_past_its_entry_12_minutes_after_it_closed(prices):
     got = BF.measure(trade("l1", at(9, 20), at(9, 30)), prices)
@@ -105,14 +125,21 @@ def test_the_job_stores_the_path_after_the_exit(prices):
 
 # ---------- the fact reads stored figures only ----------
 
+
 def stored(path: list[int], took: int, underlying="NIFTY") -> dict:
-    return {"underlying": underlying, "reason": None, "took": Decimal(took),
-            "after_exit": tuple(Decimal(v) for v in path)}
+    return {
+        "underlying": underlying,
+        "reason": None,
+        "took": Decimal(took),
+        "after_exit": tuple(Decimal(v) for v in path),
+    }
 
 
 def ctx_of(rows: list[tuple[str, int, dict]]) -> dict:
-    return {"trips": [SimpleNamespace(trip_id=t, net=Decimal(n)) for t, n, _r in rows],
-            "bars_after_close": {t: r for t, _n, r in rows}}
+    return {
+        "trips": [SimpleNamespace(trip_id=t, net=Decimal(n)) for t, n, _r in rows],
+        "bars_after_close": {t: r for t, _n, r in rows},
+    }
 
 
 def test_a_winning_trade_is_never_counted_as_coming_back():
@@ -147,11 +174,15 @@ def test_one_underlying_at_a_time_with_chips():
     rows = [(f"n{i}", -1, stored([0, 1], -5)) for i in range(3)]
     rows += [(f"c{i}", -1, stored([0, 1], -5, "CRUDEOIL")) for i in range(2)]
     v = ACL.view(ctx_of(rows))
-    assert v["underlying"] == "NIFTY" and [c["underlying"] for c in v["chips"]] == ["NIFTY", "CRUDEOIL"]
+    assert v["underlying"] == "NIFTY" and [c["underlying"] for c in v["chips"]] == [
+        "NIFTY",
+        "CRUDEOIL",
+    ]
     assert ACL.view(ctx_of(rows), "CRUDEOIL")["losers"] == 2
 
 
 # ---------- the page ----------
+
 
 def test_the_fact_page_renders_without_reading_a_bar(client, monkeypatch):
     def boom(*a, **kw):
@@ -169,12 +200,20 @@ def test_the_fact_page_renders_without_reading_a_bar(client, monkeypatch):
 
 def test_the_page_never_says_what_he_would_have_made(client):
     text = client.get("/mirror/fact/after-close").text.lower()
-    for word in ("could have", "would have", "should have", "left on the table", "missed", "too early"):
+    for word in (
+        "could have",
+        "would have",
+        "should have",
+        "left on the table",
+        "missed",
+        "too early",
+    ):
         assert word not in text, word
 
 
 def test_the_migration_adds_the_column_on_a_fresh_database(tmp_path):
     from services.production.db.session import make_engine, run_migrations
+
     e = make_engine(f"sqlite:///{tmp_path / 'fresh.db'}")
     run_migrations(e)
     assert "after_exit" in {c["name"] for c in inspect(e).get_columns("bar_trade_figure")}
@@ -183,23 +222,57 @@ def test_the_migration_adds_the_column_on_a_fresh_database(tmp_path):
 def test_the_stored_row_keeps_the_path(engine):
     from services.production.db.session import make_session
     from services.shared.schemas import scope_v1 as s
+
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="t", login_id="t1009", password_hash="x", created_at=datetime.now(UTC))
+        trader = m.Trader(
+            display_name="t", login_id="t1009", password_hash="x", created_at=datetime.now(UTC)
+        )
         sess.add(trader)
         sess.flush()
-        raw = m.RawFile(trader_id=trader.id, sha256="9" * 64, original_name="t.csv", size=1, stored_path="x",
-                        uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256="9" * 64,
+            original_name="t.csv",
+            size=1,
+            stored_path="x",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A", adapter_id="dhan_tradebook_v1",
-                       adapter_version="1", filemap_version="1", code_version="t",
-                       outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS, rows_in=1, rows_parsed=1, rows_excluded=0,
-                       fees_available=False, version_no=1, trips_reconstructed=1, density_default_unit="day",
-                       created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="t",
+            outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=1,
+            rows_parsed=1,
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=1,
+            density_default_unit="day",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
-        sess.add(m.BarTradeFigure(import_id=imp.id, trip_id="a", underlying="NIFTY", reason=None, way="1",
-                                  against="0", took="-10", path=None, short=False, after_exit='["0", "11"]'))
+        sess.add(
+            m.BarTradeFigure(
+                import_id=imp.id,
+                trip_id="a",
+                underlying="NIFTY",
+                reason=None,
+                way="1",
+                against="0",
+                took="-10",
+                path=None,
+                short=False,
+                after_exit='["0", "11"]',
+            )
+        )
         sess.flush()
         got = ACL.load(sess, imp)
     assert got["a"]["after_exit"] == (Decimal(0), Decimal(11)) and got["a"]["took"] == Decimal(-10)

@@ -7,6 +7,7 @@ once, and log it. A plain ``caddy validate`` in a root shell checks a different 
 staging block reads its user and hash from the environment), so the runbook and the
 first-install note both load the file first.
 """
+
 import os
 import re
 import shutil
@@ -16,7 +17,9 @@ from pathlib import Path
 import pytest
 
 DEPLOY = Path("docs/runbooks/deploy.md").read_text(encoding="utf-8")
-TRAIN = DEPLOY[DEPLOY.index("## The release train"):DEPLOY.index("## 6. Before the first partner uploads")]
+TRAIN = DEPLOY[
+    DEPLOY.index("## The release train") : DEPLOY.index("## 6. Before the first partner uploads")
+]
 STAGING_SCRIPT = Path("deploy/refresh-staging.sh").read_text(encoding="utf-8")
 LOAD = "set -a; . /etc/caddy/staging-auth.env; set +a;"
 
@@ -24,7 +27,7 @@ LOAD = "set -a; . /etc/caddy/staging-auth.env; set +a;"
 def section() -> str:
     head = "### When `deploy/Caddyfile` changes"
     assert head in TRAIN, "no Caddyfile section in the release train"
-    rest = TRAIN[TRAIN.index(head):]
+    rest = TRAIN[TRAIN.index(head) :]
     end = rest.find("\n### ", 1)
     return rest if end == -1 else rest[:end]
 
@@ -61,6 +64,7 @@ def test_the_first_install_note_validates_with_the_credentials_loaded():
 
 # ---------- review, 24 Nov: what a paste must refuse ----------
 
+
 def _blocks(s: str) -> list[str]:
     """Each indented command block in the section, as one string."""
     out, cur = [], []
@@ -68,7 +72,8 @@ def _blocks(s: str) -> list[str]:
         if line.startswith("    "):
             cur.append(line.strip())
         elif cur:
-            out.append("\n".join(cur)); cur = []
+            out.append("\n".join(cur))
+            cur = []
     if cur:
         out.append("\n".join(cur))
     return out
@@ -105,18 +110,20 @@ MADE_UP = "$2a$14$made.up.for.this.test"  # bcrypt's shape, no real hash
 GOOD_AUTH = f"SCOPE_STAGING_USER=someone\nSCOPE_STAGING_HASH='{MADE_UP}'\n"
 FETCH, INSTALL, PUT_BACK = 0, 1, 2
 HOW = pytest.mark.parametrize("how", ["straight", "nested"])
-BLOCKS = pytest.mark.parametrize("n", [FETCH, INSTALL, PUT_BACK], ids=["fetch", "install", "put-back"])
+BLOCKS = pytest.mark.parametrize(
+    "n", [FETCH, INSTALL, PUT_BACK], ids=["fetch", "install", "put-back"]
+)
 
 PATHS = re.compile(r"/tmp/Caddyfile\.next|/etc/caddy|/etc/systemd/system|/srv/scope")
 
 STUBS = {
     # the tag's Caddyfile is $BOX/tag; a flag file in $BOX makes a step fail
     "git": 'if [ "$1" = fetch ]; then test ! -e "$BOX/fetch-fails"; exit; fi\n'
-           'if [ -e "$BOX/show-fails" ]; then exit 128; fi\ncat "$BOX/tag"\n',
+    'if [ -e "$BOX/show-fails" ]; then exit 128; fi\ncat "$BOX/tag"\n',
     # refuses without staging's hash exactly as written, and a config the test names
     "caddy": f"if [ \"$SCOPE_STAGING_HASH\" != '{MADE_UP}' ]; then exit 1; fi\n"
-             'if [ ! -s "$3" ]; then exit 1; fi\n'
-             'case "$3" in */Caddyfile.next) test ! -e "$BOX/refuse-next";; *) test ! -e "$BOX/refuse-live";; esac\n',
+    'if [ ! -s "$3" ]; then exit 1; fi\n'
+    'case "$3" in */Caddyfile.next) test ! -e "$BOX/refuse-next";; *) test ! -e "$BOX/refuse-live";; esac\n',
     "curl": "true\n",
     "systemctl": 'test ! -e "$BOX/reload-fails"\n',
     "install": 'cp "$3" "$4"\n',
@@ -134,8 +141,13 @@ def _find_bash() -> str | None:
         if not bash or not Path(bash).exists():
             continue
         try:
-            probe = subprocess.run([bash, "--noprofile", "--norc"], input=b"( exit 3 )\necho ran $?\n",
-                                   capture_output=True, timeout=60, check=False)
+            probe = subprocess.run(
+                [bash, "--noprofile", "--norc"],
+                input=b"( exit 3 )\necho ran $?\n",
+                capture_output=True,
+                timeout=60,
+                check=False,
+            )
         except (OSError, subprocess.TimeoutExpired):
             continue
         if probe.stdout.strip() == b"ran 3":
@@ -144,7 +156,9 @@ def _find_bash() -> str | None:
 
 
 BASH = _find_bash()
-needs_bash = pytest.mark.skipif(BASH is None, reason="the probe found no bash that can run a block here")
+needs_bash = pytest.mark.skipif(
+    BASH is None, reason="the probe found no bash that can run a block here"
+)
 
 
 class Box:
@@ -155,7 +169,10 @@ class Box:
         for d in ("bin", "etc/caddy", "etc/systemd/system/caddy.service.d", "srv/scope", "tmp"):
             (root / d).mkdir(parents=True)
         for name, body in STUBS.items():
-            self.write(f"bin/{name}", f'#!/usr/bin/env bash\necho "{name} ${{*//$BOX/}}" >> "$BOX/calls"\n{body}')
+            self.write(
+                f"bin/{name}",
+                f'#!/usr/bin/env bash\necho "{name} ${{*//$BOX/}}" >> "$BOX/calls"\n{body}',
+            )
             (root / "bin" / name).chmod(0o755)
         self.write("etc/systemd/system/caddy.service.d/staging-auth.conf", "[Service]\n")
         self.write("etc/caddy/staging-auth.env", GOOD_AUTH)
@@ -196,11 +213,21 @@ class Box:
         block, filled = re.subn(r"^SHA=$", f"SHA={sha}", blocks[n], flags=re.MULTILINE)
         assert filled == 1, block
         block = PATHS.sub(lambda m: "$BOX" + m.group(0), block)
-        paste = ('export BOX="$PWD" OUTER=$SHLVL; export PATH="$BOX/bin:$PATH"\n'
-                 + ("bash --noprofile --norc\n" if how == "nested" else "")
-                 + block + '\necho "NEXT depth=$((SHLVL - OUTER))"\n')
-        done = subprocess.run([BASH, "--noprofile", "--norc"], input=paste.encode(), cwd=self.root,
-                              capture_output=True, timeout=120, check=False, env=dict(os.environ))
+        paste = (
+            'export BOX="$PWD" OUTER=$SHLVL; export PATH="$BOX/bin:$PATH"\n'
+            + ("bash --noprofile --norc\n" if how == "nested" else "")
+            + block
+            + '\necho "NEXT depth=$((SHLVL - OUTER))"\n'
+        )
+        done = subprocess.run(
+            [BASH, "--noprofile", "--norc"],
+            input=paste.encode(),
+            cwd=self.root,
+            capture_output=True,
+            timeout=120,
+            check=False,
+            env=dict(os.environ),
+        )
         out = done.stdout.decode().splitlines()
         depth = 1 if how == "nested" else 0
         assert out and out[-1] == f"NEXT depth={depth}", (out, done.stderr.decode())
@@ -238,7 +265,9 @@ def test_a_block_pasted_where_there_is_no_scope_stops(box, n, how):
 
 @needs_bash
 @HOW
-@pytest.mark.parametrize("flag, why", [("fetch-fails", "git fetch failed"), ("show-fails", "git show failed")])
+@pytest.mark.parametrize(
+    "flag, why", [("fetch-fails", "git fetch failed"), ("show-fails", "git show failed")]
+)
 def test_a_failed_fetch_or_show_says_so_and_nothing_is_validated(box, how, flag, why):
     box.flag(flag)
     box.stops(FETCH, how, why)
@@ -279,8 +308,9 @@ def test_anything_but_one_quoted_hash_line_is_refused_and_never_printed(box, how
 
 @needs_bash
 @HOW
-@pytest.mark.parametrize("gone", ["etc/caddy/staging-auth.env",
-                                  "etc/systemd/system/caddy.service.d/staging-auth.conf"])
+@pytest.mark.parametrize(
+    "gone", ["etc/caddy/staging-auth.env", "etc/systemd/system/caddy.service.d/staging-auth.conf"]
+)
 def test_missing_staging_auth_stops(box, how, gone):
     (box.root / gone).unlink()
     out = box.stops(FETCH, how, "staging auth is missing")

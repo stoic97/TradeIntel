@@ -35,15 +35,27 @@ from tests.helpers.scope_facts import fact_page
 def _trade(day: str, at: str, n: int, net: int, held: bool, symbol: str = "CRUDEOIL") -> mx.Trip:
     start = datetime.fromisoformat(f"{day}T{at}:00+05:30") + timedelta(minutes=10 * n)
     end = start + (timedelta(days=1) if held else timedelta(minutes=5))
-    return mx.Trip(f"{day}-{n}", symbol, day, start, end, int((end - start).total_seconds()),
-                   Decimal(net), 1, s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True)
+    return mx.Trip(
+        f"{day}-{n}",
+        symbol,
+        day,
+        start,
+        end,
+        int((end - start).total_seconds()),
+        Decimal(net),
+        1,
+        s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+    )
 
 
 def _day(day: str, at: str, nets: list[int], held: bool, symbol: str = "CRUDEOIL") -> list[mx.Trip]:
     return [_trade(day, at, n, net, held, symbol) for n, net in enumerate(nets)]
 
 
-def _record(held: bool, quiet_days: tuple[str, ...] = ("10", "11", "12", "13", "14")) -> list[mx.Trip]:
+def _record(
+    held: bool, quiet_days: tuple[str, ...] = ("10", "11", "12", "13", "14")
+) -> list[mx.Trip]:
     worst = [
         *_day("2025-03-03", "18:05", [-100, -100], held),
         *_day("2025-03-04", "18:30", [-200, -100], held),
@@ -51,8 +63,7 @@ def _record(held: bool, quiet_days: tuple[str, ...] = ("10", "11", "12", "13", "
         *_day("2025-03-06", "17:10", [-400, -100], held),
         *_day("2025-03-07", "20:00", [-500, -100], held),
     ]
-    quiet = [t for d in quiet_days
-             for t in _day(f"2025-03-{d}", "09:20", [10], held, "NIFTY")]
+    quiet = [t for d in quiet_days for t in _day(f"2025-03-{d}", "09:20", [10], held, "NIFTY")]
     return worst + quiet
 
 
@@ -69,7 +80,9 @@ def test_the_fixture_has_five_worst_days_and_no_same_day_trade():
 def test_a_held_record_never_prints_a_normal_day_of_0():
     page = readable(fact_page("worst-days", HELD))
     assert "normal day of 0" not in page
-    assert not [line for line in SF.worst_days_in_common(SF.record_context(HELD)) if "normal day" in line]
+    assert not [
+        line for line in SF.worst_days_in_common(SF.record_context(HELD)) if "normal day" in line
+    ]
 
 
 def test_a_held_record_compares_no_day_with_a_normal_day():
@@ -90,7 +103,10 @@ def test_a_same_day_record_says_the_sentence_exactly_as_before():
     """Same-day trades: the normal day is one trade and all five worst days had two."""
     ctx = SF.record_context(SAME_DAY)
     assert ctx["days"].normal_day == 1
-    assert ("All 5 of your worst days had more trades than your normal day of 1."
-            in SF.worst_days_in_common(ctx))
+    assert (
+        "All 5 of your worst days had more trades than your normal day of 1."
+        in SF.worst_days_in_common(ctx)
+    )
     assert "All 5 of your worst days had more trades than your normal day of 1." in readable(
-        fact_page("worst-days", SAME_DAY))
+        fact_page("worst-days", SAME_DAY)
+    )

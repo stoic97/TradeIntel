@@ -41,18 +41,24 @@ def client(client):
 
 HEADING = "Your record is not ready yet"
 OUR_GAP = "This is our gap, not a problem with your file. Nothing has been discarded."
-MISSING = ("Scope is missing the lot size for {} on the date of one of your trades, so it "
-           "can't read this upload yet.")
-QUANTITY = ("Your file has {} in a quantity that is not a whole number of lots, so Scope "
-            "can't read this upload yet.")
+MISSING = (
+    "Scope is missing the lot size for {} on the date of one of your trades, so it "
+    "can't read this upload yet."
+)
+QUANTITY = (
+    "Your file has {} in a quantity that is not a whole number of lots, so Scope "
+    "can't read this upload yet."
+)
 
 
 def _rows(name: str, days: list[str], quantity: int = 10) -> bytes:
     lines = [HEADER]
     for day in days:
         for time, side, value in (("09:30:00", "BUY", 25000), ("10:00:00", "SELL", 26000)):
-            lines.append(f"{day},{time},{name},{side},INTRADAY,NSE,Derivative,{quantity},"
-                         f"{value / quantity:.2f},{value:.2f},Traded")
+            lines.append(
+                f"{day},{time},{name},{side},INTRADAY,NSE,Derivative,{quantity},"
+                f"{value / quantity:.2f},{value:.2f},Traded"
+            )
     return "\n".join(lines).encode() + b"\n"
 
 
@@ -70,7 +76,9 @@ def _heading(text: str) -> str | None:
 
 
 def _land(response, client):
-    return client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    return (
+        client.get(response.headers["location"]) if response.status_code in (302, 303) else response
+    )
 
 
 # ---------- the faults ----------
@@ -96,12 +104,30 @@ def _nothing_for_the_expiry(monkeypatch, tmp_path):
 
 
 FAULTS = [
-    pytest.param(_no_lot_in_force, SHARE_OPTION, SHARE_OPTION_TWO_DAYS, "RELIANCE",
-                 ("2026", "Feb", "500", r"\b10\b"), id="no-lot-size-in-force"),
-    pytest.param(_lot_of_zero_or_less, SHARE_OPTION, SHARE_OPTION_TWO_DAYS, "RELIANCE",
-                 ("2026", "Feb", "-7", r"\b7\b", r"\b10\b"), id="lot-size-of-zero-or-less"),
-    pytest.param(_nothing_for_the_expiry, OLD_NIFTY, OLD_NIFTY_TWO_DAYS, "NIFTY",
-                 ("2020", "Jul", r"\b75\b", r"\b10000\b"), id="by-expiry-miss"),
+    pytest.param(
+        _no_lot_in_force,
+        SHARE_OPTION,
+        SHARE_OPTION_TWO_DAYS,
+        "RELIANCE",
+        ("2026", "Feb", "500", r"\b10\b"),
+        id="no-lot-size-in-force",
+    ),
+    pytest.param(
+        _lot_of_zero_or_less,
+        SHARE_OPTION,
+        SHARE_OPTION_TWO_DAYS,
+        "RELIANCE",
+        ("2026", "Feb", "-7", r"\b7\b", r"\b10\b"),
+        id="lot-size-of-zero-or-less",
+    ),
+    pytest.param(
+        _nothing_for_the_expiry,
+        OLD_NIFTY,
+        OLD_NIFTY_TWO_DAYS,
+        "NIFTY",
+        ("2020", "Jul", r"\b75\b", r"\b10000\b"),
+        id="by-expiry-miss",
+    ),
 ]
 
 
@@ -121,7 +147,8 @@ def _said_of_a_lot_data_fault(response, instrument: str, leaks: tuple[str, ...],
 
 @pytest.mark.parametrize(("fault", "first", "second", "instrument", "leaks"), FAULTS)
 def test_the_upload_route_says_scope_is_missing_the_lot_size(
-        client, monkeypatch, tmp_path, fault, first, second, instrument, leaks):
+    client, monkeypatch, tmp_path, fault, first, second, instrument, leaks
+):
     """The review after a second upload reads both imports (``_what_moved``)."""
     fault(monkeypatch, tmp_path)
     send(client, first, "first.csv")
@@ -132,7 +159,8 @@ def test_the_upload_route_says_scope_is_missing_the_lot_size(
 
 @pytest.mark.parametrize(("fault", "first", "second", "instrument", "leaks"), FAULTS)
 def test_home_says_scope_is_missing_the_lot_size(
-        client, monkeypatch, tmp_path, fault, first, second, instrument, leaks):
+    client, monkeypatch, tmp_path, fault, first, second, instrument, leaks
+):
     fault(monkeypatch, tmp_path)
     send(client, first, "first.csv")
     _said_of_a_lot_data_fault(client.get("/", follow_redirects=True), instrument, leaks, "home")

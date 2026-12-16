@@ -138,7 +138,8 @@ def test_totals_keep_the_whole_rupee_cut():
 
 
 @pytest.mark.parametrize(
-    ("trips", "shown"), [(trips_from([1] * 15 + [-1] * 15), "50"), (trips_from([1] * 20 + [-1] * 20), "50")]
+    ("trips", "shown"),
+    [(trips_from([1] * 15 + [-1] * 15), "50"), (trips_from([1] * 20 + [-1] * 20), "50")],
 )
 def test_a_round_percentage_is_written_as_a_number(trips, shown):
     """5E+1 is what a trimmed 50 came out as, on the page."""

@@ -17,6 +17,7 @@ The small two are under the real minimum, so they sit in the fold (first line). 
 reached by a book at the row minimum; no real book has one trade and thirty, so the minimum is
 lowered to 1 for those renders, which is the one thing that puts a one-trade book on that line.
 """
+
 from __future__ import annotations
 
 import re
@@ -36,7 +37,9 @@ BOTH = ONE + make([100, -50], symbol="GADGET", start_id=10)
 
 def _page(trips) -> str:
     html = fact_page("hidden", trips)
-    assert 'data-table="hidden"' in html, "the fact is in its not-enough state: no book line is drawn"
+    assert 'data-table="hidden"' in html, (
+        "the fact is in its not-enough state: no book line is drawn"
+    )
     return html
 
 

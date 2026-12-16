@@ -55,7 +55,7 @@ def blocks(text: str) -> tuple[str, str]:
         while depth:
             depth += {"{": 1, "}": -1}.get(rest[i], 0)
             i += 1
-        inside.append(rest[start:i - 1])
+        inside.append(rest[start : i - 1])
         rest = rest[i:]
     outside.append(rest)
     return "\n".join(outside), "\n".join(inside)
@@ -78,6 +78,8 @@ TOKENS = tokens()
 
 def token(name: str) -> float:
     return px(f"var({name})", TOKENS)
+
+
 HEADER = "--bottom-nav-height"  # on desktop the bottom nav is the header bar (845)
 RAIL = ".screen:has(.rail) :target"
 
