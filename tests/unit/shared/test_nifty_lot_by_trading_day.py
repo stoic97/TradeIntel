@@ -217,10 +217,12 @@ def test_the_registry_still_calls_an_unreadable_expiry_a_miss_and_a_window_day_w
     assert NIFTY.lot_for_contract(date(2025, 1, 30), date(2025, 1, 7)).units == Decimal(25)
 
 
-def test_the_far_contract_of_10_apr_2024_is_still_never_50_and_never_25():
-    """The read path's own pin (a separate ticket's to change): a quarterly traded 10 Apr 2024."""
+def test_the_far_contract_of_10_apr_2024_reads_50_as_the_deduced_path_does():
+    """Was pinned as a miss for TICKET-1189 to change: 61415 says every contract was 50 until
+    25 Apr 2024, so the read path now agrees with the deduced path on a quarterly traded 10 Apr 2024."""
     found = NIFTY.lot_for_contract(date(2026, 3, 31), date(2024, 4, 10))
-    assert isinstance(found, reg.LotMiss)
+    assert isinstance(found, reg.LotFound) and found.units == Decimal(50)
+    assert NIFTY.lot_for_trading_day(date(2024, 4, 10)).units == Decimal(50)
 
 
 # ---------- gate 3: a deduced lot says where it came from ----------
@@ -243,7 +245,7 @@ def test_the_listing_days_carry_the_nse_file_they_came_from():
 
 
 def test_the_profile_version_moved_with_the_new_dates():
-    assert NIFTY.version == "5"
+    assert NIFTY.version == "6"
 
 
 def test_the_read_path_still_uses_each_entrys_own_from_day():

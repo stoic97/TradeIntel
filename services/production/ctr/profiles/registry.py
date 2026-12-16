@@ -17,7 +17,7 @@ arithmetic decides a trader-facing number).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -279,8 +279,10 @@ class InstrumentProfile:
                     "and another if it is monthly, and the row does not say which it is",
                 )
         chosen = covering[0]
-        for switch in self.lot_switches:
-            if chosen.units == switch.after and expiry >= switch.quarterly_from:
+        for switch in sorted(self.lot_switches, key=lambda sw: sw.through_day):
+            if (
+                chosen.units == switch.after or self._first_lot_reaches(switch, chosen, traded)
+            ) and expiry >= switch.quarterly_from:
                 early = self._far_month(switch, expiry, traded, cycle)
                 if early is not None:
                     return early
@@ -291,6 +293,21 @@ class InstrumentProfile:
                 f"lot size on {traded:%d %b %Y}",
             )
         return LotFound(chosen.units, chosen.source or "")
+
+    def _first_lot_reaches(self, switch: LotSwitch, chosen: LotSize, traded: date | None) -> bool:
+        """True where the table's first lot, on its last day, still holds for a far contract.
+
+        A trade on or before the day the first lot gives way (``through_day``) is in a contract
+        every one of which still carried the first lot, whichever later entry the contract's
+        expiry falls in; switches are read oldest first, so this one answers before a later one. No other switch reaches past its own ``after`` entry: a trade between
+        two later switches stays the named miss the table gives.
+        """
+        return (
+            traded is not None
+            and switch.before == self.lot_sizes[0].units
+            and traded <= switch.through_day
+            and chosen.from_day > switch.through_day
+        )
 
     def lot_for_trading_day(self, day: date) -> LotFound | LotMiss:
         """The lot of every contract that could have traded on ``day``, only when there is one.
@@ -572,7 +589,7 @@ def _lot_switches(raw: Any, sizes: tuple[LotSize, ...], where: str) -> tuple[Lot
             raise InvalidProfile(f"{where}: {label}.source must be text naming the circular")
         through = _date_from(entry["through"], f"{label}.through", where)
         new_from = _date_from(entry["new_contracts_from"], f"{label}.new_contracts_from", where)
-        if new_from > through:
+        if new_from > through + timedelta(days=1):
             raise InvalidProfile(f"{where}: {label} has new contracts after the switch day")
         out.append(
             LotSwitch(
