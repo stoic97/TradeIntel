@@ -428,7 +428,11 @@ def log_in(app, login_id: str) -> TestClient:
     """A new client on the same app, signed in as login_id by the login form."""
     client = TestClient(app)
     csrf = token_for(client)
-    client.post("/login", data={"login_id": login_id, "password": PASSWORD, "csrf_token": csrf})
+    client.post(
+        "/login",
+        data={"login_id": login_id, "password": PASSWORD, "csrf_token": csrf},
+        follow_redirects=False,
+    )
     return client
 
 
