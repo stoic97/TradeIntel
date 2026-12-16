@@ -6,6 +6,7 @@ and the rest of the sentence falls out of it, each piece on its own line. The pa
 read here the way a browser reads it: the standard library's parser keeps nested links nested, so
 ``Page`` adds that one rule. The trades are made up (tests/helpers/what_you_do_next's) or the demo file's.
 """
+
 from __future__ import annotations
 
 from html.parser import HTMLParser
@@ -81,8 +82,16 @@ def one(nodes, what: str) -> Node:
 
 
 def card_for(root: Node, key: str) -> Node:
-    return one((n for n in root.all() if n.tag == "a" and n.has("story-card")
-                and n.attrs.get("href", "").split("?")[0] == f"/mirror/fact/{key}"), f"{key} card")
+    return one(
+        (
+            n
+            for n in root.all()
+            if n.tag == "a"
+            and n.has("story-card")
+            and n.attrs.get("href", "").split("?")[0] == f"/mirror/fact/{key}"
+        ),
+        f"{key} card",
+    )
 
 
 def assert_one_sentence(card: Node, sentence: str, figures: list[str]) -> None:
@@ -106,14 +115,23 @@ def test_the_cards_sentence_is_one_paragraph_with_its_figures_inside(demo, key):
     assert_one_sentence(card_for(chapter, key), said.said(), figures)
 
 
-@pytest.mark.parametrize("key, record", [("back-in", PAIRS), ("same-way", PAIRS),
-                                         ("next-day", big_days())])
+@pytest.mark.parametrize(
+    "key, record", [("back-in", PAIRS), ("same-way", PAIRS), ("next-day", big_days())]
+)
 def test_a_small_records_card_is_one_paragraph_too(key, record):
     """Under thirty a group the sentences are others, with their own linked figures."""
     from services.production.api.app import TEMPLATES
 
-    f = {**facts_of(record)[key], "title": "T", "href": f"/mirror/fact/{key}", "figure": 1,
-         "noun": "trades", "trade_count": 1, "state": None, "chart": None}
+    f = {
+        **facts_of(record)[key],
+        "title": "T",
+        "href": f"/mirror/fact/{key}",
+        "figure": 1,
+        "noun": "trades",
+        "trade_count": 1,
+        "state": None,
+        "chart": None,
+    }
     line = Page(f"<p>{f['line']}</p>").root
     figures = [n.said() for n in line.all() if n.has("num")]
     html = TEMPLATES.env.get_template(f"scope/cards/{key}.html").render(number=1, f=f)

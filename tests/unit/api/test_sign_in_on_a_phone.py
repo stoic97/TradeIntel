@@ -39,17 +39,21 @@ def _token(client, path):
 
 def _sign_up(client, login_id="uat-trader"):
     client.cookies.clear()
-    response = client.post("/signup", data={"login_id": login_id, "password": PASSWORD,
-                                            "csrf_token": _token(client, "/signup")},
-                           follow_redirects=False)
+    response = client.post(
+        "/signup",
+        data={"login_id": login_id, "password": PASSWORD, "csrf_token": _token(client, "/signup")},
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     client.cookies.clear()
 
 
 def _sign_in(client, login_id, password=PASSWORD):
-    return client.post("/login", data={"login_id": login_id, "password": password,
-                                       "csrf_token": _token(client, "/login")},
-                       follow_redirects=False)
+    return client.post(
+        "/login",
+        data={"login_id": login_id, "password": password, "csrf_token": _token(client, "/login")},
+        follow_redirects=False,
+    )
 
 
 @pytest.mark.parametrize("typed", [" uat-trader", "uat-trader ", " uat-trader ", "uat-trader\t"])

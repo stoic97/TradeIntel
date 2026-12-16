@@ -68,7 +68,9 @@ def read_text(source: str) -> str:
 
 def developer_text(source: str) -> list[str]:
     text = read_text(source)
-    return sorted(set(SNAKE_CASE.findall(text)) | {m.group(0).lower() for m in BANNED_WORDS.finditer(text)})
+    return sorted(
+        set(SNAKE_CASE.findall(text)) | {m.group(0).lower() for m in BANNED_WORDS.finditer(text)}
+    )
 
 
 def test_the_guard_reads_the_templates_it_means_to():
@@ -89,19 +91,25 @@ def test_no_trader_template_says_a_developers_words(path):
 
 # ---- the guard itself: what it catches, and what it leaves alone
 
+
 def test_it_catches_a_raw_setting_and_the_misfire_words():
     assert printed_code("<p>Unit: {{ imp.density_default_unit }}.</p>")
     assert developer_text("<p>The year inference misfired for per_n_trips.</p>") == [
-        "inference", "misfired", "per_n_trips"]
+        "inference",
+        "misfired",
+        "per_n_trips",
+    ]
     assert developer_text('<p>{{ "per_n_trips" if x else "day" }}</p>') == ["per_n_trips"]
     assert developer_text('<button aria-label="per_n_trips">x</button>') == ["per_n_trips"]
     assert developer_text('<p>{{ "row_no" if x }}</p>') == ["row_no"]
 
 
 def test_it_leaves_code_that_is_not_copy_alone():
-    ok = ('{# a note on per_n_trips and inference #}{% set row_no = 1 %}'
-          '<td id="the_row" class="table__text" data-known="{{ p.record_finding|known }}">'
-          '{{ row.row_no }} {{ f.original_name }}</td><style>.a_b{}</style>'
-          '{{ field("Login id", "login_id") }}<svg aria-label="{{ reveal_days.title }} came"></svg>')
+    ok = (
+        "{# a note on per_n_trips and inference #}{% set row_no = 1 %}"
+        '<td id="the_row" class="table__text" data-known="{{ p.record_finding|known }}">'
+        "{{ row.row_no }} {{ f.original_name }}</td><style>.a_b{}</style>"
+        '{{ field("Login id", "login_id") }}<svg aria-label="{{ reveal_days.title }} came"></svg>'
+    )
     assert printed_code(ok) == [] and developer_text(ok) == []
     assert printed_code("{{ imp.rows_in }} {{ imp.code_version|identifier }}") == []

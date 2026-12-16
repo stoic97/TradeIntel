@@ -57,7 +57,11 @@ def before(entry_ts: datetime, bars: BarTable, direction: int = 1):
     """(agreed, measured, reasons left out) of the before-count for one trip."""
     entry = pm.Entry("t1", "UNDER", entry_ts, direction)
     result = pm.count([entry], {"UNDER": bars}, draws=10)
-    return result.before.agreed, result.before.measured, [u.reason for u in (*result.unmeasured, *result.unmeasured_before)]
+    return (
+        result.before.agreed,
+        result.before.measured,
+        [u.reason for u in (*result.unmeasured, *result.unmeasured_before)],
+    )
 
 
 def profile(name: str) -> dict[str, str]:
@@ -93,13 +97,15 @@ def session_bars(name: str, days: list[date]) -> BarTable:
 # close to close (D2): for a long entered during 10:15 that is the close of 10:13 against the
 # close of 10:14, which fell: 0 agree. One minute late reads 10:15, the minute he bought into;
 # one bar early reads 10:13. Both rose, so either mistake reads 1. Only the right minute reads 0.
-NEIGHBOURS = table({
-    ist(DAY, "10:12"): DOWN,
-    ist(DAY, "10:13"): UP,
-    ist(DAY, "10:14"): DOWN,
-    ist(DAY, "10:15"): UP,
-    ist(DAY, "10:16"): UP,
-})
+NEIGHBOURS = table(
+    {
+        ist(DAY, "10:12"): DOWN,
+        ist(DAY, "10:13"): UP,
+        ist(DAY, "10:14"): DOWN,
+        ist(DAY, "10:15"): UP,
+        ist(DAY, "10:16"): UP,
+    }
+)
 
 
 @pytest.mark.parametrize(
@@ -172,7 +178,11 @@ def test_the_last_bar_of_the_nse_session_starts_one_minute_before_session_end():
 def test_crude_open_and_close_in_its_own_session():
     bars = session_bars("MCX_CRUDEOIL", [PREV_DAY, DAY])
     assert ist(PREV_DAY, "23:29") in bars.bars  # last night's last bar is there to be misused
-    assert before(ist(DAY, "09:00", 10), bars) == (0, 0, [pm.Reason.NO_PRIOR_BAR])  # 08:59: not open
+    assert before(ist(DAY, "09:00", 10), bars) == (
+        0,
+        0,
+        [pm.Reason.NO_PRIOR_BAR],
+    )  # 08:59: not open
     # 09:00 is the first bar and nothing is before it: close to close cannot be read yet.
     assert before(ist(DAY, "09:01", 0), bars) == (0, 0, [pm.Reason.NO_BAR_TWO_BEFORE])
     assert before(ist(DAY, "09:02", 0), bars) == (1, 1, [])  # 09:01 against 09:00
@@ -190,13 +200,21 @@ def test_a_missing_minute_cannot_be_measured_and_is_never_the_bar_before_it():
 
 def test_a_flat_minute_is_data_and_agrees_with_neither_side():
     # close(10:13) 100 then close(10:14) 100: flat close to close.
-    flat = table({ist(DAY, "10:13"): pm.Bar(open=99.0, close=100.0),
-                  ist(DAY, "10:14"): FLAT, ist(DAY, "10:15"): UP})
+    flat = table(
+        {
+            ist(DAY, "10:13"): pm.Bar(open=99.0, close=100.0),
+            ist(DAY, "10:14"): FLAT,
+            ist(DAY, "10:15"): UP,
+        }
+    )
     assert before(ist(DAY, "10:15", 30), flat, direction=1) == (0, 1, [])
     assert before(ist(DAY, "10:15", 30), flat, direction=-1) == (0, 1, [])
 
+
 # ---- Gate 5: the real demo file, no network --------------------------------------------------
-DEMO = Path(__file__).resolve().parents[3] / "data" / "fixtures" / "demo" / "scope_demo_tradebook.csv"
+DEMO = (
+    Path(__file__).resolve().parents[3] / "data" / "fixtures" / "demo" / "scope_demo_tradebook.csv"
+)
 
 
 def _demo_entry_times() -> list[datetime]:
@@ -204,8 +222,13 @@ def _demo_entry_times() -> list[datetime]:
 
     plan = pl.plan_import(
         DEMO.read_text(encoding="utf-8"),
-        context=pl.ImportContext(trader_id="demo", source_account="DEMO", code_version="test",
-                                 export_date="2026-09-01", export_date_source="trader"),
+        context=pl.ImportContext(
+            trader_id="demo",
+            source_account="DEMO",
+            code_version="test",
+            export_date="2026-09-01",
+            export_date_source="trader",
+        ),
         production=True,
     )
     return [p.entry_ts for p in plan.positions]
@@ -234,6 +257,7 @@ def test_every_demo_entry_lines_up_on_the_minute_before_and_on_no_other():
         assert before(ts, late) == (0, 0, [pm.Reason.NO_PRIOR_BAR]), ts
         early = table({_at(m0 - 120): UP, _at(m0): UP})  # one bar early
         assert before(ts, early) == (0, 0, [pm.Reason.NO_PRIOR_BAR]), ts
+
 
 # ---- Gate 1, the part that needs no loader: a stamping check that names the series -----------
 def stamping_fault(
@@ -287,6 +311,7 @@ def test_bars_with_no_zone_never_match_a_trade_so_the_book_is_unmeasured_not_shi
     naive = table({k.replace(tzinfo=None): v for k, v in NEIGHBOURS.bars.items()})
     assert before(ist(DAY, "10:15", 30), naive) == (0, 0, [pm.Reason.NO_PRIOR_BAR])
 
+
 # ---- Gate 3 again: the day a trade is covered on is its IST day, not its UTC day -------------
 def test_the_day_a_trade_is_covered_on_is_its_ist_day():
     # 00:30 IST on DAY is 19:00 UTC the day before. These bars cover DAY only.
@@ -332,12 +357,14 @@ def test_a_missing_bar_two_before_cannot_be_measured_and_is_never_the_bar_before
 
 
 def test_both_bars_must_be_on_the_entry_day_so_nothing_is_borrowed_from_the_night_before():
-    rising = table({
-        ist(PREV_DAY, "23:58"): pm.Bar(open=99.0, close=100.0),
-        ist(PREV_DAY, "23:59"): pm.Bar(open=100.0, close=101.0),
-        ist(DAY, "00:00"): pm.Bar(open=101.0, close=102.0),
-        ist(DAY, "00:01"): pm.Bar(open=102.0, close=103.0),
-    })
+    rising = table(
+        {
+            ist(PREV_DAY, "23:58"): pm.Bar(open=99.0, close=100.0),
+            ist(PREV_DAY, "23:59"): pm.Bar(open=100.0, close=101.0),
+            ist(DAY, "00:00"): pm.Bar(open=101.0, close=102.0),
+            ist(DAY, "00:01"): pm.Bar(open=102.0, close=103.0),
+        }
+    )
     # 00:00:30: the minute before is 23:59 of the day before, not the entry's day.
     assert before(ist(DAY, "00:00", 30), rising) == (0, 0, [pm.Reason.NO_PRIOR_BAR])
     # 00:01:30: 00:00 is there, but the bar before it is 23:59 of the day before.

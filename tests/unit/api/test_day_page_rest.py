@@ -8,6 +8,7 @@ his file has a trade that closed on a later day, and never in the too-few-days s
 Every trade here is made up and every figure is worked by hand below. The records are put
 behind the routes in place of the demo file's trades.
 """
+
 from __future__ import annotations
 
 import html as html_lib
@@ -34,12 +35,31 @@ RINGS_SAY = "A ringed dot switched between a call and a put from the trade you o
 def trip(tid: str, opened: str, closed: str, net: int, side: str, quantity: int = 75) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
-    line = mx.TradeLine("NIFTY", "OPT", "Buy", quantity, D(100), D(100), D(net), strike=D(24000),
-                        option_type=side, entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net),
-                   lots=quantity // 75, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
-                   lines=(line,))
+    line = mx.TradeLine(
+        "NIFTY",
+        "OPT",
+        "Buy",
+        quantity,
+        D(100),
+        D(100),
+        D(net),
+        strike=D(24000),
+        option_type=side,
+        entry_ts=entry,
+    )
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=quantity // 75,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def plain(fragment: str) -> str:
@@ -54,12 +74,18 @@ def main_of(page: str) -> str:
 @pytest.fixture()
 def page_of(engine, monkeypatch):
     """The routes read the given record in place of the demo file's trades."""
+
     def make(record: list[mx.Trip]):
         client = sign_up(TestClient(create_app()), engine, "D-9", "daysrest")
-        client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+        client.post(
+            "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+        )
         real = loader.load_for
-        monkeypatch.setattr(loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1]))
+        monkeypatch.setattr(
+            loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1])
+        )
         return client
+
     return make
 
 
@@ -80,10 +106,15 @@ STORY = [
 
 def test_all_three_run_page_sentences_of_a_worst_day_are_on_the_page(page_of):
     html = main_of(page_of(STORY).get("/mirror/fact/worst-days").text)
-    block = re.search(r'<details class="day-block" id="day-2026-03-16">.*?</details>', html, re.DOTALL)
+    block = re.search(
+        r'<details class="day-block" id="day-2026-03-16">.*?</details>', html, re.DOTALL
+    )
     assert block, "no block for 16 Mar"
-    lines = plain(re.search(r'<span class="run__lines day-block__story">.*?</summary>', block.group(0),
-                            re.DOTALL).group(0))
+    lines = plain(
+        re.search(
+            r'<span class="run__lines day-block__story">.*?</summary>', block.group(0), re.DOTALL
+        ).group(0)
+    )
     assert "You switched between calls and puts 2 times." in lines
     assert "After two losses you tripled your size (75 → 225)." in lines
     assert "2 of 2 times, you were back in within 2 minutes." in lines
@@ -106,7 +137,12 @@ RING = [
 def test_a_ring_between_two_calls_is_the_order_opened():
     path = mx.day_path(RING)
     closed = [(p.trip.trip_id, p.side, p.switched) for p in path.points]
-    assert closed == [("e1", "CE", False), ("e3", "CE", True), ("e4", "CE", False), ("e2", "PE", True)]
+    assert closed == [
+        ("e1", "CE", False),
+        ("e3", "CE", True),
+        ("e4", "CE", False),
+        ("e2", "PE", True),
+    ]
 
 
 def test_the_day_page_says_which_order_its_rings_mark(page_of):
@@ -115,8 +151,10 @@ def test_the_day_page_says_which_order_its_rings_mark(page_of):
 
 
 def test_a_day_with_no_ring_says_nothing_about_rings(page_of):
-    same_side = [trip("n1", "2026-03-23T09:00", "2026-03-23T09:10", -100, "CE"),
-                 trip("n2", "2026-03-23T09:20", "2026-03-23T09:30", -100, "CE")]
+    same_side = [
+        trip("n1", "2026-03-23T09:00", "2026-03-23T09:10", -100, "CE"),
+        trip("n2", "2026-03-23T09:20", "2026-03-23T09:30", -100, "CE"),
+    ]
     text = plain(main_of(page_of(same_side).get("/mirror/day/2026-03-23").text))
     assert RINGS_SAY not in text
 
@@ -124,6 +162,7 @@ def test_a_day_with_no_ring_says_nothing_about_rings(page_of):
 def test_the_docstrings_say_the_order_opened():
     assert "order they were opened" in mx.DayPoint.__doc__
     from services.production.api import day_chart
+
     assert "order they were opened" in day_chart.__doc__
 
 
@@ -131,7 +170,9 @@ def test_the_docstrings_say_the_order_opened():
 
 # Every trade closes the day it opened: the day he opened and the day he closed are one day, so
 # the sentence would say nothing. Five days, one loss each, so the worst days have no state.
-SAME_DAY = [trip(f"d{i}", f"2026-04-0{i}T09:00", f"2026-04-0{i}T09:10", -100 * i, "CE") for i in range(1, 6)]
+SAME_DAY = [
+    trip(f"d{i}", f"2026-04-0{i}T09:00", f"2026-04-0{i}T09:10", -100 * i, "CE") for i in range(1, 6)
+]
 
 # The same, with one trade held overnight: now the two days differ, and the sentence is said.
 WITH_OVERNIGHT = SAME_DAY + [trip("o1", "2026-04-03T14:00", "2026-04-06T10:00", -50, "PE")]
@@ -147,7 +188,9 @@ def test_an_overnight_trade_brings_the_counted_on_line(page_of):
     client = page_of(WITH_OVERNIGHT)
     assert COUNTED_ON in plain(main_of(client.get("/mirror/fact/worst-days").text))
     html = client.get("/mirror/chapter/1").text
-    card = re.search(r'<a class="story-card[^"]*" href="/mirror/fact/worst-days[^"]*">.*?</a>', html, re.DOTALL)
+    card = re.search(
+        r'<a class="story-card[^"]*" href="/mirror/fact/worst-days[^"]*">.*?</a>', html, re.DOTALL
+    )
     assert card and COUNTED_ON in plain(card.group(0))
 
 
@@ -162,6 +205,7 @@ def test_the_counted_on_line_follows_the_grouping_the_worst_days_use():
 def test_too_few_days_draws_no_counted_on_line():
     # The worst days' state (too few to count) draws no line, even with an overnight trade.
     from services.production.api import scope_facts as SF
+
     assert SF._counted_on("not-enough", WITH_OVERNIGHT) is None
     assert SF._counted_on(None, WITH_OVERNIGHT) == COUNTED_ON
     assert SF._counted_on(None, SAME_DAY) is None

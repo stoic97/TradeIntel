@@ -76,63 +76,121 @@ ANCHOR = "the-moment"
 
 # (day, entry, exit, net) in IST, written as the broker's file would give them.
 MADE_UP = [
-    ("2026-03-02", "09:20", "09:30", -500), ("2026-03-02", "10:00", "11:20", -300),
-    ("2026-03-02", "11:30", "11:40", -200), ("2026-03-02", "11:50", "12:00", -200),
-    ("2026-03-02", "12:10", "12:20", -200), ("2026-03-02", "12:30", "12:40", -200),
-    ("2026-03-03", "09:20", "09:30", 400), ("2026-03-03", "10:00", "10:10", 300),
+    ("2026-03-02", "09:20", "09:30", -500),
+    ("2026-03-02", "10:00", "11:20", -300),
+    ("2026-03-02", "11:30", "11:40", -200),
+    ("2026-03-02", "11:50", "12:00", -200),
+    ("2026-03-02", "12:10", "12:20", -200),
+    ("2026-03-02", "12:30", "12:40", -200),
+    ("2026-03-03", "09:20", "09:30", 400),
+    ("2026-03-03", "10:00", "10:10", 300),
     ("2026-03-03", "10:30", "10:40", -100),
-    ("2026-03-04", "09:20", "09:30", 200), ("2026-03-04", "10:00", "10:10", -400),
-    ("2026-03-04", "10:30", "10:45", -400), ("2026-03-04", "11:00", "11:10", -100),
-    ("2026-03-05", "09:30", "09:50", 100), ("2026-03-05", "10:30", "10:50", -1000),
-    ("2026-03-06", "09:30", "09:50", 100), ("2026-03-06", "10:30", "10:50", -900),
-    ("2026-03-09", "09:30", "09:50", 100), ("2026-03-09", "10:30", "10:50", -400),
+    ("2026-03-04", "09:20", "09:30", 200),
+    ("2026-03-04", "10:00", "10:10", -400),
+    ("2026-03-04", "10:30", "10:45", -400),
+    ("2026-03-04", "11:00", "11:10", -100),
+    ("2026-03-05", "09:30", "09:50", 100),
+    ("2026-03-05", "10:30", "10:50", -1000),
+    ("2026-03-06", "09:30", "09:50", 100),
+    ("2026-03-06", "10:30", "10:50", -900),
+    ("2026-03-09", "09:30", "09:50", 100),
+    ("2026-03-09", "10:30", "10:50", -400),
     # Loss, loss, win, win, win.
-    ("2026-03-10", "09:20", "09:30", -100), ("2026-03-10", "10:00", "10:10", -100),
-    ("2026-03-10", "10:30", "10:40", 300), ("2026-03-10", "11:00", "11:10", 300),
+    ("2026-03-10", "09:20", "09:30", -100),
+    ("2026-03-10", "10:00", "10:10", -100),
+    ("2026-03-10", "10:30", "10:40", 300),
+    ("2026-03-10", "11:00", "11:10", 300),
     ("2026-03-10", "11:30", "11:40", 300),
     # Loss, loss, win, loss, loss, win.
-    ("2026-03-11", "09:20", "09:30", -100), ("2026-03-11", "10:00", "10:10", -100),
-    ("2026-03-11", "10:30", "10:40", 200), ("2026-03-11", "11:00", "11:10", -100),
-    ("2026-03-11", "11:30", "11:40", -100), ("2026-03-11", "12:00", "12:10", 200),
+    ("2026-03-11", "09:20", "09:30", -100),
+    ("2026-03-11", "10:00", "10:10", -100),
+    ("2026-03-11", "10:30", "10:40", 200),
+    ("2026-03-11", "11:00", "11:10", -100),
+    ("2026-03-11", "11:30", "11:40", -100),
+    ("2026-03-11", "12:00", "12:10", 200),
     # The newest day has no Journal yet (a period must be complete), and a median of two
     # trades a day is what makes the Journals daily.
-    ("2026-03-12", "09:30", "09:50", 100), ("2026-03-12", "10:30", "10:50", -100),
+    ("2026-03-12", "09:30", "09:50", 100),
+    ("2026-03-12", "10:30", "10:50", -100),
 ]
 
 
 def _seed(sess) -> None:
     from services.production.accounts import auth
 
-    trader = m.Trader(display_name="Made up", login_id="mm",
-                      password_hash=auth.hash_password(PASSWORD),
-                      created_at=datetime.now(UTC), development_data=True)
+    trader = m.Trader(
+        display_name="Made up",
+        login_id="mm",
+        password_hash=auth.hash_password(PASSWORD),
+        created_at=datetime.now(UTC),
+        development_data=True,
+    )
     sess.add(trader)
     sess.flush()
-    raw = m.RawFile(trader_id=trader.id, sha256="e" * 64, original_name="f.csv",
-                    size=1, stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+    raw = m.RawFile(
+        trader_id=trader.id,
+        sha256="e" * 64,
+        original_name="f.csv",
+        size=1,
+        stored_path="/tmp/f",
+        uploaded_at=datetime.now(UTC),
+    )
     sess.add(raw)
     sess.flush()
-    imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                   adapter_id="dhan_tradebook_v1", adapter_version="1",
-                   filemap_version="1", code_version="fixturesha",
-                   outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                   rows_in=len(MADE_UP), rows_parsed=len(MADE_UP), rows_excluded=0,
-                   fees_available=False, version_no=1, trips_reconstructed=len(MADE_UP),
-                   density_default_unit="day", created_at=datetime.now(UTC))
+    imp = m.Import(
+        trader_id=trader.id,
+        raw_file_id=raw.id,
+        source_account="A",
+        adapter_id="dhan_tradebook_v1",
+        adapter_version="1",
+        filemap_version="1",
+        code_version="fixturesha",
+        outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+        rows_in=len(MADE_UP),
+        rows_parsed=len(MADE_UP),
+        rows_excluded=0,
+        fees_available=False,
+        version_no=1,
+        trips_reconstructed=len(MADE_UP),
+        density_default_unit="day",
+        created_at=datetime.now(UTC),
+    )
     sess.add(imp)
     sess.flush()
     for n, (day, entry, leave, net) in enumerate(MADE_UP, start=1):
-        sess.add(m.Trip(
-            import_id=imp.id, trip_id=f"x{n:02d}", trading_day=day,
-            exchange="MCX", symbol="WIDGETOIL", segment="OPT", direction="LONG",
-            entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),
-            exit_ts=datetime.fromisoformat(f"{day}T{leave}:00+05:30"),
-            quantity=100, entry_price=Decimal(100), exit_price=Decimal(100),
-            gross=Decimal(net), fees=Decimal(0), net=Decimal(net), fees_available=False,
-            risk_unit_source=s.RiskUnitSourceV1("declared_budget")))
-    sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS,
-                            scope="v1", terms_version=CONSENT_TEXT.version, granted=True,
-                            at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.add(
+            m.Trip(
+                import_id=imp.id,
+                trip_id=f"x{n:02d}",
+                trading_day=day,
+                exchange="MCX",
+                symbol="WIDGETOIL",
+                segment="OPT",
+                direction="LONG",
+                entry_ts=datetime.fromisoformat(f"{day}T{entry}:00+05:30"),
+                exit_ts=datetime.fromisoformat(f"{day}T{leave}:00+05:30"),
+                quantity=100,
+                entry_price=Decimal(100),
+                exit_price=Decimal(100),
+                gross=Decimal(net),
+                fees=Decimal(0),
+                net=Decimal(net),
+                fees_available=False,
+                risk_unit_source=s.RiskUnitSourceV1("declared_budget"),
+            )
+        )
+    sess.add(
+        m.ConsentEvent(
+            trader_id=trader.id,
+            purpose=s.ConsentPurpose.DIAGNOSIS,
+            scope="v1",
+            terms_version=CONSENT_TEXT.version,
+            granted=True,
+            at=datetime.now(UTC),
+            method="web",
+            wording_shown="x" * 100,
+        )
+    )
     sess.commit()
     trips, current = loader.load_for(sess, trader)
     gen.generate(sess, trader=trader, imp=current, trips=trips)
@@ -154,8 +212,9 @@ def client(engine):
 
 def day_ids(engine) -> dict[str, int]:
     with make_session(engine) as sess:
-        rows = sess.scalars(select(m.Journal).where(
-            m.Journal.period_start == m.Journal.period_end)).all()
+        rows = sess.scalars(
+            select(m.Journal).where(m.Journal.period_start == m.Journal.period_end)
+        ).all()
         return {j.period_start: j.id for j in rows}
 
 
@@ -188,10 +247,22 @@ def condition_per_day(engine) -> dict[str, int]:
 def test_the_record_has_the_days_the_tests_assume(engine):
     """The control: the made-up days exist as day Journals, and chapter 3 counts the days the
     docstring says: 4, 1, and one then two on the two shapes of the ruling."""
-    assert set(day_ids(engine)) == {"2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05",
-                                    "2026-03-06", "2026-03-09", "2026-03-10", "2026-03-11"}
-    assert condition_per_day(engine) == {"2026-03-02": 4, "2026-03-04": 1,
-                                         "2026-03-10": 1, "2026-03-11": 2}
+    assert set(day_ids(engine)) == {
+        "2026-03-02",
+        "2026-03-03",
+        "2026-03-04",
+        "2026-03-05",
+        "2026-03-06",
+        "2026-03-09",
+        "2026-03-10",
+        "2026-03-11",
+    }
+    assert condition_per_day(engine) == {
+        "2026-03-02": 4,
+        "2026-03-04": 1,
+        "2026-03-10": 1,
+        "2026-03-11": 2,
+    }
 
 
 def test_a_day_with_two_losses_then_more_trades_names_the_moment(client, engine):
@@ -203,7 +274,9 @@ def test_the_line_carries_no_rupees_no_advice_and_no_cause(client, engine):
     line = the_line(client.get(f"/journals/{day_ids(engine)['2026-03-02']}").text)
     assert line is not None
     assert not re.search(r"Rs|₹|\d{3,}", line), line
-    assert not re.search(r"\b(should|avoid|stop|try|consider|wait|must|because)\b", line, re.IGNORECASE)
+    assert not re.search(
+        r"\b(should|avoid|stop|try|consider|wait|must|because)\b", line, re.IGNORECASE
+    )
 
 
 def test_one_trade_after_the_second_loss_is_one_trade(client, engine):
@@ -225,7 +298,9 @@ def test_loss_loss_win_win_win_says_three_trades_not_the_one_chapter_three_count
     assert the_line(html) == LINE_SHAPE_ONE
 
 
-def test_loss_loss_win_loss_loss_win_says_four_trades_not_the_two_chapter_three_counts(client, engine):
+def test_loss_loss_win_loss_loss_win_says_four_trades_not_the_two_chapter_three_counts(
+    client, engine
+):
     """Worked by hand: closed at 10:10; after it he opened a win, two losses and a win, four
     trades, of which chapter 3 counts two."""
     assert condition_per_day(engine)["2026-03-11"] == 2
@@ -245,21 +320,29 @@ def test_a_day_without_the_condition_shows_no_line(client, engine, day):
 
 def test_a_day_has_the_line_exactly_when_chapter_three_counts_a_trade_on_it(client, engine):
     want = set(condition_per_day(engine))
-    shown = {day for day, journal_id in day_ids(engine).items()
-             if the_line(client.get(f"/journals/{journal_id}").text)}
+    shown = {
+        day
+        for day, journal_id in day_ids(engine).items()
+        if the_line(client.get(f"/journals/{journal_id}").text)
+    }
     assert shown == want and shown, (shown, want)
 
 
 def test_chapter_threes_figure_and_the_hubs_are_the_made_up_records_eight(client, engine):
     """Four, one, one and two, by hand, on the days that have the line."""
     card = client.get("/mirror/chapter/3").text
-    row = re.search(r'<td class="table__text">After two straight losses</td>'
-                    r'<td class="table__num">(.*?)</td>', card)
+    row = re.search(
+        r'<td class="table__text">After two straight losses</td>'
+        r'<td class="table__num">(.*?)</td>',
+        card,
+    )
     assert row, "chapter 3 printed no count"
     chapter = int(re.sub(r"<[^>]+>|[\s,]", "", row.group(1)))
     hub = " ".join(re.sub(r"<[^>]+>", " ", client.get("/mirror").text).split())
-    hub_said = {int(n.replace(",", "")) for n in
-                re.findall(r"After two straight losses you opened ([\d,]+) trades?", hub)}
+    hub_said = {
+        int(n.replace(",", ""))
+        for n in re.findall(r"After two straight losses you opened ([\d,]+) trades?", hub)
+    }
     assert chapter == 8 == sum(condition_per_day(engine).values())
     assert hub_said <= {8}
 

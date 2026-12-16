@@ -51,12 +51,12 @@ DAY, NO_BARS_DAY = date(2026, 3, 2), date(2026, 3, 3)
 TODAY = date(2026, 12, 4)
 OPEN, CLOSE = time(9, 15), time(15, 30)
 ENTRY, EXIT = time(10, 30), time(10, 37)
-BARS_BEFORE_ENTRY = 75           # 09:15 to 10:29
-BARS_TO_EXIT = 83                # 09:15 to 10:37, the exit's own bar included
+BARS_BEFORE_ENTRY = 75  # 09:15 to 10:29
+BARS_TO_EXIT = 83  # 09:15 to 10:37, the exit's own bar included
 WINDOW = 60
 """While stepping, only the latest 60 bars are drawn (rikk, 4 Dec 2026: a whole day of one-minute
 candles is about a pixel each at 390 px). Typed from the ruling, not read from the module."""
-BARS_IN_DAY = 375                # 09:15 to 15:29
+BARS_IN_DAY = 375  # 09:15 to 15:29
 
 
 def _bar(i: int) -> tuple[int, int, int, int]:
@@ -89,8 +89,14 @@ def market(tmp_path: Path, monkeypatch):
     root = tmp_path / "market"
     store = ds.DayStore(root / "NIFTY", "NIFTY")
     store.put(DAY, HEADER, _rows(DAY))
-    store.save(serves=("NIFTY",), source="made up for a test", roll="", clock=ms.CLOCK,
-               interval="1 minute", built=date(2026, 3, 20))
+    store.save(
+        serves=("NIFTY",),
+        source="made up for a test",
+        roll="",
+        clock=ms.CLOCK,
+        interval="1 minute",
+        built=date(2026, 3, 20),
+    )
     monkeypatch.setenv("SCOPE_MARKET_DIR", str(root))
     monkeypatch.setattr(recency, "today", lambda: TODAY)
     return root
@@ -100,36 +106,85 @@ def market(tmp_path: Path, monkeypatch):
 def engine(market):
     engine = journals_engine()
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="Fixture", login_id="relive", created_at=datetime.now(UTC),
-                          password_hash=auth.hash_password(PASSWORD), development_data=True)
+        trader = m.Trader(
+            display_name="Fixture",
+            login_id="relive",
+            created_at=datetime.now(UTC),
+            password_hash=auth.hash_password(PASSWORD),
+            development_data=True,
+        )
         sess.add(trader)
         sess.flush()
-        raw = m.RawFile(trader_id=trader.id, sha256="e" * 64, original_name="f.csv", size=1,
-                        stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256="e" * 64,
+            original_name="f.csv",
+            size=1,
+            stored_path="/tmp/f",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1", filemap_version="1",
-                       code_version="fixturesha", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=2, rows_parsed=2, rows_excluded=0, fees_available=False,
-                       version_no=1, trips_reconstructed=2, density_default_unit="day",
-                       export_date="2026-03-10", created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=2,
+            rows_parsed=2,
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=2,
+            density_default_unit="day",
+            export_date="2026-03-10",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
         for trip_id, day, opened, closed, net in TRADES:
-            sess.add(m.Trip(
-                import_id=imp.id, trip_id=trip_id, trading_day=day.isoformat(), exchange="NSE",
-                symbol="NIFTY", segment="OPT", direction="LONG", option_type="CE",
-                strike=Decimal(22000), entry_ts=_at(day, opened), exit_ts=_at(day, closed),
-                quantity=65, entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net),
-                fees=Decimal(0), net=Decimal(net), fees_available=False,
-                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+            sess.add(
+                m.Trip(
+                    import_id=imp.id,
+                    trip_id=trip_id,
+                    trading_day=day.isoformat(),
+                    exchange="NSE",
+                    symbol="NIFTY",
+                    segment="OPT",
+                    direction="LONG",
+                    option_type="CE",
+                    strike=Decimal(22000),
+                    entry_ts=_at(day, opened),
+                    exit_ts=_at(day, closed),
+                    quantity=65,
+                    entry_price=Decimal(100),
+                    exit_price=Decimal(100),
+                    gross=Decimal(net),
+                    fees=Decimal(0),
+                    net=Decimal(net),
+                    fees_available=False,
+                    risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+                )
+            )
         # A real upload keeps the row each trade was read from, and a NIFTY lot is read from the
         # expiry on it (TICKET-966); a hand-built trip gets the opening row it would have had.
         give_trips_their_contracts(sess, imp)
-        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS, scope="v1",
-                                terms_version=CONSENT_TEXT.version, granted=True,
-                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s.ConsentPurpose.DIAGNOSIS,
+                scope="v1",
+                terms_version=CONSENT_TEXT.version,
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="x" * 100,
+            )
+        )
         sess.commit()
         trips, current = loader.load_for(sess, trader)
         gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.DAY)
@@ -144,8 +199,11 @@ def client(engine):
 
 def _journal_id(engine, day: date) -> int:
     with make_session(engine) as sess:
-        return sess.scalars(select(m.Journal.id).where(m.Journal.period_start == day.isoformat(),
-                                                       m.Journal.period_end == day.isoformat())).one()
+        return sess.scalars(
+            select(m.Journal.id).where(
+                m.Journal.period_start == day.isoformat(), m.Journal.period_end == day.isoformat()
+            )
+        ).one()
 
 
 def _day_page(client, journal_id: int) -> str:
@@ -172,7 +230,9 @@ def _relive_href(html: str) -> str | None:
 
 
 def _link(html: str, words: str) -> str | None:
-    found = re.search(r'<a[^>]*href="([^"]+)"[^>]*>\s*' + re.escape(words) + r"\s*</a>", _main(html))
+    found = re.search(
+        r'<a[^>]*href="([^"]+)"[^>]*>\s*' + re.escape(words) + r"\s*</a>", _main(html)
+    )
     return htmllib.unescape(found.group(1)) if found else None
 
 
@@ -196,8 +256,12 @@ def _drawn(shown: int) -> int:
 def _earlier_bars_absent(html: str, shown: int) -> list[str]:
     """Any price of a bar before the drawn window: the window is real, not a crop."""
     body = _main(html)
-    return [f"bar {_clock(i)} price {price}" for i in range(shown - _drawn(shown))
-            for price in _bar(i) if formatting.count(price) in body or f'"{price}"' in body]
+    return [
+        f"bar {_clock(i)} price {price}"
+        for i in range(shown - _drawn(shown))
+        for price in _bar(i)
+        if formatting.count(price) in body or f'"{price}"' in body
+    ]
 
 
 def _later_bars_absent(html: str, shown: int) -> list[str]:
@@ -243,8 +307,9 @@ def test_it_opens_on_the_bars_before_his_entry_with_his_entry_marked(engine, cli
     assert not _later_bars_absent(html, BARS_BEFORE_ENTRY)
 
 
-def test_a_trade_from_the_last_30_days_is_not_re_lived_and_the_page_says_why(engine, client,
-                                                                              monkeypatch):
+def test_a_trade_from_the_last_30_days_is_not_re_lived_and_the_page_says_why(
+    engine, client, monkeypatch
+):
     monkeypatch.setattr(recency, "today", lambda: DAY + timedelta(days=30))
     jid = _journal_id(engine, DAY)
     assert _relive_href(_day_page(client, jid)) is None
@@ -259,8 +324,10 @@ def test_a_trade_from_the_last_30_days_is_not_re_lived_and_the_page_says_why(eng
 
 def test_the_page_states_the_30_day_cutoff(engine, client):
     page = _readable(client.get(f"/journals/{_journal_id(engine, DAY)}/relive/r1").text)
-    assert ("Only trades more than 30 days old can be re-lived: a recent chart is remembered, "
-            "and memory would decide for you.") in page, page
+    assert (
+        "Only trades more than 30 days old can be re-lived: a recent chart is remembered, "
+        "and memory would decide for you."
+    ) in page, page
 
 
 def test_a_trade_not_on_that_journal_is_not_found(engine, client):
@@ -289,7 +356,9 @@ def test_the_walk_from_entry_to_the_end_never_sends_a_later_bar(engine, client):
         assert ('data-mark="1-out"' in html) is reached, shown
         assert ("Your exit 10:37" in page) is reached, shown
         assert ("Would you take it again?" in page) is reached, shown
-        assert "₹" not in page and not re.search(r"(?<![\d,])500(?![\d,])", page), shown  # no rupee result, before or after
+        assert "₹" not in page and not re.search(r"(?<![\d,])500(?![\d,])", page), (
+            shown
+        )  # no rupee result, before or after
         if reached:
             break
         url = _link(html, "Next bar")
@@ -321,7 +390,9 @@ def test_whole_typed_into_the_address_before_his_exit_draws_no_later_bar(engine,
     assert _link(typed, "Next bar") == f"/journals/{jid}/relive/r1?bar={bar + 1}"
 
 
-@pytest.mark.parametrize("bar", [BARS_TO_EXIT - BARS_BEFORE_ENTRY, BARS_TO_EXIT - BARS_BEFORE_ENTRY + 5])
+@pytest.mark.parametrize(
+    "bar", [BARS_TO_EXIT - BARS_BEFORE_ENTRY, BARS_TO_EXIT - BARS_BEFORE_ENTRY + 5]
+)
 def test_whole_once_his_exit_is_on_screen_still_draws_the_whole_day(engine, client, bar):
     jid = _journal_id(engine, DAY)
     whole = client.get(f"/journals/{jid}/relive/r1?bar={bar}&whole=1").text
@@ -336,18 +407,23 @@ def test_the_answer_is_kept_on_that_trade_stamped_after_close(engine, client):
     html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
     form = re.search(r'<form[^>]*method="post"[^>]*action="([^"]+)"', _main(html))
     assert form is not None, "no chips form on the re-live page"
-    chips = re.findall(r'<button[^>]*type="submit"[^>]*name="again"[^>]*value="([^"]+)"[^>]*>([^<]+)<',
-                       _main(html))
+    chips = re.findall(
+        r'<button[^>]*type="submit"[^>]*name="again"[^>]*value="([^"]+)"[^>]*>([^<]+)<', _main(html)
+    )
     assert [label for _, label in chips] == ["Yes", "No", "Not sure"]
     value = {label: v for v, label in chips}["Not sure"]
     token = CSRF.search(html).group(1)
-    done = client.post(form.group(1), data={"again": value, "bar": "8", "csrf_token": token},
-                       follow_redirects=False)
+    done = client.post(
+        form.group(1),
+        data={"again": value, "bar": "8", "csrf_token": token},
+        follow_redirects=False,
+    )
     assert done.status_code == 303
     assert done.headers["location"].startswith(f"/journals/{jid}/relive/r1")
     with make_session(engine) as sess:
-        rows = sess.scalars(select(m.JournalFieldEntry).where(
-            m.JournalFieldEntry.field == "again")).all()
+        rows = sess.scalars(
+            select(m.JournalFieldEntry).where(m.JournalFieldEntry.field == "again")
+        ).all()
         assert [(r.trip_id, r.value, r.journal_id) for r in rows] == [("r1", value, jid)]
         assert rows[0].capture_phase == s.CapturePhase.AFTER_CLOSE
     again = client.get(done.headers["location"]).text
@@ -368,11 +444,16 @@ def test_your_journals_never_counts_it_against_the_result(engine, client):
     html = client.get(f"/journals/{jid}/relive/r1?bar=8").text
     assert "Would you take it again?" in _readable(html)
     token = CSRF.search(html).group(1)
-    client.post(f"/journals/{jid}/relive/r1/again", data={"again": "yes", "bar": "8",
-                                                          "csrf_token": token})
+    client.post(
+        f"/journals/{jid}/relive/r1/again", data={"again": "yes", "bar": "8", "csrf_token": token}
+    )
     with make_session(engine) as sess:
-        assert sess.scalars(select(m.JournalFieldEntry).where(
-            m.JournalFieldEntry.field == "again")).first() is not None
+        assert (
+            sess.scalars(
+                select(m.JournalFieldEntry).where(m.JournalFieldEntry.field == "again")
+            ).first()
+            is not None
+        )
     assert "Would you take it again?" not in _readable(client.get("/journals").text)
 
 
@@ -404,10 +485,12 @@ def test_each_step_is_a_plain_link_and_the_bars_are_the_market_charts(engine, cl
 
 # ---------- rikk's 390 px check, 4 Dec 2026: what the chart draws must not sit on itself ----------
 
-MARK = re.compile(r'<a href="#trade-1" data-mark="1-(in|out)"[^>]*>'
-                  r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" class="dc-tap"/>'
-                  r'<circle cx="[\d.]+" cy="[\d.]+" r="([\d.]+)"[^>]*/>'
-                  r'<text x="([\d.]+)" y="([\d.]+)"[^>]*>1</text></a>')
+MARK = re.compile(
+    r'<a href="#trade-1" data-mark="1-(in|out)"[^>]*>'
+    r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" class="dc-tap"/>'
+    r'<circle cx="[\d.]+" cy="[\d.]+" r="([\d.]+)"[^>]*/>'
+    r'<text x="([\d.]+)" y="([\d.]+)"[^>]*>1</text></a>'
+)
 PRICE_LABEL = re.compile(r'<text x="([\d.]+)" y="([\d.]+)" class="ch-axis">([^<]+)</text>')
 DIGIT_W, TEXT_H = 5.5, 9  # the chart's 9 px numbers, a digit at most this wide
 
@@ -416,15 +499,19 @@ def _marks(html: str) -> dict[str, dict]:
     out = {}
     for side, cx, cy, tap, dot, tx, ty in MARK.findall(html):
         cx, cy, tap, dot, tx, ty = map(float, (cx, cy, tap, dot, tx, ty))
-        out[side] = {"tap": (cx - tap, cy - tap, cx + tap, cy + tap),
-                     "dot": (cx - dot, cy - dot, cx + dot, cy + dot),
-                     "number": (tx - DIGIT_W / 2, ty - TEXT_H, tx + DIGIT_W / 2, ty)}
+        out[side] = {
+            "tap": (cx - tap, cy - tap, cx + tap, cy + tap),
+            "dot": (cx - dot, cy - dot, cx + dot, cy + dot),
+            "number": (tx - DIGIT_W / 2, ty - TEXT_H, tx + DIGIT_W / 2, ty),
+        }
     return out
 
 
 def _price_labels(html: str) -> list[tuple[float, float, float, float]]:
-    return [(float(x), float(y) - TEXT_H, float(x) + DIGIT_W * len(text), float(y))
-            for x, y, text in PRICE_LABEL.findall(html)]
+    return [
+        (float(x), float(y) - TEXT_H, float(x) + DIGIT_W * len(text), float(y))
+        for x, y, text in PRICE_LABEL.findall(html)
+    ]
 
 
 def _overlap(a, b) -> bool:
@@ -468,8 +555,10 @@ def test_show_the_rest_of_the_day_is_a_full_size_tap(engine, client):
     assert {"btn", "btn--secondary"} <= set(found.group(1).split()), found.group(1)
 
 
-TIME_LABEL = re.compile(r'<text x="([\d.]+)" y="[\d.]+" class="ch-axis ch-axis--x"( text-anchor="start")?>'
-                        r"([^<]+)</text>")
+TIME_LABEL = re.compile(
+    r'<text x="([\d.]+)" y="[\d.]+" class="ch-axis ch-axis--x"( text-anchor="start")?>'
+    r"([^<]+)</text>"
+)
 
 
 def _time_label_boxes(html: str) -> list[tuple[str, float, float]]:

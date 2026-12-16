@@ -86,29 +86,64 @@ def brokerage_view(sess, trader: m.Trader, imp: m.Import) -> BrokerageView | Non
     preset = brokerage.presets().get(broker) if broker else None
     if preset is None:
         return None
-    used = {compute.plan_kind(t.exchange, t.segment, t.entry_ts, t.exit_ts) for t in sess.scalars(
-        select(m.Trip).where(m.Trip.import_id == imp.id))}
-    lines = [PlanLine(kind=kind, flat=plan.flat, pct=_percent(plan.pct), minimum=plan.min,
-                      min_pct=_percent(plan.min_pct))
-             for kind in brokerage.KINDS if kind in used and (plan := preset.plans.get(kind))]
+    used = {
+        compute.plan_kind(t.exchange, t.segment, t.entry_ts, t.exit_ts)
+        for t in sess.scalars(select(m.Trip).where(m.Trip.import_id == imp.id))
+    }
+    lines = [
+        PlanLine(
+            kind=kind,
+            flat=plan.flat,
+            pct=_percent(plan.pct),
+            minimum=plan.min,
+            min_pct=_percent(plan.min_pct),
+        )
+        for kind in brokerage.KINDS
+        if kind in used and (plan := preset.plans.get(kind))
+    ]
     mine = declared.in_force(sess, trader).get(preset.broker)
-    return BrokerageView(broker=preset.broker, name=preset.name, read_on=preset.read_on,
-                         lines=lines, own=mine.per_order if mine else None)
+    return BrokerageView(
+        broker=preset.broker,
+        name=preset.name,
+        read_on=preset.read_on,
+        lines=lines,
+        own=mine.per_order if mine else None,
+    )
 
 
-def _step(request: Request, sess, trader: m.Trader, imp: m.Import, status_code=200, error=None,
-          done: str | None = None):
+def _step(
+    request: Request,
+    sess,
+    trader: m.Trader,
+    imp: m.Import,
+    status_code=200,
+    error=None,
+    done: str | None = None,
+):
     if imp.fees_available or not imp.trips_reconstructed:
         return RedirectResponse(f"/imports/{imp.id}", status_code=303)
     mine = brokerage_view(sess, trader, imp)
     # Said from the record, never from the address: the figure shown is the one in force.
     saved = mine if (mine is not None and done == mine.broker) else None
-    plan_lines = [words.plan_line(mine.name, mine.read_on, line) for line in mine.lines] if mine else []
-    return page(request, "charges.html", status_code=status_code, title="Add charges", imp=imp,
-                gross=record.gross_of(sess, imp), charges=record.build(sess, trader, imp),
-                file_open=charges_open(request), error=error, words=words, mine=mine,
-                saved=saved, saved_line=words.saved_line(saved.name, saved.own) if saved else None,
-                plan_lines=plan_lines)
+    plan_lines = (
+        [words.plan_line(mine.name, mine.read_on, line) for line in mine.lines] if mine else []
+    )
+    return page(
+        request,
+        "charges.html",
+        status_code=status_code,
+        title="Add charges",
+        imp=imp,
+        gross=record.gross_of(sess, imp),
+        charges=record.build(sess, trader, imp),
+        file_open=charges_open(request),
+        error=error,
+        words=words,
+        mine=mine,
+        saved=saved,
+        saved_line=words.saved_line(saved.name, saved.own) if saved else None,
+        plan_lines=plan_lines,
+    )
 
 
 @router.get("/imports/{import_id}/charges", response_class=HTMLResponse)
@@ -121,9 +156,12 @@ def add_charges(request: Request, import_id: int, done: str | None = None):
 
 
 @router.post("/imports/{import_id}/charges")
-async def add_file(request: Request, import_id: int,
-                   file: UploadFile = File(...),  # noqa: B008 - FastAPI declares uploads this way
-                   csrf_token: str = Form(None)):
+async def add_file(
+    request: Request,
+    import_id: int,
+    file: UploadFile = File(...),  # noqa: B008 - FastAPI declares uploads this way
+    csrf_token: str = Form(None),
+):
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
     with make_session(request.app.state.engine) as sess:
@@ -133,8 +171,9 @@ async def add_file(request: Request, import_id: int,
         trader, imp = found
         if not charges_open(request):
             limits.count_refusal(request, limits.UNVERIFIED_MAP)
-            return page(request, "upload_closed.html", status_code=503,
-                        title="Not open for your broker yet")
+            return page(
+                request, "upload_closed.html", status_code=503, title="Not open for your broker yet"
+            )
 
         def refuse(error: str):
             return _step(request, sess, trader, imp, status_code=400, error=error)
@@ -142,8 +181,14 @@ async def add_file(request: Request, import_id: int,
         refusal = limits.upload_refusal(request, sess, trader)
         if refusal is not None:
             return limits.with_retry_after(
-                _step(request, sess, trader, imp, status_code=refusal.status_code,
-                      error=refusal.sentence),
+                _step(
+                    request,
+                    sess,
+                    trader,
+                    imp,
+                    status_code=refusal.status_code,
+                    error=refusal.sentence,
+                ),
                 refusal.retry_after,
             )
 
@@ -158,15 +203,21 @@ async def add_file(request: Request, import_id: int,
         if not days.keys() & record.trading_days(sess, imp):
             return refuse("None of the days in that file are in your upload. Nothing was added.")
         digest = hashlib.sha256(content).hexdigest()
-        if sess.scalars(select(m.RawFile).where(m.RawFile.trader_id == trader.id,
-                                                m.RawFile.sha256 == digest)).first():
+        if sess.scalars(
+            select(m.RawFile).where(m.RawFile.trader_id == trader.id, m.RawFile.sha256 == digest)
+        ).first():
             limits.count_refusal(request, limits.SAME_FILE)
             return refuse("You have already uploaded this exact file. Nothing was added.")
 
         stored = _store(request).put(content)
-        raw = m.RawFile(trader_id=trader.id, sha256=stored.sha256,
-                        original_name=file.filename or "charges.csv", size=stored.size,
-                        stored_path=str(stored.path), uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256=stored.sha256,
+            original_name=file.filename or "charges.csv",
+            size=stored.size,
+            stored_path=str(stored.path),
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
         record.record_statement(sess, trader, raw, statement.READER_ID, days)
@@ -184,8 +235,13 @@ def _figure(typed: str) -> Decimal | None:
 
 
 @router.post("/imports/{import_id}/brokerage")
-def set_brokerage(request: Request, import_id: int, csrf_token: str = Form(None),
-                  broker: str = Form(""), per_order: str = Form("")):
+def set_brokerage(
+    request: Request,
+    import_id: int,
+    csrf_token: str = Form(None),
+    broker: str = Form(""),
+    per_order: str = Form(""),
+):
     """His own brokerage per executed order for his broker, or none.
 
     A figure, zero included, is a new declaration. An empty field clears the figure in force
@@ -217,5 +273,6 @@ def set_brokerage(request: Request, import_id: int, csrf_token: str = Form(None)
         read = read_current_again(request, sess, trader, current)
         if read.status_code != 303:
             return read
-        return RedirectResponse(f"{read.headers['location']}/charges?done={mine.broker}",
-                                status_code=303)
+        return RedirectResponse(
+            f"{read.headers['location']}/charges?done={mine.broker}", status_code=303
+        )

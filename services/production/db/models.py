@@ -99,8 +99,9 @@ class BrokerConnection(Base):
 
     # Kept between visits: TICKET-1186.
     __tablename__ = "broker_connection"
-    __table_args__ = (UniqueConstraint("trader_id", "broker",
-                                       name="uq_broker_connection_trader_broker"),)
+    __table_args__ = (
+        UniqueConstraint("trader_id", "broker", name="uq_broker_connection_trader_broker"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
     broker: Mapped[str] = mapped_column(String(32))
@@ -255,9 +256,7 @@ class Trip(Base, _InsertOnly):
     ctr_risk_source: Mapped[str | None] = mapped_column(String(32))
     risk_unit_value: Mapped[Decimal | None] = mapped_column(DecimalText)
     risk_unit_source: Mapped[s.RiskUnitSourceV1] = mapped_column(EnumText(s.RiskUnitSourceV1, 32))
-    risk_budget_ref: Mapped[int | None] = mapped_column(
-        ForeignKey("risk_budget_declaration.id")
-    )
+    risk_budget_ref: Mapped[int | None] = mapped_column(ForeignKey("risk_budget_declaration.id"))
     position_id: Mapped[str | None] = mapped_column(String(64))
     """The position this leg is part of, when it has more than one leg (Annex H). Null
     is a position of its own, which is every trip of an import made before Annex H."""
@@ -635,8 +634,7 @@ class DeletionConsentKept(Base, _InsertOnly):
 
     __tablename__ = "deletion_consent_kept"
     id: Mapped[int] = mapped_column(primary_key=True)
-    deletion_record_id: Mapped[int] = mapped_column(ForeignKey("deletion_record.id"),
-                                                    index=True)
+    deletion_record_id: Mapped[int] = mapped_column(ForeignKey("deletion_record.id"), index=True)
     terms_version: Mapped[str] = mapped_column(String(32))
     given_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
@@ -744,6 +742,7 @@ class BarDayRange(Base):
     range_points: Mapped[str] = mapped_column(String(32))
     sha256: Mapped[str] = mapped_column(String(64))
 
+
 class BarPathSummary(Base):
     """An import's after-you-clicked paths for one underlying, beside random moments (TICKET-999):
     medians, his middle half, the random middle 95%, and up to 200 of his paths, as JSON."""
@@ -763,7 +762,6 @@ class BarPathSummary(Base):
     faint: Mapped[str] = mapped_column(Text)
 
 
-
 def _index_every_foreign_key() -> None:
     """An index on every foreign-key column that no index or unique constraint leads with.
 
@@ -775,8 +773,11 @@ def _index_every_foreign_key() -> None:
     """
     for table in Base.metadata.tables.values():
         leading = {next(iter(ix.columns)).name for ix in table.indexes}
-        leading |= {next(iter(c.columns)).name for c in table.constraints
-                    if isinstance(c, UniqueConstraint) and c.columns}
+        leading |= {
+            next(iter(c.columns)).name
+            for c in table.constraints
+            if isinstance(c, UniqueConstraint) and c.columns
+        }
         leading |= {col.name for col in table.columns if col.unique}
         for col in table.columns:
             if col.foreign_keys and col.name not in leading:

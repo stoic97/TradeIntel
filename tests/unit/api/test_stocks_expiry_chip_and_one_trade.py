@@ -12,6 +12,7 @@ Gate (approved by rikk, as founder, 13 Dec 2026):
 The records are made up and worked by hand: shares carry no contract, so a stocks-only record has
 no expiry to read; the demo file is NIFTY options, so its page has one.
 """
+
 from __future__ import annotations
 
 import re
@@ -43,13 +44,26 @@ def share(tid: str, when: str, net: str) -> mx.Trip:
     leave = datetime.fromisoformat(when).replace(tzinfo=IST)
     entry = leave - timedelta(minutes=30)
     line = mx.TradeLine("TATASTEEL", "EQ", "Buy", 10, D(100), D(100), D(net), entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol="TATASTEEL", trading_day=entry.date().isoformat(),
-                   entry_ts=entry, exit_ts=leave, holding_seconds=1800, net=D(net), lots=None,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=False, lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="TATASTEEL",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=1800,
+        net=D(net),
+        lots=None,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=False,
+        lines=(line,),
+    )
 
 
-STOCKS = [share("s1", "2026-03-02T11:00", "120"), share("s2", "2026-03-03T11:00", "-40"),
-          share("s3", "2026-03-04T11:00", "60")]
+STOCKS = [
+    share("s1", "2026-03-02T11:00", "120"),
+    share("s2", "2026-03-03T11:00", "-40"),
+    share("s3", "2026-03-04T11:00", "60"),
+]
 
 
 def plain(html: str) -> str:
@@ -58,20 +72,25 @@ def plain(html: str) -> str:
 
 def chips(page: str) -> list[str]:
     nav = re.search(r'<nav class="when__chips"[^>]*>(.*?)</nav>', page, re.DOTALL)
-    return [] if nav is None else [plain(c) for c in re.findall(r"<a [^>]*>(.*?)</a>", nav.group(1))]
+    return (
+        [] if nav is None else [plain(c) for c in re.findall(r"<a [^>]*>(.*?)</a>", nav.group(1))]
+    )
 
 
 def _numbers(engine, monkeypatch, record, name: str, query: str = "") -> str:
     client = worlds.client_of(worlds.demo(follow=True), engine)
     if record is not None:
         real = loader.load_for
-        monkeypatch.setattr(loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1]))
+        monkeypatch.setattr(
+            loader, "load_for", lambda sess, trader: (record, real(sess, trader)[1])
+        )
     r = client.get("/numbers" + query)
     assert r.status_code == 200
     return r.text
 
 
 # ---------- 1. Your numbers, When you trade ----------
+
 
 def test_a_stocks_only_page_offers_no_expiry_day_chip(engine, monkeypatch):
     page = _numbers(engine, monkeypatch, STOCKS, "X-1")
@@ -99,10 +118,14 @@ def test_an_options_page_offers_the_chips_as_before(engine, monkeypatch):
 
 # ---------- 2. The rules page, a trade limit of 1 ----------
 
+
 def _rules_page(client, value: str) -> str:
     csrf = CSRF.search(client.get("/rules/today").text).group(1)
-    r = client.post("/rules/today", data={"factor": "most_trades", "value": value, "csrf_token": csrf},
-                    follow_redirects=False)
+    r = client.post(
+        "/rules/today",
+        data={"factor": "most_trades", "value": value, "csrf_token": csrf},
+        follow_redirects=False,
+    )
     assert r.status_code == 303
     return plain(client.get("/rules/today").text).replace(" .", ".")
 
@@ -134,10 +157,16 @@ OLD_ONE = "At most 1 trades in a day"
 def _saved_before_the_fix(engine, value: int, text: str) -> int:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
-        rule = m.RuleDeclaration(trader_id=trader.id, text=text,
-                                 declared_at=datetime(2026, 3, 1, 9, tzinfo=IST), factor="most_trades",
-                                 value=value, applies_from="2026-03-01", applies_to=None,
-                                 screen="standing")
+        rule = m.RuleDeclaration(
+            trader_id=trader.id,
+            text=text,
+            declared_at=datetime(2026, 3, 1, 9, tzinfo=IST),
+            factor="most_trades",
+            value=value,
+            applies_from="2026-03-01",
+            applies_to=None,
+            screen="standing",
+        )
         sess.add(rule)
         sess.commit()
         return rule.id
@@ -206,13 +235,18 @@ def test_an_ended_card_saved_before_the_fix_reads_one_trade_signed_out(client, e
     monkeypatch.setattr(loader, "load_for", refuse)
     seen: list[str] = []
     visitor = worlds.signed_out()
-    event.listen(visitor.app.state.engine, "before_cursor_execute",
-                 lambda conn, cursor, statement, *a: seen.append(statement.lower()))
+    event.listen(
+        visitor.app.state.engine,
+        "before_cursor_execute",
+        lambda conn, cursor, statement, *a: seen.append(statement.lower()),
+    )
     page = visitor.get(f"/c/{link}")
     assert page.status_code == 200
     text = plain(page.text)
     assert NEW_CARD in text
     assert "1 trades" not in text
     for table in ("trip", "import", "raw_file", "import_row"):  # only the challenge and its rules
-        assert not any(f" {table} " in s or f'"{table}"' in s or f" {table}\n" in s for s in seen), table
+        assert not any(
+            f" {table} " in s or f'"{table}"' in s or f" {table}\n" in s for s in seen
+        ), table
     assert _stored_card(engine) == OLD_CARD

@@ -193,7 +193,11 @@ def load_trips(path: Path) -> list[Trip]:
     with open(path, newline="", encoding="utf-8") as fh:
         return [
             Trip(
-                r["trip_id"], r["profile"], r["kind"], r["side"], _parse(r["entry"]),
+                r["trip_id"],
+                r["profile"],
+                r["kind"],
+                r["side"],
+                _parse(r["entry"]),
                 (r.get("position") or "").strip(),
                 float(r["strike"]) if (r.get("strike") or "").strip() else None,
                 int(r["units"]) if (r.get("units") or "").strip() else 0,

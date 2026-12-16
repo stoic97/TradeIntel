@@ -10,6 +10,7 @@ book is pooled into "Other options" on Home that has its own row there.
 
 Every trade here is made up.
 """
+
 from __future__ import annotations
 
 import re
@@ -28,16 +29,35 @@ IST = ZoneInfo("Asia/Kolkata")
 START = datetime(2026, 3, 2, 10, 0, tzinfo=IST)
 
 
-def trip(tid: str, opened: datetime, net: int, symbol: str = "NIFTY", option: bool = True) -> mx.Trip:
+def trip(
+    tid: str, opened: datetime, net: int, symbol: str = "NIFTY", option: bool = True
+) -> mx.Trip:
     leave = opened + timedelta(minutes=10)
-    line = mx.TradeLine(symbol, "OPT" if option else "EQ", "Buy", 75, None, None, Decimal(net), entry_ts=opened)
-    return mx.Trip(trip_id=tid, symbol=symbol, trading_day=opened.date().isoformat(), entry_ts=opened,
-                   exit_ts=leave, holding_seconds=600, net=Decimal(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=option, lines=(line,))
+    line = mx.TradeLine(
+        symbol, "OPT" if option else "EQ", "Buy", 75, None, None, Decimal(net), entry_ts=opened
+    )
+    return mx.Trip(
+        trip_id=tid,
+        symbol=symbol,
+        trading_day=opened.date().isoformat(),
+        entry_ts=opened,
+        exit_ts=leave,
+        holding_seconds=600,
+        net=Decimal(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=option,
+        lines=(line,),
+    )
 
 
-def book(prefix: str, symbol: str, count: int, net: int, option: bool = True, hour: int = 0) -> list[mx.Trip]:
-    return [trip(f"{prefix}{i}", START + timedelta(days=i, hours=hour), net, symbol, option) for i in range(count)]
+def book(
+    prefix: str, symbol: str, count: int, net: int, option: bool = True, hour: int = 0
+) -> list[mx.Trip]:
+    return [
+        trip(f"{prefix}{i}", START + timedelta(days=i, hours=hour), net, symbol, option)
+        for i in range(count)
+    ]
 
 
 def decided(wins: int, losses: int, level: int) -> list[mx.Trip]:
@@ -56,11 +76,14 @@ def home(client, monkeypatch):
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
         return client.get("/" + query).text
+
     return make
 
 
 def made_money(page: str) -> str:
-    return plain(re.search(r'<a class="hy-kpi" href="/mirror/fact/math">.*?</a>', page, re.DOTALL).group(0))
+    return plain(
+        re.search(r'<a class="hy-kpi" href="/mirror/fact/math">.*?</a>', page, re.DOTALL).group(0)
+    )
 
 
 def test_29_decided_and_a_level_trade_shows_no_rate_on_home(home):
@@ -86,8 +109,12 @@ def test_upload_number_is_the_traders_own_not_the_site_import_id(client, engine)
 
 def mixed() -> list[mx.Trip]:
     """NIFTY 25 (its own row), BANKNIFTY 12 + SENSEX 5 (pooled), a 3-trade stock book (its own row)."""
-    return (book("n", "NIFTY", 25, -40, hour=0) + book("b", "BANKNIFTY", 12, 10, hour=1)
-            + book("s", "SENSEX", 5, -5, hour=2) + book("e", "RELIANCE", 3, -2, option=False, hour=3))
+    return (
+        book("n", "NIFTY", 25, -40, hour=0)
+        + book("b", "BANKNIFTY", 12, 10, hour=1)
+        + book("s", "SENSEX", 5, -5, hour=2)
+        + book("e", "RELIANCE", 3, -2, option=False, hour=3)
+    )
 
 
 def chips(page: str) -> list[str]:
@@ -108,7 +135,11 @@ def test_books_toggle_gives_a_chip_to_every_book_that_has_a_row_in_your_books(ho
 
 def test_the_pool_has_a_chip_from_20_trades_and_never_holds_a_book_with_its_own_row(home):
     """TICKET-1201 line 3: a pool of 20 or more is a chip, and no named book is inside it."""
-    trips = book("n", "NIFTY", 25, -40) + book("b", "BANKNIFTY", 12, 10, hour=1) + book("s", "SENSEX", 8, -5, hour=2)
+    trips = (
+        book("n", "NIFTY", 25, -40)
+        + book("b", "BANKNIFTY", 12, 10, hour=1)
+        + book("s", "SENSEX", 8, -5, hour=2)
+    )
     shown = chips(home(trips))
     assert shown == ["All", "NIFTY options", "Other options"]
     pooled = dict(mx.book_groups(trips))["Other options"]
@@ -117,8 +148,15 @@ def test_the_pool_has_a_chip_from_20_trades_and_never_holds_a_book_with_its_own_
 
 def test_result_tile_says_whole_record_under_all_and_the_books_name_under_a_chip(home):
     """TICKET-1201 line 3: the tile never reads "Result" for a part of the record."""
-    whole = plain(re.search(r'<a class="hy-kpi" href="/mirror">.*?</a>', home(mixed()), re.DOTALL).group(0))
+    whole = plain(
+        re.search(r'<a class="hy-kpi" href="/mirror">.*?</a>', home(mixed()), re.DOTALL).group(0)
+    )
     assert whole.startswith("Whole record")
-    part = plain(re.search(r'<a class="hy-kpi" href="/mirror">.*?</a>',
-                           home(mixed(), "?book=nifty-options"), re.DOTALL).group(0))
+    part = plain(
+        re.search(
+            r'<a class="hy-kpi" href="/mirror">.*?</a>',
+            home(mixed(), "?book=nifty-options"),
+            re.DOTALL,
+        ).group(0)
+    )
     assert part.startswith("NIFTY options")

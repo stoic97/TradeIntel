@@ -7,6 +7,7 @@ trades it adds up, and the sentence above the figures appears only when it is tr
 
 Every trade here is made up; the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import re
@@ -36,9 +37,16 @@ def trip(tid: str, opened: str, closed: str, net: str) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     return mx.Trip(
-        trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-        exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True,
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
         lines=(mx.TradeLine("NIFTY", "OPT", "Buy", 1, None, None, D(net)),),
     )
 
@@ -71,6 +79,7 @@ def scaled(record, times):
     for Home to show a rate (30 decided, TICKET-1201). Dates repeat, so nothing else moves."""
     return [replace(t, trip_id=f"{t.trip_id}-{k}") for k in range(times) for t in record]
 
+
 TILE = re.compile(r'<div class="numbers__tile">(.*?)</div>', re.DOTALL)
 HREF = re.compile(r'href="([^"]*)"')
 SHOWN = re.compile(r'class="evidence__caption"><span class="num">(\d+)</span> of ')
@@ -95,7 +104,9 @@ def tile_link(html: str, label: str) -> str:
 @pytest.fixture()
 def demo(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "visitor")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -128,6 +139,7 @@ def made(demo, monkeypatch):
 
 # ---------- 1. one date, one figure: tile, calendar cell and day page ----------
 
+
 def test_ten_march_is_one_figure_on_the_tile_the_calendar_and_the_day_page(made):
     html = made.get("/numbers").text
     assert "+₹100" in text(tile(html, "Best day")) and "10 Mar 2026" in text(tile(html, "Best day"))
@@ -148,6 +160,7 @@ def test_a_calendar_cell_opens_the_trades_it_counts(made):
 
 
 # ---------- 2. the sentence above the figures says what they count, and only when true ----------
+
 
 def test_the_sentence_names_same_day_trades_and_the_held_line(made):
     body = text(made.get("/numbers").text)
@@ -175,8 +188,11 @@ def test_homes_needed_line_names_same_day_trades_only_when_held_positions_exist(
 
 # ---------- 3. average winner, average loser and months open exactly what they count ----------
 
-@pytest.mark.parametrize("label, count", [
-    ("Your average winner", 2), ("Your average loser", 1), ("Months that made money", 3)])
+
+@pytest.mark.parametrize(
+    "label, count",
+    [("Your average winner", 2), ("Your average loser", 1), ("Months that made money", 3)],
+)
 def test_each_tile_opens_exactly_the_trades_it_counts(made, label, count):
     html = made.get("/numbers").text
     page = made.get(tile_link(html, label))
@@ -186,10 +202,13 @@ def test_each_tile_opens_exactly_the_trades_it_counts(made, label, count):
 
 # ---------- 4. the held line is not labelled "Result" ----------
 
+
 def test_homes_whole_record_figure_is_labelled_as_the_whole_record(made):
     html = made.get("/").text
-    kpi = re.search(r'<a class="hy-kpi"[^>]*><span class="hy-kpi__label">([^<]+)</span>'
-                    r'<span class="hy-kpi__fig[^"]*">[^<]*</span><span class="hy-kpi__note">[^"]*?Held past the day',
-                    html)
+    kpi = re.search(
+        r'<a class="hy-kpi"[^>]*><span class="hy-kpi__label">([^<]+)</span>'
+        r'<span class="hy-kpi__fig[^"]*">[^<]*</span><span class="hy-kpi__note">[^"]*?Held past the day',
+        html,
+    )
     assert kpi, "no KPI carries the held line"
     assert kpi.group(1) == "Whole record"

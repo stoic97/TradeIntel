@@ -43,10 +43,19 @@ def at(day: date, hh: int, mm: int) -> datetime:
 
 def trip(tid: str, opened: datetime, closed: datetime) -> mx.Trip:
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, Decimal(100), Decimal(100), Decimal(10))
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=opened.astimezone(IST).date().isoformat(),
-                   entry_ts=opened, exit_ts=closed, holding_seconds=int((closed - opened).total_seconds()),
-                   net=Decimal(10), lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
-                   is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=opened.astimezone(IST).date().isoformat(),
+        entry_ts=opened,
+        exit_ts=closed,
+        holding_seconds=int((closed - opened).total_seconds()),
+        net=Decimal(10),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 # Two trades opened on DAY, and one opened on OLD at 14:01 and closed on DAY at 15:08.
@@ -82,7 +91,9 @@ def test_the_held_position_carries_no_number_after_the_days_trades():
 def test_the_held_list_says_what_it_is():
     said = rendered()
     assert "Closed this day, opened on an earlier day:" in said
-    assert said.index("Closed this day, opened on an earlier day:") > said.index("NIFTY · 10:00 to 10:10")
+    assert said.index("Closed this day, opened on an earlier day:") > said.index(
+        "NIFTY · 10:00 to 10:10"
+    )
 
 
 def test_a_held_row_carries_both_its_dates():

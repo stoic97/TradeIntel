@@ -6,6 +6,7 @@ far he has got, counted from 922's check and never graded; a finished (or stoppe
 becomes a card he may share by a link he can take away again. Every trade and date here is
 made up, and the expected counts are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -43,16 +44,27 @@ def at(day: str, hhmm: str) -> datetime:
 
 def trip(tid: str, day: str, hhmm: str, net: str) -> mx.Trip:
     entry = at(day, hhmm)
-    return mx.Trip(trip_id=tid, symbol="WIDGET", trading_day=day, entry_ts=entry,
-                   exit_ts=entry + timedelta(minutes=10), holding_seconds=600, net=D(net), lots=1,
-                   risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True)
+    return mx.Trip(
+        trip_id=tid,
+        symbol="WIDGET",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=entry + timedelta(minutes=10),
+        holding_seconds=600,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+    )
 
 
 # A made-up holiday: Wednesday 4 March 2026 is shut.
 CLOSED = frozenset({date(2026, 3, 4)})
 SET_AT = datetime(2026, 2, 27, 12, 0, tzinfo=UTC)  # both rules set before the challenge
 MOST = A.Rule(1, "most_trades", 2, SET_AT, "2026-02-27", None, "At most 2 trades in a day")
-DOWN = A.Rule(2, "day_down", 5, SET_AT, "2026-02-27", None, "Stop for the day once it is down ₹5,000")
+DOWN = A.Rule(
+    2, "day_down", 5, SET_AT, "2026-02-27", None, "Stop for the day once it is down ₹5,000"
+)
 
 # Ten trading days from Monday 2 March, the holiday skipped:
 #   2, 3, 5, 6, 9, 10, 11, 12, 13, 16 March.
@@ -66,14 +78,18 @@ DOWN = A.Rule(2, "day_down", 5, SET_AT, "2026-02-27", None, "Stop for the day on
 # 4 of 4. Every day so far: broken on 1 of 4 days.
 RECORD = [
     trip("d1", "2026-03-02", "10:00", "100"),
-    trip("e1", "2026-03-03", "09:30", "-200"), trip("e2", "2026-03-03", "10:30", "50"),
-    trip("e3", "2026-03-03", "11:30", "-80"), trip("e4", "2026-03-03", "13:00", "40"),
-    trip("f1", "2026-03-06", "09:45", "300"), trip("f2", "2026-03-06", "11:00", "-20"),
+    trip("e1", "2026-03-03", "09:30", "-200"),
+    trip("e2", "2026-03-03", "10:30", "50"),
+    trip("e3", "2026-03-03", "11:30", "-80"),
+    trip("e4", "2026-03-03", "13:00", "40"),
+    trip("f1", "2026-03-06", "09:45", "300"),
+    trip("f2", "2026-03-06", "11:00", "-20"),
 ]
 DAYS = [date(2026, 3, d) for d in (2, 3, 5, 6, 9, 10, 11, 12, 13, 16)]
 
 
 # ---------- 1. starting: the next trading day, a holiday skipped ----------
+
 
 def test_ten_trading_days_skip_the_holiday_and_the_weekend():
     assert challenge().trading_days(date(2026, 2, 27), 10, CLOSED) == DAYS
@@ -94,6 +110,7 @@ def test_lengths_and_the_rule_limit():
 
 # ---------- 3. progress: kept, broken, no trades, not in a file yet ----------
 
+
 def progress():
     return challenge().progress(DAYS, [MOST, DOWN], RECORD, date(2026, 3, 6))
 
@@ -101,8 +118,12 @@ def progress():
 def test_each_day_is_kept_broken_no_trades_or_not_in_a_file_yet():
     p = progress()
     assert [(d.day.isoformat(), d.state) for d in p.days][:5] == [
-        ("2026-03-02", "kept"), ("2026-03-03", "broken"), ("2026-03-05", "no-trades"),
-        ("2026-03-06", "kept"), ("2026-03-09", "not-yet")]
+        ("2026-03-02", "kept"),
+        ("2026-03-03", "broken"),
+        ("2026-03-05", "no-trades"),
+        ("2026-03-06", "kept"),
+        ("2026-03-09", "not-yet"),
+    ]
     assert all(d.state == "not-yet" for d in p.days[4:])
     assert p.so_far == 4 and p.length == 10
 
@@ -134,17 +155,22 @@ def test_the_completion_card_holds_counts_and_the_rules_words_only():
     c = challenge()
     p = c.progress(DAYS, [MOST, DOWN], RECORD, date(2026, 3, 16))
     line = c.card_line(p, stopped=False)
-    assert line == ("10 trading days · the rules you set: At most 2 trades in a day, "
-                    "Stop for the day once it is down ₹5,000 · kept on 9 of 10 days")
+    assert line == (
+        "10 trading days · the rules you set: At most 2 trades in a day, "
+        "Stop for the day once it is down ₹5,000 · kept on 9 of 10 days"
+    )
     stopped = c.card_line(progress(), stopped=True)
     assert stopped.startswith("Stopped on day 4 of 10 · the rules you set:")
 
 
 # ---------- through the app ----------
 
+
 def signed_in(engine):
     client = sign_up(TestClient(create_app()), engine, "C-1", "challenger")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
@@ -155,7 +181,14 @@ def token(client, path="/challenge"):
 
 
 def set_rule(client, factor="most_trades", value="2"):
-    client.post("/rules/set", data={"factor": factor, "value": value, "csrf_token": token(client, f"/rules/set?factor={factor}")})
+    client.post(
+        "/rules/set",
+        data={
+            "factor": factor,
+            "value": value,
+            "csrf_token": token(client, f"/rules/set?factor={factor}"),
+        },
+    )
 
 
 def rule_ids(engine) -> list[int]:
@@ -165,8 +198,11 @@ def rule_ids(engine) -> list[int]:
 
 def start(client, engine, length="10"):
     ids = rule_ids(engine)
-    return client.post("/challenge/start", data={"length": length, "rule": [str(i) for i in ids],
-                                                 "csrf_token": token(client)}, follow_redirects=False)
+    return client.post(
+        "/challenge/start",
+        data={"length": length, "rule": [str(i) for i in ids], "csrf_token": token(client)},
+        follow_redirects=False,
+    )
 
 
 def test_the_rules_page_offers_a_challenge(engine):
@@ -189,14 +225,26 @@ def test_starting_stores_one_challenge_and_a_second_is_refused(engine):
 
 def test_four_rules_or_none_are_refused(engine):
     client = signed_in(engine)
-    for f, v in (("most_trades", "2"), ("most_lots", "1"), ("last_hour", "15"), ("losses_in_a_row", "2")):
+    for f, v in (
+        ("most_trades", "2"),
+        ("most_lots", "1"),
+        ("last_hour", "15"),
+        ("losses_in_a_row", "2"),
+    ):
         set_rule(client, f, v)
     assert start(client, engine).status_code == 400
-    assert client.post("/challenge/start", data={"length": "10", "csrf_token": token(client)}).status_code == 400
+    assert (
+        client.post(
+            "/challenge/start", data={"length": "10", "csrf_token": token(client)}
+        ).status_code
+        == 400
+    )
 
 
 def test_the_home_card_pulls_him_back_only_when_a_day_is_waiting(engine, monkeypatch):
-    assert importlib.util.find_spec("services.production.api.routes_challenge"), "no routes_challenge"
+    assert importlib.util.find_spec("services.production.api.routes_challenge"), (
+        "no routes_challenge"
+    )
     routes_challenge = importlib.import_module("services.production.api.routes_challenge")
     client = signed_in(engine)
     set_rule(client)
@@ -233,6 +281,7 @@ def test_stop_share_and_remove_the_link(engine):
 def test_deleting_him_removes_the_challenge_and_its_link(engine, tmp_path):
     from services.production.accounts import deletion
     from services.production.accounts.file_store import FileStore, generate_key
+
     client = signed_in(engine)
     set_rule(client)
     start(client, engine)

@@ -1,6 +1,7 @@
 """TICKET-996, per the founder's ruling of 24 Nov 2026 (option B, TICKET-1063): the measure is
 registered as its own row, R12, and stops using R2's name. Until R12 is signed (PR #263), no page
 calls the result a finding: the two averages stand side by side and nothing is claimed."""
+
 from types import SimpleNamespace
 
 from services.production.api import factor_map
@@ -26,6 +27,7 @@ def test_no_finding_sentence_before_r12_is_signed(monkeypatch):
 
 def test_its_labels_and_its_factor_under_r12():
     from services.production.api import findings, trade_list
+
     assert findings.of("size")
     factor = next(f for f in factor_map.FACTORS if "size" in f.facts)
     assert "size" in factor.facts and "after" in factor.filters

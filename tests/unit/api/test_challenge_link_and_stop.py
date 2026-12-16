@@ -8,6 +8,7 @@
 
 Made-up rules and the demo's made-up file; the cut-off below plays the part of a later upload.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -30,13 +31,17 @@ def routes():
 
 def signed_in(engine):
     client = sign_up(TestClient(create_app()), engine, "C-2", "holder")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     return client
 
 
 def links(engine) -> list[str]:
     with make_session(engine) as sess:
-        return [t for t in sess.scalars(select(m.Challenge.share_token).order_by(m.Challenge.id)) if t]
+        return [
+            t for t in sess.scalars(select(m.Challenge.share_token).order_by(m.Challenge.id)) if t
+        ]
 
 
 def public(link: str) -> int:
@@ -44,6 +49,7 @@ def public(link: str) -> int:
 
 
 # ---------- 1. an earlier card's link ----------
+
 
 def test_starting_a_second_challenge_takes_the_first_ones_link_down(engine):
     client = signed_in(engine)
@@ -67,10 +73,19 @@ def test_remove_the_link_clears_every_link_of_his(engine):
     (first,) = links(engine)
     # An earlier card's link left over from before this fix: B is started with A's link still set.
     with make_session(engine) as sess:
-        sess.add(m.Challenge(trader_id=sess.scalars(select(m.Trader.id)).one(), rule_ids="[]", length=10,
-                             start_day="2027-01-04", started_at=sess.scalars(select(m.Challenge.started_at)).first(),
-                             ended_at=sess.scalars(select(m.Challenge.ended_at)).first(), ended_how="stopped",
-                             main_exchange="MCX", main_sessions="evening,morning"))
+        sess.add(
+            m.Challenge(
+                trader_id=sess.scalars(select(m.Trader.id)).one(),
+                rule_ids="[]",
+                length=10,
+                start_day="2027-01-04",
+                started_at=sess.scalars(select(m.Challenge.started_at)).first(),
+                ended_at=sess.scalars(select(m.Challenge.ended_at)).first(),
+                ended_how="stopped",
+                main_exchange="MCX",
+                main_sessions="evening,morning",
+            )
+        )
         sess.commit()
     share(client)  # B's own link
     assert len(links(engine)) == 2
@@ -88,6 +103,7 @@ def test_the_page_says_a_new_challenge_takes_the_link_down(engine):
 
 
 # ---------- 2. a stopped card holds still ----------
+
 
 def words(page: str) -> str:
     return re.sub(r"<[^>]+>", "", page)
@@ -116,7 +132,7 @@ def test_a_stopped_card_reads_the_same_after_a_later_upload(engine, monkeypatch)
     stop(client)
     share(client)
     before = words(client.get("/challenge").text)  # his page links its counts; the card is plain
-    said = before[before.index("Stopped on day"):].split("\n")[0]
+    said = before[before.index("Stopped on day") :].split("\n")[0]
     assert not said.startswith("Stopped on day 10 of 10")
     (link,) = links(engine)
     shared_before = words(TestClient(create_app()).get(f"/c/{link}").text)

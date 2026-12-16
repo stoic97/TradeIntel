@@ -5,6 +5,7 @@ the minimum folded on the hidden and math pages as the clock already folds them,
 one line on a phone, and the filter saying so when the choice it was given can't apply. The
 record is the demo file (made up); nothing here is a trader's.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -33,8 +34,11 @@ def client():
     engine = make_engine(os.environ["SCOPE_DB"])
     run_migrations(engine)
     c = sign_up(TestClient(create_app()), engine, "S-1", "structurereader")
-    c.post("/upload/demo", data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
-           follow_redirects=False)
+    c.post(
+        "/upload/demo",
+        data={"csrf_token": CSRF.search(c.get("/upload").text).group(1)},
+        follow_redirects=False,
+    )
     return c
 
 
@@ -44,8 +48,17 @@ def main_of(html: str) -> str:
 
 # ---------- 1. the ladder: marks per finding, words once per page ----------
 
-@pytest.mark.parametrize("path", ["/mirror/chapter/1", "/mirror/chapter/2", "/mirror/chapter/3",
-                                  "/mirror/fact/money", "/mirror/fact/clock"])
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/mirror/chapter/1",
+        "/mirror/chapter/2",
+        "/mirror/chapter/3",
+        "/mirror/fact/money",
+        "/mirror/fact/clock",
+    ],
+)
 def test_the_ladders_words_appear_once_on_a_page(client, path):
     page = main_of(client.get(path).text)
     assert page.count(SAYS) == 1, path
@@ -67,10 +80,13 @@ def test_each_finding_keeps_its_own_five_marks_with_their_names_for_a_screen_rea
 # A made-up record: 40 same-day WIDGETOIL trades (one book over the minimum) and 3 same-day
 # GADGETCO trades (a book under it). The small book folds; the big one stays as it is.
 
+
 def two_books():
     big = trips_from([100 if i % 3 else -80 for i in range(40)])
-    small = [dataclasses.replace(t, trip_id=f"g{i}", symbol="GADGETCO")
-             for i, t in enumerate(trips_from([50, -20, 30]))]
+    small = [
+        dataclasses.replace(t, trip_id=f"g{i}", symbol="GADGETCO")
+        for i, t in enumerate(trips_from([50, -20, 30]))
+    ]
     return big + small
 
 
@@ -95,7 +111,7 @@ def test_books_under_the_minimum_fold_on_the_math_page():
     page = fact_page("math", trips)
     fold = fold_of(page)
     assert mx.trade_book(trips[-1]) in fold
-    table = page[:page.index('<details class="books-fold">')]
+    table = page[: page.index('<details class="books-fold">')]
     assert mx.trade_book(trips[0]) in table
 
 
@@ -105,17 +121,20 @@ def test_no_fold_when_every_book_is_over_the_minimum():
 
 # ---------- 3. the filter bar on a phone ----------
 
+
 def test_the_filter_bar_has_a_one_line_phone_form_and_keeps_its_links(client):
     page = client.get("/mirror").text
-    phone = re.search(r'<details class="report-filter__phone">\s*<summary[^>]*>(.*?)</summary>', page,
-                      re.DOTALL)
+    phone = re.search(
+        r'<details class="report-filter__phone">\s*<summary[^>]*>(.*?)</summary>', page, re.DOTALL
+    )
     assert phone, "no phone form of the filter bar"
     said = re.sub(r"<[^>]+>|\s+", " ", phone.group(1))
     assert "All" in said and "All books" in said
-    assert 'class="report-filter__desk"' in page       # desktop keeps its rows
+    assert 'class="report-filter__desk"' in page  # desktop keeps its rows
 
 
 # ---------- 4. the filter says when it can't apply ----------
+
 
 def test_since_your_last_upload_says_so_when_there_is_nothing_since(client):
     # This reader has one upload: there is no last upload to have added nothing (TICKET-1051).

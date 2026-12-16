@@ -34,7 +34,11 @@ def test_the_chapters_and_facts_are_the_handoffs():
     assert [(c.number, c.name, [f.key for f in c.facts]) for c in S.CHAPTERS] == [
         (1, "Where your results came from", ["hidden", "worst-days", "money", "charges"]),
         (2, "Your patterns", ["math", "run", "clock", "before", "after"]),
-        (3, "Your behaviour", ["down", "size", "back-in", "same-way", "next-day", "busiest", "after-close"]),
+        (
+            3,
+            "Your behaviour",
+            ["down", "size", "back-in", "same-way", "next-day", "busiest", "after-close"],
+        ),
         (4, "What we read", ["unread", "risk", "not-told"]),
     ]
     assert [c.feedback for c in S.CHAPTERS] == [True, True, True, False]  # 4 is the honest close
@@ -48,7 +52,9 @@ def test_every_fact_has_a_chart_the_geometry_draws():
     from services.production.api import scope_geometry as G
 
     # The minute before you bought (899) is counts and words: it draws no chart at all.
-    assert {f.chart for f in S.FIGURES.values()} - {"after", "after-close", "before"} <= set(G.CHARTS)
+    assert {f.chart for f in S.FIGURES.values()} - {"after", "after-close", "before"} <= set(
+        G.CHARTS
+    )
     assert "before" not in G.CHARTS
     assert "after" not in G.CHARTS and callable(after_clicked.geometry)
     assert "after-close" not in G.CHARTS and callable(after_closed.geometry)
@@ -58,7 +64,21 @@ def test_every_fact_title_is_a_heading_the_mirror_already_uses():
     """Handoff 6: the Mirror's own headings, word for word."""
     mirror = mirror_sentences()
     for f in S.FACTS.values():
-        if f.key in ("share", "math", "run", "busiest", "hidden", "size", "charges", "after", "before", "back-in", "same-way", "next-day", "after-close"):
+        if f.key in (
+            "share",
+            "math",
+            "run",
+            "busiest",
+            "hidden",
+            "size",
+            "charges",
+            "after",
+            "before",
+            "back-in",
+            "same-way",
+            "next-day",
+            "after-close",
+        ):
             continue  # told inside another section's sentences, or a new title (D9)
         assert f.title in mirror, f.key
 

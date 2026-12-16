@@ -79,50 +79,68 @@ def _expect(day: date, want):
 # ---------- gate 2: the boundary days on both sides of every switch ----------
 
 
-@pytest.mark.parametrize(("day", "want"), [
-    (date(2021, 7, 22), NONE_ALIVE),   # the 22 Jul bhavcopy still lists a 22 Jul expiry
-    (date(2021, 7, 23), 50),           # the first 50-only day
-])
+@pytest.mark.parametrize(
+    ("day", "want"),
+    [
+        (date(2021, 7, 22), NONE_ALIVE),  # the 22 Jul bhavcopy still lists a 22 Jul expiry
+        (date(2021, 7, 23), 50),  # the first 50-only day
+    ],
+)
 def test_either_side_of_the_first_50_only_day(day, want):
     _expect(day, want)
 
 
-@pytest.mark.parametrize(("day", "want"), [
-    (date(2024, 4, 25), 50),           # the last 50 day (the April 2024 monthly expires on it)
-    (date(2024, 4, 26), 25),           # 25 for every contract from this trade date
-])
+@pytest.mark.parametrize(
+    ("day", "want"),
+    [
+        (date(2024, 4, 25), 50),  # the last 50 day (the April 2024 monthly expires on it)
+        (date(2024, 4, 26), 25),  # 25 for every contract from this trade date
+    ],
+)
 def test_either_side_of_the_50_to_25_switch(day, want):
     _expect(day, want)
 
 
-@pytest.mark.parametrize(("day", "want"), [
-    (date(2024, 11, 20), 25),
-    (date(2024, 11, 21), TWO_LOTS),    # the first day a 75 contract is listed, 25 still alive
-])
+@pytest.mark.parametrize(
+    ("day", "want"),
+    [
+        (date(2024, 11, 20), 25),
+        (date(2024, 11, 21), TWO_LOTS),  # the first day a 75 contract is listed, 25 still alive
+    ],
+)
 def test_either_side_of_the_day_75_is_first_listed(day, want):
     _expect(day, want)
 
 
-@pytest.mark.parametrize(("day", "want"), [
-    (date(2025, 1, 30), TWO_LOTS),     # the last 25 contract expires
-    (date(2025, 1, 31), 75),
-])
+@pytest.mark.parametrize(
+    ("day", "want"),
+    [
+        (date(2025, 1, 30), TWO_LOTS),  # the last 25 contract expires
+        (date(2025, 1, 31), 75),
+    ],
+)
 def test_either_side_of_the_last_25_contract(day, want):
     _expect(day, want)
 
 
-@pytest.mark.parametrize(("day", "want"), [
-    (date(2025, 10, 28), 75),          # 28 Oct 2025 bhavcopy: every NIFTY contract is 75
-    (date(2025, 10, 29), TWO_LOTS),    # 29 Oct 2025 bhavcopy: 65 listed, 75 still alive
-])
+@pytest.mark.parametrize(
+    ("day", "want"),
+    [
+        (date(2025, 10, 28), 75),  # 28 Oct 2025 bhavcopy: every NIFTY contract is 75
+        (date(2025, 10, 29), TWO_LOTS),  # 29 Oct 2025 bhavcopy: 65 listed, 75 still alive
+    ],
+)
 def test_either_side_of_the_day_65_is_first_listed(day, want):
     _expect(day, want)
 
 
-@pytest.mark.parametrize(("day", "want"), [
-    (date(2025, 12, 30), TWO_LOTS),    # the last 75 contract expires
-    (date(2025, 12, 31), 65),
-])
+@pytest.mark.parametrize(
+    ("day", "want"),
+    [
+        (date(2025, 12, 30), TWO_LOTS),  # the last 75 contract expires
+        (date(2025, 12, 31), 65),
+    ],
+)
 def test_either_side_of_the_last_75_contract(day, want):
     _expect(day, want)
 
@@ -157,8 +175,9 @@ def test_an_unreadable_expiry_takes_the_lot_the_only_live_entry_names():
     assert loader.lots_for(130, NIFTY, "units", on=date(2026, 3, 2), expiry=None) == 2
 
 
-@pytest.mark.parametrize("day", [date(2024, 11, 21), date(2025, 1, 30), date(2025, 12, 10),
-                                 date(2021, 7, 22)])
+@pytest.mark.parametrize(
+    "day", [date(2024, 11, 21), date(2025, 1, 30), date(2025, 12, 10), date(2021, 7, 22)]
+)
 def test_an_unreadable_expiry_in_a_switch_window_stays_the_named_miss_it_is_today(day):
     with pytest.raises(loader.LotSizeNotReady) as raised:
         loader.lots_for(150, NIFTY, "units", on=day, expiry=None)
@@ -184,7 +203,9 @@ def test_a_quantity_the_deduced_lot_does_not_divide_is_still_not_a_whole_number_
 
 def test_a_readable_expiry_gives_the_same_lot_as_it_did():
     assert loader.lots_for(75, NIFTY, "units", on=date(2025, 6, 1), expiry=date(2025, 6, 26)) == 1
-    assert loader.lots_for(150, NIFTY, "units", on=date(2025, 12, 10), expiry=date(2025, 12, 23)) == 2
+    assert (
+        loader.lots_for(150, NIFTY, "units", on=date(2025, 12, 10), expiry=date(2025, 12, 23)) == 2
+    )
     assert loader.lots_for(130, NIFTY, "units", on=date(2025, 12, 10), expiry=date(2026, 1, 6)) == 2
 
 
@@ -216,7 +237,10 @@ def test_the_listing_days_carry_the_nse_file_they_came_from():
     assert getattr(fifty, "listed_from", None) == date(2021, 7, 23)
     assert "fo23JUL2021bhav.csv.zip" in (getattr(fifty, "listed_source", None) or "")
     assert getattr(sixty_five, "listed_from", None) == date(2025, 10, 29)
-    for name in ("BhavCopy_NSE_FO_0_0_0_20251029_F_0000.csv.zip", "NSE_FO_contract_29102025.csv.gz"):
+    for name in (
+        "BhavCopy_NSE_FO_0_0_0_20251029_F_0000.csv.zip",
+        "NSE_FO_contract_29102025.csv.gz",
+    ):
         assert name in (getattr(sixty_five, "listed_source", None) or "")
 
 
@@ -237,8 +261,7 @@ NEXT_DAY = "2024-06-04"
 
 
 def _row(day, clock, name, side, qty):
-    return (f"{day},{clock},{name},{side},INTRADAY,NSE,Derivative,{qty},10.00,"
-            f"{10 * qty}.00,Traded")
+    return f"{day},{clock},{name},{side},INTRADAY,NSE,Derivative,{qty},10.00,{10 * qty}.00,Traded"
 
 
 def _file() -> bytes:
@@ -252,11 +275,16 @@ def _file() -> bytes:
     a, b = "NIFTY 6 JUN 22000 CALL", "NIFTY 13 JUN 22000 CALL"
     c = "NIFTY 6 JUN 22100 CALL"
     rows = [
-        _row(DAY, "09:30:00", a, "BUY", 50), _row(DAY, "09:30:00", b, "BUY", 50),
-        _row(DAY, "09:40:00", a, "SELL", 50), _row(DAY, "09:45:00", b, "SELL", 50),
-        _row(DAY, "10:00:00", c, "BUY", 50), _row(DAY, "10:20:00", c, "SELL", 50),
-        _row(NEXT_DAY, "09:30:00", c, "BUY", 50), _row(NEXT_DAY, "09:40:00", c, "SELL", 50),
-        _row(NEXT_DAY, "10:00:00", c, "BUY", 50), _row(NEXT_DAY, "10:10:00", c, "SELL", 50),
+        _row(DAY, "09:30:00", a, "BUY", 50),
+        _row(DAY, "09:30:00", b, "BUY", 50),
+        _row(DAY, "09:40:00", a, "SELL", 50),
+        _row(DAY, "09:45:00", b, "SELL", 50),
+        _row(DAY, "10:00:00", c, "BUY", 50),
+        _row(DAY, "10:20:00", c, "SELL", 50),
+        _row(NEXT_DAY, "09:30:00", c, "BUY", 50),
+        _row(NEXT_DAY, "09:40:00", c, "SELL", 50),
+        _row(NEXT_DAY, "10:00:00", c, "BUY", 50),
+        _row(NEXT_DAY, "10:10:00", c, "SELL", 50),
     ]
     return ("\n".join([",".join(dhan_tradebook.HEADER), *rows]) + "\n").encode()
 
@@ -270,7 +298,10 @@ def _trips(client, engine):
 
 
 def test_the_trip_says_how_its_lot_was_read(client, engine):
-    day = sorted(_trips(client, engine), key=lambda t: (t.entry_ts, t.lines[0].strike, t.lines[0].entry_price))
+    day = sorted(
+        _trips(client, engine),
+        key=lambda t: (t.entry_ts, t.lines[0].strike, t.lines[0].entry_price),
+    )
     assert [t.lots for t in day] == [2, 2, 2]
     by_strike = sorted(day, key=lambda t: (str(t.lines[0].strike), t.exit_ts))
     read_as = [getattr(t, "lot_read", None) for t in by_strike]
@@ -289,7 +320,9 @@ def test_the_journal_page_says_it_for_a_deduced_trip_and_not_for_a_read_one(clie
     assert upload(client, content=_file()).status_code == 303
     with make_session(engine) as sess:
         journal = sess.scalars(
-            select(m.Journal).where(m.Journal.period_start == DAY).order_by(m.Journal.version_no.desc())
+            select(m.Journal)
+            .where(m.Journal.period_start == DAY)
+            .order_by(m.Journal.version_no.desc())
         ).first()
         assert journal is not None, "the made-up day has a Journal"
         journal_id = journal.id

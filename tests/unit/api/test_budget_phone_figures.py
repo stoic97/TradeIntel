@@ -45,8 +45,10 @@ def block_html(client, engine) -> str:
 
 def _rules(css: str) -> list[tuple[list[str], str]]:
     stripped = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    return [([x.strip() for x in selectors.split(",")], body)
-            for selectors, body in re.findall(r"([^{}]+)\{([^}]*)\}", stripped)]
+    return [
+        ([x.strip() for x in selectors.split(",")], body)
+        for selectors, body in re.findall(r"([^{}]+)\{([^}]*)\}", stripped)
+    ]
 
 
 def _inner(span_inner: str) -> str:
@@ -54,7 +56,9 @@ def _inner(span_inner: str) -> str:
 
 
 def _sentence(block: str, opening: str) -> str:
-    found = re.search(r'<p class="mirror table-note">' + re.escape(opening) + r".*?</p>", block, re.DOTALL)
+    found = re.search(
+        r'<p class="mirror table-note">' + re.escape(opening) + r".*?</p>", block, re.DOTALL
+    )
     assert found, opening
     return found.group(0)
 
@@ -107,19 +111,24 @@ def test_the_day_count_link_carries_the_tap_target_class(block_html):
 def test_the_tap_target_class_is_at_least_44_px_in_app_css():
     tokens = TOKENS.read_text(encoding="utf-8")
     assert re.search(r"--tap-min:\s*44px", tokens), "the repo's tap size"
-    bodies = [body for selectors, body in _rules(CSS.read_text(encoding="utf-8"))
-              if ".figure-link--tap" in selectors]
+    bodies = [
+        body
+        for selectors, body in _rules(CSS.read_text(encoding="utf-8"))
+        if ".figure-link--tap" in selectors
+    ]
     assert bodies, "no .figure-link--tap rule in app.css"
     joined = " ".join(bodies)
     assert re.search(r"min-height:\s*(var\(--tap-min\)|44px)", joined), joined
-    assert re.search(r"display:\s*inline-(block|flex)", joined), "a link's box takes a height only when it is not inline"
+    assert re.search(r"display:\s*inline-(block|flex)", joined), (
+        "a link's box takes a height only when it is not inline"
+    )
 
 
 # ---------- Negative space: no new words, no draft marker ----------
 
 
 def test_the_words_are_unchanged(block_html):
-    words = section(f"<section id=\"day-limit\">{block_html}</section>")
+    words = section(f'<section id="day-limit">{block_html}</section>')
     assert "2 days went past your day limit." in words
     assert f"Those days ended at {MINUS}₹2,800 between them." in words
     assert f"The trades after the line came to {MINUS}₹500." in words

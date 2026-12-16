@@ -48,14 +48,18 @@ def test_the_served_pages_open_with_the_title_and_the_sentence(client, monkeypat
 def test_the_served_chapter_goes_on_to_its_first_page(client):
     """TICKET-903: a chapter goes on to its own first page, from scope_map."""
     page = client.get("/mirror/chapter/3").text
-    assert page.rindex("Next: After two straight losses") > page.index("Does this match your trading?")
+    assert page.rindex("Next: After two straight losses") > page.index(
+        "Does this match your trading?"
+    )
 
 
 def test_the_served_busiest_page_tells_the_day_and_goes_on(client):
     page = client.get("/mirror/fact/busiest").text
     day = formatting.day(mx.day_counts(TRIPS).busiest_day)
     assert f"{day}: {mx.day_counts(TRIPS).busiest_trips} trades." in readable(page)
-    assert "Next: After you closed" in page  # the spine's Next: chapter 3 now ends on After you closed
+    assert (
+        "Next: After you closed" in page
+    )  # the spine's Next: chapter 3 now ends on After you closed
     last = client.get("/mirror/fact/after-close").text
     assert 'aria-label="Next, chapter 4: What we read"' in last  # TICKET-903: the spine's Next
 

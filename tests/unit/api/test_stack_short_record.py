@@ -19,6 +19,7 @@ Worked by hand, one ten-minute trade a day (tests.helpers.scope_chapters.trips_f
   marked. With winners of +301 it needs 200 / 501 = 39.92… (39.9), 40.0 is above it, and the
   wedge is not marked.
 """
+
 from __future__ import annotations
 
 import re
@@ -42,7 +43,9 @@ def worst_wedge(nets) -> dict:
     view = SF.chapter_view(1, SF.facts(SF.record_context(trips_from(nets)), IMP))
     items = {i["name"]: i for i in (view.get("desktop_items") or view["items"])}
     # Under five counted days the page, and so its wedge, is named by the shorter rule.
-    name = {1: "Your only trading day", 3: "Your trading days"}.get(len(nets), "Your worst trading days")
+    name = {1: "Your only trading day", 3: "Your trading days"}.get(
+        len(nets), "Your worst trading days"
+    )
     return items[name]
 
 
@@ -63,7 +66,9 @@ def test_one_day_is_your_only_trading_day():
     assert "the other 0" not in page
     assert "Those 1 day" not in page
     assert "That day came to −₹300" in page
-    assert "1 of your 1 trading days" not in page  # every day he has: a share of all of them says nothing
+    assert (
+        "1 of your 1 trading days" not in page
+    )  # every day he has: a share of all of them says nothing
 
 
 def test_three_days_are_your_three_trading_days():
@@ -104,7 +109,13 @@ def test_the_wins_wedge_reads_beside_what_it_needs():
 
 
 def test_a_rate_under_what_it_needs_by_a_fraction_is_marked():
-    assert SF.worse("math", SF.record_context(trips_from(UNDER)),
-                    SF.facts(SF.record_context(trips_from(UNDER)), IMP)["math"])
-    assert not SF.worse("math", SF.record_context(trips_from(OVER)),
-                        SF.facts(SF.record_context(trips_from(OVER)), IMP)["math"])
+    assert SF.worse(
+        "math",
+        SF.record_context(trips_from(UNDER)),
+        SF.facts(SF.record_context(trips_from(UNDER)), IMP)["math"],
+    )
+    assert not SF.worse(
+        "math",
+        SF.record_context(trips_from(OVER)),
+        SF.facts(SF.record_context(trips_from(OVER)), IMP)["math"],
+    )
