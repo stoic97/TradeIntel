@@ -45,7 +45,7 @@ def record(seed: int) -> list[mx.Trip]:
     while len({t.trading_day for t in out}) < 15:
         if day.weekday() < 5:
             at = day
-            for n in range(rnd.randint(2, 6)):
+            for _n in range(rnd.randint(2, 6)):
                 book = rnd.choice(["NIFTY", "CRUDEOIL"])
                 lots = rnd.randint(1, 4)
                 net = D(rnd.choice([-700, -300, -80, 90, 250, 900])) * lots

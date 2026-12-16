@@ -80,7 +80,8 @@ def _bar_svg(book: str, win: int, need: int) -> Markup:
         (
             f'<rect x="0" y="10" width="{W}" height="10" rx="2" class="wg-track"/>',
             charts.rate_axis_across(0, 100, 25, x, top=4, bottom=26),
-            f'<rect x="{x(lo):.1f}" y="10" width="{x(hi) - x(lo):.1f}" height="10" class="wg-gap wg-gap--{side}"/>',
+            f'<rect x="{x(lo):.1f}" y="10" width="{x(hi) - x(lo):.1f}" height="10" class="wg-gap '
+            f'wg-gap--{side}"/>',
             f'<line x1="{x(win):.1f}" x2="{x(win):.1f}" y1="4" y2="26" class="wg-win"/>',
             f'<line x1="{x(need):.1f}" x2="{x(need):.1f}" y1="4" y2="26" class="wg-need"/>',
         ),
@@ -109,7 +110,8 @@ def _years_svg(book: str, points: list[dict], lo: int, hi: int, tick: int) -> Ma
         band = " ".join(f"{px:.1f},{py:.1f}" for px, py in yo + ev[::-1])
         out.append(f'<polygon points="{band}" class="wg-band"/>')
         out.append(
-            f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in ev)}" class="wg-even"/>'
+            f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in ev)}" '
+            'class="wg-even"/>'
         )
         out.append(
             f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in yo)}" class="wg-you"/>'

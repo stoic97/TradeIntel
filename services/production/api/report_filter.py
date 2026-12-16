@@ -169,8 +169,9 @@ def by_year(trips: list[mx.Trip]) -> dict[str, list[dict]]:
     """Each book's result in each year of his file: the same sum the books' rows make (the net
     of its trades), year by year, to answer "is it still happening?". Whole history, whatever
     the filter, because it is the view across time. A year with no trades in a book says so.
-    ``shown`` is the year as printed: its part of the book as printed (``formatting.printed_record``),
-    so the line adds up to the book's row on All books and filtered to the book."""
+    ``shown`` is the year as printed: its part of the book as printed
+    (``formatting.printed_record``), so the line adds up to the book's row on All books and
+    filtered to the book."""
     from decimal import Decimal
 
     printed = formatting.printed_record(trips)["years"]

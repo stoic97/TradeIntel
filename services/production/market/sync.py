@@ -146,7 +146,8 @@ def _one(
             held.source
             if MARK in held.source
             else (
-                f"{held.source}; then {MARK}: the Fyers history API, near-month continuous for futures "
+                f"{held.source}; then {MARK}: the Fyers history API, near-month continuous for "
+                "futures "
                 f"(cont_flag=1), from {min(added):%Y-%m-%d}"
             )
         )
@@ -225,7 +226,8 @@ def _stock_days(
                     source=held.source
                     if held
                     else (
-                        f"the Fyers history API, NSE:{req.underlying}-EQ, one day at a time as trades "
+                        f"the Fyers history API, NSE:{req.underlying}-EQ, one day at a time as "
+                        "trades "
                         f"need them ({MARK})"
                     ),
                     sessions=held.sessions if held else (),
@@ -278,7 +280,8 @@ def run(
 
 
 def needs_login(sess: Session, *, now: datetime | None = None) -> None:
-    """A run with no usable login: nothing is asked for, nothing is written, and the card says so."""
+    """A run with no usable login: nothing is asked for, nothing is written, and the card says
+    so."""
     now = now or datetime.now(UTC)
     sess.add(m.MarketSyncRun(started_at=now, finished_at=now, result="needs login", summary="{}"))
     sess.flush()

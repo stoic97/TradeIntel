@@ -14,11 +14,15 @@ from __future__ import annotations
 CARD_UNAVAILABLE = "This challenge's record isn't available right now."
 """The public challenge card when the owner's record cannot be read: that, and nothing else."""
 
-QUANTITY_NOT_LOTS = "Your file has {instrument} in a quantity that is not a whole number of lots, so Scope can't read this upload yet."
+# Signed D9 text, kept on one line: tests read this file for the sentence verbatim.
+QUANTITY_NOT_LOTS = "Your file has {instrument} in a quantity that is not a whole number of lots, so Scope can't read this upload yet."  # noqa: E501
 """The signed-in not-ready page for a quantity no lot size divides, first paragraph."""
 
 # Signed wording: Scope's own lot data at fault, not his file.
-LOT_SIZE_MISSING = "Scope is missing the lot size for {instrument} on the date of one of your trades, so it can't read this upload yet."
+LOT_SIZE_MISSING = (
+    "Scope is missing the lot size for {instrument} on the date of one of your trades, "
+    "so it can't read this upload yet."
+)
 """The signed-in not-ready page where Scope's own lot data is at fault, first paragraph. It names
 no date, quantity or lot size, and says nothing of his file."""
 

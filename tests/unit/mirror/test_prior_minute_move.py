@@ -161,7 +161,10 @@ def test_the_near_month_rolls_after_the_19th_so_january_is_then_the_wrong_month(
     February's. The same trip in January contracts is left out; in February it is measured."""
     day = date(2026, 1, 21)
     series = {"CRUDEOIL": bars(UP, day)}
-    e = lambda months: entry(underlying="CRUDEOIL", months=months, day=day)
+
+    def e(months):
+        return entry(underlying="CRUDEOIL", months=months, day=day)
+
     assert fn()(e(JAN), series, closed=NOTHING_CLOSED) is pm.Reason.MONTH
     assert fn()(e(FEB), series, closed=NOTHING_CLOSED).points == 1.5
 

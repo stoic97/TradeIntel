@@ -299,8 +299,9 @@ class InstrumentProfile:
 
         A trade on or before the day the first lot gives way (``through_day``) is in a contract
         every one of which still carried the first lot, whichever later entry the contract's
-        expiry falls in; switches are read oldest first, so this one answers before a later one. No other switch reaches past its own ``after`` entry: a trade between
-        two later switches stays the named miss the table gives.
+        expiry falls in; switches are read oldest first, so this one answers before a later one. No
+        other switch reaches past its own ``after`` entry: a trade between two later switches stays
+        the named miss the table gives.
         """
         return (
             traded is not None
