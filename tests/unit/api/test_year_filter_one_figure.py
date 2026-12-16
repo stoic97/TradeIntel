@@ -176,9 +176,7 @@ def test_on_a_year_page_the_books_add_up_to_the_headline_as_printed(report):
         "Stocks and ETFs": D(-2),
     }, figures
     assert sum(figures.values()) == page["centre"]
-    assert (
-        figures["NIFTY options"] + figures["BANKNIFTY options"] == -rupee("₹" + page["options"])
-    )
+    assert figures["NIFTY options"] + figures["BANKNIFTY options"] == -rupee("₹" + page["options"])
     assert figures["Stocks and ETFs"] == -rupee("₹" + page["others"])
     # each row is the year on its own by-year line on All books
     everything = read(report)  # still filtered; the line is whole history either way
