@@ -40,10 +40,19 @@ def at(day: date, hh: int, mm: int) -> datetime:
 
 def trip(tid: str, opened: datetime, closed: datetime) -> mx.Trip:
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, Decimal(100), Decimal(100), Decimal(10))
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=opened.astimezone(IST).date().isoformat(),
-                   entry_ts=opened, exit_ts=closed, holding_seconds=int((closed - opened).total_seconds()),
-                   net=Decimal(10), lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
-                   is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=opened.astimezone(IST).date().isoformat(),
+        entry_ts=opened,
+        exit_ts=closed,
+        holding_seconds=int((closed - opened).total_seconds()),
+        net=Decimal(10),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 TODAY = [trip("a", at(DAY, 9, 20), at(DAY, 9, 40)), trip("b", at(DAY, 10, 0), at(DAY, 10, 10))]

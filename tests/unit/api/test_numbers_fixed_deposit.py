@@ -19,6 +19,7 @@ figure, as on the worst-days share). His net is his own and exact: no "about" on
 its source and the day it was read are on the page, in the same line. Pawan's review: "about"
 means the nearest rupee, half up, not the cut every exact rupee figure takes; his net keeps the cut.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,8 +32,10 @@ from services.production.mirror import metrics as mx
 from tests.helpers.spread_upload import tradebook
 from tests.helpers.upload import CSRF, upload
 
-SENTENCE = ("From 14 Oct 2026 to 16 Oct 2026 your trades made ₹859. The same ₹1,00,000 in a "
-            "fixed deposit at 6.25% would have earned about ₹34.")
+SENTENCE = (
+    "From 14 Oct 2026 to 16 Oct 2026 your trades made ₹859. The same ₹1,00,000 in a "
+    "fixed deposit at 6.25% would have earned about ₹34."
+)
 SOURCE = "That rate is SBI's one-year fixed deposit rate for the general public, read 03 Dec 2026."
 NOT_NEAR = ("tuition", "business", "should", "better", "worse", "beat", "lost to")
 NEAR = 400
@@ -41,8 +44,16 @@ NEAR = 400
 
 def _declare(client, **extra):
     token = CSRF.search(client.get("/budget").text).group(1)
-    client.post("/budget", data={"value": "400", "unit": "INR", "effective_from": "2026-10-14",
-                                 "csrf_token": token, **extra})
+    client.post(
+        "/budget",
+        data={
+            "value": "400",
+            "unit": "INR",
+            "effective_from": "2026-10-14",
+            "csrf_token": token,
+            **extra,
+        },
+    )
 
 
 def text(html: str) -> str:
@@ -60,8 +71,9 @@ def test_with_his_capital_declared_the_line_is_under_the_records_top_line(loaded
     _declare(loaded, capital_amount="100000")
     page = text(loaded.get("/numbers").text)
     assert SENTENCE in page
-    assert SENTENCE in page and page.index("trades, 14 Oct 2026 to 16 Oct 2026.") < page.index(SENTENCE) < page.index(
-        "Your average winner")
+    assert SENTENCE in page and page.index("trades, 14 Oct 2026 to 16 Oct 2026.") < page.index(
+        SENTENCE
+    ) < page.index("Your average winner")
 
 
 def test_with_no_capital_declared_there_is_no_line(loaded):
@@ -83,7 +95,7 @@ def test_no_verdict_word_is_near_the_line(loaded):
     page = text(loaded.get("/numbers").text)
     assert "fixed deposit" in page
     at = page.index("fixed deposit")
-    near = page[max(0, at - NEAR): at + NEAR].lower()
+    near = page[max(0, at - NEAR) : at + NEAR].lower()
     assert [w for w in NOT_NEAR if w in near] == []
     assert "a year" not in near and "annual" not in near  # nothing annualised
 
@@ -103,9 +115,12 @@ def test_a_file_with_no_charges_says_before_charges_in_the_line(engine, client):
     client.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     _declare(client, capital_amount="100000")
     page = text(client.get("/numbers").text)
-    assert re.search(r"From \d\d \w{3} \d{4} to \d\d \w{3} \d{4} your trades (made|lost) ₹[\d,]+ "
-                     r"before charges\. The same ₹1,00,000 in a fixed deposit at 6\.25% would have "
-                     r"earned about ₹[\d,]+\. " + re.escape(SOURCE), page), page[:600]
+    assert re.search(
+        r"From \d\d \w{3} \d{4} to \d\d \w{3} \d{4} your trades (made|lost) ₹[\d,]+ "
+        r"before charges\. The same ₹1,00,000 in a fixed deposit at 6\.25% would have "
+        r"earned about ₹[\d,]+\. " + re.escape(SOURCE),
+        page,
+    ), page[:600]
 
 
 def test_the_interest_reads_as_about_and_his_net_does_not(loaded):

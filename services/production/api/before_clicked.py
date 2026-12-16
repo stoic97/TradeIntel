@@ -81,15 +81,28 @@ def _of_100(agreed: int, measured: int, how=ROUND_HALF_UP) -> int:
 def _figure(count: pm.Count) -> dict:
     """One count as the page says it: the rate out of 100, the exact counts, the band out of 100."""
     if not count.measured:
-        return {"agreed": 0, "measured": 0, "rate": None, "low": None, "high": None,
-                "enough": False, "count": count}
+        return {
+            "agreed": 0,
+            "measured": 0,
+            "rate": None,
+            "low": None,
+            "high": None,
+            "enough": False,
+            "count": count,
+        }
     low = high = None
     if count.band is not None:  # whole numbers of 100, widened outward so the figure never sits
         low = _of_100(count.band[0], count.measured, ROUND_FLOOR)  # outside a band it is inside
         high = _of_100(count.band[1], count.measured, ROUND_CEILING)
-    return {"agreed": count.agreed, "measured": count.measured,
-            "rate": _of_100(count.agreed, count.measured), "low": low, "high": high,
-            "enough": count.measured >= MINIMUM, "count": count}
+    return {
+        "agreed": count.agreed,
+        "measured": count.measured,
+        "rate": _of_100(count.agreed, count.measured),
+        "low": low,
+        "high": high,
+        "enough": count.measured >= MINIMUM,
+        "count": count,
+    }
 
 
 def _reasons(counter: Counter) -> list[tuple[str, int]]:
@@ -126,21 +139,29 @@ def view(ctx: dict) -> dict:
     seen = len(ctx["trips"])
     out = {
         "trades": seen,
-        "before": before, "after": after,
-        "not_before": sum(n for _, n in not_before), "reasons_before": not_before,
-        "not_after": sum(n for _, n in not_after), "reasons_after": not_after,
+        "before": before,
+        "after": after,
+        "not_before": sum(n for _, n in not_before),
+        "reasons_before": not_before,
+        "not_after": sum(n for _, n in not_after),
+        "reasons_after": not_after,
         "minimum": MINIMUM,
         "no_prices": bool(seen) and covered_out == seen,
         "unworked": unworked == seen and bool(seen),
-        "measured_ids": sorted({r.trip_id for r in reads if r.left_out is None
-                                and (pm.is_sign(r.before) or pm.is_sign(r.after.get(HORIZON)))}),
+        "measured_ids": sorted(
+            {
+                r.trip_id
+                for r in reads
+                if r.left_out is None and (pm.is_sign(r.before) or pm.is_sign(r.after.get(HORIZON)))
+            }
+        ),
     }
     ctx["_before_view"] = out
     return out
 
 
 def state(v: dict) -> str:
-    """"", "not-enough", "unworked" or "no-prices": the last is its own, not "not in your file", which would claim a series is in his file.
+    """ "", "not-enough", "unworked" or "no-prices": the last is its own, not "not in your file", which would claim a series is in his file.
     "unworked" is every trade's figures not worked out yet, which is not the same as too few trades."""
     if v["no_prices"]:
         return "no-prices"
@@ -155,8 +176,10 @@ def too_few(v: dict) -> str:
     """The box's line: the too-few counts, or for a fact wholly unworked its own sentence."""
     if v["unworked"]:
         return "Its figures aren't worked out yet."
-    return (f"{formatting.count(v['before']['measured'])} trades measured; "
-            f"this needs {formatting.count(v['minimum'])}.")
+    return (
+        f"{formatting.count(v['before']['measured'])} trades measured; "
+        f"this needs {formatting.count(v['minimum'])}."
+    )
 
 
 def figure(v: dict) -> Figure:

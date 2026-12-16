@@ -6,6 +6,7 @@ R12's shuffle, with the groups worked out again on every draw, clears R12's bar
 (test_size_matches_r12.py holds the bar to the signed row). Every
 trade here is made up and the expected values are worked by hand in the comments.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -48,13 +49,21 @@ def at(day: str, hhmm: str) -> datetime:
     return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=IST)
 
 
-def trip(tid: str, day: str, opened: str, closed: str, net: str, lots: int = 1,
-         segment: str = "OPT") -> mx.Trip:
+def trip(
+    tid: str, day: str, opened: str, closed: str, net: str, lots: int = 1, segment: str = "OPT"
+) -> mx.Trip:
     entry, leave = at(day, opened), at(day, closed)
     return mx.Trip(
-        trip_id=tid, symbol="WIDGET", trading_day=day, entry_ts=entry, exit_ts=leave,
-        holding_seconds=int((leave - entry).total_seconds()), net=D(net), lots=lots,
-        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=segment == "OPT",
+        trip_id=tid,
+        symbol="WIDGET",
+        trading_day=day,
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=D(net),
+        lots=lots,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=segment == "OPT",
         lines=(mx.TradeLine("WIDGET", segment, "Buy", lots, None, None, D(net)),),
     )
 
@@ -92,11 +101,20 @@ def fixture() -> list[mx.Trip]:
 
 # ---------- 1. one shared rule, beside B2's ----------
 
+
 def test_the_rule_reads_the_last_trade_closed_before_this_one_opened_the_same_day():
     trips = fixture()
     in_pop, after_loss, after_win = rule().population_and_condition(mx.b2_observations(trips))
     ids = [t.trip_id for t in trips]
-    assert [i for i, p in zip(ids, in_pop, strict=True) if p] == ["a2", "a3", "a4", "a5", "b2", "b3", "b4"]
+    assert [i for i, p in zip(ids, in_pop, strict=True) if p] == [
+        "a2",
+        "a3",
+        "a4",
+        "a5",
+        "b2",
+        "b3",
+        "b4",
+    ]
     assert [i for i, f in zip(ids, after_loss, strict=True) if f] == ["a2", "a3", "b4"]
     assert [i for i, f in zip(ids, after_win, strict=True) if f] == ["a4", "b2", "b3"]
 
@@ -116,6 +134,7 @@ def test_nothing_carries_across_the_day():
 
 # ---------- 2. options and futures at their lots; shares left out and counted ----------
 
+
 def test_the_averages_and_counts_worked_by_hand():
     got = need(mx, "size_after_loss")(fixture())
     assert [t.trip_id for t in got.after_loss] == ["a2", "a3", "b4"]
@@ -128,9 +147,12 @@ def test_the_averages_and_counts_worked_by_hand():
 
 # ---------- 4. the chart: two rows of dots, averages, hatched under 30 ----------
 
+
 def test_the_chart_draws_a_dot_per_trade_and_hatches_a_thin_row():
     charts = mod("services.production.api.charts")
-    c = need(charts, "dot_rows")([([2, 4, 1], D("2.3"), True), ([1, 2] * 20, D("1.5"), False)], 302, 84)
+    c = need(charts, "dot_rows")(
+        [([2, 4, 1], D("2.3"), True), ([1, 2] * 20, D("1.5"), False)], 302, 84
+    )
     roles = {p["role"]: p["d"] for p in c["parts"]}
     assert roles["ink"].count("a") == 2 * 3  # three dots after a loss, each two arcs
     assert roles["faint"].count("a") == 2 * 40
@@ -140,12 +162,26 @@ def test_the_chart_draws_a_dot_per_trade_and_hatches_a_thin_row():
 
 def test_the_chart_is_registered_beside_the_kit_s_and_the_kit_is_untouched():
     from services.production.api import scope_geometry as G
+
     assert "size" in G.CHARTS
-    assert {"worst", "share", "money", "hold", "strike", "run", "clock", "down", "busy", "read",
-            "risk", "notold"} <= set(G.CHARTS)
+    assert {
+        "worst",
+        "share",
+        "money",
+        "hold",
+        "strike",
+        "run",
+        "clock",
+        "down",
+        "busy",
+        "read",
+        "risk",
+        "notold",
+    } <= set(G.CHARTS)
 
 
 # ---------- 5. a counted fact, unless R12's bar is passed ----------
+
 
 def _planted(after_loss_lots: int, days: int = 44) -> list[mx.Trip]:
     """Each day: a loss, then a trade, a win, then a trade, a loss, then a trade. The trade after
@@ -154,11 +190,26 @@ def _planted(after_loss_lots: int, days: int = 44) -> list[mx.Trip]:
     start = datetime(2026, 1, 5, tzinfo=IST)
     for n in range(days):
         day = (start + timedelta(days=n)).date().isoformat()
-        seq = [("-60", 1), ("40", after_loss_lots), ("-30", 1), ("70", 1), ("-20", 1), ("15", after_loss_lots)]
+        seq = [
+            ("-60", 1),
+            ("40", after_loss_lots),
+            ("-30", 1),
+            ("70", 1),
+            ("-20", 1),
+            ("15", after_loss_lots),
+        ]
         for k, (net, lots) in enumerate(seq):
             o = 9 * 60 + 15 + 12 * k
-            out.append(trip(f"p{n:03d}{k}", day, f"{o // 60:02d}:{o % 60:02d}",
-                            f"{(o + 5) // 60:02d}:{(o + 5) % 60:02d}", net, lots))
+            out.append(
+                trip(
+                    f"p{n:03d}{k}",
+                    day,
+                    f"{o // 60:02d}:{o % 60:02d}",
+                    f"{(o + 5) // 60:02d}:{(o + 5) % 60:02d}",
+                    net,
+                    lots,
+                )
+            )
     return out
 
 
@@ -193,8 +244,17 @@ def test_b2_is_unchanged_when_r2_cannot_run():
         for k in range(6):
             o = 9 * 60 + 15 + 12 * k
             net = str(int(rng.integers(-90, 91)))
-            trips.append(trip(f"e{n:03d}{k}", day, f"{o // 60:02d}:{o % 60:02d}",
-                              f"{(o + 5) // 60:02d}:{(o + 5) % 60:02d}", net, 5, segment="EQ"))
+            trips.append(
+                trip(
+                    f"e{n:03d}{k}",
+                    day,
+                    f"{o // 60:02d}:{o % 60:02d}",
+                    f"{(o + 5) // 60:02d}:{(o + 5) % 60:02d}",
+                    net,
+                    5,
+                    segment="EQ",
+                )
+            )
     obs = mx.b2_observations(trips)
     alone = b2_shuffle.shuffle_test(obs)
     together = mx.post_loss_check(trips)
@@ -203,8 +263,10 @@ def test_b2_is_unchanged_when_r2_cannot_run():
 
 # ---------- 3, 6, 7. on the report, through the app ----------
 
+
 def test_the_fact_sits_in_chapter_three_after_two_straight_losses():
     from services.production.api import scope_map as SM
+
     keys = [f.key for f in SM.chapter(3).facts]
     assert keys[:2] == ["down", "size"]
     assert SM.FACTS["size"].title == "Your size after a loss"
@@ -215,6 +277,7 @@ def test_the_after_filter_narrows_the_size_list():
     nothing, so this opens size's own list by loss and by win: the two make the whole list."""
     from services.production.api import scope_facts as SF
     from services.production.api import trade_list as TL
+
     ctx = SF.record_context(_planted(after_loss_lots=2, days=2))
 
     def shown(**query):
@@ -253,6 +316,7 @@ def test_a_three_figure_count_still_fits_the_desktop_dial():
     from services.production.api import scope_facts as SF
     from services.production.api import scope_geometry as G
     from tests.helpers.scope_chapters import IMP
+
     trips = _planted(after_loss_lots=3)
     figs = SF.facts(SF.record_context(trips), IMP)
     view = SF.chapter_view(3, figs)
@@ -264,9 +328,18 @@ def test_a_three_figure_count_still_fits_the_desktop_dial():
     for which in ("desktop", "phone"):
         z = G.SIZES[which]
         rr = G.radii(z["R"])
-        drawn = desktop if which == "desktop" else [
-            {**i, "figure": i.get("phone_figure", i["figure"]),
-             "label": i.get("phone_label", i.get("label", ""))} for i in phone]
+        drawn = (
+            desktop
+            if which == "desktop"
+            else [
+                {
+                    **i,
+                    "figure": i.get("phone_figure", i["figure"]),
+                    "label": i.get("phone_label", i.get("label", "")),
+                }
+                for i in phone
+            ]
+        )
         sec = G.sectors(len(drawn), False)
         lay = G.layout_contents(drawn, sec, rr, z["figSizesChapter"])
         for k, block in enumerate(lay["blocks"]):

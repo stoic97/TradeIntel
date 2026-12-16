@@ -55,27 +55,28 @@ class NotAnAnswer(Exception):
 
 
 def _journals_opened(sess: Session, trader: m.Trader) -> int:
-    return int(sess.scalar(
-        select(func.count())
-        .select_from(m.Journal)
-        .where(m.Journal.trader_id == trader.id,
-               m.Journal.opened_at.is_not(None))
-    ) or 0)
+    return int(
+        sess.scalar(
+            select(func.count())
+            .select_from(m.Journal)
+            .where(m.Journal.trader_id == trader.id, m.Journal.opened_at.is_not(None))
+        )
+        or 0
+    )
 
 
 def _upload_count(sess: Session, trader: m.Trader) -> int:
-    return int(sess.scalar(
-        select(func.count())
-        .select_from(m.Import)
-        .where(m.Import.trader_id == trader.id)
-    ) or 0)
+    return int(
+        sess.scalar(
+            select(func.count()).select_from(m.Import).where(m.Import.trader_id == trader.id)
+        )
+        or 0
+    )
 
 
 def _days_since_first_upload(sess: Session, trader: m.Trader) -> int:
     first = sess.scalars(
-        select(m.Import)
-        .where(m.Import.trader_id == trader.id)
-        .order_by(m.Import.created_at)
+        select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.created_at)
     ).first()
     if first is None:
         return 0
@@ -83,9 +84,10 @@ def _days_since_first_upload(sess: Session, trader: m.Trader) -> int:
 
 
 def _already_answered(sess: Session, trader: m.Trader) -> bool:
-    return sess.scalars(
-        select(m.WtpAnswer).where(m.WtpAnswer.trader_id == trader.id)
-    ).first() is not None
+    return (
+        sess.scalars(select(m.WtpAnswer).where(m.WtpAnswer.trader_id == trader.id)).first()
+        is not None
+    )
 
 
 def should_ask(sess: Session, *, trader: m.Trader) -> bool:
@@ -136,8 +138,9 @@ def _asked_on(sess: Session, trader: m.Trader) -> m.WtpAsked | None:
     return sess.scalars(select(m.WtpAsked).where(m.WtpAsked.trader_id == trader.id)).first()
 
 
-def ask_here(sess: Session, *, trader: m.Trader, journal: m.Journal,
-             trades: Sequence[mx.Trip]) -> bool:
+def ask_here(
+    sess: Session, *, trader: m.Trader, journal: m.Journal, trades: Sequence[mx.Trip]
+) -> bool:
     """Whether this Journal is the one that asks. The caller commits.
 
     The first Journal drawn once he may be asked becomes the one, and only that one asks. It
@@ -151,8 +154,7 @@ def ask_here(sess: Session, *, trader: m.Trader, journal: m.Journal,
     if asked is None:
         if shows_worst_day_to_date(trades, journal):
             return False
-        sess.add(m.WtpAsked(trader_id=trader.id, journal_id=journal.id,
-                            asked_at=datetime.now(UTC)))
+        sess.add(m.WtpAsked(trader_id=trader.id, journal_id=journal.id, asked_at=datetime.now(UTC)))
         try:
             sess.flush()
         except IntegrityError:  # two tabs raced: the other one asked

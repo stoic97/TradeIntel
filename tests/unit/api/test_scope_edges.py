@@ -54,7 +54,9 @@ def test_no_trades_rebuilt_says_so_and_offers_the_upload():
 @pytest.mark.parametrize("name", ["mirror_no_profile.html", "mirror_empty.html"])
 def test_the_edge_pages_are_on_the_kits_layout(name):
     page = render(name, reason="x")
-    assert re.search(r'<link rel="stylesheet" href="/static/css/components\.css\?v=[0-9a-f]{10}">', page)  # versioned (1131)
+    assert re.search(
+        r'<link rel="stylesheet" href="/static/css/components\.css\?v=[0-9a-f]{10}">', page
+    )  # versioned (1131)
     assert "/static/scope.css" not in page
 
 

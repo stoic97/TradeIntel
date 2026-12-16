@@ -127,39 +127,95 @@ def engine(monkeypatch):
     monkeypatch.setattr(recency, "today", lambda: TODAY)
     engine = journals_engine()
     with make_session(engine) as sess:
-        trader = m.Trader(display_name="Fixture", login_id="minutebefore", created_at=datetime.now(UTC),
-                          password_hash=auth.hash_password(PASSWORD), development_data=True)
+        trader = m.Trader(
+            display_name="Fixture",
+            login_id="minutebefore",
+            created_at=datetime.now(UTC),
+            password_hash=auth.hash_password(PASSWORD),
+            development_data=True,
+        )
         sess.add(trader)
         sess.flush()
-        raw = m.RawFile(trader_id=trader.id, sha256="f" * 64, original_name="f.csv", size=1,
-                        stored_path="/tmp/f", uploaded_at=datetime.now(UTC))
+        raw = m.RawFile(
+            trader_id=trader.id,
+            sha256="f" * 64,
+            original_name="f.csv",
+            size=1,
+            stored_path="/tmp/f",
+            uploaded_at=datetime.now(UTC),
+        )
         sess.add(raw)
         sess.flush()
-        imp = m.Import(trader_id=trader.id, raw_file_id=raw.id, source_account="A",
-                       adapter_id="dhan_tradebook_v1", adapter_version="1", filemap_version="1",
-                       code_version="fixturesha", outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
-                       rows_in=len(TRADES), rows_parsed=len(TRADES), rows_excluded=0,
-                       fees_available=False, version_no=1, trips_reconstructed=len(TRADES),
-                       density_default_unit="day", export_date="2026-03-10",
-                       created_at=datetime.now(UTC))
+        imp = m.Import(
+            trader_id=trader.id,
+            raw_file_id=raw.id,
+            source_account="A",
+            adapter_id="dhan_tradebook_v1",
+            adapter_version="1",
+            filemap_version="1",
+            code_version="fixturesha",
+            outcome=s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS,
+            rows_in=len(TRADES),
+            rows_parsed=len(TRADES),
+            rows_excluded=0,
+            fees_available=False,
+            version_no=1,
+            trips_reconstructed=len(TRADES),
+            density_default_unit="day",
+            export_date="2026-03-10",
+            created_at=datetime.now(UTC),
+        )
         sess.add(imp)
         sess.flush()
         for trip_id, day, direction, opened, closed, net in TRADES:
-            sess.add(m.Trip(
-                import_id=imp.id, trip_id=trip_id, trading_day=day.isoformat(), exchange="NSE",
-                symbol="NIFTY", segment="OPT", direction=direction, option_type="CE",
-                strike=Decimal(22000), entry_ts=_at(day, opened), exit_ts=_at(day, closed),
-                quantity=65, entry_price=Decimal(100), exit_price=Decimal(100), gross=Decimal(net),
-                fees=Decimal(0), net=Decimal(net), fees_available=False,
-                risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID))
+            sess.add(
+                m.Trip(
+                    import_id=imp.id,
+                    trip_id=trip_id,
+                    trading_day=day.isoformat(),
+                    exchange="NSE",
+                    symbol="NIFTY",
+                    segment="OPT",
+                    direction=direction,
+                    option_type="CE",
+                    strike=Decimal(22000),
+                    entry_ts=_at(day, opened),
+                    exit_ts=_at(day, closed),
+                    quantity=65,
+                    entry_price=Decimal(100),
+                    exit_price=Decimal(100),
+                    gross=Decimal(net),
+                    fees=Decimal(0),
+                    net=Decimal(net),
+                    fees_available=False,
+                    risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+                )
+            )
             if trip_id in READINGS:
-                sess.add(m.BarTradeFigure(import_id=imp.id, trip_id=trip_id, underlying="NIFTY",
-                                          reason=None, path=None, short=False,
-                                          prior_minute=json.dumps(READINGS[trip_id])))
+                sess.add(
+                    m.BarTradeFigure(
+                        import_id=imp.id,
+                        trip_id=trip_id,
+                        underlying="NIFTY",
+                        reason=None,
+                        path=None,
+                        short=False,
+                        prior_minute=json.dumps(READINGS[trip_id]),
+                    )
+                )
         give_trips_their_contracts(sess, imp)
-        sess.add(m.ConsentEvent(trader_id=trader.id, purpose=s.ConsentPurpose.DIAGNOSIS, scope="v1",
-                                terms_version=CONSENT_TEXT.version, granted=True,
-                                at=datetime.now(UTC), method="web", wording_shown="x" * 100))
+        sess.add(
+            m.ConsentEvent(
+                trader_id=trader.id,
+                purpose=s.ConsentPurpose.DIAGNOSIS,
+                scope="v1",
+                terms_version=CONSENT_TEXT.version,
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="x" * 100,
+            )
+        )
         sess.commit()
         trips, current = loader.load_for(sess, trader)
         gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.DAY)
@@ -174,8 +230,11 @@ def client(engine):
 
 def _journal_id(engine, day: date) -> int:
     with make_session(engine) as sess:
-        return sess.scalars(select(m.Journal.id).where(m.Journal.period_start == day.isoformat(),
-                                                       m.Journal.period_end == day.isoformat())).one()
+        return sess.scalars(
+            select(m.Journal.id).where(
+                m.Journal.period_start == day.isoformat(), m.Journal.period_end == day.isoformat()
+            )
+        ).one()
 
 
 def _day_page(client, journal_id: int) -> str:
@@ -263,27 +322,33 @@ def test_a_day_without_readings_says_nothing_and_never_no_data(engine, client):
 # ---------- the card's figure from one stored reading ----------
 
 
-@pytest.mark.parametrize(("reading", "expected"), [
-    (_sign(1, 1, "6.50"), ("6.50", 1)),
-    (_sign(-1, 1, "6.50"), ("6.50", -1)),
-    (_sign(-1, -1, "-6.50"), ("6.50", 1)),
-    (_sign(1, -1, "-6.50"), ("6.50", -1)),
-    (_sign(1, 0, "0.00"), ("0.00", 0)),
-    (_sign(-1, 0, "0.00"), ("0.00", 0)),
-])
+@pytest.mark.parametrize(
+    ("reading", "expected"),
+    [
+        (_sign(1, 1, "6.50"), ("6.50", 1)),
+        (_sign(-1, 1, "6.50"), ("6.50", -1)),
+        (_sign(-1, -1, "-6.50"), ("6.50", 1)),
+        (_sign(1, -1, "-6.50"), ("6.50", -1)),
+        (_sign(1, 0, "0.00"), ("0.00", 0)),
+        (_sign(-1, 0, "0.00"), ("0.00", 0)),
+    ],
+)
 def test_the_figure_is_the_stored_points_in_the_stored_direction(reading, expected):
     assert _line(reading) == expected
 
 
-@pytest.mark.parametrize("reading", [
-    None,
-    {"v": 1, "d": 1, "m": pm.Reason.MONTH.value},
-    {"v": 1, "d": 1, "m": pm.Reason.NO_MONTH.value},
-    {"v": 1, "d": None, "x": pm.Reason.NO_DIRECTION.value},
-    {"v": 1, "d": 1, "x": pm.Reason.NO_SERIES.value},
-    _sign(1, 1),
-    _sign(1, pm.Reason.NO_BAR_TWO_BEFORE.value),
-])
+@pytest.mark.parametrize(
+    "reading",
+    [
+        None,
+        {"v": 1, "d": 1, "m": pm.Reason.MONTH.value},
+        {"v": 1, "d": 1, "m": pm.Reason.NO_MONTH.value},
+        {"v": 1, "d": None, "x": pm.Reason.NO_DIRECTION.value},
+        {"v": 1, "d": 1, "x": pm.Reason.NO_SERIES.value},
+        _sign(1, 1),
+        _sign(1, pm.Reason.NO_BAR_TWO_BEFORE.value),
+    ],
+)
 def test_nothing_to_read_is_no_line(reading):
     assert _line(reading) is None
 
@@ -298,26 +363,64 @@ def test_a_trade_row_with_no_prior_reading_is_no_line():
 @pytest.fixture()
 def nifty(tmp_path: Path) -> layer.Prices:
     root = tmp_path / "market"
-    seed(root, "NIFTY", {DAY: day_rows(DAY, time(9, 15), time(15, 30), 20000, {
-        time(10, 28): (20000, 20000, 20000, "20000.00"),
-        time(10, 29): (20000, "20006.50", 20000, "20006.50"),  # the minute before: up 6.50
-        time(10, 30): (20006, 20006, "19990.00", "19990.00"),  # the entry minute: never read
-    })})
+    seed(
+        root,
+        "NIFTY",
+        {
+            DAY: day_rows(
+                DAY,
+                time(9, 15),
+                time(15, 30),
+                20000,
+                {
+                    time(10, 28): (20000, 20000, 20000, "20000.00"),
+                    time(10, 29): (
+                        20000,
+                        "20006.50",
+                        20000,
+                        "20006.50",
+                    ),  # the minute before: up 6.50
+                    time(10, 30): (
+                        20006,
+                        20006,
+                        "19990.00",
+                        "19990.00",
+                    ),  # the entry minute: never read
+                },
+            )
+        },
+    )
     return layer.Prices(data_dir=root)
 
 
 def _future(direction: str) -> bf.Position:
     opened = _at(DAY, time(10, 30))
-    return bf.Position(trip_id="f", legs=(bf.Leg(
-        exchange="NSE", symbol="NIFTY", segment="FUT", direction=direction, option_type=None,
-        strike=None, quantity=65, expiry=None, entry_ts=opened, exit_ts=opened + timedelta(minutes=15)),))
+    return bf.Position(
+        trip_id="f",
+        legs=(
+            bf.Leg(
+                exchange="NSE",
+                symbol="NIFTY",
+                segment="FUT",
+                direction=direction,
+                option_type=None,
+                strike=None,
+                quantity=65,
+                expiry=None,
+                entry_ts=opened,
+                exit_ts=opened + timedelta(minutes=15),
+            ),
+        ),
+    )
 
 
 def _stored_by_the_job(position: bf.Position, prices: layer.Prices) -> dict:
     return json.loads(bf.prior_minute_json(position, bf.measure(position, prices), prices))
 
 
-@pytest.mark.parametrize(("direction", "expected"), [("LONG", ("6.50", 1)), ("SHORT", ("6.50", -1))])
+@pytest.mark.parametrize(
+    ("direction", "expected"), [("LONG", ("6.50", 1)), ("SHORT", ("6.50", -1))]
+)
 def test_a_futures_card_reads_what_899s_job_stored(nifty, direction, expected):
     stored = _stored_by_the_job(_future(direction), nifty)
     assert stored["p"] == "6.50"  # worked by hand: 20006.50 - 20000.00

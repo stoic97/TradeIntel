@@ -12,6 +12,7 @@ Every trade here is made up. The risk list has two groups: a bought option ("Pre
 a share ("Stocks, ETFs and futures: no premium to measure against"), opened in turn, so the two
 groups interleave in time. 130 trades: two pages, 100 and 30.
 """
+
 from __future__ import annotations
 
 import re
@@ -61,7 +62,9 @@ def follow(client, href: str) -> list[str]:
     while href:
         html = client.get(href).text
         pages.append(html)
-        nxt = re.search(r'<a class="btn btn--secondary btn--block" href="([^"]+)">Show the next 100</a>', html)
+        nxt = re.search(
+            r'<a class="btn btn--secondary btn--block" href="([^"]+)">Show the next 100</a>', html
+        )
         href = (LIST + nxt.group(1).replace("&amp;", "&")) if nxt else None
         assert len(pages) <= 5, "the pages never end"
     return pages
@@ -69,12 +72,19 @@ def follow(client, href: str) -> list[str]:
 
 def opens_on(html: str) -> list[datetime]:
     """Each row's day and time in, in the order the page draws them."""
-    return [datetime.strptime(f"{d} {t}", "%d %b %Y %H:%M").replace(tzinfo=IST)
-            for d, t in re.findall(r'<div class="trade__row"><span>([^<]+)</span><span>([^<]+)</span>', html)]
+    return [
+        datetime.strptime(f"{d} {t}", "%d %b %Y %H:%M").replace(tzinfo=IST)
+        for d, t in re.findall(
+            r'<div class="trade__row"><span>([^<]+)</span><span>([^<]+)</span>', html
+        )
+    ]
 
 
 def headings(html: str) -> list[str]:
-    return [re.sub(r"<[^>]+>", "", h) for h in re.findall(r'<div class="trades__title">(.*?)</div>', html, re.DOTALL)]
+    return [
+        re.sub(r"<[^>]+>", "", h)
+        for h in re.findall(r'<div class="trades__title">(.*?)</div>', html, re.DOTALL)
+    ]
 
 
 def nets(html: str) -> list[float]:
@@ -91,8 +101,13 @@ def text(html: str) -> str:
 
 
 def made_up(client):
-    assert upload(client, content=("\n".join([HEADER, *(r for i in range(N) for r in rows(i))]) + "\n").encode()
-                  ).status_code == 303
+    assert (
+        upload(
+            client,
+            content=("\n".join([HEADER, *(r for i in range(N) for r in rows(i))]) + "\n").encode(),
+        ).status_code
+        == 303
+    )
 
 
 def test_the_default_keeps_the_groups_newest_first_inside_each(client, engine):
@@ -121,7 +136,9 @@ def across(pages: list[str]) -> None:
     assert len(heads) > 3  # the groups interleave: at least one comes back
 
 
-def test_a_chosen_oldest_is_one_time_ordered_sequence_across_both_groups_and_the_page_break(client, engine):
+def test_a_chosen_oldest_is_one_time_ordered_sequence_across_both_groups_and_the_page_break(
+    client, engine
+):
     made_up(client)
     pages = follow(client, LIST + "?sort=oldest")
     assert len(pages) == 2
@@ -132,12 +149,16 @@ def test_a_chosen_oldest_is_one_time_ordered_sequence_across_both_groups_and_the
     heads = [h for p in pages for h in headings(p)]
     assert len(heads) == N
     assert heads[0].startswith(f"{PREMIUM}1 trade ·") and heads[1].startswith(f"{STOCKS}1 trade ·")
-    assert all(h.startswith((f"{PREMIUM} (continued)1 trade ·", f"{STOCKS} (continued)1 trade ·"))
-               for h in heads[2:])
+    assert all(
+        h.startswith((f"{PREMIUM} (continued)1 trade ·", f"{STOCKS} (continued)1 trade ·"))
+        for h in heads[2:]
+    )
     assert '<span class="trade-sorts__on" aria-current="true">Oldest</span>' in pages[0]
 
 
-def test_a_chosen_newest_is_one_time_ordered_sequence_across_both_groups_and_the_page_break(client, engine):
+def test_a_chosen_newest_is_one_time_ordered_sequence_across_both_groups_and_the_page_break(
+    client, engine
+):
     made_up(client)
     pages = follow(client, LIST + "?sort=newest")
     assert [len(opens_on(p)) for p in pages] == [100, 30]
@@ -158,5 +179,7 @@ def test_a_chosen_biggest_loss_orders_the_whole_list_across_the_groups(client, e
     # print a rupee apart either way.
     assert len(results) == N and all(b >= a - 1 for a, b in pairwise(results))
     assert results[0] < -250 < 50 < results[-1]
-    assert sorted(o for p in pages for o in opens_on(p)) == [opened(i) for i in range(N)]  # each trade once
+    assert sorted(o for p in pages for o in opens_on(p)) == [
+        opened(i) for i in range(N)
+    ]  # each trade once
     across(pages)

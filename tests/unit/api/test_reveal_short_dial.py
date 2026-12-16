@@ -27,8 +27,17 @@ from tests.helpers.reveal_page import reveal
 def t(day, net):
     entry = datetime.fromisoformat(f"{day}T10:00:00+05:30")
     return mx.Trip(
-        f"{day}-x", "CRUDEOIL", day, entry, entry + timedelta(minutes=10), 600, Decimal(net), 1,
-        s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(),
+        f"{day}-x",
+        "CRUDEOIL",
+        day,
+        entry,
+        entry + timedelta(minutes=10),
+        600,
+        Decimal(net),
+        1,
+        s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(),
     )
 
 

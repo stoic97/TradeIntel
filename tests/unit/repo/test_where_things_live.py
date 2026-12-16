@@ -171,15 +171,19 @@ def test_every_td_and_tr_id_in_the_repo_maps_to_a_key_or_a_closed_note():
         for ident in set(ID.findall(text)):
             seen.setdefault(ident, []).append(rel)
     assert seen, "the scan found no TD or TR id at all"
-    unmapped = sorted(f"{i}: {', '.join(sorted(fs)[:3])}" for i, fs in seen.items()
-                      if i not in mapped)
+    unmapped = sorted(
+        f"{i}: {', '.join(sorted(fs)[:3])}" for i, fs in seen.items() if i not in mapped
+    )
     assert not unmapped, "ids with no Jira key or closed note:\n" + "\n".join(unmapped)
 
 
 def test_no_new_td_or_tr_ids_anywhere():
-    over = sorted({i for rel in _tracked() if (t := _text(rel)) for i in ID.findall(t)
-                   if _over_the_top(i)})
-    assert not over, f"ids above the highest of 17 Nov 2026 (a new deferral is a Jira ticket): {over}"
+    over = sorted(
+        {i for rel in _tracked() if (t := _text(rel)) for i in ID.findall(t) if _over_the_top(i)}
+    )
+    assert not over, (
+        f"ids above the highest of 17 Nov 2026 (a new deferral is a Jira ticket): {over}"
+    )
 
 
 # ---------- Gate 3: the index is an index ----------

@@ -62,8 +62,16 @@ def test_no_price_is_stated_anywhere_else_on_the_page(engine, client, monkeypatc
     before, after = html.split('id="one-question"', 1)
     rest = _readable(before + after.split("</form>", 1)[1])
     lowered = rest.lower()
-    for words in ("a month", "per month", "/month", "subscription", "early-bird", "early bird",
-                  "would you pay", "pricing"):
+    for words in (
+        "a month",
+        "per month",
+        "/month",
+        "subscription",
+        "early-bird",
+        "early bird",
+        "would you pay",
+        "pricing",
+    ):
         assert words not in lowered, words
 
 
@@ -71,13 +79,19 @@ def test_an_answer_through_the_route_keeps_its_days_sign(engine, client, monkeyp
     monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **kw: True)
     day = _a_day(engine)
     page = client.get(f"/journals/{day.id}").text
-    response = client.post(f"/journals/{day.id}/wtp", follow_redirects=False, data={
-        "answer": "maybe", "csrf_token": CSRF.search(page).group(1)})
+    response = client.post(
+        f"/journals/{day.id}/wtp",
+        follow_redirects=False,
+        data={"answer": "maybe", "csrf_token": CSRF.search(page).group(1)},
+    )
     assert response.status_code == 303
     with make_session(engine) as sess:
         trader = sess.get(m.Trader, day.trader_id)
-        net = next(d.net for d in mx.daily_series(loader.load_for(sess, trader)[0])
-                   if d.trading_day == day.period_start)
+        net = next(
+            d.net
+            for d in mx.daily_series(loader.load_for(sess, trader)[0])
+            if d.trading_day == day.period_start
+        )
         stored = sess.scalars(select(m.WtpAnswer)).one()
     sign = 1 if net > 0 else -1 if net < 0 else 0
     assert getattr(stored, "day_net_sign", None) == sign, net

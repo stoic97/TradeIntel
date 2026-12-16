@@ -12,6 +12,7 @@ A made-up record where the two sets differ, worked by hand: 60 same-day trades, 
 Mon 23 Mar at 14:00 and closed Wed 25 Mar, -400, with nothing else opened that day.
 Days he opened a trade on: 15 + 1 = 16. Days with a same-day trade: 15.
 """
+
 from __future__ import annotations
 
 import re
@@ -35,9 +36,19 @@ def trip(tid: str, opened: str, closed: str, net: int) -> mx.Trip:
     entry = datetime.fromisoformat(opened).replace(tzinfo=IST)
     leave = datetime.fromisoformat(closed).replace(tzinfo=IST)
     line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, None, None, Decimal(net), entry_ts=entry)
-    return mx.Trip(trip_id=tid, symbol="NIFTY", trading_day=entry.date().isoformat(), entry_ts=entry,
-                   exit_ts=leave, holding_seconds=int((leave - entry).total_seconds()), net=Decimal(net),
-                   lots=1, risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID, is_option=True, lines=(line,))
+    return mx.Trip(
+        trip_id=tid,
+        symbol="NIFTY",
+        trading_day=entry.date().isoformat(),
+        entry_ts=entry,
+        exit_ts=leave,
+        holding_seconds=int((leave - entry).total_seconds()),
+        net=Decimal(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
 
 
 def weekdays(n: int) -> list[str]:
@@ -45,12 +56,19 @@ def weekdays(n: int) -> list[str]:
     while len(out) < n:
         if day.weekday() < 5:
             out.append(day.date().isoformat())
-        day = day.replace(day=day.day + 1) if day.day < 28 else day.replace(month=day.month + 1, day=1)
+        day = (
+            day.replace(day=day.day + 1)
+            if day.day < 28
+            else day.replace(month=day.month + 1, day=1)
+        )
     return out
 
 
-RECORD = [trip(f"d{i}{k}", f"{d}T{9 + k:02d}:30", f"{d}T{9 + k:02d}:40", -300 if k < 2 else 100)
-          for i, d in enumerate(weekdays(15)) for k in range(4)]
+RECORD = [
+    trip(f"d{i}{k}", f"{d}T{9 + k:02d}:30", f"{d}T{9 + k:02d}:40", -300 if k < 2 else 100)
+    for i, d in enumerate(weekdays(15))
+    for k in range(4)
+]
 RECORD.append(trip("h1", "2026-03-23T14:00", "2026-03-25T10:00", -400))
 OPENED_ON, SAME_DAY = 16, 15
 
@@ -58,7 +76,9 @@ OPENED_ON, SAME_DAY = 16, 15
 @pytest.fixture()
 def reader(engine, monkeypatch):
     client = sign_up(TestClient(create_app()), engine, "T-9", "daysreader")
-    client.post("/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)})
+    client.post(
+        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
+    )
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (RECORD, real(sess, trader)[1]))
     return client

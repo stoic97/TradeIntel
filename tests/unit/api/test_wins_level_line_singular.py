@@ -12,6 +12,7 @@ level trade, a positive net a winner, a negative net a loser):
 * THREE_LEVEL = [100]*3 + [-50]*2 + [0]*3 -> 3 winners, 2 losers, 3 level trades (8 trades).
 * NO_LEVEL = [100]*3 + [-50]*2 -> no level trade: the line is absent, as today.
 """
+
 from __future__ import annotations
 
 from tests.helpers.math_of_trading import make
@@ -23,7 +24,9 @@ TWO_LEVEL = [100] * 3 + [-50] * 2 + [0] * 2
 THREE_LEVEL = [100] * 3 + [-50] * 2 + [0] * 3
 NO_LEVEL = [100] * 3 + [-50] * 2
 
-SIGNED_SINGULAR = "1 trade finished level and is in neither count."  # 17831, copied from the comment
+SIGNED_SINGULAR = (
+    "1 trade finished level and is in neither count."  # 17831, copied from the comment
+)
 
 
 def _wins_text(nets) -> str:

@@ -56,12 +56,11 @@ USE_INSTEAD = {
     SIGNUP: _A_TRADER,
     CONSENT: _A_TRADER,
     DEMO: "a named record in RECORDS in tests/helpers/worlds.py, built once per worker, "
-          "and worlds.client_from(<that record>, engine) for a copy of it",
+    "and worlds.client_from(<that record>, engine) for a copy of it",
 }
 
 PATH_TESTS: dict[str, str] = {
-    "tests/e2e/test_trader_journey.py":
-        "a trader's whole journey through the real requests, sign-up to Mirror",
+    "tests/e2e/test_trader_journey.py": "a trader's whole journey through the real requests, sign-up to Mirror",
     "tests/unit/api/test_consent.py": "the consent ledger, written by the consent route",
     "tests/unit/api/test_consent_reask.py": "the consent route asking again on a new text",
     "tests/unit/api/test_demo_upload.py": "the /upload/demo route itself",
@@ -70,12 +69,10 @@ PATH_TESTS: dict[str, str] = {
     "tests/unit/api/test_open_sign_up.py": "the open sign-up door and what stays shut behind it",
     "tests/unit/api/test_rate_limits.py": "the sign-up and upload caps, met by real requests",
     "tests/unit/api/test_session_bound_to_account.py": "a login session bound to one account",
-    "tests/unit/api/test_sign_in_on_a_phone.py":
-        "sign-up and sign-in reading a login id typed with spaces around it, from a phone",
+    "tests/unit/api/test_sign_in_on_a_phone.py": "sign-up and sign-in reading a login id typed with spaces around it, from a phone",
     "tests/unit/api/test_upload.py": "the upload route and import review",
     "tests/unit/api/test_upload_groww.py": "the upload route reading a Groww workbook",
-    "tests/unit/test_test_setup.py":
-        "pins that a copied record equals what the real requests build, so builds both",
+    "tests/unit/test_test_setup.py": "pins that a copied record equals what the real requests build, so builds both",
 }
 
 ALLOWED = frozenset(
@@ -447,8 +444,11 @@ def _called_name(func: ast.expr) -> str | None:
 
 def _route(call: ast.Call) -> str | None:
     """The path a ``.post(...)`` call names, when it is written in the call."""
-    node = call.args[0] if call.args else next(
-        (k.value for k in call.keywords if k.arg == "url"), None)
+    node = (
+        call.args[0]
+        if call.args
+        else next((k.value for k in call.keywords if k.arg == "url"), None)
+    )
     if isinstance(node, ast.JoinedStr) and node.values:
         node = node.values[0]
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -487,14 +487,16 @@ def scan(root: Path) -> set[str]:
 
 def explain(entries: list[str]) -> str:
     return "\n".join(
-        f"{entry}  -- use instead: {USE_INSTEAD[entry.rsplit('::', 1)[1]]}" for entry in entries)
+        f"{entry}  -- use instead: {USE_INSTEAD[entry.rsplit('::', 1)[1]]}" for entry in entries
+    )
 
 
 def test_no_new_test_builds_its_own_app_or_record():
     new = sorted(scan(ROOT) - ALLOWED)
     assert not new, (
         "a test file builds its own app, client or record; take a copy from the shared "
-        "helpers instead (tests/helpers/__init__.py says where):\n" + explain(new))
+        "helpers instead (tests/helpers/__init__.py says where):\n" + explain(new)
+    )
 
 
 def test_allow_list_only_shrinks():
@@ -579,8 +581,9 @@ def test_guard_names_each_planted_pattern_and_its_helper(tmp_path):
         (folder / name).write_text(source, encoding="utf-8")
     shared = tmp_path / "tests" / "helpers" / "shared.py"
     shared.parent.mkdir(parents=True)
-    shared.write_text("from fastapi.testclient import TestClient\nTestClient(None)\n",
-                      encoding="utf-8")
+    shared.write_text(
+        "from fastapi.testclient import TestClient\nTestClient(None)\n", encoding="utf-8"
+    )
 
     found = scan(tmp_path)
 

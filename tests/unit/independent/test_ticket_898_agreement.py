@@ -45,7 +45,9 @@ def test_the_two_counts_agree_on_the_demo_history(harness, capsys):
     assert out.strip().endswith("AGREE"), out
 
 
-def test_a_wrong_direction_rule_in_my_script_is_caught_not_handed_to_891(harness, capsys, monkeypatch):
+def test_a_wrong_direction_rule_in_my_script_is_caught_not_handed_to_891(
+    harness, capsys, monkeypatch
+):
     real = harness.mine.direction
     monkeypatch.setattr(harness.mine, "direction", lambda kind, side: -real(kind, side))
     code = harness.main([])

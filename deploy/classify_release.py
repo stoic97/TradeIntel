@@ -47,8 +47,19 @@ HAND_OPS = frozenset({"execute", "bulk_insert", "get_bind", "get_context"})
 OP_NEUTRAL = frozenset({"batch_alter_table", "f"})
 SAFE_BUILTINS = frozenset(
     {
-        "len", "str", "int", "bool", "float", "list", "dict", "tuple", "set",
-        "range", "enumerate", "sorted", "repr",
+        "len",
+        "str",
+        "int",
+        "bool",
+        "float",
+        "list",
+        "dict",
+        "tuple",
+        "set",
+        "range",
+        "enumerate",
+        "sorted",
+        "repr",
     }
 )
 SAFE_MODULE_SUFFIXES = (".types",)
@@ -112,9 +123,7 @@ def _add_column_nullable(call: ast.Call) -> bool | None:
                 return None  # nullable may be hidden in **kwargs
             for kw in arg.keywords:
                 if kw.arg == "nullable":
-                    if isinstance(kw.value, ast.Constant) and isinstance(
-                        kw.value.value, bool
-                    ):
+                    if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, bool):
                         return kw.value.value
                     return None
                 if kw.arg == "primary_key":
@@ -171,9 +180,7 @@ def classify_source(source: str, label: str = "<source>") -> tuple[int, list[str
                 verdict = _worse(verdict, BY_HAND)
             elif name == "add_column":
                 if _add_column_nullable(node) is not True:
-                    reasons.append(
-                        f"{label}: upgrade() adds a column that is not plainly nullable"
-                    )
+                    reasons.append(f"{label}: upgrade() adds a column that is not plainly nullable")
                     verdict = _worse(verdict, BY_HAND)
             elif name not in ADDITIVE and name not in OP_NEUTRAL:
                 reasons.append(f"{label}: upgrade() calls {name}, not on the Path A list")
@@ -216,14 +223,26 @@ def _migrations(listing: str) -> list[str]:
 def classify_range(live: str, tag: str) -> tuple[int, list[str]]:
     changed = _migrations(
         _git(
-            "diff", "--name-only", "--no-renames", "--diff-filter=AM",
-            live, tag, "--", MIGRATIONS,
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=AM",
+            live,
+            tag,
+            "--",
+            MIGRATIONS,
         )
     )
     removed = _migrations(
         _git(
-            "diff", "--name-only", "--no-renames", "--diff-filter=D",
-            live, tag, "--", MIGRATIONS,
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=D",
+            live,
+            tag,
+            "--",
+            MIGRATIONS,
         )
     )
     if not changed and not removed:

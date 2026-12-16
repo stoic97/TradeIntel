@@ -47,8 +47,9 @@ def _session(tmp_path):
 
 
 def _trader(sess) -> m.Trader:
-    trader = m.Trader(display_name="Fixture", login_id="fx", password_hash="x",
-                      created_at=datetime.now(UTC))
+    trader = m.Trader(
+        display_name="Fixture", login_id="fx", password_hash="x", created_at=datetime.now(UTC)
+    )
     sess.add(trader)
     sess.flush()
     return trader
@@ -58,16 +59,27 @@ def _plan() -> pl.ImportPlan:
     return pl.plan_import(
         (DUPES / "clean.csv").read_text(),
         context=pl.ImportContext(
-            trader_id="fx", source_account="A", code_version="testsha",
-            existing_days={}, export_date="2026-10-18", export_date_source="trader",
+            trader_id="fx",
+            source_account="A",
+            code_version="testsha",
+            existing_days={},
+            export_date="2026-10-18",
+            export_date_source="trader",
         ),
     )
 
 
 def _stored_days(tmp_path) -> list[str]:
     with _session(tmp_path) as sess:
-        persist.write_plan(sess, trader=_trader(sess), plan=_plan(), raw_sha256="d" * 64,
-                           original_name="clean.csv", stored_path="/tmp/clean.csv", size=1)
+        persist.write_plan(
+            sess,
+            trader=_trader(sess),
+            plan=_plan(),
+            raw_sha256="d" * 64,
+            original_name="clean.csv",
+            stored_path="/tmp/clean.csv",
+            size=1,
+        )
         sess.commit()
         rows = sess.scalars(select(m.Trip).order_by(m.Trip.entry_ts)).all()
         return [r.trading_day for r in rows]
@@ -81,7 +93,8 @@ def chicago_profiles(tmp_path, monkeypatch):
     text = (PROFILES / "MCX_WIDGETOIL.yaml").read_text(encoding="utf-8")
     assert "timezone: Asia/Kolkata" in text
     (folder / "MCX_WIDGETOIL.yaml").write_text(
-        text.replace("timezone: Asia/Kolkata", "timezone: America/Chicago"), encoding="utf-8")
+        text.replace("timezone: Asia/Kolkata", "timezone: America/Chicago"), encoding="utf-8"
+    )
     monkeypatch.setattr(pl, "PROFILE_DIR", folder)
     return folder
 
@@ -114,8 +127,15 @@ def test_the_mirror_reads_the_stored_trading_day(tmp_path, chicago_profiles):
     """
     with _session(tmp_path) as sess:
         trader = _trader(sess)
-        persist.write_plan(sess, trader=trader, plan=_plan(), raw_sha256="d" * 64,
-                           original_name="clean.csv", stored_path="/tmp/clean.csv", size=1)
+        persist.write_plan(
+            sess,
+            trader=trader,
+            plan=_plan(),
+            raw_sha256="d" * 64,
+            original_name="clean.csv",
+            stored_path="/tmp/clean.csv",
+            size=1,
+        )
         sess.commit()
         rows = sess.scalars(select(m.Trip).order_by(m.Trip.entry_ts, m.Trip.id)).all()
         stored: dict[str, str] = {}
