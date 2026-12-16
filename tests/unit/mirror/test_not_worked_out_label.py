@@ -74,7 +74,7 @@ def _row(page: str, key: str) -> str:
 
 
 BLOCKS = re.compile(r"</?(?:p|div|li|ul|ol|section|article|h[1-6]|br|figure|figcaption|table|tr|td|th|thead|"
-                    r"tbody|header|footer|nav|main|aside|form|button|label|summary|details)[^>]*>", re.IGNORECASE)
+                    r"tbody|header|footer|nav|main|aside|form|button|label|summary|details)\b[^>]*>", re.IGNORECASE)
 
 
 def _plain(page: str) -> str:
