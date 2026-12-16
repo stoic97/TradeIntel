@@ -3,7 +3,9 @@
 {% from "_components.html" import money %}
 {% from "scope/_opening.html" import down_sentence %}
 {%- set a = c.answer -%}
-{%- if a.state -%}
+{%- if a.state == "unworked" -%}
+Not worked out yet.
+{%- elif a.state -%}
 Not enough trades yet.
 {%- elif c.number == 1 -%}
   {%- if a.five_vs_rest -%}

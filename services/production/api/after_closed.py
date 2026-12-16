@@ -118,6 +118,7 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         "reasons": sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])),
         "minimum": mx.CLOCK_MINIMUM_TRADES,
         "enough": len(mine) >= mx.CLOCK_MINIMUM_TRADES,
+        "unworked": bool(ctx["trips"]) and reasons[NOT_WORKED_OUT] == len(ctx["trips"]),
         "chips": [{"underlying": u, "trades": len(losers[u]), "on": u == chosen,
                    "href": f"{S.fact_href(KEY, lens=False)}?u={u}#after-close"}
                   for u in order] if len(order) > 1 else [],

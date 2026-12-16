@@ -140,16 +140,19 @@ def view(ctx: dict) -> dict:
 
 
 def state(v: dict) -> str:
-    """"", "not-enough" or "no-prices": the third is its own, not "not in your file", which would claim a series is in his file."""
+    """"", "not-enough", "unworked" or "no-prices": the last is its own, not "not in your file", which would claim a series is in his file.
+    "unworked" is every trade's figures not worked out yet, which is not the same as too few trades."""
     if v["no_prices"]:
         return "no-prices"
+    if v["unworked"]:
+        return "unworked"
     if not v["before"]["enough"]:
         return "not-enough"
     return ""
 
 
 def too_few(v: dict) -> str:
-    """The not-enough box's line with its counts, or the unworked-out line."""
+    """The box's line: the too-few counts, or for a fact wholly unworked its own sentence."""
     if v["unworked"]:
         return "Its figures aren't worked out yet."
     return (f"{formatting.count(v['before']['measured'])} trades measured; "
