@@ -63,12 +63,12 @@ MIXED_RECORD = _stored("none")
 def _tags(page: str) -> list[str]:
     """The words on each result-state tag, as a person reads them."""
     return [html.unescape(t).strip()
-            for t in re.findall(r'class="result-state__tag">(?:<svg.*?</svg>)?([^<]+)<', page, flags=re.S)]
+            for t in re.findall(r'class="result-state__tag">(?:<svg.*?</svg>)?([^<]+)<', page, flags=re.DOTALL)]
 
 
 def _row(page: str, key: str) -> str:
     """The chapter's phone-list row for a fact, as text."""
-    got = re.search(rf'<li class="scope__list-row" data-fact="{key}".*?</li>', page, flags=re.S)
+    got = re.search(rf'<li class="scope__list-row" data-fact="{key}".*?</li>', page, flags=re.DOTALL)
     assert got, f"no list row for {key}"
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", got.group(0))).split())
 

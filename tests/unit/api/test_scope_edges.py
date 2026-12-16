@@ -64,7 +64,8 @@ def test_a_fact_with_not_enough_trades_keeps_its_card_with_its_state():
     # on a fixture
     assert page.count('<a class="story-card story-card--state"') == 4
     # four cards, and the rows of the two bar-figure facts under the phone dial
-    assert page.count("Not enough trades yet") == 6
+    assert page.count("Not enough trades yet") == 2  # the math and the run; the other two say what they are
+    assert page.count("Not worked out yet") == 4  # TICKET-1214: their two cards and their two rows
     assert page.count('story-card__figure story-card__figure--state">—</span>') == 4
     assert '<span class="num">4</span> trades so far' in page
     assert 'href="/mirror/fact/math?enter=lens"' in page  # still opens
