@@ -55,9 +55,10 @@ def trips_from(nets: list[int], source=s.RiskUnitSourceV1.DECLARED_BUDGET) -> li
     return out
 
 
-def chapter_page(n: int, trips=TRIPS, imp=IMP, feedback=None) -> str:
-    """What routes_mirror.scope_chapter renders, without the app."""
-    ctx = SF.record_context(trips)
+def chapter_page(n: int, trips=TRIPS, imp=IMP, feedback=None, stored=None) -> str:
+    """What routes_mirror.scope_chapter renders, without the app. ``stored`` is what the route reads
+    from the database besides the trades (``bars``, ``bars_after_close``)."""
+    ctx = {**SF.record_context(trips), **(stored or {})}
     figs = SF.facts(ctx, imp)
     asked = {
         "feedback": feedback or FB.State(None, None),
