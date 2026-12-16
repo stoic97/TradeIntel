@@ -606,10 +606,13 @@ def scope_fact_trades(request: Request, key: str):
                        "stored_ranges": process_bars.ranges(sess, imp.id)}
     chapter, index = SM.chapter_of(key)
     fact = SM.named(key, len(context["worst_days"].days))
+    listing = TL.listing(key, context, request.query_params, expiries)
+    # No filter and no trade: the page says why, in the fact's own state words.
+    why = None if listing["shown"] or listing["filtered"] else TL.none_why(key, SF.facts(context, imp)[key])
     return page(request, "scope/trades.html", title=f"{fact.title}: see all trades",
                 body_class="screen__body--fact", chapter=chapter, index=index,
                 fact=fact, fact_href=SM.fact_href(key, lens=False), imp=imp,
-                listing=TL.listing(key, context, request.query_params, expiries))
+                listing=listing, none_why=why)
 
 
 CONFIRMED_ROW = "You told us this row repeats a trade already in the file."
