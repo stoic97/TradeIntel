@@ -99,7 +99,8 @@ def _opened_on(path: mx.DayPath) -> str:
 
 
 def _when(moment, day: str) -> str:
-    """A close on the day itself reads 09:30; a close on a later day carries its date, 5 Mar 09:20."""
+    """A close on the day itself reads 09:30; a close on a later day carries its date, 5 Mar
+    09:20."""
     if not day or moment.date().isoformat() == day:
         return moment.strftime("%H:%M")
     return f"{moment.day} {moment:%b %H:%M}"

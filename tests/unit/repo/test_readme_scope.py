@@ -153,7 +153,8 @@ def test_hand_run_scripts_say_who_runs_them_when_and_what_they_write() -> None:
             continue
         head = path.read_text(encoding="utf-8").split("\n")[:3]
         ok = len(head) == 3 and all(
-            line.startswith(tag) and line[len(tag) :].strip() for line, tag in zip(head, HEADER)
+            line.startswith(tag) and line[len(tag) :].strip()
+            for line, tag in zip(head, HEADER, strict=False)
         )
         if not ok:
             bad.append(name)

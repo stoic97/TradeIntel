@@ -9,10 +9,14 @@ so its previous is still e1, but it is not e1's next entry. e2 wins at 10:30; e4
 Back in: after a loss, e2 only (10 min); after a win or level, e4 only (5 min).
 """
 
+import re
 from decimal import Decimal
 
+from services.production.api import scope_facts as SF
+from services.production.api import trade_list as TL
 from services.production.mirror import metrics as mx
-from tests.helpers.back_in_b1 import trip
+from tests.helpers.back_in_b1 import PAIRS, trip
+from tests.helpers.scope_chapters import IMP
 
 E = [
     trip("e1", "2026-04-01", "09:15", "09:30", -100),
@@ -45,12 +49,6 @@ def test_same_way_still_pairs_every_trade_with_its_previous():
 # is open; its previous is still a3, but it is not a3's next entry, so it is not a back-in observation.
 # After a loss:                 a2 (4), b2 (6)          -> 2 trades
 # After a win or a level trade: a3 (11), a4 (5), a6 (5) -> 3 trades; sorted 5, 5, 11 -> median 5
-import re
-
-from services.production.api import scope_facts as SF
-from services.production.api import trade_list as TL
-from tests.helpers.back_in_b1 import PAIRS
-from tests.helpers.scope_chapters import IMP
 
 
 def _words(markup) -> str:

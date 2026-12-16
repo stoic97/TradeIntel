@@ -8,7 +8,8 @@ together: a filter that keeps fewer trades gets the band for those trades.
 
 * **Before:** the last full minute before the entry minute, read close to close, both bars on the
   entry's day (spec 4.7.5, v1.0.5). Not the minute's own move.
-* **After:** the 30 minutes from the close of the entry minute (ruled: +30 minutes, and the sentence names them).
+* **After:** the 30 minutes from the close of the entry minute (ruled: +30 minutes, and the
+  sentence names them).
 * **Flat minutes** count in the total and agree with neither side (ruled: they stay in the total).
 * **Whole record, all underlyings.** Counts, not points, so one NIFTY and one crude trade are two
   trades. No split by book (not ruled in).
@@ -48,7 +49,8 @@ WORDS = {
     pm.Reason.NO_ENTRY_BAR: "no bar at entry",
     pm.Reason.NO_HORIZON_BAR: f"no bar {HORIZON} minutes on",
 }
-"""A reason as the page says it (D9-signed words); the module's own words where the draft has none."""
+"""A reason as the page says it (D9-signed words); the module's own words where the draft has
+none."""
 
 
 def _read(trip_id: str, row: dict | None):
@@ -161,16 +163,20 @@ def view(ctx: dict) -> dict:
 
 
 def state(v: dict) -> str:
-    """ "", "not-enough" or "no-prices": the third is its own, not "not in your file", which would claim a series is in his file."""
+    """ "", "not-enough", "unworked" or "no-prices": the last is its own, not "not in your file",
+    which would claim a series is in his file. "unworked" is every trade's figures not worked out
+    yet, which is not the same as too few trades."""
     if v["no_prices"]:
         return "no-prices"
+    if v["unworked"]:
+        return "unworked"
     if not v["before"]["enough"]:
         return "not-enough"
     return ""
 
 
 def too_few(v: dict) -> str:
-    """The not-enough box's line with its counts, or the unworked-out line."""
+    """The box's line: the too-few counts, or for a fact wholly unworked its own sentence."""
     if v["unworked"]:
         return "Its figures aren't worked out yet."
     return (

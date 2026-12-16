@@ -160,6 +160,7 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         "reasons": sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])),
         "minimum": mx.CLOCK_MINIMUM_TRADES,
         "enough": len(his) >= mx.CLOCK_MINIMUM_TRADES,
+        "unworked": bool(ctx["trips"]) and reasons[NOT_WORKED_OUT] == len(ctx["trips"]),
         "chips": [
             {
                 "underlying": u,
@@ -292,10 +293,14 @@ def geometry(v: dict, w: float = PAGE_W, h: float = PAGE_H, *, mini: bool = Fals
         ]
         val = lo
         while val <= hi:
-            said = f"{formatting.MINUS if val < 0 else ('+' if val > 0 else '')}{abs(val).normalize():f}"
+            said = (
+                f"{formatting.MINUS if val < 0 else ('+' if val > 0 else '')}"
+                f"{abs(val).normalize():f}"
+            )
             texts.append(
                 Markup(
-                    f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="ac-axis">{said}</text>'
+                    f'<text x="{_fmt(w - right + 6)}" y="{_fmt(y(val) + 4)}" class="ac-axis">{said}'
+                    "</text>"
                 )
             )
             val += tick

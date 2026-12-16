@@ -298,7 +298,7 @@ def in_file(
     ):
         return InFile.YES
     if any(c in short for c in factor.checks) or any(
-        fact_states.get(k) == "not-enough" for k in factor.facts
+        fact_states.get(k) in ("not-enough", "unworked") for k in factor.facts
     ):
         return InFile.NOT_ENOUGH
     if factor.status is Status.IN_YOUR_FILE:

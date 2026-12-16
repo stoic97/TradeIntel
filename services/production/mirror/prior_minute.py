@@ -346,7 +346,10 @@ def stored_of(r: TripRead) -> dict:
     with its sign, only when ``before`` is a sign): a points move, not a price, and never rupees."""
     if r.left_out is not None:
         return {"v": 1, "d": r.direction, "x": r.left_out.value}
-    word = lambda v: v.value if isinstance(v, Reason) else v
+
+    def word(v):
+        return v.value if isinstance(v, Reason) else v
+
     out = {"v": 1, "d": r.direction, "x": None, "b": word(r.before)}
     if is_sign(r.before) and r.points is not None:
         out["p"] = format(r.points, "f")
