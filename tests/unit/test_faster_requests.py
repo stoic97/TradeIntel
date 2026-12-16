@@ -21,6 +21,7 @@ from starlette.routing import Route
 from services.production.api.app import create_app
 from tests.helpers.consent import consent_app_env, consent_signed_in
 from tests.helpers.upload import sign_up, upload_engine
+from tests.helpers.worlds import log_in
 
 RENDERED = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -120,3 +121,20 @@ def test_the_consent_helper_posts_two_forms_and_fetches_no_page(tmp_path, monkey
     client, _engine = consent_signed_in(consent_app_env(tmp_path, monkeypatch))
     assert sent == [("POST", "/signup"), ("POST", "/login")]
     assert client.get("/consent", follow_redirects=False).status_code == 200, "not signed in"
+
+
+def test_the_log_in_helper_posts_the_login_form_and_fetches_no_page(monkeypatch):
+    engine = upload_engine()
+    app = create_app()
+    sign_up(TestClient(app), engine, "U-1", "rikk")
+    sent: list[tuple[str, str]] = []
+    real_init = TestClient.__init__
+
+    def counted(self, *args, **kwargs):
+        real_init(self, *args, **kwargs)
+        self.event_hooks["request"].append(lambda r: sent.append((r.method, r.url.path)))
+
+    monkeypatch.setattr(TestClient, "__init__", counted)
+    client = log_in(app, "rikk")
+    assert sent == [("POST", "/login")]
+    assert client.get("/upload", follow_redirects=False).status_code == 200, "not signed in"
