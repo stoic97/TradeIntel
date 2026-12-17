@@ -88,7 +88,29 @@ ignore = [
 "scripts/**" = ["E501", "E402"]
 
 [tool.mypy]
+# TICKET-1194: both trees, non-strict, run in CI (lint job). No module is excused: a
+# remaining ignore is per line, names its error code and says why.
 python_version = "3.11"
-files = ["services/shared"]
-strict = true
+files = ["services/shared", "services/production"]
 plugins = ["pydantic.mypy"]
+
+# services/shared keeps the strict checks it had. Spelled out: `strict = true` in an
+# override section turned them on for every module.
+[[tool.mypy.overrides]]
+module = ["services.shared.*"]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_unused_ignores = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+
+# Third-party packages with no type information: read as Any, our own code still checked.
+[[tool.mypy.overrides]]
+module = ["yaml", "fyers_apiv3", "fyers_apiv3.*"]
+ignore_missing_imports = true
