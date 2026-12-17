@@ -12,10 +12,8 @@ import re
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.production.api import scope_map as S
-from services.production.api.app import create_app
 
 TEMPLATES = Path("services/production/api/templates")
 LEFT = ("/eligibility", "/factors")
@@ -82,8 +80,10 @@ def test_an_old_link_or_bookmark_still_opens_the_page(client, route):
     assert client.get(route, follow_redirects=False).status_code == 200
 
 
-def test_the_factor_map_stays_open_to_anyone():
-    assert TestClient(create_app()).get("/factors").status_code == 200
+def test_the_factor_map_stays_open_to_anyone(client):
+    client.cookies.clear()  # no one is signed in
+    assert client.get("/eligibility", follow_redirects=False).status_code != 200
+    assert client.get("/factors", follow_redirects=False).status_code == 200
 
 
 def test_the_handoffs_table_says_where_it_is_reached():
