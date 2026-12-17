@@ -70,6 +70,19 @@
 {%- if n %}<p class="gross-line">{{ n }} sold-option trade{{ " is" if n == 1 else "s are" }} not yet counted — totals will change when {{ "it is" if n == 1 else "they are" }}.</p>{% endif -%}
 {%- endmacro %}
 
+{#- The one info button of a report page (chapter or fact), in one place: beside the page's label,
+    over its title. It opens the page's notes and checks, which the page fills in. ``what`` says in
+    a line what is inside; it is also the button's tooltip. A details element, so no script. -#}
+{% macro notes_button(what) -%}
+<summary class="page-notes__button" title="{{ what }}"><span class="page-notes__i" aria-hidden="true">i</span>Notes</summary>
+{%- endmacro %}
+
+{#- What a page's notes hold, in a line: how it was counted where the page says so, how far its
+    findings have got, and the file and version where the page names them. New words, for D9. -#}
+{% macro notes_what(counted, came, many=false) -%}
+{% if counted %}How this page was counted, and how far the finding has got{% else %}How far {{ "each finding here has" if many else "the finding on this page has" }} got{% endif %}.{% if came %} Which file and version it came from.{% endif %}
+{%- endmacro %}
+
 {#- Result states (handoff section 4): never hidden, never an all-clear, and told apart
     by shape as well as colour - a hatched marker for not enough trades, a dashed one for
     not in the file. The tag is written in sentence case; the kit's CSS sets it in

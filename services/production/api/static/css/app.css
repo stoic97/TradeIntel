@@ -498,10 +498,24 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .ladder { display: flex; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
 .ladder__mark { color: var(--color-navy); line-height: 1; }
 .ladder__mark[data-reached="no"] { color: var(--color-faint); }
-.ladder__top { color: var(--color-muted); }
+.ladder__of { flex: 1 1 auto; }
 .ladder-words { margin: var(--space-3) 0; }
 .ladder-words summary { cursor: pointer; color: var(--color-action-blue); }
 .ladder-words__list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+/* A report page's one info button: beside its label, over its title, so it takes no height of its
+   own. Open, it takes the line under the label. */
+.page-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+.page-notes[open] { flex: 1 0 100%; }
+.page-notes__button { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--tap-min); padding: 0 var(--space-1); margin: -12px 0; cursor: pointer; list-style: none; font-size: 13px; color: var(--color-action-blue); }
+.page-notes__button::-webkit-details-marker { display: none; }
+.page-notes[open] .page-notes__button { display: flex; justify-content: flex-end; margin-bottom: 0; }
+.page-notes__i { display: inline-block; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; text-align: center; font: 600 11px/15px var(--font-mono); }
+.page-notes__panel { padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--color-hairline); border-radius: 8px; background: var(--color-surface); }
+.page-notes__panel > * + * { margin-top: var(--space-3); }
+.page-notes__panel .provenance { padding-top: var(--space-3); }
+.page-label + .title { margin-top: var(--space-2); }
+.rung-line { margin: var(--space-2) 0 0; }
+.rung { display: inline-flex; align-items: center; min-height: var(--tap-min); margin: -11px 0; color: var(--color-muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-hairline); }
 .books-fold { margin: var(--space-4) 0; }
 .books-fold summary { cursor: pointer; color: var(--color-action-blue); }
 .report-filter__phone { display: none; }
