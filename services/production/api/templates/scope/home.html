@@ -19,7 +19,7 @@
 {% endblock %}
 {% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
-  <h1 class="title fact__title">{{ verdict_sentence(verdict, record_total) }}</h1>
+  <h1 class="title fact__title">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
   {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
   <p class="label label--plain home__heading">Your books</p>
@@ -28,7 +28,7 @@
   {#- The books as parts of the result printed beside them (printed_books, as the sentence's
       groups are their sums), and a book's years as parts of it as printed (printed_record, by way
       of by_year's shown), so the years add up to the book on All books and filtered to it. #}
-  {%- set book_nets = printed_books(verdict, record_total).books %}
+  {%- set book_nets = printed_books(verdict, record_total, record_books).books %}
   <ul class="home__books">
     {%- for b in verdict.books %}
     <li class="home__book"><span class="home__book-head"><span>{% if b.label in filter_books %}<a class="link" href="{{ filter_books[b.label] }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span> {{ money(book_nets[loop.index0]) }}</span> <span class="body-small"><span class="num">{{ Figure(b.trades, "trades")|count }}</span> trade{{ "" if b.trades == 1 else "s" }}.
