@@ -174,6 +174,7 @@ class SinceRestart:
 
 
 def count_refusal(request: Request, kind: str) -> None:
+    logger.info("refused reason=%s", kind)
     request.app.state.since_restart.add(kind)
 
 

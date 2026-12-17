@@ -11,8 +11,8 @@
     each the sum of its books as printed (printed_books), so the split adds up to the result and
     each line to its books, to the rupee. Home's split lines read it too. total is the result as
     the page prints it (Scope home's record_total), so a report on one book says its figure. -#}
-{% macro verdict_sentence(verdict, total=none) -%}
-{%- set books = printed_books(verdict, total) %}
+{% macro verdict_sentence(verdict, total=none, rows=none) -%}
+{%- set books = printed_books(verdict, total, rows) %}
 {%- set shown = [books.options, books.others] %}
 {%- if verdict.options_trades %}Your option trades {{ came(verdict.options_net, shown[0]|abs) }}.
   {%- if verdict.others_trades %} {% if verdict.made_back %}{{ verdict.standout.symbol }}{{ held(verdict.standout) }}{% if verdict.standout.held_days %},{% endif %} made back {{ money(verdict.standout.net, signed=false) }} of it.{% else %}Your stock, ETF and futures trades {{ came(verdict.others_net, shown[1]|abs) }}.{% endif %}{% endif %}
