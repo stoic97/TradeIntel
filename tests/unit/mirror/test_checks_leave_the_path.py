@@ -26,12 +26,6 @@ PANEL = re.compile(r'<details class="page-notes"[^>]*>.*?</div>\s*</details>', r
 IN_THE_PANEL = re.compile(r"{% block came_from %}.*?{% endblock %}", re.DOTALL)
 
 OWN_PAGES = {"eligibility.html", "eligibility_unreadable.html", "factors.html"}
-STILL_LINKED = {
-    # The frozen handoff's table of screens places this one tap from the guess, and PRD 5.6 asks for
-    # it before the report. It goes when the founder says how that is met (gate line 1). The guess
-    # is not shown in production.
-    "guess.html": "/eligibility",
-}
 
 REPORT = [f"/mirror/chapter/{c.number}" for c in S.CHAPTERS] + [
     f"/mirror/fact/{f.key}" for c in S.CHAPTERS for f in c.facts
@@ -50,7 +44,16 @@ def test_no_template_links_to_a_page_that_left_outside_an_info_panel():
             continue
         for route in LINK.findall(IN_THE_PANEL.sub("", path.read_text(encoding="utf-8"))):
             found[name] = route
-    assert found == STILL_LINKED
+    assert found == {}
+
+
+def test_the_guess_still_says_how_much_his_history_lets_us_check():
+    """PRD 5.6 wants this said before the report. The founder made it one line on the guess screen
+    (24 Oct 2026, the handoff's decision log), so the line stays; the page behind it left the walk
+    (12 Nov 2026, tracker row FB-0154)."""
+    guess = (TEMPLATES / "guess.html").read_text(encoding="utf-8")
+    assert "Your history lets us check" in guess
+    assert LINK.findall(guess) == []
 
 
 def test_that_walk_would_catch_a_link():
@@ -90,3 +93,4 @@ def test_the_handoffs_table_says_where_it_is_reached():
     text = Path("docs/product/scope_engineering_handoff_v1.md").read_text(encoding="utf-8")
     row = next(line for line in text.splitlines() if "| What we can check |" in line)
     assert "`/eligibility`" in row and "Notes on What we read" in row
+    assert "guess" not in row.split("|")[5].lower()
