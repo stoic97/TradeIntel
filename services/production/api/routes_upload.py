@@ -326,6 +326,14 @@ def _ingest(
         also_reads=tuple(raw for raw, _ in read_with),
     )
     sess.commit()
+    logger.info(
+        "upload import=%s outcome=%s rows_in=%s rows_parsed=%s rows_excluded=%s",
+        imp.id,
+        imp.outcome.value,
+        imp.rows_in,
+        imp.rows_parsed,
+        imp.rows_excluded,
+    )
     # A record Scope's own lot data cannot size raises here, to the not-ready page, as a
     # quantity that is not whole lots does: never the review, which would say neither.
     gen.for_import(sess, trader=trader, lot_gap_raises=True)

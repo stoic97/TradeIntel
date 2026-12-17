@@ -26,6 +26,7 @@ and reasons only. With no usable Fyers login it says "needs login", touches noth
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 from datetime import UTC, datetime
@@ -34,12 +35,14 @@ from pathlib import Path
 from sqlalchemy import or_, select
 
 from services.production.accounts.file_store import FileStore
-from services.production.api import version
+from services.production.api import request_log, version
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.production.journal import generate as gen
+
+log = logging.getLogger(__name__)
 
 DEFAULT_DB = os.environ.get("SCOPE_DB", "sqlite:///scope.db")
 
@@ -119,11 +122,18 @@ def cmd_classify(args: argparse.Namespace) -> None:
     run_migrations(engine)
     with make_session(engine) as sess:
         trader = _trader(sess, args.login_id)
+        trader_id = trader.id
         before = trader.development_data
         trader.development_data = args.development_data
         action = "classify_development_data" if args.development_data else "classify_real"
         _log(sess, os.environ.get("USER", "admin"), action, args.login_id)
         sess.commit()
+    log.info(
+        "classify trader=%s development_data=%s changed=%s",
+        trader_id,
+        args.development_data,
+        before != args.development_data,
+    )
 
     if before == args.development_data:
         print(f"{args.login_id}: unchanged")
@@ -157,10 +167,12 @@ def cmd_delete_trader(args: argparse.Namespace) -> None:
                 f"this deletes {args.login_id} and everything derived from him, and "
                 "it cannot be undone. Add --yes when you mean it."
             )
+        trader_id = trader.id
         _log(sess, os.environ.get("USER", "admin"), "delete_trader", args.login_id)
         record = deletion.delete_trader(sess, store, trader=trader)
         removed = record.what_removed
         sess.commit()
+    log.info("deletion trader=%s outcome=deleted", trader_id)
     print(f"deleted {args.login_id}")
     print(f"  removed   {removed}")
     print("  retained  the consent record and this deletion record")
@@ -389,6 +401,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("bar-figures").set_defaults(func=cmd_bar_figures)
 
     args = parser.parse_args(argv)
+    request_log.configure_logging()
     args.func(args)
 
 
