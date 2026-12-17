@@ -456,7 +456,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .all-pages__tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: var(--space-5); }
 .all-pages__tabs a { padding: 9px; text-align: center; border: 1px solid var(--color-hairline); border-radius: 9px; color: var(--color-ink); text-decoration: none; }
 .rbar { display: none; }
-.home__continue, .unread__checks, .busiest__journal { margin-top: var(--space-6); }
+.home__continue, .busiest__journal { margin-top: var(--space-6); }
 @media (max-width: 820px) {
   .rail__count, .rail__all { display: none; }
   .pn { display: none; }

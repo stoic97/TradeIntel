@@ -97,9 +97,9 @@
   </section>
   {%- endif %}
 
-  <p class="body"><a class="link" href="/factors">Every factor Scope looks at, and how far each has got</a></p>
   <a class="ending__back" href="/mirror">Back to your report</a>
 {% endblock %}
 {% block evidence %}{% endblock %}
 {% block lineage %}<section class="import__section"><a class="settings-row" href="/budget"><span class="body">What you risk</span><span class="journal-index__go" aria-hidden="true">›</span></a></section>{% endblock %}
-{% block came_from %}{% include "scope/_lineage.html" %}{% endblock %}
+{% block leads_to %}Every factor Scope looks at{% endblock %}
+{% block came_from %}<p class="body-small"><a class="link" href="/factors">Every factor Scope looks at, and how far each has got</a></p>{% include "scope/_lineage.html" %}{% endblock %}

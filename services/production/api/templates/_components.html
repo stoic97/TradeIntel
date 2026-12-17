@@ -79,8 +79,8 @@
 
 {#- What a page's notes hold, in a line: how it was counted where the page says so, how far its
     findings have got, and the file and version where the page names them. New words, for D9. -#}
-{% macro notes_what(counted, came, many=false) -%}
-{% if counted %}How this page was counted, and how far the finding has got{% else %}How far {{ "each finding here has" if many else "the finding on this page has" }} got{% endif %}.{% if came %} Which file and version it came from.{% endif %}
+{% macro notes_what(counted, came, many=false, leads="") -%}
+{% if counted %}How this page was counted, and how far the finding has got{% else %}How far {{ "each finding here has" if many else "the finding on this page has" }} got{% endif %}.{% if came %} Which file and version it came from.{% endif %}{% if leads %} {{ leads }}.{% endif %}
 {%- endmacro %}
 
 {#- Result states (handoff section 4): never hidden, never an all-clear, and told apart

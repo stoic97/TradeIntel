@@ -105,7 +105,7 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | 8 | Calculating | during `POST /upload` | New | D1 = (a): the strip animates as "Reading your file" while the request runs, then the real final counts; no live counts, no backend change |
 | 9 | Import check | `/imports/{id}` | Restyle | Exit goes to 10, not 13 |
 | 10 | Guess | `/guess` | New | B6; labels TR-009 |
-| 11 | What we can check | `/eligibility` | Restyle | One tap from the guess; back returns to the guess |
+| 11 | What we can check | `/eligibility` | Restyle | One tap from the guess, and from Notes on What we read; back returns to the guess |
 | 12 | The reveal | `/mirror/reveal` | New | §7 |
 | 13 | One number | `/budget` | Restyle; moved | Now straight after the reveal (TR-008) |
 | 14 | Scope home | `/mirror` | New | Replaces the long Mirror page |
