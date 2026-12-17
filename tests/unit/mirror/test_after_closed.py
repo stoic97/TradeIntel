@@ -195,7 +195,8 @@ def test_the_fact_page_renders_without_reading_a_bar(client, monkeypatch):
     assert r.status_code == 200
     section = r.text.split('id="after-close"', 1)[1].split("</section>", 1)[0]
     assert "<script" not in section  # the layout's own dwell script is not this fact's
-    assert "this needs" in r.text
+    assert "this needs" not in r.text  # unworked: the minimum is not its reason
+    assert "Not worked out yet" in r.text
 
 
 def test_the_page_never_says_what_he_would_have_made(client):
