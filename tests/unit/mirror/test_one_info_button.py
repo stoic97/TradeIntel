@@ -98,7 +98,8 @@ def test_its_first_line_says_what_he_will_find(client, url):
     counted, came = "How this page was counted" in line, "Which file and version" in line
     assert counted is (url == "/mirror/fact/back-in"), line
     assert came is (url == "/mirror/chapter/4"), line
-    assert "how far" in line.lower(), line
+    assert "the marks" in line, line
+    assert "finding" not in line, "not every page's count is one: the hidden page says so itself"
 
 
 # ---------- gate 5: everything that moved is served inside the panel, word for word, and once ----------
