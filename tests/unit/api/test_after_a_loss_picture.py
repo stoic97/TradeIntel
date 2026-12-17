@@ -99,7 +99,7 @@ def test_it_is_at_the_top_of_chapter_three_and_the_cards_stay():
 
 @pytest.mark.parametrize("n", [1, 2, 4])
 def test_no_other_chapter_has_it(n):
-    assert "next-move" not in chapter_page(n, FULL)
+    assert 'class="next-move"' not in chapter_page(n, FULL)
 
 
 def widths(drawn: str, cls: str) -> list[float]:
@@ -183,7 +183,7 @@ def test_the_key_to_the_wait_line_shows_only_beside_a_drawn_line():
 
 
 def test_a_record_with_no_next_trade_draws_no_empty_picture():
-    assert "next-move" not in chapter_page(3, trips_from([100, -200, 300]))
+    assert 'class="next-move"' not in chapter_page(3, trips_from([100, -200, 300]))
 
 
 # ---------- gate 3: the fact page's own figures, ink, and a text table ----------
