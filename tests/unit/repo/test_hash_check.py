@@ -77,6 +77,8 @@ def test_the_repository_today_is_not_locked_and_the_check_passes():
 
 
 def test_make_hash_check_runs_the_check():
-    recipe = Path("Makefile").read_text(encoding="utf-8").split("hash-check:", 1)[1].split("\n\n", 1)[0]
+    recipe = (
+        Path("Makefile").read_text(encoding="utf-8").split("hash-check:", 1)[1].split("\n\n", 1)[0]
+    )
     assert re.search(r"python scripts/hash_check\.py", recipe)
     assert "shasum -a 256 -c" not in recipe
