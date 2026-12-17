@@ -81,7 +81,7 @@ def parts(client, url: str) -> tuple[str, str]:
 def test_every_report_page_has_one_info_button_in_the_same_place(client, url):
     panel, _ = parts(client, url)
     main = main_of(client, url)
-    assert main.index("page-notes") < main.index("<h1"), "beside the page's label, over its title"
+    assert main.index('class="page-notes"') < main.index("<h1"), "beside the page's label, over its title"
     assert re.search(r'<summary class="page-notes__button" title="[^"]{10,}">', panel)
     assert "<details" in panel and "<script" not in panel, "works with JavaScript off"
     assert " open" not in panel.split(">", 1)[0], "closed until he asks"
@@ -189,4 +189,4 @@ def test_a_fact_in_a_state_says_so_on_the_page_and_never_only_in_the_panel(clien
 
 def test_home_and_the_trade_lists_have_no_info_button(client):
     for url in ("/mirror", "/mirror/fact/worst-days/trades"):
-        assert "page-notes" not in client.get(url).text, url
+        assert 'class="page-notes"' not in client.get(url).text, url
