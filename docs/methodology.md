@@ -25,7 +25,7 @@ this section, with its date.*
 **Why.** The table describes a one-person repository. Today there are five committers on `main`, and a
 live app with open sign-up since 5 Nov 2026 (TICKET-841), though no paying subscriber yet, so stage 1's
 trigger has not been met. Three of stage 0's own items were not met: `make hash-check` failed on every
-run; branches are `fix/`, `feat/`, `docs/`, `refactor/` rather than `feature/*`; and `WALL.md` does not
+run; branches are prefixed fix, feat, docs or refactor rather than `feature/*`; and `WALL.md` does not
 exist (TD-010, overdue since 7 Oct).
 
 **Proposed: the current stage stays 0, its description changes, and four stage-1 items switch on now.**
@@ -39,7 +39,7 @@ exist (TD-010, overdue since 7 Oct).
 | §9 **import-linter** | The boundary is **on now** as CI's grep step (TICKET-928); the import-linter tool stays deferred | The grep enforces Rule 5's one direction; import-linter earns its place when there is more than one contract |
 | §11 **PR template** | **On now** (TICKET-936), with `CONTRIBUTING.md` | The rules five people follow are now in the repo |
 | §11 **`develop` branch** | Deferred | One deploy target and no staging environment: `develop` would add a promotion step with nothing to promote to. `main` plus PRs, CI and branch protection |
-| Branches (stage 0: "`main` + `feature/*`") | `main` + `fix/`, `feat/`, `docs/`, `refactor/`, as in `CONTRIBUTING.md` | The merge practice adopted on 4 Nov 2026; a few merges still come from personal-prefix branches such as `rikk/` |
+| Branches (stage 0: "`main` + `feature/*`") | `main` + branches prefixed fix, feat, docs or refactor, as in `CONTRIBUTING.md` | The merge practice adopted on 4 Nov 2026; a few merges still come from personal-prefix branches |
 | §13 **coverage** | **Reported, not gated**, from a follow-up ticket that adds `pytest-cov` (a dependency change) and prints coverage in CI; no target until there is a baseline | A target set without a baseline is a number picked to pass |
 | §6 README per directory | Deferred | Unchanged reason: the layout is still settling |
 | §14 managed secret store | Deferred | One server; secrets are in `/etc/scope` (mode 600), outside git and backups |
