@@ -123,6 +123,34 @@ MOVED_FACTS = {"hold": "math", "strike": "math"}
 """Fact URLs that have moved, and where to. A bookmark or an old link still arrives."""
 
 
+@dataclass(frozen=True)
+class Hero:
+    """A hero screen: one subject, its blocks drawn from figures Scope already prints, then the
+    numbers to remember and the place for his rule (the frame: scope/hero/frame.html).
+
+    Declared here and nowhere else; services/production/api/heroes.py has one builder per key,
+    which says which blocks it has, in order. Until the new home has its wedges, a screen is one
+    tap from its chapter's page, under its title (the founder's ruling of 17 Dec 2026)."""
+
+    key: str  # its URL: /scope/hero/<key>
+    title: str  # its heading, and the link's words on its chapter's page
+    chapter: int  # the chapter page that links to it
+
+
+HEROES: tuple[Hero, ...] = (Hero("clock", "Scope into your clock", 2),)
+
+HERO: dict[str, Hero] = {h.key: h for h in HEROES}
+
+
+def hero_href(key: str) -> str:
+    return f"/scope/hero/{key}"
+
+
+def heroes_in(n: int) -> list[Hero]:
+    """The hero screens chapter n links to, in the order they are declared."""
+    return [h for h in HEROES if h.chapter == n]
+
+
 def chapter(n: int) -> Chapter:
     """Chapter n (1-4). KeyError for any other: the route turns that into a 404."""
     if not 1 <= n <= len(CHAPTERS):

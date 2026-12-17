@@ -1,0 +1,39 @@
+/* Hero screens: the frame and its forms (the founder's rulings of 17 Dec 2026). Rupee bars take their sign's colour;
+   counts are ink; amber is kept for the target. Every form scales to its column: no sideways
+   scroll at 390 px. */
+.hero-aha { margin: var(--space-4) 0; padding: var(--space-4); background: var(--color-surface); border-radius: 12px; }
+.hero-block { margin-top: var(--space-6); }
+.hero-pair { margin: var(--space-2) 0; }
+.hero-split { display: grid; gap: var(--space-2); margin: var(--space-3) 0; }
+.hero-split__row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-2); align-items: center; }
+.hero-split__name { font-size: 12px; color: var(--color-faint); overflow-wrap: anywhere; }
+.hero-split__track { position: relative; display: block; height: 12px; background: var(--color-hairline); border-radius: 2px; }
+.hero-split__track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--color-ink); }
+.hero-split__fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.hero-split__fill--gain { background: var(--color-gain); }
+.hero-split__fill--loss { background: var(--color-loss); }
+.hero-split__fill--few { opacity: .45; }
+.hero-meter__words { margin: 0 0 var(--space-1); }
+.hero-meter__track { position: relative; display: block; height: 8px; background: var(--color-hairline); border-radius: 2px; }
+.hero-meter__fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--color-ink); border-radius: 2px; }
+.hero-meter__chip { font-size: 12px; border: 1px solid var(--color-hairline); border-radius: 999px; padding: 0 var(--space-2); }
+.hero-behind { margin: var(--space-2) 0; }
+.hero-note { color: var(--color-faint); margin: var(--space-1) 0; }
+.hero-book { margin-top: var(--space-4); }
+.hero-bars { margin: var(--space-3) 0 var(--space-1); }
+.hero-numbers { margin-top: var(--space-2); }
+.hero-remember { margin-top: var(--space-6); }
+.hero-remember__list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+.hero-remember__item { padding: var(--space-3); background: var(--color-surface); border-radius: 12px; }
+.hero-remember__figure { font: 500 28px/34px var(--font-mono); margin: var(--space-1) 0; }
+.hero-remember__was { font-size: 14px; color: var(--color-faint); }
+.hero-rule { margin: var(--space-6) 0 var(--space-4); }
+.chapter__heroes { margin-top: var(--space-4); }
+.ch-diverging { display: block; width: 100%; height: auto; }
+.ch-bar--loss { fill: var(--color-loss); }
+.ch-bar--gain { fill: var(--color-gain); }
+.ch-bar--plain { fill: var(--color-ink); }
+.ch-band { fill: var(--color-surface); }
+.ch-band-label { font-size: 9px; }
+.ch-mark { fill: none; stroke: var(--color-ink); stroke-width: 1.25; }
+.when__mark { fill: none; stroke: var(--color-ink); stroke-width: 1.5; pointer-events: none; }
