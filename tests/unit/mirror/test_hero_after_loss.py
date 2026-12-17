@@ -344,6 +344,20 @@ def test_how_it_was_checked_sits_behind_the_info_disclosure(client):
         assert words in _page(client, key), key  # the page's own words, not new ones
 
 
+def test_the_down_count_reads_in_one_pass_and_n_is_explained_behind_the_info(client):
+    """rikk's D9 sign-off on PR #397: the meter says "k of n times, you traded again right after
+    two losses in a row."; what n counts sits behind "How it was checked"."""
+    part = block(client.get(HERO).text, "down")
+    meter_words = text(re.search(r'<div class="hero-meter">.*?</div>', part, re.DOTALL).group(0))
+    assert "17 of 24 times, you traded again right after two losses in a row." in meter_words
+    assert "opened once two had closed" not in meter_words
+    how = text(re.search(r'<details class="hero-how">(.*?)</details>', part, re.DOTALL).group(1))
+    assert (
+        "Each time counted here is a trade you opened once at least two earlier trades that day "
+        "had closed." in how
+    )
+
+
 def test_every_chart_has_its_figures_as_a_folded_table(client):
     html = client.get(HERO).text
     for key in DECISIONS:
@@ -394,6 +408,9 @@ def test_numbers_to_remember_are_two_or_three_and_each_opens_its_trades(client):
     # after a loss 0 of 27.
     assert "−₹19,150" in said
     assert "17 of 24" in said and "0 of 27" in said
+    # rikk's D9 words (PR #397): the down count read in one pass, in both places.
+    assert "17 of 24 times, you traded again right after two losses in a row" in said
+    assert "opened once two had closed" not in said
     assert "was" not in said.split()  # one reading: nothing to say it was
 
 

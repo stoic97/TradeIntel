@@ -103,10 +103,6 @@ class Count:
     def meter(self) -> dict:
         return charts.count_meter(self.k, self.n)
 
-    @property
-    def sentence(self) -> str:
-        return self.said[:1].upper() + self.said[1:]
-
 
 @dataclass(frozen=True)
 class Remember:
@@ -120,7 +116,7 @@ class Remember:
     was: Decimal | None = None
     count: Count | None = None
     was_count: Count | None = None
-    line: str = ""  # what a count is of, under it; else the count's own words
+    line: str = ""  # what a count is of, under it; else "k of n" and the count's own words
 
 
 @dataclass(frozen=True)
@@ -660,7 +656,7 @@ def _down(ctx: dict, f: dict) -> Block:
     count = Count(
         tl.condition,
         tl.population,
-        "trades opened once two had closed came right after two losses in a row",
+        "times, you traded again right after two losses in a row",  # rikk's D9 words
         down_href,
         None,
         tested,
@@ -741,7 +737,7 @@ def _after_loss_blocks(r: Record) -> list[Block]:
 
 
 REMEMBER_COUNTS = (
-    ("down", "Of the trades you opened once two had closed, these came right after two losses"),
+    ("down", ""),  # "k of n times, you traded again ...": the count's own words (D9)
     ("same-way", "After a loss, your next trade went the other way"),
 )
 
