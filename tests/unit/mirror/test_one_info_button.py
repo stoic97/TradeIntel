@@ -148,7 +148,7 @@ RUPEES_ON = CHAPTERS + [u for u in FACTS if u.rsplit("/", 1)[1] not in ("unread"
 @pytest.mark.parametrize("url", RUPEES_ON)
 def test_before_charges_stays_by_the_figures_and_opens_the_whole_sentence(client, url):
     panel, rest = parts(client, url)
-    assert re.findall(r'<a class="rung" href="#before-charges">([^<]+)</a>', rest) == [
+    assert re.findall(r'<a class="note-link" href="#before-charges">([^<]+)</a>', rest) == [
         "Before charges"
     ]
     assert GROSS not in said(rest)

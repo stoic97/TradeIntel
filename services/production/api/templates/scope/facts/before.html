@@ -25,7 +25,7 @@
     {{ not_measured(v.not_before, v.reasons_before) }}
     </section>
 {% endblock %}
-{% block gross %}{{ super() }}{% if f.state %}<section class="before" id="before" aria-label="The minute before you bought">{{ not_measured(v.not_before, v.reasons_before) }}</section>{% endif %}{% endblock %}
+{% block more %}{% if f.state %}<section class="before" id="before" aria-label="The minute before you bought">{{ not_measured(v.not_before, v.reasons_before) }}</section>{% endif %}{% endblock %}
 {% block body %}
   <section class="before" id="after-entry" aria-label="The 30 minutes from the end of the minute you bought">
     {%- if v.after.enough %}

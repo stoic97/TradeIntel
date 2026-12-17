@@ -5,7 +5,7 @@
     happened, in order, and no other result beside it. -#}
 {#- The gross line says every figure below is before charges: true only while nothing here
     carries a charge. -#}
-{% block gross %}{% if f.state %}{{ super() }}{% endif %}{% endblock %}
+{% block charges_note %}{% if f.state %}{{ super() }}{% endif %}{% endblock %}
 {% block head %}
     {{ f.svg }}
     <ol class="wf-steps">
