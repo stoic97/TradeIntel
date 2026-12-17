@@ -28,6 +28,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from typing import cast
 
 from markupsafe import Markup, escape
 
@@ -253,9 +254,10 @@ def time_labels(
             last_month = month
             text = _month_text(month, kind, i == 0)
         elif kind == "minute":
-            text = f"{int(key) // 60:02d}:{int(key) % 60:02d}"
+            minutes = cast(float, key)  # a minute key is minutes since midnight (docstring)
+            text = f"{int(minutes) // 60:02d}:{int(minutes) % 60:02d}"
         elif kind == "offset":
-            text = str(int(key))
+            text = str(int(cast(float, key)))  # an offset key is minutes after the event
         else:
             raise ValueError(f"unknown time label kind {kind!r}")
         if text and x - last_x >= gap:
@@ -368,7 +370,7 @@ def dot_rows(
     r, t = (1.3 if mini else 3.2), (3 if mini else 8)
     top = max([float(v) for vals, _, _ in rows for v in vals] or [1.0]) or 1.0
 
-    def x(v: float) -> float:
+    def x(v: float | Decimal) -> float:
         return r + float(v) / top * (w - 2 * r)
 
     parts: list[dict] = []

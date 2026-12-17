@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections import Counter
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from typing import cast
 
 from services.production.api import after_clicked as AC
 from services.production.api import formatting
@@ -73,7 +74,8 @@ def minute_before(trip_id: str, row: dict | None) -> dict | None:
         return None
     if got.direction not in (1, -1) or not pm.is_sign(got.before) or got.points is None:
         return None
-    return {"points": abs(got.points), "your_way": got.before * got.direction}
+    # is_sign(got.before) held above (a TypeGuard does not narrow past the early return)
+    return {"points": abs(got.points), "your_way": cast(int, got.before) * got.direction}
 
 
 def _of_100(agreed: int, measured: int, how=ROUND_HALF_UP) -> int:
@@ -116,7 +118,8 @@ def view(ctx: dict) -> dict:
     if "_before_view" in ctx:
         return ctx["_before_view"]
     stored = (ctx.get("bars") or {}).get("trades", {})
-    reads, month, unworked = [], Counter(), 0
+    month: Counter = Counter()
+    reads, unworked = [], 0
     for t in ctx["trips"]:
         got = _read(t.trip_id, stored.get(t.trip_id))
         if got == "unworked":

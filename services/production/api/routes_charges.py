@@ -11,6 +11,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import cast
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -152,7 +153,8 @@ def add_charges(request: Request, import_id: int, done: str | None = None):
         early, found = _early(request, sess, import_id)
         if early is not None:
             return early
-        return _step(request, sess, *found, done=done)
+        # with no early page, found is (trader, import)
+        return _step(request, sess, *cast(tuple[m.Trader, m.Import], found), done=done)
 
 
 @router.post("/imports/{import_id}/charges")

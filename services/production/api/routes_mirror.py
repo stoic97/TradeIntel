@@ -17,6 +17,7 @@ import re
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any, cast
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -341,6 +342,9 @@ def _opened_chapters(request: Request) -> frozenset[int]:
         return frozenset()
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
+        assert (
+            trader is not None
+        )  # a record was loaded for him (load_record), and /sample returned above
         keys = set(
             sess.scalars(
                 select(m.DwellEvent.key).where(
@@ -399,6 +403,7 @@ def _mark_opened(request: Request, chapter: SM.Chapter) -> None:
     the key is its name, because an event's key never holds a digit (routes_events)."""
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
+        assert trader is not None  # a record was loaded for him (load_record); not on /sample
         seen = sess.scalar(
             select(m.DwellEvent.id)
             .where(
@@ -428,6 +433,7 @@ def _feedback_context(request: Request, n: int) -> dict:
         return {}
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
+        assert trader is not None  # the chapter's record was loaded for him; /sample returned above
         state = FB.state(sess, trader, n)
     return {
         "feedback": state,
@@ -507,8 +513,12 @@ def scope_fact(request: Request, key: str):
         figs["after-close"].update(SF.after_close_page(context, request.query_params["u"]))
     if key == "run" and request.query_params.get("run") == "costliest":  # his choice of run, a link
         figs["run"]["first"] = "costliest"
-    ending = {"ending": _ending(request, imp, figs[key])} if key == "not-told" else {}
-    flagged = {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
+    ending: dict[str, Any] = (
+        {"ending": _ending(request, imp, figs[key])} if key == "not-told" else {}
+    )
+    flagged: dict[str, Any] = (
+        {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
+    )
     journals = _journal_links(request, key, figs[key], context)
     counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
     fact = SM.named(key, counted_days)
@@ -542,7 +552,11 @@ def _flagged_days(request: Request, imp) -> set[str]:
     if is_sample(request):
         return set()
     with make_session(request.app.state.engine) as sess:
-        return FB.flagged_days(sess, current_trader(request, sess), imp.id)
+        trader = current_trader(request, sess)
+        assert (
+            trader is not None
+        )  # a record was loaded for him (load_record), and /sample returned above
+        return FB.flagged_days(sess, trader, imp.id)
 
 
 def _journal_ids(sess, trader, days: set[str]) -> dict[str, int]:
@@ -588,7 +602,7 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
     if key == "worst-days":
         return {"journal_hrefs": hrefs}
     if key == "busiest":
-        return {"busiest_journal_href": hrefs.get(busiest)}
+        return {"busiest_journal_href": hrefs.get(cast(str, busiest))}  # "busiest" needs one, above
     return {"run_journal_href": hrefs.get(context["run"].days[0])}
 
 
@@ -679,9 +693,11 @@ def day_feedback(
     if trading_day not in {b.trading_day for b in context["day_blocks"]}:
         return HTMLResponse("", status_code=400)
     with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        assert trader is not None  # load_record above found his record
         FB.flag_day(
             sess,
-            trader=current_trader(request, sess),
+            trader=trader,
             import_id=imp.id,
             trading_day=trading_day,
             note=None,
@@ -711,7 +727,7 @@ def trading_day(request: Request, iso: str):
     with make_session(request.app.state.engine) as sess:
         # The sample's Journals are no visitor's to open, so its day page has no link to one.
         opens = {} if is_sample(request) else _journal_ids(sess, reader(request, sess), {iso})
-        legs: dict[str, tuple[str, str]] = {}
+        legs: dict[str, tuple[str | None, str | None]] = {}
         figures: dict = {}
         if imp is not None:
             # Which instrument each trade was, and the bar figures stored for it.

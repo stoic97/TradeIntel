@@ -138,7 +138,8 @@ def view(ctx: dict, pick: str | None = None) -> dict:
     """The fact's figures for the trades in ``ctx`` (the report filter's), one underlying."""
     bars = ctx.get("bars") or {}
     stored = bars.get("trades", {})
-    paths: dict[str, list[tuple]] = {}
+    # keyed by the row's underlying; looked up with the chosen one, None when there is none
+    paths: dict[str | None, list[tuple]] = {}
     reasons: Counter = Counter()
     for t in ctx["trips"]:
         row = stored.get(t.trip_id)
