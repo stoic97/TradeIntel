@@ -206,6 +206,9 @@ def rate_chart(cls: str, width: float, height: float, label: str, parts: Iterabl
     )
 
 
+PAIR_W = 300
+
+
 # ---------- time labels ----------
 
 
