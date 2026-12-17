@@ -773,3 +773,27 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 @media (max-width: 359px) {
   .trades-scroll { max-width: 100%; overflow-x: auto; }
 }
+
+/* Chapter 3: after a loss beside after a win. A wait is a line, lots are boxes, a rate is ten
+   cells; ink is after a loss, faint is after a win, and no rupee colour. components.css stays
+   the kit's. */
+.ch-tone--ink { fill: var(--color-ink); }
+.ch-tone--faint { fill: var(--color-faint); }
+.ch-ring, .ch-box { fill: none; stroke-width: 1.5; }
+.ch-ring { fill: var(--color-page); stroke-width: 2; }
+.ch-edge--ink { stroke: var(--color-ink); }
+.ch-edge--faint { stroke: var(--color-faint); }
+.ch-cell-edge { fill: none; stroke: var(--color-faint); stroke-width: .75; }
+.ch-pair { display: block; width: 100%; max-width: 480px; height: auto; }
+.next-move { margin-top: var(--space-6); }
+.next-move__row { margin-top: var(--space-5); }
+.next-move__side { max-width: 480px; margin-top: var(--space-2); }
+.next-move__said { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); font-size: 15px; line-height: 22px; }
+.next-move__name .link { display: inline-block; min-height: var(--tap-min); padding: 11px 0; margin: -11px 0; box-sizing: border-box; }
+.next-move__table { margin-top: var(--space-4); }
+.next-move__side .ch-pair { margin-top: 2px; }
+.next-move__said .num { font-size: 20px; font-weight: 600; }
+.next-move__ends { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-top: var(--space-1); }
+.next-move__ring, .next-move__open { display: inline-block; margin-right: 6px; vertical-align: -1px; }
+.next-move__ring { box-sizing: border-box; width: 11px; height: 11px; border: 2px solid var(--color-ink); border-radius: 50%; }
+.next-move__open { width: 4px; height: 14px; background: var(--color-ink); vertical-align: -2px; }
