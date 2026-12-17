@@ -13,7 +13,7 @@ Index of TD ids and their Jira tickets. No new rows: a new deferral is a Jira ti
 | TD-007 | DOF ledger, append-only | Engineering | TICKET-962 |
 | TD-008 | .importlinter and the import-boundary job | Engineering | TICKET-937 |
 | TD-009 | Faithfulness suite | Engineering | Closed 17 Nov: dropped by the founder; confirmed on TICKET-1079, 25 Nov 2026. |
-| TD-010 | WALL.md signature | Engineering | TICKET-937 |
+| TD-010 | WALL.md signature | Engineering | Closed 17 Dec: WALL.md signed 17 Dec 2026, TICKET-937. |
 | TD-011 | S5 and R8 run on stand-in labels | Research | TICKET-960 |
 | TD-012 | Class B gate reading rules | Research | TICKET-955 |
 | TD-013 | Inferred risk unit | Research | TICKET-958 |
