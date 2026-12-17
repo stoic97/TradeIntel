@@ -26,6 +26,7 @@ import json
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -188,8 +189,9 @@ def earlier_reading(sess: Session, imp: m.Import) -> m.Import | None:
 def files_read(sess: Session, imp: m.Import) -> list[m.RawFile]:
     """Every file this reading read, oldest first: its own, or all it was read together with."""
     if imp.reads_files:
-        return [sess.get(m.RawFile, file_id) for file_id in json.loads(imp.reads_files)]
-    return [sess.get(m.RawFile, imp.raw_file_id)]
+        return [sess.get(m.RawFile, file_id) for file_id in json.loads(imp.reads_files)]  # type: ignore[misc]  # reads_files ids have no foreign key, see follow-up
+    # raw_file_id is a foreign key, enforced (db.session turns foreign_keys on)
+    return [cast(m.RawFile, sess.get(m.RawFile, imp.raw_file_id))]
 
 
 def current_reading(sess: Session, trader: m.Trader, source_account: str) -> m.Import | None:
@@ -359,11 +361,12 @@ def write_reading(
         seen_trip_ids[trip.trip_id] = occurrence
         position = position_of.get(id(trip))
         multi_leg = position is not None and len(position.legs) > 1
-        row = m.Trip(
+        trip_row = m.Trip(
             import_id=imp.id,
             trip_id=trip.trip_id,
             occurrence=occurrence,
-            position_id=position.position_id if multi_leg else None,
+            # multi_leg is only true when position is not None
+            position_id=cast(Position, position).position_id if multi_leg else None,
             option_type=trip.option_type.value if trip.option_type else None,
             strike=trip.strike,
             uncapped=(position or trip).risk_unit_source.value == "UNCAPPED",
@@ -385,13 +388,15 @@ def write_reading(
             **dict(
                 zip(
                     ("risk_unit_source", "risk_unit_value", "risk_budget_ref"),
-                    _risk_unit_for(position if multi_leg else trip, trading_day, declarations),
+                    _risk_unit_for(
+                        cast(Position, position) if multi_leg else trip, trading_day, declarations
+                    ),
                     strict=True,
                 )
             ),
         )
-        sess.add(row)
-        written.append(row)
+        sess.add(trip_row)
+        written.append(trip_row)
     _write_charges(sess, imp, plan, written)
 
     for reason in plan.skipped:
@@ -437,6 +442,7 @@ def charges_input(sess: Session, trader: m.Trader) -> ChargesInput:
     A broker he has no figure for is priced at its published plan."""
     got = declared.figures(sess, trader)
     return ChargesInput(
-        own_by_broker={b: d.per_order for b, d in got.items()},
+        # declared.figures keeps only the brokers whose per_order is not None
+        own_by_broker={b: cast(Decimal, d.per_order) for b, d in got.items()},
         own_declared_at={b: d.declared_at.isoformat() for b, d in got.items()},
     )

@@ -77,8 +77,9 @@ def workbook_rows(content: bytes) -> list[list[str]]:
         workbook = ET.fromstring(book.read("xl/workbook.xml"))
         first = workbook.find(f"{_MAIN}sheets/{_MAIN}sheet")
         rels = ET.fromstring(book.read("xl/_rels/workbook.xml.rels"))
-        target = next(r.get("Target") for r in rels if r.get("Id") == first.get(f"{_REL}id"))
-        sheet = ET.fromstring(book.read("xl/" + target.lstrip("/").removeprefix("xl/")))
+        # A missing sheet or target raises AttributeError, caught below as an unreadable workbook.
+        target = next(r.get("Target") for r in rels if r.get("Id") == first.get(f"{_REL}id"))  # type: ignore[union-attr]  # None raises AttributeError, caught below
+        sheet = ET.fromstring(book.read("xl/" + target.lstrip("/").removeprefix("xl/")))  # type: ignore[union-attr]  # None raises AttributeError, caught below
     except (zipfile.BadZipFile, KeyError, StopIteration, AttributeError, ET.ParseError) as exc:
         raise UnreadableWorkbook(f"not a readable workbook: {exc}") from exc
 
