@@ -22,6 +22,7 @@ wraps its client in ``production.market.fyers.Paced``.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from typing import Any, Protocol
 
 IST = timezone(timedelta(hours=5, minutes=30))
 CHUNK_DAYS = 99  # the broker answers at most 100 days of 1-minute bars per request
@@ -32,7 +33,13 @@ class Refused(Exception):
     """The broker didn't give what was asked for, and the message says why."""
 
 
-def history(client, symbol: str, start: datetime, end: datetime) -> dict:
+class HistoryClient(Protocol):
+    """Anything with Fyers' ``history(data)``: the broker's client, or the server's ``Paced``."""
+
+    def history(self, data: dict[str, str]) -> dict[str, Any]: ...
+
+
+def history(client: HistoryClient, symbol: str, start: datetime, end: datetime) -> dict[str, Any]:
     return client.history(
         {
             "symbol": symbol,
@@ -45,7 +52,7 @@ def history(client, symbol: str, start: datetime, end: datetime) -> dict:
     )
 
 
-def near_month_symbol(client, today: date, root: str = "CRUDEOIL") -> str:
+def near_month_symbol(client: HistoryClient, today: date, root: str = "CRUDEOIL") -> str:
     """The nearest contract of ``root`` that the broker still knows, as an MCX futures symbol."""
     end = datetime(today.year, today.month, today.day, 23, 59, tzinfo=IST)
     for ahead in range(4):
@@ -56,13 +63,13 @@ def near_month_symbol(client, today: date, root: str = "CRUDEOIL") -> str:
     raise Refused(f"no {root} contract from {today:%b %Y} on is known to the broker")
 
 
-def price_text(value) -> str:
+def price_text(value: float | int | str) -> str:
     """A price as the broker sent it: every decimal kept, a whole price without its ".0"."""
     text = repr(float(value))
     return text.removesuffix(".0")
 
 
-def fetch(client, symbol: str, start: date, end: date) -> dict[datetime, list[str]]:
+def fetch(client: HistoryClient, symbol: str, start: date, end: date) -> dict[datetime, list[str]]:
     """Bars from the start of ``start`` to the end of ``end``, IST naive, start of minute."""
     out: dict[datetime, list[str]] = {}
     s = datetime(start.year, start.month, start.day, tzinfo=IST)
