@@ -42,3 +42,4 @@
 .hero-step__gap { margin: 0 0 var(--space-1); color: var(--color-faint); }
 .hero-step__row { margin: 0; overflow-wrap: anywhere; }
 .hero-how { margin-top: var(--space-2); }
+.hero-bars-none { margin: var(--space-2) 0 0; }

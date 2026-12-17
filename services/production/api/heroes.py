@@ -728,6 +728,94 @@ def _story(ctx: dict) -> Block:
     )
 
 
+# ---------- the decisions read against the market (the second tier) ----------
+# The minute before he bought, after he clicked and after he closed, each as its fact page
+# defines it, read from the figures stored off the web app (``ctx["bars"]``,
+# ``ctx["bars_after_close"]``): no bar is read here. Each tells: no two sides, never the aha.
+
+BAR_KEYS = ("before", "after", "after-close")
+
+
+def _bar_decision(key: str, f: dict, partial: str, count: Count) -> Block:
+    if f["state"]:
+        return replace(_in_state(key, f, partial), in_aha=False)
+    return replace(_decision(key, f, partial, {}, None, count, None), in_aha=False)
+
+
+def _before(ctx: dict, f: dict) -> Block:
+    """The minute before you bought: of the trades measured, how many the market had already
+    moved his way, the counts and the band its page prints under its rate."""
+    b = f["view"]["before"]
+    return _bar_decision(
+        "before", f, "_before.html", Count(b["agreed"], b["measured"], "trades measured")
+    )
+
+
+def _after(ctx: dict, f: dict) -> Block:
+    """After you clicked: how many trades were measured, of every trade the page reads; its line
+    is where his median and the random moments' end at minute 30."""
+    v = f["view"]
+    return _bar_decision(
+        "after",
+        f,
+        "_after.html",
+        Count(
+            v["measured"],
+            v["measured"] + v["not_measured"],
+            "trades measured",
+            SM.see_all_href("after") if v["measured"] else None,
+        ),
+    )
+
+
+def _after_close(ctx: dict, f: dict) -> Block:
+    """After you closed: of his measured losing trades, how many the market came back past the
+    entry on, as its page and its wedge count them."""
+    v = f["view"]
+    return _bar_decision(
+        "after-close",
+        f,
+        "_after_close.html",
+        Count(
+            v["came_back"],
+            v["losers"],
+            "losing trades came back past your entry",
+            SM.see_all_href("after-close") if v["came_back"] else None,
+        ),
+    )
+
+
+def _no_bars(figs: dict) -> str | None:
+    """ "unworked" when none of the three has a figure worked out yet, "no-prices" when they are
+    worked out and not one trade was measured by any of them (no minute bars for his trades);
+    else None. Read off the views their pages print, nothing counted anew."""
+    b, a, c = (figs[k]["view"] for k in BAR_KEYS)
+    if b["unworked"] and a["unworked"] and c["unworked"]:
+        return "unworked"
+    measured = b["before"]["measured"] + b["after"]["measured"] + a["measured"] + c["measured"]
+    return "no-prices" if not measured else None
+
+
+def _bar_blocks(ctx: dict, figs: dict) -> list[Block]:
+    """The three, in the tier's order; with no minute bars, one line in their place."""
+    none = _no_bars(figs)
+    if none:
+        return [
+            Block(
+                "bars",
+                "Against the market",
+                "scope/hero/after-loss/_no_bars.html",
+                {"state": none},
+                in_aha=False,
+            )
+        ]
+    return [
+        _before(ctx, figs["before"]),
+        _after(ctx, figs["after"]),
+        _after_close(ctx, figs["after-close"]),
+    ]
+
+
 def _after_loss_blocks(r: Record) -> list[Block]:
     ctx = r.context
     figs = SF.facts(ctx, r.imp)
@@ -737,6 +825,7 @@ def _after_loss_blocks(r: Record) -> list[Block]:
         _size(ctx, figs["size"]),
         _same_way(ctx, figs["same-way"]),
         _down(ctx, figs["down"]),
+        *_bar_blocks(ctx, figs),
     ]
 
 
