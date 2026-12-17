@@ -82,7 +82,7 @@ def block(html: str, key: str) -> str:
 def meter(part: str) -> tuple[int, int]:
     m = re.search(r'<div class="hero-meter">.*?</div>', part, re.DOTALL)
     assert m, "no count meter"
-    k, n = re.search(r"([\d,]+) of ([\d,]+)", text(m.group(0))).groups()
+    k, n = re.search(r"(\d+(?:,\d{3})*) of (\d+(?:,\d{3})*)", text(m.group(0))).groups()
     return int(k.replace(",", "")), int(n.replace(",", ""))
 
 
@@ -142,7 +142,7 @@ def test_the_story_is_the_day_with_the_most_trades_right_after_a_loss(client):
     said = text(part)
     assert "07 Sep 2026" in said  # by hand: 7 trades right after a loss, more than any other day
     assert 'href="/mirror/day/2026-09-07"' in part
-    steps = re.findall(r'<li class="hero-step".*?</li>', part, re.DOTALL)
+    steps = re.findall(r'<li class="hero-step[^"]*".*?</li>', part, re.DOTALL)
     # By hand: t19 to t26, opened 09:20, 09:30 ... 10:30, in the order he opened them.
     assert [re.search(r"\d\d:\d\d", text(s)).group(0) for s in steps] == [
         "09:20",
@@ -218,21 +218,23 @@ def test_every_count_is_its_live_fact_pages(client):
     back_in, size, same_way, down = (meter(block(html, k)) for k in DECISIONS)
     page = _page(client, "back-in")
     loss, other = re.search(
-        r"([\d,]+) trades came next after a loss and ([\d,]+) after a win or a flat trade", page
+        r"(\d+(?:,\d{3})*) trades came next after a loss and (\d+(?:,\d{3})*) after a win or a flat trade",
+        page,
     ).groups()
     assert back_in == (int(loss), int(loss) + int(other))
     page = _page(client, "size")
     loss, win = re.search(
-        r"After a loss you took ([\d,]+) trades, too few to average; after a win, ([\d,]+)", page
+        r"After a loss you took (\d+(?:,\d{3})*) trades, too few to average; after a win, (\d+(?:,\d{3})*)",
+        page,
     ).groups()
     assert size == (int(loss), int(loss) + int(win))
     page = _page(client, "same-way")
-    rows = re.search(r"After a loss ([\d,]+) ([\d,]+) After a win", page).groups()
+    rows = re.search(r"After a loss (\d+(?:,\d{3})*) (\d+(?:,\d{3})*) After a win", page).groups()
     assert same_way == (int(rows[1]), int(rows[0]) + int(rows[1]))  # the other way, of after a loss
     page = _page(client, "down")
     population, condition = re.search(
-        r"These are the ([\d,]+) trades you opened once at least two earlier trades that day had "
-        r"closed. ([\d,]+) came right after two losses in a row",
+        r"These are the (\d+(?:,\d{3})*) trades you opened once at least two earlier trades that day had "
+        r"closed. (\d+(?:,\d{3})*) came right after two losses in a row",
         page,
     ).groups()
     assert down == (int(condition), int(population))
@@ -252,7 +254,7 @@ def test_down_rupees_are_the_cards_own(client):
 def test_each_side_is_what_its_list_adds_up_to(client, key):
     """Each side opens the list its page opens for that group; the figure is that list's trades,
     as each row prints them, added up: the sum of the list's own day totals."""
-    part = block(client.get(HERO).text, key)
+    part = section(block(client.get(HERO).text, key), 'class="mirror hero-pair"')
     sides = re.findall(r'<a class="figure-link" href="([^"]+after=[^"]+)"[^>]*>([^<]+)</a>', part)
     assert sides, key
     for href, figure in sides[:2]:
@@ -273,7 +275,8 @@ def test_each_meter_opens_the_trades_it_counts(client, key):
     k, n = HAND[key][0]
     for href in hrefs:
         listing = text(client.get(unescape(href)).text)
-        assert re.search(rf"\b({k}|{n}) trades?\.", listing), (key, href)
+        # The list's count line: "n trades.", or "shown of all trades." once a filter is on.
+        assert re.search(rf"\b({k}|{n})( of \d+)? trades?\.", listing), (key, href)
 
 
 @pytest.mark.parametrize("key", DECISIONS)

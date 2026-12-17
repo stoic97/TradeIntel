@@ -22,9 +22,10 @@
 </div>
 {%- endmacro %}
 
-{#- k of n, in ink (charts.count_meter), with the gate's level as a chip when the block has one. -#}
-{% macro count_meter(m, chip=none) -%}
-<div class="hero-meter"><p class="hero-meter__words"><span class="num">{{ Figure(m.k, "trades")|count }}</span> of <span class="num">{{ Figure(m.n, "trades")|count }}</span>{% if chip %} <span class="hero-meter__chip">{{ chip }}</span>{% endif %}</p><span class="hero-meter__track" aria-hidden="true"><span class="hero-meter__fill" style="width:{{ m.width }}%"></span></span></div>
+{#- k of n, in ink (charts.count_meter), with the gate's level as a chip when the block has one.
+    `said` finishes the sentence; k and n open their trades where one list holds exactly them. -#}
+{% macro count_meter(m, chip=none, said="", k_href=none, n_href=none) -%}
+<div class="hero-meter"><p class="hero-meter__words"><span class="num">{{ Figure(m.k, "trades", opens=k_href)|count }}</span> of <span class="num">{{ Figure(m.n, "trades", opens=n_href)|count }}</span>{% if said %} {{ said }}.{% endif %}{% if chip %} <span class="hero-meter__chip">{{ chip }}</span>{% endif %}</p><span class="hero-meter__track" aria-hidden="true"><span class="hero-meter__fill" style="width:{{ m.width }}%"></span></span></div>
 {%- endmacro %}
 
 {#- "N trades behind this", opening them where one list holds them all. -#}
