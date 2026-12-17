@@ -12,6 +12,7 @@ FULL, 30 days alike, worked by hand before the run:
       It is the same way as t2 on the 10 put days and the other way on the 20 call days.
   After a loss: 30 trades, median 4 minutes, 3 lots, the same way 20 of 30 = 67 of 100.
   After a win:  30 trades, median 10 minutes, 1 lot, the same way 10 of 30 = 33 of 100.
+  Lots print to one decimal, as "Your size after a loss" prints them: 3.0 and 1.0.
 ONE_SIDED: the same 30 days with t3 on the first 5 only. After a loss 30, after a win 5: the
   minimum of each page is 30, so the loss side is big enough and the win side is not.
 """
@@ -79,7 +80,7 @@ def side(html: str, key: str, which: str) -> str:
     "key, loss, other",
     [
         ("back-in", "4 minutes", "10 minutes"),
-        ("size", "3 lots", "1 lot"),
+        ("size", "3.0 lots", "1.0 lots"),
         ("same-way", "67 of 100", "33 of 100"),
     ],
 )
@@ -101,19 +102,33 @@ def test_no_other_chapter_has_it(n):
     assert "next-move" not in chapter_page(n, FULL)
 
 
-def test_each_row_has_its_own_scale():
-    """The longer bar of each row fills the row, except the rates, which run 0 to 100."""
+def widths(drawn: str, cls: str) -> list[float]:
+    return [float(w) for w in re.findall(rf'class="{cls}[^>]*? width="([\d.]+)"', drawn)]
+
+
+def test_the_wait_is_a_line_from_one_trade_to_the_next_on_one_scale():
+    """4 minutes is 4/10 of the line 10 minutes draws: the longer wait fills the row."""
     page = chapter_page(3, FULL)
+    loss, win = (widths(side(page, "back-in", w), "ch-wait")[0] for w in ("loss", "other"))
+    assert win == charts.PAIR_W - 2 * charts.PAIR_END
+    assert loss / win == pytest.approx(0.4, abs=0.01)
+    said = text(block(page))
+    assert "that trade closed" in said and "your next one opened" in said, "the two ends are named"
 
-    def width(key, which):
-        return float(
-            re.search(r'class="ch-bar[^>]* width="([\d.]+)"', side(page, key, which)).group(1)
-        )
 
-    assert width("back-in", "loss") / width("back-in", "other") == pytest.approx(0.4, abs=0.01)
-    assert width("size", "other") / width("size", "loss") == pytest.approx(1 / 3, abs=0.01)
-    assert width("back-in", "other") == width("size", "loss") == charts.PAIR_W
-    assert width("same-way", "loss") == pytest.approx(charts.PAIR_W * 20 / 30, abs=0.1)
+def test_lots_are_boxes_he_can_count():
+    page = chapter_page(3, FULL)
+    assert len(widths(side(page, "size", "loss"), "ch-lot")) == 3
+    assert len(widths(side(page, "size", "other"), "ch-lot")) == 1
+
+
+def test_the_same_way_again_is_ten_cells_out_of_a_hundred():
+    page = chapter_page(3, FULL)
+    for which, filled in (("loss", 20 / 30), ("other", 10 / 30)):
+        drawn = side(page, "same-way", which)
+        assert drawn.count('class="ch-cell-edge"') == 10
+        cell = charts.PAIR_W / 10 - charts.CELL_GAP
+        assert sum(widths(drawn, "ch-tenth")) == pytest.approx(filled * 10 * cell, abs=0.5)
 
 
 # ---------- gate 2: rows open their pages; under the minimum, hatched and "too few" ----------
@@ -138,7 +153,8 @@ def test_every_figure_opens_its_trades(key):
 @pytest.mark.parametrize("which", ["loss", "other"])
 def test_a_thin_group_is_hatched_and_says_too_few(key, which):
     drawn = side(chapter_page(3, PAIRS), key, which)
-    assert "chart__hatch" in drawn and "ch-bar" not in drawn
+    assert "chart__hatch" in drawn
+    assert not re.search(r'class="ch-(wait|lot|tenth|bar)', drawn), "no shape to read as a zero"
     assert "too few" in text(drawn)
 
 
@@ -152,13 +168,18 @@ def test_a_thin_same_way_row_keeps_the_counts_its_page_prints():
 def test_one_thin_side_leaves_the_two_uncompared_as_the_page_does():
     """Back in and same way compare nothing until both groups hold 30; lots are per group."""
     page = chapter_page(3, ONE_SIDED)
-    assert text(side(page, "back-in", "loss")) == "After a loss 30 trades"
+    assert text(side(page, "back-in", "loss")) == "After a loss 30 trades, not compared"
     assert text(side(page, "back-in", "other")) == ("After a win or a flat trade too few: 5 trades")
-    assert text(side(page, "same-way", "loss")) == "After a loss 20 of 30"
-    assert text(side(page, "size", "loss")) == "After a loss 3 lots"
+    assert text(side(page, "same-way", "loss")) == "After a loss 20 of 30, not compared"
+    assert text(side(page, "size", "loss")) == "After a loss 3.0 lots"
     assert "too few: 5 trades" in text(side(page, "size", "other"))
     for key in ("back-in", "same-way"):
         assert "chart__hatch" in side(page, key, "loss"), "not compared, so no bar either"
+
+
+def test_the_key_to_the_wait_line_shows_only_beside_a_drawn_line():
+    assert "your next one opened" in text(block(chapter_page(3, FULL)))
+    assert "your next one opened" not in text(block(chapter_page(3, PAIRS)))
 
 
 def test_a_record_with_no_next_trade_draws_no_empty_picture():
@@ -178,14 +199,14 @@ def test_the_figures_are_the_ones_the_fact_pages_print():
     assert "the same way 67 of 100 times; after a win, 33 of 100." in same
     figs = SF.facts(SF.record_context(FULL), IMP)
     assert [str(g["mean"]) for g in figs["size"]["groups"]] == ["3", "1"]
-    assert "After a loss 30 3" in size and "After a win 30 1" in size
-    for figure in ("4 minutes", "10 minutes", "3 lots", "1 lot", "67 of 100", "33 of 100"):
+    assert "After a loss 30 3.0" in size and "After a win 30 1.0" in size
+    for figure in ("4 minutes", "10 minutes", "3.0 lots", "1.0 lots", "67 of 100", "33 of 100"):
         assert figure in text(block(page))
 
 
 def test_the_rows_are_ink_and_never_a_rupee_colour():
     found = block(chapter_page(3, FULL))
-    assert not re.search(r"gain|loss-\d|--loss|num--", found), "colour belongs to rupees alone"
+    assert not re.search(r"--gain|--loss|gain-\d|loss-\d", found), "colour belongs to rupees alone"
     assert "₹" not in found
 
 
@@ -195,8 +216,8 @@ def test_the_picture_carries_its_figures_as_a_table():
     said = text(found.group(0))
     assert "Minutes to your next trade After a loss 4" in said
     assert "Minutes to your next trade After a win or a flat trade 10" in said
-    assert "Lots in your next trade After a loss 3" in said
-    assert "The same way again After a win 33 of 100" in said
+    assert "Lots in your next trade After a loss 3.0" in said
+    assert "Went the same way again After a win 33 of 100" in said
 
 
 # ---------- what must never be here ----------
@@ -231,3 +252,40 @@ def test_the_route_draws_it_for_the_demo_trader():
     found = block(html)
     assert found.count("next-move__side") == 6
     assert not re.search(r"<a [^>]*>(?:(?!</a>).)*<a ", found, re.DOTALL), "no link inside a link"
+
+
+# ---------- the drawings on odd numbers (pure functions) ----------
+
+
+def test_a_part_lot_is_a_part_box_and_close_averages_look_close():
+    assert widths(str(charts.lot_boxes(1.3, 1.3, "ink")), "ch-lot") == [
+        charts.LOT,
+        pytest.approx(0.3 * charts.LOT, abs=0.1),
+    ]
+    a, b = (sum(widths(str(charts.lot_boxes(v, 1.3, "ink")), "ch-lot")) for v in (1.3, 1.2))
+    assert a - b == pytest.approx(0.1 * charts.LOT, abs=0.1), "a tenth of a lot is a tenth of a box"
+
+
+def test_more_lots_than_a_phone_can_hold_become_bars_in_both_groups():
+    big, small = (str(charts.lot_boxes(v, 25, "ink")) for v in (25, 2))
+    assert "ch-lot" not in big + small
+    assert widths(big, "ch-bar")[0] == charts.PAIR_W
+    assert widths(small, "ch-bar")[0] == pytest.approx(charts.PAIR_W * 2 / 25, abs=0.1)
+
+
+def test_two_short_waits_are_not_blown_up_to_fill_the_row():
+    """1 minute against 2 is drawn on a scale of at least ten minutes."""
+    one, two = (widths(str(charts.wait_line(v, 2, "ink")), "ch-wait")[0] for v in (1, 2))
+    span = charts.PAIR_W - 2 * charts.PAIR_END
+    assert two == pytest.approx(span * 2 / charts.SHORTEST_SCALE, abs=0.1)
+    assert one < two
+
+
+def test_a_rate_of_nought_and_a_rate_of_a_hundred_are_drawn():
+    assert widths(str(charts.tenths(0, "ink")), "ch-tenth") == []
+    assert len(widths(str(charts.tenths(100, "ink")), "ch-tenth")) == 10
+
+
+def test_52_and_49_of_a_hundred_look_close_and_not_the_same():
+    a, b = (sum(widths(str(charts.tenths(v, "ink")), "ch-tenth")) for v in (52, 49))
+    assert 0 < a - b < charts.PAIR_W * 0.04
