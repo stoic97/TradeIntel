@@ -137,7 +137,10 @@ class Hero:
     chapter: int  # the chapter page that links to it
 
 
-HEROES: tuple[Hero, ...] = (Hero("clock", "Scope into your clock", 2),)
+HEROES: tuple[Hero, ...] = (
+    Hero("clock", "Scope into your clock", 2),
+    Hero("behaviour", "Scope into your behaviour", 3),
+)
 
 HERO: dict[str, Hero] = {h.key: h for h in HEROES}
 

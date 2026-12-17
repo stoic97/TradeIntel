@@ -5,7 +5,7 @@
 
 {#- One side as a sentence: its name, what it came to (opening its trades), across how many. -#}
 {% macro side_line(s) -%}
-{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, "trades")|count }}</span> {{ "trade" if s.trades == 1 else "trades" }}{% if not s.enough %} (too few trades){% endif %}.
+{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, "trades")|count }}</span> {{ "trade" if s.trades == 1 else "trades" }}{% if not s.enough %} (too few {{ s.few }}){% endif %}.
 {%- endmacro %}
 
 {#- A part against the rest, as one sentence. -#}
@@ -30,4 +30,14 @@
 {#- "N trades behind this", opening them where one list holds them all. -#}
 {% macro behind(n, href) -%}
 <p class="body-small hero-behind"><span class="num">{{ Figure(n, "trades", opens=href)|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this</p>
+{%- endmacro %}
+
+{#- Counts side by side, in ink (charts.ink_widths): each row's name, its count as its page writes
+    it, and a bar the largest fills. A count is never coloured. -#}
+{% macro ink_bars(rows) -%}
+<div class="hero-ink">
+  {%- for r in rows %}
+  <div class="hero-ink__row"><span class="hero-ink__name">{{ r.label }}</span><span class="hero-ink__value"><span class="num">{{ r.said }}</span> {{ r.unit }}</span><span class="hero-ink__track" aria-hidden="true"><span class="hero-ink__fill" style="width:{{ r.width }}%"></span></span></div>
+  {%- endfor %}
+</div>
 {%- endmacro %}

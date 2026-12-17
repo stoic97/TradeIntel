@@ -327,7 +327,7 @@ def test_a_later_reading_says_what_each_number_was(client, engine):
     """A second reading without t26 (07 Sep, -1,000): 07 Sep has 7 trades; the cut points stay
     4 and 6, so "7 or more" is -11,000 (was -12,000); the run is 9 losses, -13,000 (was
     -14,000); the busiest day is 07 Sep, -11,000 (was -12,000)."""
-    _read_again(engine, "f", {"t26": None})
+    _read_again(engine, "e", {"t26": None})
     said = text(section(client.get(HERO).text, 'data-hero-part="remember"'))
     assert re.search(r"11,000\s*was\s*−₹12,000", said), said
     assert re.search(r"13,000\s*was\s*−₹14,000", said), said
