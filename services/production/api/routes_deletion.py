@@ -63,6 +63,7 @@ def delete_submit(
         if trader is None:
             return RedirectResponse("/login", status_code=303)
 
+        trader_id = trader.id
         if understood is None:
             return page(
                 request,
@@ -77,11 +78,13 @@ def delete_submit(
             removed = record.what_removed
             retained = record.what_retained
             sess.commit()
+            log.info("deletion trader=%s outcome=deleted", trader_id)
         except SQLAlchemyError:
             # One transaction, so a failure anywhere, the commit included, leaves every
             # row; and his file goes only after the commit. He is told nothing went.
             sess.rollback()
             log.exception("delete everything failed and was rolled back")
+            log.info("deletion trader=%s outcome=rolled_back", trader_id)
             return page(
                 request,
                 "delete_confirm.html",
