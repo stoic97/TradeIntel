@@ -12,15 +12,15 @@ This document is the destination. It is written for a team of ten with cloud inf
 
 | Stage | When | What is enforced |
 |---|---|---|
-| **0** | Phase 0 — now. One or two engineers | §1 the invariant · §2 the six rules (as habits and one test each, not as CI) · §3 the wall (separate repo; accounts and secret stores split at stage 1) · §4 the hash, checked by `make hash-check` · §5 the layout — a folder is created when its first file exists, never before · §7 immutability and the regeneration test · §8 schema-by-file · §10 the LLM boundary as a design decision · `main` + `feature/*` branches, Conventional Commits · three ADRs (CTR, the wall, the hash) · **§15 as a manual runbook** (`docs/runbooks/data-deletion.md`), because deletion was promised to recruits on 4 Oct · §18 build order |
-| **1** | Phase 1 — first paying subscribers | §6 README rule · §9 import-linter in CI · §11 `develop` branch and PR template · §12 CI gates (lint, type, unit, reproducibility, hash, boundaries) · §13 coverage targets · §14 managed secret store, separate from the fund's · §15 the deletion service · faithfulness suite on the composer |
+| **0** | Phase 0 — now. A live app with open sign-up and five committers; no paying subscriber yet | §1 the invariant · §2 the six rules (as habits and one test each, not as CI) · §3 the wall (separate repo; accounts and secret stores split at stage 1) · §4 the hash, checked by `make hash-check` · §5 the layout — a folder is created when its first file exists, never before · §7 immutability and the regeneration test · §8 schema-by-file · §10 the LLM boundary as a design decision · `main` + branches prefixed fix, feat, docs or refactor (`CONTRIBUTING.md`), Conventional Commits · §11 the PR template (TICKET-936) · §12 CI gates: lint, unit, reproducibility, and the import-boundary check as CI's grep step (TICKET-928); the hash gate comes on at the lock · §13 coverage reported, not gated · three ADRs (CTR, the wall, the hash) · **§15 as a manual runbook** (`docs/runbooks/data-deletion.md`), because deletion was promised to recruits on 4 Oct · §18 build order |
+| **1** | Phase 1 — first paying subscribers | §6 README rule · §9 import-linter in CI · §11 `develop` branch · §12 type check · §13 coverage targets · §14 managed secret store, separate from the fund's · §15 the deletion service · faithfulness suite on the composer |
 | **2** | Phase 2 — team of ten | §12 nightly Research Gate · `infra/` as Terraform · quarterly secret audit · everything else |
 
-### Proposed change to the stage table — awaiting the founder's ruling (TICKET-937)
+### The stage-table change — ruled 17 Dec 2026 (TICKET-937)
 
 *Drafted 14 Nov 2026 by Harshad Yadav from the repo audit (TICKET-927, finding H4). Runner ≠ ruler: the
-table above stays in force until the founder rules, and the ruling is recorded in the line at the end of
-this section, with its date.*
+founder ruled on 17 Dec 2026 and the table above now says what he ruled. The ruling is recorded in the
+line at the end of this section. The text below is the proposal as he accepted it.*
 
 **Why.** The table describes a one-person repository. Today there are five committers on `main`, and a
 live app with open sign-up since 5 Nov 2026 (TICKET-841), though no paying subscriber yet, so stage 1's
@@ -28,7 +28,7 @@ trigger has not been met. Three of stage 0's own items were not met: `make hash-
 run; branches are prefixed fix, feat, docs or refactor rather than `feature/*`; and `WALL.md` does not
 exist (TD-010, overdue since 7 Oct).
 
-**Proposed: the current stage stays 0, its description changes, and four stage-1 items switch on now.**
+**Ruled, as proposed: the current stage stays 0, its description changes, and four stage-1 items switch on now.**
 
 | Item (stage 1 in the table above) | Proposed | Why |
 |---|---|---|
@@ -52,16 +52,16 @@ on a changed file, on `status: locked` without a `.sha256`, and on a `.sha256` w
 draft (`scripts/hash_check.py`, `tests/unit/repo/test_hash_check.py`).
 
 **§3 `WALL.md` (two options for the founder).**
-- **(a)** Sign now: `WALL.md` at the root, from ADR-002 and §3 (not drafted yet: the founder's ruling comes first), with the
+- **(a)** Sign now: `WALL.md` at the root, from ADR-002 and §3 (`WALL.md`, signed in TICKET-937's PR), with the
   deviation minuted at its true date. A partner export was imported on 7 Oct 2026 before any signature.
   TD-010 closes when it merges signed.
 - **(b)** Keep ADR-002's timing, "when the accounts are split" (stage 1): record the deviation at its true
   date, and re-date TD-010 to stage 1 with that reason.
 
 ADR-002 ties the signature to the account split; TD-010 and the Developer Manual §10.1 tie it to "before
-partner data is ingested", which has already happened. **Proposed: (a).**
+partner data is ingested", which has already happened. **Ruled: (a).**
 
-**Founder's ruling:** *not yet ruled. Record here: date · accepted as proposed, or what changed. TD-010 (`docs/deferrals.md`, tracked on TICKET-937) is closed or re-dated, with its reason, on the same day.*
+**Founder's ruling:** 17 Dec 2026 · rikk, as founder · accepted as proposed; WALL.md option (a), signed in this PR. TD-010 is closed on the same day (`docs/deferrals.md`).
 
 **Two corrections to the text below, applied on adoption:** the hash command on macOS is `shasum -a 256` (Linux: `sha256sum`); the Makefile uses the portable form. The pre-registration file lives at `services/research/prereg/framework_v1.yaml`, as Research Specification §13.1 names it.
 
@@ -858,4 +858,4 @@ This document is versioned in `docs/methodology.md`. A change to it is a PR. A c
 
 *End of methodology. The document is now v1.0. Freeze it. The first commit to the repository should be this file and the root README. Everything else builds on top.*
 
-**Target state paths.** Not built yet; only stage 0 is enforced (see the stage table above). Target state: `../../docs/research/README.md`, `.github/workflows/hash-check.yml`, `.github/workflows/import-boundaries.yml`, `.github/workflows/research-gate.yml`, `services/production/agent/`, `services/production/ctr/ingestion/`, `services/production/ctr/reconstruction/`, `services/production/deletion/`, `services/production/registry/`, `services/shared/lineage/credit_chain.py`, `services/shared/schemas/evidence_object_v1.py`, `WALL.md`, `framework_v1.yaml.sha256`, `hash-check.yml`, `import-boundaries.yml`, `infra/`, `infra/config/`, `web/`, `web/src/`.
+**Target state paths.** Not built yet; only stage 0 is enforced (see the stage table above). Target state: `../../docs/research/README.md`, `.github/workflows/hash-check.yml`, `.github/workflows/import-boundaries.yml`, `.github/workflows/research-gate.yml`, `services/production/agent/`, `services/production/ctr/ingestion/`, `services/production/ctr/reconstruction/`, `services/production/deletion/`, `services/production/registry/`, `services/shared/lineage/credit_chain.py`, `services/shared/schemas/evidence_object_v1.py`, `framework_v1.yaml.sha256`, `hash-check.yml`, `import-boundaries.yml`, `infra/`, `infra/config/`, `web/`, `web/src/`.
