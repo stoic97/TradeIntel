@@ -25,6 +25,7 @@ from services.production.api import (
     findings,
     formatting,
     limits,
+    request_log,
     routes_admin,
     routes_budget,
     routes_challenge,
@@ -76,6 +77,7 @@ def _body_too_large(scope) -> HTMLResponse:
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    request_log.configure_logging()
     config = settings or Settings.from_env()
     app = FastAPI(title="Scope", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = config
@@ -90,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.since_restart = limits.SinceRestart()
     app.state.started_at = datetime.now(UTC)
     app.add_middleware(limits.ErrorCount)
+    app.add_middleware(request_log.RequestLog)  # outermost: it times and writes every request
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     app.include_router(routes_home.router)
