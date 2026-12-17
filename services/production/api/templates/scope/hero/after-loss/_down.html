@@ -15,5 +15,5 @@
 {%- set level = down_level(f) %}{% if level|trim %}
 <p class="body down__level">{{ level }}</p>{% endif %}
 {{ sides(b) }}
-{% call how() %}{{ down_how(b.data.two_losses) }}{% endcall %}
+{% call how() %}Each time counted here is a trade you opened once at least two earlier trades that day had closed. {{ down_how(b.data.two_losses) }}{% endcall %}
 {%- endif %}
