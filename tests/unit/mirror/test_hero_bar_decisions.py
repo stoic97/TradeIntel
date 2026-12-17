@@ -286,8 +286,8 @@ def test_the_screen_never_says_what_the_market_would_have_given_or_why(client, e
 
 
 NO_BARS = (
-    "The minute before you bought, after you clicked and after you closed: we don't hold minute "
-    "prices for the market and days of these trades, so they aren't counted yet."
+    "The minute before you bought, after you clicked and after you closed: we don't have minute "
+    "prices for these trades' days yet, so they aren't counted."
 )
 UNWORKED = (
     "The minute before you bought, after you clicked and after you closed: their figures "
@@ -329,7 +329,7 @@ def test_with_bars_there_is_no_no_bars_line(client, engine):
     _store(engine, _measured_rows())
     html = client.get(HERO).text
     assert 'data-hero-block="bars"' not in html
-    assert "aren't counted yet" not in text(html)
+    assert "so they aren't counted" not in text(html)
 
 
 # ---------- no bar is read while the page is served ----------
