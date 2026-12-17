@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -233,9 +234,10 @@ def _leg_label(leg: m.Trip) -> str:
 
 
 def _line(leg: m.Trip) -> TradeLine:
+    # a stored trip came from a checked round trip, which always has a symbol and segment
     return TradeLine(
-        symbol=leg.symbol,
-        segment=leg.segment,
+        symbol=cast(str, leg.symbol),
+        segment=cast(str, leg.segment),
         side="Buy" if leg.direction == "LONG" else "Sell",
         quantity=leg.quantity,
         entry_price=leg.entry_price,
@@ -379,10 +381,19 @@ def first_trading_day(sess: Session, trader: m.Trader) -> str | None:
     imp = current_import(sess, trader)
     if imp is None:
         return None
-    row = sess.scalars(
-        select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts).limit(1)
-    ).first()
-    profile = profiles.lookup(profiles.load_all(PROFILE_DIR), row.exchange, row.symbol, row.segment)
+    # current_import only returns an import that has trips, so there is a first row
+    row = cast(
+        m.Trip,
+        sess.scalars(
+            select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts).limit(1)
+        ).first(),
+    )
+    profile = profiles.lookup(
+        profiles.load_all(PROFILE_DIR),
+        cast(str, row.exchange),  # a stored trip always has its exchange, symbol and segment
+        cast(str, row.symbol),
+        cast(str, row.segment),
+    )
     if profile is None:
         return None
     return row.trading_day
@@ -434,7 +445,10 @@ def load_for(
         return profile_for(row).timezone()
 
     def profile_for(row: m.Trip) -> profiles.InstrumentProfile:
-        profile = profiles.lookup(profile_map, row.exchange, row.symbol, row.segment)
+        # a stored trip always has its exchange, symbol and segment (a checked round trip)
+        profile = profiles.lookup(
+            profile_map, cast(str, row.exchange), cast(str, row.symbol), cast(str, row.segment)
+        )
         if profile is None:
             raise profiles.UnknownInstrument(
                 f"no instrument profile for {row.exchange}:{row.symbol} -- the "
@@ -490,12 +504,13 @@ def load_for(
         # here.
         trading_day = first.trading_day
         sized = [lots_of(leg, date.fromisoformat(trading_day)) for leg in legs]
-        entry_ts = min(leg.entry_ts for leg in legs)
-        exit_ts = max(leg.exit_ts for leg in legs)
+        # a stored trip always has both times (a checked round trip)
+        entry_ts = min(cast(datetime, leg.entry_ts) for leg in legs)
+        exit_ts = max(cast(datetime, leg.exit_ts) for leg in legs)
         trips.append(
             Trip(
                 trip_id=first.position_id or first.trip_id,
-                symbol=first.symbol,
+                symbol=cast(str, first.symbol),
                 trading_day=trading_day,
                 entry_ts=entry_ts.astimezone(zone),
                 exit_ts=exit_ts.astimezone(zone),
