@@ -9,9 +9,10 @@
 
     The page's one info button sits beside its label. A page fills `how` (how it was counted) and
     `came_from` (the file and version, and a page that is reached only from here, which it names in
-    `leads_to`) and they are read inside the panel. -#}
+    `leads_to`) and they are read inside the panel. `charges_note` is the charges sentence, also in
+    there: a page with no rupee result before charges empties it. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import path, gross_line, sample_charges_line, uncounted_line, trades, button, notes_button, notes_what %}
+{% from "_components.html" import path, gross_line, sample_charges_line, uncounted_line, trades, button, notes_button, notes_what, before_charges %}
 {% from "scope/_spine.html" import rail, steps, all_pages, report_bar %}
 {% block stage %}
 {% if spine is defined %}{{ rail(spine, chapter, index, back_href, fact) }}{% else %}{{ path(chapter.facts|length, index, chapter.name, back_href, fact.title) }}{% endif %}
@@ -20,7 +21,8 @@
   <div class="fact__head" data-dwell-line="{{ fact.key }}">
     {%- set counted = not f.state and self.how()|trim %}
     {%- set leads %}{% block leads_to %}{% endblock %}{% endset %}
-    {%- set what = notes_what(counted, self.came_from()|trim, leads=leads|trim)|trim %}
+    {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% block charges_note %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endblock %}{% endset %}
+    {%- set what = notes_what(counted, self.came_from()|trim, gross|trim, leads=leads|trim)|trim %}
     <div class="page-label"><p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>
     <details class="page-notes">{{ notes_button(what) }}
     <div class="page-notes__panel">
@@ -28,15 +30,15 @@
       {% if counted %}{% block how %}{% endblock %}{% endif %}
       {% include "scope/_ladder.html" %}
       {% include "scope/_ladder_words.html" %}
+      {% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}
       {% block came_from %}{% endblock %}
     </div>
     </details></div>
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
-    {% if sample %}{{ sample_charges_line() }}{% endif %}
-    {% block gross %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endblock %}
+    <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}</div>
+    {% block more %}{% endblock %}
     {{ uncounted_line(imp.trips_refused) }}
-    {% include "scope/_rung.html" %}
   </div>
   {% if not f.state %}{% block body %}{% endblock %}{% endif %}
   {% block evidence %}

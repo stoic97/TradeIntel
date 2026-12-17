@@ -2,9 +2,12 @@
 
 The list is the owner's, posted on the ticket for the founder to sign (comment 18352, 17 Dec 2026).
 Its "behind the button" lines that this file holds to: the five marks (line 5), their words
-(line 7), the provenance line (line 8) and how a page was counted (line 11). Its "stays" lines:
-the gross line (a frozen document places it), the step reached (line 6), how many a figure rests
-on (line 12) and every line that says a comparison has not passed (line 13). The sentences below
+(line 7), the provenance line (line 8), how a page was counted (line 11), and the charges sentence
+(lines 1 and 15). For that one the founder ruled on 12 Nov 2026 (tracker row FB-0152): "Before
+charges" beside the figure, one line behind it, the full wording once. So the two words stay on the
+page and open the sentence, and home still says it in full. Its "stays" lines: the step reached
+(line 6), how many a figure rests on (line 12) and every line that says a comparison has not
+passed (line 13). The sentences below
 are typed from the pages as they stood on main at f5abdea2, not read from the templates.
 """
 
@@ -139,13 +142,37 @@ def test_the_provenance_line_is_in_the_panel(client, url):
 # ---------- what stays on the page ----------
 
 
-@pytest.mark.parametrize(
-    "url", CHAPTERS + [u for u in FACTS if u.rsplit("/", 1)[1] not in ("unread", "not-told")]
-)
-def test_the_gross_line_stays_where_the_handoff_puts_it(client, url):
+RUPEES_ON = CHAPTERS + [u for u in FACTS if u.rsplit("/", 1)[1] not in ("unread", "not-told")]
+
+
+@pytest.mark.parametrize("url", RUPEES_ON)
+def test_before_charges_stays_by_the_figures_and_opens_the_whole_sentence(client, url):
     panel, rest = parts(client, url)
-    assert said(rest).count(GROSS) == 1
-    assert GROSS not in said(panel)
+    assert re.findall(r'<a class="note-link" href="#before-charges">([^<]+)</a>', rest) == [
+        "Before charges"
+    ]
+    assert GROSS not in said(rest)
+    noted = panel.split('id="before-charges"', 1)[1]
+    assert said(noted).count(GROSS) == 1
+    what = re.search(r'<p class="page-notes__what[^"]*">(.*?)</p>', panel, re.DOTALL).group(1)
+    assert "before charges" in what, "the button's line says it is in there"
+
+
+def test_the_words_stand_under_the_figure_and_before_the_rest_of_the_page(client):
+    _, rest = parts(client, "/mirror/fact/clock")
+    assert rest.index("num--hero") < rest.index('href="#before-charges"')
+    assert rest.index('href="#before-charges"') < rest.index('class="evidence"')
+
+
+@pytest.mark.parametrize("key", ["unread", "not-told"])
+def test_a_page_with_no_rupee_result_does_not_mention_charges(client, key):
+    panel, rest = parts(client, f"/mirror/fact/{key}")
+    assert "#before-charges" not in rest and GROSS not in said(panel)
+
+
+def test_home_and_the_trade_lists_still_say_it_in_full(client):
+    for url in ("/mirror", "/mirror/fact/worst-days/trades"):
+        assert said(client.get(url).text).count(GROSS) == 1, url
 
 
 @pytest.mark.parametrize("url", CHAPTERS + FACTS)

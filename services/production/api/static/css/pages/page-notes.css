@@ -11,4 +11,7 @@
 .page-notes__panel .provenance { padding-top: var(--space-3); }
 .page-label + .title { margin-top: var(--space-2); }
 .rung-line { margin: var(--space-2) 0 0; }
-.rung { display: inline-flex; align-items: center; min-height: var(--tap-min); margin: -11px 0; color: var(--color-muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-hairline); }
+.rung, .note-link { display: inline-flex; align-items: center; min-height: var(--tap-min); margin: -11px 0; color: var(--color-muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-hairline); }
+/* Under a figure: what its rupees are, then the step it has reached. Each opens the notes. */
+.fact__notes { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin-top: var(--space-3); font-size: 13px; line-height: 20px; }
+.fact__notes .rung-line { margin: 0; }

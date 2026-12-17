@@ -19,7 +19,7 @@
     <p class="mirror">On <span class="num">{{ Figure(v.came_back, "trades")|count }}</span> of <span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing trades, the market came back past your entry within 30 minutes of you closing.</p>
     {%- endif %}
 {% endblock %}
-{% block gross %}{{ super() }}{% if f.state %}<section class="after-close" id="after-close" aria-label="After you closed">{{ counts() }}</section>{% endif %}{% endblock %}
+{% block more %}{% if f.state %}<section class="after-close" id="after-close" aria-label="After you closed">{{ counts() }}</section>{% endif %}{% endblock %}
 {% block body %}
   <section class="after-close" id="after-close" aria-label="After you closed">
     {{ counts() }}

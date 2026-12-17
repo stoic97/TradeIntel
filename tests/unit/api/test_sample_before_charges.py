@@ -137,6 +137,18 @@ def test_on_a_trading_day_it_stands_under_the_days_count(rendered_site):
         assert re.search(r"opened this day\. " + re.escape(SIGNED), _said(html)), path
 
 
+def test_on_a_chapter_and_a_fact_it_is_one_tap_behind_before_charges(rendered_site):
+    """Where the real pages' sentence stands since TICKET-1235: in the page's notes, and the two
+    words that open it stay by the figures. That the trades are invented is never behind a tap."""
+    for url in ("/sample/chapter/1", "/sample/fact/clock"):
+        main = _main(rendered_site.sample[url].html)
+        notes = re.search(r'<details class="page-notes".*?</div>\s*</details>', main, re.DOTALL)
+        rest = main.replace(notes.group(0), "")
+        assert len(_lines(notes.group(0))) == 1 and not _lines(rest), url
+        assert rest.count('href="#before-charges"') == 1, url
+        assert "Sample trader, invented." in words(rest), url
+
+
 # ---------- gate 2: nothing the sample counts changes ----------
 
 
