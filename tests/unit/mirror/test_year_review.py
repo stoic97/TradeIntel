@@ -1,0 +1,201 @@
+"""Ticket 1315: his year in review, private, at /year/{year}.
+
+Every figure below is worked by hand from the made-up year in ``YEAR`` before any code ran; the
+page's words are the ones D9-signed on the ticket (comments 18640 and 18641). Nothing here
+compares him with anyone, and the page has no way to share it.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import func, select
+
+from services.production.api import trade_list as TL
+from services.production.api import year_view as YV
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.mirror import metrics as mx
+
+SIGNED = ("18640", "18641")
+
+
+def row(i: int, day: str, at: str, net: str, gross: str | None = None) -> dict:
+    return {
+        "trip_id": f"t{i}",
+        "symbol": "NIFTY",
+        "trading_day": day,
+        "entry_ts": f"{day}T{at}:00+05:30",
+        "exit_ts": f"{day}T{at[:2]}:5{i % 10}:00+05:30",
+        "holding_seconds": 60,
+        "net": net,
+        "lots": 1,
+        "risk_unit_source": "declared_budget",
+        "gross": gross,
+    }
+
+
+# A made-up year. 2026: five trades; one 2025 trade that must not count.
+YEAR = mx.load_trips(
+    [
+        row(1, "2025-12-30", "11:00", "5"),
+        row(2, "2026-01-05", "09:20", "10", "12"),
+        row(3, "2026-01-06", "10:05", "-4", "-3"),
+        row(4, "2026-03-02", "10:30", "-6", "-5"),
+        row(5, "2026-03-03", "10:40", "3"),
+        row(6, "2026-05-04", "14:10", "2"),
+    ]
+)
+
+
+# ---------- gate 4: the figures, against the hand-worked year ----------
+
+
+def test_the_year_counts_only_its_own_trades():
+    """By hand: 2026 has trades 2-6. Net 10 - 4 - 6 + 3 + 2 = 5."""
+    review = YV.build(YEAR, 2026, charges=Decimal("3"))
+    assert review.trades == 5
+    assert review.net == Decimal("5")
+    assert review.charges == Decimal("3")
+
+
+def test_months_that_made_money_count_out_of_the_months_he_traded():
+    """By hand: January 10 - 4 = 6, March -6 + 3 = -3, May 2. Made money: January and May."""
+    review = YV.build(YEAR, 2026)
+    assert (review.months_made, review.months_traded) == (2, 3)
+    assert review.best == YV.Month("2026-01", Decimal("6"))
+    assert review.worst == YV.Month("2026-03", Decimal("-3"))
+
+
+def test_one_month_has_a_best_and_no_worst():
+    review = YV.build(YEAR, 2025)
+    assert review.best == YV.Month("2025-12", Decimal("5"))
+    assert review.worst is None
+
+
+def test_the_busiest_hour_is_the_hour_he_opened_most_in():
+    """By hand: opened at 09, 10, 10, 10 and 14. Busiest: 10, with three trades."""
+    assert YV.build(YEAR, 2026).busiest == YV.Hour(10, 3)
+
+
+def test_a_tie_for_busiest_goes_to_the_earlier_hour():
+    tied = mx.load_trips([row(1, "2026-02-02", "13:00", "1"), row(2, "2026-02-03", "09:30", "1")])
+    assert YV.build(tied, 2026).busiest == YV.Hour(9, 1)
+
+
+def test_the_max_drawdown_line_appears_only_once_its_figure_exists():
+    """By hand, in exit order: running net 10, 6, 0, 3, 5. The peak is 10; the deepest fall is
+    10, to 0; never back at 10."""
+    fall = YV.build(YEAR, 2026).drawdown
+    if not hasattr(mx, "fall_from_peak"):
+        assert fall is None
+    else:
+        assert fall.amount == Decimal("10")
+        assert fall.back_day is None
+
+
+def test_rule_adherence_needs_rules_he_set():
+    assert YV.build(YEAR, 2026, rules=None).adherence is None
+    assert YV.build(YEAR, 2026, rules=[]).adherence is None
+
+
+def test_a_year_with_no_trades_has_nothing():
+    review = YV.build(YEAR, 2024)
+    assert review.trades == 0 and review.best is None and review.busiest is None
+
+
+# ---------- gate 2: home links to it in the first fourteen days of January ----------
+
+
+@pytest.mark.parametrize(
+    ("on", "linked"),
+    [
+        (date(2027, 1, 1), 2026),
+        (date(2027, 1, 14), 2026),
+        (date(2027, 1, 15), None),
+        (date(2026, 12, 19), None),
+        (date(2025, 1, 5), None),  # he traded nothing in 2024
+    ],
+)
+def test_home_links_to_the_year_just_ended_for_fourteen_days(on, linked):
+    assert YV.home_link_year(YEAR, on) == linked
+
+
+# ---------- each line opens its trades ----------
+
+
+def test_a_month_filter_reads_the_month_a_trade_was_opened():
+    month = next(f for f in TL.FILTERS if f.name == "month")
+    assert month.quiet and month.only == frozenset({"risk"})
+    assert month.choices(YEAR[2], {}) == [("2026-01", "2026-01", "January 2026")]
+
+
+def test_links_go_to_the_full_list_chosen_to_the_year():
+    assert YV.list_href(2026) == "/mirror/fact/risk/trades?year=2026"
+    assert YV.list_href(2026, month="2026-03") == "/mirror/fact/risk/trades?year=2026&month=2026-03"
+    assert YV.charges_href(2026) == "/mirror/fact/charges/trades?year=2026"
+
+
+# ---------- gates 1 and 3: the page, behind sign-in, with no way to share ----------
+
+
+def _first_year(engine) -> int:
+    with make_session(engine) as sess:
+        first = sess.scalar(select(func.min(m.Trip.trading_day)))
+    return int(str(first)[:4])
+
+
+def test_a_signed_out_visitor_is_sent_to_sign_in(client, engine):
+    year = _first_year(engine)
+    client.cookies.clear()
+    response = client.get(f"/year/{year}", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/login")
+
+
+def test_his_year_shows_every_line_and_no_way_to_share_it(client, engine):
+    year = _first_year(engine)
+    html = client.get(f"/year/{year}").text
+    assert YV.TITLE.format(year=year) in html
+    assert YV.INTRO.format(year=year) in html
+    for key in ("trades", "net", "charges", "months", "best", "hour"):
+        assert YV.LABELS[key] in html, key
+    assert 'name="robots" content="noindex' in html
+    assert f'href="{YV.list_href(year)}"' in html
+    body = html[html.index("<main") : html.index("</main>")].lower()
+    for share in ("share", "download", "whatsapp", "twitter", "copy link", "todataurl"):
+        assert share not in body, share
+    assert not re.search(r"<a [^>]*\bdownload\b", html)
+
+
+def test_a_year_he_did_not_trade_in_is_not_found(client):
+    assert client.get("/year/1990").status_code == 404
+    assert client.get("/year/twenty").status_code == 404
+
+
+def test_home_links_to_it_in_january_and_not_after(client, engine, monkeypatch):
+    year = _first_year(engine)
+    monkeypatch.setattr(YV, "today", lambda: date(year + 1, 1, 5))
+    html = client.get("/").text
+    assert YV.HOME_LINE.format(year=year) in html
+    assert f'href="/year/{year}"' in html
+    monkeypatch.setattr(YV, "today", lambda: date(year + 1, 2, 1))
+    assert YV.HOME_LINE.format(year=year) not in client.get("/").text
+
+
+def test_scope_home_links_to_his_latest_year(client, engine):
+    with make_session(engine) as sess:
+        last = int(str(sess.scalar(select(func.max(m.Trip.trading_day))))[:4])
+    html = client.get("/mirror").text
+    assert YV.INDEX_LINK.format(year=last) in html
+    assert f'href="/year/{last}"' in html
+
+
+def test_the_words_are_the_signed_ones():
+    assert SIGNED == ("18640", "18641")
+    assert YV.MONTHS_LINE == "{made} of the {traded} months you traded"
+    assert YV.HOME_LINE == "Your {year} in review is ready."
+    assert YV.KEPT_LINE == "Kept your rules on {share} of every 100 trades"
