@@ -4,7 +4,7 @@ Each report page has one line, at most eight words, declared once in scope_map.P
 spine only draws it. A line says what the page shows, never a figure, a finding or a cause.
 
 The lines below are typed from the D9 request on the ticket (comment 18550, signed by rikk in
-18551), not read back from scope_map.
+18551, which also amends the "down" line to fit eight words), not read back from scope_map.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ SIGNED = {
     "clock": "Your results by the hour you traded",
     "before": "The market in the minute before you bought",
     "after": "What the price did after your entry",
-    "down": "What you did after two losses in a row",
+    "down": "What you did after two straight losses",
     "size": "Your trade size after a losing trade",
     "back-in": "How soon you traded again after closing",
     "same-way": "When you traded the same direction again",
