@@ -166,12 +166,11 @@ def test_the_phone_summary_line_is_unchanged(client):
     assert summary and summary.group(1).strip() == "2025 · NIFTY options"
 
 
-def test_the_sample_shows_no_counts(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    page = TestClient(create_app()).get("/sample").text
+def test_the_sample_shows_no_counts(client):
+    """The sample is never filtered, so it has no Book row to count (signed out, the shared
+    client reads /sample as a visitor)."""
+    client.cookies.clear()
+    page = client.get("/sample").text
     assert "report-filter" not in page
 
 
