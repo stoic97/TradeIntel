@@ -312,7 +312,9 @@ def _keep(engine, login_id: str, *, expires_at: datetime | None = None) -> None:
 def test_fetched_and_uploaded_trades_give_the_same_record(engine):
     """rikk uploads the Console file; "other", on the same site, connects and fetches the day."""
     rikk = worlds.client_of(worlds.TWO_TRADERS, engine)
-    assert upload(rikk, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook.csv").status_code == 303
+    assert (
+        upload(rikk, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook.csv").status_code == 303
+    )
     other = worlds.log_in(rikk.app, "other")
     _keep(engine, "other")
     rikk.app.state.kite_transport = FakeKite(SAME_DAY_AS_KITE)
@@ -413,7 +415,7 @@ def test_no_credential_reaches_a_page_or_the_log(client, engine, caplog):
 # ---------- storage: the app is encrypted, and goes with disconnect and with his account ----------
 
 
-def test_the_apps_key_and_secret_are_stored_encrypted(engine):
+def test_the_apps_key_and_secret_are_stored_encrypted(client, engine):
     _keep(engine, RIKK)
     app = _app(engine, RIKK)
     assert app is not None and app.client_id == CLIENT_ID
@@ -426,7 +428,7 @@ def test_the_apps_key_and_secret_are_stored_encrypted(engine):
         assert API_SECRET not in repr(kept) and API_KEY not in repr(kept)
 
 
-def test_an_app_needs_a_grant_that_names_the_broker(engine):
+def test_an_app_needs_a_grant_that_names_the_broker(client, engine):
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
         trader.development_data = True
@@ -437,7 +439,7 @@ def test_an_app_needs_a_grant_that_names_the_broker(engine):
             bc.store_app(sess, trader, "angelone", CLIENT_ID, API_KEY, API_SECRET, _file_key())
 
 
-def test_disconnect_deletes_the_app_too(engine):
+def test_disconnect_deletes_the_app_too(client, engine):
     _keep(engine, RIKK)
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
@@ -446,7 +448,7 @@ def test_disconnect_deletes_the_app_too(engine):
     assert _row(engine, RIKK) is None and _app(engine, RIKK) is None
 
 
-def test_deleting_his_account_leaves_no_app_behind(engine, tmp_path):
+def test_deleting_his_account_leaves_no_app_behind(client, engine, tmp_path):
     from services.production.accounts.file_store import FileStore
 
     _keep(engine, RIKK)
@@ -460,7 +462,7 @@ def test_deleting_his_account_leaves_no_app_behind(engine, tmp_path):
         assert deletion.nothing_remains(sess, store, trader_id) == []
 
 
-def test_nothing_remains_notices_an_app_left_behind(engine, tmp_path):
+def test_nothing_remains_notices_an_app_left_behind(client, engine, tmp_path):
     from services.production.accounts.file_store import FileStore
 
     _keep(engine, RIKK)

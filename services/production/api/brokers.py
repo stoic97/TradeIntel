@@ -37,6 +37,7 @@ class Broker:
     connect: bool = False
     connect_line: str = ""  # the card line once its connection is live
     open_url: str = ""
+    connect_url: str = ""  # where he makes the app a connection needs, opened from the connect tab
     steps: tuple[str, ...] = ()
     logo: str | None = None
     note: str = ""  # said above the steps, where the broker's export needs a word first
@@ -57,8 +58,10 @@ BROKERS: tuple[Broker, ...] = (
         "Zerodha",
         card=True,
         logo="zerodha.png",
+        reader=True,
         connect_line="Connect · sign in on Kite each day",
         open_url="https://console.zerodha.com/reports/tradebook",
+        connect_url="https://developers.kite.trade/apps",
         steps=(
             "Open Console, then Reports, then Tradebook.",
             "Pick a segment (Equity, then F&O, Currency or Commodity) and a date range.",

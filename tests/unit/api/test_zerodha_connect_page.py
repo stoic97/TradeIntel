@@ -250,7 +250,7 @@ def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engi
 
 
 def test_the_tab_says_before_he_connects_that_his_file_fills_the_past(client):
-    page = client.get("/connect/zerodha").text
+    page = html_lib.unescape(client.get("/connect/zerodha").text)
     assert page.index(rz.TODAY_ONLY) < page.index('action="/connect/zerodha"')
 
 
@@ -299,7 +299,31 @@ def test_disconnect_deletes_the_key_and_the_app_and_says_so(client, engine):
     answer = client.post("/connect/zerodha/disconnect", data={"csrf_token": token_for(client)})
     assert answer.status_code == 200 and rz.DISCONNECTED in _text(answer.text)
     assert _row(engine) is None and _app(engine) is None
-    assert [g for g, _ in _grants(engine)] == [True, False]
+
+
+def test_disconnecting_zerodha_leaves_his_dhan_connection_and_his_agreement(client, engine):
+    """Zerodha's Disconnect removes Zerodha's day key and app only: the Dhan key he also keeps,
+    and his grant on the broker text, stay."""
+    from services.production.accounts import broker_connection as bc
+
+    _connect(client)
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        bc.store_key(
+            sess,
+            trader,
+            "dhan",
+            "made-up-dhan-key",
+            client.app.state.settings.file_key,
+            expires_at=datetime.now(UTC) + timedelta(hours=10),
+        )
+        sess.commit()
+    client.post("/connect/zerodha/disconnect", data={"csrf_token": token_for(client)})
+    with make_session(engine) as sess:
+        brokers_kept = sess.scalars(select(m.BrokerConnection.broker)).all()
+    assert brokers_kept == ["dhan"]
+    assert _app(engine) is None
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
 
 
 # ---------- negative space ----------

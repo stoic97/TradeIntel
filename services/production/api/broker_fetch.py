@@ -98,7 +98,9 @@ def _first_day(earlier: list[str]) -> date:
     return _today() - timedelta(days=FIRST_LOOKBACK_DAYS)
 
 
-def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -> None:
+def _ingest(
+    request: Request, sess: Session, trader: m.Trader, content: bytes, file_name: str = FILE_NAME
+) -> None:
     """The upload's own path (routes_upload._ingest): store, plan, write, Journals.
 
     It differs from an upload in one way: the file is his whole record already (the earlier days
@@ -123,7 +125,7 @@ def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -
         trader=trader,
         plan=plan,
         raw_sha256=stored.sha256,
-        original_name=FILE_NAME,
+        original_name=file_name,
         stored_path=str(stored.path),
         size=stored.size,
         source_account=SOURCE_ACCOUNT,

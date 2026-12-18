@@ -54,8 +54,12 @@ BROKER_LINK = re.compile(r"<a\b[^>]*>", re.IGNORECASE)
 
 
 def _broker_links_out(body: str) -> str:
-    """Step 2's links to a broker's own report page, removed before the scan, and only those."""
+    """Step 2's links to a broker's own report page, removed before the scan, and only those.
+
+    Changed by hand for TICKET-1276: also a broker's own developer page, where he makes the app a
+    connection needs (``Broker.connect_url``), opened from the connect tab the same way."""
     allowed = {b.open_url for b in brokers.BROKERS if b.open_url}
+    allowed |= {b.connect_url for b in brokers.BROKERS if b.connect_url}
 
     def out(tag: re.Match) -> str:
         text = tag.group(0)

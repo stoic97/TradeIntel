@@ -21,8 +21,8 @@
     {{ steps_bar(2) }}
     <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="/connect?broker={{ chosen_broker.key }}">Change broker</a></p>
     <h1 class="title">{{ guide.heading }}</h1>
-    {%- if connect_dhan %}
-    <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a></nav>
+    {%- if connect_tab %}
+    <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/{{ connect_tab }}">Connect {{ chosen_broker.name }}</a></nav>
     {%- endif %}
     {%- if guide.pointer %}
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>

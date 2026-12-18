@@ -12,7 +12,14 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from services.production.api import broker_fetch, door, formatting, process, routes_challenge
+from services.production.api import (
+    broker_fetch,
+    door,
+    formatting,
+    process,
+    routes_challenge,
+    zerodha_fetch,
+)
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
@@ -46,7 +53,9 @@ def home(request: Request):
             return page(request, "home.html", title="Scope", link_card=door.card(request))
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
-        again = broker_fetch.on_visit(request, sess, trader)
+        again = broker_fetch.on_visit(request, sess, trader) or zerodha_fetch.on_visit(
+            request, sess, trader
+        )
         if again is not None:
             return RedirectResponse(again, status_code=303)
         trips, imp = loader.load_for(sess, trader)

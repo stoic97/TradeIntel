@@ -1,0 +1,23 @@
+/* Connect Zerodha: the app steps with the redirect box, the form, the consent he ticks, signing
+   in again, and the connection he has. components.css stays the kit's. The two tabs (upload a
+   file, connect) are connect-dhan.css's .broker-tabs. */
+.connect-zerodha__notice { margin-top: var(--space-3); }
+.connect-zerodha__again { margin-top: var(--space-3); }
+.connect-zerodha__today { margin-top: var(--space-3); }
+.connect-zerodha__steps-title { margin-top: var(--space-5); }
+.connect-zerodha__open { margin-top: var(--space-3); }
+.connect-zerodha__redirect { display: flex; gap: var(--space-2); align-items: flex-end; margin-top: var(--space-4); }
+.connect-zerodha__redirect .field { flex: 1; min-width: 0; }
+.connect-zerodha__copy { flex: none; min-height: var(--tap-min); }
+.connect-zerodha__steps { margin-top: var(--space-4); padding-left: var(--space-5); }
+.connect-zerodha__steps li + li { margin-top: var(--space-2); }
+.connect-zerodha__form { margin-top: var(--space-5); }
+.connect-zerodha__consent { margin: var(--space-5) 0; padding: var(--space-4); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); }
+.connect-zerodha__consent p + p { margin-top: var(--space-2); }
+.connect-zerodha__agree { display: flex; gap: var(--space-2); align-items: flex-start; min-height: var(--tap-min); margin-top: var(--space-3); }
+.connect-zerodha__agree input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.connect-zerodha__note { margin-top: var(--space-4); color: var(--color-faint); }
+.connect-zerodha__leave { margin-top: var(--space-5); }
+.connect-zerodha__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 var(--space-5); }
+.connect-zerodha__facts dt { color: var(--color-faint); }
+.connect-zerodha__facts dd { margin: 0; }

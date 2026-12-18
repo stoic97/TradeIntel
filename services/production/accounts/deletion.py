@@ -185,6 +185,7 @@ def delete_trader(
         m.ConsentEvent,
         m.ChargeStatement,
         m.BrokerConnection,
+        m.BrokerApp,
         m.RawFile,
     ):
         _delete_where(sess, model, model.trader_id == trader_id, removed)
@@ -368,6 +369,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
         m.BrokerageDeclaration,
         m.ChargeStatement,
         m.BrokerConnection,
+        m.BrokerApp,
         m.RawFile,
         m.Import,
         m.TradingDayVersion,

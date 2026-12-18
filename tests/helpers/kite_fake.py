@@ -96,7 +96,8 @@ class FakeKite:
         self.calls.append((method, url, dict(headers), body))
         if url.endswith("/session/token"):
             if self.token_status != 200:
-                answer = {"status": "error", "error_type": "TokenException", "message": "no"}
+                kind = "TokenException" if self.token_status == 403 else "NetworkException"
+                answer = {"status": "error", "error_type": kind, "message": "no"}
                 return self.token_status, json.dumps(answer).encode()
             sent = parse_qs((body or b"").decode())
             assert set(sent) == {"api_key", "request_token", "checksum"}, sent
@@ -105,7 +106,9 @@ class FakeKite:
         if self.error is not None:
             return self.status, json.dumps(self.error).encode()
         if url.endswith("/user/profile"):
-            return 200, json.dumps({"status": "success", "data": {"user_id": self.user_id}}).encode()
+            return 200, json.dumps(
+                {"status": "success", "data": {"user_id": self.user_id}}
+            ).encode()
         return 200, json.dumps({"status": "success", "data": self.trades}).encode()
 
 

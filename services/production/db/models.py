@@ -116,6 +116,29 @@ class BrokerConnection(Base):
     last_fetched_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
+class BrokerApp(Base):
+    """The app a trader made on his broker's developer site, for brokers whose daily sign-in needs
+    it (Zerodha's Kite Connect). One row per trader per broker.
+
+    The founder's ruling of 18 Dec 2026 on the broker-connect epic: Scope keeps the app's key and
+    secret, encrypted with the same Fernet key as the day's key and never shown, so each morning
+    he only signs in. Unlike ``broker_connection`` the row outlives the day's key: it goes when
+    he disconnects or deletes his account. ``client_id`` is his broker account's id, the one his
+    sign-in must match; it is an account name, not a credential, and pages show its last four
+    characters only. Written only by ``accounts.broker_connection.store_app``.
+    """
+
+    __tablename__ = "broker_app"
+    __table_args__ = (UniqueConstraint("trader_id", "broker", name="uq_broker_app_trader_broker"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    broker: Mapped[str] = mapped_column(String(32))
+    client_id: Mapped[str] = mapped_column(String(32))
+    key_ciphertext: Mapped[str] = mapped_column(Text)
+    secret_ciphertext: Mapped[str] = mapped_column(Text)
+    saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class RiskBudgetDeclaration(Base, _InsertOnly):
     """PRD 5.5. A percentage requires the capital, or no trip has a denominator."""
 
