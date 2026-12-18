@@ -21,5 +21,25 @@
     {%- if f.left_out %}
     <p class="body wf-left-out"><span class="num">{{ Figure(f.left_out, "trades")|count }}</span> {{ "trade is" if f.left_out == 1 else "trades are" }} not in this: {{ "its" if f.left_out == 1 else "their" }} result is before charges.</p>
     {%- endif %}
+    {%- if f.drag is not none %}
+    <p class="body wf-drag">Cost drag: <span class="num">₹{{ Figure(f.drag, "rupees")|price }}</span> in charges for every ₹100 of your result before charges.</p>
+    {%- endif %}
+    {%- if tie_out %}
+    <section class="tie-out" aria-labelledby="tie-out-title">
+      <h2 class="subhead" id="tie-out-title">Your charges beside {{ tie_out.broker }}'s own</h2>
+      <p class="body-small">{{ tie_out.broker }}'s file states what it charged you. Here it is beside what Scope works out from the published rates, over every trade in the file.</p>
+      <table class="table tie-out__table">
+        <thead><tr><th scope="col">Charge</th><th scope="col" class="table__num">{{ tie_out.broker }}'s file</th><th scope="col" class="table__num">Scope's rates</th><th scope="col" class="table__num">Difference</th></tr></thead>
+        <tbody>
+        {%- for r in tie_out.rows %}
+          <tr><td class="table__text">{{ r.name }}</td><td class="table__num"><span class="num">₹{{ Figure(r.stated, "rupees")|price }}</span></td><td class="table__num">{% if r.ours is none %}—{% else %}<span class="num">₹{{ Figure(r.ours, "rupees")|price }}</span>{% endif %}</td><td class="table__num">{% if r.difference is none %}—{% elif r.matches %}matches{% else %}<span class="num">{{ "−" if r.difference < 0 else "+" }}₹{{ Figure(r.difference|abs, "rupees")|price }}</span>{% endif %}</td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+      <p class="body-small tie-out__covers">{{ tie_out.broker }}'s figures cover every row of the file, positions still open included; Scope's cover the trades it closed.</p>
+    </section>
+    {%- elif from_rates %}
+    <p class="body-small tie-out__rates">Scope works out your charges from the published rate table: your broker's file does not state them.</p>
+    {%- endif %}
 {% endblock %}
 {% block caption %}Every trade in the waterfall, by the day you opened it.{% endblock %}

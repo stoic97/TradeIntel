@@ -23,6 +23,7 @@ from tests.helpers.upload import upload
 
 D = Decimal
 FIXTURE = Path("data/fixtures/dhan_global_sample.csv")
+TRADE_LEVEL = Path("data/fixtures/duplicates/clean.csv")  # made up; Dhan's trade-level shape
 
 # D9: the request is comment 18631 on TICKET-1314, signed in 18632.
 TITLE = "Your charges beside {broker}'s own"
@@ -191,15 +192,25 @@ def test_the_charges_page_sets_dhans_figures_beside_scopes(client):
 
 
 def test_a_record_whose_file_states_no_charges_says_where_scopes_come_from(client):
+    assert upload(client, TRADE_LEVEL).status_code == 303
     html = _charges_page(client)
     assert 'class="tie-out"' not in html
-    assert FROM_RATES in html or "before charges" in html
+    assert FROM_RATES in html
 
 
 def test_the_page_says_the_cost_drag(client):
+    # The made-up Dhan file: -650.00 before charges, 164.51 in its own charges (worked above):
+    # 164.51 / 650.00 x 100 = 25.309..., printed to the paisa as 25.31.
+    assert upload(client, FIXTURE, name="global.csv").status_code == 303
     html = _charges_page(client)
-    assert "Cost drag:" in html
-    assert "for every ₹100 of your result before charges." in html
+    assert DRAG.format(charges="₹25.31") in html.replace('<span class="num">', "").replace(
+        "</span>", ""
+    )
+
+
+def test_no_cost_drag_and_no_tie_out_without_a_record(client):
+    html = client.get("/mirror/fact/charges").text
+    assert "Cost drag:" not in html and 'class="tie-out"' not in html
 
 
 def test_the_tie_out_names_no_cause():
