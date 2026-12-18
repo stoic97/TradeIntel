@@ -154,8 +154,14 @@ def test_every_signed_in_page_still_says_noindex_nofollow(trader):
         assert tag(trader.get(path).text, "name", "robots") == ["noindex, nofollow"], path
 
 
+IMAGE_TYPES = frozenset(
+    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".ico", ".bmp", ".tif", ".tiff"}
+)
+
+
 def test_no_image_was_added_under_static():
-    """docs/design/README.md: images stay out of git. The card uses the icon already there."""
+    """docs/design/README.md: images stay out of git. The card uses the icon already there.
+    Only image files count: stylesheets and scripts under static/ are added as pages need them."""
     git = shutil.which("git")
     if git is None:
         pytest.skip("git is not on PATH")
@@ -182,4 +188,10 @@ def test_no_image_was_added_under_static():
         text=True,
         check=True,
     )
-    assert added.stdout.strip() == ""
+    # Images only: a page's new stylesheet or script under static/ is not an image (#404, #405).
+    images = [
+        line.split("\t", 1)[1]
+        for line in added.stdout.splitlines()
+        if line.strip() and Path(line.split("\t", 1)[1]).suffix.lower() in IMAGE_TYPES
+    ]
+    assert images == []
