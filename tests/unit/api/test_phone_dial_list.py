@@ -74,7 +74,7 @@ ON_MAIN = {
     # "0 of 4 read" now "0 of 5 read"; the desktop dial gains Your best trading days' wedge.
     "/mirror/chapter/1": [
         "c6ff7f96df36f32c8c4220e9aaa6d02f6f56e2fbc8b9519ceac4d5e604bc5d05",  # phone: 1027 shortens a five-digit best trade
-        "13161c963ea908d4f195b87f8dac87701865c21a215572bd4878edc760769b64",
+        "e81c0ce7ec11d6b203f0e836f22a552c66a074782bb1b5876ffb1915e5e8219b",
     ],
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
@@ -101,7 +101,7 @@ CHAPTERS_ON_MAIN = {
     (
         1,
         "desktop",
-    ): "681d240787afaff55be2a0420b6a78b26bc73587c7a76e49d88bc3950fc95ab4",  # TICKET-1224: a fifth wedge, Your best trading days
+    ): "b8495b30fe615e6f99806744873be9b8ebd3559536382c91852aa7d1cd5e2f82",  # TICKET-1224: a fifth wedge, Your best trading days
     (2, "phone"): "6907a01fd0d283f9381f7e8a9eeab1f9116e013651f2f46a083e771f89bbc948",
     (
         2,
