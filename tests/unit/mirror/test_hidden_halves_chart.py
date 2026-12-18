@@ -54,7 +54,7 @@ def _book(first=FIRST_DAY, second=SECOND_DAY, per_day: int = 8) -> list[mx.Trip]
     for d in range(8):
         for k, net in enumerate((first if d < 4 else second)[:per_day]):
             i += 1
-            trips.append(_trip(i, f"2026-01-{5 + d:02d}", net, "WIDGETOIL", k * 10))
+            trips.append(_trip(i, f"2026-01-{5 + d:02d}", net, "WIDGETOIL", k * 5))
     for k in range(5):
         i += 1
         trips.append(_trip(i, f"2026-03-{2 + k:02d}", -10, "WIDGETIDX", 0))
