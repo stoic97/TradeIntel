@@ -263,12 +263,12 @@ def _run(
     except _TooSoon:
         sess.rollback()
         return SOON
-    except _RecordNotCarried as kept:
+    except _RecordNotCarried as why:
         sess.rollback()
         logger.warning(
             "trader %s: the Dhan fetch stopped before writing; his record is kept as it was (%s)",
             trader.id,
-            kept,
+            why,
         )
         return FAILED
     except dc.TokenRejected:

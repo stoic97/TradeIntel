@@ -1,0 +1,20 @@
+{#- Numbers to carry (numbers_to_carry.card): each book under break-even, with the two figures the
+    wins-and-losses page already prints for it. Shown whole at the end of that page and short at
+    the top of "Before the session". It chooses nothing and says no target. -#}
+<section class="numbers-to-carry{{ ' numbers-to-carry--short' if short }}" aria-labelledby="numbers-to-carry-{{ 'short' if short else 'title' }}">
+  <h2 class="heading" id="numbers-to-carry-{{ 'short' if short else 'title' }}">{{ card.title }}</h2>
+  {%- for b in card.books %}
+  <div class="ntc-book">
+    <h3 class="card-title">{{ b.book }}</h3>
+    <p class="numbers-to-carry__line body">{{ b.rupees }}</p>
+    <p class="numbers-to-carry__line body">{{ b.winners }}</p>
+    {%- if not short %}
+    {{ b.svg }}
+    <div class="visually-hidden"><div class="table-scroll" role="region" aria-label="{{ b.book }}: the figures">{{ b.table }}</div></div>
+    {%- endif %}
+  </div>
+  {%- endfor %}
+  {%- if not short %}
+  <p class="body-small">The bar is where you were; the line is where break-even is.</p>
+  {%- endif %}
+</section>

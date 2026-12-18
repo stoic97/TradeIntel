@@ -11,15 +11,15 @@ and runs one fetch at a time. Two nullable columns on the table 0017 made:
 The column type is written as sa.DateTime(), the frozen snapshot of AwareDateTime that 0028 uses:
 no application import (R2, 1153).
 
-Revision ID: 0034
-Revises: 0033
+Revision ID: 0036
+Revises: 0035
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0034"
-down_revision = "0033"
+revision = "0036"
+down_revision = "0035"
 branch_labels = None
 depends_on = None
 
