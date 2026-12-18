@@ -83,9 +83,7 @@ def build(*, crlf: bool = False) -> bytes:
     for row in ROWS:
         writer.writerow(row)
     out.write(end)
-    out.write(
-        f"Net P&L,1185.40,Brokerage,140.00,Gross P&L,-650.00,Total Charges,213.83{end}"
-    )
+    out.write(f"Net P&L,1185.40,Brokerage,140.00,Gross P&L,-650.00,Total Charges,213.83{end}")
     out.write(end)
     out.write(f"NOTE : This sheet was downloaded at 30/04/2026 18:00{end}")
     return out.getvalue().encode("utf-8")

@@ -137,9 +137,7 @@ def _quantity(raw: str, field_name: str) -> int:
     return int(value)
 
 
-def _parse_row(
-    row: dict[str, str], trader_id: str, raw_hash: str
-) -> list[tuple[Fill, Decimal]]:
+def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> list[tuple[Fill, Decimal]]:
     day = trading_day(row["Date"])
     exchange = row["Exchange"].strip().upper()
     if exchange not in EXCHANGES:
