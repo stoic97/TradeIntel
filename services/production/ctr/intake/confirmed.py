@@ -326,6 +326,16 @@ def map_for(
     return row
 
 
+def has_confirmed(sess: Session, trader_id: int) -> bool:
+    """Whether he has ever had a file read from columns he confirmed."""
+    found = sess.scalars(
+        select(m.ColumnMap.id)
+        .where(m.ColumnMap.trader_id == trader_id, m.ColumnMap.confirmed_at.is_not(None))
+        .limit(1)
+    ).first()
+    return found is not None
+
+
 def pending_files(row: m.ColumnMap) -> list[int]:
     return list(json.loads(row.pending)["files"]) if row.pending else []
 

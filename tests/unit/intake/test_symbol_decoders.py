@@ -149,6 +149,7 @@ def test_every_decoder_names_the_columns_it_reads():
         "nse_trading_symbol_derivative",
         "upstox_contract",
         "angelone_contract",
+        "trading_symbol",  # 1288: the symbol column a trader pointed at
     }
     for decoder in symbols.DECODERS.values():
         assert decoder.roles and callable(decoder.decode)

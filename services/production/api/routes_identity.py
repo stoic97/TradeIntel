@@ -136,6 +136,10 @@ def _confirmed_line(request: Request, session, context: dict) -> str | None:
         return None
     with make_session(request.app.state.engine) as sess:
         if "imp" not in context:
+            # Most traders never confirm columns: one look at his own maps settles it, before
+            # the record is looked for.
+            if not confirmed.has_confirmed(sess, session.trader_id):
+                return None
             trader = sess.get(m.Trader, session.trader_id)
             imp = loader.current_import(sess, trader) if trader else None
         return confirmed.line_for(sess, imp) if imp is not None else None

@@ -302,9 +302,7 @@ def test_the_ask_needs_the_form_token(client):
     assert _ask(client, broker="zerodha", csrf_token="wrong").status_code == 403
 
 
-def test_a_file_posted_for_a_broker_with_no_reader_is_not_read_before_its_columns(
-    client, engine
-):
+def test_a_file_posted_for_a_broker_with_no_reader_is_not_read_before_its_columns(client, engine):
     """1288: it waits for the trader to confirm its columns; nothing is read until he has."""
     with make_session(engine) as sess:
         before = sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1))
