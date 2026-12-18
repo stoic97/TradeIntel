@@ -35,7 +35,7 @@ def test_the_chapters_and_facts_are_the_handoffs():
         (
             1,
             "Where your results came from",
-            ["hidden", "worst-days", "best-days", "money", "charges"],
+            ["hidden", "worst-days", "money", "charges", "best-days"],
         ),
         (2, "Your patterns", ["math", "run", "clock", "before", "after"]),
         (

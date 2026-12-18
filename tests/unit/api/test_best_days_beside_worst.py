@@ -470,11 +470,10 @@ def test_under_ten_days_there_is_no_picture_and_the_page_says_how_many_it_needs(
 # ---------- where the fact sits ----------
 
 
-def test_the_fact_is_in_chapter_one_after_the_worst_days_under_the_phone_dial():
+def test_the_fact_is_the_last_in_chapter_one_and_under_the_phone_dial():
     _built()
-    one = S.chapter(1)
-    keys = [f.key for f in one.facts]
-    assert keys.index("best-days") == keys.index("worst-days") + 1
+    keys = [f.key for f in S.chapter(1).facts]
+    assert keys == ["hidden", "worst-days", "money", "charges", "best-days"]
     fact = S.FACTS["best-days"]
     assert fact.title == "Your best trading days" and fact.on_phone_dial is False
 
