@@ -115,3 +115,13 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## A trade with its day and no time (TICKET-1304)
+
+Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.
+
+- **A row becomes up to two fills:** the day's buys at their total value, and the day's sells at theirs. A side with no quantity gives no fill, so a position bought one day and sold on another is read as it happened. Fills pair first in, first out, as every file's do.
+- **Each fill carries its trading day at midnight in India.** No exchange trades at midnight, so a trade that opened and closed at exactly 00:00:00 IST has no time (`metrics.has_times`). That midnight is a marker, never shown as a time.
+- **Figures that need a time of day, or the order of trades within a day, read only the trades whose times the file gave:** the clock, coming back after a trade, after two straight losses, size after a loss, how long a trade was open. Where no trade has a time, each says in one line that the file has no times, and shows no figure. Every other figure (the day's result, worst days, charges, the books, the break-even) reads every trade.
+- **Charges are the file's own.** A row's charges (brokerage, GST, STT, SEBI fees, stamp duty, transaction and other charges) are added up as stated, and go to the row's buy and its sell in proportion to their values, to the paisa. A fill's charges go to the trades it belongs to, shared equally where a fill is split between trades. Nothing is estimated.
+- **When the day's buy and sell come from a flat start,** the buy is taken first. The result is the same either way: the day's sells less the day's buys.

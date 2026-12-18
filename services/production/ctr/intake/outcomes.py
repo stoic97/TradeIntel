@@ -26,6 +26,7 @@ from pathlib import Path
 
 from services.production.ctr.adapters import (
     angelone_trades,
+    dhan_global,
     dhan_tradebook,
     filemap,
     fyers_tradebook,
@@ -83,6 +84,14 @@ ADAPTERS: tuple[Adapter, ...] = (
         header=dhan_tradebook.HEADER,
         filemap_path=ADAPTER_DIR / "dhan_filemap.yaml",
         parse=dhan_tradebook.parse,
+    ),
+    Adapter(
+        adapter_id=dhan_global.FORMAT_ID,
+        header=dhan_global.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_global_filemap.yaml",
+        parse=dhan_global.parse,
+        not_a_trade=dhan_global.not_a_trade,
+        row_ids=dhan_global.row_ids,
     ),
     Adapter(
         adapter_id=groww_orders.FORMAT_ID,

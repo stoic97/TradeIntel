@@ -25,6 +25,7 @@ from itertools import accumulate, pairwise
 from math import ceil
 from statistics import median, median_low
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -38,6 +39,8 @@ from services.shared.conditions import (
 )
 from services.shared.conditions.b2_condition import Obs, population_and_condition
 from services.shared.schemas import scope_v1 as s
+
+_INDIA = ZoneInfo("Asia/Kolkata")
 
 SMALL_SAMPLE_TRIPS = 5
 """Below this, an hour is shown with a small-sample flag rather than hidden.
@@ -574,6 +577,24 @@ class HeldPastDay:
 
 def same_day_trips(trips: list[Trip]) -> list[Trip]:
     return [t for t in trips if t.closed_same_day]
+
+
+def has_times(trip: Trip) -> bool:
+    """Whether the file gave this trade its times (definitions_v1.md, "A trade with its day and
+    no time").
+
+    A day-level file (Dhan's Global Transactions) gives each trade only its day, written at
+    midnight in India. No exchange trades at midnight, so a trade that opened and closed at
+    exactly 00:00:00 IST has no time, and no figure that needs a time of day reads it."""
+    entry = trip.entry_ts.astimezone(_INDIA)
+    exit_ = trip.exit_ts.astimezone(_INDIA)
+    midnight = (entry.hour, entry.minute, entry.second, exit_.hour, exit_.minute, exit_.second)
+    return midnight != (0, 0, 0, 0, 0, 0)
+
+
+def timed_trips(trips: list[Trip]) -> list[Trip]:
+    """The trades whose times the file gave: every trade of a file with times."""
+    return [t for t in trips if has_times(t)]
 
 
 def held_past_day(trips: list[Trip]) -> HeldPastDay:

@@ -132,7 +132,7 @@ def test_a_row_is_never_read_twice():
 def test_its_map_is_verified_and_names_global_transactions():
     fm = adapter().file_map()
     assert fm.verified and fm.broker == "Dhan"
-    assert fm.wanted().broker_name == "Global Transactions"
+    assert fm.wanted.broker_name == "Global Transactions"
     assert "Dhan" in oc.readable_brokers()
 
 
@@ -160,7 +160,18 @@ def test_a_record_with_times_is_unchanged():
     assert mx.has_times(trip)
 
 
-# ---------- gate 3: the guide ----------
+# ---------- gate 3: the guide, and gate 5: the words D9-signed (comments 18614, 18615) ----------
+
+NO_TIMES = (
+    "Your file gives each trade its day and not its time, so this isn't counted. A file with "
+    "times, such as Dhan's trade history, counts it."
+)
+
+
+def test_the_no_times_state_says_the_signed_sentence():
+    for path in ("scope/_state.html", "scope/cards/_state.html"):
+        body = (REPO / "services/production/api/templates" / path).read_text(encoding="utf-8")
+        assert "No times in your file" in body and NO_TIMES in body, path
 
 
 def test_the_dhan_guide_sends_him_to_global_transactions():

@@ -22,6 +22,13 @@
   <span class="body">We don't hold minute prices for the market and days of these trades, so this isn't counted.</span>
   <span class="story-card__foot"><span>What is missing, in full</span><span aria-hidden="true">›</span></span>
 </a>
+{%- elif f.state == "no-times" %}
+<a class="story-card story-card--state story-card--dashed" href="{{ f.href }}">
+  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>No times in your file</span>
+  <span class="story-card__head"><span class="story-card__num">{{ Figure(number, "card") }}</span><span class="story-card__title">{{ f.title }}</span><span class="story-card__figure story-card__figure--state">—</span></span>
+  <span class="body">Your file gives each trade its day and not its time, so this isn't counted. A file with times, such as Dhan's trade history, counts it.</span>
+  <span class="story-card__foot"><span>What is missing, in full</span><span aria-hidden="true">›</span></span>
+</a>
 {%- else %}
 <a class="story-card story-card--state" href="{{ f.href }}">
   <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-box"/><path d="M0 10L10 0M-3 5L5 -3M5 13L13 5" class="result-state__swatch-hatch"/></svg>{{ "Not worked out yet" if f.state == "unworked" else "Not enough trades yet" }}</span>

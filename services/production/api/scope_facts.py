@@ -82,11 +82,16 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
     trade's charges are known.
     """
     same_day = mx.same_day_trips(trips)
+    # A day-level file gives a trade its day and no time (definitions_v1.md, "A trade with
+    # its day and no time"): every figure that needs a time of day, or the order of trades
+    # within a day, reads only the trades whose times the file gave. A file with times gives
+    # them all, so nothing changes for it.
+    timed = mx.timed_trips(same_day)
     # Chapter 3 reads the same trades as Chapter 2 [TICKET-855]: a position held past the day
     # moves none of its figures.
-    two_losses = mx.two_straight_losses(same_day)
-    after = mx.subset(same_day, two_losses.condition_trip_ids)
-    rest = mx.complement(same_day, two_losses.condition_trip_ids)
+    two_losses = mx.two_straight_losses(timed)
+    after = mx.subset(timed, two_losses.condition_trip_ids)
+    rest = mx.complement(timed, two_losses.condition_trip_ids)
     # Each trade's one figure, the day page's (TICKET-1167): every list, card and sentence that
     # names a trade prints it, and a figure made of named trades is made of these.
     printed = S.trade_nets(trips)
@@ -104,15 +109,17 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
         "money_found": _money_found(trips, best, worst, printed),
         "past_number": mx.trades_past_number(trips),
         "two_losses": two_losses,
-        "size_after": mx.size_after_loss(same_day),
-        "next_trades": mx.next_trades(same_day),
+        "size_after": mx.size_after_loss(timed),
+        "next_trades": mx.next_trades(timed),
         "day_after": mx.day_after(trips),
         "strike": mx.strike_rate(same_day),
         "break_even": mx.break_even(same_day),
         "lots": mx.average_lots(trips),
-        "holding": mx.holding_time(same_day),
-        "hours": mx.result_by_hour(same_day),
-        "clocks": mx.clocks_by_book(same_day),
+        "holding": mx.holding_time(timed if timed else same_day),
+        "hours": mx.result_by_hour(timed),
+        "clocks": mx.clocks_by_book(timed),
+        "no_times": bool(same_day) and not timed,
+        "untimed": len(same_day) - len(timed),
         "run": mx.longest_losing_run(trips),
         "costliest_run": mx.costliest_losing_run(trips),
         "risk": mx.risk_figure_counts(trips),
@@ -354,7 +361,15 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
     return None, ""  # the risk figure and what we have not told you: no form fits them
 
 
+NO_TIMES_KEYS = frozenset({"clock", "down", "size", "back-in", "same-way"})
+"""Facts that need a time of day, or the order of trades within a day: a file that gives no
+times can't say them, and each says so in one line (definitions_v1.md, "A trade with its
+day and no time")."""
+
+
 def _state(key: str, ctx: dict) -> str:
+    if key in NO_TIMES_KEYS and ctx.get("no_times"):
+        return "no-times"
     if key == "before":
         return BC.state(
             BC.view(ctx)
@@ -1585,7 +1600,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["math"]["lead_lines"] = _break_even_lines(ctx)
     out["math"]["carry"] = carry_card(ctx["book_math"])
     two_losses = ctx["two_losses"]
-    same_day = mx.same_day_trips(trips)
+    same_day = mx.timed_trips(mx.same_day_trips(trips))  # the order within a day needs times
     check = mx.post_loss_check(same_day) if same_day else None
     out["down"]["post_loss_level"] = check.level if check else None
     out["down"]["post_loss_needs"] = (

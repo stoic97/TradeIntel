@@ -82,12 +82,17 @@ BROKERS: tuple[Broker, ...] = (
         "Dhan",
         card=True,
         logo="dhan.png",
-        connect_line="Connect · sign in on Dhan each day",
-        open_url="https://web.dhan.co/",
+        connect_line="Connect · paste a Dhan token each day",
+        open_url="https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
+        steps=(
+            "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+            "Pick a financial year and the dates, then press CSV above the table.",
+            "Drop the files here, one for each financial year.",
+        ),
         note=(
-            "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-            "download button, and the P&L and contract notes are not a list of trades. We are "
-            "checking the Dhan app's export."
+            "This file gives each trade its day and Dhan's own charges, but not its time. If "
+            "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
+            "instead: it has the times."
         ),
     ),
     Broker(
