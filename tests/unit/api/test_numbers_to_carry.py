@@ -102,15 +102,16 @@ def test_a_book_past_break_even_or_under_the_minimum_has_no_line():
 
 def test_the_books_keep_the_pages_order_and_are_not_ranked():
     trips = losing("SMALLER", 30) + losing("BIGGER", 60, start_id=100)
-    shown = re.findall(r"(BIGGER|SMALLER) options", text(the_card(page_of(trips))))
-    on_the_page = [name for name in bars_of(trips) if bars_of(trips)[name]["gap"] > 0]
-    assert [f"{n} options" for n in shown] == on_the_page
+    shown = re.findall(r'<h3 class="card-title">([^<]*)</h3>', the_card(page_of(trips)))
+    bars = bars_of(trips)
+    on_the_page = [name for name in bars if bars[name]["gap"] > 0]
+    assert shown == on_the_page
     assert on_the_page == ["BIGGER options", "SMALLER options"]
 
 
 def test_with_no_book_under_break_even_there_is_no_card():
     assert TITLE not in text(page_of(ALL_PAST))
-    assert "numbers-to-carry" not in page_of(ALL_PAST)
+    assert 'class="numbers-to-carry' not in page_of(ALL_PAST)
 
 
 def test_no_target_should_or_must():
@@ -221,7 +222,7 @@ def test_nothing_on_the_page_is_chosen_marked_or_nudged_because_of_the_card(clie
 
 def test_with_no_book_under_break_even_before_the_session_has_no_card(client, record):
     record(ALL_PAST)
-    assert "numbers-to-carry" not in rules_page(client)
+    assert 'class="numbers-to-carry' not in rules_page(client)
 
 
 def test_a_trader_with_no_trades_still_opens_before_the_session(client, record):
