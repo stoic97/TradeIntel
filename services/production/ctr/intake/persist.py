@@ -112,6 +112,23 @@ def _next_version(sess: Session, trader: m.Trader, source_account: str) -> tuple
     return previous.version_no + 1, previous.id
 
 
+def record_file(
+    sess: Session, *, trader: m.Trader, sha256: str, original_name: str, stored_path: str, size: int
+) -> m.RawFile:
+    """One uploaded file's row: what he sent, under the name he sent it, and when."""
+    raw = m.RawFile(
+        trader_id=trader.id,
+        sha256=sha256,
+        original_name=original_name,
+        size=size,
+        stored_path=stored_path,
+        uploaded_at=datetime.now(UTC),
+    )
+    sess.add(raw)
+    sess.flush()
+    return raw
+
+
 def write_plan(
     sess: Session,
     *,
@@ -129,16 +146,14 @@ def write_plan(
     ``also_reads`` are the record's files this upload was read together with
     (``pipeline.files_kept``); the new file is the last of them.
     """
-    raw = m.RawFile(
-        trader_id=trader.id,
+    raw = record_file(
+        sess,
+        trader=trader,
         sha256=raw_sha256,
         original_name=original_name,
-        size=size,
         stored_path=stored_path,
-        uploaded_at=datetime.now(UTC),
+        size=size,
     )
-    sess.add(raw)
-    sess.flush()
     return write_reading(
         sess,
         trader=trader,

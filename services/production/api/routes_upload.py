@@ -34,7 +34,7 @@ from sqlalchemy import select
 from services.production import demo
 from services.production.accounts import deletion
 from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
-from services.production.api import formatting, limits, row_words
+from services.production.api import brokers, formatting, limits, row_words
 from services.production.api.routes_consent import (
     has_diagnosis_consent,
     trader_today,
@@ -48,6 +48,7 @@ from services.production.api.routes_identity import (
 )
 from services.production.charges import statement as charge_statement
 from services.production.ctr.adapters import filemap
+from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
@@ -142,13 +143,35 @@ def _same_file_again(sess, trader: m.Trader, digest: str) -> tuple[str, int | No
     return f"{said} Your record now reads {reads}.", None
 
 
+DIFFERENT_BROKERS = (
+    "These files come from different brokers. Drop one broker's files at a time. Nothing was added."
+)
+
+
+def _not_a_tradebook(name: str) -> str:
+    return f"We could not read {name} as a tradebook. Nothing was added."
+
+
+def _no_reader(broker: str | None) -> str | None:
+    """The sentence for a broker step 1 named whose file Scope can't read; None otherwise.
+    Its file is not read: nothing is guessed about a shape nobody has checked."""
+    if broker in brokers.BY_KEY and not brokers.BY_KEY[broker].reader:
+        return f"Scope can't read {brokers.BY_KEY[broker].name}'s file yet. Nothing was read."
+    if broker == brokers.OTHER:
+        return "Scope can't read your broker's file yet. Nothing was read."
+    return None
+
+
 @router.post("/upload")
 async def upload_file(
     request: Request,
-    file: UploadFile = File(...),  # noqa: B008 - FastAPI declares uploads this way
+    file: list[UploadFile] = File(...),  # noqa: B008 - FastAPI declares uploads this way
     csrf_token: str = Form(None),
     export_date: str = Form(None),
+    broker: str = Form(None),
 ):
+    """One file or several dropped together: several are one upload, read as one record, and
+    each is kept as the file he sent."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
 
@@ -159,41 +182,69 @@ async def upload_file(
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
 
-        refusal = limits.upload_refusal(request, sess, trader)
+        def again(status_code: int, error: str, **more):
+            return upload_page(request, status_code=status_code, error=error, broker=broker, **more)
+
+        refused = _no_reader(broker)
+        if refused is not None:
+            return again(400, refused)
+
+        refusal = limits.upload_refusal(request, sess, trader, adding=len(file))
         if refusal is not None:
             return limits.with_retry_after(
-                upload_page(request, status_code=refusal.status_code, error=refusal.sentence),
-                refusal.retry_after,
+                again(refusal.status_code, refusal.sentence), refusal.retry_after
             )
 
         if export_date:
             try:
                 downloaded = date.fromisoformat(export_date)
             except ValueError:
-                return upload_page(request, status_code=400, error="That is not a date.")
+                return again(400, "That is not a date.")
             if downloaded > trader_today():
-                return upload_page(
-                    request,
-                    status_code=400,
-                    error="That date is in the future. Put the day you downloaded this file.",
+                return again(
+                    400, "That date is in the future. Put the day you downloaded this file."
                 )
 
-        content = await file.read(k.MAX_UPLOAD_BYTES + 1)
-        if len(content) > k.MAX_UPLOAD_BYTES:
+        dropped: list[tuple[bytes, str]] = []
+        digests: set[str] = set()
+        total = 0
+        for one in file:
+            content = await one.read(k.MAX_UPLOAD_BYTES + 1)
+            if len(content) > k.MAX_UPLOAD_BYTES:
+                limits.count_refusal(request, limits.FILE_TOO_LARGE)
+                return again(400, limits.TOO_LARGE)
+            total += len(content)
+            digest = hashlib.sha256(content).hexdigest()
+            if digest not in digests:  # the same file twice in one drop is one file
+                digests.add(digest)
+                dropped.append((content, one.filename or "tradebook.csv"))
+        if total > k.MAX_UPLOAD_BYTES and len(dropped) > 1:
             limits.count_refusal(request, limits.FILE_TOO_LARGE)
-            return upload_page(request, status_code=400, error=limits.TOO_LARGE)
+            return again(400, limits.TOGETHER_TOO_LARGE)
 
-        digest = hashlib.sha256(content).hexdigest()
-        if _first_upload(sess, trader, digest) is not None:
-            limits.count_refusal(request, limits.SAME_FILE)
-            sentence, offered = _same_file_again(sess, trader, digest)
-            return upload_page(request, status_code=400, error=sentence, read_again_id=offered)
+        for content, _ in dropped:
+            digest = hashlib.sha256(content).hexdigest()
+            if _first_upload(sess, trader, digest) is not None:
+                limits.count_refusal(request, limits.SAME_FILE)
+                sentence, offered = _same_file_again(sess, trader, digest)
+                if len(dropped) > 1:
+                    return again(400, f"{sentence} Drop the others again without it.")
+                return again(400, sentence, read_again_id=offered)
+
+        if len(dropped) > 1:
+            formats = set()
+            for content, name in dropped:
+                adapter = oc.select_adapter(pl.text_of(content))
+                if adapter is None:
+                    return again(400, _not_a_tradebook(name))
+                formats.add(adapter.adapter_id)
+            if len(formats) > 1:
+                return again(400, DIFFERENT_BROKERS)
         return _ingest(
             request,
             sess,
             trader,
-            content=content,
-            file_name=file.filename or "tradebook.csv",
+            files=dropped,
             export_date=export_date or None,
             source_account="A",
         )
@@ -225,8 +276,7 @@ def upload_demo(request: Request, csrf_token: str = Form(None)):
             request,
             sess,
             trader,
-            content=demo.FILE.read_bytes(),
-            file_name=demo.FILE_NAME,
+            files=[(demo.FILE.read_bytes(), demo.FILE_NAME)],
             export_date=demo.EXPORT_DATE,
             source_account=demo.ACCOUNT,
         )
@@ -277,22 +327,28 @@ def _ingest(
     sess,
     trader: m.Trader,
     *,
-    content: bytes,
-    file_name: str,
+    files: list[tuple[bytes, str]],
     export_date: str | None,
     source_account: str,
 ):
-    """Store the file, plan it, write it and its Journals: one path for every upload.
+    """Store the files, plan them, write them and their Journals: one path for every upload.
+
+    Several files dropped together are read as one, with the record's files they
+    are read together with, and ``pipeline.combine`` gives a trade two files share once. Each
+    is kept as the file he sent; the last is the import's own file, the others are read with it.
 
     A real upload that rebuilt trades replaces the demo, if he loaded one, before it is
     written (TICKET-842): it is then version 1 of its account with nothing behind it.
     A real file refused outright leaves the demo where it was.
     """
-    stored = _store(request).put(content)
-    text = pl.text_of(content)
-    read_with = _read_with(request, sess, trader, text, source_account)
-    if read_with:
-        text = pl.combine([*(t for _, t in read_with), text])
+    store = _store(request)
+    kept = [(store.put(content), name, pl.text_of(content)) for content, name in files]
+    stored, file_name, _ = kept[-1]
+    dropped_text = pl.combine([t for _, _, t in kept])
+    read_with = _read_with(request, sess, trader, dropped_text, source_account)
+    text = dropped_text
+    if read_with or len(kept) > 1:
+        text = pl.combine([*(t for _, t in read_with), *(t for _, _, t in kept)])
     existing = persist.existing_days(sess, trader=trader, source_account=source_account)
     # In production the pipeline refuses a file whose broker map nobody has
     # checked, which is right: a rejection built from a guessed map names an
@@ -332,7 +388,20 @@ def _ingest(
         stored_path=str(stored.path),
         size=stored.size,
         source_account=source_account,
-        also_reads=tuple(raw for raw, _ in read_with),
+        also_reads=(
+            *(raw for raw, _ in read_with),
+            *(
+                persist.record_file(
+                    sess,
+                    trader=trader,
+                    sha256=one.sha256,
+                    original_name=name,
+                    stored_path=str(one.path),
+                    size=one.size,
+                )
+                for one, name, _ in kept[:-1]
+            ),
+        ),
     )
     sess.commit()
     logger.info(

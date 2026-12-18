@@ -105,12 +105,16 @@ def test_the_same_file_again_is_refused_naming_it_and_nothing_is_added(client, e
     assert latest(engine).id == before
 
 
-def test_a_file_that_overlaps_everything_replaces_the_record_as_before(client, engine):
+def test_a_file_of_another_day_is_read_with_the_record_not_instead_of_it(client, engine):
+    """Changed by hand for TICKET-1272: this pair was "a file that overlaps everything replaces
+    the record", but its two files hold trades on different days (14 and 15 Oct). The gate of
+    TICKET-1272 says a trade already in his record is never overwritten, and its guides tell him
+    to send one file per year, so a file wholly of other days is read together with the record.
+    A newer download of the same days still replaces it (the stocks test above)."""
     upload(client, DUPES / "clean.csv")
     upload(client, DUPES / "duplicated_block.csv", name="later.csv")
     record = latest(engine)
-    assert record.reads_files is None
-    assert files_of(engine, record) == ["later.csv"]
+    assert files_of(engine, record) == ["tradebook.csv", "later.csv"]
 
 
 def test_the_full_groww_file_after_both_replaces_them(client, engine):
