@@ -192,7 +192,8 @@ def page(client, path="/mirror/fact/before") -> str:
 
 def test_the_map_has_the_fact_in_chapter_two_just_before_after_you_clicked():
     keys = [f.key for f in S.CHAPTERS[1].facts]
-    assert keys == ["math", "run", "clock", "before", "after"]
+    # Changed by hand: How long you held now sits between the clock and this fact.
+    assert keys == ["math", "run", "clock", "held", "before", "after"]
     fact = S.FACTS["before"]
     assert fact.title == TITLE and fact.on_phone_dial is False
 
