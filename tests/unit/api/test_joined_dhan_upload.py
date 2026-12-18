@@ -1,4 +1,4 @@
-"""TICKET-1317: both Dhan files dropped together are read as one record, not refused as
+"""Both Dhan files dropped together are read as one record, not refused as
 two brokers' files. The files are the made-up pair in tests/unit/intake/test_joined_dhan_record.py."""
 
 from __future__ import annotations

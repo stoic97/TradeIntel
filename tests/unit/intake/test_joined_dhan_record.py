@@ -1,4 +1,4 @@
-"""TICKET-1317: one Dhan record from both Dhan files.
+"""One Dhan record from both Dhan files.
 
 Dhan gives two downloads: the trade-level file (``TRADE_HISTORY_CSV_…``, one row per trade
 with its time) and Global Transactions (one row per contract per day, Dhan's own charges, no
@@ -66,7 +66,13 @@ GLOBAL_ROWS = [
 
 TRADE_TEXT = "\n".join([TRADE_HEADER, *TRADE_ROWS]) + "\n"
 GLOBAL_TEXT = pl.text_of(_global(GLOBAL_ROWS).encode())  # as an upload is read
+# Typed from the D9 request on the ticket (comment 18648, signed in 18649).
 COVERED = "Set aside: your trade-by-trade Dhan file has this day's trades."
+NOTE = (
+    "This file gives each trade its day and Dhan's own charges, but not its time. If you also "
+    "have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both together: for the "
+    "days it covers, its times are used."
+)
 
 
 def _plan(text: str) -> pl.ImportPlan:
@@ -206,7 +212,4 @@ def test_two_trade_level_files_still_combine_under_their_own_header():
 
 
 def test_the_dhan_guide_says_both_files_can_be_dropped_together():
-    note = brokers.BY_KEY["dhan"].note
-    assert "instead" not in note
-    assert "TRADE_HISTORY_CSV" in note
-    assert "together" in note
+    assert brokers.BY_KEY["dhan"].note == NOTE
