@@ -774,6 +774,7 @@ def year_in_review(request: Request, year: str):
         worst_month=YV.month_label(review.worst.key) if review.worst else None,
         busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
         not_back=YV.NOT_BACK,
+        fall_printed=YV.fall_printed,
         no_fall=YV.NO_FALL,
         not_enough=YV.NOT_ENOUGH,
     )

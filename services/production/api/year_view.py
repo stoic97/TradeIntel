@@ -22,6 +22,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from services.production.api import formatting
 from services.production.api.routes_consent import trader_today
 from services.production.mirror import metrics as mx
 
@@ -135,6 +136,13 @@ def drawdown_of(trips: list[mx.Trip]) -> Any | None:
     """The year's deepest fall from a peak, where ``fall_from_peak`` exists; else None."""
     walk = getattr(mx, "fall_from_peak", None)
     return walk(trips) if walk is not None else None
+
+
+def fall_printed(fall: Any) -> Decimal:
+    """The fall as Home's "Biggest drop" card prints the same drop: its peak and its bottom each cut
+    as every rupee figure is, the fall their difference (``formatting.printed_parts``)."""
+    peak = fall.points[fall.first - 1][1] if fall.first >= 1 else Decimal(0)
+    return -formatting.printed_parts([-fall.amount], start=peak)[0]
 
 
 def adherence_of(rules: list | None, trips: list[mx.Trip]) -> Any | None:
