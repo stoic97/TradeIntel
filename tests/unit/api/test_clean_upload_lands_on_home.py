@@ -131,3 +131,29 @@ def test_the_charges_page_reached_from_an_import_check_that_needs_him_goes_home(
     page = client.get(offered.group(1)).text
     assert 'href="/guess"' not in page
     assert re.search(r'<a class="btn[^"]*" href="/">(See your record|Skip this step)</a>', page)
+
+
+ACCOUNTED = "Every row is accounted for on the next screen."
+
+
+def htmx_read(client, content: bytes) -> str:
+    csrf = re.search(r'name="csrf_token" value="([^"]+)"', client.get("/upload").text).group(1)
+    return client.post(
+        "/upload",
+        data={"csrf_token": csrf},
+        files={"file": ("tradebook.csv", content, "text/csv")},
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    ).text
+
+
+def test_the_read_screen_does_not_promise_a_next_screen_of_rows_when_the_next_is_home(client):
+    page = htmx_read(client, CLEAN)
+    assert 'href="/">Continue</a>' in page
+    assert ACCOUNTED not in page
+
+
+def test_the_read_screen_keeps_its_line_word_for_word_when_the_next_is_the_import_check(client):
+    page = htmx_read(client, UNREADABLE)
+    assert re.search(r'href="/imports/\d+">Continue</a>', page)
+    assert ACCOUNTED in page

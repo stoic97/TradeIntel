@@ -276,7 +276,8 @@ def test_an_htmx_upload_answers_with_the_final_counts_once(client, engine):
     assert '<h1 class="title" aria-live="polite">Your file is read.</h1>' in r.text
     assert f'<dd class="ledger__value">{read} of {rows} rows</dd>' in r.text
     assert f'<dd class="ledger__value">{trades} trades</dd>' in r.text
-    assert "Every row is accounted for on the next screen." in r.text
+    # Clean, so the next screen is home, which has no rows to account for.
+    assert "Every row is accounted for on the next screen." not in r.text
     assert 'href="/">Continue</a>' in r.text
     assert "The latest trade, from its first fill to its last" in r.text
 
