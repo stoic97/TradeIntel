@@ -108,14 +108,16 @@ class TourCard:
     text: str
 
 
-def tour(key: str) -> tuple[TourCard, ...]:
+def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
     """A report page's "Guide me" tour, declared here once for every fact page. The first card
-    names the page by its own title; the rest point at the parts every fact page has. A card whose
-    part isn't on the page (a page in a "too few" state has no trade list) is skipped there."""
+    names the page by its own title, as the page names itself (``named``, by his count of days,
+    when the page passes it); the rest point at the parts every fact page has. A card whose part
+    isn't on the page (a page in a "too few" state has no trade list) is skipped there."""
+    title = FACTS[key].title if counted_days is None else named(key, counted_days).title
     return (
         TourCard(
             ".fact__title",
-            FACTS[key].title,
+            title,
             "What this page shows, counted trade by trade from the file.",
         ),
         TourCard(
