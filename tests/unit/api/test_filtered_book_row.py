@@ -77,9 +77,10 @@ def choose(client, period: str = "all", book: str = ""):
 
 
 def books_row(client) -> str:
-    """What the trader reads under "Your books", up to the next heading."""
-    said = words(client.get("/mirror").text)
-    return said.split("Your books", 1)[1].split("Four chapters", 1)[0].strip()
+    """What the trader reads in the list under "Your books", before its chart (a section of its
+    own, with the instruments of "Other options" in it) and up to the next heading."""
+    page = client.get("/mirror").text.split('<section class="books-chart"', 1)[0]
+    return words(page).split("Your books", 1)[1].split("Four chapters", 1)[0].strip()
 
 
 def test_filtered_to_a_small_book_the_row_carries_its_own_name(client):

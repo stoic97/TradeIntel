@@ -72,7 +72,7 @@ def _record() -> bytes:
     ):
         for i, day in enumerate(days):
             rows.append(_oil(name, day, "11:00:00", "BUY", 10))
-            rows.append(_oil(name, day, "11:30:00", "SELL", 12 if i % 2 else 9))
+            rows.append(_oil(name, day, "11:30:00", "SELL", 9 if i == 1 else 12))
     return ("\n".join(rows) + "\n").encode()
 
 
@@ -120,7 +120,7 @@ def _rows(page: str) -> dict[str, dict]:
 def _list_line(page: str, name: str) -> tuple[str, str]:
     """What home's own list prints for a book: its result and its trades."""
     line = words(page.split("home__books", 1)[1].split("Four chapters", 1)[0])
-    found = re.search(rf"{re.escape(name)} ([+−-]?₹[\d,]+) ([\d,]+) trades?\.", line)
+    found = re.search(rf"(?<![A-Z]){re.escape(name)} ([+−-]?₹[\d,]+) ([\d,]+) trades?\.", line)
     assert found, (name, line)
     return found.group(1), found.group(2)
 
