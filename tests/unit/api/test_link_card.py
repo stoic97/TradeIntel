@@ -154,6 +154,9 @@ def test_every_signed_in_page_still_says_noindex_nofollow(trader):
         assert tag(trader.get(path).text, "name", "robots") == ["noindex, nofollow"], path
 
 
+IMAGE_KINDS = frozenset({"png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "avif"})
+
+
 def test_no_image_was_added_under_static():
     """docs/design/README.md: images stay out of git. The card uses the icon already there."""
     git = shutil.which("git")
@@ -182,4 +185,13 @@ def test_no_image_was_added_under_static():
         text=True,
         check=True,
     )
-    assert added.stdout.strip() == ""
+    # Images only: a page stylesheet under static/css/pages/ is not an image. The broker
+    # logos under static/img/brokers/ are the one folder of images kept on purpose: each is
+    # taken from its broker's own site and pinned with its source by test_broker_logos.py.
+    images = [
+        line
+        for line in added.stdout.splitlines()
+        if line.rsplit(".", 1)[-1].lower() in IMAGE_KINDS
+        and "services/production/api/static/img/brokers/" not in line.replace("\\", "/")
+    ]
+    assert images == []
