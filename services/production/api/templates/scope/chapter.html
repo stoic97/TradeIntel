@@ -33,6 +33,9 @@
   <p class="mirror">In {{ line.book|book_in_a_sentence }}, break-even takes {{ Figure(line.more, "rupees")|rupees(signed=false) }} more per winner.</p>
   {%- endfor %}
   {%- endif %}
+  {%- if view.after_a_loss %}
+  {% with beside=view.after_a_loss %}{% include "scope/_after_a_loss.html" %}{% endwith %}
+  {%- endif %}
   <div class="story-list">
   {%- for fact in chapter.facts %}
     {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}{% include "scope/_rung.html" %}{% endwith %}
