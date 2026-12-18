@@ -1,14 +1,15 @@
 """TICKET-1275: broker consent version 3 names each broker a trader can connect.
 
 Version 2 named Dhan alone, so no other broker's key could be kept under it. Version 3 names
-Dhan, Zerodha and Upstox (Groww has no connection being built; it needs a later version), says
-for each how long its key lasts and that he signs in at the broker again when it ends, keeps
-every version 2 sentence that still holds, and stays an unreviewed draft. ``store_key`` keeps a
-key only for a broker the grant in force names.
+Dhan, Zerodha, Upstox and Groww, each connected as the founder ruled (the founder's ruling
+of 18 Dec, epic comment 18500), says for each how long its key lasts and what he does when it
+ends, keeps every version 2 sentence that still holds, and stays an unreviewed draft.
+``store_key`` keeps a key only for a broker the grant in force names.
 
-The new sentences below are typed from the D9 request on the ticket (comment 18486, signed by
-rikk without edits in comment 18492), not read back from consent.py. The key lifetimes come from each broker's own documentation, read on
-18 Dec 2026 (addresses in docs/product/consent_broker_pull_v1.md).
+The sentences below are typed from the D9 requests on the ticket (comment 18486, amended by
+18501; signed by rikk in 18492 and 18502), not read back from consent.py. The key lifetimes come
+from each broker's own documentation, read on 18 Dec 2026 (addresses in
+docs/product/consent_broker_pull_v1.md).
 """
 
 from __future__ import annotations
@@ -31,19 +32,21 @@ from tests.unit.accounts.conftest import a_trader
 
 REPO = Path(__file__).resolve().parents[3]
 
-# --- the words, typed from comment 18486 (D9-signed by rikk, comment 18492) ----------------
+# --- the words, typed from comments 18486 and 18501 (D9-signed by rikk, 18492 and 18502) ----
 WHAT_WE_FETCH_V3 = (
-    "Your trades from the broker you connect, Dhan, Zerodha or Upstox, the good months and the "
-    "bad ones alike. Your broker is an outside service, and this connection is the one place "
-    "this product talks to it. To fetch, we keep a connection key for your account between your "
-    "visits, stored encrypted and never shown, until you disconnect or your broker's key "
-    "expires, whichever comes first. When your broker's key expires, we delete our copy and ask "
-    "you to connect again."
+    "Your trades from the broker you connect, Dhan, Zerodha, Upstox or Groww, the good months "
+    "and the bad ones alike. Your broker is an outside service, and this connection is the one "
+    "place this product talks to it. To fetch, we keep a connection key for your account "
+    "between your visits, stored encrypted and never shown, until you disconnect or your "
+    "broker's key expires, whichever comes first. When your broker's key expires, we delete our "
+    "copy and ask you to connect again. For Zerodha and Upstox we also keep the key and secret "
+    "of the app you make there, encrypted and never shown, so each morning you only sign in; "
+    "they stay until you disconnect or delete your account."
 )
 KEY_LIFE = {
     "dhan": (
-        "Dhan: your key lasts about a day, until the time Dhan gives when you connect. "
-        "When it ends, you sign in at Dhan again."
+        "Dhan: your key lasts until the time Dhan gives when you make it, about a day. "
+        "When it ends, you make a new one on Dhan and paste it here."
     ),
     "zerodha": (
         "Zerodha: your key lasts until 6am the next morning. "
@@ -53,7 +56,19 @@ KEY_LIFE = {
         "Upstox: your key lasts until 3:30am the next morning. "
         "When it ends, you sign in at Upstox again."
     ),
+    "groww": (
+        "Groww: your key lasts until 6am the next morning. "
+        "When it ends, you make a new one on Groww and paste it here."
+    ),
 }
+# How he renews, by the way each broker connects (the 18 Dec ruling).
+RENEW = {
+    "dhan": "you make a new one on Dhan and paste it here",
+    "zerodha": "you sign in at Zerodha again",
+    "upstox": "you sign in at Upstox again",
+    "groww": "you make a new one on Groww and paste it here",
+}
+ALL = ["dhan", "zerodha", "upstox", "groww"]
 ORDER_SENTENCE = {
     # Version 2's sentence, kept word for word (Pawan's ruling of 16 Nov on the narrower sentence).
     "dhan": (
@@ -66,6 +81,10 @@ ORDER_SENTENCE = {
     ),
     "upstox": (
         "Upstox's key could place an order; Scope's connection to Upstox only ever asks for "
+        "your trades."
+    ),
+    "groww": (
+        "Groww's key could place an order; Scope's connection to Groww only ever asks for "
         "your trades."
     ),
 }
@@ -114,19 +133,19 @@ def test_version_3_is_in_force_and_still_a_draft():
         cs.require_reviewed(cs.BROKER_PULL, development_data=False)
 
 
-def test_version_3_names_dhan_zerodha_and_upstox_and_no_other():
-    assert [b.key for b in cs.BROKER_PULL.brokers] == ["dhan", "zerodha", "upstox"]
-    assert [b.name for b in cs.BROKER_PULL.brokers] == ["Dhan", "Zerodha", "Upstox"]
+def test_version_3_names_dhan_zerodha_upstox_and_groww_and_no_other():
+    assert [b.key for b in cs.BROKER_PULL.brokers] == ALL
+    assert [b.name for b in cs.BROKER_PULL.brokers] == ["Dhan", "Zerodha", "Upstox", "Groww"]
     words = cs.broker_pull_wording()
-    for other in ("Groww", "Angel", "Fyers", "ICICI", "Kotak", "5paisa"):
+    for other in ("Angel", "Fyers", "ICICI", "Kotak", "5paisa", "Sahi"):
         assert other not in words, other
 
 
-@pytest.mark.parametrize("broker", ["dhan", "zerodha", "upstox"])
-def test_each_broker_says_how_long_its_key_lasts_and_to_sign_in_again(broker):
+@pytest.mark.parametrize("broker", ALL)
+def test_each_broker_says_how_long_its_key_lasts_and_how_he_renews_it(broker):
     terms = next(b for b in cs.BROKER_PULL.brokers if b.key == broker)
     assert _tokens(terms.key_life) == _tokens(KEY_LIFE[broker])
-    assert f"you sign in at {terms.name} again" in terms.key_life
+    assert RENEW[broker] in terms.key_life
     words = cs.broker_pull_wording()
     assert KEY_LIFE[broker] in words
 
@@ -190,16 +209,16 @@ def test_the_diagnosis_consent_is_untouched():
 # ---------- gate 5: each broker's read-only sentence is true of its key ----------
 
 
-@pytest.mark.parametrize("broker", ["dhan", "zerodha", "upstox"])
+@pytest.mark.parametrize("broker", ALL)
 def test_each_brokers_order_sentence_is_in_the_promise(broker):
     terms = next(b for b in cs.BROKER_PULL.brokers if b.key == broker)
     assert _tokens(terms.read_only) == _tokens(ORDER_SENTENCE[broker])
     assert terms.read_only in cs.BROKER_PULL.promise
 
 
-@pytest.mark.parametrize("broker", ["zerodha", "upstox"])
+@pytest.mark.parametrize("broker", ["zerodha", "upstox", "groww"])
 def test_a_key_that_can_place_orders_is_never_called_read_only(broker):
-    """Zerodha's and Upstox's daily keys can place orders, so the sentence says so plainly."""
+    """Zerodha's, Upstox's and Groww's daily keys can place orders, so the sentence says so."""
     terms = next(b for b in cs.BROKER_PULL.brokers if b.key == broker)
     assert "could place an order" in terms.read_only
     for overclaim in ("cannot place", "can't place", "read-only key", "no orders"):
@@ -282,12 +301,12 @@ def test_a_version_3_grant_stores_a_key_for_each_broker_it_names(engine, store):
     with make_session(engine) as sess:
         trader = _dev_trader(sess, store, "on-v3")
         bc.grant(sess, trader)
-        for broker in ("dhan", "zerodha", "upstox"):
+        for broker in ALL:
             _store(sess, trader, broker)
-        assert _kept(sess, trader) == ["dhan", "upstox", "zerodha"]
+        assert _kept(sess, trader) == sorted(ALL)
 
 
-@pytest.mark.parametrize("broker", ["groww", "angelone", "fyers", "", "Zerodha"])
+@pytest.mark.parametrize("broker", ["angelone", "fyers", "sahi", "", "Zerodha"])
 def test_a_version_3_grant_refuses_a_broker_it_does_not_name(engine, store, broker):
     with make_session(engine) as sess:
         trader = _dev_trader(sess, store, f"unnamed-{broker or 'blank'}")
@@ -306,7 +325,7 @@ def test_the_refusal_never_carries_the_key(engine, store):
             bc.store_key(
                 sess,
                 trader,
-                "groww",
+                "angelone",
                 key,
                 FILE_KEY,
                 expires_at=datetime.now(UTC) + timedelta(hours=20),
@@ -334,21 +353,28 @@ def test_the_consent_doc_quotes_each_brokers_own_key_lifetime_with_its_address_a
     rows = {
         "Zerodha": ("https://kite.trade/docs/connect/v3/user/", "6 AM"),
         "Upstox": ("https://upstox.com/developer/api-documentation/get-token/", "3:30 AM"),
+        "Groww": ("https://groww.in/trade-api/docs/curl", "6:00 AM"),
     }
     for broker, (address, figure) in rows.items():
         line = next((ln for ln in section.splitlines() if ln.startswith(f"| {broker}")), "")
         assert address in line, broker
         assert figure in line, broker
         assert "18 Dec 2026" in line, broker
-    assert "Groww" in section  # why it is not named yet, said once
+    # The kept app key and secret (the 18 Dec ruling) is said once, with what it can't do alone.
+    assert "secret" in section and "18500" in section
 
 
 def test_the_data_flow_map_has_a_row_per_broker_service_and_item_2_names_them():
     text = FLOW_MAP.read_text(encoding="utf-8")
     systems = _section(text, "## The systems")
-    for service in ("Dhan's trading API", "Zerodha's Kite Connect API", "Upstox's API"):
+    for service in (
+        "Dhan's trading API",
+        "Zerodha's Kite Connect API",
+        "Upstox's API",
+        "Groww's Trade API",
+    ):
         assert any(ln.startswith(f"| {service}") for ln in systems.splitlines()), service
     item_2 = _section(text, "## Release-gate item 2")
-    for name in ("Dhan", "Zerodha", "Upstox"):
+    for name in ("Dhan", "Zerodha", "Upstox", "Groww"):
         assert name in item_2, name
     assert "no outbound HTTP client in the\nruntime dependencies" not in item_2
