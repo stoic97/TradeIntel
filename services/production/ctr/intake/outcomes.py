@@ -54,11 +54,13 @@ class Adapter:
     """The adapter's reader: CSV lines from its header down -> :class:`ParseResult`."""
     not_a_trade: Callable[[dict[str, str]], bool] | None = None
     """A line under the header that is the broker's own note or entry, never a trade. It
-    is left behind with the preamble, before any row is counted. Given the line's cells by
-    the header's names."""
+    is counted, and set aside with the reason ``table.NOT_A_TRADE`` (the import check counts
+    it among the rows set aside, and says how many are not trades), never read as a fill.
+    Given the line's cells by the header's names."""
     period_key: Callable[[dict[str, str]], str | None] | None = None
     """The trading day (and segment) a row belongs to, where the broker gives one file per
-    period. Files of such a format are read together, each day once."""
+    period. A file of the record stays unless the new file holds every day it holds
+    (``pipeline.files_kept``); files kept are read together, each line once."""
     other_headers: tuple[tuple[str, ...], ...] = ()
     """The same export under another header the public record shows for it. A file under
     one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept

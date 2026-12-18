@@ -16,7 +16,7 @@ import pytest
 
 from scripts import make_upstox_fixture as fixture
 from services.production.charges import brokerage
-from services.production.ctr.adapters import filemap
+from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.shared.schemas import scope_v1 as s
@@ -103,11 +103,14 @@ def test_the_pdf_line_never_shows_the_files_own_bytes():
 # ---------- what a row becomes ----------
 
 
-def test_every_row_is_a_fill_or_a_rejection_and_the_note_under_the_table_is_not_a_row():
+def test_every_row_is_a_fill_or_a_rejection_and_the_note_under_the_table_is_set_aside():
+    """Review of #419, change 2: the note is counted and set aside as not a trade."""
+    assert "made-up note" in text()
     got = parsed()
-    assert got.rows_in == 13
-    assert (len(got.fills), len(got.rejected)) == (10, 3)
-    assert "made-up note" not in text()
+    assert got.rows_in == 14
+    assert (len(got.fills), len(got.rejected)) == (10, 4)
+    (aside,) = [r for r in got.rejected if r.reason == table.NOT_A_TRADE]
+    assert "made-up note" in aside.raw
 
 
 def test_an_option_row_is_its_contract_on_nse():

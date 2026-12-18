@@ -18,6 +18,7 @@ import pytest
 
 from scripts import make_fyers_fixture as fixture
 from services.production.charges import brokerage
+from services.production.ctr.adapters import table
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.production.ctr.reconstruct import reconstruct
@@ -87,11 +88,15 @@ def test_its_map_names_reports_trade_book_one_file_per_financial_year():
     assert m.verified is True and m.verified_on == "2026-12-18"
 
 
-def test_the_offsetting_entry_is_not_a_row():
-    assert "NDIR" not in text()
+def test_the_offsetting_entry_is_counted_and_set_aside_as_not_a_trade():
+    """Review of #419, change 2: Fyers' NDIR entry is a row, counted and set aside with its
+    reason, never dropped before the count and never read as a fill."""
+    assert "NDIR" in text()
     got = parsed()
-    assert got.rows_in == 9
-    assert (len(got.fills), len(got.rejected)) == (7, 2)
+    assert got.rows_in == 10
+    assert len(got.fills) == 7
+    (aside,) = [r for r in got.rejected if r.reason == table.NOT_A_TRADE]
+    assert "NDIR" in aside.raw
 
 
 # ---------- what a row becomes ----------

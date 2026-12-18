@@ -21,7 +21,7 @@ import hashlib
 import io
 import json
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import cast
@@ -30,7 +30,7 @@ from services.production.charges import brokerage as brokerage_presets
 from services.production.charges import compute as charges
 from services.production.charges import rates
 from services.production.ctr import reconstruct as rc
-from services.production.ctr.adapters import filemap
+from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import duplicates as dup
 from services.production.ctr.intake import outcomes as oc
@@ -66,10 +66,10 @@ def _row(header: tuple[str, ...] | list[str], line: str) -> dict[str, str]:
 
 
 def _trade_lines(text: str) -> str:
-    """The text as its reader reads it: under the reader's own header, without the lines
-    its broker writes under the header that are not trades (a note under the table, a
-    charges line, an offsetting entry). A format that names none of these, under its own
-    header, comes back unchanged, byte for byte."""
+    """The text as its reader reads it: under the reader's own header. Every line stays,
+    the broker's own lines that are not trades too: the reader counts those and sets them
+    aside with their reason (``table.NOT_A_TRADE``). A file under its reader's own header
+    comes back unchanged, byte for byte."""
     adapter = oc.select_adapter(text)
     if adapter is None:
         return text
@@ -77,7 +77,7 @@ def _trade_lines(text: str) -> str:
     found = tuple(c.strip().lstrip("\ufeff") for c in _cells(lines[0]))
     # A header the reader takes as its own (Zerodha's equity file) is read as it stands.
     renamed = found != adapter.header and found not in adapter.also_headers
-    if adapter.not_a_trade is None and not renamed:
+    if not renamed:
         return text
     renames = dict(adapter.renames)
     named = [renames.get(h, h) for h in found]
@@ -86,14 +86,26 @@ def _trade_lines(text: str) -> str:
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(adapter.header)
     for line in lines[1:]:
-        if adapter.not_a_trade is not None and adapter.not_a_trade(_row(named, line)):
-            continue
         cells = _cells(line)
-        writer.writerow([cells[i] if i < len(cells) else "" for i in at] if renamed else cells)
+        writer.writerow([cells[i] if i < len(cells) else "" for i in at])
     return out.getvalue()
 
 
 SHARES, DERIVATIVES = "shares", "F&O"
+
+
+def _fills_of(text: str) -> list[Fill]:
+    """A file's readable fills, read and not kept. Empty for a file we can't read."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return []
+    return list(adapter.parse(text.splitlines(), trader_id="kinds", raw_hash="0" * 64).fills)
+
+
+def days_in(text: str) -> tuple[date, date] | None:
+    """The first and last day a file's readable trades fall on; None for a file we can't read."""
+    days = [f.ts.date() for f in _fills_of(text)]
+    return (min(days), max(days)) if days else None
 
 
 def kinds_in(text: str) -> frozenset[str]:
@@ -112,30 +124,31 @@ def files_kept(record: list[str], new: str) -> list[int]:
 
     Groww gives stocks and F&O as two downloads under one header, so a trader's record can
     need both. A file of the record stays when it is the same broker's format and holds
-    nothing of the kinds the new file holds; anything it shares a kind with, the new file
-    replaces, as a newer download of the same thing. A file of another format, or a new
-    file with nothing readable, replaces the whole record, which is what happened before.
+    nothing of the kinds the new file holds, or when its trades fall on days wholly before
+    or after the new file's (a broker that limits the dates gives one file per year, and an
+    earlier year is never a newer download of a later one). Anything it shares a kind and a
+    span of days with, the new file replaces, as a newer download of the same thing. A file
+    of another format, or a new file with nothing readable, replaces the whole record, which
+    is what happened before.
     """
     adapter = oc.select_adapter(new)
     new_kinds = kinds_in(new)
-    if adapter is None or not new_kinds:
+    new_days = days_in(new)
+    if adapter is None or not new_kinds or new_days is None:
         return []
     if adapter.row_ids is not None:
         return _kept_by_trade_id(adapter.adapter_id, adapter.row_ids, record, new)
     if adapter.period_key is not None:
-        # One file per period: every earlier file of the format stays, and
-        # ``combine`` reads each day once, so an overlap never counts a trade twice.
-        same = [oc.select_adapter(text) for text in record]
-        if all(a is not None and a.adapter_id == adapter.adapter_id for a in same):
-            return list(range(len(record)))
-        return []
+        return _kept_by_period(adapter, record, new)
     kept: list[int] = []
     for at, text in enumerate(record):
         other = oc.select_adapter(text)
         if other is None or other.adapter_id != adapter.adapter_id:
             return []
         kinds = kinds_in(text)
-        if kinds and not kinds & new_kinds:
+        days = days_in(text)
+        apart = days is not None and (days[1] < new_days[0] or days[0] > new_days[1])
+        if kinds and (not kinds & new_kinds or apart):
             kept.append(at)
     return kept
 
@@ -161,41 +174,71 @@ def _kept_by_trade_id(
     return kept
 
 
+def _days_of(adapter: oc.Adapter, text: str) -> set[str]:
+    """The trading days (and segments) a file's trade lines fall on, by its reader's
+    ``period_key``; the broker's own lines that are not trades are left out."""
+    assert adapter.period_key is not None
+    keys: set[str] = set()
+    for line in text.splitlines()[1:]:
+        if not line.strip():
+            continue
+        row = _row(adapter.header, line)
+        if adapter.not_a_trade is not None and adapter.not_a_trade(row):
+            continue
+        key = adapter.period_key(row)
+        if key is not None:
+            keys.add(key)
+    return keys
+
+
+def _kept_by_period(adapter: oc.Adapter, record: list[str], new: str) -> list[int]:
+    """For a format the broker gives one file per period (Upstox, Angel One, Fyers): a file
+    of the record stays unless every day it holds is in the new file, a newer download of
+    the same thing. A file the new one only partly overlaps stays, so a day of it the new
+    file does not hold never leaves the record; ``combine`` reads an overlap's lines once."""
+    new_days = _days_of(adapter, new)
+    kept: list[int] = []
+    for at, text in enumerate(record):
+        other = oc.select_adapter(text)
+        if other is None or other.adapter_id != adapter.adapter_id:
+            return []
+        if not _days_of(adapter, text) <= new_days:
+            kept.append(at)
+    return kept
+
+
 def combine(texts: list[str]) -> str:
     """Files of one format read as one: the header once, then each file's rows in turn.
 
-    Where the format comes one file per period, a trading day found in more
-    than one file is read from one of them only: the one holding the most rows that day,
-    the later file on a tie. A day is downloaded whole, so two files that both cover it
-    hold the same trades, and a download made while the day was still trading holds fewer.
-    Rows are never matched one by one: two real executions can be identical to the second.
+    A row an earlier file already gave is not given again (two downloads that overlap hold
+    the same trades): a line is taken from a file only as many more times as that file has it
+    beyond the most any earlier file had. One file's own repeated lines are all kept, because
+    within one export two identical rows can be two real fills (the duplicate check decides).
+    A day split across two files (different trades in each) is read whole from both: lines
+    are matched, never days.
+
+    A format whose rows carry trade ids (Zerodha's) is the exception: every file's rows are
+    given in turn, and the duplicate tier excludes a repeated trade id with its reason, so
+    an overlap is counted and shown, and a CSV and a workbook of one trade are one trade.
     """
     if len(texts) == 1:
         return texts[0]
-    adapter = oc.select_adapter(texts[0])
     bodies = [[line for line in text.splitlines()[1:] if line.strip()] for text in texts]
     lines = [texts[0].splitlines()[0]]
-    if adapter is None or adapter.period_key is None:
+    adapter = oc.select_adapter(texts[0])
+    if adapter is not None and adapter.row_ids is not None:
         for body in bodies:
             lines.extend(body)
         return "\n".join(lines) + "\n"
-
-    key = adapter.period_key
-    header = adapter.header
-    keys = [[key(_row(header, line)) for line in body] for body in bodies]
-    reader_of: dict[str, int] = {}
-    for at, file_keys in enumerate(keys):
-        for day in set(file_keys) - {None}:
-            assert day is not None
-            held = reader_of.get(day)
-            if held is None or file_keys.count(day) >= keys[held].count(day):
-                reader_of[day] = at
-    for at, (body, file_keys) in enumerate(zip(bodies, keys, strict=True)):
-        lines.extend(
-            line
-            for line, day in zip(body, file_keys, strict=True)
-            if day is None or reader_of[day] == at
-        )
+    most: dict[str, int] = {}
+    for body in bodies:
+        here: dict[str, int] = {}
+        for line in body:
+            here[line] = here.get(line, 0) + 1
+            if here[line] > most.get(line, 0):
+                lines.append(line)
+        for line, n in here.items():
+            most[line] = max(most.get(line, 0), n)
     return "\n".join(lines) + "\n"
 
 
@@ -529,6 +572,28 @@ def _price(
     )
 
 
+def _classify(
+    raw_rows: list[str], fill_ids: list[str | None] | None, not_trades: set[int]
+) -> dup.Classification:
+    """The duplicate tiers over the trade rows only: a line the reader set aside as not a
+    trade (``not_trades``, by row number) is never a suspected duplicate, so two identical
+    offsetting entries ask him nothing. Every row keeps its own number."""
+    if not not_trades:
+        return dup.classify_rows(raw_rows, fill_ids)
+    at = [i for i in range(1, len(raw_rows) + 1) if i not in not_trades]
+    trades = dup.classify_rows(
+        [raw_rows[i - 1] for i in at],
+        None if fill_ids is None else [fill_ids[i - 1] for i in at],
+    )
+    by_no = {i: replace(row, row_no=i) for i, row in zip(at, trades.rows, strict=True)}
+    return dup.Classification(
+        tuple(
+            by_no.get(i) or dup.ClassifiedRow(i, raw_rows[i - 1])
+            for i in range(1, len(raw_rows) + 1)
+        )
+    )
+
+
 def plan_import(
     text: str,
     *,
@@ -568,9 +633,10 @@ def plan_import(
     lines = text.splitlines()
     parsed = adapter.parse(lines, trader_id=context.trader_id, raw_hash=raw_hash)
 
-    classification = dup.classify_rows(
+    classification = _classify(
         [line for line in lines[1:] if line.strip()],
         adapter.row_ids(lines) if adapter.row_ids is not None else None,
+        {r.row - 1 for r in parsed.rejected if r.reason == table.NOT_A_TRADE},
     )
     for group in sorted(confirmed_groups):
         classification = dup.confirm_group(classification, group)
@@ -579,7 +645,9 @@ def plan_import(
     rows: list[PlannedRow] = []
     for row in classification.rows:
         reason = rejected_by_row.get(row.row_no + 1)
-        if row.excluded:
+        # The broker's own line, set aside with its reason: counted with the rows set
+        # aside, never a row he must act on, so the record stays clean (no REJECTED row).
+        if row.excluded or reason == table.NOT_A_TRADE:
             status = "EXCLUDED"
         elif reason is not None:
             status = "REJECTED"
@@ -646,8 +714,10 @@ def plan_import(
     if unprofiled:
         missing_fields.append("instrument profile")
     excluded_count = sum(1 for r in rows if r.status == "EXCLUDED")
+    # The broker's own lines are set aside and counted, but they exclude no trade.
+    not_trades = sum(1 for r in rows if r.status == "EXCLUDED" and r.reason == table.NOT_A_TRADE)
     outcome = oc.decide_outcome(
-        excluded_count=excluded_count,
+        excluded_count=excluded_count - not_trades,
         missing_fields=missing_fields,
         parsed_count=len(fills),
     )

@@ -6,6 +6,9 @@ goes on to step 2, the upload page, with the broker carried in the address. A br
 Scope can't read yet, and a name not in the list, are counted in ``broker_asked`` for the admin
 page. The page asks nothing else and stores nothing of the trader's.
 
+``POST /upload/ask`` is step 2's one tap for such a broker, "Ask Scope to read" it:
+one more ``broker_asked`` row, marked as tapped, and back to step 2 saying it was counted.
+
 The trust lines are the broker consent's own words, and they show only while some broker's
 connection is live: none is yet, and "we fetch your trades" would claim what Scope doesn't do.
 """
@@ -100,3 +103,33 @@ def pick_broker(
             sess.commit()
     query = {"broker": found.key} if found else {"broker": brokers.OTHER, "name": name}
     return RedirectResponse(f"/upload?{urlencode(query)}", status_code=303)
+
+
+@router.post("/upload/ask")
+def ask_for_a_reader(
+    request: Request,
+    csrf_token: str = Form(None),
+    broker: str = Form(""),
+    name: str = Form(""),
+):
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    with make_session(request.app.state.engine) as sess:
+        away = _gate(request, sess)
+        if away is not None:
+            return away
+        found = brokers.BY_KEY.get(broker)
+        kept = brokers.clean_name(name) if broker == brokers.OTHER else None
+        if (found is None or found.reader) and kept is None:
+            return HTMLResponse("There is no such broker to ask for.", status_code=400)
+        sess.add(
+            m.BrokerAsked(
+                broker_key=found.key if found else None,
+                name=kept,
+                asked_at=datetime.now(UTC),
+                tapped=True,
+            )
+        )
+        sess.commit()
+    query = {"broker": found.key} if found else {"broker": brokers.OTHER, "name": kept}
+    return RedirectResponse(f"/upload?{urlencode({**query, 'asked': '1'})}", status_code=303)

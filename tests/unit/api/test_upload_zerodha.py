@@ -85,7 +85,7 @@ def test_the_registry_lists_the_brokers_it_reads_by_their_own_names():
     assert outcomes.readable_brokers()[:3] == ("Dhan", "Groww", "Zerodha")
     assert door.listed(("Dhan",)) == "Dhan"
     assert door.listed(("Dhan", "Groww")) == "Dhan and Groww"
-    assert door.listed(("Dhan", "Groww", "Zerodha")) == "Dhan, Groww, Zerodha and Fyers"
+    assert door.listed(("Dhan", "Groww", "Zerodha")) == "Dhan, Groww and Zerodha"
 
 
 def test_the_upload_page_says_zerodha_works_and_how_to_download_it(client):

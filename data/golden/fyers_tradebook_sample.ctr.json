@@ -125,9 +125,13 @@
       {
         "reason": "segment 'Capital Market' is not one this reader knows",
         "row": 4
+      },
+      {
+        "reason": "Not a trade: the broker's own line.",
+        "row": 8
       }
     ],
-    "rows_in": 9
+    "rows_in": 10
   },
   "reconstruction": {
     "fees_available": false,

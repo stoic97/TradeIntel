@@ -31,6 +31,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -658,13 +659,17 @@ class BrokerAsked(Base, _InsertOnly):
     """A broker a trader picked on step 1 whose file Scope can't read yet, or a name he typed
     that is not in the list. The admin page counts them, so the next reader is built where
     traders ask. No trader id and nothing of his but the broker's name: it is a count of demand,
-    not part of his record, so there is nothing here for deletion to reach."""
+    not part of his record, so there is nothing here for deletion to reach.
+
+    ``tapped`` is True for an ask he made on step 2 with "Ask Scope to read", and
+    False for the pick on step 1 that brought him there; the admin page counts the two apart."""
 
     __tablename__ = "broker_asked"
     id: Mapped[int] = mapped_column(primary_key=True)
     broker_key: Mapped[str | None] = mapped_column(String(32))
     name: Mapped[str | None] = mapped_column(String(40))
     asked_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    tapped: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class MarketToken(Base):
