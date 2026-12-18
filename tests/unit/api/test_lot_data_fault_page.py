@@ -11,6 +11,11 @@ instrument, says Scope is missing that instrument's lot size on the date of one 
 trades, and then the existing gap line. It prints no date, quantity or lot size, and never
 the exception's text. A real not-whole-lots keeps the 1103 sentence.
 
+TICKET-1286 (gate 3) moved the record past these faults: the loader now sizes such a trade in
+units, so Home and the upload read the record and the sentence above is said only where
+``load_for`` itself raises the fault (the field test below). ``lots_for`` still tells the three
+classes apart.
+
 Everything here is synthetic: a share option traded 10 units at a time, a profile directory
 copied with RELIANCE edited, a constructed profile, and a NIFTY contract older than the
 series. Each fault is read on the upload route (the review after a second upload, which
@@ -30,6 +35,7 @@ import pytest
 from services.production.ctr.profiles import registry as reg
 from services.production.mirror import loader
 from tests.helpers import worlds
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.read_again import HEADER, send, words
 
 
@@ -65,9 +71,9 @@ def _rows(name: str, days: list[str], quantity: int = 10) -> bytes:
 RELIANCE = "RELIANCE 26 FEB 2500 CALL"
 SHARE_OPTION = _rows(RELIANCE, ["2026-02-02"])
 SHARE_OPTION_TWO_DAYS = _rows(RELIANCE, ["2026-02-02", "2026-02-03"])
-# A NIFTY contract expiring in July 2020: before the earliest expiry the profile states.
-OLD_NIFTY = _rows("NIFTY 23 JUL 10000 CALL", ["2020-07-02"], quantity=75)
-OLD_NIFTY_TWO_DAYS = _rows("NIFTY 23 JUL 10000 CALL", ["2020-07-02", "2020-07-03"], quantity=75)
+# A NIFTY contract expiring in December 2014: before the earliest expiry the profile states.
+OLD_NIFTY = _rows("NIFTY 24 DEC 8000 CALL", ["2014-12-01"], quantity=75)
+OLD_NIFTY_TWO_DAYS = _rows("NIFTY 24 DEC 8000 CALL", ["2014-12-01", "2014-12-02"], quantity=75)
 
 
 def _heading(text: str) -> str | None:
@@ -125,45 +131,43 @@ FAULTS = [
         OLD_NIFTY,
         OLD_NIFTY_TWO_DAYS,
         "NIFTY",
-        ("2020", "Jul", r"\b75\b", r"\b10000\b"),
+        ("2014", "Dec", r"\b8000\b"),
         id="by-expiry-miss",
     ),
 ]
 
 
-def _said_of_a_lot_data_fault(response, instrument: str, leaks: tuple[str, ...], where: str):
+def _sized_in_units(response, instrument: str, leaks: tuple[str, ...], where: str):
+    """TICKET-1286 gate 3: a lot-data gap is sized in units, never the not-ready page."""
     assert response.status_code == 200, f"{where}: {response.status_code}"
-    assert _heading(response.text) == HEADING, where
-    said = words(response.text)
-    assert f"{MISSING.format(instrument)} {OUR_GAP}" in said, where
+    assert _heading(response.text) != HEADING, where
+    # TICKET-1279: every signed-in page carries the broker chip; this test reads the page
+    # without it.
+    said = words(without_account_chip(response.text))
+    assert MISSING.format(instrument) not in said, where
     assert "whole number of lots" not in said, f"{where}: blames his quantity"
-    assert "in a quantity" not in said, f"{where}: blames his quantity"
-    rest = said.replace(MISSING.format(instrument), "")
     for leaked in ("NSE:", "units of", "at any lot size", "SECRETTEXT", "expiry_", "no_entry"):
-        assert leaked not in rest, f"{where}: {leaked}"
-    for leaked in leaks:
-        assert not re.search(leaked, rest), f"{where}: {leaked}"
+        assert leaked not in said, f"{where}: {leaked}"
 
 
 @pytest.mark.parametrize(("fault", "first", "second", "instrument", "leaks"), FAULTS)
-def test_the_upload_route_says_scope_is_missing_the_lot_size(
+def test_the_upload_route_reads_a_lot_data_gap_in_units(
     client, monkeypatch, tmp_path, fault, first, second, instrument, leaks
 ):
     """The review after a second upload reads both imports (``_what_moved``)."""
     fault(monkeypatch, tmp_path)
     send(client, first, "first.csv")
     response = send(client, second, "second.csv")
-    # A named miss lands on the not-ready page too, not the review (TICKET-1198).
-    _said_of_a_lot_data_fault(_land(response, client), instrument, leaks, "upload")
+    _sized_in_units(_land(response, client), instrument, leaks, "upload")
 
 
 @pytest.mark.parametrize(("fault", "first", "second", "instrument", "leaks"), FAULTS)
-def test_home_says_scope_is_missing_the_lot_size(
+def test_home_reads_a_lot_data_gap_in_units(
     client, monkeypatch, tmp_path, fault, first, second, instrument, leaks
 ):
     fault(monkeypatch, tmp_path)
     send(client, first, "first.csv")
-    _said_of_a_lot_data_fault(client.get("/", follow_redirects=True), instrument, leaks, "home")
+    _sized_in_units(client.get("/", follow_redirects=True), instrument, leaks, "home")
 
 
 # ---------- a real not-whole-lots keeps the 1103 sentence ----------
@@ -233,7 +237,7 @@ def test_a_lot_size_of_zero_or_less_is_a_lot_data_fault_naming_the_instrument():
 
 
 def test_a_by_expiry_miss_is_a_lot_data_fault_naming_the_instrument():
-    fault = _lots_for(NIFTY_PROFILE, 75, date(2020, 7, 2), expiry=date(2020, 7, 23))
+    fault = _lots_for(NIFTY_PROFILE, 75, date(2014, 12, 1), expiry=date(2014, 12, 24))
     assert isinstance(fault, loader.LotSizeNotReady)
     assert _is_lot_data_fault(fault)
     assert fault.instrument == "NIFTY"
