@@ -4,7 +4,8 @@ Gate 1: a signed-in trader who has granted the broker consent on the version in 
 his Dhan account, and the key is kept only through ``store_key``, encrypted, with the token's own
 expiry. Gate 3: on expiry the page asks him to connect again in the words D9-signed on 1186
 (comment 18014), typed below from that comment. Gate 4: Disconnect is a button; it deletes the
-row and says so. The new page words are pinned as D9-signed on this ticket.
+row and says so. The new page words are typed below from the D9 request on this ticket
+(comment 18504, signed by rikk in comment 18505), not read back from the route module.
 
 Every token is made up here; a fake transport stands in for Dhan.
 """
@@ -263,3 +264,44 @@ def test_the_page_offers_no_other_brokers_connection(client, engine):
 def test_signed_out_goes_to_sign_in(client):
     client.cookies.clear()
     assert client.get("/connect/dhan", follow_redirects=False).headers["location"] == "/login"
+
+
+# ---------- the words, typed from comment 18504 (D9-signed in 18505) ----------
+
+SIGNED = {
+    "INTRO": "Paste a Dhan access token and your Client ID. Scope reads your trades with it and "
+    "nothing else.",
+    "FOOTER": "Scope only reads your trades. It never places, changes or cancels an order. When "
+    "your token expires, you paste a fresh one here.",
+    "AGAIN_HOW": "Make a new token on Dhan and paste it here.",
+    "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
+    "more. Your record and reports stay as they are.",
+    "NOT_OPEN": "Connecting Dhan isn't open yet. Upload your tradebook in the meantime.",
+    "NEED_AGREE": "Tick the box to agree before you connect.",
+    "BAD_CLIENT_ID": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+    "NO_TOKEN": "Paste your Dhan access token.",
+    "OTHER_ACCOUNT": "That token belongs to a different Dhan account from this Client ID.",
+    "REJECTED": "Dhan did not accept that token. Make a new one on Dhan and paste it here.",
+    "UNREACHABLE": "We couldn't reach Dhan just now, so nothing was kept. Try again in a minute.",
+    "EXPIRED_ALREADY": "That token has already ended. Make a new one on Dhan and paste it here.",
+}
+SIGNED_STEPS = (
+    "Open Dhan's API page: log in to Dhan Web, then your name (top right), My Profile, DhanHQ "
+    "Trading APIs. No developer sign-up is needed.",
+    "Generate an access token. Leave the switch on Access Token. Application name: Scope. "
+    "Postback URL: leave it empty.",
+    "Tap Generate Access Token, then copy the token with its copy icon and your Client ID from the "
+    "same page. Paste both here and tap Connect Dhan.",
+)
+
+
+def test_the_page_words_are_the_signed_ones():
+    for name, words in SIGNED.items():
+        assert getattr(rc, name) == words, name
+    assert rc.STEPS == SIGNED_STEPS
+
+
+def test_the_page_shows_the_signed_headings(client, engine):
+    text = _text(_trader(client, engine).get("/connect/dhan").text)
+    for heading in ("Connect Dhan", "Make a token on Dhan · 3 steps, about two minutes"):
+        assert heading in text
