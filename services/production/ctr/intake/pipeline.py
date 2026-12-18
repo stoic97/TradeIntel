@@ -58,6 +58,20 @@ def text_of(content: bytes) -> str:
 SHARES, DERIVATIVES = "shares", "F&O"
 
 
+def _fills_of(text: str) -> list[Fill]:
+    """A file's readable fills, read and not kept. Empty for a file we can't read."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return []
+    return list(adapter.parse(text.splitlines(), trader_id="kinds", raw_hash="0" * 64).fills)
+
+
+def days_in(text: str) -> tuple[date, date] | None:
+    """The first and last day a file's readable trades fall on; None for a file we can't read."""
+    days = [f.ts.date() for f in _fills_of(text)]
+    return (min(days), max(days)) if days else None
+
+
 def kinds_in(text: str) -> frozenset[str]:
     """What a file's readable rows hold: shares, F&O, or both. Empty for a file we can't read."""
     adapter = oc.select_adapter(text)
@@ -74,13 +88,17 @@ def files_kept(record: list[str], new: str) -> list[int]:
 
     Groww gives stocks and F&O as two downloads under one header, so a trader's record can
     need both. A file of the record stays when it is the same broker's format and holds
-    nothing of the kinds the new file holds; anything it shares a kind with, the new file
-    replaces, as a newer download of the same thing. A file of another format, or a new
-    file with nothing readable, replaces the whole record, which is what happened before.
+    nothing of the kinds the new file holds, or when its trades fall on days wholly before
+    or after the new file's (a broker that limits the dates gives one file per year, and an
+    earlier year is never a newer download of a later one). Anything it shares a kind and a
+    span of days with, the new file replaces, as a newer download of the same thing. A file
+    of another format, or a new file with nothing readable, replaces the whole record, which
+    is what happened before.
     """
     adapter = oc.select_adapter(new)
     new_kinds = kinds_in(new)
-    if adapter is None or not new_kinds:
+    new_days = days_in(new)
+    if adapter is None or not new_kinds or new_days is None:
         return []
     kept: list[int] = []
     for at, text in enumerate(record):
@@ -88,18 +106,35 @@ def files_kept(record: list[str], new: str) -> list[int]:
         if other is None or other.adapter_id != adapter.adapter_id:
             return []
         kinds = kinds_in(text)
-        if kinds and not kinds & new_kinds:
+        days = days_in(text)
+        apart = days is not None and (days[1] < new_days[0] or days[0] > new_days[1])
+        if kinds and (not kinds & new_kinds or apart):
             kept.append(at)
     return kept
 
 
 def combine(texts: list[str]) -> str:
-    """Files of one format read as one: the header once, then each file's rows in turn."""
+    """Files of one format read as one: the header once, then each file's rows in turn.
+
+    A row an earlier file already gave is not given again (two downloads that overlap hold
+    the same trades): a line is taken from a file only as many more times as that file has it
+    beyond the most any earlier file had. One file's own repeated lines are all kept, because
+    within one export two identical rows can be two real fills (the duplicate check decides).
+    """
     if len(texts) == 1:
         return texts[0]
     lines = [texts[0].splitlines()[0]]
+    most: dict[str, int] = {}
     for text in texts:
-        lines.extend(line for line in text.splitlines()[1:] if line.strip())
+        here: dict[str, int] = {}
+        for line in text.splitlines()[1:]:
+            if not line.strip():
+                continue
+            here[line] = here.get(line, 0) + 1
+            if here[line] > most.get(line, 0):
+                lines.append(line)
+        for line, n in here.items():
+            most[line] = max(most.get(line, 0), n)
     return "\n".join(lines) + "\n"
 
 

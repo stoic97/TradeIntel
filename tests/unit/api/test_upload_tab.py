@@ -10,7 +10,8 @@ beside Scope from his tap, says so plainly when the browser blocks it, and is a 
 a script. Gate 5: a broker whose connection is live points to it.
 
 The steps and links below are typed from the ticket's guide table (and Dhan's from the 18 Dec walk
-recorded on 1274), in Scope's words, not read from the registry. The trade files are made up: the
+recorded on 1274), in Scope's words as D9-signed on the ticket (comment 18498, signed in comment
+18499), not read from the registry. The trade files are made up: the
 repo's synthetic Dhan sample, split and shifted.
 """
 
@@ -21,15 +22,13 @@ import re
 from html import unescape
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from services.production.api import admin_view, brokers
-from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers import worlds
 from tests.helpers.form_token import token_for
-from tests.helpers.upload import sign_up
 
 OPEN = {
     "zerodha": "https://console.zerodha.com/reports/tradebook",
@@ -402,7 +401,8 @@ YEAR_BEFORE = _file(
 
 @pytest.fixture()
 def fresh(engine):
-    return sign_up(TestClient(create_app()), engine, "U-12", "several")
+    """rikk, signed up and consented with nothing uploaded; "other" is signed up beside him."""
+    return worlds.client_of(worlds.TWO_TRADERS, engine)
 
 
 def drop(client, *files: tuple[str, bytes], broker: str = "dhan"):
@@ -433,15 +433,15 @@ def files_of(engine, imp: m.Import) -> list[str]:
         return [sess.get(m.RawFile, i).original_name for i in ids]
 
 
-def whole_alone(engine) -> list[tuple]:
+def whole_alone(engine, app) -> list[tuple]:
     """The reference: the whole sample, uploaded alone by another trader."""
-    other = sign_up(TestClient(create_app()), engine, "U-13", "reference")
+    other = worlds.log_in(app, "other")
     assert drop(other, ("whole.csv", WHOLE)).status_code == 303
     return trips(engine, latest(engine))
 
 
 def test_two_files_of_different_months_dropped_together_are_the_whole_record(fresh, engine):
-    reference = whole_alone(engine)
+    reference = whole_alone(engine, fresh.app)
     assert drop(fresh, ("early.csv", EARLY), ("late.csv", LATE)).status_code == 303
     record = latest(engine)
     assert trips(engine, record) == reference
@@ -449,19 +449,19 @@ def test_two_files_of_different_months_dropped_together_are_the_whole_record(fre
 
 
 def test_shares_and_derivatives_dropped_together_are_the_whole_record(fresh, engine):
-    reference = whole_alone(engine)
+    reference = whole_alone(engine, fresh.app)
     assert drop(fresh, ("eq.csv", SHARES_ONLY), ("fno.csv", DERIVS_ONLY)).status_code == 303
     assert trips(engine, latest(engine)) == reference
 
 
 def test_an_overlapping_file_dropped_with_the_whole_counts_nothing_twice(fresh, engine):
-    reference = whole_alone(engine)
+    reference = whole_alone(engine, fresh.app)
     assert drop(fresh, ("whole.csv", WHOLE), ("early.csv", EARLY)).status_code == 303
     assert trips(engine, latest(engine)) == reference
 
 
 def test_a_year_earlier_adds_its_one_trade(fresh, engine):
-    reference = whole_alone(engine)
+    reference = whole_alone(engine, fresh.app)
     assert drop(fresh, ("2025.csv", YEAR_BEFORE), ("2026.csv", WHOLE)).status_code == 303
     record = trips(engine, latest(engine))
     assert len(record) == len(reference) + 1
@@ -470,7 +470,7 @@ def test_a_year_earlier_adds_its_one_trade(fresh, engine):
 
 def test_a_later_file_on_its_own_keeps_the_earlier_months(fresh, engine):
     """A trade already in his record is never overwritten: a file of other months adds to it."""
-    reference = whole_alone(engine)
+    reference = whole_alone(engine, fresh.app)
     assert drop(fresh, ("early.csv", EARLY)).status_code == 303
     assert drop(fresh, ("late.csv", LATE)).status_code == 303
     record = latest(engine)
@@ -484,7 +484,7 @@ def test_files_from_two_brokers_in_one_drop_are_refused_and_nothing_is_read(fres
     response = drop(fresh, ("dhan.csv", WHOLE), ("groww.xlsx", groww.build()))
     assert response.status_code == 400
     assert "come from different brokers" in said(response.text)
-    assert latest(engine) is None or latest(engine).trader_id != _id(engine, "several")
+    assert latest(engine) is None or latest(engine).trader_id != _id(engine, worlds.LOGIN_ID)
 
 
 def test_more_files_than_the_day_allows_are_refused_before_reading(fresh, engine, monkeypatch):
@@ -522,5 +522,5 @@ def test_the_tab_fetches_nothing_from_a_broker_and_links_only_to_its_own_page(cl
 
 def test_one_traders_tab_shows_nothing_of_another_traders_files(fresh, engine):
     drop(fresh, ("Secret Name 2026.csv", WHOLE))
-    other = sign_up(TestClient(create_app()), engine, "U-14", "neighbour")
+    other = worlds.log_in(fresh.app, "other")
     assert "Secret Name 2026" not in tab(other, "dhan")
