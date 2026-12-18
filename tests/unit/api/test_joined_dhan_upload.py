@@ -1,11 +1,11 @@
 """Both Dhan files dropped together are read as one record, not refused as
-two brokers' files. The files are the made-up pair in tests/unit/intake/test_joined_dhan_record.py."""
+two brokers' files. The files are the made-up pair in tests/helpers/dhan_joined_files.py."""
 
 from __future__ import annotations
 
 from tests.helpers import worlds
+from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
 from tests.helpers.form_token import token_for
-from tests.unit.intake.test_joined_dhan_record import GLOBAL_TEXT, TRADE_TEXT
 
 
 def test_both_dhan_files_dropped_together_are_not_refused_as_two_brokers(engine):
