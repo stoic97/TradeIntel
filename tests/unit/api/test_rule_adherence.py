@@ -1,9 +1,10 @@
-"""TICKET-1298: discipline score and discipline cost, from his own rules only.
+"""TICKET-1298: Rule adherence and P&L on rule breaches, from his own rules only.
 
 The definition is rikk's, signed on the ticket (comment 18544) and written into
-docs/product/definitions_v1.md section 11. The page's words are D9-signed in comment 18572
-(the words in 18571). The hand-worked fixture below is written from that definition, never
-from the program's output: each figure's arithmetic is in a comment beside it.
+docs/product/definitions_v1.md section 11. The page's words were D9-signed in comment 18572
+(the words in 18571) and renamed to desk terms on the desk-terms ticket (comment 18608, signed
+in 18609): changed by hand for that rename. The hand-worked fixture below is written from the
+definition, never from the program's output: each figure's arithmetic is in a comment beside it.
 """
 
 from __future__ import annotations
@@ -25,12 +26,12 @@ from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
 from tests.helpers.read_again import send
 from tests.helpers.read_again import words as _words
 
-MODULE = "services.production.rules.discipline"
+MODULE = "services.production.rules.rule_adherence"
 DEFINITIONS = Path("docs/product/definitions_v1.md")
 TEMPLATES = Path("services/production/api/templates")
 
-# The signed words (comment 18571, signed in 18572), typed from the comment.
-TITLE = "Discipline score and cost"
+# The signed words (comment 18571, signed in 18572; the title renamed in 18608, signed in 18609).
+TITLE = "Rule adherence and P&L on rule breaches"
 INTRO = (
     "Counted from the rules you set, trade by trade. A rule counts only for trades opened "
     "after you set it."
@@ -43,7 +44,7 @@ KEPT_HEADING = "Kept every rule"
 
 
 def _module():
-    assert importlib.util.find_spec(MODULE) is not None, "no discipline module yet"
+    assert importlib.util.find_spec(MODULE) is not None, "no rule_adherence module yet"
     return importlib.import_module(MODULE)
 
 
@@ -91,31 +92,31 @@ def fixture(days: int, second_on: int) -> list[T]:
 # ---------- gate 4: every figure equals the hand-worked fixture ----------
 
 
-def test_the_score_and_cost_equal_the_hand_worked_fixture():
+def test_adherence_and_breach_pnl_equal_the_hand_worked_fixture():
     d = _module().reckon([RULE], fixture(days=32, second_on=8))
     # Governed: 32 first trades + 8 second trades = 40; the trade before the rule is not.
     assert d.governed == 40
     # Kept every rule: the 32 first trades. Broke one: the 8 second trades.
     assert (d.kept, d.broke) == (32, 8)
-    # Score: 32 of 40 kept = 80 of every 100.
-    assert d.score == 80
-    # Cost: 8 trades that broke the rule x (-150) = -1,200 rupees.
-    assert d.cost == Decimal("-1200")
+    # Rule adherence: 32 of 40 kept = 80 of every 100.
+    assert d.adherence == 80
+    # P&L on rule breaches: 8 trades that broke the rule x (-150) = -1,200 rupees.
+    assert d.breach_pnl == Decimal("-1200")
 
 
-def test_under_thirty_governed_trades_there_is_no_score_but_there_is_a_count():
+def test_under_thirty_governed_trades_there_is_no_adherence_but_there_is_a_count():
     d = _module().reckon([RULE], fixture(days=10, second_on=4))
     # 10 + 4 = 14 governed, under the framework's 30.
     assert d.governed == 14
-    assert d.score is None
-    # The cost is still the sum it is: 4 x (-150) = -600.
-    assert d.cost == Decimal("-600")
+    assert d.adherence is None
+    # The breach P&L is still the sum it is: 4 x (-150) = -600.
+    assert d.breach_pnl == Decimal("-600")
 
 
-def test_the_score_rounds_half_up_to_a_whole_number():
+def test_adherence_rounds_half_up_to_a_whole_number():
     d = _module().reckon([RULE], fixture(days=33, second_on=7))
     # 33 kept of 40 = 82.5 of every 100, which rounds up to 83.
-    assert (d.kept, d.governed, d.score) == (33, 40, 83)
+    assert (d.kept, d.governed, d.adherence) == (33, 40, 83)
 
 
 def test_each_broken_trade_names_the_rule_it_broke_and_a_kept_trade_names_none():
@@ -131,7 +132,7 @@ def test_each_broken_trade_names_the_rule_it_broke_and_a_kept_trade_names_none()
 def test_no_rules_means_no_figure():
     d = _module().reckon([], fixture(days=32, second_on=8))
     assert d.rules_set is False
-    assert d.governed == 0 and d.score is None
+    assert d.governed == 0 and d.adherence is None
 
 
 def test_the_minimum_is_the_frameworks_own():
@@ -143,17 +144,17 @@ def test_the_minimum_is_the_frameworks_own():
 
 def test_the_definition_is_written_down_as_signed():
     text = DEFINITIONS.read_text(encoding="utf-8")
-    assert "## 11. Discipline score and discipline cost" in text
-    section = text.split("## 11. Discipline score and discipline cost", 1)[1]
+    assert "## 11. Rule adherence and P&L on rule breaches" in text
+    section = text.split("## 11. Rule adherence and P&L on rule breaches", 1)[1]
     for phrase in (
         "comment 18544",
         "the trades governed by at least one of his rules",
         "kept every rule that governed them",
-        "out of 100",
-        "the net after charges of the governed trades that broke at least one rule",
+        "per 100 governed trades",
+        "the signed net after charges of the governed trades that broke at least one rule",
         "before charges",
         "Set your rules to see this",
-        "never against rules Scope invented",
+        "never measured against rules Scope invented",
     ):
         assert phrase in section, phrase
 
@@ -217,7 +218,7 @@ def test_with_a_rule_each_figure_opens_its_trades_split_kept_and_broke(client, e
     assert TITLE in said and INTRO in said
     assert BROKE_HEADING in said and KEPT_HEADING in said
     assert 'id="broke"' in page and 'id="kept"' in page
-    # The cost opens the trades that broke a rule; the score's count opens the kept ones.
+    # The breach P&L opens the trades that broke a rule; the kept count opens the kept ones.
     assert re.search(r'class="figure-link" href="#broke"', page)
     assert re.search(r'class="figure-link" href="#kept"', page)
     # Every row of the broke list names the rule it broke.
@@ -244,23 +245,17 @@ def test_the_page_counts_agree_with_each_other(client, engine):
 
 def test_rules_you_set_links_to_it(client):
     page = client.get("/rules").text
-    assert re.search(r'href="/rules/kept"[^>]*>\s*' + TITLE, page)
+    assert re.search(r'href="/rules/kept"[^>]*>\s*' + re.escape(TITLE).replace("&", "&amp;"), page)
 
 
-# ---------- gate 5: the guards move for these two named figures only ----------
+# ---------- the never-use word stays refused everywhere (renamed by hand for the desk terms) ----------
 
 
-def test_the_never_use_word_is_allowed_only_inside_the_two_named_figures():
+def test_the_never_use_list_keeps_discipline_and_no_figure_is_lifted_out():
     from tests.helpers import no_claims as guard
 
     assert "discipline" in NEVER_USED
-    assert getattr(guard, "NAMED_FIGURES", None) == ("discipline score", "discipline cost")
-    # Inside a named figure, it passes; anywhere else on any template, it still fails.
-    assert not guard.never_used_in("Discipline score and cost on this page.")
-    assert guard.never_used_in("Trade with more discipline.") == ["discipline"]
-    assert guard.never_used_in("Discipline is what this page counts.") == ["discipline"]
-    # Another never-use word is refused as before, named figure or not.
-    assert guard.never_used_in("A discipline score for your edge.") == ["edge"]
+    assert not hasattr(guard, "NAMED_FIGURES")
 
 
 def test_the_page_makes_no_claim_and_says_no_grade(client, engine):
@@ -273,10 +268,10 @@ def test_the_page_makes_no_claim_and_says_no_grade(client, engine):
         assert other not in said, other
 
 
-def test_no_other_page_or_template_uses_the_word():
+def test_no_page_or_template_uses_the_word():
     found = [
         p.relative_to(TEMPLATES).as_posix()
         for p in TEMPLATES.rglob("*.html")
         if re.search(r"\bdiscipline\b", p.read_text(encoding="utf-8").lower())
     ]
-    assert sorted(found) == ["rules.html", "rules_discipline.html"]
+    assert found == []

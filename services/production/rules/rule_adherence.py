@@ -1,14 +1,15 @@
-"""Discipline score and discipline cost, from his own rules only (definitions_v1.md section 11).
+"""Rule adherence and P&L on rule breaches, from his own rules only (definitions_v1.md 11).
 
 Both figures are counted from the rules he set by tapping (``rules.chips``) and the kept or
 broken check per trade in ``rules.adherence``: a trade is governed by the newest rule of each
 kind declared before it opened, and a rule set later never reaches back. Nothing here scores
 against a rule Scope chose, compares him with anyone, or names a cause.
 
-- **Score:** of the governed trades, how many kept every rule that governed them, out of 100,
-  rounded half up. None before ``MINIMUM`` governed trades.
-- **Cost:** the net of the governed trades that broke at least one rule. The page says whether
-  that net is after charges or before them.
+- **Rule adherence:** of the governed trades, how many kept every rule that governed them, per
+  100 governed trades, rounded half up. None before ``MINIMUM`` governed trades.
+- **P&L on rule breaches:** the signed net of the governed trades that broke at least one rule. It
+  can be a gain, so it is never called a cost. The page says whether that net is after charges or
+  before them.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ class Governed:
 
 
 @dataclass(frozen=True)
-class Discipline:
+class Adherence:
     rules_set: bool
     trades: tuple[Governed, ...]  # in the order they opened
 
@@ -57,20 +58,20 @@ class Discipline:
         return self.governed - self.kept
 
     @property
-    def score(self) -> int | None:
-        """Kept every rule, out of 100, rounded half up; None before the minimum."""
+    def adherence(self) -> int | None:
+        """Kept every rule, per 100 governed trades, rounded half up; None before the minimum."""
         if self.governed < MINIMUM:
             return None
         share = Decimal(self.kept) * 100 / Decimal(self.governed)
         return int(share.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
     @property
-    def cost(self) -> Decimal:
-        """The net of the trades that broke at least one rule."""
+    def breach_pnl(self) -> Decimal:
+        """The signed net of the trades that broke at least one rule: a gain or a loss."""
         return sum((g.net for g in self.trades if not g.kept), Decimal(0))
 
 
-def reckon(rules: list[A.Rule], trips: list) -> Discipline:
+def reckon(rules: list[A.Rule], trips: list) -> Adherence:
     """Every trade a rule governed, kept or broken, from ``adherence.count``'s own checks."""
     broke: dict[str, list[str]] = defaultdict(list)
     governed: set[str] = set()
@@ -91,4 +92,4 @@ def reckon(rules: list[A.Rule], trips: list) -> Discipline:
         for t in sorted(trips, key=lambda t: (t.entry_ts, t.trip_id))
         if t.trip_id in governed
     )
-    return Discipline(rules_set=bool(rules), trades=rows)
+    return Adherence(rules_set=bool(rules), trades=rows)

@@ -35,7 +35,7 @@ from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
-from services.production.rules import chips, discipline
+from services.production.rules import chips, rule_adherence
 
 router = APIRouter()
 
@@ -275,8 +275,8 @@ def before_click_note(
 
 
 @router.get("/rules/kept", response_class=HTMLResponse)
-def discipline_page(request: Request):
-    """Discipline score and cost, from his own rules only (definitions_v1.md section 11)."""
+def adherence_page(request: Request):
+    """Rule adherence and P&L on rule breaches, from his own rules (definitions_v1.md 11)."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
@@ -286,9 +286,9 @@ def discipline_page(request: Request):
         after_charges = _fees(sess, imp) is not None or charge_record.calculated(sess, imp)
     return page(
         request,
-        "rules_discipline.html",
-        title="Discipline score and cost",
-        d=discipline.reckon(declared, trips),
-        minimum=discipline.MINIMUM,
+        "rules_adherence.html",
+        title="Rule adherence and P&L on rule breaches",
+        d=rule_adherence.reckon(declared, trips),
+        minimum=rule_adherence.MINIMUM,
         after_charges=after_charges,
     )
