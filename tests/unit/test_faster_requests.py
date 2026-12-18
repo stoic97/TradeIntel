@@ -2,9 +2,9 @@
 
 The form token computed, not scraped, compared with the token each form renders; and the
 log_in helper posting and stopping, its requests counted on the wire. Every client here comes
-from the shared helpers. The checks that need a bare app or the sign-up helpers themselves (one
-event loop per worker, sign_up and consent_signed_in posting and stopping, the token through
-middleware) are in tests/unit/test_test_setup.py.
+from the shared helpers. The checks that need a bare app or the sign-up helpers themselves
+(sign_up and consent_signed_in posting and stopping, the token through middleware) are in
+tests/unit/test_test_setup.py.
 """
 
 from __future__ import annotations

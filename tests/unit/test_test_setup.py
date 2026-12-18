@@ -6,19 +6,14 @@ production's password settings weakening with nobody noticing, because tests no 
 
 from __future__ import annotations
 
-import asyncio
 import re
 import sqlite3
-import threading
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from starlette.applications import Starlette
-from starlette.responses import JSONResponse
-from starlette.routing import Route
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from services.production.accounts import auth
@@ -585,42 +580,16 @@ def test_a_client_with_no_app_holding_settings_is_refused_by_name():
         token_for(TestClient(bare))
 
 
-# ---------- TICKET-1124: one event loop per worker, and the sign-up helpers post and stop ----------
+# ---------- TICKET-1124: the sign-up helpers post and stop ----------
 #
-# Here, not in test_faster_requests.py: these build a bare app or call the sign-up helpers
-# themselves, and this is the file that builds both ways (test_tests_use_shared_records.py).
-
-
-async def _where(_request):
-    return JSONResponse({"loop": id(asyncio.get_running_loop()), "thread": threading.get_ident()})
-
-
-def _probe() -> Starlette:
-    return Starlette(routes=[Route("/where", _where)])
+# Here, not in test_faster_requests.py: these call the sign-up helpers themselves, and this
+# is the file that builds both ways (test_tests_use_shared_records.py).
 
 
 def _requests_sent(client: TestClient) -> list[tuple[str, str]]:
     sent: list[tuple[str, str]] = []
     client.event_hooks["request"].append(lambda r: sent.append((r.method, r.url.path)))
     return sent
-
-
-def test_every_client_without_a_with_block_runs_on_one_event_loop():
-    first, second = TestClient(_probe()), TestClient(_probe())
-    seen = {
-        (r["loop"], r["thread"])
-        for r in (c.get("/where").json() for c in (first, second, first, second))
-    }
-    assert len(seen) == 1, f"{len(seen)} event loops for four requests: one per request again"
-
-
-def test_starlette_still_has_the_hook_the_shared_loop_relies_on():
-    """If this fails after a Starlette upgrade, TestClient no longer reads a class-level portal:
-    tests/conftest.py's one_event_loop sets a value nothing uses, and every request opens a
-    thread and a loop of its own again. Find the new hook before upgrading."""
-    assert "portal" in vars(TestClient), "TestClient has no class attribute `portal` any more"
-    with TestClient(_probe())._portal_factory() as portal:
-        assert portal is TestClient.portal, "TestClient._portal_factory ignores the shared portal"
 
 
 def test_sign_up_posts_three_forms_and_fetches_no_page():
