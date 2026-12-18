@@ -1,0 +1,21 @@
+{#- The top of chapter 3: his next trade after a loss, beside after a win, one row for each of three
+    fact pages. Every figure is the one its page prints (scope_facts.after_a_loss_rows) and opens
+    its trades; the row's name opens the page. A group under the page's minimum is hatched and says
+    "too few", with the count its page prints; its other side says "not compared" where the page
+    compares only two full groups. Counts, so ink and never a rupee colour; no cause,
+    no direction. New words, for D9. -#}
+<section class="next-move" aria-labelledby="next-move-title">
+  <h2 class="heading" id="next-move-title">Your next trade: after a loss, beside after a win</h2>
+  {%- for row in beside.rows %}
+  <div class="next-move__row">
+    <p class="next-move__name"><a class="link" href="{{ row.href }}">{{ row.name }}</a>{% if row.how %} <span class="body-small">({{ row.how }})</span>{% endif %}</p>
+    {%- for x in row.sides %}
+    <div class="next-move__side" data-row="{{ row.key }}" data-side="{{ x.side }}"><p class="next-move__said"><span>{{ x.label }}</span> <span>{% if x.said %}{{ x.said }}{% elif x.thin %}too few: {{ x.held }}{% else %}{{ x.held }}, not compared{% endif %}</span></p>{{ x.drawn }}</div>
+    {%- endfor %}
+    {%- if row.key == "back-in" and row.sides[0].said %}
+    <p class="next-move__ends body-small"><span><span class="next-move__ring" aria-hidden="true"></span>that trade closed</span> <span><span class="next-move__open" aria-hidden="true"></span>your next one opened</span></p>
+    {%- endif %}
+  </div>
+  {%- endfor %}
+  <details class="next-move__table"><summary class="body-small">These figures as a table</summary>{{ beside.table }}</details>
+</section>
