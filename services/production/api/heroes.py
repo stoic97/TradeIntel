@@ -42,7 +42,7 @@ from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
 from services.production.ctr.profiles import registry as profiles
-from services.production.market import bar_figures
+from services.production.market import stored_reasons
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.mirror import prior_minute as pm
@@ -178,7 +178,7 @@ def pick_aha(blocks: list[Block]) -> Block:
 def with_was(now: list[Remember], before: list[Remember] | None) -> list[Remember]:
     """Each number beside the same number on the earlier reading, where it has one; and, when
     its subject changed (another hour, run or day), the earlier subject, so "was" compares like
-    with like in words (TICKET-1261)."""
+    with like in words ."""
     if not before:
         return now
     earlier = {r.key: r for r in before}
@@ -758,25 +758,17 @@ def _story(ctx: dict) -> Block:
 
 BAR_KEYS = ("before", "after", "after-close")
 
-NO_PRICES = frozenset(
-    {
-        # as the bar-figure job stores them (after you clicked, after you closed)
-        bar_figures.NO_SERIES,
-        bar_figures.NO_DAY,
-        bar_figures.NO_ENTRY_BAR,
-        # as the minute-before page words them (before_clicked.WORDS)
-        *(
-            before_clicked.WORDS[r]
-            for r in (
-                pm.Reason.NO_SERIES,
-                pm.Reason.NOT_COVERED,
-                pm.Reason.NO_PRIOR_BAR,
-                pm.Reason.NO_BAR_TWO_BEFORE,
-                pm.Reason.NO_ENTRY_BAR,
-                pm.Reason.NO_HORIZON_BAR,
-            )
-        ),
-    }
+NO_PRICES = stored_reasons.NO_PRICES | frozenset(
+    # as the minute-before page words them (before_clicked.WORDS)
+    before_clicked.WORDS[r]
+    for r in (
+        pm.Reason.NO_SERIES,
+        pm.Reason.NOT_COVERED,
+        pm.Reason.NO_PRIOR_BAR,
+        pm.Reason.NO_BAR_TWO_BEFORE,
+        pm.Reason.NO_ENTRY_BAR,
+        pm.Reason.NO_HORIZON_BAR,
+    )
 )
 """The stored reasons that mean there were no minute prices for the trade. Any other reason
 (waiting for a day, no single direction, the contract month, not worked out yet) is named as
@@ -785,7 +777,7 @@ its page names it, never folded into "no minute prices"."""
 
 def _rest(reasons: list[tuple[str, int]]) -> dict | None:
     """The trades its page did not measure, and why, read off the page's own reasons
-    (TICKET-1261): "no minute prices" only when that is every one's reason. None when every
+    : "no minute prices" only when that is every one's reason. None when every
     trade was measured."""
     other = sum(n for _, n in reasons)
     if not other:

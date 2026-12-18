@@ -9,7 +9,7 @@
 {{ count_meter(c.meter, b.data.chip, c.said, c.k_href, c.n_href) }}
 {%- endmacro %}
 
-{#- The trades its page did not measure, and why (TICKET-1261): "no minute prices" only when
+{#- The trades its page did not measure, and why: "no minute prices" only when
     that is every one's stored reason; otherwise the page's own reasons, each with its count.
     `follows` is for a meter that already counts "k of n trades measured": the line goes on
     from it ("The other N ..."). Nothing when every trade was measured. -#}
