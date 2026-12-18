@@ -11,11 +11,16 @@
 # <folder>/<YYYY>/<YYYY-MM-DD>.csv.gz, and <folder>/manifest.json. Written only through
 # services/shared/market/day_store.py; scripts/split_series_by_day.py turns an old single file into one.
 # synthetic: generated in code from a seed, for test fixtures only; never a real instrument.
-version: "2"
+version: "3"
 underlyings:
   NIFTY: {profiles: ["NSE:NIFTY"], folder: NIFTY}
   BANKNIFTY: {profiles: ["NSE:BANKNIFTY"], folder: BANKNIFTY}
   SENSEX: {profiles: ["BSE:SENSEX"], folder: SENSEX}
+  # The index profiles added with their lot history. Their series are not kept whole by the market
+  # sync yet, so until a folder is filled each answers "no series for this underlying".
+  FINNIFTY: {profiles: ["NSE:FINNIFTY"], folder: FINNIFTY}
+  MIDCPNIFTY: {profiles: ["NSE:MIDCPNIFTY"], folder: MIDCPNIFTY}
+  BANKEX: {profiles: ["BSE:BANKEX"], folder: BANKEX}
   CRUDEOIL: {profiles: ["MCX:CRUDEOIL", "MCX:CRUDEOILM"], folder: CRUDEOIL}
   GOLD: {profiles: ["MCX:GOLD", "MCX:GOLDM"], folder: GOLD}
   SILVER: {profiles: ["MCX:SILVERM"], folder: SILVER}
