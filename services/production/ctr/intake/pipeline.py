@@ -119,6 +119,16 @@ def kinds_in(text: str) -> frozenset[str]:
     return frozenset(SHARES if f.segment is Segment.EQ else DERIVATIVES for f in parsed.fills)
 
 
+def closes_needed(text: str) -> set[tuple[str, date]]:
+    """Which underlyings' closes could settle an option this file held to expiry,
+    so a caller reads just those from what it has stored. Empty for a file we can't read."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return set()
+    parsed = adapter.parse(text.splitlines(), trader_id="closes", raw_hash="0" * 64)
+    return rc.closes_needed(parsed.fills)
+
+
 def files_kept(record: list[str], new: str) -> list[int]:
     """Which of the record's files a new upload is read together with (TICKET-926).
 
@@ -278,6 +288,9 @@ class ImportContext:
     export_date: str | None = None
     export_date_source: str | None = None
     charges: ChargesInput | None = None
+    closes: rc.Closes = field(default_factory=dict)
+    """The underlyings' closes the caller holds, by (symbol, day), to settle an option held to
+    expiry. Read from what is stored, never fetched for an upload."""
 
 
 @dataclass(frozen=True)
@@ -314,6 +327,8 @@ class ImportPlan:
     trips: tuple[RoundTrip, ...] = ()
     positions: tuple[Position, ...] = ()
     open_positions: int = 0
+    held_unsettled: int = 0
+    """Options held to expiry whose underlying's close was not held: counted, never open."""
     skipped: tuple[str, ...] = ()
     day_diffs: tuple[dv.DayDiffResult, ...] = ()
     density_default_unit: str | None = None
@@ -376,6 +391,9 @@ class ImportPlan:
         parts.extend(
             f"{d.trading_day}|{d.rows_before}|{d.rows_after}|{d.diff.value}" for d in self.day_diffs
         )
+        if self.held_unsettled:
+            # Only where there is one, so every other plan hashes as before.
+            parts.append(f"held unsettled {self.held_unsettled}")
         return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -520,6 +538,7 @@ def _price(
             as_of=given.as_of,
             entry_orders=entry_orders,
             exit_orders=exit_orders,
+            settled_at_expiry=t.held_to_expiry,
         )
         if got.covered:
             priced.append(t.model_copy(update={"fees": got.total}))
@@ -662,7 +681,9 @@ def plan_import(
         fills = adapter.parse(
             [lines[0], *remaining], trader_id=context.trader_id, raw_hash=raw_hash
         ).fills
-    result = rc.reconstruct(fills, fees_available=parsed.fees_available, short_options=True)
+    result = rc.reconstruct(
+        fills, fees_available=parsed.fees_available, short_options=True, closes=context.closes
+    )
 
     profile_map = profiles.load_all(PROFILE_DIR)
     resolved = {
@@ -740,6 +761,7 @@ def plan_import(
         trips=tuple(trips),
         positions=tuple(group_positions(trips)),  # type: ignore[arg-type]  # v1 trips reach a v2 signature, see follow-up
         open_positions=len(result.open_positions),
+        held_unsettled=len(result.held_unsettled),
         skipped=tuple(sk.reason for sk in result.skipped),
         day_diffs=tuple(day_diffs),
         density_default_unit=_density_default(result.round_trips, days),

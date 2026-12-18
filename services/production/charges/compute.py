@@ -16,6 +16,11 @@ named, and are never mixed into an after-charges total.
 trade closed the same day is intraday, one held past the day is delivery
 (``definitions_v1.md``, same-day vs held).
 
+**An option held to expiry** was closed by the exchange, not by an order, so
+only its opening side is charged: no brokerage and no transaction charge on the settlement.
+Exercise STT on one that expired in the money would follow the rate table, which has no
+row for it, so none is charged here and the record page's charges line says so.
+
 **A day his own charges file covers** (gate 6) takes his total, shared across that day's
 trades in proportion to ours, so the day sums to his figure; a day where we have no figure
 shares it equally (``share_day``, ruled 14 Nov 2026, Q4).
@@ -146,11 +151,13 @@ def trip_charges(
     table: tuple | None = None,
     entry_orders: Orders | None = None,
     exit_orders: Orders | None = None,
+    settled_at_expiry: bool = False,
 ) -> TripCharges:
     """The charges on one trade: its opening side and its closing side, each on its own date.
 
     Without ``entry_orders`` / ``exit_orders`` each side is one executed order (Dhan's
-    export has no order id, so that is its approximation: ruled 14 Nov 2026, Q2).
+    export has no order id, so that is its approximation: ruled 14 Nov 2026, Q2). A trade
+    ``settled_at_expiry`` has no closing order, so only its opening side is charged.
     """
     opened, closed = _day(entry_ts), _day(exit_ts)
     seg = rate_segment(exchange, segment, same_day=opened == closed)
@@ -160,7 +167,7 @@ def trip_charges(
     sides = (
         ("buy" if long else "sell", entry_price * quantity, opened, entry_orders),
         ("sell" if long else "buy", exit_price * quantity, closed, exit_orders),
-    )
+    )[: 1 if settled_at_expiry else 2]
     total: dict[str, Decimal] = {}
     try:
         for side, value, on, orders in sides:

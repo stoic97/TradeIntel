@@ -632,5 +632,6 @@ def trade(
             for leg, line, leg_net in zip(t.legs, t.lines, legs, strict=False)
         ],
         "uncapped": t.uncapped,
+        "held_to_expiry": t.held_to_expiry,
         "gap": gap_words(gap),
     }
