@@ -25,9 +25,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from services.production.ctr.adapters import (
+    angelone_trades,
     dhan_tradebook,
     filemap,
+    fyers_tradebook,
     groww_orders,
+    upstox_trades,
     zerodha_tradebook,
 )
 from services.production.ctr.adapters.base import ParseResult
@@ -55,6 +58,18 @@ class Adapter:
     row_ids: Callable[[list[str]], list[str | None]] | None = None
     """Each data row's own trade id, for a format that carries one: a
     repeat is then provably the same trade, and files that overlap make one record."""
+    not_a_trade: Callable[[dict[str, str]], bool] | None = None
+    """A line under the header that is the broker's own note or entry, never a trade. It
+    is left behind with the preamble, before any row is counted. Given the line's cells by
+    the header's names."""
+    period_key: Callable[[dict[str, str]], str | None] | None = None
+    """The trading day (and segment) a row belongs to, where the broker gives one file per
+    period. Files of such a format are read together, each day once."""
+    other_headers: tuple[tuple[str, ...], ...] = ()
+    """The same export under another header the public record shows for it. A file under
+    one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept
+    by its own name), and a column ``header`` has no place for left out."""
+    renames: tuple[tuple[str, str], ...] = ()
 
     def file_map(self) -> filemap.FileMap:
         return filemap.load(self.filemap_path)
@@ -81,6 +96,39 @@ ADAPTERS: tuple[Adapter, ...] = (
         also_headers=(zerodha_tradebook.EQUITY_HEADER,),
         row_ids=zerodha_tradebook.row_ids,
     ),
+    Adapter(
+        adapter_id=upstox_trades.FORMAT_ID,
+        header=upstox_trades.HEADER,
+        filemap_path=ADAPTER_DIR / "upstox_filemap.yaml",
+        parse=upstox_trades.parse,
+        not_a_trade=upstox_trades.not_a_trade,
+        period_key=upstox_trades.period_key,
+    ),
+    Adapter(
+        adapter_id=angelone_trades.FORMAT_ID,
+        header=angelone_trades.HEADER,
+        filemap_path=ADAPTER_DIR / "angelone_filemap.yaml",
+        parse=angelone_trades.parse,
+        not_a_trade=angelone_trades.not_a_trade,
+        period_key=angelone_trades.period_key,
+    ),
+    Adapter(
+        adapter_id=fyers_tradebook.FORMAT_ID,
+        header=fyers_tradebook.HEADER,
+        filemap_path=ADAPTER_DIR / "fyers_filemap.yaml",
+        parse=fyers_tradebook.parse,
+        not_a_trade=fyers_tradebook.not_a_trade,
+        period_key=fyers_tradebook.period_key,
+        other_headers=(fyers_tradebook.OBSERVED_HEADER,),
+        renames=fyers_tradebook.RENAMES,
+    ),
+)
+
+PDF = "a PDF"
+# New words, pending D9: a PDF is refused, saying to choose XLSX.
+PDF_REFUSAL = (
+    "This is a PDF, and Scope can't read a PDF. Download the same report again and "
+    "choose XLSX (or CSV) instead."
 )
 
 
@@ -98,7 +146,7 @@ def readable_brokers() -> tuple[str, ...]:
 
 def headers() -> tuple[tuple[str, ...], ...]:
     """Every header an adapter is selected by, for finding one under a preamble."""
-    return tuple(h for a in ADAPTERS for h in (a.header, *a.also_headers))
+    return tuple(h for a in ADAPTERS for h in (a.header, *a.also_headers, *a.other_headers))
 
 
 @dataclass(frozen=True)
@@ -132,7 +180,11 @@ def select_adapter(text: str) -> Adapter | None:
     """The adapter whose header matches exactly, or none."""
     header = _header_of(text)
     for adapter in ADAPTERS:
-        if header == adapter.header or header in adapter.also_headers:
+        if (
+            header == adapter.header
+            or header in adapter.also_headers
+            or header in adapter.other_headers
+        ):
             return adapter
     return None
 
@@ -169,6 +221,8 @@ def check_format(text: str) -> FormatDecision:
     adapter = select_adapter(text)
     if adapter is not None:
         return FormatDecision(outcome=None, adapter_id=adapter.adapter_id)
+    if text.lstrip("\ufeff").startswith("%PDF-"):
+        return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=PDF, missing="")
 
     header = _header_of(text)
     return FormatDecision(
@@ -202,6 +256,8 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
     Falls back to a broker-neutral sentence when no adapter matched, because naming
     one broker's export to a trader who uses another is worse than naming none.
     """
+    if decision.looks_like == PDF:
+        return PDF_REFUSAL
     if adapter is None:
         return (
             f"This looks like {decision.looks_like}, and it has no {decision.missing}. "
