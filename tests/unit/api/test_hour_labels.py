@@ -1,5 +1,6 @@
-"""TICKET-1299: three labels on the clock page's hour rows: "Biggest leak", "Drain" and
-"Your best window".
+"""TICKET-1299: three labels on the clock page's hour rows: "Largest detractor", "Detractor" and
+"Top contributor" (renamed by hand from "Biggest leak", "Drain" and "Your best window" on the
+desk-terms ticket, comment 18608, signed in 18609).
 
 rikk's founder ruling of 18 Dec (1284, comment 18542) reverses the verdict-word line for these
 three labels by name, and 821's "never your best hour" headline rule for this one place. The words
@@ -11,13 +12,13 @@ Worked by hand from the clock_by_book.json fixture, from its own docstring in
 test_clock_by_book.py, never from program output:
 
   WIDGETOIL options, hours with 30 or more trades:
-    19:00  30 trades    +700   -> the largest gain       -> "Your best window"
-    20:00  40 trades  -5,500   -> the largest loss       -> "Biggest leak"
-    21:00  30 trades  -4,500   -> another counted loss   -> "Drain"
+    19:00  30 trades    +700   -> the largest gain       -> "Top contributor"
+    20:00  40 trades  -5,500   -> the largest loss       -> "Largest detractor"
+    21:00  30 trades  -4,500   -> another counted loss   -> "Detractor"
     18:00  29 trades  -4,700   -> under 30: no label, though it lost more than 21:00
     22:00   3 trades    +150   -> under 30: no label
   WIDGETIDX options:
-    10:00  30 trades  +3,000   -> "Your best window"
+    10:00  30 trades  +3,000   -> "Top contributor"
     09:00 (4) and 18:00 (29)   -> under 30: no label; no counted loss, so no leak and no drain
   WIDGETGOLD options: 11:00, 2 trades -> no label
 """
@@ -55,8 +56,8 @@ TRIPS = mx.load_trips(
 OIL, IDX, GOLD = "WIDGETOIL options", "WIDGETIDX options", "WIDGETGOLD options"
 CTX = SF.record_context(TRIPS)
 
-# The signed words, typed from comment 18565 (signed in 18566).
-LEAK, DRAIN, BEST = "Biggest leak", "Drain", "Your best window"
+# The signed words, typed from comment 18608 (signed in 18609), which renamed 18565's.
+LEAK, DRAIN, BEST = "Largest detractor", "Detractor", "Top contributor"
 
 EXPECTED = {
     OIL: {19: BEST, 20: LEAK, 21: DRAIN},
@@ -73,7 +74,7 @@ def clock(book: str) -> mx.BookClock:
 
 
 def test_the_words_are_the_signed_words():
-    assert (HL.BIGGEST_LEAK, HL.DRAIN, HL.BEST_WINDOW) == (LEAK, DRAIN, BEST)
+    assert (HL.LARGEST_DETRACTOR, HL.DETRACTOR, HL.TOP_CONTRIBUTOR) == (LEAK, DRAIN, BEST)
 
 
 @pytest.mark.parametrize("book", [OIL, IDX, GOLD])
@@ -167,8 +168,8 @@ def test_another_verdict_word_is_still_refused(sentence):
 
 
 def test_the_allowed_labels_pass_only_as_the_whole_label():
-    assert NC.verdict_words_in("Biggest leak", allowed=True) == []
-    assert NC.verdict_words_in("a leak in the morning", allowed=True) != []
+    assert NC.verdict_words_in("Largest detractor", allowed=True) == []
+    assert NC.verdict_words_in("a detractor in the morning", allowed=True) != []
 
 
 def test_the_label_strings_live_in_one_module_and_no_template_spells_a_verdict_word():

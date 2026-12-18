@@ -37,8 +37,9 @@ NEVER_USED = [
 
 
 # Verdict words: a label that calls a part of his trading good or bad. None may appear on a
-# screen, except the three the founder ruled on 18 Dec (1284's reversal), each by name and only
-# at the place named here: the clock's hour rows, set by services/production/mirror/hour_labels.py.
+# screen, except the three the founder ruled in on 18 Dec and renamed to P&L attribution terms on
+# 19 Dec, each by name and only at the place named here: the clock's hour rows, set by
+# services/production/mirror/hour_labels.py.
 VERDICT_WORDS = [
     "leak",
     "drain",
@@ -49,11 +50,13 @@ VERDICT_WORDS = [
     "bleeding",
     "best hour",
     "worst hour",
+    "detractor",
+    "contributor",
 ]
 ALLOWED_VERDICT_LABELS = {
-    "Biggest leak": "scope/_clock_book.html",
-    "Drain": "scope/_clock_book.html",
-    "Your best window": "scope/_clock_book.html",
+    "Largest detractor": "scope/_clock_book.html",
+    "Detractor": "scope/_clock_book.html",
+    "Top contributor": "scope/_clock_book.html",
 }
 
 
