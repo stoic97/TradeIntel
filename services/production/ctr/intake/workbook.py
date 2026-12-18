@@ -112,8 +112,15 @@ def _from_header(rows: list[list[str]], headers: Iterable[tuple[str, ...]]) -> l
         cells = [c.strip().lstrip("\ufeff") for c in row]
         while cells and not cells[-1]:
             cells.pop()
-        if tuple(cells) in known:
-            return [cells, *rows[at + 1 :]]
+        # A sheet may leave its first columns empty (Zerodha's does): the table starts
+        # where its header does, on every row below it too. A row whose last cells are
+        # empty is stored without them, so it is given back the header's width.
+        lead = next((i for i, c in enumerate(cells) if c), 0)
+        header = cells[lead:]
+        if tuple(header) in known:
+            width = len(header)
+            body = [r[lead:] + [""] * (width - len(r[lead:])) for r in rows[at + 1 :]]
+            return [header, *body]
     return rows
 
 
