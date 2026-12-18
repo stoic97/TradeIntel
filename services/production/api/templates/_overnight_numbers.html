@@ -1,0 +1,4 @@
+{#- Held overnight as Your numbers counts it: what it reads, and its rows. -#}
+{% from "_numbers_table.html" import table %}
+  <p class="body-small numbers__thin">Options and futures closed on a later day than you opened them.{% if overnight.longest %} The longest was held <a class="link" href="{{ overnight.longest_href }}">{{ Figure(overnight.longest, "days")|count }} {{ "day" if overnight.longest == 1 else "days" }}</a>.{% endif %}{% if overnight.shares %} <span class="num">{{ Figure(overnight.shares, "trades")|count }}</span> {{ "trade in shares is" if overnight.shares == 1 else "trades in shares are" }} counted apart.{% endif %}</p>
+  {{ table(overnight.rows, "overnight-title") }}

@@ -1,0 +1,53 @@
+{#- A hero screen (the founder's ruling of 17 Dec 2026): one subject, in four parts in this
+    order. The aha: the block the rule picks (heroes.pick_aha), its two sides in a sentence and a
+    split bar. The blocks, each its own partial. Numbers to remember, two or three, each beside
+    what it was on the earlier reading where there is one. The place for "Set this as my rule":
+    the aha's part as its subject, and a control that does nothing yet. Nothing here is computed;
+    every figure is one its own page prints. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, gross_line, sample_charges_line, uncounted_line %}
+{% from "scope/hero/_forms.html" import pair, side_line, split_bar %}
+{% set nav = "scope" %}
+{% block content %}
+  <p class="body-small"><a class="link link--back" href="{{ back.href }}">‹ {{ back.title }}</a></p>
+  <h1 class="title">{{ screen.hero.screen_title }}</h1>
+  {% if sample %}{{ sample_charges_line() }}{% endif %}
+  {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
+  {{ uncounted_line(imp.trips_refused) }}
+  {%- set a = screen.aha %}
+  <section class="hero-aha" data-hero-part="aha" aria-labelledby="hero-aha-title">
+    <p class="label" id="hero-aha-title"><a class="link" href="#hero-{{ a.key }}">{{ a.title }}</a></p>
+    {%- if a.sides %}
+    {{ pair(a.sides) }}
+    {{ split_bar(a.sides, a.split) }}
+    {%- endif %}
+  </section>
+  {%- for b in screen.blocks %}
+  <section class="hero-block" id="hero-{{ b.key }}" data-hero-block="{{ b.key }}">
+    {% include b.partial %}
+  </section>
+  {%- endfor %}
+  <section class="hero-remember" data-hero-part="remember" aria-labelledby="hero-remember-title">
+    <h2 class="card-title" id="hero-remember-title">Numbers to remember</h2>
+    <ul class="hero-remember__list">
+      {%- for r in screen.remember %}
+      <li class="hero-remember__item">
+        <p class="label label--plain">{{ r.label }}</p>
+        {%- if r.count %}{% set c = r.count %}
+        <p class="hero-remember__figure"><span class="num">{{ Figure(c.k, "trades", opens=c.k_href)|count }}</span> of <span class="num">{{ Figure(c.n, "trades", opens=c.n_href)|count }}</span>{% if r.was_count %} <span class="hero-remember__was">was <span class="num">{{ Figure(r.was_count.k, "trades")|count }}</span> of <span class="num">{{ Figure(r.was_count.n, "trades")|count }}</span></span>{% endif %}</p>
+        <p class="body-small">{% if r.line %}{{ r.line }}{% else %}<span class="num">{{ Figure(c.k, "trades")|count }}</span> of <span class="num">{{ Figure(c.n, "trades")|count }}</span> {{ c.said }}{% endif %}{% if not c.enough %} (too few trades){% endif %}.</p>
+        {%- else %}
+        <p class="hero-remember__figure"><span class="num num--{{ r.figure.net|tone }}">{{ Figure(r.figure.net, "rupees", opens=r.figure.href)|rupees }}</span>{% if r.was is not none %} <span class="hero-remember__was">was <span class="num">{{ Figure(r.was, "rupees")|rupees }}</span></span>{% endif %}</p>
+        <p class="body-small">{{ r.figure.label }}, across <span class="num">{{ Figure(r.figure.trades, "trades")|count }}</span> {{ "trade" if r.figure.trades == 1 else "trades" }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.{% if r.reference %} {{ side_line(r.reference) }}{% endif %}</p>
+        {%- endif %}
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+  <section class="hero-rule" data-hero-part="rule">
+    {%- if a.sides %}
+    <p class="body">{{ side_line(a.sides[0]) }}</p>
+    {%- endif %}
+    {{ button("Set this as my rule", kind="secondary", disabled=true, type="button") }}
+  </section>
+{% endblock %}

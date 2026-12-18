@@ -1,0 +1,19 @@
+{#- Your size after a loss, as its fact page counts it (R12): the page's own lines, its claim
+    only where R12's bar passed and its level where it says one. -#}
+{% from "scope/hero/after-loss/_decision.html" import how, meter_head, sides %}
+{% from "scope/_after_loss_how.html" import size_how %}
+{% from "scope/_opening.html" import size_level, size_line, size_sentence %}
+{%- set f = b.data.f %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if f.state %}
+{% include "scope/_state.html" %}
+{%- else %}
+{{ meter_head(b) }}
+{%- set claim = size_sentence(f) %}{% if claim|trim %}
+<p class="mirror">{{ claim }}</p>{% endif %}
+<p class="mirror">{{ size_line(f) }}</p>
+{%- set level = size_level(f) %}{% if level|trim %}
+<p class="body down__level">{{ level }}</p>{% endif %}
+{{ sides(b) }}
+{% call how() %}{{ size_how(f) }}{% endcall %}
+{%- endif %}
