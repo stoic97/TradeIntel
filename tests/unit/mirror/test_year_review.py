@@ -203,3 +203,29 @@ def test_the_words_are_the_signed_ones():
     assert YV.HOME_LINE == "Your {year} in review is ready."
     assert YV.KEPT_LINE == "Kept your rules on {share} of every 100 trades"
     assert YV.LABELS["net_before"] == "Net before charges"  # comment 18644, signed in 18645
+
+
+# ---------- review of 19 Dec ----------
+
+
+def test_a_trade_with_no_time_is_not_counted_in_the_busiest_hour(monkeypatch):
+    """A day-level file (Dhan's Global Transactions) gives a trade its day at midnight and no time:
+    the year page printed "Busiest hour 00:00". Where ``metrics.has_times`` exists (TICKET-1304),
+    a trade without times is left out; with none left there is no busiest hour."""
+    monkeypatch.setattr(mx, "has_times", lambda t: t.entry_ts.hour != 0, raising=False)
+    mixed = mx.load_trips(
+        [
+            row(1, "2026-04-06", "00:00", "1"),
+            row(2, "2026-04-06", "00:00", "1"),
+            row(3, "2026-04-07", "11:15", "1"),
+        ]
+    )
+    assert YV.build(mixed, 2026).busiest == YV.Hour(11, 1)
+    timeless = mx.load_trips([row(1, "2026-04-06", "00:00", "1")])
+    assert YV.build(timeless, 2026).busiest is None
+
+
+def test_one_month_traded_is_said_in_the_singular():
+    """The line read "0 of the 1 months you traded"."""
+    assert YV.months_line(0, 1) == "0 of the 1 month you traded"
+    assert YV.months_line(2, 3) == "2 of the 3 months you traded"
