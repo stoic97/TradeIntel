@@ -559,7 +559,8 @@ def halves_chart(
 
     ``halves`` is ``[(win, break_even, net_per_trade), ...]``, one per name, as the table has them;
     ``written`` is each row of ``labels`` as the table writes it (each cell a Figure's link to its
-    trades), one cell per half, so the
+    trades), one cell per half. The hidden text table writes them as plain text, so nothing a
+    keyboard can reach is out of sight; the page's visible table keeps the links, so the
     drawing and its table can't differ. ``notes`` are the lines above each drawing: the rate's
     title, what its marks are, the net's title. Nothing here says which half is better."""
 
@@ -594,7 +595,10 @@ def halves_chart(
         + f'<div class="table-scroll visually-hidden" role="group" aria-label="{escape(book)}">'
         + str(
             text_table(
-                [[label, *cells] for label, cells in zip(labels, written, strict=True)],
+                [
+                    [label, *(said(c) for c in cells)]
+                    for label, cells in zip(labels, written, strict=True)
+                ],
                 ["", *names],
                 caption=book,
                 p="hh",
