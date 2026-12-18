@@ -315,7 +315,10 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
     fill_of = {f.fill_id: f for f in parsed.fills}
     profile_map = profiles.load_all(PROFILE_DIR)
     entries: list[tuple[str, datetime]] = []
-    for position in result.open_positions:
+    # An option held to expiry was entered that day too, settled or not: read here without the
+    # closes, it is held unsettled rather than open, and its entry counts the same.
+    still_on: list[rc.OpenPosition | rc.HeldToExpiry] = [*result.open_positions]
+    for position in [*still_on, *result.held_unsettled]:
         fill = fill_of[position.fill_ids[0]]
         profile = profiles.lookup(profile_map, fill.exchange, fill.symbol, fill.segment)
         if profile is None:
@@ -550,6 +553,7 @@ def load_for(
                 uncapped=any(leg.uncapped for leg in legs),
                 premium=_premium(legs),
                 point_value=profile.currency_per_point if profile is not None else None,
+                held_to_expiry=any(leg.held_to_expiry for leg in legs),
             )
         )
     # A day's first entry is the earliest entry of anything entered that day, counted or not,

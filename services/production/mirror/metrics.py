@@ -119,6 +119,7 @@ class Trip:
     # Its size in units, set only where no lot is known for its contract (lot_read "units"):
     # then ``lots`` is 0 and every figure counted in lots leaves it out (``in_lots``).
     units: int | None = None
+    held_to_expiry: bool = False  # closed by the exchange at expiry, not by a fill
 
     @property
     def is_win(self) -> bool:
