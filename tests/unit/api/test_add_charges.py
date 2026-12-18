@@ -30,7 +30,8 @@ from tests.helpers.upload import CSRF, sign_up, upload
 
 PART = b"Date,Total Charges\n2020-03-02,50.50\n"
 GROSS_LINE = "every rupee figure below is gross"
-NEW_COPY = ("Before charges", "broker's file", "Add charges", "Net:", "Net of those")
+# The net line's own words: its colon tells it from the "Before charges" every page's notes open on.
+NEW_COPY = ("Before charges:", "broker's file", "Add charges", "Net:", "Net of those")
 REPORT = (
     "/mirror",
     "/mirror/chapter/1",

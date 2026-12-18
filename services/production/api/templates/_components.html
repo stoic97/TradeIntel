@@ -65,9 +65,30 @@
 <p class="gross-line">Your export has no charges column, so every rupee figure below is gross — before brokerage and taxes. We do not estimate what is not in your file.</p>
 {%- endmacro %}
 
+{#- Two words by a report page's figures, where the charges sentence stood: they open it, inside
+    the page's one info panel, which a browser opens when a link points into it. Home and the
+    trade lists say the sentence itself. -#}
+{% macro before_charges() -%}
+<a class="note-link" href="#before-charges">Before charges</a>
+{%- endmacro %}
+
 {#- [TICKET-811] Interim, until sold options are counted (TICKET-810). Goes when n is 0. -#}
 {% macro uncounted_line(n) -%}
 {%- if n %}<p class="gross-line">{{ n }} sold-option trade{{ " is" if n == 1 else "s are" }} not yet counted — totals will change when {{ "it is" if n == 1 else "they are" }}.</p>{% endif -%}
+{%- endmacro %}
+
+{#- The one info button of a report page (chapter or fact), in one place: beside the page's label,
+    over its title. It opens the page's notes and checks, which the page fills in. ``what`` says in
+    a line what is inside; it is also the button's tooltip. A details element, so no script. -#}
+{% macro notes_button(what) -%}
+<summary class="page-notes__button" title="{{ what }}"><span class="page-notes__i" aria-hidden="true">i</span>Notes</summary>
+{%- endmacro %}
+
+{#- What a page's notes hold, in a line: how it was counted where the page says so, what its
+    marks mean, why it says "before charges" where it does, and the file and version where the
+    page names them. New words, for D9. -#}
+{% macro notes_what(counted, came, gross) -%}
+{% if counted %}How this page was counted, and what the marks mean{% else %}What the marks on this page mean{% endif %}.{% if gross %} Why it says before charges.{% endif %}{% if came %} Which file and version it came from.{% endif %}
 {%- endmacro %}
 
 {#- Result states (handoff section 4): never hidden, never an all-clear, and told apart

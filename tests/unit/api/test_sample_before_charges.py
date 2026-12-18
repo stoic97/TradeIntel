@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from html import unescape
 
+from services.production.api import scope_map as SM
 from tests.helpers.read_again import words
 from tests.helpers.upload import upload
 
@@ -135,6 +136,20 @@ def test_on_a_trading_day_it_stands_under_the_days_count(rendered_site):
     assert days
     for path, html in days.items():
         assert re.search(r"opened this day\. " + re.escape(SIGNED), _said(html)), path
+
+
+def test_on_every_chapter_and_fact_it_is_one_tap_behind_before_charges(client):
+    """Where the real pages' sentence stands since TICKET-1235: in the page's notes, and the two
+    words that open it stay by the figures. That the trades are invented is never behind a tap."""
+    chapters = [f"/sample/chapter/{c.number}" for c in SM.CHAPTERS]
+    for url in chapters + [f"/sample/fact/{key}" for key in SM.FACTS]:
+        main = _main(client.get(url).text)
+        notes = re.search(r'<details class="page-notes".*?</div>\s*</details>', main, re.DOTALL)
+        assert notes, url
+        rest = main.replace(notes.group(0), "")
+        assert len(_lines(notes.group(0))) == 1 and not _lines(rest), url
+        assert rest.count('href="#before-charges"') == 1, url
+        assert "Sample trader, invented." in words(rest), url
 
 
 # ---------- gate 2: nothing the sample counts changes ----------

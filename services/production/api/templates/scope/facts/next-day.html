@@ -4,7 +4,9 @@
     days (at least three each), against his other days. Counts, side by side. -#}
 {% block head %}
     <p class="mirror">{{ f.line }}</p>
-    <p class="mirror">Your days are the days you closed trades on. Your best days: {{ f.best_days|join(", ") }}. Your worst days: {{ f.worst_days|join(", ") }}. Each is your best or worst tenth of days, at least three each. The day after is the next day you traded. Lots are counted on option trades.</p>
+{% endblock %}
+{% block how %}
+    <p class="body">Your days are the days you closed trades on. Your best days: {{ f.best_days|join(", ") }}. Your worst days: {{ f.worst_days|join(", ") }}. Each is your best or worst tenth of days, at least three each. The day after is the next day you traded. Lots are counted on option trades.</p>
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Trades a day on the day after", f.page_chart) %}
