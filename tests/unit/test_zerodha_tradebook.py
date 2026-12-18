@@ -287,15 +287,17 @@ def test_an_overlapping_download_counts_each_trade_once():
         combined,
         context=pl.ImportContext(trader_id="t", source_account="a", code_version="test"),
     )
+    # Changed by hand when this reader met the several-files rule on main:
+    # since then ``pipeline.combine`` gives a line an earlier file already gave only once, so an
+    # overlap of identical rows never reaches the duplicate check. Each trade still counts once.
     excluded = [r for r in got.rows if r.status == "EXCLUDED"]
-    assert len(excluded) == 3
-    assert {r.flag for r in excluded} == {s.RowFlag.DUPLICATE_FILL_ID}
+    assert excluded == []
     alone = pl.plan_import(
         pl.text_of(EQ_2026),
         context=pl.ImportContext(trader_id="t", source_account="a", code_version="test"),
     )
     assert [t.gross_pnl for t in got.trips] == [t.gross_pnl for t in alone.trips]
-    assert got.outcome is s.ImportOutcome.ACCEPTED_WITH_EXCLUSIONS
+    assert len(got.rows) == len(alone.rows)
 
 
 def test_the_same_trade_from_a_csv_and_a_workbook_is_one_trade():
@@ -305,7 +307,9 @@ def test_the_same_trade_from_a_csv_and_a_workbook_is_one_trade():
         combined,
         context=pl.ImportContext(trader_id="t", source_account="a", code_version="test"),
     )
-    assert sum(r.status == "EXCLUDED" for r in got.rows) == len(rows)
+    # Changed by hand: ``combine`` gives the workbook's identical lines once
+    # (see above), so nothing is left for the duplicate check and each trade is read once.
+    assert len(got.rows) == len(rows)
     assert len(got.trips) == 2
 
 
