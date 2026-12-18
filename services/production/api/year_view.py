@@ -122,8 +122,9 @@ def months_line(made: int, traded: int) -> str:
 def _busiest(trips: list[mx.Trip]) -> Hour | None:
     """The hour he opened the most trades in, by the trade's own clock; earlier hour on a tie.
 
-    A trade from a day-level file has its day and no time (``metrics.has_times``, TICKET-1304):
-    it has no hour, so it is left out, and with no trade left there is no busiest hour."""
+    A trade from a day-level file (Dhan's Global Transactions) has its day and no time
+    (``metrics.has_times``): it has no hour, so it is left out, and with no trade left there is no
+    busiest hour."""
     timed = getattr(mx, "has_times", None)
     counts = Counter(t.entry_ts.hour for t in trips if timed is None or timed(t))
     if not counts:
