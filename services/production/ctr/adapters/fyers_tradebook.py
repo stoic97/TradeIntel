@@ -24,12 +24,12 @@ read. The rest is read from those readers, and anything outside it is refused:
   BANKEX are BSE's, every other contract NSE's.
 * **Derivatives only.** No real share row has been described, so a row whose Segment is not
   ``Derivatives`` is refused until one is seen.
-* **A Commodity row is refused, with its reason.** Its symbol names the contract's month and
-  not its day (``CRUDEOIL26DEC7900CE``: underlying, year, month, strike, side), and the day
-  an MCX option expires is set by the exchange per commodity, against the future's expiry
-  and MCX's own holidays. No rule in Scope gives that day yet (the MCX profiles take the
-  expiry from the instrument name, and the futures' day-19 rule is declared, not built), so
-  the row says its contract cannot be placed rather than guess a day.
+* **A Commodity row is MCX's.** Its symbol names the contract's month and not its day
+  (``CRUDEOIL26DEC7900CE``: underlying, year, month, strike, side; ``CRUDEOIL26DECFUT``), and
+  the day is MCX's, per commodity: the underlying's profile carries MCX's rule and
+  ``registry.month_only_expiry`` works the day out from it and MCX's own days. A commodity
+  whose rule is not held, or a month it cannot place, is refused with that reason, never a
+  guessed day.
 * **Total value is the trade's total** (thousands separators and all) and must round to
   Traded price; the price is derived from it.
 * **Date and time is** ``11 Nov 2026, 09:25:10 AM``, IST, attached once.
@@ -42,8 +42,9 @@ read. The rest is read from those readers, and anything outside it is refused:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -51,7 +52,8 @@ from zoneinfo import ZoneInfo
 from services.production.ctr.adapters import groww_orders, table
 from services.production.ctr.adapters.base import ParseResult
 from services.production.ctr.adapters.table import RowRejected
-from services.shared.schemas.ctr_v1 import Fill, Side
+from services.production.ctr.profiles import month_expiry, registry
+from services.shared.schemas.ctr_v1 import Fill, OptionType, Segment, Side
 
 FORMAT_ID = "fyers_tradebook_v1"
 
@@ -94,6 +96,10 @@ BSE_UNDERLYINGS = frozenset({"SENSEX", "BANKEX", "SENSEX50"})
 _CENT = Decimal("0.01")
 _SIDES = {"BUY": Side.BUY, "SELL": Side.SELL}
 _contract = groww_orders._contract  # the exchanges' symbol grammar, read in one place
+_COMMODITY = re.compile(
+    rf"^(?P<u>[A-Z][A-Z0-9]*?)(?P<yy>\d{{2}})(?P<mon>{groww_orders._MON})"
+    rf"(?:(?P<strike>\d+(?:\.\d+)?)(?P<kind>CE|PE)|FUT)$"
+)
 
 
 def _exchange(name: str) -> str:
@@ -105,12 +111,7 @@ def _exchange(name: str) -> str:
 
 def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
     segment_label = row["Segment"].strip().upper()
-    if segment_label == COMMODITY:
-        raise RowRejected(
-            f"commodity contract {row['Name'].strip()!r} names its month but not its expiry "
-            "day, and no rule in Scope gives MCX's expiry day yet"
-        )
-    if segment_label != DERIVATIVES:
+    if segment_label not in (DERIVATIVES, COMMODITY):
         raise RowRejected(f"segment {row['Segment'].strip()!r} is not one this reader knows")
 
     side_label = row["Side"].strip().upper()
@@ -127,9 +128,9 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
     name = row["Name"].strip().upper()
     if not name:
         raise RowRejected("name is empty -- the instrument cannot be identified")
-    exchange = _exchange(name)
+    exchange = "MCX" if segment_label == COMMODITY else _exchange(name)
     try:
-        contract = _contract(name, "", exchange)
+        contract = _commodity(name) if exchange == "MCX" else _contract(name, "", exchange)
     except groww_orders.RowRejected as exc:
         raise RowRejected(str(exc)) from exc
     except ValueError as exc:  # a day that does not exist in its month
@@ -170,6 +171,32 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
         product=row["Product type"].strip() or None,
         raw_hash=raw_hash,
     )
+
+
+def _commodity(name: str) -> tuple[Segment, str, date, Decimal | None, OptionType | None] | None:
+    """An MCX contract named by its month, dated by MCX's rule in its profile, or refused."""
+    match = _COMMODITY.match(name)
+    if match is None:
+        return None
+    underlying, kind = match["u"], match["kind"]
+    profile = registry.shipped().get(("MCX", underlying))
+    if profile is None:
+        raise RowRejected(f"commodity contract {name!r}: Scope has no MCX profile for it")
+    try:
+        expiry = registry.month_only_expiry(
+            profile,
+            month_expiry.OPTIONS if kind else month_expiry.FUTURES,
+            2000 + int(match["yy"]),
+            groww_orders._MONTHS[match["mon"]],
+        )
+    except month_expiry.NotHeld as exc:
+        raise RowRejected(
+            f"commodity contract {name!r} names its month but not its expiry day, "
+            f"and MCX's day cannot be placed: {exc}"
+        ) from exc
+    if kind is None:
+        return Segment.FUT, underlying, expiry, None, None
+    return Segment.OPT, underlying, expiry, Decimal(match["strike"]), OptionType(kind)
 
 
 def not_a_trade(row: dict[str, str]) -> bool:

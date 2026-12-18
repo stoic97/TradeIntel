@@ -39,10 +39,11 @@ def expiry(symbol: str, kind: str, year: int, month: int) -> date:
 
 def not_held(symbol: str, kind: str, year: int, month: int) -> str:
     """The reason a month-only contract cannot be dated; fails if a day comes back."""
+    from services.production.ctr.profiles import month_expiry
+
     try:
         got = expiry(symbol, kind, year, month)
-    except Exception as exc:  # the module's NotHeld; named below once it exists
-        assert type(exc).__name__ == "NotHeld", f"{type(exc).__name__}: {exc}"
+    except month_expiry.NotHeld as exc:
         return str(exc)
     raise AssertionError(f"{symbol} {kind} {year}-{month:02d} was dated {got}, not refused")
 

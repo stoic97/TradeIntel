@@ -197,7 +197,7 @@ def test_its_brokerage_preset_is_fyers_published_plan_with_its_source():
 
 def test_in_production_the_file_is_read():
     p = plan(text())
-    assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 7
+    assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 11  # with the two MCX trips' four rows
 
 
 def test_the_fixture_is_what_its_script_writes():
