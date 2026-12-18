@@ -4,8 +4,8 @@
   {%- if pf.none %}
   <p class="mirror mirror--card">No fall from a peak in this period</p>
   {%- else %}
-  <p class="mirror mirror--card peak-fall__fact"><span class="nowrap">{{ pf.amount|rupees(signed=false) }}</span>, from {% if pf.from_day %}{{ pf.from_day|day }}{% else %}the start of your file{% endif %} to {{ pf.to_day|day }}</p>
-  <p class="mirror mirror--card peak-fall__fact"><span class="num">{{ pf.days_below|count }}</span> trading {{ "day" if pf.fall.days_below == 1 else "days" }} below that peak</p>
+  <p class="mirror mirror--card peak-fall__fact"><span class="nowrap">{{ Figure(pf.fall.amount, "rupees")|rupees(signed=false) }}</span>, from {% if pf.from_day %}{{ pf.from_day|day }}{% else %}the start of your file{% endif %} to {{ pf.to_day|day }}</p>
+  <p class="mirror mirror--card peak-fall__fact"><span class="num">{{ Figure(pf.fall.days_below, "trading days")|count }}</span> trading {{ "day" if pf.fall.days_below == 1 else "days" }} below that peak</p>
   <p class="mirror mirror--card peak-fall__fact">{% if pf.back_day %}Back at that peak on {{ pf.back_day|day }}{% else %}Not back at that peak yet{% endif %}</p>
   {%- endif %}
   {%- if pf.chart %}

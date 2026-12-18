@@ -65,10 +65,8 @@ def view(trips: list[mx.Trip]) -> dict:
     return {
         "none": False,
         "fall": fall,
-        "amount": Figure(fall.amount, "rupees"),
         "from_day": fall.from_day,
         "to_day": fall.to_day,
-        "days_below": Figure(fall.days_below, "trading days"),
         "back_day": fall.back_day,
         "href": href,
         "chart": _geometry(fall),
