@@ -112,3 +112,7 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         "included": len(wf.included),
         "all_href": S.see_all_href(KEY),
     }
+
+
+def cost_drag(wf):
+    return None
