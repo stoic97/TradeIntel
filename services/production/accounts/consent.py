@@ -162,13 +162,14 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # between visits until he disconnects or Dhan's key expires, so "only while a fetch is running"
 # is replaced with the sentences D9-signed on TICKET-1186. Still a draft, for the reason above.
 #
-# Version 3 (the broker-connect epic): names Dhan, Zerodha and Upstox, says how long each one's
-# key lasts and that he signs in at that broker again when it ends, and adds an order sentence
-# for each broker whose key could place an order. Groww is not named: no Groww connection is
-# being built yet, and naming it is a later version. Version 2 stays below, as it was shown,
+# Version 3 (the broker-connect epic): names Dhan, Zerodha, Upstox and Groww, says how long each
+# one's key lasts and what he does when it ends, and adds an order sentence for each broker whose
+# key could place an order. How each broker connects is the founder's ruling of 18 Dec on the
+# epic: for Zerodha and Upstox Scope also keeps the key and secret of
+# the app he makes there, so each morning he only signs in. Version 2 stays below, as it was shown,
 # because a grant on it is answered from its own words. Still a draft: a real account cannot
-# grant it until each broker's check has passed (Dhan's order-rejection test; for Zerodha and
-# Upstox, a test that their connections only ever ask for his trades).
+# grant it until each broker's check has passed (Dhan's order-rejection test; for Zerodha,
+# Upstox and Groww, a test that their connections only ever ask for his trades).
 
 READ_ONLY_HEAD = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
@@ -258,8 +259,8 @@ _BROKERS_V3 = (
         key="dhan",
         name="Dhan",
         key_life=(
-            "Dhan: your key lasts about a day, until the time Dhan gives when you connect. "
-            "When it ends, you sign in at Dhan again."
+            "Dhan: your key lasts until the time Dhan gives when you make it, about a day. "
+            "When it ends, you make a new one on Dhan and paste it here."
         ),
         read_only=DHAN_ORDER_SENTENCE,
     ),
@@ -287,6 +288,18 @@ _BROKERS_V3 = (
             "for your trades."
         ),
     ),
+    BrokerTerms(
+        key="groww",
+        name="Groww",
+        key_life=(
+            "Groww: your key lasts until 6am the next morning. "
+            "When it ends, you make a new one on Groww and paste it here."
+        ),
+        read_only=(
+            "Groww's key could place an order; Scope's connection to Groww only ever asks "
+            "for your trades."
+        ),
+    ),
 )
 
 BROKER_PULL = BrokerPullText(
@@ -294,12 +307,14 @@ BROKER_PULL = BrokerPullText(
     reviewed=False,
     purpose=_BROKER_PULL_PURPOSE,
     what_we_fetch=(
-        "Your trades from the broker you connect, Dhan, Zerodha or Upstox, the good months and "
-        "the bad ones alike. Your broker is an outside service, and this connection is the one "
-        "place this product talks to it. To fetch, we keep a connection key for your account "
-        "between your visits, stored encrypted and never shown, until you disconnect or your "
-        "broker's key expires, whichever comes first. When your broker's key expires, we "
-        "delete our copy and ask you to connect again."
+        "Your trades from the broker you connect, Dhan, Zerodha, Upstox or Groww, the good "
+        "months and the bad ones alike. Your broker is an outside service, and this connection "
+        "is the one place this product talks to it. To fetch, we keep a connection key for your "
+        "account between your visits, stored encrypted and never shown, until you disconnect or "
+        "your broker's key expires, whichever comes first. When your broker's key expires, we "
+        "delete our copy and ask you to connect again. For Zerodha and Upstox we also keep the "
+        "key and secret of the app you make there, encrypted and never shown, so each morning "
+        "you only sign in; they stay until you disconnect or delete your account."
     ),
     how_often=_HOW_OFTEN,
     how_long=CURRENT.how_long,
