@@ -1,0 +1,39 @@
+{#- The clock's hero block: each book's result by the hour he opened, as the clock page counts
+    it. Its costliest hour first, then the bars (sessions shaded where the book trades in one),
+    then its trades and its hour-by-hour table folded. Books under the clock's minimum fold into
+    one row, as on the clock page. -#}
+{% from "_components.html" import money %}
+{% from "scope/hero/_forms.html" import behind %}
+{%- set f = b.data.fact %}
+<h2 class="card-title numbers__heading" id="hero-by-hour-title">{{ b.title }}</h2>
+{%- if f.state %}
+{% include "scope/_state.html" %}
+{%- else %}
+{%- for k in b.data.books %}{% set c = k.view %}
+<div class="hero-book">
+  {%- if b.data.books|length > 1 or f.other_clocks %}
+  <h3 class="heading">{{ c.book }}</h3>
+  {%- endif %}
+  <p class="mirror">{% if k.costliest %}Your costliest hour: <span class="num">{{ k.costliest.label }}</span>, <span class="num num--loss">{{ Figure(k.costliest.net, "rupees", opens=k.costliest.href)|rupees }}</span>.{% else %}No hour lost money.{% endif %}{% if c.evening %} Opened from <span class="num">{{ c.evening.from }}</span>: {{ money(c.evening.after) }} of {{ money(c.evening.total) }}.{% endif %}</p>
+  <div class="hero-bars">{{ k.bars }}</div>
+  {%- if k.few %}
+  <p class="body-small hero-note">Hatched: too few trades, under <span class="num">{{ Figure(b.data.few_minimum, "trades") }}</span> in the hour.</p>
+  {%- endif %}
+  {%- if not k.shaded %}
+  <p class="body-small hero-note">Hours only: this book's instruments do not share one session.</p>
+  {%- endif %}
+  {{ behind(c.trades, k.href) }}
+  <details class="hero-numbers"><summary class="link">As numbers</summary>
+  {% with c=c, with_chart=false, minimum=f.rate_minimum %}{% include "scope/_clock_book.html" %}{% endwith %}
+  </details>
+</div>
+{%- endfor %}
+{%- if f.other_clocks %}
+<details class="clock-others">
+  <summary class="body-small"><span class="num">{{ Figure(f.other_clocks|length, "books") }}</span> more {{ "book" if f.other_clocks|length == 1 else "books" }}, under <span class="num">{{ f.rate_minimum }}</span> same-day trades{{ "" if f.other_clocks|length == 1 else " each" }}.</summary>
+  {%- for c in f.other_clocks %}
+  {% with c=c, with_chart=false, minimum=f.rate_minimum %}{% include "scope/_clock_book.html" %}{% endwith %}
+  {%- endfor %}
+</details>
+{%- endif %}
+{%- endif %}
