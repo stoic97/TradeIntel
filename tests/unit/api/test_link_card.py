@@ -159,9 +159,13 @@ IMAGE_TYPES = frozenset(
 )
 
 
+BROKER_MARKS = "services/production/api/static/img/brokers/"
+
+
 def test_no_image_was_added_under_static():
     """docs/design/README.md: images stay out of git. The card uses the icon already there.
-    Only image files count: stylesheets and scripts under static/ are added as pages need them."""
+    Only image files count: stylesheets and scripts under static/ are added as pages need them.
+    A broker's mark listed with its source in docs/design/broker_logos.md is the one exception."""
     git = shutil.which("git")
     if git is None:
         pytest.skip("git is not on PATH")
@@ -189,9 +193,14 @@ def test_no_image_was_added_under_static():
         check=True,
     )
     # Images only: a page's new stylesheet or script under static/ is not an image (#404, #405).
+    # A broker's mark is a product asset the app serves, not a design image: allowed under
+    # static/img/brokers/ when docs/design/broker_logos.md lists it with its source.
+    listed = ROOT / "docs" / "design" / "broker_logos.md"
+    sources = listed.read_text(encoding="utf-8") if listed.exists() else ""
     images = [
-        line.split("\t", 1)[1]
-        for line in added.stdout.splitlines()
-        if line.strip() and Path(line.split("\t", 1)[1]).suffix.lower() in IMAGE_TYPES
+        path
+        for path in (line.split("\t", 1)[1] for line in added.stdout.splitlines() if line.strip())
+        if Path(path).suffix.lower() in IMAGE_TYPES
+        and not (path.startswith(BROKER_MARKS) and f"| {Path(path).name} |" in sources)
     ]
     assert images == []
