@@ -36,6 +36,38 @@ NEVER_USED = [
 ]
 
 
+# Verdict words: a label that calls a part of his trading good or bad. None may appear on a
+# screen, except the three the founder ruled on 18 Dec (1284's reversal), each by name and only
+# at the place named here: the clock's hour rows, set by services/production/mirror/hour_labels.py.
+VERDICT_WORDS = [
+    "leak",
+    "drain",
+    "best window",
+    "worst window",
+    "weak spot",
+    "weakness",
+    "bleeding",
+    "best hour",
+    "worst hour",
+]
+ALLOWED_VERDICT_LABELS = {
+    "Biggest leak": "scope/_clock_book.html",
+    "Drain": "scope/_clock_book.html",
+    "Your best window": "scope/_clock_book.html",
+}
+
+
+def verdict_words_in(text: str, allowed: bool = False) -> list[str]:
+    """The verdict words in ``text``, whole words, case ignored. With ``allowed``, a text that is
+    exactly one of the allowed labels is passed; the words inside a longer sentence are not."""
+    import re
+
+    if allowed and text.strip() in ALLOWED_VERDICT_LABELS:
+        return []
+    low = text.lower()
+    return [w for w in VERDICT_WORDS if re.search(rf"\b{re.escape(w)}\b", low)]
+
+
 # The rule is that the product never explains the TRADER's behaviour. Explaining its
 # own is not only permitted but required -- "shown because this is a development
 # account" is the kind of sentence that makes a product legible. So the patterns
