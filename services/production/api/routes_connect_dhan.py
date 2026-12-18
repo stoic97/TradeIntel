@@ -65,7 +65,7 @@ STEPS = (
     "Tap Generate Access Token, then copy the token with its copy icon and your Client ID from "
     "the same page. Paste both here and tap Connect Dhan.",
 )
-"""Tradomate's three Dhan steps (walked 18 Dec 2026), in Scope's words."""
+"""The three Dhan steps walked on 18 Dec 2026, in Scope's words (the founder's ruling of 18 Dec)."""
 FOOTER = (
     "Scope only reads your trades. It never places, changes or cancels an order. When your "
     "token expires, you paste a fresh one here."
