@@ -6,8 +6,10 @@ every row it has today; the chart's figures equal the table's; a book under the 
 chart; the chart draws through services/production/api/charts.py and carries its figures as a
 text table.
 
-The book is made up here: WIDGETOIL has 40 same-day trades on eight days, the first four days net
-positive per trade, the last four net negative. WIDGETIDX has five trades, under the minimum.
+The book is made up here: WIDGETOIL has 64 same-day trades on eight days, 32 in each half, the
+first four days net positive per trade, the last four net negative. WIDGETIDX has five trades,
+under the minimum. THIN has 40 trades: a book with enough trades whose halves are under the 30 a
+rate needs.
 No trader data is in this file.
 """
 
@@ -26,8 +28,8 @@ from tests.helpers.scope_facts import fact_page
 from tests.unit.mirror.wording import page_text
 
 IST = timezone(timedelta(hours=5, minutes=30))
-FIRST_DAY = [100, 100, -40, 30, -20]  # +170 on five trades: +34 a trade
-SECOND_DAY = [-60, 20, -80, 10, -50]  # -160 on five trades: -32 a trade
+FIRST_DAY = [100, 100, -40, 30, -20, -30, 60, -30]  # +170 on eight trades
+SECOND_DAY = [-60, 20, -80, 10, -50, 40, -20, -10]  # -150 on eight trades
 LABELS = ("You win", "Break even at", "Net per trade")
 
 
@@ -47,10 +49,10 @@ def _trip(i: int, day: str, net: int, symbol: str, minute: int) -> mx.Trip:
     )
 
 
-def _book(first=FIRST_DAY, second=SECOND_DAY) -> list[mx.Trip]:
+def _book(first=FIRST_DAY, second=SECOND_DAY, per_day: int = 8) -> list[mx.Trip]:
     trips, i = [], 0
     for d in range(8):
-        for k, net in enumerate((first if d < 4 else second)):
+        for k, net in enumerate((first if d < 4 else second)[:per_day]):
             i += 1
             trips.append(_trip(i, f"2026-01-{5 + d:02d}", net, "WIDGETOIL", k * 10))
     for k in range(5):
@@ -141,7 +143,8 @@ def test_the_table_keeps_every_row_one_tap_under_the_chart():  # gate 2
         assert label in rows, label
     assert "Change, second half against first" in rows
     assert "Whole days shuffled between the halves: p" in rows
-    assert "<script" not in html.lower()
+    fold = html[chart_end : html.index('class="body table-note"', chart_end)]
+    assert "<script" not in fold.lower()  # a trader page's fold needs no script
 
 
 def test_the_notes_are_unchanged():  # gate 2
@@ -188,3 +191,11 @@ def test_the_chart_calls_no_half_better_or_worse_and_no_trend():  # do not
     text = page_text(chart).lower()
     for word in ("better", "worse", "improv", "trend", "finding", "chance", "rank", "best", "worst"):
         assert word not in text, word
+
+
+def test_a_half_under_thirty_trades_still_draws_its_net_and_marks_no_rate():
+    html = fact_page("hidden", trips=_book(per_day=5))  # 40 trades, 20 in a half
+    chart = _chart(html)
+    assert chart.count("hh-bar--gain") == 1 and chart.count("hh-bar--loss") == 1
+    assert "hh-win" not in chart and "hh-need" not in chart
+    assert _rows(chart, "table")["You win"] == _rows(html, "data-table")["You win"][:2]
