@@ -24,11 +24,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import delete, select
+from sqlalchemy import CursorResult, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from services.production.accounts import consent as cs
@@ -112,7 +112,14 @@ def has_grant_in_force(sess: Session, trader: m.Trader) -> bool:
 
 
 def store_key(
-    sess: Session, trader: m.Trader, broker: str, key: str, file_key: str, *, expires_at: datetime
+    sess: Session,
+    trader: m.Trader,
+    broker: str,
+    key: str,
+    file_key: str,
+    *,
+    expires_at: datetime,
+    account: str | None = None,
 ) -> None:
     """Encrypt his broker key under the file key and keep it, until ``expires_at``, in his one row.
 
@@ -121,7 +128,8 @@ def store_key(
     first), when that text does not name this broker (a grant names the brokers its words
     named, and no other), or when the broker's key has already expired. A bad file key raises
     Fernet's own ValueError, which names the file key's shape and never the broker key. Caller
-    commits.
+    commits. ``account`` is the broker's id for his account, matched at connect; the header chip
+    shows it masked.
     """
     if not key:
         raise ValueError("there is no broker key to store")
@@ -151,11 +159,53 @@ def store_key(
                 token_ciphertext=ciphertext,
                 connected_at=now,
                 key_expires_at=expires_at,
+                account=account,
             )
         )
     else:
         row.token_ciphertext, row.connected_at, row.key_expires_at = ciphertext, now, expires_at
+        row.account = account
     sess.flush()
+
+
+FETCH_RUN_STALE = timedelta(minutes=10)
+"""A run marked as started longer ago than this never finished (a crash, a restart): the next
+fetch may start. Longer than any fetch takes; short enough that he is never stuck."""
+
+
+def claim_fetch(sess: Session, trader: m.Trader, broker: str, now: datetime) -> bool:
+    """Mark a fetch as running for his connection, unless one already is. One run at a time.
+
+    One conditional UPDATE, committed at once so another request sees it: it sets
+    ``fetch_started_at`` only where none is set or the one set has gone stale. True when this
+    call took the run; False when another is running, or there is no connection.
+    """
+    taken = sess.execute(
+        update(m.BrokerConnection)
+        .where(
+            m.BrokerConnection.trader_id == trader.id,
+            m.BrokerConnection.broker == broker,
+            or_(
+                m.BrokerConnection.fetch_started_at.is_(None),
+                m.BrokerConnection.fetch_started_at < now - FETCH_RUN_STALE,
+            ),
+        )
+        .values(fetch_started_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    sess.commit()
+    return cast(CursorResult, taken).rowcount == 1
+
+
+def release_fetch(sess: Session, trader: m.Trader, broker: str) -> None:
+    """The run is over, however it ended. A row already deleted (an expired key) is no matter."""
+    sess.execute(
+        update(m.BrokerConnection)
+        .where(m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == broker)
+        .values(fetch_started_at=None)
+        .execution_options(synchronize_session=False)
+    )
+    sess.commit()
 
 
 def _decrypt(ciphertext: str, file_key: str) -> str | None:
