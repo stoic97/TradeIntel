@@ -1,0 +1,39 @@
+# Zerodha's exports. Verified by the founder's ruling on gate 2 (18 Dec 2026): the layout
+# is taken from the public domain -- Zerodha's own support and Console pages, checked
+# against public open-source readers of the Console tradebook (read, never run) -- and
+# that counts as the owner's read. Zerodha's support page: Console, Reports, Tradebook,
+# choose the segment and the dates; "can be downloaded in XLSX or CSV format"; "only for a
+# period of 365 days". The sources for every column are listed in the pull request. A
+# real export that differs from this is a bug and gets its own ticket.
+broker: Zerodha
+adapter_id: zerodha_tradebook_v1
+version: "1"
+verified: true
+verified_on: '2026-12-18'
+# Units, as the exchanges count them: shares are whole shares, and an F&O quantity is the
+# exchange's contract quantity, a whole number of lots in units (one NIFTY lot is 65), as
+# the open-source readers of the F&O tradebook take it. No public source shows a
+# Commodity or Currency row; they are read as units too, and a quantity no lot size
+# divides raises MisdeclaredQuantityUnit rather than printing a size that is wrong.
+quantity_unit: units
+exports:
+  - broker_name: Tradebook
+    where_it_lives: Console, under Reports
+    is_the_one_we_need: true
+    note: >
+      Every trade with its date and time to the second, quantity, price, trade id and
+      order id, one segment and up to 365 days per download, as CSV or XLSX. No charges.
+      This is the file the engine reads; several downloads (years, segments) make one
+      record.
+  - broker_name: P&L
+    where_it_lives: Console, under Reports
+    is_the_one_we_need: false
+    note: Realised profit per symbol. No times, no individual trades. Not usable.
+  - broker_name: Tax P&L
+    where_it_lives: Console, under Reports
+    is_the_one_we_need: false
+    note: Prepared for filing; aggregated, no time of day. Not usable.
+  - broker_name: Ledger
+    where_it_lives: Console, under Funds
+    is_the_one_we_need: false
+    note: Funds in and out. Not trades at all.
