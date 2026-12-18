@@ -30,6 +30,7 @@ motion is CSS (motion.css), and nothing on the server animates.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from services.production.api import charts as _charts
 
@@ -152,7 +153,7 @@ def mono_width(s: str, size: float) -> float:
 
 # Phone: a 260 px dial on a 358 px stage. Desktop: 440 px on 640 x 560. `edge` is how
 # far a name may run from the stage centre (phone: to 8 px from a 390 px screen edge).
-SIZES = {
+SIZES: dict[str, dict[str, Any]] = {
     "phone": {
         "stageW": 358,
         "stageH": 358,
@@ -900,6 +901,7 @@ def build_lens(n_facts: int, fact_index: int) -> dict:
     c, sec = 28, sectors(n_facts, False)
     divs = [_norm(a) for a in sec["dividers"]]
     minor = mid = major = div = ""
+    a: float  # whole degrees round the bezel, then the dividers' angles
     for a in range(0, 360, 10):
         if a in divs:
             continue

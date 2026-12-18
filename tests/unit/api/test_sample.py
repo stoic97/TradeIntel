@@ -16,8 +16,8 @@ from services.production.api import scope_map as SM
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import send, words
-from tests.helpers.upload import CSRF
 
 BAR = "Sample trader, invented. These aren't your trades."
 PAGES = (
@@ -67,7 +67,7 @@ def test_it_says_on_the_page_that_the_trader_is_invented(engine):
         page = v.get(path).text
         main = page[page.index("<main") :]
         assert BAR in words(main[: main.index("</main>")]), path
-        assert 'href="/"' in page and "Run this on my trades" in page, path
+        assert 'href="/signup"' in page and "Use my tradebook" in page, path
 
 
 def test_it_never_sends_a_visitor_into_the_signed_in_report(engine):
@@ -132,7 +132,7 @@ def test_his_own_report_never_shows_the_sample_bar(client):
 def test_the_sample_account_cannot_be_signed_into(engine):
     v = visitor()
     v.get("/sample")
-    csrf = CSRF.search(v.get("/login").text).group(1)
+    csrf = token_for(v)
     response = v.post(
         "/login",
         data={
@@ -152,7 +152,7 @@ def test_the_sample_account_cannot_be_signed_into(engine):
 
 def test_no_one_can_sign_up_as_the_sample(engine):
     v = visitor()
-    csrf = CSRF.search(v.get("/signup").text).group(1)
+    csrf = token_for(v)
     v.post(
         "/signup",
         data={

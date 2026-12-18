@@ -27,6 +27,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -118,7 +119,8 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
     out: list[TripCharge] = []
     for legs in _legs(sess, imp).values():
         first = legs[0]
-        sources, parts = set(), {}
+        sources: set[str] = set()
+        parts: dict[str, Decimal] = {}
         for leg in legs:
             rows = stored.get(leg.id, [])
             source = (
@@ -129,7 +131,9 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
             sources.add(source)
             if source == "calculated":
                 for r in rows:
-                    parts[r.component] = parts.get(r.component, ZERO) + r.amount
+                    # a calculated row is one component with its amount (models.TripCharge)
+                    component, amount = cast(str, r.component), cast(Decimal, r.amount)
+                    parts[component] = parts.get(component, ZERO) + amount
             elif source in ("tradebook", "statement"):
                 key = "tradebook" if source == "tradebook" else "file"
                 parts[key] = parts.get(key, ZERO) + leg.fees

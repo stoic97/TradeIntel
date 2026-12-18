@@ -24,7 +24,7 @@ from functools import lru_cache
 from itertools import accumulate, pairwise
 from math import ceil
 from statistics import median, median_low
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -382,7 +382,7 @@ def day_limit_counts(trips: list[Trip]) -> DayLimitCounts:
     after_ids: list[str] = []
     for day in sorted(by_day):
         day_trips = sorted(by_day[day], key=lambda t: (t.exit_ts, t.trip_id))
-        limit = day_trips[0].day_limit
+        limit = cast(Decimal, day_trips[0].day_limit)  # by_day holds only trips with a limit
         net = sum((t.net for t in day_trips), Decimal(0))
         if _round(-net) <= limit:
             continue
@@ -717,8 +717,13 @@ def money_found(trips: list[Trip]) -> MoneyFound:
         evening_told=full and best_evening >= MOST_OF_FIVE and worst_evening >= MOST_OF_FIVE,
         worst_mostly_late=worst_late >= MOST_OF_FIVE,
         durations_told=durations,
-        best_median_seconds=median(t.holding_seconds for t in best) if durations else None,
-        worst_median_seconds=median(t.holding_seconds for t in worst) if durations else None,
+        # durations means five each: the median of five is the middle one, a whole second
+        best_median_seconds=cast(int, median(t.holding_seconds for t in best))
+        if durations
+        else None,
+        worst_median_seconds=cast(int, median(t.holding_seconds for t in worst))
+        if durations
+        else None,
         worst_median_loss=median(-t.net for t in worst) if durations else None,
         top_holding=_top_holding(held_past_day(trips)),
     )
@@ -1220,7 +1225,8 @@ def _size_rise(trades: list[Trip]) -> SizeRise | None:
     """
     if len({t.symbol for t in trades}) != 1 or any(len(t.lines) != 1 for t in trades):
         return None
-    sizes = [t.lines[0].quantity for t in trades]
+    # None (and 0) is ruled out by the all() just below, before any size is compared
+    sizes = cast(list[int], [t.lines[0].quantity for t in trades])
     if not all(sizes):
         return None
     first = next((i for i in range(1, len(sizes)) if sizes[i] > sizes[i - 1]), None)
@@ -1334,7 +1340,8 @@ def day_path(day_trips: list[Trip]) -> DayPath:
     lowest = min(points, key=lambda p: p.running, default=None)
     return DayPath(
         points=tuple(points),
-        started=min((t.entry_ts for t in day_trips), default=None),
+        # every caller draws a day with trades; an empty list would give None here
+        started=cast(datetime, min((t.entry_ts for t in day_trips), default=None)),
         peak=highest if highest is not None and highest.running > 0 else None,
         trough=lowest if lowest is not None and lowest.running < 0 else None,
         close=points[-1].running if points else Decimal(0),
@@ -1556,7 +1563,9 @@ def _more_winners(row_wins: list[Decimal], row_losses: list[Decimal], be: BreakE
     a book short by less than half a winner still says one."""
     if sum(row_wins, Decimal(0)) >= sum(row_losses, Decimal(0)):
         return None
-    rate = be.average_loser / (be.average_winner + be.average_loser)
+    # called only when break-even is balanced, which sets both averages (break_even)
+    loser, winner = cast(Decimal, be.average_loser), cast(Decimal, be.average_winner)
+    rate = loser / (winner + loser)
     decided = len(row_wins) + len(row_losses)
     return max(1, int(_round(rate * decided - len(row_wins), "1")))
 
@@ -1573,7 +1582,9 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
     be = break_even(trips)
     held = holding_time(trips)
     balanced = be.percent is not None
-    needed = be.average_loser * len(losses) / len(wins) if balanced else None
+    # balanced (percent set) means break_even set both averages too
+    loser, winner = cast(Decimal, be.average_loser), cast(Decimal, be.average_winner)
+    needed = loser * len(losses) / len(wins) if balanced else None
     return MathRow(
         label=label,
         trades=len(trips),
@@ -1592,7 +1603,7 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
         break_even_percent=be.percent,
         more_winners=_more_winners(wins, losses, be) if balanced else None,
         winner_needed=needed,
-        winner_gap=needed - be.average_winner if balanced else None,
+        winner_gap=cast(Decimal, needed) - winner if balanced else None,
     )
 
 
@@ -1807,13 +1818,14 @@ def premium_by_book(trips: list[Trip]) -> list[PremiumPaid]:
             books.setdefault(book_of(trip.symbol), []).append(trip)
     read = []
     for book, options in sorted(books.items(), key=lambda kv: -len(kv[1])):
-        results = [abs(t.net) / t.premium * 100 for t in options if not t.is_scratch]
+        # books holds only options with a premium (the filter above)
+        results = [abs(t.net) / cast(Decimal, t.premium) * 100 for t in options if not t.is_scratch]
         if len(results) < LOSS_SIZES_MINIMUM:
             continue
         read.append(
             PremiumPaid(
                 book=book,
-                paid=median(t.premium for t in options),
+                paid=median(cast(Decimal, t.premium) for t in options),
                 percent=int(median(results).to_integral_value()),
             )
         )
@@ -2294,7 +2306,8 @@ def trades_past_number(trips: list[Trip]) -> TradesPastNumber:
     """
     same_day = same_day_trips(trips)
     measured = [t for t in same_day if t.number_in_force is not None]
-    past = [t for t in measured if _round(-t.net) > t.number_in_force]
+    # measured holds only trips with a number in force
+    past = [t for t in measured if _round(-t.net) > cast(Decimal, t.number_in_force)]
     return TradesPastNumber(
         count=len(past),
         trip_ids=[t.trip_id for t in past],
@@ -2494,7 +2507,9 @@ def points_per_lot(trips: list[Trip], amount: Decimal) -> list[PointsPerLot]:
             PointsPerLot(
                 book=book,
                 parts=tuple(
-                    (sym, _trim(_round(amount / ts[0].point_value))) for sym, ts in ordered
+                    # books holds only trips with a point value (the filter above)
+                    (sym, _trim(_round(amount / cast(Decimal, ts[0].point_value))))
+                    for sym, ts in ordered
                 ),
                 trades=sum(len(ts) for _, ts in ordered),
             )
@@ -2833,7 +2848,10 @@ def next_trades(same_day: list[Trip]) -> NextTrades:
     by_day: dict[str, list[Trip]] = {}
     for t in same_day:
         by_day.setdefault(t.trading_day, []).append(t)
-    loss, win, level, minutes, group, back_in = [], [], [], {}, {}, {}
+    loss: list[Trip] = []
+    win: list[Trip] = []
+    level: list[Trip] = []
+    minutes, group, back_in = {}, {}, {}
     no_dir = scratch = 0
     way = {("loss", True): 0, ("loss", False): 0, ("win", True): 0, ("win", False): 0}
     way_ids = set()
@@ -2918,7 +2936,7 @@ def day_after(trips: list[Trip]) -> DayAfter:
         nets[day] = nets.get(day, Decimal(0)) + t.net
         on.setdefault(day, []).append(t)
     days = sorted(nets)
-    empty = {"best": (), "worst": (), "other": ()}
+    empty: dict[str, tuple[Trip, ...]] = {"best": (), "worst": (), "other": ()}
     if len(days) < 2 * BIG_DAYS_AT_LEAST:
         return DayAfter(
             (),

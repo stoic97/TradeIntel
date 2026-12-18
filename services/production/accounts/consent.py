@@ -21,6 +21,7 @@ from the row rather than from whatever the template says today.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol, TypeVar
 
 from services.shared.schemas import scope_v1 as s
 
@@ -111,7 +112,19 @@ CURRENT = ConsentText(
 )
 
 
-def require_reviewed(text: ConsentText, *, development_data: bool) -> ConsentText:
+class _Reviewable(Protocol):
+    """A consent wording with a version and whether it has been reviewed."""
+
+    @property
+    def version(self) -> str: ...
+    @property
+    def reviewed(self) -> bool: ...
+
+
+_Text = TypeVar("_Text", bound=_Reviewable)
+
+
+def require_reviewed(text: _Text, *, development_data: bool) -> _Text:
     """Gate for anything a real trader reads.
 
     A development-data account may see a draft, because that is how the draft gets

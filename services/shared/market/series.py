@@ -142,6 +142,8 @@ def check_sessions(
         weekend = day.weekday() >= 5
         outside = bars_outside_window(by_day.get(day, []), entry) if entry is not None else []
         if outside:
+            # bars_outside_window is empty unless the entry is there and has a window
+            assert entry is not None and entry.window is not None
             lo, hi = entry.window
             unexplained.append(
                 (

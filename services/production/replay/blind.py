@@ -41,6 +41,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from math import comb
+from typing import cast
 
 from services.production.mirror.prior_minute import IST, Bar, MinuteBars
 from services.shared import option_direction as od
@@ -173,7 +174,7 @@ def deal(
     near: dict[str, list[datetime]] = defaultdict(list)
     for e in entries:
         near[e.underlying].append(_minute(e.entry_ts))
-    directions = [e.direction for e in real]
+    directions = [cast(int, e.direction) for e in real]  # eligible keeps only +1 and -1
     rng.shuffle(directions)
     dealt: list[tuple[datetime, str, int, bool, str | None]] = []
     for e, direction in zip(real, directions, strict=True):
@@ -202,11 +203,12 @@ def deal(
         )
         if random_moment is None:
             continue  # no random moment to match it: the real one is left out too
-        dealt.append((moment, e.underlying, e.direction, True, e.trip_id))
+        dealt.append((moment, e.underlying, cast(int, e.direction), True, e.trip_id))
         dealt.append((random_moment, e.underlying, direction, False, None))
     rng.shuffle(dealt)
+    # every dealt moment has its window: eligible and the random draw both checked it
     return [
-        Dealt(Card(i + 1, u, m, d, _window(series[u], m)), real_, tid)
+        Dealt(Card(i + 1, u, m, d, cast(tuple[Bar, ...], _window(series[u], m))), real_, tid)
         for i, (m, u, d, real_, tid) in enumerate(dealt)
     ]
 
@@ -214,7 +216,8 @@ def deal(
 def reveal(dealt: Dealt, series: dict[str, MinuteBars]) -> Reveal:
     """What happened next, from the last close he saw to the close HORIZON_MINUTES later."""
     bars = series[dealt.card.underlying]
-    later = bars.bar(dealt.card.moment + timedelta(minutes=HORIZON_MINUTES))
+    # a dealt moment has its horizon bar (_has_horizon)
+    later = cast(Bar, bars.bar(dealt.card.moment + timedelta(minutes=HORIZON_MINUTES)))
     points = (later.close - dealt.card.shown[-1].close) * dealt.card.direction
     return Reveal(dealt.real, points, points > 0)
 

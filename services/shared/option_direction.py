@@ -23,8 +23,10 @@ strikes, expiry and units. Nothing here looks at a price or at whether the trade
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from decimal import Decimal
 from enum import Enum
+from typing import Any
 
 from services.shared.positions import Position
 from services.shared.schemas import ctr_v1
@@ -81,15 +83,15 @@ def _multi_leg(legs: tuple[ctr_v1.RoundTrip, ...]) -> Underlying:
     return TABLE[(kind, BOUGHT if lead > 0 else SOLD)]
 
 
-def of_legs(legs) -> Underlying:
+def of_legs(legs: Iterable[Any]) -> Underlying:
     """The same answer from a position's stored legs (TICKET-999): anything carrying ``segment``,
     ``option_type``, ``direction``, ``strike``, ``quantity`` and ``expiry`` as the schema's enums,
     which is how production reads legs back from its rows. One leg takes the table; two or more
     take section 4.7.8."""
-    legs = tuple(legs)
-    if len(legs) != 1:
-        return _multi_leg(legs)
-    only = legs[0]
+    rows: tuple[Any, ...] = tuple(legs)
+    if len(rows) != 1:
+        return _multi_leg(rows)
+    only = rows[0]
     if only.segment is not Segment.OPT:
         return TABLE[(None, only.direction)]
     if only.option_type is None:

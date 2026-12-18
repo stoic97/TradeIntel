@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from markupsafe import Markup
 from sqlalchemy import select
@@ -100,8 +101,9 @@ def whole(v: Decimal | None) -> int | None:
 def view(ctx: dict, pick: str | None = None) -> dict:
     """The fact's figures for the trades in ``ctx`` (the report filter's), one underlying."""
     stored = ctx.get("bars_after_close") or {}
-    losers: dict[str, list] = {}
-    winners: dict[str, list] = {}
+    # keyed by the row's underlying; looked up with the chosen one, None when there is none
+    losers: dict[str | None, list] = {}
+    winners: dict[str | None, list] = {}
     reasons: Counter = Counter()
     for t in ctx["trips"]:
         row = stored.get(t.trip_id)
@@ -118,7 +120,7 @@ def view(ctx: dict, pick: str | None = None) -> dict:
     mine = losers.get(chosen, [])
     back = [(t, came_back_at(row["after_exit"], row["took"])) for t, row in mine]
     back = [(t, k) for t, k in back if k is not None]
-    out = {
+    out: dict[str, Any] = {
         "underlying": chosen,
         "losers": len(mine),
         "came_back": len(back),

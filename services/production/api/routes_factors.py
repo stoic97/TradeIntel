@@ -8,6 +8,8 @@ nothing and carries no figure from anyone's file.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
@@ -37,6 +39,7 @@ def _his_file(request: Request) -> dict[str, str] | None:
             return None
         if not trips:
             return None
+        assert imp is not None  # load_for gives trips only with the import they came from
         expiries = loader.expiries_for(sess, imp)
         entries = waterfall.load(sess, trader, imp)  # his trades' charges, as the report reads them
     eligibility = el.assess(trips)
@@ -47,7 +50,8 @@ def _his_file(request: Request) -> dict[str, str] | None:
     states = {key: fig.get("state") for key, fig in figs.items()}
     # A filter is seen when some trade sits under one of its choices: a reader that answers with
     # a list (a trade's charge steps) and finds none has seen nothing.
-    lookup = {**expiries, TL.CHARGED_ON: TL._charged_on(ctx)}
+    # expiries by fill key, and the charge steps under their one string key
+    lookup: dict[Any, Any] = {**expiries, TL.CHARGED_ON: TL._charged_on(ctx)}
     seen = frozenset(f.name for f in TL.FILTERS if any(f.choices(t, lookup) for t in trips))
     return {
         f.name: FM.in_file(

@@ -31,6 +31,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import time
 from decimal import Decimal
+from typing import cast
 
 from markupsafe import Markup
 
@@ -162,7 +163,8 @@ def pick_aha(blocks: list[Block]) -> Block:
     eligible = [b for b in blocks if b.in_aha] or blocks
     best = None
     for b in eligible:
-        if b.gap is not None and (best is None or b.gap > best.gap):
+        # best is only ever set to a block whose gap is not None (the line below)
+        if b.gap is not None and (best is None or b.gap > cast(Decimal, best.gap)):
             best = b
     return best if best is not None else eligible[0]
 
@@ -258,8 +260,8 @@ def _book_view(c: mx.BookClock, view: dict, symbols: set[str]) -> dict:
     by_hour = {h.hour: h for h in c.hours}
     first, last = min(by_hour), max(by_hour)
     slots = list(range(first, last + 1))
-    costliest = min(c.hours, key=lambda h: (h.net, h.hour))
-    costliest = costliest if costliest.net < 0 else None
+    lowest = min(c.hours, key=lambda h: (h.net, h.hour))
+    costliest = lowest if lowest.net < 0 else None
     sessions = _sessions(symbols)
     bars = charts.diverging_bars(
         [

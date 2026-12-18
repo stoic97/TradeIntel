@@ -27,6 +27,7 @@ import hashlib
 import secrets
 import threading
 from datetime import UTC, datetime
+from typing import cast
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -71,7 +72,11 @@ def sample_trader_id(request: Request) -> int:
             sess.add(trader)
             sess.commit()
         current = demo.current_import(sess, trader)
-        read = current is not None and sess.get(m.RawFile, current.raw_file_id).sha256 == sha
+        # import.raw_file_id is a non-null foreign key, so its file is there
+        read = (
+            current is not None
+            and cast(m.RawFile, sess.get(m.RawFile, current.raw_file_id)).sha256 == sha
+        )
         if not read:
             routes_upload._ingest(
                 request,

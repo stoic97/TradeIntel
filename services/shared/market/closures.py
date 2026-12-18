@@ -9,6 +9,7 @@ holiday circulars, each named there; ``calendars()`` reads both, for the challen
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from functools import cache
@@ -84,7 +85,7 @@ class Calendar:
     weekend_open: frozenset[date]
     sources: tuple[str, ...]
 
-    def is_open(self, day: date, sessions=None) -> bool | None:
+    def is_open(self, day: date, sessions: Iterable[str] | None = None) -> bool | None:
         """Whether any of these sessions (default: all of the exchange's) is open that day, or
         ``None`` for a day this calendar cannot speak for: such a day is never assumed open."""
         if not self.first <= day <= self.through:
@@ -96,7 +97,7 @@ class Calendar:
         return bool((his or own) - self.shut.get(day, frozenset()))
 
 
-def _iso(value) -> date:
+def _iso(value: object) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value))
 
 
@@ -159,7 +160,7 @@ def session_of(exchange: str, entry: datetime) -> str:
     return "evening" if entry.astimezone(IST).time() >= EVENING_FROM else "morning"
 
 
-def main_exchange(trades) -> tuple[str, frozenset[str]]:
+def main_exchange(trades: Iterable[tuple[str, datetime | None]]) -> tuple[str, frozenset[str]]:
     """The exchange most of his trades are on, and the sessions he trades in there.
 
     ``trades`` is (exchange, entry time) per trade. Only an exchange with a calendar counts; a tie

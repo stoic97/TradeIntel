@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import cast
 
 from markupsafe import Markup, escape
 
@@ -277,7 +278,7 @@ def build(
         usual
         and bool(export)
         and frame != "day"
-        and period_end(last.period, frame) > date.fromisoformat(export)
+        and period_end(last.period, frame) > date.fromisoformat(cast(str, export))
     )
     view.update(
         {

@@ -52,7 +52,9 @@ WAITING, FETCHED, GAVE_UP = "waiting", "fetched", "gave up"
 
 def folder_of(prices: layer.Prices, underlying: str) -> str:
     entry = prices.mapping.entries.get(underlying)
-    return entry["folder"] if entry else prices.mapping.stocks["folder"].format(symbol=underlying)
+    # stocks is None when the mapping has no stocks section, and that raises TypeError here
+    stocks = prices.mapping.stocks
+    return entry["folder"] if entry else stocks["folder"].format(symbol=underlying)  # type: ignore[index]  # stocks may be None, see follow-up
 
 
 def session_check(
@@ -122,6 +124,7 @@ def _one(
         }
     store = ds.DayStore(folder, underlying)
     held = store.manifest
+    assert held is not None  # the folder's manifest exists (checked above), so the store read it
     start, end = held.as_of + timedelta(days=1), today - timedelta(days=1)
     if start > end:
         return {"added": 0, "refused": [], "last": held.as_of.isoformat(), "note": "current"}

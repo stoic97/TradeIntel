@@ -24,8 +24,8 @@ import pytest
 
 from services.production.api.routes_budget import _today
 from tests.helpers import worlds
+from tests.helpers.form_token import token_for
 from tests.helpers.read_again import HEADER, send, words
-from tests.helpers.upload import CSRF
 
 HEADING = "Your record is not ready yet"
 QUANTITY = (
@@ -103,7 +103,7 @@ def test_our_lot_data_at_fault_keeps_the_gap_line(quiet):
 
 
 def _budget(client, effective_from: str) -> str:
-    csrf = CSRF.search(client.get("/budget").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/budget",
         data={"value": "3000", "unit": "INR", "effective_from": effective_from, "csrf_token": csrf},

@@ -21,6 +21,7 @@ from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF, DUPES, PNL, _two_days, sign_up, upload
 
 
@@ -124,7 +125,7 @@ def test_a_trader_with_uploads_sees_them_listed(client, engine):
 def test_signing_in_lands_on_the_upload_when_there_is_nothing_yet(engine):
     """A page saying 'nothing has been uploaded' is not a destination."""
     client = sign_up(TestClient(create_app()), engine, "U-4", "fresh")
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     response = client.post(
         "/login",
         data={"login_id": "fresh", "password": "a-long-enough-password", "csrf_token": csrf},
@@ -137,7 +138,7 @@ def test_signing_in_lands_on_the_latest_import_when_there_is_one(client, engine)
     upload(client, DUPES / "clean.csv")
     with make_session(engine) as sess:
         import_id = sess.scalars(select(m.Import)).one().id
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     response = client.post(
         "/login",
         data={"login_id": "rikk", "password": "a-long-enough-password", "csrf_token": csrf},

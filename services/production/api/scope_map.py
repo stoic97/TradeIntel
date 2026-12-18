@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from typing import cast
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -484,7 +485,12 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             )
             for i, d in enumerate(days, start=1)
         ]
-    gaps = mx.run_story(ctx["trips"], ctx["run"].trip_ids).gaps if key == "run" and shown else {}
+    # shown is the run's own trades here, so run_story has trades and is never None
+    gaps = (
+        cast(mx.RunStory, mx.run_story(ctx["trips"], ctx["run"].trip_ids)).gaps
+        if key == "run" and shown
+        else {}
+    )
     nets = printed(ctx)
     return [
         listed(title, [trade(t, numbers[t.trip_id], nets, gaps.get(t.trip_id)) for t in trips])

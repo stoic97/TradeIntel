@@ -14,6 +14,7 @@ stands, two tabs racing leave one row.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -67,7 +68,8 @@ def record(
         sess.flush()
     except IntegrityError:  # two tabs raced: the first stands
         sess.rollback()
-    return answer_of(sess, trader, journal.period_start)
+    # the row was just written, or the tab that won the race wrote it
+    return cast(m.JournalRememberAnswer, answer_of(sess, trader, journal.period_start))
 
 
 def remembered_days(sess: Session, trader: m.Trader) -> set[str]:

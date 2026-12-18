@@ -32,6 +32,7 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from itertools import pairwise
 from pathlib import Path
+from typing import cast
 
 import yaml
 
@@ -129,7 +130,9 @@ def _row(raw: dict) -> Rate:
     if not value.is_finite() or value < 0:
         raise InvalidTable(f"{where}: a rate can't be {raw['rate']}")
     try:
-        segment, component = Segment(raw.get("segment")), Component(raw.get("component"))
+        # a missing value is passed on as None and raises ValueError here, as for any bad name
+        segment = Segment(cast(str, raw.get("segment")))
+        component = Component(cast(str, raw.get("component")))
     except ValueError as exc:
         raise InvalidTable(f"{where}: {exc}") from exc
     if raw.get("side") not in SIDES or raw.get("base") not in BASES:

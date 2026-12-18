@@ -268,7 +268,7 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         with Path(source).open(newline="", encoding="utf-8-sig") as handle:
             lines = handle.read().splitlines()
     else:
-        lines = list(source)  # type: ignore[arg-type]
+        lines = list(source)  # type: ignore[arg-type]  # a str that is no file is split into characters, see follow-up
     if not lines:
         raise ValueError("empty file: no header row")
 

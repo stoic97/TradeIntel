@@ -173,7 +173,7 @@ def indian_grouping(n: int) -> str:
     """12,34,567: the last three digits, then pairs. The sign is the caller's."""
     digits = str(abs(n))
     head, tail = digits[:-3], digits[-3:]
-    groups = []
+    groups: list[str] = []
     while head:
         groups.insert(0, head[-2:])
         head = head[:-2]

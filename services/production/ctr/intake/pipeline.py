@@ -22,6 +22,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from typing import cast
 
 from services.production.charges import brokerage as brokerage_presets
 from services.production.charges import compute as charges
@@ -398,7 +399,7 @@ def _price(
         if not at:
             continue
         his = given.statement_days[day]
-        known = [ours[i] for i in at if ours[i] is not None]
+        known = [cast(Decimal, ours[i]) for i in at if ours[i] is not None]  # Nones left out
         mine = sum(known, Decimal(0)) if len(known) == len(at) else None
         for i, share in zip(at, charges.share_day(his, [ours[i] for i in at]), strict=True):
             priced[i] = priced[i].model_copy(update={"fees": share})
@@ -568,7 +569,7 @@ def plan_import(
         missing_fields=tuple(missing_fields),
         instruments_without_profile=tuple(unprofiled),
         trips=tuple(trips),
-        positions=tuple(group_positions(trips)),
+        positions=tuple(group_positions(trips)),  # type: ignore[arg-type]  # v1 trips reach a v2 signature, see follow-up
         open_positions=len(result.open_positions),
         skipped=tuple(sk.reason for sk in result.skipped),
         day_diffs=tuple(day_diffs),
