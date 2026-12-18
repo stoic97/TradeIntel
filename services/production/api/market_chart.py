@@ -25,7 +25,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Any, cast
+from typing import Any
 
 from markupsafe import Markup
 
@@ -179,7 +179,7 @@ def build(
     if not counts:
         return None
     order = sorted(counts, key=lambda u: (-counts[u], u))
-    shown = cast(str, chosen) if chosen in order else order[0]  # chosen is one of order there
+    shown = chosen if chosen in order else order[0]  # chosen is one of order there
 
     rows = []
     for k, t in enumerate(opened + earlier):
