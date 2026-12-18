@@ -284,8 +284,8 @@ def test_create_account_then_agree_and_continue_is_the_upload_page(engine):
         "/consent",
         data={"diagnosis": "yes", "csrf_token": CSRF.search(consent.text).group(1)},
     )
-    assert upload.url.path == "/upload", upload.url
-    assert 'type="file"' in upload.text
+    assert upload.url.path == "/connect", upload.url  # step 1 asks which broker (1270)
+    assert "Which broker do you trade with?" in upload.text
 
 
 # ---------- 1257, gate 5: the consent page is as it was ----------

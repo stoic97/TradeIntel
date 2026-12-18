@@ -175,7 +175,9 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     assert (asked.status, asked.at) == (200, "/consent"), (asked.status, asked.at)
 
     # He agrees to what the page asks, as the page offers it, and uploads the tradebook.
-    upload = trader.send(asked, "/consent")
+    picking = trader.send(asked, "/consent")
+    assert (picking.status, picking.at) == (200, "/connect"), (picking.status, picking.at)
+    upload = trader.send(picking, "/connect", broker="dhan")  # step 1: he taps Dhan
     assert (upload.status, upload.at) == (200, "/upload"), (upload.status, upload.at)
     tradebook = {"file": ("tradebook.csv", TRADEBOOK.read_bytes(), "text/csv")}
     review = trader.send(upload, "/upload", files=tradebook)
