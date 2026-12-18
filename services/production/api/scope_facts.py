@@ -802,6 +802,33 @@ HIDDEN_ROWS = (
 """The plain-counts page's rows (TICKET-910), in the order its table writes them. New copy (D9)."""
 
 
+HIDDEN_CHART_NOTES = (
+    "You win · Break even at",
+    "The solid mark is the rate you won at, the dashed mark the rate your average winner and loser need.",
+    "Net per trade",
+)
+"""The words over the hiding page's chart: its two titles are the table's own row
+labels, and its line on the marks is the wins-and-losses page's, word for word."""
+
+
+def _hidden_chart(book: str, halves) -> Markup:
+    """One book's two halves drawn from the three rows its table already writes: You win, Break
+    even at, Net per trade. Each cell is the table's own cell (_hidden_cell), a Figure that opens
+    its half's trades, so the chart's figures are the table's and nothing is computed here.
+
+    ``halves`` is ``[(half, href), ...]``, first then second."""
+    keys = ("win", "break_even", "net_per_trade")
+    labels = dict(HIDDEN_ROWS)
+    return charts.halves_chart(
+        book,
+        HIDDEN_COLUMNS[:2],
+        [(h.math.win_percent, h.math.break_even_percent, h.net_per_trade) for h, _ in halves],
+        [[_hidden_cell(h, href, key) for h, href in halves] for key in keys],
+        [labels[key] for key in keys],
+        notes=HIDDEN_CHART_NOTES,
+    )
+
+
 def _counted_days(ctx: dict) -> int:
     """Trading days with a same-day trade: what the plain-counts page counts from."""
     return len({t.trading_day for t in mx.same_day_trips(ctx["trips"])})
@@ -978,6 +1005,7 @@ def _hidden_view(ctx: dict) -> dict:
                 "counted": True,
                 "n": r.trades,
                 "columns": HIDDEN_COLUMNS,
+                "chart": _hidden_chart(r.book, halves[:2]),
                 "rows": rows,
                 "previous": previous.get(r.book, []),
             }

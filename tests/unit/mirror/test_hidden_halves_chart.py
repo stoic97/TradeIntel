@@ -199,3 +199,19 @@ def test_a_half_under_thirty_trades_still_draws_its_net_and_marks_no_rate():
     assert chart.count("hh-bar--gain") == 1 and chart.count("hh-bar--loss") == 1
     assert "hh-win" not in chart and "hh-need" not in chart
     assert _rows(chart, "table")["You win"] == _rows(html, "data-table")["You win"][:2]
+
+
+def test_a_half_with_too_few_trades_is_hatched_and_says_so_never_coloured():
+    chart = _chart(fact_page("hidden", trips=_book(per_day=5)))
+    assert chart.count("chart__hatch") == 2
+    assert "not enough trades yet" in page_text(chart)
+    assert "gain" not in chart.split("hh-zero")[0] and "loss" not in chart.split("hh-zero")[0]
+
+
+def test_each_chart_figure_opens_the_trades_its_table_figure_opens():
+    html = fact_page("hidden", trips=_book())
+    chart = _chart(html)
+    links = re.findall(r'<a class="figure-link" href="([^"]+)"', chart)
+    assert links, "the chart's figures are plain text"
+    assert all(h.startswith("/mirror/fact/hidden/trades") for h in links)
+    assert set(links) <= set(re.findall(r'<a class="figure-link" href="([^"]+)"', html))
