@@ -26,19 +26,24 @@ say what it was (``Remember.was``): keep it to figures that need nothing but the
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import time
 from decimal import Decimal
 
+from markupsafe import Markup
+
 from services.production.api import charts, formatting
 from services.production.api import numbers as N
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
+from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
+from services.shared.conditions import b2_shuffle
 from services.shared.market.series import EVENING_OPENS
 
 # ---------- the frame ----------
@@ -67,6 +72,8 @@ class Block:
     sides: tuple[Side, Side] | None = None
     trades: int = 0  # "N trades behind this"
     href: str | None = None  # where they open; None when no one list holds them
+    in_aha: bool = True
+    """False for a block that tells rather than compares (a story): never the aha, even first."""
 
     @property
     def gap(self) -> Decimal | None:
@@ -82,12 +89,36 @@ class Block:
 
 
 @dataclass(frozen=True)
+class Count:
+    """k of n, as its page counts them: ink, never coloured (``charts.count_meter``). ``said``
+    finishes "k of n ..."; each count opens its trades where one list holds exactly them."""
+
+    k: int
+    n: int
+    said: str
+    k_href: str | None = None
+    n_href: str | None = None
+    enough: bool = True
+    """Past its page's own minimum."""
+
+    @property
+    def meter(self) -> dict:
+        return charts.count_meter(self.k, self.n)
+
+
+@dataclass(frozen=True)
 class Remember:
+    """A number to remember: a rupee figure (``figure``, beside its ``reference``) or a count
+    (``count``). ``was`` and ``was_count`` are the same number on the earlier reading."""
+
     key: str  # matched across readings, so "was" is the same number's earlier value
     label: str
-    figure: Side
+    figure: Side | None
     reference: Side | None = None
     was: Decimal | None = None
+    count: Count | None = None
+    was_count: Count | None = None
+    line: str = ""  # what a count is of, under it; else "k of n" and the count's own words
 
 
 @dataclass(frozen=True)
@@ -126,20 +157,32 @@ def register(key: str, *, blocks, remember) -> None:
 
 def pick_aha(blocks: list[Block]) -> Block:
     """The block with the largest gap in rupees between the two sides its page prints, among
-    those with enough trades on both; with none, the first block. A tie goes to the earlier."""
+    those with enough trades on both; with none, the first block that compares (a story block
+    tells, so it is never the aha). A tie goes to the earlier."""
+    eligible = [b for b in blocks if b.in_aha] or blocks
     best = None
-    for b in blocks:
+    for b in eligible:
         if b.gap is not None and (best is None or b.gap > best.gap):
             best = b
-    return best if best is not None else blocks[0]
+    return best if best is not None else eligible[0]
 
 
 def with_was(now: list[Remember], before: list[Remember] | None) -> list[Remember]:
     """Each number beside the same number on the earlier reading, where it has one."""
     if not before:
         return now
-    earlier = {r.key: r.figure.net for r in before}
-    return [replace(r, was=earlier.get(r.key)) for r in now]
+    earlier = {r.key: r for r in before}
+    out = []
+    for r in now:
+        e = earlier.get(r.key)
+        out.append(
+            replace(
+                r,
+                was=e.figure.net if e and e.figure and r.figure else None,
+                was_count=e.count if e and e.count and r.count else None,
+            )
+        )
+    return out
 
 
 def build(key: str, record: Record, earlier: Record | None = None) -> Screen:
@@ -414,6 +457,311 @@ def _clock_remember(r: Record) -> list[Remember]:
 
 
 register("clock", blocks=_clock_blocks, remember=_clock_remember)
+
+
+# ---------- What you did after a loss ----------
+# The founder's ruling 4 of 17 Dec 2026 (in place of the catalogue and the ledger, not built
+# yet): each decision block reads the computation its live fact page already runs (back-in,
+# size, same-way, down), at the level that page's own gate returns. Nothing here is a new
+# figure: the counts are the pages' own, and each side is the list its page opens for that
+# group, its trades added up as every list prints them. "Back in within two minutes" across his
+# history is not counted anywhere (metrics.RE_ENTRY_SECONDS: a count on one day in one book;
+# across days it is pre-registered research), so only the story's own day may say it.
+
+FINDING_CHIP, WATCHING_CHIP, NOT_ENOUGH_CHIP = (
+    "A finding",
+    "Worth watching",
+    "Not enough trades yet",
+)
+STRIP_MOST = 12
+"""The story strip shows this many of the day's trades; the rest of the day folds under them."""
+
+
+def _group(key: str, ctx: dict, side: str) -> list[mx.Trip]:
+    """The trades a fact's list opens for one of its groups (``?after=<side>``), in its order."""
+    groups = TL.after_groups(key, ctx)
+    return [t for t in SM.trades_behind(key, ctx) if groups.get(t.trip_id) == side]
+
+
+def _list_side(key: str, ctx: dict, side: str, label: str, enough: bool) -> Side:
+    """A group as its list adds up: each trade as every list prints it, opening that list."""
+    trades = _group(key, ctx, side)
+    nets = SM.printed(ctx)
+    return Side(
+        label,
+        sum((nets[t.trip_id] for t in trades), Decimal(0)),
+        len(trades),
+        SM.see_all_href(key, after=side) if trades else None,
+        enough,
+    )
+
+
+def _sides_table(title: str, sides: tuple[Side, Side]) -> Markup:
+    return charts.text_table(
+        [
+            [s.label, Figure(s.trades, "trades"), Figure(s.net, "rupees", opens=s.href)]
+            for s in sides
+        ],
+        ["", "Trades", "Result"],
+        caption=f"{title}, as numbers",
+    )
+
+
+def _decision(key: str, f: dict, partial: str, data: dict, sides, count: Count, chip) -> Block:
+    title = SM.FACTS[key].title
+    return Block(
+        key,
+        title,
+        f"scope/hero/after-loss/{partial}",
+        {
+            "f": f,
+            "count": count,
+            "chip": chip,
+            "table": _sides_table(title, sides) if sides else None,
+            **data,
+        },
+        sides,
+        f["trade_count"],
+        SM.see_all_href(key) if f["trade_count"] else None,
+    )
+
+
+def _in_state(key: str, f: dict, partial: str) -> Block:
+    """A fact in a state (not enough trades, say): its page's own box, no meter, no sides."""
+    return Block(key, SM.FACTS[key].title, f"scope/hero/after-loss/{partial}", {"f": f})
+
+
+def _back_in(ctx: dict, f: dict) -> Block:
+    """How fast you went back in (B1): after a loss against after a win or a level trade. Its page
+    sets nothing side by side under B1's 30 in each group, and runs no test, so its chip is only
+    ever "not enough trades yet"."""
+    if f["state"]:
+        return _in_state("back-in", f, "_back_in.html")
+    nt = ctx["next_trades"]
+    least = mx.B1_MINIMUM
+    sides = (
+        _list_side("back-in", ctx, "loss", "After a loss", len(nt.after_loss) >= least),
+        _list_side(
+            "back-in",
+            ctx,
+            "win-or-level",
+            "After a win or a flat trade",
+            len(nt.comparison) >= least,
+        ),
+    )
+    count = Count(
+        sides[0].trades,
+        sides[0].trades + sides[1].trades,
+        "next trades came right after a loss",
+        sides[0].href,
+        SM.see_all_href("back-in"),
+        nt.back_in_enough,
+    )
+    return _decision(
+        "back-in", f, "_back_in.html", {}, sides, count, None if count.enough else NOT_ENOUGH_CHIP
+    )
+
+
+def _size_chip(f: dict) -> str | None:
+    """R12's level as its page says it: a finding only where the page states one (R12 signed and
+    sizing up); worth watching; not enough trades yet. Anything else, no chip."""
+    if f["size_sentence"]:
+        return FINDING_CHIP
+    if f["size_level"] == b2_shuffle.WORTH_WATCHING:
+        return WATCHING_CHIP
+    return NOT_ENOUGH_CHIP if f["size_needs"] else None
+
+
+def _size(ctx: dict, f: dict) -> Block:
+    """Your size after a loss (R12): the next trade's lots after a loss and after a win. Its page
+    has no count of size raised; it states the two averages side by side."""
+    if f["state"]:
+        return _in_state("size", f, "_size.html")
+    loss, win = f["groups"]
+    sides = (
+        _list_side("size", ctx, "loss", loss["label"], loss["enough"]),
+        _list_side("size", ctx, "win", win["label"], win["enough"]),
+    )
+    count = Count(
+        sides[0].trades,
+        sides[0].trades + sides[1].trades,
+        "next trades came right after a loss",
+        sides[0].href,
+        SM.see_all_href("size"),
+        loss["enough"] and win["enough"],
+    )
+    return _decision("size", f, "_size.html", {}, sides, count, _size_chip(f))
+
+
+def _same_way(ctx: dict, f: dict) -> Block:
+    """Same way again: after a loss, how many next trades went the other way. Its page runs no
+    test; under 30 in a group it gives no rate."""
+    if f["state"]:
+        return _in_state("same-way", f, "_same_way.html")
+    nt = ctx["next_trades"]
+    least = mx.CLOCK_MINIMUM_TRADES
+    loss_n = nt.same_after_loss + nt.other_after_loss
+    win_n = nt.same_after_win + nt.other_after_win
+    sides = (
+        _list_side("same-way", ctx, "loss", "After a loss", loss_n >= least),
+        _list_side("same-way", ctx, "win", "After a win", win_n >= least),
+    )
+    enough = loss_n >= least and win_n >= least
+    count = Count(
+        nt.other_after_loss,
+        loss_n,
+        "times after a loss, your next trade went the other way",
+        None,  # no list holds only the other way: the n opens every pair after a loss
+        sides[0].href,
+        enough,
+    )
+    return _decision(
+        "same-way", f, "_same_way.html", {}, sides, count, None if enough else NOT_ENOUGH_CHIP
+    )
+
+
+def _down_chip(f: dict) -> str | None:
+    """B2's level as its page says it: a finding only where the page states its sentence."""
+    level = f["post_loss_level"]
+    if level == b2_shuffle.FINDING:
+        return FINDING_CHIP if f["post_loss_sentence"] else None
+    if level == b2_shuffle.WORTH_WATCHING:
+        return WATCHING_CHIP
+    return NOT_ENOUGH_CHIP if level == b2_shuffle.NOT_ENOUGH else None
+
+
+def _down(ctx: dict, f: dict) -> Block:
+    """After two straight losses (B2): of the trades he opened once two had closed, how many came
+    right after two losses in a row; each group's result as the chapter's card prints it."""
+    if f["state"]:
+        return _in_state("down", f, "_down.html")
+    tl = ctx["two_losses"]
+    needs = f["post_loss_needs"] or {}
+    tested = f["post_loss_level"] not in (None, b2_shuffle.NOT_ENOUGH)
+    down_href = SM.see_all_href("down") if tl.condition else None
+    sides = (
+        Side(
+            "After two straight losses",
+            tl.condition_net,
+            tl.condition,
+            down_href,
+            tested or needs.get("condition") == 0,
+        ),
+        Side(
+            "Your other trades after two had closed",
+            tl.comparison_net,
+            tl.comparison,
+            None,  # no list opens them on their own: the page's list is the first group's
+            tested or needs.get("comparison") == 0,
+        ),
+    )
+    count = Count(
+        tl.condition,
+        tl.population,
+        "times, you traded again right after two losses in a row",  # rikk's D9 words
+        down_href,
+        None,
+        tested,
+    )
+    return _decision("down", f, "_down.html", {"two_losses": tl}, sides, count, _down_chip(f))
+
+
+def _story_day(ctx: dict) -> str | None:
+    """The day with the most trades right after a loss, as How fast you went back in counts
+    them; a tie goes to the earlier day."""
+    per_day = Counter(t.trading_day for t in ctx["next_trades"].after_loss)
+    if not per_day:
+        return None
+    return max(sorted(per_day), key=lambda d: per_day[d])
+
+
+def _story(ctx: dict) -> Block:
+    """One of his days, told: the day with the most trades right after a loss, each trade in the
+    order he opened it, as the run page's rows say them (its time, size and result, and how long
+    after the last one closed), with the run page's story lines under it (scope_facts' story
+    words on ``metrics.day_story``). The after-a-loss picture, its own ticket, joins above it
+    when it lands."""
+    title = "One of your days, told"
+    day = _story_day(ctx)
+    if day is None:
+        return Block(
+            "story", title, "scope/hero/after-loss/_story.html", {"day": None}, in_aha=False
+        )
+    trips = ctx["trips"]
+    on_day = sorted(
+        (t for t in trips if t.trading_day == day), key=lambda t: (t.entry_ts, t.trip_id)
+    )
+    gaps = mx._gaps(on_day)
+    switched = {p.trip.trip_id for p in mx.day_path(on_day).points if p.switched}
+    after_loss = {t.trip_id for t in ctx["next_trades"].after_loss}
+    numbers = {t.trip_id: i for i, t in enumerate(trips, start=1)}
+    nets = SM.printed(ctx)
+    steps = [
+        {
+            **SM.trade(t, numbers[t.trip_id], nets, gaps.get(t.trip_id)),
+            "after_loss": t.trip_id in after_loss,
+            "switched": t.trip_id in switched,
+            "lost": t.is_loss,
+        }
+        for t in on_day
+    ]
+    href = f"/mirror/day/{day}"
+    return Block(
+        "story",
+        title,
+        "scope/hero/after-loss/_story.html",
+        {
+            "day": day,
+            "href": href,
+            "count": Count(
+                len(after_loss & {t.trip_id for t in on_day}), len(on_day), "", None, href
+            ),
+            "steps": steps[:STRIP_MOST],
+            "more": steps[STRIP_MOST:],
+            "story": SF._story_words(mx.day_story(on_day)),
+        },
+        trades=len(on_day),
+        href=href,
+        in_aha=False,
+    )
+
+
+def _after_loss_blocks(r: Record) -> list[Block]:
+    ctx = r.context
+    figs = SF.facts(ctx, r.imp)
+    return [
+        _story(ctx),
+        _back_in(ctx, figs["back-in"]),
+        _size(ctx, figs["size"]),
+        _same_way(ctx, figs["same-way"]),
+        _down(ctx, figs["down"]),
+    ]
+
+
+REMEMBER_COUNTS = (
+    ("down", ""),  # "k of n times, you traded again ...": the count's own words (D9)
+    ("same-way", "After a loss, your next trade went the other way"),
+)
+
+
+def _after_loss_remember(r: Record) -> list[Remember]:
+    """The aha's two sides; how many of his trades came right after two losses in a row; how
+    many times after a loss his next trade went the other way. Each the page's own figure, so
+    the earlier reading's is the same number then."""
+    blocks = _after_loss_blocks(r)
+    by_key = {b.key: b for b in blocks}
+    out = []
+    aha = pick_aha(blocks)
+    if aha.sides:
+        out.append(Remember(aha.key, aha.title, aha.sides[0], aha.sides[1]))
+    for key, line in REMEMBER_COUNTS:
+        c = by_key[key].data.get("count")
+        if c is not None and c.n:
+            out.append(Remember(f"{key}-count", by_key[key].title, None, count=c, line=line))
+    return out
+
+
+register("after-loss", blocks=_after_loss_blocks, remember=_after_loss_remember)
 
 
 # ---------- Scope into your behaviour ----------

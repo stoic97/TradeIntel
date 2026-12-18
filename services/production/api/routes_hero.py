@@ -59,7 +59,7 @@ def hero_screen(request: Request, key: str):
     return page(
         request,
         "scope/hero/frame.html",
-        title=hero.title,
+        title=hero.screen_title,
         screen=screen,
         back={"href": SM.chapter_href(chapter.number), "title": chapter.name},
         imp=imp,

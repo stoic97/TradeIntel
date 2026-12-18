@@ -10,7 +10,7 @@
 {% set nav = "scope" %}
 {% block content %}
   <p class="body-small"><a class="link link--back" href="{{ back.href }}">‹ {{ back.title }}</a></p>
-  <h1 class="title">{{ screen.hero.title }}</h1>
+  <h1 class="title">{{ screen.hero.screen_title }}</h1>
   {% if sample %}{{ sample_charges_line() }}{% endif %}
   {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
   {{ uncounted_line(imp.trips_refused) }}
@@ -33,8 +33,13 @@
       {%- for r in screen.remember %}
       <li class="hero-remember__item">
         <p class="label label--plain">{{ r.label }}</p>
+        {%- if r.count %}{% set c = r.count %}
+        <p class="hero-remember__figure"><span class="num">{{ Figure(c.k, "trades", opens=c.k_href)|count }}</span> of <span class="num">{{ Figure(c.n, "trades", opens=c.n_href)|count }}</span>{% if r.was_count %} <span class="hero-remember__was">was <span class="num">{{ Figure(r.was_count.k, "trades")|count }}</span> of <span class="num">{{ Figure(r.was_count.n, "trades")|count }}</span></span>{% endif %}</p>
+        <p class="body-small">{% if r.line %}{{ r.line }}{% else %}<span class="num">{{ Figure(c.k, "trades")|count }}</span> of <span class="num">{{ Figure(c.n, "trades")|count }}</span> {{ c.said }}{% endif %}{% if not c.enough %} (too few trades){% endif %}.</p>
+        {%- else %}
         <p class="hero-remember__figure"><span class="num num--{{ r.figure.net|tone }}">{{ Figure(r.figure.net, "rupees", opens=r.figure.href)|rupees }}</span>{% if r.was is not none %} <span class="hero-remember__was">was <span class="num">{{ Figure(r.was, "rupees")|rupees }}</span></span>{% endif %}</p>
         <p class="body-small">{{ r.figure.label }}, across <span class="num">{{ Figure(r.figure.trades, "trades")|count }}</span> {{ "trade" if r.figure.trades == 1 else "trades" }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.{% if r.reference %} {{ side_line(r.reference) }}{% endif %}</p>
+        {%- endif %}
       </li>
       {%- endfor %}
     </ul>

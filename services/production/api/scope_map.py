@@ -133,13 +133,19 @@ class Hero:
     tap from its chapter's page, under its title (the founder's ruling of 17 Dec 2026)."""
 
     key: str  # its URL: /scope/hero/<key>
-    title: str  # its heading, and the link's words on its chapter's page
+    title: str  # the link's words on its chapter's page, and its heading unless it has one
     chapter: int  # the chapter page that links to it
+    heading: str = ""  # the screen's own heading, where it differs from the link's words
+
+    @property
+    def screen_title(self) -> str:
+        return self.heading or self.title
 
 
 HEROES: tuple[Hero, ...] = (
     Hero("clock", "Scope into your clock", 2),
     Hero("behaviour", "Scope into your behaviour", 3),
+    Hero("after-loss", "Scope into your decisions", 3, "What you did after a loss"),
 )
 
 HERO: dict[str, Hero] = {h.key: h for h in HEROES}
