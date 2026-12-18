@@ -25,8 +25,8 @@ from html import unescape
 
 from fastapi.testclient import TestClient
 
-from services.production.api.app import create_app
 from tests.helpers.read_again import words
+from tests.helpers.worlds import signed_out
 
 LINE = "Sample trader, invented. These aren't your trades."
 BUTTON = "Use my tradebook"
@@ -36,10 +36,6 @@ OLD_LINK = "Run this on my trades"
 ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.DOTALL)
 HREF = re.compile(r'\bhref="([^"]*)"')
 CLASS = re.compile(r'\bclass="([^"]*)"')
-
-
-def visitor() -> TestClient:
-    return TestClient(create_app())
 
 
 def anchors(page: str) -> list[tuple[str, str, str]]:
@@ -82,7 +78,7 @@ def sample_pages(v: TestClient) -> dict[str, object]:
 
 
 def test_every_sample_page_has_the_line_and_one_button_to_the_login_screen(engine):
-    pages = sample_pages(visitor())
+    pages = sample_pages(signed_out())
     assert len(pages) > 10, sorted(pages)  # home, chapters, facts, their lists, days
     for path, response in pages.items():
         assert response.status_code == 200, path
@@ -97,12 +93,12 @@ def test_every_sample_page_has_the_line_and_one_button_to_the_login_screen(engin
 
 
 def test_no_sample_page_sets_a_cookie_for_a_visitor(engine):
-    for path, response in sample_pages(visitor()).items():
+    for path, response in sample_pages(signed_out()).items():
         assert "set-cookie" not in response.headers, (path, response.headers.get("set-cookie"))
 
 
 def test_the_button_opens_the_login_screen_in_one_tap(engine):
-    v = visitor()
+    v = signed_out()
     href = [a[0] for a in anchors(v.get("/sample").text) if a[2] == BUTTON]
     assert href == [LOGIN_SCREEN], href
     response = v.get(href[0], follow_redirects=False)
@@ -111,7 +107,7 @@ def test_the_button_opens_the_login_screen_in_one_tap(engine):
 
 
 def test_the_doors_way_to_the_sample_opens_its_home_with_no_account(engine):
-    v = visitor()
+    v = signed_out()
     to_sample = [a for a in anchors(v.get("/").text) if a[0] == "/sample"]
     assert len(to_sample) == 1, to_sample
     response = v.get(to_sample[0][0], follow_redirects=False)
