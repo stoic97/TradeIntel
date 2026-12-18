@@ -111,6 +111,16 @@ def is_dhan(adapter_id: str | None) -> bool:
     return bool(adapter_id) and cast(str, adapter_id).lower().startswith(DHAN)
 
 
+ONE_ORDER_A_SIDE = (DHAN, "upstox", "angelone", "fyers")
+"""Readers whose file gives no order Scope can count, so each side of a trade is priced as one
+executed order (pipeline ``_orders``), and DHAN_ORDERS is true of them all."""
+
+
+def counts_one_order_a_side(adapter_id: str | None) -> bool:
+    # .lower() is reached only when adapter_id is truthy, so a str
+    return bool(adapter_id) and cast(str, adapter_id).lower().startswith(ONE_ORDER_A_SIDE)
+
+
 # D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.
 HEADING = "Your brokerage"
 FIELD_LABEL = "Your ₹ per executed order"

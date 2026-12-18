@@ -47,7 +47,7 @@ from services.production.api.routes_identity import (
     require_csrf,
 )
 from services.production.charges import statement as charge_statement
-from services.production.ctr.adapters import filemap
+from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
@@ -485,6 +485,10 @@ def import_review(request: Request, import_id: int):
             if row.flag is s.RowFlag.SUSPECTED_DUPLICATE and row.dup_group:
                 groups.setdefault(row.dup_group, []).append(row)
         excluded = [r for r in rows if r.status == "EXCLUDED"]
+        # The broker's own lines (a note, a charges line, an offsetting entry): set aside and
+        # counted with the rows set aside, and said, so a reader's test that caught a trade
+        # would show here rather than vanish.
+        not_trades = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
         rejected = [
             SimpleNamespace(row_no=r.row_no, reason=row_words.plain(r.reason))
             for r in rows
@@ -510,6 +514,7 @@ def import_review(request: Request, import_id: int):
             imp=imp,
             groups=groups,
             excluded=excluded,
+            not_trades=not_trades,
             rejected=rejected,
             files=persist.files_read(sess, imp),
             days=days,
