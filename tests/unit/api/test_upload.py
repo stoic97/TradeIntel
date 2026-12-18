@@ -32,7 +32,9 @@ def test_upload_needs_consent(engine):
 def test_a_good_file_creates_an_import_and_redirects_home_when_it_needs_nothing(client, engine):
     response = upload(client, DUPES / "clean.csv")
     assert response.status_code in (302, 303)
-    assert response.headers["location"] == "/"  # clean, so home: nothing for the import check to ask
+    assert (
+        response.headers["location"] == "/"
+    )  # clean, so home: nothing for the import check to ask
     with make_session(engine) as sess:
         imp = sess.scalars(select(m.Import)).one()
         assert imp.outcome is s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS

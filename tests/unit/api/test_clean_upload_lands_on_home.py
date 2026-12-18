@@ -19,7 +19,9 @@ from services.production.db.session import make_session
 from tests.helpers.upload import DUPES, _two_days, upload
 
 CLEAN = (DUPES / "clean.csv").read_bytes()
-ROW = "2026-10-14,15:00:00,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,{price},,Traded"
+ROW = (
+    "2026-10-14,15:00:00,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,{price},,Traded"
+)
 UNREADABLE = CLEAN + (ROW.format(price="") + "\n").encode()
 BEFORE_THE_RATE_TABLE = CLEAN.replace(b"2026-10-14", b"2024-01-02")
 DUPLICATED = (DUPES / "duplicated_block.csv").read_bytes()

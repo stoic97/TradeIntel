@@ -88,9 +88,7 @@ def test_the_import_check_is_the_kits_ledger():
     page = render("import_review.html#first")
     assert '<dl class="facts-list">' in page and "<dd>1,240 rows</dd>" in page
     assert '<a class="link import__next" href="/">' in page
-    assert (
-        '<div class="screen__actions"><a class="btn btn--primary btn--block" href="/">' in page
-    )
+    assert '<div class="screen__actions"><a class="btn btn--primary btn--block" href="/">' in page
     assert (
         'action="/imports/7/confirm-duplicates"' in page and 'name="dup_group" value="g1"' in page
     )
