@@ -46,3 +46,14 @@ brokers:
       FUT: {flat: "20", pct: "0.0005"}
       EQ_INTRADAY: {flat: "20", pct: "0.001"}
       EQ_DELIVERY: {flat: "20"}
+  angelone:
+    # TICKET-1282. The standing plan after the first 30 days' offer: F&O Rs 20 per order;
+    # equity the lower of Rs 20 or 0.1%, minimum Rs 5 (the page states no cap on the minimum).
+    name: Angel One
+    read_on: "2026-12-18"
+    source: "angelone.in/exchange-transaction-charges"
+    plans:
+      OPT: {flat: "20"}
+      FUT: {flat: "20"}
+      EQ_INTRADAY: {flat: "20", pct: "0.001", min: "5"}
+      EQ_DELIVERY: {flat: "20", pct: "0.001", min: "5"}

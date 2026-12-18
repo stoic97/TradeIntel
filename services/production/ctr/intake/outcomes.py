@@ -24,7 +24,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from services.production.ctr.adapters import dhan_tradebook, filemap, groww_orders, upstox_trades
+from services.production.ctr.adapters import (
+    angelone_trades,
+    dhan_tradebook,
+    filemap,
+    groww_orders,
+    upstox_trades,
+)
 from services.production.ctr.adapters.base import ParseResult
 from services.shared.schemas import scope_v1 as s
 
@@ -81,6 +87,14 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=upstox_trades.parse,
         not_a_trade=upstox_trades.not_a_trade,
         period_key=upstox_trades.period_key,
+    ),
+    Adapter(
+        adapter_id=angelone_trades.FORMAT_ID,
+        header=angelone_trades.HEADER,
+        filemap_path=ADAPTER_DIR / "angelone_filemap.yaml",
+        parse=angelone_trades.parse,
+        not_a_trade=angelone_trades.not_a_trade,
+        period_key=angelone_trades.period_key,
     ),
 )
 

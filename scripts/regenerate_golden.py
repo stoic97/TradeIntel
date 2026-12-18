@@ -38,6 +38,11 @@ OTHERS = {
         Path("data/fixtures/upstox_trades_sample.xlsx"),
         Path("data/golden/upstox_trades_sample.ctr.json"),
     ),
+    "--angelone": (
+        "angelone_trades_v1",
+        Path("data/fixtures/angelone_trades_sample.xlsx"),
+        Path("data/golden/angelone_trades_sample.ctr.json"),
+    ),
 }
 
 

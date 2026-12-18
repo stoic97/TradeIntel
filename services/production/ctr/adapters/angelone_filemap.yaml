@@ -1,0 +1,42 @@
+# Angel One's exports. Verified under the founder's ruling on gate line 2 (Jira comment
+# 18496, 18 Dec 2026): the layout is taken from the public domain, the broker's own support
+# pages checked against public open-source readers of the same file (read, never run), and
+# that counts as the owner's read. Sources:
+# - Angel One support, "Trade history / sauda summary"
+#   (angelone.in/support/reports-and-statements/trade-history-sauda-summary): Account, then
+#   Trades and charges, then Download trade history; the report holds every transaction
+#   with its charges, its date, type and segment.
+# - Thejesh-k463/VYUHA-LOG, docs/BROKER_FORMATS.md and lib/import/parsers/angelone-upstox.ts
+#   (sheet TradesAndCharges, the header on row 34, the brokerage line per order, Date an
+#   Excel date with no clock, contracts as OPTIDX / OPTSTK / BSXOPT ... CE|PE (BT)).
+# - vikaspal1704/fo-wrapped, docs/BROKERS.md section 2.1 (the same header and rules).
+# A real export that differs from this is a bug with its own ticket (the same ruling).
+broker: Angel One
+adapter_id: angelone_trades_v1
+version: "1"
+verified: true
+verified_on: '2026-12-18'
+# A derivative's quantity is the exchange's contract quantity (one NIFTY lot is 65), as the
+# readers above count it. The size check raises MisdeclaredQuantityUnit on a quantity no lot
+# size divides, rather than printing a size that is wrong.
+quantity_unit: units
+exports:
+  - broker_name: Download Trade History
+    where_it_lives: Trades and Charges
+    is_the_one_we_need: true
+    note: >
+      Every trade with its side, price, quantity, charges and date. Pick Week, 15 Days,
+      Month, 3 Months or Custom, then Download Trade History; repeat per period and drop
+      the files together. This is the file the engine reads.
+  - broker_name: Ledger
+    where_it_lives: Reports
+    is_the_one_we_need: false
+    note: Money in and out of the account. Not trades at all.
+  - broker_name: Tax P&L
+    where_it_lives: Reports
+    is_the_one_we_need: false
+    note: Prepared for filing; profit per scrip, no time of day. Not usable.
+  - broker_name: P&L statement
+    where_it_lives: Reports
+    is_the_one_we_need: false
+    note: Realised profit per scrip. No individual trades. Not usable.

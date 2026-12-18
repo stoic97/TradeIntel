@@ -27,9 +27,10 @@ from xml.etree import ElementTree as ET
 _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 _ZIP_MAGIC = b"PK\x03\x04"
-PREAMBLE_LIMIT = 20
-"""How far down a header may sit. Groww's is on row 6; a header further than this is
-not a preamble, it is a different file."""
+PREAMBLE_LIMIT = 40
+"""How far down a header may sit. Groww's is on row 6, Upstox's on row 11 and Angel One's on
+row 34, under its charges summary; a header further than this is not a preamble, it is a
+different file."""
 
 
 class UnreadableWorkbook(ValueError):
