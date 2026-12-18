@@ -93,6 +93,9 @@ ignore = [
 python_version = "3.11"
 files = ["services/shared", "services/production"]
 plugins = ["pydantic.mypy"]
+# Global only: mypy reads these two from [tool.mypy], not from an override section.
+warn_redundant_casts = true
+strict_bytes = true
 
 # services/shared keeps the strict checks it had. Spelled out: `strict = true` in an
 # override section turned them on for every module.
@@ -109,6 +112,7 @@ warn_unused_ignores = true
 warn_return_any = true
 no_implicit_reexport = true
 strict_equality = true
+extra_checks = true
 
 # Third-party packages with no type information: read as Any, our own code still checked.
 [[tool.mypy.overrides]]
