@@ -101,9 +101,10 @@ def stated(format_id: str, content: bytes, *, raw_hash: str) -> dict[str, Decima
     reader = READERS.get(format_id)
     if reader is None:
         return None
-    text = pl.text_of(content)
-    refused = {r.row for r in reader.parse(text, trader_id="tie-out", raw_hash=raw_hash).rejected}
-    rows = csv.reader(table.lines_of(text))
+    # Lines, never the text itself: a reader takes a lone string for a path first.
+    lines = pl.text_of(content).splitlines()
+    refused = {r.row for r in reader.parse(lines, trader_id="tie-out", raw_hash=raw_hash).rejected}
+    rows = csv.reader(lines)
     header = [h.strip().lstrip("\ufeff") for h in next(rows)]
     totals = {key: ZERO for key in dict.fromkeys(reader.columns.values())}
     for offset, values in enumerate(rows, start=2):
