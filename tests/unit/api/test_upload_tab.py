@@ -246,7 +246,9 @@ def test_the_guide_sits_beside_the_drop_zone_in_one_tab(client):
 # ---------- gate 3: a broker Scope can't read yet ----------
 
 
-@pytest.mark.parametrize("key", ["zerodha", "upstox", "kotak"])
+# Changed by hand for TICKET-1277: Scope reads Upstox's trade report now (its reader came with
+# the Upstox readers branch), so the brokers with no reader here are the others.
+@pytest.mark.parametrize("key", ["zerodha", "nuvama", "kotak"])
 def test_a_broker_with_no_reader_has_no_drop_zone_one_line_and_its_guide(client, key):
     html = tab(client, key)
     name = brokers.BY_KEY[key].name

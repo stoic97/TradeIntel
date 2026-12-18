@@ -27,7 +27,7 @@ from services.shared.schemas import scope_v1 as s
 
 router = APIRouter()
 
-CONNECT_TABS = frozenset({"dhan", "zerodha"})
+CONNECT_TABS = frozenset({"dhan", "zerodha", "upstox"})
 """Brokers whose upload tab has a connect tab beside it: each has its own /connect/<key> page."""
 
 

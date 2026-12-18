@@ -290,7 +290,8 @@ def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engi
 
 def test_the_tab_says_before_he_connects_that_his_report_fills_the_past(client):
     page = client.get("/connect/upstox").text
-    assert page.index(html_lib.escape(SIGNED["TODAY_ONLY"], quote=False)) < page.index(
+    assert SIGNED["TODAY_ONLY"] in _text(page)
+    assert page.index("So connecting fills your record from today on") < page.index(
         'action="/connect/upstox"'
     )
 
@@ -434,7 +435,14 @@ def test_no_credential_is_ever_on_a_page_or_in_the_log(client, engine, caplog):
     for html in pages:
         for secret in (ACCESS_TOKEN, API_KEY, API_SECRET, CODE, USER_ID):
             assert secret not in html, secret
+    # Scope's own log lines: the test client's HTTP library logs the URLs it calls, which is
+    # the test's own record, not the app's.
+    scope_log = "\n".join(
+        r.getMessage() for r in caplog.records if not r.name.startswith(("httpx", "httpcore"))
+    )
     for secret in (ACCESS_TOKEN, API_KEY, API_SECRET, CODE):
+        assert secret not in scope_log, secret
+    for secret in (ACCESS_TOKEN, API_KEY, API_SECRET):
         assert secret not in caplog.text, secret
 
 

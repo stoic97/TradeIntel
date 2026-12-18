@@ -19,6 +19,7 @@ from services.production.api import (
     formatting,
     process,
     routes_challenge,
+    upstox_fetch,
     zerodha_fetch,
 )
 from services.production.api import days_worth_a_look as worth
@@ -55,8 +56,10 @@ def home(request: Request):
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
         told: dict = {}
-        again = broker_fetch.on_visit(request, sess, trader, told=told) or zerodha_fetch.on_visit(
-            request, sess, trader
+        again = (
+            broker_fetch.on_visit(request, sess, trader, told=told)
+            or zerodha_fetch.on_visit(request, sess, trader)
+            or upstox_fetch.on_visit(request, sess, trader)
         )
         if again is not None:
             return RedirectResponse(again, status_code=303)
