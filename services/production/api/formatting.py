@@ -66,7 +66,7 @@ def printed_parts(parts, start=0, total=None) -> list[Decimal]:
     return out
 
 
-def printed_books(verdict, total=None) -> dict:
+def printed_books(verdict, total=None, parts=None) -> dict:
     """A verdict's books as printed beside the whole record, and its two groups (option trades;
     stocks, ETFs and futures) as the sums of their books as printed.
 
@@ -75,11 +75,16 @@ def printed_books(verdict, total=None) -> dict:
     its books and the two lines still add up to the record. The verdict lists its option books
     first (``mx.verdict``), so the option group is the books up to its count of option trades.
     ``total`` is the record as the page prints it when that is not its own cut: a report filtered
-    to one book prints that book's figure from ``printed_record``.
+    to one book prints that book's figure from ``printed_record``. ``parts`` is the rows as
+    ``printed_record`` decides them when the page is a year's (``printed_year``): the rows are
+    read, not allocated again.
     """
-    books = printed_parts(
-        [b.net for b in verdict.books], total=None if total is None else whole(total)
-    )
+    if parts is not None:
+        books = [Decimal(parts[b.label]) for b in verdict.books]
+    else:
+        books = printed_parts(
+            [b.net for b in verdict.books], total=None if total is None else whole(total)
+        )
     options, counted = Decimal(0), 0
     for book, shown in zip(verdict.books, books, strict=True):
         if counted >= verdict.options_trades:
@@ -104,9 +109,11 @@ def printed_record(trips) -> dict:
     book prints one figure on All books and filtered to itself, its years add up to it, and the
     books add up to their group lines and to the record.
 
-    Returns ``{"books": {book: figure}, "years": {book: {year: figure}}}``, each book named as
-    ``mx.trade_book`` names it, plus "Other options" when the record has that row. A year is the
-    calendar year of the day a trade counts on, as the report filter's year is.
+    A year of the whole record is the sum of its books' years, so the years add up to the record
+    as the books do. Returns ``{"books": {book: figure}, "years": {book: {year: figure}},
+    "record_years": {year: figure}}``, each book named as ``mx.trade_book`` names it, plus "Other
+    options" when the record has that row. A year is the calendar year of the day a trade counts
+    on, as the report filter's year is.
     """
     shown = printed_books(mx.verdict(trips))["by_label"]
     figures = dict(shown)
@@ -128,7 +135,31 @@ def printed_record(trips) -> dict:
         order = sorted(mine)
         parts = printed_parts([mine[y] for y in order], total=figures[book])
         years[book] = dict(zip(order, parts, strict=True))
-    return {"books": figures, "years": years}
+    record_years: dict[str, Decimal] = {}
+    for mine in years.values():
+        for year, figure in mine.items():
+            record_years[year] = record_years.get(year, Decimal(0)) + figure
+    return {"books": figures, "years": years, "record_years": record_years}
+
+
+def printed_year(trips, year: str, book: str | None = None) -> tuple[Decimal, dict[str, Decimal]]:
+    """One year of the record, or of one book, as printed: read from ``printed_record``, not
+    rounded again. Returns the year's figure and its rows as the year's verdict names them.
+
+    A book's year is its part of the book (the by-year line); a year with no book is its books'
+    years added up; a book folded into "Other options" in that year's verdict is its part of that
+    row, so the rows add up to the year and the year's two groups add up to the rows.
+    """
+    years = printed_record(trips)["years"]
+    mine = [
+        t for t in trips if t.trading_day[:4] == year and (book is None or mx.trade_book(t) == book)
+    ]
+    labels = {b.label for b in mx.verdict(mine, book).books}
+    rows: dict[str, Decimal] = {}
+    for name in sorted({mx.trade_book(t) for t in mine}):
+        label = name if name in labels else mx.OTHER_OPTIONS
+        rows[label] = rows.get(label, Decimal(0)) + years[name][year]
+    return sum(rows.values(), Decimal(0)), rows
 
 
 def _whole(value) -> int:

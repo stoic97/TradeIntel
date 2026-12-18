@@ -1,0 +1,23 @@
+/* The hiding page: each book's two halves as a chart, rates on one scale and net per trade from one zero line. Rupees are green or red by sign; rates and counts are ink. */
+.hh { margin: var(--space-3) 0; }
+.hh-note { margin: var(--space-2) 0 0; }
+.hh-rates, .hh-nets { display: block; width: 100%; height: auto; }
+.hh-grid { stroke: var(--color-hairline); stroke-width: 1; }
+.hh-axis { font: 400 10px var(--font-mono); fill: var(--color-faint); }
+.hh-axis--x { text-anchor: middle; }
+.hh-axis--x[text-anchor="start"] { text-anchor: start; }
+.hh-axis--x[text-anchor="end"] { text-anchor: end; }
+.hh-name { font: 500 11px var(--font-mono); fill: var(--color-muted); }
+.hh-track { stroke: var(--color-surface); stroke-width: 10; }
+.hh-win { stroke: var(--color-ink); stroke-width: 2.5; }
+.hh-need { stroke: var(--color-ink); stroke-width: 2; stroke-dasharray: 3 2; }
+.hh-zero { stroke: var(--color-ink); stroke-width: 1; opacity: .6; }
+.hh-bar--gain { fill: var(--color-gain); }
+.hh-bar--loss { fill: var(--color-loss); }
+.hh-bar--plain { fill: var(--color-ink); }
+.hh-value { font: 500 11px var(--font-mono); }
+.hh-value--gain { fill: var(--color-gain); }
+.hh-value--loss { fill: var(--color-loss); }
+.hh-value--plain { fill: var(--color-ink); }
+.hh-fold { margin-top: var(--space-3); }
+.hh-table td, .hh-table th { font-size: 12px; }

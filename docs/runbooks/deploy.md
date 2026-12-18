@@ -230,7 +230,7 @@ can write only `/srv/scope-staging/data`.
 
 ## The release train — every deploy after the first
 
-Seven steps, in this order, each by the person named. A block is pasted whole, after its
+Eight steps, in this order, each by the person named. A block is pasted whole, after its
 placeholder line (`TAG=`, `SHA=`, `PREV=`, `RP=`, right under the `cd`) is filled with
 the real value; never paste one with an example value still in it. An SSH session idle for half an
 hour is reset: reconnect before pasting, or the block runs on your laptop.
@@ -243,7 +243,8 @@ hour is reset: reconnect before pasting, or the block runs on your laptop.
 | d. Deploy the tag | founder (or whoever the founder names) | droplet, root |
 | e. Check production | same person | droplet and browser |
 | f. Log it | same person | `docs/runbooks/deploys.md` |
-| g. Tell the traders | customer team | the loop tracker |
+| g. Sync the loop tracker | same person | the loop repo (`stoic97/scope-feedback-loop`) |
+| h. Tell the traders | customer team | the loop tracker |
 
 ### Before a train: production against the deploy log
 
@@ -527,7 +528,14 @@ use: tag, previous tag, time IST, who ran it, the restore point printed in step 
 alembic revision from step e, the train's ticket ids. Open it as a one-file PR titled
 `deploy: v2026.11.14`. No login ids, passwords or keys in it; the repository is public.
 
-### g. Close the loop
+### g. Sync the loop tracker
+
+After the deploy-log entry is merged on main, in the loop repo (`stoic97/scope-feedback-loop`)
+run `python tracker/sync.py`, check its counts (rows filled, merged-not-live, not merged),
+then commit `tracker/scope-loop-tracker.xlsx` alone and push. The train is not finished
+until that commit is pushed.
+
+### h. Close the loop
 
 Every ticket on the train that passed is now live. The tracker shows those rows at
 *6b Verified*; the customer team tells each trader who raised one, as the loop says.

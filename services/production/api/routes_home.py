@@ -1,6 +1,7 @@
 """The front door and the signed-in home (handoff 5: screens 0 and 20).
 
-Signed out, "/" is the navy door: sign-up on the page, and the way back in. Signed in
+Signed out, "/" is the navy door: one sentence, a button to sign up and one to the
+sample, and the way back in. Signed in
 with a record, it is home - the verdict that opens the report, the days worth a look,
 and the upload. Signed in without a record yet, it sends the trader where
 landing_for says he belongs, because a home with nothing on it is not a destination.
@@ -12,7 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from services.production.api import days_worth_a_look as worth
-from services.production.api import door, formatting, process, routes_challenge
+from services.production.api import formatting, process, routes_challenge
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
@@ -41,12 +42,8 @@ def home(request: Request):
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
-            return page(
-                request,
-                "home.html",
-                title="Scope",
-                said=door.said(request.query_params.get("said")),
-            )
+            # Any ?said= an old link carries lands here as the door (TICKET-914's answers).
+            return page(request, "home.html", title="Scope")
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)

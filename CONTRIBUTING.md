@@ -59,10 +59,21 @@ unchanged and the skip reason naming the ruling.
 
 ## Before review
 
-- Merge `main` into the branch and run `make test`. Paste its last line (`N passed …`) and the
-  head sha it ran on into the PR. Green on today's `main` is the bar, not green on your branch;
-  a line for an older commit does not count. A wording-only commit may run the affected wording
-  tests instead and name the last full-suite sha.
+- **Before every `git push`, run `uv run python scripts/prepush.py`** (Windows PowerShell or WSL).
+  It only checks and changes nothing: commit authors on the team list
+  (`scripts/prepush_authors.txt`), `origin/main` merged in, `ruff format --check .` and
+  `ruff check .`, no CRLF in files you add, no new 4+ digit number or `TICKET-` key under
+  `services/`. It prints one line per failure and exits 1; fix each, then push.
+- **Ready** is CI's `checks` green on the PR's head after `main` is merged in (TICKET-1129).
+  Merge `main` into the branch and push; once `checks` is green on that head, put the `Totals`
+  line of that run and the head sha in the PR body (`N passed, M skipped` on `<sha>`). Green on
+  today's `main` is the bar, not green on your branch; a line for an older head does not count.
+  A full run on your own machine is not asked for. From 19 Dec 2026 this is the whole bar, once
+  `main`'s `checks` has been green seven days in a row since the CI-shards merge (#324); a red
+  `main` in that week restarts the seven days.
+- Only until 19 Dec 2026 (and until that week is through): also run `make test` on the merged
+  tree and paste its last line and the sha it ran on. A wording-only commit may run the
+  affected wording tests instead and name the last full-suite sha.
 - A PR that adds a migration: its revision id is one no file on `main` uses, and its
   `down_revision` is `main`'s head today. Check again after every merge of `main`; when
   another migration lands first, re-point yours before review. Never renumber or edit a
@@ -93,6 +104,15 @@ unchanged and the skip reason naming the ruling.
 - Never push to `main`, never force-push it, never merge your own PR.
 - After any error from `gh pr merge`, check `gh pr view <n> --json state,mergedAt` before
   retrying.
+- **A merge batch is tested by CI** (TICKET-1129; from 19 Dec 2026, under the same seven-day
+  rule as **Ready** above). The batch's throwaway merge is pushed to a `batch/…` branch, and
+  the batch merges only if `checks` passed on that commit, on the same tree `main` will get,
+  with passed and skipped at the baseline as read from that run's `Totals` line. A batch whose
+  diff touches `services/research`, `services/shared`, the research tests or `uv.lock` also
+  waits for `research-fits` green on that commit; otherwise the fits stay a reading. The
+  branch is deleted afterwards, whether the batch merged or not. A check that ran on any other
+  tree does not count, and the batch stays all or nothing. Until 19 Dec the batch keeps its
+  local suite run.
 
 ## Done
 

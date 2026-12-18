@@ -1,0 +1,10 @@
+# Emails the pre-push check accepts as commit authors (TICKET-1221). Emails only, one per line, lower case.
+# Only addresses that already appear as a commit author on main go here (check: git log origin/main --format=%ae | sort -u).
+# GitHub merge commits carry the member's own noreply address.
+128918814+rikk-awal@users.noreply.github.com
+harshad.y10@gmail.com
+justvishal7923@gmail.com
+meghadiv212@gmail.com
+pawan.rathore.iitk@gmail.com
+rikk.haq@gmail.com
+team@plusev.in

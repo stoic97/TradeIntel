@@ -1,0 +1,17 @@
+{#- The day after a big day, as its page counts it: its own sentence, its trades a day in ink
+    (the page counts trades, not rupees), and its own table, folded. -#}
+{% from "scope/hero/_forms.html" import behind, ink_bars %}
+{%- set f = b.data.fact %}
+<h2 class="card-title numbers__heading" id="hero-next-day-title">{{ b.title }}</h2>
+{%- if f.state %}
+{% include "scope/_state.html" %}
+{%- else %}
+<p class="mirror">{{ f.line }}</p>
+{%- if b.data.bars %}
+{{ ink_bars(b.data.bars) }}
+{%- endif %}
+{{ behind(b.trades, b.href) }}
+<details class="hero-numbers"><summary class="link">As numbers</summary>
+{% include "scope/_next_day_table.html" %}
+</details>
+{%- endif %}

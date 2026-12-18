@@ -25,13 +25,13 @@
     {{ not_measured(v.not_before, v.reasons_before) }}
     </section>
 {% endblock %}
-{% block gross %}{{ super() }}{% if f.state %}<section class="before" id="before" aria-label="The minute before you bought">{{ not_measured(v.not_before, v.reasons_before) }}</section>{% endif %}{% endblock %}
+{% block more %}{% if f.state %}<section class="before" id="before" aria-label="The minute before you bought">{{ not_measured(v.not_before, v.reasons_before) }}</section>{% endif %}{% endblock %}
 {% block body %}
   <section class="before" id="after-entry" aria-label="The 30 minutes from the end of the minute you bought">
     {%- if v.after.enough %}
     <p class="mirror">In the 30 minutes from the end of the minute you bought, it moved your way on <span class="num">{{ Figure(v.after.rate ~ " of 100 trades", "trades", opens=f.opens)|opens }}</span>.</p>
     {{ counts(v.after) }}
-    {%- else %}
+    {%- elif not v.unworked %}
     <p class="body before__thin">In the 30 minutes from the end of the minute you bought: <span class="num">{{ Figure(v.after.measured, "trades")|count }}</span> {{ "trade" if v.after.measured == 1 else "trades" }} measured; this needs <span class="num">{{ Figure(v.minimum, "trades")|count }}</span>.</p>
     {%- endif %}
     {{ not_measured(v.not_after, v.reasons_after) }}

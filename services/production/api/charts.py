@@ -207,6 +207,99 @@ def rate_chart(cls: str, width: float, height: float, label: str, parts: Iterabl
     )
 
 
+# ---------- two groups, side by side ----------
+# One row sets a group beside another, each group on its own line with its figure printed by the
+# page. The drawing is the thing itself where it can be: a wait is a line from one trade to the
+# next, lots are boxes to count, a rate is ten cells of a hundred. Ink and faint tell the two
+# groups apart; these are counts, so never a rupee colour. The figure is always in words beside
+# the drawing, so each drawing is hidden from a screen reader.
+
+PAIR_W, PAIR_H = 300, 24
+PAIR_END = 6
+"""Room at each end of a wait line for its marks."""
+
+SHORTEST_SCALE = 10
+"""Minutes a wait line's scale never goes under, so one minute against two isn't drawn as a gulf.
+A drawing choice, not a finding: the minutes are printed beside it."""
+
+LOT, LOT_GAP, MOST_BOXES = 22, 6, 10
+"""A lot's box, the room between two, and how many a phone's row can hold."""
+
+CELL_GAP = 4
+
+
+def _pair(parts: str, p: str) -> Markup:
+    return Markup(
+        f'<svg class="{p}-pair" viewBox="0 0 {PAIR_W} {PAIR_H}" aria-hidden="true" '
+        f'focusable="false">{parts}</svg>'
+    )
+
+
+def not_drawn(p: str = "ch") -> Markup:
+    """A group its page gives no value: hatched, with no shape that could be read as a zero."""
+    return _pair(hatch(0, 4, PAIR_W, PAIR_H - 8), p)
+
+
+def wait_line(minutes, longest, tone: str, p: str = "ch") -> Markup:
+    """How long until the next trade: a ring where the last one closed, a line as long as the
+    wait, and a stroke where the next one opened."""
+    span, mid = PAIR_W - 2 * PAIR_END, PAIR_H / 2
+    wide = float(minutes) / max(float(longest), SHORTEST_SCALE) * span
+    end = PAIR_END + wide
+    return _pair(
+        f'<line x1="{PAIR_END}" x2="{PAIR_W - PAIR_END}" y1="{mid}" y2="{mid}" class="{p}-grid"/>'
+        f'<rect class="{p}-wait {p}-tone--{tone}" x="{PAIR_END}" y="{mid - 2}" width="{wide:.1f}" '
+        f'height="4"/><circle class="{p}-ring {p}-edge--{tone}" cx="{PAIR_END}" cy="{mid}" r="5"/>'
+        f'<rect class="{p}-open {p}-tone--{tone}" x="{end - 2:.1f}" y="2" width="4" '
+        f'height="{PAIR_H - 4}"/>',
+        p,
+    )
+
+
+def lot_boxes(lots, most, tone: str, p: str = "ch") -> Markup:
+    """An average size as boxes, one a lot, the last one filled by its part. When either group is
+    over what a phone's row holds, both are drawn as bars on one scale instead."""
+    lots, most = float(lots), float(most)
+    if most > MOST_BOXES:
+        wide = lots / most * PAIR_W
+        return _pair(
+            f'<rect class="{p}-bar {p}-tone--{tone}" x="0" y="5" width="{wide:.1f}" '
+            f'height="{PAIR_H - 10}"/>',
+            p,
+        )
+    parts, left, x = "", lots, 1.0
+    while left > 0.001:
+        fill = min(1.0, left)
+        parts += (
+            f'<rect class="{p}-lot {p}-tone--{tone}" x="{x:.1f}" y="1" width="{fill * LOT:.1f}" '
+            f'height="{LOT}"/><rect class="{p}-box {p}-edge--{tone}" x="{x:.1f}" y="1" '
+            f'width="{LOT}" height="{LOT}"/>'
+        )
+        left -= fill
+        x += LOT + LOT_GAP
+    return _pair(parts, p)
+
+
+def tenths(rate, tone: str, p: str = "ch") -> Markup:
+    """A rate as ten cells of a hundred, the last one filled by its part, so it can be counted
+    and two close rates still look close."""
+    step = PAIR_W / 10
+    cell, parts, left = step - CELL_GAP, "", float(rate) / 10
+    for k in range(10):
+        fill = max(0.0, min(1.0, left - k))
+        x = k * step + CELL_GAP / 2
+        if fill > 0.001:
+            parts += (
+                f'<rect class="{p}-tenth {p}-tone--{tone}" x="{x:.1f}" y="4" '
+                f'width="{fill * cell:.1f}" height="{PAIR_H - 8}"/>'
+            )
+        parts += (
+            f'<rect class="{p}-cell-edge" x="{x:.1f}" y="4" width="{cell:.1f}" '
+            f'height="{PAIR_H - 8}"/>'
+        )
+    return _pair(parts, p)
+
+
 # ---------- time labels ----------
 
 
@@ -389,3 +482,289 @@ def dot_rows(
     if ticks_d:
         parts.append({"role": "stroke", "d": ticks_d})
     return {"w": w, "h": h, "parts": parts}
+
+
+# ---------- the hero screens' three forms ----------
+# Drawn from figures their pages already decided: each places a value, none works one out. A
+# rupee bar takes its sign's colour; a count is ink. The figures sit beside each form as text.
+
+HALF = Decimal(50)
+
+
+def split_bar(values: Sequence[Decimal]) -> list[dict]:
+    """A signed pair (or more), from one zero line: each value's side and its width as a share of
+    its half of the track, scaled to the largest, as Your numbers draws a row's bar."""
+    scale = max((abs(Decimal(v)) for v in values), default=Decimal(0))
+    return [
+        {
+            "tone": formatting.tone(Decimal(v)),
+            "width": (abs(Decimal(v)) / scale * HALF).quantize(Decimal("0.1"))
+            if scale
+            else Decimal(0),
+            "from": "left" if v > 0 else "right",
+        }
+        for v in values
+    ]
+
+
+def count_meter(k: int, n: int) -> dict:
+    """k of n, in ink: the share of the track the k fill. A count is never coloured."""
+    width = (Decimal(k) / Decimal(n) * 100).quantize(Decimal("0.1")) if n else Decimal(0)
+    return {"k": k, "n": n, "width": width}
+
+
+@dataclass(frozen=True)
+class Bar:
+    label: str
+    value: Decimal | None
+    """None draws no bar: a slot with nothing in it, kept so the slots stay in order."""
+    few: bool = False
+    """Under its page's minimum: hatched, never coloured."""
+
+
+@dataclass(frozen=True)
+class Band:
+    first: int
+    last: int
+    label: str
+    """Shaded behind the bars from slot ``first`` to slot ``last``, its label above them."""
+
+
+def diverging_bars(
+    bars: Sequence[Bar],
+    *,
+    label: str,
+    bands: Sequence[Band] = (),
+    marked: int | None = None,
+    w: float = 358,
+    h: float = 150,
+    p: str = "ch",
+) -> Markup:
+    """Bars up and down from one zero line, a slot each, the slot's label under it. A band shades
+    the slots it spans; ``marked`` outlines one bar and writes its figure beside it. The drawing
+    scales to its card: a phone never scrolls it."""
+    top, foot = 16.0, 16.0
+    plot = h - top - foot
+    up = max((b.value for b in bars if b.value is not None and b.value > 0), default=Decimal(0))
+    down = max((-b.value for b in bars if b.value is not None and b.value < 0), default=Decimal(0))
+    span = (up + down) or Decimal(1)
+    zero = top + float(up / span) * plot
+    slot = w / max(len(bars), 1)
+    out = []
+    for band in bands:
+        x = band.first * slot
+        out.append(
+            f'<rect x="{x:.1f}" y="{top}" width="{(band.last - band.first + 1) * slot:.1f}" '
+            f'height="{plot}" class="{p}-band"/>'
+            f'<text x="{x + 2:.1f}" y="{top - 4}" class="{p}-axis {p}-band-label">'
+            f"{escape(band.label)}</text>"
+        )
+    out.append(f'<line x1="0" x2="{w}" y1="{zero:.1f}" y2="{zero:.1f}" class="{p}-zero"/>')
+    for i, b in enumerate(bars):
+        cx = i * slot + slot / 2
+        if b.value is not None and b.value != 0:
+            size = float(abs(b.value) / span) * plot
+            y = zero - size if b.value > 0 else zero
+            cls = "chart__hatch" if b.few else f"{p}-bar {p}-bar--{formatting.tone(b.value)}"
+            out.append(
+                f'<rect x="{i * slot + slot * 0.15:.1f}" y="{y:.1f}" width="{slot * 0.7:.1f}" '
+                f'height="{max(size, 0.6):.1f}" class="{cls}"/>'
+            )
+            if i == marked:
+                out.append(
+                    f'<rect x="{i * slot + slot * 0.08:.1f}" y="{y - 2:.1f}" '
+                    f'width="{slot * 0.84:.1f}" height="{max(size, 0.6) + 4:.1f}" '
+                    f'class="{p}-mark"/>'
+                )
+        out.append(
+            f'<text x="{cx:.1f}" y="{h - 4}" class="{p}-axis {p}-axis--x">{escape(b.label)}</text>'
+        )
+    return Markup(
+        f'<svg class="{p}-diverging" viewBox="0 0 {w} {h}" width="100%" role="img" '
+        f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
+    )
+
+
+def ink_widths(values: Sequence[Decimal]) -> list[Decimal]:
+    """Counts side by side, in ink: each one's width as a share of the track, the largest full.
+    Placed, never worked out: the counts are the ones their page prints."""
+    scale = max((Decimal(v) for v in values), default=Decimal(0))
+    return [
+        (Decimal(v) / scale * 100).quantize(Decimal("0.1")) if scale > 0 else Decimal(0)
+        for v in values
+    ]
+
+
+def staircase(
+    steps: Sequence[tuple[Decimal, Decimal]],
+    *,
+    label: str,
+    w: float = 358,
+    h: float = 140,
+    p: str = "ch",
+) -> Markup:
+    """A run stepping trade by trade: each step is one trade, drawn from where the running result
+    stood before it to where it stood after (``steps`` is each trade's result and the running
+    result after it, both as its page counts them). A step takes its trade's sign colour; a
+    thin line carries the level across to the next step. The figures sit beside it as a table."""
+    top, foot = 8.0, 16.0
+    plot = h - top - foot
+    levels = [Decimal(0), *(running for _, running in steps)]
+    high, low = max(levels), min(levels)
+    span = (high - low) or Decimal(1)
+
+    def y(v: Decimal) -> float:
+        return top + float((high - v) / span) * plot
+
+    slot = w / max(len(steps), 1)
+    every = 1 if len(steps) <= 15 else 5
+    zero = y(Decimal(0))
+    out = [f'<line x1="0" x2="{w}" y1="{zero:.1f}" y2="{zero:.1f}" class="{p}-zero"/>']
+    before = Decimal(0)
+    for i, (net, running) in enumerate(steps):
+        y0, y1 = sorted((y(before), y(running)))
+        out.append(
+            f'<rect x="{i * slot + slot * 0.15:.1f}" y="{y0:.1f}" width="{slot * 0.7:.1f}" '
+            f'height="{max(y1 - y0, 0.6):.1f}" class="{p}-step {p}-step--{formatting.tone(net)}"/>'
+        )
+        if i + 1 < len(steps):
+            out.append(
+                f'<line x1="{i * slot + slot * 0.85:.1f}" x2="{(i + 1) * slot + slot * 0.15:.1f}" '
+                f'y1="{y(running):.1f}" y2="{y(running):.1f}" class="{p}-step-link"/>'
+            )
+        if (i + 1) % every == 0 or i == 0:
+            out.append(
+                f'<text x="{i * slot + slot / 2:.1f}" y="{h - 4}" class="{p}-axis {p}-axis--x">'
+                f"{i + 1}</text>"
+            )
+        before = running
+    return Markup(
+        f'<svg class="{p}-staircase" viewBox="0 0 {w} {h}" width="100%" role="img" '
+        f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
+    )
+
+
+# ---------- a book's two halves ----------
+
+HALVES_W = 358  # the kit's chart width; the drawing scales to its card, so a phone never scrolls
+HALVES_ROW = 40  # one half's row of the rate chart: its name, then the track with its marks
+HALVES_BAR = 90  # a net bar's width
+HALVES_REACH = 46  # the tallest net bar, up or down from the zero line
+HALVES_ZERO = 62  # where the zero line sits down the net drawing
+HALVES_NET_H = 148
+
+
+def _halves_rates(rows: Sequence[tuple[str, Decimal | None, Decimal | None]], label: str) -> Markup:
+    """Each half's rate beside its break-even on one rate scale, 0 to 100 of 100: the solid mark is
+    the rate won at, the dashed mark the break-even. Both are ink. A half with no rate has no
+    mark."""
+    x = rate_scale(0, 100, 0, HALVES_W)
+    top, h = 6, 6 + HALVES_ROW * len(rows) + 18
+    parts = [rate_axis_across(0, 100, 25, x, top=0, bottom=h - 18, p="hh")]
+    for i, (name, win, need) in enumerate(rows):
+        y = top + i * HALVES_ROW
+        parts.append(f'<text x="0" y="{y + 9}" class="hh-name">{escape(name)}</text>')
+        # The track is a thick line and the hatch a path, so no element carries a fixed width
+        # attribute: the drawing scales to its column.
+        parts.append(f'<line x1="0" x2="{HALVES_W}" y1="{y + 19}" y2="{y + 19}" class="hh-track"/>')
+        if win is None:  # too few trades for a rate: hatched, never marked
+            parts.append(f'<path d="M0 {y + 14}H{HALVES_W}V{y + 24}H0Z" class="chart__hatch"/>')
+        for rate, role in ((need, "need"), (win, "win")):
+            if rate is not None:
+                parts.append(
+                    f'<line x1="{x(rate):.1f}" x2="{x(rate):.1f}" y1="{y + 10}" y2="{y + 28}" '
+                    f'class="hh-{role}"/>'
+                )
+    return rate_chart("hh-rates", HALVES_W, h, label, parts)
+
+
+def _halves_nets(rows: Sequence[tuple[str, Decimal]], label: str) -> Markup:
+    """Net per trade, a bar per half from one zero line: a gain stands on it, a loss hangs from it,
+    each toned by its sign and written with its sign beside it."""
+    most = max((abs(v) for _, v in rows), default=Decimal(0)) or Decimal(1)
+    z = HALVES_ZERO
+    parts = [f'<line x1="0" x2="{HALVES_W}" y1="{z}" y2="{z}" class="hh-zero"/>']
+    for i, (name, value) in enumerate(rows):
+        cx = HALVES_W * (0.28 + 0.44 * i)
+        height = float(abs(value) / most) * HALVES_REACH
+        tone = formatting.tone(value)
+        if value:
+            height = max(height, 1.0)
+            y = z - height if value > 0 else z
+            parts.append(
+                f'<rect x="{cx - HALVES_BAR / 2:.1f}" y="{y:.1f}" width="{HALVES_BAR}" '
+                f'height="{height:.1f}" class="hh-bar hh-bar--{tone}"/>'
+            )
+        ty = z - height - 4 if value >= 0 else z + height + 12
+        parts.append(
+            f'<text x="{cx:.1f}" y="{ty:.1f}" text-anchor="middle" class="hh-value '
+            f'hh-value--{tone}">{escape(_WRITE["rupees"](Figure(value, "rupees")))}</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{HALVES_NET_H - 4}" text-anchor="middle" '
+            f'class="hh-name">{escape(name)}</text>'
+        )
+    return rate_chart("hh-nets", HALVES_W, HALVES_NET_H, label, parts)
+
+
+def halves_chart(
+    book: str,
+    names: Sequence[str],
+    halves: Sequence[tuple[Decimal | None, Decimal | None, Decimal]],
+    written: Sequence[Sequence],
+    labels: Sequence[str],
+    *,
+    notes: Sequence[str] = (),
+) -> Markup:
+    """One book's two halves as a figure: the rate it won at marked beside break-even on one rate
+    scale, then net per trade as two bars from one zero line, then every figure as a text table.
+
+    ``halves`` is ``[(win, break_even, net_per_trade), ...]``, one per name, as the table has them;
+    ``written`` is each row of ``labels`` as the table writes it (each cell a Figure's link to its
+    trades), one cell per half. The hidden text table writes them as plain text, so nothing a
+    keyboard can reach is out of sight; the page's visible table keeps the links, so the
+    drawing and its table can't differ. ``notes`` are the lines above each drawing: the rate's
+    title, what its marks are, the net's title. Nothing here says which half is better."""
+
+    def said(cell) -> str:
+        return Markup(str(cell)).striptags()
+
+    spoken = "; ".join(
+        f"{name}: "
+        + ", ".join(
+            f"{label} {said(cells[i])}" for label, cells in zip(labels, written, strict=True)
+        )
+        for i, name in enumerate(names)
+    )
+    lines = [f'<p class="body-small hh-note">{escape(n)}</p>' for n in notes]
+    return Markup(
+        '<figure class="hh" data-chart="hidden-halves">'
+        + (lines[0] if lines else "")
+        + (lines[1] if len(lines) > 1 else "")
+        + str(
+            _halves_rates(
+                [(n, h[0], h[1]) for n, h in zip(names, halves, strict=True)],
+                f"{book}: {spoken}",
+            )
+        )
+        + (lines[2] if len(lines) > 2 else "")
+        + str(
+            _halves_nets(
+                [(n, h[2]) for n, h in zip(names, halves, strict=True)],
+                f"{book}: net per trade, {names[0]} and {names[1]}",
+            )
+        )
+        + f'<div class="table-scroll visually-hidden" role="group" aria-label="{escape(book)}">'
+        + str(
+            text_table(
+                [
+                    [label, *(said(c) for c in cells)]
+                    for label, cells in zip(labels, written, strict=True)
+                ],
+                ["", *names],
+                caption=book,
+                p="hh",
+            )
+        )
+        + "</div></figure>"
+    )

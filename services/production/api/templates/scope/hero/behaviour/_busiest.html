@@ -1,0 +1,17 @@
+{#- His busiest day, as its page tells it: the day's trades against his usual day, in ink, then
+    the busiest page's own story of the day and what it came to. -#}
+{% from "scope/hero/_forms.html" import behind, ink_bars %}
+{%- set f = b.data.fact %}
+<h2 class="card-title numbers__heading" id="hero-busiest-title">{{ b.title }}</h2>
+{%- if f.state or not f.story %}
+{% include "scope/_state.html" %}
+{%- else %}
+<p class="mirror"><span class="num">{{ Figure(b.data.busiest, "trades")|count }}</span> {{ "trade" if b.data.busiest == 1 else "trades" }}, against your usual <span class="num">{{ Figure(b.data.usual, "trades") }}</span>.</p>
+{{ ink_bars(b.data.pair) }}
+<details class="hero-numbers" id="busiest"><summary class="link">As numbers</summary>
+{{ b.data.table }}
+</details>
+{%- set st = f.story %}
+{% include "scope/_busiest_story.html" %}
+{%- endif %}
+{{ behind(b.trades, b.href) }}

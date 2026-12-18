@@ -1,0 +1,14 @@
+{#- How fast you went back in, as its fact page counts it (B1): the next trades after a loss
+    against after a win or a flat trade. Its line is the page's own; it never says fast or slow. -#}
+{% from "scope/hero/after-loss/_decision.html" import how, meter_head, sides %}
+{% from "scope/_after_loss_how.html" import back_in_how %}
+{%- set f = b.data.f %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if f.state %}
+{% include "scope/_state.html" %}
+{%- else %}
+{{ meter_head(b) }}
+<p class="mirror">{{ f.line }}</p>
+{{ sides(b) }}
+{% call how() %}{{ back_in_how() }}{% endcall %}
+{%- endif %}

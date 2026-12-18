@@ -57,8 +57,11 @@ def test_no_fact_page_prints_a_blank_day(key):
 
 
 @pytest.mark.parametrize("key", ["after", "after-close"])
-def test_the_state_box_sentence_stays_where_it_is_true(key):
-    assert THIN.search(readable(fact_page(key, ALL_HELD)))
+def test_the_state_box_sentence_is_not_said_while_the_fact_is_unworked(key):
+    """This record has no stored readings, so the fact is unworked: the minimum is not its reason."""
+    page = readable(fact_page(key, ALL_HELD))
+    assert not THIN.search(page)
+    assert "Not worked out yet" in page
 
 
 @pytest.mark.parametrize("key", KEYS)

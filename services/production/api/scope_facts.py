@@ -812,6 +812,34 @@ HIDDEN_ROWS = (
 """The plain-counts page's rows (TICKET-910), in the order its table writes them. New copy (D9)."""
 
 
+HIDDEN_CHART_NOTES = (
+    "You win · Break even at",
+    "The solid mark is the rate you won at, the dashed mark the rate your average winner"
+    " and loser need.",
+    "Net per trade",
+)
+"""The words over the hiding page's chart: its two titles are the table's own row
+labels, and its line on the marks is the wins-and-losses page's, word for word."""
+
+
+def _hidden_chart(book: str, halves) -> Markup:
+    """One book's two halves drawn from the three rows its table already writes: You win, Break
+    even at, Net per trade. Each cell is the table's own cell (_hidden_cell), a Figure that opens
+    its half's trades, so the chart's figures are the table's and nothing is computed here.
+
+    ``halves`` is ``[(half, href), ...]``, first then second."""
+    keys = ("win", "break_even", "net_per_trade")
+    labels = dict(HIDDEN_ROWS)
+    return charts.halves_chart(
+        book,
+        HIDDEN_COLUMNS[:2],
+        [(h.math.win_percent, h.math.break_even_percent, h.net_per_trade) for h, _ in halves],
+        [[_hidden_cell(h, href, key) for h, href in halves] for key in keys],
+        [labels[key] for key in keys],
+        notes=HIDDEN_CHART_NOTES,
+    )
+
+
 def _counted_days(ctx: dict) -> int:
     """Trading days with a same-day trade: what the plain-counts page counts from."""
     return len({t.trading_day for t in mx.same_day_trips(ctx["trips"])})
@@ -988,6 +1016,7 @@ def _hidden_view(ctx: dict) -> dict:
                 "counted": True,
                 "n": r.trades,
                 "columns": HIDDEN_COLUMNS,
+                "chart": _hidden_chart(r.book, halves[:2]),
                 "rows": rows,
                 "previous": previous.get(r.book, []),
             }
@@ -2123,6 +2152,126 @@ def read_line(done: int, total: int) -> str:
     return f"{fig.value} of {total} {fig.noun}"
 
 
+def _beside_row(key: str, name: str, how: str, figs: dict, sides: list[dict], draw) -> dict:
+    """One row of "after a loss, beside after a win": its name, its page, and its two groups.
+
+    A side is ``label``, ``value`` (None where its page prints none), ``said`` (the value in words,
+    opening its trades), ``cell`` (the value for the text table) and ``held`` (what the page prints
+    when it has no value: the group's count), with ``thin`` set under that page's minimum. ``draw``
+    is the row's drawing from the chart toolkit: it takes a value, the larger of the two, a tone."""
+    most = max((x["value"] for x in sides if x["value"] is not None), default=None)
+    for x, side, tone in zip(sides, ("loss", "other"), ("ink", "faint"), strict=True):
+        x["side"] = side
+        x["drawn"] = charts.not_drawn() if x["value"] is None else draw(x["value"], most, tone)
+        if x["value"] is None:
+            x["cell"] = "too few" if x["thin"] else "not compared"
+    return {"key": key, "name": name, "how": how, "href": figs[key]["href"], "sides": sides}
+
+
+def _count_held(n: int, href: str | None) -> Markup:
+    return Markup("{} {}").format(
+        _w(n, "trades", opens=href if n else None), "trade" if n == 1 else "trades"
+    )
+
+
+def after_a_loss_rows(figs: dict[str, dict]) -> list[dict]:
+    """The top of chapter 3: after a loss beside after a win, a row for each of three fact pages.
+
+    It reads the groups those pages print (``_back_in_view``, ``_size_view``, ``_same_way_view``)
+    and counts nothing, so a row can't differ from its page: the same groups, the same minimum,
+    and no value where the page prints none. A page with nothing to count yet has empty groups.
+    No row at all when all three pages are in that state."""
+    if all(figs[k]["state"] for k in ("back-in", "size", "same-way")):
+        return []
+    empty = {"trades": 0, "median": None, "mean": None, "enough": False, "same": 0, "other": 0}
+
+    back = figs["back-in"].get("groups") or [
+        {**empty, "label": "After a loss", "href": None},
+        {**empty, "label": "After a win or a flat trade", "href": None},
+    ]
+    minutes = [
+        {
+            "label": g["label"],
+            "value": g["median"],
+            "said": g["median"] is not None
+            and Markup("{} {}").format(
+                _w(g["median"], "minutes", opens=g["href"]),
+                "minute" if g["median"] == 1 else "minutes",
+            ),
+            "cell": Figure(g["median"], "minutes") if g["median"] is not None else "",
+            "held": _count_held(g["trades"], g["href"]),
+            "thin": g["trades"] < mx.B1_MINIMUM,
+        }
+        for g in back
+    ]
+
+    lots = [
+        {
+            "label": g["label"],
+            "value": g["mean"],
+            "said": g["mean"] is not None
+            and Markup("{} lots").format(_w(g["mean"], "lots", "lots", g["href"])),
+            "cell": Figure(g["mean"], "lots") if g["mean"] is not None else "",
+            "held": _count_held(g["trades"], g["href"]),
+            "thin": not g["enough"],
+        }
+        for g in figs["size"]["groups"]
+    ]
+
+    least = mx.CLOCK_MINIMUM_TRADES
+    ways = figs["same-way"].get("groups") or [
+        {**empty, "label": "After a loss", "href": None},
+        {**empty, "label": "After a win", "href": None},
+    ]
+    compared = all(g["same"] + g["other"] >= least for g in ways)
+    again = []
+    for g in ways:
+        n = g["same"] + g["other"]
+        rate = _rate(g["same"], n) if compared else None
+        again.append(
+            {
+                "label": g["label"],
+                "value": rate,
+                "said": compared and _w(rate, "trades", "out_of_a_hundred", g["href"]),
+                "cell": Figure(rate, "percent") if compared else "",
+                "held": Markup("{} of {}").format(
+                    _w(g["same"], "trades", opens=g["href"] if n else None), _w(n, "trades")
+                ),
+                "thin": n < least,
+            }
+        )
+
+    return [
+        _beside_row(
+            "back-in", "Minutes to your next trade", "the median", figs, minutes, charts.wait_line
+        ),
+        _beside_row("size", "Lots in your next trade", "the average", figs, lots, charts.lot_boxes),
+        _beside_row(
+            "same-way",
+            "Went the same way again",
+            "",
+            figs,
+            again,
+            lambda rate, _most, tone: charts.tenths(rate, tone),
+        ),
+    ]
+
+
+def after_a_loss(figs: dict[str, dict]) -> dict | None:
+    """The block's rows and the same figures as a text table, or None when there is nothing yet."""
+    rows = after_a_loss_rows(figs)
+    if not rows:
+        return None
+    return {
+        "rows": rows,
+        "table": charts.text_table(
+            [[r["name"], x["label"], x["cell"]] for r in rows for x in r["sides"]],
+            ["Your next trade", "After", "Figure"],
+            caption="After a loss, beside after a win, as numbers",
+        ),
+    }
+
+
 def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = None) -> dict:
     """The chapter's dial, for the dial macro: its facts as slices, its name in the centre.
 
@@ -2162,6 +2311,8 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
         "items": items,
         "centre": {"name": c.name, "scopeHref": S.home_href(tap=n)},
     }
+    if n == 3:
+        view["after_a_loss"] = after_a_loss(figs)
     if rows:
         view.update(desktop_items=every, phone_list=rows)
     if read is not None:  # the page passes his reading; the ring replaces the ticks
@@ -2433,6 +2584,7 @@ def home_context(
         # The result as the dial prints it: the books are its parts. A report on one book over
         # every year prints that book's figure in the whole record (report_filter.printed_total).
         "record_total": ctx["share"].total,
+        "record_books": ctx.get("record_books"),
         "chapters": [
             {
                 "number": c.number,

@@ -68,6 +68,7 @@ PATH_TESTS: dict[str, str] = {
     "tests/unit/api/test_identity.py": "sign-up, password, login session and CSRF",
     "tests/unit/api/test_open_sign_up.py": "the open sign-up door and what stays shut behind it",
     "tests/unit/api/test_rate_limits.py": "the sign-up and upload caps, met by real requests",
+    "tests/unit/api/test_request_logging.py": "the log a real sign-up, upload and Mirror leaves, with every request counted and no private word in it",
     "tests/unit/api/test_session_bound_to_account.py": "a login session bound to one account",
     "tests/unit/api/test_sign_in_on_a_phone.py": "sign-up and sign-in reading a login id typed with spaces around it, from a phone",
     "tests/unit/api/test_upload.py": "the upload route and import review",

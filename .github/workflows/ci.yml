@@ -9,10 +9,12 @@
 
 name: CI
 
+# batch/**: pr-merger pushes a merge batch's throwaway merge there and reads `checks` (and
+# research-fits) on that exact commit before merging (TICKET-1129). The branch is deleted after.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "batch/**"]
 
 # A newer push to the same PR or branch cancels the run it replaces.
 concurrency:

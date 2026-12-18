@@ -95,7 +95,7 @@ FACTORS: tuple[Factor, ...] = (
         K.AT_CLICK,
         S.WORKED_OUT,
         checks=("S1",),
-        filters=("hour", "opening"),
+        filters=("hour", "opening", "counted"),
         facts=("clock",),
     ),
     F("Clock", "Weekday", K.AT_CLICK, S.WORKED_OUT, filters=("opened",)),
@@ -157,7 +157,7 @@ FACTORS: tuple[Factor, ...] = (
         K.AT_CLICK,
         S.WORKED_OUT,
         checks=("S6",),
-        filters=("overnight", "held_days", "same_day"),
+        filters=("overnight", "held_days", "same_day", "counted"),
     ),
     F(
         "Holding and exits",

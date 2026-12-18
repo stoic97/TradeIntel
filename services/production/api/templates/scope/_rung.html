@@ -1,0 +1,5 @@
+{#- The step a finding has reached, by its name, beside the finding: the level of a figure is never
+    hidden. The name leads to what it means, inside the page's one info panel, which a browser opens
+    when a link points into it. The five marks themselves are in the panel (scope/_ladder.html). -#}
+{%- set reached = f.finding|ladder|selectattr("reached")|list %}
+{%- if reached %}<p class="rung-line body-small"><a class="rung" href="#what-the-marks-mean">{{ reached[-1].name }}</a></p>{% endif -%}
