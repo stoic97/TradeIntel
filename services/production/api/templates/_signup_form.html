@@ -1,5 +1,6 @@
 {#- Create your account: a login id and a password, nothing else (TICKET-914). The login
-    id is also what we call him, so there is no separate name to ask for. -#}
+    id is also what we call him, so there is no separate name to ask for. Drawn by
+    signup.html, the sign-up screen of its own; the door no longer holds it. -#}
 <form method="post" action="/signup" id="door-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label class="field"><span class="field__label">Choose a login id</span><input class="field__input" name="login_id" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required><span class="field__hint">Any name you like.</span></label>
