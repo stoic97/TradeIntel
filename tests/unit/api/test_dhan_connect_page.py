@@ -11,11 +11,11 @@ Every token is made up here; a fake transport stands in for Dhan.
 
 from __future__ import annotations
 
+import html as html_lib
 import logging
 import re
 from datetime import UTC, datetime, timedelta
 
-from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from services.production.accounts import consent as cs
@@ -23,27 +23,29 @@ from services.production.api import broker_fetch as bf
 from services.production.api import routes_connect_dhan as rc
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.shared.schemas import scope_v1 as s
+from tests.helpers import worlds
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.form_token import token_for
-from tests.helpers.upload import sign_up
 
 # Consent version 2's second sentence, as D9-signed by rikk on 11 Dec 2026 (TICKET-1186, 18014).
+RIKK = worlds.LOGIN_ID
 SIGNED_AGAIN = "When Dhan's key expires, we delete our copy and ask you to connect again."
 
 
-def _trader(client, engine, login_id: str, *, real: bool = False) -> TestClient:
-    him = TestClient(client.app)
-    sign_up(him, engine, "U-20", login_id)
+def _trader(client, engine, *, real: bool = False):
+    """rikk, the folder's client: signed up and consented, nothing uploaded. A real account when
+    asked: development data off, as every partner's account is."""
     if real:
         with make_session(engine) as sess:
             sess.execute(
-                update(m.Trader).where(m.Trader.login_id == login_id).values(development_data=False)
+                update(m.Trader).where(m.Trader.login_id == RIKK).values(development_data=False)
             )
             sess.commit()
-    return him
+    return client
 
 
-def _connect(him: TestClient, client_id: str = "1000000001", token: str | None = None, agree=True):
+def _connect(him, client_id: str = "1000000001", token: str | None = None, agree=True):
     data = {
         "csrf_token": token_for(him),
         "client_id": client_id,
@@ -69,7 +71,7 @@ def _broker_grants(engine, login_id: str) -> list[tuple[bool, str]]:
             select(m.ConsentEvent)
             .where(
                 m.ConsentEvent.trader_id == trader.id,
-                m.ConsentEvent.purpose == "broker_pull",
+                m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL,
             )
             .order_by(m.ConsentEvent.id)
         ).all()
@@ -77,20 +79,22 @@ def _broker_grants(engine, login_id: str) -> list[tuple[bool, str]]:
 
 
 def _text(html: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", html))).strip()
 
 
 # ---------- gate 1: the page, and a connect ----------
 
 
 def test_the_page_shows_the_three_steps_the_form_and_the_consent(client, engine):
-    him = _trader(client, engine, "sees-the-page")
+    him = _trader(client, engine)
     page = him.get("/connect/dhan")
     assert page.status_code == 200
     text = _text(page.text)
     assert "Connect Dhan" in text
     assert "Make a token on Dhan · 3 steps, about two minutes" in text
-    assert text.count("Generate Access Token") >= 2
+    for step in rc.STEPS:
+        assert step in text
+    assert rc.FOOTER in text and rc.INTRO in text
     assert 'name="token" type="password"' in page.text
     assert 'name="client_id"' in page.text
     assert cs.BROKER_PULL.what_we_fetch in text
@@ -100,72 +104,72 @@ def test_the_page_shows_the_three_steps_the_form_and_the_consent(client, engine)
 
 def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_grant(client, engine):
     client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    him = _trader(client, engine, "connects")
+    him = _trader(client, engine)
     exp = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=20)
     answer = _connect(him, token=made_up_token("1000000001", exp))
     assert answer.status_code == 303 and answer.headers["location"] == "/"
-    row = _row(engine, "connects")
+    row = _row(engine, RIKK)
     assert row is not None and row.key_expires_at == exp
-    assert _broker_grants(engine, "connects") == [(True, cs.BROKER_PULL.version)]
+    assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
 
 
 def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
     client.app.state.dhan_transport = FakeDhan()
-    him = _trader(client, engine, "no-tick")
+    him = _trader(client, engine)
     answer = _connect(him, agree=False)
     assert answer.status_code == 400
     assert rc.NEED_AGREE in _text(answer.text)
-    assert _row(engine, "no-tick") is None and _broker_grants(engine, "no-tick") == []
+    assert _row(engine, RIKK) is None and _broker_grants(engine, RIKK) == []
 
 
 def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
     fake = FakeDhan()
     client.app.state.dhan_transport = fake
-    him = _trader(client, engine, "real-trader", real=True)
+    him = _trader(client, engine, real=True)
     page = him.get("/connect/dhan")
     assert rc.NOT_OPEN in _text(page.text)
     assert 'action="/connect/dhan"' not in page.text
     answer = _connect(him)
     assert answer.status_code == 403 and rc.NOT_OPEN in _text(answer.text)
-    assert _row(engine, "real-trader") is None
-    assert _broker_grants(engine, "real-trader") == []
+    assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == []
     assert fake.calls == []
 
 
 def test_a_token_for_another_account_is_refused(client, engine):
     client.app.state.dhan_transport = FakeDhan()
-    him = _trader(client, engine, "wrong-account")
+    him = _trader(client, engine)
     answer = _connect(him, client_id="1000000002", token=made_up_token("1000000001"))
     assert answer.status_code == 400 and rc.OTHER_ACCOUNT in _text(answer.text)
-    assert _row(engine, "wrong-account") is None
+    assert _row(engine, RIKK) is None
 
 
 def test_a_token_dhan_rejects_is_not_kept(client, engine):
     client.app.state.dhan_transport = FakeDhan(
         status=401, error={"errorCode": "DH-901", "errorType": "Invalid_Authentication"}
     )
-    him = _trader(client, engine, "rejected-token")
+    him = _trader(client, engine)
     answer = _connect(him)
     assert answer.status_code == 400 and rc.REJECTED in _text(answer.text)
-    assert _row(engine, "rejected-token") is None
+    assert _row(engine, RIKK) is None
 
 
 def test_dhan_unreachable_keeps_nothing_and_says_so(client, engine):
     client.app.state.dhan_transport = FakeDhan(status=502, error={"errorCode": "DH-909"})
-    him = _trader(client, engine, "dhan-unreachable")
+    him = _trader(client, engine)
     answer = _connect(him)
     assert answer.status_code == 503 and rc.UNREACHABLE in _text(answer.text)
-    assert _row(engine, "dhan-unreachable") is None
+    assert _row(engine, RIKK) is None
 
 
 def test_a_token_that_has_already_ended_is_not_kept(client, engine):
     client.app.state.dhan_transport = FakeDhan()
-    him = _trader(client, engine, "ended-token")
+    him = _trader(client, engine)
     answer = _connect(
         him, token=made_up_token("1000000001", datetime.now(UTC) - timedelta(minutes=5))
     )
     assert answer.status_code == 400 and rc.EXPIRED_ALREADY in _text(answer.text)
-    assert _row(engine, "ended-token") is None
+    assert _row(engine, RIKK) is None
 
 
 # ---------- gate 3: connect again, in the words signed on 1186 ----------
@@ -173,10 +177,10 @@ def test_a_token_that_has_already_ended_is_not_kept(client, engine):
 
 def test_an_expired_key_lands_on_connect_again_in_the_signed_words(client, engine):
     client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    him = _trader(client, engine, "comes-back-late")
+    him = _trader(client, engine)
     _connect(him)
     with make_session(engine) as sess:
-        row = sess.get(m.BrokerConnection, _row(engine, "comes-back-late").id)
+        row = sess.get(m.BrokerConnection, _row(engine, RIKK).id)
         row.key_expires_at = datetime.now(UTC) - timedelta(minutes=1)
         sess.commit()
     home = him.get("/", follow_redirects=False)
@@ -185,8 +189,9 @@ def test_an_expired_key_lands_on_connect_again_in_the_signed_words(client, engin
     text = _text(again.text)
     assert "Connect Dhan again" in text
     assert SIGNED_AGAIN in text
+    assert rc.AGAIN_HOW in text
     assert rc.AGAIN == SIGNED_AGAIN
-    assert _row(engine, "comes-back-late") is None
+    assert _row(engine, RIKK) is None
 
 
 # ---------- gate 4: Disconnect is a button, and it says what it did ----------
@@ -194,7 +199,7 @@ def test_an_expired_key_lands_on_connect_again_in_the_signed_words(client, engin
 
 def test_connected_shows_the_connection_and_a_disconnect_button(client, engine):
     client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    him = _trader(client, engine, "is-connected")
+    him = _trader(client, engine)
     _connect(him)
     page = him.get("/connect/dhan")
     text = _text(page.text)
@@ -205,13 +210,13 @@ def test_connected_shows_the_connection_and_a_disconnect_button(client, engine):
 
 def test_disconnect_deletes_the_key_and_says_so(client, engine):
     client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    him = _trader(client, engine, "disconnects")
+    him = _trader(client, engine)
     _connect(him)
     answer = him.post("/connect/dhan/disconnect", data={"csrf_token": token_for(him)})
     assert answer.status_code == 200
     assert rc.DISCONNECTED in _text(answer.text)
-    assert _row(engine, "disconnects") is None
-    assert [g for g, _ in _broker_grants(engine, "disconnects")] == [True, False]
+    assert _row(engine, RIKK) is None
+    assert [g for g, _ in _broker_grants(engine, RIKK)] == [True, False]
 
 
 # ---------- negative space ----------
@@ -220,7 +225,7 @@ def test_disconnect_deletes_the_key_and_says_so(client, engine):
 def test_the_token_is_never_on_a_page_or_in_the_log(client, engine, caplog):
     token = made_up_token("1000000001")
     client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    him = _trader(client, engine, "token-hidden")
+    him = _trader(client, engine)
     with caplog.at_level(logging.DEBUG):
         first = _connect(him, client_id="1000000002", token=token)  # refused: wrong account
         kept = _connect(him, token=token)
@@ -235,19 +240,19 @@ def test_the_token_is_never_on_a_page_or_in_the_log(client, engine, caplog):
     assert token not in caplog.text
 
 
-def test_another_traders_connection_is_not_his(client, engine):
-    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    one = _trader(client, engine, "connected-one")
-    _connect(one)
-    other = _trader(client, engine, "not-connected")
+def test_another_traders_connection_is_not_his(engine):
+    rikk = worlds.client_of(worlds.TWO_TRADERS, engine)
+    rikk.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    _connect(rikk)
+    other = worlds.log_in(rikk.app, "other")
     page = other.get("/connect/dhan")
     assert "Connected to Dhan" not in _text(page.text)
     other.post("/connect/dhan/disconnect", data={"csrf_token": token_for(other)})
-    assert _row(engine, "connected-one") is not None
+    assert _row(engine, RIKK) is not None
 
 
 def test_the_page_offers_no_other_brokers_connection(client, engine):
-    him = _trader(client, engine, "dhan-only")
+    him = _trader(client, engine)
     page = him.get("/connect/dhan")
     actions = re.findall(r'action="([^"]+)"', page.text)
     assert actions and all(a.startswith("/connect/dhan") for a in actions)
@@ -255,8 +260,6 @@ def test_the_page_offers_no_other_brokers_connection(client, engine):
         assert other not in page.text
 
 
-def test_signed_out_goes_to_sign_in():
-    from services.production.api.app import create_app
-
-    anyone = TestClient(create_app())
-    assert anyone.get("/connect/dhan", follow_redirects=False).headers["location"] == "/login"
+def test_signed_out_goes_to_sign_in(client):
+    client.cookies.clear()
+    assert client.get("/connect/dhan", follow_redirects=False).headers["location"] == "/login"

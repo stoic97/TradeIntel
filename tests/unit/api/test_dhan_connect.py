@@ -30,11 +30,13 @@ from services.production.api import broker_fetch as bf
 from services.production.ctr.adapters import dhan_tradebook
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers import worlds
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, api_trade, made_up_token
-from tests.helpers.upload import sign_up, upload
+from tests.helpers.upload import upload
 
 IST = ZoneInfo("Asia/Kolkata")
 CLEAN = Path("data/fixtures/duplicates/clean.csv")
+RIKK = worlds.LOGIN_ID
 
 
 # ---------- the client sends GET, to three read paths, and nothing else ----------
@@ -284,20 +286,16 @@ def FILE_KEY_OF(sess) -> str:
     return os.environ["SCOPE_FILE_KEY"]
 
 
-def test_fetched_and_uploaded_trades_give_the_same_record(client, engine):
-    from fastapi.testclient import TestClient
+def test_fetched_and_uploaded_trades_give_the_same_record(engine):
+    """rikk uploads the file; "other", on the same site, connects Dhan and fetches the same trades."""
+    rikk = worlds.client_of(worlds.TWO_TRADERS, engine)
+    assert upload(rikk, CLEAN).status_code == 303
+    other = worlds.log_in(rikk.app, "other")
+    _keep_key(engine, "other", made_up_token())
+    rikk.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    other.get("/", follow_redirects=False)
 
-    uploader = TestClient(client.app)
-    sign_up(uploader, engine, "U-7", "uploads-a-file")
-    assert upload(uploader, CLEAN).status_code == 303
-
-    connected = TestClient(client.app)
-    sign_up(connected, engine, "U-8", "connects-dhan")
-    _keep_key(engine, "connects-dhan", made_up_token())
-    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
-    connected.get("/", follow_redirects=False)
-
-    assert _trips(engine, "connects-dhan") == _trips(engine, "uploads-a-file")
+    assert _trips(engine, "other") == _trips(engine, worlds.LOGIN_ID)
 
 
 # ---------- the visit: fetch since the last fetch, not on every page load ----------
@@ -311,19 +309,16 @@ def _row(engine, login_id: str) -> m.BrokerConnection | None:
         ).first()
 
 
-def _connected(client, engine, login_id: str, trades=None, **key):
-    from fastapi.testclient import TestClient
-
-    trader = TestClient(client.app)
-    sign_up(trader, engine, "U-9", login_id)
-    _keep_key(engine, login_id, made_up_token(), **key)
+def _connected(client, engine, trades=None, **key):
+    """rikk (the folder's client: signed up, consented, nothing uploaded) with a kept key."""
+    _keep_key(engine, RIKK, made_up_token(), **key)
     fake = FakeDhan(CLEAN_AS_API if trades is None else trades)
     client.app.state.dhan_transport = fake
-    return trader, fake
+    return client, fake
 
 
 def test_a_second_visit_soon_after_does_not_call_dhan_again(client, engine):
-    trader, fake = _connected(client, engine, "visits-twice")
+    trader, fake = _connected(client, engine)
     trader.get("/", follow_redirects=False)
     sent = len(fake.calls)
     assert sent > 0
@@ -332,12 +327,12 @@ def test_a_second_visit_soon_after_does_not_call_dhan_again(client, engine):
 
 
 def test_the_next_fetch_starts_on_the_day_of_the_last_one(client, engine):
-    trader, fake = _connected(client, engine, "fetches-since")
+    trader, fake = _connected(client, engine)
     trader.get("/", follow_redirects=False)
-    last = _row(engine, "fetches-since").last_fetched_at
+    last = _row(engine, RIKK).last_fetched_at
     assert last is not None
     with make_session(engine) as sess:
-        row = sess.get(m.BrokerConnection, _row(engine, "fetches-since").id)
+        row = sess.get(m.BrokerConnection, _row(engine, RIKK).id)
         row.last_fetched_at = last - bf.FETCH_GAP - timedelta(minutes=1)
         sess.commit()
         since_day = (last - bf.FETCH_GAP - timedelta(minutes=1)).astimezone(IST).date()
@@ -348,12 +343,12 @@ def test_the_next_fetch_starts_on_the_day_of_the_last_one(client, engine):
 
 
 def test_a_failed_fetch_leaves_the_since_point_and_the_page_still_opens(client, engine):
-    trader, fake = _connected(client, engine, "dhan-down")
+    trader, fake = _connected(client, engine)
     fake.error, fake.status = {"errorCode": "DH-908"}, 500
     answer = trader.get("/", follow_redirects=False)
     assert answer.status_code in (200, 303)
     assert answer.headers.get("location", "") != bf.RECONNECT
-    row = _row(engine, "dhan-down")
+    row = _row(engine, RIKK)
     assert row is not None and row.last_fetched_at is None
 
 
@@ -361,22 +356,20 @@ def test_a_failed_fetch_leaves_the_since_point_and_the_page_still_opens(client, 
 
 
 def test_an_expired_key_sends_him_to_connect_again_and_scopes_copy_is_gone(client, engine):
-    trader, fake = _connected(
-        client, engine, "expired", expires_at=datetime.now(UTC) + timedelta(seconds=1)
-    )
+    trader, fake = _connected(client, engine, expires_at=datetime.now(UTC) + timedelta(seconds=1))
     with make_session(engine) as sess:
-        row = sess.get(m.BrokerConnection, _row(engine, "expired").id)
+        row = sess.get(m.BrokerConnection, _row(engine, RIKK).id)
         row.key_expires_at = datetime.now(UTC) - timedelta(minutes=1)
         sess.commit()
     answer = trader.get("/", follow_redirects=False)
     assert answer.status_code == 303
     assert answer.headers["location"] == bf.RECONNECT
-    assert _row(engine, "expired") is None
+    assert _row(engine, RIKK) is None
     assert fake.calls == []
 
 
 def test_a_token_dhan_rejects_is_treated_as_expired(client, engine):
-    trader, fake = _connected(client, engine, "rejected")
+    trader, fake = _connected(client, engine)
     fake.status = 401
     fake.error = {
         "errorType": "Invalid_Authentication",
@@ -385,7 +378,7 @@ def test_a_token_dhan_rejects_is_treated_as_expired(client, engine):
     }
     answer = trader.get("/", follow_redirects=False)
     assert answer.headers.get("location") == bf.RECONNECT
-    assert _row(engine, "rejected") is None
+    assert _row(engine, RIKK) is None
 
 
 # ---------- negative space: the token is never on a page or in a log ----------
@@ -393,33 +386,25 @@ def test_a_token_dhan_rejects_is_treated_as_expired(client, engine):
 
 def test_the_token_never_reaches_a_page_or_the_log(client, engine, caplog):
     token = made_up_token("1000000999")
-    from fastapi.testclient import TestClient
-
-    trader = TestClient(client.app)
-    sign_up(trader, engine, "U-10", "never-shown")
-    _keep_key(engine, "never-shown", token)
+    _keep_key(engine, RIKK, token)
     client.app.state.dhan_transport = FakeDhan(
         status=500, error={"errorCode": "DH-908", "errorMessage": f"echo {token}"}
     )
     with caplog.at_level(logging.DEBUG):
-        page = trader.get("/", follow_redirects=True)
+        page = client.get("/", follow_redirects=True)
     assert token not in page.text
     assert token not in caplog.text
 
 
 def test_a_trader_without_a_kept_key_never_calls_dhan(client, engine):
-    from fastapi.testclient import TestClient
-
-    trader = TestClient(client.app)
-    sign_up(trader, engine, "U-11", "no-key")
     fake = FakeDhan(CLEAN_AS_API)
     client.app.state.dhan_transport = fake
-    trader.get("/", follow_redirects=False)
+    client.get("/", follow_redirects=False)
     assert fake.calls == []
 
 
 def test_the_first_fetch_reaches_back_a_year_when_there_is_no_record(client, engine):
-    trader, fake = _connected(client, engine, "first-fetch", trades=[])
+    trader, fake = _connected(client, engine, trades=[])
     trader.get("/", follow_redirects=False)
     history = [url for _, url, _ in fake.calls if "/v2/trades/" in url]
     today = datetime.now(IST).date()
