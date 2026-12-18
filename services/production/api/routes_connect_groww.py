@@ -48,7 +48,8 @@ API_KEYS = "https://groww.in/trade-api/api-keys"
 NOT_OPEN = "Connecting Groww isn't open yet. Upload your order history in the meantime."
 NEED_AGREE = "Tick the box to agree before you connect."
 BAD_CLIENT_ID = (
-    "That isn't a Groww client code. It's your UCC on Groww's Profile, letters and digits only."
+    "That isn't a Groww client code. It's your UCC under Profile, then Trading preferences, "
+    "letters and digits only."
 )
 NO_TOKEN = "Paste your Groww access token."
 OTHER_ACCOUNT = "That token belongs to a different Groww account from this client code."
@@ -74,8 +75,8 @@ STEPS = (
     "Open Groww's API keys page and log in. If Groww asks you to turn on the Trade API first, "
     "accept it and come back to API keys.",
     "Generate an access token and name it Scope. Copy the token.",
-    "Paste the token here with your Groww client code (your UCC, on Groww's Profile), then tap "
-    "Connect Groww.",
+    "Paste the token here with your Groww client code (your UCC, under Profile, then Trading "
+    "preferences), then tap Connect Groww.",
 )
 """The three Groww steps walked on 18 Dec 2026, in Scope's words (D9-signed on the ticket)."""
 FOOTER = (

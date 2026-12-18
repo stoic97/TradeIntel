@@ -66,7 +66,8 @@ RIKK = worlds.LOGIN_ID
 TOKEN = "made-up-groww-token-for-tests-0123456789"
 BASE = "https://api.groww.in"
 
-# --- the words, typed from comment 18538 (D9-signed by rikk, comment 18539) ---------------------
+# --- the words, typed from comment 18538 (D9-signed by rikk, comment 18539); step 3 and the
+# wrong-code line amended in comment 18612, signed there -----------------------------------------
 INTRO = (
     "Paste a Groww access token and your Groww client code. Scope reads your trades with it and "
     "nothing else."
@@ -83,8 +84,8 @@ STEPS = (
     "Open Groww's API keys page and log in. If Groww asks you to turn on the Trade API first, "
     "accept it and come back to API keys.",
     "Generate an access token and name it Scope. Copy the token.",
-    "Paste the token here with your Groww client code (your UCC, on Groww's Profile), then tap "
-    "Connect Groww.",
+    "Paste the token here with your Groww client code (your UCC, under Profile, then Trading "
+    "preferences), then tap Connect Groww.",
 )
 FOOTER = (
     "Scope only reads your trades. It never places, changes or cancels an order. Groww's token "
@@ -92,7 +93,8 @@ FOOTER = (
 )
 AGAIN_HOW = "Make a new token on Groww and paste it here."
 BAD_CLIENT = (
-    "That isn't a Groww client code. It's your UCC on Groww's Profile, letters and digits only."
+    "That isn't a Groww client code. It's your UCC under Profile, then Trading preferences, "
+    "letters and digits only."
 )
 NO_TOKEN = "Paste your Groww access token."
 OTHER_ACCOUNT = "That token belongs to a different Groww account from this client code."
