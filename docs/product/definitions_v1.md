@@ -115,3 +115,13 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## Excursion while open: MAE and MFE (TICKET-1312)
+
+Two figures the bar-figures worker (`market/bar_figures.py`, TICKET-999) already stores for each trade, named here in desk terms:
+
+- **Maximum adverse excursion (MAE):** how far the trade's underlying went against him while he held it: the least favourable point from the minute after his entry through his exit minute (the low when he needed it up, the high when down), set against the close of his entry minute, and 0 at least. Stored as `against`.
+- **Maximum favourable excursion (MFE):** the same for the most favourable point. Stored as `way`.
+- **Units:** in the underlying's points, never rupees (the ruling of 20 Nov in `bar_figures`): an option's own premium path isn't in the bars, so a rupee figure would be a would-have figure. Both are before charges.
+- **A trade held overnight** reads every day it spans. **A trade with no bars,** or none the worker can measure, has neither, and its row on the day chart says why.
+- **Winners beside losers:** the Execution row gives, per underlying, the median MAE and MFE of his winning trades beside his losing trades', over trades held 45 minutes or more that have both stored, from `RATE_AT` trades. An even count takes the mean of the middle two. Nothing says which should be larger.

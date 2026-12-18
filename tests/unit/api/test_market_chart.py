@@ -297,7 +297,10 @@ def test_under_each_trade_the_stored_figures_or_the_stored_reason(client, monkey
     monkeypatch.setattr(bar_figures, "measure", never)
     monkeypatch.setattr(bar_figures, "run", never)
     said = text(client.get(f"/mirror/day/{MON}").text)
-    assert re.search(r"Went your way 62 pts · Against you 18 pts · You took 21 pts", said)
+    # Changed by hand for TICKET-1312: the rows name MFE and MAE (D9, ticket comments 18638/18639).
+    assert re.search(
+        r"Went your way \(MFE\) 62 pts · Against you \(MAE\) 18 pts · You took 21 pts", said
+    )
     assert "waiting for this day's data" in said
 
 

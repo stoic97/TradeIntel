@@ -83,6 +83,8 @@ class Bars:
     way: Decimal | None
     took: Decimal | None
     reason: str | None = None
+    against: Decimal | None = None
+    """How far it went against him while he held (MAE), in points; None where not stored."""
 
 
 @dataclass(frozen=True)
@@ -572,6 +574,75 @@ def _points(value: Decimal) -> Markup:
 UNDERLYING_POINTS = "in the underlying's points, not your option's price."
 
 
+def _points_opening(value: Decimal, key: str) -> Markup:
+    """A median in points, as ``_points`` writes it, opening the trades behind it."""
+    shown = (
+        value.normalize() if value == value.to_integral_value() else value.quantize(Decimal("0.1"))
+    )
+    if shown == shown.to_integral_value():
+        return _write(int(shown), "points", "count", key)
+    return _write(shown, "points", "lots", key)
+
+
+def _excursion(name: str, group: list) -> Line | None:
+    """The median MAE and MFE of his winners beside his losers' (MAE and MFE named on the ticket
+    that added them). Only trades with both stored; under the rate minimum, no line."""
+    both = [(t, b) for t, b in group if b.against is not None and b.way is not None]
+    if len(both) < RATE_AT:
+        return None
+    won = [(t, b) for t, b in both if t.net > 0]
+    lost = [(t, b) for t, b in both if t.net < 0]
+    if not won and not lost:
+        return None
+    won_key, lost_key = f"excursion-winners-{name}", f"excursion-losers-{name}"
+    parts: list = [f"In {name}, while open, "]
+    sets: dict[str, frozenset[str]] = {}
+    if won:
+        parts += [
+            "your winners went a median ",
+            _points_opening(_median([b.against for _t, b in won]), won_key),
+            " points against you (MAE) and ",
+            _points_opening(_median([b.way for _t, b in won]), won_key),
+            " points your way (MFE)",
+        ]
+        sets[won_key] = _ids(t for t, _b in won)
+    if lost:
+        if won:
+            parts += ["; your losers went "]
+            tail_against, tail_way = " points against you and ", " points your way"
+        else:
+            parts += ["your losers went a median "]
+            tail_against, tail_way = " points against you (MAE) and ", " points your way (MFE)"
+        parts += [
+            _points_opening(_median([b.against for _t, b in lost]), lost_key),
+            tail_against,
+            _points_opening(_median([b.way for _t, b in lost]), lost_key),
+            tail_way,
+        ]
+        sets[lost_key] = _ids(t for t, _b in lost)
+    parts.append(f", {UNDERLYING_POINTS}")
+    return Line(f"excursion-{name}", tuple(parts), sets)
+
+
+def _coverage(reading: Reading) -> tuple[str, ...]:
+    """How many of his trades have market figures, said only when some don't."""
+    figures = reading.figures or {}
+    total = len(reading.trips)
+    have = sum(
+        1
+        for t in reading.trips
+        if t.trip_id in figures
+        and figures[t.trip_id].reason is None
+        and figures[t.trip_id].way is not None
+    )
+    if total == 0 or have == total:
+        return ()
+    return (
+        f"{have} of {total} {_s(total, 'trade', 'trades')} have market figures from minute bars; "
+        "each of the others shows why it has none on its day's chart.",
+    )
+
+
 def execution(reading: Reading) -> Row:
     """Kept points and gave-back trades, per underlying, from the stored bar figures."""
     figures = reading.figures
@@ -664,12 +735,15 @@ def execution(reading: Reading) -> Row:
                 Measure(len(back), "trades", "count"),
             )
         )
+        excursion = _excursion(name, group)
+        if excursion is not None:
+            lines.append(excursion)
     are = "is" if len(short) == 1 else "are"
     too_short = (
         f"{len(short)} {_s(len(short), 'trade', 'trades')} under 45 minutes {are} too "
         "short to measure"
     )
-    notes = (f"{too_short} on minute bars.",) if short else ()
+    notes = ((f"{too_short} on minute bars.",) if short else ()) + _coverage(reading)
     if not lines:
         empty = "No trades held 45 minutes or more with market figures."
         return Row("execution", "Execution", (), empty=empty, notes=notes)
