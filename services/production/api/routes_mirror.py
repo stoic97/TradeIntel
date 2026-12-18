@@ -749,8 +749,20 @@ def trading_day(request: Request, iso: str):
                     select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id)
                 )
             }
-    chart = MC.build(
-        MC.prices(), date.fromisoformat(iso), trips, legs, figures, request.query_params.get("u")
+    # The day's prices are drawn with each trade where it was opened and closed, so a trade
+    # with no times (a day-level file, definitions_v1.md) is left off it.
+    timed = [t for t in trips if mx.has_times(t)]
+    chart = (
+        MC.build(
+            MC.prices(),
+            date.fromisoformat(iso),
+            timed,
+            legs,
+            figures,
+            request.query_params.get("u"),
+        )
+        if day_chart.drawable(that_day)
+        else None
     )
     before, after = mx.day_neighbours(trips, iso)
     return page(
@@ -763,7 +775,8 @@ def trading_day(request: Request, iso: str):
         groups=SM.groups("busiest", context, only=that_day),
         chart=chart,
         journal_href=f"/journals/{opens[iso]}" if iso in opens else None,
-        path=day_chart.view(mx.day_path(that_day)),
+        path=day_chart.view(mx.day_path(that_day)) if day_chart.drawable(that_day) else None,
+        no_times=bool(that_day) and not day_chart.drawable(that_day),
         # What Your numbers gives this day: its same-day trades.
         same_day_net=sum((t.net for t in that_day if t.closed_same_day), Decimal(0))
         if any(t.closed_same_day for t in that_day)

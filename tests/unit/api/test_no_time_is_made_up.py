@@ -5,7 +5,7 @@ day at midnight in India (definitions_v1.md, "A trade with its day and no time")
 not a time anyone traded at: printed as it is, it reads 00:00 or 12:00 am in India, or 18:30
 or 6:30 pm where a page forgot to turn it into Indian time. This walks every page a trader can
 open from such a record and finds none of the four, and finds the one line that says why a
-day's path isn't drawn. The words are from comment 18626, D9-signed in comment 18627.
+day's path isn't drawn. The words are from comment 18629, D9-signed in comment 18630.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from tests.helpers.upload import upload
 
 # What a midnight in India reads as, in India's time and in UTC, in both of the app's styles.
 MADE_UP = ("00:00", "12:00 am", "18:30", "6:30 pm")
-# Comment 18626 (D9-signed in 18627): the day page, where the day's path would be drawn.
+# Comment 18629 (D9-signed in 18630): the day page, where the day's path would be drawn.
 NO_PATH = "Your file gives each trade its day and not its time, so the day's path isn't drawn."
 DAY_LINK = re.compile(r'href="(/mirror/day/\d{4}-\d{2}-\d{2})"')
 JOURNAL_LINK = re.compile(r'href="(/journals/\d+)"')
@@ -80,3 +80,11 @@ def test_the_day_page_says_why_its_path_is_not_drawn(client):
         body = _main(html)
         assert NO_PATH in body
         assert "daychart" not in body
+
+
+def test_the_worst_days_words_are_the_signed_ones():
+    """Comment 18629 (D9-signed in 18630): a worst day from a day-level file."""
+    from services.production.api import scope_facts as SF
+
+    assert SF.NO_TIMES_SPAN == "no times in your file"
+    assert SF.NO_TIMES_ORDER == "Your file gives no times, so which came first isn't known."

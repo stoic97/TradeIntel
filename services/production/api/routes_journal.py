@@ -610,7 +610,7 @@ def journal_page(request: Request, journal_id: int):
         skipped = request.query_params.get("then") == "day"
         path = (
             day_chart.view(mx.day_path(day_trips))
-            if day_trips and (skipped or not waiting)
+            if day_trips and (skipped or not waiting) and day_chart.drawable(day_trips)
             else None
         )
         same_day_net = (

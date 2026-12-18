@@ -579,6 +579,14 @@ def same_day_trips(trips: list[Trip]) -> list[Trip]:
     return [t for t in trips if t.closed_same_day]
 
 
+def timeless(moment: datetime) -> bool:
+    """Whether a moment is a day-level file's day with no time: midnight in India exactly
+    (definitions_v1.md, "A trade with its day and no time"). A moment without a zone is read
+    as already in India."""
+    local = moment.astimezone(_INDIA) if moment.tzinfo is not None else moment
+    return (local.hour, local.minute, local.second, local.microsecond) == (0, 0, 0, 0)
+
+
 def has_times(trip: Trip) -> bool:
     """Whether the file gave this trade its times (definitions_v1.md, "A trade with its day and
     no time").
