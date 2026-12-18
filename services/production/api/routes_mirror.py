@@ -213,7 +213,7 @@ def choose_filter(request: Request, period: str = RF.ALL, book: str = "", next: 
     report address is gone back to; anything else goes to the report's home."""
     back = (
         next
-        if next.startswith(("/mirror", "/numbers", "/process")) and "//" not in next
+        if next.startswith(("/mirror", "/numbers", "/process", "/scope/hero/")) and "//" not in next
         else "/mirror"
     )
     response = RedirectResponse(back, status_code=303)
@@ -332,6 +332,8 @@ def scope_chapter(request: Request, n: int):
         facts=figs,
         imp=imp,
         next_step=SM.chapter_step(n, len(context["worst_days"].days)),
+        # The hero screens this chapter opens, one tap each (the founder's ruling of 17 Dec 2026).
+        heroes=[{"href": SM.hero_href(h.key), "title": h.title} for h in SM.heroes_in(n)],
         sources=s_enums.RiskUnitSourceV1,
         **_feedback_context(request, n),
         **context,

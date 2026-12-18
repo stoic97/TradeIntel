@@ -1,6 +1,7 @@
 {% extends "scope/fact.html" %}
 {% from "_components.html" import money %}
 {% from "scope/_opening.html" import down_averages, down_level, down_sentence %}
+{% from "scope/_after_loss_how.html" import down_how %}
 {#- Its card has the Mirror's sentences and tables. This page opens with the same one sentence
     (TICKET-832), says how the trades are counted, and leaves the list behind its link. No
     comparison word: both averages are stated side by side, whichever way they point. -#}
@@ -14,14 +15,7 @@
     <p class="mirror">{{ down_sentence(f, two_losses) }}</p>
     {%- set level = down_level(f) %}{% if level|trim %}
     <p class="body down__level">{{ level }}</p>{% endif %}
-    <p class="mirror">
-    {%- if not tl.population %}No trade you opened had two earlier trades that day already closed.
-    {%- else %}{% if tl.population == 1 %}This is the <span class="num">1</span> trade{% else %}These are the <span class="num">{{ Figure(tl.population, "trades")|count }}</span> trades{% endif %} you opened once at least two earlier trades that day had closed.
-      {%- if tl.condition %} <span class="num">{{ Figure(tl.condition, "trades")|count }}</span> came right after two losses in a row, and averaged <span class="opening-figure">{{ money(tl.condition_mean, exact=true) }}</span>.
-      {%- else %} None came right after two losses in a row.{% endif %}
-      {%- if tl.comparison %} The other <span class="num">{{ Figure(tl.comparison, "trades")|count }}</span> came when the two most recent had not both lost, and averaged <span class="opening-figure">{{ money(tl.comparison_mean, exact=true) }}</span>.
-      {%- else %} None came when the two most recent had not both lost.{% endif %}
-    {%- endif %}</p>
+    <p class="mirror">{{ down_how(tl) }}</p>
 {% endblock %}
 {% block caption %}Every trade you opened right after two straight losses.{% endblock %}
 {% block caption_more %}<p class="evidence__caption">{% if two_losses.population %}From the <span class="num">{{ Figure(two_losses.population, "trades")|count }}</span> {{ "trade" if two_losses.population == 1 else "trades" }} counted above. {% endif %}Listed in the order you opened them.</p>{% endblock %}

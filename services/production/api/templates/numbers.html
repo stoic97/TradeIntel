@@ -7,23 +7,7 @@
 {% from "_verdict.html" import came %}
 {% set nav = "home" %}
 
-{% macro row(r) -%}
-<tr>
-  <td>{% if r.href %}<a class="link" href="{{ r.href }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
-  <td class="table__num num">{{ Figure(r.trades, "trades")|count }}</td>
-  <td class="table__num num">{% if r.rate is not none %}{{ Figure(r.rate, "percent")|out_of_a_hundred }}{% else %}<span class="numbers__thin">Too few</span>{% endif %}</td>
-  <td class="table__num num num--{{ r.bar_side }}">{{ Figure(r.net, "rupees")|rupees }}<span class="numbers__bar" aria-hidden="true"><span class="numbers__fill numbers__fill--{{ r.bar_side }}" style="{{ 'left' if r.bar_side == 'gain' else 'right' }}:50%;width:{{ r.bar_width }}%"></span></span></td>
-</tr>
-{%- endmacro %}
-
-{% macro table(rows, labelled_by) -%}
-<div class="table-scroll" role="region" aria-labelledby="{{ labelled_by }}" tabindex="0">
-<table class="table numbers__table">
-  <thead><tr><th></th><th class="table__num">Trades</th><th class="table__num">Made money</th><th class="table__num">Result</th></tr></thead>
-  <tbody>{% for r in rows %}{{ row(r) }}{% endfor %}</tbody>
-</table>
-</div>
-{%- endmacro %}
+{% from "_numbers_table.html" import table %}
 
 {% block content %}
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
