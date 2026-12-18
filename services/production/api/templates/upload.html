@@ -28,7 +28,7 @@
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>
     {%- endif %}
     {%- if not chosen_broker.reader %}
-    <p class="body upload__not-yet">Scope can't read {{ chosen_broker.name }}'s file yet. Today it reads Dhan and Groww.</p>
+    <p class="body upload__not-yet">Scope can't read {{ chosen_broker.name }}'s file yet. Today it reads {{ door.BROKERS }}.</p>
     {%- if asked %}
     <p class="body upload__asked" role="status">{{ guide.asked }}</p>
     {%- else %}
@@ -106,6 +106,12 @@
       <li>Open Console, then Reports, then Tradebook.</li>
       <li>Choose a segment (Equity, F&amp;O, Currency or Commodity) and the dates. One download covers up to a year.</li>
       <li>Download it as CSV or Excel, one file for each segment and year, and upload each one here. They make one record.</li>
+    </ol>
+    <p class="subhead upload__steps-title">To download it from Fyers</p>
+    <ol class="upload__steps upload__steps--fyers body-small">
+      <li>Open Reports, then Trade Book.</li>
+      <li>Choose the dates. One download covers one financial year.</li>
+      <li>Download the CSV, one file for each year, and upload each one here. They make one record.</li>
     </ol>
     {%- if error %}
     <p class="field__error field__error--block" role="alert">{{ error }}</p>

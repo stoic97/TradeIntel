@@ -90,6 +90,6 @@ def test_the_registry_lists_the_brokers_it_reads_by_their_own_names():
 
 def test_the_upload_page_says_zerodha_works_and_how_to_download_it(client):
     page = client.get("/upload").text
-    assert "Works with: Dhan, Groww and Zerodha (more coming)" in page
+    assert "Works with: Dhan, Groww, Zerodha and Fyers (more coming)" in page
     assert "To download it from Zerodha" in page
     assert "Open Console, then Reports, then Tradebook." in page
