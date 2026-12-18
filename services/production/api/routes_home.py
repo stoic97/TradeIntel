@@ -9,7 +9,7 @@ landing_for says he belongs, because a home with nothing on it is not a destinat
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -117,7 +117,7 @@ def home(request: Request):
 
 
 def _week(request: Request, sess, trader, trips):
-    """Your week (TICKET-1313): None when his record does not reach the week just closed, or he
+    """Your week: None when his record does not reach the week just closed, or he
     hid this week's card."""
     from services.production.api.routes_rules import _rules
 
@@ -143,7 +143,7 @@ def hide_week(request: Request, week: str = Form(""), csrf_token: str = Form(Non
     response.set_cookie(
         week_card.COOKIE,
         monday.isoformat(),
-        max_age=8 * 24 * 3600,
+        max_age=int(timedelta(days=8).total_seconds()),
         httponly=True,
         samesite="lax",
         secure=request.url.scheme == "https",

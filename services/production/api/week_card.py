@@ -1,4 +1,4 @@
-"""Your week (TICKET-1313): the week just closed, beside his own usual week.
+"""Your week: the week just closed, beside his own usual week.
 
 One card on home from Monday. Its figures are his own: the week's trades, its result after
 charges and how many of them made money, each set beside his usual week, the middle of his own
