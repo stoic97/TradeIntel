@@ -334,5 +334,7 @@ def guide_for(chosen: dict | None) -> dict | None:
         "asked": ASKED,
         "pointer": POINTER.format(name=name) if b and b.connect else "",
         "heading": f"Add your {name} trades",
-        "file_only": "" if b and b.connect_line else FILE_ONLY.format(name=name),
+        # Only true where Scope has a reader and no connect: a broker it cannot read yet keeps
+        # the can't-read line alone (review 19 Dec).
+        "file_only": FILE_ONLY.format(name=name) if b and b.reader and not b.connect_line else "",
     }
