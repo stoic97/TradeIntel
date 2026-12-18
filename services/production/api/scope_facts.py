@@ -26,7 +26,16 @@ from markupsafe import Markup
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import before_clicked as BC
-from services.production.api import charges_view, charts, day_chart, dial, findings, formatting
+from services.production.api import books_chart as BK
+from services.production.api import (
+    charges_view,
+    charts,
+    day_chart,
+    dial,
+    findings,
+    formatting,
+    numbers_to_carry,
+)
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
@@ -1052,6 +1061,12 @@ def _break_even_lines(ctx: dict) -> list[dict]:
     ]
 
 
+def carry_card(book_math: list) -> dict | None:
+    """The books under break-even, as "Numbers to carry" draws them, from the same rows the
+    wins-and-losses page prints. None when no book is under it."""
+    return numbers_to_carry.card(book_math, _break_even_lines({"book_math": book_math}))
+
+
 NUMBER_WORDS = (
     "zero",
     "one",
@@ -1568,6 +1583,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["busiest"]["story"] = _busiest_story(ctx)
     out["hidden"].update(_hidden_view(ctx))
     out["math"]["lead_lines"] = _break_even_lines(ctx)
+    out["math"]["carry"] = carry_card(ctx["book_math"])
     two_losses = ctx["two_losses"]
     same_day = mx.same_day_trips(trips)
     check = mx.post_loss_check(same_day) if same_day else None
@@ -2570,6 +2586,7 @@ def home_context(
     """What Scope home shows: the verdict, the books, each chapter's answer, a way in."""
     figs = facts(ctx, imp)
     answers = hub_answers(ctx, figs, number)
+    verdict = mx.verdict(ctx["trips"], ctx.get("chosen_book"))
     return {
         "view": home_view(
             ctx,
@@ -2580,11 +2597,20 @@ def home_context(
             figs=figs,
             read=read,
         ),
-        "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
+        "verdict": verdict,
         # The result as the dial prints it: the books are its parts. A report on one book over
         # every year prints that book's figure in the whole record (report_filter.printed_total).
         "record_total": ctx["share"].total,
         "record_books": ctx.get("record_books"),
+        "books_chart": BK.build(
+            verdict,
+            ctx["share"].total,
+            ctx.get("record_books"),
+            ctx["book_math"],
+            ctx["trips"],
+            ctx.get("printed_history"),
+            ctx.get("chosen_period", "all"),
+        ),
         "chapters": [
             {
                 "number": c.number,

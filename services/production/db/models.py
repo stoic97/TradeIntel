@@ -274,6 +274,9 @@ class Trip(Base, _InsertOnly):
     uncapped: Mapped[bool | None] = mapped_column(Boolean)
     """Whether its position can lose without limit. Kept apart from risk_unit_source, which
     says what it is measured against: a budget changes that, and does not cap the loss."""
+    held_to_expiry: Mapped[bool | None] = mapped_column(Boolean)
+    """An option no row closed, settled by the exchange at expiry. None on every
+    trip stored before it was kept, none of which was."""
     occurrence: Mapped[int] = mapped_column(Integer, default=1)
     """Which occurrence of an identical trip this is, within one import.
 
@@ -700,6 +703,21 @@ class MarketSyncRun(Base, _InsertOnly):
     finished_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
     result: Mapped[str] = mapped_column(String(32))
     summary: Mapped[str] = mapped_column(Text)
+
+
+class UnderlyingClose(Base):
+    """An index's official close on one day, as plain text. The market sync keeps
+    them off the web app; an upload reads them to settle an option held to expiry, and fetches
+    nothing. It names an underlying and a day, never a trader."""
+
+    __tablename__ = "underlying_close"
+    __table_args__ = (UniqueConstraint("underlying", "day"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    underlying: Mapped[str] = mapped_column(String(40))
+    day: Mapped[str] = mapped_column(String(10))
+    close: Mapped[str] = mapped_column(String(32))
+    source: Mapped[str] = mapped_column(Text)
+    fetched_on: Mapped[str] = mapped_column(String(10))
 
 
 class MarketDayRequest(Base):

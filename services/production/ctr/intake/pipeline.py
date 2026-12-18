@@ -16,10 +16,12 @@ Persistence writes the plan; it decides nothing.
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import cast
@@ -28,7 +30,7 @@ from services.production.charges import brokerage as brokerage_presets
 from services.production.charges import compute as charges
 from services.production.charges import rates
 from services.production.ctr import reconstruct as rc
-from services.production.ctr.adapters import filemap
+from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import duplicates as dup
 from services.production.ctr.intake import outcomes as oc
@@ -50,9 +52,43 @@ def text_of(content: bytes) -> str:
     rejects it like any file we do not recognise.
     """
     try:
-        return workbook.text_of(content, oc.headers())
+        return _trade_lines(workbook.text_of(content, oc.headers()))
     except workbook.UnreadableWorkbook:
         return content.decode("utf-8-sig", errors="replace")
+
+
+def _cells(line: str) -> list[str]:
+    return next(csv.reader([line]), [])
+
+
+def _row(header: tuple[str, ...] | list[str], line: str) -> dict[str, str]:
+    return dict(zip(header, _cells(line), strict=False))
+
+
+def _trade_lines(text: str) -> str:
+    """The text as its reader reads it: under the reader's own header. Every line stays,
+    the broker's own lines that are not trades too: the reader counts those and sets them
+    aside with their reason (``table.NOT_A_TRADE``). A file under its reader's own header
+    comes back unchanged, byte for byte."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return text
+    lines = text.splitlines()
+    found = tuple(c.strip().lstrip("\ufeff") for c in _cells(lines[0]))
+    # A header the reader takes as its own (Zerodha's equity file) is read as it stands.
+    renamed = found != adapter.header and found not in adapter.also_headers
+    if not renamed:
+        return text
+    renames = dict(adapter.renames)
+    named = [renames.get(h, h) for h in found]
+    at = [named.index(h) for h in adapter.header]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(adapter.header)
+    for line in lines[1:]:
+        cells = _cells(line)
+        writer.writerow([cells[i] if i < len(cells) else "" for i in at])
+    return out.getvalue()
 
 
 SHARES, DERIVATIVES = "shares", "F&O"
@@ -83,6 +119,16 @@ def kinds_in(text: str) -> frozenset[str]:
     return frozenset(SHARES if f.segment is Segment.EQ else DERIVATIVES for f in parsed.fills)
 
 
+def closes_needed(text: str) -> set[tuple[str, date]]:
+    """Which underlyings' closes could settle an option this file held to expiry,
+    so a caller reads just those from what it has stored. Empty for a file we can't read."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return set()
+    parsed = adapter.parse(text.splitlines(), trader_id="closes", raw_hash="0" * 64)
+    return rc.closes_needed(parsed.fills)
+
+
 def files_kept(record: list[str], new: str) -> list[int]:
     """Which of the record's files a new upload is read together with (TICKET-926).
 
@@ -100,6 +146,10 @@ def files_kept(record: list[str], new: str) -> list[int]:
     new_days = days_in(new)
     if adapter is None or not new_kinds or new_days is None:
         return []
+    if adapter.row_ids is not None:
+        return _kept_by_trade_id(adapter.adapter_id, adapter.row_ids, record, new)
+    if adapter.period_key is not None:
+        return _kept_by_period(adapter, record, new)
     kept: list[int] = []
     for at, text in enumerate(record):
         other = oc.select_adapter(text)
@@ -113,6 +163,60 @@ def files_kept(record: list[str], new: str) -> list[int]:
     return kept
 
 
+def _kept_by_trade_id(
+    adapter_id: str,
+    row_ids: Callable[[list[str]], list[str | None]],
+    record: list[str],
+    new: str,
+) -> list[int]:
+    """For a format whose rows carry trade ids (Zerodha's): a file of the record stays
+    unless every trade in it is in the new file. A broker that gives a year and a segment
+    per download needs them all read together; a re-download that covers a file replaces
+    it, and a partial overlap is left to the duplicate tiers, which exclude the repeats."""
+    new_ids = {i for i in row_ids(new.splitlines()) if i}
+    kept: list[int] = []
+    for at, text in enumerate(record):
+        other = oc.select_adapter(text)
+        if other is None or other.adapter_id != adapter_id:
+            return []
+        if not {i for i in row_ids(text.splitlines()) if i} <= new_ids:
+            kept.append(at)
+    return kept
+
+
+def _days_of(adapter: oc.Adapter, text: str) -> set[str]:
+    """The trading days (and segments) a file's trade lines fall on, by its reader's
+    ``period_key``; the broker's own lines that are not trades are left out."""
+    assert adapter.period_key is not None
+    keys: set[str] = set()
+    for line in text.splitlines()[1:]:
+        if not line.strip():
+            continue
+        row = _row(adapter.header, line)
+        if adapter.not_a_trade is not None and adapter.not_a_trade(row):
+            continue
+        key = adapter.period_key(row)
+        if key is not None:
+            keys.add(key)
+    return keys
+
+
+def _kept_by_period(adapter: oc.Adapter, record: list[str], new: str) -> list[int]:
+    """For a format the broker gives one file per period (Upstox, Angel One, Fyers): a file
+    of the record stays unless every day it holds is in the new file, a newer download of
+    the same thing. A file the new one only partly overlaps stays, so a day of it the new
+    file does not hold never leaves the record; ``combine`` reads an overlap's lines once."""
+    new_days = _days_of(adapter, new)
+    kept: list[int] = []
+    for at, text in enumerate(record):
+        other = oc.select_adapter(text)
+        if other is None or other.adapter_id != adapter.adapter_id:
+            return []
+        if not _days_of(adapter, text) <= new_days:
+            kept.append(at)
+    return kept
+
+
 def combine(texts: list[str]) -> str:
     """Files of one format read as one: the header once, then each file's rows in turn.
 
@@ -120,16 +224,26 @@ def combine(texts: list[str]) -> str:
     the same trades): a line is taken from a file only as many more times as that file has it
     beyond the most any earlier file had. One file's own repeated lines are all kept, because
     within one export two identical rows can be two real fills (the duplicate check decides).
+    A day split across two files (different trades in each) is read whole from both: lines
+    are matched, never days.
+
+    A format whose rows carry trade ids (Zerodha's) is the exception: every file's rows are
+    given in turn, and the duplicate tier excludes a repeated trade id with its reason, so
+    an overlap is counted and shown, and a CSV and a workbook of one trade are one trade.
     """
     if len(texts) == 1:
         return texts[0]
+    bodies = [[line for line in text.splitlines()[1:] if line.strip()] for text in texts]
     lines = [texts[0].splitlines()[0]]
+    adapter = oc.select_adapter(texts[0])
+    if adapter is not None and adapter.row_ids is not None:
+        for body in bodies:
+            lines.extend(body)
+        return "\n".join(lines) + "\n"
     most: dict[str, int] = {}
-    for text in texts:
+    for body in bodies:
         here: dict[str, int] = {}
-        for line in text.splitlines()[1:]:
-            if not line.strip():
-                continue
+        for line in body:
             here[line] = here.get(line, 0) + 1
             if here[line] > most.get(line, 0):
                 lines.append(line)
@@ -174,6 +288,9 @@ class ImportContext:
     export_date: str | None = None
     export_date_source: str | None = None
     charges: ChargesInput | None = None
+    closes: rc.Closes = field(default_factory=dict)
+    """The underlyings' closes the caller holds, by (symbol, day), to settle an option held to
+    expiry. Read from what is stored, never fetched for an upload."""
 
 
 @dataclass(frozen=True)
@@ -210,6 +327,8 @@ class ImportPlan:
     trips: tuple[RoundTrip, ...] = ()
     positions: tuple[Position, ...] = ()
     open_positions: int = 0
+    held_unsettled: int = 0
+    """Options held to expiry whose underlying's close was not held: counted, never open."""
     skipped: tuple[str, ...] = ()
     day_diffs: tuple[dv.DayDiffResult, ...] = ()
     density_default_unit: str | None = None
@@ -272,6 +391,9 @@ class ImportPlan:
         parts.extend(
             f"{d.trading_day}|{d.rows_before}|{d.rows_after}|{d.diff.value}" for d in self.day_diffs
         )
+        if self.held_unsettled:
+            # Only where there is one, so every other plan hashes as before.
+            parts.append(f"held unsettled {self.held_unsettled}")
         return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -416,6 +538,7 @@ def _price(
             as_of=given.as_of,
             entry_orders=entry_orders,
             exit_orders=exit_orders,
+            settled_at_expiry=t.held_to_expiry,
         )
         if got.covered:
             priced.append(t.model_copy(update={"fees": got.total}))
@@ -468,6 +591,28 @@ def _price(
     )
 
 
+def _classify(
+    raw_rows: list[str], fill_ids: list[str | None] | None, not_trades: set[int]
+) -> dup.Classification:
+    """The duplicate tiers over the trade rows only: a line the reader set aside as not a
+    trade (``not_trades``, by row number) is never a suspected duplicate, so two identical
+    offsetting entries ask him nothing. Every row keeps its own number."""
+    if not not_trades:
+        return dup.classify_rows(raw_rows, fill_ids)
+    at = [i for i in range(1, len(raw_rows) + 1) if i not in not_trades]
+    trades = dup.classify_rows(
+        [raw_rows[i - 1] for i in at],
+        None if fill_ids is None else [fill_ids[i - 1] for i in at],
+    )
+    by_no = {i: replace(row, row_no=i) for i, row in zip(at, trades.rows, strict=True)}
+    return dup.Classification(
+        tuple(
+            by_no.get(i) or dup.ClassifiedRow(i, raw_rows[i - 1])
+            for i in range(1, len(raw_rows) + 1)
+        )
+    )
+
+
 def plan_import(
     text: str,
     *,
@@ -507,7 +652,11 @@ def plan_import(
     lines = text.splitlines()
     parsed = adapter.parse(lines, trader_id=context.trader_id, raw_hash=raw_hash)
 
-    classification = dup.classify_rows([line for line in lines[1:] if line.strip()])
+    classification = _classify(
+        [line for line in lines[1:] if line.strip()],
+        adapter.row_ids(lines) if adapter.row_ids is not None else None,
+        {r.row - 1 for r in parsed.rejected if r.reason == table.NOT_A_TRADE},
+    )
     for group in sorted(confirmed_groups):
         classification = dup.confirm_group(classification, group)
 
@@ -515,7 +664,9 @@ def plan_import(
     rows: list[PlannedRow] = []
     for row in classification.rows:
         reason = rejected_by_row.get(row.row_no + 1)
-        if row.excluded:
+        # The broker's own line, set aside with its reason: counted with the rows set
+        # aside, never a row he must act on, so the record stays clean (no REJECTED row).
+        if row.excluded or reason == table.NOT_A_TRADE:
             status = "EXCLUDED"
         elif reason is not None:
             status = "REJECTED"
@@ -530,7 +681,9 @@ def plan_import(
         fills = adapter.parse(
             [lines[0], *remaining], trader_id=context.trader_id, raw_hash=raw_hash
         ).fills
-    result = rc.reconstruct(fills, fees_available=parsed.fees_available, short_options=True)
+    result = rc.reconstruct(
+        fills, fees_available=parsed.fees_available, short_options=True, closes=context.closes
+    )
 
     profile_map = profiles.load_all(PROFILE_DIR)
     resolved = {
@@ -582,8 +735,10 @@ def plan_import(
     if unprofiled:
         missing_fields.append("instrument profile")
     excluded_count = sum(1 for r in rows if r.status == "EXCLUDED")
+    # The broker's own lines are set aside and counted, but they exclude no trade.
+    not_trades = sum(1 for r in rows if r.status == "EXCLUDED" and r.reason == table.NOT_A_TRADE)
     outcome = oc.decide_outcome(
-        excluded_count=excluded_count,
+        excluded_count=excluded_count - not_trades,
         missing_fields=missing_fields,
         parsed_count=len(fills),
     )
@@ -606,6 +761,7 @@ def plan_import(
         trips=tuple(trips),
         positions=tuple(group_positions(trips)),  # type: ignore[arg-type]  # v1 trips reach a v2 signature, see follow-up
         open_positions=len(result.open_positions),
+        held_unsettled=len(result.held_unsettled),
         skipped=tuple(sk.reason for sk in result.skipped),
         day_diffs=tuple(day_diffs),
         density_default_unit=_density_default(result.round_trips, days),

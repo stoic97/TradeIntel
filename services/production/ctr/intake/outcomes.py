@@ -24,7 +24,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from services.production.ctr.adapters import dhan_tradebook, filemap, groww_orders
+from services.production.ctr.adapters import (
+    angelone_trades,
+    dhan_tradebook,
+    filemap,
+    fyers_tradebook,
+    groww_orders,
+    upstox_trades,
+    zerodha_tradebook,
+)
 from services.production.ctr.adapters.base import ParseResult
 from services.shared.schemas import scope_v1 as s
 
@@ -44,6 +52,26 @@ class Adapter:
     filemap_path: Path
     parse: Callable[..., ParseResult]
     """The adapter's reader: CSV lines from its header down -> :class:`ParseResult`."""
+    not_a_trade: Callable[[dict[str, str]], bool] | None = None
+    """A line under the header that is the broker's own note or entry, never a trade. It
+    is counted, and set aside with the reason ``table.NOT_A_TRADE`` (the import check counts
+    it among the rows set aside, and says how many are not trades), never read as a fill.
+    Given the line's cells by the header's names."""
+    period_key: Callable[[dict[str, str]], str | None] | None = None
+    """The trading day (and segment) a row belongs to, where the broker gives one file per
+    period. A file of the record stays unless the new file holds every day it holds
+    (``pipeline.files_kept``); files kept are read together, each line once."""
+    other_headers: tuple[tuple[str, ...], ...] = ()
+    """The same export under another header the public record shows for it. A file under
+    one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept
+    by its own name), and a column ``header`` has no place for left out."""
+    renames: tuple[tuple[str, str], ...] = ()
+    also_headers: tuple[tuple[str, ...], ...] = ()
+    """Other headers the same reader takes, for a broker whose downloads differ by segment
+    (Zerodha's equity file has no expiry column). Files of either are read together."""
+    row_ids: Callable[[list[str]], list[str | None]] | None = None
+    """Each data row's own trade id, for a format that carries one: a
+    repeat is then provably the same trade, and files that overlap make one record."""
 
     def file_map(self) -> filemap.FileMap:
         return filemap.load(self.filemap_path)
@@ -62,12 +90,65 @@ ADAPTERS: tuple[Adapter, ...] = (
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
         parse=groww_orders.parse,
     ),
+    Adapter(
+        adapter_id=zerodha_tradebook.FORMAT_ID,
+        header=zerodha_tradebook.HEADER,
+        filemap_path=ADAPTER_DIR / "zerodha_filemap.yaml",
+        parse=zerodha_tradebook.parse,
+        also_headers=(zerodha_tradebook.EQUITY_HEADER,),
+        row_ids=zerodha_tradebook.row_ids,
+    ),
+    Adapter(
+        adapter_id=upstox_trades.FORMAT_ID,
+        header=upstox_trades.HEADER,
+        filemap_path=ADAPTER_DIR / "upstox_filemap.yaml",
+        parse=upstox_trades.parse,
+        not_a_trade=upstox_trades.not_a_trade,
+        period_key=upstox_trades.period_key,
+    ),
+    Adapter(
+        adapter_id=angelone_trades.FORMAT_ID,
+        header=angelone_trades.HEADER,
+        filemap_path=ADAPTER_DIR / "angelone_filemap.yaml",
+        parse=angelone_trades.parse,
+        not_a_trade=angelone_trades.not_a_trade,
+        period_key=angelone_trades.period_key,
+    ),
+    Adapter(
+        adapter_id=fyers_tradebook.FORMAT_ID,
+        header=fyers_tradebook.HEADER,
+        filemap_path=ADAPTER_DIR / "fyers_filemap.yaml",
+        parse=fyers_tradebook.parse,
+        not_a_trade=fyers_tradebook.not_a_trade,
+        period_key=fyers_tradebook.period_key,
+        other_headers=(fyers_tradebook.OBSERVED_HEADER,),
+        renames=fyers_tradebook.RENAMES,
+    ),
 )
+
+PDF = "a PDF"
+# New words, pending D9: a PDF is refused, saying to choose XLSX.
+PDF_REFUSAL = (
+    "This is a PDF, and Scope can't read a PDF. Download the same report again and "
+    "choose XLSX (or CSV) instead."
+)
+
+
+def readable_brokers() -> tuple[str, ...]:
+    """The brokers whose file Scope reads, by their own names, in the registry's order: one
+    per verified file map. The upload page and the door say this list, so a new reader joins
+    it by being added here and verified, with no page to edit."""
+    names: list[str] = []
+    for a in ADAPTERS:
+        fm = a.file_map()
+        if fm.verified and fm.broker not in names:
+            names.append(fm.broker)
+    return tuple(names)
 
 
 def headers() -> tuple[tuple[str, ...], ...]:
     """Every header an adapter is selected by, for finding one under a preamble."""
-    return tuple(a.header for a in ADAPTERS)
+    return tuple(h for a in ADAPTERS for h in (a.header, *a.other_headers, *a.also_headers))
 
 
 @dataclass(frozen=True)
@@ -101,7 +182,7 @@ def select_adapter(text: str) -> Adapter | None:
     """The adapter whose header matches exactly, or none."""
     header = _header_of(text)
     for adapter in ADAPTERS:
-        if header == adapter.header:
+        if header == adapter.header or header in (*adapter.other_headers, *adapter.also_headers):
             return adapter
     return None
 
@@ -138,6 +219,8 @@ def check_format(text: str) -> FormatDecision:
     adapter = select_adapter(text)
     if adapter is not None:
         return FormatDecision(outcome=None, adapter_id=adapter.adapter_id)
+    if text.lstrip("\ufeff").startswith("%PDF-"):
+        return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=PDF, missing="")
 
     header = _header_of(text)
     return FormatDecision(
@@ -171,6 +254,8 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
     Falls back to a broker-neutral sentence when no adapter matched, because naming
     one broker's export to a trader who uses another is worse than naming none.
     """
+    if decision.looks_like == PDF:
+        return PDF_REFUSAL
     if adapter is None:
         return (
             f"This looks like {decision.looks_like}, and it has no {decision.missing}. "

@@ -23,6 +23,7 @@ import base64
 import binascii
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -120,12 +121,13 @@ class DhanClient:
 
     __str__ = __repr__
 
-    def _get(self, path: str) -> object:
+    def _get(self, path: str, timeout: float | None = None) -> object:
         if not any(p.fullmatch(path) for p in _READ_PATHS):
             raise NotAllowed("only Dhan's profile and trade paths are read")
         headers = {"access-token": self._token, "Accept": "application/json"}
+        wait = self._timeout if timeout is None else timeout
         try:
-            status, body = self._transport(METHOD, BASE + path, headers, self._timeout)
+            status, body = self._transport(METHOD, BASE + path, headers, wait)
         except Exception:  # noqa: BLE001 - any failure to reach Dhan is the same answer
             raise DhanUnavailable("Dhan could not be reached") from None
         try:
@@ -148,11 +150,24 @@ class DhanClient:
             raise DhanUnavailable("Dhan's profile answer could not be read")
         return answer
 
-    def trades(self, start: date, end: date) -> list[dict]:
-        """Every trade from ``start`` to ``end``, both days included, page by page."""
+    def trades(self, start: date, end: date, budget: float | None = None) -> list[dict]:
+        """Every trade from ``start`` to ``end``, both days included, page by page.
+
+        ``budget`` is the most, in seconds, the whole history may take across its pages: each
+        page waits no longer than what is left of it, and none is asked for once it is spent.
+        """
+        deadline = None if budget is None else time.monotonic() + budget
         found: list[dict] = []
         for page in range(MAX_PAGES):
-            answer = self._get(f"/v2/trades/{start.isoformat()}/{end.isoformat()}/{page}")
+            wait = self._timeout
+            if deadline is not None:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise DhanUnavailable("Dhan's trade history took longer than the visit allows")
+                wait = min(wait, left)
+            answer = self._get(
+                f"/v2/trades/{start.isoformat()}/{end.isoformat()}/{page}", timeout=wait
+            )
             if not isinstance(answer, list):
                 raise DhanUnavailable("Dhan's trade history answer could not be read")
             if not answer:

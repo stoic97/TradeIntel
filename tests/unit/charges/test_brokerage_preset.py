@@ -68,7 +68,12 @@ def words(page: str) -> str:
 def put(client, content: str, name: str) -> int:
     response = upload(client, content=content.encode(), name=name)
     assert response.status_code in (302, 303), response.text[:300]
-    return int(re.search(r"/imports/(\d+)", response.headers["location"]).group(1))
+    found = re.search(r"/imports/(\d+)", response.headers["location"])
+    if found:
+        return int(found.group(1))
+    # A clean first upload goes home, not to its import check: the import is the newest one.
+    with make_session(client.app.state.engine) as sess:
+        return sess.scalars(select(m.Import.id).order_by(m.Import.id.desc())).first()
 
 
 def charges_page(client, import_id: int, **query):

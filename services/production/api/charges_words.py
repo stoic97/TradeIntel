@@ -23,6 +23,17 @@ BEFORE_TABLE_MANY = (
     "{n} trades are before {day}, so their charges aren't included: the rates start that day."
 )
 
+# An option held to expiry in the money owes exercise STT, and the rate table has
+# no row for it, so it is not in the calculated charges. New words, for D9 on the ticket.
+EXERCISE_STT_ONE = (
+    "Exercise STT on 1 option held to expiry in the money is not included: "
+    "the rate table has no row for it."
+)
+EXERCISE_STT_MANY = (
+    "Exercise STT on {n} options held to expiry in the money is not included: "
+    "the rate table has no row for it."
+)
+
 # A Journal whose trades are some after charges and some not says how many of each,
 # once. "Result is net" is the Journal's own signed words; the counts are new, for D9.
 NET_ON_ONE = "Result is net on 1 trade."
@@ -98,6 +109,16 @@ def table_start() -> str:
 def is_dhan(adapter_id: str | None) -> bool:
     # .lower() is reached only when adapter_id is truthy, so a str
     return bool(adapter_id) and cast(str, adapter_id).lower().startswith(DHAN)
+
+
+ONE_ORDER_A_SIDE = (DHAN, "upstox", "angelone", "fyers")
+"""Readers whose file gives no order Scope can count, so each side of a trade is priced as one
+executed order (pipeline ``_orders``), and DHAN_ORDERS is true of them all."""
+
+
+def counts_one_order_a_side(adapter_id: str | None) -> bool:
+    # .lower() is reached only when adapter_id is truthy, so a str
+    return bool(adapter_id) and cast(str, adapter_id).lower().startswith(ONE_ORDER_A_SIDE)
 
 
 # D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.

@@ -217,7 +217,9 @@ def test_after_you_clicked_says_how_many_were_measured_as_its_page_does(client, 
     _store(engine, _measured_rows())
     hero = text(block(client.get(HERO).text, "after"))
     page = text(client.get("/mirror/fact/after").text)
-    assert "40 trades measured, 0 not." in page and "40 trades measured, 0 not." in hero
+    assert "40 trades measured, 0 not." in page
+    # On the hero the meter says it, and (1261) a line says why the rest weren't, when any weren't.
+    assert "40 of 40 trades measured." in hero and "The other" not in hero
 
 
 @pytest.mark.parametrize("key", KEYS)

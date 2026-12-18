@@ -40,9 +40,14 @@ from services.production.api.routes_consent import (
     trader_today,
     upload_page,
 )
-from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.api.routes_identity import (
+    current_trader,
+    page,
+    record_is_clean,
+    require_csrf,
+)
 from services.production.charges import statement as charge_statement
-from services.production.ctr.adapters import filemap
+from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
@@ -363,6 +368,7 @@ def _ingest(
                 export_date=export_date,
                 export_date_source="trader" if export_date else None,
                 charges=_charges_for(sess, trader, source_account),
+                closes=persist.closes_for(sess, pl.closes_needed(text)),
             ),
             production=request.app.state.settings.production,
         )
@@ -410,12 +416,28 @@ def _ingest(
     # quantity that is not whole lots does: never the review, which would say neither.
     gen.for_import(sess, trader=trader, lot_gap_raises=True)
     sess.commit()
+    onward = _onward(sess, trader, imp)
     if request.headers.get("HX-Request") == "true":
-        return _read(request, sess, imp)
-    return RedirectResponse(f"/imports/{imp.id}", status_code=303)
+        return _read(request, sess, imp, onward)
+    return RedirectResponse(onward, status_code=303)
 
 
-def _read(request: Request, sess, imp: m.Import):
+def _onward(sess, trader: m.Trader, imp: m.Import) -> str:
+    """Where an upload goes next: home for his first record when it needs nothing from him,
+    otherwise the import check, which says what it needs. A later upload keeps its import
+    check, which shows what moved."""
+    earlier = sess.scalars(
+        select(m.Import.id)
+        .join(m.Trip, m.Trip.import_id == m.Import.id)
+        .where(m.Import.trader_id == trader.id, m.Import.id != imp.id)
+        .limit(1)
+    ).first()
+    if earlier is None and imp.trips_reconstructed > 0 and record_is_clean(sess, imp):
+        return "/"
+    return f"/imports/{imp.id}"
+
+
+def _read(request: Request, sess, imp: m.Import, onward: str):
     """Calculating's done state, for an htmx upload (handoff 7, D1 a).
 
     The final counts, once, and the latest rebuilt trade. A file that rebuilt no
@@ -426,7 +448,7 @@ def _read(request: Request, sess, imp: m.Import):
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts.desc())
     ).first()
     if latest is None:
-        return Response(status_code=200, headers={"HX-Redirect": f"/imports/{imp.id}"})
+        return Response(status_code=200, headers={"HX-Redirect": onward})
     raw = sess.get(m.RawFile, imp.raw_file_id)
     return page(
         request,
@@ -435,6 +457,7 @@ def _read(request: Request, sess, imp: m.Import):
         imp=imp,
         file_name=raw.original_name,
         latest=latest,
+        onward=onward,
     )
 
 
@@ -462,6 +485,10 @@ def import_review(request: Request, import_id: int):
             if row.flag is s.RowFlag.SUSPECTED_DUPLICATE and row.dup_group:
                 groups.setdefault(row.dup_group, []).append(row)
         excluded = [r for r in rows if r.status == "EXCLUDED"]
+        # The broker's own lines (a note, a charges line, an offsetting entry): set aside and
+        # counted with the rows set aside, and said, so a reader's test that caught a trade
+        # would show here rather than vanish.
+        not_trades = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
         rejected = [
             SimpleNamespace(row_no=r.row_no, reason=row_words.plain(r.reason))
             for r in rows
@@ -487,6 +514,7 @@ def import_review(request: Request, import_id: int):
             imp=imp,
             groups=groups,
             excluded=excluded,
+            not_trades=not_trades,
             rejected=rejected,
             files=persist.files_read(sess, imp),
             days=days,
@@ -498,6 +526,7 @@ def import_review(request: Request, import_id: int):
             rows_confirmed=len(confirmed) if pl.rebuilt_without_confirmed(imp) else 0,
             trades_before=earlier.trips_reconstructed if earlier else None,
             moved=_what_moved(sess, trader, earlier, imp) if earlier else [],
+            held_unsettled=persist.held_unsettled(sess, imp),
             charges_offered=(
                 charges_open(request) and not imp.fees_available and imp.trips_reconstructed > 0
             ),
@@ -704,6 +733,7 @@ def _read_stored(
             export_date=imp.export_date,
             export_date_source=imp.export_date_source,
             charges=_charges_for(sess, trader, imp.source_account),
+            closes=persist.closes_for(sess, pl.closes_needed(text)),
         ),
         production=request.app.state.settings.production,
         confirmed_groups=persist.confirmed_groups(sess, imp) | set(also_confirm),
