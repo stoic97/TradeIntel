@@ -87,6 +87,12 @@ def _rows(groups: list[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
     return rows
 
 
+def has_expiry(trips: list[mx.Trip], expiries: dict) -> bool:
+    """Whether any trade has a contract expiry to count: the expiry section and the grid's day
+    chips are drawn only then. A record of shares alone would show four empty rows."""
+    return any(TL.left_bucket(t, expiries) is not None for t in trips)
+
+
 def build(
     trips: list[mx.Trip], expiries: dict, *, gross: bool, capital: Decimal | None = None
 ) -> dict:
@@ -177,7 +183,7 @@ def build(
         "books": _rows(book_rows),
         # The expiry section is drawn only when a trade has an expiry to count: a record of
         # shares alone would show four empty rows (TICKET-1176).
-        "has_expiry": no_expiry < len(ordered),
+        "has_expiry": has_expiry(ordered, expiries),
         # The record beside a fixed deposit on his capital, over the same dates (TICKET-1159),
         # and the net as an amount, for the sentence that says made or lost.
         "deposit": deposit,

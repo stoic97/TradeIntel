@@ -1,0 +1,29 @@
+{#- One of his days, told (the visual ruling of 17 Dec 2026): the day with the most trades right
+    after a loss, each trade in the order he opened it as the run page's rows say it, then the run
+    page's story lines for that day (scope/_story_lines.html). Nothing here is a threshold of its
+    own. When the after-a-loss picture lands (its own ticket), it joins above this block. -#}
+{% from "scope/_story_lines.html" import story_lines %}
+{%- set d = b.data %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if not d.day %}
+<p class="mirror">No trade came right after a loss the same day.</p>
+{%- else %}
+{%- macro step(s) %}
+  <li class="hero-step{% if s.lost %} hero-step--loss{% endif %}">
+    {%- if s.gap %}<p class="body-small hero-step__gap">{{ s.gap }}</p>{% endif %}
+    <p class="hero-step__row"><span class="num">{{ s.time_in }}</span> · {{ s.instrument }}{% if s.side %} · {{ s.side }}{% endif %}{% if s.lots %} · <span class="num">{{ Figure(s.lots, "lots")|count }}</span> {{ "lot" if s.lots == 1 else "lots" }}{% elif s.qty %} · Qty <span class="num">{{ Figure(s.qty, "units")|count }}</span>{% endif %}{% if s.switched %} · the other side{% endif %} · <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=d.href)|rupees_on_a_trade }}</span></p>
+  </li>
+{%- endmacro %}
+<p class="mirror">On {{ d.day|day_link }}, <span class="num">{{ Figure(d.count.k, "trades")|count }}</span> of your <span class="num">{{ Figure(d.count.n, "trades", opens=d.href)|count }}</span> trades came right after a loss.</p>
+<ol class="hero-strip">
+  {%- for s in d.steps %}{{ step(s) }}{% endfor %}
+</ol>
+{%- if d.more %}
+<details class="hero-strip__more"><summary class="link"><span class="num">{{ Figure(d.more|length, "trades")|count }}</span> more {{ "trade" if d.more|length == 1 else "trades" }} that day</summary>
+<ol class="hero-strip">
+  {%- for s in d.more %}{{ step(s) }}{% endfor %}
+</ol>
+</details>
+{%- endif %}
+{{ story_lines(d.story) }}
+{%- endif %}

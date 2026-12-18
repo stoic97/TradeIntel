@@ -1,0 +1,44 @@
+{#- The hero screens' shared forms (the visual study of 17 Dec 2026). Each draws figures its
+    block was handed; none works one out. Rupees take their sign's colour; counts are ink. A
+    form's figures are always in words beside it, so the bars themselves are hidden from screen
+    readers. -#}
+
+{#- One side as a sentence: its name, what it came to (opening its trades), across how many. -#}
+{% macro side_line(s) -%}
+{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, "trades")|count }}</span> {{ "trade" if s.trades == 1 else "trades" }}{% if not s.enough %} (too few {{ s.few }}){% endif %}.
+{%- endmacro %}
+
+{#- A part against the rest, as one sentence. -#}
+{% macro pair(sides) -%}
+<p class="mirror hero-pair">{{ side_line(sides[0]) }} {{ side_line(sides[1]) }}</p>
+{%- endmacro %}
+
+{#- The signed split bar: each side from one zero line, coloured by its sign (charts.split_bar). -#}
+{% macro split_bar(sides, split) -%}
+<div class="hero-split" aria-hidden="true">
+  {%- for s in sides %}{% set g = split[loop.index0] %}
+  <div class="hero-split__row"><span class="hero-split__name">{{ s.label }}</span><span class="hero-split__track"><span class="hero-split__fill hero-split__fill--{{ g.tone }}{% if not s.enough %} hero-split__fill--few{% endif %}" style="{{ 'left' if g.from == 'left' else 'right' }}:50%;width:{{ g.width }}%"></span></span></div>
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+{#- k of n, in ink (charts.count_meter), with the gate's level as a chip when the block has one.
+    `said` finishes the sentence; k and n open their trades where one list holds exactly them. -#}
+{% macro count_meter(m, chip=none, said="", k_href=none, n_href=none) -%}
+<div class="hero-meter"><p class="hero-meter__words"><span class="num">{{ Figure(m.k, "trades", opens=k_href)|count }}</span> of <span class="num">{{ Figure(m.n, "trades", opens=n_href)|count }}</span>{% if said %} {{ said }}.{% endif %}{% if chip %} <span class="hero-meter__chip">{{ chip }}</span>{% endif %}</p><span class="hero-meter__track" aria-hidden="true"><span class="hero-meter__fill" style="width:{{ m.width }}%"></span></span></div>
+{%- endmacro %}
+
+{#- "N trades behind this", opening them where one list holds them all. -#}
+{% macro behind(n, href) -%}
+<p class="body-small hero-behind"><span class="num">{{ Figure(n, "trades", opens=href)|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this</p>
+{%- endmacro %}
+
+{#- Counts side by side, in ink (charts.ink_widths): each row's name, its count as its page writes
+    it, and a bar the largest fills. A count is never coloured. -#}
+{% macro ink_bars(rows) -%}
+<div class="hero-ink">
+  {%- for r in rows %}
+  <div class="hero-ink__row"><span class="hero-ink__name">{{ r.label }}</span><span class="hero-ink__value"><span class="num">{{ r.said }}</span> {{ r.unit }}</span><span class="hero-ink__track" aria-hidden="true"><span class="hero-ink__fill" style="width:{{ r.width }}%"></span></span></div>
+  {%- endfor %}
+</div>
+{%- endmacro %}

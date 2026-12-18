@@ -1,0 +1,44 @@
+{#- His longest losing run, as its page tells it: the page's own headline, then the run stepping
+    down trade by trade (each step its trade's result, from where the running result stood),
+    the page's story lines, its trades, and the steps as a folded table. Where the costliest
+    run is another run, it is drawn the same way under its own fold. -#}
+{% from "_components.html" import money %}
+{% from "scope/_story_lines.html" import story_lines %}
+{% from "scope/hero/_forms.html" import behind %}
+{%- set f = b.data.fact %}
+<h2 class="card-title numbers__heading" id="hero-run-title">{{ b.title }}</h2>
+{%- macro steps_table(steps, caption) %}
+<details class="hero-numbers"><summary class="link">As numbers</summary>
+<div class="table-scroll" role="region" aria-label="{{ caption }}" tabindex="0">
+<table class="table hero-stairs__table">
+  <thead><tr><th class="table__num">Trade</th><th class="table__num">Its result</th><th class="table__num">Running result</th></tr></thead>
+  <tbody>
+    {%- for s in steps %}
+    <tr><td class="table__num num">{{ Figure(s.n, "trade") }}</td><td class="table__num num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees")|rupees }}</td><td class="table__num num num--{{ s.running|tone }}">{{ Figure(s.running, "rupees")|rupees }}</td></tr>
+    {%- endfor %}
+  </tbody>
+</table>
+</div>
+</details>
+{%- endmacro %}
+{%- if f.state or not f.story %}
+{% include "scope/_state.html" %}
+{%- else %}{% set st = f.story %}
+<p class="mirror">{{ st.lead }}: {{ st.when }}, {{ st.what }}, {{ money(st.net) }}.</p>
+<div class="hero-bars">{{ b.data.stairs }}</div>
+{%- if st.flips_words or st.size_words or st.back_in %}
+{{ story_lines(st, all_lost=True) }}
+{%- endif %}
+{{ behind(b.trades, b.href) }}
+{{ steps_table(b.data.steps, "Your longest run, trade by trade") }}
+{%- if not st.costliest %}
+<p class="body-small">Your longest run is also your costliest: {{ st.summary }}, {{ money(st.net) }}.</p>
+{%- elif b.data.costliest_stairs %}
+<details class="hero-run-costliest" id="hero-run-costliest"><summary class="link">Your costliest run: {{ st.costliest.summary }}, {{ money(st.costliest.net) }}.</summary>
+<div class="hero-bars">{{ b.data.costliest_stairs }}</div>
+{{ steps_table(b.data.costliest_steps, "Your costliest run, trade by trade") }}
+</details>
+{%- else %}
+<p class="body-small">Your costliest run: {{ st.costliest.summary }}, {{ money(st.costliest.net) }}.</p>
+{%- endif %}
+{%- endif %}
