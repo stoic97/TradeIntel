@@ -29,8 +29,9 @@ import pytest
 
 from services.production.api import formatting
 from services.production.mirror import metrics as mx
+from tests.helpers.form_token import token_for
 from tests.helpers.spread_upload import tradebook
-from tests.helpers.upload import CSRF, upload
+from tests.helpers.upload import upload
 
 SENTENCE = (
     "From 14 Oct 2026 to 16 Oct 2026 your trades made ₹859. The same ₹1,00,000 in a "
@@ -43,7 +44,7 @@ NEAR = 400
 
 
 def _declare(client, **extra):
-    token = CSRF.search(client.get("/budget").text).group(1)
+    token = token_for(client)
     client.post(
         "/budget",
         data={
@@ -111,7 +112,7 @@ def test_every_figure_in_the_line_goes_through_figure(loaded):
 
 
 def test_a_file_with_no_charges_says_before_charges_in_the_line(engine, client):
-    token = CSRF.search(client.get("/upload").text).group(1)
+    token = token_for(client)
     client.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False)
     _declare(client, capital_amount="100000")
     page = text(client.get("/numbers").text)

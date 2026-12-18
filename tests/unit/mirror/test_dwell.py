@@ -11,8 +11,6 @@ what his file says, so the consent text names it.
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -22,8 +20,7 @@ from services.production.accounts.consent import CURRENT as CONSENT_TEXT
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
-
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
+from tests.helpers.form_token import token_for
 
 
 @pytest.fixture()
@@ -66,7 +63,7 @@ def client(engine):
         )
         sess.commit()
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post(
         "/login",
         data={"login_id": "fx", "password": "a-long-enough-password", "csrf_token": csrf},
@@ -265,7 +262,7 @@ def test_a_fact_page_carries_the_dwell_script(engine):
         sess.commit()
 
     c = TestClient(create_app())
-    csrf = CSRF.search(c.get("/login").text).group(1)
+    csrf = token_for(c)
     c.post(
         "/login",
         data={"login_id": "wt", "password": "a-long-enough-password", "csrf_token": csrf},
