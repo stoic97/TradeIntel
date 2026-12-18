@@ -246,8 +246,7 @@ def test_the_guide_sits_beside_the_drop_zone_in_one_tab(client):
 # ---------- gate 3: a broker Scope can't read yet ----------
 
 
-# Changed by hand for TICKET-1276: Scope reads Zerodha's file now, so Angel One stands in for it.
-@pytest.mark.parametrize("key", ["angelone", "upstox", "kotak"])
+@pytest.mark.parametrize("key", ["upstox", "angelone", "kotak"])
 def test_a_broker_with_no_reader_has_no_drop_zone_one_line_and_its_guide(client, key):
     html = tab(client, key)
     name = brokers.BY_KEY[key].name
@@ -269,23 +268,22 @@ def _ask(client, **data):
 
 
 def test_one_tap_records_the_ask_for_the_admin_page_and_says_so(client, engine):
-    # Changed by hand for TICKET-1276: Scope reads Zerodha's file now (the reader is in), so the
-    # broker with no reader here is Angel One.
-    response = _ask(client, broker="angelone")
+    response = _ask(client, broker="kotak")
     assert response.status_code == 303
-    assert response.headers["location"] == "/upload?broker=angelone&asked=1"
+    assert response.headers["location"] == "/upload?broker=kotak&asked=1"
     with make_session(engine) as sess:
         rows = sess.scalars(select(m.BrokerAsked).where(m.BrokerAsked.tapped.is_(True))).all()
-        assert [(r.broker_key, r.name) for r in rows] == [("angelone", None)]
-        assert ("Angel One", 1) in admin_view.broker_taps(sess)
+        assert [(r.broker_key, r.name) for r in rows] == [("kotak", None)]
+        assert ("Kotak Securities", 1) in admin_view.broker_taps(sess)
     after = said(main_of(client.get(response.headers["location"]).text))
     assert ASKED in after
-    assert ASK.format(name="Angel One") not in after
+    assert ASK.format(name="Kotak Securities") not in after
 
 
 def test_a_typed_name_is_asked_for_as_typed_and_a_reader_broker_is_not(client, engine):
     assert _ask(client, broker="other", name="Hill Securities").status_code == 303
     assert _ask(client, broker="dhan").status_code == 400
+    assert _ask(client, broker="zerodha").status_code == 400, "Zerodha's file is read (1281)"
     assert _ask(client, broker="nonsense").status_code == 400
     with make_session(engine) as sess:
         taps = [
@@ -304,13 +302,12 @@ def test_a_file_posted_for_a_broker_with_no_reader_is_not_read(client, engine):
         before = sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1))
     response = client.post(
         "/upload",
-        data={"csrf_token": token_for(client), "broker": "angelone"},
+        data={"csrf_token": token_for(client), "broker": "kotak"},
         files=[("file", ("tradebook.csv", WHOLE, "text/csv"))],
         follow_redirects=False,
     )
-    # Changed by hand for TICKET-1276: Scope reads Zerodha's file now; Angel One has no reader.
     assert response.status_code == 400
-    assert "Scope can't read Angel One's file yet." in said(response.text)
+    assert "Scope can't read Kotak Securities's file yet." in said(response.text)
     with make_session(engine) as sess:
         assert sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1)) == before
 

@@ -41,6 +41,9 @@
     <dt>Rows in the {{ "files" if files is defined and files|length > 1 else "file" }}</dt><dd>{{ counted(imp.rows_in, "row", "rows") }}</dd>
     <dt>Rows we could read</dt><dd>{{ counted(imp.rows_parsed, "row", "rows") }}</dd>
     <dt>Rows set aside</dt><dd>{{ counted(imp.rows_excluded, "row", "rows") }}</dd>
+    {%- if not_trades is defined and not_trades %}
+    <dt>Of these, not trades</dt><dd class="import__not-trades">{{ counted(not_trades, "line", "lines") }}: the broker's own, such as a note under the table</dd>
+    {%- endif %}
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
   </dl>
   <a class="link import__next" href="/">See your record — what these trades say, with the trades behind every line.</a>
