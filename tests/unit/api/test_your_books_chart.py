@@ -98,7 +98,9 @@ def _section(page: str) -> str:
 
 
 def _text(block: str, cls: str) -> str:
-    found = re.search(rf'class="[^"]*\b{cls}\b[^"]*"[^>]*>(.*?)</(?:span|p|a|div)>', block, re.DOTALL)
+    found = re.search(
+        rf'class="[^"]*\b{cls}\b[^"]*"[^>]*>(.*?)</(?:span|p|a|div)>', block, re.DOTALL
+    )
     assert found, f"no {cls} in {block[:300]}"
     return words(found.group(1))
 
@@ -133,7 +135,9 @@ def test_home_draws_your_books_as_one_chart(client):
     page = _home(client)
     assert page.count('class="books-chart"') == 1
     rows = _rows(page)
-    assert {n: r["state"] for n, r in rows.items() if n in ("NIFTY options", "BANKNIFTY options")} == {
+    assert {
+        n: r["state"] for n, r in rows.items() if n in ("NIFTY options", "BANKNIFTY options")
+    } == {
         "NIFTY options": "counted",
         "BANKNIFTY options": "thin",
     }
@@ -159,9 +163,18 @@ def test_one_rupee_scale_for_every_book(client):
         nets[name] = Decimal(
             re.sub(r"[^\d.]", "", words(_text(row["html"], "books-chart__result")))
         )
-    wide = {n: _x(r["html"], "books-chart__fill", "width") for n, r in (("NIFTY options", nifty), ("BANKNIFTY options", bank))}
+    wide = {
+        n: _x(r["html"], "books-chart__fill", "width")
+        for n, r in (("NIFTY options", nifty), ("BANKNIFTY options", bank))
+    }
     # a bar's length is its rupees on the one scale, so the ratio of lengths is the ratio of rupees
-    assert abs(wide["NIFTY options"] / wide["BANKNIFTY options"] - float(nets["NIFTY options"] / nets["BANKNIFTY options"])) < 0.02
+    assert (
+        abs(
+            wide["NIFTY options"] / wide["BANKNIFTY options"]
+            - float(nets["NIFTY options"] / nets["BANKNIFTY options"])
+        )
+        < 0.02
+    )
 
 
 def test_one_rate_scale_for_every_book(client):
@@ -206,7 +219,10 @@ def test_the_win_rate_and_break_even_are_the_ones_the_wins_and_losses_page_print
             )
             assert printed, (name, period)
             drawn = _text(row["html"], "books-chart__rate-text")
-            assert printed.group(1) in drawn and printed.group(2) in drawn, (drawn, printed.groups())
+            assert printed.group(1) in drawn and printed.group(2) in drawn, (
+                drawn,
+                printed.groups(),
+            )
 
 
 def test_the_figures_are_also_a_text_table_nothing_in_it_focusable(client):
@@ -228,10 +244,12 @@ def test_colour_belongs_to_rupees_alone(client):
     for name, row in rows.items():
         for cls in ("books-chart__trades", "books-chart__rate-text"):
             if cls in row["html"]:
-                block = re.search(rf'class="[^"]*{cls}[^"]*".*?</(?:p|span|div)>', row["html"], re.DOTALL).group(0)
+                block = re.search(
+                    rf'class="[^"]*{cls}[^"]*".*?</(?:p|span|div)>', row["html"], re.DOTALL
+                ).group(0)
                 assert not re.search(r"num--(gain|loss)|--gain|--loss", block), (name, cls)
         for cls in ("books-chart__win", "books-chart__need"):
-            for line in re.findall(rf'<line[^>]*{cls}[^>]*>', row["html"]):
+            for line in re.findall(rf"<line[^>]*{cls}[^>]*>", row["html"]):
                 assert not re.search(r"gain|loss", line), (name, line)
 
 
@@ -373,9 +391,36 @@ def _drawer():
 
 def _bars(charts):
     return [
-        charts.BookBar("Alpha options", Decimal(2000), 40, "/t?a", Decimal("60"), Decimal("40"), None, "counted"),
-        charts.BookBar("Beta options", Decimal(-1000), 35, "/t?b", Decimal("30"), Decimal("55"), None, "counted"),
-        charts.BookBar("Gamma options", Decimal(500), 22, "/t?c", None, None, "22 of 30 trades a win rate needs", "thin"),
+        charts.BookBar(
+            "Alpha options",
+            Decimal(2000),
+            40,
+            "/t?a",
+            Decimal("60"),
+            Decimal("40"),
+            None,
+            "counted",
+        ),
+        charts.BookBar(
+            "Beta options",
+            Decimal(-1000),
+            35,
+            "/t?b",
+            Decimal("30"),
+            Decimal("55"),
+            None,
+            "counted",
+        ),
+        charts.BookBar(
+            "Gamma options",
+            Decimal(500),
+            22,
+            "/t?c",
+            None,
+            None,
+            "22 of 30 trades a win rate needs",
+            "thin",
+        ),
     ]
 
 
@@ -407,7 +452,9 @@ def test_the_drawer_colours_rupees_only_and_hatches_a_thin_book():
     assert "chart__hatch" in rows[2] and "--gain" not in rows[2] and "--loss" not in rows[2]
     assert "22 of 30 trades a win rate needs" in rows[2]
     for row in rows:
-        trades = re.search(r'class="books-chart__trades".*?</(?:span|p|a)>', row, re.DOTALL).group(0)
+        trades = re.search(r'class="books-chart__trades".*?</(?:span|p|a)>', row, re.DOTALL).group(
+            0
+        )
         assert "num--" not in trades
 
 
