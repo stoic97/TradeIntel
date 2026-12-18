@@ -498,12 +498,38 @@ def test_under_ten_days_there_is_no_picture_and_the_page_says_how_many_it_needs(
 # ---------- where the fact sits ----------
 
 
-def test_the_fact_is_the_last_in_chapter_one_and_under_the_phone_dial():
+def test_the_fact_sits_after_the_worst_days_in_chapter_one_and_under_the_phone_dial():
+    """Founder's ruling, 18 Dec (Rikk, Discord): it sits in chapter 1's list of pages right after
+    "Your worst trading days", and in the list under the phone dial."""
     _built()
     keys = [f.key for f in S.chapter(1).facts]
-    assert keys == ["hidden", "worst-days", "money", "charges", "best-days"]
+    assert keys == ["hidden", "worst-days", "best-days", "money", "charges"]
     fact = S.FACTS["best-days"]
     assert fact.title == "Your best trading days" and fact.on_phone_dial is False
+
+
+def test_the_next_links_run_worst_days_then_best_days_then_what_followed_worst_days_on_main():
+    _built()
+    assert S.next_step("worst-days", 5)["label"] == f"Next: {S.FACTS['best-days'].title}"
+    assert S.next_step("best-days", 5)["label"] == f"Next: {S.FACTS['money'].title}"
+    assert S.next_step("charges", 5)["label"] == f"Next, chapter 2: {S.FACTS['math'].title}"
+
+
+def test_chapter_ones_desktop_dial_draws_the_wedges_main_draws_and_none_for_best_days():
+    """Founder's ruling, 18 Dec: no fifth wedge. On main the desktop dial of chapter 1 has four
+    wedges (hidden, worst days, money, charges); the best days are reached from the worst-days
+    page and the chapter's list, not from a wedge."""
+    from services.production.api import dial as D
+    from tests.helpers.hub_answers import CTX
+    from tests.helpers.scope_chapters import IMP
+
+    _built()
+    view = SF.chapter_view(1, SF.facts(CTX, IMP))
+    desk = str(D.scope_dial(view, "desktop"))
+    wedges = re.findall(r'<a class="scope__slice.*?</a>', desk, flags=re.DOTALL)
+    assert len(wedges) == 4
+    assert not [w for w in wedges if "best trading days" in w.lower() or "best days" in w.lower()]
+    assert "Your best trading days" in [r["title"] for r in view["phone_list"]]
 
 
 def test_the_process_page_still_counts_three_best_days_as_it_did():
