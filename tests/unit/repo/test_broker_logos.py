@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 from services.production.api import brokers
 
@@ -59,6 +60,23 @@ def test_every_broker_has_its_file_or_a_documented_letter_mark():
             assert table[b.name][1] == "letter mark", b.name
 
 
+# Kotak's broker site; kotakneo.com, the registry's link, is its trading app.
+_OTHER_OWN_SITES = {"Kotak Securities": {"kotaksecurities.com"}}
+
+
+def _site(url: str) -> str:
+    """The registrable part of a URL's host: console.zerodha.com -> zerodha.com."""
+    host = urlparse(url if "://" in url else f"https://{url}").hostname or ""
+    return ".".join(host.split(".")[-2:])
+
+
+def _own_sites(name: str) -> set[str]:
+    """The broker's own sites: its registry link's site, plus any listed above."""
+    broker = next(b for b in brokers.BROKERS if b.name == name)
+    own = {_site(broker.open_url)} if broker.open_url else set()
+    return own | _OTHER_OWN_SITES.get(name, set())
+
+
 def test_every_file_has_its_line_with_a_source_on_the_brokers_own_site_and_a_date():
     table = rows()
     files = {p.name for p in LOGOS.iterdir()}
@@ -68,7 +86,7 @@ def test_every_file_has_its_line_with_a_source_on_the_brokers_own_site_and_a_dat
         assert re.search(r"\d{1,2} \w{3} 20\d\d", when), name
         if cells[1] != "letter mark":
             assert source.startswith("https://"), name
-            assert "tradomate" not in source.lower(), name
+            assert _site(source) in _own_sites(name), (name, source)
 
 
 def test_no_svg_carries_a_script_or_reaches_outside_itself():
