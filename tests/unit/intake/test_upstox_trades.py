@@ -201,3 +201,19 @@ def test_the_same_period_downloaded_again_adds_nothing():
     once = text()
     again = adapter().parse(pl.combine([once, once]).splitlines(), trader_id="t", raw_hash="0" * 64)
     assert again.rows_in == parsed().rows_in
+
+
+# ---------- gate 1 through the route: the trader reads the PDF line on his review ----------
+
+
+def test_an_uploaded_pdf_shows_the_line_and_nothing_of_the_file():
+    from tests.helpers.read_again import words
+    from tests.helpers.upload import upload, upload_client, upload_engine
+
+    client = upload_client(upload_engine())
+    pdf = b"%PDF-1.7\n/Author (Sample Trader)\n1 0 obj << /Type /Catalog >> endobj\n"
+    response = upload(client, content=pdf, name="trade_report.pdf")
+    assert response.status_code in (302, 303)
+    review = words(client.get(response.headers["location"]).text)
+    assert oc.PDF_REFUSAL in review
+    assert "Sample Trader" not in review and "%PDF" not in review
