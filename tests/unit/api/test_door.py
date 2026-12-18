@@ -33,7 +33,7 @@ SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
 )
 LINES = (
-    "Brokers: Dhan and Groww.",
+    "Brokers: Dhan, Groww and Zerodha.",
     "We don't ask for your broker login.",
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",
@@ -138,9 +138,9 @@ def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine)
     assert under.count("<a ") == 1 and MORE in under
 
 
-def test_the_brokers_line_names_dhan_and_groww(engine):
+def test_the_brokers_line_names_every_broker_scope_reads(engine):
     text = words(visitor().get("/").text)
-    assert "Brokers: Dhan and Groww." in text
+    assert "Brokers: Dhan, Groww and Zerodha." in text
 
 
 def test_the_whole_door_is_sixty_words_or_fewer(engine):
