@@ -1,0 +1,11 @@
+/* Numbers to carry: a figure against its break-even mark. Ink and grey only; colour is for rupees.
+   components.css stays the kit's. */
+.numbers-to-carry { margin: var(--space-6) 0; }
+.numbers-to-carry--short { margin: var(--space-4) 0; }
+.ntc-book { margin: var(--space-3) 0; }
+.numbers-to-carry__line { margin: 0; }
+.ntc-chart { display: block; width: 100%; max-width: 480px; height: auto; margin-top: var(--space-2); }
+.ntc-name { fill: var(--color-faint); font-size: 12px; }
+.ntc-track { fill: var(--color-surface); }
+.ntc-you { fill: var(--color-ink); fill-opacity: .55; }
+.ntc-mark { stroke: var(--color-ink); stroke-width: 2; stroke-dasharray: 3 2; }

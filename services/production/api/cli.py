@@ -210,6 +210,7 @@ def cmd_import(args: argparse.Namespace) -> None:
                 export_date=args.export_date,
                 export_date_source="admin" if args.export_date else None,
                 charges=persist.charges_input(sess, trader),
+                closes=persist.closes_for(sess, pl.closes_needed(text)),
             ),
             production=args.production,
         )
@@ -327,6 +328,10 @@ def cmd_market_sync(args: argparse.Namespace) -> None:
         today = datetime.now(fh.IST).date()
         report = sync.run(sess, client, root=layer.market_dir(), today=today, now=now)
         sess.commit()
+        closes = sync.keep_closes(sess, client, today=today)
+        sess.commit()
+    for underlying, kept in closes.items():
+        print(f"  {underlying} closes: {kept if isinstance(kept, str) else f'{kept} days kept'}")
     for underlying, line in report.items():
         if underlying == "stocks":
             print(

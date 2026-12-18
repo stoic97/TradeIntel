@@ -567,7 +567,9 @@ def trade(
         "instrument": t.instrument,
         "side": only_line.side if only_line else None,
         "qty": only_line.quantity if only_line else None,
-        "lots": t.lots if t.is_option and only_line else None,  # an option's size; a share has Qty
+        "lots": t.lots if mx.in_lots(t) and only_line else None,  # an option's size; shares: Qty
+        # where no lot is known for the contract, its size in units, said as "N units"
+        "units": t.units if t.lot_read == mx.LOT_IN_UNITS and only_line else None,
         "lot_read": t.lot_read,
         "entry_price": only_line.entry_price if only_line else None,
         "exit_price": only_line.exit_price if only_line else None,
@@ -591,5 +593,6 @@ def trade(
             for leg, line, leg_net in zip(t.legs, t.lines, legs, strict=False)
         ],
         "uncapped": t.uncapped,
+        "held_to_expiry": t.held_to_expiry,
         "gap": gap_words(gap),
     }
