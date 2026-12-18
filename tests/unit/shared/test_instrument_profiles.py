@@ -121,8 +121,8 @@ def test_nse_cash_equity_is_covered_as_a_segment_not_a_default():
 def test_a_segment_profile_never_resolves_a_derivative():
     """An NSE option with no file of its own stays unknown: its lot size is its own."""
     profiles = reg.load_all(PROFILE_DIR)
-    assert reg.lookup(profiles, "NSE", "FINNIFTY", "OPT") is None
-    assert reg.lookup(profiles, "NSE", "FINNIFTY", "FUT") is None
+    assert reg.lookup(profiles, "NSE", "INFY", "OPT") is None
+    assert reg.lookup(profiles, "NSE", "INFY", "FUT") is None
     assert reg.lookup(profiles, "MCX", "NOTATHING", "EQ") is None
 
 

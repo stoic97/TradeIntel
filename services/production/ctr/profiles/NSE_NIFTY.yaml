@@ -22,11 +22,16 @@
 # Far-month contracts (existing quarterly and half yearly) change lot mid-life on a trade date,
 # not on their own expiry; lot_switches states that rule, and the cycle is read there too.
 #
+# The 75 entry is the lot in force from 1 Jan 2018: set by NSE/FAOP/30449 (7 Aug 2015) and
+# confirmed unchanged by every review since, it runs to the last 75-lot expiry, the weekly of
+# 22 Jul 2021. Nothing before 1 Jan 2018 is stated, so an earlier expiry or trade is a named miss.
+#
 # The 50 entry is NSE/FAOP/47854's, from the July 2021 monthly and the August 2021 weekly expiry
-# to where 61415's 25 starts. No 75 entry: no circular for 75 is in hand, so an expiry before
-# 29 Jul 2021 is a named miss, and so is a trade dated before 26 Jun 2021 in any contract
-# expiring from 29 Jul 2021 (47854 moves the existing far-month contracts 75 -> 50 after
-# 25 Jun 2021, and with no 75 entry an old far-month contract cannot be told from a new one).
+# to where 61415's 25 starts. 47854 moves the existing far-month contracts 75 -> 50 after
+# 25 Jun 2021 and lists the new 50-lot contracts from 30 Apr 2021, and the table has no
+# lot_switches entry for that change, so a trade dated before 26 Jun 2021 in any contract
+# expiring from 29 Jul 2021 stays a named miss: a new 50-lot contract cannot be told from an old
+# far-month one still at 75.
 #
 # 61415 moves every contract trading from 26 Apr 2024 to 25, including contracts listed earlier
 # at 50, and lists the 25 lot on the day it takes effect, so no window opens where both are
@@ -37,7 +42,7 @@
 # entry its expiry falls in. A trade dated before 26 Jun 2021 stays a named miss.
 exchange: NSE
 symbol: NIFTY
-version: "6"
+version: "7"
 contract_multiplier: "65"
 tick_size: "0.05"
 currency_per_point: "65"
@@ -48,21 +53,35 @@ session_end: "15:30"
 expiry_rule: from_instrument_name
 lot_rule: by_expiry
 lot_sizes:
+  - units: "75"
+    # from: 1 Jan 2018, where this table starts; until: the last day a 75-lot contract traded,
+    # the weekly expiring 22 Jul 2021 (NSE's F&O bhavcopy fo22JUL2021bhav.csv.zip still lists a
+    # 22 Jul 2021 NIFTY expiry; fo23JUL2021bhav.csv.zip starts at 29 Jul 2021). No NIFTY contract
+    # expires between 22 and 29 Jul 2021, so expiries_until is the day before 50's expiries_from.
+    from: "2018-01-01"
+    until: "2021-07-22"
+    expiries_from: "2018-01-01"
+    expiries_until: "2021-07-28"
+    source: >-
+      NSE/FAOP/30449, 7 Aug 2015 (lot 25 -> 75 from the November 2015 expiry, in effect from
+      28 Aug 2015); NSE/FAOP/35977, 29 Sep 2017 and NSE/FAOP/39012, 28 Sep 2018 and
+      NSE/FAOP/44039, 31 Mar 2020 (no change: 75); NSE/FAOP/47854, 31 Mar 2021 (the May and June
+      2021 monthlies keep 75, and the first 50-lot weekly is the August 2021 weekly, so the July
+      2021 weeklies keep 75)
   - units: "50"
-    # from: the day after 47854's 25 Jun 2021 far-month switch; earlier trades are a named miss
-    # because no 75 entry exists to tell old far-month contracts apart.
+    # from: the day after 47854's 25 Jun 2021 far-month switch; earlier trades in a contract
+    # expiring from 29 Jul 2021 are a named miss, as the header says.
     from: "2021-06-26"
     until: "2024-04-25"
     expiries_from: "2021-07-29"
     expiries_until: "2024-04-25"
-    # listed_from is the first day only this lot is alive, read by lot_for_trading_day (a trade
-    # whose expiry cannot be read); `from` stays where the read path starts the entry.
-    listed_from: "2021-07-23"
+    # listed_from is the first day a 50-lot contract was alive, read by lot_for_trading_day (a
+    # trade whose expiry cannot be read); `from` stays where the read path starts the entry. From
+    # 30 Apr to 22 Jul 2021 both 75 and 50 are alive, so such a trade is a named miss.
+    listed_from: "2021-04-30"
     listed_source: >-
-      NSE/FAOP/47854 (every contract expiring 29 Jul 2021 or later is 50) and NSE's F&O bhavcopy
-      fo23JUL2021bhav.csv.zip, 23 Jul 2021
-      (archives.nseindia.com/content/historical/DERIVATIVES/2021/JUL/fo23JUL2021bhav.csv.zip),
-      whose NIFTY expiry list starts at 29 Jul 2021; the 22 Jul 2021 file still lists an earlier expiry
+      NSE/FAOP/47854, 31 Mar 2021 (in effect from 30 Apr 2021, the July 2021 monthly being the
+      first contract with the revised lot of 50)
     source: >-
       NSE/FAOP/47854, 31 Mar 2021 (75 -> 50 from the July 2021 monthly expiry and the August 2021
       weekly expiry; the circular names the months, and the expiry days 29 Jul 2021 and

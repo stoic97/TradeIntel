@@ -1,7 +1,23 @@
-# BSE SENSEX index options. # Contract facts: CHECK AGAINST THE EXCHANGE before merge.
+# BSE SENSEX index options. Every lot size below is BSE's own, from the notice named beside it
+# (notice number and date), keyed to the contract's expiry as NSE_NIFTY.yaml is: an existing
+# contract keeps its lot until its own expiry, so `expiries_from` / `expiries_until` decide, and
+# far-month (long-dated) contracts that change lot on a trade date are in lot_switches.
+#
+# Not stated, so a contract in it is sized in units (no lot is guessed):
+# - expiries before 13 May 2023. BSE notice 20230327-65 names 15 as the lot it replaced, but no
+#   notice setting a lot for 2018 to May 2023 was in hand.
+# - expiries from 4 Jan to 28 Jan 2025. BSE notice 20241021-13 names the weekly of 10 Jan 2025
+#   as the first 20-lot weekly and the January 2025 monthly as the last 10-lot monthly, but BSE
+#   moved those expiry days (to Tuesdays) by a later notice not read here, so the days of that
+#   window are not written in. Every expiry from 29 Jan 2025 is after both, so it is 20.
+#
+# 20241021-13 says long-dated contracts (March 2025 and beyond) keep 10 until 27 Dec 2024 and
+# change at its end of day. It names a month, not an expiry, so quarterly_from is the first day of
+# March 2025: no expiry is read as the named quarterly, and a far contract traded between the
+# first 20-lot listing and the switch day is a named miss unless the row gives its cycle.
 exchange: BSE
 symbol: SENSEX
-version: "3"
+version: "4"
 contract_multiplier: "25"
 tick_size: "0.05"
 currency_per_point: "25"
@@ -10,10 +26,48 @@ timezone: Asia/Kolkata
 session_start: "09:15"
 session_end: "15:30"
 expiry_rule: from_instrument_name
-# Expiry boundaries measured on the connected Fyers API, 5 Nov 2026: live volume, open interest
-# and traded quantity are whole multiples of 20 through the 31 Dec 2026 expiry. The Jan 2027
-# future's volume and traded quantity are multiples of 25 and not of 20.
+lot_rule: by_expiry
 lot_sizes:
-  - {units: "10", from: "2000-01-01", until: "2024-12-31"}
-  - {units: "25", from: "2026-10-01", expiries_from: "2027-01-01"}                            # ~ Jan 2027 expiry on: Fyers symbol master, 4 Nov 2026; start is a safe earlier bound
-  - {units: "20", from: "2024-11-20", until: "2026-12-31", expiries_until: "2026-12-31"}      # expiries to 31 Dec 2026: Fyers symbol master, 4 Nov 2026
+  - units: "10"
+    # BSE expired every Thursday contract at the end of 12 May 2023 and listed its Friday
+    # replacements, at the new lot, that evening: 15 May 2023 is the first trade date.
+    from: "2023-05-15"
+    until: "2025-01-03"
+    expiries_from: "2023-05-13"
+    expiries_until: "2025-01-03"
+    source: >-
+      BSE notice 20230327-65, 27 Mar 2023 (lot 15 -> 10 with effect from 15 May 2023; the
+      existing Thursday contracts expire at end of day 12 May 2023 and new contracts with the
+      revised lot are generated that day); BSE notice 20241021-13, 21 Oct 2024 (weekly contracts
+      up to 3 Jan 2025 retain the current lot of 10)
+  - units: "20"
+    from: "2024-11-21"
+    until: "2026-12-31"
+    expiries_from: "2025-01-29"
+    expiries_until: "2026-12-31"
+    source: >-
+      BSE notice 20241021-13, 21 Oct 2024 (lot 10 -> 20 for contracts introduced after
+      20 Nov 2024; weekly contracts of 10 Jan 2025 and beyond and the monthly contracts after
+      January 2025 carry 20); BSE notice 20260930-58, 30 Sep 2026 (the November and December
+      2026 contracts keep 20; its terms as BSE's members were sent them, BSE's own copy was not
+      readable here) and the connected Fyers API, 5 Nov 2026 (quantities on the 31 Dec 2026
+      expiry are whole multiples of 20)
+  - units: "25"
+    # from: a safe earlier bound kept from the measured table, so no trade read before reads
+    # differently; the first 25-lot expiry is the January 2027 monthly.
+    from: "2026-10-01"
+    expiries_from: "2027-01-01"
+    source: >-
+      BSE notice 20260930-58, 30 Sep 2026 (lot 20 -> 25 from the January 2027 expiry; its terms
+      as BSE's members were sent them, BSE's own copy was not readable here) and the connected
+      Fyers API, 5 Nov 2026 (the January 2027 future trades in multiples of 25, not 20)
+lot_switches:
+  - through: "2024-12-27"
+    before: "10"
+    after: "20"
+    new_contracts_from: "2024-11-21"
+    quarterly_from: "2025-03-01"
+    source: >-
+      BSE notice 20241021-13, 21 Oct 2024 (long-dated contracts, March 2025 and beyond, retain
+      the current lot until 27 Dec 2024; at its end of day every long-dated SENSEX contract
+      changes to the new lot)

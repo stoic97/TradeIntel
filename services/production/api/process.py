@@ -302,7 +302,8 @@ def _usual(n) -> Markup:
 
 
 def sizing(reading: Reading) -> Row:
-    opts = [t for t in reading.trips if t.is_option]
+    # An option whose lot is not known is sized in units: in neither group.
+    opts = [t for t in reading.trips if mx.in_lots(t)]
     others = [t for t in reading.trips if not t.is_option]
     if not opts:
         return Row("sizing", "Sizing", (), empty="No trades in lots.")

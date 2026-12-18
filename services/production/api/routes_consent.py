@@ -84,6 +84,14 @@ def upload_page(
     chosen_broker = brokers.chosen(
         broker or request.query_params.get("broker"), request.query_params.get("name")
     )
+    # Dhan's connect sits beside its upload as a second tab, for a trader it is open to: while
+    # the broker consent is an unreviewed draft, that is a development account only.
+    connect_dhan = (
+        trader is not None
+        and chosen_broker is not None
+        and chosen_broker["key"] == "dhan"
+        and (cs.BROKER_PULL.reviewed or trader.development_data)
+    )
     return page(
         request,
         "upload.html",
@@ -96,6 +104,7 @@ def upload_page(
         chosen_broker=chosen_broker,
         guide=brokers.guide_for(chosen_broker),
         asked=request.query_params.get("asked") == "1",
+        connect_dhan=connect_dhan,
     )
 
 

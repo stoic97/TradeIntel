@@ -12,6 +12,10 @@ boundary, never in the record (s6.5).
 
 Content hashes (``fill_id``, ``trip_id``) are included deliberately. If a change
 alters what a fill or a trip *is*, those ids move, and the golden catches it.
+
+What an option held to expiry adds is written only where there is one: a
+trip's ``held_to_expiry`` and the reconstruction's ``held_unsettled``. So an import with
+none serialises byte for byte as it did before, and a golden moves only where one was held.
 """
 
 from __future__ import annotations
@@ -51,6 +55,13 @@ def _fill(f: Fill) -> dict[str, Any]:
 
 
 def _trip(t: RoundTrip) -> dict[str, Any]:
+    out = _trip_fields(t)
+    if t.held_to_expiry:
+        out["held_to_expiry"] = True
+    return out
+
+
+def _trip_fields(t: RoundTrip) -> dict[str, Any]:
     return {
         "trip_id": t.trip_id,
         "exchange": t.exchange,
@@ -73,6 +84,26 @@ def _trip(t: RoundTrip) -> dict[str, Any]:
         "risk_unit_source": t.risk_unit_source.value,
         "r_multiple": _d(t.r_multiple),
         "fill_ids": sorted(t.fill_ids),
+    }
+
+
+def _held(recon: ReconstructionResult) -> dict[str, Any]:
+    if not recon.held_unsettled:
+        return {}
+    return {
+        "held_unsettled": [
+            {
+                "contract_key": h.contract_key,
+                "symbol": h.symbol,
+                "direction": h.direction.value,
+                "quantity": h.quantity,
+                "opened_at": h.opened_at.isoformat(),
+                "expiry": h.expiry.isoformat(),
+                "fill_ids": sorted(h.fill_ids),
+                "reason": h.reason,
+            }
+            for h in recon.held_unsettled
+        ]
     }
 
 
@@ -118,6 +149,7 @@ def snapshot(parsed: ParseResult, recon: ReconstructionResult) -> dict[str, Any]
                 }
                 for s in recon.skipped
             ],
+            **_held(recon),
         },
     }
 

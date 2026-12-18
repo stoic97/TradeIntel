@@ -24,7 +24,8 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime
+from collections.abc import Iterable
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import cast
 
@@ -35,6 +36,7 @@ from services.production.accounts import risk_budget as rb
 from services.production.charges import declared
 from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
 from services.production.ctr.intake.row_reason import which
+from services.production.ctr.reconstruct import HELD_UNSETTLED
 from services.production.db import models as m
 from services.shared.positions import Position
 from services.shared.schemas import scope_v1 as s
@@ -384,6 +386,7 @@ def write_reading(
             position_id=cast(Position, position).position_id if multi_leg else None,
             option_type=trip.option_type.value if trip.option_type else None,
             strike=trip.strike,
+            held_to_expiry=trip.held_to_expiry,
             uncapped=(position or trip).risk_unit_source.value == "UNCAPPED",
             trading_day=trading_day,
             exchange=trip.exchange,
@@ -418,6 +421,9 @@ def write_reading(
         sess.add(m.SkippedTrip(import_id=imp.id, reason=reason))
     for _ in range(plan.open_positions):
         sess.add(m.OpenPosition(import_id=imp.id, description="open at end of upload"))
+    # Kept beside the open ones, in its own words, so it is counted and never read as open.
+    for _ in range(plan.held_unsettled):
+        sess.add(m.OpenPosition(import_id=imp.id, description=HELD_UNSETTLED))
 
     for diff in plan.day_diffs:
         previous = sess.scalars(
@@ -450,6 +456,37 @@ def write_reading(
 
     sess.flush()
     return imp
+
+
+def closes_for(
+    sess: Session, needed: Iterable[tuple[str, date]]
+) -> dict[tuple[str, date], Decimal]:
+    """The stored closes that could settle an option a file held to expiry.
+
+    Read from what the market sync kept; an upload never fetches one. A close not stored is
+    simply absent, and the option is then held to expiry with its settlement not known yet.
+    """
+    wanted = {(u, d.isoformat()) for u, d in needed}
+    if not wanted:
+        return {}
+    rows = sess.execute(
+        select(m.UnderlyingClose.underlying, m.UnderlyingClose.day, m.UnderlyingClose.close).where(
+            m.UnderlyingClose.underlying.in_(sorted({u for u, _ in wanted})),
+            m.UnderlyingClose.day.in_(sorted({d for _, d in wanted})),
+        )
+    ).all()
+    return {(u, date.fromisoformat(d)): Decimal(c) for u, d, c in rows if (u, d) in wanted}
+
+
+def held_unsettled(sess: Session, imp: m.Import) -> int:
+    """How many options this reading held to expiry with their settlement not known yet."""
+    return len(
+        sess.scalars(
+            select(m.OpenPosition.id).where(
+                m.OpenPosition.import_id == imp.id, m.OpenPosition.description == HELD_UNSETTLED
+            )
+        ).all()
+    )
 
 
 def charges_input(sess: Session, trader: m.Trader) -> ChargesInput:
