@@ -145,7 +145,7 @@ def _file(*days: str) -> bytes:
 
 
 def _home_words(client, content: bytes) -> str:
-    _import_id(upload(client, content=content, name=NAME))
+    assert upload(client, content=content, name=NAME).status_code in (302, 303)
     page = client.get("/mirror")
     assert page.status_code == 200
     return words(page.text)
@@ -206,7 +206,7 @@ def _as_read(html_text: str) -> str:
 
 
 def _home_as_read(client, content: bytes) -> str:
-    _import_id(upload(client, content=content, name=NAME))
+    assert upload(client, content=content, name=NAME).status_code in (302, 303)
     page = client.get("/mirror")
     assert page.status_code == 200
     return _as_read(page.text)

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from services.production.api.app import create_app
 from services.production.db import models as m
@@ -138,3 +138,9 @@ def another_trader(client, engine, login_id: str):
     sign_up(other, engine, "U-2", login_id)
     upload(other, DUPES / "clean.csv")
     return other
+
+
+def the_import(engine) -> int:
+    """The id of the newest import: the record a trader's next page reads."""
+    with make_session(engine) as sess:
+        return sess.scalars(select(m.Import.id).order_by(m.Import.id.desc())).first()

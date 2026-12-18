@@ -28,6 +28,26 @@
 
 {#- A pill. A link when it goes somewhere, a button when it submits a form. kind is the
     kit's: primary, secondary, text, on-navy, text-on-navy, pill-small, selected, quiet. -#}
+{#- A broker's mark: its own logo once the logo ticket has taken it from the
+    broker's brand page, a neutral letter mark until then. The name beside it is the label, so the
+    mark is hidden from a screen reader. -#}
+{% macro broker_logo(broker, size=32) -%}
+{%- if broker.logo -%}
+<img class="broker-logo" src="{{ asset('img/brokers/' ~ broker.logo) }}" width="{{ size }}" height="{{ size }}" alt="" aria-hidden="true">
+{%- else -%}
+<span class="broker-logo broker-logo--mark" style="--logo-size: {{ size }}px" aria-hidden="true">{{ broker.mark }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{#- The three steps of adding his trades; ``at`` is the one he is on (1, 2 or 3). -#}
+{% macro steps_bar(at) -%}
+<ol class="steps-bar" aria-label="Adding your trades">
+{%- for label in ["Choose broker", "Add your trades", "Sync & review"] %}
+<li class="steps-bar__step{% if loop.index < at %} steps-bar__step--done{% endif %}"{% if loop.index == at %} aria-current="step"{% endif %}><span class="steps-bar__n">{{ Figure(loop.index, "step") }}</span> {{ label }}</li>
+{%- endfor %}
+</ol>
+{%- endmacro %}
+
 {% macro button(label, href=none, kind="primary", block=false, disabled=false, type="submit") -%}
 {%- set classes = "btn btn--" ~ kind ~ (" btn--block" if block else "") -%}
 {%- if href -%}
