@@ -1,0 +1,103 @@
+"""One review across every broker he has: the record that spans his brokers.
+
+The definitions are the founder's ruling, written into docs/product/definitions_v1.md section 11:
+a day is one IST trading day across all his brokers, and its result is the sum of each broker's
+net for that day; each trip keeps the charges its own broker's rate table gave it when that
+broker's record was read, so combining never works charges out again and never mixes two
+brokers' rates; every book is named by its broker, "{broker} · {book}".
+
+Each broker's own review stays as it is. This module only reads trips each broker's own record
+already holds and puts them side by side; it changes none of them and none of the figures a
+single broker's review shows. The day rule is the Mirror's own (``metrics.daily_series``), so a
+combined day is worked out the same way as any other.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+
+from services.production.mirror import metrics as mx
+
+ALL_BROKERS = "All my brokers"
+"""The Manage menu's entry for the combined review. D9-signed on the ticket."""
+
+SEPARATOR = " · "
+
+
+def book_name(broker: str, book: str) -> str:
+    """A book named by its broker: "Zerodha · NIFTY options"."""
+    return f"{broker}{SEPARATOR}{book}"
+
+
+@dataclass(frozen=True)
+class BrokerRecord:
+    """One broker's own record: its key (``zerodha``), its name as a trader reads it, its trips."""
+
+    key: str
+    name: str
+    trips: tuple[mx.Trip, ...]
+
+
+@dataclass(frozen=True)
+class AcrossBrokers:
+    """The trips of each broker's own record, together, and nothing else.
+
+    A trip's id is prefixed with its broker's key, so two brokers' trips with the same id stay
+    two trips. Its net, gross and every other field are its own broker's, unchanged.
+    """
+
+    trips: tuple[mx.Trip, ...]
+    _broker: dict[str, str] = field(repr=False)
+    _source: dict[str, str] = field(repr=False)
+
+    def broker_of(self, trip: mx.Trip) -> str:
+        return self._broker[trip.trip_id]
+
+    def source_id(self, trip: mx.Trip) -> str:
+        """The trip's id in its own broker's record."""
+        return self._source[trip.trip_id]
+
+    def book(self, trip: mx.Trip) -> str:
+        return book_name(self.broker_of(trip), mx.trade_book(trip))
+
+    def books(self) -> dict[str, list[mx.Trip]]:
+        """Every book, named by its broker, with its trips in entry order."""
+        out: dict[str, list[mx.Trip]] = {}
+        for trip in self.trips:
+            out.setdefault(self.book(trip), []).append(trip)
+        return out
+
+    def days(self) -> list[mx.DayNet]:
+        """Each IST trading day across his brokers: the sum of each broker's net that day."""
+        return mx.daily_series(list(self.trips))
+
+    def charges_by_broker(self) -> dict[str, Decimal]:
+        """Each broker's charges, from its own trips only (gross minus net, as its record has
+        them). A trip whose record gives no gross adds nothing here."""
+        out: dict[str, Decimal] = {}
+        for trip in self.trips:
+            if trip.gross is None:
+                continue
+            name = self.broker_of(trip)
+            out[name] = out.get(name, Decimal(0)) + (trip.gross - trip.net)
+        return out
+
+
+def combine(records: Sequence[BrokerRecord]) -> AcrossBrokers:
+    """Put each broker's own record side by side. Refuses the same broker given twice."""
+    keys = [r.key for r in records]
+    if len(set(keys)) != len(keys):
+        raise ValueError("each broker's record can be given once")
+    trips: list[mx.Trip] = []
+    broker: dict[str, str] = {}
+    source: dict[str, str] = {}
+    for record in records:
+        for trip in record.trips:
+            combined_id = f"{record.key}:{trip.trip_id}"
+            trips.append(replace(trip, trip_id=combined_id))
+            broker[combined_id] = record.name
+            source[combined_id] = trip.trip_id
+    trips.sort(key=lambda t: (t.entry_ts, t.trip_id))
+    return AcrossBrokers(trips=tuple(trips), _broker=broker, _source=source)
