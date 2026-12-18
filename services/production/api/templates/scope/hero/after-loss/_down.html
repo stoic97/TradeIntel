@@ -1,0 +1,19 @@
+{#- After two straight losses, as its fact page and card count it (B2): the page's own sentence,
+    which states a direction only when B2's bar passed on his file, and its level line. -#}
+{% from "scope/hero/after-loss/_decision.html" import how, meter_head, sides %}
+{% from "scope/_after_loss_how.html" import down_how %}
+{% from "scope/_opening.html" import down_averages, down_level, down_sentence %}
+{%- set f = b.data.f %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if f.state %}
+{% include "scope/_state.html" %}
+{%- else %}
+{{ meter_head(b) }}
+{%- set averages = down_averages(f, b.data.two_losses) %}{% if averages|trim %}
+<p class="mirror">{{ averages }}</p>{% endif %}
+<p class="mirror">{{ down_sentence(f, b.data.two_losses) }}</p>
+{%- set level = down_level(f) %}{% if level|trim %}
+<p class="body down__level">{{ level }}</p>{% endif %}
+{{ sides(b) }}
+{% call how() %}Each time counted here is a trade you opened once at least two earlier trades that day had closed. {{ down_how(b.data.two_losses) }}{% endcall %}
+{%- endif %}
