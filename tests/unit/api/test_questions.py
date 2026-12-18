@@ -13,16 +13,14 @@ import importlib
 import re
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from services.production.accounts import consent as cs
 from services.production.api import brokers
-from services.production.api.app import create_app
 from services.production.charges import rates
 from services.production.ctr.adapters.base import Rejection
 from services.production.ctr.intake import outcomes
 from services.production.journal import constants as k
 from services.production.mirror import metrics
+from tests.helpers import worlds
 from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
 from tests.helpers.read_again import words
 
@@ -101,8 +99,8 @@ def page_module():
     return importlib.import_module("services.production.api.questions")
 
 
-def visitor() -> TestClient:
-    return TestClient(create_app())
+def visitor():
+    return worlds.signed_out()
 
 
 def _sentences(text: str) -> list[str]:
