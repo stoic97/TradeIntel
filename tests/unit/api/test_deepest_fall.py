@@ -176,3 +176,17 @@ def test_no_word_names_a_cause_or_a_judgement():
     text = readable(fact_page("money", OPEN).split('class="peak-fall"')[1]).lower()
     for word in ("because", "should", "mistake", "bad", "good", "poor", "too much", "revenge"):
         assert word not in text, word
+
+
+# Review of 19 Dec: a fall with paise printed −₹27,647 here while Home's "Biggest drop" card printed
+# the same fall as −₹27,646 (its high and low cut first, the drop their difference). One fall, one
+# amount. Rupee figures are cut toward zero: peak 444.60 then a trade of −27,647 leaves a low of
+# −27,202.40, so Home prints a high of 444 and a low of −27,202, and the drop between them 27,646;
+# the fall's own 27,647 cut alone would print a rupee more.
+PAISE = [trip(0, D("444.60")), trip(1, D("-27647"))]
+
+
+def test_the_fall_prints_the_amount_home_prints_for_the_same_drop():
+    text = readable(fact_page("money", PAISE))
+    assert "₹27,646, from 02 Mar 2026 to 03 Mar 2026" in text
+    assert "27,647" not in text
