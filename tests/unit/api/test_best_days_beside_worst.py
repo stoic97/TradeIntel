@@ -442,6 +442,34 @@ def test_what_four_of_each_five_share_is_set_side_by_side_under_the_picture():
     assert html.index('data-chart="ten-days"') < html.index("ten-days-counts")
 
 
+def test_when_neither_five_shares_anything_the_line_reads_as_d9_signed_it():
+    """Ten days, one trade each, each in its own book: five gains (three before noon, two after) and
+    five losses (three before noon, two after). No book, no hour, no size and no losing run reaches
+    four of five on either side, so the page says so in the signed sentence."""
+    _built()
+    trips = [
+        *_day("2026-09-01", "10:00", [500], "ALPHAOIL"),
+        *_day("2026-09-02", "10:00", [600], "BRAVOIDX"),
+        *_day("2026-09-03", "10:00", [700], "CHARLIEGAS"),
+        *_day("2026-09-04", "14:00", [800], "DELTAORE"),
+        *_day("2026-09-07", "14:00", [900], "ECHOWHEAT"),
+        *_day("2026-09-08", "10:00", [-500], "FOXTROTOIL"),
+        *_day("2026-09-09", "10:00", [-600], "GOLFIDX"),
+        *_day("2026-09-10", "10:00", [-700], "HOTELGAS"),
+        *_day("2026-09-11", "14:00", [-800], "INDIAORE"),
+        *_day("2026-09-14", "14:00", [-900], "JULIETWHEAT"),
+    ]
+    text = readable(fact_page("best-days", trips))
+    assert (
+        "No four of your best days share a book, an hour or a size, and no four of your worst do."
+        in text
+    )
+    assert (
+        "Four of five of your best days share none of a book, an hour or a size, and neither do your worst."
+        not in text
+    )
+
+
 # ---------- fewer than five days: told so, as the worst-days page tells him ----------
 
 
