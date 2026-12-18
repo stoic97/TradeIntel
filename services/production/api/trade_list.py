@@ -166,6 +166,12 @@ def _year(t: mx.Trip, _expiries: dict) -> Choice:
     return year, year, year
 
 
+def _month(t: mx.Trip, _expiries: dict) -> Choice:
+    """The month he opened it, by the day the trade was opened: his year in review's months."""
+    month = t.trading_day[:7]
+    return month, month, date.fromisoformat(f"{month}-01").strftime("%B %Y")
+
+
 HALF_OF = "half of its book's days"
 """The lookup's key for each same-day trade's half of its own book's days (TICKET-910). The
 other readers find each contract's expiry in the same lookup."""
@@ -540,6 +546,8 @@ FILTERS = (
     Filter("days", "Expiry day or not", expiry_day_or_not, only=frozenset({"risk"})),
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
+    # His year in review opens a month's trades (the best and worst month).
+    Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),

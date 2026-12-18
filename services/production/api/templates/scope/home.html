@@ -64,6 +64,9 @@
     </li>
     {%- endfor %}
   </ol>
+  {%- if year_link %}
+  <p class="body home__year"><a class="link" href="/year/{{ year_link }}">{{ year_words.INDEX_LINK.format(year=year_link) }}</a></p>
+  {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
   <p class="label label--plain home__foot"><span>{{ Figure(imp.rows_parsed, "rows")|count }} of {{ Figure(imp.rows_in, "rows")|count }} rows read · {{ Figure(trade_count, "trades")|count }} trades · {{ Figure(trading_day_count, "days")|count }} trading days{% if not imp.fees_available and not calculated %} · before charges{% endif %}</span><span>No buy or sell calls, ever.</span></p>
   {% include "scope/_refused.html" %}

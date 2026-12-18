@@ -23,6 +23,9 @@
   {%- if continue_step is defined and continue_step %}
   <p class="home__continue">{{ button(continue_step.label, href=continue_step.href, block=true) }}</p>
   {%- endif %}
+  {%- if year_link %}
+  <p class="body home__year">{{ year_words.HOME_LINE.format(year=year_link) }} <a class="link" href="/year/{{ year_link }}">{{ year_words.HOME_LINK.format(year=year_link) }}</a></p>
+  {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
   {% include "_how_you_got_here.html" %}
   {%- if process_preview %}{% include "_process_home.html" %}{% endif %}

@@ -1,0 +1,7 @@
+/* His year in review (ticket 1315): one list of lines, label above its figure on a phone. */
+.year-review__lines { display: grid; gap: var(--space-3, 12px); margin-top: var(--space-4, 16px); }
+.year-review__line { display: grid; gap: 2px; }
+.year-review__line dd { margin: 0; }
+@media (min-width: 640px) {
+  .year-review__line { grid-template-columns: 16rem 1fr; align-items: baseline; }
+}

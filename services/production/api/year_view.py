@@ -15,13 +15,15 @@ Words here are new copy, D9-signed on the ticket.
 
 from __future__ import annotations
 
+import importlib
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from services.production.api.routes_consent import trader_today
-from services.production.mirror import metrics as mx  # noqa: F401
+from services.production.mirror import metrics as mx
 
 LINK_DAYS = 14
 """For the first fourteen days of a year, home links to the year just ended."""
@@ -34,6 +36,7 @@ INDEX_LINK = "Your {year} in review"
 LABELS = {
     "trades": "Trades",
     "net": "Net after charges",
+    "net_before": "Net before charges",
     "charges": "Charges",
     "months": "Months that made money",
     "best": "Best month",
@@ -52,24 +55,31 @@ NOT_ENOUGH = "Not enough trades yet"
 
 
 def today() -> date:
+    """Today where he is. Tests replace this to move the calendar."""
     return trader_today()
 
 
-def years(trips):
-    return []
+def years(trips: list[mx.Trip]) -> list[int]:
+    """The calendar years he has trades in, oldest first, by the day each was opened."""
+    return sorted({int(t.trading_day[:4]) for t in trips})
 
 
-def of_year(trips, year):
-    return []
+def of_year(trips: list[mx.Trip], year: int) -> list[mx.Trip]:
+    return [t for t in trips if t.trading_day.startswith(f"{year}-")]
 
 
-def home_link_year(trips, on):
-    return None
+def home_link_year(trips: list[mx.Trip], on: date) -> int | None:
+    """The year home links to: the year just ended, in the first fourteen days of the next, and
+    only when he traded in it. None the rest of the year."""
+    if on.month != 1 or on.day > LINK_DAYS:
+        return None
+    last = on.year - 1
+    return last if last in years(trips) else None
 
 
 @dataclass(frozen=True)
 class Month:
-    key: str
+    key: str  # 2026-03
     net: Decimal
 
 
@@ -82,25 +92,93 @@ class Hour:
 @dataclass(frozen=True)
 class YearReview:
     year: int
-    trades: int = 0
-    net: Decimal = Decimal(0)
-    charges: Decimal | None = None
-    months_made: int = 0
-    months_traded: int = 0
-    best: Month | None = None
-    worst: Month | None = None
-    busiest: Hour | None = None
-    drawdown: Any | None = None
-    adherence: Any | None = None
+    trades: int
+    net: Decimal
+    charges: Decimal | None  # None when no trade's charges are known
+    months_made: int
+    months_traded: int
+    best: Month | None
+    worst: Month | None  # None when he traded in one month only
+    busiest: Hour | None
+    drawdown: Any | None  # metrics.PeakFall, once that figure exists
+    adherence: Any | None  # rule_adherence.Adherence, once that figure exists and he set rules
 
 
-def build(trips, year, charges=None, rules=None):
-    return YearReview(year)
+def _months(trips: list[mx.Trip]) -> list[Month]:
+    """Each month he traded, by the day each trade was opened, with its net after charges."""
+    nets: dict[str, Decimal] = defaultdict(Decimal)
+    for t in trips:
+        nets[t.trading_day[:7]] += t.net
+    return [Month(key, nets[key]) for key in sorted(nets)]
 
 
-def list_href(year, **choices):
-    return ""
+def _busiest(trips: list[mx.Trip]) -> Hour | None:
+    """The hour he opened the most trades in, by the trade's own clock; earlier hour on a tie."""
+    counts = Counter(t.entry_ts.hour for t in trips)
+    if not counts:
+        return None
+    hour = min(counts, key=lambda h: (-counts[h], h))
+    return Hour(hour, counts[hour])
 
 
-def charges_href(year):
-    return ""
+def drawdown_of(trips: list[mx.Trip]) -> Any | None:
+    """The year's deepest fall from a peak, where ``fall_from_peak`` exists; else None."""
+    walk = getattr(mx, "fall_from_peak", None)
+    return walk(trips) if walk is not None else None
+
+
+def adherence_of(rules: list | None, trips: list[mx.Trip]) -> Any | None:
+    """Rule adherence over the year, where its module exists and he set rules; else None."""
+    if not rules:
+        return None
+    try:
+        module = importlib.import_module("services.production.rules.rule_adherence")
+    except ImportError:
+        return None
+    return module.reckon(rules, trips)
+
+
+def build(
+    trips: list[mx.Trip],
+    year: int,
+    charges: Decimal | None = None,
+    rules: list | None = None,
+) -> YearReview:
+    """His year from his trades in it. ``charges`` is the year's charges as the waterfall
+    counted them; ``rules`` are the rules he set, for rule adherence."""
+    mine = of_year(trips, year)
+    months = _months(mine)
+    best = max(months, key=lambda m: (m.net, m.key)) if months else None
+    worst = min(months, key=lambda m: (m.net, m.key)) if len(months) > 1 else None
+    return YearReview(
+        year=year,
+        trades=len(mine),
+        net=sum((t.net for t in mine), Decimal(0)),
+        charges=charges,
+        months_made=sum(1 for m in months if m.net > 0),
+        months_traded=len(months),
+        best=best,
+        worst=worst,
+        busiest=_busiest(mine),
+        drawdown=drawdown_of(mine),
+        adherence=adherence_of(rules, mine),
+    )
+
+
+def list_href(year: int, **choices: object) -> str:
+    """The full trade list, chosen to the year and any other filter (month, hour)."""
+    rest = "".join(f"&{k}={v}" for k, v in choices.items())
+    return f"/mirror/fact/risk/trades?year={year}{rest}"
+
+
+def charges_href(year: int) -> str:
+    return f"/mirror/fact/charges/trades?year={year}"
+
+
+def month_label(key: str) -> str:
+    """2026-03 as a trader reads it: March 2026."""
+    return date.fromisoformat(f"{key}-01").strftime("%B %Y")
+
+
+def hour_label(hour: int) -> str:
+    return f"{hour:02d}:00"

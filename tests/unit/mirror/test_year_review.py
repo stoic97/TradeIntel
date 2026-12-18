@@ -1,7 +1,7 @@
 """Ticket 1315: his year in review, private, at /year/{year}.
 
 Every figure below is worked by hand from the made-up year in ``YEAR`` before any code ran; the
-page's words are the ones D9-signed on the ticket (comments 18640 and 18641). Nothing here
+page's words are the ones D9-signed on the ticket (comments 18640 and 18641, 18644 and 18645). Nothing here
 compares him with anyone, and the page has no way to share it.
 """
 
@@ -20,7 +20,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import metrics as mx
 
-SIGNED = ("18640", "18641")
+SIGNED = ("18640", "18641", "18644", "18645")
 
 
 def row(i: int, day: str, at: str, net: str, gross: str | None = None) -> dict:
@@ -161,8 +161,11 @@ def test_his_year_shows_every_line_and_no_way_to_share_it(client, engine):
     html = client.get(f"/year/{year}").text
     assert YV.TITLE.format(year=year) in html
     assert YV.INTRO.format(year=year) in html
-    for key in ("trades", "net", "charges", "months", "best", "hour"):
+    for key in ("trades", "months", "best", "hour"):
         assert YV.LABELS[key] in html, key
+    # The contract record carries no charges: its net says so, and no charges line shows.
+    assert YV.LABELS["net_before"] in html
+    assert f">{YV.LABELS['charges']}<" not in html
     assert 'name="robots" content="noindex' in html
     assert f'href="{YV.list_href(year)}"' in html
     body = html[html.index("<main") : html.index("</main>")].lower()
@@ -195,7 +198,8 @@ def test_scope_home_links_to_his_latest_year(client, engine):
 
 
 def test_the_words_are_the_signed_ones():
-    assert SIGNED == ("18640", "18641")
+    assert SIGNED == ("18640", "18641", "18644", "18645")
     assert YV.MONTHS_LINE == "{made} of the {traded} months you traded"
     assert YV.HOME_LINE == "Your {year} in review is ready."
     assert YV.KEPT_LINE == "Kept your rules on {share} of every 100 trades"
+    assert YV.LABELS["net_before"] == "Net before charges"  # comment 18644, signed in 18645
