@@ -206,6 +206,99 @@ def rate_chart(cls: str, width: float, height: float, label: str, parts: Iterabl
     )
 
 
+# ---------- two groups, side by side ----------
+# One row sets a group beside another, each group on its own line with its figure printed by the
+# page. The drawing is the thing itself where it can be: a wait is a line from one trade to the
+# next, lots are boxes to count, a rate is ten cells of a hundred. Ink and faint tell the two
+# groups apart; these are counts, so never a rupee colour. The figure is always in words beside
+# the drawing, so each drawing is hidden from a screen reader.
+
+PAIR_W, PAIR_H = 300, 24
+PAIR_END = 6
+"""Room at each end of a wait line for its marks."""
+
+SHORTEST_SCALE = 10
+"""Minutes a wait line's scale never goes under, so one minute against two isn't drawn as a gulf.
+A drawing choice, not a finding: the minutes are printed beside it."""
+
+LOT, LOT_GAP, MOST_BOXES = 22, 6, 10
+"""A lot's box, the room between two, and how many a phone's row can hold."""
+
+CELL_GAP = 4
+
+
+def _pair(parts: str, p: str) -> Markup:
+    return Markup(
+        f'<svg class="{p}-pair" viewBox="0 0 {PAIR_W} {PAIR_H}" aria-hidden="true" '
+        f'focusable="false">{parts}</svg>'
+    )
+
+
+def not_drawn(p: str = "ch") -> Markup:
+    """A group its page gives no value: hatched, with no shape that could be read as a zero."""
+    return _pair(hatch(0, 4, PAIR_W, PAIR_H - 8), p)
+
+
+def wait_line(minutes, longest, tone: str, p: str = "ch") -> Markup:
+    """How long until the next trade: a ring where the last one closed, a line as long as the
+    wait, and a stroke where the next one opened."""
+    span, mid = PAIR_W - 2 * PAIR_END, PAIR_H / 2
+    wide = float(minutes) / max(float(longest), SHORTEST_SCALE) * span
+    end = PAIR_END + wide
+    return _pair(
+        f'<line x1="{PAIR_END}" x2="{PAIR_W - PAIR_END}" y1="{mid}" y2="{mid}" class="{p}-grid"/>'
+        f'<rect class="{p}-wait {p}-tone--{tone}" x="{PAIR_END}" y="{mid - 2}" width="{wide:.1f}" '
+        f'height="4"/><circle class="{p}-ring {p}-edge--{tone}" cx="{PAIR_END}" cy="{mid}" r="5"/>'
+        f'<rect class="{p}-open {p}-tone--{tone}" x="{end - 2:.1f}" y="2" width="4" '
+        f'height="{PAIR_H - 4}"/>',
+        p,
+    )
+
+
+def lot_boxes(lots, most, tone: str, p: str = "ch") -> Markup:
+    """An average size as boxes, one a lot, the last one filled by its part. When either group is
+    over what a phone's row holds, both are drawn as bars on one scale instead."""
+    lots, most = float(lots), float(most)
+    if most > MOST_BOXES:
+        wide = lots / most * PAIR_W
+        return _pair(
+            f'<rect class="{p}-bar {p}-tone--{tone}" x="0" y="5" width="{wide:.1f}" '
+            f'height="{PAIR_H - 10}"/>',
+            p,
+        )
+    parts, left, x = "", lots, 1.0
+    while left > 0.001:
+        fill = min(1.0, left)
+        parts += (
+            f'<rect class="{p}-lot {p}-tone--{tone}" x="{x:.1f}" y="1" width="{fill * LOT:.1f}" '
+            f'height="{LOT}"/><rect class="{p}-box {p}-edge--{tone}" x="{x:.1f}" y="1" '
+            f'width="{LOT}" height="{LOT}"/>'
+        )
+        left -= fill
+        x += LOT + LOT_GAP
+    return _pair(parts, p)
+
+
+def tenths(rate, tone: str, p: str = "ch") -> Markup:
+    """A rate as ten cells of a hundred, the last one filled by its part, so it can be counted
+    and two close rates still look close."""
+    step = PAIR_W / 10
+    cell, parts, left = step - CELL_GAP, "", float(rate) / 10
+    for k in range(10):
+        fill = max(0.0, min(1.0, left - k))
+        x = k * step + CELL_GAP / 2
+        if fill > 0.001:
+            parts += (
+                f'<rect class="{p}-tenth {p}-tone--{tone}" x="{x:.1f}" y="4" '
+                f'width="{fill * cell:.1f}" height="{PAIR_H - 8}"/>'
+            )
+        parts += (
+            f'<rect class="{p}-cell-edge" x="{x:.1f}" y="4" width="{cell:.1f}" '
+            f'height="{PAIR_H - 8}"/>'
+        )
+    return _pair(parts, p)
+
+
 # ---------- time labels ----------
 
 

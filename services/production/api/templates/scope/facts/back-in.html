@@ -7,7 +7,9 @@
     how many there are and "too few". No word for fast or slow. -#}
 {% block head %}
     <p class="mirror">{{ f.line }}</p>
-    <p class="mirror">{{ back_in_how() }}</p>
+{% endblock %}
+{% block how %}
+    <p class="body">{{ back_in_how() }}</p>
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Minutes to your next trade, after a loss and after a win or a flat trade", f.page_chart) %}

@@ -11,7 +11,9 @@
     <p class="mirror">{{ size_line(f) }}</p>
     {%- set level = size_level(f) %}{% if level|trim %}
     <p class="body down__level">{{ level }}</p>{% endif %}
-    <p class="mirror">{{ size_how(f) }}</p>
+{% endblock %}
+{% block how %}
+    <p class="body">{{ size_how(f) }}</p>
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Your lots on each trade, after a loss and after a win", f.page_chart) %}
