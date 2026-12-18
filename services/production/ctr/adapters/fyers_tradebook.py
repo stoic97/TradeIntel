@@ -24,12 +24,18 @@ read. The rest is read from those readers, and anything outside it is refused:
   BANKEX are BSE's, every other contract NSE's.
 * **Derivatives only.** No real share row has been described, so a row whose Segment is not
   ``Derivatives`` is refused until one is seen.
+* **A Commodity row is refused, with its reason.** Its symbol names the contract's month and
+  not its day (``CRUDEOIL26DEC7900CE``: underlying, year, month, strike, side), and the day
+  an MCX option expires is set by the exchange per commodity, against the future's expiry
+  and MCX's own holidays. No rule in Scope gives that day yet (the MCX profiles take the
+  expiry from the instrument name, and the futures' day-19 rule is declared, not built), so
+  the row says its contract cannot be placed rather than guess a day.
 * **Total value is the trade's total** (thousands separators and all) and must round to
   Traded price; the price is derived from it.
 * **Date and time is** ``11 Nov 2026, 09:25:10 AM``, IST, attached once.
 * **An offsetting entry beside each trade** (the opposite side, stamped 12:00:00 AM,
-  product ``-``, an ``NDIR`` order id) is Fyers' own book-keeping, not a trade: it is left
-  behind before any row is counted.
+  product ``-``, an ``NDIR`` order id) is Fyers' own book-keeping, not a trade: it is
+  counted and set aside with its reason (``table.NOT_A_TRADE``), never read as a fill.
 * **The order ids are written in scientific notation**, so they identify nothing and are
   not read. No charges: every figure is gross (s4.5) until charges are worked out.
 """
@@ -83,6 +89,7 @@ RENAMES: tuple[tuple[str, str], ...] = (
 IST = ZoneInfo("Asia/Kolkata")
 TIME_FORMAT = "%d %b %Y, %I:%M:%S %p"
 DERIVATIVES = "DERIVATIVES"
+COMMODITY = "COMMODITY"
 BSE_UNDERLYINGS = frozenset({"SENSEX", "BANKEX", "SENSEX50"})
 _CENT = Decimal("0.01")
 _SIDES = {"BUY": Side.BUY, "SELL": Side.SELL}
@@ -98,6 +105,11 @@ def _exchange(name: str) -> str:
 
 def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
     segment_label = row["Segment"].strip().upper()
+    if segment_label == COMMODITY:
+        raise RowRejected(
+            f"commodity contract {row['Name'].strip()!r} names its month but not its expiry "
+            "day, and no rule in Scope gives MCX's expiry day yet"
+        )
     if segment_label != DERIVATIVES:
         raise RowRejected(f"segment {row['Segment'].strip()!r} is not one this reader knows")
 
@@ -186,4 +198,5 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         format_id=FORMAT_ID,
         header=HEADER,
         parse_row=lambda row: _parse_row(row, trader_id, raw_hash),
+        not_a_trade=not_a_trade,
     )

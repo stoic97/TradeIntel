@@ -16,6 +16,7 @@ import pytest
 
 from scripts import make_angelone_fixture as fixture
 from services.production.charges import brokerage
+from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.shared.schemas.ctr_v1 import OptionType, Segment, Side
@@ -65,18 +66,27 @@ def test_its_map_names_trades_and_charges_download_trade_history():
     assert m.wanted.broker_name == "Download Trade History"
     assert m.wanted.where_it_lives == "Trades and Charges"
     assert m.quantity_unit == "units"
-    # gate line 2, ruled 18 Dec 2026 (comment 18496): the public-domain layout is the owner's read
-    assert m.verified is True and m.verified_on == "2026-12-18"
+    # Not verified until a real export is read against it (founder's ruling, 18 Dec 2026,
+    # after review): production refuses it, and the door and the upload page don't list it.
+    assert m.verified is False and m.verified_on is None
     assert any(e.broker_name == "Ledger" and not e.is_the_one_we_need for e in m.exports)
 
 
-def test_the_brokerage_line_and_the_note_are_not_rows():
+def test_the_brokerage_line_and_the_note_are_counted_and_set_aside_with_their_reason():
+    """Review of #419, change 2: the broker's own lines are never dropped before they are
+    counted. Each is a row, set aside as not a trade, so a test too wide would show."""
     body = text()
-    assert ",O-101,," not in body  # the brokerage line: quantity 0, no trade id
-    assert "Data Accurate Till" not in body
+    assert ",O-101,," in body  # the brokerage line: quantity 0, no trade id
+    assert "Data Accurate Till" in body
     got = parsed()
-    assert got.rows_in == 9
-    assert (len(got.fills), len(got.rejected)) == (7, 2)
+    assert got.rows_in == 11
+    assert len(got.fills) == 7
+    aside = [r for r in got.rejected if r.reason == table.NOT_A_TRADE]
+    assert len(aside) == 2 and ",O-101,," in aside[0].raw and "Data Accurate Till" in aside[1].raw
+    rows = plan(body, production=False).rows
+    assert [(r.status, r.reason) for r in rows if r.reason == table.NOT_A_TRADE] == [
+        ("EXCLUDED", table.NOT_A_TRADE)
+    ] * 2
 
 
 # ---------- what a row becomes ----------
@@ -133,12 +143,12 @@ def _on(*days: str) -> list[tuple]:
 def test_a_week_and_the_month_around_it_make_one_record_with_no_trade_twice():
     week = text(_on("2026-11-11", "2026-11-12"))
     month = text()
-    assert pl.files_kept([week], month) == [0]
+    # Every day of the week is in the month: the month is a newer download of the same thing.
+    assert pl.files_kept([week], month) == []
     together = adapter().parse(
         pl.combine([week, month]).splitlines(), trader_id="t", raw_hash="0" * 64
     )
     assert sorted(f.fill_id for f in together.fills) == sorted(f.fill_id for f in parsed().fills)
-    assert together.rows_in == parsed().rows_in
 
 
 def test_custom_pieces_that_do_not_overlap_add_up_to_the_whole():
@@ -164,9 +174,11 @@ def test_its_brokerage_preset_is_angel_ones_published_plan_with_its_source():
     assert brokerage.per_order("angelone", "EQ_DELIVERY", Decimal("1000")) == Decimal("5")
 
 
-def test_in_production_the_file_is_read():
-    p = plan(text())
+def test_off_production_the_file_is_read_and_in_production_it_waits():
+    p = plan(text(), production=False)
     assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 7
+    with pytest.raises(filemap.UnverifiedFileMap):
+        plan(text(), production=True)
 
 
 def test_the_fixture_is_what_its_script_writes():

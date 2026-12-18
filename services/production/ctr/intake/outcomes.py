@@ -52,24 +52,26 @@ class Adapter:
     filemap_path: Path
     parse: Callable[..., ParseResult]
     """The adapter's reader: CSV lines from its header down -> :class:`ParseResult`."""
+    not_a_trade: Callable[[dict[str, str]], bool] | None = None
+    """A line under the header that is the broker's own note or entry, never a trade. It
+    is counted, and set aside with the reason ``table.NOT_A_TRADE`` (the import check counts
+    it among the rows set aside, and says how many are not trades), never read as a fill.
+    Given the line's cells by the header's names."""
+    period_key: Callable[[dict[str, str]], str | None] | None = None
+    """The trading day (and segment) a row belongs to, where the broker gives one file per
+    period. A file of the record stays unless the new file holds every day it holds
+    (``pipeline.files_kept``); files kept are read together, each line once."""
+    other_headers: tuple[tuple[str, ...], ...] = ()
+    """The same export under another header the public record shows for it. A file under
+    one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept
+    by its own name), and a column ``header`` has no place for left out."""
+    renames: tuple[tuple[str, str], ...] = ()
     also_headers: tuple[tuple[str, ...], ...] = ()
     """Other headers the same reader takes, for a broker whose downloads differ by segment
     (Zerodha's equity file has no expiry column). Files of either are read together."""
     row_ids: Callable[[list[str]], list[str | None]] | None = None
     """Each data row's own trade id, for a format that carries one: a
     repeat is then provably the same trade, and files that overlap make one record."""
-    not_a_trade: Callable[[dict[str, str]], bool] | None = None
-    """A line under the header that is the broker's own note or entry, never a trade. It
-    is left behind with the preamble, before any row is counted. Given the line's cells by
-    the header's names."""
-    period_key: Callable[[dict[str, str]], str | None] | None = None
-    """The trading day (and segment) a row belongs to, where the broker gives one file per
-    period. Files of such a format are read together, each day once."""
-    other_headers: tuple[tuple[str, ...], ...] = ()
-    """The same export under another header the public record shows for it. A file under
-    one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept
-    by its own name), and a column ``header`` has no place for left out."""
-    renames: tuple[tuple[str, str], ...] = ()
 
     def file_map(self) -> filemap.FileMap:
         return filemap.load(self.filemap_path)
@@ -146,7 +148,7 @@ def readable_brokers() -> tuple[str, ...]:
 
 def headers() -> tuple[tuple[str, ...], ...]:
     """Every header an adapter is selected by, for finding one under a preamble."""
-    return tuple(h for a in ADAPTERS for h in (a.header, *a.also_headers, *a.other_headers))
+    return tuple(h for a in ADAPTERS for h in (a.header, *a.other_headers, *a.also_headers))
 
 
 @dataclass(frozen=True)
@@ -180,11 +182,7 @@ def select_adapter(text: str) -> Adapter | None:
     """The adapter whose header matches exactly, or none."""
     header = _header_of(text)
     for adapter in ADAPTERS:
-        if (
-            header == adapter.header
-            or header in adapter.also_headers
-            or header in adapter.other_headers
-        ):
+        if header == adapter.header or header in (*adapter.other_headers, *adapter.also_headers):
             return adapter
     return None
 

@@ -32,14 +32,11 @@ from tests.helpers.upload import CSRF
 SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
 )
-# Changed by hand for TICKET-1277: with the Zerodha, Upstox, Angel One and Fyers readers the
-# brokers' line names six brokers, and two lines are shorter so the door stays within sixty words,
-# in the words D9-signed on that ticket (comments 18533 and 18534).
 LINES = (
-    "Brokers: Dhan, Groww, Zerodha, Upstox, Angel One and Fyers.",
-    "We never take your broker login.",
+    "Brokers: Dhan, Groww, Zerodha and Fyers.",
+    "We don't ask for your broker login.",
     "No buy or sell calls. Free today.",
-    "No third party receives your file. Delete everything anytime.",
+    "No third party receives your file. Delete everything whenever you want.",
 )
 MORE = '<a class="link" href="https://plusev.in/scope">More about Scope</a>'
 USE = '<a class="btn btn--on-navy btn--block" href="/signup">Use my tradebook</a>'
@@ -143,7 +140,7 @@ def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine)
 
 def test_the_brokers_line_names_every_broker_scope_reads(engine):
     text = words(visitor().get("/").text)
-    assert "Brokers: Dhan, Groww, Zerodha, Upstox, Angel One and Fyers." in text
+    assert "Brokers: Dhan, Groww, Zerodha and Fyers." in text
 
 
 def test_the_whole_door_is_sixty_words_or_fewer(engine):

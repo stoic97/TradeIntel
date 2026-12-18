@@ -17,7 +17,8 @@ anything outside it is refused with its reason, never guessed:
 * **The price sits in Buy Price or Sell Price, by side**; there is no value column, so the
   value is that price times the quantity.
 * **A brokerage line per order** (quantity 0, no Trade ID) carries the order's brokerage
-  and GST. It is not a trade, and is left behind before any row is counted.
+  and GST. It is not a trade: it is counted and set aside with its reason
+  (``table.NOT_A_TRADE``), never read as a fill.
 * **Options are written** ``OPTIDX NIFTY Nov 17 2026 24000.00 CE (BT)`` (``OPTSTK`` for a
   stock's, ``BSXOPT`` for SENSEX on BSE). No futures row has been described, so a future is
   refused until one is seen. A share (Segment ``CAPITAL``) is its name less ``-EQ``.
@@ -196,4 +197,5 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         format_id=FORMAT_ID,
         header=HEADER,
         parse_row=lambda row: _parse_row(row, trader_id, raw_hash),
+        not_a_trade=not_a_trade,
     )

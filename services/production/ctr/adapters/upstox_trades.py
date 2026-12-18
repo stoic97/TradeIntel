@@ -185,4 +185,5 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         format_id=FORMAT_ID,
         header=HEADER,
         parse_row=lambda row: _parse_row(row, trader_id, raw_hash),
+        not_a_trade=not_a_trade,
     )

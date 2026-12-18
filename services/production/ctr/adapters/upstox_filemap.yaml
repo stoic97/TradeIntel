@@ -13,8 +13,10 @@
 broker: Upstox
 adapter_id: upstox_trades_v1
 version: "1"
-verified: true
-verified_on: '2026-12-18'
+# Not verified until a real export has been read against this reader and the comparison
+# is on the ticket (founder's ruling, 18 Dec 2026). Production refuses an unverified map.
+verified: false
+verified_on: null
 # A derivative's quantity is the exchange's contract quantity (one NIFTY lot is 65), as
 # Groww's is; the readers above sum Quantity as units. The size check raises MisdeclaredQuantityUnit on a quantity no lot size divides.
 quantity_unit: units

@@ -80,7 +80,10 @@ def test_the_import_matches_the_committed_golden():
 
 def test_the_golden_covers_the_cases_it_claims_to():
     g = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    assert (g["parse"]["rows_in"], g["parse"]["fills_parsed"]) == (13, 10)
+    assert (g["parse"]["rows_in"], g["parse"]["fills_parsed"]) == (
+        14,
+        10,
+    )  # the note is counted, set aside
     assert g["parse"]["fees_available"] is False
     recon = g["reconstruction"]
     assert {t["segment"] for t in recon["round_trips"]} == {"EQ", "OPT"}

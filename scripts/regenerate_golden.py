@@ -31,8 +31,6 @@ GOLDEN = Path("data/golden/dhan_tradebook_sample.ctr.json")
 TRADER_ID = "FIXTURE"
 GROWW_FIXTURE = Path("data/fixtures/groww_orders_sample.xlsx")
 GROWW_GOLDEN = Path("data/golden/groww_orders_sample.ctr.json")
-ZERODHA_FIXTURE = Path("data/fixtures/zerodha_tradebook_sample.csv")
-ZERODHA_GOLDEN = Path("data/golden/zerodha_tradebook_sample.ctr.json")
 # TICKET-1282: one golden per broker, each read the way an upload reads it.
 OTHERS = {
     "--upstox": (
@@ -51,6 +49,8 @@ OTHERS = {
         Path("data/golden/fyers_tradebook_sample.ctr.json"),
     ),
 }
+ZERODHA_FIXTURE = Path("data/fixtures/zerodha_tradebook_sample.csv")
+ZERODHA_GOLDEN = Path("data/golden/zerodha_tradebook_sample.ctr.json")
 
 
 def build() -> str:
@@ -70,16 +70,6 @@ def build_groww() -> str:
     return canonical_json(snapshot(parsed, recon))
 
 
-def build_zerodha() -> str:
-    """Zerodha's golden: the Console CSV read the way an upload reads it, then parsed."""
-    content = ZERODHA_FIXTURE.read_bytes()
-    raw_hash = hashlib.sha256(content).hexdigest()
-    lines = pl.text_of(content).splitlines()
-    parsed = zerodha_tradebook.parse(lines, trader_id=TRADER_ID, raw_hash=raw_hash)
-    recon = reconstruct(parsed.fills, fees_available=parsed.fees_available)
-    return canonical_json(snapshot(parsed, recon))
-
-
 def build_other(adapter_id: str, fixture: Path) -> str:
     """A golden read through the registry's adapter, from the file as uploaded (TICKET-1282)."""
     adapter = oc.adapter_for(adapter_id)
@@ -88,6 +78,16 @@ def build_other(adapter_id: str, fixture: Path) -> str:
     raw_hash = hashlib.sha256(content).hexdigest()
     lines = pl.text_of(content).splitlines()
     parsed = adapter.parse(lines, trader_id=TRADER_ID, raw_hash=raw_hash)
+    recon = reconstruct(parsed.fills, fees_available=parsed.fees_available)
+    return canonical_json(snapshot(parsed, recon))
+
+
+def build_zerodha() -> str:
+    """Zerodha's golden: the Console CSV read the way an upload reads it, then parsed."""
+    content = ZERODHA_FIXTURE.read_bytes()
+    raw_hash = hashlib.sha256(content).hexdigest()
+    lines = pl.text_of(content).splitlines()
+    parsed = zerodha_tradebook.parse(lines, trader_id=TRADER_ID, raw_hash=raw_hash)
     recon = reconstruct(parsed.fills, fees_available=parsed.fees_available)
     return canonical_json(snapshot(parsed, recon))
 

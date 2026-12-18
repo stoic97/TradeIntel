@@ -31,12 +31,11 @@ DEMO = ("See a demo", "/sample")
 
 LINES: tuple[str, ...] = (
     f"Brokers: {BROKERS}.",
-    "We never take your broker login.",
+    "We don't ask for your broker login.",
     "No buy or sell calls. Free today.",
-    "No third party receives your file. Delete everything anytime.",
+    "No third party receives your file. Delete everything whenever you want.",
 )
-"""At most four short lines under the buttons. Shortened when the brokers' line grew to six
-names, so the door stays within its sixty words (D9-signed on the Upstox connect ticket)."""
+"""At most four short lines under the buttons."""
 
 MORE = ("More about Scope", "https://plusev.in/scope")
 """The one link, for the rest."""

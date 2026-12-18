@@ -17,6 +17,9 @@
 broker: Fyers
 adapter_id: fyers_tradebook_v1
 version: "1"
+# Verified on a real Trade Book CSV read by the owner on 18 Dec 2026: its header is the
+# observed one (Symbol name ... OMS order ID), its F&O rows read whole. Commodity rows are
+# refused with their reason until MCX's option expiry is read (a follow-up ticket).
 verified: true
 verified_on: '2026-12-18'
 # A derivative's quantity is the exchange's contract quantity (one NIFTY lot is 65), as the

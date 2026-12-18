@@ -21,6 +21,13 @@ class RowRejected(Exception):
     """This row cannot be parsed, for the reason given."""
 
 
+NOT_A_TRADE = "Not a trade: the broker's own line."
+"""The reason a line the broker writes under its header (a note under the table, a charges
+line, an offsetting entry) is set aside with. It is counted like any row and kept with this
+reason, never dropped: if a reader's test for such a line is ever too wide, the trades it
+caught are on the import check, not gone. New words, pending D9."""
+
+
 def lines_of(source: Iterable[str] | str | Path) -> list[str]:
     """A path's lines, or the lines given."""
     if isinstance(source, (str, Path)) and Path(source).exists():
@@ -59,8 +66,13 @@ def read(
     format_id: str,
     header: tuple[str, ...],
     parse_row: Callable[[dict[str, str]], Fill],
+    not_a_trade: Callable[[dict[str, str]], bool] | None = None,
 ) -> ParseResult:
-    """Read CSV lines from the header down into fills. Raises ``ValueError`` on another header."""
+    """Read CSV lines from the header down into fills. Raises ``ValueError`` on another header.
+
+    A line ``not_a_trade`` names is recorded as a rejection with the reason
+    :data:`NOT_A_TRADE`, before its width is checked (a note under the table is one cell);
+    the import sets it aside with that reason."""
     lines = lines_of(source)
     if not lines:
         raise ValueError("empty file: no header row")
@@ -79,6 +91,9 @@ def read(
             continue
         rows_in += 1
         raw = ",".join(values)
+        if not_a_trade is not None and not_a_trade(dict(zip(header, values, strict=False))):
+            rejected.append(Rejection(offset, NOT_A_TRADE, raw))
+            continue
         if len(values) != len(header):
             rejected.append(
                 Rejection(offset, f"expected {len(header)} columns, found {len(values)}", raw)

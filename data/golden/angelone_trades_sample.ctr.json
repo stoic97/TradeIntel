@@ -119,15 +119,23 @@
     "format_id": "angelone_trades_v1",
     "rejected": [
       {
+        "reason": "Not a trade: the broker's own line.",
+        "row": 3
+      },
+      {
         "reason": "date '46339' has no time of day, and a time is never invented",
-        "row": 9
+        "row": 10
       },
       {
         "reason": "contract 'FUTIDX NIFTY Dec 29 2026 (BT)' is not an option in the form this reader knows -- the contract cannot be identified",
-        "row": 10
+        "row": 11
+      },
+      {
+        "reason": "Not a trade: the broker's own line.",
+        "row": 12
       }
     ],
-    "rows_in": 9
+    "rows_in": 11
   },
   "reconstruction": {
     "fees_available": false,

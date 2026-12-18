@@ -177,9 +177,13 @@
       {
         "reason": "exchange 'MCX' in segment 'FO' is not one this reader knows",
         "row": 14
+      },
+      {
+        "reason": "Not a trade: the broker's own line.",
+        "row": 15
       }
     ],
-    "rows_in": 13
+    "rows_in": 14
   },
   "reconstruction": {
     "fees_available": false,

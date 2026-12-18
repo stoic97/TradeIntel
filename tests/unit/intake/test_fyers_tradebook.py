@@ -18,6 +18,7 @@ import pytest
 
 from scripts import make_fyers_fixture as fixture
 from services.production.charges import brokerage
+from services.production.ctr.adapters import table
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.production.ctr.reconstruct import reconstruct
@@ -87,11 +88,15 @@ def test_its_map_names_reports_trade_book_one_file_per_financial_year():
     assert m.verified is True and m.verified_on == "2026-12-18"
 
 
-def test_the_offsetting_entry_is_not_a_row():
-    assert "NDIR" not in text()
+def test_the_offsetting_entry_is_counted_and_set_aside_as_not_a_trade():
+    """Review of #419, change 2: Fyers' NDIR entry is a row, counted and set aside with its
+    reason, never dropped before the count and never read as a fill."""
+    assert "NDIR" in text()
     got = parsed()
-    assert got.rows_in == 9
-    assert (len(got.fills), len(got.rejected)) == (7, 2)
+    assert got.rows_in == 10
+    assert len(got.fills) == 7
+    (aside,) = [r for r in got.rejected if r.reason == table.NOT_A_TRADE]
+    assert "NDIR" in aside.raw
 
 
 # ---------- what a row becomes ----------
@@ -131,6 +136,21 @@ def test_a_monthly_future_expires_on_the_months_last_tuesday():
 def test_a_row_that_cannot_be_read_is_rejected_with_its_reason(words, marker):
     (refused,) = [r for r in parsed().rejected if marker in r.raw]
     assert words in refused.reason
+
+
+def test_a_commodity_option_is_refused_because_its_symbol_names_no_expiry_day():
+    """MCX options are written without a day (underlying, year, month, strike, side), and no
+    rule in Scope gives the day MCX sets for them yet: refused with that reason, and the page
+    says the contract could not be told apart (signed line A), never a guessed day."""
+    from services.production.api import row_words
+
+    row = ("CRUDEOIL26DEC7900CE", "11 Nov 2026, 07:00:00 PM", "BUY", "Intraday", "100", "90",
+           "9,000.00", "Commodity", "1.8E+15", "2.6E+13")  # fmt: skip
+    got = read(text([row]))
+    assert got.fills == []
+    (refused,) = got.rejected
+    assert "names its month but not its expiry day" in refused.reason
+    assert row_words.plain(refused.reason) == row_words.CONTRACT_NOT_TOLD_APART
 
 
 def test_the_trade_book_has_no_charges_so_every_figure_is_gross():
