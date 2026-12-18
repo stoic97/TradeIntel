@@ -85,7 +85,7 @@ def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
 # ---------- gate 2: a broker with no connect says a file is how his trades come in ----------
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers", "kotak", "sahi"])
+@pytest.mark.parametrize("key", ["fyers"])
 def test_a_broker_with_no_connect_says_his_trades_come_from_its_tradebook(client, key):
     html = client.get(f"/upload?broker={key}").text
     name = brokers.BY_KEY[key].name
@@ -95,9 +95,21 @@ def test_a_broker_with_no_connect_says_his_trades_come_from_its_tradebook(client
     assert f"Connect {name}" not in text, "no line about connecting"
 
 
-def test_a_typed_broker_name_gets_the_same_line(client):
-    html = client.get("/upload?broker=other&name=Zebu Trade").text
-    assert FILE_ONLY.format(name="Zebu Trade") in said(main_of(html))
+# Review of 19 Dec: a broker Scope cannot read yet printed "Scope reads your X trades from the
+# tradebook" straight above "Scope can't read X's file yet". The line is only true where a
+# reader exists, so a broker with none (and a typed name) keeps only the can't-read line.
+@pytest.mark.parametrize("key", ["angelone", "kotak", "sahi"])
+def test_a_broker_scope_cannot_read_does_not_say_scope_reads_it(client, key):
+    html = client.get(f"/upload?broker={key}").text
+    text = said(main_of(html))
+    assert "tradebook you download from" not in text
+    assert f"can't read {brokers.BY_KEY[key].name}" in text
+
+
+def test_a_typed_broker_name_does_not_say_scope_reads_it(client):
+    text = said(main_of(client.get("/upload?broker=other&name=Zebu Trade").text))
+    assert FILE_ONLY.format(name="Zebu Trade") not in text
+    assert "can't read Zebu Trade" in text
 
 
 @pytest.mark.parametrize("key", ["zerodha", "dhan", "upstox"])
