@@ -724,8 +724,10 @@ YEAR = re.compile(r"\d{4}")
 
 def _his_rules(sess, trader) -> list | None:
     """The rules he set, for rule adherence, where the adherence module exists."""
+    import importlib
+
     try:
-        import services.production.rules.rule_adherence  # noqa: F401
+        importlib.import_module("services.production.rules.rule_adherence")
     except ImportError:
         return None
     from services.production.api.routes_rules import _rules

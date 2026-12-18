@@ -315,6 +315,7 @@ def params(engine) -> dict[str, list[str]]:
         "iso": [str(day)],
         "token": ["no-such-link"],  # the challenge card's share link: none made, so it 404s
         "trip_id": [first_trip],  # the re-live page: a trade on that Journal
+        "year": [str(day)[:4]],  # his year in review: a year his record holds
     }
 
 
