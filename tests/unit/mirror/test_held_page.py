@@ -355,3 +355,19 @@ def test_the_page_names_no_cause_and_calls_no_bucket_better_or_worse():
         text = text.split("The trades behind this")[0]
         assert not NEVER.search(text), NEVER.search(text)
         assert "45 minutes" not in text, "the bar-measurement limit is not the hold"
+
+
+# ---------- the D9-signed words (rikk, on this ticket) ----------
+
+SIGNED_HOW = (
+    "A trade's hold runs from when you opened it to when you closed it. Held overnight is a trade "
+    "you closed on a later day than you opened it; held a week or more is seven days or more. Made "
+    "money counts winners against winners and losers, a level trade in neither, and shows once 30 "
+    "of that row's trades won or lost."
+)
+
+
+def test_the_info_panel_says_the_signed_words():
+    text = plain(held_page(SMALL)).replace("&#39;", "'").replace("&#x27;", "'")
+    assert SIGNED_HOW in text
+    assert "trades in a row won or lost" not in text

@@ -14,7 +14,7 @@
     {%- endif %}
 {% endblock %}
 {% block how %}
-    <p class="body">A trade's hold runs from when you opened it to when you closed it. Held overnight is a trade you closed on a later day than you opened it; held a week or more is seven days or more. Made money counts winners against winners and losers, a level trade in neither, and shows once <span class="num">{{ Figure(book_row_minimum, "trades")|count }}</span> trades in a row won or lost.</p>
+    <p class="body">A trade's hold runs from when you opened it to when you closed it. Held overnight is a trade you closed on a later day than you opened it; held a week or more is seven days or more. Made money counts winners against winners and losers, a level trade in neither, and shows once <span class="num">{{ Figure(book_row_minimum, "trades")|count }}</span> of that row's trades won or lost.</p>
 {% endblock %}
 {% block body %}
   <section class="books-chart" aria-labelledby="held-rows">
