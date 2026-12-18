@@ -13,6 +13,7 @@ from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.app import create_app
 from services.shared.prereg import reader
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.read_again import send
 
 TIERS = ("Established", "Likely", "Exploratory")
@@ -86,7 +87,9 @@ def test_it_carries_no_figure_from_anyones_file(client):
     """README rule 1: nothing on the published map comes from a trader's results."""
     send(client)
     for c in (TestClient(create_app()), client):
-        said = text(c.get("/factors").text)
+        # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
+        # its own details menu and a date; this test reads the page without it.
+        said = text(without_account_chip(c.get("/factors").text))
         assert "₹" not in said
         assert not re.search(r"\d+\s*%", said)
         assert not re.search(r"\b\d{2,}\b", said.replace("15 minutes", ""))
