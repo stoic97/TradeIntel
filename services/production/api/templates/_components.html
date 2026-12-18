@@ -87,8 +87,8 @@
 {#- What a page's notes hold, in a line: how it was counted where the page says so, what its
     marks mean, why it says "before charges" where it does, and the file and version where the
     page names them. New words, for D9. -#}
-{% macro notes_what(counted, came, gross) -%}
-{% if counted %}How this page was counted, and what the marks mean{% else %}What the marks on this page mean{% endif %}.{% if gross %} Why it says before charges.{% endif %}{% if came %} Which file and version it came from.{% endif %}
+{% macro notes_what(counted, came, gross, leads="") -%}
+{% if counted %}How this page was counted, and what the marks mean{% else %}What the marks on this page mean{% endif %}.{% if gross %} Why it says before charges.{% endif %}{% if came %} Which file and version it came from.{% endif %}{% if leads %} {{ leads }}.{% endif %}
 {%- endmacro %}
 
 {#- Result states (handoff section 4): never hidden, never an all-clear, and told apart

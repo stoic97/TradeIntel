@@ -172,5 +172,7 @@ def test_no_one_can_sign_up_as_the_sample(engine):
 
 def test_the_door_offers_it_before_any_account(engine):
     page = visitor().get("/").text
-    assert 'href="/sample"' in page
-    assert "See a sample report, no account needed" in words(page)
+    assert (
+        '<a class="btn btn--text-on-navy btn--block door__demo" href="/sample">See a demo</a>'
+        in (page)
+    )  # TICKET-1254: a button on the first screen, one tap
