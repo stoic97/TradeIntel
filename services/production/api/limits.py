@@ -245,11 +245,20 @@ def _start_of_today() -> datetime:
 
 
 def _files_today(sess, trader: m.Trader) -> int:
+    """Files he sent today. A file a broker connection fetched is not one he sent (its reading
+    says ``connection``), so opening Scope often never uses up the day's uploads."""
     since = _start_of_today().astimezone(UTC)
+    fetched = select(m.Import.id).where(
+        m.Import.raw_file_id == m.RawFile.id, m.Import.export_date_source == "connection"
+    )
     return sess.scalar(
         select(func.count())
         .select_from(m.RawFile)
-        .where(m.RawFile.trader_id == trader.id, m.RawFile.uploaded_at >= since)
+        .where(
+            m.RawFile.trader_id == trader.id,
+            m.RawFile.uploaded_at >= since,
+            ~fetched.exists(),
+        )
     )
 
 

@@ -26,6 +26,7 @@ from markupsafe import Markup
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import before_clicked as BC
+from services.production.api import books_chart as BK
 from services.production.api import charges_view, charts, day_chart, dial, findings, formatting
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
@@ -2570,6 +2571,7 @@ def home_context(
     """What Scope home shows: the verdict, the books, each chapter's answer, a way in."""
     figs = facts(ctx, imp)
     answers = hub_answers(ctx, figs, number)
+    verdict = mx.verdict(ctx["trips"], ctx.get("chosen_book"))
     return {
         "view": home_view(
             ctx,
@@ -2580,11 +2582,20 @@ def home_context(
             figs=figs,
             read=read,
         ),
-        "verdict": mx.verdict(ctx["trips"], ctx.get("chosen_book")),
+        "verdict": verdict,
         # The result as the dial prints it: the books are its parts. A report on one book over
         # every year prints that book's figure in the whole record (report_filter.printed_total).
         "record_total": ctx["share"].total,
         "record_books": ctx.get("record_books"),
+        "books_chart": BK.build(
+            verdict,
+            ctx["share"].total,
+            ctx.get("record_books"),
+            ctx["book_math"],
+            ctx["trips"],
+            ctx.get("printed_history"),
+            ctx.get("chosen_period", "all"),
+        ),
         "chapters": [
             {
                 "number": c.number,

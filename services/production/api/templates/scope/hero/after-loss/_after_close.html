@@ -1,7 +1,7 @@
 {#- After you closed, as its fact page counts it: of his measured losing trades, how many the
     market came back past the entry on within 30 minutes of the exit. What happened, never what he
     would have made. Stored figures only; nothing here reads a bar. -#}
-{% from "scope/hero/after-loss/_decision.html" import meter_head %}
+{% from "scope/hero/after-loss/_decision.html" import meter_head, rest %}
 {% from "scope/hero/_forms.html" import behind %}
 {%- set f = b.data.f %}
 {%- set v = f.view %}
@@ -10,6 +10,7 @@
 {% include "scope/_state.html" %}
 {%- else %}
 {{ meter_head(b) }}
+{{ rest(b.data.rest) }}
 <p class="mirror">On <span class="num">{{ Figure(v.came_back, "trades")|count }}</span> of <span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing trades, the market came back past your entry within 30 minutes of you closing.</p>
 {%- if v.chips %}
 <p class="body-small hero-note">Points the market moved in your direction after you closed, {{ v.underlying }}</p>

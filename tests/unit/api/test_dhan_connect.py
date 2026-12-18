@@ -410,3 +410,140 @@ def test_the_first_fetch_reaches_back_a_year_when_there_is_no_record(client, eng
     today = datetime.now(IST).date()
     start = today - timedelta(days=bf.FIRST_LOOKBACK_DAYS)
     assert history[0].endswith(f"/v2/trades/{start.isoformat()}/{today.isoformat()}/0")
+
+
+# ---------- a fetch never shrinks his record (review of #413, change 1) ----------
+#
+# rikk uploads the clean file (14 Oct), connects Dhan, and his last fetch was on 15 Oct. The next
+# visit fetches 15 Oct onward. The record it writes is the 14 Oct rows from the uploaded file plus
+# the fetch, so if that file can't be opened, or is another broker's, nothing must be written.
+
+LATER = [
+    api_trade(5, "2026-10-15 09:30:00", "BUY", 100, 53.00),
+    api_trade(6, "2026-10-15 10:30:00", "SELL", 100, 53.10),
+]
+
+
+def _uploaded_then_fetched_since(client, engine, *, content: bytes | None = None, name="t.csv"):
+    """rikk's record from an upload, a kept key, and a since-point on 15 Oct, long past the gap."""
+    answer = (
+        upload(client, CLEAN) if content is None else upload(client, content=content, name=name)
+    )
+    assert answer.status_code == 303
+    trader, fake = _connected(client, engine, trades=LATER)
+    with make_session(engine) as sess:
+        row = sess.get(m.BrokerConnection, _row(engine, RIKK).id)
+        row.last_fetched_at = datetime(2026, 10, 15, 4, 0, tzinfo=UTC)
+        sess.commit()
+    return trader, fake
+
+
+def _counts(engine) -> tuple[int, int]:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        files = sess.scalars(select(m.RawFile.id).where(m.RawFile.trader_id == trader.id)).all()
+        imports = sess.scalars(select(m.Import.id).where(m.Import.trader_id == trader.id)).all()
+        return len(files), len(imports)
+
+
+def _break_the_uploaded_file(client, engine, how: str) -> None:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        raw = sess.scalars(select(m.RawFile).where(m.RawFile.trader_id == trader.id)).one()
+        path = Path(client.app.state.settings.file_store) / f"{raw.sha256}.enc"
+    assert path.exists()
+    if how == "gone":
+        path.unlink()
+    else:
+        path.write_bytes(b"not a file this key encrypted")
+
+
+def test_a_fetch_keeps_the_earlier_days_and_adds_the_fetched_ones(client, engine):
+    """The working case, end to end: 14 Oct from the upload stays, 15 Oct comes from Dhan."""
+    trader, _ = _uploaded_then_fetched_since(client, engine)
+    before = _trips(engine, RIKK)
+    trader.get("/", follow_redirects=False)
+    after = _trips(engine, RIKK)
+    assert {t[0] for t in after} == {"2026-10-14", "2026-10-15"}
+    assert [t for t in after if t[0] == "2026-10-14"] == before
+
+
+@pytest.mark.parametrize("how", ["gone", "unreadable"])
+def test_an_earlier_file_that_cant_be_opened_stops_the_fetch_and_keeps_his_record(
+    client, engine, caplog, how
+):
+    trader, fake = _uploaded_then_fetched_since(client, engine)
+    before, counts = _trips(engine, RIKK), _counts(engine)
+    since = _row(engine, RIKK).last_fetched_at
+    _break_the_uploaded_file(client, engine, how)
+
+    with caplog.at_level(logging.WARNING):
+        answer = trader.get("/", follow_redirects=False)
+
+    assert answer.status_code in (200, 303)
+    assert answer.headers.get("location", "") != bf.RECONNECT
+    assert _trips(engine, RIKK) == before, "the fetch wrote a shorter record"
+    assert _counts(engine) == counts, "the fetch wrote a file or a reading"
+    assert _row(engine, RIKK).last_fetched_at == since, "the since-point moved"
+    assert not [url for _, url, _ in fake.calls if "/v2/trades/" in url], "Dhan was called"
+    assert "stopped before writing" in caplog.text
+
+
+def test_a_record_from_another_brokers_file_is_not_replaced_by_a_fetch(client, engine, caplog):
+    """Review note 2: opening Scope never swaps his record for a fetch he did not choose."""
+    zerodha = Path("data/fixtures/zerodha_tradebook_sample.csv").read_bytes()
+    trader, fake = _uploaded_then_fetched_since(
+        client, engine, content=zerodha, name="tradebook-zerodha.csv"
+    )
+    before, counts = _trips(engine, RIKK), _counts(engine)
+    with caplog.at_level(logging.WARNING):
+        trader.get("/", follow_redirects=False)
+    assert _trips(engine, RIKK) == before
+    assert _counts(engine) == counts
+    assert not [url for _, url, _ in fake.calls if "/v2/trades/" in url]
+    assert "tradebook shape" in caplog.text
+
+
+def test_only_tradebook_shaped_files_can_be_carried_into_a_fetched_record():
+    assert dt.carries(CLEAN.read_text(encoding="utf-8"))
+    assert dt.carries("")
+    assert not dt.carries("Symbol,Realised P&L\nWIDGETOIL,1500.00\n")
+
+
+# ---------- review notes 3 and 4: the day's upload cap, and how long home waits ----------
+
+
+def test_a_fetched_file_does_not_count_against_the_days_uploads(client, engine):
+    from services.production.api import limits
+
+    trader, _ = _uploaded_then_fetched_since(client, engine)
+
+    def sent_today() -> int:
+        with make_session(engine) as sess:
+            me = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+            return limits._files_today(sess, me)
+
+    sent = sent_today()
+    files, _ = _counts(engine)
+    trader.get("/", follow_redirects=False)
+    assert _counts(engine)[0] == files + 1, "the fetch wrote no file"
+    assert sent_today() == sent
+
+
+def test_the_whole_history_waits_no_longer_than_its_budget(monkeypatch):
+    clock = iter([100.0, 100.0, 104.0, 111.0])
+    monkeypatch.setattr(dc.time, "monotonic", lambda: next(clock))
+    waits: list[float] = []
+
+    def slow(method, url, headers, timeout):
+        waits.append(timeout)
+        return 200, json.dumps([CLEAN_AS_API[0]]).encode()
+
+    client = dc.DhanClient(made_up_token(), transport=slow)
+    with pytest.raises(dc.DhanUnavailable):
+        client.trades(date(2026, 10, 1), date(2026, 10, 31), budget=10.0)
+    assert waits == [10.0, 6.0]
+
+
+def test_a_visit_gives_dhan_a_shorter_budget_than_one_page_alone():
+    assert bf.VISIT_BUDGET_SECONDS < dc.TIMEOUT_SECONDS

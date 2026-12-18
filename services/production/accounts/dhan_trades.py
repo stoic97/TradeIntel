@@ -132,23 +132,30 @@ def to_tradebook(trades: list[dict]) -> str:
     return out.getvalue()
 
 
+def carries(text: str) -> bool:
+    """Whether an earlier file can be carried into a fetched record: it is in the tradebook's own
+    shape, or empty. A file in another broker's shape can't be one record with a fetch."""
+    lines = text.lstrip("\ufeff").splitlines()
+    return not lines or tuple(h.strip() for h in next(csv.reader(lines[:1]))) == (
+        dhan_tradebook.HEADER
+    )
+
+
 def record_text(previous: list[str], fetched: str, *, from_day: date) -> str:
     """His record as one tradebook: the earlier files' rows before ``from_day``, then the fetch.
 
     A day the fetch covers comes from the fetch alone, so a day fetched twice is replaced, not
     added to; a day before it is kept as it was. Only earlier files in the tradebook's own shape
-    are carried; a file in another broker's shape can't be one record with this one.
+    are carried (``carries``); the fetch checks that every earlier file is, before it calls Dhan,
+    so a record it writes is never shorter than the one it read.
     """
     header = ",".join(dhan_tradebook.HEADER)
     keep: list[str] = []
     cutoff = from_day.isoformat()
     for text in previous:
-        lines = text.lstrip("\ufeff").splitlines()
-        if (
-            not lines
-            or tuple(h.strip() for h in next(csv.reader(lines[:1]))) != dhan_tradebook.HEADER
-        ):
+        if not carries(text):
             continue
+        lines = text.lstrip("\ufeff").splitlines()
         keep.extend(line for line in lines[1:] if line.strip() and line[:10] < cutoff)
     fresh = [line for line in fetched.splitlines()[1:] if line.strip()]
     return "\n".join([header, *fresh, *keep]) + "\n"

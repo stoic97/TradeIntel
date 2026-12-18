@@ -188,8 +188,9 @@ def landing_for(sess, trader: m.Trader) -> str:
     been through it, home. A guess, a number, or a report page he has opened says he has
     (TICKET-903: the number left the walk): in production
     the guess is skipped until its labels are frozen (TR-009), and the number is the
-    walk's last step either way. With uploads but no record, his latest, which says
-    why.
+    walk's last step either way. A record that needs nothing from him (``record_is_clean``)
+    goes straight home, never through the guess or the reveal. With uploads but
+    no record, his latest, which says why.
     """
 
     def latest(*, with_trips: bool) -> m.Import | None:
@@ -206,7 +207,28 @@ def landing_for(sess, trader: m.Trader) -> str:
         sess.scalars(select(model.id).where(model.trader_id == trader.id)).first() is not None
         for model in (m.GuessAnswer, m.RiskBudgetDeclaration, m.DwellEvent)
     )
-    return "/" if walked else f"/imports/{record.id}"
+    return "/" if walked or record_is_clean(sess, record) else f"/imports/{record.id}"
+
+
+def record_is_clean(sess, imp: m.Import) -> bool:
+    """Whether an import needs nothing from him, so its import check can be skipped.
+
+    No row set aside as unreadable, no suspected duplicate he has yet to confirm, and charges
+    priced: in the file, or worked out by us for every trade. The one place that says it.
+    """
+    from services.production.charges import record as charge_record
+    from services.production.ctr.intake import persist
+
+    unreadable = sess.scalars(
+        select(m.ImportRow.id)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "REJECTED")
+        .limit(1)
+    ).first()
+    if unreadable is not None or persist.still_suspected(sess, imp):
+        return False
+    if charge_record.not_priced_count(sess, imp):
+        return False
+    return bool(imp.fees_available) or charge_record.calculated(sess, imp)
 
 
 LOGIN_ID_MAX = 100
