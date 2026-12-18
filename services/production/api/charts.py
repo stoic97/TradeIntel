@@ -776,7 +776,9 @@ def halves_chart(
 CARRY_W, CARRY_ROW_H = 358, 34
 
 
-def carry_marks(book: str, rows: Sequence[tuple[str, object, object, str, str]]) -> Markup:
+def carry_marks(
+    book: str, rows: Sequence[tuple[str, float | Decimal, float | Decimal, str, str]]
+) -> Markup:
     """One drawing for a book: a row per line, each a bar from zero to what the trader did and a
     mark where break-even is, on a scale of its own that runs from zero to just past the larger of
     the two. ``rows`` is ``[(name, you, mark, you_said, mark_said), ...]``: the figures, then as the
