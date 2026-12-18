@@ -40,7 +40,6 @@ def consent_signed_in(app_env):
             "password": "a-long-enough-password",
             "csrf_token": csrf,
         },
-        follow_redirects=False,
     )
     # Marked BEFORE signing in: sign-in now lands a trader where he has something to
     # do, which for a new account is the upload page and from there the consent
@@ -55,7 +54,6 @@ def consent_signed_in(app_env):
     client.post(
         "/login",
         data={"login_id": "rikk", "password": "a-long-enough-password", "csrf_token": csrf},
-        follow_redirects=False,
     )
     return client, engine
 

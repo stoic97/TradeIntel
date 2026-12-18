@@ -37,7 +37,6 @@ def sign_up(client, engine, code: str, login_id: str, consent: bool = True):
             "password": "a-long-enough-password",
             "csrf_token": csrf,
         },
-        follow_redirects=False,
     )
     with make_session(engine) as sess:
         sess.execute(
@@ -48,14 +47,11 @@ def sign_up(client, engine, code: str, login_id: str, consent: bool = True):
     client.post(
         "/login",
         data={"login_id": login_id, "password": "a-long-enough-password", "csrf_token": csrf},
-        follow_redirects=False,
     )
     if consent:
         csrf = token_for(client)
         client.post(
-            "/consent",
-            data={"diagnosis": "yes", "engine_testing": "yes", "csrf_token": csrf},
-            follow_redirects=False,
+            "/consent", data={"diagnosis": "yes", "engine_testing": "yes", "csrf_token": csrf}
         )
     return client
 

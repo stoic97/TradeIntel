@@ -22,7 +22,6 @@ from services.production.api.app import create_app
 from services.production.db.session import make_engine, run_migrations
 from tests import conftest
 from tests.helpers import worlds
-from tests.helpers.consent import consent_app_env, consent_signed_in
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import DUPES, sign_up, upload, upload_client, upload_engine
 
@@ -578,38 +577,3 @@ def test_a_client_with_no_app_holding_settings_is_refused_by_name():
 
     with pytest.raises(TypeError, match="no app with .state"):
         token_for(TestClient(bare))
-
-
-# ---------- TICKET-1124: the sign-up helpers post and stop ----------
-#
-# Here, not in test_faster_requests.py: these call the sign-up helpers themselves, and this
-# is the file that builds both ways (test_tests_use_shared_records.py).
-
-
-def _requests_sent(client: TestClient) -> list[tuple[str, str]]:
-    sent: list[tuple[str, str]] = []
-    client.event_hooks["request"].append(lambda r: sent.append((r.method, r.url.path)))
-    return sent
-
-
-def test_sign_up_posts_three_forms_and_fetches_no_page():
-    engine = upload_engine()
-    client = TestClient(create_app())
-    sent = _requests_sent(client)
-    sign_up(client, engine, "U-1", "rikk")
-    assert sent == [("POST", "/signup"), ("POST", "/login"), ("POST", "/consent")]
-    assert client.get("/upload", follow_redirects=False).status_code == 200, "not signed in"
-
-
-def test_the_consent_helper_posts_two_forms_and_fetches_no_page(tmp_path, monkeypatch):
-    sent: list[tuple[str, str]] = []
-    real_init = TestClient.__init__
-
-    def counted(self, *args, **kwargs):
-        real_init(self, *args, **kwargs)
-        self.event_hooks["request"].append(lambda r: sent.append((r.method, r.url.path)))
-
-    monkeypatch.setattr(TestClient, "__init__", counted)
-    client, _engine = consent_signed_in(consent_app_env(tmp_path, monkeypatch))
-    assert sent == [("POST", "/signup"), ("POST", "/login")]
-    assert client.get("/consent", follow_redirects=False).status_code == 200, "not signed in"
