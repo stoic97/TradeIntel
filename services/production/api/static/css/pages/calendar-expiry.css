@@ -1,4 +1,4 @@
-/* Your calendar's expiry days (TICKET-1311): the underlying's name in a day's cell, small enough
+/* Your calendar's expiry days: the underlying's name in a day's cell, small enough
    to sit under the date without touching the day's result, and the list under the calendar. */
 .cal__expiry,
 .cal__expiry-more { font: 500 7px var(--font-mono); fill: var(--color-muted); letter-spacing: 0; }

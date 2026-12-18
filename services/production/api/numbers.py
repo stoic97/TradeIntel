@@ -244,7 +244,7 @@ def underlying_name(symbol: str) -> str:
 
 
 def expiry_days(trips: list[mx.Trip], expiries: dict) -> dict[str, dict]:
-    """The days his own contracts expired (TICKET-1311), from the record's expiry lookup only:
+    """The days his own contracts expired, from the record's expiry lookup only:
     each date with the underlyings' names and the contracts of his that expired on it."""
     days: dict[str, dict] = {}
     for t in trips:
@@ -269,7 +269,7 @@ def calendar(
 
     Each day's result and each month's are the running result's own candles (986), so a cell
     and a candle can't disagree; nothing is added up a second way. A day is the day he closed.
-    A day one of his contracts expired carries its underlying's name as a word (TICKET-1311),
+    A day one of his contracts expired carries its underlying's name as a word,
     read from every trade he holds, not only the cells' same-day trades.
     """
     expired = expiry_days(trips, expiries or {})
