@@ -231,6 +231,17 @@ def limit_members(figure: str, trips: list[mx.Trip]) -> frozenset[str]:
     return frozenset(counts.after_ids)
 
 
+FALL_OF = "the trades in his deepest fall"
+"""The lookup's key for the trades closed in his deepest fall from a peak (``metrics.
+fall_from_peak``): the money page's shaded stretch and its row open exactly these."""
+
+
+def _fall(t: mx.Trip, lookup: dict) -> Choice | None:
+    if t.trip_id not in lookup.get(FALL_OF, frozenset()):
+        return None
+    return 0, "deepest", "In your deepest fall"
+
+
 AFTER_OF = "the last trade's result before each trade"
 """The lookup's key for each trade's group: the result of the last trade that closed before it
 opened, the same day. One filter for every fact that groups trades this way (Your size after a
@@ -555,6 +566,8 @@ FILTERS = (
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
     # Your day limit's counted figures open the trades they add up (TICKET-974).
     Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
+    # The money page's deepest fall opens the trades closed in it.
+    Filter("fall", "Your deepest fall", _fall, only=frozenset({"risk"}), quiet=True),
     Filter(
         "after",
         "After a loss or a win",
@@ -608,6 +621,8 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
             )
             or frozenset(),
         )
+    if key == "risk" and query.get("fall") == "deepest":
+        lookup[FALL_OF] = frozenset(mx.fall_from_peak(behind).trip_ids)
     if key == "risk" and query.get("limit") in LIMIT_FIGURES:
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
     for f in FILTERS:

@@ -27,7 +27,15 @@ from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import before_clicked as BC
 from services.production.api import books_chart as BK
-from services.production.api import charges_view, charts, day_chart, dial, findings, formatting
+from services.production.api import (
+    charges_view,
+    charts,
+    day_chart,
+    dial,
+    findings,
+    formatting,
+    peak_fall,
+)
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
@@ -1679,6 +1687,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         if out["money"]["see_all"]
         else S.groups("money", ctx, only=ctx["held_past_day"].trips),
     )
+    out["money"]["peak_fall"] = peak_fall.view(trips)  # his deepest fall from a peak
     out["share"]["worst_day_count"] = len(ctx["worst_days"].days)
     c = ctx["risk"].counts
     out["risk"]["nothing"] = c[s.RiskUnitSourceV1.UNAVAILABLE] + c[s.RiskUnitSourceV1.INFERRED_ATR]

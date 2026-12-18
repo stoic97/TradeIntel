@@ -7,6 +7,7 @@
       {% if f.found.same_day_count %}<div class="money-split__side"><p class="money-split__label">Everything you closed the same day</p>{{ money(f.found.same_day_net, "medium") }}<p class="money-split__label"><span class="num">{{ Figure(f.found.same_day_count, "trades")|count }}</span> trade{{ "" if f.found.same_day_count == 1 else "s" }}</p></div>{% endif %}
       {% if f.held.count %}<div class="money-split__side"><p class="money-split__label">Positions you held past the day</p>{{ money(f.held.net, "medium") }}<p class="money-split__label"><span class="num">{{ Figure(f.held.count, "positions")|count }}</span> position{{ "" if f.held.count == 1 else "s" }}</p></div>{% endif %}
     </div>
+    {% with pf = f.peak_fall %}{% include "scope/_peak_fall.html" %}{% endwith %}
     {% if f.found.best_were_holdings %}<p class="mirror mirror--card table-note">Of the five biggest gains in your file, {{ f.found.holdings_in_best }} were stocks or ETFs held for a month or more.</p>{% endif %}
 {% endblock %}
 {% block evidence %}
