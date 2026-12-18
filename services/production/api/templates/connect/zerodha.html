@@ -4,6 +4,7 @@
     the page, and his client id is shown by its last four only. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, field %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
 {% block content %}
 <div class="connect-zerodha">
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
@@ -50,7 +51,8 @@
   <p class="body">{{ intro }}</p>
   <p class="body connect-zerodha__today">{{ today_only }}</p>
   <p class="subhead connect-zerodha__steps-title">{{ steps_title }}</p>
-  <p class="connect-zerodha__open"><a class="btn btn--secondary" href="{{ console_url }}" target="_blank" rel="noopener noreferrer">Open Kite developer console</a></p>
+  <p class="connect-zerodha__open"><a class="btn btn--secondary" href="{{ console_url }}" target="_blank" rel="noopener noreferrer">Open Kite developer console</a> {{ guide_me_button(console_url) }}</p>
+  {{ guide_me_blocked(blocked, console_url) }}
   <div class="connect-zerodha__redirect">
     <label class="field"><span class="field__label">Your redirect URL</span><input class="field__input" id="kite-redirect" type="text" readonly value="{{ redirect_url }}"></label>
     <button class="btn btn--secondary connect-zerodha__copy" type="button" data-copy="kite-redirect">Copy</button>
@@ -94,4 +96,5 @@ document.querySelectorAll("[data-copy]").forEach(function (b) {
   });
 });
 </script>
+{{ guide_me_script() }}
 {% endblock %}
