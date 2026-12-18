@@ -8,12 +8,12 @@ no trade, figure or record changes, and the list without it is exactly as before
 Made-up record, worked by hand from the gate (small numbers, no trader's data):
 
 - Spread, NIFTY 5 Mar: bought 22000 CE 09:20, sold 22100 CE 09:22, both out 10:00.
-  Nets 30 and -10: the group is 2 legs, 1 bought, 1 sold, net 20.
+  Nets 30 and -10: the group is two legs, one bought, one sold, net 20.
 - Four legs, NIFTY 5 Mar: sold 21000 PE 11:00, bought 20900 PE 11:02, sold 23200 CE 11:03,
   bought 23300 CE 11:04, all out 14:00; then sold 20950 PE 12:30 while they were open (an
-  adjustment). Nets 40, -15, 25, -10, 5: 5 legs, 2 bought, 3 sold, adjusted, net 45.
+  adjustment). Nets 40, -15, 25, -10, 5: five legs, two bought, three sold, adjusted, net 45.
 - Roll, BANKNIFTY: sold 48000 CE (5 Mar expiry) 09:30 to 13:00, net 50; sold 48100 CE (12 Mar
-  expiry) opened 13:02, out 15:00, net 20: 2 legs, 0 bought, 2 sold, rolled, net 70.
+  expiry) opened 13:02, out 15:00, net 20: two legs, none bought, two sold, rolled, net 70.
 - Unrelated, kept single: FINNIFTY 20000 CE 10:30 to 10:40 (another underlying, alone), net 7;
   NIFTY 22050 PE (5 Mar) opened 15:00, after every NIFTY group had closed, net -4.
 """
@@ -45,8 +45,16 @@ EXPIRIES: dict[tuple, date | None] = {}
 
 def opt(tid, under, strike, kind, side, opened, closed, net, expiry=WEEK1):
     line = mx.TradeLine(
-        under, "OPT", side, 1, None, None, D(str(net)),
-        strike=D(str(strike)), option_type=kind, entry_ts=at(opened),
+        under,
+        "OPT",
+        side,
+        1,
+        None,
+        None,
+        D(str(net)),
+        strike=D(str(strike)),
+        option_type=kind,
+        entry_ts=at(opened),
     )
     EXPIRIES[loader.expiry_key(line)] = expiry
     return mx.Trip(
@@ -90,19 +98,19 @@ def test_the_window_is_set_in_one_place_and_is_five_minutes():
 def test_a_spread_opened_together_is_one_group():
     g = groups()[("s1", "s2")]
     assert (g.adjusted, g.rolled) == (False, False)
-    assert LG.shape(g) == "2 legs · 1 bought, 1 sold"
+    assert LG.shape(g) == "two legs · one bought, one sold"
 
 
 def test_a_leg_added_while_the_group_is_open_marks_it_adjusted():
     g = groups()[("a1", "f1", "f2", "f3", "f4")]
     assert g.adjusted and not g.rolled
-    assert LG.shape(g) == "5 legs · 2 bought, 3 sold · adjusted"
+    assert LG.shape(g) == "five legs · two bought, three sold · adjusted"
 
 
 def test_a_close_and_an_open_in_the_next_expiry_within_the_window_is_a_roll():
     g = groups()[("r1", "r2")]
     assert g.rolled and not g.adjusted
-    assert LG.shape(g) == "2 legs · 0 bought, 2 sold · rolled"
+    assert LG.shape(g) == "two legs · none bought, two sold · rolled"
 
 
 def test_unrelated_trades_never_group():
@@ -137,7 +145,7 @@ def test_the_positions_view_groups_with_the_shape_and_the_groups_net():
     assert view["positions"] is True
     assert "as=positions" not in view["positions_href"]
     titles = {g["title"]: g for g in view["groups"]}
-    spread = next(g for t, g in titles.items() if "2 legs · 1 bought, 1 sold" in t)
+    spread = next(g for t, g in titles.items() if "two legs · one bought, one sold" in t)
     assert spread["net"] == D("20") and spread["trade_count"] == 2
     four = next(g for t, g in titles.items() if "adjusted" in t)
     assert four["net"] == D("45") and four["trade_count"] == 5
@@ -152,3 +160,57 @@ def test_the_view_moves_no_figure():
     assert view["shown"] == plain["shown"] == len(TRIPS)
     assert sum(g["net"] for g in view["groups"]) == sum(g["net"] for g in plain["groups"])
     assert sum(g["trade_count"] for g in view["groups"]) == len(TRIPS)
+
+
+# ---------- the words, typed from comment 18642 (D9-signed by rikk, comment 18643) ----------
+
+SHOW = "Show as positions"
+BACK = "Show one trade per row"
+NOTE = (
+    "Option legs on the same underlying and expiry, opened within five minutes of each other, "
+    "are shown together. A leg added while they were open marks the group adjusted; a close and "
+    "an open in the next expiry within five minutes marks it rolled. Every figure is the same as "
+    "one trade per row."
+)
+
+
+def test_the_headings_read_as_signed():
+    view = listing(**{"as": "positions"})
+    titles = [g["title"] for g in view["groups"]]
+    assert "NIFTY · expiry 05 Mar 2026 · two legs · one bought, one sold" in titles
+    assert "BANKNIFTY · expiry 12 Mar 2026 · two legs · none bought, two sold · rolled" in titles
+    assert titles[-1] == "Single trades" == LG.SINGLES
+
+
+def test_the_note_says_the_window_the_code_uses():
+    assert "within five minutes" in NOTE and LG.GROUP_MINUTES == 5
+
+
+def _text(html: str) -> str:
+    import re
+
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_the_trades_page_offers_the_view_and_shows_it_without_a_script(client, engine):
+    from tests.helpers.trade_rows import tradebook
+    from tests.helpers.upload import upload
+
+    contract = "WIDGETOIL 19 NOV 5000 CALL"
+    tail = "INTRADAY,MCX,Commodity,100"
+    rows = tuple(
+        line
+        for i in range(3)
+        for line in (
+            f"2026-08-0{i + 1},10:00:00,{contract},BUY,{tail},10.00,1000.00,Traded",
+            f"2026-08-0{i + 1},10:05:00,{contract},SELL,{tail},11.00,1100.00,Traded",
+        )
+    )
+    assert upload(client, content=tradebook(rows)).status_code == 303
+    plain = _text(client.get("/mirror/fact/risk/trades").text)
+    assert SHOW in plain and BACK not in plain and NOTE not in plain
+    page = client.get("/mirror/fact/risk/trades?as=positions")
+    assert page.status_code == 200
+    shown = _text(page.text)
+    assert BACK in shown and NOTE in shown
+    assert 'name="as" value="positions"' in page.text or "Show trades" not in shown
