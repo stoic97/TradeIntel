@@ -173,12 +173,10 @@ def test_a_sample_page_shows_no_chip(client, engine):
     assert "••••0001" not in page.text
 
 
-def test_a_public_page_shows_no_chip():
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    page = TestClient(create_app()).get("/")
+def test_a_public_page_shows_no_chip(client, engine):
+    _connected(client)
+    client.cookies.clear()
+    page = client.get("/")
     assert 'class="account-chip"' not in page.text
 
 

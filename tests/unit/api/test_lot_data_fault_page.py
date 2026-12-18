@@ -30,6 +30,7 @@ import pytest
 from services.production.ctr.profiles import registry as reg
 from services.production.mirror import loader
 from tests.helpers import worlds
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.read_again import HEADER, send, words
 
 
@@ -134,7 +135,9 @@ FAULTS = [
 def _said_of_a_lot_data_fault(response, instrument: str, leaks: tuple[str, ...], where: str):
     assert response.status_code == 200, f"{where}: {response.status_code}"
     assert _heading(response.text) == HEADING, where
-    said = words(response.text)
+    # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
+    # its own details menu and a date; this test reads the page without it.
+    said = words(without_account_chip(response.text))
     assert f"{MISSING.format(instrument)} {OUR_GAP}" in said, where
     assert "whole number of lots" not in said, f"{where}: blames his quantity"
     assert "in a quantity" not in said, f"{where}: blames his quantity"
