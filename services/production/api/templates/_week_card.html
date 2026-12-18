@@ -1,0 +1,38 @@
+{#- Your week (TICKET-1313): the week just closed beside his usual week, the middle of his own
+    last 8. Each figure opens the trades behind it; the words are D9-signed on the ticket. -#}
+<section class="card week-card" aria-labelledby="week-card-title">
+  <h2 class="card-title" id="week-card-title">Your week</h2>
+  <p class="body-small week-card__under">{{ week.under }}</p>
+  {%- if week.trades == 0 %}
+  <p class="body">No trades this week.</p>
+  {%- else %}
+  <dl class="week-card__rows">
+    <div class="week-card__row">
+      <dt class="body">Trades</dt>
+      <dd class="num"><a class="link" href="{{ week.trades_href }}">{{ Figure(week.trades, "trades")|count }}</a>{% if week.usual_trades is not none %}<span class="body-small week-card__usual">Usual week: <span class="num">{{ Figure(week.usual_trades, "trades")|count }}</span></span>{% endif %}</dd>
+    </div>
+    <div class="week-card__row">
+      <dt class="body">Result after charges</dt>
+      <dd class="num num--{{ week.net|tone }}"><a class="link" href="{{ week.net_href }}">{{ Figure(week.net, "rupees")|rupees }}</a>{% if week.usual_net is not none %}<span class="body-small week-card__usual">Usual week: <span class="num">{{ Figure(week.usual_net, "rupees")|rupees }}</span></span>{% endif %}</dd>
+    </div>
+    <div class="week-card__row">
+      <dt class="body">Made money</dt>
+      <dd class="num"><a class="link" href="{{ week.made_money_href }}"><span class="num">{{ Figure(week.made_money, "trades")|count }}</span> of <span class="num">{{ Figure(week.trades, "trades")|count }}</span> trades</a></dd>
+    </div>
+    {%- for extra in week.extras %}
+    <div class="week-card__row">
+      <dt class="body">{{ extra.label }}</dt>
+      <dd class="body">{% if extra.href %}<a class="link" href="{{ extra.href }}">{{ extra.value }}</a>{% else %}{{ extra.value }}{% endif %}</dd>
+    </div>
+    {%- endfor %}
+  </dl>
+  {%- endif %}
+  {%- if week.usual_trades is none %}
+  <p class="body-small week-card__usual">Fewer than 4 earlier weeks, so no usual week yet.</p>
+  {%- endif %}
+  <form method="post" action="/home/week/hide" class="week-card__hide">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="week" value="{{ week.monday.isoformat() }}">
+    <button type="submit" class="link week-card__hide-button">Hide until next week</button>
+  </form>
+</section>

@@ -9,7 +9,9 @@ landing_for says he belongs, because a home with nothing on it is not a destinat
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from datetime import date
+
+from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from services.production.api import (
@@ -19,12 +21,13 @@ from services.production.api import (
     formatting,
     process,
     routes_challenge,
+    week_card,
 )
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
-from services.production.api.routes_identity import current_trader, landing_for, page
+from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
 from services.production.api.routes_journal import trades_of, trips_of
 from services.production.api.routes_mirror import read_pages
 from services.production.charges import record as charge_record
@@ -109,4 +112,40 @@ def home(request: Request):
                 calculated=charge_record.calculated(sess, imp),
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
+            week=_week(request, sess, trader, trips),
         )
+
+
+def _week(request: Request, sess, trader, trips):
+    """Your week (TICKET-1313): None when his record does not reach the week just closed, or he
+    hid this week's card."""
+    from services.production.api.routes_rules import _rules
+
+    card = week_card.build(trips, week_card.today(), rules=_rules(sess, trader))
+    if card is None or request.cookies.get(week_card.COOKIE) == card.monday.isoformat():
+        return None
+    return card
+
+
+@router.post("/home/week/hide")
+def hide_week(request: Request, week: str = Form(""), csrf_token: str = Form(None)):
+    """Hide this week's card until the next week closes. A cookie holds the week's Monday; no
+    table, nothing kept about him."""
+    from services.production.api.routes_rules import EXPIRED
+
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse(EXPIRED, status_code=403)
+    response = RedirectResponse("/", status_code=303)
+    try:
+        monday = date.fromisoformat(week)
+    except ValueError:
+        return response
+    response.set_cookie(
+        week_card.COOKIE,
+        monday.isoformat(),
+        max_age=8 * 24 * 3600,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+    return response

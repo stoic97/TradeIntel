@@ -169,6 +169,8 @@ def test_hiding_it_lasts_for_that_week_only(client, engine, monkeypatch):
     assert response.status_code == 303 and response.headers["location"] == "/"
     assert TITLE not in _said(client.get("/").text)
     # Another week's card is not hidden by an earlier week's tap.
+    for cookie in [c for c in client.cookies.jar if c.name == W.COOKIE]:
+        client.cookies.jar.clear(cookie.domain, cookie.path, cookie.name)
     client.cookies.set(W.COOKIE, (monday - timedelta(days=7)).isoformat())
     assert TITLE in _said(client.get("/").text)
 
@@ -179,5 +181,26 @@ def test_the_card_names_no_cause_gives_no_advice_and_no_other_trader(client, eng
     html = client.get("/").text
     start = html.index("week-card")
     card = _said(html[start : html.index("</section>", start)]).lower()
-    for word in ("because", "you should", "try to", "better", "worse", "other traders", "average trader"):
+    for word in (
+        "because",
+        "you should",
+        "try to",
+        "better",
+        "worse",
+        "other traders",
+        "average trader",
+    ):
         assert word not in card, word
+
+
+def test_the_card_carries_the_signed_words_and_no_others():
+    from pathlib import Path
+
+    assert W.UNDER == UNDER and W.TOO_FEW == TOO_FEW and W.NO_TRADES == NONE_THIS_WEEK
+    assert W.HIDE == HIDE and W.KEPT_ROW == KEPT_ROW and W.DETRACTOR_ROW == DETRACTOR_ROW
+    assert W.MADE_VALUE == MADE and W.TITLE == TITLE
+    template = Path("services/production/api/templates/_week_card.html").read_text(encoding="utf-8")
+    for words in (TITLE, TOO_FEW, NONE_THIS_WEEK, HIDE, *ROWS, "Usual week:", " trades</a>"):
+        assert words in template, words
+    card = _card(date(2026, 3, 23))
+    assert card.under == UNDER.format(monday="16 Mar 2026", friday="20 Mar 2026")
