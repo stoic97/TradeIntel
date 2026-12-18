@@ -2,23 +2,19 @@
 another through the page, make one record with no trade twice.
 
 Console gives one segment and at most 365 days per download, so a trader's history is
-several files. Each upload is read together with the record's earlier Zerodha files; one
-that repeats a trade already read is excluded by its trade id. All rows are made up.
+several files. The folder's signed-in trader uploads them in turn; each is read together
+with the record's earlier Zerodha files, and a trade already read is excluded by its
+trade id. All rows are made up.
 """
 
 from __future__ import annotations
 
-import os
-
-import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from scripts import make_zerodha_fixture as zfix
-from services.production.api.app import create_app
 from services.production.db import models as m
-from services.production.db.session import make_engine, make_session, run_migrations
-from tests.helpers.upload import sign_up, upload
+from services.production.db.session import make_session
+from tests.helpers.upload import upload
 
 DOWNLOADS = [
     ("tradebook-EQ-2025.csv", zfix.build_csv(zfix.segment_rows("EQ", "2025"))),
@@ -30,18 +26,6 @@ DOWNLOADS = [
 # Hand-counted from the fixture: 2025 shares 1 trip, 2025 F&O 1, 2026 shares 3 (INFY,
 # TATASTEEL, ITC) with 6 ITC open, 2026 F&O 2, commodity 2.
 TRIPS = 9
-
-
-@pytest.fixture()
-def engine():
-    e = make_engine(os.environ["SCOPE_DB"])
-    run_migrations(e)
-    return e
-
-
-@pytest.fixture()
-def client(engine):
-    return sign_up(TestClient(create_app()), engine, "Z-1", "zerodhan")
 
 
 def latest(engine) -> m.Import:
