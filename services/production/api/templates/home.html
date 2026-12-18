@@ -1,36 +1,25 @@
-{#- The front door, signed out (TICKET-914, from round 2's section 0): the question first,
-    then a trader's first questions answered, then, once he has tapped, a form with only a
-    login id and a password. /signup draws this same page with the form open, so there is
-    one door. The mark links back to plusev.in (test_home.py). Words: api/door.py. -#}
+{#- The front door, signed out (handoff 5, screen 0): one sentence on what Scope is and two
+    buttons, his own tradebook or the sample, then a few short lines and one link for the
+    rest. At 390 x 844 it is one screen with no scrolling. The question that came first here
+    went on the founder's ruling of 18 Dec 2026; an old link with ?said= or #door-form still
+    lands on this page. The mark links back to plusev.in (test_home.py). Words: api/door.py. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import lockup %}
 {% block stage %}
 <header class="stage stage--door on-navy">
   <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></div>
-  {%- if said %}
-  <p class="lead door__said">You said: {{ door.ANSWERS[said] }}.</p>
-  {%- else %}
-  <h1 class="title door__title">{{ door.QUESTION }}</h1>
-  <ul class="door__answers">
-    {%- for key, label in door.ANSWERS.items() %}
-    <li><a class="btn btn--pill-small" href="/?said={{ key }}#door-form">{{ label }}</a></li>
-    {%- endfor %}
-  </ul>
-  {%- endif %}
+  <h1 class="title door__title">{{ door.SENTENCE }}</h1>
+  <div class="door__ways">
+    <a class="btn btn--on-navy btn--block" href="{{ door.USE[1] }}">{{ door.USE[0] }}</a>
+    <a class="btn btn--text-on-navy btn--block door__demo" href="{{ door.DEMO[1] }}">{{ door.DEMO[0] }}</a>
+  </div>
 </header>
 {% endblock %}
 {% block content %}
-  <p class="lead">{{ door.LINE }}</p>
-  <dl class="door__rows">
-    {%- for label, answer in door.ROWS %}
-    <div class="door__row"><dt class="label label--plain">{{ label }}</dt><dd class="body">{{ answer }}</dd></div>
+  <ul class="door__lines body">
+    {%- for line in door.LINES %}
+    <li>{{ line }}</li>
     {%- endfor %}
-  </dl>
-  <p class="body door__sample"><a class="link" href="/sample">See a sample report, no account needed.</a></p>
-  {%- if said or form_open %}
-  <h2 class="heading">Create your account</h2>
-  {% if error %}<p class="field__error field__error--block" role="alert">{{ error }}</p>{% endif %}
-  {% include "_signup_form.html" %}
-  {%- endif %}
-  <p class="body"><a class="link" href="/login">Sign in if you already have an account.</a></p>
+  </ul>
+  <p class="body door__more"><a class="link" href="{{ door.MORE[1] }}">{{ door.MORE[0] }}</a></p>
 {% endblock %}
