@@ -1,0 +1,18 @@
+{#- Create your account (handoff 5, screen 3): a screen of its own, one tap from the door's
+    "Use my tradebook". Only the form: a login id, a password, "Create account", the two
+    hints and the one line on what comes next. At 390 x 844 the whole form shows without
+    scrolling. An error draws this screen again with its one line above the form; the
+    sign-up cap draws it with its wait. The heading is for a screen reader: the page names
+    itself without another line to read. The bar is the door's: the mark, and Sign in. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import lockup %}
+{% block stage %}
+<header class="stage stage--door on-navy signup__stage">
+  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></div>
+</header>
+{% endblock %}
+{% block content %}
+  <h1 class="visually-hidden">Create your account</h1>
+  {% if error %}<p class="field__error field__error--block" role="alert">{{ error }}</p>{% endif %}
+  {% include "_signup_form.html" %}
+{% endblock %}
