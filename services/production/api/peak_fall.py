@@ -53,6 +53,14 @@ def _geometry(fall: mx.PeakFall) -> dict | None:
     }
 
 
+def printed(fall: mx.PeakFall) -> Decimal:
+    """The fall as Home's "Biggest drop" card prints the same drop: its peak and its bottom each cut
+    as every rupee figure is, the fall their difference (``formatting.printed_parts``). Cut alone,
+    a fall with paise can print a rupee away from Home's, and one fall has one amount."""
+    peak = fall.points[fall.first - 1][1] if fall.first >= 1 else Decimal(0)
+    return -formatting.printed_parts([-fall.amount], start=peak)[0]
+
+
 def view(trips: list[mx.Trip]) -> dict:
     """What the money page draws for the fall: the figure, its words, the chart and the table."""
     fall = mx.fall_from_peak(trips)
@@ -65,6 +73,7 @@ def view(trips: list[mx.Trip]) -> dict:
     return {
         "none": False,
         "fall": fall,
+        "amount": printed(fall),
         "from_day": fall.from_day,
         "to_day": fall.to_day,
         "back_day": fall.back_day,
@@ -75,7 +84,7 @@ def view(trips: list[mx.Trip]) -> dict:
                 (
                     Markup('<a class="link" href="{}">{}</a>').format(href, from_said),
                     formatting.day(to_day),
-                    Figure(fall.amount, "rupees"),
+                    Figure(-printed(fall), "rupees"),  # a fall, printed as Home prints it
                     Figure(fall.days_below, "trading days"),
                     back_said,
                 )

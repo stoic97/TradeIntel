@@ -189,4 +189,12 @@ PAISE = [trip(0, D("444.60")), trip(1, D("-27647"))]
 def test_the_fall_prints_the_amount_home_prints_for_the_same_drop():
     text = readable(fact_page("money", PAISE))
     assert "₹27,646, from 02 Mar 2026 to 03 Mar 2026" in text
-    assert "27,647" not in text
+    table = text[text.index("Your max drawdown, as numbers") :]
+    assert "27,646" in table and "27,647" not in table.split("Before charges")[0]
+
+
+def test_the_table_prints_the_fall_as_a_loss_not_a_gain():
+    # The Fall column printed "+₹700": a fall is money given back, printed as Home prints it.
+    text = readable(fact_page("money", RECOVERED))
+    table = text[text.index("Your max drawdown, as numbers") :]
+    assert "−₹700" in table and "+₹700" not in table
