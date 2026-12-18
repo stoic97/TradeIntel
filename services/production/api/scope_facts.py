@@ -361,6 +361,11 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
     return None, ""  # the risk figure and what we have not told you: no form fits them
 
 
+NO_TIMES_SPAN = "no times in your file"
+"""Where a worst day says when its trades were (comment 18629, D9-signed in 18630)."""
+NO_TIMES_ORDER = "Your file gives no times, so which came first isn't known."
+"""A worst day from a day-level file, where the first trade would be named (comment 18629,
+D9-signed in 18630)."""
 NO_TIMES_KEYS = frozenset({"clock", "down", "size", "back-in", "same-way"})
 """Facts that need a time of day, or the order of trades within a day: a file that gives no
 times can't say them, and each says so in one line (definitions_v1.md, "A trade with its
@@ -802,8 +807,10 @@ def _busiest_story(ctx: dict) -> dict | None:
             st.one_side  # type: ignore[arg-type]  # None (no one side) reads as None
         ),
         "only_positions": st.only_positions,
-        "started": formatting.time_of_day(st.started) if st.started else "",
-        "ended": formatting.time_of_day(st.ended) if st.ended else "",
+        "started": formatting.time_of_day(st.started)
+        if st.started and not mx.timeless(st.started)
+        else "",
+        "ended": formatting.time_of_day(st.ended) if st.ended and not mx.timeless(st.ended) else "",
         # holds_alike and spread_holds are set only with the holds' seconds (mx.strike_day)
         "holding_each": formatting.minutes_in_words(cast(int, st.median_hold_seconds))
         if st.holds_alike
@@ -1301,6 +1308,8 @@ def _timeline(story: mx.RunStory) -> dict:
 
 
 def _axis_label(moment, many_dates: bool) -> str:
+    if mx.timeless(moment):
+        return formatting.day(moment.date().isoformat())  # a day-level file: the day alone
     time = moment.strftime("%H:%M")
     return f"{formatting.day(moment.date().isoformat())} {time}" if many_dates else time
 
@@ -1369,7 +1378,8 @@ def _run_view(ctx: dict) -> dict:
     closes_with_a_name = not story.same_day or (
         story.after is not None and story.after.trading_day != story.last_day
     )
-    opened = story.trades[0].entry_ts.strftime("%H:%M")
+    first_in = story.trades[0].entry_ts
+    opened = "" if mx.timeless(first_in) else first_in.strftime("%H:%M")
     view = {
         "lead": _lead_words(story),
         "when": _days_words(story.days),
@@ -1390,7 +1400,9 @@ def _run_view(ctx: dict) -> dict:
         else None,
         "closed_on": formatting.day(story.last_day) if closes_with_a_name else "That day",
         "last_day_net": story.last_day_net,
-        "started": f"on {formatting.day(story.days[0])} at {opened}"
+        "started": f"on {formatting.day(story.days[0])}"
+        if not opened  # a day-level file: the day, and no time
+        else f"on {formatting.day(story.days[0])} at {opened}"
         if len(story.days) > 1
         else f"at {opened}",
         "axis_from": _axis_label(min(moments), many_dates),
@@ -1517,6 +1529,8 @@ def worst_days_in_common(ctx: dict) -> list[str]:
 
 
 def _day_span(block: mx.DayBlock) -> str:
+    if mx.timeless(block.first_in) and mx.timeless(block.last_out):
+        return NO_TIMES_SPAN  # a day-level file: the day, and no times to span
     start = f"{block.first_in:%H:%M}"
     if block.last_out.date().isoformat() == block.trading_day:
         return f"{start} to {block.last_out:%H:%M}"
@@ -1528,6 +1542,10 @@ def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
     trade printed as the day page prints it (``S.trade_nets``), each signed figure whole."""
     if block.trades == 1:
         return formatting.figures_whole(f"One trade: {formatting.rupees(block.net)}.")
+    if not any(mx.has_times(t) for t in only):
+        # No times: no trade came first, so the day is said as its count of losing trades.
+        lost = sum(1 for t in only if printed[t.trip_id] < 0)
+        return formatting.figures_whole(f"{block.trades} trades; {lost} lost. " + NO_TIMES_ORDER)
     first = min(only, key=lambda t: t.entry_ts)  # the block's own first (mx.worst_day_blocks)
     return formatting.figures_whole(
         f"First trade {formatting.rupees(printed[first.trip_id])}, then {block.later} more "

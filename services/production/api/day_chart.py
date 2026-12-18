@@ -67,8 +67,16 @@ def _x_of(path: mx.DayPath, w: float):
     return x
 
 
+def drawable(trips: list[mx.Trip]) -> bool:
+    """Whether a day's path can be drawn: it needs its trades' times, which a day-level file
+    doesn't give (definitions_v1.md, "A trade with its day and no time")."""
+    return any(mx.has_times(t) for t in trips)
+
+
 def mini(path: mx.DayPath) -> Markup:
     """The day as a small line, first trade to last, with zero marked: the worst-days block's."""
+    if path.points and not drawable([p.trip for p in path.points]):
+        return Markup("")  # no times: no order to draw the day in
     values = [0.0, *(float(p.running) for p in path.points)]
     low, high = min(values), max(values)
     spread = (high - low) or 1.0
