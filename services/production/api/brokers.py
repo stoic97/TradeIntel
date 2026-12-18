@@ -85,9 +85,9 @@ BROKERS: tuple[Broker, ...] = (
         connect_line="Connect · sign in on Dhan each day",
         open_url="https://web.dhan.co/",
         note=(
-            "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-            "download button, and the P&L and contract notes are not a list of trades. We are "
-            "checking the Dhan app's export."
+            "Dhan Web has no download of your trades today. If you already have a file named "
+            "TRADE_HISTORY_CSV_<client>_<from>_<to>, upload it here. We are checking the Dhan "
+            "app's export."
         ),
     ),
     Broker(
