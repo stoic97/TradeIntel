@@ -5,6 +5,9 @@
   <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
   <h1 class="title">Before the session</h1>
   <p class="body">Tap one in each row, for today. Each is dated when you tap it. Tapping again sets a new one from that moment; the earlier one still counts for the trades before it.</p>
+  {%- if carry %}
+  {% with card=carry, short=true %}{% include "scope/_numbers_to_carry.html" %}{% endwith %}
+  {%- endif %}
   {%- for f in factors %}
   <section class="import__section">
     <h2 class="card-title">{{ f.label }}</h2>

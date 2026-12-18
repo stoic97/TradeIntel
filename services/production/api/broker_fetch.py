@@ -1,0 +1,235 @@
+"""Opening Scope with a kept Dhan key: fetch his trades since the last fetch, as an upload would.
+
+``on_visit`` is what the signed-in home page calls first. With no kept key it does nothing and
+calls nobody. With one, it runs ``broker_connection.fetch_on_open``, which hands the key and the
+time of the last fetch to ``_fetch`` below and moves that time on only once the fetch returns.
+
+The fetch reads his trades from Dhan (``dhan_client``, read-only) from the day of the last fetch
+to today, writes them in the shape of Dhan's own tradebook export (``dhan_trades``) together with
+the earlier days of his record, and sends that through the upload's own pipeline: plan, write,
+Journals. So fetched trades and the same trades uploaded give the same record, and a day fetched
+again is a new version of that day, never a second copy of its trades.
+
+Three answers come back to the page:
+
+- nothing to say (no key, a fetch that worked, a fetch too soon after the last, Dhan being
+  unreachable, or a record the fetch can't carry whole; the last two leave the since-point
+  where it was and the page opening as usual);
+- ``RECONNECT``, when Dhan's key has expired or Dhan rejects it (DH-901): Scope's copy is
+  deleted first, and the page asks him to connect again.
+
+**A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
+so it needs every file his record was read from. If one of them can't be opened, or is not in
+Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
+is written, the since-point stays, the page opens as usual, and the log says why by its kind.
+
+Nothing here logs or shows the key. A failure is logged by its kind only, never its text.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import Request
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from services.production.accounts import broker_connection as bc
+from services.production.accounts import dhan_client as dc
+from services.production.accounts import dhan_trades as dt
+from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
+from services.production.ctr.intake import persist
+from services.production.ctr.intake import pipeline as pl
+from services.production.db import models as m
+from services.production.journal import generate as gen
+
+logger = logging.getLogger(__name__)
+
+BROKER = "dhan"
+SOURCE_ACCOUNT = "A"
+"""The account an upload writes to: a fetch adds to the same record."""
+RECONNECT = "/connect/dhan?again=1"
+FETCH_GAP = timedelta(minutes=15)
+"""A visit within this long of the last fetch does not call Dhan again: home opens often."""
+FIRST_LOOKBACK_DAYS = 365
+"""With no record, the first fetch reaches back a year. Dhan's docs give no limit on the range;
+how far back it really answers is to be measured on a consenting live account."""
+VISIT_BUDGET_SECONDS = 10.0
+"""The most a visit waits on Dhan in all, across every page: home opens after the fetch."""
+IST = ZoneInfo("Asia/Kolkata")
+FILE_NAME = "dhan-connection.csv"
+
+
+class _TooSoon(Exception):
+    """The last fetch was within ``FETCH_GAP``: nothing is fetched and the since-point stays."""
+
+
+class _RecordNotCarried(Exception):
+    """An earlier file of his record can't be opened, or is not in Dhan's tradebook shape.
+
+    A record written without it would be shorter than the one he has, so nothing is fetched or
+    written and the since-point stays. The message is the reason's kind, never a file's text.
+    """
+
+
+def _today() -> date:
+    return datetime.now(IST).date()
+
+
+def _store(request: Request) -> FileStore:
+    settings = request.app.state.settings
+    return FileStore(root=settings.file_store, key=settings.file_key)
+
+
+def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
+    """The files his current record was read from, oldest first; none when he has no record.
+
+    Raises ``_RecordNotCarried`` when one can't be opened or is in another broker's shape.
+    """
+    current = persist.current_reading(sess, trader, SOURCE_ACCOUNT)
+    if current is None:
+        return []
+    raws = persist.files_read(sess, current)
+    if any(raw is None for raw in raws):
+        raise _RecordNotCarried("an earlier file's row is missing")
+    try:
+        texts = [pl.text_of(_store(request).get(raw.sha256)) for raw in raws]
+    except (NoSuchFile, CannotDecrypt) as unopened:
+        raise _RecordNotCarried(type(unopened).__name__) from None
+    if not all(dt.carries(text) for text in texts):
+        raise _RecordNotCarried("an earlier file is not in Dhan's tradebook shape")
+    return texts
+
+
+def _first_day(earlier: list[str]) -> date:
+    """With no fetch yet: the last day already in his record (fetched again whole), else a year."""
+    days = [
+        line[:10]
+        for text in earlier
+        for line in text.splitlines()[1:]
+        if len(line) >= 10 and line[4] == "-" and line[7] == "-"
+    ]
+    if days:
+        try:
+            return date.fromisoformat(max(days))
+        except ValueError:
+            pass
+    return _today() - timedelta(days=FIRST_LOOKBACK_DAYS)
+
+
+def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -> None:
+    """The upload's own path (routes_upload._ingest): store, plan, write, Journals.
+
+    It differs from an upload in one way: the file is his whole record already (the earlier days
+    and the fetch), so it is not read together with the earlier files again.
+    """
+    stored = _store(request).put(content)
+    plan = pl.plan_import(
+        pl.text_of(content),
+        context=pl.ImportContext(
+            trader_id=str(trader.id),
+            source_account=SOURCE_ACCOUNT,
+            code_version=request.app.state.code_version,
+            existing_days=persist.existing_days(sess, trader=trader, source_account=SOURCE_ACCOUNT),
+            export_date=_today().isoformat(),
+            export_date_source="connection",
+            charges=persist.charges_input(sess, trader),
+        ),
+        production=request.app.state.settings.production,
+    )
+    imp = persist.write_plan(
+        sess,
+        trader=trader,
+        plan=plan,
+        raw_sha256=stored.sha256,
+        original_name=FILE_NAME,
+        stored_path=str(stored.path),
+        size=stored.size,
+        source_account=SOURCE_ACCOUNT,
+        also_reads=(),
+    )
+    sess.commit()
+    logger.info(
+        "connection import=%s outcome=%s rows_in=%s rows_parsed=%s",
+        imp.id,
+        imp.outcome.value,
+        imp.rows_in,
+        imp.rows_parsed,
+    )
+    gen.for_import(sess, trader=trader)
+    sess.commit()
+
+
+def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
+    def fetch(key: str, since: datetime | None) -> None:
+        if since is not None and now - since < FETCH_GAP:
+            raise _TooSoon
+        earlier = _earlier_texts(request, sess, trader)
+        start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
+        client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
+        fetched = dt.to_tradebook(client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS))
+        content = dt.record_text(earlier, fetched, from_day=start).encode()
+        if len(content.splitlines()) < 2:
+            return  # no trades in his record at all yet: nothing to read
+        digest = hashlib.sha256(content).hexdigest()
+        already = sess.scalars(
+            select(m.RawFile.id).where(m.RawFile.trader_id == trader.id, m.RawFile.sha256 == digest)
+        ).first()
+        if already is None:
+            _ingest(request, sess, trader, content)
+
+    return fetch
+
+
+def _forget_key(sess: Session, trader: m.Trader) -> None:
+    sess.execute(
+        delete(m.BrokerConnection).where(
+            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
+        )
+    )
+
+
+def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
+    """Fetch on opening Scope. Returns where to send him (to connect again), or None."""
+    kept = sess.scalars(
+        select(m.BrokerConnection.id).where(
+            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
+        )
+    ).first()
+    if kept is None:
+        return None
+    now = datetime.now(UTC)
+    file_key = request.app.state.settings.file_key
+    try:
+        visit = bc.fetch_on_open(
+            sess, trader, BROKER, file_key, _fetcher(request, sess, trader, now), now=now
+        )
+    except _TooSoon:
+        sess.rollback()
+        return None
+    except _RecordNotCarried as kept:
+        sess.rollback()
+        logger.warning(
+            "trader %s: the Dhan fetch stopped before writing; his record is kept as it was (%s)",
+            trader.id,
+            kept,
+        )
+        return None
+    except dc.TokenRejected:
+        sess.rollback()
+        _forget_key(sess, trader)
+        sess.commit()
+        return RECONNECT
+    except Exception as failed:  # noqa: BLE001 - a fetch that fails never stops the page opening
+        sess.rollback()
+        logger.warning(
+            "trader %s: the Dhan fetch did not finish (%s)", trader.id, type(failed).__name__
+        )
+        return None
+    sess.commit()
+    if visit is not None and visit.reconnect:
+        return RECONNECT
+    return None

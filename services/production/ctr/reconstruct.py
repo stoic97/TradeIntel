@@ -45,26 +45,40 @@ open position, not closed at an invented price (Research Spec s4.2). A trip the 
 refuses -- a short option, whose R convention is undecided -- is recorded with its
 reason and its quantity, so the counts stay honest (s4.5).
 
+**An option held to expiry is closed by the exchange, not by a fill**. A
+broker's tradebook has no row for it. When an option's expiry is before the last day the
+file covers and no fill closed it, the exchange settled it on its expiry day: the exit is
+that day at 15:30 IST, at the settlement value per unit -- a call max(0, close - strike), a
+put max(0, strike - close) -- from the underlying's official close that day. Direction is
+kept, so a sold option pays the same settlement. The closes are handed in (``closes``);
+nothing here fetches or reads one. Where the close is not handed in, the position is
+``held_unsettled``: counted apart, never open, and never priced at 0 by assumption. An
+expiry on or after the file's last day stays open: the file can't say it was not closed.
+
 The invariant, asserted by :class:`ReconstructionResult` itself:
 
-    2*sum(trip.quantity) + sum(open.quantity) + 2*sum(skipped.quantity)
-        == sum(fill.quantity)
+    2*sum(trip.quantity) - sum(held trip.quantity) + sum(open.quantity)
+        + sum(held unsettled.quantity) + 2*sum(skipped.quantity) == sum(fill.quantity)
 
-Every unit that arrived is matched into a trip (consuming one unit on each side),
-still open, or inside a refused trip. If that breaks, a unit was invented or lost.
+Every unit that arrived is matched into a trip (consuming one unit on each side, or one
+for a trip the exchange closed), still open, held unsettled, or inside a refused trip. If
+that breaks, a unit was invented or lost.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, time
 from decimal import Decimal
+from typing import cast
+from zoneinfo import ZoneInfo
 
 from services.shared.schemas.ctr_v1 import (
     Direction,
     Fill,
+    OptionType,
     RiskUnitSource,
     RoundTrip,
     Segment,
@@ -74,7 +88,7 @@ from services.shared.schemas.ctr_v1 import (
 from services.shared.schemas.ctr_v2 import RiskUnitSource as RiskUnitSourceV2
 from services.shared.schemas.ctr_v2 import RoundTrip as RoundTripV2
 
-RECONSTRUCTION_VERSION = "2"
+RECONSTRUCTION_VERSION = "3"
 """What a stored import's reading is compared with, to say it is out of date (TICKET-844).
 
 Bump this in the same change, and only then, when the SAME file would now be read to
@@ -89,6 +103,7 @@ lot sizes included: the page already reads the new code, and a re-read would cha
 shape and did not move when pairing changed, so neither can do this.
 
 2: a row the trader confirmed as a duplicate leaves before pairing (TICKET-851).
+3: an option held past its expiry is settled there, or held unsettled, never open.
 """
 
 BEFORE_CONFIRMED_ROWS_LEFT = (None, "1")
@@ -97,6 +112,21 @@ BEFORE_CONFIRMED_ROWS_LEFT = (None, "1")
 _ZERO = Decimal(0)
 _SOURCE_OF = {RoundTrip: RiskUnitSource, RoundTripV2: RiskUnitSourceV2}
 """Each schema takes its own enum, strictly."""
+
+IST = ZoneInfo("Asia/Kolkata")
+SETTLED_AT = time(15, 30)
+"""When an option held to expiry leaves: its expiry day's close, in IST."""
+HELD_UNSETTLED = "held to expiry, settlement not known yet"
+
+Closes = Mapping[tuple[str, date], Decimal]
+"""The underlying's official close, by (symbol as the fill names it, day). Plain values."""
+
+
+def settlement_value(option_type: OptionType, strike: Decimal, close: Decimal) -> Decimal:
+    """What one unit of an option is worth at expiry: never below nothing."""
+    if option_type is OptionType.CE:
+        return max(Decimal(0), close - strike)
+    return max(Decimal(0), strike - close)
 
 
 @dataclass(frozen=True)
@@ -113,6 +143,22 @@ class OpenPosition:
 
 
 @dataclass(frozen=True)
+class HeldToExpiry:
+    """An option held past its expiry whose underlying's close was not handed in.
+
+    The exchange closed it; what it was worth is not known yet. Never open, never 0."""
+
+    contract_key: str
+    symbol: str
+    direction: Direction
+    quantity: int
+    opened_at: datetime
+    expiry: date
+    fill_ids: list[str]
+    reason: str = HELD_UNSETTLED
+
+
+@dataclass(frozen=True)
 class SkippedTrip:
     """A matched trip the schema refused, with the reason and the quantity involved."""
 
@@ -122,6 +168,7 @@ class SkippedTrip:
     quantity: int
     reason: str
     fill_ids: list[str]
+    held_to_expiry: bool = False
 
 
 @dataclass(frozen=True)
@@ -131,11 +178,14 @@ class ReconstructionResult:
     open_positions: list[OpenPosition] = field(default_factory=list)
     skipped: list[SkippedTrip] = field(default_factory=list)
     fees_available: bool = False
+    held_unsettled: list[HeldToExpiry] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        matched = 2 * sum(t.quantity for t in self.round_trips)
-        refused = 2 * sum(s.quantity for s in self.skipped)
-        still_open = sum(o.quantity for o in self.open_positions)
+        matched = sum(t.quantity * (1 if t.held_to_expiry else 2) for t in self.round_trips)
+        refused = sum(s.quantity * (1 if s.held_to_expiry else 2) for s in self.skipped)
+        still_open = sum(o.quantity for o in self.open_positions) + sum(
+            h.quantity for h in self.held_unsettled
+        )
         accounted = matched + refused + still_open
         if accounted != self.quantity_in:
             raise AssertionError(
@@ -217,6 +267,7 @@ def _build_trip(
     entry: _Leg,
     exit_: _Leg,
     trip_type: type[RoundTrip] = RoundTrip,
+    held_to_expiry: bool = False,
 ) -> RoundTrip:
     """Assemble one trip. ``sample`` supplies the contract fields; both legs are closed."""
     assert entry.quantity == exit_.quantity, "legs must match before a trip is built"
@@ -265,6 +316,7 @@ def _build_trip(
         risk_unit=risk_unit,
         risk_unit_source=_SOURCE_OF[trip_type][risk_unit_source.value],
         fill_ids=[*entry.fill_ids, *exit_.fill_ids],
+        held_to_expiry=held_to_expiry,
     )
 
 
@@ -291,40 +343,67 @@ def _flat_intraday_days(fills: list[Fill]) -> list[list[Fill]]:
     ]
 
 
-def _reconstruct_contract(
-    fills: list[Fill],
-    trips: list[RoundTrip],
-    skipped: list[SkippedTrip],
-    opens: list[OpenPosition],
-    trip_type: type[RoundTrip] = RoundTrip,
-) -> None:
+@dataclass
+class _Out:
+    """Where a walk puts what it finds, and what it needs to know about the whole file."""
+
+    trips: list[RoundTrip]
+    skipped: list[SkippedTrip]
+    opens: list[OpenPosition]
+    held: list[HeldToExpiry]
+    trip_type: type[RoundTrip]
+    last_day: date
+    closes: Closes
+
+
+def _reconstruct_contract(fills: list[Fill], out: _Out) -> None:
     """Walk one contract's fills: each self-contained intraday day, then the rest."""
     isolated = _flat_intraday_days(fills)
     taken = {id(f) for day in isolated for f in day}
     for day in isolated:
-        _walk(day, trips, skipped, opens, trip_type)
+        _walk(day, out)
     rest = [f for f in fills if id(f) not in taken]
     if rest:
-        _walk(rest, trips, skipped, opens, trip_type)
+        _walk(rest, out)
 
 
-def _walk(
-    fills: list[Fill],
-    trips: list[RoundTrip],
-    skipped: list[SkippedTrip],
-    opens: list[OpenPosition],
-    trip_type: type[RoundTrip],
-) -> None:
+def _settled_exit(sample: Fill, quantity: int, out: _Out, last_entry: datetime) -> _Leg | None:
+    """The exchange's close of an option held to expiry, or None where it does not apply.
+
+    None when the contract is not an option, its expiry is not before the file's last day, or
+    a lot was opened after the expiry's close (a file that says so is not ours to correct). An
+    applicable one whose close was not handed in is returned with no value (``quantity`` 0).
+    """
+    if sample.segment is not Segment.OPT or sample.expiry is None:
+        return None
+    if not sample.expiry < out.last_day:
+        return None
+    at = datetime.combine(sample.expiry, SETTLED_AT, tzinfo=IST)
+    if last_entry > at:
+        return None
+    close = out.closes.get((sample.symbol, sample.expiry))
+    leg = _Leg(first_ts=at, last_ts=at)
+    if close is None:
+        return leg
+    assert sample.option_type is not None and sample.strike is not None  # an option's identity
+    leg.quantity = quantity
+    leg.value = settlement_value(sample.option_type, sample.strike, close) * quantity
+    return leg
+
+
+def _walk(fills: list[Fill], out: _Out) -> None:
     """Walk these fills in time order, maintaining a FIFO lot queue."""
     sample = fills[0]
     lots: list[_Lot] = []
     position: Direction | None = None
 
-    def emit(direction: Direction, entry: _Leg, exit_: _Leg) -> None:
+    def emit(direction: Direction, entry: _Leg, exit_: _Leg, held: bool = False) -> None:
         try:
-            trips.append(_build_trip(sample, direction, entry, exit_, trip_type))
+            out.trips.append(
+                _build_trip(sample, direction, entry, exit_, out.trip_type, held_to_expiry=held)
+            )
         except UnsupportedInV1 as exc:
-            skipped.append(
+            out.skipped.append(
                 SkippedTrip(
                     contract_key=sample.contract_key,
                     symbol=sample.symbol,
@@ -332,6 +411,7 @@ def _walk(
                     quantity=entry.quantity,
                     reason=str(exc),
                     fill_ids=[*entry.fill_ids, *exit_.fill_ids],
+                    held_to_expiry=held,
                 )
             )
 
@@ -380,27 +460,72 @@ def _walk(
                 )
             )
 
-    if lots:
-        assert position is not None
-        opens.append(
+    if not lots:
+        return
+    assert position is not None
+    quantity = sum(lot.quantity for lot in lots)
+    settled = _settled_exit(sample, quantity, out, max(lot.ts for lot in lots))
+    if settled is not None and settled.quantity:
+        entry = _Leg()
+        for lot in lots:
+            entry.add(lot.quantity, lot.value.take(lot.quantity), lot.ts, lot.fill_id)
+        emit(position, entry, settled, held=True)
+    elif settled is not None:
+        out.held.append(
+            HeldToExpiry(
+                contract_key=sample.contract_key,
+                symbol=sample.symbol,
+                direction=position,
+                quantity=quantity,
+                opened_at=min(lot.ts for lot in lots),
+                expiry=cast(date, sample.expiry),
+                fill_ids=[lot.fill_id for lot in lots],
+            )
+        )
+    else:
+        out.opens.append(
             OpenPosition(
                 contract_key=sample.contract_key,
                 symbol=sample.symbol,
                 direction=position,
-                quantity=sum(lot.quantity for lot in lots),
+                quantity=quantity,
                 opened_at=min(lot.ts for lot in lots),
                 fill_ids=[lot.fill_id for lot in lots],
             )
         )
 
 
+def last_day(fills: Iterable[Fill]) -> date | None:
+    """The last day the file covers: its latest fill's date in IST. None for no fills."""
+    days = [f.ts.astimezone(IST).date() for f in fills]
+    return max(days) if days else None
+
+
+def closes_needed(fills: Iterable[Fill]) -> set[tuple[str, date]]:
+    """Every (underlying, expiry day) whose close could settle an option in these fills: each
+    option whose expiry is before the file's last day. A superset, so a caller can read just
+    these from what it holds before reconstructing."""
+    fills = list(fills)
+    end = last_day(fills)
+    return {
+        (f.symbol, f.expiry)
+        for f in fills
+        if f.segment is Segment.OPT and f.expiry is not None and end is not None and f.expiry < end
+    }
+
+
 def reconstruct(
-    fills: Iterable[Fill], *, fees_available: bool = False, short_options: bool = False
+    fills: Iterable[Fill],
+    *,
+    fees_available: bool = False,
+    short_options: bool = False,
+    closes: Closes | None = None,
 ) -> ReconstructionResult:
     """Turn fills into round trips, FIFO, per (trader, contract).
 
     Fills are sorted by timestamp before matching, so the caller need not rely on the
-    export's own order -- Dhan's, for one, is newest-first.
+    export's own order -- Dhan's, for one, is newest-first. ``closes`` are the underlyings'
+    closes the caller holds; an option held to expiry without one is held unsettled.
     """
     ordered = sorted(fills, key=lambda f: (f.ts, f.contract_key, f.side.value, f.fill_id))
 
@@ -411,13 +536,23 @@ def reconstruct(
     trips: list[RoundTrip] = []
     skipped: list[SkippedTrip] = []
     opens: list[OpenPosition] = []
-    trip_type = RoundTripV2 if short_options else RoundTrip
+    held: list[HeldToExpiry] = []
+    out = _Out(
+        trips=trips,
+        skipped=skipped,
+        opens=opens,
+        held=held,
+        trip_type=RoundTripV2 if short_options else RoundTrip,
+        last_day=last_day(ordered) or date.min,
+        closes=closes or {},
+    )
     for group in by_contract.values():
-        _reconstruct_contract(group, trips, skipped, opens, trip_type)
+        _reconstruct_contract(group, out)
 
     trips.sort(key=lambda t: (t.exit_ts, t.contract_key))
     opens.sort(key=lambda o: (o.opened_at, o.contract_key))
     skipped.sort(key=lambda s: (s.contract_key, s.quantity))
+    held.sort(key=lambda h: (h.opened_at, h.contract_key))
 
     return ReconstructionResult(
         quantity_in=sum(f.quantity for f in ordered),
@@ -425,4 +560,5 @@ def reconstruct(
         open_positions=opens,
         skipped=skipped,
         fees_available=fees_available,
+        held_unsettled=held,
     )

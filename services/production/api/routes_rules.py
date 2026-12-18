@@ -26,6 +26,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
+from services.production.api import scope_facts as SF
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
@@ -147,12 +148,17 @@ def before_session(request: Request):
         for r in sorted(_rules(sess, trader), key=lambda r: (r.declared_at, r.id)):
             if r.applies_from == today and r.applies_to == today:
                 set_today[r.factor] = r
+        trips, _imp = loader.load_for(sess, trader)
+    # What the wins-and-losses page says each book under break-even would take: shown, never
+    # acted on. Nothing below it is chosen, marked or ordered by it.
+    carry = SF.carry_card(mx.math_by_book(mx.same_day_trips(trips)))
     return page(
         request,
         "rules_today.html",
         title="Before the session",
         factors=[chips.FACTORS[k] for k in chips.BEFORE_SESSION],
         set_today=set_today,
+        carry=carry,
     )
 
 

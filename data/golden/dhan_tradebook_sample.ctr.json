@@ -291,30 +291,33 @@
   },
   "reconstruction": {
     "fees_available": false,
-    "open_positions": [
+    "held_unsettled": [
       {
         "contract_key": "MCX|OPT|CRUDEOIL|2026-06-17|CE|6000",
         "direction": "LONG",
+        "expiry": "2026-06-17",
         "fill_ids": [
           "8632f35f49d9bdac"
         ],
         "opened_at": "2026-06-10T10:00:00+05:30",
         "quantity": 60,
-        "reason": "open at the end of the history",
+        "reason": "held to expiry, settlement not known yet",
         "symbol": "CRUDEOIL"
       },
       {
         "contract_key": "MCX|OPT|CRUDEOIL|2026-06-17|PE|6100",
         "direction": "SHORT",
+        "expiry": "2026-06-17",
         "fill_ids": [
           "96f9d459cbef1165"
         ],
         "opened_at": "2026-06-11T10:20:00+05:30",
         "quantity": 15,
-        "reason": "open at the end of the history",
+        "reason": "held to expiry, settlement not known yet",
         "symbol": "CRUDEOIL"
       }
     ],
+    "open_positions": [],
     "quantity_in": 525,
     "round_trips": [
       {
