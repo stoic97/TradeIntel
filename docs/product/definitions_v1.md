@@ -115,3 +115,13 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## Positions as he built them: a view of the trade list
+
+The trade list can show his option trades as the positions he built (`api/leg_groups.py`). It is a view: no trade, figure or record changes, and the list without it is exactly as before.
+
+- **Together:** option trades on the same underlying and expiry, opened on the same day within `GROUP_MINUTES` (5) of the group's last opening.
+- **Adjusted:** a trade on that underlying and expiry opened later, while the group is still open (before its last close).
+- **Rolled:** a trade on that underlying in a later expiry, opened within `GROUP_MINUTES` of a close of the group's current expiry; the group then carries on in the new expiry.
+- A group shows when it has two or more legs, or was adjusted or rolled. Its result is the sum of its trades as each is printed. Its shape is said in words only: how many legs, how many bought and sold, adjusted, rolled. No strategy is named.
+- Each trade is read by its first leg's underlying and expiry. A trade with no known expiry, a share, a future, and a trade whose times are not in his file (a day-level export) are never grouped.
