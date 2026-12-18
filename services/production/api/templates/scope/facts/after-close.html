@@ -13,13 +13,41 @@
   <p class="body after-close__thin"><span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing {{ "trade" if v.losers == 1 else "trades" }} measured{% if v.underlying %} in {{ v.underlying }}{% endif %}; this needs <span class="num">{{ Figure(v.minimum, "trades")|count }}</span>.</p>
   {%- endif %}
 {%- endmacro %}
+{% macro left_on_table() -%}
+  {#- Left on table: the founder's definition (docs/product/definitions_v1.md 11), stored by the
+      bar-figure job; words D9-signed on the ticket. Its own section: the rest of this page counts
+      what happened, and this is the one figure in rupees after the exit. -#}
+  {%- set lt = f.left %}
+  <section class="left-on-table" id="left-on-table" aria-label="Left on table">
+    <h2 class="subhead">Left on table</h2>
+    <p class="body-small">How far the price went your way after you exited, to that session's close.</p>
+    {%- if lt.with_figure %}
+    <p class="body"><span class="num">{{ Figure(lt.total, "rupees")|rupees }}</span> before charges, over <span class="num">{{ Figure(lt.with_figure, "trades")|count }}</span> {{ "trade" if lt.with_figure == 1 else "trades" }} with minute bars for the rest of their session.</p>
+    <table class="lot-table">
+      <caption>The trades with the most left on table, before charges</caption>
+      <thead><tr><th scope="col">Day</th><th scope="col">Trade</th><th scope="col">Left on table</th></tr></thead>
+      <tbody>
+      {%- for r in lt.rows %}
+        <tr><th scope="row"><a class="link" href="{{ r.href }}">{{ r.day }}</a></th><td>{{ r.symbol }}</td><td><span class="num">{{ Figure(r.rupees, "rupees")|rupees }}</span></td></tr>
+      {%- endfor %}
+      </tbody>
+    </table>
+    {%- endif %}
+    {%- if lt.no_bars %}
+    <p class="body-small"><span class="num">{{ Figure(lt.no_bars, "trades")|count }}</span> {{ "trade has" if lt.no_bars == 1 else "trades have" }} no minute bars for the rest of their session, so nothing to show for them.</p>
+    {%- endif %}
+    {%- if lt.not_worked_out %}
+    <p class="body-small">Not worked out yet for <span class="num">{{ Figure(lt.not_worked_out, "trades")|count }}</span> {{ "trade" if lt.not_worked_out == 1 else "trades" }}.</p>
+    {%- endif %}
+  </section>
+{%- endmacro %}
 {% block head %}
     <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
     {%- if v.enough %}
     <p class="mirror">On <span class="num">{{ Figure(v.came_back, "trades")|count }}</span> of <span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing trades, the market came back past your entry within 30 minutes of you closing.</p>
     {%- endif %}
 {% endblock %}
-{% block more %}{% if f.state %}<section class="after-close" id="after-close" aria-label="After you closed">{{ counts() }}</section>{% endif %}{% endblock %}
+{% block more %}{% if f.state %}<section class="after-close" id="after-close" aria-label="After you closed">{{ counts() }}</section>{{ left_on_table() }}{% endif %}{% endblock %}
 {% block body %}
   <section class="after-close" id="after-close" aria-label="After you closed">
     {{ counts() }}
@@ -42,5 +70,6 @@
     </table>
     {%- endif %}
   </section>
+{{ left_on_table() }}
 {% endblock %}
 {% block caption %}Every losing trade the market came back past your entry on, by when you opened it.{% endblock %}

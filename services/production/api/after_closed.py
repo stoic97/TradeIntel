@@ -63,6 +63,8 @@ def load(sess, imp) -> dict:
             "reason": r.reason,
             "took": Decimal(r.took) if r.took is not None else None,
             "after_exit": _decimals(r.after_exit),
+            "left": Decimal(r.left_on_table) if r.left_on_table is not None else None,
+            "left_reason": r.left_reason,
         }
         for r in rows
     }
@@ -156,6 +158,48 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         for k in SHOWN_MINUTES
     ]
     return out
+
+
+# ---------- Left on table (the founder's definition, docs/product/definitions_v1.md 11) ----------
+
+LEFT_SHOWN = 5
+"""The trades with the most left on table that the section lists, most first."""
+
+
+def left_view(ctx: dict) -> dict:
+    """The total over the trades with a figure, the count with none and why, and the top trades.
+
+    Reads what the job stored. A trade with no stored figure and no reason is one whose import
+    hasn't been worked out since this was built; it is counted, never guessed."""
+    stored = ctx.get("bars_after_close") or {}
+    with_figure: list[tuple[Any, Decimal]] = []
+    no_bars = not_worked_out = 0
+    for t in ctx["trips"]:
+        row = stored.get(t.trip_id)
+        left = row.get("left") if row else None
+        if left is not None:
+            with_figure.append((t, left))
+        elif row and row.get("left_reason"):
+            no_bars += 1
+        else:
+            not_worked_out += 1
+    most = sorted(with_figure, key=lambda tl: (-tl[1], tl[0].trading_day, tl[0].trip_id))
+    return {
+        "total": sum((v for _t, v in with_figure), Decimal(0)),
+        "with_figure": len(with_figure),
+        "no_bars": no_bars,
+        "not_worked_out": not_worked_out,
+        "rows": [
+            {
+                "trip_id": t.trip_id,
+                "day": t.trading_day,
+                "symbol": t.symbol,
+                "rupees": v,
+                "href": f"/mirror/day/{t.trading_day}",
+            }
+            for t, v in most[:LEFT_SHOWN]
+        ],
+    }
 
 
 def _at(series: tuple, k: int) -> Decimal | None:

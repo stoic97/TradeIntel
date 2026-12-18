@@ -204,7 +204,7 @@ def test_the_section_says_the_signed_words_and_never_calls_it_a_loss(client, mon
         def get(self, key, default=None):
             return stored
 
-    monkeypatch.setattr(ACL, "load", lambda sess, imp: Every())
+    monkeypatch.setattr(ACL, "load", lambda sess, imp: Every(any=stored))  # non-empty
     text = client.get("/mirror/fact/after-close").text
     section = text.split('id="left-on-table"', 1)[1].split("</section>", 1)[0]
     for words in (HEADING, EXPLAINER, CAPTION, "before charges"):
@@ -222,7 +222,7 @@ def test_a_trade_with_no_bars_is_said_in_one_line(client, monkeypatch):
         def get(self, key, default=None):
             return stored
 
-    monkeypatch.setattr(ACL, "load", lambda sess, imp: Every())
+    monkeypatch.setattr(ACL, "load", lambda sess, imp: Every(any=stored))  # non-empty
     text = client.get("/mirror/fact/after-close").text
     section = text.split('id="left-on-table"', 1)[1].split("</section>", 1)[0]
     assert NO_BARS_LINE in section
