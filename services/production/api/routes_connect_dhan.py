@@ -188,10 +188,17 @@ def connect(
         if expires_at <= now:
             return refuse(EXPIRED_ALREADY)
         bc.store_key(
-            sess, trader, BROKER, token, request.app.state.settings.file_key, expires_at=expires_at
+            sess,
+            trader,
+            BROKER,
+            token,
+            request.app.state.settings.file_key,
+            expires_at=expires_at,
+            account=client_id,
         )
         sess.commit()
-    return RedirectResponse("/", status_code=303)
+    # Home runs the first fetch, and ``connected`` asks it to say what that fetch brought.
+    return RedirectResponse(f"/?connected={BROKER}", status_code=303)
 
 
 @router.post("/connect/dhan/disconnect", response_class=HTMLResponse)
