@@ -1,4 +1,4 @@
-{#- All his trading days by result, under the five worst days (days_by_result). Every word is
+{#- All his trading days by result, under the worst days (days_by_result). Every word is
     D9-signed on the ticket that built it; every number is a Figure. A bar and a row of the
     table each open the list of its band's days below; each day opens its trades. -#}
 {% from "_components.html" import money %}
@@ -26,6 +26,6 @@
     {%- endfor %}
   </ol>
   {%- else %}
-  <p class="body-small">You traded on fewer than five days, so there is no chart of your days by result yet.</p>
+  <p class="body-small">There aren't enough trading days yet for a chart of your days by result.</p>
   {%- endif %}
 </section>

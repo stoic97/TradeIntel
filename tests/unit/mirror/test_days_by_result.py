@@ -6,8 +6,8 @@ days Z". A bar opens the days in its band; each day opens its trades. With JavaS
 text table under the chart has a link per band. Under the page's own minimum of days the chart is
 not drawn and one line says so.
 
-The words are pinned to the D9 request on the ticket (comment 18590) and rikk's signature on it
-(comment 18591). The figures below are worked by hand from the gate, before the code was written.
+The words are pinned to the D9 request on the ticket (comment 18590, one line amended in 18597)
+and rikk's signatures on them (comments 18591 and 18598). The figures below are worked by hand from the gate, before the code was written.
 """
 
 from __future__ import annotations
@@ -20,13 +20,13 @@ from services.production.api import days_by_result as dbr
 from services.production.api.app import TEMPLATES
 from services.production.mirror.metrics import DayNet
 
-# ---------- the words, typed from comment 18590 (D9-signed by rikk, comment 18591) ----------
+# ---------- the words, typed from comments 18590 and 18597 (D9-signed, 18591 and 18598) ----
 
 HEADING = "All your days, by result"
 LINE = "Green days {g} · Red days {r} · Flat days {f}"
 CAPTION = "Each bar counts the days whose result fell in that band. Tap a bar to see those days."
 FLAT_NOTE = "A flat day came to less than one rupee either way."
-TOO_FEW = "You traded on fewer than five days, so there is no chart of your days by result yet."
+TOO_FEW = "There aren't enough trading days yet for a chart of your days by result."
 LISTS = "The days in each band"
 TABLE = "Your days by result"
 

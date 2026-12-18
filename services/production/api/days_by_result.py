@@ -45,9 +45,18 @@ class Band:
     days: tuple[DayNet, ...]
 
     @property
-    def label(self) -> str:
+    def words(self) -> str:
         """The band's two edges as the chart's axis writes rupees: "−₹5k to ₹0"."""
         return f"{charts.short(self.low)} to {charts.short(self.high)}"
+
+    @property
+    def label(self) -> Markup:
+        """The same, each edge one unit its sign is never parted from (a line may break between
+        the two edges, never inside one)."""
+        edge = Markup('<span class="num num--plain">{}</span>')
+        return Markup("{} to {}").format(
+            edge.format(charts.short(self.low)), edge.format(charts.short(self.high))
+        )
 
 
 @dataclass(frozen=True)
@@ -123,7 +132,7 @@ def chart(v: View) -> Markup:
         n = len(b.days)
         size = plot * n / most
         y = top + plot - size
-        said = f"{b.label}: {formatting.count(n)} {'day' if n == 1 else 'days'}"
+        said = f"{b.words}: {formatting.count(n)} {'day' if n == 1 else 'days'}"
         bar = (
             f'<rect x="{x + slot * 0.12:.1f}" y="{y:.1f}" width="{slot * 0.76:.1f}" '
             f'height="{max(size, 0.6):.1f}" class="dbr-bar dbr-bar--{b.side}"/>'
