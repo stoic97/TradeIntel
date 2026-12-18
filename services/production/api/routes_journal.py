@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta, timezone
 from decimal import Decimal
+from typing import cast
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -496,6 +497,7 @@ def journal_page(request: Request, journal_id: int):
         # down and how it finished; only the count and the gross line stay beside it.
         trips = trips_of(sess, trader, journal)
         imp = sess.get(m.Import, journal.import_id)
+        assert imp is not None  # journal.import_id is a non-null foreign key
         # The figures' basis is said once on the page, true for these trades: every one after
         # charges, the trades' line says "Result is net."; otherwise one line here.
         basis = charge_record.basis_of(sess, imp, trips)
@@ -583,12 +585,15 @@ def journal_page(request: Request, journal_id: int):
         # Nothing here touches a bar; no stored reading is no line.
         readings = AC.load(sess, imp).get("trades", {})
         for trip_id, card in cards.items():
-            trade = (
-                RL.trade_of(read[trip_id], prices.underlying_of(*legs[trip_id]))
+            # a stored trip always has its exchange and symbol (a checked round trip)
+            relived = (
+                RL.trade_of(
+                    read[trip_id], prices.underlying_of(*cast("tuple[str, str]", legs[trip_id]))
+                )
                 if trip_id in read and trip_id in legs
                 else None
             )
-            card["relive"] = RL.href(journal.id, trade, prices, on)
+            card["relive"] = RL.href(journal.id, relived, prices, on)
             card["minute_before"] = BC.minute_before(trip_id, readings.get(trip_id))
         # The shape and the day's result open once every question the day asks is answered,
         # or he skips them (a plain link, so no JavaScript); until then the day shows its count.
@@ -687,7 +692,7 @@ def journal_field(
     journal_id: int,
     field: str = Form(None),
     value: str = Form(""),
-    trip_id: str = Form(None),
+    trip_id: str | None = Form(None),
     reason: str = Form(None),
     stop: str = Form(None),
     exit_how: str = Form(None),
@@ -774,9 +779,9 @@ def journal_field(
     return RedirectResponse(f"/journals/{journal_id}", status_code=303)
 
 
-def _legs(trips: list[m.Trip]) -> dict[str, tuple[str, str]]:
+def _legs(trips: list[m.Trip]) -> dict[str, tuple[str | None, str | None]]:
     """Which instrument each trade was, by the id a card uses: a position's legs share one."""
-    legs: dict[str, tuple[str, str]] = {}
+    legs: dict[str, tuple[str | None, str | None]] = {}
     for trip in trips:
         legs.setdefault(trip.position_id or trip.trip_id, (trip.exchange, trip.symbol))
     return legs

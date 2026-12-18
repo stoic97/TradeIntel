@@ -138,12 +138,10 @@ def _week_periods(trips: list[Trip], export_date: str | None) -> list[Period]:
 
     ordered = sorted(weeks)
     out = []
-    for i, (monday, sunday) in enumerate(ordered):
+    for i, (first, last) in enumerate(ordered):
         later = bool(ordered[i + 1 :])
-        complete = later or (export_date is not None and export_date > sunday)
-        out.append(
-            Period(s.JournalUnit.WEEK, monday, sunday, tuple(weeks[(monday, sunday)]), complete)
-        )
+        complete = later or (export_date is not None and export_date > last)
+        out.append(Period(s.JournalUnit.WEEK, first, last, tuple(weeks[(first, last)]), complete))
     return out
 
 

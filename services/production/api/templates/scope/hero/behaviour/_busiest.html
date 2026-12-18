@@ -8,6 +8,9 @@
 {%- else %}
 <p class="mirror"><span class="num">{{ Figure(b.data.busiest, "trades")|count }}</span> {{ "trade" if b.data.busiest == 1 else "trades" }}, against your usual <span class="num">{{ Figure(b.data.usual, "trades") }}</span>.</p>
 {{ ink_bars(b.data.pair) }}
+<details class="hero-numbers" id="busiest"><summary class="link">As numbers</summary>
+{{ b.data.table }}
+</details>
 {%- set st = f.story %}
 {% include "scope/_busiest_story.html" %}
 {%- endif %}

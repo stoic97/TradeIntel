@@ -405,3 +405,31 @@ def test_it_never_says_when_to_trade_or_what_he_missed(client):
         r"\bworst hour\b",
     ):
         assert re.search(words, said) is None, words
+
+
+# ---------- staging check of 18 Dec 2026: a block that sets trades apart still opens them ----------
+
+
+def test_a_block_with_trades_set_apart_opens_exactly_the_ones_it_counted():
+    rows = [
+        {"name": "Held overnight", "net": D(-500), "trades": 2, "href": "/x", "rate": None},
+        {"name": "Closed the same day", "net": D(300), "trades": 5, "href": "/y", "rate": None},
+    ]
+    for key, value in (("overnight", "overnight"), ("first-30", "opening")):
+        b = frame()._two_rows(key, "t", "p", {"rows": rows}, 3)
+        assert b.href == SM.see_all_href("risk", counted=value), key
+        assert b.trades == 7
+    # Nothing set apart: every trade, as before.
+    assert frame()._two_rows("overnight", "t", "p", {"rows": rows}, 0).href == SM.see_all_href(
+        "risk"
+    )
+
+
+@pytest.mark.parametrize("value", ["overnight", "opening"])
+def test_the_counted_list_opens_and_holds_the_blocks_trades(client, value):
+    # The fixture's 40 trades are all options with a session open, so both blocks count all 40.
+    page = text(client.get(SM.see_all_href("risk", counted=value)).text)
+    full = text(client.get(SM.see_all_href("risk")).text)
+    assert re.search(r"\b40 trades\b", full)
+    assert re.search(r"\b40 trades\b", page), value
+    assert "Counted in" in page and "Counted in" not in full

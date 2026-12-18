@@ -20,7 +20,7 @@ also keeps a sentence from reading like a spreadsheet: 'Six trades, net -Rs 8,00
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from markupsafe import Markup, escape
 
@@ -109,7 +109,7 @@ def _what_happened(facts: dict[str, Any]) -> str:
 
     when = ""
     if only_trade_held:
-        when = f", held past the day: {_held_span(held)}"
+        when = f", held past the day: {_held_span(cast(dict[str, Any], held))}"  # held is set
     elif trades["first_hour"] is not None:
         if trades["all_before_noon"]:
             when = ", all before noon"

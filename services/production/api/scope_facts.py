@@ -19,6 +19,7 @@ from dataclasses import replace
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from statistics import median
+from typing import Any, cast
 
 from markupsafe import Markup
 
@@ -197,7 +198,9 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
         start = next((i for i, t in enumerate(trips) if t.trip_id in set(run.trip_ids)), 0)
         return G.chart_run(len(trips), start, run.length, w, h, mini)
     if kind == "clock":  # the book the figure comes from; each book's own is in _clock_view
-        return _chart_of(mx.lead_clock(ctx["clocks"]), w, h)
+        # shown only when there are same-day trades (_state: "not-enough" otherwise)
+        clock = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
+        return _chart_of(clock, w, h)
     if kind == "down":
         tl = ctx["two_losses"]
         return G.chart_down(_f(tl.condition_mean), _f(tl.comparison_mean), w, h, mini)
@@ -229,7 +232,9 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
         )
     if kind == "nextday":
         rows = _next_day_rows(ctx["day_after"])
-        return G.chart_nextday(*(_f(r["per_day"] or 0) for r in rows), w, h, mini)
+        # NEXT_DAY_GROUPS is three groups, so the rows are three: after best, worst, other
+        per_day = cast(tuple[float, float, float], tuple(_f(r["per_day"] or 0) for r in rows))
+        return G.chart_nextday(*per_day, w, h, mini)
     if kind == "busy":
         days = ctx["days"]
         return G.chart_busy(days.counts, _f(days.normal_day), w, h)
@@ -713,7 +718,9 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
     if key == "run":
         return Figure(f"{formatting.count(ctx['run'].length)} trades", "trades")
     if key == "clock":  # the hour with the largest result across the books: what happened there
-        return Figure(f"{_hour_words(mx.lead_clock(ctx['clocks']).largest.hour)} hour", "hour")
+        # shown only when there are same-day trades (_state: "not-enough" otherwise)
+        lead = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
+        return Figure(f"{_hour_words(lead.largest.hour)} hour", "hour")
     if key == "down":  # the trades right after two losses: the fact, as its wedge counts it
         return Figure(_trades_said(ctx["two_losses"].condition), "trades")
     if key == "back-in":
@@ -775,17 +782,20 @@ def _busiest_story(ctx: dict) -> dict | None:
         "lots_low": st.lots_low,
         "lots_high": st.lots_high,
         "switches": st.switches,
-        "one_side": {"CE": "calls", "PE": "puts"}.get(st.one_side),
+        "one_side": {"CE": "calls", "PE": "puts"}.get(
+            st.one_side  # type: ignore[arg-type]  # None (no one side) reads as None
+        ),
         "only_positions": st.only_positions,
         "started": formatting.time_of_day(st.started) if st.started else "",
         "ended": formatting.time_of_day(st.ended) if st.ended else "",
-        "holding_each": formatting.minutes_in_words(st.median_hold_seconds)
+        # holds_alike and spread_holds are set only with the holds' seconds (mx.strike_day)
+        "holding_each": formatting.minutes_in_words(cast(int, st.median_hold_seconds))
         if st.holds_alike
         else None,
-        "median_hold": formatting.minutes_in_words(st.median_hold_seconds)
+        "median_hold": formatting.minutes_in_words(cast(int, st.median_hold_seconds))
         if spread_holds
         else None,
-        "longest_hold": formatting.minutes_in_words(st.longest_hold_seconds, about=False)
+        "longest_hold": formatting.minutes_in_words(cast(int, st.longest_hold_seconds), about=False)
         if spread_holds
         else None,
         "held_past_day": st.held_past_day,
@@ -808,6 +818,34 @@ HIDDEN_ROWS = (
     ("break_even", "Break even at"),
 )
 """The plain-counts page's rows (TICKET-910), in the order its table writes them. New copy (D9)."""
+
+
+HIDDEN_CHART_NOTES = (
+    "You win · Break even at",
+    "The solid mark is the rate you won at, the dashed mark the rate your average winner"
+    " and loser need.",
+    "Net per trade",
+)
+"""The words over the hiding page's chart: its two titles are the table's own row
+labels, and its line on the marks is the wins-and-losses page's, word for word."""
+
+
+def _hidden_chart(book: str, halves) -> Markup:
+    """One book's two halves drawn from the three rows its table already writes: You win, Break
+    even at, Net per trade. Each cell is the table's own cell (_hidden_cell), a Figure that opens
+    its half's trades, so the chart's figures are the table's and nothing is computed here.
+
+    ``halves`` is ``[(half, href), ...]``, first then second."""
+    keys = ("win", "break_even", "net_per_trade")
+    labels = dict(HIDDEN_ROWS)
+    return charts.halves_chart(
+        book,
+        HIDDEN_COLUMNS[:2],
+        [(h.math.win_percent, h.math.break_even_percent, h.net_per_trade) for h, _ in halves],
+        [[_hidden_cell(h, href, key) for h, href in halves] for key in keys],
+        [labels[key] for key in keys],
+        notes=HIDDEN_CHART_NOTES,
+    )
 
 
 def _counted_days(ctx: dict) -> int:
@@ -986,6 +1024,7 @@ def _hidden_view(ctx: dict) -> dict:
                 "counted": True,
                 "n": r.trades,
                 "columns": HIDDEN_COLUMNS,
+                "chart": _hidden_chart(r.book, halves[:2]),
                 "rows": rows,
                 "previous": previous.get(r.book, []),
             }
@@ -1218,7 +1257,10 @@ def _timeline(story: mx.RunStory) -> dict:
                 "x": x_of[t.exit_ts],
                 "y": _f(running),
                 "size": size,
-                "kind": {"CE": "call", "PE": "put"}.get(side, "plain"),
+                "kind": {"CE": "call", "PE": "put"}.get(
+                    side,  # type: ignore[arg-type]  # None (no option) reads "plain"
+                    "plain",
+                ),
             }
         )
     hours = []
@@ -1290,8 +1332,12 @@ def _run_view(ctx: dict) -> dict:
     other = None
     costliest_timeline = None
     if costliest.trip_ids != ctx["run"].trip_ids:
+        # a costliest run is a real run here (no run at all returned above), so it has a story
         worst = mx.run_story(trips, costliest.trip_ids)
-        other = {"summary": _summary_words(worst), "net": worst.net}
+        other = {
+            "summary": _summary_words(cast(mx.RunStory, worst)),
+            "net": cast(mx.RunStory, worst).net,
+        }
         if worst is not None:  # drawn beside the longest, as the longest is drawn
             worst_plan = _timeline(worst)
             worst_shown = [*worst.trades, worst.after] if worst.after else list(worst.trades)
@@ -1796,7 +1842,8 @@ def _clock_view(ctx: dict) -> dict:
         "lead_book": lead.book if lead else "",
         "lead": lead.largest if lead else None,
         "lead_label": _hour_words(lead.largest.hour) if lead else "",
-        "lead_costliest": bool(lead) and lead.largest.net < 0,
+        # bool(lead) is checked first, so lead is a clock where it is read
+        "lead_costliest": bool(lead) and cast(mx.BookClock, lead).largest.net < 0,
     }
 
 
@@ -1856,7 +1903,8 @@ def worse(key: str, ctx: dict, fig: dict) -> bool:
             bool(ctx["best"]) and bool(ctx["worst"]) and -ctx["worst"][0].net > ctx["best"][0].net
         )
     if key == "clock":
-        lead = mx.lead_clock(ctx["clocks"])
+        # shown only when there are same-day trades (_state: "not-enough" otherwise)
+        lead = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
         return lead.largest.net < 0 and lead.largest.net < lead.net
     if key == "down":
         tl = ctx["two_losses"]
@@ -1879,8 +1927,8 @@ def mark_first(items: list[dict]) -> list[dict]:
 def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
     """Each fact's wedge on its chapter's dial (TICKET-880). Same figures its page shows."""
     if key == "hidden":
-        n = formatting.count(_counted_days(ctx))
-        return _wedge(Figure(n, "days", of="traded, in two halves"))
+        days_said = formatting.count(_counted_days(ctx))
+        return _wedge(Figure(days_said, "days", of="traded, in two halves"))
     if key == "worst-days":
         days, net = other_days(ctx)
         came = formatting.rupees(ctx["worst_days"].sum)
@@ -1946,18 +1994,19 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         )
     if key == "clock":
         hour = fig["figure"].removesuffix(" hour")
-        lead = mx.lead_clock(ctx["clocks"])
-        net = formatting.rupees(lead.largest.net)
+        # shown only when there are same-day trades (_state: "not-enough" otherwise)
+        lead = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
+        hour_net = formatting.rupees(lead.largest.net)
         width = None
         if worse(key, ctx, fig):
             of, phone = (
-                f"your costliest hour, {net}: more than the whole book lost",
-                f"hour,\n{net}",
+                f"your costliest hour, {hour_net}: more than the whole book lost",
+                f"hour,\n{hour_net}",
             )
             width = CLOCK_LABEL_WIDTH
         else:
             book = formatting.rupees(lead.net)
-            of, phone = (f"largest hour, {net}; the whole book {book}", f"hour,\n{net}")
+            of, phone = (f"largest hour, {hour_net}; the whole book {book}", f"hour,\n{hour_net}")
         return _wedge(Figure(hour, "hour", of=of), phone=phone, shown=hour, width=width)
     if key == "down":
         tl = ctx["two_losses"]
@@ -2272,7 +2321,7 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
         else:
             rows.append(_list_row(f, fig, item))
     items, every = mark_first(items), mark_first(every)
-    view = {
+    view: dict[str, Any] = {
         "kind": "chapter",
         "items": items,
         "centre": {"name": c.name, "scopeHref": S.home_href(tap=n)},

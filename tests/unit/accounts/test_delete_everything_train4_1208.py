@@ -27,7 +27,8 @@ from services.production.accounts.file_store import FileStore
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
-from tests.helpers.upload import CSRF, upload, upload_client, upload_engine
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import upload, upload_client, upload_engine
 
 DHAN_ROWS = [
     "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status",
@@ -66,7 +67,7 @@ def store():
 
 
 def _csrf(client, path: str) -> str:
-    return CSRF.search(client.get(path).text).group(1)
+    return token_for(client)
 
 
 def _trader_id(engine, login_id: str) -> int:

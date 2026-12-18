@@ -31,7 +31,7 @@ from services.shared.schemas import scope_v1 as s
 from tests.helpers import worlds
 from tests.helpers.challenge import share as share_card
 from tests.helpers.challenge import start, stop
-from tests.helpers.upload import CSRF
+from tests.helpers.form_token import token_for
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -120,7 +120,7 @@ def test_an_options_page_offers_the_chips_as_before(engine, monkeypatch):
 
 
 def _rules_page(client, value: str) -> str:
-    csrf = CSRF.search(client.get("/rules/today").text).group(1)
+    csrf = token_for(client)
     r = client.post(
         "/rules/today",
         data={"factor": "most_trades", "value": value, "csrf_token": csrf},

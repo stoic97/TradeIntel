@@ -39,7 +39,7 @@ class RiskUnitSource(str, Enum):
 class RoundTrip(ctr_v1.RoundTrip):
     """One leg: entry to exit, long or short. A position is one or more of these."""
 
-    risk_unit_source: RiskUnitSource = RiskUnitSource.UNKNOWN  # type: ignore[assignment]
+    risk_unit_source: RiskUnitSource = RiskUnitSource.UNKNOWN  # type: ignore[assignment]  # v2's own enum replaces v1's
 
     @model_validator(mode="after")
     def _ordered_and_in_scope(self) -> RoundTrip:
@@ -67,7 +67,7 @@ class RoundTrip(ctr_v1.RoundTrip):
             raise ValueError("risk_unit must be positive")
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy can't type a decorated property (pydantic's documented form)
     @property
     def r_multiple(self) -> Decimal | None:
         """Net result in units of risk taken. ``None`` where there is no risk unit."""

@@ -50,7 +50,8 @@ from services.production.db.session import make_engine, make_session, run_migrat
 from services.shared.schemas import scope_v1 as s_enums
 from tests import conftest
 from tests.helpers.admin_page import ADMIN, add_trader
-from tests.helpers.upload import CSRF, DUPES, sign_up, upload
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import DUPES, sign_up, upload
 
 LOGIN_ID = "rikk"
 TRADER = "trader"
@@ -164,7 +165,7 @@ def insert_contract_history(engine: Engine, refused: int = 0) -> None:
 
 def log_in_contract_trader(client: TestClient) -> TestClient:
     """Sign the contract record's trader in by the login form, as a trader does."""
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/login",
         data={"login_id": CONTRACT_LOGIN_ID, "password": CONTRACT_PASSWORD, "csrf_token": csrf},
@@ -410,7 +411,7 @@ def _demo(client: TestClient, engine: Engine, follow: bool) -> None:
     _signed_up(client, engine)
     client.post(
         "/upload/demo",
-        data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)},
+        data={"csrf_token": token_for(client)},
         follow_redirects=follow,
     )
 
@@ -426,7 +427,7 @@ def demo(follow: bool = False) -> str:
 def log_in(app, login_id: str) -> TestClient:
     """A new client on the same app, signed in as login_id by the login form."""
     client = TestClient(app)
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post("/login", data={"login_id": login_id, "password": PASSWORD, "csrf_token": csrf})
     return client
 

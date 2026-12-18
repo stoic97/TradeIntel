@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from services.production.accounts import auth
-from services.production.api import limits
+from services.production.api import door, limits
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
@@ -79,6 +79,8 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
         context["calculated"] = _charges_calculated(request, context.get("imp"))
     # The report's year and book filter (report_filter), set where the record was loaded.
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
+    # The pasted link's card (door.card): set by the signed-out routes that carry it.
+    context.setdefault("link_card", getattr(request.state, "link_card", None))
     return _templates(request).TemplateResponse(
         request=request, name=name, context=context, status_code=status_code
     )
@@ -290,7 +292,7 @@ def signup(
 
 @router.get("/login", response_class=HTMLResponse)
 def login_form(request: Request) -> HTMLResponse:
-    return page(request, "login.html", title="Sign in")
+    return page(request, "login.html", title="Sign in", link_card=door.card(request))
 
 
 @router.post("/login")

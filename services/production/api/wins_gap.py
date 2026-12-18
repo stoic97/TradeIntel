@@ -18,6 +18,7 @@ Decided here:
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from markupsafe import Markup, escape
 
@@ -94,7 +95,7 @@ def _years_svg(book: str, points: list[dict], lo: int, hi: int, tick: int) -> Ma
     y = charts.rate_scale(lo, hi, y1, y0)  # upward: lo at the foot, hi at the top
     n = len(points)
     xs = [(x0 + x1) / 2] if n == 1 else [x0 + i * (x1 - x0) / (n - 1) for i in range(n)]
-    out = [charts.rate_axis(lo, hi, tick, y, left=LEFT, right=RIGHT, width=W)]
+    out: list[str] = [charts.rate_axis(lo, hi, tick, y, left=LEFT, right=RIGHT, width=W)]
     you = [(xs[i], y(p["win"])) for i, p in enumerate(points)]
     even = [(xs[i], y(p["need"])) for i, p in enumerate(points)]
     # A run of counted years draws as one line; a thin year between two breaks it, so no line
@@ -172,7 +173,8 @@ def view(book_math: list) -> dict:
                 ),
             }
         )
-        points, thin = [], []
+        points: list[dict[str, Any]] = []
+        thin = []
         gap = False  # a thin year since the last counted one
         for yr in book.years:
             if _counted(yr):

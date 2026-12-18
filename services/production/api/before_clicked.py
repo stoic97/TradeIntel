@@ -73,6 +73,7 @@ def minute_before(trip_id: str, row: dict | None) -> dict | None:
         return None
     if got.direction not in (1, -1) or not pm.is_sign(got.before) or got.points is None:
         return None
+    # is_sign(got.before) held above, so its TypeGuard has narrowed got.before to int here
     return {"points": abs(got.points), "your_way": got.before * got.direction}
 
 
@@ -116,7 +117,8 @@ def view(ctx: dict) -> dict:
     if "_before_view" in ctx:
         return ctx["_before_view"]
     stored = (ctx.get("bars") or {}).get("trades", {})
-    reads, month, unworked = [], Counter(), 0
+    month: Counter = Counter()
+    reads, unworked = [], 0
     for t in ctx["trips"]:
         got = _read(t.trip_id, stored.get(t.trip_id))
         if got == "unworked":

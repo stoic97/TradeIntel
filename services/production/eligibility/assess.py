@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import cast
 
 from services.production.mirror.metrics import Trip
 from services.shared.conditions.b2_condition import Obs, population_and_condition
@@ -205,7 +206,9 @@ def assess_one(test: LibraryTest, trips: list[Trip]) -> Verdict:
     if test.id == "B2":
         population, condition = _b2_counts(trips)
         comparison = population - condition
-        enough = condition >= test.n_min.condition and comparison >= (test.n_min.comparison or 0)
+        # need is None, returned above, when n_min.condition is None
+        least = cast(int, test.n_min.condition)
+        enough = condition >= least and comparison >= (test.n_min.comparison or 0)
         state = s.ResultState.NOT_YET_TESTED if enough else s.ResultState.INSUFFICIENT_SAMPLE
         return Verdict(
             test,
