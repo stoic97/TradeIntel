@@ -1,27 +1,32 @@
-{#- His deepest fall from a peak. Words D9-signed on the ticket; every number is a Figure. -#}
+{#- His max drawdown (peak to trough). Words D9-signed on the tickets; every number is a Figure. -#}
 <section class="peak-fall" aria-labelledby="peak-fall-title">
-  <h2 class="subhead" id="peak-fall-title">Your deepest fall from a peak</h2>
+  <h2 class="subhead" id="peak-fall-title">Your max drawdown (peak to trough)</h2>
   {%- if pf.none %}
-  <p class="mirror mirror--card">No fall from a peak in this period</p>
+  <p class="mirror mirror--card">No drawdown from a peak in this period</p>
   {%- else %}
   <p class="mirror mirror--card peak-fall__fact"><span class="nowrap">{{ Figure(pf.fall.amount, "rupees")|rupees(signed=false) }}</span>, from {% if pf.from_day %}{{ pf.from_day|day }}{% else %}the start of your file{% endif %} to {{ pf.to_day|day }}</p>
-  <p class="mirror mirror--card peak-fall__fact"><span class="num">{{ Figure(pf.fall.days_below, "trading days")|count }}</span> trading {{ "day" if pf.fall.days_below == 1 else "days" }} below that peak</p>
+  {%- set days_word = "day" if pf.fall.days_below == 1 else "days" %}
+  {%- if pf.back_day %}
+  <p class="mirror mirror--card peak-fall__fact">Time to recover: <span class="num">{{ Figure(pf.fall.days_below, "trading days")|count }}</span> trading {{ days_word }}</p>
+  {%- else %}
+  <p class="mirror mirror--card peak-fall__fact"><span class="num">{{ Figure(pf.fall.days_below, "trading days")|count }}</span> trading {{ days_word }} below that peak so far</p>
+  {%- endif %}
   <p class="mirror mirror--card peak-fall__fact">{% if pf.back_day %}Back at that peak on {{ pf.back_day|day }}{% else %}Not back at that peak yet{% endif %}</p>
   {%- endif %}
   {%- if pf.chart %}
   <figure class="peak-fall__figure">
     <svg class="peak-fall__chart" viewBox="0 0 {{ pf.chart.width }} {{ pf.chart.height }}" role="img" aria-labelledby="peak-fall-caption" preserveAspectRatio="none">
       {%- if pf.chart.band %}
-      <a href="{{ pf.href }}" aria-label="See the trades in this fall"><rect class="peak-fall__band" x="{{ pf.chart.band.x }}" y="0" width="{{ pf.chart.band.width }}" height="{{ pf.chart.height }}"/></a>
+      <a href="{{ pf.href }}" aria-label="See the trades in this drawdown"><rect class="peak-fall__band" x="{{ pf.chart.band.x }}" y="0" width="{{ pf.chart.band.width }}" height="{{ pf.chart.height }}"/></a>
       {%- endif %}
       <line class="peak-fall__zero" x1="0" x2="{{ pf.chart.width }}" y1="{{ pf.chart.zero }}" y2="{{ pf.chart.zero }}"/>
       <polyline class="peak-fall__line" points="{{ pf.chart.line }}"/>
     </svg>
-    <figcaption class="body-small" id="peak-fall-caption">Your running net after charges, trade by trade. The shaded stretch is your deepest fall.</figcaption>
+    <figcaption class="body-small" id="peak-fall-caption">Your running net after charges, trade by trade. The shaded stretch is your max drawdown.</figcaption>
   </figure>
   {%- endif %}
   {%- if not pf.none %}
-  <p class="peak-fall__link"><a class="link figure-link" href="{{ pf.href }}">See the trades in this fall</a></p>
-  <div class="trades-scroll" role="region" aria-label="Your deepest fall, as numbers">{{ pf.table }}</div>
+  <p class="peak-fall__link"><a class="link figure-link" href="{{ pf.href }}">See the trades in this drawdown</a></p>
+  <div class="trades-scroll" role="region" aria-label="Your max drawdown, as numbers">{{ pf.table }}</div>
   {%- endif %}
 </section>

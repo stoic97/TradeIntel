@@ -231,7 +231,7 @@ def limit_members(figure: str, trips: list[mx.Trip]) -> frozenset[str]:
     return frozenset(counts.after_ids)
 
 
-FALL_OF = "the trades in his deepest fall"
+FALL_OF = "the trades in his max drawdown"
 """The lookup's key for the trades closed in his deepest fall from a peak (``metrics.
 fall_from_peak``): the money page's shaded stretch and its row open exactly these."""
 
@@ -239,7 +239,7 @@ fall_from_peak``): the money page's shaded stretch and its row open exactly thes
 def _fall(t: mx.Trip, lookup: dict) -> Choice | None:
     if t.trip_id not in lookup.get(FALL_OF, frozenset()):
         return None
-    return 0, "deepest", "In your deepest fall"
+    return 0, "deepest", "In your max drawdown"
 
 
 AFTER_OF = "the last trade's result before each trade"
@@ -566,8 +566,8 @@ FILTERS = (
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
     # Your day limit's counted figures open the trades they add up (TICKET-974).
     Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
-    # The money page's deepest fall opens the trades closed in it.
-    Filter("fall", "Your deepest fall", _fall, only=frozenset({"risk"}), quiet=True),
+    # The money page's max drawdown opens the trades closed in it.
+    Filter("fall", "Your max drawdown", _fall, only=frozenset({"risk"}), quiet=True),
     Filter(
         "after",
         "After a loss or a win",

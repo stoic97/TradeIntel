@@ -64,9 +64,10 @@ OPEN = [trip(0, 500), trip(1, 500), trip(2, -800), trip(3, 300)]
 FROM_START = [trip(0, -300), trip(1, 500)]
 NO_FALL = [trip(0, 100), trip(1, 200), trip(2, 300)]
 
-HEADING = "Your deepest fall from a peak"
-CAPTION = "Your running net after charges, trade by trade. The shaded stretch is your deepest fall."
-LINK = "See the trades in this fall"
+# Changed by hand for the desk terms (comment 18608, signed in 18609): the maths is unchanged.
+HEADING = "Your max drawdown (peak to trough)"
+CAPTION = "Your running net after charges, trade by trade. The shaded stretch is your max drawdown."
+LINK = "See the trades in this drawdown"
 
 
 # ---------- gate 4: the figures, by hand ----------
@@ -122,7 +123,7 @@ def test_the_money_page_says_a_recovered_fall():
     text = readable(fact_page("money", RECOVERED))
     assert HEADING in text
     assert "₹700, from 02 Mar 2026 to 04 Mar 2026" in text
-    assert "4 trading days below that peak" in text
+    assert "Time to recover: 4 trading days" in text
     assert "Back at that peak on 06 Mar 2026" in text
     assert CAPTION in text
 
@@ -130,7 +131,7 @@ def test_the_money_page_says_a_recovered_fall():
 def test_the_money_page_says_an_open_fall():
     text = readable(fact_page("money", OPEN))
     assert "₹800, from 03 Mar 2026 to 04 Mar 2026" in text
-    assert "2 trading days below that peak" in text
+    assert "2 trading days below that peak so far" in text
     assert "Not back at that peak yet" in text
 
 
@@ -141,7 +142,7 @@ def test_a_fall_from_the_start_is_said_so():
 
 def test_no_fall_is_said_plainly():
     text = readable(fact_page("money", NO_FALL))
-    assert "No fall from a peak in this period" in text
+    assert "No drawdown from a peak in this period" in text
     assert "Back at that peak" not in text and "Not back at that peak" not in text
 
 
@@ -165,7 +166,7 @@ def test_the_list_holds_exactly_the_trades_in_the_fall():
     got = TL.listing("risk", SF.record_context(RECOVERED), {"fall": "deepest"}, {})
     assert got["shown"] == 2 and got["total"] == len(RECOVERED)
     labels = [c["label"] for f in got["filters"] if f["name"] == "fall" for c in f["choices"]]
-    assert labels == ["In your deepest fall"]
+    assert labels == ["In your max drawdown"]
 
 
 # ---------- gate 5: no cause, no judgement ----------

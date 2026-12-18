@@ -1,4 +1,4 @@
-"""His deepest fall from a peak, on "Where the money came from": the running net as a line with
+"""His max drawdown (peak to trough), on "Where the money came from": the running net as a line with
 the fall shaded, three facts, and the way to the trades in it.
 
 The figure is ``metrics.fall_from_peak`` (definitions_v1.md section 11, signed by the founder on
@@ -81,6 +81,6 @@ def view(trips: list[mx.Trip]) -> dict:
                 )
             ],
             ("From", "To", "Fall", "Trading days below", "Back at the peak"),
-            caption="Your deepest fall, as numbers",
+            caption="Your max drawdown, as numbers",
         ),
     }
