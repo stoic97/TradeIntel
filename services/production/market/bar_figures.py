@@ -56,6 +56,13 @@ from sqlalchemy.orm import Session
 
 from services.production.db import models as m
 from services.production.market import sync
+from services.production.market.stored_reasons import (  # the words it stores
+    NO_DAY,
+    NO_DIRECTION,
+    NO_ENTRY_BAR,
+    NO_SERIES,
+    WAITING_FOR_DAY,
+)
 from services.production.mirror import loader
 from services.production.mirror import prior_minute as pm
 from services.production.prices import layer
@@ -73,12 +80,7 @@ KEEP_AWAY_MINUTES_MINUS_ONE = blind.KEEP_AWAY_MINUTES - 1  # a moment 30 minutes
 MEASURE = "bar figures v1 (TICKET-999)"
 PENDING, WAITING, DONE = "pending", "waiting", "done"
 
-NO_DIRECTION = "no single direction: its legs pull both ways"
-NO_SERIES = "no market data for this underlying"
 MONTH, NO_MONTH, NO_MONTH_RULE = (r.value for r in pm.MONTH_REASONS)  # the rule is prior_minute's
-WAITING_FOR_DAY = "waiting for this day's data"
-NO_DAY = "the broker has no bars for this day"
-NO_ENTRY_BAR = "no bar at the minute he clicked"
 
 NEAR_MONTH_SERIES, MONTHLY_FUTURES = pm.NEAR_MONTH_SERIES, pm.MONTHLY_FUTURES
 crude_future_expiry, near_month, mcx_closed = pm.crude_future_expiry, pm.near_month, pm.mcx_closed

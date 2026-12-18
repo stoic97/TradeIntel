@@ -8,6 +8,18 @@ signature; every other new line here waits for D9. The question the door used to
 
 from __future__ import annotations
 
+from services.production.ctr.intake import outcomes
+
+
+def listed(names: tuple[str, ...]) -> str:
+    """Names as a sentence lists them: "Dhan", "Dhan and Groww", "Dhan, Groww and Zerodha"."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+BROKERS = listed(outcomes.readable_brokers())
+"""The brokers Scope reads, from the reader registry (outcomes.readable_brokers): the door's
+line and the upload page's "Works with" say the same list."""
+
 SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
 )
@@ -18,7 +30,7 @@ DEMO = ("See a demo", "/sample")
 """The two buttons, each one tap: the sign-up screen, and the sample report."""
 
 LINES: tuple[str, ...] = (
-    "Brokers: Dhan and Groww.",
+    f"Brokers: {BROKERS}.",
     "We don't ask for your broker login.",
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",

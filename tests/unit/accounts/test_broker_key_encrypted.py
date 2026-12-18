@@ -226,7 +226,8 @@ def test_only_the_broker_connection_module_touches_the_column():
 
 
 # Gate 4: the consent text stays a draft. Version 2 since TICKET-1186 (ruling B, D9-signed on
-# that ticket); still unreviewed until the order/modify/cancel rejection test (16 Nov ruling).
+# that ticket), version 3 since TICKET-1275 (names Dhan, Zerodha and Upstox); still unreviewed
+# until each broker's check has passed (16 Nov ruling).
 def test_the_broker_text_is_still_an_unreviewed_draft():
-    assert cs.BROKER_PULL.version == "broker-2-draft"
+    assert cs.BROKER_PULL.version == "broker-3-draft"
     assert cs.BROKER_PULL.reviewed is False

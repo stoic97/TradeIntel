@@ -115,7 +115,7 @@ def test_the_front_door_keeps_its_way_back_to_plusev(client):
 
 def test_signing_up_signs_you_in_and_goes_to_upload(client):
     response = sign_up(client)
-    assert response.status_code == 303 and response.headers["location"] == "/upload"
+    assert response.status_code == 303 and response.headers["location"] == "/connect"
     assert auth.SESSION_COOKIE in response.headers.get("set-cookie", "")
     assert client.get("/account").status_code == 200
 
@@ -155,7 +155,7 @@ def test_someone_already_signed_in_is_not_offered_a_second_account(client):
     sign_up(client)
     for path in ("/signup",):
         response = client.get(path, follow_redirects=False)
-        assert response.status_code == 303 and response.headers["location"] == "/upload"
+        assert response.status_code == 303 and response.headers["location"] == "/connect"
 
 
 def test_the_record_of_a_sign_up_does_not_keep_the_login_id(client, app_env):
