@@ -174,11 +174,11 @@ def test_chapter_two_lists_it_after_the_clock():
     # The minute before you bought (899) sits between the clock and this fact.
     assert [f.key for f in S.chapter(2).facts] == [
         "math",
-        "held",
         "run",
         "clock",
         "before",
         "after",
+        "held",
     ]
 
 

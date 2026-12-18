@@ -59,15 +59,15 @@ CHAPTERS: tuple[Chapter, ...] = (
         "Your patterns",
         (
             Fact("math", "Your wins and losses", "strike"),
-            # Every trade by how long it was held: rows and a table, so no dial chart; off the
-            # phone dial, as every fact added after the kit sized it is.
-            Fact("held", "How long you held", "held", on_phone_dial=False),
             Fact("run", "Longest losing run", "run"),
             Fact("clock", "The clock", "clock"),
             # The market in the minute before he bought, then after (TICKET-899): counts and
             # words, so no chart; off the phone dial like "after", which it sits beside.
             Fact("before", "The minute before you bought", "before", on_phone_dial=False),
             Fact("after", "After you clicked", "after", on_phone_dial=False),
+            # Every trade by how long it was held: rows and a table, so no dial chart. Last in the
+            # chapter and off the phone dial, so the phone dial's next page to read stays on it.
+            Fact("held", "How long you held", "held", on_phone_dial=False),
         ),
         feedback=True,
     ),

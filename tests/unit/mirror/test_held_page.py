@@ -206,14 +206,14 @@ def figures(tr: str) -> tuple[str, str, str | None]:
 # ---------- gate 5: the page is in the map ----------
 
 
-def test_the_page_is_in_chapter_two_after_the_wins_page():
+def test_the_page_is_the_last_in_chapter_two():
     assert "held" in S.FACTS, "scope_map has a fact keyed held"
     fact = S.FACTS["held"]
     assert fact.title == "How long you held"
     chapter, _ = S.chapter_of("held")
     keys = [f.key for f in chapter.facts]
     assert chapter.number == 2
-    assert keys.index("held") == keys.index("math") + 1
+    assert keys[-1] == "held", "last, so the phone dial's next page to read stays on the dial"
     assert not fact.on_phone_dial, "added after the kit sized the phone dial: in its list"
 
 

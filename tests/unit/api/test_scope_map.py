@@ -33,7 +33,7 @@ def test_the_chapters_and_facts_are_the_handoffs():
     share as a line on worst days."""
     assert [(c.number, c.name, [f.key for f in c.facts]) for c in S.CHAPTERS] == [
         (1, "Where your results came from", ["hidden", "worst-days", "money", "charges"]),
-        (2, "Your patterns", ["math", "held", "run", "clock", "before", "after"]),
+        (2, "Your patterns", ["math", "run", "clock", "before", "after", "held"]),
         (
             3,
             "Your behaviour",
@@ -89,7 +89,7 @@ def test_every_fact_title_is_a_heading_the_mirror_already_uses():
 
 
 def test_a_fact_knows_its_chapter_and_place():
-    assert S.chapter_of("clock") == (S.CHAPTERS[1], 3)
+    assert S.chapter_of("clock") == (S.CHAPTERS[1], 2)
     with pytest.raises(KeyError):
         S.chapter_of("nope")
     with pytest.raises(KeyError):

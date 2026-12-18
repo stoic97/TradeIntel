@@ -80,7 +80,7 @@ ON_MAIN = {
     "/mirror/chapter/2": [
         # 1294: the phone dial says "of 6" (only that moves); the desktop dial gains its wedge.
         "e2b6c8b90d88d75e8bd31e3043e432826ecdfbb502a8889e1d26d67f916436a9",
-        "2c3bdc273db36ee769bf13d9d2a5d3f07ddbb620613866eee6034bcc160c8eaa",  # TICKET-1214: its unworked wedges' words
+        "92836326e106e4b9db8b324f63019e3cd784705786432cc9baf351a9220fa4cf",  # TICKET-1214: its unworked wedges' words
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
@@ -102,7 +102,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "509e96aeae907ec4193ce7eab7aef16f50bee927183371c9ff980d2fe853a32b",  # 1001's wedge, 899's, 1294's
+    ): "1d39c61d92f8459adf69ae410aac4bc4a723e3e736a73bca0de441fc13e30447",  # 1001's wedge, 899's, 1294's
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,

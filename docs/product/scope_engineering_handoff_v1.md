@@ -65,7 +65,7 @@ The backend already computes every figure. This is mostly a **frontend rebuild i
 | # | Chapter | Facts, in slice order | Fact key |
 |---|---|---|---|
 | 1 | Where your results came from | What your tradebook has been hiding · Your worst trading days · Where the money came from · Where the money went | `hidden` · `worst-days` · `money` · `charges` |
-| 2 | Your patterns | Your wins and losses · How long you held · Longest losing run · The clock · The minute before you bought · After you clicked | `math` · `held` · `run` · `clock` · `before` · `after` |
+| 2 | Your patterns | Your wins and losses · Longest losing run · The clock · The minute before you bought · After you clicked · How long you held | `math` · `run` · `clock` · `before` · `after` · `held` |
 | 3 | Your behaviour | After two straight losses · Your size after a loss · How fast you went back in · Same way again · The day after a big day · Your busiest day · After you closed | `down` · `size` · `back-in` · `same-way` · `next-day` · `busiest` · `after-close` |
 | 4 | What we read | What we read · Trades with a risk figure · What we have not told you | `unread` · `risk` · `not-told` |
 
