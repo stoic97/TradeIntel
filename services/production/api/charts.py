@@ -876,7 +876,8 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
             f"Win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
             f"break-even {formatting.out_of_a_hundred_beside(row.need, row.win)}"
         )
-        rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{_books_rate(row.win, row.need)}'
+        marks = _books_rate(row.win, row.need)
+        rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{marks}'
     else:
         rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
     return (
