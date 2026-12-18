@@ -83,9 +83,9 @@ def test_weekdays_to_expiry_by_hand(opened, expiry, weekdays, row):
 
 
 def test_the_step_is_the_smallest_gap_between_his_own_strikes():
-    assert oc.steps(
-        {"NIFTY": {D(22900), D(23000), D(22950)}, "SENSEX": {D(80000)}}
-    ) == {"NIFTY": D(50)}  # SENSEX: one strike, no gap, no step
+    assert oc.steps({"NIFTY": {D(22900), D(23000), D(22950)}, "SENSEX": {D(80000)}}) == {
+        "NIFTY": D(50)
+    }  # SENSEX: one strike, no gap, no step
 
 
 # ---------- the cells, by hand ----------
@@ -203,10 +203,29 @@ def test_a_spread_is_never_placed():
 
 # ---------- the page ----------
 
+# A made-up Dhan tradebook: two contracts with strikes (a call at 5000 and a put at 5100) on one day,
+# so the record holds single options with their strikes, which the contract fixture predates.
+CHAIN_FILE = (
+    b"Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status\n"
+    b"2026-10-14,09:20:01,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded\n"
+    b"2026-10-14,10:11:30,WIDGETOIL 19 NOV 5000 CALL,SELL,INTRADAY,MCX,Commodity,100,52.15,5215.00,Traded\n"
+    b"2026-10-14,11:05:00,WIDGETOIL 19 NOV 5100 PUT,BUY,INTRADAY,MCX,Commodity,100,40.00,4000.00,Traded\n"
+    b"2026-10-14,12:15:00,WIDGETOIL 19 NOV 5100 PUT,SELL,INTRADAY,MCX,Commodity,100,39.50,3950.00,Traded\n"
+)
+
+
+@pytest.fixture()
+def chain_client(engine):
+    from tests.helpers.upload import upload, upload_client
+
+    c = upload_client(engine)
+    assert upload(c, content=CHAIN_FILE).status_code == 303
+    return c
+
 
 def _place_every_option(monkeypatch):
-    """Every single option in the contract fixture placed by hand: by its type, in the money,
-    3 days or more out. The page's words and links are what these tests read, not the marks."""
+    """Every single option placed by hand: by its type, in the money, 3 days or more out. The
+    page's words and links are what these tests read; the marks' own rules are tested above."""
 
     def fake(_sess, _imp, trips, _prices=None):
         return {
@@ -223,6 +242,10 @@ def _place_every_option(monkeypatch):
     monkeypatch.setattr(option_marks, "load", fake)
 
 
+def _text(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
 def test_strikes_is_a_chapter_two_fact_off_the_phone_dial():
     chapter, _ = S.chapter_of("strikes")
     assert chapter.number == 2
@@ -230,32 +253,51 @@ def test_strikes_is_a_chapter_two_fact_off_the_phone_dial():
     assert S.FACTS["strikes"].on_phone_dial is False
 
 
-def test_the_page_draws_both_tables_in_the_signed_words(client, monkeypatch):
+def test_the_page_draws_both_tables_in_the_signed_words(chain_client, monkeypatch):
     _place_every_option(monkeypatch)
-    html = client.get(S.fact_href("strikes", lens=False)).text
-    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    text = _text(chain_client.get(S.fact_href("strikes", lens=False)).text)
     assert TITLE in text
     assert GRID_CAPTION in text and LEFT_CAPTION in text
     for label in ROW_LABELS + LEFT_LABELS:
         assert label in text, label
     assert HOLIDAYS in text and SPREADS in text
     assert "Strike against the market" in text and "Days to expiry" in text
+    # the call and the put, each placed in the money: one trade in each of those two cells
+    assert re.search(r"Calls, in the money 1 ", text) and re.search(r"Puts, in the money 1 ", text)
 
 
-def test_each_filled_cell_opens_its_trades(client, monkeypatch):
+def test_each_filled_cell_opens_its_trades(chain_client, monkeypatch):
     _place_every_option(monkeypatch)
-    html = client.get(S.fact_href("strikes", lens=False)).text
-    hrefs = set(re.findall(r'href="([^"]*chain=[^"]*)"', html))
-    assert hrefs, "no cell links to its trades"
-    href = sorted(hrefs)[0].replace("&amp;", "&")
-    listing = client.get(href)
+    html = chain_client.get(S.fact_href("strikes", lens=False)).text
+    hrefs = sorted(
+        {h.replace("&amp;", "&") for h in re.findall(r'href="([^"]*chain=[^"]*)"', html)}
+    )
+    assert hrefs == [
+        S.see_all_href("strikes", chain="call-itm"),
+        S.see_all_href("strikes", chain="put-itm"),
+    ]
+    listing = chain_client.get(hrefs[0])
     assert listing.status_code == 200
-    assert "Strike against the market" in listing.text
+    assert (
+        "5000 CE" in listing.text
+        and "5100 PE" not in _text(listing.text).split("Strike against")[-1]
+    )
 
 
-def test_the_page_calls_no_cell_best_worst_or_a_leak(client, monkeypatch):
+def test_the_page_calls_no_cell_best_worst_or_a_leak(chain_client, monkeypatch):
     _place_every_option(monkeypatch)
-    text = client.get(S.fact_href("strikes", lens=False)).text.lower()
-    main = text[text.find("<main") :]
+    html = chain_client.get(S.fact_href("strikes", lens=False)).text
+    section = html[
+        html.find('<section class="strikes"') : html.find(
+            "</section>", html.find('<section class="strikes"')
+        )
+    ]
+    assert section, "the strikes section is missing"
     for word in ("best", "worst", "leak", "pattern", "should"):
-        assert not re.search(rf"\b{word}\b", main), word
+        assert not re.search(rf"\b{word}\b", section.lower()), word
+
+
+def test_a_record_with_no_single_option_says_not_enough(client):
+    """The contract fixture predates strikes on its legs: nothing to place, so no tables."""
+    html = client.get(S.fact_href("strikes", lens=False)).text
+    assert GRID_CAPTION not in _text(html)

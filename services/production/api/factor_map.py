@@ -86,8 +86,22 @@ FACTORS: tuple[Factor, ...] = (
     # Instrument
     F("Instrument", "Book", K.AT_CLICK, S.WORKED_OUT, filters=("book", "book_group")),
     F("Instrument", "Premium paid", K.AT_CLICK, S.WORKED_OUT, filters=("price",)),
-    F("Instrument", "Days to expiry", K.AT_CLICK, S.WORKED_OUT, filters=("dte", "left", "days")),
-    F("Instrument", "Strike's distance from the market", K.AT_CLICK, S.NEEDS_BARS),
+    F(
+        "Instrument",
+        "Days to expiry",
+        K.AT_CLICK,
+        S.WORKED_OUT,
+        filters=("dte", "left", "days", "tte"),
+        facts=("strikes",),
+    ),
+    F(
+        "Instrument",
+        "Strike's distance from the market",
+        K.AT_CLICK,
+        S.WORKED_OUT,
+        filters=("chain",),
+        facts=("strikes",),
+    ),
     # Clock
     F(
         "Clock",
