@@ -16,6 +16,7 @@ import pytest
 
 from scripts import make_upstox_fixture as fixture
 from services.production.charges import brokerage
+from services.production.ctr.adapters import filemap
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.shared.schemas import scope_v1 as s
@@ -63,21 +64,24 @@ def test_the_workbook_is_read_from_its_header_and_the_preamble_is_left_behind():
         assert preamble not in body
 
 
-def test_its_map_names_reports_trade_and_download_xlsx_and_is_verified_under_the_ruling():
+def test_its_map_names_reports_trade_and_download_xlsx_and_waits_for_a_real_export():
     m = adapter().file_map()
     assert m.broker == "Upstox"
     assert m.wanted.where_it_lives == "Reports, then Trade"
     assert "XLSX" in m.wanted.broker_name
     assert m.quantity_unit == "units"
-    # gate line 2, ruled 18 Dec 2026 (comment 18496): the public-domain layout is the owner's read
-    assert m.verified is True and m.verified_on == "2026-12-18"
+    # Not verified until a real export is read against it (founder's ruling, 18 Dec 2026,
+    # after review): production refuses it, and the door and the upload page don't list it.
+    assert m.verified is False and m.verified_on is None
     pdf = [e for e in m.exports if "PDF" in e.broker_name]
     assert pdf and not pdf[0].is_the_one_we_need
 
 
-def test_in_production_the_file_is_read():
-    p = plan(text(), production=True)
+def test_off_production_the_file_is_read_and_in_production_it_waits():
+    p = plan(text(), production=False)
     assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 10
+    with pytest.raises(filemap.UnverifiedFileMap):
+        plan(text(), production=True)
 
 
 # ---------- gate 1: the PDF is refused with a line saying to choose XLSX ----------

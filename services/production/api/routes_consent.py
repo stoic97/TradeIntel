@@ -75,10 +75,14 @@ def upload_page(
     (TICKET-844), under the refusal that sent him there.
     """
     from services.production import demo
+    from services.production.api import brokers
 
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         demo_offered = trader is not None and not demo.has_real_record(sess, trader)
+    chosen_broker = brokers.chosen(
+        request.query_params.get("broker"), request.query_params.get("name")
+    )
     return page(
         request,
         "upload.html",
@@ -88,6 +92,7 @@ def upload_page(
         read_again_id=read_again_id,
         today=trader_today().isoformat(),
         demo_offered=demo_offered,
+        chosen_broker=chosen_broker,
     )
 
 
@@ -202,7 +207,7 @@ def consent_submit(
                 )
             )
         sess.commit()
-    return RedirectResponse("/" if older else "/upload", status_code=303)
+    return RedirectResponse("/" if older else "/connect", status_code=303)
 
 
 @router.get("/settings/consent", response_class=HTMLResponse)

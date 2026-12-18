@@ -33,7 +33,7 @@ SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
 )
 LINES = (
-    "Brokers: Dhan and Groww.",
+    "Brokers: Dhan, Groww, Zerodha and Fyers.",
     "We don't ask for your broker login.",
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",
@@ -138,9 +138,9 @@ def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine)
     assert under.count("<a ") == 1 and MORE in under
 
 
-def test_the_brokers_line_names_dhan_and_groww(engine):
+def test_the_brokers_line_names_every_broker_scope_reads(engine):
     text = words(visitor().get("/").text)
-    assert "Brokers: Dhan and Groww." in text
+    assert "Brokers: Dhan, Groww, Zerodha and Fyers." in text
 
 
 def test_the_whole_door_is_sixty_words_or_fewer(engine):
@@ -284,8 +284,8 @@ def test_create_account_then_agree_and_continue_is_the_upload_page(engine):
         "/consent",
         data={"diagnosis": "yes", "csrf_token": CSRF.search(consent.text).group(1)},
     )
-    assert upload.url.path == "/upload", upload.url
-    assert 'type="file"' in upload.text
+    assert upload.url.path == "/connect", upload.url  # step 1 asks which broker (1270)
+    assert "Which broker do you trade with?" in upload.text
 
 
 # ---------- 1257, gate 5: the consent page is as it was ----------

@@ -20,7 +20,7 @@ import csv
 import hashlib
 import io
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -75,7 +75,8 @@ def _trade_lines(text: str) -> str:
         return text
     lines = text.splitlines()
     found = tuple(c.strip().lstrip("\ufeff") for c in _cells(lines[0]))
-    renamed = found != adapter.header
+    # A header the reader takes as its own (Zerodha's equity file) is read as it stands.
+    renamed = found != adapter.header and found not in adapter.also_headers
     if adapter.not_a_trade is None and not renamed:
         return text
     renames = dict(adapter.renames)
@@ -119,6 +120,8 @@ def files_kept(record: list[str], new: str) -> list[int]:
     new_kinds = kinds_in(new)
     if adapter is None or not new_kinds:
         return []
+    if adapter.row_ids is not None:
+        return _kept_by_trade_id(adapter.adapter_id, adapter.row_ids, record, new)
     if adapter.period_key is not None:
         # One file per period: every earlier file of the format stays, and
         # ``combine`` reads each day once, so an overlap never counts a trade twice.
@@ -133,6 +136,27 @@ def files_kept(record: list[str], new: str) -> list[int]:
             return []
         kinds = kinds_in(text)
         if kinds and not kinds & new_kinds:
+            kept.append(at)
+    return kept
+
+
+def _kept_by_trade_id(
+    adapter_id: str,
+    row_ids: Callable[[list[str]], list[str | None]],
+    record: list[str],
+    new: str,
+) -> list[int]:
+    """For a format whose rows carry trade ids (Zerodha's): a file of the record stays
+    unless every trade in it is in the new file. A broker that gives a year and a segment
+    per download needs them all read together; a re-download that covers a file replaces
+    it, and a partial overlap is left to the duplicate tiers, which exclude the repeats."""
+    new_ids = {i for i in row_ids(new.splitlines()) if i}
+    kept: list[int] = []
+    for at, text in enumerate(record):
+        other = oc.select_adapter(text)
+        if other is None or other.adapter_id != adapter_id:
+            return []
+        if not {i for i in row_ids(text.splitlines()) if i} <= new_ids:
             kept.append(at)
     return kept
 
@@ -544,7 +568,10 @@ def plan_import(
     lines = text.splitlines()
     parsed = adapter.parse(lines, trader_id=context.trader_id, raw_hash=raw_hash)
 
-    classification = dup.classify_rows([line for line in lines[1:] if line.strip()])
+    classification = dup.classify_rows(
+        [line for line in lines[1:] if line.strip()],
+        adapter.row_ids(lines) if adapter.row_ids is not None else None,
+    )
     for group in sorted(confirmed_groups):
         classification = dup.confirm_group(classification, group)
 

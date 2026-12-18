@@ -31,6 +31,7 @@ from services.production.ctr.adapters import (
     fyers_tradebook,
     groww_orders,
     upstox_trades,
+    zerodha_tradebook,
 )
 from services.production.ctr.adapters.base import ParseResult
 from services.shared.schemas import scope_v1 as s
@@ -63,6 +64,12 @@ class Adapter:
     one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept
     by its own name), and a column ``header`` has no place for left out."""
     renames: tuple[tuple[str, str], ...] = ()
+    also_headers: tuple[tuple[str, ...], ...] = ()
+    """Other headers the same reader takes, for a broker whose downloads differ by segment
+    (Zerodha's equity file has no expiry column). Files of either are read together."""
+    row_ids: Callable[[list[str]], list[str | None]] | None = None
+    """Each data row's own trade id, for a format that carries one: a
+    repeat is then provably the same trade, and files that overlap make one record."""
 
     def file_map(self) -> filemap.FileMap:
         return filemap.load(self.filemap_path)
@@ -80,6 +87,14 @@ ADAPTERS: tuple[Adapter, ...] = (
         header=groww_orders.HEADER,
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
         parse=groww_orders.parse,
+    ),
+    Adapter(
+        adapter_id=zerodha_tradebook.FORMAT_ID,
+        header=zerodha_tradebook.HEADER,
+        filemap_path=ADAPTER_DIR / "zerodha_filemap.yaml",
+        parse=zerodha_tradebook.parse,
+        also_headers=(zerodha_tradebook.EQUITY_HEADER,),
+        row_ids=zerodha_tradebook.row_ids,
     ),
     Adapter(
         adapter_id=upstox_trades.FORMAT_ID,
@@ -117,9 +132,21 @@ PDF_REFUSAL = (
 )
 
 
+def readable_brokers() -> tuple[str, ...]:
+    """The brokers whose file Scope reads, by their own names, in the registry's order: one
+    per verified file map. The upload page and the door say this list, so a new reader joins
+    it by being added here and verified, with no page to edit."""
+    names: list[str] = []
+    for a in ADAPTERS:
+        fm = a.file_map()
+        if fm.verified and fm.broker not in names:
+            names.append(fm.broker)
+    return tuple(names)
+
+
 def headers() -> tuple[tuple[str, ...], ...]:
     """Every header an adapter is selected by, for finding one under a preamble."""
-    return tuple(h for a in ADAPTERS for h in (a.header, *a.other_headers))
+    return tuple(h for a in ADAPTERS for h in (a.header, *a.other_headers, *a.also_headers))
 
 
 @dataclass(frozen=True)
@@ -153,7 +180,7 @@ def select_adapter(text: str) -> Adapter | None:
     """The adapter whose header matches exactly, or none."""
     header = _header_of(text)
     for adapter in ADAPTERS:
-        if header == adapter.header or header in adapter.other_headers:
+        if header == adapter.header or header in (*adapter.other_headers, *adapter.also_headers):
             return adapter
     return None
 

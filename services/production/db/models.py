@@ -654,6 +654,19 @@ class AdminAction(Base, _InsertOnly):
     at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
+class BrokerAsked(Base, _InsertOnly):
+    """A broker a trader picked on step 1 whose file Scope can't read yet, or a name he typed
+    that is not in the list. The admin page counts them, so the next reader is built where
+    traders ask. No trader id and nothing of his but the broker's name: it is a count of demand,
+    not part of his record, so there is nothing here for deletion to reach."""
+
+    __tablename__ = "broker_asked"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    broker_key: Mapped[str | None] = mapped_column(String(32))
+    name: Mapped[str | None] = mapped_column(String(40))
+    asked_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class MarketToken(Base):
     """The day's Fyers token, one row (TICKET-998). It can place orders, so only its Fernet
     ciphertext is kept, under the file key; the sync is the one reader that decrypts it. A new

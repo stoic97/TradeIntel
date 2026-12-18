@@ -16,6 +16,7 @@ import pytest
 
 from scripts import make_angelone_fixture as fixture
 from services.production.charges import brokerage
+from services.production.ctr.adapters import filemap
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.shared.schemas.ctr_v1 import OptionType, Segment, Side
@@ -65,8 +66,9 @@ def test_its_map_names_trades_and_charges_download_trade_history():
     assert m.wanted.broker_name == "Download Trade History"
     assert m.wanted.where_it_lives == "Trades and Charges"
     assert m.quantity_unit == "units"
-    # gate line 2, ruled 18 Dec 2026 (comment 18496): the public-domain layout is the owner's read
-    assert m.verified is True and m.verified_on == "2026-12-18"
+    # Not verified until a real export is read against it (founder's ruling, 18 Dec 2026,
+    # after review): production refuses it, and the door and the upload page don't list it.
+    assert m.verified is False and m.verified_on is None
     assert any(e.broker_name == "Ledger" and not e.is_the_one_we_need for e in m.exports)
 
 
@@ -164,9 +166,11 @@ def test_its_brokerage_preset_is_angel_ones_published_plan_with_its_source():
     assert brokerage.per_order("angelone", "EQ_DELIVERY", Decimal("1000")) == Decimal("5")
 
 
-def test_in_production_the_file_is_read():
-    p = plan(text())
+def test_off_production_the_file_is_read_and_in_production_it_waits():
+    p = plan(text(), production=False)
     assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 7
+    with pytest.raises(filemap.UnverifiedFileMap):
+        plan(text(), production=True)
 
 
 def test_the_fixture_is_what_its_script_writes():
