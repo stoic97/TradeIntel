@@ -34,6 +34,7 @@ from services.production.api import (
     routes_charges,
     routes_connect,
     routes_connect_dhan,
+    routes_connect_groww,
     routes_connect_zerodha,
     routes_consent,
     routes_deletion,
@@ -108,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_broker_account.router)
     app.include_router(routes_connect_dhan.router)
     app.include_router(routes_connect_zerodha.router)
+    app.include_router(routes_connect_groww.router)
     app.include_router(routes_charges.router)
     app.include_router(routes_mirror.router)
     app.include_router(routes_numbers.router)

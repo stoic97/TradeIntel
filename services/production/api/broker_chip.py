@@ -61,8 +61,8 @@ FETCHING_FOR = 10 * 60
 ADAPTER_BROKER = {"dhan_tradebook_v1": "dhan", "groww_orders_v1": "groww"}
 """The broker each file reader reads: whose file a record read from a file came from."""
 
-WHERE = {"dhan": "/connect/dhan"}
-"""Each broker's connect page. Only Dhan's exists yet; another broker's chip links nowhere."""
+WHERE = {"dhan": "/connect/dhan", "groww": "/connect/groww"}
+"""Each broker's connect page; a broker with none yet links nowhere."""
 
 
 @dataclass(frozen=True)

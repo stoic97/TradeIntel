@@ -246,14 +246,23 @@ def test_the_same_order_on_two_pages_is_one_row():
 
 
 def test_the_record_keeps_earlier_days_and_replaces_the_fetched_day():
+    """The file has 2 Nov (RELIANCE) and 3 Nov (INFY); a fetch of 3 Nov brings RELIANCE again.
+    3 Nov then comes from the fetch alone, and 2 Nov stays as the file has it."""
     uploaded = pl.text_of(make_groww_fixture.build(make_groww_fixture.ORDERS[:4]))
-    fetched = gf.to_orders_file(RELIANCE_ORDERS, RELIANCE_TRADES)
-    record = gf.record_text([uploaded], fetched, from_day=date(2026, 11, 2))
-    days = sorted(gf.days_in(record))
-    # 2 Nov comes from the fetch alone (two rows), 3 Nov from the file.
+    on_the_third = {
+        order_id: [
+            {**t, "trade_date_time": t["trade_date_time"].replace("11-02", "11-03")} for t in trades
+        ]
+        for order_id, trades in RELIANCE_TRADES.items()
+    }
+    fetched = gf.to_orders_file(RELIANCE_ORDERS, on_the_third)
+    assert gf.days_in(fetched) == [date(2026, 11, 3), date(2026, 11, 3)]
+    record = gf.record_text([uploaded], fetched, from_day=date(2026, 11, 3))
+    days = gf.days_in(record)
     assert days.count(date(2026, 11, 2)) == 2
-    assert date(2026, 11, 3) in days
-    assert gf.days_in(fetched) == [date(2026, 11, 2), date(2026, 11, 2)]
+    assert days.count(date(2026, 11, 3)) == 2
+    assert "INFY" not in record
+    assert record.splitlines()[0].split(",") == list(groww_orders.HEADER)
 
 
 # ---------- a visit: the same record as an upload, and an ended token ----------

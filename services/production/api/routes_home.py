@@ -17,6 +17,7 @@ from services.production.api import (
     broker_fetch,
     door,
     formatting,
+    groww_fetch,
     process,
     routes_challenge,
     zerodha_fetch,
@@ -55,8 +56,10 @@ def home(request: Request):
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
         told: dict = {}
-        again = broker_fetch.on_visit(request, sess, trader, told=told) or zerodha_fetch.on_visit(
-            request, sess, trader
+        again = (
+            broker_fetch.on_visit(request, sess, trader, told=told)
+            or zerodha_fetch.on_visit(request, sess, trader)
+            or groww_fetch.on_visit(request, sess, trader)
         )
         if again is not None:
             return RedirectResponse(again, status_code=303)
