@@ -86,6 +86,6 @@ def test_no_svg_carries_a_script_or_reaches_outside_itself():
             assert bad not in text, (p.name, bad)
 
 
-def test_png_logos_are_square_enough_and_real_images():
+def test_png_logos_are_real_png_images():
     for p in LOGOS.glob("*.png"):
         assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", p.name

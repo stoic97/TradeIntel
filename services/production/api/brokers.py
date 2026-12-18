@@ -7,8 +7,8 @@ name, its card line, whether its file can be read and where its export lives are
 is True only where a broker connection is live for traders; none is yet, so every card says
 "Upload its tradebook" until one is. ``steps`` and ``open_url`` are each broker's export guide,
 as walked on 18 Dec 2026 (the epic's research file); the upload tab renders them. ``logo`` names
-the file under ``static/img/brokers/`` once one is taken from the broker's own brand page; until
-then the page draws a letter mark.
+the file under ``static/img/brokers/``, taken from the broker's own website and listed with its
+source in ``docs/design/broker_logos.md``; a broker without one gets a letter mark.
 
 The words a trader reads here are new and pending D9.
 """
@@ -52,6 +52,7 @@ BROKERS: tuple[Broker, ...] = (
         "zerodha",
         "Zerodha",
         card=True,
+        logo="zerodha.png",
         connect_line="Connect · sign in on Kite each day",
         open_url="https://console.zerodha.com/reports/tradebook",
         steps=(
@@ -64,6 +65,7 @@ BROKERS: tuple[Broker, ...] = (
         "dhan",
         "Dhan",
         card=True,
+        logo="dhan.png",
         reader=True,
         connect_line="Connect · sign in on Dhan each day",
         open_url="https://web.dhan.co/",
@@ -72,6 +74,7 @@ BROKERS: tuple[Broker, ...] = (
         "upstox",
         "Upstox",
         card=True,
+        logo="upstox.png",
         connect_line="Connect · sign in on Upstox each day",
         open_url="https://account.upstox.com/reports/trade",
         steps=(
@@ -83,6 +86,7 @@ BROKERS: tuple[Broker, ...] = (
         "groww",
         "Groww",
         card=True,
+        logo="groww.png",
         reader=True,
         open_url="https://groww.in/user/profile/report",
     ),
@@ -90,6 +94,7 @@ BROKERS: tuple[Broker, ...] = (
         "angelone",
         "Angel One",
         card=True,
+        logo="angelone.png",
         open_url="https://www.angelone.in/trade/reports/trades-charges",
         steps=(
             "Log in; you land on Trades and Charges. The Ledger is money in and out, not trades.",
@@ -101,6 +106,7 @@ BROKERS: tuple[Broker, ...] = (
         "fyers",
         "Fyers",
         card=True,
+        logo="fyers.png",
         open_url="https://fyers.in/web/reports/trade-book",
         steps=(
             "On Reports, then Trade Book, pick the financial year at the top right.",
@@ -112,9 +118,10 @@ BROKERS: tuple[Broker, ...] = (
         "kotak",
         "Kotak Securities",
         card=False,
+        logo="kotak.svg",
         open_url="https://www.kotakneo.com/statement/market-tran",
     ),
-    Broker("sahi", "Sahi", card=False, open_url="https://web.sahi.com/"),
+    Broker("sahi", "Sahi", card=False, logo="sahi.png", open_url="https://web.sahi.com/"),
     Broker(
         "5paisa", "5paisa", card=False, open_url="https://myreports.5paisa.com/Trade/Transactions"
     ),
@@ -123,20 +130,31 @@ BROKERS: tuple[Broker, ...] = (
         "paytm",
         "Paytm Money",
         card=False,
+        logo="paytm.svg",
         open_url="https://www.paytmmoney.com/stocks/profile/statements/tradebook",
     ),
-    Broker("sharekhan", "Sharekhan", card=False, open_url="https://newtrade.sharekhan.com/"),
-    Broker("axis", "Axis Direct", card=False, open_url="https://login.axisdirect.in/"),
+    Broker(
+        "sharekhan",
+        "Sharekhan",
+        card=False,
+        logo="sharekhan.png",
+        open_url="https://newtrade.sharekhan.com/",
+    ),
+    Broker(
+        "axis", "Axis Direct", card=False, logo="axis.png", open_url="https://login.axisdirect.in/"
+    ),
     Broker(
         "aliceblue",
         "Alice Blue",
         card=False,
+        logo="aliceblue.png",
         open_url="https://bot.aliceblueonline.com/reports/trade-book",
     ),
     Broker(
         "nuvama",
         "Nuvama",
         card=False,
+        logo="nuvama.svg",
         open_url="https://www.nuvamawealth.com/reports/transaction-history",
     ),
 )
