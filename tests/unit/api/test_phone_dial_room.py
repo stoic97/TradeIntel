@@ -33,7 +33,7 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # Changed by hand, with test_phone_dial_list's: Your strikes and expiries is one more page.
     "/mirror": "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
-    "/mirror/chapter/2": "5223c4bfdd44f7eb9de5840d2dd24b61fb0da2da40eb3e91cb8444f3949dbda0",  # strikes' wedge
+    "/mirror/chapter/2": "fccdd9141c9ba55fcab9368f01b7cd6783fdc87b85f3d17a27a7ecebc4d7ccc8",  # strikes' wedge
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
     "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
 }

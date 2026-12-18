@@ -81,7 +81,7 @@ ON_MAIN = {
     # desktop dial gains its wedge.
     "/mirror/chapter/2": [
         "e2b6c8b90d88d75e8bd31e3043e432826ecdfbb502a8889e1d26d67f916436a9",
-        "5223c4bfdd44f7eb9de5840d2dd24b61fb0da2da40eb3e91cb8444f3949dbda0",
+        "fccdd9141c9ba55fcab9368f01b7cd6783fdc87b85f3d17a27a7ecebc4d7ccc8",
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",

@@ -301,3 +301,13 @@ def test_a_record_with_no_single_option_says_not_enough(client):
     """The contract fixture predates strikes on its legs: nothing to place, so no tables."""
     html = client.get(S.fact_href("strikes", lens=False)).text
     assert GRID_CAPTION not in _text(html)
+
+
+def test_the_dial_wedge_says_it_in_the_amended_words(chain_client):
+    """D9 amendment (comments 18654 and 18656, signed in 18657): "strike" is retired from the dial,
+    so the wedge says "in or out of the money"."""
+    html = chain_client.get(S.chapter_href(2)).text
+    dial = " ".join(re.findall(r'<div class="scope[^"]*">.*?</svg>', html, flags=re.DOTALL))
+    said = _text(dial)
+    assert "single options, in or out of the money and by days to expiry" in said
+    # (test_dial_states_facts holds every wedge free of the retired words)

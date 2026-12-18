@@ -2119,7 +2119,7 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
     if key == "strikes":
         n = STK.options(ctx)
         return _wedge(
-            Figure(n, "trades", of="single options, by strike and by days to expiry"),
+            Figure(n, "trades", of="single options, in or out of the money and by days to expiry"),
             phone="strikes",
             shown=formatting.count(n),
         )
