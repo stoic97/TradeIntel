@@ -98,6 +98,17 @@ def to_tradebook(trades: list[dict]) -> str:
     return _write(rows)
 
 
+def carries(text: str) -> bool:
+    """Whether an earlier file can be carried into a fetched Zerodha record: it is a Console
+    tradebook (either header), or empty. A file in another broker's shape would be dropped from
+    the record a fetch writes, so the fetch stops instead (``broker_fetch._RecordNotCarried``)."""
+    lines = text.lstrip("\ufeff").splitlines()
+    if not lines:
+        return True
+    header = tuple(h.strip().lstrip("\ufeff") for h in next(csv.reader(lines[:1])))
+    return header in ztb.HEADERS
+
+
 def _rows_of(text: str) -> list[list[str]]:
     """A Console tradebook's rows, each with all fourteen columns; none from another shape."""
     lines = text.lstrip("\ufeff").splitlines()
