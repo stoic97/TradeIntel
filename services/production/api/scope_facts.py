@@ -2414,7 +2414,7 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     items, every, rows = [], [], []
     states = reading_states([f.key for f in c.facts], read or frozenset())
     on_phone: list[str] = []
-    for f in c.facts:
+    for i, f in enumerate(c.facts):
         fig = figs[f.key]
         item = {
             "name": fig["title"],
@@ -2430,13 +2430,17 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
                 item["mini"] = fig["mini"]
                 if fig["mini_label"]:
                     item["miniLabel"] = fig["mini_label"]
-        every.append(item)
+        if f.on_desktop_dial:
+            every.append(item)
         if f.on_phone_dial:
             items.append(item)
-            on_phone.append(states[len(every) - 1])
+            on_phone.append(states[i])
         else:
             rows.append(_list_row(f, fig, item))
     items, every = mark_first(items), mark_first(every)
+    on_desk = reading_states(
+        [f.key for f in c.facts if f.on_desktop_dial], read or frozenset()
+    )  # the ring and its line count the pages the desktop dial draws
     view: dict[str, Any] = {
         "kind": "chapter",
         "items": items,
@@ -2447,11 +2451,11 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     if rows:
         view.update(desktop_items=every, phone_list=rows)
     if read is not None:  # the page passes his reading; the ring replaces the ticks
-        words = read_line(states.count("opened"), len(states))
+        words = read_line(on_desk.count("opened"), len(on_desk))
         view["centre"]["readLine"] = words
         view.update(progress=on_phone, progressLabel=words)
         if rows:
-            view["desktop_progress"] = states
+            view["desktop_progress"] = on_desk
     return view
 
 
@@ -2668,7 +2672,7 @@ def home_view(
         states = ["opened" if d else "unread" for d in done]
         if "unread" in states:
             states[states.index("unread")] = "current"
-        every = [f.key for c in S.CHAPTERS for f in c.facts]
+        every = [f.key for c in S.CHAPTERS for f in c.facts if f.on_desktop_dial]
         view.update(
             progress=states, progressLabel=read_line(sum(k in read for k in every), len(every))
         )

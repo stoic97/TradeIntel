@@ -65,16 +65,13 @@ def dials(html: str) -> list[str]:
 # views with no reading (CHAPTERS_ON_MAIN below) are unchanged.
 ON_MAIN = {
     # The reading line counts pages: one more page (TICKET-899), so "of 18" is "of 19" on Home.
-    # TICKET-1224: one more page, so the reading line's "of 19" is "of 20"; nothing else moved.
     "/mirror": [
-        "97ab475fad1b13ca289189bfd999426c13b835df79e51ce5b53c3ef4fe7b48e8",
-        "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
+        "086287f9f7e448c851c2e0d6a9271be03cca2bd16aaf608a346af577dcf4d04c",
+        "3e87cea92d4b2c1d90900a6f559b9931f62b6befb9593594f5e8216eb652d4c3",
     ],
-    # TICKET-1224: chapter 1 has a fifth fact. The phone dial is as it was but for its reading line,
-    # "0 of 4 read" now "0 of 5 read"; the desktop dial gains Your best trading days' wedge.
     "/mirror/chapter/1": [
-        "c6ff7f96df36f32c8c4220e9aaa6d02f6f56e2fbc8b9519ceac4d5e604bc5d05",  # phone: 1027 shortens a five-digit best trade
-        "e81c0ce7ec11d6b203f0e836f22a552c66a074782bb1b5876ffb1915e5e8219b",
+        "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
+        "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
     ],
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
@@ -98,10 +95,7 @@ ON_MAIN = {
 # the unworked wedges; put "not enough trades yet" back and the old digests come out.
 CHAPTERS_ON_MAIN = {
     (1, "phone"): "6a3de0a598f2d9704254ac1496900547c2606c3f08cff24f7c77fb87681c401f",
-    (
-        1,
-        "desktop",
-    ): "b8495b30fe615e6f99806744873be9b8ebd3559536382c91852aa7d1cd5e2f82",  # TICKET-1224: a fifth wedge, Your best trading days
+    (1, "desktop"): "8bc0e2a40901ff932580ae6f52cd294b004020d7b289bb34f368379b0d69f941",
     (2, "phone"): "6907a01fd0d283f9381f7e8a9eeab1f9116e013651f2f46a083e771f89bbc948",
     (
         2,

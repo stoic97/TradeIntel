@@ -32,6 +32,10 @@ class Fact:
     the facts main has; a fact added after them sits in a list under the phone dial instead, and
     keeps its wedge on desktop. A new fact sets this on purpose: test_phone_dial_list names the
     rest."""
+    on_desktop_dial: bool = True
+    """Whether it has a wedge on its chapter's desktop dial. Every fact has, as on main; one set
+    False is reached from its neighbouring pages and the chapter's list instead, and the desktop
+    dial, its reading line and its ring are drawn as they were without it."""
 
 
 @dataclass(frozen=True)
@@ -49,12 +53,19 @@ CHAPTERS: tuple[Chapter, ...] = (
         (
             Fact("hidden", "What your tradebook has been hiding", "notold"),
             Fact("worst-days", "Your worst trading days", "worst"),
+            # The worst days' page with the sign turned, and one picture of both. Drawn by
+            # charts.ten_days_chart, not by the kit. Off the phone dial like every fact added after
+            # it was sized, and off the desktop dial too (ruled 18 Dec: no fifth wedge): it is
+            # reached from the worst days' page and the chapter's list.
+            Fact(
+                "best-days",
+                "Your best trading days",
+                "best",
+                on_phone_dial=False,
+                on_desktop_dial=False,
+            ),
             Fact("money", "Where the money came from", "money"),
             Fact("charges", "Where the money went", "waterfall", on_phone_dial=False),
-            # The worst days' page with the sign turned, and one picture of both. Drawn by
-            # charts.ten_days_chart, not by the kit; off the phone dial like every fact added after
-            # it was sized. Last, so the plain counts and the two facts after them keep their place.
-            Fact("best-days", "Your best trading days", "best", on_phone_dial=False),
         ),
         feedback=True,
     ),
