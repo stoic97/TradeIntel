@@ -115,3 +115,28 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## 11. His max drawdown, peak to trough (TICKET-1293)
+
+Signed by rikk, as founder, on 18 Dec 2026 (TICKET-1293, comment 18545), word for word:
+
+**Running net:** the cumulative net after charges of his closed trips, in order of exit time (IST), over the book and period chosen. Open positions' unrealised marks are never included.
+
+**Peak:** the highest running net reached so far. Before the first trip, the peak is 0.
+
+**Fall from a peak:** at each closed trip, the peak so far minus the running net. **The deepest fall** is the largest of these, in rupees. Its two dates:
+
+- **"from"**: the exit day of the trip that set the peak;
+- **"to"**: the exit day of the trip at the bottom.
+
+If two falls are equally deep, the earlier one is shown.
+
+**Trading days below the peak:** the IST trading days on which he closed at least one trip, from the day after the peak to the day the running net first came back to that peak (or to the last day, if it hasn't).
+
+**Back at the peak:** the exit day of the first trip after the bottom whose running net is at or above that peak. If none, "Not back at that peak yet".
+
+**No fall:** if the running net never falls below a peak, the page says "No fall from a peak in this period".
+
+**Desk terms (19 Dec 2026, TICKET-1309, comment 18608, signed in 18609).** On the page the deepest fall is named "Your max drawdown (peak to trough)". The trading days below the peak are said as "Time to recover: {n} trading days" once he is back at that peak, or "{n} trading days below that peak so far" while he is not, and with no fall the page says "No drawdown from a peak in this period". The maths above is unchanged.
+
+It is the same walk as the biggest drop Home's card and What you risk already show (`metrics.biggest_drop`), so the amount and its two days are one figure on every page. `metrics.fall_from_peak` adds the days below the peak and the day back. When the peak is the start of his file (his first trades lost), "from" is the start of his file and the days below are counted from his first day.
