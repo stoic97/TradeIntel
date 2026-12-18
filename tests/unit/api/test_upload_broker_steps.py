@@ -39,7 +39,10 @@ def steps() -> list[str]:
 
 
 def test_it_says_which_brokers_work():
-    assert "Works with: Dhan, Groww and Zerodha (more coming)" in idle_part()
+    # Changed by hand for TICKET-1277: the Upstox, Angel One and Fyers readers are read too.
+    assert (
+        "Works with: Dhan, Groww, Zerodha, Upstox, Angel One and Fyers (more coming)" in idle_part()
+    )
 
 
 def test_there_are_three_steps():

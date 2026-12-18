@@ -90,6 +90,7 @@ def test_the_registry_lists_the_brokers_it_reads_by_their_own_names():
 
 def test_the_upload_page_says_zerodha_works_and_how_to_download_it(client):
     page = client.get("/upload").text
-    assert "Works with: Dhan, Groww and Zerodha (more coming)" in page
+    # Changed by hand for TICKET-1277: the Upstox, Angel One and Fyers readers are read too.
+    assert "Works with: Dhan, Groww, Zerodha, Upstox, Angel One and Fyers (more coming)" in page
     assert "To download it from Zerodha" in page
     assert "Open Console, then Reports, then Tradebook." in page
