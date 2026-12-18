@@ -14,10 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from services.production.api import formatting
+from services.production.api import formatting, wins_gap
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as S
-from services.production.api import wins_gap
 from services.production.api.routes_rules import loader
 from services.production.mirror import metrics as mx
 from tests.helpers.math_of_trading import make
