@@ -29,6 +29,7 @@ from urllib.parse import urlencode
 
 from services.production.api import formatting
 from services.production.api import scope_map as S
+from services.production.api.figures import Figure
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
@@ -686,6 +687,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         whole = S.listed(
             title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered]
         )
+        if title.isdigit():
+            # A list chosen to one year alone is headed by the year: a figure, not a bare number.
+            whole["title"] = Figure(title, "year")
         groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
         place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}
