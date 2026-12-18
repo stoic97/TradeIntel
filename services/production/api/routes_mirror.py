@@ -162,6 +162,7 @@ def load_record(request: Request):
             _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))),
         )
         context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
+        context["chosen_period"] = chosen.period  # the period chosen on it, as its chip names it
         total = RF.printed_total(trips, chosen)
         if total is not None:
             # One book over every year prints its figure in the whole record, the one All books
@@ -273,6 +274,7 @@ def scope_home(request: Request):
         declared = rb.in_force(rb.for_trader(sess, trader), trader_today().isoformat())
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
+    context["printed_history"] = formatting.printed_record(history)  # every book as printed
     bar = getattr(request.state, "report_filter", None)
     filter_books = (
         {}

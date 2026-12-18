@@ -32,7 +32,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from markupsafe import Markup, escape
 
 from services.production.api import formatting
-from services.production.api.figures import Figure, through_figure
+from services.production.api.figures import Figure, opened, through_figure
 
 LAKH = Decimal(10) ** 5
 """The Indian hundred thousand an axis label counts in."""
@@ -480,3 +480,180 @@ def dot_rows(
     if ticks_d:
         parts.append({"role": "stroke", "d": ticks_d})
     return {"w": w, "h": h, "parts": parts}
+
+
+# ---------- books as one chart ----------
+# Each book is a row: what it made or lost as a bar on one rupee scale shared by every row, its
+# trades, and its win rate marked beside its break-even on one rate scale shared by every row.
+# Colour is for the rupee bar and its figure alone; a count and a rate are ink, and the side of the
+# zero line and the minus sign carry a result's sign as well. A row with no rate to draw (under the
+# minimum, pooled, or one instrument of a pool) is hatched with the kit's pattern, never coloured,
+# and says why in words the caller gives. Every figure is written by the filter every page uses;
+# every bar and every figure opens the row's trades.
+
+BOOKS_W = 358
+BOOKS_BAR_H = 22
+BOOKS_RATE_H = 14
+BOOKS_AXIS_H = 18
+COLOURED = "counted"
+"""The one row state drawn in colour: a book with a win rate to show."""
+
+
+@dataclass(frozen=True)
+class BookBar:
+    """One row of the books chart: the figures as the page prints them, in the order the page
+    gives them. ``win`` and ``need`` are a win rate and its break-even; both None for a row with no
+    rate. ``state`` is counted, thin, pooled or instrument."""
+
+    name: str
+    net: Decimal
+    trades: int
+    href: str | None
+    win: Decimal | None
+    need: Decimal | None
+    note: str | None
+    state: str
+
+
+def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
+    """The one rupee scale for a set of rows: round steps that hold every result and the zero."""
+    values = [Decimal(n) for n in nets] or [Decimal(0)]
+    lo, hi, _tick = ticks(min(Decimal(0), *values), max(Decimal(0), *values))
+    return lo, hi
+
+
+def _opens(href: str | None, noun: str, value, text) -> Markup:
+    if not href:
+        return Markup(escape(text))
+    return opened(Figure(value, noun, opens=href), text)
+
+
+def _books_bar(row: BookBar, x: Callable[[object], float], zero: float) -> Markup:
+    written = formatting.rupees(row.net)
+    end = x(float(row.net))
+    left, wide = (min(zero, end), abs(end - zero))
+    if row.state != COLOURED:
+        cls = "chart__hatch books-chart__fill books-chart__fill--hatched"
+    else:  # a result printed as ₹0 is plain, as the figure beside it is
+        cls = f"books-chart__fill books-chart__fill--{formatting.tone(row.net)}"
+    label = f"{row.name}: {written} on {formatting.count(row.trades)} trades"
+    svg = (
+        f'<svg class="books-chart__bar" viewBox="0 0 {BOOKS_W} {BOOKS_BAR_H}" width="100%" '
+        f'role="img" aria-label="{escape(label)}">'
+        f'<line x1="{zero:.1f}" x2="{zero:.1f}" y1="0" y2="{BOOKS_BAR_H}" '
+        'class="books-chart__zero"/>'
+        f'<rect x="{left:.1f}" y="4" width="{wide:.1f}" height="14" class="{cls}"/></svg>'
+    )
+    if not row.href:
+        return Markup(svg)
+    return Markup(
+        f'<a class="books-chart__bar-link" href="{escape(row.href)}" '
+        f'aria-label="{escape(label)}: open the trades behind it">{svg}</a>'
+    )
+
+
+def _books_rate(row: BookBar) -> Markup:
+    x = rate_scale(0, 100, 0, BOOKS_W)
+    win, need = float(row.win), float(row.need)
+    lo, hi = sorted((win, need))
+    side = "short" if need > win else "above"
+    grid = "".join(
+        f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="0" y2="{BOOKS_RATE_H}" class="ch-grid"/>'
+        for v in (0, 50, 100)
+    )
+    return Markup(
+        f'<svg class="books-chart__rate" viewBox="0 0 {BOOKS_W} {BOOKS_RATE_H}" width="100%" '
+        'aria-hidden="true" focusable="false">'
+        f'<rect x="0" y="4" width="{BOOKS_W}" height="6" class="books-chart__track"/>{grid}'
+        f'<rect x="{x(lo):.1f}" y="4" width="{x(hi) - x(lo):.1f}" height="6" '
+        f'class="books-chart__gap books-chart__gap--{side}"/>'
+        f'<line x1="{x(win):.1f}" x2="{x(win):.1f}" y1="0" y2="{BOOKS_RATE_H}" '
+        'class="books-chart__win"/>'
+        f'<line x1="{x(need):.1f}" x2="{x(need):.1f}" y1="0" y2="{BOOKS_RATE_H}" '
+        'class="books-chart__need"/></svg>'
+    )
+
+
+def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
+    tone = formatting.tone(row.net) if row.state == COLOURED else "plain"
+    result = _opens(row.href, "rupees", row.net, formatting.rupees(row.net))
+    trades = _opens(
+        row.href,
+        "trades",
+        row.trades,
+        f"{formatting.count(row.trades)} {'trade' if row.trades == 1 else 'trades'}",
+    )
+    if row.win is not None and row.need is not None:
+        said = (
+            f"Win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
+            f"break-even {formatting.out_of_a_hundred_beside(row.need, row.win)}"
+        )
+        rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{_books_rate(row)}'
+    else:
+        rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
+    return (
+        f'<li class="books-chart__row" data-book="{escape(row.name)}" data-state="{row.state}">'
+        f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}</span> '
+        f'<span class="books-chart__result num num--{tone}">{result}</span></p>'
+        f"{_books_bar(row, x, zero)}"
+        f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span></p>'
+        f'<div class="books-chart__rate-line">{rate}</div></li>'
+    )
+
+
+def _books_axis(lo: Decimal, hi: Decimal, x: Callable[[object], float]) -> Markup:
+    """The shared axes under the rows: rupees on the one scale, then rates on theirs."""
+    _lo, _hi, tick = ticks(lo, hi)
+    out, v = [], lo
+    while v <= hi:
+        anchor = ' text-anchor="start"' if v == lo else ' text-anchor="end"' if v == hi else ""
+        out.append(
+            f'<line x1="{x(float(v)):.1f}" x2="{x(float(v)):.1f}" y1="0" y2="4" class="ch-grid"/>'
+            f'<text x="{x(float(v)):.1f}" y="{BOOKS_AXIS_H - 4}"{anchor} '
+            f'class="ch-axis ch-axis--x">{short(v)}</text>'
+        )
+        v += tick
+    y = rate_scale(0, 100, 0, BOOKS_W)
+    rates = rate_axis_across(0, 100, 50, y, top=0, bottom=4)
+    return Markup(
+        '<div class="books-chart__axes">'
+        f'<svg class="books-chart__axis" viewBox="0 0 {BOOKS_W} {BOOKS_AXIS_H}" width="100%" '
+        'aria-hidden="true" focusable="false">' + "".join(out) + "</svg>"
+        f'<svg class="books-chart__axis" viewBox="0 0 {BOOKS_W} {BOOKS_AXIS_H + 4}" width="100%" '
+        f'aria-hidden="true" focusable="false">{rates}</svg></div>'
+    )
+
+
+def _books_table(rows: Sequence[BookBar], label: str) -> Markup:
+    headings = ("Book", "Result", "Trades", "Win rate", "Break-even", "Note")
+    body = [
+        (
+            r.name,
+            Figure(r.net, "rupees"),
+            Figure(r.trades, "trades"),
+            formatting.out_of_a_hundred_beside(r.win, r.need) if r.win is not None else "-",
+            formatting.out_of_a_hundred_beside(r.need, r.win) if r.need is not None else "-",
+            r.note or "",
+        )
+        for r in rows
+    ]
+    return Markup('<div class="visually-hidden">{}</div>').format(
+        text_table(body, headings, caption=label)
+    )
+
+
+def books_chart(
+    rows: Sequence[BookBar],
+    scale: tuple[Decimal, Decimal],
+    *,
+    label: str,
+    axis: bool = False,
+) -> Markup:
+    """The books as rows on one rupee scale and one rate scale, and the same figures as a plain
+    text table that is hidden from the eye and carries no link."""
+    lo, hi = scale
+    x = rate_scale(float(lo), float(hi), 0, BOOKS_W)  # a linear map, here from rupees to pixels
+    zero = x(0.0)
+    body = "".join(_books_row(r, x, zero) for r in rows)
+    drawn = Markup(f'<ol class="books-chart__rows" aria-label="{escape(label)}">{body}</ol>')
+    return drawn + (_books_axis(lo, hi, x) if axis else Markup("")) + _books_table(rows, label)
