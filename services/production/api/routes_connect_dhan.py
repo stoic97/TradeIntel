@@ -114,7 +114,8 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         steps=STEPS,
         footer=FOOTER,
         again_how=AGAIN_HOW,
-        open_url=brokers.BY_KEY[BROKER].open_url,
+        open_url=brokers.BY_KEY[BROKER].connect_url or brokers.BY_KEY[BROKER].open_url,
+        blocked=brokers.BLOCKED.format(name=brokers.BY_KEY[BROKER].name),
         **extra,
     )
 
