@@ -112,5 +112,4 @@ def home(request: Request):
             challenge=routes_challenge.home_card(sess, trader, trips),
             # His year in review, the first fourteen days of January.
             year_link=YV.home_link_year(trips, YV.today()),
-            year_words=YV,
         )

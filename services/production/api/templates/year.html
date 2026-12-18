@@ -7,7 +7,7 @@
 <div class="year-review">
   <p class="body-small"><a class="link link--back" href="/mirror">‹ Scope</a></p>
   <h1 class="title">Your <span class="num">{{ Figure(r.year, "year") }}</span></h1>
-  <p class="body">{{ intro }}</p>
+  <p class="body">Your own trades in {{ Figure(r.year, "year") }}, every one your record holds. Each line opens its trades.</p>
   <dl class="year-review__lines">
     <div class="year-review__line"><dt class="label label--plain">{{ labels.trades }}</dt>
       <dd><span class="num">{{ Figure(r.trades, "trades", opens=hrefs.all)|count }}</span> {{ "trade" if r.trades == 1 else "trades" }}</dd></div>

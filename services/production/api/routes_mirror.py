@@ -300,7 +300,6 @@ def scope_home(request: Request):
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
-        year_words=YV,
         **SF.home_context(
             context,
             imp,
@@ -769,7 +768,6 @@ def year_in_review(request: Request, year: str):
         title=YV.TITLE.format(year=chosen),
         imp=imp,
         review=review,
-        intro=YV.INTRO.format(year=chosen),
         labels=YV.LABELS,
         hrefs=hrefs,
         best_month=YV.month_label(review.best.key) if review.best else None,
