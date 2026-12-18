@@ -51,6 +51,10 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("worst-days", "Your worst trading days", "worst"),
             Fact("money", "Where the money came from", "money"),
             Fact("charges", "Where the money went", "waterfall", on_phone_dial=False),
+            # The worst days' page with the sign turned, and one picture of both. Drawn by
+            # charts.ten_days_chart, not by the kit; off the phone dial like every fact added after
+            # it was sized. Last, so the plain counts and the two facts after them keep their place.
+            Fact("best-days", "Your best trading days", "best", on_phone_dial=False),
         ),
         feedback=True,
     ),
@@ -181,11 +185,16 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
 
 
 def title_of(key: str, counted_days: int) -> str:
-    """A page's name on one record. The worst-days page follows its own body: under five counted
-    days it names "trading days", never "worst" (D9)."""
+    """A page's name on one record. The worst-days page, and the best-days page beside it, follow
+    their own body: under five counted days they name "trading days", never "worst" or "best"
+    (D9)."""
     if key == "worst-days" and counted_days < 5:
         only = "only " if counted_days == 1 else ""
         return f"Your {only}{formatting.worst_days_noun(counted_days)}"
+    if key == "best-days" and counted_days < 5:  # the count is in the name
+        if counted_days == 1:
+            return "Your only trading day"
+        return f"Your {formatting.count(counted_days)} trading days"
     return FIGURES[key].title
 
 
@@ -352,6 +361,9 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
     trips: list[mx.Trip] = ctx["trips"]
     if key in ("worst-days", "share"):
         days = {d.trading_day for d in ctx["worst_days"].days}
+        return [t for t in trips if t.trading_day in days]
+    if key == "best-days":
+        days = {d.trading_day for d in ctx["best_days"].days}
         return [t for t in trips if t.trading_day in days]
     if key == "money":
         ids = {t.trip_id for t in ctx["best"] + ctx["worst"] + ctx["held_past_day"].trips}
