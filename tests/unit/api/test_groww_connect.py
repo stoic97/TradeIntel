@@ -337,6 +337,38 @@ def test_fetched_and_uploaded_orders_give_the_same_record(engine):
     assert _row(engine, "other").last_fetched_at is not None
 
 
+def test_a_fetch_carries_his_uploaded_groww_file_and_adds_the_fetched_day(client, engine):
+    """He uploaded Groww's file (2 and 3 Nov), then connects: the fetch of 4 Nov adds to it."""
+    workbook = make_groww_fixture.build(make_groww_fixture.ORDERS[:4])
+    assert upload(client, content=workbook, name="orders.xlsx").status_code == 303
+    before = _trips(engine, RIKK)
+    _keep_key(engine, RIKK)
+    on_the_fourth = {
+        order_id: [
+            {**t, "trade_date_time": t["trade_date_time"].replace("11-02", "11-04")} for t in trades
+        ]
+        for order_id, trades in RELIANCE_TRADES.items()
+    }
+    client.app.state.groww_transport = FakeGroww(RELIANCE_ORDERS, on_the_fourth)
+    client.get("/", follow_redirects=False)
+    after = _trips(engine, RIKK)
+    assert set(before) < set(after)
+    assert {t[0] for t in after} == {t[0] for t in before} | {date(2026, 11, 4)}
+
+
+def test_a_record_in_another_brokers_shape_is_never_shrunk_by_a_groww_fetch(client, engine):
+    """His record is a Dhan file: a Groww fetch can't be one record with it, so it stops before
+    calling Groww, and his record stays exactly as it was."""
+    assert upload(client, Path("data/fixtures/duplicates/clean.csv")).status_code == 303
+    before = _trips(engine, RIKK)
+    _keep_key(engine, RIKK)
+    client.app.state.groww_transport = fake = FakeGroww(RELIANCE_ORDERS, RELIANCE_TRADES)
+    assert client.get("/", follow_redirects=False).status_code in (200, 303)
+    assert _trips(engine, RIKK) == before
+    assert fake.calls == []
+    assert _row(engine, RIKK).last_fetched_at is None
+
+
 def test_an_ended_key_sends_him_to_paste_a_new_one_and_scopes_copy_is_gone(client, engine):
     _keep_key(engine, RIKK)
     with make_session(engine) as sess:
