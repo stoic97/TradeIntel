@@ -85,6 +85,10 @@ class TradeLine:
         return f"{self.symbol} {self.strike.normalize():f} {self.option_type}"
 
 
+# How a trip's lot was found where none is known for its contract: its size is in units.
+LOT_IN_UNITS = "units"
+
+
 @dataclass(frozen=True)
 class Trip:
     """One decision as the Mirror sees it: a round trip, or a position of several legs."""
@@ -112,6 +116,9 @@ class Trip:
     )
     gross: Decimal | None = None  # result before charges; None in fixtures that don't give it
     lot_read: str = "contract"  # how its lot was found: "contract", or "trading_day" when deduced
+    # Its size in units, set only where no lot is known for its contract (lot_read "units"):
+    # then ``lots`` is 0 and every figure counted in lots leaves it out (``in_lots``).
+    units: int | None = None
 
     @property
     def is_win(self) -> bool:
@@ -806,8 +813,17 @@ def post_loss_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
 
 def sized_in_lots(trip: Trip) -> bool:
     """Is this trade's size a number of lots? Options and futures, yes; a share's "lot" is one
-    share, so shares and ETFs are not (TICKET-797, TICKET-996)."""
+    share, so shares and ETFs are not (TICKET-797, TICKET-996). Nor is a contract whose lot is
+    not known: its size is in units."""
+    if trip.lot_read == LOT_IN_UNITS:
+        return False
     return trip.is_option or bool(trip.lines) and trip.lines[0].segment == "FUT"
+
+
+def in_lots(trip: Trip) -> bool:
+    """An option whose size is a known number of lots: what every lots figure counts. An option
+    whose contract has no known lot is sized in units and left out of them."""
+    return trip.is_option and trip.lot_read != LOT_IN_UNITS
 
 
 @lru_cache(maxsize=64)
@@ -941,8 +957,9 @@ def break_even(trips: list[Trip]) -> BreakEven:
 
 
 def average_lots(trips: list[Trip]) -> AverageLots:
-    """Mean lots on option trades only. A share's "lot" is one share, not a size."""
-    options = [t for t in trips if t.is_option]
+    """Mean lots on option trades only. A share's "lot" is one share, not a size, and an option
+    whose lot is not known is sized in units, so neither is counted."""
+    options = [t for t in trips if in_lots(t)]
     if not options:
         return AverageLots(0, None, s.ResultState.INSUFFICIENT_SAMPLE)
     total = sum(t.lots for t in options)
@@ -957,7 +974,7 @@ def usual_lots(trips: list[Trip]) -> int | None:
     """His usual size: the lower middle of his lots on option trades, so it is a size he traded.
     None without an option trade. Every page that says "your usual" reads this one figure: Home,
     Your process and the Journal (where a mean once gave 1.5 beside the others' 1)."""
-    options = [t.lots for t in trips if t.is_option]
+    options = [t.lots for t in trips if in_lots(t)]
     return median_low(options) if options else None
 
 
@@ -1634,7 +1651,7 @@ def _biggest_losers(trips: list[Trip]) -> BiggestLosers | None:
     others = [t for t in losers if -t.net <= BIG_LOSS_RUPEES]
 
     def lots(side: list[Trip]) -> int | None:
-        sized = [t.lots for t in side if t.is_option]
+        sized = [t.lots for t in side if in_lots(t)]
         return int(median(sized)) if sized else None
 
     return BiggestLosers(
@@ -1782,7 +1799,7 @@ def _option_parts(trips: list[Trip]) -> dict[str, Any]:
         if len(strikes) == 1:
             parts["strike"] = next(iter(strikes))
     single = [t for t in trips if len(t.lines) == 1]
-    if len(single) == len(trips):
+    if len(single) == len(trips) and all(in_lots(t) for t in trips):
         sizes = {t.lots for t in trips}
         if len(sizes) == 1:
             parts["lots"] = next(iter(sizes))
