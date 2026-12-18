@@ -22,6 +22,7 @@ broker's GET back to ``/admin/fyers/callback``, which can't carry that token, so
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -35,6 +36,8 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.market import fyers
 from services.production.market import token as market_token
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -66,6 +69,7 @@ def admin(request: Request):
             )
         )
         sess.commit()
+        log.info("admin view actor=trader:%s page=index", trader.id)
         view = admin_view.build(
             sess,
             running_version=request.app.state.code_version,
@@ -119,6 +123,7 @@ def admin_trader(request: Request, trader_id: str):
             )
         )
         sess.commit()
+        log.info("admin view actor=trader:%s page=trader target=trader:%s", admin.id, wanted)
     return page(
         request,
         "admin_trader.html",

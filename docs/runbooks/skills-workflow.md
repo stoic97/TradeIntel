@@ -81,6 +81,13 @@ Versions as read back on 16 Dec 2026 are recorded on TICKET-977 (TICKET-1095).
   person had to correct that run. It is the one per-skill measure of whether a skill still needs
   work.
 - A ticket is done when its gate is true on the running product, not when its PR merges.
+- Steps 6 and 9 read CI, not a laptop (TICKET-1129; from 19 Dec 2026, once `main`'s `checks`
+  has been green seven days in a row, as in CONTRIBUTING.md). A PR is ready when `checks` is
+  green on its head after `main` is merged in, with the `Totals` line and the sha in the PR
+  body; no full run on the author's machine is asked for. pr-merger pushes the batch's
+  throwaway merge to a `batch/…` branch, merges only on `checks` green for that exact tree
+  (and `research-fits` when the diff touches the research paths), and deletes the branch
+  afterwards. Until 19 Dec the local runs stay.
 
 The deploy steps follow `docs/runbooks/deploy.md`, and step 13 follows
 `docs/runbooks/uat-smoke.md`.

@@ -12,11 +12,56 @@ This document is the destination. It is written for a team of ten with cloud inf
 
 | Stage | When | What is enforced |
 |---|---|---|
-| **0** | Phase 0 — now. One or two engineers | §1 the invariant · §2 the six rules (as habits and one test each, not as CI) · §3 the wall (separate repo; accounts and secret stores split at stage 1) · §4 the hash, checked by `make hash-check` · §5 the layout — a folder is created when its first file exists, never before · §7 immutability and the regeneration test · §8 schema-by-file · §10 the LLM boundary as a design decision · `main` + `feature/*` branches, Conventional Commits · three ADRs (CTR, the wall, the hash) · **§15 as a manual runbook** (`docs/runbooks/data-deletion.md`), because deletion was promised to recruits on 4 Oct · §18 build order |
-| **1** | Phase 1 — first paying subscribers | §6 README rule · §9 import-linter in CI · §11 `develop` branch and PR template · §12 CI gates (lint, type, unit, reproducibility, hash, boundaries) · §13 coverage targets · §14 managed secret store, separate from the fund's · §15 the deletion service · faithfulness suite on the composer |
+| **0** | Phase 0 — now. A live app with open sign-up and five committers; no paying subscriber yet | §1 the invariant · §2 the six rules (as habits and one test each, not as CI) · §3 the wall (separate repo; accounts and secret stores split at stage 1) · §4 the hash, checked by `make hash-check` · §5 the layout — a folder is created when its first file exists, never before · §7 immutability and the regeneration test · §8 schema-by-file · §10 the LLM boundary as a design decision · `main` + branches prefixed fix, feat, docs or refactor (`CONTRIBUTING.md`), Conventional Commits · §11 the PR template (TICKET-936) · §12 CI gates: lint, unit, reproducibility, and the import-boundary check as CI's grep step (TICKET-928); the hash gate comes on at the lock · §13 coverage reported, not gated · three ADRs (CTR, the wall, the hash) · **§15 as a manual runbook** (`docs/runbooks/data-deletion.md`), because deletion was promised to recruits on 4 Oct · §18 build order |
+| **1** | Phase 1 — first paying subscribers | §6 README rule · §9 import-linter in CI · §11 `develop` branch · §12 type check · §13 coverage targets · §14 managed secret store, separate from the fund's · §15 the deletion service · faithfulness suite on the composer |
 | **2** | Phase 2 — team of ten | §12 nightly Research Gate · `infra/` as Terraform · quarterly secret audit · everything else |
 
-**Target state paths.** Not built yet; only stage 0 is enforced (see the stage table above). Target state: `../../docs/research/README.md`, `.github/workflows/hash-check.yml`, `.github/workflows/import-boundaries.yml`, `.github/workflows/research-gate.yml`, `services/production/agent/`, `services/production/ctr/ingestion/`, `services/production/ctr/reconstruction/`, `services/production/deletion/`, `services/production/registry/`, `services/shared/lineage/credit_chain.py`, `services/shared/schemas/evidence_object_v1.py`, `WALL.md`, `framework_v1.yaml.sha256`, `hash-check.yml`, `import-boundaries.yml`, `infra/`, `infra/config/`, `web/`, `web/src/`.
+### The stage-table change — ruled 17 Dec 2026 (TICKET-937)
+
+*Drafted 14 Nov 2026 by Harshad Yadav from the repo audit (TICKET-927, finding H4). Runner ≠ ruler: the
+founder ruled on 17 Dec 2026 and the table above now says what he ruled. The ruling is recorded in the
+line at the end of this section. The text below is the proposal as he accepted it.*
+
+**Why.** The table describes a one-person repository. Today there are five committers on `main`, and a
+live app with open sign-up since 5 Nov 2026 (TICKET-841), though no paying subscriber yet, so stage 1's
+trigger has not been met. Three of stage 0's own items were not met: `make hash-check` failed on every
+run; branches are prefixed fix, feat, docs or refactor rather than `feature/*`; and `WALL.md` does not
+exist (TD-010, overdue since 7 Oct).
+
+**Ruled, as proposed: the current stage stays 0, its description changes, and four stage-1 items switch on now.**
+
+| Item (stage 1 in the table above) | Proposed | Why |
+|---|---|---|
+| Stage 0's "When" | "Phase 0 — now. A live app with open sign-up and five committers; no paying subscriber yet" | Says what is true; stage 1's trigger, first paying subscribers, is unchanged |
+| §12 CI gates: **lint, unit, reproducibility, boundaries** | **On now**: one CI job on every PR and push to `main` (TICKET-928) runs ruff, the whole suite (`tests/reproducibility` included) and the Rule 5 import-boundary check; branch protection requires it | Five people merge to a live app; nothing checked a PR before it landed |
+| §12 CI gate: **hash** | On at the lock: CI runs `make hash-check` once the framework is locked; until then it has nothing to check | See §4 below |
+| §12 CI gate: **type** (mypy) | Deferred to stage 1 | No strict type baseline exists to gate against; adding one is its own ticket |
+| §9 **import-linter** | The boundary is **on now** as CI's grep step (TICKET-928); the import-linter tool stays deferred | The grep enforces Rule 5's one direction; import-linter earns its place when there is more than one contract |
+| §11 **PR template** | **On now** (TICKET-936), with `CONTRIBUTING.md` | The rules five people follow are now in the repo |
+| §11 **`develop` branch** | Deferred | One deploy target and no staging environment: `develop` would add a promotion step with nothing to promote to. `main` plus PRs, CI and branch protection |
+| Branches (stage 0: "`main` + `feature/*`") | `main` + branches prefixed fix, feat, docs or refactor, as in `CONTRIBUTING.md` | The merge practice adopted on 4 Nov 2026; a few merges still come from personal-prefix branches |
+| §13 **coverage** | **Reported, not gated**, from a follow-up ticket that adds `pytest-cov` (a dependency change) and prints coverage in CI; no target until there is a baseline | A target set without a baseline is a number picked to pass |
+| §6 README per directory | Deferred | Unchanged reason: the layout is still settling |
+| §14 managed secret store | Deferred | One server; secrets are in `/etc/scope` (mode 600), outside git and backups |
+| §15 deletion service | Deferred | Deletion through the page works and is tested; the manual runbook covers what the app cannot see (the log is on the server, TICKET-930) |
+| Faithfulness suite | Deferred | No LLM writes anything a trader reads |
+
+**§4 before the lock (proposed, and built in TICKET-937).** `make hash-check` says "not locked yet" and
+passes while `framework_v1.yaml` is `status: draft` with no `.sha256`. Once the file is locked, it fails
+on a changed file, on `status: locked` without a `.sha256`, and on a `.sha256` written while still a
+draft (`scripts/hash_check.py`, `tests/unit/repo/test_hash_check.py`).
+
+**§3 `WALL.md` (two options for the founder).**
+- **(a)** Sign now: `WALL.md` at the root, from ADR-002 and §3 (`WALL.md`, signed in TICKET-937's PR), with the
+  deviation minuted at its true date. A partner export was imported on 7 Oct 2026 before any signature.
+  TD-010 closes when it merges signed.
+- **(b)** Keep ADR-002's timing, "when the accounts are split" (stage 1): record the deviation at its true
+  date, and re-date TD-010 to stage 1 with that reason.
+
+ADR-002 ties the signature to the account split; TD-010 and the Developer Manual §10.1 tie it to "before
+partner data is ingested", which has already happened. **Ruled: (a).**
+
+**Founder's ruling:** 17 Dec 2026 · rikk, as founder · accepted as proposed; WALL.md option (a), signed in this PR. TD-010 is closed on the same day (`docs/deferrals.md`).
 
 **Two corrections to the text below, applied on adoption:** the hash command on macOS is `shasum -a 256` (Linux: `sha256sum`); the Makefile uses the portable form. The pre-registration file lives at `services/research/prereg/framework_v1.yaml`, as Research Specification §13.1 names it.
 
@@ -812,3 +857,5 @@ This document is versioned in `docs/methodology.md`. A change to it is a PR. A c
 ---
 
 *End of methodology. The document is now v1.0. Freeze it. The first commit to the repository should be this file and the root README. Everything else builds on top.*
+
+**Target state paths.** Not built yet; only stage 0 is enforced (see the stage table above). Target state: `../../docs/research/README.md`, `.github/workflows/hash-check.yml`, `.github/workflows/import-boundaries.yml`, `.github/workflows/research-gate.yml`, `services/production/agent/`, `services/production/ctr/ingestion/`, `services/production/ctr/reconstruction/`, `services/production/deletion/`, `services/production/registry/`, `services/shared/lineage/credit_chain.py`, `services/shared/schemas/evidence_object_v1.py`, `framework_v1.yaml.sha256`, `hash-check.yml`, `import-boundaries.yml`, `infra/`, `infra/config/`, `web/`, `web/src/`.
