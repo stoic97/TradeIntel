@@ -13,7 +13,19 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from services.production.api import after_closed as ACL
-from tests.unit.mirror.test_left_on_table import row
+
+
+def row(left: str | None, reason: str | None = None) -> dict:
+    """A stored bar-figure row as the job writes it (the same shape the figure's own tests use)."""
+    return {
+        "underlying": "RELIANCE",
+        "reason": None,
+        "took": None,
+        "after_exit": (),
+        "left": None if left is None else Decimal(left),
+        "left_reason": reason,
+    }
+
 
 # The signed words, typed from comment 18608 (signed in 18609).
 HEADING = "Post-exit excursion"
