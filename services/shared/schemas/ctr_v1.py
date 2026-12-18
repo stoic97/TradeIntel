@@ -38,7 +38,15 @@ from decimal import Decimal
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    SerializerFunctionWrapHandler,
+    computed_field,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 SCHEMA_VERSION = "ctr_v1"
 
@@ -236,6 +244,9 @@ class RoundTrip(_Contract):
     risk_unit: Decimal | None = None
     risk_unit_source: RiskUnitSource = RiskUnitSource.UNKNOWN
     fill_ids: list[str]
+    held_to_expiry: bool = False
+    """An option no fill closed, settled on its expiry day at the underlying's close. Its exit
+    has no fill of its own and may be worth nothing. Outside the hash tuple, so no id moved."""
 
     @field_validator("entry_ts", "exit_ts")
     @classmethod
@@ -251,12 +262,28 @@ class RoundTrip(_Contract):
             raise ValueError("quantity must be positive")
         return v
 
-    @field_validator("entry_price", "exit_price")
+    @field_validator("entry_price")
     @classmethod
     def _positive_price(cls, v: Decimal) -> Decimal:
         if v <= 0:
             raise ValueError("price must be positive")
         return v
+
+    @model_serializer(mode="wrap")
+    def _held_only_when_held(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A trip that was not held to expiry serialises exactly as it did before the flag."""
+        out: dict[str, Any] = handler(self)
+        if not self.held_to_expiry:
+            out.pop("held_to_expiry", None)
+        return out
+
+    @model_validator(mode="after")
+    def _exit_priced(self) -> RoundTrip:
+        """An exit a fill made has a positive price. One settled at expiry is worth what the
+        underlying's close made it, and an option out of the money is worth nothing."""
+        if self.exit_price < 0 or (self.exit_price == 0 and not self.held_to_expiry):
+            raise ValueError("price must be positive")
+        return self
 
     @field_validator("fees")
     @classmethod
