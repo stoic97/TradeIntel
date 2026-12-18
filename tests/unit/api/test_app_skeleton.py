@@ -12,6 +12,13 @@ someone else *whether he wants it or not* -- a stylesheet, a script, an image, a
 form action all do. A link he may choose to click does not, and by the time he has
 clicked it he has left. Nothing else about plusev.in is permitted, and
 ``test_the_allowance_for_the_wordmark_is_only_for_a_link`` is what holds that line.
+
+A second, added for TICKET-1272: step 2's "Open {broker}" link to that broker's own report
+page. The same reasoning, and narrower: only an ``<a>`` whose href is exactly a registry
+broker's ``open_url``, opening a new tab with ``rel="noopener noreferrer"`` so the broker's page
+gets no hold on Scope's tab and no address from it. Any other use of a broker's host, or the
+same link without those two attributes, still fails
+(``test_the_allowance_for_broker_links_is_only_for_the_registry_link``).
 """
 
 from __future__ import annotations
@@ -21,6 +28,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
+from services.production.api import brokers
 from services.production.api import settings as st
 from services.production.api.app import create_app
 from services.production.journal import constants as k
@@ -39,7 +47,29 @@ def external_reference(body: str):
     which is the point -- the allowance is for a thing the trader chooses, not
     for plusev.in as a domain.
     """
-    return ABSOLUTE_URL.search(WORDMARK_LINK.sub("<a>", body))
+    return ABSOLUTE_URL.search(_broker_links_out(WORDMARK_LINK.sub("<a>", body)))
+
+
+BROKER_LINK = re.compile(r"<a\b[^>]*>", re.IGNORECASE)
+
+
+def _broker_links_out(body: str) -> str:
+    """Step 2's links to a broker's own report page, removed before the scan, and only those."""
+    allowed = {b.open_url for b in brokers.BROKERS if b.open_url}
+
+    def out(tag: re.Match) -> str:
+        text = tag.group(0)
+        href = re.search(r"""\bhref\s*=\s*["']([^"']*)["']""", text)
+        if (
+            href
+            and href.group(1) in allowed
+            and 'target="_blank"' in text
+            and 'rel="noopener noreferrer"' in text
+        ):
+            return "<a>"
+        return text
+
+    return BROKER_LINK.sub(out, body)
 
 
 @pytest.fixture()
@@ -100,6 +130,22 @@ def test_the_allowance_for_the_wordmark_is_only_for_a_link():
         '<form action="https://plusev.in/collect">',
         '<a href="https://example.com">somewhere else entirely</a>',
         '<a href="https://plusev.in.example.com/">a look-alike host</a>',
+    ):
+        assert external_reference(forbidden) is not None, forbidden
+
+
+def test_the_allowance_for_broker_links_is_only_for_the_registry_link():
+    """Changed by hand for TICKET-1272: step 2 links to each broker's own report page."""
+    url = brokers.BY_KEY["zerodha"].open_url
+    ok = f'<a class="btn" href="{url}" target="_blank" rel="noopener noreferrer">Open Zerodha</a>'
+    assert external_reference(ok) is None
+    for forbidden in (
+        f'<a href="{url}">no new tab, no rel</a>',
+        f'<a href="{url}" target="_blank">no rel</a>',
+        '<a href="https://console.zerodha.com/" target="_blank" rel="noopener noreferrer">x</a>',
+        f'<img src="{url}">',
+        f'<form action="{url}">',
+        f'<link rel="stylesheet" href="{url}">',
     ):
         assert external_reference(forbidden) is not None, forbidden
 
