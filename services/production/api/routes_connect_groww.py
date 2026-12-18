@@ -1,9 +1,9 @@
 """Connect Groww: paste a token, see the connection, connect again, fetch now, disconnect.
 
 The connect is Groww's access token, from his API keys page, pasted with his Groww client code
-(his UCC), as the founder ruled on 18 Dec on the broker-connect epic. Groww's trading API needs Groww's
-paid plan and gives the day's orders only, so the tab says both before he connects, and that his
-order-history download fills the days before.
+(his UCC), as the founder ruled on 18 Dec on the broker-connect epic. Groww's trading API needs
+Groww's paid plan and gives the day's orders only, so the tab says both before he connects, and
+that his order-history download fills the days before.
 
 What a connect does, in order: the broker consent on the version in force is granted (his tap on
 the consent's own title; a real account is refused while the text is an unreviewed draft), Groww's
