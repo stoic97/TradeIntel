@@ -59,6 +59,7 @@
     </details>
     {%- endfor %}
   </section>
+  {% include "scope/_days_by_band.html" %}
   <section class="worst-sorted" aria-labelledby="sorted-title">
     <h2 class="heading" id="sorted-title">Your days, worst to best</h2>
     <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is your whole result.</p>

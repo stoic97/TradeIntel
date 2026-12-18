@@ -36,6 +36,7 @@ from services.production.api import (
     formatting,
     numbers_to_carry,
 )
+from services.production.api import days_by_band as DBB
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
@@ -1669,6 +1670,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
             ("Day", "Result", "Running total, worst day first"),
             caption="Your days, worst to best",
         ),
+        days_by_band=DBB.view(mx.daily_series(trips), S.see_all_href("worst-days")),
         in_common=worst_days_in_common(ctx),
         blocks=[_day_block(b, ctx) for b in ctx["day_blocks"]],
         counted_on=_counted_on(out["worst-days"]["state"], trips),

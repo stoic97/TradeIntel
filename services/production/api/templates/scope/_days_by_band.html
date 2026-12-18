@@ -1,0 +1,33 @@
+{#- Every trading day by its result, one bar per rupee band, under the five worst days
+    (days_by_band.py says how the bands are cut). The counts are ink; only a bar takes the rupee
+    colour. Each bar, each count in the table and each green, red or flat count opens a list of
+    those days below, shown as the page's target, so it works with JavaScript off; each day
+    opens its trades. Under the page's minimum: one line, and no chart. -#}
+{%- set v = f.days_by_band %}
+<section class="days-by-band" aria-labelledby="days-by-band-title">
+  <h2 class="heading" id="days-by-band-title">Your days by result</h2>
+  {%- if not v.enough %}
+  <p class="body-small">This chart needs at least <span class="num">{{ Figure(v.need, "days")|count }}</span> trading days. You have <span class="num">{{ Figure(v.have, "days", opens=v.have_opens)|count }}</span>.</p>
+  {%- else %}
+  <p class="body-small">Every trading day you had, by its result. Each bar counts the days in one band. Tap a bar to see those days.</p>
+  <p class="mirror days-by-band__tally">Green days <span class="num">{{ Figure(v.green, "days", opens=v.opens.green)|count }}</span> · Red days <span class="num">{{ Figure(v.red, "days", opens=v.opens.red)|count }}</span> · Flat days <span class="num">{{ Figure(v.flat, "days", opens=v.opens.flat)|count }}</span></p>
+  {{ v.chart }}
+  <p class="body-small">A day exactly on the line between two bands counts in the band nearer ₹0.</p>
+  <div class="table-scroll" role="region" aria-label="Your days by result, as numbers" tabindex="0">{{ v.table }}</div>
+  {%- for side in v.sides %}
+  <div class="dbb-side" id="{{ side.id }}">
+    {%- for band in side.bands %}
+    <section class="dbb-list" id="{{ band.id }}" aria-labelledby="{{ band.id }}-title">
+      <h3 class="body-small dbb-list__title" id="{{ band.id }}-title">Days in {{ band.label }}</h3>
+      <ul class="dbb-list__days">
+        {%- for d in band.days %}
+        <li>{{ d.iso|day_link }} <span class="num num--{{ d.net|tone }}">{{ Figure(d.net, "rupees", opens="/mirror/day/" ~ d.iso)|rupees }}</span></li>
+        {%- endfor %}
+      </ul>
+    </section>
+    {%- endfor %}
+  </div><!-- /{{ side.id }} -->
+  {%- endfor %}
+  {%- endif %}
+</section>
+<!-- /days-by-band -->

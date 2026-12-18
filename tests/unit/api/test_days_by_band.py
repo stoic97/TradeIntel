@@ -120,7 +120,12 @@ FOUR = WEEK[:5]  # 2, 3, 4 and 5 Mar
 
 
 def plain(html: str) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", html).replace("&nbsp;", " ").split())
+    return " ".join(re.sub(r"<[^>]+>", " ", html).replace("&nbsp;", " ").split()).replace(" .", ".")
+
+
+def opened_days(html: str) -> list[str]:
+    """The days a piece of page opens, in order, once each: a day's date and its net both open it."""
+    return list(dict.fromkeys(re.findall(r'href="/mirror/day/([\d-]+)"', html)))
 
 
 def section(html: str) -> str:
@@ -192,7 +197,7 @@ def test_counts_stay_ink_only_the_bars_take_the_rupee_colour():
 
 def test_the_axis_names_the_band_edges_in_round_rupees():
     svg = chart(fact_page("worst-days", WEEK))
-    axis = re.findall(r'<text class="dbb-edge"[^>]*>([^<]*)</text>', svg)
+    axis = re.findall(r'<text class="dbb-axis"[^>]*>([^<]*)</text>', svg)
     assert "₹0" in axis and "−₹2.5k" in axis and "₹1.5k" in axis
 
 
@@ -207,11 +212,11 @@ def test_no_fitted_curve_or_normal_line_is_drawn():
 def test_each_bar_opens_the_list_of_its_days():
     html = fact_page("worst-days", WEEK)
     hrefs = re.findall(r'<a class="dbb-bar-link" href="#([^"]+)"', chart(html))
-    assert len(hrefs) == 8  # the eight bands with a day in them
+    assert len(hrefs) == 6  # the six bands with a day in them (WEEK_BANDS)
     for target, (_label, days, _sign) in zip(hrefs, [b for b in WEEK_BANDS if b[1]], strict=True):
         listed = re.search(rf'<section class="dbb-list" id="{target}".*?</section>', html, re.S)
         assert listed, target
-        assert re.findall(r'href="/mirror/day/([\d-]+)"', listed.group(0)) == days
+        assert opened_days(listed.group(0)) == days
 
 
 def test_the_text_table_under_the_chart_has_a_link_per_band():
@@ -238,7 +243,7 @@ def test_the_green_red_and_flat_counts_open_those_days():
             rf'<div class="dbb-side" id="{side}">.*?</div><!-- /{side} -->', got, re.S
         )
         assert block, side
-        assert re.findall(r'href="/mirror/day/([\d-]+)"', block.group(0)) == days
+        assert opened_days(block.group(0)) == days
 
 
 def test_each_listed_day_carries_its_own_net():
@@ -281,6 +286,10 @@ def test_under_the_pages_minimum_no_chart_and_one_line_says_so():
     assert 'class="dbb-chart"' not in got and "dbb-table" not in got
     assert "This chart needs at least 5 trading days. You have 4." in plain(got)
     assert "Green days" not in plain(got)
+    # his 4 days open their trades: the worst days' list, which under five is every day
+    assert re.findall(r'<a class="figure-link" href="([^"]+)"', got) == [
+        "/mirror/fact/worst-days/trades"
+    ]
 
 
 def test_the_minimum_is_the_pages_five():

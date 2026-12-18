@@ -1,0 +1,21 @@
+/* The worst-days page's "Your days by result": one bar per rupee band. A bar is a day's rupee
+   result, so it takes the rupee colour; its count and the axis stay ink. A band's list of days
+   shows when a bar or a count makes it the page's target, so it works with JavaScript off.
+   components.css stays the kit's. */
+.days-by-band { margin-top: var(--space-6); }
+.days-by-band__tally { margin: var(--space-2) 0; }
+.dbb-chart { display: block; width: 100%; max-width: 480px; height: auto; margin-top: var(--space-2); }
+.dbb-hit { fill: transparent; }
+.dbb-bar--loss { fill: var(--color-loss); }
+.dbb-bar--gain { fill: var(--color-gain); }
+.dbb-bar--plain { fill: var(--color-faint); }
+.dbb-bar-link:focus-visible .dbb-hit { fill: var(--color-surface); }
+.dbb-count { fill: var(--color-ink); font-size: 12px; font-weight: 600; }
+.dbb-axis { fill: var(--color-faint); font-size: 10px; }
+.dbb-base { stroke: var(--color-ink); stroke-width: 1; opacity: .6; }
+.dbb-side .dbb-list { display: none; }
+.dbb-side:target .dbb-list, .dbb-side .dbb-list:target { display: block; }
+.dbb-list { margin-top: var(--space-3); }
+.dbb-list__title { margin: 0; }
+.dbb-list__days { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
+.dbb-list__days li { min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-top: 1px solid var(--color-hairline); }
