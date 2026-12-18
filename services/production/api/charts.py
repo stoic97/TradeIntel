@@ -641,6 +641,7 @@ def staircase(
         f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
     )
 
+
 # ---------- books as one chart ----------
 # Each book is a row: what it made or lost as a bar on one rupee scale shared by every row, its
 # trades, and its win rate marked beside its break-even on one rate scale shared by every row.
