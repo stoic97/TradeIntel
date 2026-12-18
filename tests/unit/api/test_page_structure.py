@@ -62,7 +62,7 @@ def main_of(html: str) -> str:
 def test_the_ladders_words_appear_once_on_a_page(client, path):
     page = main_of(client.get(path).text)
     assert page.count(SAYS) == 1, path
-    assert re.search(r'<details class="ladder-words">\s*<summary[^>]*>', page), path
+    assert re.search(r'<details class="ladder-words"[^>]*>\s*<summary[^>]*>', page), path
 
 
 def test_each_finding_keeps_its_own_five_marks_with_their_names_for_a_screen_reader(client):
