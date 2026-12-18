@@ -6,7 +6,9 @@
     how many there are and "too few". No word for fast or slow. -#}
 {% block head %}
     <p class="mirror">{{ f.line }}</p>
-    <p class="mirror">Each trade here opened once an earlier trade that day had closed, and is set against the last of those to close: after a loss, or after a win or a flat trade. A trade still open when the next one started is not the one before it.</p>
+{% endblock %}
+{% block how %}
+    <p class="body">Each trade here opened once an earlier trade that day had closed, and is set against the last of those to close: after a loss, or after a win or a flat trade. A trade still open when the next one started is not the one before it.</p>
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Minutes to your next trade, after a loss and after a win or a flat trade", f.page_chart) %}

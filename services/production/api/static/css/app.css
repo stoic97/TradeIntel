@@ -498,7 +498,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .ladder { display: flex; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
 .ladder__mark { color: var(--color-navy); line-height: 1; }
 .ladder__mark[data-reached="no"] { color: var(--color-faint); }
-.ladder__top { color: var(--color-muted); }
+.ladder__of { flex: 1 1 auto; }
 .ladder-words { margin: var(--space-3) 0; }
 .ladder-words summary { cursor: pointer; color: var(--color-action-blue); }
 .ladder-words__list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
