@@ -24,7 +24,7 @@ from services.production.ctr import reconstruct as rc
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
-from services.production.mirror.metrics import Leg, TradeLine, Trip
+from services.production.mirror.metrics import LOT_IN_UNITS, Leg, TradeLine, Trip
 from services.shared.schemas import scope_v1 as s
 
 PROFILE_DIR = Path(__file__).resolve().parents[1] / "ctr" / "profiles"
@@ -438,26 +438,30 @@ def load_for(
     profile_map = profiles.load_all(PROFILE_DIR)
 
     def zone_for(row: m.Trip):
-        """The instrument's own timezone. A missing profile is refused, not guessed.
+        """The instrument's own timezone. A missing one is refused, not guessed.
 
         Falling back to UTC here would be the silent default PRD section 9 forbids,
         wearing different clothes: every time on the page would be wrong by the
-        instrument's offset and nothing would say so. The import already records
-        instruments without a profile; this makes the Mirror refuse to guess.
+        instrument's offset and nothing would say so. A contract with no profile of its own
+        (a stock option) keeps its exchange's clock, which every profile on that exchange
+        states; its size is then in units. An exchange Scope has no clock for is refused.
         """
-        return profile_for(row).timezone()
-
-    def profile_for(row: m.Trip) -> profiles.InstrumentProfile:
-        # a stored trip always has its exchange, symbol and segment (a checked round trip)
-        profile = profiles.lookup(
-            profile_map, cast(str, row.exchange), cast(str, row.symbol), cast(str, row.segment)
-        )
-        if profile is None:
+        profile = profile_for(row)
+        if profile is not None:
+            return profile.timezone()
+        zone = profiles.exchange_timezone(profile_map, cast(str, row.exchange))
+        if zone is None:
             raise profiles.UnknownInstrument(
                 f"no instrument profile for {row.exchange}:{row.symbol} -- the "
                 "Mirror cannot show a time or a trading day without one"
             )
-        return profile
+        return zone
+
+    def profile_for(row: m.Trip) -> profiles.InstrumentProfile | None:
+        # a stored trip always has its exchange, symbol and segment (a checked round trip)
+        return profiles.lookup(
+            profile_map, cast(str, row.exchange), cast(str, row.symbol), cast(str, row.segment)
+        )
 
     quantity_unit = "lots"
     if imp is not None:
@@ -477,10 +481,18 @@ def load_for(
 
     def lots_of(leg: m.Trip, day: date) -> tuple[int, str]:
         """A leg's size and how it was found, reading the raw file only when its contract's
-        expiry can decide it."""
+        expiry can decide it. Where no lot is known for the contract (no profile of its own,
+        or a gap in Scope's lot data) it is its quantity in units, never an error."""
         nonlocal read_expiries
         quantity = leg.quantity or 1
         profile = profile_for(leg)
+        if profile is None:
+            # A broker that counts lots has said the size in lots already.
+            return (
+                (quantity, LOT_FROM_CONTRACT)
+                if quantity_unit == "lots"
+                else (quantity, LOT_IN_UNITS)
+            )
         expiry = None
         # Weekly or monthly is not carried past parsing, so no cycle is passed here: inside
         # an overlap window the profile answers with a named miss.
@@ -491,7 +503,11 @@ def load_for(
             if read_expiries is None:
                 read_expiries = expiries_for(sess, imp)
             expiry = read_expiries.get(expiry_key(_line(leg)))
-        return lots_and_how_read(quantity, profile, quantity_unit, on=day, expiry=expiry)
+        try:
+            return lots_and_how_read(quantity, profile, quantity_unit, on=day, expiry=expiry)
+        except LotDataFault:
+            # Our lot data cannot name this contract's lot: its size is said in units.
+            return quantity, LOT_IN_UNITS
 
     # A position is one decision, so the record reads it as one trade: its legs added up,
     # first in to last out (Annex H section 3). Rows arrive in entry order.
@@ -507,6 +523,9 @@ def load_for(
         # here.
         trading_day = first.trading_day
         sized = [lots_of(leg, date.fromisoformat(trading_day)) for leg in legs]
+        # One leg whose lot is not known sizes the whole position in units.
+        in_units = any(how == LOT_IN_UNITS for _, how in sized)
+        profile = profile_for(first)
         # a stored trip always has both times (a checked round trip)
         entry_ts = min(cast(datetime, leg.entry_ts) for leg in legs)
         exit_ts = max(cast(datetime, leg.exit_ts) for leg in legs)
@@ -520,17 +539,20 @@ def load_for(
                 holding_seconds=int((exit_ts - entry_ts).total_seconds()),
                 net=sum((leg.net for leg in legs), Decimal(0)),
                 gross=sum((leg.gross for leg in legs), Decimal(0)),
-                lots=max(lots for lots, _ in sized),
-                lot_read=LOT_FROM_TRADING_DAY
+                lots=0 if in_units else max(lots for lots, _ in sized),
+                lot_read=LOT_IN_UNITS
+                if in_units
+                else LOT_FROM_TRADING_DAY
                 if any(how == LOT_FROM_TRADING_DAY for _, how in sized)
                 else LOT_FROM_CONTRACT,
+                units=max(leg.quantity or 1 for leg in legs) if in_units else None,
                 risk_unit_source=_measured_against(first, trading_day, declarations),
                 is_option=first.segment == "OPT",
                 legs=tuple(Leg(_leg_label(leg), leg.net) for leg in legs) if len(legs) > 1 else (),
                 lines=tuple(_line(leg) for leg in legs),
                 uncapped=any(leg.uncapped for leg in legs),
                 premium=_premium(legs),
-                point_value=profile_for(first).currency_per_point,
+                point_value=profile.currency_per_point if profile is not None else None,
                 held_to_expiry=any(leg.held_to_expiry for leg in legs),
             )
         )
