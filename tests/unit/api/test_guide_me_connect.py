@@ -1,0 +1,106 @@
+"""TICKET-1306: "Guide me" on the connect tab, and step 2 says plainly when a file is the only way.
+
+Gate 1: a connect tab carries "Guide me", the same mechanism as the upload tab's: hidden
+until a script on a wide screen shows it, opening the broker's own page (for Dhan, the API
+page where the token is made) in a window beside Scope from his tap, with the blocked-window
+line and its plain link. Gate 2: for a broker with no connect at all, step 2 says under the
+title that his trades come in from the broker's tradebook, and shows no connect tab. Gate 3:
+the pointer line for a live connect is kept (pinned in test_upload_tab.py). Gate 4: without a
+script, the plain "Open" link is all there is, in a new tab.
+
+The new sentence is typed from the D9 request on the ticket (comment 18617, signed by rikk in
+18618), not read back from brokers.py.
+"""
+
+from __future__ import annotations
+
+import re
+from html import unescape
+
+import pytest
+
+from services.production.api import brokers
+
+DHAN_API_PAGE = "https://web.dhan.co/index/profile"
+FILE_ONLY = "Scope reads your {name} trades from the tradebook you download from {name}."
+BLOCKED = "Your browser kept {name} from opening."
+
+
+def said(html: str) -> str:
+    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def main_of(html: str) -> str:
+    return html.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def scripts_of(html: str) -> str:
+    return "".join(re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.DOTALL))
+
+
+# ---------- gate 1: "Guide me" on the Dhan connect tab ----------
+
+
+def test_dhan_keeps_its_api_page_apart_from_its_report_page():
+    """The connect tab opens where the token is made; the upload guide opens the report page."""
+    assert brokers.BY_KEY["dhan"].connect_url == DHAN_API_PAGE
+
+
+def test_the_dhan_connect_tab_has_guide_me_with_the_blocked_line(client):
+    html = client.get("/connect/dhan").text
+    button = re.search(r"<button\b[^>]*data-guide-me[^>]*>(.*?)</button>", html, re.DOTALL)
+    assert button, "the connect tab has a Guide me button"
+    assert said(button.group(1)) == "Guide me"
+    assert " hidden" in button.group(0), "without a script there is only the plain link"
+    assert f'data-url="{DHAN_API_PAGE}"' in button.group(0)
+    blocked = re.search(
+        r'<p\b[^>]*class="[^"]*guide__blocked[^"]*"[^>]*>(.*?)</p>', html, re.DOTALL
+    )
+    assert blocked and " hidden" in blocked.group(0)
+    assert BLOCKED.format(name="Dhan") in said(blocked.group(1))
+    assert f'href="{DHAN_API_PAGE}"' in blocked.group(1)
+    assert "Open it here" in said(blocked.group(1))
+    script = scripts_of(html)
+    assert "window.open(" in script and "opener = null" in script
+    assert "matchMedia" in script, "a phone keeps the plain link"
+
+
+def test_without_a_script_the_dhan_api_page_is_a_plain_link_in_a_new_tab(client):
+    html = main_of(client.get("/connect/dhan").text)
+    link = re.search(r'<a\b[^>]*href="' + re.escape(DHAN_API_PAGE) + r'"[^>]*>(.*?)</a>', html)
+    assert link, "the Open Dhan link goes to the API page"
+    assert 'target="_blank"' in link.group(0) and 'rel="noopener noreferrer"' in link.group(0)
+    assert said(link.group(1)) == "Open Dhan"
+
+
+def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
+    """One script, whichever page carries it: the same guard, so it never runs twice."""
+    upload = scripts_of(client.get("/upload?broker=zerodha").text)
+    connect = scripts_of(client.get("/connect/dhan").text)
+    marker = "window.scopeGuideMe"
+    assert marker in upload and marker in connect
+
+
+# ---------- gate 2: a broker with no connect says a file is how his trades come in ----------
+
+
+@pytest.mark.parametrize("key", ["angelone", "fyers", "kotak", "sahi"])
+def test_a_broker_with_no_connect_says_his_trades_come_from_its_tradebook(client, key):
+    html = client.get(f"/upload?broker={key}").text
+    name = brokers.BY_KEY[key].name
+    text = said(main_of(html))
+    assert FILE_ONLY.format(name=name) in text
+    assert "broker-tabs" not in html, "no connect tab"
+    assert f"Connect {name}" not in text, "no line about connecting"
+
+
+def test_a_typed_broker_name_gets_the_same_line(client):
+    html = client.get("/upload?broker=other&name=Zebu Trade").text
+    assert FILE_ONLY.format(name="Zebu Trade") in said(main_of(html))
+
+
+@pytest.mark.parametrize("key", ["zerodha", "dhan", "upstox"])
+def test_a_broker_that_connects_does_not_get_the_file_only_line(client, key):
+    html = client.get(f"/upload?broker={key}").text
+    assert "tradebook you download from" not in said(main_of(html))
