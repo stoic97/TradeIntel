@@ -7,8 +7,8 @@ disconnects or deletes his account, so each morning he only signs in. One row pe
 broker; the unique constraint leads with trader_id, so the foreign key needs no index of its own.
 A new table only: no existing row or column changes.
 
-Revision ID: 0034
-Revises: 0033
+Revision ID: 0035
+Revises: 0034
 """
 
 import sqlalchemy as sa
@@ -16,8 +16,8 @@ from alembic import op
 
 from services.production.db import types as dbtypes
 
-revision = "0034"
-down_revision = "0033"
+revision = "0035"
+down_revision = "0034"
 branch_labels = None
 depends_on = None
 
