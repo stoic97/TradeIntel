@@ -19,7 +19,7 @@
     <p class="mirror">30 minutes after you clicked, the market had moved a median <span class="num">{{ Figure(v.his_points, "points")|count }}</span> {{ v.his_unit }}{% if v.his_way %} {{ v.his_way }}{% endif %}; from random moments, <span class="num">{{ Figure(v.random_points, "points")|count }}</span>{% if v.random_way %} {{ v.random_way }}{% endif %}.</p>
     {%- endif %}
 {% endblock %}
-{% block gross %}{{ super() }}{% if f.state %}<section class="after" id="after" aria-label="After you clicked">{{ counts() }}</section>{% endif %}{% endblock %}
+{% block more %}{% if f.state %}<section class="after" id="after" aria-label="After you clicked">{{ counts() }}</section>{% endif %}{% endblock %}
 {% block body %}
   <section class="after" id="after" aria-label="After you clicked">
     {{ counts() }}

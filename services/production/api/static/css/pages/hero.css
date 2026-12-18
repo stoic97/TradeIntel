@@ -42,4 +42,16 @@
 .hero-step__gap { margin: 0 0 var(--space-1); color: var(--color-faint); }
 .hero-step__row { margin: 0; overflow-wrap: anywhere; }
 .hero-how { margin-top: var(--space-2); }
+.hero-ink { display: grid; gap: var(--space-2); margin: var(--space-3) 0; }
+.hero-ink__row { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 3fr); gap: var(--space-2); align-items: center; }
+.hero-ink__name { font-size: 12px; color: var(--color-faint); overflow-wrap: anywhere; }
+.hero-ink__value { font-size: 12px; white-space: nowrap; }
+.hero-ink__track { position: relative; display: block; height: 10px; background: var(--color-hairline); border-radius: 2px; }
+.hero-ink__fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--color-ink); border-radius: 2px; }
+.ch-staircase { display: block; width: 100%; height: auto; }
+.ch-step--loss { fill: var(--color-loss); }
+.ch-step--gain { fill: var(--color-gain); }
+.ch-step--plain { fill: var(--color-ink); }
+.ch-step-link { stroke: var(--color-faint); stroke-width: 1; }
+.hero-run-costliest { margin-top: var(--space-3); }
 .hero-bars-none { margin: var(--space-2) 0 0; }

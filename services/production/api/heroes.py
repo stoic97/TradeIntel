@@ -34,7 +34,7 @@ from decimal import Decimal
 
 from markupsafe import Markup
 
-from services.production.api import charts
+from services.production.api import charts, formatting
 from services.production.api import numbers as N
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
@@ -59,6 +59,8 @@ class Side:
     href: str | None
     enough: bool
     """Past its page's own too-few mark (the clock's hatch, Your numbers' "Too few")."""
+    few: str = "trades"
+    """What there are too few of when it isn't (a day group counts days)."""
 
 
 @dataclass(frozen=True)
@@ -849,3 +851,200 @@ def _after_loss_remember(r: Record) -> list[Remember]:
 
 
 register("after-loss", blocks=_after_loss_blocks, remember=_after_loss_remember)
+
+
+# ---------- Scope into your behaviour ----------
+
+
+def _third_side(t: dict) -> Side:
+    """A group of days as Your numbers prints it: its result, its trades, its link, and whether
+    it has the days its "made money" column needs (below that the page says "Too few")."""
+    return Side(t["label"], t["net"], t["trades"], t["href"], t["rate"] is not None, "days")
+
+
+def _day_groups(r: Record) -> tuple[dict, tuple[Side, Side] | None]:
+    """Your numbers' groups of days by how many trades he took, and its two ends: the days with
+    the most trades and the quietest, as the page orders its rows."""
+    dt = N.day_trades(r.trips)
+    thirds = dt["thirds"]
+    ends = (_third_side(thirds[-1]), _third_side(thirds[0])) if len(thirds) > 1 else None
+    return dt, ends
+
+
+def _behaviour_days(r: Record) -> Block:
+    dt, ends = _day_groups(r)
+    bars = charts.diverging_bars(
+        [charts.Bar(t["label"], t["net"], few=t["rate"] is None) for t in dt["thirds"]],
+        label="Your days by how many trades you took: the result of each group",
+    )
+    return Block(
+        "day-trades",
+        "Your days by how many trades you took",
+        "scope/hero/behaviour/_day_trades.html",
+        {
+            "day_trades": dt,
+            "bars": bars,
+            "most": dt["thirds"][-1] if ends else None,
+            "quietest": dt["thirds"][0] if ends else None,
+            "few": any(t["rate"] is None for t in dt["thirds"]),
+        },
+        ends,
+        sum(t["trades"] for t in dt["thirds"]),
+        SM.see_all_href(N.EVERY_TRADE),
+    )
+
+
+def _written(value: Decimal) -> str:
+    """A count as its page writes it: whole, or to one decimal (scope_facts._amount's rule)."""
+    v = Decimal(value)
+    return formatting.count(v) if v == v.to_integral_value() else formatting.lots(v)
+
+
+def _ink_rows(rows: list[tuple[str, Decimal, str]]) -> list[dict]:
+    widths = charts.ink_widths([v for _, v, _ in rows])
+    return [
+        {"label": label, "said": Figure(_written(v), unit), "unit": unit, "width": width}
+        for (label, v, unit), width in zip(rows, widths, strict=True)
+    ]
+
+
+def _behaviour_busiest(r: Record, f: dict) -> Block:
+    days = r.context["days"]
+    pair = (
+        _ink_rows(
+            [
+                ("Your busiest day", Decimal(days.busiest_trips), "trades"),
+                ("Your usual day", Decimal(days.normal_day), "trades"),
+            ]
+        )
+        if not f["state"] and f["story"]
+        else []
+    )
+    return Block(
+        "busiest",
+        "Your busiest day",
+        "scope/hero/behaviour/_busiest.html",
+        {"fact": f, "pair": pair, "busiest": days.busiest_trips, "usual": days.normal_day},
+        None,
+        f["trade_count"],
+        SM.see_all_href("busiest"),
+    )
+
+
+def _behaviour_next_day(r: Record, f: dict) -> Block:
+    """The day after a big day, as its page counts it: trades a day after his best days, after
+    his worst days and on his other days. The page prints counts, not rupees, so it has no two
+    rupee sides for the aha to read, and its bars are ink."""
+    rows = (
+        _ink_rows([(row["label"], row["per_day"], "trades a day") for row in f["rows"]])
+        if not f["state"] and all(row["per_day"] is not None for row in f["rows"])
+        else []
+    )
+    return Block(
+        "next-day",
+        "The day after a big day",
+        "scope/hero/behaviour/_next_day.html",
+        {"fact": f, "bars": rows},
+        None,
+        f["trade_count"],
+        SM.see_all_href("next-day"),
+    )
+
+
+def _steps(r: Record, trip_ids) -> list[dict]:
+    """A run's trades as the run page counts them (metrics.run_story): each trade's figure as
+    its day page prints it, and the running result once it closed. The trade after the run is
+    not a step of it."""
+    story = mx.run_story(r.context["trips"], trip_ids)
+    if story is None:
+        return []
+    printed = r.context["printed"]
+    ids = set(trip_ids)
+    return [
+        {"n": i, "net": printed[t.trip_id], "running": running}
+        for i, (t, running) in enumerate(
+            ((t, v) for t, v in story.running if t.trip_id in ids), start=1
+        )
+    ]
+
+
+def _behaviour_run(r: Record, f: dict) -> Block:
+    ctx = r.context
+    steps = _steps(r, ctx["run"].trip_ids) if not f["state"] and f["story"] else []
+    costliest = (
+        _steps(r, ctx["costliest_run"].trip_ids)
+        if steps and f["story"]["costliest"] and ctx["costliest_run"].trip_ids
+        else []
+    )
+
+    def drawn(st: list[dict], label: str):
+        return charts.staircase([(s["net"], s["running"]) for s in st], label=label)
+
+    return Block(
+        "run",
+        "Your longest losing run",
+        "scope/hero/behaviour/_run.html",
+        {
+            "fact": f,
+            "steps": steps,
+            "stairs": drawn(steps, "Your longest run, trade by trade") if steps else None,
+            "costliest_steps": costliest,
+            "costliest_stairs": drawn(costliest, "Your costliest run, trade by trade")
+            if costliest
+            else None,
+        },
+        None,
+        f["trade_count"],
+        SM.see_all_href("run"),
+    )
+
+
+def _behaviour_blocks(r: Record) -> list[Block]:
+    fig = SF.facts(r.context, r.imp)
+    return [
+        _behaviour_days(r),
+        _behaviour_busiest(r, fig["busiest"]),
+        _behaviour_next_day(r, fig["next-day"]),
+        _behaviour_run(r, fig["run"]),
+    ]
+
+
+def _behaviour_remember(r: Record) -> list[Remember]:
+    """The days with the most trades (against the quietest), the longest losing run, and the
+    busiest day's result: each read off Your numbers', the run page's or the busiest page's own
+    figures, all from the trades alone."""
+    out = []
+    _dt, ends = _day_groups(r)
+    if ends:
+        out.append(Remember("most-trades-days", "Your days with the most trades", *ends))
+    ctx = r.context
+    run = ctx["run"]
+    story = mx.run_story(ctx["trips"], run.trip_ids) if run.trip_ids else None
+    if story is not None:
+        out.append(
+            Remember(
+                "longest-run",
+                "Your longest losing run",
+                Side(
+                    f"{SF._days_words(story.days)}, {SF._books_words(story.books)}",
+                    story.net,
+                    story.length,
+                    SM.see_all_href("run"),
+                    True,
+                ),
+            )
+        )
+    days = ctx["days"]
+    if days.busiest_day:
+        st = mx.busiest_day_story(mx.same_day_trips(ctx["trips"]), days.busiest_day)
+        out.append(
+            Remember(
+                "busiest-day",
+                "Your busiest day",
+                Side(formatting.day(st.day), st.net, st.trades, SM.see_all_href("busiest"), True),
+            )
+        )
+    return out
+
+
+register("behaviour", blocks=_behaviour_blocks, remember=_behaviour_remember)

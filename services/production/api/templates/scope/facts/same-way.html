@@ -6,7 +6,9 @@
 {% block head %}
     <p class="mirror">{{ f.line }}</p>
     <p class="mirror">{{ f.rests_on }}</p>
-    <p class="mirror">{{ same_way_how(f) }}</p>
+{% endblock %}
+{% block how %}
+    <p class="body">{{ same_way_how(f) }}</p>
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Your next trade, the same way or the other way", f.page_chart) %}

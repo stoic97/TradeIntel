@@ -3,7 +3,7 @@
 {% block head %}
     <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
 {% endblock %}
-{% block gross %}{% endblock %}
+{% block charges_note %}{% endblock %}
 {% block body %}
   {{ figure(1, "Rows read and set aside", f.page_chart) }}
   <p class="table-label">Rows and trades</p>
@@ -37,4 +37,5 @@
     {%- endif %}
   </section>
 {% endblock %}
-{% block lineage %}<p class="body-small unread__checks"><a class="link" href="/eligibility">What we can check</a></p>{% include "scope/_lineage.html" %}{% endblock %}
+{% block leads_to %}What we can check{% endblock %}
+{% block came_from %}<p class="body-small"><a class="link" href="/eligibility">What we can check</a></p>{% include "scope/_lineage.html" %}{% endblock %}

@@ -206,6 +206,99 @@ def rate_chart(cls: str, width: float, height: float, label: str, parts: Iterabl
     )
 
 
+# ---------- two groups, side by side ----------
+# One row sets a group beside another, each group on its own line with its figure printed by the
+# page. The drawing is the thing itself where it can be: a wait is a line from one trade to the
+# next, lots are boxes to count, a rate is ten cells of a hundred. Ink and faint tell the two
+# groups apart; these are counts, so never a rupee colour. The figure is always in words beside
+# the drawing, so each drawing is hidden from a screen reader.
+
+PAIR_W, PAIR_H = 300, 24
+PAIR_END = 6
+"""Room at each end of a wait line for its marks."""
+
+SHORTEST_SCALE = 10
+"""Minutes a wait line's scale never goes under, so one minute against two isn't drawn as a gulf.
+A drawing choice, not a finding: the minutes are printed beside it."""
+
+LOT, LOT_GAP, MOST_BOXES = 22, 6, 10
+"""A lot's box, the room between two, and how many a phone's row can hold."""
+
+CELL_GAP = 4
+
+
+def _pair(parts: str, p: str) -> Markup:
+    return Markup(
+        f'<svg class="{p}-pair" viewBox="0 0 {PAIR_W} {PAIR_H}" aria-hidden="true" '
+        f'focusable="false">{parts}</svg>'
+    )
+
+
+def not_drawn(p: str = "ch") -> Markup:
+    """A group its page gives no value: hatched, with no shape that could be read as a zero."""
+    return _pair(hatch(0, 4, PAIR_W, PAIR_H - 8), p)
+
+
+def wait_line(minutes, longest, tone: str, p: str = "ch") -> Markup:
+    """How long until the next trade: a ring where the last one closed, a line as long as the
+    wait, and a stroke where the next one opened."""
+    span, mid = PAIR_W - 2 * PAIR_END, PAIR_H / 2
+    wide = float(minutes) / max(float(longest), SHORTEST_SCALE) * span
+    end = PAIR_END + wide
+    return _pair(
+        f'<line x1="{PAIR_END}" x2="{PAIR_W - PAIR_END}" y1="{mid}" y2="{mid}" class="{p}-grid"/>'
+        f'<rect class="{p}-wait {p}-tone--{tone}" x="{PAIR_END}" y="{mid - 2}" width="{wide:.1f}" '
+        f'height="4"/><circle class="{p}-ring {p}-edge--{tone}" cx="{PAIR_END}" cy="{mid}" r="5"/>'
+        f'<rect class="{p}-open {p}-tone--{tone}" x="{end - 2:.1f}" y="2" width="4" '
+        f'height="{PAIR_H - 4}"/>',
+        p,
+    )
+
+
+def lot_boxes(lots, most, tone: str, p: str = "ch") -> Markup:
+    """An average size as boxes, one a lot, the last one filled by its part. When either group is
+    over what a phone's row holds, both are drawn as bars on one scale instead."""
+    lots, most = float(lots), float(most)
+    if most > MOST_BOXES:
+        wide = lots / most * PAIR_W
+        return _pair(
+            f'<rect class="{p}-bar {p}-tone--{tone}" x="0" y="5" width="{wide:.1f}" '
+            f'height="{PAIR_H - 10}"/>',
+            p,
+        )
+    parts, left, x = "", lots, 1.0
+    while left > 0.001:
+        fill = min(1.0, left)
+        parts += (
+            f'<rect class="{p}-lot {p}-tone--{tone}" x="{x:.1f}" y="1" width="{fill * LOT:.1f}" '
+            f'height="{LOT}"/><rect class="{p}-box {p}-edge--{tone}" x="{x:.1f}" y="1" '
+            f'width="{LOT}" height="{LOT}"/>'
+        )
+        left -= fill
+        x += LOT + LOT_GAP
+    return _pair(parts, p)
+
+
+def tenths(rate, tone: str, p: str = "ch") -> Markup:
+    """A rate as ten cells of a hundred, the last one filled by its part, so it can be counted
+    and two close rates still look close."""
+    step = PAIR_W / 10
+    cell, parts, left = step - CELL_GAP, "", float(rate) / 10
+    for k in range(10):
+        fill = max(0.0, min(1.0, left - k))
+        x = k * step + CELL_GAP / 2
+        if fill > 0.001:
+            parts += (
+                f'<rect class="{p}-tenth {p}-tone--{tone}" x="{x:.1f}" y="4" '
+                f'width="{fill * cell:.1f}" height="{PAIR_H - 8}"/>'
+            )
+        parts += (
+            f'<rect class="{p}-cell-edge" x="{x:.1f}" y="4" width="{cell:.1f}" '
+            f'height="{PAIR_H - 8}"/>'
+        )
+    return _pair(parts, p)
+
+
 # ---------- time labels ----------
 
 
@@ -486,5 +579,64 @@ def diverging_bars(
         )
     return Markup(
         f'<svg class="{p}-diverging" viewBox="0 0 {w} {h}" width="100%" role="img" '
+        f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
+    )
+
+
+def ink_widths(values: Sequence[Decimal]) -> list[Decimal]:
+    """Counts side by side, in ink: each one's width as a share of the track, the largest full.
+    Placed, never worked out: the counts are the ones their page prints."""
+    scale = max((Decimal(v) for v in values), default=Decimal(0))
+    return [
+        (Decimal(v) / scale * 100).quantize(Decimal("0.1")) if scale > 0 else Decimal(0)
+        for v in values
+    ]
+
+
+def staircase(
+    steps: Sequence[tuple[Decimal, Decimal]],
+    *,
+    label: str,
+    w: float = 358,
+    h: float = 140,
+    p: str = "ch",
+) -> Markup:
+    """A run stepping trade by trade: each step is one trade, drawn from where the running result
+    stood before it to where it stood after (``steps`` is each trade's result and the running
+    result after it, both as its page counts them). A step takes its trade's sign colour; a
+    thin line carries the level across to the next step. The figures sit beside it as a table."""
+    top, foot = 8.0, 16.0
+    plot = h - top - foot
+    levels = [Decimal(0), *(running for _, running in steps)]
+    high, low = max(levels), min(levels)
+    span = (high - low) or Decimal(1)
+
+    def y(v: Decimal) -> float:
+        return top + float((high - v) / span) * plot
+
+    slot = w / max(len(steps), 1)
+    every = 1 if len(steps) <= 15 else 5
+    zero = y(Decimal(0))
+    out = [f'<line x1="0" x2="{w}" y1="{zero:.1f}" y2="{zero:.1f}" class="{p}-zero"/>']
+    before = Decimal(0)
+    for i, (net, running) in enumerate(steps):
+        y0, y1 = sorted((y(before), y(running)))
+        out.append(
+            f'<rect x="{i * slot + slot * 0.15:.1f}" y="{y0:.1f}" width="{slot * 0.7:.1f}" '
+            f'height="{max(y1 - y0, 0.6):.1f}" class="{p}-step {p}-step--{formatting.tone(net)}"/>'
+        )
+        if i + 1 < len(steps):
+            out.append(
+                f'<line x1="{i * slot + slot * 0.85:.1f}" x2="{(i + 1) * slot + slot * 0.15:.1f}" '
+                f'y1="{y(running):.1f}" y2="{y(running):.1f}" class="{p}-step-link"/>'
+            )
+        if (i + 1) % every == 0 or i == 0:
+            out.append(
+                f'<text x="{i * slot + slot / 2:.1f}" y="{h - 4}" class="{p}-axis {p}-axis--x">'
+                f"{i + 1}</text>"
+            )
+        before = running
+    return Markup(
+        f'<svg class="{p}-staircase" viewBox="0 0 {w} {h}" width="100%" role="img" '
         f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
     )
