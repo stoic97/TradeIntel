@@ -3,12 +3,12 @@
     them (TR-009), and never shown in production until then. The options are buttons
     in one form, not links: a guess is stored, and a link anyone could send must not
     be able to store one. The check line is TR-008: what his history lets us check,
-    one tap away. -#}
+    in one line. The page behind it is reached from the report's notes. -#}
 {% extends "layout.html" %}
 {% block content %}
   <p class="label">Before you look</p>
   {%- if checkable %}
-  <p class="check-line">Your history lets us check <span class="num">{{ Figure(checkable[0], "checks")|count }}</span> of <span class="num">{{ Figure(checkable[1], "checks")|count }}</span> things. <a class="link" href="/eligibility">What we can check</a></p>
+  <p class="check-line">Your history lets us check <span class="num">{{ Figure(checkable[0], "checks")|count }}</span> of <span class="num">{{ Figure(checkable[1], "checks")|count }}</span> things.</p>
   {%- endif %}
   <h1 class="heading guess__question">{{ question }}</h1>
   <form method="post" action="/guess">
