@@ -288,13 +288,16 @@ def test_the_expired_answer_and_the_visit_never_show_the_key(engine, store):
 # ---------- gate 4: consent version 2, and a trader on version 1 sees it first ----------
 
 
+# Changed by hand for TICKET-1275: version 3 is now in force and names three brokers, so these
+# pins read version 2 as it was shown (cs.BROKER_PULL_V2). Version 3's words are pinned in
+# test_broker_consent_names_each_broker.py.
 def test_version_2_says_what_ruling_b_does_in_the_signed_words():
-    assert cs.BROKER_PULL.version == "broker-2-draft"
+    assert cs.BROKER_PULL_V2.version == "broker-2-draft"
     assert (
-        cs.BROKER_PULL.reviewed is False
+        cs.BROKER_PULL_V2.reviewed is False
     )  # stays a draft until the rejection test (16 Nov ruling)
-    assert SIGNED_V2 in cs.BROKER_PULL.what_we_fetch
-    words = cs.broker_pull_wording()
+    assert SIGNED_V2 in cs.BROKER_PULL_V2.what_we_fetch
+    words = cs.broker_pull_wording(cs.BROKER_PULL_V2)
     assert SIGNED_V2 in words
     assert V1_SENTENCE not in words
     assert "only while a fetch is running" not in words
@@ -303,13 +306,13 @@ def test_version_2_says_what_ruling_b_does_in_the_signed_words():
 def test_the_signed_words_match_token_by_token():
     """Rule 17: the artifact compared with the signed source, so a retyped comma shows up here."""
     tokens = re.findall(r"\w+|[^\w\s]", SIGNED_V2)
-    start = cs.BROKER_PULL.what_we_fetch.index("To fetch,")
-    shipped = re.findall(r"\w+|[^\w\s]", cs.BROKER_PULL.what_we_fetch[start:])
+    start = cs.BROKER_PULL_V2.what_we_fetch.index("To fetch,")
+    shipped = re.findall(r"\w+|[^\w\s]", cs.BROKER_PULL_V2.what_we_fetch[start:])
     assert shipped == tokens
 
 
 def test_the_rest_of_version_1_is_unchanged():
-    text = cs.BROKER_PULL
+    text = cs.BROKER_PULL_V2
     assert text.what_we_fetch.startswith(
         "Your trades from Dhan, the good months and the bad ones alike. Dhan is an "
         "outside service, and this connection is the one place this product talks to it. "

@@ -2,7 +2,7 @@
     the market had already moved his way in the last full minute before the entry minute. Its
     line, its counts and its band are the page's own; stored figures only, nothing here reads a
     bar. -#}
-{% from "scope/hero/after-loss/_decision.html" import meter_head %}
+{% from "scope/hero/after-loss/_decision.html" import meter_head, rest %}
 {% from "scope/hero/_forms.html" import behind %}
 {%- set f = b.data.f %}
 <h2 class="card-title numbers__heading">{{ b.title }}</h2>
@@ -11,6 +11,7 @@
 {%- else %}
 {%- set c = f.view.before %}
 {{ meter_head(b) }}
+{{ rest(b.data.rest) }}
 <p class="mirror">In the last full minute before you bought, the market had already moved your way on <span class="num">{{ Figure(c.rate ~ " of 100 trades", "trades", opens=f.opens)|opens }}</span>.</p>
 {%- if c.low is not none %}
 <p class="body-small before__band">Shuffling which way each trade pointed gives <span class="num">{{ Figure(c.low, "trades")|count }}</span> to <span class="num">{{ Figure(c.high, "trades")|count }}</span> of 100.{% if c.count|inside_shuffle %} Can't be told apart from chance.{% endif %}</p>

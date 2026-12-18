@@ -35,3 +35,15 @@ brokers:
       FUT: {flat: "20"}
       EQ_INTRADAY: {flat: "20", pct: "0.001", min: "5", min_pct: "0.025"}
       EQ_DELIVERY: {flat: "20", pct: "0.001", min: "5", min_pct: "0.025"}
+  zerodha:
+    name: Zerodha
+    read_on: "2026-12-18"
+    # zerodha.com/charges: equity delivery "Zero Brokerage"; equity intraday, F&O futures,
+    # currency futures and commodity futures "0.03% or Rs. 20/executed order whichever is
+    # lower"; F&O, currency and commodity options "Flat Rs. 20 per executed order".
+    source: "zerodha.com/charges, its Equity, F&O, Currency and Commodity tabs"
+    plans:
+      OPT: {flat: "20"}
+      FUT: {flat: "20", pct: "0.0003"}
+      EQ_INTRADAY: {flat: "20", pct: "0.0003"}
+      EQ_DELIVERY: {flat: "0"}

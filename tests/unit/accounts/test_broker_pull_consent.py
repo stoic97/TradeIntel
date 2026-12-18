@@ -180,8 +180,9 @@ def test_how_often_is_when_he_opens_scope_not_a_schedule():
 def test_the_key_is_kept_until_he_disconnects_or_the_brokers_key_expires():
     """Changed by hand for TICKET-1186: version 1 kept the key only while a fetch ran; ruling B
     (TICKET-1062) keeps it between visits. The signed sentences are pinned word for word in
-    test_broker_key_kept_between_visits.py."""
+    test_broker_key_kept_between_visits.py. Changed by hand for TICKET-1275: version 3 names
+    three brokers, so the sentence says "your broker's key" where version 2 said "Dhan's key"."""
     words = cs.broker_pull_wording()
     assert "only while a fetch is running" not in words
-    assert "until you disconnect or Dhan's key expires" in cs.BROKER_PULL.what_we_fetch
+    assert "until you disconnect or your broker's key expires" in cs.BROKER_PULL.what_we_fetch
     assert "delete our copy" in cs.BROKER_PULL.what_we_fetch

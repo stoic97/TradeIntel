@@ -151,4 +151,4 @@ def test_agreeing_again_goes_home_not_to_the_upload(signed_in):
 
 def test_a_first_agreement_still_goes_to_the_upload(signed_in):
     client, _ = signed_in
-    assert agree(client, diagnosis="yes").headers["location"] == "/upload"
+    assert agree(client, diagnosis="yes").headers["location"] == "/connect"  # step 1 (1270)
