@@ -305,3 +305,31 @@ def test_the_page_shows_the_signed_headings(client, engine):
     text = _text(_trader(client, engine).get("/connect/dhan").text)
     for heading in ("Connect Dhan", "Make a token on Dhan · 3 steps, about two minutes"):
         assert heading in text
+
+
+# ---------- the connect tab beside the upload tab ----------
+
+TABS = 'aria-label="How to add your trades"'
+
+
+def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
+    page = _trader(client, engine).get("/upload?broker=dhan")
+    assert TABS in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a>' in page.text
+
+
+def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
+    page = _trader(client, engine).get("/connect/dhan")
+    assert '<a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a>' in page.text
+    assert (
+        '<a class="btn btn--secondary" href="https://web.dhan.co/" target="_blank" '
+        'rel="noopener noreferrer">Open Dhan</a>'
+    ) in page.text
+
+
+def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine):
+    him = _trader(client, engine)
+    assert TABS not in him.get("/upload?broker=zerodha").text
+    _trader(client, engine, real=True)
+    assert TABS not in him.get("/upload?broker=dhan").text
+    assert TABS not in him.get("/connect/dhan").text

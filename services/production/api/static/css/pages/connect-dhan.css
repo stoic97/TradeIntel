@@ -14,3 +14,8 @@
 .connect-dhan__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 var(--space-5); }
 .connect-dhan__facts dt { color: var(--color-faint); }
 .connect-dhan__facts dd { margin: 0; }
+.connect-dhan__open { margin-top: var(--space-3); }
+/* The two ways in for a broker that can connect: upload a file, or connect. */
+.broker-tabs { display: flex; gap: var(--space-2); margin-top: var(--space-4); border-bottom: 1px solid var(--color-hairline); }
+.broker-tabs__tab { display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-3); color: var(--color-faint); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.broker-tabs__tab--on { color: var(--color-ink); border-bottom-color: var(--color-ink); font-weight: 600; }

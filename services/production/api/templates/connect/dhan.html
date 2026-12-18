@@ -23,6 +23,9 @@
   </form>
   {%- else %}
   <h1 class="title">{% if again %}Connect Dhan again{% else %}Connect Dhan{% endif %}</h1>
+  {%- if open_to_him %}
+  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect Dhan</span></nav>
+  {%- endif %}
   {%- if again %}
   <p class="lead connect-dhan__again">{{ again_sentence }} {{ again_how }}</p>
   {%- endif %}
@@ -32,6 +35,9 @@
   {%- else %}
   <p class="body">{{ intro }}</p>
   <p class="subhead connect-dhan__steps-title">Make a token on Dhan · 3 steps, about two minutes</p>
+  {%- if open_url %}
+  <p class="connect-dhan__open"><a class="btn btn--secondary" href="{{ open_url }}" target="_blank" rel="noopener noreferrer">Open Dhan</a></p>
+  {%- endif %}
   <ol class="connect-dhan__steps body-small">
   {%- for step in steps %}
     <li>{{ step }}</li>
