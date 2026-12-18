@@ -83,9 +83,32 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
+    _with_account_chip(request, session, context)
     return _templates(request).TemplateResponse(
         request=request, name=name, context=context, status_code=status_code
     )
+
+
+def _with_account_chip(request: Request, session, context: dict) -> None:
+    """Step 3's broker chip, on every signed-in page of his own: not on /sample, whose trader is
+    invented, not on the admin pages, and not signed out. Also what a "Fetch now" came to, and
+    what the first fetch after a connect brought (set by home)."""
+    from services.production.api import broker_chip
+
+    context.setdefault("chip", broker_chip)
+    context.setdefault("connected_note", getattr(request.state, "connected_note", None))
+    params = request.query_params
+    context.setdefault("fetch_said", broker_chip.said(params.get("fetch"), params.get("broker")))
+    path = request.url.path
+    context.setdefault("chip_back", path)
+    if "account_chip" in context:
+        return
+    if session is None or context.get("sample") or path.startswith("/admin"):
+        context["account_chip"] = None
+        return
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        context["account_chip"] = broker_chip.chip_for(sess, trader) if trader else None
 
 
 def _charges_calculated(request: Request, imp) -> bool:

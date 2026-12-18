@@ -10,8 +10,8 @@ column changes.
 (the broker chip). This one follows main's head; whichever of the two lands later re-points
 its ``down_revision``.
 
-Revision ID: 0036
-Revises: 0035
+Revision ID: 0037
+Revises: 0036
 """
 
 import sqlalchemy as sa
@@ -19,8 +19,8 @@ from alembic import op
 
 from services.production.db import types as dbtypes
 
-revision = "0036"
-down_revision = "0035"
+revision = "0037"
+down_revision = "0036"
 branch_labels = None
 depends_on = None
 
