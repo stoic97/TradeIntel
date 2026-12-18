@@ -31,6 +31,7 @@ from services.production.api import (
     charges_view,
     charts,
     day_chart,
+    days_by_result,
     dial,
     findings,
     formatting,
@@ -1673,6 +1674,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         blocks=[_day_block(b, ctx) for b in ctx["day_blocks"]],
         counted_on=_counted_on(out["worst-days"]["state"], trips),
         all_trades_href=S.see_all_href("worst-days"),
+        days_by_result=days_by_result.view(mx.daily_series(trips)),
     )
     for key, fig in out.items():  # the chapter's dial: a wedge says what it says with no label
         fig["wedge"] = _no_answer(fig["state"]) if fig["state"] else _chapter_wedge(key, ctx, fig)

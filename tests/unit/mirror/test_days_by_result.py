@@ -136,7 +136,7 @@ def test_the_section_says_the_signed_words_and_each_bar_opens_its_band():
 
 def test_each_day_in_a_band_opens_its_day_page():
     html = _render(dbr.view(DAYS))
-    band = _part(html, 'id="days-band-1"', "</li>")
+    band = _part(html, 'id="days-band-1"', "</ul>")
     assert _hrefs(band) == [
         "/mirror/day/2026-11-02",
         "/mirror/day/2026-11-03",

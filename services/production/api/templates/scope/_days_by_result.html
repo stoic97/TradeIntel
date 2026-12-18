@@ -1,0 +1,31 @@
+{#- All his trading days by result, under the five worst days (days_by_result). Every word is
+    D9-signed on the ticket that built it; every number is a Figure. A bar and a row of the
+    table each open the list of its band's days below; each day opens its trades. -#}
+{% from "_components.html" import money %}
+<section class="days-result" aria-labelledby="days-result-title">
+  <h2 class="heading" id="days-result-title">All your days, by result</h2>
+  {%- if dbr.enough %}
+  <p class="mirror days-result__counts">Green days <span class="num">{{ Figure(dbr.green, "days")|count }}</span> · Red days <span class="num">{{ Figure(dbr.red, "days")|count }}</span> · Flat days <span class="num">{{ Figure(dbr.flat, "days")|count }}</span></p>
+  <div class="days-result__chart">{{ dbr.drawn }}</div>
+  <p class="body-small days-result__caption">Each bar counts the days whose result fell in that band. Tap a bar to see those days.</p>
+  <p class="body-small">A flat day came to less than one rupee either way.</p>
+  <div class="table-scroll" role="region" aria-label="Your days by result" tabindex="0">{{ dbr.as_text }}</div>
+  <h3 class="subhead days-result__lists-title">The days in each band</h3>
+  <ol class="days-result__bands">
+    {%- for b in dbr.bands %}
+    <li class="days-result__band" id="{{ dbr.anchor(loop.index) }}">
+      <p class="body-small days-result__band-name">{{ b.label }} · <span class="num">{{ Figure(b.days|length, "days")|count }}</span> {{ "day" if b.days|length == 1 else "days" }}</p>
+      {%- if b.days %}
+      <ul class="days-result__days">
+        {%- for d in b.days %}
+        <li><a class="link" href="/mirror/day/{{ d.trading_day }}">{{ d.trading_day|day }}</a> {{ money(d.net) }}</li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- else %}
+  <p class="body-small">You traded on fewer than five days, so there is no chart of your days by result yet.</p>
+  {%- endif %}
+</section>
