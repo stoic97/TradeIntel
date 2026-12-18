@@ -9,7 +9,11 @@ already reached the not-ready page from the upload itself.
 The upload route now takes both down that one path: the signed sentence (1164, 18032) and
 the gap line, with no date, quantity or lot, and no "See your record". Home and the record
 page say what they said before. The file is hand-made: a NIFTY contract expiring on
-23 Jul 2020, older than the series the profile states, traded 75 units at a time.
+24 Dec 2014, older than the series the profile states, traded 75 units at a time.
+
+TICKET-1286 (gate 3) replaced that path: a contract whose lot is not known is sized in units,
+so the upload, Home and the record read it, and none of them is the not-ready page. A quantity
+that is not whole lots of a known lot still lands there.
 """
 
 from __future__ import annotations
@@ -50,10 +54,8 @@ def _rows(name: str, day: str, quantity: int) -> bytes:
     return "\n".join(lines).encode() + b"\n"
 
 
-OLD_NIFTY = _rows("NIFTY 23 JUL 10000 CALL", "2020-07-02", 75)
+OLD_NIFTY = _rows("NIFTY 24 DEC 8000 CALL", "2014-12-01", 75)
 SHARE_OPTION = _rows("RELIANCE 26 FEB 2500 CALL", "2026-02-02", 10)
-
-DATE_AND_SIZE = ("2020", "Jul", r"\b02\b", r"\b75\b", r"\b10000\b")
 
 
 def _heading(text: str) -> str | None:
@@ -67,25 +69,20 @@ def _land(response, client):
     )
 
 
-def _says_the_lot_size_is_missing(response, where: str):
+def _reads_the_record(response, where: str):
     assert response.status_code == 200, f"{where}: {response.status_code}"
-    assert _heading(response.text) == HEADING, f"{where}: {_heading(response.text)!r}"
+    assert _heading(response.text) != HEADING, f"{where}: {_heading(response.text)!r}"
     said = words(response.text)
-    assert f"{MISSING.format('NIFTY')} {OUR_GAP}" in said, where
+    assert MISSING.format("NIFTY") not in said, where
     assert "whole number of lots" not in said, f"{where}: blames his quantity"
-    rest = said.replace(MISSING.format("NIFTY"), "")
-    for leaked in DATE_AND_SIZE:
-        assert not re.search(leaked, rest), f"{where}: {leaked}"
 
 
-def test_an_upload_with_no_lot_for_its_contract_lands_on_the_not_ready_page(client):
+def test_an_upload_with_no_lot_for_its_contract_is_read_in_units(client):
     landed = _land(send(client, OLD_NIFTY, "old_nifty.csv"), client)
-    _says_the_lot_size_is_missing(landed, "upload")
-    assert "See your record" not in landed.text
-    assert "What we read" not in landed.text
+    _reads_the_record(landed, "upload")
 
 
-def test_an_htmx_upload_with_no_lot_for_its_contract_gets_the_not_ready_page(client):
+def test_an_htmx_upload_with_no_lot_for_its_contract_is_not_the_not_ready_page(client):
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', client.get("/upload").text).group(1)
     response = client.post(
         "/upload",
@@ -94,15 +91,15 @@ def test_an_htmx_upload_with_no_lot_for_its_contract_gets_the_not_ready_page(cli
         headers={"HX-Request": "true"},
         follow_redirects=False,
     )
-    assert "HX-Redirect" not in response.headers
-    _says_the_lot_size_is_missing(response, "htmx upload")
-    assert "See your record" not in response.text
+    assert response.status_code in (200, 303), response.status_code
+    assert _heading(response.text) != HEADING
+    assert MISSING.format("NIFTY") not in words(response.text)
 
 
-def test_home_and_the_record_page_say_what_they_said_before(client):
+def test_home_and_the_record_page_read_the_record(client):
     send(client, OLD_NIFTY, "old_nifty.csv")
-    _says_the_lot_size_is_missing(client.get("/", follow_redirects=True), "home")
-    _says_the_lot_size_is_missing(client.get("/mirror"), "record")
+    _reads_the_record(client.get("/", follow_redirects=True), "home")
+    _reads_the_record(client.get("/mirror"), "record")
 
 
 def test_a_quantity_no_lot_divides_keeps_its_own_sentence_on_the_upload_route(client):
