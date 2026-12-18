@@ -223,7 +223,10 @@ def test_the_text_table_under_the_chart_has_a_link_per_band():
     got = section(fact_page("worst-days", WEEK))
     table = re.search(r'<table class="table dbb-table">.*?</table>', got, re.S).group(0)
     assert got.index('class="dbb-chart"') < got.index('class="table dbb-table"')
-    rows = re.findall(r"<tr><td>([^<]*)</td>(.*?)</tr>", table, re.S)
+    rows = [
+        (plain(band), cell)
+        for band, cell in re.findall(r"<tr><td>(.*?)</td>(.*?)</tr>", table, re.S)
+    ]
     assert [label for label, _ in rows] == [label for label, _d, _s in WEEK_BANDS]
     for (label, cell), (_l, days, _s) in zip(rows, WEEK_BANDS, strict=True):
         assert plain(cell) == str(len(days)), label
@@ -309,3 +312,16 @@ def test_the_sample_page_draws_it_with_every_link_on_the_sample():
     assert "Green days" in plain(got)
     assert 'href="/mirror' not in got  # every day opens the sample's own day page
     assert 'href="/sample/day/' in got
+
+
+def test_no_band_name_parts_a_sign_from_its_rupee_sign():
+    """Each edge in a list heading and the table is one unbreakable figure (app.css keeps a
+    .num--plain on one line), so a phone never breaks a line between "−" and "₹"."""
+    got = section(fact_page("worst-days", WEEK))
+    named = re.findall(r"<h3 [^>]*>(.*?)</h3>", got, re.S) + re.findall(
+        r"<tr><td>(.*?)</td>", got, re.S
+    )
+    assert named
+    for name in named:
+        loose = re.sub(r'<span class="num num--plain">[^<]*</span>', "", name)
+        assert "₹" not in loose, name

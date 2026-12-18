@@ -129,6 +129,15 @@ def label(band: Band) -> str:
     return f"{formatting.rupees(band.lo)} to {formatting.rupees(band.hi)}"
 
 
+def written(band: Band) -> Markup:
+    """The band's name as the page writes it: each edge one unbreakable figure, so no line
+    parts a minus or a plus from its rupee sign. Ink, not toned: an edge is not a result."""
+    edges = [band.lo] if band.sign == FLAT else [band.lo, band.hi]
+    return Markup(" to ").join(
+        Markup('<span class="num num--plain">{}</span>').format(formatting.rupees(e)) for e in edges
+    )
+
+
 def _id(i: int) -> str:
     return f"days-band-{i + 1}"
 
@@ -201,7 +210,7 @@ def chart(got: DaysByBand) -> Markup:
 def table(got: DaysByBand) -> Markup:
     """The chart's figures as text, under it: each band and its days, the count a link to them."""
     rows = [
-        (label(b), Figure(len(b.days), "days", opens=f"#{_id(i)}" if b.days else None))
+        (written(b), Figure(len(b.days), "days", opens=f"#{_id(i)}" if b.days else None))
         for i, b in enumerate(got.bands)
     ]
     return charts.text_table(rows, ("Band", "Days"), caption="Your days by result", p="dbb")
@@ -225,7 +234,7 @@ def view(series: Sequence[mx.DayNet], opens: str | None = None) -> dict:
         ("days-green", GAIN, got.green),
     ):
         bands = [
-            {"id": _id(i), "label": label(b), "days": _listed(b.days)}
+            {"id": _id(i), "label": written(b), "days": _listed(b.days)}
             for i, b in enumerate(got.bands)
             if b.sign == sign and b.days
         ]
