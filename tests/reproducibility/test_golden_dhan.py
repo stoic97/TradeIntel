@@ -10,7 +10,8 @@ The fixture deliberately contains the awkward cases:
 * an **aggregated fill** (30 units, quoted 153.18, exact total 4595.50) -- price is
   derived from the value, so the per-unit figure is a repeating decimal
 * a **December trade against a January expiry** -- the year must roll forward
-* a **partial close** that leaves a position open
+* a **partial close** that leaves a position on -- an option whose expiry (17 Jun) is before
+  the file's last day, so it is held to expiry, its settlement not known (TICKET-1285)
 * a **flip** -- a sell larger than the long position, closing it and opening a short
 * a **short option** opened by a SELL -- refused, counted, never guessed
 * an **equity hold** -- no risk unit, so no R
@@ -80,8 +81,11 @@ def test_the_golden_covers_the_cases_it_claims_to():
     recon = g["reconstruction"]
     assert len(recon["skipped"]) == 1
     assert "short option" in recon["skipped"][0]["reason"]
-    assert len(recon["open_positions"]) == 2
-    assert {o["direction"] for o in recon["open_positions"]} == {"LONG", "SHORT"}
+    # Both crude options outlived their 17 Jun expiry with no row closing them: held to expiry,
+    # and no crude close is handed in here, so their settlement is not known (TICKET-1285).
+    assert recon["open_positions"] == []
+    assert len(recon["held_unsettled"]) == 2
+    assert {o["direction"] for o in recon["held_unsettled"]} == {"LONG", "SHORT"}
 
     trips = recon["round_trips"]
     assert any(t["symbol"] == "NIFTY" and t["expiry"] == "2027-01-01" for t in trips)
@@ -96,7 +100,8 @@ def test_quantity_conservation_holds_on_the_fixture():
     matched = 2 * sum(t.quantity for t in recon.round_trips)
     refused = 2 * sum(s.quantity for s in recon.skipped)
     still_open = sum(o.quantity for o in recon.open_positions)
-    assert matched + refused + still_open == recon.quantity_in
+    held = sum(h.quantity for h in recon.held_unsettled)
+    assert matched + refused + still_open + held == recon.quantity_in
 
 
 def test_the_fixture_and_golden_are_not_gitignored():
