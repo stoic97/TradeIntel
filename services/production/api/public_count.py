@@ -31,7 +31,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
 
-KEEP_SECONDS = 3600
+KEEP_SECONDS = 60 * 60
 """How long a worked-out count is kept before it is worked out again."""
 
 FETCHED_SUFFIX = "-connection.csv"
