@@ -82,8 +82,7 @@ def sample_trader_id(request: Request) -> int:
                 request,
                 sess,
                 trader,
-                content=demo.FILE.read_bytes(),
-                file_name=demo.FILE_NAME,
+                files=[(demo.FILE.read_bytes(), demo.FILE_NAME)],
                 export_date=demo.EXPORT_DATE,
                 source_account=demo.ACCOUNT,
             )
