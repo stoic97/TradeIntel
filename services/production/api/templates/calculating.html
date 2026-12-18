@@ -22,5 +22,5 @@
     <dt class="ledger__term">Trades rebuilt</dt><dd class="ledger__value">{{ Figure(imp.trips_reconstructed, "trades")|count }} {{ "trade" if imp.trips_reconstructed == 1 else "trades" }}</dd>
   </dl>
   <p class="ledger__status">Every row is accounted for on the next screen.</p>
-  <div class="screen__actions">{{ button("Continue", href="/imports/" ~ imp.id, block=true) }}</div>
+  <div class="screen__actions">{{ button("Continue", href=onward, block=true) }}</div>
 {% endblock %}

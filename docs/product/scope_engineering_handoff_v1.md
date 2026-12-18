@@ -103,7 +103,7 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | 5, 5b, 5c | Consent, what you agreed to, consent declined | `/consent`, `/settings/consent` | Restyle; 5c new | Consent text in full from `services/production/accounts/consent.py` |
 | 6, 7a, 7b, 7c | Upload, broker not open, not a tradebook, Scope not open | `/upload` | Restyle | |
 | 8 | Calculating | during `POST /upload` | New | D1 = (a): the strip animates as "Reading your file" while the request runs, then the real final counts; no live counts, no backend change |
-| 9 | Import check | `/imports/{id}` | Restyle | Exit goes to 10, not 13 |
+| 9 | Import check | `/imports/{id}` | Restyle | Shown only when the record needs him (a row not read, a suspected duplicate, charges not worked out); its one button goes to home. A clean first upload goes from calculating to home |
 | 10 | Guess | `/guess` | New | B6; labels TR-009 |
 | 11 | What we can check | `/eligibility` | Restyle | One tap from the guess; back returns to the guess |
 | 12 | The reveal | `/mirror/reveal` | New | §7 |
@@ -119,7 +119,7 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | Edge | Six edge-state screens | as above | New / restyle | §4 |
 | Desktop | Scope home, Chapter 1, worst-days fact at 1440 | same routes | New | Dial beside the story |
 
-**Journey order:** sign up → consent → upload → calculating → import check → guess → reveal → one number → Scope home → Journal → leaving card. `landing_for()` in `services/production/api/routes_identity.py` decides where a returning trader lands.
+**Journey order:** sign up → consent → upload → calculating → (import check, only when the record needs him) → Scope home → Journal → leaving card. The guess and the reveal are no longer on the path. `landing_for()` in `services/production/api/routes_identity.py` decides where a returning trader lands; `record_is_clean()` there says whether the import check can be skipped.
 
 **Navigation chrome:** in-app pages use a bottom nav **Scope · Journal · Account** (Scope active in blue). Sign out moves to the Account page (D6). Fact pages have no bottom nav.
 

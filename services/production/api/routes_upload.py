@@ -39,7 +39,12 @@ from services.production.api.routes_consent import (
     trader_today,
     upload_page,
 )
-from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.api.routes_identity import (
+    current_trader,
+    page,
+    record_is_clean,
+    require_csrf,
+)
 from services.production.charges import statement as charge_statement
 from services.production.ctr.adapters import filemap
 from services.production.ctr.intake import persist
@@ -338,12 +343,28 @@ def _ingest(
     # quantity that is not whole lots does: never the review, which would say neither.
     gen.for_import(sess, trader=trader, lot_gap_raises=True)
     sess.commit()
+    onward = _onward(sess, trader, imp)
     if request.headers.get("HX-Request") == "true":
-        return _read(request, sess, imp)
-    return RedirectResponse(f"/imports/{imp.id}", status_code=303)
+        return _read(request, sess, imp, onward)
+    return RedirectResponse(onward, status_code=303)
 
 
-def _read(request: Request, sess, imp: m.Import):
+def _onward(sess, trader: m.Trader, imp: m.Import) -> str:
+    """Where an upload goes next: home for his first record when it needs nothing from him,
+    otherwise the import check, which says what it needs. A later upload keeps its import
+    check, which shows what moved."""
+    earlier = sess.scalars(
+        select(m.Import.id)
+        .join(m.Trip, m.Trip.import_id == m.Import.id)
+        .where(m.Import.trader_id == trader.id, m.Import.id != imp.id)
+        .limit(1)
+    ).first()
+    if earlier is None and imp.trips_reconstructed > 0 and record_is_clean(sess, imp):
+        return "/"
+    return f"/imports/{imp.id}"
+
+
+def _read(request: Request, sess, imp: m.Import, onward: str):
     """Calculating's done state, for an htmx upload (handoff 7, D1 a).
 
     The final counts, once, and the latest rebuilt trade. A file that rebuilt no
@@ -354,7 +375,7 @@ def _read(request: Request, sess, imp: m.Import):
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts.desc())
     ).first()
     if latest is None:
-        return Response(status_code=200, headers={"HX-Redirect": f"/imports/{imp.id}"})
+        return Response(status_code=200, headers={"HX-Redirect": onward})
     raw = sess.get(m.RawFile, imp.raw_file_id)
     return page(
         request,
@@ -363,6 +384,7 @@ def _read(request: Request, sess, imp: m.Import):
         imp=imp,
         file_name=raw.original_name,
         latest=latest,
+        onward=onward,
     )
 
 
