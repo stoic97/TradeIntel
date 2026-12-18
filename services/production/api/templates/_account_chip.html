@@ -1,0 +1,29 @@
+{#- Step 3: the broker chip on every signed-in page (broker_chip.chip_for), with Fetch now and the
+    Manage menu. Every state is words; the menu is a details element and every action a form or
+    a link, so all of it works with no script. Nothing here says anything about the trades. -#}
+{%- from "_components.html" import broker_logo -%}
+{%- set shown = account_chip.shown -%}
+<section class="account-chip" aria-label="{{ chip.LABEL }}">
+<div class="account-chip__row">
+{{ broker_logo(shown.broker, 24) }}
+<span class="account-chip__who"><span class="account-chip__name">{{ shown.broker.name }}</span>{% if shown.account %} <span class="account-chip__account">{{ shown.account }}</span>{% endif %}</span>
+{% if shown.renew %}<a class="account-chip__state account-chip__state--renew" href="{{ shown.renew }}">{{ shown.state }}</a>{% else %}<span class="account-chip__state">{{ shown.state }}</span>{% endif %}
+{% if shown.live %}<form class="account-chip__fetch" method="post" action="/connect/{{ shown.broker.key }}/fetch"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ chip_back }}"><button class="btn btn--secondary account-chip__button" type="submit">{{ chip.FETCH_NOW }}</button></form>{% endif %}
+<details class="account-chip__manage">
+<summary class="account-chip__summary">{{ chip.MANAGE }}</summary>
+<ul class="account-chip__accounts">
+{%- for one in account_chip.accounts %}
+<li class="account-chip__account-row">{{ broker_logo(one.broker, 20) }} <span class="account-chip__name">{{ one.broker.name }}</span>{% if one.account %} <span class="account-chip__account">{{ one.account }}</span>{% endif %} <span class="account-chip__state">{{ one.state }}</span></li>
+{%- endfor %}
+</ul>
+<ul class="account-chip__actions">
+<li><a href="/connect">{{ chip.CONNECT_ANOTHER }}</a></li>
+<li><a href="/upload?broker={{ shown.broker.key }}">{{ chip.UPLOAD_A_FILE }}</a></li>
+{%- for one in account_chip.accounts if one.connected and one.where %}
+<li><a href="{{ one.where }}/disconnect">{{ one.disconnect }}</a></li>
+{%- endfor %}
+</ul>
+</details>
+</div>
+{% if fetch_said %}<p class="account-chip__said" role="status">{{ fetch_said }}</p>{% endif %}
+</section>

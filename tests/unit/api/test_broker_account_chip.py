@@ -188,9 +188,11 @@ def test_one_trader_never_sees_anothers_connection(client, engine):
     _connected(client)
     other = another_trader(client, engine, "someone-else")
     page = other.get("/journals").text
+    chip = _text(_chip(page))
+    # His own record is a Dhan file, so his chip is that file's; rikk's connection is not his.
+    assert chip.startswith("Dhan From your file of"), chip
     assert "••••0001" not in page
-    assert "img/brokers/dhan.png" not in _chip(page)
-    assert FETCH_NOW not in _text(_chip(page))
+    assert "Fetched" not in chip and FETCH_NOW not in chip
 
 
 def test_the_chip_says_nothing_about_the_trades(client, engine):
@@ -266,7 +268,9 @@ def test_fetch_now_never_sends_him_off_the_site(client, engine):
 
 def test_fetch_now_without_a_session_goes_to_sign_in(client):
     client.cookies.clear()
-    answer = client.post("/connect/dhan/fetch", data={"csrf_token": token_for(client)})
+    answer = client.post(
+        "/connect/dhan/fetch", data={"csrf_token": token_for(client)}, follow_redirects=False
+    )
     assert answer.status_code in (303, 403)
 
 
