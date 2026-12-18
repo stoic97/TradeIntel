@@ -1,0 +1,98 @@
+"""The loop every header-matched reader runs, written once.
+
+Dhan's and Groww's readers each carry this loop; the Upstox, Angel One and Fyers readers
+share it here. Selection is by exact header; each row becomes a fill or a recorded
+rejection with its reason, never a lost row (s4.2), and an unforeseen failure is recorded
+the same way rather than aborting the import.
+"""
+
+from __future__ import annotations
+
+import csv
+from collections.abc import Callable, Iterable
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from services.production.ctr.adapters.base import ParseResult, Rejection
+from services.shared.schemas.ctr_v1 import Fill
+
+
+class RowRejected(Exception):
+    """This row cannot be parsed, for the reason given."""
+
+
+def lines_of(source: Iterable[str] | str | Path) -> list[str]:
+    """A path's lines, or the lines given."""
+    if isinstance(source, (str, Path)) and Path(source).exists():
+        with Path(source).open(newline="", encoding="utf-8-sig") as handle:
+            return handle.read().splitlines()
+    if isinstance(source, str):
+        return source.splitlines()
+    if isinstance(source, Path):
+        raise ValueError(f"no such file: {source}")
+    return list(source)
+
+
+def number(raw: str, field_name: str) -> Decimal:
+    """A figure as the broker wrote it, thousands separators and all."""
+    try:
+        value = Decimal(raw.strip().replace(",", ""))
+    except (InvalidOperation, ValueError) as exc:
+        raise RowRejected(f"{field_name} is not a number: {raw!r}") from exc
+    if not value.is_finite():
+        raise RowRejected(f"{field_name} is not a number: {raw!r}")
+    return value
+
+
+def whole_quantity(raw: str, field_name: str) -> int:
+    value = number(raw, field_name)
+    if value != value.to_integral_value():
+        raise RowRejected(f"quantity is not whole: {value}")
+    if value <= 0:
+        raise RowRejected(f"quantity must be positive, got {value}")
+    return int(value)
+
+
+def read(
+    source: Iterable[str] | str | Path,
+    *,
+    format_id: str,
+    header: tuple[str, ...],
+    parse_row: Callable[[dict[str, str]], Fill],
+) -> ParseResult:
+    """Read CSV lines from the header down into fills. Raises ``ValueError`` on another header."""
+    lines = lines_of(source)
+    if not lines:
+        raise ValueError("empty file: no header row")
+    reader = csv.reader(lines)
+    found = tuple(h.strip().lstrip("﻿") for h in next(reader))
+    if found != header:
+        raise ValueError(
+            f"header does not match {format_id}\n  expected: {header}\n  found:    {found}"
+        )
+
+    fills: list[Fill] = []
+    rejected: list[Rejection] = []
+    rows_in = 0
+    for offset, values in enumerate(reader, start=2):
+        if not any(v.strip() for v in values):
+            continue
+        rows_in += 1
+        raw = ",".join(values)
+        if len(values) != len(header):
+            rejected.append(
+                Rejection(offset, f"expected {len(header)} columns, found {len(values)}", raw)
+            )
+            continue
+        try:
+            fills.append(parse_row(dict(zip(header, values, strict=True))))
+        except RowRejected as exc:
+            rejected.append(Rejection(offset, str(exc), raw))
+        # As Dhan's: an unforeseen failure becomes a recorded rejection, never a lost row.
+        except Exception as exc:  # noqa: BLE001
+            rejected.append(Rejection(offset, f"{type(exc).__name__}: {exc}", raw))
+
+    fills.sort(key=lambda f: (f.ts, f.contract_key, f.side.value))
+    return ParseResult(
+        format_id=format_id, rows_in=rows_in, fills=fills, rejected=rejected, fees_available=False
+    )

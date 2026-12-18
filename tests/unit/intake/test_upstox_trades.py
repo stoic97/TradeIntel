@@ -1,7 +1,8 @@
 """TICKET-1282, Upstox: the trade report (Reports -> Trade, Download XLSX), read into fills.
 
-The layout is the one publicly described for Upstox's trade report (gate 2 stays open until
-the owner reads a real export's header). Every figure here is made up.
+The layout is taken from the public domain, as the founder ruled for gate line 2 (Jira comment
+18496): Upstox's help centre, checked against public open-source readers of the same file.
+Every figure here is made up.
 """
 
 from __future__ import annotations
@@ -62,23 +63,21 @@ def test_the_workbook_is_read_from_its_header_and_the_preamble_is_left_behind():
         assert preamble not in body
 
 
-def test_its_map_names_reports_trade_and_download_xlsx_and_is_not_yet_verified():
+def test_its_map_names_reports_trade_and_download_xlsx_and_is_verified_under_the_ruling():
     m = adapter().file_map()
     assert m.broker == "Upstox"
     assert m.wanted.where_it_lives == "Reports, then Trade"
     assert "XLSX" in m.wanted.broker_name
     assert m.quantity_unit == "units"
-    # gate 2 is open: no one has read a real export's header against this map yet
-    assert m.verified is False and m.verified_on is None
+    # gate line 2, ruled 18 Dec 2026 (comment 18496): the public-domain layout is the owner's read
+    assert m.verified is True and m.verified_on == "2026-12-18"
     pdf = [e for e in m.exports if "PDF" in e.broker_name]
     assert pdf and not pdf[0].is_the_one_we_need
 
 
-def test_in_production_an_unchecked_map_closes_the_upload_rather_than_guessing():
-    from services.production.ctr.adapters import filemap
-
-    with pytest.raises(filemap.UnverifiedFileMap):
-        plan(text(), production=True)
+def test_in_production_the_file_is_read():
+    p = plan(text(), production=True)
+    assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 10
 
 
 # ---------- gate 1: the PDF is refused with a line saying to choose XLSX ----------
@@ -165,8 +164,9 @@ def test_its_brokerage_preset_is_upstoxs_published_plan_with_its_source():
 
 def test_the_whole_file_makes_a_record_off_production():
     p = plan(text())
-    assert p.outcome is s.ImportOutcome.ACCEPTED_WITH_EXCLUSIONS
-    assert p.adapter_id == ADAPTER_ID
+    # no charges column and none worked out here, so the record says its fees are missing
+    assert p.outcome is s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS and "fees" in p.missing_fields
+    assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 10
 
 
 def test_the_fixture_is_what_its_script_writes():

@@ -1,0 +1,310 @@
+{
+  "fills": [
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "0ac411ab8363db76",
+      "option_type": "CE",
+      "price": "120.5",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": "120.5",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "24000",
+      "symbol": "NIFTY",
+      "trade_value": "7832.5",
+      "ts": "2026-11-10T09:20:15+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "8dc87749882e3323",
+      "option_type": "CE",
+      "price": "135.25",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": "135.25",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "24000",
+      "symbol": "NIFTY",
+      "trade_value": "8791.25",
+      "ts": "2026-11-10T10:05:40+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "e782c9adc81a7fc9",
+      "option_type": "PE",
+      "price": "97.5",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": "97.5",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "23800",
+      "symbol": "NIFTY",
+      "trade_value": "6337.5",
+      "ts": "2026-11-10T11:00:01+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "638df25bc169ab6c",
+      "option_type": "PE",
+      "price": "98.5",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": "98.5",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "23800",
+      "symbol": "NIFTY",
+      "trade_value": "6402.5",
+      "ts": "2026-11-10T11:00:01+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "048e07f38cfd07d9",
+      "option_type": "PE",
+      "price": "90.1",
+      "product": null,
+      "quantity": 130,
+      "quoted_price": "90.1",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "23800",
+      "symbol": "NIFTY",
+      "trade_value": "11713",
+      "ts": "2026-11-10T13:30:00+05:30"
+    },
+    {
+      "exchange": "BSE",
+      "expiry": "2026-11-19",
+      "fill_id": "457447723f52b503",
+      "option_type": "CE",
+      "price": "250",
+      "product": null,
+      "quantity": 20,
+      "quoted_price": "250",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "82000",
+      "symbol": "SENSEX",
+      "trade_value": "5000",
+      "ts": "2026-11-12T14:10:00+05:30"
+    },
+    {
+      "exchange": "BSE",
+      "expiry": "2026-11-19",
+      "fill_id": "ed31d4a3918e39e7",
+      "option_type": "CE",
+      "price": "231.4",
+      "product": null,
+      "quantity": 20,
+      "quoted_price": "231.4",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "82000",
+      "symbol": "SENSEX",
+      "trade_value": "4628",
+      "ts": "2026-11-12T14:55:30+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": null,
+      "fill_id": "258a39d70a000faf",
+      "option_type": null,
+      "price": "1500",
+      "product": null,
+      "quantity": 10,
+      "quoted_price": "1500",
+      "segment": "EQ",
+      "side": "BUY",
+      "strike": null,
+      "symbol": "RELIANCE",
+      "trade_value": "15000",
+      "ts": "2026-11-13T09:45:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-24",
+      "fill_id": "3899cc378503f9ac",
+      "option_type": "CE",
+      "price": "80",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": "80",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "24200",
+      "symbol": "NIFTY",
+      "trade_value": "5200",
+      "ts": "2026-11-13T10:00:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": null,
+      "fill_id": "cb811d355bcac034",
+      "option_type": null,
+      "price": "1512.35",
+      "product": null,
+      "quantity": 10,
+      "quoted_price": "1512.35",
+      "segment": "EQ",
+      "side": "SELL",
+      "strike": null,
+      "symbol": "RELIANCE",
+      "trade_value": "15123.5",
+      "ts": "2026-11-13T15:05:00+05:30"
+    }
+  ],
+  "parse": {
+    "fees_available": false,
+    "fills_parsed": 10,
+    "format_id": "upstox_trades_v1",
+    "rejected": [
+      {
+        "reason": "instrument type 'Future' is not a European call or put -- the instrument cannot be identified",
+        "row": 12
+      },
+      {
+        "reason": "amount 999 does not match quantity 65 x price 100",
+        "row": 13
+      },
+      {
+        "reason": "exchange 'MCX' in segment 'FO' is not one this reader knows",
+        "row": 14
+      }
+    ],
+    "rows_in": 13
+  },
+  "reconstruction": {
+    "fees_available": false,
+    "open_positions": [
+      {
+        "contract_key": "NSE|OPT|NIFTY|2026-11-24|CE|24200",
+        "direction": "LONG",
+        "fill_ids": [
+          "3899cc378503f9ac"
+        ],
+        "opened_at": "2026-11-13T10:00:00+05:30",
+        "quantity": 65,
+        "reason": "open at the end of the history",
+        "symbol": "NIFTY"
+      }
+    ],
+    "quantity_in": 515,
+    "round_trips": [
+      {
+        "direction": "LONG",
+        "entry_price": "120.5",
+        "entry_ts": "2026-11-10T09:20:15+05:30",
+        "exchange": "NSE",
+        "exit_price": "135.25",
+        "exit_ts": "2026-11-10T10:05:40+05:30",
+        "expiry": "2026-11-17",
+        "fees": "0",
+        "fill_ids": [
+          "0ac411ab8363db76",
+          "8dc87749882e3323"
+        ],
+        "gross_pnl": "958.75",
+        "holding_seconds": 2725,
+        "net_pnl": "958.75",
+        "option_type": "CE",
+        "quantity": 65,
+        "r_multiple": "0.1224066390041493775933609959",
+        "risk_unit": "7832.5",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "24000",
+        "symbol": "NIFTY",
+        "trip_id": "cbb9066bbcd9027f"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "98.0",
+        "entry_ts": "2026-11-10T11:00:01+05:30",
+        "exchange": "NSE",
+        "exit_price": "90.1",
+        "exit_ts": "2026-11-10T13:30:00+05:30",
+        "expiry": "2026-11-17",
+        "fees": "0",
+        "fill_ids": [
+          "048e07f38cfd07d9",
+          "638df25bc169ab6c",
+          "e782c9adc81a7fc9"
+        ],
+        "gross_pnl": "-1027.0",
+        "holding_seconds": 8999,
+        "net_pnl": "-1027.0",
+        "option_type": "PE",
+        "quantity": 130,
+        "r_multiple": "-0.08061224489795918367346938776",
+        "risk_unit": "12740.0",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "23800",
+        "symbol": "NIFTY",
+        "trip_id": "7beaaf6381425550"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "250",
+        "entry_ts": "2026-11-12T14:10:00+05:30",
+        "exchange": "BSE",
+        "exit_price": "231.4",
+        "exit_ts": "2026-11-12T14:55:30+05:30",
+        "expiry": "2026-11-19",
+        "fees": "0",
+        "fill_ids": [
+          "457447723f52b503",
+          "ed31d4a3918e39e7"
+        ],
+        "gross_pnl": "-372",
+        "holding_seconds": 2730,
+        "net_pnl": "-372",
+        "option_type": "CE",
+        "quantity": 20,
+        "r_multiple": "-0.0744",
+        "risk_unit": "5000",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "82000",
+        "symbol": "SENSEX",
+        "trip_id": "de28ecdffaaf5efc"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "1500",
+        "entry_ts": "2026-11-13T09:45:00+05:30",
+        "exchange": "NSE",
+        "exit_price": "1512.35",
+        "exit_ts": "2026-11-13T15:05:00+05:30",
+        "expiry": null,
+        "fees": "0",
+        "fill_ids": [
+          "258a39d70a000faf",
+          "cb811d355bcac034"
+        ],
+        "gross_pnl": "123.5",
+        "holding_seconds": 19200,
+        "net_pnl": "123.5",
+        "option_type": null,
+        "quantity": 10,
+        "r_multiple": null,
+        "risk_unit": null,
+        "risk_unit_source": "UNKNOWN",
+        "segment": "EQ",
+        "strike": null,
+        "symbol": "RELIANCE",
+        "trip_id": "b4c3f29def2f67f0"
+      }
+    ],
+    "skipped": []
+  },
+  "schema_version": "ctr_v1"
+}

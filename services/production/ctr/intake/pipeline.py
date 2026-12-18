@@ -16,7 +16,9 @@ Persistence writes the plan; it decides nothing.
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -50,9 +52,44 @@ def text_of(content: bytes) -> str:
     rejects it like any file we do not recognise.
     """
     try:
-        return workbook.text_of(content, oc.headers())
+        return _trade_lines(workbook.text_of(content, oc.headers()))
     except workbook.UnreadableWorkbook:
         return content.decode("utf-8-sig", errors="replace")
+
+
+def _cells(line: str) -> list[str]:
+    return next(csv.reader([line]), [])
+
+
+def _row(header: tuple[str, ...] | list[str], line: str) -> dict[str, str]:
+    return dict(zip(header, _cells(line), strict=False))
+
+
+def _trade_lines(text: str) -> str:
+    """The text as its reader reads it: under the reader's own header, without the lines
+    its broker writes under the header that are not trades (a note under the table, a
+    charges line, an offsetting entry). A format that names none of these, under its own
+    header, comes back unchanged, byte for byte."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return text
+    lines = text.splitlines()
+    found = tuple(c.strip().lstrip("\ufeff") for c in _cells(lines[0]))
+    renamed = found != adapter.header
+    if adapter.not_a_trade is None and not renamed:
+        return text
+    renames = dict(adapter.renames)
+    named = [renames.get(h, h) for h in found]
+    at = [named.index(h) for h in adapter.header]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(adapter.header)
+    for line in lines[1:]:
+        if adapter.not_a_trade is not None and adapter.not_a_trade(_row(named, line)):
+            continue
+        cells = _cells(line)
+        writer.writerow([cells[i] if i < len(cells) else "" for i in at] if renamed else cells)
+    return out.getvalue()
 
 
 SHARES, DERIVATIVES = "shares", "F&O"
@@ -82,6 +119,13 @@ def files_kept(record: list[str], new: str) -> list[int]:
     new_kinds = kinds_in(new)
     if adapter is None or not new_kinds:
         return []
+    if adapter.period_key is not None:
+        # One file per period: every earlier file of the format stays, and
+        # ``combine`` reads each day once, so an overlap never counts a trade twice.
+        same = [oc.select_adapter(text) for text in record]
+        if all(a is not None and a.adapter_id == adapter.adapter_id for a in same):
+            return list(range(len(record)))
+        return []
     kept: list[int] = []
     for at, text in enumerate(record):
         other = oc.select_adapter(text)
@@ -94,12 +138,40 @@ def files_kept(record: list[str], new: str) -> list[int]:
 
 
 def combine(texts: list[str]) -> str:
-    """Files of one format read as one: the header once, then each file's rows in turn."""
+    """Files of one format read as one: the header once, then each file's rows in turn.
+
+    Where the format comes one file per period, a trading day found in more
+    than one file is read from one of them only: the one holding the most rows that day,
+    the later file on a tie. A day is downloaded whole, so two files that both cover it
+    hold the same trades, and a download made while the day was still trading holds fewer.
+    Rows are never matched one by one: two real executions can be identical to the second.
+    """
     if len(texts) == 1:
         return texts[0]
+    adapter = oc.select_adapter(texts[0])
+    bodies = [[line for line in text.splitlines()[1:] if line.strip()] for text in texts]
     lines = [texts[0].splitlines()[0]]
-    for text in texts:
-        lines.extend(line for line in text.splitlines()[1:] if line.strip())
+    if adapter is None or adapter.period_key is None:
+        for body in bodies:
+            lines.extend(body)
+        return "\n".join(lines) + "\n"
+
+    key = adapter.period_key
+    header = adapter.header
+    keys = [[key(_row(header, line)) for line in body] for body in bodies]
+    reader_of: dict[str, int] = {}
+    for at, file_keys in enumerate(keys):
+        for day in set(file_keys) - {None}:
+            assert day is not None
+            held = reader_of.get(day)
+            if held is None or file_keys.count(day) >= keys[held].count(day):
+                reader_of[day] = at
+    for at, (body, file_keys) in enumerate(zip(bodies, keys, strict=True)):
+        lines.extend(
+            line
+            for line, day in zip(body, file_keys, strict=True)
+            if day is None or reader_of[day] == at
+        )
     return "\n".join(lines) + "\n"
 
 

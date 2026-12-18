@@ -1,0 +1,40 @@
+# Upstox's exports. Verified under the founder's ruling on gate line 2 (Jira comment 18496,
+# 18 Dec 2026): the layout is taken from the public domain, the broker's own support pages
+# checked against public open-source readers of the same file (read, never run), and that
+# counts as the owner's read. Sources:
+# - Upstox help centre, "How can I check trade reports?" (upstox.com/help-center/t-249884):
+#   Reports, choose the period, download as PDF or Excel. It names no columns.
+# - OhYash/upstox-tax-eligibility, src/upstox_tax/parsers.py (reads the TRADE sheet's
+#   header: Date, Company, Amount, Exchange, Segment, Scrip Code, Instrument Type, Strike
+#   Price, Expiry, Trade Num, Trade Time, Side, Quantity, Price).
+# - Thejesh-k463/VYUHA-LOG, docs/BROKER_FORMATS.md (the same header on row 11; FON / FOB,
+#   European Call / Put, BSX for SENSEX, expiry dd-mm-yyyy).
+# A real export that differs from this is a bug with its own ticket (the same ruling).
+broker: Upstox
+adapter_id: upstox_trades_v1
+version: "1"
+verified: true
+verified_on: '2026-12-18'
+# A derivative's quantity is the exchange's contract quantity (one NIFTY lot is 65), as
+# Groww's is; the readers above sum Quantity as units. The size check raises MisdeclaredQuantityUnit on a quantity no lot size divides.
+quantity_unit: units
+exports:
+  - broker_name: Trade report, Download XLSX
+    where_it_lives: Reports, then Trade
+    is_the_one_we_need: true
+    note: >
+      Every execution with its date, time to the second, quantity, price and amount. Pick
+      the segment and the dates, then Download XLSX; one file per range. This is the file
+      the engine reads.
+  - broker_name: Trade report, Download PDF
+    where_it_lives: Reports, then Trade
+    is_the_one_we_need: false
+    note: The same report as a PDF. Scope can't read a PDF; choose Download XLSX.
+  - broker_name: Profit and loss report
+    where_it_lives: Reports, then P&L
+    is_the_one_we_need: false
+    note: Realised profit per scrip. No times, no individual executions. Not usable.
+  - broker_name: Ledger
+    where_it_lives: Reports, then Ledger
+    is_the_one_we_need: false
+    note: Funds in and out. Not trades at all.
