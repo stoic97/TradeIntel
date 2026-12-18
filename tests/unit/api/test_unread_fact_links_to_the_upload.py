@@ -8,7 +8,6 @@ shows only where there is an import to open, so not on /sample. The Account page
 from __future__ import annotations
 
 import re
-
 from pathlib import Path
 
 from tests.helpers.upload import DUPES, upload
@@ -78,6 +77,7 @@ def test_the_fact_is_no_more_than_two_taps_from_home_and_the_panel_is_one_more(c
     read_in(client, engine)
     assert taps_from_home(client, "/mirror/fact/unread") <= 2
     assert link_to(the_import(engine)) in PANEL.search(client.get(FACT).text).group(0)
+
 
 def test_the_sample_has_no_link_to_an_upload(client):
     page = client.get("/sample/fact/unread").text
