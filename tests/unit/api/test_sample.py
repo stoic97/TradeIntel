@@ -67,7 +67,7 @@ def test_it_says_on_the_page_that_the_trader_is_invented(engine):
         page = v.get(path).text
         main = page[page.index("<main") :]
         assert BAR in words(main[: main.index("</main>")]), path
-        assert 'href="/"' in page and "Run this on my trades" in page, path
+        assert 'href="/signup"' in page and "Use my tradebook" in page, path
 
 
 def test_it_never_sends_a_visitor_into_the_signed_in_report(engine):

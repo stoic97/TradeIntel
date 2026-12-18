@@ -355,6 +355,9 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   background: var(--color-surface);
   color: var(--color-ink);
 }
+/* The sample's one button: the way from the invented trader to a trader's own report. The kit's
+   primary button, a line below the words that say the trader is invented. */
+.sample-line__button { margin-top: var(--space-3); }
 .upload__demo { margin-top: var(--space-4); }
 .upload__read-again { margin: var(--space-4) 0; }
 .upload__demo-button { background: none; border: 0; padding: 0; font: inherit; color: var(--color-action-blue); cursor: pointer; text-decoration: underline; }
