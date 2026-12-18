@@ -369,3 +369,37 @@ def test_an_import_of_the_fixture_is_priced_from_zerodhas_plan():
         if t.symbol == "RELIANCE"
     ]  # fmt: skip
     assert dict(reliance)["BROKERAGE"] == D("15.063150")
+
+
+# ---------- an older F&O download's own forms (made-up rows, in that exact shape) ----------
+# The owner read a real Console F&O download (18 Dec 2026) against this reader. Its rows name
+# the exchange NSE with segment FO (not NFO), write quantity and price to six decimals, leave
+# isin and series empty, and carry both the weekly symbol (year, month digit, day) and the
+# monthly one (year, three-letter month). Every row of it was read, and each decoded expiry
+# equalled its expiry_date column. The rows below are made up in that shape.
+
+OLDER_FO = (
+    "symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,"
+    "trade_id,order_id,order_execution_time,expiry_date\n"
+    "NIFTY1961312400CE,,2019-06-11,NSE,FO,,buy,false,75.000000,30.000000,"
+    "101,9001,2019-06-11T10:05:00,2019-06-13\n"
+    "NIFTY1961312400CE,,2019-06-11,NSE,FO,,sell,false,75.000000,40.500000,"
+    "102,9002,2019-06-11T11:15:00,2019-06-13\n"
+    "NIFTY19JUN11500PE,,2019-06-18,NSE,FO,,buy,false,75.000000,90.000000,"
+    "103,9003,2019-06-18T09:45:00,2019-06-27\n"
+    "NIFTY19JUN11500PE,,2019-06-18,NSE,FO,,sell,false,75.000000,80.250000,"
+    "104,9004,2019-06-18T10:30:00,2019-06-27\n"
+)
+
+
+def test_an_older_fo_download_with_nse_and_six_decimals_is_read_whole():
+    got = read(OLDER_FO.encode())
+    assert got.rows_in == 4 and not got.rejected
+    fills = got.fills
+    assert [f.segment for f in fills] == [Segment.OPT] * 4
+    assert {f.exchange for f in fills} == {"NSE"}
+    assert [f.quantity for f in fills] == [D(75)] * 4
+    assert [f.expiry for f in fills] == [date(2019, 6, 13)] * 2 + [date(2019, 6, 27)] * 2
+    assert [f.strike for f in fills] == [D(12400)] * 2 + [D(11500)] * 2
+    assert [f.side for f in fills] == [Side.BUY, Side.SELL, Side.BUY, Side.SELL]
+    assert fills[0].ts == datetime.fromisoformat("2019-06-11T10:05:00+05:30")
