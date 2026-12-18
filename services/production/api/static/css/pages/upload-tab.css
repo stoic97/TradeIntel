@@ -1,0 +1,14 @@
+/* Step 2, the upload tab: the drop zone and the broker's export guide, side by side on a
+   desktop and one above the other on a phone. */
+.upload-tab { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
+@media (min-width: 900px) { .upload-tab { grid-template-columns: 1fr 1fr; align-items: start; } }
+.upload__pointer, .upload__ask, .upload__asked { margin: 0 0 var(--space-4); }
+.guide { box-sizing: border-box; padding: var(--space-4); border: 1px solid var(--color-hairline); border-radius: 10px; }
+.guide__title { margin: 0; }
+.guide__meta { margin-top: var(--space-1); color: var(--color-faint); }
+.guide__note { margin-top: var(--space-3); }
+.guide__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.guide__blocked { margin-top: var(--space-2); }
+.guide__steps { margin-top: var(--space-3); padding-left: var(--space-5); list-style: decimal; }
+.guide__steps li + li { margin-top: var(--space-2); }
+.guide__last { margin-top: var(--space-3); }

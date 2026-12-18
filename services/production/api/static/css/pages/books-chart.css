@@ -1,0 +1,31 @@
+/* Home's "Your books" chart: a result bar on one rupee scale, a win rate beside its break-even on one
+   rate scale. Colour is for rupees alone, so a bar is green or red and nothing else is; a book with
+   too few trades is hatched with the kit's pattern. components.css stays the kit's. */
+.books-chart { margin-top: var(--space-5); }
+.books-chart__title { font: 600 15px/22px var(--font-sans); margin: 0; }
+.books-chart__key { margin: var(--space-1) 0 0; }
+.books-chart__rows { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.books-chart__row { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
+.books-chart__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin: 0; }
+.books-chart__name { font-weight: 600; overflow-wrap: anywhere; }
+.books-chart__result { white-space: nowrap; }
+.books-chart__bar-link { display: block; margin-top: var(--space-1); }
+.books-chart__bar, .books-chart__rate, .books-chart__axis { display: block; max-width: 100%; height: auto; }
+.books-chart__zero { stroke: var(--color-ink); stroke-width: 1; opacity: .6; }
+.books-chart__fill--gain { fill: var(--color-gain); }
+.books-chart__fill--loss { fill: var(--color-loss); }
+.books-chart__fill--none { fill: none; }
+.books-chart__meta { margin: var(--space-1) 0 0; font-size: 13px; line-height: 20px; }
+.books-chart__trades .figure-link { display: inline-block; min-height: var(--tap-min); padding: 12px 0; margin: -12px 0; box-sizing: border-box; }
+.books-chart__rate-line { font-size: 13px; line-height: 20px; }
+.books-chart__rate-text, .books-chart__note { display: block; }
+.books-chart__track { fill: var(--color-surface); }
+.books-chart__gap { fill: var(--color-faint); fill-opacity: .25; }
+.books-chart__win { stroke: var(--color-ink); stroke-width: 2.5; }
+.books-chart__need { stroke: var(--color-ink); stroke-width: 2; stroke-dasharray: 3 2; }
+.books-chart__axes { margin-top: var(--space-2); }
+.books-chart__other { margin-top: var(--space-3); }
+.books-chart__other > summary { cursor: pointer; min-height: var(--tap-min); display: flex; align-items: center; }
+.books-chart__other .books-chart__rows { margin-top: 0; }
+.home__list { margin-top: var(--space-3); }
+.home__list > summary { cursor: pointer; min-height: var(--tap-min); display: flex; align-items: center; }

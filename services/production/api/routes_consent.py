@@ -67,6 +67,7 @@ def upload_page(
     status_code: int = 200,
     error: str | None = None,
     read_again_id: int | None = None,
+    broker: str | None = None,
 ):
     """The upload form, with its download date starting at today (definitions 1).
 
@@ -81,7 +82,7 @@ def upload_page(
         trader = current_trader(request, sess)
         demo_offered = trader is not None and not demo.has_real_record(sess, trader)
     chosen_broker = brokers.chosen(
-        request.query_params.get("broker"), request.query_params.get("name")
+        broker or request.query_params.get("broker"), request.query_params.get("name")
     )
     return page(
         request,
@@ -93,6 +94,8 @@ def upload_page(
         today=trader_today().isoformat(),
         demo_offered=demo_offered,
         chosen_broker=chosen_broker,
+        guide=brokers.guide_for(chosen_broker),
+        asked=request.query_params.get("asked") == "1",
     )
 
 
