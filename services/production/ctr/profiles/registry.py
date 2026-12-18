@@ -370,8 +370,8 @@ class InstrumentProfile:
                     "and the row does not say which it is",
                 )
         # The era of the old lot that the switch ends: the latest entry of that lot starting by
-        # the switch day. An older era of the same lot (75 in 2018 and again in 2024) is another
-        # contract's, and a trade before this era's start is no answer of this switch.
+        # the switch day. An older era of the same lot (NIFTY's 75, before 50 and again after 25)
+        # is other contracts', and a trade before this era's start is no answer of this switch.
         floor = max(
             (
                 ls.from_day

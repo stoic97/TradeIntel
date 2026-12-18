@@ -121,7 +121,7 @@ def test_every_expiry_from_the_start_to_today_is_stated_or_listed_as_left_out(ke
         assert stated != _left_out(symbol, day), (key, day, "stated" if stated else "a gap")
 
 
-def test_the_earlier_placeholder_windows_are_gone():
+def test_the_earlier_broker_measured_windows_are_gone():
     """The BANKNIFTY and SENSEX tables were trade-date windows from 2000, measured on a broker's
     symbol master, not read from a circular."""
     for key in (("NSE", "BANKNIFTY"), ("BSE", "SENSEX")):

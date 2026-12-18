@@ -568,7 +568,7 @@ def trade(
         "side": only_line.side if only_line else None,
         "qty": only_line.quantity if only_line else None,
         "lots": t.lots if mx.in_lots(t) and only_line else None,  # an option's size; shares: Qty
-        # where no lot is known for the contract, its size in units, said as "1,200 units"
+        # where no lot is known for the contract, its size in units, said as "N units"
         "units": t.units if t.lot_read == mx.LOT_IN_UNITS and only_line else None,
         "lot_read": t.lot_read,
         "entry_price": only_line.entry_price if only_line else None,
