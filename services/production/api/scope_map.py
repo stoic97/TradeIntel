@@ -61,6 +61,9 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("math", "Your wins and losses", "strike"),
             Fact("run", "Longest losing run", "run"),
             Fact("clock", "The clock", "clock"),
+            # Every single option by strike against the market and by days to expiry: two
+            # tables, so off the phone dial.
+            Fact("strikes", "Your strikes and expiries", "strikes", on_phone_dial=False),
             # The market in the minute before he bought, then after (TICKET-899): counts and
             # words, so no chart; off the phone dial like "after", which it sits beside.
             Fact("before", "The minute before you bought", "before", on_phone_dial=False),
@@ -396,6 +399,10 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
 
         back = set(after_closed.view(ctx)["came_back_ids"])
         return [t for t in trips if t.trip_id in back]
+    if key == "strikes":  # every single option: a spread has no one strike
+        from services.production.mirror import option_chain
+
+        return [t for t in trips if option_chain.single_option(t) is not None]
     raise KeyError(key)
 
 
@@ -470,6 +477,15 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             (title, [t for t in shown if t.risk_unit_source in sources])
             for title, sources in RISK_SOURCES
         ]
+    elif key == "strikes":  # by the strike cells the page draws, in its order
+        from services.production.mirror import option_chain
+
+        marks = ctx.get("option_marks") or {}
+        got = option_chain.chain(shown, marks)
+        cells = [c for r in got.grid for c in r]
+        parts = [(c.label, [t for t in shown if t.trip_id in c.trip_ids]) for c in cells]
+        placed = {i for c in cells for i in c.trip_ids}
+        parts.append(("Not placed by strike", [t for t in shown if t.trip_id not in placed]))
     elif key == "run":  # a run's days are named by their dates: "Day 1" says nothing (TICKET-820)
         parts = [
             (formatting.day(d), [t for t in shown if t.trading_day == d])

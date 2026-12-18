@@ -115,3 +115,26 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## 12. Where in the option chain (TICKET-1310)
+
+Only a single option is placed: one leg, a call (CE) or a put (PE), with its strike. A position of
+several legs has no one strike, and a share or a future has none, so neither is placed.
+
+- **The price at entry.** The underlying's price is the open of its one-minute bar for the minute
+  the trade was opened (the minute is the entry time in India time, seconds dropped). With no bar
+  for that minute, that day's official close of the underlying is used, and the trade is marked as
+  placed from the close. With neither, the trade is not placed by strike.
+- **The strike step.** Scope's data lists no strike step, so it is read from his own strikes: the
+  smallest gap between two different strikes he traded on that underlying. With only one strike
+  traded there, there is no step and those trades are not placed by strike.
+- **Moneyness at entry.** A strike within half a step of the price, inclusive, is at the money.
+  Otherwise a call is in the money when its strike is below the price and a put when its strike is
+  above it; every other option is out of the money.
+- **Days to expiry at entry.** Weekdays after the day he opened it, up to and including the
+  contract's expiry; 0 when he opened it on the expiry day. Exchange holidays are not taken off,
+  because Scope keeps no holiday list. Three rows: expiry day (0), 1–2 days, 3 days or more. The
+  expiry is the one his file gives for the opening fill; with none, the trade has no row.
+- **Each cell and row** gives its trades, its result after charges, and how many of 100 made money
+  (wins over wins plus losses, the strike rate's own), the rate only from 30 trades (the clock's
+  minimum). Counts and facts only: no cell is called better or worse.

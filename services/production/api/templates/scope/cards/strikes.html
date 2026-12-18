@@ -1,0 +1,7 @@
+{#- Your strikes and expiries, as a card: how many single options the page places, in its words. -#}
+{% from "_components.html" import story_card, trades_behind %}
+{% call story_card(number, f.title, f.href, Figure(f.figure, f.noun), trades_behind(f.trade_count)) %}
+  {%- if not f.state %}
+  <span class="mirror mirror--card"><span class="num">{{ Figure(f.figure, "trades")|count }}</span> single options, by strike and by days to expiry.</span>
+  {%- endif %}
+{% endcall %}

@@ -180,6 +180,17 @@ def _with_bars(sess, imp, context: dict) -> dict:
     return context
 
 
+def _with_option_marks(request: Request, imp, context: dict) -> dict:
+    """Each single option's place in the chain, read for "Your strikes and expiries" and its trade
+    list only: it reads the import's rows and the price layer, so no other page pays
+    for it."""
+    from services.production.api import option_marks
+
+    with make_session(request.app.state.engine) as sess:
+        marks = option_marks.load(sess, imp, context["trips"])
+    return {**context, "option_marks": marks}
+
+
 def _with_close_bars(sess, imp, context: dict) -> dict:
     """The import's stored after-exit paths beside the record: read, never worked
     out here, and never a bar."""
@@ -509,6 +520,8 @@ def scope_fact(request: Request, key: str):
     if early is not None:
         return early
     _trips, imp, context = record
+    if key == "strikes":
+        context = _with_option_marks(request, imp, context)
     chapter, index = SM.chapter_of(key)
     _note_fact_read(request, imp, key)
     unread = _unread(request, imp) if key == "unread" else {}
@@ -785,6 +798,8 @@ def scope_fact_trades(request: Request, key: str):
     if early is not None:
         return early
     _trips, imp, context = record
+    if key == "strikes":
+        context = _with_option_marks(request, imp, context)
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         if key == "risk" and request.query_params.get("line"):

@@ -269,6 +269,35 @@ def after_groups(key: str, ctx: dict) -> dict:
 
 
 NEXT_DAY_OF = "the day each trade's day came after"
+
+CHAIN_OF = "each single option's place in the chain"
+"""The lookup's key for each single option's mark: its strike cell and expiry row."""
+
+
+def _chain(t: mx.Trip, lookup: dict) -> Choice | None:
+    """The strike cell a single option sits in, in the page's order and words."""
+    from services.production.mirror import option_chain as oc
+
+    mark = lookup.get(CHAIN_OF, {}).get(t.trip_id)
+    if mark is None or mark.cell is None:
+        return None
+    keys = [f"{k}-{m}" for k, _, _ in oc.KINDS for m, _ in oc.MONEY]
+    labels = [f"{kl}, {ml.lower()}" for _, kl, _ in oc.KINDS for _, ml in oc.MONEY]
+    place = keys.index(mark.cell)
+    return place, mark.cell, labels[place]
+
+
+def _tte(t: mx.Trip, lookup: dict) -> Choice | None:
+    """The expiry row a single option sits in: weekdays left when he opened it."""
+    from services.production.mirror import option_chain as oc
+
+    mark = lookup.get(CHAIN_OF, {}).get(t.trip_id)
+    if mark is None or mark.left is None:
+        return None
+    keys = [k for k, _ in oc.LEFT]
+    return keys.index(mark.left), mark.left, dict(oc.LEFT)[mark.left]
+
+
 NEXT_DAYS = (("best", "After a best day"), ("worst", "After a worst day"), ("other", "Other days"))
 
 
@@ -562,6 +591,8 @@ FILTERS = (
         only=frozenset({"size", "back-in", "same-way", "hidden"}),
     ),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
+    Filter("chain", "Strike against the market", _chain, only=frozenset({"strikes"})),
+    Filter("tte", "Weekdays to expiry", _tte, only=frozenset({"strikes"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
 
@@ -593,6 +624,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         BOOK_GROUP_OF: {t.trip_id: name for name, ts in mx.book_groups(behind) for t in ts},
         AFTER_OF: after_groups(key, ctx),
         NEXT_DAY_OF: ctx["day_after"].group_of if "day_after" in ctx else {},
+        CHAIN_OF: ctx.get("option_marks") or {},
         **_previous_lookup(ctx),
     }
     if key == "risk" and query.get("line"):
