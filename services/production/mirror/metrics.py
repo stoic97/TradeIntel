@@ -112,7 +112,7 @@ class Trip:
     )
     gross: Decimal | None = None  # result before charges; None in fixtures that don't give it
     lot_read: str = "contract"  # how its lot was found: "contract", or "trading_day" when deduced
-    held_to_expiry: bool = False  # closed by the exchange at expiry, not by a fill (TICKET-1285)
+    held_to_expiry: bool = False  # closed by the exchange at expiry, not by a fill
 
     @property
     def is_win(self) -> bool:

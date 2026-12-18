@@ -15,7 +15,7 @@ minute and are turned into naive IST, the series' clock. Prices are written as t
 them, to its own precision: ``repr`` of the float, so a price keeps every decimal the broker sent
 and a whole price drops its ".0".
 
-**A day's close** (TICKET-1285). ``daily_closes`` asks for one candle a day instead, whose close
+**A day's close**. ``daily_closes`` asks for one candle a day instead, whose close
 is the exchange's official close for an index, kept to settle an option held to expiry. At most
 366 days a request (``CHUNK_CLOSE_DAYS`` spans 365).
 

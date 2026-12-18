@@ -45,7 +45,7 @@ open position, not closed at an invented price (Research Spec s4.2). A trip the 
 refuses -- a short option, whose R convention is undecided -- is recorded with its
 reason and its quantity, so the counts stay honest (s4.5).
 
-**An option held to expiry is closed by the exchange, not by a fill** (TICKET-1285). A
+**An option held to expiry is closed by the exchange, not by a fill**. A
 broker's tradebook has no row for it. When an option's expiry is before the last day the
 file covers and no fill closed it, the exchange settled it on its expiry day: the exit is
 that day at 15:30 IST, at the settlement value per unit -- a call max(0, close - strike), a
@@ -103,7 +103,7 @@ lot sizes included: the page already reads the new code, and a re-read would cha
 shape and did not move when pairing changed, so neither can do this.
 
 2: a row the trader confirmed as a duplicate leaves before pairing (TICKET-851).
-3: an option held past its expiry is settled there, or held unsettled, never open (TICKET-1285).
+3: an option held past its expiry is settled there, or held unsettled, never open.
 """
 
 BEFORE_CONFIRMED_ROWS_LEFT = (None, "1")
@@ -115,7 +115,7 @@ _SOURCE_OF = {RoundTrip: RiskUnitSource, RoundTripV2: RiskUnitSourceV2}
 
 IST = ZoneInfo("Asia/Kolkata")
 SETTLED_AT = time(15, 30)
-"""When an option held to expiry leaves: its expiry day's close, in IST (TICKET-1285)."""
+"""When an option held to expiry leaves: its expiry day's close, in IST."""
 HELD_UNSETTLED = "held to expiry, settlement not known yet"
 
 Closes = Mapping[tuple[str, date], Decimal]

@@ -23,7 +23,7 @@ BEFORE_TABLE_MANY = (
     "{n} trades are before {day}, so their charges aren't included: the rates start that day."
 )
 
-# TICKET-1285: an option held to expiry in the money owes exercise STT, and the rate table has
+# An option held to expiry in the money owes exercise STT, and the rate table has
 # no row for it, so it is not in the calculated charges. New words, for D9 on the ticket.
 EXERCISE_STT_ONE = (
     "Exercise STT on 1 option held to expiry in the money is not included: "

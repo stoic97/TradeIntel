@@ -43,7 +43,7 @@
     <dt>Rows set aside</dt><dd>{{ counted(imp.rows_excluded, "row", "rows") }}</dd>
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
     {%- if held_unsettled is defined and held_unsettled %}
-    {#- TICKET-1285: options the exchange closed at expiry, whose settlement we can't work out
+    {#- options the exchange closed at expiry, whose settlement we can't work out
         yet. New words, for D9 on the ticket. -#}
     <dt>Held to expiry, settlement not known yet</dt><dd>{{ counted(held_unsettled, "position", "positions") }}</dd>
     {%- endif %}

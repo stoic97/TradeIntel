@@ -454,3 +454,15 @@ def test_the_upload_route_reads_closes_and_never_names_a_fetch():
     assert "closes" in source
     for word in ("fyers", "history(", "bar_figures", "keep_closes"):
         assert word not in source, word
+
+
+def test_a_held_option_still_counts_as_entered_that_day(client, engine):
+    """A day's first entry counts anything entered that day (974): an option held to expiry
+    with its settlement not known is no longer open, and its 09:45 entry still counts."""
+    from services.production.mirror import loader
+
+    upload(client, content=_two_days() + HELD_ROW.encode())
+    with make_session(engine) as sess:
+        imp = sess.scalars(select(m.Import)).one()
+        entries = loader.open_entries_for(sess, imp)
+    assert [(day, at.strftime("%H:%M")) for day, at in entries] == [("2026-10-14", "09:45")]

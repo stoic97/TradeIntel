@@ -446,7 +446,7 @@ def write_reading(
 def closes_for(
     sess: Session, needed: Iterable[tuple[str, date]]
 ) -> dict[tuple[str, date], Decimal]:
-    """The stored closes that could settle an option a file held to expiry (TICKET-1285).
+    """The stored closes that could settle an option a file held to expiry.
 
     Read from what the market sync kept; an upload never fetches one. A close not stored is
     simply absent, and the option is then held to expiry with its settlement not known yet.

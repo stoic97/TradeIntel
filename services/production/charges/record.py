@@ -106,7 +106,7 @@ def not_priced_count(sess: Session, imp: m.Import) -> int:
 
 
 def exercise_left_out(sess: Session, imp: m.Import) -> int:
-    """How many calculated trades are options held to expiry in the money (TICKET-1285): each
+    """How many calculated trades are options held to expiry in the money: each
     owes exercise STT, which the rate table has no row for, so none is in its charges."""
     priced = set(
         sess.scalars(

@@ -270,7 +270,7 @@ class Trip(Base, _InsertOnly):
     """Whether its position can lose without limit. Kept apart from risk_unit_source, which
     says what it is measured against: a budget changes that, and does not cap the loss."""
     held_to_expiry: Mapped[bool | None] = mapped_column(Boolean)
-    """An option no row closed, settled by the exchange at expiry (TICKET-1285). None on every
+    """An option no row closed, settled by the exchange at expiry. None on every
     trip stored before it was kept, none of which was."""
     occurrence: Mapped[int] = mapped_column(Integer, default=1)
     """Which occurrence of an identical trip this is, within one import.
@@ -684,7 +684,7 @@ class MarketSyncRun(Base, _InsertOnly):
 
 
 class UnderlyingClose(Base):
-    """An index's official close on one day, as plain text (TICKET-1285). The market sync keeps
+    """An index's official close on one day, as plain text. The market sync keeps
     them off the web app; an upload reads them to settle an option held to expiry, and fetches
     nothing. It names an underlying and a day, never a trader."""
 

@@ -70,7 +70,7 @@ def kinds_in(text: str) -> frozenset[str]:
 
 
 def closes_needed(text: str) -> set[tuple[str, date]]:
-    """Which underlyings' closes could settle an option this file held to expiry (TICKET-1285),
+    """Which underlyings' closes could settle an option this file held to expiry,
     so a caller reads just those from what it has stored. Empty for a file we can't read."""
     adapter = oc.select_adapter(text)
     if adapter is None:
@@ -151,7 +151,7 @@ class ImportContext:
     charges: ChargesInput | None = None
     closes: rc.Closes = field(default_factory=dict)
     """The underlyings' closes the caller holds, by (symbol, day), to settle an option held to
-    expiry (TICKET-1285). Read from what is stored, never fetched for an upload."""
+    expiry. Read from what is stored, never fetched for an upload."""
 
 
 @dataclass(frozen=True)
@@ -253,7 +253,7 @@ class ImportPlan:
             f"{d.trading_day}|{d.rows_before}|{d.rows_after}|{d.diff.value}" for d in self.day_diffs
         )
         if self.held_unsettled:
-            # Only where there is one (TICKET-1285), so every other plan hashes as before.
+            # Only where there is one, so every other plan hashes as before.
             parts.append(f"held unsettled {self.held_unsettled}")
         return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 

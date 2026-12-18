@@ -13,7 +13,7 @@ boundary, never in the record (s6.5).
 Content hashes (``fill_id``, ``trip_id``) are included deliberately. If a change
 alters what a fill or a trip *is*, those ids move, and the golden catches it.
 
-What an option held to expiry adds (TICKET-1285) is written only where there is one: a
+What an option held to expiry adds is written only where there is one: a
 trip's ``held_to_expiry`` and the reconstruction's ``held_unsettled``. So an import with
 none serialises byte for byte as it did before, and a golden moves only where one was held.
 """

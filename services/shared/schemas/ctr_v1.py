@@ -38,7 +38,15 @@ from decimal import Decimal
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    SerializerFunctionWrapHandler,
+    computed_field,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 SCHEMA_VERSION = "ctr_v1"
 
@@ -260,6 +268,14 @@ class RoundTrip(_Contract):
         if v <= 0:
             raise ValueError("price must be positive")
         return v
+
+    @model_serializer(mode="wrap")
+    def _held_only_when_held(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A trip that was not held to expiry serialises exactly as it did before the flag."""
+        out: dict[str, Any] = handler(self)
+        if not self.held_to_expiry:
+            out.pop("held_to_expiry", None)
+        return out
 
     @model_validator(mode="after")
     def _exit_priced(self) -> RoundTrip:

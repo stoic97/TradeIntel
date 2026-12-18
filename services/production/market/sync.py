@@ -291,8 +291,8 @@ def needs_login(sess: Session, *, now: datetime | None = None) -> None:
 
 
 CLOSES_KEPT = {u: name for u, (kind, name) in KEPT_WHOLE.items() if kind == "index"}
-"""The indices whose official close is kept a day at a time, to settle an option held to expiry
-(TICKET-1285). A commodity option settles to its future, and a stock's close is not kept yet."""
+"""The indices whose official close is kept a day at a time, to settle an option held to expiry.
+A commodity option settles to its future, and a stock's close is not kept yet."""
 CLOSES_FROM = date(2025, 1, 1)
 """Where an index with no close kept yet starts. An option that expired earlier stays held to
 expiry with its settlement not known, and the import check says so."""

@@ -16,7 +16,7 @@ named, and are never mixed into an after-charges total.
 trade closed the same day is intraday, one held past the day is delivery
 (``definitions_v1.md``, same-day vs held).
 
-**An option held to expiry** (TICKET-1285) was closed by the exchange, not by an order, so
+**An option held to expiry** was closed by the exchange, not by an order, so
 only its opening side is charged: no brokerage and no transaction charge on the settlement.
 Exercise STT on one that expired in the money would follow the rate table, which has no
 row for it, so none is charged here and the record page's charges line says so.
