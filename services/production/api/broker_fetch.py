@@ -12,10 +12,16 @@ again is a new version of that day, never a second copy of its trades.
 
 Three answers come back to the page:
 
-- nothing to say (no key, a fetch that worked, a fetch too soon after the last, or Dhan being
-  unreachable, which leaves the since-point where it was and the page opening as usual);
+- nothing to say (no key, a fetch that worked, a fetch too soon after the last, Dhan being
+  unreachable, or a record the fetch can't carry whole; the last two leave the since-point
+  where it was and the page opening as usual);
 - ``RECONNECT``, when Dhan's key has expired or Dhan rejects it (DH-901): Scope's copy is
   deleted first, and the page asks him to connect again.
+
+**A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
+so it needs every file his record was read from. If one of them can't be opened, or is not in
+Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
+is written, the since-point stays, the page opens as usual, and the log says why by its kind.
 
 Nothing here logs or shows the key. A failure is logged by its kind only, never its text.
 """
@@ -51,12 +57,22 @@ FETCH_GAP = timedelta(minutes=15)
 FIRST_LOOKBACK_DAYS = 365
 """With no record, the first fetch reaches back a year. Dhan's docs give no limit on the range;
 how far back it really answers is to be measured on a consenting live account."""
+VISIT_BUDGET_SECONDS = 10.0
+"""The most a visit waits on Dhan in all, across every page: home opens after the fetch."""
 IST = ZoneInfo("Asia/Kolkata")
 FILE_NAME = "dhan-connection.csv"
 
 
 class _TooSoon(Exception):
     """The last fetch was within ``FETCH_GAP``: nothing is fetched and the since-point stays."""
+
+
+class _RecordNotCarried(Exception):
+    """An earlier file of his record can't be opened, or is not in Dhan's tradebook shape.
+
+    A record written without it would be shorter than the one he has, so nothing is fetched or
+    written and the since-point stays. The message is the reason's kind, never a file's text.
+    """
 
 
 def _today() -> date:
@@ -69,17 +85,23 @@ def _store(request: Request) -> FileStore:
 
 
 def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
-    """The files his current record was read from, oldest first; none if they can't be opened."""
+    """The files his current record was read from, oldest first; none when he has no record.
+
+    Raises ``_RecordNotCarried`` when one can't be opened or is in another broker's shape.
+    """
     current = persist.current_reading(sess, trader, SOURCE_ACCOUNT)
     if current is None:
         return []
+    raws = persist.files_read(sess, current)
+    if any(raw is None for raw in raws):
+        raise _RecordNotCarried("an earlier file's row is missing")
     try:
-        return [
-            pl.text_of(_store(request).get(raw.sha256)) for raw in persist.files_read(sess, current)
-        ]
-    except (NoSuchFile, CannotDecrypt):
-        logger.warning("trader %s: an earlier file could not be opened for a fetch", trader.id)
-        return []
+        texts = [pl.text_of(_store(request).get(raw.sha256)) for raw in raws]
+    except (NoSuchFile, CannotDecrypt) as unopened:
+        raise _RecordNotCarried(type(unopened).__name__) from None
+    if not all(dt.carries(text) for text in texts):
+        raise _RecordNotCarried("an earlier file is not in Dhan's tradebook shape")
+    return texts
 
 
 def _first_day(earlier: list[str]) -> date:
@@ -150,7 +172,7 @@ def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
         earlier = _earlier_texts(request, sess, trader)
         start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
         client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
-        fetched = dt.to_tradebook(client.trades(start, _today()))
+        fetched = dt.to_tradebook(client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS))
         content = dt.record_text(earlier, fetched, from_day=start).encode()
         if len(content.splitlines()) < 2:
             return  # no trades in his record at all yet: nothing to read
@@ -189,6 +211,14 @@ def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
         )
     except _TooSoon:
         sess.rollback()
+        return None
+    except _RecordNotCarried as kept:
+        sess.rollback()
+        logger.warning(
+            "trader %s: the Dhan fetch stopped before writing; his record is kept as it was (%s)",
+            trader.id,
+            kept,
+        )
         return None
     except dc.TokenRejected:
         sess.rollback()

@@ -35,15 +35,17 @@ from typing import cast
 
 from markupsafe import Markup
 
-from services.production.api import charts, formatting
+from services.production.api import before_clicked, charts, formatting
 from services.production.api import numbers as N
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
 from services.production.ctr.profiles import registry as profiles
+from services.production.market import stored_reasons
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
+from services.production.mirror import prior_minute as pm
 from services.shared.conditions import b2_shuffle
 from services.shared.market.series import EVENING_OPENS
 
@@ -120,6 +122,10 @@ class Remember:
     count: Count | None = None
     was_count: Count | None = None
     line: str = ""  # what a count is of, under it; else "k of n" and the count's own words
+    subject: str | None = None
+    """What the number is of, when that can change between readings (which hour, which run,
+    which day): "was" names the earlier one when it differs. None for a fixed subject."""
+    was_subject: str | None = None
 
 
 @dataclass(frozen=True)
@@ -170,7 +176,9 @@ def pick_aha(blocks: list[Block]) -> Block:
 
 
 def with_was(now: list[Remember], before: list[Remember] | None) -> list[Remember]:
-    """Each number beside the same number on the earlier reading, where it has one."""
+    """Each number beside the same number on the earlier reading, where it has one; and, when
+    its subject changed (another hour, run or day), the earlier subject, so "was" compares like
+    with like in words ."""
     if not before:
         return now
     earlier = {r.key: r for r in before}
@@ -182,6 +190,11 @@ def with_was(now: list[Remember], before: list[Remember] | None) -> list[Remembe
                 r,
                 was=e.figure.net if e and e.figure and r.figure else None,
                 was_count=e.count if e and e.count and r.count else None,
+                was_subject=(
+                    e.subject
+                    if e and r.subject is not None and e.subject and e.subject != r.subject
+                    else None
+                ),
             )
         )
     return out
@@ -437,6 +450,7 @@ def _clock_remember(r: Record) -> list[Remember]:
                         SM.see_all_href("clock", book=c.book, hour=h.hour),
                         not h.small_sample,
                     ),
+                    subject=f"{_hour(h.hour)} in {c.book}",
                 )
             )
     for key, label, rows in (
@@ -461,6 +475,7 @@ def _clock_remember(r: Record) -> list[Remember]:
                         c["href"],
                         not c["hatched"],
                     ),
+                    subject=f"{c['weekday']} {_hour(c['hour'])}",
                 )
             )
     return out
@@ -743,19 +758,54 @@ def _story(ctx: dict) -> Block:
 
 BAR_KEYS = ("before", "after", "after-close")
 
+NO_PRICES = stored_reasons.NO_PRICES | frozenset(
+    # as the minute-before page words them (before_clicked.WORDS)
+    before_clicked.WORDS[r]
+    for r in (
+        pm.Reason.NO_SERIES,
+        pm.Reason.NOT_COVERED,
+        pm.Reason.NO_PRIOR_BAR,
+        pm.Reason.NO_BAR_TWO_BEFORE,
+        pm.Reason.NO_ENTRY_BAR,
+        pm.Reason.NO_HORIZON_BAR,
+    )
+)
+"""The stored reasons that mean there were no minute prices for the trade. Any other reason
+(waiting for a day, no single direction, the contract month, not worked out yet) is named as
+its page names it, never folded into "no minute prices"."""
 
-def _bar_decision(key: str, f: dict, partial: str, count: Count) -> Block:
+
+def _rest(reasons: list[tuple[str, int]]) -> dict | None:
+    """The trades its page did not measure, and why, read off the page's own reasons
+    : "no minute prices" only when that is every one's reason. None when every
+    trade was measured."""
+    other = sum(n for _, n in reasons)
+    if not other:
+        return None
+    return {
+        "other": other,
+        "no_prices": all(reason in NO_PRICES for reason, _ in reasons),
+        "reasons": reasons,
+    }
+
+
+def _bar_decision(key: str, f: dict, partial: str, count: Count, rest: dict | None = None) -> Block:
     if f["state"]:
         return replace(_in_state(key, f, partial), in_aha=False)
-    return replace(_decision(key, f, partial, {}, None, count, None), in_aha=False)
+    return replace(_decision(key, f, partial, {"rest": rest}, None, count, None), in_aha=False)
 
 
 def _before(ctx: dict, f: dict) -> Block:
     """The minute before you bought: of the trades measured, how many the market had already
     moved his way, the counts and the band its page prints under its rate."""
-    b = f["view"]["before"]
+    v = f["view"]
+    b = v["before"]
     return _bar_decision(
-        "before", f, "_before.html", Count(b["agreed"], b["measured"], "trades measured")
+        "before",
+        f,
+        "_before.html",
+        Count(b["agreed"], b["measured"], "trades measured"),
+        _rest(v["reasons_before"]),
     )
 
 
@@ -773,6 +823,7 @@ def _after(ctx: dict, f: dict) -> Block:
             "trades measured",
             SM.see_all_href("after") if v["measured"] else None,
         ),
+        _rest(v["reasons"]),
     )
 
 
@@ -790,6 +841,7 @@ def _after_close(ctx: dict, f: dict) -> Block:
             "losing trades came back past your entry",
             SM.see_all_href("after-close") if v["came_back"] else None,
         ),
+        _rest(v["reasons"]),
     )
 
 
@@ -1038,6 +1090,13 @@ def _behaviour_blocks(r: Record) -> list[Block]:
     ]
 
 
+def _run_days(days: list[str]) -> str:
+    """Which run: its day, or its first and last day."""
+    if len(days) == 1:
+        return formatting.day(days[0])
+    return f"{formatting.day(days[0])} to {formatting.day(days[-1])}"
+
+
 def _behaviour_remember(r: Record) -> list[Remember]:
     """The days with the most trades (against the quietest), the longest losing run, and the
     busiest day's result: each read off Your numbers', the run page's or the busiest page's own
@@ -1045,7 +1104,14 @@ def _behaviour_remember(r: Record) -> list[Remember]:
     out = []
     _dt, ends = _day_groups(r)
     if ends:
-        out.append(Remember("most-trades-days", "Your days with the most trades", *ends))
+        out.append(
+            Remember(
+                "most-trades-days",
+                "Your days with the most trades",
+                *ends,
+                subject=ends[0].label,
+            )
+        )
     ctx = r.context
     run = ctx["run"]
     story = mx.run_story(ctx["trips"], run.trip_ids) if run.trip_ids else None
@@ -1061,6 +1127,7 @@ def _behaviour_remember(r: Record) -> list[Remember]:
                     SM.see_all_href("run"),
                     True,
                 ),
+                subject=_run_days(story.days),
             )
         )
     days = ctx["days"]
@@ -1071,6 +1138,7 @@ def _behaviour_remember(r: Record) -> list[Remember]:
                 "busiest-day",
                 "Your busiest day",
                 Side(formatting.day(st.day), st.net, st.trades, SM.see_all_href("busiest"), True),
+                subject=formatting.day(st.day),
             )
         )
     return out
