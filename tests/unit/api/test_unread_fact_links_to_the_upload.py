@@ -10,8 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from tests.helpers.upload import DUPES, upload
-from tests.unit.api.test_clean_upload_lands_on_home import the_import
+from tests.helpers.upload import DUPES, the_import, upload
 
 PANEL = re.compile(r'<details class="page-notes"[^>]*>.*?</div>\s*</details>', re.DOTALL)
 WHAT = re.compile(r'<p class="page-notes__what[^"]*">(.*?)</p>', re.DOTALL)
@@ -71,9 +70,9 @@ def taps_from_home(client, target: str) -> int:
     raise AssertionError("the fact cannot be reached from home")
 
 
-def test_the_fact_is_no_more_than_two_taps_from_home_and_the_panel_is_one_more(client, engine):
-    """Measured on this branch: the fact is two taps from home (not one), so the link in its panel
-    is the third. Pinned so a longer path shows; the gate line asks for one, which is reported."""
+def test_the_link_in_the_panel_is_three_taps_from_home(client, engine):
+    """The fact is two taps from home (home, chapter 4, the fact), so the link in its panel is the
+    third. Three taps are accepted until the dial home lands; this pins that the path does not grow."""
     read_in(client, engine)
     assert taps_from_home(client, "/mirror/fact/unread") <= 2
     assert link_to(the_import(engine)) in PANEL.search(client.get(FACT).text).group(0)

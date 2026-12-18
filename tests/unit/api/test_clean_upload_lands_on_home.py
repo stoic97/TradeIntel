@@ -17,7 +17,7 @@ from services.production.api.routes_identity import landing_for
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.form_token import token_for
-from tests.helpers.upload import DUPES, _two_days, upload
+from tests.helpers.upload import DUPES, _two_days, the_import, upload
 
 CLEAN = (DUPES / "clean.csv").read_bytes()
 ROW = (
@@ -48,11 +48,6 @@ def landing(engine) -> str:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
         return landing_for(sess, trader)
-
-
-def the_import(engine) -> int:
-    with make_session(engine) as sess:
-        return sess.scalars(select(m.Import.id).order_by(m.Import.id.desc())).first()
 
 
 def test_a_clean_first_upload_goes_to_home(client):
