@@ -229,3 +229,19 @@ def test_one_month_traded_is_said_in_the_singular():
     """The line read "0 of the 1 months you traded"."""
     assert YV.months_line(0, 1) == "0 of the 1 month you traded"
     assert YV.months_line(2, 3) == "2 of the 3 months you traded"
+
+
+def test_the_drawdown_prints_the_amount_home_prints_for_the_same_drop():
+    """Home's "Biggest drop" cuts the high and the low first and prints their difference; the year
+    printed the fall cut alone, a rupee apart (27,647 against Home's 27,646). Peak 444.60, low
+    −27,202.40: 444 and −27,202 printed, so 27,646."""
+    from types import SimpleNamespace
+
+    fall = SimpleNamespace(
+        amount=Decimal("27647"),
+        points=(("2026-03-02", Decimal("444.60")), ("2026-03-03", Decimal("-27202.40"))),
+        first=1,
+    )
+    assert YV.fall_printed(fall) == Decimal("27646")
+    start = SimpleNamespace(amount=Decimal("300.40"), points=(("d", Decimal("-300.40")),), first=0)
+    assert YV.fall_printed(start) == Decimal("300")
