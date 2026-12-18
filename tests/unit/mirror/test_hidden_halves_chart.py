@@ -226,10 +226,50 @@ def test_a_half_with_too_few_trades_is_hatched_and_says_so_never_coloured():
     assert "gain" not in chart.split("hh-zero")[0] and "loss" not in chart.split("hh-zero")[0]
 
 
-def test_each_chart_figure_opens_the_trades_its_table_figure_opens():
+class _Focusable(HTMLParser):
+    """Every focusable element that sits inside a .visually-hidden element, as its opening tag."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack, self.found = [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        hidden = "visually-hidden" in (a.get("class") or "").split()
+        focusable = (
+            (tag == "a" and "href" in a)
+            or tag in ("button", "input", "select", "textarea", "summary")
+            or "tabindex" in a
+        )
+        if focusable and any(h for _, h in self.stack):
+            self.found.append(f"<{tag} {a}>")
+        if tag not in ("br", "img", "input", "meta", "link", "hr", "col", "source", "wbr"):
+            self.stack.append((tag, hidden))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+
+def test_the_hidden_text_table_is_plain_text_and_nothing_hidden_takes_focus():
     html = fact_page("hidden", trips=_book())
-    chart = _chart(html)
-    links = re.findall(r'<a class="figure-link" href="([^"]+)"', chart)
-    assert links, "the chart's figures are plain text"
-    assert all(h.startswith("/mirror/fact/hidden/trades") for h in links)
-    assert set(links) <= set(re.findall(r'<a class="figure-link" href="([^"]+)"', html))
+    hidden = re.search(r'<div class="[^"]*visually-hidden[^"]*"[^>]*>(.*?)</div>', _chart(html), re.S)
+    assert hidden, "the chart's text table is not built yet"
+    assert "<a " not in hidden.group(1), "a link a keyboard user can't see"
+    probe = _Focusable()
+    probe.feed(html)
+    assert probe.found == [], probe.found
+
+
+def test_the_chart_figures_are_the_tables_as_text_and_the_tables_figures_open_their_trades():
+    html = fact_page("hidden", trips=_book())
+    chart = _rows(_chart(html), "table")
+    table = _rows(html, "data-table")
+    for label in LABELS:
+        assert chart[label][:2] == table[label][:2], label
+    folded = re.search(r'<table class="table" data-table="hidden">.*?</table>', html, re.S).group(0)
+    links = re.findall(r'<a class="figure-link" href="([^"]+)"', folded)
+    assert links and all(h.startswith("/mirror/fact/hidden/trades") for h in links)
+    assert any("half=first" in h for h in links) and any("half=second" in h for h in links)
