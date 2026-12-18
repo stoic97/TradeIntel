@@ -59,6 +59,13 @@ class Broker:
         return (re.sub(r"[^A-Za-z]", "", self.name)[:1] or "?").upper()
 
 
+GENERAL_STEPS: tuple[str, ...] = (
+    "Open your broker's reports or back office.",
+    "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
+    "Drop the files here.",
+)
+"""The general guide, for a broker whose own reports Scope hasn't walked: Scope's own words."""
+
 READABLE = frozenset(outcomes.readable_brokers())
 """The brokers whose file Scope reads, read once from the reader registry."""
 
@@ -108,6 +115,7 @@ BROKERS: tuple[Broker, ...] = (
         "Groww",
         card=True,
         logo="groww.png",
+        connect_line="Connect · paste a Groww token each day",
         open_url="https://groww.in/user/profile/report",
         steps=(
             "Open Profile, then Reports.",
@@ -172,7 +180,8 @@ BROKERS: tuple[Broker, ...] = (
         card=False,
         open_url="https://myreports.5paisa.com/Trade/Transactions",
         steps=(
-            "Open Trade Report, then Transactions.",
+            "Open Trade Report, then Transactions. In the app, it is your profile icon, then "
+            "Reports & Statements.",
             "Set the dates.",
             "Download it as Excel, not PDF. The P&L and Tax Report are not the trade list.",
         ),
@@ -181,12 +190,13 @@ BROKERS: tuple[Broker, ...] = (
         "motilal",
         "Motilal Oswal",
         card=False,
-        open_url="https://invest.motilaloswal.com/",
+        open_url="https://invest.motilaloswal.com/riseapp_pilot/ReportsNew",
         steps=(
-            "In Riise Web, open your profile, then Reports.",
-            "Pick Stock, then Trade History.",
+            "In Riise Web, open Reports.",
+            "Under Stock, open P&L Report. Not Trade History: it leaves out the strike and expiry "
+            "of F&O trades.",
             "Set Duration to one financial year and tap Apply.",
-            "Tap the download icon above the trades. Repeat for each year.",
+            "Tap the download icon to save the Excel file. Repeat for each year.",
         ),
     ),
     Broker(
@@ -207,11 +217,12 @@ BROKERS: tuple[Broker, ...] = (
         "Sharekhan",
         card=False,
         logo="sharekhan.png",
-        open_url="https://newtrade.sharekhan.com/",
+        open_url="https://newtrade.sharekhan.com/skweb/",
         steps=(
             "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
             "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
             "For F&O: Transaction Reports, then FNO, then Trade List.",
+            "Drop the files here. The Ledger, Scrip and Bill Summaries are not the trade list.",
         ),
     ),
     Broker(
@@ -251,6 +262,92 @@ BROKERS: tuple[Broker, ...] = (
             "Drop it here.",
         ),
     ),
+    Broker(
+        "geojit",
+        "Geojit",
+        card=False,
+        open_url="https://my.geojit.com/report/trade-book",
+        steps=(
+            "Log in to MyGeojit; you land on Reports, then Trade Book.",
+            "On the Trade Report tab, pick the segment, the exchange and the dates, then tap "
+            "Submit.",
+            "Tap the download icon at the top right and choose Excel.",
+            "Drop it here.",
+        ),
+    ),
+    Broker(
+        "hdfc",
+        "HDFC Securities",
+        card=False,
+        open_url="https://investright.hdfcsec.com/profile",
+        steps=(
+            "Log in to InvestRight and open Reports. It is also under the profile icon at the "
+            "top right.",
+            "Under Trade Details/Order Details, open Equity Trade Details (Equity Derivative "
+            "Trade Details for F&O).",
+            "Set the dates and download it as Excel.",
+            "Drop the files here. On HDFC SKY, the report is Reports & Statements, then Trade "
+            "Summary.",
+        ),
+    ),
+    Broker(
+        "icici",
+        "ICICI Direct",
+        card=False,
+        open_url="https://secure.icicidirect.com/trading/equity/tradebook",
+        steps=(
+            "Open Stocks, then Trade Book. F&O trades have their own page: F&O, then Trade Book.",
+            "Set the Period and tap View.",
+            "Download it as Excel or CSV.",
+            "Drop the files here. The P&L Statement and Equity Capital Gain reports don't list "
+            "each trade.",
+        ),
+    ),
+    Broker(
+        "iifl",
+        "IIFL Securities",
+        card=False,
+        open_url="https://markets.iiflcapital.com/",
+        steps=(
+            "Open the menu at the top right, then Reports.",
+            "Under Account related, open Trade Listing.",
+            "Pick the duration and the product, tap Show, then download it as Excel.",
+            "A day's contract note in Excel works too, and it has each trade's time. Don't drop "
+            "both for the same day: that day would count twice.",
+        ),
+    ),
+    Broker(
+        "indmoney",
+        "INDmoney",
+        card=False,
+        open_url="https://www.indmoney.com/",
+        note="INDmoney gives its statements as PDF files, and Scope can't read a PDF yet.",
+        steps=(
+            "Log in on INDmoney's website, open the reports page, then Transaction Statement.",
+            "Download the statement for each financial year you traded in, or set a custom date "
+            "range.",
+        ),
+    ),
+    Broker(
+        "mstock",
+        "mStock",
+        card=False,
+        open_url="https://trade.miraeassetmaps.in/",
+        steps=(
+            "Log in; you land on Trade History. From the menu, it is Intelligent Reports, then "
+            "Trade History Report.",
+            "Pick the dates, up to 600 days at a time, and tap Download. Email sends the same "
+            "file.",
+            "Drop it here.",
+        ),
+    ),
+    Broker(
+        "sbi",
+        "SBI Securities",
+        card=False,
+        note="We haven't walked SBI Securities' reports yet, so these are the general steps.",
+        steps=GENERAL_STEPS,
+    ),
 )
 
 BY_KEY: dict[str, Broker] = {b.key: b for b in BROKERS}
@@ -261,11 +358,7 @@ OTHER = "other"
 """The key the page carries for a name that is not in the registry."""
 
 # Step 2's export guide. D9-signed by rikk on the ticket, 18 Dec 2026.
-OTHER_STEPS: tuple[str, ...] = (
-    "Open your broker's reports or back office.",
-    "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
-    "Drop the files here.",
-)
+OTHER_STEPS: tuple[str, ...] = GENERAL_STEPS
 """The guide for a broker not in the registry: Scope's own words, with no link."""
 GUIDE_TIME = "about two minutes"
 GUIDE_LAST_LINE = (

@@ -33,6 +33,15 @@ NAMES = [
     "Axis Direct",
     "Alice Blue",
     "Nuvama",
+    # Changed by hand: seven brokers joined the registry on 19 Dec 2026, each with a letter mark
+    # until its own square mark is taken from its own site.
+    "Geojit",
+    "HDFC Securities",
+    "ICICI Direct",
+    "IIFL Securities",
+    "INDmoney",
+    "mStock",
+    "SBI Securities",
 ]
 
 

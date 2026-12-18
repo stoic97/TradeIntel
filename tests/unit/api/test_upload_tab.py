@@ -40,9 +40,9 @@ OPEN = {
     "kotak": "https://www.kotakneo.com/statement/market-tran",
     "sahi": "https://web.sahi.com/",
     "5paisa": "https://myreports.5paisa.com/Trade/Transactions",
-    "motilal": "https://invest.motilaloswal.com/",
+    "motilal": "https://invest.motilaloswal.com/riseapp_pilot/ReportsNew",
     "paytm": "https://www.paytmmoney.com/stocks/profile/statements/tradebook",
-    "sharekhan": "https://newtrade.sharekhan.com/",
+    "sharekhan": "https://newtrade.sharekhan.com/skweb/",
     "axis": "https://login.axisdirect.in/",
     "aliceblue": "https://bot.aliceblueonline.com/reports/trade-book",
     "nuvama": "https://www.nuvamawealth.com/reports/transaction-history",
@@ -88,16 +88,20 @@ STEPS = {
         "for F&O.",
         "Save the Excel files from the email and drop them here.",
     ],
+    # 5paisa, Motilal Oswal and Sharekhan changed by hand: refreshed on 19 Dec 2026, words
+    # signed on the registry's own ticket.
     "5paisa": [
-        "Open Trade Report, then Transactions.",
+        "Open Trade Report, then Transactions. In the app, it is your profile icon, then "
+        "Reports & Statements.",
         "Set the dates.",
         "Download it as Excel, not PDF. The P&L and Tax Report are not the trade list.",
     ],
     "motilal": [
-        "In Riise Web, open your profile, then Reports.",
-        "Pick Stock, then Trade History.",
+        "In Riise Web, open Reports.",
+        "Under Stock, open P&L Report. Not Trade History: it leaves out the strike and expiry "
+        "of F&O trades.",
         "Set Duration to one financial year and tap Apply.",
-        "Tap the download icon above the trades. Repeat for each year.",
+        "Tap the download icon to save the Excel file. Repeat for each year.",
     ],
     "paytm": [
         "Open Statements, then Trade Book.",
@@ -109,6 +113,7 @@ STEPS = {
         "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
         "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
         "For F&O: Transaction Reports, then FNO, then Trade List.",
+        "Drop the files here. The Ledger, Scrip and Bill Summaries are not the trade list.",
     ],
     "axis": [
         "In Swift Trade, open Reports, then Equity Reports, then Trade Details (Trade Details "
