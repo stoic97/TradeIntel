@@ -195,3 +195,14 @@ def test_nothing_on_the_page_reads_a_cause_or_a_should(client):
     text = _text(client.get("/mirror/fact/held").text).lower()
     for word in ("should", "because", "hope", "better", "worse", "too long", "too soon"):
         assert word not in text, word
+
+
+def test_the_signed_words_are_on_the_page(client):
+    text = _text(client.get("/mirror/fact/held").text)
+    for words in (
+        "Your result by how long you held, after charges",
+        "shows its trades and result, not how many of 100 made money.",
+        "Every trade, by how long it was held:",
+        ", the median",
+    ):
+        assert words in text, words

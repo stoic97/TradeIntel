@@ -1,0 +1,43 @@
+"""How long you held: every trade in its holding-time row, and the two median holds.
+
+The rows and the holds are decided in one place, ``mirror.metrics.held_by_time``. This module only
+lays them out for the fact page and its card: each row's bar width as a share of the largest
+result, which side of zero it stands on, and the link that opens its trades. Counts and facts
+only: no row is called better or worse, and nothing says how long he should hold.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from services.production.api import scope_map as S
+from services.production.mirror import metrics as mx
+
+
+def view(ctx: dict) -> dict:
+    """The page's rows, in the buckets' order, and the two median holds beside them."""
+    by = mx.held_by_time(ctx["trips"])
+    largest = max((abs(r.net) for r in by.rows), default=Decimal(0)) or Decimal(1)
+    rows = [
+        {
+            "key": r.key,
+            "label": r.label,
+            "trades": r.trades,
+            "net": r.net,
+            "rate": r.rate_percent,
+            "enough": r.enough,
+            "href": S.see_all_href("held", held=r.key) if r.trades else None,
+            "side": None if r.net == 0 else ("gain" if r.net > 0 else "loss"),
+            # a share of the track, drawn in a style attribute: a size in a tag, not a figure
+            "width": f"{abs(r.net) / largest * 100:.1f}",
+        }
+        for r in by.rows
+    ]
+    busiest = max(rows, key=lambda r: r["trades"])  # max keeps the first of a tie: the shorter hold
+    return {
+        "held_rows": rows,
+        "busiest": busiest,
+        "winners_seconds": by.winners_median_seconds,
+        "losers_seconds": by.losers_median_seconds,
+        "minimum": mx.CLOCK_MINIMUM_TRADES,
+    }
