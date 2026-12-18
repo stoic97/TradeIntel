@@ -36,7 +36,7 @@ brokers:
       EQ_INTRADAY: {flat: "20", pct: "0.001", min: "5", min_pct: "0.025"}
       EQ_DELIVERY: {flat: "20", pct: "0.001", min: "5", min_pct: "0.025"}
   upstox:
-    # TICKET-1282. Options flat; futures and intraday the lower of Rs 20 or a percentage;
+    # Options flat; futures and intraday the lower of Rs 20 or a percentage;
     # delivery Rs 20 flat, as the page reads today (it states no minimum).
     name: Upstox
     read_on: "2026-12-18"
@@ -47,7 +47,7 @@ brokers:
       EQ_INTRADAY: {flat: "20", pct: "0.001"}
       EQ_DELIVERY: {flat: "20"}
   angelone:
-    # TICKET-1282. The standing plan after the first 30 days' offer: F&O Rs 20 per order;
+    # The standing plan after the first 30 days' offer: F&O Rs 20 per order;
     # equity the lower of Rs 20 or 0.1%, minimum Rs 5 (the page states no cap on the minimum).
     name: Angel One
     read_on: "2026-12-18"
@@ -58,7 +58,7 @@ brokers:
       EQ_INTRADAY: {flat: "20", pct: "0.001", min: "5"}
       EQ_DELIVERY: {flat: "20", pct: "0.001", min: "5"}
   fyers:
-    # TICKET-1282. Options flat; futures and intraday the lower of Rs 20 or 0.03%; delivery,
+    # Options flat; futures and intraday the lower of Rs 20 or 0.03%; delivery,
     # ETF and MTF the lower of Rs 20 or 0.3%. The list states no minimum.
     name: Fyers
     read_on: "2026-12-18"

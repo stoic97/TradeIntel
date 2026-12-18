@@ -3,7 +3,8 @@
 Upstox's Reports -> Trade, Download XLSX, is a workbook: a preamble naming the client and
 the report's period, then this header, then one row per execution, then a note::
 
-    Date,Company,Amount,Exchange,Segment,Scrip Code,Instrument Type,Strike Price,Expiry,Trade Num,Trade Time,Side,Quantity,Price
+    Date, Company, Amount, Exchange, Segment, Scrip Code, Instrument Type, Strike Price,
+    Expiry, Trade Num, Trade Time, Side, Quantity, Price
 
 **Where this shape comes from.** The public domain, as the founder ruled (``upstox_filemap.yaml``
 names the sources): Upstox's help centre for where the report lives, and public open-source
@@ -23,7 +24,7 @@ Anything outside that is refused with its reason, never guessed:
 
 The PDF of the same report can't be read: the format check refuses it with a line saying
 to choose XLSX (``outcomes.PDF_REFUSAL``).
-"""  # noqa: E501 - quotes Upstox's header row in one line, as in the file
+"""
 
 from __future__ import annotations
 

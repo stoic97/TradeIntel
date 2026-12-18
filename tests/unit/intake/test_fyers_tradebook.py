@@ -71,6 +71,11 @@ def test_the_header_the_open_source_readers_record_reads_the_same():
     assert [f.fill_id for f in read(observed).fills] == [f.fill_id for f in parsed().fills]
 
 
+def test_the_real_files_crlf_line_ends_read_the_same():
+    crlf = text(crlf=True)
+    assert [f.fill_id for f in read(crlf).fills] == [f.fill_id for f in parsed().fills]
+
+
 def test_its_map_names_reports_trade_book_one_file_per_financial_year():
     m = adapter().file_map()
     assert m.broker == "Fyers"

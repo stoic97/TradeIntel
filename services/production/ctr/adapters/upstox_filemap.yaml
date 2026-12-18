@@ -1,8 +1,8 @@
-# Upstox's exports. Verified under the founder's ruling on gate line 2 (Jira comment 18496,
-# 18 Dec 2026): the layout is taken from the public domain, the broker's own support pages
+# Upstox's exports. Verified under the founder's ruling on gate line 2 (the ticket comment
+# of 18 Dec 2026): the layout is taken from the public domain, the broker's own support pages
 # checked against public open-source readers of the same file (read, never run), and that
 # counts as the owner's read. Sources:
-# - Upstox help centre, "How can I check trade reports?" (upstox.com/help-center/t-249884):
+# - Upstox help centre, "How can I check trade reports?" (upstox.com/help-center):
 #   Reports, choose the period, download as PDF or Excel. It names no columns.
 # - OhYash/upstox-tax-eligibility, src/upstox_tax/parsers.py (reads the TRADE sheet's
 #   header: Date, Company, Amount, Exchange, Segment, Scrip Code, Instrument Type, Strike

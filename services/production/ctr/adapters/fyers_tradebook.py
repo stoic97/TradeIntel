@@ -5,7 +5,8 @@ Fyers' Reports -> Trade Book downloads one financial year at a time, as CSV: a p
 header, then one row per trade, newest first. The header, as Fyers' own support page names
 the columns::
 
-    Name,Date and time,Side,Product type,Qty,Traded price,Total value,Segment,Exchange order ID,FYERS order ID
+    Name, Date and time, Side, Product type, Qty, Traded price, Total value, Segment,
+    Exchange order ID, FYERS order ID
 
 **Where this shape comes from.** The public domain, as the founder ruled
 (``fyers_filemap.yaml`` names the sources). Public open-source readers of a real CSV record
@@ -31,7 +32,7 @@ read. The rest is read from those readers, and anything outside it is refused:
   behind before any row is counted.
 * **The order ids are written in scientific notation**, so they identify nothing and are
   not read. No charges: every figure is gross (s4.5) until charges are worked out.
-"""  # noqa: E501 - quotes Fyers' header row in one line, as on its page
+"""
 
 from __future__ import annotations
 

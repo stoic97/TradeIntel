@@ -2,7 +2,7 @@
 
 Laid out as Fyers' Reports -> Trade Book download is publicly described: a preamble (the
 report's title, its date range, the client fields left blank, when it was downloaded), a
-blank line, the header, then one row per trade, newest first, with CRLF line ends. The
+blank line, the header, then one row per trade, newest first. The real file ends its lines CRLF; the committed one is LF, as every file added to the repository is, and ``build(crlf=True)`` writes CRLF for the test that reads it the same. The
 header is the columns Fyers' own support page names; ``build(observed=True)`` writes the
 header the open-source readers record for the real CSV instead, which Scope reads the same.
 Every name, id and figure in it is made up. Deterministic: the same bytes on every run.
@@ -92,10 +92,16 @@ def _code(name: str) -> str:
     return name.replace("26N17", " ").replace("26N19", " ")
 
 
-def build(rows: list[tuple] | None = None, *, year: str = "this", observed: bool = False) -> bytes:
+def build(
+    rows: list[tuple] | None = None,
+    *,
+    year: str = "this",
+    observed: bool = False,
+    crlf: bool = False,
+) -> bytes:
     start, end = FY[year]
     out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\r\n")
+    writer = csv.writer(out, lineterminator="\r\n" if crlf else "\n")
     writer.writerow(["Report Title", "Tradebook report"])
     writer.writerow(["Date Range", f"From {start} to {end}"])
     for label in ("Client Name", "Client ID", "PAN"):

@@ -4,7 +4,9 @@ Angel One's Trades and Charges -> Download Trade History is a workbook with one 
 ``TradesAndCharges``: label and value rows (the client code, the download day, the period,
 a charges summary), a title, then this header, one row per trade, then a note::
 
-    Scrip/Contract,Buy/Sell,Buy Price,Sell Price,Quantity,Brokerage,GST,STT,Sebi Tax,Exchange Turnover Charges,Stamp Duty,Other Charges,IPFT Charges,Order Type,Segment,Exchange,Order ID,Trade ID,Date
+    Scrip/Contract, Buy/Sell, Buy Price, Sell Price, Quantity, Brokerage, GST, STT, Sebi Tax,
+    Exchange Turnover Charges, Stamp Duty, Other Charges, IPFT Charges, Order Type, Segment,
+    Exchange, Order ID, Trade ID, Date
 
 **Where this shape comes from.** The public domain, as the founder ruled
 (``angelone_filemap.yaml`` names the sources): Angel One's support pages for where the
@@ -26,7 +28,7 @@ anything outside it is refused with its reason, never guessed:
 * **The charges columns are not read** into the record. A Fill carries no charges, so the
   file is read as gross (s4.5) and its charges are worked out from the rate table and the
   published plan, as Dhan's are. Order Type is kept as the product.
-"""  # noqa: E501 - quotes Angel One's header row in one line, as in the file
+"""
 
 from __future__ import annotations
 
