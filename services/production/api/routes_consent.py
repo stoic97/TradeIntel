@@ -27,7 +27,7 @@ from services.shared.schemas import scope_v1 as s
 
 router = APIRouter()
 
-CONNECT_TABS = frozenset({"dhan", "zerodha"})
+CONNECT_TABS = frozenset({"dhan", "zerodha", "groww"})
 """Brokers whose upload tab has a connect tab beside it: each has its own /connect/<key> page."""
 
 
@@ -87,9 +87,9 @@ def upload_page(
     chosen_broker = brokers.chosen(
         broker or request.query_params.get("broker"), request.query_params.get("name")
     )
-    # A broker's connect sits beside its upload as a second tab (Dhan's, and Zerodha's since
-    # TICKET-1276), for a trader it is open to: while the broker consent is an unreviewed draft,
-    # that is a development account only.
+    # A broker's connect sits beside its upload as a second tab (Dhan's; Zerodha's since
+    # TICKET-1276; Groww's), for a trader it is open to: while the broker consent is an
+    # unreviewed draft, that is a development account only.
     connect_tab = (
         chosen_broker["key"]
         if trader is not None
