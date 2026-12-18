@@ -37,7 +37,7 @@
     <p class="body-small"><span class="num">{{ Figure(lt.no_bars, "trades")|count }}</span> {{ "trade has" if lt.no_bars == 1 else "trades have" }} no minute bars for the rest of their session, so nothing to show for them.</p>
     {%- endif %}
     {%- if lt.not_worked_out %}
-    <p class="body-small">Not worked out yet for <span class="num">{{ Figure(lt.not_worked_out, "trades")|count }}</span> {{ "trade" if lt.not_worked_out == 1 else "trades" }}.</p>
+    <p class="body-small">Left on table is still to be worked out for <span class="num">{{ Figure(lt.not_worked_out, "trades")|count }}</span> {{ "trade" if lt.not_worked_out == 1 else "trades" }}.</p>
     {%- endif %}
   </section>
 {%- endmacro %}

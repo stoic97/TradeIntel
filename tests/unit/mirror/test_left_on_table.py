@@ -3,7 +3,8 @@
 For one closed trade with its instrument's own 1-minute bars: how far the price went his way after
 he exited, to that session's close, in rupees before charges, floored at 0 (the definition rikk
 signed in comment 18543 on the ticket). The bar-figure job works it out and stores it; the page
-reads what it stored. The words are pinned to the D9 request (comment 18573), signed in 18574.
+reads what it stored. The words are pinned to the D9 request (comment 18573), signed in 18574;
+its one amended line is comment 18581, signed in 18582.
 
 Every bar here is made up, and every expected rupee is worked by hand from the bars written below.
 """
@@ -40,6 +41,7 @@ HEADING = "Left on table"
 EXPLAINER = "How far the price went your way after you exited, to that session's close."
 NO_BARS_LINE = "have no minute bars for the rest of their session, so nothing to show for them."
 CAPTION = "The trades with the most left on table, before charges"
+NOT_WORKED_OUT_LINE = "Left on table is still to be worked out for"
 
 
 def day(day_: date, closes: dict[tuple[time, time], int]) -> list[bytes]:
@@ -270,3 +272,12 @@ def test_the_definition_is_in_the_definitions_file_as_signed():
         "Rupees before charges",
     ):
         assert line in text, line
+
+
+def test_a_trade_not_worked_out_yet_is_said_without_the_pages_own_state_words(client):
+    """The page's state label "Not worked out yet" belongs to the whole fact; this section says
+    its own line (comment 18581), so a page with too few trades never reads as unworked."""
+    text = client.get("/mirror/fact/after-close").text
+    section = text.split('id="left-on-table"', 1)[1].split("</section>", 1)[0]
+    assert NOT_WORKED_OUT_LINE in section
+    assert "Not worked out yet" not in section
