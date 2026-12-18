@@ -9,6 +9,7 @@ only: no row is called better or worse, and nothing says how long he should hold
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 from services.production.api import scope_map as S
 from services.production.mirror import metrics as mx
@@ -18,7 +19,7 @@ def view(ctx: dict) -> dict:
     """The page's rows, in the buckets' order, and the two median holds beside them."""
     by = mx.held_by_time(ctx["trips"])
     largest = max((abs(r.net) for r in by.rows), default=Decimal(0)) or Decimal(1)
-    rows = [
+    rows: list[dict[str, Any]] = [
         {
             "key": r.key,
             "label": r.label,
