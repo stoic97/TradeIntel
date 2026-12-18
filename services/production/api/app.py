@@ -35,6 +35,7 @@ from services.production.api import (
     routes_eligibility,
     routes_events,
     routes_factors,
+    routes_hero,
     routes_home,
     routes_identity,
     routes_journal,
@@ -102,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_charges.router)
     app.include_router(routes_mirror.router)
     app.include_router(routes_numbers.router)
+    app.include_router(routes_hero.router)
     app.include_router(routes_process.router)
     app.include_router(routes_sample.router)
     app.include_router(routes_reveal.router)

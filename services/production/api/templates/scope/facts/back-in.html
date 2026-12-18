@@ -1,5 +1,6 @@
 {% extends "scope/fact.html" %}
 {% from "_components.html" import figure %}
+{% from "scope/_after_loss_how.html" import back_in_how %}
 {#- How fast you went back in: the registered B1 row (the founder's ruling, 24 Nov 2026). The
     minutes from the last trade that closed to the next one, the same day: after a loss, against
     after a win or a level trade. His medians side by side once each group holds 30; below that,
@@ -8,7 +9,7 @@
     <p class="mirror">{{ f.line }}</p>
 {% endblock %}
 {% block how %}
-    <p class="body">Each trade here opened once an earlier trade that day had closed, and is set against the last of those to close: after a loss, or after a win or a flat trade. A trade still open when the next one started is not the one before it.</p>
+    <p class="body">{{ back_in_how() }}</p>
 {% endblock %}
 {% block body %}
   {% if f.page_chart %}{% call figure(1, "Minutes to your next trade, after a loss and after a win or a flat trade", f.page_chart) %}

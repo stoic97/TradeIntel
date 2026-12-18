@@ -1,0 +1,4 @@
+{#- The decisions read against the market, with no minute bars for his trades: one line in place
+    of the three blocks, and nothing else. "unworked" is every figure not worked out yet (its
+    fact pages' own words); otherwise none of the three measured a trade (D9-signed on 17 Dec). -#}
+<p class="body hero-bars-none">The minute before you bought, after you clicked and after you closed: {% if b.data.state == "unworked" %}their figures aren't worked out yet.{% else %}we don't have minute prices for these trades' days yet, so they aren't counted.{% endif %}</p>
