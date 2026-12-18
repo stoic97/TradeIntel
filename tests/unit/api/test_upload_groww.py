@@ -77,6 +77,6 @@ def test_the_stored_rows_are_the_orders_not_the_preamble(client, engine):
 
 def test_the_upload_page_says_groww_works_and_takes_an_excel_file(client):
     page = client.get("/upload").text
-    assert "Works with: Dhan, Groww and Zerodha" in page
+    assert "Works with: Dhan, Groww, Zerodha and Fyers" in page
     assert "To download it from Groww" in page
     assert ".xlsx" in page

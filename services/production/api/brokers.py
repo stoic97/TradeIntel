@@ -3,7 +3,8 @@
 One registry, read by the choose-broker page, the upload page and the admin page, so a broker's
 name, its card line, whether its file can be read and where its export lives are said once.
 
-``reader`` is True only where Scope has a checked file reader (Dhan and Groww today). ``connect``
+``reader`` is True only where Scope has a checked file reader: a verified file map in the
+reader registry (``outcomes.readable_brokers``). ``connect``
 is True only where a broker connection is live for traders; none is yet, so every card says
 "Upload its tradebook" until one is. ``steps`` and ``open_url`` are each broker's export guide,
 as walked on 18 Dec 2026 (the epic's research file); the upload tab renders them, with ``note``
@@ -21,6 +22,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from services.production.ctr.intake import outcomes
+
 PASSWORD_STAYS = "Your password stays with your broker. Scope never asks for it."
 """A trust line on step 1, shown once a connection is live. New words, pending D9."""
 
@@ -33,7 +36,6 @@ class Broker:
     key: str
     name: str
     card: bool  # one of the seven cards; the rest are under "Other broker"
-    reader: bool = False
     connect: bool = False
     connect_line: str = ""  # the card line once its connection is live
     open_url: str = ""
@@ -41,6 +43,12 @@ class Broker:
     steps: tuple[str, ...] = ()
     logo: str | None = None
     note: str = ""  # said above the steps, where the broker's export needs a word first
+
+    @property
+    def reader(self) -> bool:
+        """Whether Scope reads this broker's file: its file map is verified (the registry's
+        ``readable_brokers``, the same list the door and the upload page say)."""
+        return self.name in READABLE
 
     @property
     def line(self) -> str:
@@ -51,6 +59,9 @@ class Broker:
         """The letter mark drawn until the broker's own logo is in place."""
         return (re.sub(r"[^A-Za-z]", "", self.name)[:1] or "?").upper()
 
+
+READABLE = frozenset(outcomes.readable_brokers())
+"""The brokers whose file Scope reads, read once from the reader registry."""
 
 BROKERS: tuple[Broker, ...] = (
     Broker(
@@ -74,7 +85,6 @@ BROKERS: tuple[Broker, ...] = (
         "Dhan",
         card=True,
         logo="dhan.png",
-        reader=True,
         connect_line="Connect · sign in on Dhan each day",
         open_url="https://web.dhan.co/",
         note=(
@@ -101,7 +111,6 @@ BROKERS: tuple[Broker, ...] = (
         "Groww",
         card=True,
         logo="groww.png",
-        reader=True,
         open_url="https://groww.in/user/profile/report",
         steps=(
             "Open Profile, then Reports.",

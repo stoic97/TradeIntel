@@ -1,0 +1,48 @@
+# Fyers' exports. Verified under the founder's ruling on gate line 2 (the ticket comment
+# of 18 Dec 2026): the layout is taken from the public domain, the broker's own support pages
+# checked against public open-source readers of the same file (read, never run), and that
+# counts as the owner's read. Sources:
+# - Fyers support, "What is the Trade Book and how is it different from the Order Book?"
+#   (support.fyers.in/portal/en/kb/articles/what-is-the-trade-book-and-how-is-it-different-from-the-order-book):
+#   the Trade Book's columns (Name, Date and time, Side, Product type, Qty, Traded price,
+#   Total value, Segment, Exchange order ID, FYERS order ID), a financial-year selector,
+#   and a PDF or CSV download.
+# - Fyers product guide, Reports, Trade Book (fyers.in/product-guide/reports/trade-book).
+# - Thejesh-k463/VYUHA-LOG, docs/BROKER_FORMATS.md and lib/import/parsers/fyers-tradebook.ts
+#   (a real CSV: the report preamble, newest first, the offsetting NDIR entries, ids in
+#   scientific notation, "DD Mon YYYY, hh:mm:ss AM/PM" IST, and a header that differs from
+#   the support page's: Symbol name, Symbol code, Date & time, ..., OMS order ID). The
+#   ruling says to follow the broker's page and note the difference; the reader takes both.
+# A real export that differs from this is a bug with its own ticket (the same ruling).
+broker: Fyers
+adapter_id: fyers_tradebook_v1
+version: "1"
+# Verified on a real Trade Book CSV read by the owner on 18 Dec 2026: its header is the
+# observed one (Symbol name ... OMS order ID), its F&O rows read whole. Commodity rows are
+# refused with their reason until MCX's option expiry is read (a follow-up ticket).
+verified: true
+verified_on: '2026-12-18'
+# A derivative's quantity is the exchange's contract quantity (one NIFTY lot is 65), as the
+# readers above count it. The size check raises MisdeclaredQuantityUnit on a quantity no lot
+# size divides, rather than printing a size that is wrong.
+quantity_unit: units
+exports:
+  - broker_name: Trade Book
+    where_it_lives: Reports
+    is_the_one_we_need: true
+    note: >
+      Every trade with its time to the second, side, quantity, price and total value. Pick
+      the financial year at the top right, then the download icon just left of it, as CSV;
+      one file per financial year, dropped together. This is the file the engine reads.
+  - broker_name: Order Book
+    where_it_lives: Reports
+    is_the_one_we_need: false
+    note: Every order placed, filled or not. Not the trades themselves.
+  - broker_name: Realised P&L
+    where_it_lives: Reports
+    is_the_one_we_need: false
+    note: Profit per contract over the period. No individual trades. Not usable.
+  - broker_name: Ledger
+    where_it_lives: Reports
+    is_the_one_we_need: false
+    note: Funds in and out. Not trades at all.
