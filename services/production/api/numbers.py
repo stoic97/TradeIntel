@@ -26,8 +26,10 @@ from __future__ import annotations
 import calendar as _calendar
 import math
 from collections import Counter
+from collections.abc import Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, cast
 
 from services.production.api import charts, formatting
 from services.production.api import scope_map as SM
@@ -63,7 +65,7 @@ def _side(net: Decimal) -> str:
     return "gain" if net > 0 else "loss" if net < 0 else "zero"
 
 
-def _rows(groups: list[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
+def _rows(groups: Sequence[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
     """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its
     bar,
     scaled to the largest result among the rows so each fills its half of the track."""
@@ -258,7 +260,7 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
         year, month = (int(x) for x in m.period.split("-"))
         weeks = []
         for week in _calendar.Calendar(firstweekday=0).monthdatescalendar(year, month):
-            row = []
+            row: list[dict[str, Any] | None] = []
             for d in week:
                 if d.month != month:
                     row.append(None)
@@ -266,6 +268,7 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
                 iso = d.isoformat()
                 c = days.get(iso)
                 traded = c is not None and c.trades > 0
+                day_c = cast(mx.Candle, c)  # read only when traded, and traded means c is there
                 href = None
                 if traded:
                     href = _trades(closed_day=iso, **only)
@@ -273,12 +276,12 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
                     {
                         "day": d.day,
                         "iso": iso,
-                        "net": c.net if traded else None,
-                        "trades": c.trades if traded else 0,
-                        "tone": charts.cell_tone(c.net if traded else None, scale),
+                        "net": day_c.net if traded else None,
+                        "trades": day_c.trades if traded else 0,
+                        "tone": charts.cell_tone(day_c.net if traded else None, scale),
                         "href": href,
                         "closed": not traded and d.weekday() < 5 and d in shut,
-                        "short": _cell_short(c.net) if traded else None,
+                        "short": _cell_short(day_c.net) if traded else None,
                     }
                 )
             weeks.append(row)
@@ -344,7 +347,12 @@ def when(
     shown = (
         trips
         if days == "all"
-        else [t for t in trips if side[t.trip_id] is not None and side[t.trip_id][1] == days]
+        # side[...] is not None is checked first, so the cast holds where it is read
+        else [
+            t
+            for t in trips
+            if side[t.trip_id] is not None and cast(TL.Choice, side[t.trip_id])[1] == days
+        ]
     )
 
     cells: dict[tuple[int, int], list[mx.Trip]] = {}
@@ -480,7 +488,7 @@ def worst_books(trips: list[mx.Trip]) -> dict:
     worst = sorted(losing, key=lambda d: (nets[d], d))[:n]
     rows, all_lost = [], 0
     for d in worst:
-        cells = []
+        cells: list[dict[str, Any]] = []
         for name, _ in books:
             ts = [t for t in days[d] if book_of[t.trip_id] == name]
             if not ts:
@@ -546,7 +554,9 @@ def day_trades(trips: list[mx.Trip]) -> dict:
     return {"thirds": out, "minimum": MINIMUM}
 
 
-def _split(trips: list[mx.Trip], read, choices) -> tuple[list[tuple[str, list[mx.Trip], str]], int]:
+def _split(
+    trips: list[mx.Trip], read, choices
+) -> tuple[list[tuple[str, list[mx.Trip], str | None]], int]:
     groups: dict[str, list[mx.Trip]] = {value: [] for _, value, _ in choices}
     left_out = 0
     for t in sorted(trips, key=lambda t: (t.entry_ts, t.trip_id)):

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from datetime import datetime, time
 from statistics import median
+from typing import Any
 
 from services.shared.market.series import EVENING_OPENS
 
@@ -81,7 +82,8 @@ def enrich(trades: list[dict], record: list, instruments: dict, sessions: dict) 
         trip = by_id.get(trade["trip_id"])
         if trip is None:
             continue
-        inst = instruments.get(trade["trip_id"])
+        # instruments is an untyped dict; only a key found in sessions is indexed below
+        inst: Any = instruments.get(trade["trip_id"])
         trade["entry"], trade["exit"] = trip.entry_ts, trip.exit_ts
         trade["side"] = side_of(trip)
         if inst in sessions:

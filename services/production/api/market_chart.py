@@ -25,6 +25,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from typing import Any
 
 from markupsafe import Markup
 
@@ -156,7 +157,7 @@ def build(
     prices: layer.Prices,
     day: date,
     trips: list,
-    legs: dict[str, tuple[str, str]],
+    legs: dict[str, tuple[str | None, str | None]],
     figures: dict,
     chosen: str | None,
 ) -> dict | None:
@@ -170,7 +171,7 @@ def build(
         key=lambda t: (t.entry_ts, t.trip_id),
     )
 
-    def underlying(t):
+    def underlying(t: Any) -> str | None:
         exchange, symbol = legs.get(t.trip_id, (None, None))
         return prices.underlying_of(exchange, symbol) if exchange and symbol else None
 
@@ -178,7 +179,7 @@ def build(
     if not counts:
         return None
     order = sorted(counts, key=lambda u: (-counts[u], u))
-    shown = chosen if chosen in order else order[0]
+    shown = chosen if chosen in order else order[0]  # chosen is one of order there
 
     rows = []
     for k, t in enumerate(opened + earlier):
@@ -224,7 +225,7 @@ def build(
 
     series = prices.series(shown)
     message = _state(series, shown, day)
-    view = {
+    view: dict[str, Any] = {
         "chips": [{"underlying": u, "href": f"?u={u}#chart", "current": u == shown} for u in order]
         if len(order) > 1
         else [],
@@ -242,6 +243,7 @@ def build(
     }
     if message:
         return view
+    assert series is not None  # _state gives a message for a missing series
 
     candles = fold(series, day)
     minutes = series.minutes(day)
@@ -415,7 +417,7 @@ def draw(
     ]
     # Re-lived, a whole day is about a pixel a minute: an hour's labels would run together (the
     # open's runs right from its x, the next is centred on its own), so they keep a wider gap.
-    gap = {"gap": RELIVED_LABEL_GAP} if relived else {}
+    gap: dict[str, Any] = {"gap": RELIVED_LABEL_GAP} if relived else {}
     out.extend(
         str(label.svg)
         for label in charts.time_labels(hours, kind="minute", y=HEIGHT - 6, left=LEFT, **gap)

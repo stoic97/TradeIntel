@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
@@ -192,7 +193,7 @@ def _answers(sess: Session, trader_id: int) -> list[_Line]:
 def _journals(sess: Session, trader_id: int) -> list[_Line]:
     """A Journal row is written by the upload, so only an opened or written one is his."""
     lines = [
-        _Line(at, "Opened a journal")
+        _Line(cast(datetime, at), "Opened a journal")  # the query keeps only opened_at not None
         for at in sess.scalars(
             select(m.Journal.opened_at).where(
                 m.Journal.trader_id == trader_id, m.Journal.opened_at.is_not(None)

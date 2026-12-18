@@ -33,6 +33,7 @@ from services.production.api import scope_map as S
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 
 ORDER = [f.key for c in S.CHAPTERS for f in c.facts]
 TITLE = {f.key: f.title for c in S.CHAPTERS for f in c.facts}
@@ -43,7 +44,6 @@ REPORT_TEMPLATES = [
     *sorted((TEMPLATES / "scope").rglob("*.html")),
     *(TEMPLATES / n for n in ("reveal.html", "budget.html", "home_signed_in.html", "journal.html")),
 ]
-CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
 TAG = re.compile(r"<[^>]+>")
 ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.DOTALL)
@@ -328,7 +328,7 @@ def demo(engine):
     from tests.helpers.upload import sign_up
 
     c = sign_up(TestClient(create_app()), engine, "S-903", "spine903")
-    token = CSRF.search(c.get("/upload").text).group(1)
+    token = token_for(c)
     assert (
         c.post("/upload/demo", data={"csrf_token": token}, follow_redirects=False).status_code
         == 303

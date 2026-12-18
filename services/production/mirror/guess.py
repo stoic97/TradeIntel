@@ -18,6 +18,7 @@ a guess. "I don't know" is its own answer.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -78,4 +79,5 @@ def record(sess: Session, *, trader: m.Trader, answer: str, import_id: int) -> m
         sess.flush()
     except IntegrityError:  # two tabs raced: the first stands
         sess.rollback()
-    return answer_of(sess, trader)
+    # our row was flushed, or a unique clash means the first guess is in: there is a row
+    return cast(m.GuessAnswer, answer_of(sess, trader))

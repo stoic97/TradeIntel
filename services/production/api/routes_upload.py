@@ -25,6 +25,7 @@ import threading
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
+from typing import cast
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -114,6 +115,7 @@ def _same_file_again(sess, trader: m.Trader, digest: str) -> tuple[str, int | No
     only for the file the report reads now, and only when this code would read it differently.
     """
     first = _first_upload(sess, trader, digest)
+    assert first is not None  # the caller sends only a digest already stored for him
     named = f"You have already uploaded this exact file: {first.original_name}, on {_when(first)}"
     reading = sess.scalars(
         select(m.Import)
@@ -134,7 +136,8 @@ def _same_file_again(sess, trader: m.Trader, digest: str) -> tuple[str, int | No
     read_now = persist.files_read(sess, current)
     if digest in {raw.sha256 for raw in read_now}:
         return said, current.id if pl.out_of_date(current) else None
-    named_now = [_first_upload(sess, trader, raw.sha256) for raw in read_now]
+    # each file his current record reads is one of his uploads, so its first upload exists
+    named_now = [cast(m.RawFile, _first_upload(sess, trader, raw.sha256)) for raw in read_now]
     reads = " and ".join(f"{raw.original_name}, from {_when(raw)}" for raw in named_now)
     return f"{said} Your record now reads {reads}.", None
 
@@ -521,6 +524,7 @@ def confirm_duplicates(
             return RedirectResponse(f"/imports/{current.id}", status_code=303)
 
         raw = sess.get(m.RawFile, current.raw_file_id)
+        assert raw is not None  # import.raw_file_id is a non-null foreign key
         # The same gate the upload path keeps. A confirmation re-reads the file
         # from the store and re-plans it, so an unchecked broker map has to
         # refuse here too -- otherwise the gate held on upload and let go one

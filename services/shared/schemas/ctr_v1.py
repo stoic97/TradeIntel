@@ -206,7 +206,7 @@ class Fill(_Contract):
             raise ValueError("raw_hash must be a 64-character sha256 hex digest")
         return v.lower()
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy can't type a decorated property (pydantic's documented form)
     @property
     def fill_id(self) -> str:
         """Deterministic id. The hash tuple is fixed; changing it is a major version."""
@@ -299,7 +299,7 @@ class RoundTrip(_Contract):
             raise ValueError("risk_unit must be positive")
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy can't type a decorated property (pydantic's documented form)
     @property
     def trip_id(self) -> str:
         return _digest(
@@ -315,7 +315,7 @@ class RoundTrip(_Contract):
             self.exit_price,
         )
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy can't type a decorated property (pydantic's documented form)
     @property
     def net_pnl(self) -> Decimal:
         """Gross minus fees, exact.
@@ -331,7 +331,7 @@ class RoundTrip(_Contract):
         """
         return self.gross_pnl - self.fees
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy can't type a decorated property (pydantic's documented form)
     @property
     def r_multiple(self) -> Decimal | None:
         """Net result in units of risk taken. ``None`` when the risk unit is unknown."""
@@ -339,7 +339,7 @@ class RoundTrip(_Contract):
             return None
         return self.net_pnl / self.risk_unit
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy can't type a decorated property (pydantic's documented form)
     @property
     def holding_seconds(self) -> int:
         return int((self.exit_ts - self.entry_ts).total_seconds())

@@ -16,6 +16,7 @@ from sqlalchemy import select
 from services.production.api.routes_identity import landing_for
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import DUPES, _two_days, upload
 
 CLEAN = (DUPES / "clean.csv").read_bytes()
@@ -66,7 +67,7 @@ def test_a_clean_first_upload_reaches_home_through_neither_the_guess_nor_the_rev
 
 
 def test_a_clean_first_upload_through_htmx_continues_to_home(client):
-    csrf = re.search(r'name="csrf_token" value="([^"]+)"', client.get("/upload").text).group(1)
+    csrf = token_for(client)
     r = client.post(
         "/upload",
         data={"csrf_token": csrf},
@@ -137,7 +138,7 @@ ACCOUNTED = "Every row is accounted for on the next screen."
 
 
 def htmx_read(client, content: bytes) -> str:
-    csrf = re.search(r'name="csrf_token" value="([^"]+)"', client.get("/upload").text).group(1)
+    csrf = token_for(client)
     return client.post(
         "/upload",
         data={"csrf_token": csrf},

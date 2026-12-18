@@ -101,6 +101,7 @@ def reveal(request: Request):
     trips, imp, context = record
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
+        assert trader is not None  # load_record found his record; the reveal is not on /sample
         guessed = GU.answer_of(sess, trader)
         if guessed is None and GU.ready(_production(request)):
             return RedirectResponse("/guess", status_code=303)

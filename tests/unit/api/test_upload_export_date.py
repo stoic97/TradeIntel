@@ -16,6 +16,7 @@ from sqlalchemy import select
 from services.production.api.routes_budget import _today
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import CSRF, DUPES, _two_days
 
 LAST_DAY = "2026-10-15"  # the last day in _two_days()
@@ -23,7 +24,7 @@ FIELD = re.compile(r'name="export_date"[^>]*\bmax="([^"]+)"[^>]*\bvalue="([^"]+)
 
 
 def send(client, content: bytes, **fields):
-    csrf = CSRF.search(client.get("/upload").text).group(1)
+    csrf = token_for(client)
     return client.post(
         "/upload",
         files={"file": ("tradebook.csv", content, "text/csv")},

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -259,7 +259,8 @@ class InstrumentProfile:
             )
         covering = [ls for ls in self.lot_sizes if not ls.rules_out(expiry)]
         if not covering:
-            earliest = min(ls.expiries_from for ls in self.lot_sizes)
+            # a by_expiry profile's every entry has expiries_from (_lot_sizes refuses one without)
+            earliest = min(cast(date, ls.expiries_from) for ls in self.lot_sizes)
             if expiry < earliest:
                 return LotMiss(
                     MISS_BEFORE_EARLIEST,
@@ -550,7 +551,8 @@ def _require_cycles_where_expiries_overlap(entries: list[LotSize], where: str) -
     """Where two entries cover one expiry, each must say which cycle it answers for."""
     for i, first in enumerate(entries):
         for second in entries[i + 1 :]:
-            starts = max(first.expiries_from, second.expiries_from)
+            # only called for by_expiry entries, each of which has expiries_from (checked above)
+            starts = max(cast(date, first.expiries_from), cast(date, second.expiries_from))
             ends = [e for e in (first.expiries_until, second.expiries_until) if e is not None]
             if ends and starts > min(ends):
                 continue

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -130,7 +131,7 @@ def _day_limit_view(sess, trader: m.Trader) -> dict:
     file that cannot be read leaves none either: the Mirror says what is wrong with the file.
     """
     declared = dl.for_trader(sess, trader)
-    view = {
+    view: dict[str, Any] = {
         "day_limits": list(reversed(declared)),
         "day_limit_counts": None,
         "day_limit_from": (
@@ -217,7 +218,7 @@ def _history_reads(sess, trader: m.Trader, against: str | None) -> dict:
     suggests a number: with none typed, the count is not shown at all. A number that is not
     one above zero reads as none, the capital field's own rule.
     """
-    nothing = {"against": None, "points": [], "strip": None, "shares": None}
+    nothing: dict[str, Any] = {"against": None, "points": [], "strip": None, "shares": None}
     try:
         trips, _ = loader.load_for(sess, trader)
     except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit, loader.UnknownAdapter):

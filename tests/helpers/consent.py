@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
+from tests.helpers.form_token import token_for
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -30,7 +31,7 @@ def consent_app_env(tmp_path, monkeypatch):
 def consent_signed_in(app_env):
     engine = app_env
     client = TestClient(create_app())
-    csrf = CSRF.search(client.get("/signup").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/signup",
         data={
@@ -49,7 +50,7 @@ def consent_signed_in(app_env):
 
         sess.execute(update(m.Trader).values(development_data=True))
         sess.commit()
-    csrf = CSRF.search(client.get("/login").text).group(1)
+    csrf = token_for(client)
     client.post(
         "/login",
         data={"login_id": "rikk", "password": "a-long-enough-password", "csrf_token": csrf},

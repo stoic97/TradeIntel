@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import re
 import statistics
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import Row, distinct, func, select
 from sqlalchemy.orm import Session
 
 from services.production import demo
@@ -158,7 +160,7 @@ def _tallies(sess: Session) -> dict:
     }
 
 
-def _trail(sess: Session, accounts: list[tuple], tally: dict) -> tuple[list[dict], dict]:
+def _trail(sess: Session, accounts: Sequence[Row], tally: dict) -> tuple[list[dict], dict]:
     """What admins did, newest first. Page views would crowd out the rest, so they are a count."""
     ids = {f"trader:{a.id}": _shown_id(a.login_id) for a in accounts}
     rows = sess.execute(
@@ -221,7 +223,7 @@ class _Reader:
     seen: list[datetime] = field(default_factory=list)  # every stored action of his, sign-up first
 
 
-def _read_imports(sess: Session, real: dict[int, _Reader]) -> list[tuple]:
+def _read_imports(sess: Session, real: dict[int, _Reader]) -> list[Row]:
     imports = sess.execute(
         select(
             m.Import.id,
@@ -370,11 +372,12 @@ def _read_journals(sess: Session, real: dict[int, _Reader]) -> None:
         .where(m.Journal.opened_at.is_not(None))
         .group_by(m.Journal.trader_id)
     ).all()
-    for trader_id, last, times in opened:
+    for trader_id, opened_last, times in opened:
         if trader_id in real:
             real[trader_id].journal_opened = True
             real[trader_id].journals_opened = times
-            real[trader_id].seen.append(last)
+            # the query keeps only journals with opened_at, so their latest is never None
+            real[trader_id].seen.append(cast(datetime, opened_last))
 
 
 def _read_features(sess: Session, real: dict[int, _Reader]) -> dict[str, int]:
@@ -504,7 +507,9 @@ def _told(
     }
 
 
-def _feed_of_uploads(sess: Session, real: dict[int, _Reader], imports: list[tuple]) -> list[tuple]:
+def _feed_of_uploads(
+    sess: Session, real: dict[int, _Reader], imports: Sequence[Row]
+) -> list[tuple]:
     rejections = dict(
         sess.execute(
             select(m.Import.id, m.Import.rejection_text)
@@ -518,7 +523,7 @@ def _feed_of_uploads(sess: Session, real: dict[int, _Reader], imports: list[tupl
     )
     # Only a re-read or a confirmation gives a second import to one stored file: neither
     # sent anything new.
-    first_import_of = {}
+    first_import_of: dict[int, int] = {}
     for row in imports:
         first_import_of.setdefault(row.raw_file_id, row.id)
     lines = []
@@ -538,7 +543,7 @@ def _feed_of_uploads(sess: Session, real: dict[int, _Reader], imports: list[tupl
     return lines
 
 
-def _code_seen(imports: list[tuple]) -> list[dict]:
+def _code_seen(imports: Sequence[Row]) -> list[dict]:
     """Each version the first time an import shows it, newest first. Not a deploy time."""
     first_seen: dict[str, datetime] = {}
     for row in imports:
@@ -550,7 +555,9 @@ def _code_seen(imports: list[tuple]) -> list[dict]:
     ]
 
 
-def _feed_of_joining(sess: Session, real: dict[int, _Reader], accounts: list[tuple]) -> list[tuple]:
+def _feed_of_joining(
+    sess: Session, real: dict[int, _Reader], accounts: Sequence[Row]
+) -> list[tuple]:
     """Budget, charges, deletion, consent and sign-up, in the order a tie should read newest first.
     A budget line fetches no amount. A deleted account has no name left to give."""
     lines = []
@@ -569,14 +576,15 @@ def _feed_of_joining(sess: Session, real: dict[int, _Reader], accounts: list[tup
     ):
         lines.append((at, f"{real[trader_id].login_id} added a charges file"))
     development = {a.id for a in accounts if a.development_data}
-    for trader_id, at in sess.execute(
+    for trader_id, completed_at in sess.execute(
         select(m.DeletionRecord.trader_id, m.DeletionRecord.completed_at)
         .where(m.DeletionRecord.completed_at.is_not(None))
         .order_by(m.DeletionRecord.id.desc())
         .limit(FEED_LENGTH)
     ):
         if trader_id not in development:
-            lines.append((at, "An account was deleted"))
+            # the query keeps only completed deletions, so completed_at is never None
+            lines.append((cast(datetime, completed_at), "An account was deleted"))
     for trader_id, purpose, granted, at in sess.execute(
         select(
             m.ConsentEvent.trader_id,
@@ -654,7 +662,8 @@ def _feed_of_reading(sess: Session, real: dict[int, _Reader]) -> list[tuple]:
         .order_by(m.Journal.opened_at.desc())
         .limit(FEED_LENGTH)
     ).all()
-    lines += [(at, f"{real[t].login_id} opened a journal") for t, at in opened]
+    # the query keeps only opened journals, so opened_at is never None
+    lines += [(cast(datetime, at), f"{real[t].login_id} opened a journal") for t, at in opened]
     return lines
 
 
@@ -942,7 +951,10 @@ def build(
     )
 
     guess_on, leaving_on = GU.ready(production), LC.ready(production)
-    by, most_first = SORTS.get(sort, SORTS["activity"])
+    by, most_first = SORTS.get(
+        sort,  # type: ignore[arg-type]  # no sort asked (None) takes the default
+        SORTS["activity"],
+    )
     feedback_chapters = [c.number for c in SM.CHAPTERS if c.feedback]
     rows = [
         _row(
