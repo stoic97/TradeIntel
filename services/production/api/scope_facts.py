@@ -2062,7 +2062,7 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
                 shown=came,
                 phone=words.replace(" trading", "\ntrading", 1),
             )
-        return _wedge(Figure(n, "days", of=f"best days, came to {came}"), phone=f"came to {came}")
+        return _wedge(Figure(n, "days", of=f"were best, came to {came}"), phone=f"came to {came}")
     if key == "money" and ctx["best"]:
         # A phone's wedge: the same words on two lines; a plus may go, never a minus (ruled 14 Nov).
         net = ctx["best"][0].net
