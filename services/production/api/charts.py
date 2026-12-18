@@ -494,7 +494,8 @@ HALVES_NET_H = 148
 
 def _halves_rates(rows: Sequence[tuple[str, Decimal | None, Decimal | None]], label: str) -> Markup:
     """Each half's rate beside its break-even on one rate scale, 0 to 100 of 100: the solid mark is
-    the rate won at, the dashed mark the break-even. Both are ink. A half with no rate has no mark."""
+    the rate won at, the dashed mark the break-even. Both are ink. A half with no rate has no
+    mark."""
     x = rate_scale(0, 100, 0, HALVES_W)
     top, h = 6, 6 + HALVES_ROW * len(rows) + 18
     parts = [rate_axis_across(0, 100, 25, x, top=0, bottom=h - 18, p="hh")]
@@ -503,13 +504,9 @@ def _halves_rates(rows: Sequence[tuple[str, Decimal | None, Decimal | None]], la
         parts.append(f'<text x="0" y="{y + 9}" class="hh-name">{escape(name)}</text>')
         # The track is a thick line and the hatch a path, so no element carries a fixed width
         # attribute: the drawing scales to its column.
-        parts.append(
-            f'<line x1="0" x2="{HALVES_W}" y1="{y + 19}" y2="{y + 19}" class="hh-track"/>'
-        )
+        parts.append(f'<line x1="0" x2="{HALVES_W}" y1="{y + 19}" y2="{y + 19}" class="hh-track"/>')
         if win is None:  # too few trades for a rate: hatched, never marked
-            parts.append(
-                f'<path d="M0 {y + 14}H{HALVES_W}V{y + 24}H0Z" class="chart__hatch"/>'
-            )
+            parts.append(f'<path d="M0 {y + 14}H{HALVES_W}V{y + 24}H0Z" class="chart__hatch"/>')
         for rate, role in ((need, "need"), (win, "win")):
             if rate is not None:
                 parts.append(
@@ -565,6 +562,7 @@ def halves_chart(
     trades), one cell per half, so the
     drawing and its table can't differ. ``notes`` are the lines above each drawing: the rate's
     title, what its marks are, the net's title. Nothing here says which half is better."""
+
     def said(cell) -> str:
         return Markup(str(cell)).striptags()
 
@@ -577,7 +575,7 @@ def halves_chart(
     )
     lines = [f'<p class="body-small hh-note">{escape(n)}</p>' for n in notes]
     return Markup(
-        f'<figure class="hh" data-chart="hidden-halves">'
+        '<figure class="hh" data-chart="hidden-halves">'
         + (lines[0] if lines else "")
         + (lines[1] if len(lines) > 1 else "")
         + str(
@@ -604,4 +602,3 @@ def halves_chart(
         )
         + "</div></figure>"
     )
-

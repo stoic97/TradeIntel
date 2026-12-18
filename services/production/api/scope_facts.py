@@ -804,7 +804,8 @@ HIDDEN_ROWS = (
 
 HIDDEN_CHART_NOTES = (
     "You win · Break even at",
-    "The solid mark is the rate you won at, the dashed mark the rate your average winner and loser need.",
+    "The solid mark is the rate you won at, the dashed mark the rate your average winner"
+    " and loser need.",
     "Net per trade",
 )
 """The words over the hiding page's chart: its two titles are the table's own row

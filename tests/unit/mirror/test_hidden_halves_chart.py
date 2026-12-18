@@ -115,15 +115,19 @@ def test_the_chart_draws_through_charts_py(monkeypatch):  # gate 3
     assert hasattr(charts, "halves_chart"), "charts.halves_chart is not built yet"
     drawn, texted = [], []
     rate_chart, text_table = charts.rate_chart, charts.text_table
-    monkeypatch.setattr(charts, "rate_chart", lambda *a, **k: drawn.append(a) or rate_chart(*a, **k))
-    monkeypatch.setattr(charts, "text_table", lambda *a, **k: texted.append(a) or text_table(*a, **k))
+    monkeypatch.setattr(
+        charts, "rate_chart", lambda *a, **k: drawn.append(a) or rate_chart(*a, **k)
+    )
+    monkeypatch.setattr(
+        charts, "text_table", lambda *a, **k: texted.append(a) or text_table(*a, **k)
+    )
     fact_page("hidden", trips=_book())
     assert drawn and texted
 
 
 def test_the_chart_figures_equal_the_tables():  # gate 3
     html = fact_page("hidden", trips=_book())
-    table = _rows(html, 'data-table')
+    table = _rows(html, "data-table")
     chart = _rows(_chart(html), "table")
     assert chart, "the chart carries no text table yet"
     for label in LABELS:
@@ -136,7 +140,9 @@ def test_the_table_keeps_every_row_one_tap_under_the_chart():  # gate 2
     html = fact_page("hidden", trips=_book())
     assert 'data-chart="hidden-halves"' in html, "the chart is not built yet"
     chart_end = html.index("</figure>", html.index('data-chart="hidden-halves"'))
-    folded = re.search(r"<details[^>]*>(?:(?!</details>).)*?data-table=\"hidden\"", html[chart_end:], re.S)
+    folded = re.search(
+        r"<details[^>]*>(?:(?!</details>).)*?data-table=\"hidden\"", html[chart_end:], re.S
+    )
     assert folded, "the table is not folded under the chart yet"
     rows = _rows(html, "data-table")
     for _key, label in SF.HIDDEN_ROWS:
@@ -170,7 +176,9 @@ def test_net_per_trade_is_two_bars_from_one_zero_line_coloured_by_sign():  # rul
     assert len(re.findall(r'class="hh-zero"', chart)) == 1
     gain = re.search(r'<rect[^>]*class="hh-bar hh-bar--gain"[^>]*>', chart).group(0)
     loss = re.search(r'<rect[^>]*class="hh-bar hh-bar--loss"[^>]*>', chart).group(0)
-    z = float(re.search(r'<line[^>]*class="hh-zero"[^>]*>', chart).group(0).split('y1="')[1].split('"')[0])
+    z = float(
+        re.search(r'<line[^>]*class="hh-zero"[^>]*>', chart).group(0).split('y1="')[1].split('"')[0]
+    )
     gy, gh = (float(re.search(rf'{a}="([\d.]+)"', gain).group(1)) for a in ("y", "height"))
     ly = float(re.search(r'y="([\d.]+)"', loss).group(1))
     assert abs(gy + gh - z) < 0.1, "a gain stands on the zero line"
@@ -189,7 +197,17 @@ def test_the_chart_calls_no_half_better_or_worse_and_no_trend():  # do not
     chart = _chart(fact_page("hidden", trips=_book()))
     assert chart, "the chart is not built yet"
     text = page_text(chart).lower()
-    for word in ("better", "worse", "improv", "trend", "finding", "chance", "rank", "best", "worst"):
+    for word in (
+        "better",
+        "worse",
+        "improv",
+        "trend",
+        "finding",
+        "chance",
+        "rank",
+        "best",
+        "worst",
+    ):
         assert word not in text, word
 
 
