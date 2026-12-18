@@ -81,6 +81,10 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
+    # The one public line, "{N} tradebooks read so far": worked out only where a page says it.
+    from services.production.api import public_count
+
+    context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
     return _templates(request).TemplateResponse(
         request=request, name=name, context=context, status_code=status_code

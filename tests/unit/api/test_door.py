@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -128,13 +129,33 @@ def test_see_a_demo_opens_the_sample_report_in_one_tap(engine):
 # ---------- Gate 3: four short lines, one link, 60 words ----------
 
 
-def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine):
+# Changed by hand for TICKET-1307: the door now ends with the one public line, "{N} tradebooks
+# read so far" (D9-signed on that ticket, comments 18620 and 18621). These three tests run with
+# a count, so the door's rules are checked as a visitor on a site with uploads sees it.
+COUNT_LINE = "173 tradebooks read so far"
+
+
+@pytest.fixture()
+def _a_count(monkeypatch):
+    from services.production.api import public_count
+
+    public_count.forget()
+    monkeypatch.setattr(public_count, "tradebooks_read", lambda sess: 173)
+    yield
+    public_count.forget()
+
+
+def _without_count(html: str) -> str:
+    return re.sub(r'<p class="[^"]*public-count[^"]*"[^>]*>.*?</p>', "", html, flags=re.DOTALL)
+
+
+def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine, _a_count):
     page = visitor().get("/").text
     under = main(page)
     lines = re.findall(r"<li[^>]*>(.*?)</li>", under, re.DOTALL)
     assert [words(li) for li in lines] == list(LINES)
     assert len(lines) <= 4
-    assert words(under) == " ".join(LINES) + " More about Scope"
+    assert words(under) == " ".join(LINES) + " More about Scope " + COUNT_LINE
     assert under.count("<a ") == 1 and MORE in under
 
 
@@ -143,15 +164,24 @@ def test_the_brokers_line_names_every_broker_scope_reads(engine):
     assert "Brokers: Dhan, Groww, Zerodha and Fyers." in text
 
 
-def test_the_whole_door_is_sixty_words_or_fewer(engine):
-    said = words(body(visitor().get("/").text)).split()
+def test_the_whole_door_is_sixty_words_or_fewer(engine, _a_count):
+    """The door's own words stay within 60. The count of tradebooks read (TICKET-1307) is
+    measured apart: rikk asked for it on the landing page, and it is one line of five words."""
+    page = visitor().get("/").text
+    said = words(body(_without_count(page))).split()
     assert len(said) <= 60, (len(said), " ".join(said))
+    counted = re.findall(r'<p class="[^"]*public-count[^"]*"[^>]*>(.*?)</p>', page, re.DOTALL)
+    assert len(counted) == 1 and len(words(counted[0]).split()) == 5
 
 
-def test_the_door_carries_no_figure_and_no_promise(engine):
-    """No figure that is not the sample report's own (914 gate 4): the door has none. And no
+def test_the_door_carries_no_figure_and_no_promise(engine, _a_count):
+    """No figure that is not the sample report's own (914 gate 4): the door has none but the
+    count of tradebooks read (TICKET-1307), checked to be that line alone. And no
     better/best/first, nothing about returns, no never-used word."""
-    text = words(body(visitor().get("/").text))
+    page = visitor().get("/").text
+    counted = re.findall(r'<p class="[^"]*public-count[^"]*"[^>]*>(.*?)</p>', page, re.DOTALL)
+    assert [words(c) for c in counted] == [COUNT_LINE]
+    text = words(body(_without_count(page)))
     assert not re.search(r"\d", text), text
     for word in ("better", "best", "first", "return", "profit", "guarantee"):
         assert not re.search(rf"(?i)\b{word}", text), word

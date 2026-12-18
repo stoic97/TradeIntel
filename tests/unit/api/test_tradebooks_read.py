@@ -1,23 +1,28 @@
-"""TICKET-1307: a public count of the tradebooks Scope has read, "{N} tradebooks read so far".
+"""TICKET-1307: a public count of the tradebooks read, "{N} tradebooks read so far".
 
-The count is the number of distinct files that an accepted reading on a real account read.
-Left out: development-data accounts (the sample's invented trader among them), the admins'
-own accounts, rejected files, and the files a broker connection writes for itself on a visit
-(named "<broker>-connection.csv"), which are a day fetched, not a tradebook he brought. A
-deleted trader's files are gone with him, so they are not counted either.
+The rule is rikk's of 19 Dec 2026, which replaced the ticket's first one: "let it count every
+time we upload, so we will know how many times we are doing it". So every account counts,
+the team's development, admin and test accounts included. Left out are only:
 
-Shown rounded down to the nearest 10, and not at all below 50. The words are D9-signed on the
+- rejected files;
+- the files a broker connection writes for itself on a visit ("<broker>-connection.csv");
+- the files the code puts in by itself: the sample's invented trader and the demo file;
+- a deleted trader's files, which are deleted with him.
+
+The number is shown as it is, from 1; at 0 there is no line. The words are D9-signed on the
 ticket: request comment 18620, signed in 18621.
 
-Hand-worked fixture (written from the gate, before the code):
-    real trader A: 3 accepted files                      -> 3
-    real trader B: 1 accepted file read twice (2 readings, same raw file) -> 1
-    real trader B: 1 rejected file                       -> 0
-    real trader C: 1 accepted Groww reading of 2 files read together      -> 2
-    real trader C: 2 fetched days (dhan-connection.csv, zerodha-connection.csv) -> 0
-    development trader D: 4 accepted files               -> 0
-    admin E: 2 accepted files                            -> 0
-    total: 3 + 1 + 2 = 6
+Hand-worked fixture (written from the rule, before the code):
+    trader A: 3 accepted files                                          -> 3
+    trader B: 1 accepted file read twice (2 readings, one raw file)     -> 1
+    trader B: 1 rejected file                                           -> 0
+    trader C: 1 accepted Groww reading of 2 files read together         -> 2
+    trader C: 2 fetched days (dhan-connection.csv, zerodha-connection.csv) -> 0
+    development trader D: 4 accepted files                              -> 4
+    admin E: 2 accepted files                                           -> 2
+    trader A: 1 demo file (source account DEMO)                         -> 0
+    the sample's invented trader: 1 accepted file                       -> 0
+    total: 3 + 1 + 2 + 4 + 2 = 12
 """
 
 from __future__ import annotations
@@ -28,7 +33,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from services.production.api import public_count
+from services.production import demo
+from services.production.api import public_count, routes_identity
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
@@ -67,9 +73,11 @@ def _world(engine) -> None:
     c = add_trader(engine, "count-c")
     d = add_trader(engine, "count-d", dev=True)
     e = add_trader(engine, "count-admin")
+    sample = add_trader(engine, public_count.SAMPLE_LOGIN, dev=True)
     with make_session(engine) as sess:
         for n in range(3):
             add_import(sess, a, raw_file_id=_file(sess, a, "tradebook.csv", n))
+        add_import(sess, a, raw_file_id=_file(sess, a, "demo.csv", 9), source=demo.ACCOUNT)
         once = _file(sess, b, "tradebook.csv", 0)
         add_import(sess, b, raw_file_id=once)
         add_import(sess, b, raw_file_id=once, version="newer-code")
@@ -109,44 +117,48 @@ def _world(engine) -> None:
             add_import(sess, d, raw_file_id=_file(sess, d, "tradebook.csv", n))
         for n in range(2):
             add_import(sess, e, raw_file_id=_file(sess, e, "tradebook.csv", n))
+        add_import(sess, sample, raw_file_id=_file(sess, sample, "sample.csv", 0))
         sess.commit()
-
-
-ADMINS = frozenset({"count-admin"})
 
 
 # ---------- gate 1: one number, from one place ----------
 
 
-def test_the_count_is_the_hand_worked_six(engine):
+def test_the_count_is_the_hand_worked_twelve(engine):
     _world(engine)
     with make_session(engine) as sess:
-        assert public_count.tradebooks_read(sess, ADMINS) == 6
+        assert public_count.tradebooks_read(sess) == 12
 
 
-@pytest.mark.parametrize(
-    ("n", "shown"),
-    [(0, None), (49, None), (50, 50), (57, 50), (60, 60), (1234, 1230)],
-)
-def test_shown_rounds_down_to_ten_and_hides_below_fifty(n, shown):
+def test_an_empty_site_counts_nothing(engine):
+    with make_session(engine) as sess:
+        assert public_count.tradebooks_read(sess) == 0
+
+
+def test_the_sample_name_is_the_live_sample_login():
+    assert public_count.SAMPLE_LOGIN == routes_identity.SAMPLE_LOGIN_ID
+
+
+@pytest.mark.parametrize(("n", "shown"), [(0, None), (1, 1), (12, 12), (1234, 1234)])
+def test_shown_is_the_number_as_it_is_and_nothing_at_zero(n, shown):
     assert public_count.shown(n) == shown
 
 
 def test_the_count_is_kept_for_an_hour_and_not_recounted_on_a_refresh(engine, monkeypatch):
     calls = []
 
-    def counted(sess, admins):
+    def counted(sess):
         calls.append(1)
         return 70
 
     monkeypatch.setattr(public_count, "tradebooks_read", counted)
     t = [1000.0]
     monkeypatch.setattr(public_count, "_now", lambda: t[0])
-    assert public_count.cached(engine, ADMINS) == 70
-    assert public_count.cached(engine, ADMINS) == 70
+    assert public_count.cached(engine) == 70
+    assert public_count.cached(engine) == 70
     assert len(calls) == 1
     t[0] += public_count.KEEP_SECONDS + 1
-    public_count.cached(engine, ADMINS)
+    public_count.cached(engine)
     assert len(calls) == 2
 
 
@@ -154,39 +166,42 @@ def test_the_count_is_kept_for_an_hour_and_not_recounted_on_a_refresh(engine, mo
 
 
 def _with_count(monkeypatch, n: int) -> None:
-    monkeypatch.setattr(public_count, "tradebooks_read", lambda sess, admins: n)
+    monkeypatch.setattr(public_count, "tradebooks_read", lambda sess: n)
 
 
 def _text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
 
-def test_the_door_says_the_count_when_there_are_fifty_or_more(client, monkeypatch):
+def test_the_door_says_the_count(client, monkeypatch):
     _with_count(monkeypatch, 173)
     client.cookies.clear()
-    page = client.get("/").text
-    assert LINE.format(n=170) in _text(page)
+    assert LINE.format(n=173) in _text(client.get("/").text)
 
 
 def test_step_one_says_the_count_under_the_broker_cards(client, monkeypatch):
     _with_count(monkeypatch, 173)
-    page = client.get("/connect").text
-    text = _text(page)
-    assert LINE.format(n=170) in text
-    assert text.index("Other broker") < text.index(LINE.format(n=170))
+    text = _text(client.get("/connect").text)
+    assert LINE.format(n=173) in text
+    assert text.index("Other broker") < text.index(LINE.format(n=173))
 
 
 def test_the_sample_pages_say_the_count_at_their_foot(client, monkeypatch):
     _with_count(monkeypatch, 173)
     client.cookies.clear()
     for path in ("/sample", "/sample/chapter/1"):
-        assert LINE.format(n=170) in _text(client.get(path).text), path
+        assert LINE.format(n=173) in _text(client.get(path).text), path
 
 
-def test_below_fifty_no_page_says_a_count(client, monkeypatch):
-    _with_count(monkeypatch, 49)
-    for path in ("/connect",):
-        assert "tradebooks read so far" not in client.get(path).text, path
+def test_one_tradebook_is_shown_as_one(client, monkeypatch):
+    _with_count(monkeypatch, 1)
+    client.cookies.clear()
+    assert LINE.format(n=1) in _text(client.get("/").text)
+
+
+def test_at_zero_no_page_says_a_count(client, monkeypatch):
+    _with_count(monkeypatch, 0)
+    assert "tradebooks read so far" not in client.get("/connect").text
     client.cookies.clear()
     for path in ("/", "/sample"):
         assert "tradebooks read so far" not in client.get(path).text, path
@@ -202,6 +217,6 @@ def test_the_line_names_no_trader_no_figure_and_no_broker(client, monkeypatch):
     line = re.search(r'<p class="[^"]*public-count[^"]*"[^>]*>(.*?)</p>', page, re.DOTALL)
     assert line, "the count is one paragraph of its own"
     said = _text(line.group(1))
-    assert said == LINE.format(n=170)
+    assert said == LINE.format(n=173)
     for word in ("Dhan", "Zerodha", "Groww", "Upstox", "₹", "%", "profit", "trader"):
         assert word not in said, word
