@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from services.production.api import days_worth_a_look as worth
-from services.production.api import formatting, process, routes_challenge
+from services.production.api import door, formatting, process, routes_challenge
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
@@ -43,7 +43,7 @@ def home(request: Request):
         trader = current_trader(request, sess)
         if trader is None:
             # Any ?said= an old link carries lands here as the door (TICKET-914's answers).
-            return page(request, "home.html", title="Scope")
+            return page(request, "home.html", title="Scope", link_card=door.card(request))
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)

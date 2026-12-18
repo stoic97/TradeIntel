@@ -18,9 +18,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
-from services.production.api.app import create_app
 from services.production.api.scope_map import FACTS
 from tests.helpers import worlds
 
@@ -56,7 +54,8 @@ def head(page: str) -> str:
 def metas(page: str) -> list[dict[str, str]]:
     """Every <meta> in the page's <head>, its attributes unescaped."""
     return [
-        {k: html.unescape(v) for k, v in ATTR.findall(m.group(1))} for m in META.finditer(head(page))
+        {k: html.unescape(v) for k, v in ATTR.findall(m.group(1))}
+        for m in META.finditer(head(page))
     ]
 
 
@@ -83,23 +82,22 @@ def any_card_tag(page: str) -> list[str]:
     ]
 
 
-def visitor() -> TestClient:
-    return TestClient(create_app())
+@pytest.fixture()
+def visitor(client):
+    """Someone signed out: the folder's client with its session cookie dropped."""
+    client.cookies.clear()
+    return client
 
 
 @pytest.fixture()
 def trader(engine):
-    """The contract trader, signed in, with his whole history (the Mirror's fixture)."""
-    copied = worlds.client_from(worlds.mirror_contract(0), engine)
-    if copied is not None:
-        return copied
-    worlds.insert_contract_history(engine, 0)
-    return worlds.log_in_contract_trader(TestClient(create_app()))
+    """The contract trader, signed in, with his whole history (the Mirror's record)."""
+    return worlds.client_of(worlds.mirror_contract(0), engine)
 
 
 @pytest.mark.parametrize("path", PUBLIC)
-def test_each_signed_out_page_carries_the_card(engine, path):
-    response = visitor().get(path, follow_redirects=False)
+def test_each_signed_out_page_carries_the_card(visitor, path):
+    response = visitor.get(path, follow_redirects=False)
     assert response.status_code == 200
     tags = card(response.text)
     assert tags["og:title"] == NAME
@@ -112,23 +110,23 @@ def test_each_signed_out_page_carries_the_card(engine, path):
 
 
 @pytest.mark.parametrize("path", PUBLIC)
-def test_the_image_is_the_app_icon_at_an_absolute_address(engine, path):
-    tags = card(visitor().get(path).text)
+def test_the_image_is_the_app_icon_at_an_absolute_address(visitor, path):
+    tags = card(visitor.get(path).text)
     for key in ("og:image", "twitter:image"):
         assert tags[key] == BASE + IMAGE, key
-    assert visitor().get(IMAGE).status_code == 200
+    assert visitor.get(IMAGE).status_code == 200
     assert (ROOT / "services/production/api" / IMAGE.lstrip("/")).is_file()
 
 
 @pytest.mark.parametrize("path", PUBLIC)
-def test_the_address_is_absolute_and_carries_no_query(engine, path):
-    tags = card(visitor().get(path + "?utm_source=x&said=a").text)
+def test_the_address_is_absolute_and_carries_no_query(visitor, path):
+    tags = card(visitor.get(path + "?utm_source=x&said=a").text)
     assert tags["og:url"] == BASE + path
 
 
 @pytest.mark.parametrize("path", PUBLIC)
-def test_the_card_carries_no_figure(engine, path):
-    tags = card(visitor().get(path).text)
+def test_the_card_carries_no_figure(visitor, path):
+    tags = card(visitor.get(path).text)
     for key in ("og:title", "og:description", "twitter:title", "twitter:description"):
         assert not re.search(r"[\d₹%]", tags[key]), (key, tags[key])
 
@@ -146,8 +144,8 @@ def test_no_signed_in_page_carries_the_card(trader):
 
 
 @pytest.mark.parametrize("path", PUBLIC)
-def test_every_signed_out_page_still_says_noindex_nofollow(engine, path):
-    assert tag(visitor().get(path).text, "name", "robots") == ["noindex, nofollow"]
+def test_every_signed_out_page_still_says_noindex_nofollow(visitor, path):
+    assert tag(visitor.get(path).text, "name", "robots") == ["noindex, nofollow"]
 
 
 def test_every_signed_in_page_still_says_noindex_nofollow(trader):

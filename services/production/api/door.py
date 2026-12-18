@@ -31,6 +31,29 @@ MORE = ("More about Scope", "https://plusev.in/scope")
 CONTACT = "team@plusev.in"
 """Where a trader who forgot his password reaches us: a reset is an admin's step."""
 
+NAME = "PlusEV Scope"
+"""The name a pasted link's card shows."""
+
+CARD_IMAGE = "/static/icons/app-icon-512.png"
+"""The card's one image: the app icon already in the repo (no new image in git)."""
+
+
+def card(request) -> dict[str, str]:
+    """What a pasted link of the door, sign-in or the sample shows: the name, the door's
+    sentence and the app icon. Nothing of a trader's, no figure.
+
+    Chat apps need absolute addresses. There is no setting for the site's address, so it is
+    the request's: behind Caddy, uvicorn trusts its forwarded headers (deploy/scope.service),
+    so this is https://scope.plusev.in there. The address drops any query, so a tracking code
+    on a shared link is not repeated by the card."""
+    base = str(request.base_url).rstrip("/")
+    return {
+        "title": NAME,
+        "description": SENTENCE,
+        "image": base + CARD_IMAGE,
+        "url": base + request.url.path,
+    }
+
 
 def register(env) -> None:
     """The door's words, to every template that draws the door or sign-in."""
