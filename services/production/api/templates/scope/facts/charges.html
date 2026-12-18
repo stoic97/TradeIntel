@@ -32,7 +32,7 @@
         <thead><tr><th scope="col">Charge</th><th scope="col" class="table__num">{{ tie_out.broker }}'s file</th><th scope="col" class="table__num">Scope's rates</th><th scope="col" class="table__num">Difference</th></tr></thead>
         <tbody>
         {%- for r in tie_out.rows %}
-          <tr><td class="table__text">{{ r.name }}</td><td class="table__num"><span class="num">₹{{ Figure(r.stated, "rupees")|price }}</span></td><td class="table__num">{% if r.ours is none %}—{% else %}<span class="num">₹{{ Figure(r.ours, "rupees")|price }}</span>{% endif %}</td><td class="table__num">{% if r.difference is none %}—{% elif r.matches %}matches{% else %}<span class="num">{{ "−" if r.difference < 0 else "+" }}₹{{ Figure(r.difference|abs, "rupees")|price }}</span>{% endif %}</td></tr>
+          <tr><td class="table__text">{{ r.name }}</td><td class="table__num"><span class="num">₹{{ Figure(r.stated, "rupees")|price }}</span></td><td class="table__num">{% if r.ours is none %}—{% else %}<span class="num">₹{{ Figure(r.ours, "rupees")|price }}</span>{% endif %}</td><td class="table__num">{% if r.difference is none %}—{% elif r.matches %}matches{% else %}<span class="num">{{ r.gap_sign }}₹{{ Figure(r.gap, "rupees")|price }}</span>{% endif %}</td></tr>
         {%- endfor %}
         </tbody>
       </table>

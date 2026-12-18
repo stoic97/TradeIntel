@@ -90,6 +90,16 @@ class Row:
     def matches(self) -> bool:
         return self.difference is not None and abs(self.difference) <= MATCH_WITHIN
 
+    @property
+    def gap(self) -> Decimal | None:
+        """The difference's size, as the page prints it beside its sign."""
+        return None if self.difference is None else abs(self.difference)
+
+    @property
+    def gap_sign(self) -> str:
+        """The difference's sign as the page prints it: a minus or a plus."""
+        return "\u2212" if self.difference is not None and self.difference < 0 else "+"
+
 
 def reader_for(format_id: str) -> Reader | None:
     return READERS.get(format_id)
