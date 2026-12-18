@@ -79,7 +79,7 @@ def _when(stamp: str) -> tuple[str, str]:
         at = datetime.strptime(stamp, "%d-%b-%Y %H:%M:%S")  # noqa: DTZ007
     except ValueError:
         return stamp, ""
-    return at.strftime("%d-%m-%Y"), at.strftime("%H:%M:%S")
+    return f"{at.day:02d}-{at.month:02d}-{at.year}", at.time().isoformat(timespec="seconds")
 
 
 def _instrument(symbol: str, segment: str) -> tuple[str, str, str, str]:

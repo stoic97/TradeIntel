@@ -543,3 +543,9 @@ def test_the_route_module_says_the_signed_words_token_by_token():
     for name, words in SIGNED.items():
         assert _tokens(getattr(ru(), name)) == _tokens(words), name
     assert [_tokens(step) for step in ru().STEPS] == [_tokens(step) for step in SIGNED_STEPS]
+
+
+def test_the_callback_with_nothing_from_upstox_is_the_tab(client, engine):
+    answer = client.get("/connect/upstox/callback", follow_redirects=False)
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/upstox"
+    assert _row(engine) is None

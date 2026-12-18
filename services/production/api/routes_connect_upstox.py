@@ -281,6 +281,9 @@ def callback(request: Request):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
         params = request.query_params
+        if "state" not in params and "code" not in params:
+            # Not a sign-in coming back (a bookmark, a link walked): the tab itself.
+            return RedirectResponse("/connect/upstox", status_code=303)
         if not hmac.compare_digest(params.get("state", ""), _state(request)):
             return refuse(STALE_LINK)
         code = params.get("code", "")
