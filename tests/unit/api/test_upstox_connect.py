@@ -241,6 +241,9 @@ def _fills(text: str):
     ], result.rejected
 
 
+OWN_LINE = "Not a trade: the broker's own line."
+
+
 def _report_text() -> str:
     """The made-up report as an upload reads it: the workbook, then the reader's own lines."""
     return pl.text_of(make_upstox_fixture.build(SAME_DAY_AS_REPORT))
@@ -249,7 +252,10 @@ def _report_text() -> str:
 def test_fetched_trades_read_as_the_same_fills_as_the_report():
     from_upstox, rejected = _fills(uf().to_report(SAME_DAY_AS_UPSTOX))
     from_file, file_rejected = _fills(_report_text())
-    assert rejected == [] and file_rejected == []
+    # Changed by hand: main's made-up report now ends with a note under the last row, which the
+    # reader refuses as the broker's own line. The fetched report has no such line.
+    assert rejected == []
+    assert [r.reason for r in file_rejected] == [OWN_LINE]
     assert len(from_upstox) == 4
     assert from_upstox == from_file
 
@@ -286,14 +292,19 @@ def test_the_record_keeps_earlier_days_and_takes_the_fetched_day_from_the_fetch(
     text = uf().record_text([_report_text()], uf().to_report(later), from_day=date(2026, 11, 3))
     lines = text.strip().splitlines()
     assert lines[0] == ",".join(upstox_trades.HEADER)
-    assert sorted(line[:10] for line in lines[1:]) == ["02-11-2026"] * 4 + ["03-11-2026"] * 2
+    # Changed by hand: the report's note line is carried as it is, for the reader to refuse.
+    dated = [line[:10] for line in lines[1:] if line[:2].isdigit()]
+    assert sorted(dated) == ["02-11-2026"] * 4 + ["03-11-2026"] * 2
 
 
 def test_a_day_fetched_again_replaces_that_day_rather_than_adding_to_it():
     text = uf().record_text(
         [_report_text()], uf().to_report(SAME_DAY_AS_UPSTOX), from_day=date(2026, 11, 2)
     )
-    assert len(text.strip().splitlines()) == 1 + 4
+    # Changed by hand: the report's note line is carried as it is; the day's four trades come
+    # from the fetch alone.
+    lines = text.strip().splitlines()[1:]
+    assert len([line for line in lines if line[:2].isdigit()]) == 4
 
 
 def test_a_file_in_another_brokers_shape_is_not_carried():
