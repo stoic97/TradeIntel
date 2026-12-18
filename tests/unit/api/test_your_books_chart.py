@@ -472,3 +472,40 @@ def test_the_drawers_block_is_the_last_in_charts_py():
     block = source.rfind("# ---------- books as one chart")
     assert block > 0, "no block 'books as one chart' in charts.py"
     assert "# ----------" not in source[block + 10 :], "another block follows it"
+
+
+# ---------- 11. the list is folded under the chart ----------
+
+
+def _your_books(page: str) -> str:
+    """Home from the "Your books" heading to the next one."""
+    return page.split("Your books", 1)[1].split("Four chapters", 1)[0]
+
+
+def test_the_chart_leads_and_the_list_is_a_closed_fold_right_after_it(client):
+    send(client, _record())
+    block = _your_books(_home(client))
+    chart_at = block.index('<section class="books-chart"')
+    fold = re.search(
+        r'<details class="home__list"([^>]*)>\s*<summary[^>]*>(.*?)</summary>', block, re.DOTALL
+    )
+    assert fold, "the list is not in a <details class=home__list>"
+    assert chart_at < fold.start() < block.index('<ul class="home__books">')
+    assert "open" not in fold.group(1).split(), "the fold is open"
+    assert words(fold.group(2)) == "Each book as a list"
+    between = block[block.index("</section>", chart_at) + len("</section>") : fold.start()]
+    assert not between.strip(), between  # right after the chart, nothing between
+    assert "<script" not in block
+
+
+def test_every_row_and_line_the_list_had_is_still_in_the_fold(client):
+    send(client, _record())
+    block = _your_books(_home(client))
+    found = re.search(r'<details class="home__list".*?</details>', block, re.DOTALL)
+    assert found, "the list is not in a <details class=home__list>"
+    fold = found.group(0)
+    said = words(fold)
+    for book in ("BANKNIFTY options", "NIFTY options", "Other options"):
+        assert re.search(rf"(?<![A-Z]){book} [+−-]?₹[\d,]+ [\d,]+ trades\.", said), (book, said)
+    assert said.count("Worst day:") == 3 and said.count("By year:") == 2
+    assert fold.count('<li class="home__book">') == 3
