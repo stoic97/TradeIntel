@@ -9,7 +9,7 @@ figure below was worked by hand from the fixture's rows before the reader was ru
   (12896.00): 12896.00 - 13715.00 = -819.00
 * SENSEX 82000 CE weekly, 19 Nov 2026, BSE: bought 40 at 210.00 (8400.00), sold 40 at
   236.75 (9470.00): 9470.00 - 8400.00 = 1070.00
-* NIFTY November 2026 future (expiry 23 Nov, the 24th being a holiday): bought 65 at
+* NIFTY December 2026 future (expiry 29 Dec, the month's last Tuesday): bought 65 at
   24010.00 (1560650.00), sold 65 at 24055.50 (1563607.50): 2957.50
 * the April 2026 future's sell on 1 Apr 2026: alone in this year's file it opens a short
   and stays open; with last year's file it closes a buy (test_fyers_tradebook)

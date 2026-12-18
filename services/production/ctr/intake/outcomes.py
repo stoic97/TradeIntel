@@ -28,6 +28,7 @@ from services.production.ctr.adapters import (
     angelone_trades,
     dhan_tradebook,
     filemap,
+    fyers_tradebook,
     groww_orders,
     upstox_trades,
 )
@@ -95,6 +96,16 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=angelone_trades.parse,
         not_a_trade=angelone_trades.not_a_trade,
         period_key=angelone_trades.period_key,
+    ),
+    Adapter(
+        adapter_id=fyers_tradebook.FORMAT_ID,
+        header=fyers_tradebook.HEADER,
+        filemap_path=ADAPTER_DIR / "fyers_filemap.yaml",
+        parse=fyers_tradebook.parse,
+        not_a_trade=fyers_tradebook.not_a_trade,
+        period_key=fyers_tradebook.period_key,
+        other_headers=(fyers_tradebook.OBSERVED_HEADER,),
+        renames=fyers_tradebook.RENAMES,
     ),
 )
 

@@ -1,0 +1,231 @@
+{
+  "fills": [
+    {
+      "exchange": "NSE",
+      "expiry": "2026-04-28",
+      "fill_id": "5243b1e21927ba46",
+      "option_type": null,
+      "price": "23620.00",
+      "product": "Overnight",
+      "quantity": 65,
+      "quoted_price": "23620",
+      "segment": "FUT",
+      "side": "SELL",
+      "strike": null,
+      "symbol": "NIFTY",
+      "trade_value": "1535300.00",
+      "ts": "2026-04-01T10:15:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "e41037be820995fc",
+      "option_type": "CE",
+      "price": "105.50",
+      "product": "Intraday",
+      "quantity": 130,
+      "quoted_price": "105.5",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "24000",
+      "symbol": "NIFTY",
+      "trade_value": "13715.00",
+      "ts": "2026-11-11T09:25:10+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-11-17",
+      "fill_id": "914388f4fe2de48f",
+      "option_type": "CE",
+      "price": "99.20",
+      "product": "Intraday",
+      "quantity": 130,
+      "quoted_price": "99.2",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "24000",
+      "symbol": "NIFTY",
+      "trade_value": "12896.00",
+      "ts": "2026-11-11T10:40:00+05:30"
+    },
+    {
+      "exchange": "BSE",
+      "expiry": "2026-11-19",
+      "fill_id": "3276ef6ec117636d",
+      "option_type": "CE",
+      "price": "210.00",
+      "product": "Intraday",
+      "quantity": 40,
+      "quoted_price": "210",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "82000",
+      "symbol": "SENSEX",
+      "trade_value": "8400.00",
+      "ts": "2026-11-12T14:05:00+05:30"
+    },
+    {
+      "exchange": "BSE",
+      "expiry": "2026-11-19",
+      "fill_id": "6a5ac3d2036a3c2b",
+      "option_type": "CE",
+      "price": "236.75",
+      "product": "Intraday",
+      "quantity": 40,
+      "quoted_price": "236.75",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "82000",
+      "symbol": "SENSEX",
+      "trade_value": "9470.00",
+      "ts": "2026-11-12T14:50:30+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-12-29",
+      "fill_id": "640254045691a4de",
+      "option_type": null,
+      "price": "24010.00",
+      "product": "Overnight",
+      "quantity": 65,
+      "quoted_price": "24010",
+      "segment": "FUT",
+      "side": "BUY",
+      "strike": null,
+      "symbol": "NIFTY",
+      "trade_value": "1560650.00",
+      "ts": "2026-11-13T09:20:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-12-29",
+      "fill_id": "24b6526ce3786622",
+      "option_type": null,
+      "price": "24055.50",
+      "product": "Overnight",
+      "quantity": 65,
+      "quoted_price": "24055.5",
+      "segment": "FUT",
+      "side": "SELL",
+      "strike": null,
+      "symbol": "NIFTY",
+      "trade_value": "1563607.50",
+      "ts": "2026-11-13T15:10:00+05:30"
+    }
+  ],
+  "parse": {
+    "fees_available": false,
+    "fills_parsed": 7,
+    "format_id": "fyers_tradebook_v1",
+    "rejected": [
+      {
+        "reason": "total value 9999.00 over quantity 65 is 153.830769, which does not round to the traded price 100",
+        "row": 3
+      },
+      {
+        "reason": "segment 'Capital Market' is not one this reader knows",
+        "row": 4
+      }
+    ],
+    "rows_in": 9
+  },
+  "reconstruction": {
+    "fees_available": false,
+    "open_positions": [
+      {
+        "contract_key": "NSE|FUT|NIFTY|2026-04-28||",
+        "direction": "SHORT",
+        "fill_ids": [
+          "5243b1e21927ba46"
+        ],
+        "opened_at": "2026-04-01T10:15:00+05:30",
+        "quantity": 65,
+        "reason": "open at the end of the history",
+        "symbol": "NIFTY"
+      }
+    ],
+    "quantity_in": 535,
+    "round_trips": [
+      {
+        "direction": "LONG",
+        "entry_price": "105.50",
+        "entry_ts": "2026-11-11T09:25:10+05:30",
+        "exchange": "NSE",
+        "exit_price": "99.20",
+        "exit_ts": "2026-11-11T10:40:00+05:30",
+        "expiry": "2026-11-17",
+        "fees": "0",
+        "fill_ids": [
+          "914388f4fe2de48f",
+          "e41037be820995fc"
+        ],
+        "gross_pnl": "-819.00",
+        "holding_seconds": 4490,
+        "net_pnl": "-819.00",
+        "option_type": "CE",
+        "quantity": 130,
+        "r_multiple": "-0.05971563981042654028436018957",
+        "risk_unit": "13715.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "24000",
+        "symbol": "NIFTY",
+        "trip_id": "ad3e4a76f930c78d"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "210.00",
+        "entry_ts": "2026-11-12T14:05:00+05:30",
+        "exchange": "BSE",
+        "exit_price": "236.75",
+        "exit_ts": "2026-11-12T14:50:30+05:30",
+        "expiry": "2026-11-19",
+        "fees": "0",
+        "fill_ids": [
+          "3276ef6ec117636d",
+          "6a5ac3d2036a3c2b"
+        ],
+        "gross_pnl": "1070.00",
+        "holding_seconds": 2730,
+        "net_pnl": "1070.00",
+        "option_type": "CE",
+        "quantity": 40,
+        "r_multiple": "0.1273809523809523809523809524",
+        "risk_unit": "8400.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "82000",
+        "symbol": "SENSEX",
+        "trip_id": "3af0ac7f1165b5b1"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "24010.00",
+        "entry_ts": "2026-11-13T09:20:00+05:30",
+        "exchange": "NSE",
+        "exit_price": "24055.50",
+        "exit_ts": "2026-11-13T15:10:00+05:30",
+        "expiry": "2026-12-29",
+        "fees": "0",
+        "fill_ids": [
+          "24b6526ce3786622",
+          "640254045691a4de"
+        ],
+        "gross_pnl": "2957.50",
+        "holding_seconds": 21000,
+        "net_pnl": "2957.50",
+        "option_type": null,
+        "quantity": 65,
+        "r_multiple": null,
+        "risk_unit": null,
+        "risk_unit_source": "UNKNOWN",
+        "segment": "FUT",
+        "strike": null,
+        "symbol": "NIFTY",
+        "trip_id": "c8ebe58fbef12bd1"
+      }
+    ],
+    "skipped": []
+  },
+  "schema_version": "ctr_v1"
+}

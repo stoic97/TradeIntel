@@ -110,10 +110,10 @@ def test_sensex_is_on_bse():
     assert {f.exchange for f in parsed().fills if f.symbol == "SENSEX"} == {"BSE"}
 
 
-def test_a_monthly_future_expires_on_the_trading_day_before_a_holiday():
+def test_a_monthly_future_expires_on_the_months_last_tuesday():
     futures = {f.expiry for f in parsed().fills if f.segment is Segment.FUT}
-    # NIFTY's November 2026 expiry is its last Tuesday, 24 Nov, a holiday: so 23 Nov
-    assert date(2026, 11, 23) in futures
+    # NSE's monthly expiry is the month's last Tuesday: 29 Dec 2026, and 28 Apr 2026
+    assert futures == {date(2026, 12, 29), date(2026, 4, 28)}
 
 
 @pytest.mark.parametrize(

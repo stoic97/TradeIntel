@@ -43,6 +43,11 @@ OTHERS = {
         Path("data/fixtures/angelone_trades_sample.xlsx"),
         Path("data/golden/angelone_trades_sample.ctr.json"),
     ),
+    "--fyers": (
+        "fyers_tradebook_v1",
+        Path("data/fixtures/fyers_tradebook_sample.csv"),
+        Path("data/golden/fyers_tradebook_sample.ctr.json"),
+    ),
 }
 
 

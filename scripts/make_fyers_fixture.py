@@ -47,9 +47,9 @@ OBSERVED_HEADER = [
 # (name, when, side, product, qty, price, value, segment, exchange order id, fyers order id),
 # newest first, as Fyers writes them.
 THIS_YEAR = [
-    # F3: a NIFTY monthly future; the month's last Tuesday, 24 Nov 2026, is a holiday, so
-    # it expires 23 Nov. Gross 65 x (24055.50 - 24010.00) = 2957.50
-    ("NIFTY26NOVFUT", "13 Nov 2026, 03:10:00 PM", "SELL", "Overnight", "65", "24055.5",
+    # F3: a NIFTY monthly future, expiring on the month's last Tuesday, 29 Dec 2026.
+    # Gross 65 x (24055.50 - 24010.00) = 2957.50
+    ("NIFTY26DECFUT", "13 Nov 2026, 03:10:00 PM", "SELL", "Overnight", "65", "24055.5",
      "1,563,607.50", "Derivatives", "1.1E+15", "2.6E+13"),
     # Refused: a total value that is not quantity x price
     ("NIFTY26N1724000CE", "13 Nov 2026, 11:00:00 AM", "BUY", "Intraday", "65", "100",
@@ -57,7 +57,7 @@ THIS_YEAR = [
     # Refused: a share row (no real Fyers share row has been described, so not guessed)
     ("SBIN", "13 Nov 2026, 10:00:00 AM", "BUY", "Intraday", "10", "800",
      "8,000.00", "Capital Market", "1.1E+15", "2.6E+13"),
-    ("NIFTY26NOVFUT", "13 Nov 2026, 09:20:00 AM", "BUY", "Overnight", "65", "24010",
+    ("NIFTY26DECFUT", "13 Nov 2026, 09:20:00 AM", "BUY", "Overnight", "65", "24010",
      "1,560,650.00", "Derivatives", "1.1E+15", "2.6E+13"),
     # F2: a SENSEX weekly call on BSE, 19 Nov 2026. Gross 40 x (236.75 - 210.00) = 1070.00
     ("SENSEX26N1982000CE", "12 Nov 2026, 02:50:30 PM", "SELL", "Intraday", "40", "236.75",

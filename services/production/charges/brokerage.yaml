@@ -57,3 +57,14 @@ brokers:
       FUT: {flat: "20"}
       EQ_INTRADAY: {flat: "20", pct: "0.001", min: "5"}
       EQ_DELIVERY: {flat: "20", pct: "0.001", min: "5"}
+  fyers:
+    # TICKET-1282. Options flat; futures and intraday the lower of Rs 20 or 0.03%; delivery,
+    # ETF and MTF the lower of Rs 20 or 0.3%. The list states no minimum.
+    name: Fyers
+    read_on: "2026-12-18"
+    source: "fyers.in/charges-list.md (the brokerage table)"
+    plans:
+      OPT: {flat: "20"}
+      FUT: {flat: "20", pct: "0.0003"}
+      EQ_INTRADAY: {flat: "20", pct: "0.0003"}
+      EQ_DELIVERY: {flat: "20", pct: "0.003"}
