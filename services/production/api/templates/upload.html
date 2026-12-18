@@ -27,7 +27,7 @@
     <p class="label label--plain">Your upload</p>
     <h1 class="title">Upload your tradebook</h1>
     <p class="body">The trade-level export from your broker — every executed trade, with the time of day, the price and the quantity. Not the profit-and-loss statement.</p>
-    <p class="body">Works with: Dhan and Groww (more coming)</p>
+    <p class="body">Works with: {{ door.BROKERS }} (more coming)</p>
     <p class="subhead upload__steps-title">To download it from Dhan</p>
     <ol class="upload__steps body-small">
       <li>Open Profile, then All Statements, then All Exchange Transactions.</li>
@@ -39,6 +39,12 @@
       <li>Open Profile, then Reports, then Order history under Transactions.</li>
       <li>Choose the dates, from your first trade to today.</li>
       <li>Download the Excel file. Its name ends in <span class="upload__file-name">Order History &lt;from&gt; to &lt;to&gt;.xlsx</span></li>
+    </ol>
+    <p class="subhead upload__steps-title">To download it from Zerodha</p>
+    <ol class="upload__steps upload__steps--zerodha body-small">
+      <li>Open Console, then Reports, then Tradebook.</li>
+      <li>Choose a segment (Equity, F&amp;O, Currency or Commodity) and the dates. One download covers up to a year.</li>
+      <li>Download it as CSV or Excel, one file for each segment and year, and upload each one here. They make one record.</li>
     </ol>
     {%- if error %}
     <p class="field__error field__error--block" role="alert">{{ error }}</p>
