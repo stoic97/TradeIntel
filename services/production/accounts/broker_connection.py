@@ -85,8 +85,9 @@ def _row(sess: Session, trader: m.Trader, broker: str) -> m.BrokerConnection | N
     ).first()
 
 
-def _consent_in_force(sess: Session, trader: m.Trader) -> bool:
-    """His latest broker decision is a grant on the text in force (as routes_consent reads it)."""
+def _grant_in_force(sess: Session, trader: m.Trader) -> m.ConsentEvent | None:
+    """His latest broker decision, when it is a grant on the text in force (as routes_consent
+    reads it); else None."""
     latest = sess.scalars(
         select(m.ConsentEvent)
         .where(
@@ -96,11 +97,12 @@ def _consent_in_force(sess: Session, trader: m.Trader) -> bool:
         .order_by(m.ConsentEvent.id.desc())
         .limit(1)
     ).first()
-    return (
+    in_force = (
         latest is not None
         and latest.granted
         and latest.terms_version == cs.version_in_force(s.ConsentPurpose.BROKER_PULL)
     )
+    return latest if in_force else None
 
 
 def store_key(
@@ -110,16 +112,25 @@ def store_key(
 
     ``expires_at`` is the broker's own answer for when this key stops working. Refused when he
     has not agreed to the broker text in force (a grant on an older version is asked again
-    first), or when the broker's key has already expired. A bad file key raises Fernet's own
-    ValueError, which names the file key's shape and never the broker key. Caller commits.
+    first), when that text does not name this broker (a grant names the brokers its words
+    named, and no other), or when the broker's key has already expired. A bad file key raises
+    Fernet's own ValueError, which names the file key's shape and never the broker key. Caller
+    commits.
     """
     if not key:
         raise ValueError("there is no broker key to store")
     if expires_at.tzinfo is None or expires_at.utcoffset() is None:
         raise ValueError("the broker key's expiry must carry a timezone")
-    if not _consent_in_force(sess, trader):
+    granted = _grant_in_force(sess, trader)
+    if granted is None:
         raise NoConsentInForce(
             f"no broker grant on the text in force ({cs.BROKER_PULL.version}); nothing is kept"
+        )
+    text = cs.broker_text(granted.terms_version)
+    if text is None or not text.names(broker):
+        raise NoConsentInForce(
+            f"the broker grant in force ({granted.terms_version}) does not name this broker; "
+            "nothing is kept"
         )
     now = datetime.now(UTC)
     if expires_at <= now:
