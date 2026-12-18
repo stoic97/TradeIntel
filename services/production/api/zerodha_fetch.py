@@ -46,11 +46,15 @@ def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
         app = bc.app_for(sess, trader, BROKER, request.app.state.settings.file_key)
         if app is None:
             raise kc.TokenRejected("no app is kept to read with")
+        # His record's earlier files first, in Console's shape: one that can't be carried would be
+        # dropped from the record written below, so the fetch stops before calling Kite.
+        earlier = bf._earlier_texts(
+            request, sess, trader, carries=zt.carries, shape="Zerodha's Console tradebook"
+        )
         transport = getattr(request.app.state, "kite_transport", None)
         trades = kc.KiteClient(app.api_key, token, transport=transport).trades()
         fetched = zt.to_tradebook(trades)
         from_day = min([bf._today(), *_fetched_days(fetched)])
-        earlier = bf._earlier_texts(request, sess, trader)
         content = zt.record_text(earlier, fetched, from_day=from_day).encode()
         if len(content.splitlines()) < 2:
             return  # no trades in his record at all yet: nothing to read

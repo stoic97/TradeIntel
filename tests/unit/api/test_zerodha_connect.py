@@ -470,3 +470,62 @@ def test_nothing_remains_notices_an_app_left_behind(client, engine, tmp_path):
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
         left = deletion.nothing_remains(sess, FileStore(root=tmp_path, key=_file_key()), trader.id)
         assert any("broker_app" in found for found in left)
+
+
+# ---------- his uploaded Console file is carried; another broker's stops the fetch ----------
+
+DHAN_CLEAN = Path("data/fixtures/duplicates/clean.csv")  # a made-up Dhan tradebook
+DHAN_SHAPED = (
+    "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status\n"
+)
+
+
+def test_a_console_tradebook_is_carried_and_another_brokers_file_is_not():
+    assert zt.carries(SAME_DAY_AS_CONSOLE)
+    assert zt.carries("")
+    assert not zt.carries(DHAN_SHAPED)
+
+
+def _days(engine, login_id: str) -> list[str]:
+    return sorted({str(trip[0]) for trip in _trips(engine, login_id)})
+
+
+def test_a_trader_who_uploaded_his_console_file_still_fetches_and_keeps_its_days(engine):
+    """Found on the Groww build (#423): the fetch checked earlier files against Dhan's shape, so
+    every Zerodha fetch for a trader who had uploaded his Console tradebook stopped."""
+    site = worlds.client_of(worlds.TWO_TRADERS, engine)
+    other = worlds.log_in(site.app, "other")
+    assert (
+        upload(other, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook.csv").status_code == 303
+    )
+    before = _days(engine, "other")
+    _keep(engine, "other")
+    later = [
+        kite_trade(6, "2026-11-03 09:30:00", "INFY", "NSE", "BUY", 1, 1601.0),
+        kite_trade(7, "2026-11-03 10:30:00", "INFY", "NSE", "SELL", 1, 1605.0),
+    ]
+    fake = FakeKite(later)
+    site.app.state.kite_transport = fake
+    other.get("/", follow_redirects=False)
+
+    assert [url.removeprefix(BASE) for _, url, _, _ in fake.calls] == ["/trades"]
+    assert _row(engine, "other").last_fetched_at is not None
+    after = _days(engine, "other")
+    assert set(before) <= set(after), "the fetch dropped days his Console file gave"
+    assert "2026-11-03" in after
+
+
+def test_a_record_in_another_brokers_shape_stops_the_fetch_before_kite_is_called(engine):
+    """A Dhan record can't be one record with a Zerodha fetch: nothing is fetched or written,
+    and his record stays as it was."""
+    site = worlds.client_of(worlds.TWO_TRADERS, engine)
+    assert upload(site, DHAN_CLEAN).status_code == 303
+    before = _trips(engine, worlds.LOGIN_ID)
+    _keep(engine, worlds.LOGIN_ID)
+    fake = FakeKite(SAME_DAY_AS_KITE)
+    site.app.state.kite_transport = fake
+    site.get("/", follow_redirects=False)
+
+    assert fake.calls == []
+    assert _row(engine, worlds.LOGIN_ID).last_fetched_at is None
+    assert _trips(engine, worlds.LOGIN_ID) == before
