@@ -158,6 +158,22 @@
     </table>
   </div>
   <p class="body-small admin__note">Readers and times here are floors: a fact closed with its heading still on screen sends nothing. If this shows heavy drop-off, check first whether that's the people or the measurement. Reading is stored by trader, not by file, so what someone read on the demo before a real upload counts under real, here and on the reading cards.</p>
+  <h2 class="heading admin__head">Brokers traders asked for</h2>
+  {%- if broker_asks %}
+  <ol class="admin__list body-small">
+    {%- for label, n in broker_asks %}<li>{{ label }}: {{ Figure(n, "times")|count }} {{ "time" if n == 1 else "times" }}</li>{% endfor %}
+  </ol>
+  {%- else %}
+  <p class="body-small admin__note">Nobody has picked a broker Scope can't read yet.</p>
+  {%- endif %}
+  <p class="body-small admin__note">Each time a trader picks a broker on step 1 whose file Scope can't read, or types a name not in the list. Build the next reader from the top.</p>
+  {%- if broker_taps %}
+  <ol class="admin__list body-small admin__taps">
+    {%- for label, n in broker_taps %}<li>{{ label }}: asked to be read {{ Figure(n, "times")|count }} {{ "time" if n == 1 else "times" }}</li>{% endfor %}
+  </ol>
+  {%- else %}
+  <p class="body-small admin__note">Nobody has tapped "Ask Scope to read" on step 2 yet.</p>
+  {%- endif %}
   <h2 class="heading admin__head">What traders told us</h2>
   <div class="admin__scroll">
     <table class="table admin__table">

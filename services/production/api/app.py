@@ -31,6 +31,7 @@ from services.production.api import (
     routes_budget,
     routes_challenge,
     routes_charges,
+    routes_connect,
     routes_connect_dhan,
     routes_consent,
     routes_deletion,
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_sample.router)
     app.include_router(routes_reveal.router)
     app.include_router(routes_replay.router)
+    app.include_router(routes_connect.router)
     app.include_router(routes_events.router)
     app.include_router(routes_budget.router)
     app.include_router(routes_journal.router)

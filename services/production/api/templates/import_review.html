@@ -11,7 +11,7 @@
   <h1 class="title">What we read</h1>
   {%- if imp.outcome.value == "rejected" %}
   <p class="lead file-error">{{ imp.rejection_text }}</p>
-  <a class="btn btn--text" href="/upload">Upload a different file</a>
+  <a class="btn btn--text" href="/connect">Upload a different file</a>
   {%- else %}
   {%- if read_again %}
   <p class="lead">This is the same file, read with newer code. Your figures may differ from before.</p>

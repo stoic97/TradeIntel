@@ -868,6 +868,34 @@ def _left_out(count: int) -> str:
     )
 
 
+def broker_counts(sess: Session) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
+    """What traders picked on step 1 that Scope can't read yet, and what they asked Scope to read
+    with step 2's one tap, each most asked first: one read of the table for both. A registry
+    broker by its name; a typed name as typed, its case set aside."""
+    from services.production.api import brokers
+
+    counts: dict[bool, dict[str, int]] = {False: {}, True: {}}
+    labels: dict[str, str] = {}
+    rows = select(m.BrokerAsked.broker_key, m.BrokerAsked.name, m.BrokerAsked.tapped)
+    for key, name, tapped in sess.execute(rows):
+        label = brokers.BY_KEY[key].name if key in brokers.BY_KEY else (name or "")
+        if not label:
+            continue
+        fold = label.lower()
+        labels.setdefault(fold, label)
+        counts[bool(tapped)][fold] = counts[bool(tapped)].get(fold, 0) + 1
+
+    def ranked(by: dict[str, int]) -> list[tuple[str, int]]:
+        return sorted(((labels[k], n) for k, n in by.items()), key=lambda kv: (-kv[1], kv[0]))
+
+    return ranked(counts[False]), ranked(counts[True])
+
+
+def broker_asks(sess: Session) -> list[tuple[str, int]]:
+    """What traders picked on step 1 that Scope can't read yet, most asked first."""
+    return broker_counts(sess)[0]
+
+
 def build(
     sess: Session,
     *,
@@ -970,6 +998,7 @@ def build(
     on_demo = [r for r in real.values() if r.file == FILE_DEMO]
     trail, admin_views = _trail(sess, accounts, tally)
     return {
+        **dict(zip(("broker_asks", "broker_taps"), broker_counts(sess), strict=True)),
         "new_since": {
             "last_looked": _when(last_looked) if last_looked else None,
             "lines": admin_ladder.new_since(sess, real, imports, last_looked),
@@ -1025,3 +1054,8 @@ def build(
             if a.development_data
         ],
     }
+
+
+def broker_taps(sess: Session) -> list[tuple[str, int]]:
+    """What traders asked Scope to read with step 2's one tap, most asked first."""
+    return broker_counts(sess)[1]

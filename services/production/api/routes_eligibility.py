@@ -60,7 +60,7 @@ def eligibility_page(request: Request):
             )
 
         if imp is None:
-            return RedirectResponse("/upload", status_code=303)
+            return RedirectResponse("/connect", status_code=303)
 
         result = el.assess(trips, framework)
         # Ruling A, 24 Nov: this page counts every round trip and chapter 3 counts

@@ -61,6 +61,10 @@ TOO_LARGE = (
     f"That file is larger than {k.MAX_UPLOAD_BYTES // (1024 * 1024)} MB. Every tradebook we "
     "have seen is far smaller — if yours is genuinely this big, tell us and we will raise it."
 )
+TOGETHER_TOO_LARGE = (
+    f"Those files come to more than {k.MAX_UPLOAD_BYTES // (1024 * 1024)} MB together. Drop "
+    "fewer at a time; a later file of other months or segments adds to your record."
+)
 DISK_NEARLY_FULL = (
     "Our storage is nearly full, so we cannot take new files right now. "
     "Nothing was added. Try again tomorrow."
@@ -256,12 +260,13 @@ class Refusal:
     retry_after: int
 
 
-def upload_refusal(request: Request, sess, trader: m.Trader) -> Refusal | None:
-    """Why this file can't be taken before it is read, or None if it can."""
+def upload_refusal(request: Request, sess, trader: m.Trader, adding: int = 1) -> Refusal | None:
+    """Why these files can't be taken before they are read, or None if they can. ``adding`` is
+    how many files the upload brings: each one counts against the day's cap."""
     if _disk_nearly_full(request.app.state.settings.file_store):
         count_refusal(request, DISK_FULL)
         return Refusal(503, DISK_NEARLY_FULL, DAY_SECONDS)
-    if _files_today(sess, trader) >= k.UPLOADS_PER_ACCOUNT_PER_DAY:
+    if _files_today(sess, trader) + adding > k.UPLOADS_PER_ACCOUNT_PER_DAY:
         count_refusal(request, DAILY_CAP)
         tomorrow = _start_of_today() + timedelta(days=1)
         wait = math.ceil((tomorrow - datetime.now(INDIA)).total_seconds())

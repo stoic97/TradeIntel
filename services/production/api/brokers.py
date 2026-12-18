@@ -1,0 +1,324 @@
+"""The brokers a trader can pick on step 1, and what Scope can do with each one today.
+
+One registry, read by the choose-broker page, the upload page and the admin page, so a broker's
+name, its card line, whether its file can be read and where its export lives are said once.
+
+``reader`` is True only where Scope has a checked file reader (Dhan and Groww today). ``connect``
+is True only where a broker connection is live for traders; none is yet, so every card says
+"Upload its tradebook" until one is. ``steps`` and ``open_url`` are each broker's export guide,
+as walked on 18 Dec 2026 (the epic's research file); the upload tab renders them, with ``note``
+above the steps where an export needs a word first (Dhan Web has no trade download today).
+``logo`` names the file under ``static/img/brokers/``, taken from the broker's own website and
+listed with its source in ``docs/design/broker_logos.md``; a broker without one gets a letter
+mark.
+
+Step 1's words (the card lines, the trust line) are pending their own D9 on #408; step 2's guide
+words are D9-signed by rikk on the ticket, 18 Dec 2026.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+PASSWORD_STAYS = "Your password stays with your broker. Scope never asks for it."
+"""A trust line on step 1, shown once a connection is live. New words, pending D9."""
+
+UPLOAD_LINE = "Upload its tradebook"
+"""The card line for every broker whose connection is not live."""
+
+
+@dataclass(frozen=True)
+class Broker:
+    key: str
+    name: str
+    card: bool  # one of the seven cards; the rest are under "Other broker"
+    reader: bool = False
+    connect: bool = False
+    connect_line: str = ""  # the card line once its connection is live
+    open_url: str = ""
+    steps: tuple[str, ...] = ()
+    logo: str | None = None
+    note: str = ""  # said above the steps, where the broker's export needs a word first
+
+    @property
+    def line(self) -> str:
+        return self.connect_line if self.connect and self.connect_line else UPLOAD_LINE
+
+    @property
+    def mark(self) -> str:
+        """The letter mark drawn until the broker's own logo is in place."""
+        return (re.sub(r"[^A-Za-z]", "", self.name)[:1] or "?").upper()
+
+
+BROKERS: tuple[Broker, ...] = (
+    Broker(
+        "zerodha",
+        "Zerodha",
+        card=True,
+        logo="zerodha.png",
+        connect_line="Connect · sign in on Kite each day",
+        open_url="https://console.zerodha.com/reports/tradebook",
+        steps=(
+            "Open Console, then Reports, then Tradebook.",
+            "Pick a segment (Equity, then F&O, Currency or Commodity) and a date range.",
+            "Download it as CSV or Excel. If Console limits the dates, download one file per year.",
+            "Drop them all here.",
+        ),
+    ),
+    Broker(
+        "dhan",
+        "Dhan",
+        card=True,
+        logo="dhan.png",
+        reader=True,
+        connect_line="Connect · sign in on Dhan each day",
+        open_url="https://web.dhan.co/",
+        note=(
+            "Dhan Web has no download of your trades today. Past Trades lists them but has no "
+            "download button, and the P&L and contract notes are not a list of trades. We are "
+            "checking the Dhan app's export."
+        ),
+    ),
+    Broker(
+        "upstox",
+        "Upstox",
+        card=True,
+        logo="upstox.png",
+        connect_line="Connect · sign in on Upstox each day",
+        open_url="https://account.upstox.com/reports/trade",
+        steps=(
+            "Log in; you land on Reports, then Trade.",
+            "Pick the segment and the dates, then Download XLSX. The PDF can't be read.",
+            "Drop the files here, one for each range.",
+        ),
+    ),
+    Broker(
+        "groww",
+        "Groww",
+        card=True,
+        logo="groww.png",
+        reader=True,
+        open_url="https://groww.in/user/profile/report",
+        steps=(
+            "Open Profile, then Reports.",
+            "Download the stocks order history, and the F&O one if you trade F&O, for each year.",
+            "Drop them all here.",
+        ),
+    ),
+    Broker(
+        "angelone",
+        "Angel One",
+        card=True,
+        logo="angelone.png",
+        open_url="https://www.angelone.in/trade/reports/trades-charges",
+        steps=(
+            "Open Trades and Charges. The Ledger is money in and out, not trades.",
+            "Pick Week, 15 Days, Month, 3 Months or Custom.",
+            "Download Trade History. Repeat for each period.",
+        ),
+    ),
+    Broker(
+        "fyers",
+        "Fyers",
+        card=True,
+        logo="fyers.png",
+        open_url="https://fyers.in/web/reports/trade-book",
+        steps=(
+            "On Reports, then Trade Book, pick the financial year at the top right.",
+            "Tap the download icon just left of the year.",
+            "Repeat for each earlier year, then drop them all here.",
+        ),
+    ),
+    Broker(
+        "kotak",
+        "Kotak Securities",
+        card=False,
+        logo="kotak.svg",
+        open_url="https://www.kotakneo.com/statement/market-tran",
+        steps=(
+            "Open Profile, then Statements, then Transaction Statement.",
+            "On the Equity tab, pick a year under Select Year. If it says there are too many "
+            "records, pick a quarter; a custom range stops at 90 days.",
+            "Download CSV or EXCEL. Repeat on the Derivative tab for F&O.",
+        ),
+    ),
+    Broker(
+        "sahi",
+        "Sahi",
+        card=False,
+        logo="sahi.png",
+        open_url="https://web.sahi.com/",
+        note=("Sahi has no tradebook: it sends P&L statements by email."),
+        steps=(
+            "Open Profile, then Statements.",
+            "Under Profit & Loss, pick Stocks P&L and the year, then Email statement. Do the same "
+            "for F&O.",
+            "Save the Excel files from the email and drop them here.",
+        ),
+    ),
+    Broker(
+        "5paisa",
+        "5paisa",
+        card=False,
+        open_url="https://myreports.5paisa.com/Trade/Transactions",
+        steps=(
+            "Open Trade Report, then Transactions.",
+            "Set the dates.",
+            "Download it as Excel, not PDF. The P&L and Tax Report are not the trade list.",
+        ),
+    ),
+    Broker(
+        "motilal",
+        "Motilal Oswal",
+        card=False,
+        open_url="https://invest.motilaloswal.com/",
+        steps=(
+            "In Riise Web, open your profile, then Reports.",
+            "Pick Stock, then Trade History.",
+            "Set Duration to one financial year and tap Apply.",
+            "Tap the download icon above the trades. Repeat for each year.",
+        ),
+    ),
+    Broker(
+        "paytm",
+        "Paytm Money",
+        card=False,
+        logo="paytm.svg",
+        open_url="https://www.paytmmoney.com/stocks/profile/statements/tradebook",
+        steps=(
+            "Open Statements, then Trade Book.",
+            "Pick Equity or F&O and a date range.",
+            "Choose Email; the Excel file arrives by email.",
+            "Drop it here.",
+        ),
+    ),
+    Broker(
+        "sharekhan",
+        "Sharekhan",
+        card=False,
+        logo="sharekhan.png",
+        open_url="https://newtrade.sharekhan.com/",
+        steps=(
+            "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
+            "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
+            "For F&O: Transaction Reports, then FNO, then Trade List.",
+        ),
+    ),
+    Broker(
+        "axis",
+        "Axis Direct",
+        card=False,
+        logo="axis.png",
+        open_url="https://login.axisdirect.in/",
+        steps=(
+            "In Swift Trade, open Reports, then Equity Reports, then Trade Details (Trade Details "
+            "F&O for F&O).",
+            "Set the dates and tap View Report: up to 365 days after market hours, 15 during them.",
+            "Export to Excel.",
+        ),
+    ),
+    Broker(
+        "aliceblue",
+        "Alice Blue",
+        card=False,
+        logo="aliceblue.png",
+        open_url="https://bot.aliceblueonline.com/reports/trade-book",
+        steps=(
+            "In the back office, open Reports, then Trade Book.",
+            "Pick the segment and the dates.",
+            "Download it.",
+        ),
+    ),
+    Broker(
+        "nuvama",
+        "Nuvama",
+        card=False,
+        logo="nuvama.svg",
+        open_url="https://www.nuvamawealth.com/reports/transaction-history",
+        steps=(
+            "Open Reports, then Transaction History.",
+            "Set the dates, then Download as Excel, not PDF.",
+            "Drop it here.",
+        ),
+    ),
+)
+
+BY_KEY: dict[str, Broker] = {b.key: b for b in BROKERS}
+CARDS: tuple[Broker, ...] = tuple(b for b in BROKERS if b.card)
+OTHERS: tuple[Broker, ...] = tuple(b for b in BROKERS if not b.card)
+
+OTHER = "other"
+"""The key the page carries for a name that is not in the registry."""
+
+# Step 2's export guide. D9-signed by rikk on the ticket, 18 Dec 2026.
+OTHER_STEPS: tuple[str, ...] = (
+    "Open your broker's reports or back office.",
+    "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
+    "Drop the files here.",
+)
+"""The guide for a broker not in the registry: Scope's own words, with no link."""
+GUIDE_TIME = "about two minutes"
+GUIDE_LAST_LINE = (
+    "If your broker limits the dates, download one file per year or segment and drop them all "
+    "together."
+)
+ASK = "Ask Scope to read {name}"
+ASKED = "Asked. Every ask is counted when we choose the next broker to read."
+BLOCKED = "Your browser kept {name} from opening."
+POINTER = "This file is a one-off. Connect {name} and Scope keeps your trades current."
+SHORTEST_NAME = 3
+LONGEST_NAME = 40
+
+
+def find(name: str) -> Broker | None:
+    """The registry broker a typed name means, by its name or key, case and spaces ignored."""
+    want = re.sub(r"\s+", "", name).lower()
+    for b in BROKERS:
+        if want in (b.key, re.sub(r"\s+", "", b.name).lower()):
+            return b
+    return None
+
+
+def clean_name(name: str) -> str | None:
+    """A typed broker name as it is kept: letters, digits, spaces and & . - only, 3 to 40 long."""
+    kept = re.sub(r"[^0-9A-Za-z &.\-]", "", name or "")
+    kept = re.sub(r"\s+", " ", kept).strip()[:LONGEST_NAME]
+    return kept if len(kept) >= SHORTEST_NAME else None
+
+
+def chosen(key: str | None, name: str | None) -> dict | None:
+    """The broker step 2 names, from the address step 1 sent him to; None for anything else."""
+    if key in BY_KEY:
+        b = BY_KEY[key]
+        return {"key": b.key, "name": b.name, "reader": b.reader, "broker": b}
+    if key == OTHER and (kept := clean_name(name or "")):
+        return {"key": OTHER, "name": kept, "reader": False, "broker": None}
+    return None
+
+
+def any_connect_live() -> bool:
+    return any(b.connect for b in BROKERS)
+
+
+def guide_for(chosen: dict | None) -> dict | None:
+    """Step 2's export guide for the broker step 1 named, its words ready to print (T7)."""
+    if chosen is None:
+        return None
+    name = chosen["name"]
+    b = chosen["broker"]
+    steps = b.steps if b else OTHER_STEPS
+    return {
+        "title": f"Export your {name} tradebook",
+        "note": b.note if b else "",
+        "steps": steps,
+        "time": GUIDE_TIME,
+        "last_line": GUIDE_LAST_LINE if steps else "",
+        "open_url": b.open_url if b else "",
+        "open_label": f"Open {name}",
+        "blocked": BLOCKED.format(name=name),
+        "ask": ASK.format(name=name),
+        "asked": ASKED,
+        "pointer": POINTER.format(name=name) if b and b.connect else "",
+        "heading": f"Add your {name} trades",
+    }

@@ -111,7 +111,7 @@ def test_the_account_page_offers_what_he_can_do(client):
     """Found 17 Oct: the account page named no action, so the only way to the
     upload was typing the URL."""
     body = client.get("/account").text
-    assert "/upload" in body
+    assert 'href="/connect"' in body  # step 1, which broker, then the upload (1270)
     assert "/settings/consent" in body
 
 
@@ -131,7 +131,7 @@ def test_signing_in_lands_on_the_upload_when_there_is_nothing_yet(engine):
         data={"login_id": "fresh", "password": "a-long-enough-password", "csrf_token": csrf},
         follow_redirects=False,
     )
-    assert "/upload" in response.headers["location"]
+    assert response.headers["location"] == "/connect"  # step 1 of adding his trades (1270)
 
 
 def test_signing_in_lands_on_the_latest_import_when_there_is_one(client, engine):

@@ -31,7 +31,7 @@ def test_home_opens_the_scope_from_its_headline(client):
 def test_home_names_the_trader_and_offers_the_upload(client):
     body = client.get("/").text
     assert '<span class="num num--label">Fixture</span>' in body
-    assert '<a class="btn btn--primary btn--block" href="/upload">Upload new trades</a>' in body
+    assert '<a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>' in body
     assert "A new file replaces the days it covers." in body
 
 
@@ -101,4 +101,4 @@ def test_signed_in_without_a_record_goes_where_he_belongs(engine):
         follow_redirects=False,
     )
     r = c.get("/", follow_redirects=False)
-    assert (r.status_code, r.headers["location"]) == (303, "/upload")
+    assert (r.status_code, r.headers["location"]) == (303, "/connect")
