@@ -336,7 +336,7 @@ def test_a_confirmation_moves_the_digest_even_when_no_trip_moved():
         (
             "this file",
             "35bc41bad8dee244ea14fecd7a4722cc1714f0dbd718c521c3864327eb7bc43d",
-            "a460913cb4d9a9a80e30fa32581d30ea5171ce88b5c2c57d4cc72b555a520fbf",
+            "dc98972a603db0e5b7c93663e499929c867baed558cb9aa8fd83c0d279c041ec",
         ),
         (
             "duplicated_block.csv",
@@ -352,7 +352,8 @@ def test_a_file_with_none_confirmed_reads_byte_for_byte_as_before(source, trips_
     NIFTY's profile went from version 2 to 3 (TICKET-966), and again from 3 to 4 when its
     January 2025 contracts were written one by one, and from 4 to 5 when its listing days were
     added (TICKET-1187), and from 5 to 6 when its 50 lot was carried to 25 Apr 2024 on the read
-    path (TICKET-1189); its trips hash did not move any time.
+    path (TICKET-1189), and from 6 to 7 when its 75 era was added (TICKET-1286; with "6" in
+    its place the digest is the earlier a460913c...); its trips hash did not move any time.
     """
     text = TEXT if source == "this file" else (DUPES / source).read_text()
     assert bytes_of(plan(text).trips) == trips_sha256

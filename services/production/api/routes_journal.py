@@ -320,7 +320,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 def _day_trades(sess, trader: m.Trader, journal: m.Journal) -> list[dict]:
     """The day's trades as the page lists them: in the order opened, with lots on options."""
     trades = trades_of(trips_of(sess, trader, journal))
-    sized = {t.trip_id: t.lots for t in _record(sess, trader) if t.is_option}
+    sized = {t.trip_id: t.lots for t in _record(sess, trader) if mx.in_lots(t)}
     for trade in trades:
         trade["lots"] = sized.get(trade["trip_id"])
     return trades
@@ -531,7 +531,7 @@ def journal_page(request: Request, journal_id: int):
             for n, t in enumerate(trades, start=1)
         ]
 
-        sized = {t.trip_id: t.lots for t in record if t.is_option}
+        sized = {t.trip_id: t.lots for t in record if mx.in_lots(t)}
         for trade in trades:
             trade["lots"] = sized.get(trade["trip_id"])
         asks = asking.trades_to_ask(trades)

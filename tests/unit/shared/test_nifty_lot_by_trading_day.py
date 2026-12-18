@@ -82,7 +82,9 @@ def _expect(day: date, want):
 @pytest.mark.parametrize(
     ("day", "want"),
     [
-        (date(2021, 7, 22), NONE_ALIVE),  # the 22 Jul bhavcopy still lists a 22 Jul expiry
+        # the 22 Jul bhavcopy still lists a 22 Jul expiry; since TICKET-1286 states the 75 era,
+        # that day has 75 and 50 alive, a miss either way
+        (date(2021, 7, 22), TWO_LOTS),
         (date(2021, 7, 23), 50),  # the first 50-only day
     ],
 )
@@ -161,8 +163,12 @@ def test_10_dec_2025_is_a_miss_because_75_and_65_are_both_alive():
 
 
 def test_the_days_before_the_first_50_only_day_stay_a_named_miss():
+    """TICKET-1286 states the 75 era, and 47854's 50-lot contracts list from 30 Apr 2021, so
+    these days have two lots alive: still a miss. Before 30 Apr 2021 only 75 is alive."""
     for day in (date(2021, 4, 30), date(2021, 6, 26), date(2021, 7, 1), date(2021, 7, 22)):
-        _expect(day, NONE_ALIVE)
+        _expect(day, TWO_LOTS)
+    _expect(date(2021, 4, 29), 75)
+    _expect(date(2017, 12, 29), NONE_ALIVE)  # nothing before 1 Jan 2018 is stated
 
 
 # ---------- gate 1 through the loader: expiry unreadable, one lot alive ----------
@@ -234,8 +240,12 @@ def test_the_listing_days_carry_the_nse_file_they_came_from():
         by_units.setdefault(entry.units, []).append(entry)
     fifty = by_units[Decimal(50)][0]
     sixty_five = by_units[Decimal(65)][0]
-    assert getattr(fifty, "listed_from", None) == date(2021, 7, 23)
-    assert "fo23JUL2021bhav.csv.zip" in (getattr(fifty, "listed_source", None) or "")
+    # TICKET-1286: with a 75 entry, the 50 lot is alive from its first listing (47854, in effect
+    # 30 Apr 2021); the bhavcopies now date the 75 entry's last day.
+    assert getattr(fifty, "listed_from", None) == date(2021, 4, 30)
+    assert "NSE/FAOP/47854" in (getattr(fifty, "listed_source", None) or "")
+    seventy_five = by_units[Decimal(75)][0]
+    assert seventy_five.until_day == date(2021, 7, 22)
     assert getattr(sixty_five, "listed_from", None) == date(2025, 10, 29)
     for name in (
         "BhavCopy_NSE_FO_0_0_0_20251029_F_0000.csv.zip",
@@ -245,7 +255,7 @@ def test_the_listing_days_carry_the_nse_file_they_came_from():
 
 
 def test_the_profile_version_moved_with_the_new_dates():
-    assert NIFTY.version == "6"
+    assert NIFTY.version == "7"  # TICKET-1286 added the 75 entry
 
 
 def test_the_read_path_still_uses_each_entrys_own_from_day():

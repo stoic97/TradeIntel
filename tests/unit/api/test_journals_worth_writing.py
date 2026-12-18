@@ -43,6 +43,7 @@ from services.production.db import models as m
 from services.production.db.session import make_engine, make_session, run_migrations
 from services.production.journal import wtp
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.form_token import token_for
 from tests.helpers.journals_worth_writing import FILE, HISTORY, _journal_ids, _readable
 from tests.helpers.upload import CSRF, sign_up
@@ -317,7 +318,9 @@ def test_a_day_of_two_trades_asks_both_and_hides_nothing(engine, client):
     )
     html = client.get(f"/journals/{journal_id}").text
     assert _trade_heads(_outside_the_rest(html)) == ["10:00", "11:00"]
-    assert "<details" not in html
+    # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
+    # its own details menu and a date; this test reads the page without it.
+    assert "<details" not in without_account_chip(html)
     assert "The trades, one at a time" in _readable(html)
 
 
