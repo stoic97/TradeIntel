@@ -121,3 +121,13 @@ def test_a_second_upload_still_shows_what_moved(client, engine):
 def test_a_file_that_rebuilt_no_trade_still_goes_to_its_import_check(client, engine):
     r = upload(client, content=b"Symbol,Realised P&L\nWIDGETOIL,1500.00\n")
     assert r.headers["location"] == f"/imports/{the_import(engine)}"
+
+
+def test_the_charges_page_reached_from_an_import_check_that_needs_him_goes_home(client, engine):
+    upload(client, content=UNREADABLE)
+    review = client.get(f"/imports/{the_import(engine)}").text
+    offered = re.search(r'href="(/imports/\d+/charges)"', review)
+    assert offered, "the import check offers no way to add charges"
+    page = client.get(offered.group(1)).text
+    assert 'href="/guess"' not in page
+    assert re.search(r'<a class="btn[^"]*" href="/">(See your record|Skip this step)</a>', page)

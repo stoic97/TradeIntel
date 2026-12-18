@@ -259,7 +259,7 @@ systemctl restart scope && journalctl -u scope -n 20 --no-pager   # wait for "Ap
 1. `dig +short scope.plusev.in` → `139.59.38.160`; `https://scope.plusev.in` loads with a padlock.
 2. `make test` green in TradeIntel; `npm run lint && npm run typecheck && npm test && npm run build` green in plusev-web.
 3. A real (not development-data) account reaching `/consent` sees the consent page, not "Scope is not open yet".
-4. On the server, with a fixture account: sign up → consent → upload `data/fixtures/demo/demo_tradebook.csv` → calculating → import check → guess → reveal → one number → Scope home → each chapter → each fact → Journal → leaving card → delete. Then add a row to the deletion log on the server, `/srv/scope/data/deletion-log.md` (never in git).
+4. On the server, with a fixture account: sign up → consent → upload `data/fixtures/demo/demo_tradebook.csv` → calculating → home (this file is clean, so the import check is skipped; a file with a row not read, a suspected duplicate or charges not worked out shows its import check first) → Scope home → each chapter → each fact → Journal → leaving card → delete. Then add a row to the deletion log on the server, `/srv/scope/data/deletion-log.md` (never in git).
 5. ₹ renders in Plex on the server (not a fallback font).
 6. `/scope/data` on plusev-web, the consent text and `docs/runbooks/data-flow-map.md` say the same thing about storage, access and backups.
 7. Sign-up is open at `https://scope.plusev.in` (TICKET-841): the first trader signs up there.

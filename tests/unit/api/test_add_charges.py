@@ -97,7 +97,7 @@ def test_the_step_shows_the_result_it_would_take_charges_off(client, engine):
 def test_the_step_takes_a_file_and_can_be_skipped(client, engine):
     page = client.get(step(engine)).text
     assert 'type="file"' in page
-    assert 'href="/guess"' in page
+    assert 'href="/"' in page
     assert "Skip" in page
 
 
