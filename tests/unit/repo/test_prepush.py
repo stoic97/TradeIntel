@@ -255,11 +255,7 @@ def test_numbers_in_a_profile_source_text_pass(box):
 def test_a_number_beside_a_profile_source_text_is_refused(box):
     box.write(
         "services/production/ctr/profiles/X.yaml",
-        b"entries:\n"
-        b"  - units: '25'\n"
-        b"    lot_limit: 31337\n"
-        b"    source: >-\n"
-        b"      NSE/FAOP/47854\n",
+        b"entries:\n  - units: '25'\n    lot_limit: 31337\n    source: >-\n      NSE/FAOP/47854\n",
     )
     box.commit("a profile entry")
     result = box.run()
