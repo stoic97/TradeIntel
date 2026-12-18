@@ -292,6 +292,12 @@ def _held_trip(engine):
         return [r for r in rows if getattr(r, "held_to_expiry", None)]
 
 
+def _import_check(engine) -> str:
+    """The import check's own route: a clean upload now lands on home, not on it."""
+    with make_session(engine) as sess:
+        return f"/imports/{sess.scalars(select(m.Import.id)).one()}"
+
+
 def _readable(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
@@ -327,7 +333,7 @@ def test_the_trade_card_says_held_to_expiry(client, engine):
 def test_with_no_close_stored_the_import_check_counts_it_and_never_says_open(client, engine):
     sent = upload(client, content=_two_days() + HELD_ROW.encode())
     assert sent.status_code == 303
-    said = _readable(client.get(sent.headers["location"]).text)
+    said = _readable(client.get(_import_check(engine)).text)
     assert "Held to expiry, settlement not known yet 1 position" in said
     for word in ("open at", "still open", "open position"):
         assert word not in said.lower(), word
@@ -341,8 +347,8 @@ def test_with_no_close_stored_the_import_check_counts_it_and_never_says_open(cli
 
 
 def test_a_clean_upload_says_nothing_about_expiry(client, engine):
-    sent = upload(client, content=_two_days())
-    said = _readable(client.get(sent.headers["location"]).text)
+    assert upload(client, content=_two_days()).status_code == 303
+    said = _readable(client.get(_import_check(engine)).text)
     assert "expiry" not in said.lower()
 
 
