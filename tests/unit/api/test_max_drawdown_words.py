@@ -8,11 +8,42 @@ peak so far" while he is not.
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
 from services.production.api import scope_facts as SF
 from services.production.api import trade_list as TL
+from services.production.mirror import metrics as mx
+from services.shared.schemas import scope_v1 as s
 from tests.helpers.scope_chapters import readable
 from tests.helpers.scope_facts import fact_page
-from tests.unit.api.test_deepest_fall import NO_FALL, OPEN, RECOVERED
+
+D = Decimal
+DAYS = [date(2026, 3, 2) + timedelta(days=n) for n in range(5)] + [date(2026, 3, 9)]
+
+
+def trip(n: int, net: int) -> mx.Trip:
+    opened = datetime.fromisoformat(f"{DAYS[n].isoformat()}T10:00:00+05:30")
+    line = mx.TradeLine("NIFTY", "OPT", "Buy", 75, D(100), D(100), D(net), entry_ts=opened)
+    return mx.Trip(
+        trip_id=f"t{n}",
+        symbol="NIFTY",
+        trading_day=DAYS[n].isoformat(),
+        entry_ts=opened,
+        exit_ts=opened + timedelta(minutes=10),
+        holding_seconds=600,
+        net=D(net),
+        lots=1,
+        risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+        is_option=True,
+        lines=(line,),
+    )
+
+
+# The same three records as the drawdown's own tests, worked by hand there.
+RECOVERED = [trip(0, 1000), trip(1, -400), trip(2, -300), trip(3, 200), trip(4, 600), trip(5, -100)]
+OPEN = [trip(0, 500), trip(1, 500), trip(2, -800), trip(3, 300)]
+NO_FALL = [trip(0, 100), trip(1, 200), trip(2, 300)]
 
 # The signed words, typed from comment 18608 (signed in 18609).
 HEADING = "Your max drawdown (peak to trough)"
