@@ -482,6 +482,166 @@ def dot_rows(
     return {"w": w, "h": h, "parts": parts}
 
 
+# ---------- the hero screens' three forms ----------
+# Drawn from figures their pages already decided: each places a value, none works one out. A
+# rupee bar takes its sign's colour; a count is ink. The figures sit beside each form as text.
+
+HALF = Decimal(50)
+
+
+def split_bar(values: Sequence[Decimal]) -> list[dict]:
+    """A signed pair (or more), from one zero line: each value's side and its width as a share of
+    its half of the track, scaled to the largest, as Your numbers draws a row's bar."""
+    scale = max((abs(Decimal(v)) for v in values), default=Decimal(0))
+    return [
+        {
+            "tone": formatting.tone(Decimal(v)),
+            "width": (abs(Decimal(v)) / scale * HALF).quantize(Decimal("0.1"))
+            if scale
+            else Decimal(0),
+            "from": "left" if v > 0 else "right",
+        }
+        for v in values
+    ]
+
+
+def count_meter(k: int, n: int) -> dict:
+    """k of n, in ink: the share of the track the k fill. A count is never coloured."""
+    width = (Decimal(k) / Decimal(n) * 100).quantize(Decimal("0.1")) if n else Decimal(0)
+    return {"k": k, "n": n, "width": width}
+
+
+@dataclass(frozen=True)
+class Bar:
+    label: str
+    value: Decimal | None
+    """None draws no bar: a slot with nothing in it, kept so the slots stay in order."""
+    few: bool = False
+    """Under its page's minimum: hatched, never coloured."""
+
+
+@dataclass(frozen=True)
+class Band:
+    first: int
+    last: int
+    label: str
+    """Shaded behind the bars from slot ``first`` to slot ``last``, its label above them."""
+
+
+def diverging_bars(
+    bars: Sequence[Bar],
+    *,
+    label: str,
+    bands: Sequence[Band] = (),
+    marked: int | None = None,
+    w: float = 358,
+    h: float = 150,
+    p: str = "ch",
+) -> Markup:
+    """Bars up and down from one zero line, a slot each, the slot's label under it. A band shades
+    the slots it spans; ``marked`` outlines one bar and writes its figure beside it. The drawing
+    scales to its card: a phone never scrolls it."""
+    top, foot = 16.0, 16.0
+    plot = h - top - foot
+    up = max((b.value for b in bars if b.value is not None and b.value > 0), default=Decimal(0))
+    down = max((-b.value for b in bars if b.value is not None and b.value < 0), default=Decimal(0))
+    span = (up + down) or Decimal(1)
+    zero = top + float(up / span) * plot
+    slot = w / max(len(bars), 1)
+    out = []
+    for band in bands:
+        x = band.first * slot
+        out.append(
+            f'<rect x="{x:.1f}" y="{top}" width="{(band.last - band.first + 1) * slot:.1f}" '
+            f'height="{plot}" class="{p}-band"/>'
+            f'<text x="{x + 2:.1f}" y="{top - 4}" class="{p}-axis {p}-band-label">'
+            f"{escape(band.label)}</text>"
+        )
+    out.append(f'<line x1="0" x2="{w}" y1="{zero:.1f}" y2="{zero:.1f}" class="{p}-zero"/>')
+    for i, b in enumerate(bars):
+        cx = i * slot + slot / 2
+        if b.value is not None and b.value != 0:
+            size = float(abs(b.value) / span) * plot
+            y = zero - size if b.value > 0 else zero
+            cls = "chart__hatch" if b.few else f"{p}-bar {p}-bar--{formatting.tone(b.value)}"
+            out.append(
+                f'<rect x="{i * slot + slot * 0.15:.1f}" y="{y:.1f}" width="{slot * 0.7:.1f}" '
+                f'height="{max(size, 0.6):.1f}" class="{cls}"/>'
+            )
+            if i == marked:
+                out.append(
+                    f'<rect x="{i * slot + slot * 0.08:.1f}" y="{y - 2:.1f}" '
+                    f'width="{slot * 0.84:.1f}" height="{max(size, 0.6) + 4:.1f}" '
+                    f'class="{p}-mark"/>'
+                )
+        out.append(
+            f'<text x="{cx:.1f}" y="{h - 4}" class="{p}-axis {p}-axis--x">{escape(b.label)}</text>'
+        )
+    return Markup(
+        f'<svg class="{p}-diverging" viewBox="0 0 {w} {h}" width="100%" role="img" '
+        f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
+    )
+
+
+def ink_widths(values: Sequence[Decimal]) -> list[Decimal]:
+    """Counts side by side, in ink: each one's width as a share of the track, the largest full.
+    Placed, never worked out: the counts are the ones their page prints."""
+    scale = max((Decimal(v) for v in values), default=Decimal(0))
+    return [
+        (Decimal(v) / scale * 100).quantize(Decimal("0.1")) if scale > 0 else Decimal(0)
+        for v in values
+    ]
+
+
+def staircase(
+    steps: Sequence[tuple[Decimal, Decimal]],
+    *,
+    label: str,
+    w: float = 358,
+    h: float = 140,
+    p: str = "ch",
+) -> Markup:
+    """A run stepping trade by trade: each step is one trade, drawn from where the running result
+    stood before it to where it stood after (``steps`` is each trade's result and the running
+    result after it, both as its page counts them). A step takes its trade's sign colour; a
+    thin line carries the level across to the next step. The figures sit beside it as a table."""
+    top, foot = 8.0, 16.0
+    plot = h - top - foot
+    levels = [Decimal(0), *(running for _, running in steps)]
+    high, low = max(levels), min(levels)
+    span = (high - low) or Decimal(1)
+
+    def y(v: Decimal) -> float:
+        return top + float((high - v) / span) * plot
+
+    slot = w / max(len(steps), 1)
+    every = 1 if len(steps) <= 15 else 5
+    zero = y(Decimal(0))
+    out = [f'<line x1="0" x2="{w}" y1="{zero:.1f}" y2="{zero:.1f}" class="{p}-zero"/>']
+    before = Decimal(0)
+    for i, (net, running) in enumerate(steps):
+        y0, y1 = sorted((y(before), y(running)))
+        out.append(
+            f'<rect x="{i * slot + slot * 0.15:.1f}" y="{y0:.1f}" width="{slot * 0.7:.1f}" '
+            f'height="{max(y1 - y0, 0.6):.1f}" class="{p}-step {p}-step--{formatting.tone(net)}"/>'
+        )
+        if i + 1 < len(steps):
+            out.append(
+                f'<line x1="{i * slot + slot * 0.85:.1f}" x2="{(i + 1) * slot + slot * 0.15:.1f}" '
+                f'y1="{y(running):.1f}" y2="{y(running):.1f}" class="{p}-step-link"/>'
+            )
+        if (i + 1) % every == 0 or i == 0:
+            out.append(
+                f'<text x="{i * slot + slot / 2:.1f}" y="{h - 4}" class="{p}-axis {p}-axis--x">'
+                f"{i + 1}</text>"
+            )
+        before = running
+    return Markup(
+        f'<svg class="{p}-staircase" viewBox="0 0 {w} {h}" width="100%" role="img" '
+        f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
+    )
+
+
 # ---------- numbers to carry: a figure against its break-even mark ----------
 # Its classes are ``ntc-<role>``, styled in static/css/pages/numbers-to-carry.css.
 

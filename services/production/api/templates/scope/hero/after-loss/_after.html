@@ -1,0 +1,19 @@
+{#- After you clicked, as its fact page says it: how many trades were measured, and where his
+    median and the random moments' end 30 minutes after the click, in points (ink: points are not
+    rupees). Stored figures only; nothing here reads a bar. -#}
+{% from "scope/hero/after-loss/_decision.html" import meter_head %}
+{% from "scope/hero/_forms.html" import behind %}
+{%- set f = b.data.f %}
+{%- set v = f.view %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if f.state %}
+{% include "scope/_state.html" %}
+{%- else %}
+{{ meter_head(b) }}
+<p class="mirror">30 minutes after you clicked, the market had moved a median <span class="num">{{ Figure(v.his_points, "points")|count }}</span> {{ v.his_unit }}{% if v.his_way %} {{ v.his_way }}{% endif %}; from random moments, <span class="num">{{ Figure(v.random_points, "points")|count }}</span>{% if v.random_way %} {{ v.random_way }}{% endif %}.</p>
+{%- if v.chips %}
+<p class="body-small hero-note">Points the market moved your way after you clicked, {{ v.underlying }}</p>
+{%- endif %}
+<p class="body-small after__count"><span class="num">{{ Figure(v.measured, "trades")|count }}</span> {{ "trade" if v.measured == 1 else "trades" }} measured, <span class="num">{{ Figure(v.not_measured, "trades")|count }}</span> not{% if v.reasons %}: {% for reason, n in v.reasons %}{{ reason }} (<span class="num">{{ Figure(n, "trades")|count }}</span>){{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
+{{ behind(b.trades, b.href) }}
+{%- endif %}

@@ -1,0 +1,25 @@
+{#- The parts every decision block on "What you did after a loss" shares (TICKET-1244): its count
+    as k of n in ink with the gate's chip, its two sides as a sentence and a split bar, the trades
+    behind it, its figures folded as a table, and how it was checked behind the info disclosure.
+    Every figure is one its fact page counts; the block's own partial adds the page's lines. -#}
+{% from "scope/hero/_forms.html" import behind, count_meter, pair, split_bar %}
+
+{% macro meter_head(b) -%}
+{%- set c = b.data.count %}
+{{ count_meter(c.meter, b.data.chip, c.said, c.k_href, c.n_href) }}
+{%- endmacro %}
+
+{% macro sides(b) -%}
+{{ pair(b.sides) }}
+{{ split_bar(b.sides, b.split) }}
+{{ behind(b.trades, b.href) }}
+<details class="hero-numbers"><summary class="link">As numbers</summary>
+{{ b.data.table }}
+</details>
+{%- endmacro %}
+
+{% macro how() -%}
+<details class="hero-how"><summary class="link">How it was checked</summary>
+<p class="body-small">{{ caller() }}</p>
+</details>
+{%- endmacro %}
