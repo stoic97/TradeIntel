@@ -388,8 +388,13 @@ def test_charges_are_not_guessed_and_the_pages_say_before_charges(fresh, engine)
 def test_no_line_on_a_record_a_checked_reader_read_or_on_another_traders_pages(fresh, engine):
     a_record(fresh, engine)
     other = worlds.log_in(fresh.app, "other")
-    demo = other.post("/upload/demo", data={"csrf_token": token_for(other)})
-    assert demo.status_code == 200
+    # A made-up Dhan file, which Dhan's checked reader reads: one RELIANCE round trip.
+    dhan = (
+        b"Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,"
+        b"Status\n2026-11-17,10:00:00,RELIANCE,BUY,DELIVERY,NSE,Equity,10,1300.00,13000.00,Traded\n"
+        b"2026-11-18,10:00:00,RELIANCE,SELL,DELIVERY,NSE,Equity,10,1310.00,13100.00,Traded\n"
+    )
+    assert drop(other, ("dhan.csv", dhan), broker="dhan").status_code == 303
     assert imports(engine)[-1].adapter_id == "dhan_tradebook_v1"
     for path in ("/", "/mirror"):
         assert "Read from the columns you confirmed" not in said(other.get(path).text)
