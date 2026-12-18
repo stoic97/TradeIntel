@@ -192,12 +192,9 @@ def main_of(page: str) -> str:
     return page.split("<main", 1)[1].split("</main>", 1)[0]
 
 
-def test_signed_out_it_asks_for_sign_in(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    r = TestClient(create_app()).get("/rules/kept", follow_redirects=False)
+def test_signed_out_it_asks_for_sign_in(client):
+    client.cookies.clear()
+    r = client.get("/rules/kept", follow_redirects=False)
     assert r.status_code == 303
 
 
