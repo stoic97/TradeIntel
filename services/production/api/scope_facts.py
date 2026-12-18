@@ -362,10 +362,10 @@ def _mini(key: str, ctx: dict, imp) -> tuple[dict | None, str]:
 
 
 NO_TIMES_SPAN = "no times in your file"
-"""Where a worst day says when its trades were (comment 18629, D9-signed in 18630)."""
+"""Where a worst day says when its trades were (D9-signed on the ticket)."""
 NO_TIMES_ORDER = "Your file gives no times, so which came first isn't known."
-"""A worst day from a day-level file, where the first trade would be named (comment 18629,
-D9-signed in 18630)."""
+"""A worst day from a day-level file, where the first trade would be named (D9-signed on
+the ticket)."""
 NO_TIMES_KEYS = frozenset({"clock", "down", "size", "back-in", "same-way"})
 """Facts that need a time of day, or the order of trades within a day: a file that gives no
 times can't say them, and each says so in one line (definitions_v1.md, "A trade with its
