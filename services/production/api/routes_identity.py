@@ -215,10 +215,9 @@ DISPLAY_NAME_MAX = 200
 def _signup_refused(request: Request, error: str):
     return page(
         request,
-        "home.html",
+        "signup.html",
         status_code=400,
         title="Create your account",
-        form_open=True,
         error=error,
     )
 
@@ -229,7 +228,7 @@ def signup_form(request: Request):
         trader = current_trader(request, sess)
         if trader is not None:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
-    return page(request, "home.html", title="Create your account", form_open=True)
+    return page(request, "signup.html", title="Create your account")
 
 
 @router.post("/signup")
@@ -251,10 +250,9 @@ def signup(
         return limits.with_retry_after(
             page(
                 request,
-                "home.html",
+                "signup.html",
                 status_code=429,
                 title="Create your account",
-                form_open=True,
                 error=limits.signups_refused(wait),
             ),
             wait,

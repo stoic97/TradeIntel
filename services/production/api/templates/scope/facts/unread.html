@@ -37,5 +37,5 @@
     {%- endif %}
   </section>
 {% endblock %}
-{% block came_from %}{% include "scope/_lineage.html" %}{% endblock %}
-{% block lineage %}<p class="body-small unread__checks"><a class="link" href="/eligibility">What we can check</a></p>{% endblock %}
+{% block leads_to %}What we can check{% endblock %}
+{% block came_from %}<p class="body-small"><a class="link" href="/eligibility">What we can check</a></p>{% include "scope/_lineage.html" %}{% endblock %}

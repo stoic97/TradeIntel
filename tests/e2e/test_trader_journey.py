@@ -152,8 +152,8 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     assert (door.status, door.at) == (200, "/")
     assert trader.open("/mirror").at == "/login", "a signed-out visitor reached the report"
 
-    # He answers the door's question and makes an account. He is asked to agree first.
-    door = trader.follow(door, r"^/\?said=")
+    # He taps "Use my tradebook" and makes an account. He is asked to agree first.
+    door = trader.follow(door, r"^/signup$")
     asked = trader.send(door, "/signup", login_id=LOGIN_ID, password=PASSWORD)
     assert (asked.status, asked.at) == (200, "/consent"), (asked.status, asked.at)
 

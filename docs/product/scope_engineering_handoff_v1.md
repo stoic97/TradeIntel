@@ -95,17 +95,17 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 
 | # | Screen | Route | Status | Notes |
 |---|---|---|---|---|
-| 0 | Front door, signed out | `/` | Restyle `services/production/api/templates/home.html` | Navy door |
+| 0 | Front door, signed out | `/` | Restyle `services/production/api/templates/home.html` | Navy door: one sentence on what Scope is, two buttons ("Use my tradebook" to 3, "See a demo" to the sample), four short lines; one screen at 390 × 844 |
 | 1 | Scope page | plusev.in/scope | Restyle (plusev-web) | Navy door |
 | 2a–2c | Demo on an invented trader: guess, reveal, its trades | plusev.in/scope | New (plusev-web, static) | Stores nothing; TR-010 |
-| 3 | Create your account | `/signup`, and on the front door `/` | Restyle | Name, login id, password (≥ 12). **No email anywhere in v1** (ADR-007) |
+| 3 | Create your account | `/signup` | Restyle `services/production/api/templates/signup.html` | A screen of its own: login id, password (≥ 12), nothing else. **No email anywhere in v1** (ADR-007) |
 | 4 | Sign in | `/login` | Restyle | One error for any failure |
 | 5, 5b, 5c | Consent, what you agreed to, consent declined | `/consent`, `/settings/consent` | Restyle; 5c new | Consent text in full from `services/production/accounts/consent.py` |
 | 6, 7a, 7b, 7c | Upload, broker not open, not a tradebook, Scope not open | `/upload` | Restyle | |
 | 8 | Calculating | during `POST /upload` | New | D1 = (a): the strip animates as "Reading your file" while the request runs, then the real final counts; no live counts, no backend change |
 | 9 | Import check | `/imports/{id}` | Restyle | Shown only when the record needs him (a row not read, a suspected duplicate, charges not worked out); its one button goes to home. A clean first upload goes from calculating to home |
 | 10 | Guess | `/guess` | New | B6; labels TR-009 |
-| 11 | What we can check | `/eligibility` | Restyle | One tap from the guess; back returns to the guess |
+| 11 | What we can check | `/eligibility` | Restyle | From Notes on What we read; before the report it is one line on screen 10 (TR-008) |
 | 12 | The reveal | `/mirror/reveal` | New | §7 |
 | 13 | One number | `/budget` | Restyle; moved | Now straight after the reveal (TR-008) |
 | 14 | Scope home | `/mirror` | New | Replaces the long Mirror page |
