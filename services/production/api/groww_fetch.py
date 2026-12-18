@@ -13,6 +13,11 @@ that through the upload's own pipeline (``broker_fetch._ingest``). A day fetched
 day; a day he never opened Scope on is filled from his downloaded order history, as the connect
 tab says before he connects.
 
+**A fetch never shrinks his record**, as for Dhan: the record it writes is the earlier days plus
+the fetch, so it needs every file his record was read from, in Groww's shape. If one can't be
+opened, or is another broker's file, the fetch stops before it calls Groww: nothing is written,
+the since-point stays, the page opens as usual, and the log says why by its kind.
+
 When the token has ended (06:00 IST each day), or Groww rejects it, Scope's copy is deleted and he
 is sent to paste a new one. Nothing here logs or shows the token.
 """
@@ -30,7 +35,10 @@ from sqlalchemy.orm import Session
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import groww_client as gc
 from services.production.accounts import groww_fetched as gf
+from services.production.accounts.file_store import CannotDecrypt, NoSuchFile
 from services.production.api import broker_fetch as bf
+from services.production.ctr.intake import persist
+from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 
 logger = logging.getLogger(__name__)
@@ -40,10 +48,31 @@ RECONNECT = "/connect/groww?again=1"
 FILE_NAME = "groww-connection.csv"
 
 
+def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
+    """The files his current record was read from, oldest first; none when he has no record.
+
+    Raises ``broker_fetch._RecordNotCarried`` when one can't be opened or is not Groww's file.
+    """
+    current = persist.current_reading(sess, trader, bf.SOURCE_ACCOUNT)
+    if current is None:
+        return []
+    raws = persist.files_read(sess, current)
+    if any(raw is None for raw in raws):
+        raise bf._RecordNotCarried("an earlier file's row is missing")
+    try:
+        texts = [pl.text_of(bf._store(request).get(raw.sha256)) for raw in raws]
+    except (NoSuchFile, CannotDecrypt) as unopened:
+        raise bf._RecordNotCarried(type(unopened).__name__) from None
+    if not all(gf.carries(text) for text in texts):
+        raise bf._RecordNotCarried("an earlier file is not in Groww's order-history shape")
+    return texts
+
+
 def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime, gap: timedelta):
     def fetch(token: str, since: datetime | None) -> None:
         if since is not None and now - since < gap:
             raise bf._TooSoon
+        earlier = _earlier_texts(request, sess, trader)  # before Groww is called
         client = gc.GrowwClient(
             token, transport=getattr(request.app.state, "groww_transport", None)
         )
@@ -57,7 +86,6 @@ def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime, g
         }
         fetched = gf.to_orders_file(orders, trades)
         from_day = min([gf.today(), *gf.days_in(fetched)])
-        earlier = bf._earlier_texts(request, sess, trader)
         content = gf.record_text(earlier, fetched, from_day=from_day).encode()
         if len(content.splitlines()) < 2:
             return  # no orders in his record at all yet: nothing to read
@@ -98,6 +126,14 @@ def _run(request: Request, sess: Session, trader: m.Trader, *, gap: timedelta) -
     except bf._TooSoon:
         sess.rollback()
         return bf.SOON
+    except bf._RecordNotCarried as kept:
+        sess.rollback()
+        logger.warning(
+            "trader %s: the Groww fetch stopped before writing; his record is kept as it was (%s)",
+            trader.id,
+            kept,
+        )
+        return bf.FAILED
     except gc.TokenRejected:
         sess.rollback()
         _forget_key(sess, trader)

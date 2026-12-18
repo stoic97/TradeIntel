@@ -143,6 +143,11 @@ def _rows(text: str) -> list[list[str]] | None:
     return [r for r in reader[1:] if any(cell.strip() for cell in r)]
 
 
+def carries(text: str) -> bool:
+    """Whether a file of his record is in Groww's order-history shape, so a fetch can carry it."""
+    return _rows(text) is not None
+
+
 def days_in(text: str) -> list[date]:
     """The day of each row, in the file's order; a row whose day can't be read is left out."""
     return [d for d in (_day(r) for r in _rows(text) or []) if d is not None]

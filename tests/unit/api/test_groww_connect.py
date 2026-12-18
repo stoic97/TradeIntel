@@ -338,22 +338,22 @@ def test_fetched_and_uploaded_orders_give_the_same_record(engine):
 
 
 def test_a_fetch_carries_his_uploaded_groww_file_and_adds_the_fetched_day(client, engine):
-    """He uploaded Groww's file (2 and 3 Nov), then connects: the fetch of 4 Nov adds to it."""
+    """He uploaded Groww's file (early November), then connects: a fetch of 20 Nov adds to it."""
     workbook = make_groww_fixture.build(make_groww_fixture.ORDERS[:4])
     assert upload(client, content=workbook, name="orders.xlsx").status_code == 303
     before = _trips(engine, RIKK)
     _keep_key(engine, RIKK)
-    on_the_fourth = {
+    on_the_twentieth = {
         order_id: [
-            {**t, "trade_date_time": t["trade_date_time"].replace("11-02", "11-04")} for t in trades
+            {**t, "trade_date_time": t["trade_date_time"].replace("11-02", "11-20")} for t in trades
         ]
         for order_id, trades in RELIANCE_TRADES.items()
     }
-    client.app.state.groww_transport = FakeGroww(RELIANCE_ORDERS, on_the_fourth)
+    client.app.state.groww_transport = FakeGroww(RELIANCE_ORDERS, on_the_twentieth)
     client.get("/", follow_redirects=False)
     after = _trips(engine, RIKK)
     assert set(before) < set(after)
-    assert {t[0] for t in after} == {t[0] for t in before} | {date(2026, 11, 4)}
+    assert {t[0] for t in after} == {t[0] for t in before} | {"2026-11-20"}
 
 
 def test_a_record_in_another_brokers_shape_is_never_shrunk_by_a_groww_fetch(client, engine):
