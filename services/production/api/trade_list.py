@@ -500,6 +500,13 @@ def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     ]
 
 
+def held_for(t: mx.Trip, _lookup: dict) -> Choice:
+    """How long the trade was held, as How long you held puts it in a row (``mx.hold_bucket``)."""
+    key = mx.hold_bucket(t)
+    place = [k for k, _ in mx.HOLD_BUCKETS].index(key)
+    return place, key, mx.HOLD_BUCKETS[place][1]
+
+
 BOOK_GROUP_OF = "the book each trade is in, as the verdict splits them"
 """The lookup's key for each trade's book as ``mx.book_groups`` names it, "Other options" too."""
 
@@ -562,6 +569,8 @@ FILTERS = (
         only=frozenset({"size", "back-in", "same-way", "hidden"}),
     ),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
+    # How long you held: each row opens its own trades.
+    Filter("held", "How long you held", held_for, only=frozenset({"held"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
 

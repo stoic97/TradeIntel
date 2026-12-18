@@ -1486,6 +1486,46 @@ def rate_has_enough(trips: list[Trip]) -> bool:
     return strike.wins + strike.losses >= BOOK_ROW_MINIMUM
 
 
+HOLD_BUCKETS = (
+    ("under-5", "Under 5 minutes"),
+    ("5-30", "5 to 30 minutes"),
+    ("30-120", "30 minutes to 2 hours"),
+    ("2h-close", "2 hours to the close"),
+    ("overnight", "Held overnight"),
+    ("week", "Held a week or more"),
+)
+"""How long you held: each holding time's key (its URL value) and its name, in order. The one
+place a trade's hold is put in a bucket; ``hold_bucket`` decides which."""
+
+HOLD_SAME_DAY_EDGES = ((5 * 60, "under-5"), (30 * 60, "5-30"), (2 * 60 * 60, "30-120"))
+"""A same-day trade held under each edge, in seconds, is in that bucket; at or past the last it
+is "2 hours to the close". An edge itself is in the bucket above it: 5:00 is not under 5."""
+
+HOLD_WEEK_SECONDS = 7 * 24 * 60 * 60
+"""Held at least this long, seven days to the second, is "a week or more"."""
+
+
+def hold_bucket(t: Trip) -> str:
+    """Which holding time a trade is in. A trade that closed on a later day than it opened is
+    held overnight (``closed_same_day``), however few minutes it was open, or a week or more;
+    a same-day trade is placed by its hold (``holding_seconds``). Not the bar-measurement limit of
+    the process page, which is for bars, not for the hold."""
+    if not t.closed_same_day:
+        return "week" if t.holding_seconds >= HOLD_WEEK_SECONDS else "overnight"
+    for edge, key in HOLD_SAME_DAY_EDGES:
+        if t.holding_seconds < edge:
+            return key
+    return "2h-close"
+
+
+def by_hold(trips: list[Trip]) -> list[tuple[str, str, list[Trip]]]:
+    """Every holding time in order, with its trades in the order given; a bucket with none is
+    kept, so the rows are always the same six."""
+    return [
+        (key, label, [t for t in trips if hold_bucket(t) == key]) for key, label in HOLD_BUCKETS
+    ]
+
+
 QUICK_CLOSE_SECONDS = 300
 """Closed within five minutes, five itself included."""
 

@@ -171,6 +171,8 @@ def _f(value) -> float:
 def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
     """The chart a fact draws, at a size; None where the fact has nothing to draw."""
     trips = ctx["trips"]
+    if kind == "held":  # rows and a table on its page (_held_view); no kit chart fits it
+        return None
     if kind == "after":  # stored figures only; not a kit chart, so not in G.CHARTS
         return AC.geometry(AC.view(ctx), w, h, mini=mini)
     if kind == "after-close":  # stored figures only; not a kit chart, so not in G.CHARTS
@@ -366,6 +368,8 @@ def _state(key: str, ctx: dict) -> str:
     if key == "after-close" and not ACL.view(ctx)["enough"]:
         # Under 30 measured losing trades; "unworked" when no trade's figures are worked out.
         return "unworked" if ACL.view(ctx)["unworked"] else "not-enough"
+    if key == "held" and not ctx["trips"]:
+        return "not-enough"
     if key == "clock" and not ctx["hours"]:
         return "not-enough"  # every trade was held past its day
     if key == "hidden" and not any(r.state is COUNTED for r in ctx["book_halves"]):
@@ -519,6 +523,43 @@ def _next_day_rows(da) -> list[dict]:
             }
         )
     return rows
+
+
+def _held_view(ctx: dict) -> dict:
+    """How long you held: each holding time's trades, net and rate (mx.by_hold), and the wins
+    page's own median hold of winners and of losers, each opening the trades it was taken from.
+
+    The net is the row's trades as printed (S.printed), so a row adds up to its list. The rate is
+    the wins page's (mx.strike_rate), shown where mx.rate_has_enough says a rate may be; under it
+    the row says so in the books chart's words. Nothing here calls a holding time better or worse.
+    """
+    printed = S.printed(ctx)
+    hatched = (
+        f"Hatched: fewer than {formatting.count(mx.BOOK_ROW_MINIMUM)} of its trades won or lost."
+    )
+    rows = [
+        charts.HoldRow(
+            key,
+            label,
+            sum((printed[t.trip_id] for t in trips), Decimal(0)),
+            len(trips),
+            S.see_all_href("held", held=key) if trips else None,
+            mx.strike_rate(trips).rate_percent if mx.rate_has_enough(trips) else None,
+            hatched if trips else "",
+        )
+        for key, label, trips in mx.by_hold(ctx["trips"])
+    ]
+    holding = ctx["holding"]  # the wins page's, on same-day trades
+    both = holding.winners_median_seconds is not None and holding.losers_median_seconds is not None
+    return {
+        "hold_rows": rows,
+        "hold_chart": charts.hold_chart(rows, label="Your trades by how long you held"),
+        "hold_table": charts.hold_table(rows, caption="Your trades by how long you held"),
+        "holding": holding if both else None,
+        "winners_href": S.see_all_href("math", result="winners"),
+        "losers_href": S.see_all_href("math", result="losers"),
+        "held": ctx["held_past_day"],
+    }
 
 
 def _back_in_view(ctx: dict) -> dict:
@@ -718,6 +759,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         return Figure(f"{formatting.out_of_a_hundred(ctx['strike'].rate_percent)} trades", "trades")
     if key == "run":
         return Figure(f"{formatting.count(ctx['run'].length)} trades", "trades")
+    if key == "held":  # every trade, each in one of the page's rows
+        return Figure(_trades_said(len(ctx["trips"])), "trades")
     if key == "clock":  # the hour with the largest result across the books: what happened there
         # shown only when there are same-day trades (_state: "not-enough" otherwise)
         lead = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
@@ -1628,6 +1671,8 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         flagged=_flagged_days(ctx, out),
     )
     out["math"]["held"] = ctx["held_past_day"]
+    if not out["held"]["state"]:
+        out["held"].update(_held_view(ctx))
     if not out["math"]["state"] and not mx.rate_has_enough(mx.same_day_trips(trips)):
         out["math"]["head_too_few"] = _head_too_few(ctx["strike"])
         out["math"]["lead_figure"] = Figure("—", "no figure yet")  # the hero is the rate too
@@ -1983,6 +2028,8 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
                 ctx["strike"].rate_percent, ctx["break_even"].percent if needs else None
             ),
         )
+    if key == "held":
+        return _wedge(_of(_trades(len(ctx["trips"])), "by how long you held"))
     if key == "run":
         n = ctx["run"].length
         lost = formatting.rupees(run_lost(ctx))

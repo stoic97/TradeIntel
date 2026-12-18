@@ -978,3 +978,110 @@ def books_chart(
     body = "".join(_books_row(r, x, zero) for r in rows)
     drawn = Markup(f'<ol class="books-chart__rows" aria-label="{escape(label)}">{body}</ol>')
     return drawn + (_books_axis(lo, hi, x) if axis else Markup("")) + _books_table(rows, label)
+
+
+# ---------- how long you held: one row per holding time ----------
+# The books chart's rows, one per holding time: the net as a bar on one rupee scale in its sign's
+# colour, the trades, and how many of 100 made money as an ink bar on a 0-100 track. A row under
+# the minimum a rate needs is hatched, as a book with no rate is, and shows its count and no rate.
+# Every figure opens the row's trades; a row with no trades opens nothing.
+
+HOLD_RATE_H = 14
+
+
+@dataclass(frozen=True)
+class HoldRow:
+    """One holding time as the page prints it: its figures, decided by its page's view."""
+
+    key: str
+    label: str
+    net: Decimal
+    trades: int
+    href: str | None
+    rate: Decimal | None  # None under the minimum: the count and no rate
+    note: str
+
+
+def _hold_rate(rate: Decimal) -> Markup:
+    x = rate_scale(0, 100, 0, BOOKS_W)
+    grid = "".join(
+        f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="0" y2="{HOLD_RATE_H}" class="ch-grid"/>'
+        for v in (0, 50, 100)
+    )
+    return Markup(
+        f'<svg class="books-chart__rate" viewBox="0 0 {BOOKS_W} {HOLD_RATE_H}" width="100%" '
+        'aria-hidden="true" focusable="false">'
+        f'<rect x="0" y="4" width="{BOOKS_W}" height="6" class="books-chart__track"/>{grid}'
+        f'<rect x="0" y="4" width="{x(float(rate)):.1f}" height="6" class="ch-last--plain"/></svg>'
+    )
+
+
+def _rate_words(row: HoldRow) -> Markup:
+    rate = cast(Decimal, row.rate)
+    said = _opens(row.href, "trades", rate, formatting.out_of_a_hundred(rate))
+    return Markup("{} trades made money").format(said)
+
+
+def _hold_row(row: HoldRow, x: Callable[[object], float], zero: float) -> str:
+    state = COLOURED if row.rate is not None else "thin"
+    bar = _books_bar(
+        BookBar(row.label, row.net, row.trades, row.href, None, None, None, state), x, zero
+    )
+    result = _opens(row.href, "rupees", row.net, formatting.rupees(row.net))
+    trades = _opens(
+        row.href,
+        "trades",
+        row.trades,
+        f"{formatting.count(row.trades)} {'trade' if row.trades == 1 else 'trades'}",
+    )
+    if row.rate is not None:
+        rate = Markup('<span class="books-chart__rate-text">{}</span>{}').format(
+            _rate_words(row), _hold_rate(row.rate)
+        )
+    else:
+        rate = Markup('<span class="books-chart__note">{}</span>').format(row.note)
+    return (
+        f'<li class="books-chart__row" data-hold="{escape(row.key)}" data-state="{state}">'
+        f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.label)}</span> '
+        f'<span class="books-chart__result num num--{formatting.tone(row.net)}">{result}</span></p>'
+        f"{bar}"
+        f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span></p>'
+        f'<div class="books-chart__rate-line">{rate}</div></li>'
+    )
+
+
+def hold_chart(rows: Sequence[HoldRow], *, label: str) -> Markup:
+    """The holding times as rows on one rupee scale, each with its rate where it has one."""
+    lo, hi = books_scale([r.net for r in rows])
+    x = rate_scale(float(lo), float(hi), 0, BOOKS_W)
+    zero = x(0.0)
+    body = "".join(_hold_row(r, x, zero) for r in rows)
+    return Markup(
+        f'<ol class="books-chart__rows hold-chart" aria-label="{escape(label)}">{body}</ol>'
+    )
+
+
+HOLD_HEADINGS = ("How long", "Trades", "Net", "Made money, of 100")
+
+
+def hold_table(rows: Sequence[HoldRow], *, caption: str) -> Markup:
+    """The same figures as a plain table a trader can read, each opening the row's trades."""
+    out = [f'<table class="table hold-table"><caption>{escape(caption)}</caption><thead><tr>']
+    out += [f'<th scope="col">{escape(h)}</th>' for h in HOLD_HEADINGS]
+    out.append("</tr></thead><tbody>")
+    for r in rows:
+        trades = _opens(r.href, "trades", r.trades, formatting.count(r.trades))
+        net = _opens(r.href, "rupees", r.net, formatting.rupees(r.net))
+        rate = (
+            _opens(r.href, "trades", r.rate, formatting.out_of_a_hundred(r.rate))
+            if r.rate is not None
+            else "-"
+        )
+        out.append(
+            f'<tr data-hold="{escape(r.key)}"><td class="table__text">{escape(r.label)}</td>'
+            f'<td class="table__num num">{trades}</td>'
+            f'<td class="table__num num num--{formatting.tone(r.net)}">{net}</td>'
+            f'<td class="table__num num">{rate}</td></tr>'
+        )
+    out.append("</tbody></table>")
+    return Markup("".join(out))

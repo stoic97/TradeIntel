@@ -66,8 +66,9 @@ def dials(html: str) -> list[str]:
 ON_MAIN = {
     # The reading line counts pages: one more page (TICKET-899), so "of 18" is "of 19" on Home.
     "/mirror": [
-        "086287f9f7e448c851c2e0d6a9271be03cca2bd16aaf608a346af577dcf4d04c",
-        "3e87cea92d4b2c1d90900a6f559b9931f62b6befb9593594f5e8216eb652d4c3",
+        # One more page again (1294, How long you held): "of 19" is "of 20", and nothing else moves.
+        "97ab475fad1b13ca289189bfd999426c13b835df79e51ce5b53c3ef4fe7b48e8",
+        "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
@@ -77,8 +78,9 @@ ON_MAIN = {
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
     # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
     "/mirror/chapter/2": [
-        "d453be890d40d98b1472bb1ee763122a0656aa30064582a90feef4ebdbad0544",
-        "f9f597407647833ab16f5feb7ea1f5aa9459b48a1acc11a3a7326375bd21a128",  # TICKET-1214: its unworked wedges' words
+        # 1294: the phone dial says "of 6" (only that moves); the desktop dial gains its wedge.
+        "e2b6c8b90d88d75e8bd31e3043e432826ecdfbb502a8889e1d26d67f916436a9",
+        "2c3bdc273db36ee769bf13d9d2a5d3f07ddbb620613866eee6034bcc160c8eaa",  # TICKET-1214: its unworked wedges' words
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
@@ -100,7 +102,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "0cbc710ada59505a4a04ef6d076952eafe7fc4384a9349f4e8f10dbb56195091",  # 1001's wedge, and 899's
+    ): "509e96aeae907ec4193ce7eab7aef16f50bee927183371c9ff980d2fe853a32b",  # 1001's wedge, 899's, 1294's
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,
@@ -133,6 +135,7 @@ OFF_THE_PHONE_DIAL = {
     "next-day",  # What you do next (1006)
     "after-close",  # After you closed: added after the phone dial was sized
     "after",  # After you clicked (1001), in chapter 2's list
+    "held",  # How long you held (1294), in chapter 2's list
     "before",
 }  # The minute before you bought (899), in chapter 2's list
 

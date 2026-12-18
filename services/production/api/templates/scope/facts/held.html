@@ -1,0 +1,26 @@
+{% extends "scope/fact.html" %}
+{#- How long you held: every trade in one of six holding times, each row its trades, its net after
+    charges and how many of 100 made money, drawn and as a table; a row under the minimum a rate
+    needs shows its count and no rate. Above the rows, the wins page's median hold of winners
+    beside losers, each opening its trades. No holding time is called better or worse, and no
+    line says how long he should hold. -#}
+{% block head %}
+    <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
+    {%- if f.holding %}
+    <p class="mirror">Your winners were open a median of <span class="num">{{ Figure(f.holding.winners_median_seconds, "seconds", opens=f.winners_href)|minutes }}</span> minutes, your losers <span class="num">{{ Figure(f.holding.losers_median_seconds, "seconds", opens=f.losers_href)|minutes }}</span> minutes.</p>
+    {%- if f.held.count %}
+    <p class="mirror">These are trades you closed the day you opened them.</p>
+    {%- endif %}
+    {%- endif %}
+{% endblock %}
+{% block how %}
+    <p class="body">A trade's hold runs from when you opened it to when you closed it. Held overnight is a trade you closed on a later day than you opened it; held a week or more is seven days or more. Made money counts winners against winners and losers, a level trade in neither, and shows once <span class="num">{{ Figure(book_row_minimum, "trades")|count }}</span> trades in a row won or lost.</p>
+{% endblock %}
+{% block body %}
+  <section class="books-chart" aria-labelledby="held-rows">
+    <h2 class="heading" id="held-rows">Your trades by how long you held</h2>
+    {{ f.hold_chart }}
+  </section>
+  {{ f.hold_table }}
+{% endblock %}
+{% block caption %}Every trade, by how long you held it.{% endblock %}

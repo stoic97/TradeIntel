@@ -193,6 +193,11 @@ def cells(tr: str) -> list[str]:
     return re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.DOTALL)
 
 
+def whole_cells(tr: str) -> list[str]:
+    """Each cell with its own tag, so its classes are read too."""
+    return re.findall(r"<t[dh][^>]*>.*?</t[dh]>", tr, re.DOTALL)
+
+
 def figures(tr: str) -> tuple[str, str, str | None]:
     _label, trades, net, rate = (plain(c) for c in cells(tr))
     return trades, net, (rate if rate and rate != "-" else None)
@@ -293,10 +298,16 @@ def test_every_figure_in_a_row_opens_its_trades_and_an_empty_row_opens_nothing()
 def test_colour_is_on_rupees_only():
     html = held_page(SMALL)
     for key in KEYS:
-        trades, net, rate = cells(row(html, key))[1:]
+        trades, net, rate = whole_cells(row(html, key))[1:]
         assert "num--gain" not in trades + rate and "num--loss" not in trades + rate
-    assert "num--loss" in cells(row(html, "30-120"))[2]
-    assert "num--gain" in cells(row(html, "week"))[2]
+    assert "num--loss" in whole_cells(row(html, "30-120"))[2]
+    assert "num--gain" in whole_cells(row(html, "week"))[2]
+    drawn = re.search(r'<ol class="books-chart__rows hold-chart".*?</ol>', html, re.DOTALL)
+    rates = re.findall(r'<div class="books-chart__rate-line">.*?</div>', drawn.group(0), re.DOTALL)
+    meta = re.findall(r'<p class="books-chart__meta">.*?</p>', drawn.group(0), re.DOTALL)
+    assert not re.search(r"num--(gain|loss)|fill--(gain|loss)", "".join(rates + meta)), (
+        "counts and rates are ink"
+    )
 
 
 def test_the_routes_rows_open_their_trades(client):

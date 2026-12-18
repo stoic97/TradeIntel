@@ -74,6 +74,7 @@ LABELS: dict[str, Finding] = {
         Finding("money", K.ONLY_AFTER, R.SEEN),  # best and worst trades, by result
         Finding("charges", K.ONLY_AFTER, R.SEEN),  # what charges took, counted after the trades
         Finding("math", K.ONLY_AFTER, R.SEEN),  # win rate and break-even over the record
+        Finding("held", K.ONLY_AFTER, R.SEEN),  # how long each was held, known once it closed
         Finding("run", K.ONLY_AFTER, R.SEEN),  # a losing run, known once it has run
         Finding("clock", K.AT_CLICK, R.SEEN),  # the hour he opens in
         Finding("before", K.AT_CLICK, R.SEEN),  # the minute before the click, known at it, counted

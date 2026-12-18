@@ -1,0 +1,8 @@
+{% from "_components.html" import story_card, trades_behind %}
+{#- How long you held, on its chapter: the count of trades, and the wins page's median hold of
+    winners beside losers in that page's own words. The card is a link, so nothing in it is. -#}
+{% call story_card(number, f.title, f.href, Figure(f.figure, f.noun), trades_behind(f.trade_count)) %}
+  {%- if not f.state and f.holding %}
+  <span class="mirror mirror--card">Your winners were open a median of <span class="num">{{ Figure(f.holding.winners_median_seconds, "seconds")|minutes }}</span> minutes, your losers <span class="num">{{ Figure(f.holding.losers_median_seconds, "seconds")|minutes }}</span> minutes.</span>
+  {%- endif %}
+{% endcall %}

@@ -59,6 +59,9 @@ CHAPTERS: tuple[Chapter, ...] = (
         "Your patterns",
         (
             Fact("math", "Your wins and losses", "strike"),
+            # Every trade by how long it was held: rows and a table, so no dial chart; off the
+            # phone dial, as every fact added after the kit sized it is.
+            Fact("held", "How long you held", "held", on_phone_dial=False),
             Fact("run", "Longest losing run", "run"),
             Fact("clock", "The clock", "clock"),
             # The market in the minute before he bought, then after (TICKET-899): counts and
@@ -375,7 +378,7 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
         return [t for t in mx.same_day_trips(trips) if t.trading_day == ctx["days"].busiest_day]
     if key in ("math", "clock", "hidden"):
         return mx.same_day_trips(trips)
-    if key == "risk":
+    if key in ("risk", "held"):  # every trade, held past the day or not
         return list(trips)
     if key in ("unread", "not-told"):
         return []
@@ -465,6 +468,10 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             ]
         else:
             parts = [(f"{h:02d}:00", [t for t in shown if t.entry_ts.hour == h]) for h in hours]
+    elif key == "held":  # by how long each was held, in the page's row order
+        parts = [
+            (label, [t for t in shown if mx.hold_bucket(t) == k]) for k, label in mx.HOLD_BUCKETS
+        ]
     elif key == "risk":
         parts = [
             (title, [t for t in shown if t.risk_unit_source in sources])
