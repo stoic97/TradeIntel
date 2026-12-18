@@ -34,6 +34,7 @@ from services.production.api import (
     dial,
     findings,
     formatting,
+    numbers_to_carry,
     peak_fall,
 )
 from services.production.api import scope_geometry as G
@@ -1061,6 +1062,12 @@ def _break_even_lines(ctx: dict) -> list[dict]:
     ]
 
 
+def carry_card(book_math: list) -> dict | None:
+    """The books under break-even, as "Numbers to carry" draws them, from the same rows the
+    wins-and-losses page prints. None when no book is under it."""
+    return numbers_to_carry.card(book_math, _break_even_lines({"book_math": book_math}))
+
+
 NUMBER_WORDS = (
     "zero",
     "one",
@@ -1577,6 +1584,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["busiest"]["story"] = _busiest_story(ctx)
     out["hidden"].update(_hidden_view(ctx))
     out["math"]["lead_lines"] = _break_even_lines(ctx)
+    out["math"]["carry"] = carry_card(ctx["book_math"])
     two_losses = ctx["two_losses"]
     same_day = mx.same_day_trips(trips)
     check = mx.post_loss_check(same_day) if same_day else None

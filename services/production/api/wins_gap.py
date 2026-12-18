@@ -44,15 +44,16 @@ def _rate(value, beside) -> Markup:
     )
 
 
-def _count(value: int, noun: str) -> Markup:
+def _count(value: int, noun: str, opens: str | None = None) -> Markup:
     return Markup('<span class="num">{}</span>').format(
-        formatting._FIGURE_FILTERS["count"](Figure(value, noun))
+        formatting._FIGURE_FILTERS["count"](Figure(value, noun, opens=opens))
     )
 
 
-def _gap_words(gap: int) -> Markup:
+def gap_words(gap: int, opens: str | None = None) -> Markup:
+    """The gap as the page says it. ``opens`` makes its figure a link to the trades behind it."""
     if gap > 0:
-        return _count(gap, "winners") + Markup(" more {} in every 100").format(
+        return _count(gap, "winners", opens) + Markup(" more {} in every 100").format(
             "winner" if gap == 1 else "winners"
         )
     if gap < 0:
@@ -154,7 +155,7 @@ def view(book_math: list) -> dict:
             (
                 _rate(w.win_percent, w.break_even_percent),
                 Markup("needs ") + _rate(w.break_even_percent, w.win_percent),
-                _gap_words(need - win),
+                gap_words(need - win),
             )
         )
         bars.append(
