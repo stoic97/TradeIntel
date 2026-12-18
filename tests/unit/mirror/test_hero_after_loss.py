@@ -499,3 +499,13 @@ def test_back_in_within_two_minutes_is_not_counted_across_his_history(client):
     rest = html.replace(block(html, "story"), "")
     assert "within 2 minutes" not in text(rest)
     assert "within two minutes" not in text(rest)
+
+
+def test_a_long_row_label_wraps_rather_than_widen_the_phone_page():
+    # Staging check of 18 Dec 2026: "Your other trades after two had closed" held its table
+    # 16 px past a 390 px screen. Hero tables wrap their text cells; figures stay on one line.
+    from pathlib import Path
+
+    css = Path("services/production/api/static/css/pages/hero.css").read_text()
+    rule = re.search(r"\.hero-numbers \.table td:not\(\.table__num\) \{([^}]*)\}", css)
+    assert rule and "white-space: normal" in rule.group(1)

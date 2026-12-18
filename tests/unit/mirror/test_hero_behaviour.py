@@ -388,3 +388,12 @@ def test_it_never_names_a_cause_or_says_how_many_to_take(client):
         assert re.search(words, said) is None, words
     main = client.get(HERO).text
     assert "%" not in text(main[main.index('data-hero-part="aha"') :])
+
+
+def test_busiest_days_count_bars_carry_their_figures_as_a_folded_table(client):
+    # Staging check of 18 Dec 2026: the ink bars had no "As numbers" table under them.
+    hero = block(client.get(HERO).text, "busiest")
+    folded = re.search(r'<details class="hero-numbers"[^>]*>(.*?)</details>', hero, re.DOTALL)
+    assert folded and "As numbers" in folded.group(1), "no folded table"
+    said = text(folded.group(1))
+    assert "Your busiest day 8" in said and "Your usual day 4.5" in said
