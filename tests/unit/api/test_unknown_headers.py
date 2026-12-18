@@ -12,14 +12,13 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import yaml
-from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select
 
 from services.production.api import cli
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.admin_page import admin_client, admin_page_app
-from tests.helpers.upload import sign_up, upload
+from tests.helpers.upload import upload
 
 ACCOUNT = "ZQ4417"
 NAME = f"{ACCOUNT}_tradebook_made_up.csv"
@@ -45,16 +44,8 @@ def every_value(engine) -> str:
     return " ".join(str(v) for row in rows for v in row)
 
 
-def site(monkeypatch):
-    app = admin_page_app(monkeypatch)
-    engine = app.state.engine
-    trader = sign_up(TestClient(app), engine, "U-9", "unknownfile")
-    return app, engine, trader
-
-
-def test_an_unknown_upload_stores_its_normalised_header_only(monkeypatch):
-    app, engine, trader = site(monkeypatch)
-    upload(trader, content=UNKNOWN, name=NAME)
+def test_an_unknown_upload_stores_its_normalised_header_only(client, engine):
+    upload(client, content=UNKNOWN, name=NAME)
     (row,) = kept(engine)
     assert row.columns == STORED
     assert row.seen_count == 1
@@ -63,35 +54,32 @@ def test_an_unknown_upload_stores_its_normalised_header_only(monkeypatch):
         assert never not in stored, never
 
 
-def test_it_is_counted_with_its_first_and_last_day(monkeypatch):
-    app, engine, trader = site(monkeypatch)
-    upload(trader, content=UNKNOWN, name=NAME)
-    upload(trader, content=UNKNOWN.replace(b"431.55", b"431.60"), name="another.csv")
+def test_it_is_counted_with_its_first_and_last_day(client, engine):
+    upload(client, content=UNKNOWN, name=NAME)
+    upload(client, content=UNKNOWN.replace(b"431.55", b"431.60"), name="another.csv")
     (row,) = kept(engine)
     assert row.seen_count == 2
     assert row.first_seen <= row.last_seen <= datetime.now(UTC)
 
 
-def test_a_file_a_map_reads_stores_nothing(monkeypatch):
+def test_a_file_a_map_reads_stores_nothing(client, engine):
     from scripts import make_zerodha_fixture as zfix
 
-    app, engine, trader = site(monkeypatch)
-    upload(trader, content=zfix.build_csv(), name="zerodha.csv")
+    upload(client, content=zfix.build_csv(), name="zerodha.csv")
     assert kept(engine) == []
 
 
-def test_the_admin_page_lists_it(monkeypatch):
-    app, engine, trader = site(monkeypatch)
-    upload(trader, content=UNKNOWN, name=NAME)
-    page = admin_client(app, engine).get("/admin").text
+def test_the_admin_page_lists_it(client, engine, monkeypatch):
+    upload(client, content=UNKNOWN, name=NAME)
+    app = admin_page_app(monkeypatch)
+    page = admin_client(app, app.state.engine).get("/admin").text
     assert "Files no map reads" in page
     assert STORED.replace(",", ", ") in page
     assert ACCOUNT not in page.split("Files no map reads", 1)[1].split("</ol>", 1)[0]
 
 
-def test_cli_draft_map_writes_an_unverified_draft_from_the_stored_header(monkeypatch, tmp_path):
-    app, engine, trader = site(monkeypatch)
-    upload(trader, content=UNKNOWN, name=NAME)
+def test_cli_draft_map_writes_an_unverified_draft_from_the_stored_header(client, engine, tmp_path):
+    upload(client, content=UNKNOWN, name=NAME)
     (row,) = kept(engine)
     out = tmp_path / "draft_filemap.yaml"
     cli.main(["--db", str(engine.url), "draft-map", str(row.id), "--out", str(out)])

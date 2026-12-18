@@ -49,7 +49,7 @@ from services.production.api.routes_identity import (
 from services.production.charges import statement as charge_statement
 from services.production.ctr.adapters import filemap, table
 from services.production.ctr.intake import outcomes as oc
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import persist, unknown_headers
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -152,6 +152,15 @@ def _not_a_tradebook(name: str) -> str:
     return f"We could not read {name} as a tradebook. Nothing was added."
 
 
+def _keep_unknown_headers(sess, texts: list[str]) -> None:
+    """Each file no broker's map reads keeps its column names, for the next map
+    (``unknown_headers``): only the header, never a row or the file's name. A PDF has none."""
+    for text in texts:
+        if oc.matching_adapters(text) or text.lstrip("\ufeff").startswith("%PDF-"):
+            continue
+        unknown_headers.note(sess, text)
+
+
 def _no_reader(broker: str | None) -> str | None:
     """The sentence for a broker step 1 named whose file Scope can't read; None otherwise.
     Its file is not read: nothing is guessed about a shape nobody has checked."""
@@ -234,8 +243,11 @@ async def upload_file(
         if len(dropped) > 1:
             formats = set()
             for content, name in dropped:
-                adapter = oc.select_adapter(pl.text_of(content))
+                text = pl.text_of(content)
+                adapter = oc.select_adapter(text)
                 if adapter is None:
+                    _keep_unknown_headers(sess, [text])
+                    sess.commit()
                     return again(400, _not_a_tradebook(name))
                 formats.add(adapter.adapter_id)
             if len(formats) > 1:
@@ -376,6 +388,8 @@ def _ingest(
         return page(
             request, "upload_closed.html", status_code=503, title="Not open for your broker yet"
         )
+    if plan.adapter_id is None:
+        _keep_unknown_headers(sess, [t for _, _, t in kept])
     if source_account != demo.ACCOUNT and plan.positions:
         deletion.remove_demo(sess, _store(request), trader=trader)
     imp = persist.write_plan(

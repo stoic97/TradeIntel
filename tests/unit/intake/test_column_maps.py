@@ -172,9 +172,9 @@ def test_column_order_and_extra_columns_do_not_change_the_map_or_the_fills():
 
 
 def test_names_are_matched_after_case_spaces_and_punctuation_are_set_aside():
-    rows = zerodha_rows()
-    spelled = [h.upper().replace("_", " ") for h in zfix.HEADER]
-    chosen, got = read_upload(zerodha_csv(spelled, rows))
+    spelled = {h: h.upper().replace("_", " ") for h in zfix.HEADER}
+    rows = [{spelled[k]: v for k, v in row.items()} for row in zerodha_rows()]
+    chosen, got = read_upload(zerodha_csv(list(spelled.values()), rows))
     assert chosen.adapter_id == "zerodha_tradebook_v1" and len(got.fills) == 21
 
 
