@@ -41,6 +41,13 @@
     {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}{% include "scope/_rung.html" %}{% endwith %}
   {%- endfor %}
   </div>
+  {%- if heroes and not sample %}
+  <nav class="chapter__heroes" aria-label="Scope into this chapter">
+    {%- for h in heroes %}
+    <p><a class="link" href="{{ h.href }}">{{ h.title }}</a></p>
+    {%- endfor %}
+  </nav>
+  {%- endif %}
   {%- if chapter.feedback and not sample %}
   {% include "scope/_feedback.html" %}
   {%- endif %}

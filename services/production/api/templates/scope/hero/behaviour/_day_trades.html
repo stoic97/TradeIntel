@@ -1,0 +1,21 @@
+{#- His days by how many trades he took, in Your numbers' own groups: the days with the most
+    trades and the quietest first, then each group's result as a bar (hatched where the group
+    has too few days for its page to say how many made money), then its trades and Your
+    numbers' own table, folded. No group is said to be better than another. -#}
+{% from "scope/hero/_forms.html" import behind %}
+{%- set dt = b.data.day_trades %}
+<h2 class="card-title numbers__heading" id="day-trades-title">{{ b.title }}</h2>
+{%- if b.data.most %}{% set m = b.data.most %}{% set q = b.data.quietest %}
+<p class="mirror">Your days with the most trades ({{ m.label }}): <span class="num">{{ Figure(m.days, "days")|count }}</span> {{ "day" if m.days == 1 else "days" }}, <span class="num num--{{ m.net|tone }}">{{ Figure(m.net, "rupees", opens=m.href)|rupees }}</span>. Your quietest ({{ q.label }}): <span class="num">{{ Figure(q.days, "days")|count }}</span> {{ "day" if q.days == 1 else "days" }}, <span class="num num--{{ q.net|tone }}">{{ Figure(q.net, "rupees", opens=q.href)|rupees }}</span>.</p>
+{%- endif %}
+<p class="body-small numbers__thin">{% if dt.thirds|length == 3 %}Your days in three groups, cut where your own days fall. {% endif %}A day is the day you closed.</p>
+{%- if dt.thirds %}
+<div class="hero-bars">{{ b.data.bars }}</div>
+{%- endif %}
+{%- if b.data.few %}
+<p class="body-small hero-note">Hatched: too few days, under <span class="num">{{ Figure(dt.minimum, "days")|count }}</span> in the group.</p>
+{%- endif %}
+{{ behind(b.trades, b.href) }}
+<details class="hero-numbers"><summary class="link">As numbers</summary>
+{% with day_trades=dt %}{% include "_day_trades_table.html" %}{% endwith %}
+</details>

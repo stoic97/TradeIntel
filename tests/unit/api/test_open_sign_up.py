@@ -66,21 +66,20 @@ def traders(engine) -> list[str]:
 # ---------- The door is open ----------
 
 
-def test_opening_the_site_with_no_invite_offers_sign_up_on_the_page(client):
-    """The door asks its question first (TICKET-914); any answer, "I don't know" included,
-    opens the form on the same page."""
+def test_opening_the_site_with_no_invite_offers_sign_up_in_one_tap(client):
+    """The door's first button opens the sign-up screen (TICKET-1254); the form is there."""
     page = client.get("/")
     assert page.status_code == 200
-    assert 'href="/?said=unknown#door-form"' in page.text
-    page = client.get("/?said=unknown")
+    assert 'href="/signup">Use my tradebook</a>' in page.text
+    page = client.get("/signup")
     assert '<form method="post" action="/signup"' in page.text
     for name in ("login_id", "password", "csrf_token"):
         assert f'name="{name}"' in page.text
 
 
-def test_the_form_on_the_front_door_works_in_one_step(client, app_env):
+def test_the_sign_up_form_works_in_one_step(client, app_env):
     _, engine = app_env
-    csrf = CSRF.search(client.get("/?said=unknown").text).group(1)
+    csrf = CSRF.search(client.get("/signup").text).group(1)
     response = client.post(
         "/signup",
         data={"login_id": "door", "password": PASSWORD, "csrf_token": csrf},
