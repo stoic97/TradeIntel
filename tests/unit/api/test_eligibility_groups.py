@@ -17,6 +17,7 @@ import pytest
 
 from services.production.eligibility import assess as el
 from services.shared.prereg import reader
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.eligibility_page import eligibility_page_client, eligibility_page_engine
 from tests.unit.api.templating import template_env
 
@@ -77,6 +78,9 @@ def render(res: NS, draft: bool = True) -> str:
 
 
 def column(page: str) -> str:
+    # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
+    # its own details menu and a date; this test reads the page without it.
+    page = without_account_chip(page)
     return page.split("<main", 1)[1].split("</main>", 1)[0]
 
 
@@ -88,6 +92,9 @@ def main_part(page: str) -> str:
 
 
 def toggle_part(page: str) -> str:
+    # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
+    # its own details menu and a date; this test reads the page without it.
+    page = without_account_chip(page)
     return page.split("<details", 1)[1].split("</details>", 1)[0]
 
 
