@@ -23,12 +23,12 @@ Where a broker publishes no square mark Scope could use, the page draws a neutra
 | Axis Direct | axis.png | https://simplehai.axisdirect.in/templates/axisdirect/favicon.ico | 18 Dec 2026 | 64 × 64 |
 | Alice Blue | aliceblue.png | https://aliceblueonline.com/favicon.ico | 18 Dec 2026 | 210 × 148, not square; drawn whole inside the square |
 | Nuvama | nuvama.svg | https://www.nuvamawealth.com/favicon.svg | 18 Dec 2026 | SVG |
-| Geojit | letter mark | https://www.geojit.com/ | 19 Dec 2026 | Added to the registry on 19 Dec (TICKET-1305); letter mark until its own square mark is taken from geojit.com |
-| HDFC Securities | letter mark | https://www.hdfcsec.com/ | 19 Dec 2026 | Added 19 Dec; letter mark until its own square mark is taken from hdfcsec.com |
-| ICICI Direct | letter mark | https://www.icicidirect.com/ | 19 Dec 2026 | Added 19 Dec; letter mark until its own square mark is taken from icicidirect.com |
-| IIFL Securities | letter mark | https://www.iiflcapital.com/ | 19 Dec 2026 | Added 19 Dec; letter mark until its own square mark is taken from iiflcapital.com |
-| INDmoney | letter mark | https://www.indmoney.com/ | 19 Dec 2026 | Added 19 Dec; letter mark until its own square mark is taken from indmoney.com |
-| mStock | letter mark | https://www.mstock.com/ | 19 Dec 2026 | Added 19 Dec; letter mark until its own square mark is taken from mstock.com |
-| SBI Securities | letter mark | https://www.sbisecurities.in/ | 19 Dec 2026 | Added 19 Dec; letter mark until its own square mark is taken from sbisecurities.in |
+| Geojit | geojit.svg | https://my.geojit.com/assets/images/Logo/MyGeoJit.loader.logo.svg | 19 Dec 2026 | SVG, the G mark from MyGeojit's own site; geojit.com publishes only a 16 × 16 icon |
+| HDFC Securities | letter mark | https://www.hdfcsec.com/favicon.ico | 19 Dec 2026 | hdfcsec.com publishes only a 16 × 16 icon and a wide wordmark; letter mark until a square mark of at least 32 px is published |
+| ICICI Direct | icici.png | https://www.icicidirect.com/Content/images/favicon.ico | 19 Dec 2026 | 48 × 48 (a PNG served under the .ico name) |
+| IIFL Securities | iifl.png | https://www.iiflcapital.com/favicon.png | 19 Dec 2026 | 123 × 122 |
+| INDmoney | indmoney.png | https://www.indmoney.com/favicon.ico | 19 Dec 2026 | 64 × 64 |
+| mStock | mstock.png | https://www.miraeassetmaps.in/favicon.ico | 19 Dec 2026 | 48 × 48; mstock.com redirects to miraeassetmaps.in, mStock's own site |
+| SBI Securities | sbi.png | https://www.sbisecurities.in/favicon.ico | 19 Dec 2026 | 32 × 32, the only square mark sbisecurities.in links |
 
 Brand use is each broker's to grant. Before launch, the owner writes to each broker or reads its brand terms, and records the answer here. Until then these files are used only to show a trader his own broker's mark on his own page.

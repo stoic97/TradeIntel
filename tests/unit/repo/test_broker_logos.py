@@ -70,7 +70,11 @@ def test_every_broker_has_its_file_or_a_documented_letter_mark():
 
 
 # Kotak's broker site; kotakneo.com, the registry's link, is its trading app.
-_OTHER_OWN_SITES = {"Kotak Securities": {"kotaksecurities.com"}}
+_OTHER_OWN_SITES = {
+    "Kotak Securities": {"kotaksecurities.com"},
+    # SBI Securities has no report link in the registry (its reports aren't walked yet).
+    "SBI Securities": {"sbisecurities.in"},
+}
 
 
 def _site(url: str) -> str:

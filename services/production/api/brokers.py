@@ -266,6 +266,7 @@ BROKERS: tuple[Broker, ...] = (
         "geojit",
         "Geojit",
         card=False,
+        logo="geojit.svg",
         open_url="https://my.geojit.com/report/trade-book",
         steps=(
             "Log in to MyGeojit; you land on Reports, then Trade Book.",
@@ -294,6 +295,7 @@ BROKERS: tuple[Broker, ...] = (
         "icici",
         "ICICI Direct",
         card=False,
+        logo="icici.png",
         open_url="https://secure.icicidirect.com/trading/equity/tradebook",
         steps=(
             "Open Stocks, then Trade Book. F&O trades have their own page: F&O, then Trade Book.",
@@ -307,6 +309,7 @@ BROKERS: tuple[Broker, ...] = (
         "iifl",
         "IIFL Securities",
         card=False,
+        logo="iifl.png",
         open_url="https://markets.iiflcapital.com/",
         steps=(
             "Open the menu at the top right, then Reports.",
@@ -320,6 +323,7 @@ BROKERS: tuple[Broker, ...] = (
         "indmoney",
         "INDmoney",
         card=False,
+        logo="indmoney.png",
         open_url="https://www.indmoney.com/",
         note="INDmoney gives its statements as PDF files, and Scope can't read a PDF yet.",
         steps=(
@@ -332,6 +336,7 @@ BROKERS: tuple[Broker, ...] = (
         "mstock",
         "mStock",
         card=False,
+        logo="mstock.png",
         open_url="https://trade.miraeassetmaps.in/",
         steps=(
             "Log in; you land on Trade History. From the menu, it is Intelligent Reports, then "
@@ -345,6 +350,7 @@ BROKERS: tuple[Broker, ...] = (
         "sbi",
         "SBI Securities",
         card=False,
+        logo="sbi.png",
         note="We haven't walked SBI Securities' reports yet, so these are the general steps.",
         steps=GENERAL_STEPS,
     ),
