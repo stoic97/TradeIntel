@@ -3,6 +3,7 @@
     password field: what he pasted is never written back into the page. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, field %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
 {% block content %}
 <div class="connect-groww">
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
@@ -37,7 +38,8 @@
   <p class="body-small connect-groww__before">{{ paid }}</p>
   <p class="body-small connect-groww__before">{{ from_today }}</p>
   <p class="subhead connect-groww__steps-title">{{ steps_title }}</p>
-  <p class="connect-groww__open"><a class="btn btn--secondary" href="{{ api_keys }}" target="_blank" rel="noopener noreferrer">Open Groww</a></p>
+  <p class="connect-groww__open"><a class="btn btn--secondary" href="{{ api_keys }}" target="_blank" rel="noopener noreferrer">Open Groww</a> {{ guide_me_button(api_keys) }}</p>
+  {{ guide_me_blocked(blocked, api_keys) }}
   <ol class="connect-groww__steps body-small">
   {%- for step in steps %}
     <li>{{ step }}</li>
@@ -66,4 +68,5 @@
   {%- endif %}
   {%- endif %}
 </div>
+{{ guide_me_script() }}
 {% endblock %}

@@ -131,6 +131,7 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         footer=FOOTER,
         again_how=AGAIN_HOW,
         api_keys=API_KEYS,
+        blocked=brokers.BLOCKED.format(name="Groww"),
         **extra,
     )
 
