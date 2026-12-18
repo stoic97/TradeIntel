@@ -69,7 +69,6 @@ BROKERS: tuple[Broker, ...] = (
         "Zerodha",
         card=True,
         logo="zerodha.png",
-        reader=True,
         connect_line="Connect · sign in on Kite each day",
         open_url="https://console.zerodha.com/reports/tradebook",
         connect_url="https://developers.kite.trade/apps",
