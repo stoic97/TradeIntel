@@ -59,6 +59,11 @@ unchanged and the skip reason naming the ruling.
 
 ## Before review
 
+- **Before every `git push`, run `uv run python scripts/prepush.py`** (Windows PowerShell or WSL).
+  It only checks and changes nothing: commit authors on the team list
+  (`scripts/prepush_authors.txt`), `origin/main` merged in, `ruff format --check .` and
+  `ruff check .`, no CRLF in files you add, no new 4+ digit number or `TICKET-` key under
+  `services/`. It prints one line per failure and exits 1; fix each, then push.
 - **Ready** is CI's `checks` green on the PR's head after `main` is merged in (TICKET-1129).
   Merge `main` into the branch and push; once `checks` is green on that head, put the `Totals`
   line of that run and the head sha in the PR body (`N passed, M skipped` on `<sha>`). Green on
