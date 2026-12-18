@@ -3,7 +3,7 @@
     {
       "exchange": "NSE",
       "expiry": "2026-11-17",
-      "fill_id": "b2c6c5aa349f57cc",
+      "fill_id": "cc3acb8236fa6250",
       "option_type": "CE",
       "price": "110",
       "product": "Carryforward",
@@ -14,12 +14,12 @@
       "strike": "24000.00",
       "symbol": "NIFTY",
       "trade_value": "7150",
-      "ts": "2026-11-10T09:30:00+05:30"
+      "ts": "2026-11-11T09:30:00+05:30"
     },
     {
       "exchange": "NSE",
       "expiry": "2026-11-17",
-      "fill_id": "eb7a2ea682c212ba",
+      "fill_id": "a813e3d322ec6c11",
       "option_type": "CE",
       "price": "125.4",
       "product": "Carryforward",
@@ -30,7 +30,7 @@
       "strike": "24000.00",
       "symbol": "NIFTY",
       "trade_value": "8151.0",
-      "ts": "2026-11-10T11:15:00+05:30"
+      "ts": "2026-11-11T11:15:00+05:30"
     },
     {
       "exchange": "BSE",
@@ -123,7 +123,7 @@
         "row": 9
       },
       {
-        "reason": "contract 'FUTIDX NIFTY Nov 24 2026 (BT)' is not an option in the form this reader knows -- the contract cannot be identified",
+        "reason": "contract 'FUTIDX NIFTY Dec 29 2026 (BT)' is not an option in the form this reader knows -- the contract cannot be identified",
         "row": 10
       }
     ],
@@ -137,15 +137,15 @@
       {
         "direction": "LONG",
         "entry_price": "110",
-        "entry_ts": "2026-11-10T09:30:00+05:30",
+        "entry_ts": "2026-11-11T09:30:00+05:30",
         "exchange": "NSE",
         "exit_price": "125.4",
-        "exit_ts": "2026-11-10T11:15:00+05:30",
+        "exit_ts": "2026-11-11T11:15:00+05:30",
         "expiry": "2026-11-17",
         "fees": "0",
         "fill_ids": [
-          "b2c6c5aa349f57cc",
-          "eb7a2ea682c212ba"
+          "a813e3d322ec6c11",
+          "cc3acb8236fa6250"
         ],
         "gross_pnl": "1001.0",
         "holding_seconds": 6300,
@@ -158,7 +158,7 @@
         "segment": "OPT",
         "strike": "24000.00",
         "symbol": "NIFTY",
-        "trip_id": "79c1f28882968014"
+        "trip_id": "8cfc1b7504073ccf"
       },
       {
         "direction": "LONG",

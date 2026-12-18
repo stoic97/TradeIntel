@@ -73,9 +73,9 @@ def when(text: str) -> Num:
 ROWS: list[tuple] = [
     # A1: a NIFTY call. Gross (125.40 - 110.00) x 65 = 1001.00
     ("OPTIDX NIFTY Nov 17 2026 24000.00 CE (BT)", "Buy", "110", "0", "65", "Carryforward",
-     "FUTURES", "NSE", "O-101", "T-1001", "2026-11-10T09:30:00"),
+     "FUTURES", "NSE", "O-101", "T-1001", "2026-11-11T09:30:00"),
     ("OPTIDX NIFTY Nov 17 2026 24000.00 CE (BT)", "Sell", "0", "125.4", "65", "Carryforward",
-     "FUTURES", "NSE", "O-102", "T-1002", "2026-11-10T11:15:00"),
+     "FUTURES", "NSE", "O-102", "T-1002", "2026-11-11T11:15:00"),
     # A2: a SENSEX put on BSE, closed in two sells. Gross 20 x 20.00 + 20 x (-19.50) = 10.00
     ("BSXOPT SENSEX Nov 19 2026 82500.00 PE (BT)", "Buy", "300", "0", "40", "Carryforward",
      "FUTURES", "BSE", "O-201", "T-2001", "2026-11-12T10:00:00"),
@@ -92,14 +92,14 @@ ROWS: list[tuple] = [
     ("OPTIDX NIFTY Nov 17 2026 24000.00 CE (BT)", "Buy", "100", "0", "65", "Carryforward",
      "FUTURES", "NSE", "O-401", "T-4001", "2026-11-13T00:00:00"),
     # Refused: a futures contract (no real futures row has been described, so not guessed)
-    ("FUTIDX NIFTY Nov 24 2026 (BT)", "Buy", "24000", "0", "65", "Carryforward",
+    ("FUTIDX NIFTY Dec 29 2026 (BT)", "Buy", "24000", "0", "65", "Carryforward",
      "FUTURES", "NSE", "O-402", "T-4002", "2026-11-13T10:00:00"),
 ]  # fmt: skip
 
 # The brokerage line Angel One writes per order: no quantity, no trade id. Not a trade.
 BROKERAGE_LINE: tuple = (
     "OPTIDX NIFTY Nov 17 2026 24000.00 CE (BT)", "Buy", "0", "0", "0", "Carryforward",
-    "FUTURES", "NSE", "O-101", "", "2026-11-10T00:00:00",
+    "FUTURES", "NSE", "O-101", "", "2026-11-11T00:00:00",
 )  # fmt: skip
 
 FOOTER: list[list[str | Num]] = [[], ["NOTE: Data Accurate Till", "01-12-2026"]]

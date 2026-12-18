@@ -115,7 +115,7 @@ def test_an_option_row_is_its_contract_on_nse():
         OptionType.CE,
     )
     assert first.side is Side.BUY and first.quantity == 65
-    assert first.ts == datetime(2026, 11, 10, 9, 20, 15, tzinfo=IST)
+    assert first.ts == datetime(2026, 11, 11, 9, 20, 15, tzinfo=IST)
     assert first.trade_value == Decimal("7832.5") and first.price == Decimal("120.5")
 
 
@@ -186,7 +186,7 @@ def _on(*days: str) -> list[tuple]:
 
 
 def test_two_overlapping_periods_dropped_together_make_one_record_with_no_trade_twice():
-    early = text(_on("10-11-2026", "12-11-2026"))
+    early = text(_on("11-11-2026", "12-11-2026"))
     late = text(_on("12-11-2026", "13-11-2026"))  # 12 Nov is in both
     assert pl.files_kept([early], late) == [0], "an earlier period is kept beside a later one"
     together = adapter().parse(

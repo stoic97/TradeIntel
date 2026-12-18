@@ -91,7 +91,7 @@ def test_an_index_option_row_is_its_contract_with_its_time():
         OptionType.CE,
     )
     assert first.side is Side.BUY and first.quantity == 65 and first.price == Decimal("110")
-    assert first.ts == datetime(2026, 11, 10, 9, 30, tzinfo=IST)
+    assert first.ts == datetime(2026, 11, 11, 9, 30, tzinfo=IST)
     assert first.product == "Carryforward"
 
 
@@ -131,7 +131,7 @@ def _on(*days: str) -> list[tuple]:
 
 
 def test_a_week_and_the_month_around_it_make_one_record_with_no_trade_twice():
-    week = text(_on("2026-11-10", "2026-11-12"))
+    week = text(_on("2026-11-11", "2026-11-12"))
     month = text()
     assert pl.files_kept([week], month) == [0]
     together = adapter().parse(
@@ -142,7 +142,7 @@ def test_a_week_and_the_month_around_it_make_one_record_with_no_trade_twice():
 
 
 def test_custom_pieces_that_do_not_overlap_add_up_to_the_whole():
-    first = text(_on("2026-11-10"))
+    first = text(_on("2026-11-11"))
     rest = text(_on("2026-11-12", "2026-11-13"))
     together = adapter().parse(
         pl.combine([first, rest]).splitlines(), trader_id="t", raw_hash="0" * 64

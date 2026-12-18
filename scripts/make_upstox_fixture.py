@@ -50,17 +50,17 @@ HEADER: list[str | Num] = [
 #  trade num, trade time, side, quantity, price). A date given as Num is an Excel serial.
 ROWS: list[tuple] = [
     # U1: a NIFTY call bought and sold the same morning. Gross (135.25 - 120.50) x 65 = 958.75
-    ("10-11-2026", "NIFTY", "7832.5", "FON", "FO", "NIFTY", "European Call", "24000",
+    ("11-11-2026", "NIFTY", "7832.5", "FON", "FO", "NIFTY", "European Call", "24000",
      "17-11-2026", "1001", "09:20:15", "Buy", "65", "120.5"),
-    ("10-11-2026", "NIFTY", "8791.25", "FON", "FO", "NIFTY", "European Call", "24000",
+    ("11-11-2026", "NIFTY", "8791.25", "FON", "FO", "NIFTY", "European Call", "24000",
      "17-11-2026", "1002", "10:05:40", "Sell", "65", "135.25"),
     # U2: a NIFTY put bought in two fills in one second, sold in one. Gross
     # 11713.00 - (6337.50 + 6402.50) = -1027.00
-    ("10-11-2026", "NIFTY", "6337.5", "FON", "FO", "NIFTY", "European Put", "23800",
+    ("11-11-2026", "NIFTY", "6337.5", "FON", "FO", "NIFTY", "European Put", "23800",
      "17-11-2026", "1003", "11:00:01", "Buy", "65", "97.5"),
-    ("10-11-2026", "NIFTY", "6402.5", "FON", "FO", "NIFTY", "European Put", "23800",
+    ("11-11-2026", "NIFTY", "6402.5", "FON", "FO", "NIFTY", "European Put", "23800",
      "17-11-2026", "1004", "11:00:01", "Buy", "65", "98.5"),
-    ("10-11-2026", "NIFTY", "11713", "FON", "FO", "NIFTY", "European Put", "23800",
+    ("11-11-2026", "NIFTY", "11713", "FON", "FO", "NIFTY", "European Put", "23800",
      "17-11-2026", "1005", "13:30:00", "Sell", "130", "90.1"),
     # U3: a SENSEX call on BSE, written with BSE's own code BSX. Gross 4628.00 - 5000.00 = -372.00
     ("12-11-2026", "BSX", "5000", "FOB", "FO", "BSX", "European Call", "82000",
@@ -74,16 +74,16 @@ ROWS: list[tuple] = [
      "", "3002", "15:05:00", "Sell", "10", "1512.35"),
     # U5: a NIFTY call bought and still open
     ("13-11-2026", "NIFTY", "5200", "FON", "FO", "NIFTY", "European Call", "24200",
-     "24-11-2026", "3003", "10:00:00", "Buy", "65", "80"),
+     "01-12-2026", "3003", "10:00:00", "Buy", "65", "80"),
     # Refused: a futures row (no real one has been seen, so its form is not guessed)
     ("13-11-2026", "NIFTY", "1560000", "FON", "FO", "NIFTY", "Future", "",
-     "24-11-2026", "3004", "10:30:00", "Buy", "65", "24000"),
+     "01-12-2026", "3004", "10:30:00", "Buy", "65", "24000"),
     # Refused: an amount that is not quantity x price
     ("13-11-2026", "NIFTY", "999", "FON", "FO", "NIFTY", "European Call", "24000",
      "17-11-2026", "3005", "11:30:00", "Buy", "65", "100"),
     # Refused: an exchange this reader does not know
     ("13-11-2026", "GOLD", "5000", "MCX", "FO", "GOLD", "European Call", "120000",
-     "24-11-2026", "3006", "12:00:00", "Buy", "1", "5000"),
+     "01-12-2026", "3006", "12:00:00", "Buy", "1", "5000"),
 ]  # fmt: skip
 
 FOOTER: list[list[str | Num]] = [[], ["This is a made-up note under the last row."]]

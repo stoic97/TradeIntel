@@ -11,7 +11,7 @@ figure below was worked by hand from the fixture's rows before the reader was ru
 * SENSEX 82000 CE, 19 Nov 2026, BSE (written BSX): bought 20 at 250 (5000.00), sold 20 at
   231.40 (4628.00): 4628.00 - 5000.00 = -372.00
 * RELIANCE, NSE share: bought 10 at 1500 (15000.00), sold 10 at 1512.35 (15123.50): 123.50
-* NIFTY 24200 CE, 24 Nov 2026: bought 65 and still open
+* NIFTY 24200 CE, 1 Dec 2026: bought 65 and still open
 * refused: a future (form not yet seen), an amount that is not quantity x price, an MCX row
 """
 
