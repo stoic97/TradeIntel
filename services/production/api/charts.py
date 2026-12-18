@@ -840,11 +840,11 @@ def _books_bar(row: BookBar, x: Callable[[object], float], zero: float) -> Marku
     )
 
 
-def _books_rate(row: BookBar) -> Markup:
+def _books_rate(win: Decimal, need: Decimal) -> Markup:
     x = rate_scale(0, 100, 0, BOOKS_W)
-    win, need = float(row.win), float(row.need)
-    lo, hi = sorted((win, need))
-    side = "short" if need > win else "above"
+    won, needed = float(win), float(need)
+    lo, hi = sorted((won, needed))
+    side = "short" if needed > won else "above"
     grid = "".join(
         f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="0" y2="{BOOKS_RATE_H}" class="ch-grid"/>'
         for v in (0, 50, 100)
@@ -855,9 +855,9 @@ def _books_rate(row: BookBar) -> Markup:
         f'<rect x="0" y="4" width="{BOOKS_W}" height="6" class="books-chart__track"/>{grid}'
         f'<rect x="{x(lo):.1f}" y="4" width="{x(hi) - x(lo):.1f}" height="6" '
         f'class="books-chart__gap books-chart__gap--{side}"/>'
-        f'<line x1="{x(win):.1f}" x2="{x(win):.1f}" y1="0" y2="{BOOKS_RATE_H}" '
+        f'<line x1="{x(won):.1f}" x2="{x(won):.1f}" y1="0" y2="{BOOKS_RATE_H}" '
         'class="books-chart__win"/>'
-        f'<line x1="{x(need):.1f}" x2="{x(need):.1f}" y1="0" y2="{BOOKS_RATE_H}" '
+        f'<line x1="{x(needed):.1f}" x2="{x(needed):.1f}" y1="0" y2="{BOOKS_RATE_H}" '
         'class="books-chart__need"/></svg>'
     )
 
@@ -876,7 +876,7 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
             f"Win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
             f"break-even {formatting.out_of_a_hundred_beside(row.need, row.win)}"
         )
-        rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{_books_rate(row)}'
+        rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{_books_rate(row.win, row.need)}'
     else:
         rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
     return (

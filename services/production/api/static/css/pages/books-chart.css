@@ -27,3 +27,5 @@
 .books-chart__other { margin-top: var(--space-3); }
 .books-chart__other > summary { cursor: pointer; min-height: var(--tap-min); display: flex; align-items: center; }
 .books-chart__other .books-chart__rows { margin-top: 0; }
+.home__list { margin-top: var(--space-3); }
+.home__list > summary { cursor: pointer; min-height: var(--tap-min); display: flex; align-items: center; }

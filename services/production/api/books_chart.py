@@ -125,7 +125,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
 
     inside = []
     if names:
-        figures = _instrument_figures(names, trips, printed, period, int(pooled))
+        figures = _instrument_figures(names, trips, printed, period, int(pooled or 0))
         for name in names:
             row = math.get(name)
             inside.append(
