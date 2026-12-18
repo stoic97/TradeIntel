@@ -47,6 +47,7 @@ def home(request: Request):
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
+        assert imp is not None  # load_for gives trips only with the import they came from
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
+from typing import Any, cast
 
 from markupsafe import Markup, escape
 
@@ -169,7 +170,9 @@ def scope_dial(view: dict, size: str = "phone") -> Markup:
         items.append({**item, "href": str(escape(href)) if href else ""})
 
     if view["kind"] == "chapter":
-        items = fitted(items, view.get("figSizes") or G.SIZES[size]["figSizesChapter"], size)
+        # SIZES is a literal of mixed values; figSizesChapter is a list in each size
+        sizes = cast(list[Any], view.get("figSizes") or G.SIZES[size]["figSizesChapter"])
+        items = fitted(items, sizes, size)
     built = G.build_dial({**view, "items": items, "centre": centre}, size, OPTS)
     return Markup(G.render_dial_svg(built, minis))
 

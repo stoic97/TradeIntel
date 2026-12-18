@@ -49,8 +49,9 @@ def jwt_expiry(token: str) -> datetime | None:
 def auth_code_from(address: str) -> tuple[str | None, str | None]:
     """The ``auth_code`` and ``state`` in the address the broker's login ended on."""
     query = parse_qs(urlparse((address or "").strip()).query)
-    code = (query.get("auth_code") or [None])[0]
-    state = (query.get("state") or [None])[0]
+    none: list[str | None] = [None]
+    code = (query.get("auth_code") or none)[0]
+    state = (query.get("state") or none)[0]
     return (code, state) if code else (None, None)
 
 

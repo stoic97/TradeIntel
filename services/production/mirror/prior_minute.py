@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Protocol
+from typing import Protocol, TypeGuard, cast
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -376,7 +376,7 @@ def read_of_stored(trip_id: str, stored: dict) -> TripRead:
     )
 
 
-def is_sign(v) -> bool:
+def is_sign(v: object) -> TypeGuard[int]:
     return isinstance(v, int) and not isinstance(v, Reason)
 
 
@@ -395,20 +395,22 @@ def tally(reads: Sequence[TripRead], *, seed: int = SEED, draws: int = DRAWS) ->
         if r.left_out is not None:
             unmeasured.append(Unmeasured(r.trip_id, r.left_out))
             continue
+        # a read not left out has one direction (else it is NO_DIRECTION) and a sign or a Reason
+        direction = cast(int, r.direction)
         if is_sign(r.before):
             before_signs.append(r.before)
-            before_dirs.append(r.direction)
+            before_dirs.append(direction)
         else:
-            before_out.append(Unmeasured(r.trip_id, r.before))
+            before_out.append(Unmeasured(r.trip_id, cast(Reason, r.before)))
         for h in HORIZONS:
             got = r.after.get(h)
             if got is None:  # a reading that holds fewer horizons than this count asks for
                 continue
             if is_sign(got):
                 after_signs[h].append(got)
-                after_dirs[h].append(r.direction)
+                after_dirs[h].append(direction)
             else:
-                after_out[h].append(Unmeasured(r.trip_id, got))
+                after_out[h].append(Unmeasured(r.trip_id, cast(Reason, got)))
 
     rng = np.random.default_rng(seed)  # one generator, drawn in a fixed order
     before = _counted(before_signs, before_dirs, rng, draws)

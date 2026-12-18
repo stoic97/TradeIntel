@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import cast
 
 from services.production.api import formatting
 
@@ -55,7 +56,8 @@ def trades_to_ask(trades: list[dict]) -> list[Ask]:
     losses = [(t["net"], i) for i, t in enumerate(trades) if t["net"] < 0]
     biggest_loss = min(losses)[1] if losses else None
     if biggest_loss not in (None, 0):
-        return [Ask(0, FIRST), Ask(biggest_loss, BIGGEST_LOSS)]
+        # not None: the test above excludes it
+        return [Ask(0, FIRST), Ask(cast(int, biggest_loss), BIGGEST_LOSS)]
 
     opening = Ask(0, FIRST if biggest_loss is None else FIRST_AND_BIGGEST_LOSS)
     up = _size_up(trades)

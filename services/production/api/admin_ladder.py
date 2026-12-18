@@ -8,7 +8,7 @@ did it in the last seven days.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -25,7 +25,7 @@ WINDOW = timedelta(days=7)
 MIRROR_LINE = "mirror_line"
 
 
-def _line(label: str, times: dict[int, Iterable[datetime]], since: datetime) -> dict:
+def _line(label: str, times: Mapping[int, Iterable[datetime]], since: datetime) -> dict:
     return {
         "label": label,
         "all_time": len(times),

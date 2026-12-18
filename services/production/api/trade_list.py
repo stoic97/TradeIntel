@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from functools import lru_cache
+from typing import Any, cast
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -522,8 +523,8 @@ class Filter:
     def choices(self, t: mx.Trip, lookup: dict) -> list[Choice]:
         got = self.read(t, lookup)
         if self.many:
-            return list(got or ())
-        return [] if got is None else [got]
+            return list(cast("list[Choice] | None", got) or ())  # a many filter reads a list
+        return [] if got is None else [cast(Choice, got)]  # any other reads one choice
 
 
 FILTERS = (
@@ -582,6 +583,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     with nothing in common says so on the page.
     """
     behind = S.trades_behind(key, ctx)
+    drawn: list[dict[str, Any]]
     drawn, shown = [], list(behind)
     lookup = {
         **expiries,
@@ -614,7 +616,8 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         if f.quiet and not query.get(f.name):
             continue
         read = [(t, f.choices(t, lookup)) for t in behind]
-        offered = sorted({c for _, chs in read for c in chs}, key=lambda c: c[0])
+        # how a choice sorts is the filter's own type, the same across one filter's choices
+        offered = sorted({c for _, chs in read for c in chs}, key=lambda c: cast(Any, c[0]))
         if f.quiet:
             offered = [c for c in offered if c[1] == query.get(f.name)]
             if not offered:

@@ -65,6 +65,11 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
 
+      # Types over services/shared and services/production (TICKET-1194, pyproject [tool.mypy]).
+      # Here, not in "checks": "checks" needs lint to pass, so a type error still fails the PR.
+      - name: Mypy
+        run: uv run mypy
+
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04

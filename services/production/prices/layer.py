@@ -467,7 +467,7 @@ class Prices:
             name = (
                 entry["folder"]
                 if entry
-                else self.mapping.stocks["folder"].format(symbol=underlying)
+                else self.mapping.stocks["folder"].format(symbol=underlying)  # type: ignore[index]  # no stocks section raises TypeError, not Unusable, see follow-up
             )
             return DaySeries.open(underlying, self.data_dir / name)
         except Unusable as exc:

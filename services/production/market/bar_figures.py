@@ -49,6 +49,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TypedDict, cast
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -133,6 +134,15 @@ class Measured:
     days_read: tuple[tuple[str, str], ...] = ()
 
 
+class _Base(TypedDict):
+    """The fields every ``Measured`` from ``measure`` starts with."""
+
+    trip_id: str
+    underlying: str | None
+    direction: int
+    entry_minute: datetime | None
+
+
 @dataclass(frozen=True)
 class RandomPath:
     underlying: str
@@ -215,7 +225,7 @@ def measure(
     underlying = prices.underlying_of(first.exchange, first.symbol)
     entry, exit_ = minute(position.entry_ts), minute(position.exit_ts)
     sign = direction(position)
-    base = {
+    base: _Base = {
         "trip_id": position.trip_id,
         "underlying": underlying,
         "direction": sign,
@@ -271,6 +281,7 @@ def measure(
         for t in minutes:
             if entry < t <= exit_:
                 bar = series.bar(t)
+                assert bar is not None  # t is one of the day's minutes that have a bar
                 hi, lo, last = max(hi, bar.high), min(lo, bar.low), bar.close
     up, down = hi - ref, ref - lo
     way, against = (up, down) if sign > 0 else (down, up)
@@ -348,12 +359,17 @@ def prior_minute_json(position: Position, measured: Measured, prices: layer.Pric
         measured.direction or None,
         contract_months(position),
     )
-    series = prices.for_count([underlying] if underlying else [])
+    # layer's series hand back layer.Bar (Decimal prices); prior_minute only subtracts closes
+    # and takes the sign, which a Decimal close does as a float one would
+    series = cast("dict[str, pm.MinuteBars]", prices.for_count([underlying] if underlying else []))
     moved = pm.prior_minute_move(entry, series)
     if (
         moved in pm.MONTH_REASONS
     ):  # the trade's contract isn't the series': left out, as for the paths
-        return json.dumps({"v": 1, "d": measured.direction or None, "m": moved.value})
+        # only Reason members are in MONTH_REASONS
+        return json.dumps(
+            {"v": 1, "d": measured.direction or None, "m": cast(pm.Reason, moved).value}
+        )
     return json.dumps(pm.stored_of(pm.read_trip(entry, series)))
 
 
@@ -372,12 +388,17 @@ def random_paths(measured: list[Measured], prices: layer.Prices, *, key: str) ->
     taken = [x for x in measured if x.reason is None]
     near: dict[str, set[datetime]] = defaultdict(set)
     for x in taken:
+        # a measured trade (no reason) has both: measure() returns early without them
+        assert x.underlying is not None and x.entry_minute is not None
         for k in range(-KEEP_AWAY_MINUTES_MINUS_ONE, KEEP_AWAY_MINUTES_MINUS_ONE + 1):
             near[x.underlying].add(x.entry_minute + timedelta(minutes=k))
     pools: dict[tuple, list[datetime]] = {}
     out: list[RandomPath] = []
     for x in taken:
+        # as above; and measure() found this series, which prices keeps once opened
+        assert x.underlying is not None and x.entry_minute is not None
         series = prices.series(x.underlying)
+        assert series is not None
         group = (x.underlying, x.entry_minute.year, x.entry_minute.month, x.entry_minute.hour)
         if group not in pools:
             month = f"{group[1]:04d}-{group[2]:02d}"
@@ -396,9 +417,9 @@ def random_paths(measured: list[Measured], prices: layer.Prices, *, key: str) ->
         if not pool:
             continue
         moment = rng.choice(pool)
-        path, short = _path(
-            series, moment, series.bar(moment).close, x.direction, prices.session(x.underlying)[1]
-        )
+        at = series.bar(moment)
+        assert at is not None  # the pool is built from the series' own minutes with a bar
+        path, short = _path(series, moment, at.close, x.direction, prices.session(x.underlying)[1])
         out.append(RandomPath(x.underlying, moment, x.direction, path, short))
     return out
 
@@ -481,8 +502,9 @@ def positions_of(sess: Session, imp: m.Import) -> list[Position]:
                         strike=r.strike,
                         quantity=r.quantity or 1,
                         expiry=expiries.get(loader.expiry_key(loader._line(r))),
-                        entry_ts=r.entry_ts,
-                        exit_ts=r.exit_ts,
+                        # a stored trip always has both times (a checked round trip)
+                        entry_ts=cast(datetime, r.entry_ts),
+                        exit_ts=cast(datetime, r.exit_ts),
                     )
                     for r in legs
                 ),
@@ -499,6 +521,8 @@ def _ask_for_days(
     for x in measured:
         if x.reason != WAITING_FOR_DAY or x.underlying in sync.KEPT_WHOLE:
             continue
+        # a trade waiting for a day has its underlying: measure() names it before waiting
+        assert x.underlying is not None
         for day in x.waiting:
             k = (x.underlying, day.isoformat())
             if k in status:
@@ -533,6 +557,7 @@ def work(
 ) -> str:
     """Work out one import's figures and store them. Returns the job's new state."""
     imp = sess.get(m.Import, job.import_id)
+    assert imp is not None  # job.import_id is a NOT NULL foreign key to import
     positions = positions_of(sess, imp)
     measured = [measure(p, prices, closed=closed) for p in positions]
     asked = _ask_for_days(sess, measured, now)
@@ -541,7 +566,11 @@ def work(
         if (
             x.reason == WAITING_FOR_DAY
             and x.underlying not in sync.KEPT_WHOLE
-            and all(asked.get((x.underlying, d.isoformat())) == sync.GAVE_UP for d in x.waiting)
+            # a waiting trade has its underlying (see _ask_for_days)
+            and all(
+                asked.get((cast(str, x.underlying), d.isoformat())) == sync.GAVE_UP
+                for d in x.waiting
+            )
         ):
             x = Measured(x.trip_id, x.underlying, x.direction, x.entry_minute, reason=NO_DAY)
         settled.append(x)
@@ -576,7 +605,8 @@ def work(
                 prior_minute=prior_minute_json(by_trip[x.trip_id], x, prices),
             )
         )
-    for underlying in sorted({x.underlying for x in settled if x.reason is None}):
+    # a measured trade (no reason) always has its underlying
+    for underlying in sorted({cast(str, x.underlying) for x in settled if x.reason is None}):
         s = summarise(underlying, settled, randoms)
         sess.add(
             m.BarPathSummary(
@@ -600,7 +630,7 @@ def work(
     days: dict[str, dict[str, str]] = defaultdict(dict)
     for x in settled:
         for day, sha in x.days_read:
-            days[x.underlying][day] = sha
+            days[cast(str, x.underlying)][day] = sha  # days are read only once it is named
     job.state = WAITING if waiting else DONE
     job.waiting_days = len(waiting)
     job.updated_at = now
