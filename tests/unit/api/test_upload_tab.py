@@ -133,10 +133,12 @@ OTHER_STEPS = [
     "Drop the files here.",
 ]
 NOTES = {
+    # TICKET-1274: the two sentences rikk signed on that ticket (comment 18584), then the line
+    # that the Dhan app's export is still being checked.
     "dhan": (
-        "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-        "download button, and the P&L and contract notes are not a list of trades. We are "
-        "checking the Dhan app's export."
+        "Dhan Web has no download of your trades today. If you already have a file named "
+        "TRADE_HISTORY_CSV_<client>_<from>_<to>, upload it here. We are checking the Dhan app's "
+        "export."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }

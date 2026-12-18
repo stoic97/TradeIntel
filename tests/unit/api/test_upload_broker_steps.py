@@ -1,8 +1,12 @@
 """The upload page says which broker works and how to get the file [TICKET-829].
 
 A trader cannot find "the trade-level export" from that phrase. The steps name the
-export the way the broker does, the same names a rejection gives him (dhan_filemap.yaml),
+export the way the broker does, the same names a rejection gives him (the broker's file map),
 and show the shape of the file name so he can tell he has the right one.
+
+TICKET-1274: Dhan Web no longer has the "All Exchange Transactions" menu, and no current
+trade-level download is known. Dhan's three steps go; the page says the two sentences rikk
+signed on the ticket (ruling and D9, comment 18584, 18 Dec 2026), typed here from that comment.
 """
 
 from __future__ import annotations
@@ -42,22 +46,63 @@ def test_it_says_which_brokers_work():
     assert "Works with: Dhan, Groww, Zerodha and Fyers (more coming)" in idle_part()
 
 
-def test_there_are_three_steps():
-    assert len(steps()) == 3
+DHAN_SIGNED = (
+    "Dhan Web has no download of your trades today. "
+    "If you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload it here."
+)
+"""The two sentences signed on TICKET-1274 (comment 18584), typed from the comment."""
 
 
-def test_the_steps_use_the_names_a_rejection_gives():
-    """Two copies drift: the export's name and place are the broker map's."""
-    wanted = outcomes.ADAPTERS[0].file_map().wanted
-    assert wanted.broker_name in steps()[0]
-    assert wanted.where_it_lives in steps()[0]
+def dhan_html() -> str:
+    found = re.search(r'<p class="body-small upload__dhan">(.*?)</p>', idle_part(), re.DOTALL)
+    assert found, "the page has no Dhan paragraph"
+    return found[1]
 
 
-def test_the_last_step_shows_the_file_name_shape():
-    assert "TRADE_HISTORY_CSV_<client>_<from>_<to>" in steps()[2]
+def dhan_said() -> str:
+    return html.unescape(" ".join(re.sub(r"<[^>]+>", " ", dhan_html()).split())).replace(" ,", ",")
+
+
+def test_dhan_says_the_signed_words_exactly():
+    """1274: a test pins the Dhan words to the ones signed on the ticket."""
+    assert dhan_said() == DHAN_SIGNED
+
+
+def test_the_dhan_file_name_is_shown_as_a_file_name():
+    """The name is styled as it was in the old last step, so he can match it by eye."""
+    assert (
+        '<span class="upload__file-name">TRADE_HISTORY_CSV_&lt;client&gt;_&lt;from&gt;_&lt;to&gt;'
+        "</span>" in dhan_html()
+    )
+
+
+def test_no_line_sends_him_to_a_dhan_menu_that_is_gone():
+    """1274: Dhan Web's profile has neither "All Statements" nor "All Exchange Transactions"
+    (checked on Dhan Web, 18 Dec 2026), so the page must not tell him to open them. The file
+    map still names that export for a rejection; that reading is left as verified."""
+    assert "All Exchange Transactions" not in idle_part()
+    assert "All Statements" not in idle_part()
+    assert "To download it from Dhan" not in idle_part()
+
+
+def test_dhan_has_its_own_heading_and_no_numbered_steps():
+    """There is nothing to click through, so Dhan gets a heading and the two sentences."""
+    part = idle_part()
+    assert '<p class="subhead upload__steps-title">From Dhan</p>' in part
+    assert not re.search(r'<ol class="upload__steps upload__steps--dhan', part)
+
+
+def test_the_upload_tab_says_the_same_about_dhan():
+    """Two copies drift: the tab's Dhan note (the broker registry) leads with the same two
+    signed sentences, and still says the Dhan app's export is being checked."""
+    from services.production.api import brokers
+
+    dhan = next(b for b in brokers.BROKERS if b.key == "dhan")
+    assert dhan.note == DHAN_SIGNED + " We are checking the Dhan app's export."
 
 
 def test_the_steps_come_before_the_form():
+    assert idle_part().index("upload__dhan") < idle_part().index("<form")
     assert idle_part().index("upload__steps") < idle_part().index("<form")
 
 
