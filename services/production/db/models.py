@@ -114,6 +114,10 @@ class BrokerConnection(Base):
     connected_at: Mapped[datetime] = mapped_column(AwareDateTime)
     key_expires_at: Mapped[datetime] = mapped_column(AwareDateTime)
     last_fetched_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    # Step 3's chip: the broker's id for his account, matched at connect (shown masked), and when
+    # the fetch now running began (one run at a time).
+    account: Mapped[str | None] = mapped_column(String(32))
+    fetch_started_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):
