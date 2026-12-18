@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 NEVER_USED = [
     "tilt",
     "revenge",
@@ -34,6 +36,20 @@ NEVER_USED = [
     "your system",
     "your rule",
 ]
+
+
+# The two named figures rikk ruled in on 18 Dec 2026 (the discipline ticket's signed definition,
+# reversing ruling 1 of 15 Dec for these two only). "discipline" stays a never-use word everywhere
+# else: only these exact phrases are lifted out before the check.
+NAMED_FIGURES = ("discipline score", "discipline cost")
+
+
+def never_used_in(text: str) -> list[str]:
+    """Every never-use word in ``text`` (whole words), after the two named figures are lifted."""
+    body = text.lower()
+    for phrase in NAMED_FIGURES:
+        body = body.replace(phrase, " ")
+    return [w for w in NEVER_USED if re.search(rf"\b{re.escape(w)}\b", body)]
 
 
 # The rule is that the product never explains the TRADER's behaviour. Explaining its

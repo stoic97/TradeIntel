@@ -115,3 +115,13 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## 11. Discipline score and discipline cost
+
+Defined by rikk as founder on 18 Dec 2026 (TICKET-1298, comment 18544), reversing ruling 1 of 15 Dec (no score) and R35 (no cost of a habit) for these two named figures only. Built in `services/production/rules/discipline.py`, on the page "Discipline score and cost" (`/rules/kept`).
+
+- **From his own rules only.** The rules he set by tapping (`rules/chips.py`: today's limit, most trades, losses in a row, hour, size) and the kept-or-broken check per trade in `rules/adherence.py`. A trade is governed by the newest rule of each kind declared before it opened; a rule set later never reaches back. Scoring is never against rules Scope invented, never against other traders, and never names a cause.
+- **Discipline score:** of the trades governed by at least one of his rules in the period, how many kept every rule that governed them, said out of 100 ("Kept your rules on 82 of every 100 trades"), rounded half up to a whole number. Before 30 governed trades (`VERDICT_AT`, the framework's own minimum) it says "Not enough trades yet", with the count.
+- **Discipline cost:** the net after charges of the governed trades that broke at least one rule, in rupees. Where his file carries no charges and Scope has not worked them out, the same net is shown before charges and labelled "before charges".
+- **Each figure opens its trades,** split into the trades that kept every rule and the trades that broke one, with the rule each broke.
+- **No rules set, no figure:** the page says "Set your rules to see this", with one tap to set a rule.

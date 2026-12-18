@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
+from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED, never_used_in
 
 TEMPLATE_ROOT = Path("services/production/api/templates")
 
@@ -81,10 +81,8 @@ def test_no_template_uses_a_never_use_word(path):
     contain gets switched off by the third person who hits it, and then it guards
     nothing.
     """
-    body = body_of(path)
-    for word in NEVER_USED:
-        found = re.search(rf"\b{re.escape(word)}\b", body)
-        assert found is None, f"{template_id(path)} says {word!r}"
+    found = never_used_in(body_of(path))
+    assert found == [], f"{template_id(path)} says {found!r}"
 
 
 @pytest.mark.parametrize("path", TEMPLATES, ids=template_id)

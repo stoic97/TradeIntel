@@ -34,7 +34,7 @@ from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
-from services.production.rules import chips
+from services.production.rules import chips, discipline
 
 router = APIRouter()
 
@@ -265,4 +265,24 @@ def before_click_note(
         book=book,
         reasons=chips.REASONS,
         noted={"book": book, "reason": reason, **record},
+    )
+
+
+@router.get("/rules/kept", response_class=HTMLResponse)
+def discipline_page(request: Request):
+    """Discipline score and cost, from his own rules only (definitions_v1.md section 11)."""
+    with make_session(request.app.state.engine) as sess:
+        trader, away = _signed_in(request, sess)
+        if away:
+            return away
+        declared = _rules(sess, trader)
+        trips, imp = loader.load_for(sess, trader)
+        after_charges = _fees(sess, imp) is not None or charge_record.calculated(sess, imp)
+    return page(
+        request,
+        "rules_discipline.html",
+        title="Discipline score and cost",
+        d=discipline.reckon(declared, trips),
+        minimum=discipline.MINIMUM,
+        after_charges=after_charges,
     )

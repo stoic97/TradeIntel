@@ -197,13 +197,13 @@ def test_signed_out_it_asks_for_sign_in(engine):
 
     from services.production.api.app import create_app
 
-    r = TestClient(create_app()).get("/rules/discipline", follow_redirects=False)
+    r = TestClient(create_app()).get("/rules/kept", follow_redirects=False)
     assert r.status_code == 303
 
 
 def test_with_no_rules_set_it_shows_one_line_and_a_tap_to_set_them(client):
     send(client)
-    page = client.get("/rules/discipline")
+    page = client.get("/rules/kept")
     assert page.status_code == 200
     said = words(main_of(page.text))
     assert NO_RULES in said
@@ -215,7 +215,7 @@ def test_with_no_rules_set_it_shows_one_line_and_a_tap_to_set_them(client):
 def test_with_a_rule_each_figure_opens_its_trades_split_kept_and_broke(client, engine):
     send(client)
     _rule_from_the_start(engine, value=1)
-    page = client.get("/rules/discipline").text
+    page = client.get("/rules/kept").text
     said = words(main_of(page))
     assert TITLE in said and INTRO in said
     assert BROKE_HEADING in said and KEPT_HEADING in said
@@ -233,7 +233,7 @@ def test_with_a_rule_each_figure_opens_its_trades_split_kept_and_broke(client, e
 def test_the_page_counts_agree_with_each_other(client, engine):
     send(client)
     _rule_from_the_start(engine, value=1)
-    said = words(main_of(client.get("/rules/discipline").text))
+    said = words(main_of(client.get("/rules/kept").text))
     found = re.search(r"([\d,]+) of ([\d,]+) trades kept every rule that applied to them", said)
     governed_line = re.search(r"Not enough trades yet: ([\d,]+) of 30 trades", said)
     assert found or governed_line
@@ -247,7 +247,7 @@ def test_the_page_counts_agree_with_each_other(client, engine):
 
 def test_rules_you_set_links_to_it(client):
     page = client.get("/rules").text
-    assert re.search(r'href="/rules/discipline"[^>]*>\s*' + TITLE, page)
+    assert re.search(r'href="/rules/kept"[^>]*>\s*' + TITLE, page)
 
 
 # ---------- gate 5: the guards move for these two named figures only ----------
@@ -269,7 +269,7 @@ def test_the_never_use_word_is_allowed_only_inside_the_two_named_figures():
 def test_the_page_makes_no_claim_and_says_no_grade(client, engine):
     send(client)
     _rule_from_the_start(engine, value=1)
-    said = words(main_of(client.get("/rules/discipline").text)).lower()
+    said = words(main_of(client.get("/rules/kept").text)).lower()
     for pattern, why in CLAIM_PATTERNS:
         assert not re.search(pattern, said), why
     for other in ("better", "worse", "good", "bad", "other traders", "average trader"):
