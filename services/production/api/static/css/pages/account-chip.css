@@ -1,0 +1,23 @@
+/* Step 3: the broker chip on every signed-in page, its Fetch now and its Manage menu.
+   On a phone it sits in the page's flow under the report bar and wraps; on a desktop it is one
+   line beside the report's filter. State is always words, never colour alone. */
+.account-chip { margin: var(--space-2) 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-hairline); border-radius: 10px; background: #fff; }
+.account-chip__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.account-chip__who { display: inline-flex; align-items: baseline; gap: var(--space-2); }
+.account-chip__name { font-weight: 600; color: var(--color-ink); }
+.account-chip__account { font-family: var(--font-mono); font-size: 13px; color: var(--color-ink); }
+.account-chip__state { font-size: 14px; color: var(--color-ink); }
+.account-chip__state--renew { color: var(--color-action-blue); text-decoration: underline; min-height: var(--tap-min); display: inline-flex; align-items: center; }
+.account-chip__fetch { margin: 0; }
+.account-chip__button { min-height: var(--tap-min); }
+.account-chip__manage { margin-left: auto; }
+.account-chip__summary { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--color-action-blue); cursor: pointer; }
+.account-chip__accounts, .account-chip__actions { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.account-chip__account-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+.account-chip__actions li a { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--color-action-blue); }
+.account-chip__said { margin: var(--space-2) 0 0; font-size: 14px; }
+.connected-note { margin: var(--space-2) 0 var(--space-3); font-weight: 600; }
+.disconnect-ask__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-top: var(--space-4); }
+@media (min-width: 1024px) {
+  .account-chip__row { flex-wrap: nowrap; }
+}
