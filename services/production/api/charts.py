@@ -660,7 +660,7 @@ def _halves_rates(rows: Sequence[tuple[str, Decimal | None, Decimal | None]], la
     mark."""
     x = rate_scale(0, 100, 0, HALVES_W)
     top, h = 6, 6 + HALVES_ROW * len(rows) + 18
-    parts = [rate_axis_across(0, 100, 25, x, top=0, bottom=h - 18, p="hh")]
+    parts: list[str] = [rate_axis_across(0, 100, 25, x, top=0, bottom=h - 18, p="hh")]
     for i, (name, win, need) in enumerate(rows):
         y = top + i * HALVES_ROW
         parts.append(f'<text x="0" y="{y + 9}" class="hh-name">{escape(name)}</text>')
