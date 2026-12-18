@@ -296,17 +296,18 @@ class InstrumentProfile:
         return LotFound(chosen.units, chosen.source or "")
 
     def _first_lot_reaches(self, switch: LotSwitch, chosen: LotSize, traded: date | None) -> bool:
-        """True where the table's first lot, on its last day, still holds for a far contract.
+        """True where the earliest switch's old lot, on its last day, holds for a far contract.
 
-        A trade on or before the day the first lot gives way (``through_day``) is in a contract
-        every one of which still carried the first lot, whichever later entry the contract's
+        A trade on or before the day the earliest switch's old lot gives way (``through_day``) is in
+        a contract every one of which still carried that lot, whichever later entry the contract's
         expiry falls in; switches are read oldest first, so this one answers before a later one. No
         other switch reaches past its own ``after`` entry: a trade between two later switches stays
-        the named miss the table gives.
+        the named miss the table gives. (The earliest switch, not the first entry: a table may state
+        older lots, with no switch of their own, before it.)
         """
         return (
             traded is not None
-            and switch.before == self.lot_sizes[0].units
+            and switch == min(self.lot_switches, key=lambda sw: sw.through_day)
             and traded <= switch.through_day
             and chosen.from_day > switch.through_day
         )
@@ -368,7 +369,17 @@ class InstrumentProfile:
                     "has one lot size if it is quarterly and another if it is monthly, "
                     "and the row does not say which it is",
                 )
-        floor = min(ls.from_day for ls in self.lot_sizes if ls.units == switch.before)
+        # The era of the old lot that the switch ends: the latest entry of that lot starting by
+        # the switch day. An older era of the same lot (NIFTY's 75, before 50 and again after 25)
+        # is other contracts', and a trade before this era's start is no answer of this switch.
+        floor = max(
+            (
+                ls.from_day
+                for ls in self.lot_sizes
+                if ls.units == switch.before and ls.from_day <= switch.through_day
+            ),
+            default=date.max,
+        )
         if traded < floor:
             return LotMiss(
                 MISS_TRADED_EARLY,
@@ -744,6 +755,20 @@ def lookup(
     if wildcard.segment == segment_value:
         return wildcard
     return None
+
+
+def exchange_timezone(
+    profiles: dict[tuple[str, str], InstrumentProfile], exchange: str
+) -> ZoneInfo | None:
+    """The exchange's own clock, for a contract on it that has no profile of its own.
+
+    A stock option without a profile still trades on its exchange's clock, so its trading day
+    and times can be read; nothing else is taken (no lot, multiplier or tick: those are the
+    contract's own, and its size is then in units). Only where every profile on the exchange
+    keeps one timezone; an exchange with none, or with two, has no clock to lend.
+    """
+    zones = {p.timezone_name for p in profiles.values() if p.exchange == exchange}
+    return ZoneInfo(next(iter(zones))) if len(zones) == 1 else None
 
 
 def versions_used(used: list[InstrumentProfile]) -> dict[str, str]:
