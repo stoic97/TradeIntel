@@ -177,6 +177,7 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         not_open=NOT_OPEN,
         redirect_url=_redirect_url(request),
         apps_url=brokers.BY_KEY[BROKER].connect_url,
+        blocked=brokers.BLOCKED.format(name="Upstox"),
         upload_href=f"/upload?broker={BROKER}",
         **extra,
     )
