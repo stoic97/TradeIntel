@@ -640,3 +640,129 @@ def staircase(
         f'<svg class="{p}-staircase" viewBox="0 0 {w} {h}" width="100%" role="img" '
         f'aria-label="{escape(label)}">' + "".join(out) + "</svg>"
     )
+
+
+# ---------- a book's two halves ----------
+
+HALVES_W = 358  # the kit's chart width; the drawing scales to its card, so a phone never scrolls
+HALVES_ROW = 40  # one half's row of the rate chart: its name, then the track with its marks
+HALVES_BAR = 90  # a net bar's width
+HALVES_REACH = 46  # the tallest net bar, up or down from the zero line
+HALVES_ZERO = 62  # where the zero line sits down the net drawing
+HALVES_NET_H = 148
+
+
+def _halves_rates(rows: Sequence[tuple[str, Decimal | None, Decimal | None]], label: str) -> Markup:
+    """Each half's rate beside its break-even on one rate scale, 0 to 100 of 100: the solid mark is
+    the rate won at, the dashed mark the break-even. Both are ink. A half with no rate has no
+    mark."""
+    x = rate_scale(0, 100, 0, HALVES_W)
+    top, h = 6, 6 + HALVES_ROW * len(rows) + 18
+    parts = [rate_axis_across(0, 100, 25, x, top=0, bottom=h - 18, p="hh")]
+    for i, (name, win, need) in enumerate(rows):
+        y = top + i * HALVES_ROW
+        parts.append(f'<text x="0" y="{y + 9}" class="hh-name">{escape(name)}</text>')
+        # The track is a thick line and the hatch a path, so no element carries a fixed width
+        # attribute: the drawing scales to its column.
+        parts.append(f'<line x1="0" x2="{HALVES_W}" y1="{y + 19}" y2="{y + 19}" class="hh-track"/>')
+        if win is None:  # too few trades for a rate: hatched, never marked
+            parts.append(f'<path d="M0 {y + 14}H{HALVES_W}V{y + 24}H0Z" class="chart__hatch"/>')
+        for rate, role in ((need, "need"), (win, "win")):
+            if rate is not None:
+                parts.append(
+                    f'<line x1="{x(rate):.1f}" x2="{x(rate):.1f}" y1="{y + 10}" y2="{y + 28}" '
+                    f'class="hh-{role}"/>'
+                )
+    return rate_chart("hh-rates", HALVES_W, h, label, parts)
+
+
+def _halves_nets(rows: Sequence[tuple[str, Decimal]], label: str) -> Markup:
+    """Net per trade, a bar per half from one zero line: a gain stands on it, a loss hangs from it,
+    each toned by its sign and written with its sign beside it."""
+    most = max((abs(v) for _, v in rows), default=Decimal(0)) or Decimal(1)
+    z = HALVES_ZERO
+    parts = [f'<line x1="0" x2="{HALVES_W}" y1="{z}" y2="{z}" class="hh-zero"/>']
+    for i, (name, value) in enumerate(rows):
+        cx = HALVES_W * (0.28 + 0.44 * i)
+        height = float(abs(value) / most) * HALVES_REACH
+        tone = formatting.tone(value)
+        if value:
+            height = max(height, 1.0)
+            y = z - height if value > 0 else z
+            parts.append(
+                f'<rect x="{cx - HALVES_BAR / 2:.1f}" y="{y:.1f}" width="{HALVES_BAR}" '
+                f'height="{height:.1f}" class="hh-bar hh-bar--{tone}"/>'
+            )
+        ty = z - height - 4 if value >= 0 else z + height + 12
+        parts.append(
+            f'<text x="{cx:.1f}" y="{ty:.1f}" text-anchor="middle" class="hh-value '
+            f'hh-value--{tone}">{escape(_WRITE["rupees"](Figure(value, "rupees")))}</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{HALVES_NET_H - 4}" text-anchor="middle" '
+            f'class="hh-name">{escape(name)}</text>'
+        )
+    return rate_chart("hh-nets", HALVES_W, HALVES_NET_H, label, parts)
+
+
+def halves_chart(
+    book: str,
+    names: Sequence[str],
+    halves: Sequence[tuple[Decimal | None, Decimal | None, Decimal]],
+    written: Sequence[Sequence],
+    labels: Sequence[str],
+    *,
+    notes: Sequence[str] = (),
+) -> Markup:
+    """One book's two halves as a figure: the rate it won at marked beside break-even on one rate
+    scale, then net per trade as two bars from one zero line, then every figure as a text table.
+
+    ``halves`` is ``[(win, break_even, net_per_trade), ...]``, one per name, as the table has them;
+    ``written`` is each row of ``labels`` as the table writes it (each cell a Figure's link to its
+    trades), one cell per half. The hidden text table writes them as plain text, so nothing a
+    keyboard can reach is out of sight; the page's visible table keeps the links, so the
+    drawing and its table can't differ. ``notes`` are the lines above each drawing: the rate's
+    title, what its marks are, the net's title. Nothing here says which half is better."""
+
+    def said(cell) -> str:
+        return Markup(str(cell)).striptags()
+
+    spoken = "; ".join(
+        f"{name}: "
+        + ", ".join(
+            f"{label} {said(cells[i])}" for label, cells in zip(labels, written, strict=True)
+        )
+        for i, name in enumerate(names)
+    )
+    lines = [f'<p class="body-small hh-note">{escape(n)}</p>' for n in notes]
+    return Markup(
+        '<figure class="hh" data-chart="hidden-halves">'
+        + (lines[0] if lines else "")
+        + (lines[1] if len(lines) > 1 else "")
+        + str(
+            _halves_rates(
+                [(n, h[0], h[1]) for n, h in zip(names, halves, strict=True)],
+                f"{book}: {spoken}",
+            )
+        )
+        + (lines[2] if len(lines) > 2 else "")
+        + str(
+            _halves_nets(
+                [(n, h[2]) for n, h in zip(names, halves, strict=True)],
+                f"{book}: net per trade, {names[0]} and {names[1]}",
+            )
+        )
+        + f'<div class="table-scroll visually-hidden" role="group" aria-label="{escape(book)}">'
+        + str(
+            text_table(
+                [
+                    [label, *(said(c) for c in cells)]
+                    for label, cells in zip(labels, written, strict=True)
+                ],
+                ["", *names],
+                caption=book,
+                p="hh",
+            )
+        )
+        + "</div></figure>"
+    )
