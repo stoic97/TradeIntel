@@ -110,6 +110,7 @@ BROKERS: tuple[Broker, ...] = (
         "Groww",
         card=True,
         logo="groww.png",
+        connect_line="Connect · paste a Groww token each day",
         open_url="https://groww.in/user/profile/report",
         steps=(
             "Open Profile, then Reports.",

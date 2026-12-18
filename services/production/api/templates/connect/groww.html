@@ -1,0 +1,72 @@
+{#- Connect Groww: the paste-token connect, the connection he has, connect again, disconnect.
+    Every sentence here is the app's own, D9-signed on the ticket. The token field is a
+    password field: what he pasted is never written back into the page. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, field %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
+{% block content %}
+<div class="connect-groww">
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  <p class="label label--plain">Your broker</p>
+  {%- if notice %}
+  <p class="body connect-groww__notice" role="status">{{ notice }}</p>
+  {%- endif %}
+  {%- if connected %}
+  <h1 class="title">Connected to Groww</h1>
+  <p class="body">Scope fetches your new trades each time you open it.</p>
+  <dl class="connect-groww__facts body-small">
+    <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
+    <dt>Your key ends</dt><dd>{{ key_ends }}</dd>
+  </dl>
+  <form method="post" action="/connect/groww/disconnect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Disconnect Groww", kind="secondary", block=true) }}
+  </form>
+  {%- else %}
+  <h1 class="title">{% if again %}Connect Groww again{% else %}Connect Groww{% endif %}</h1>
+  {%- if open_to_him %}
+  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="/upload?broker=groww">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect Groww</span></nav>
+  {%- endif %}
+  {%- if again %}
+  <p class="lead connect-groww__again">{{ again_sentence }} {{ again_how }}</p>
+  {%- endif %}
+  {%- if not open_to_him %}
+  <p class="body">{{ not_open }}</p>
+  <p>{{ button("Upload your order history", href="/upload?broker=groww", kind="secondary") }}</p>
+  {%- else %}
+  <p class="body">{{ intro }}</p>
+  <p class="body-small connect-groww__before">{{ paid }}</p>
+  <p class="body-small connect-groww__before">{{ from_today }}</p>
+  <p class="subhead connect-groww__steps-title">{{ steps_title }}</p>
+  <p class="connect-groww__open"><a class="btn btn--secondary" href="{{ api_keys }}" target="_blank" rel="noopener noreferrer">Open Groww</a> {{ guide_me_button(api_keys) }}</p>
+  {{ guide_me_blocked(blocked, api_keys) }}
+  <ol class="connect-groww__steps body-small">
+  {%- for step in steps %}
+    <li>{{ step }}</li>
+  {%- endfor %}
+  </ol>
+  {%- if error %}
+  <p class="field__error field__error--block" role="alert">{{ error }}</p>
+  {%- endif %}
+  <form class="connect-groww__form" method="post" action="/connect/groww" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field("Groww client code", "client_id", autocomplete="off", required=true, as_typed=true) }}
+    {{ field("Access token", "token", type="password", autocomplete="off", required=true, as_typed=true) }}
+    {%- if not agreed %}
+    <div class="connect-groww__consent">
+      <p class="subhead">Before you connect</p>
+      <p class="body-small">{{ consent.what_we_fetch }}</p>
+      <p class="body-small">{{ groww.key_life }}</p>
+      <p class="body-small">{{ consent.promise }}</p>
+      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+      <label class="connect-groww__agree body-small"><input type="checkbox" name="agree" value="yes" required> {{ consent.purpose.title }}</label>
+    </div>
+    {%- endif %}
+    {{ button("Connect Groww", block=true) }}
+  </form>
+  <p class="body-small connect-groww__note">{{ footer }}</p>
+  {%- endif %}
+  {%- endif %}
+</div>
+{{ guide_me_script() }}
+{% endblock %}
