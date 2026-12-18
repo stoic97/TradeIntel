@@ -91,7 +91,9 @@ CLEAN_AS_API = [
 class FakeDhan:
     """Dhan, as far as the client can see it: records every request, answers from a script."""
 
-    def __init__(self, trades: list[dict] | None = None, status: int = 200, error: dict | None = None):
+    def __init__(
+        self, trades: list[dict] | None = None, status: int = 200, error: dict | None = None
+    ):
         self.calls: list[tuple[str, str, dict[str, str]]] = []
         self.trades = trades or []
         self.status = status
@@ -125,8 +127,17 @@ def test_every_request_is_a_get_to_a_read_path():
 
 @pytest.mark.parametrize(
     "path",
-    ["/v2/orders", "/v2/orders/123", "/v2/super/orders", "/v2/forever/orders", "/v2/killswitch",
-     "/v2/positions/convert", "/v2/ip/modifyIP", "/v2/trades/../orders", "/v1/trades"],
+    [
+        "/v2/orders",
+        "/v2/orders/123",
+        "/v2/super/orders",
+        "/v2/forever/orders",
+        "/v2/killswitch",
+        "/v2/positions/convert",
+        "/v2/ip/modifyIP",
+        "/v2/trades/../orders",
+        "/v1/trades",
+    ],
 )
 def test_an_order_or_any_other_path_is_refused_before_anything_is_sent(path):
     fake = FakeDhan()
@@ -148,7 +159,7 @@ def test_the_token_goes_in_dhans_header_and_nowhere_else():
     token = made_up_token()
     fake = FakeDhan()
     dc.DhanClient(token, transport=fake).profile()
-    (_, url, headers), = fake.calls
+    ((_, url, headers),) = fake.calls
     assert headers.get("access-token") == token
     assert token not in url
 
@@ -223,7 +234,9 @@ def test_trades_are_read_page_by_page_until_an_empty_page():
         seen.append(n)
         return 200, json.dumps(pages.get(n, [])).encode()
 
-    got = dc.DhanClient(made_up_token(), transport=paged).trades(date(2026, 10, 1), date(2026, 10, 31))
+    got = dc.DhanClient(made_up_token(), transport=paged).trades(
+        date(2026, 10, 1), date(2026, 10, 31)
+    )
     assert seen == [0, 1, 2]
     assert [t["exchangeTradeId"] for t in got] == ["50011", "50012", "50013", "50014"]
 
@@ -237,10 +250,22 @@ def test_the_same_trade_on_two_pages_is_one_row():
 
 
 def _fills(text: str):
-    result = dhan_tradebook.parse(text.splitlines(), trader_id="T", raw_hash="h")
+    result = dhan_tradebook.parse(text.splitlines(), trader_id="T", raw_hash="0" * 64)
     return [
-        (f.ts, f.symbol, f.expiry, f.strike, f.option_type, f.side, f.quantity, f.price,
-         f.trade_value, f.exchange, f.segment, f.product)
+        (
+            f.ts,
+            f.symbol,
+            f.expiry,
+            f.strike,
+            f.option_type,
+            f.side,
+            f.quantity,
+            f.price,
+            f.trade_value,
+            f.exchange,
+            f.segment,
+            f.product,
+        )
         for f in result.fills
     ], result.rejected
 
@@ -293,8 +318,19 @@ def _trips(engine, login_id: str) -> list[tuple]:
         assert latest is not None, f"{login_id} has no record"
         trips = sess.scalars(select(m.Trip).where(m.Trip.import_id == latest.id)).all()
         return sorted(
-            (t.trading_day, t.symbol, t.segment, t.direction, t.entry_ts, t.exit_ts,
-             t.quantity, t.entry_price, t.exit_price, t.gross, t.net)
+            (
+                t.trading_day,
+                t.symbol,
+                t.segment,
+                t.direction,
+                t.entry_ts,
+                t.exit_ts,
+                t.quantity,
+                t.entry_price,
+                t.exit_price,
+                t.gross,
+                t.net,
+            )
             for t in trips
         )
 
@@ -304,13 +340,17 @@ def _keep_key(engine, login_id: str, token: str, *, expires_at: datetime | None 
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == login_id)).one()
         bc.grant(sess, trader)
         bc.store_key(
-            sess, trader, "dhan", token, FILE_KEY_OF(sess),
+            sess,
+            trader,
+            "dhan",
+            token,
+            FILE_KEY_OF(sess),
             expires_at=expires_at or datetime.now(UTC) + timedelta(hours=20),
         )
         sess.commit()
 
 
-def FILE_KEY_OF(sess) -> str:  # noqa: N802 - reads like the constant it stands for
+def FILE_KEY_OF(sess) -> str:
     import os
 
     return os.environ["SCOPE_FILE_KEY"]
@@ -410,8 +450,11 @@ def test_an_expired_key_sends_him_to_connect_again_and_scopes_copy_is_gone(clien
 def test_a_token_dhan_rejects_is_treated_as_expired(client, engine):
     trader, fake = _connected(client, engine, "rejected")
     fake.status = 401
-    fake.error = {"errorType": "Invalid_Authentication", "errorCode": "DH-901",
-                  "errorMessage": "Client ID or user generated access token is invalid or expired."}
+    fake.error = {
+        "errorType": "Invalid_Authentication",
+        "errorCode": "DH-901",
+        "errorMessage": "Client ID or user generated access token is invalid or expired.",
+    }
     answer = trader.get("/", follow_redirects=False)
     assert answer.headers.get("location") == bf.RECONNECT
     assert _row(engine, "rejected") is None

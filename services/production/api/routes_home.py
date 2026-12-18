@@ -12,8 +12,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from services.production.api import broker_fetch, door, formatting, process, routes_challenge
 from services.production.api import days_worth_a_look as worth
-from services.production.api import door, formatting, process, routes_challenge
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
@@ -44,6 +44,11 @@ def home(request: Request):
         if trader is None:
             # Any ?said= an old link carries lands here as the door (TICKET-914's answers).
             return page(request, "home.html", title="Scope", link_card=door.card(request))
+        # A kept broker key: fetch his trades since the last fetch first, or ask him to
+        # connect again when the broker's key has expired.
+        again = broker_fetch.on_visit(request, sess, trader)
+        if again is not None:
+            return RedirectResponse(again, status_code=303)
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
