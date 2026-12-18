@@ -18,7 +18,7 @@
       <dd><a class="figure-link" href="{{ hrefs.charges }}">{{ money(r.charges, signed=false) }}</a></dd></div>
     {%- endif %}
     <div class="year-review__line"><dt class="label label--plain">{{ labels.months }}</dt>
-      <dd><a class="figure-link" href="{{ hrefs.all }}"><span class="num">{{ Figure(r.months_made, "months")|count }}</span> of the <span class="num">{{ Figure(r.months_traded, "months")|count }}</span> months you traded</a></dd></div>
+      <dd><a class="figure-link" href="{{ hrefs.all }}"><span class="num">{{ Figure(r.months_made, "months")|count }}</span> of the <span class="num">{{ Figure(r.months_traded, "months")|count }}</span> {{ "month" if r.months_traded == 1 else "months" }} you traded</a></dd></div>
     {%- if r.best %}
     <div class="year-review__line"><dt class="label label--plain">{{ labels.best }}</dt>
       <dd><a class="figure-link" href="{{ hrefs.best }}">{{ best_month }}</a>: {{ money(r.best.net) }}</dd></div>

@@ -46,6 +46,7 @@ LABELS = {
     "adherence": "Rule adherence",
 }
 MONTHS_LINE = "{made} of the {traded} months you traded"
+MONTHS_LINE_ONE = "{made} of the {traded} month you traded"  # review of 19 Dec, D9 on the ticket
 HOUR_LINE = "{hour}, when you opened {count}"
 RECOVER_LINE = "Time to recover: {days}"
 NOT_BACK = "Not back at that peak yet"
@@ -112,9 +113,18 @@ def _months(trips: list[mx.Trip]) -> list[Month]:
     return [Month(key, nets[key]) for key in sorted(nets)]
 
 
+def months_line(made: int, traded: int) -> str:
+    """The months line, in the singular when he traded in one month."""
+    return (MONTHS_LINE_ONE if traded == 1 else MONTHS_LINE).format(made=made, traded=traded)
+
+
 def _busiest(trips: list[mx.Trip]) -> Hour | None:
-    """The hour he opened the most trades in, by the trade's own clock; earlier hour on a tie."""
-    counts = Counter(t.entry_ts.hour for t in trips)
+    """The hour he opened the most trades in, by the trade's own clock; earlier hour on a tie.
+
+    A trade from a day-level file has its day and no time (``metrics.has_times``, TICKET-1304):
+    it has no hour, so it is left out, and with no trade left there is no busiest hour."""
+    timed = getattr(mx, "has_times", None)
+    counts = Counter(t.entry_ts.hour for t in trips if timed is None or timed(t))
     if not counts:
         return None
     hour = min(counts, key=lambda h: (-counts[h], h))
