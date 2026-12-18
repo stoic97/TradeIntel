@@ -158,6 +158,15 @@ def _rows_of(text: str) -> list[list[str]]:
     return [values for values in reader if any(v.strip() for v in values)]
 
 
+def carries(text: str) -> bool:
+    """Whether a file of his record is in the trade report's shape, so its rows can be carried."""
+    lines = text.lstrip("\ufeff").splitlines()
+    if not lines:
+        return False
+    header = tuple(h.strip().lstrip("\ufeff") for h in next(csv.reader(lines[:1])))
+    return header == upstox_trades.HEADER
+
+
 def _day(row: list[str]) -> date | None:
     return excel_cells.day_of(row[0], upstox_trades.DATE_FORMS) if row else None
 

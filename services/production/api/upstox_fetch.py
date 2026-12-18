@@ -15,7 +15,11 @@ the connect tab says before he connects.
 
 When the day's key has ended, or Upstox rejects it, Scope's copy of the day's key is deleted and he
 is sent to sign in again. His app's key and secret stay (the founder's ruling of 18 Dec on the
-epic), so signing in again is one button. Nothing here logs or shows a key, a secret or a token.
+epic), so signing in again is one button.
+
+A fetch never shrinks his record: if a file his record was read from can't be opened, or is in
+another broker's shape, nothing is fetched or written and the page opens as usual. Nothing here
+logs or shows a key, a secret or a token.
 """
 
 from __future__ import annotations
@@ -31,7 +35,10 @@ from sqlalchemy.orm import Session
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import upstox_client as uc
 from services.production.accounts import upstox_fetched as uf
+from services.production.accounts.file_store import CannotDecrypt, NoSuchFile
 from services.production.api import broker_fetch as bf
+from services.production.ctr.intake import persist
+from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 
 logger = logging.getLogger(__name__)
@@ -41,15 +48,46 @@ RECONNECT = "/connect/upstox?again=1"
 FILE_NAME = "upstox-connection.csv"
 
 
+class _RecordNotCarried(Exception):
+    """An earlier file of his record can't be opened, or is not in Upstox's trade report shape.
+
+    A record written without it would be shorter than the one he has, so nothing is fetched or
+    written and the since-point stays. The message is the reason's kind, never a file's text.
+    """
+
+
+def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
+    """The files his current record was read from, oldest first; none when he has no record.
+
+    Raises ``_RecordNotCarried`` when one can't be opened or is in another broker's shape: a fetch
+    never shrinks his record.
+    """
+    current = persist.current_reading(sess, trader, bf.SOURCE_ACCOUNT)
+    if current is None:
+        return []
+    raws = persist.files_read(sess, current)
+    if any(raw is None for raw in raws):
+        raise _RecordNotCarried("an earlier file's row is missing")
+    try:
+        texts = [pl.text_of(bf._store(request).get(raw.sha256)) for raw in raws]
+    except (NoSuchFile, CannotDecrypt) as unopened:
+        raise _RecordNotCarried(type(unopened).__name__) from None
+    if not all(uf.carries(text) for text in texts):
+        raise _RecordNotCarried("an earlier file is not in Upstox's trade report shape")
+    return texts
+
+
 def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime, gap: timedelta):
     def fetch(token: str, since: datetime | None) -> None:
         if since is not None and now - since < gap:
             raise bf._TooSoon
+        # His record first: a fetch that could not keep every earlier day stops before calling
+        # Upstox.
+        earlier = _earlier_texts(request, sess, trader)
         transport = getattr(request.app.state, "upstox_transport", None)
         trades = uc.UpstoxClient(token, transport=transport).trades()
         fetched = uf.to_report(trades)
         from_day = min([bf._today(), *uf.days_in(fetched)])
-        earlier = bf._earlier_texts(request, sess, trader)
         content = uf.record_text(earlier, fetched, from_day=from_day).encode()
         if len(content.splitlines()) < 2:
             return  # no trades in his record at all yet: nothing to read
@@ -90,6 +128,14 @@ def _run(request: Request, sess: Session, trader: m.Trader, *, gap: timedelta) -
     except bf._TooSoon:
         sess.rollback()
         return bf.SOON
+    except _RecordNotCarried as kept:
+        sess.rollback()
+        logger.warning(
+            "trader %s: the Upstox fetch stopped before writing; his record is kept as it was (%s)",
+            trader.id,
+            kept,
+        )
+        return bf.FAILED
     except uc.TokenRejected:
         sess.rollback()
         _forget_days_key(sess, trader)

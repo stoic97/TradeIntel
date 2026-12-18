@@ -478,3 +478,39 @@ def test_deleting_his_account_leaves_no_upstox_key_or_app(client, engine, tmp_pa
         assert sess.scalars(select(m.BrokerApp)).all() == []
         assert sess.scalars(select(m.BrokerConnection)).all() == []
         assert deletion.nothing_remains(sess, store, trader_id) == []
+
+
+def test_a_fetch_keeps_the_days_his_uploaded_report_gave(engine):
+    """He uploaded Upstox's report for 2 Nov, then connected: a fetch of 3 Nov adds that day and
+    keeps 2 Nov, read from the report."""
+    rikk = worlds.client_of(worlds.TWO_TRADERS, engine)
+    sent = upload(rikk, content=make_upstox_fixture.build(SAME_DAY_AS_REPORT), name="trade.xlsx")
+    assert sent.status_code == 303
+    _keep(engine, RIKK)
+    later = [
+        upstox_trade(6, "03-Nov-2026 09:30:00", "INFY-EQ", "NSE", "BUY", 1, 1601.0),
+        upstox_trade(7, "03-Nov-2026 10:30:00", "INFY-EQ", "NSE", "SELL", 1, 1605.0),
+    ]
+    rikk.app.state.upstox_transport = FakeUpstox(later)
+    rikk.get("/", follow_redirects=False)
+    days = sorted({str(t[0]) for t in _trips(engine, RIKK)})
+    assert days == ["2026-11-02", "2026-11-03"]
+
+
+def test_a_record_from_another_brokers_file_is_never_shrunk_by_a_fetch(engine):
+    """His record is a Zerodha Console file; an Upstox fetch could not carry it, so it stops
+    before calling Upstox and the record stays as it was."""
+    from tests.helpers.kite_fake import SAME_DAY_AS_CONSOLE
+
+    rikk = worlds.client_of(worlds.TWO_TRADERS, engine)
+    sent = upload(rikk, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook.csv")
+    assert sent.status_code == 303
+    before = _trips(engine, RIKK)
+    _keep(engine, RIKK)
+    fake = FakeUpstox(SAME_DAY_AS_UPSTOX)
+    rikk.app.state.upstox_transport = fake
+    home = rikk.get("/", follow_redirects=False)
+    assert home.status_code in (200, 303)
+    assert fake.calls == []
+    assert _trips(engine, RIKK) == before
+    assert _row(engine).last_fetched_at is None
