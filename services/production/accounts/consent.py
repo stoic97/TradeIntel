@@ -161,12 +161,38 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # Version 2 (TICKET-1186, the build of TICKET-1062's ruling B): the key is kept, encrypted,
 # between visits until he disconnects or Dhan's key expires, so "only while a fetch is running"
 # is replaced with the sentences D9-signed on TICKET-1186. Still a draft, for the reason above.
+#
+# Version 3 (the broker-connect epic): names Dhan, Zerodha and Upstox, says how long each one's
+# key lasts and that he signs in at that broker again when it ends, and adds an order sentence
+# for each broker whose key could place an order. Groww is not named: no Groww connection is
+# being built yet, and naming it is a later version. Version 2 stays below, as it was shown,
+# because a grant on it is answered from its own words. Still a draft: a real account cannot
+# grant it until each broker's check has passed (Dhan's order-rejection test; for Zerodha and
+# Upstox, a test that their connections only ever ask for his trades).
 
-READ_ONLY_PROMISE = (
+READ_ONLY_HEAD = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
-    "cancels an order. Dhan would only accept an order made with this key from an "
+    "cancels an order."
+)
+DHAN_ORDER_SENTENCE = (
+    "Dhan would only accept an order made with this key from an "
     "address you register with Dhan yourself, and nothing in Scope asks you to."
 )
+READ_ONLY_PROMISE = f"{READ_ONLY_HEAD} {DHAN_ORDER_SENTENCE}"
+"""Version 2's promise (Pawan's ruling of 16 Nov on the narrower sentence)."""
+
+
+@dataclass(frozen=True)
+class BrokerTerms:
+    """One broker a broker-pull text names: how long its key lasts, and what its key could do.
+
+    ``key`` is the broker's key in the step-1 broker registry and in ``broker_connection.broker``.
+    """
+
+    key: str
+    name: str
+    key_life: str
+    read_only: str
 
 
 @dataclass(frozen=True)
@@ -179,22 +205,39 @@ class BrokerPullText:
     how_long: str
     how_to_stop: str
     what_stopping_keeps: str
+    brokers: tuple[BrokerTerms, ...]
+    promise: str
+
+    def names(self, broker: str) -> bool:
+        """Whether this text names the broker, so a grant on it may keep that broker's key."""
+        return any(b.key == broker for b in self.brokers)
 
 
-BROKER_PULL = BrokerPullText(
+_BROKER_PULL_PURPOSE = Purpose(
+    key="broker_pull",
+    enum=s.ConsentPurpose.BROKER_PULL,
+    title="Fetch my trades from my broker, read-only",
+    body=(
+        "This is separate from the file you uploaded. You let us fetch your trades "
+        "from your broker each time you open Scope, until you disconnect. Without it you can "
+        "still upload files by hand, exactly as before."
+    ),
+    required=False,
+)
+_HOW_OFTEN = "When you open Scope, we fetch the trades you've made since the last time."
+_HOW_TO_STOP = (
+    "Press Disconnect in your settings. Anything held is deleted at once and nothing more "
+    "is fetched."
+)
+_WHAT_STOPPING_KEEPS = (
+    "The trades already fetched and the reports built from them stay exactly as they "
+    "are. Deleting your account removes the key and everything else, as above."
+)
+
+BROKER_PULL_V2 = BrokerPullText(
     version="broker-2-draft",
     reviewed=False,
-    purpose=Purpose(
-        key="broker_pull",
-        enum=s.ConsentPurpose.BROKER_PULL,
-        title="Fetch my trades from my broker, read-only",
-        body=(
-            "This is separate from the file you uploaded. You let us fetch your trades "
-            "from your broker each time you open Scope, until you disconnect. Without it you can "
-            "still upload files by hand, exactly as before."
-        ),
-        required=False,
-    ),
+    purpose=_BROKER_PULL_PURPOSE,
     what_we_fetch=(
         "Your trades from Dhan, the good months and the bad ones alike. Dhan is an "
         "outside service, and this connection is the one place this product talks to it. "
@@ -202,26 +245,87 @@ BROKER_PULL = BrokerPullText(
         "encrypted and never shown, until you disconnect or Dhan's key expires, whichever comes "
         "first. When Dhan's key expires, we delete our copy and ask you to connect again."
     ),
-    how_often="When you open Scope, we fetch the trades you've made since the last time.",
+    how_often=_HOW_OFTEN,
     how_long=CURRENT.how_long,
-    how_to_stop=(
-        "Press Disconnect in your settings. Anything held is deleted at once and nothing more "
-        "is fetched."
+    how_to_stop=_HOW_TO_STOP,
+    what_stopping_keeps=_WHAT_STOPPING_KEEPS,
+    brokers=(BrokerTerms(key="dhan", name="Dhan", key_life="", read_only=DHAN_ORDER_SENTENCE),),
+    promise=READ_ONLY_PROMISE,
+)
+
+_BROKERS_V3 = (
+    BrokerTerms(
+        key="dhan",
+        name="Dhan",
+        key_life=(
+            "Dhan: your key lasts about a day, until the time Dhan gives when you connect. "
+            "When it ends, you sign in at Dhan again."
+        ),
+        read_only=DHAN_ORDER_SENTENCE,
     ),
-    what_stopping_keeps=(
-        "The trades already fetched and the reports built from them stay exactly as they "
-        "are. Deleting your account removes the key and everything else, as above."
+    BrokerTerms(
+        key="zerodha",
+        name="Zerodha",
+        key_life=(
+            "Zerodha: your key lasts until 6am the next morning. "
+            "When it ends, you sign in at Zerodha again."
+        ),
+        read_only=(
+            "Zerodha's key could place an order; Scope's connection to Zerodha only ever asks "
+            "for your trades."
+        ),
+    ),
+    BrokerTerms(
+        key="upstox",
+        name="Upstox",
+        key_life=(
+            "Upstox: your key lasts until 3:30am the next morning. "
+            "When it ends, you sign in at Upstox again."
+        ),
+        read_only=(
+            "Upstox's key could place an order; Scope's connection to Upstox only ever asks "
+            "for your trades."
+        ),
     ),
 )
+
+BROKER_PULL = BrokerPullText(
+    version="broker-3-draft",
+    reviewed=False,
+    purpose=_BROKER_PULL_PURPOSE,
+    what_we_fetch=(
+        "Your trades from the broker you connect, Dhan, Zerodha or Upstox, the good months and "
+        "the bad ones alike. Your broker is an outside service, and this connection is the one "
+        "place this product talks to it. To fetch, we keep a connection key for your account "
+        "between your visits, stored encrypted and never shown, until you disconnect or your "
+        "broker's key expires, whichever comes first. When your broker's key expires, we "
+        "delete our copy and ask you to connect again."
+    ),
+    how_often=_HOW_OFTEN,
+    how_long=CURRENT.how_long,
+    how_to_stop=_HOW_TO_STOP,
+    what_stopping_keeps=_WHAT_STOPPING_KEEPS,
+    brokers=_BROKERS_V3,
+    promise=" ".join([READ_ONLY_HEAD, *(b.read_only for b in _BROKERS_V3)]),
+)
+
+_BROKER_TEXTS = {t.version: t for t in (BROKER_PULL_V2, BROKER_PULL)}
+
+
+def broker_text(version: str) -> BrokerPullText | None:
+    """The broker text a grant on ``version`` was shown, or None for one not kept (version 1)."""
+    return _BROKER_TEXTS.get(version)
 
 
 def broker_pull_wording(text: BrokerPullText = BROKER_PULL) -> str:
     """Exactly what the trader read for the broker connection, stored on his ledger row."""
+    lives = " ".join(b.key_life for b in text.brokers if b.key_life)
     return (
         f"[{text.version}] {text.purpose.title}. {text.purpose.body} "
         f"What we fetch: {text.what_we_fetch} "
-        f"How often: {text.how_often} "
-        f"Promise: {READ_ONLY_PROMISE} "
+        + (f"How long each key lasts: {lives} " if lives else "")
+        + f"How often: {text.how_often} "
+        f"Promise: {text.promise} "
         f"How long: {text.how_long} "
         f"Deletion: {CURRENT.what_deletion_covers} "
         f"How to stop: {text.how_to_stop} "

@@ -1,6 +1,6 @@
 # Consent for a recurring, read-only broker pull
 
-TICKET-896. Status: **draft wording, unreviewed**. Decisions of 12 Nov 2026 (Pawan) are applied as written. Pawan ruled on the two open points on 16 Nov 2026. On 25 Nov 2026 TICKET-1062's ruling B replaced "kept only while a fetch runs" with "kept between visits"; TICKET-1186 built it as consent version 2. Both are in the last sections.
+TICKET-896. Status: **draft wording, unreviewed**. Decisions of 12 Nov 2026 (Pawan) are applied as written. Pawan ruled on the two open points on 16 Nov 2026. On 25 Nov 2026 TICKET-1062's ruling B replaced "kept only while a fetch runs" with "kept between visits"; TICKET-1186 built it as consent version 2. On 18 Dec 2026 TICKET-1275 made version 3, which names Dhan, Zerodha and Upstox; its new sentences were D9-signed by rikk that day (TICKET-1275, comments 18486 and 18492). All three are in the last sections.
 
 ## The decision
 
@@ -10,7 +10,7 @@ Settled: connections are for subscribers only (free visitors upload by hand); di
 
 ## The wording
 
-The words live in `services/production/accounts/consent.py` (`BROKER_PULL`, `broker_pull_wording()`). It covers what we fetch (and that Dhan is named), how often, the read-only promise, how long, how to stop, and what stopping keeps. Version `broker-2-draft` (TICKET-1186; version 1 was `broker-1-draft`), `reviewed=False`: `require_reviewed` refuses it for a real account, so nobody can grant it until it is reviewed and the version is bumped.
+The words live in `services/production/accounts/consent.py` (`BROKER_PULL`, `broker_pull_wording()`). It covers what we fetch (and which brokers are named), how long each broker's key lasts, how often, the read-only promise, how long, how to stop, and what stopping keeps. Version `broker-3-draft` (TICKET-1275; version 2 was `broker-2-draft`, kept in the code as `BROKER_PULL_V2` because a grant on it is answered from its own words; version 1 was `broker-1-draft`), `reviewed=False`: `require_reviewed` refuses it for a real account, so nobody can grant it until it is reviewed and the version is bumped.
 
 ## What changes in the consent ledger
 
@@ -53,7 +53,23 @@ Version 2 stays unreviewed until the order/modify/cancel rejection test (16 Nov 
 
 ### How long each supported broker's key lasts
 
-Dhan is the only supported broker. Source: DhanHQ API v2 documentation, Authentication, in the site's full-text export (https://docs.dhanhq.co/docs-export.md, generated 25 Nov 2026, read 11 Dec 2026). The page moved from the address cited in `broker_connector_note_v1.md` (https://dhanhq.co/docs/v2/authentication/ now redirects to https://docs.dhanhq.co/api/v2/authentication/).
+Version 3 names Dhan, Zerodha and Upstox. Each row quotes the broker's own documentation, with its address and the date it was read.
+
+| Broker | The key Scope keeps | How long it lasts, in the broker's words | Source, and when it was read | Could the key place an order? |
+|---|---|---|---|---|
+| Zerodha | Kite Connect access token, made when he signs in on Kite | "it'll expire at `6 AM` on the next day (regulatory requirement)"; also earlier, if he logs out of every Kite session | https://kite.trade/docs/connect/v3/user/, read 18 Dec 2026 | Yes. Kite Connect has no read-only key for an ordinary app; the docs offer a long-lived read token only "to certain approved platforms" |
+| Upstox | API v2 access token, made when he signs in on Upstox | "has a specific validity period that lasts until `3:30 AM` the following day, regardless of the time it was generated" | https://upstox.com/developer/api-documentation/get-token/, read 18 Dec 2026 | Yes |
+| Dhan | See the Dhan table below | "valid for 24 hours" (access token); the consent flow returns its own `expiryTime` | https://docs.dhanhq.co/docs-export.md, read 11 Dec 2026 | Only from an address he registers with Dhan himself |
+
+Groww is not named in version 3. No Groww connection is being built yet: TICKET-1278 measures it first, because Groww's API needs a paid plan and its order list covers the day only. For the record, Groww's token "(Expires daily at 6:00 AM)" (https://groww.in/trade-api/docs/curl, read 18 Dec 2026). Naming Groww is a later version, and every trader who granted version 3 is asked again.
+
+Upstox also issues an Analytics Token. The docs describe it as "a long-lived access token (1-year validity) that provides read-only access", and say "The Analytics Token does not support trading operations" (https://upstox.com/developer/api-documentation/analytics-token/, read 18 Dec 2026). Upstox's trade history over a date range is `GET /v2/charges/historical-trades`, which covers "data only for last 3 financial years" (https://upstox.com/developer/api-documentation/get-historical-trades/, read 18 Dec 2026). Version 3 describes the daily token, the one the Upstox connector ticket (TICKET-1277) starts from. If that ticket measures on a live account that the Analytics Token reads the trade history, switching to it removes both the daily sign-in and the order risk for Upstox; the switch is a new version.
+
+**Which keys could place an order, and what stops Scope (gate 5).** Zerodha's and Upstox's daily keys can place orders, and Dhan's can from an address he registers with Dhan. Version 3 therefore keeps the 16 Nov wording: it says what Scope does ("Scope never places, changes or cancels an order") and, for each broker, the plain fact about the key. Two things stop Scope using a key to place an order. First, each connector asks its broker only for his trades. TICKET-1276 (Zerodha) and TICKET-1277 (Upstox) each carry a test that their client sends only read requests, to the trade paths and nothing else; Dhan keeps the order-rejection test (TICKET-1197). Second, `reviewed` stays False, so no real account can grant version 3, until those checks have passed for every broker the text names.
+
+#### Dhan
+
+Source: DhanHQ API v2 documentation, Authentication, in the site's full-text export (https://docs.dhanhq.co/docs-export.md, generated 25 Nov 2026, read 11 Dec 2026). The page moved from the address cited in `broker_connector_note_v1.md` (https://dhanhq.co/docs/v2/authentication/ now redirects to https://docs.dhanhq.co/api/v2/authentication/).
 
 | How the key is made | How long it lasts, in Dhan's words | Renewal |
 |---|---|---|

@@ -6,8 +6,8 @@ for each how long its key lasts and that he signs in at the broker again when it
 every version 2 sentence that still holds, and stays an unreviewed draft. ``store_key`` keeps a
 key only for a broker the grant in force names.
 
-The new sentences below are typed from the D9 request on the ticket (comment 18486), not read
-back from consent.py. The key lifetimes come from each broker's own documentation, read on
+The new sentences below are typed from the D9 request on the ticket (comment 18486, signed by
+rikk without edits in comment 18492), not read back from consent.py. The key lifetimes come from each broker's own documentation, read on
 18 Dec 2026 (addresses in docs/product/consent_broker_pull_v1.md).
 """
 
@@ -31,7 +31,7 @@ from tests.unit.accounts.conftest import a_trader
 
 REPO = Path(__file__).resolve().parents[3]
 
-# --- the words, typed from comment 18486 (pending rikk's D9 sign-off) -----------------------
+# --- the words, typed from comment 18486 (D9-signed by rikk, comment 18492) ----------------
 WHAT_WE_FETCH_V3 = (
     "Your trades from the broker you connect, Dhan, Zerodha or Upstox, the good months and the "
     "bad ones alike. Your broker is an outside service, and this connection is the one place "
@@ -304,7 +304,11 @@ def test_the_refusal_never_carries_the_key(engine, store):
         bc.grant(sess, trader)
         with pytest.raises(bc.NoConsentInForce) as refused:
             bc.store_key(
-                sess, trader, "groww", key, FILE_KEY,
+                sess,
+                trader,
+                "groww",
+                key,
+                FILE_KEY,
                 expires_at=datetime.now(UTC) + timedelta(hours=20),
             )
         assert key not in str(refused.value) and key not in repr(refused.value)
@@ -318,7 +322,7 @@ FLOW_MAP = REPO / "docs/runbooks/data-flow-map.md"
 
 def _section(text: str, heading: str) -> str:
     start = text.index(heading)
-    rest = text[start + len(heading):]
+    rest = text[start + len(heading) :]
     nxt = re.search(r"^#{1,3} ", rest, flags=re.M)
     return rest[: nxt.start()] if nxt else rest
 
