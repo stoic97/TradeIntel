@@ -1,4 +1,4 @@
-"""Left on table: how far the price went his way after he exited, to that session's close.
+"""Post-exit excursion: how far the price went his way after he exited, to the session close.
 
 The founder's definition (signed 18 Dec 2026, ``docs/product/definitions_v1.md`` section 11):
 

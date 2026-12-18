@@ -102,7 +102,7 @@ class Leg:
     expiry: date | None
     entry_ts: datetime
     exit_ts: datetime
-    exit_price: Decimal | None = None  # what he got on the way out, for Left on table
+    exit_price: Decimal | None = None  # what he got on the way out, for the post-exit excursion
 
 
 @dataclass(frozen=True)
