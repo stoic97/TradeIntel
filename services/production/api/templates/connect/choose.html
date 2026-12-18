@@ -1,0 +1,45 @@
+{#- Step 1 of adding his trades: which broker. A tap on a card goes on to step 2
+    with that broker; "Other broker" opens the nine named brokers as taps and a field for any
+    other name. Plain forms: every tap posts, no script. New words, pending D9. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import broker_logo, steps_bar %}
+{% block content %}
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  {{ steps_bar(1) }}
+  <h1 class="title">Which broker do you trade with?</h1>
+  <p class="body">Pick yours to see how to bring its trades in.</p>
+  {%- if trust %}
+  <ul class="broker-trust body-small">
+    {%- for line in trust %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  {%- endif %}
+  {%- if error %}
+  <p class="field__error field__error--block" role="alert">{{ error }}</p>
+  {%- endif %}
+  <form class="broker-pick" method="post" action="/connect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="broker-cards">
+      {%- for b in cards %}
+      <button class="broker-card" type="submit" name="broker" value="{{ b.key }}" aria-pressed="{{ 'true' if chosen == b.key else 'false' }}">{{ broker_logo(b) }}<span class="broker-card__text"><span class="broker-card__name">{{ b.name }}</span><span class="broker-card__line">{{ b.line }}</span></span></button>
+      {%- endfor %}
+      <button class="broker-card" type="submit" name="broker" value="other" aria-pressed="{{ 'true' if chosen == 'other' or chosen in others|map(attribute='key')|list else 'false' }}"><span class="broker-logo broker-logo--mark" style="--logo-size: 32px" aria-hidden="true">+</span><span class="broker-card__text"><span class="broker-card__name">Other broker</span><span class="broker-card__line">Find yours by name</span></span></button>
+    </div>
+  </form>
+  <details class="broker-others" id="other-broker"{% if chosen == 'other' or chosen in others|map(attribute='key')|list %} open{% endif %}>
+    <summary class="broker-others__summary">Other broker</summary>
+    <form class="broker-pick" method="post" action="/connect">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="broker-chips">
+        {%- for b in others %}
+        <button class="broker-chip" type="submit" name="broker" value="{{ b.key }}" aria-pressed="{{ 'true' if chosen == b.key else 'false' }}">{{ broker_logo(b, 20) }}<span class="broker-chip__name">{{ b.name }}</span></button>
+        {%- endfor %}
+      </div>
+    </form>
+    <form class="broker-name" method="post" action="/connect">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field"><span class="field__label">Not in the list? Type your broker's name</span><input class="field__input" type="text" name="broker_name" minlength="3" maxlength="40" autocomplete="off" autocapitalize="words" required></label>
+      <button class="btn btn--secondary btn--block" type="submit">Next</button>
+    </form>
+  </details>
+  <p class="body-small broker-demo"><a class="link" href="/sample">See a demo instead</a></p>
+{% endblock %}

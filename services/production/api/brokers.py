@@ -18,6 +18,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+PASSWORD_STAYS = "Your password stays with your broker. Scope never asks for it."
+"""A trust line on step 1, shown once a connection is live. New words, pending D9."""
+
 UPLOAD_LINE = "Upload its tradebook"
 """The card line for every broker whose connection is not live."""
 
@@ -105,20 +108,37 @@ BROKERS: tuple[Broker, ...] = (
             "Repeat for each earlier year.",
         ),
     ),
-    Broker("kotak", "Kotak Securities", card=False,
-           open_url="https://www.kotakneo.com/statement/market-tran"),
+    Broker(
+        "kotak",
+        "Kotak Securities",
+        card=False,
+        open_url="https://www.kotakneo.com/statement/market-tran",
+    ),
     Broker("sahi", "Sahi", card=False, open_url="https://web.sahi.com/"),
-    Broker("5paisa", "5paisa", card=False,
-           open_url="https://myreports.5paisa.com/Trade/Transactions"),
+    Broker(
+        "5paisa", "5paisa", card=False, open_url="https://myreports.5paisa.com/Trade/Transactions"
+    ),
     Broker("motilal", "Motilal Oswal", card=False, open_url="https://invest.motilaloswal.com/"),
-    Broker("paytm", "Paytm Money", card=False,
-           open_url="https://www.paytmmoney.com/stocks/profile/statements/tradebook"),
+    Broker(
+        "paytm",
+        "Paytm Money",
+        card=False,
+        open_url="https://www.paytmmoney.com/stocks/profile/statements/tradebook",
+    ),
     Broker("sharekhan", "Sharekhan", card=False, open_url="https://newtrade.sharekhan.com/"),
     Broker("axis", "Axis Direct", card=False, open_url="https://login.axisdirect.in/"),
-    Broker("aliceblue", "Alice Blue", card=False,
-           open_url="https://bot.aliceblueonline.com/reports/trade-book"),
-    Broker("nuvama", "Nuvama", card=False,
-           open_url="https://www.nuvamawealth.com/reports/transaction-history"),
+    Broker(
+        "aliceblue",
+        "Alice Blue",
+        card=False,
+        open_url="https://bot.aliceblueonline.com/reports/trade-book",
+    ),
+    Broker(
+        "nuvama",
+        "Nuvama",
+        card=False,
+        open_url="https://www.nuvamawealth.com/reports/transaction-history",
+    ),
 )
 
 BY_KEY: dict[str, Broker] = {b.key: b for b in BROKERS}
@@ -145,6 +165,16 @@ def clean_name(name: str) -> str | None:
     kept = re.sub(r"[^0-9A-Za-z &.\-]", "", name or "")
     kept = re.sub(r"\s+", " ", kept).strip()[:LONGEST_NAME]
     return kept if len(kept) >= SHORTEST_NAME else None
+
+
+def chosen(key: str | None, name: str | None) -> dict | None:
+    """The broker step 2 names, from the address step 1 sent him to; None for anything else."""
+    if key in BY_KEY:
+        b = BY_KEY[key]
+        return {"key": b.key, "name": b.name, "reader": b.reader, "broker": b}
+    if key == OTHER and (kept := clean_name(name or "")):
+        return {"key": OTHER, "name": kept, "reader": False, "broker": None}
+    return None
 
 
 def any_connect_live() -> bool:

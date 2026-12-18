@@ -176,7 +176,7 @@ def landing_for(sess, trader: m.Trader) -> str:
     record = latest(with_trips=True)
     if record is None:
         refused = latest(with_trips=False)
-        return f"/imports/{refused.id}" if refused is not None else "/upload"
+        return f"/imports/{refused.id}" if refused is not None else "/connect"
     walked = any(
         sess.scalars(select(model.id).where(model.trader_id == trader.id)).first() is not None
         for model in (m.GuessAnswer, m.RiskBudgetDeclaration, m.DwellEvent)

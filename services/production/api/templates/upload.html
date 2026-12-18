@@ -12,11 +12,18 @@
     page that explains a refusal (a duplicate, a file too large, a broker not open)
     arrive with its honest status code, for this form's requests only. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button %}
+{% from "_components.html" import button, broker_logo, steps_bar %}
 {% block content %}
 <div id="upload">
   <div class="upload__idle">
     <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+    {%- if chosen_broker %}
+    {{ steps_bar(2) }}
+    <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="/connect?broker={{ chosen_broker.key }}">Change broker</a></p>
+    {%- if not chosen_broker.reader %}
+    <p class="body upload__not-yet">Scope can't read {{ chosen_broker.name }}'s file yet. Today it reads Dhan and Groww.</p>
+    {%- endif %}
+    {%- endif %}
     <p class="label label--plain">Your upload</p>
     <h1 class="title">Upload your tradebook</h1>
     <p class="body">The trade-level export from your broker — every executed trade, with the time of day, the price and the quantity. Not the profit-and-loss statement.</p>

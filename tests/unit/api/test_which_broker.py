@@ -70,7 +70,7 @@ def test_the_page_asks_which_broker_under_a_three_step_bar(client):
     text = said(main_of(page.text))
     assert "Which broker do you trade with?" in text
     bar = re.search(r'<ol class="steps-bar"[^>]*>(.*?)</ol>', page.text, re.DOTALL).group(1)
-    assert said(bar).split() == " ".join(STEPS).split()
+    assert [w for w in said(bar).split() if not w.isdigit()] == " ".join(STEPS).split()
     assert 'aria-current="step"' in bar.split("</li>", 1)[0], "step 1 is the current one"
 
 
