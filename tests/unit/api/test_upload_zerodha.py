@@ -73,3 +73,23 @@ def test_an_overlapping_download_counts_its_repeats_once(client, engine):
     imp = latest(engine)
     assert len(trips_of(engine, imp)) == TRIPS
     assert imp.rows_excluded > 0
+
+
+# ---------- the upload page and the door say Zerodha, from the reader registry ----------
+
+
+def test_the_registry_lists_the_brokers_it_reads_by_their_own_names():
+    from services.production.api import door
+    from services.production.ctr.intake import outcomes
+
+    assert outcomes.readable_brokers()[:3] == ("Dhan", "Groww", "Zerodha")
+    assert door.listed(("Dhan",)) == "Dhan"
+    assert door.listed(("Dhan", "Groww")) == "Dhan and Groww"
+    assert door.listed(("Dhan", "Groww", "Zerodha")) == "Dhan, Groww and Zerodha"
+
+
+def test_the_upload_page_says_zerodha_works_and_how_to_download_it(client):
+    page = client.get("/upload").text
+    assert "Works with: Dhan, Groww and Zerodha (more coming)" in page
+    assert "To download it from Zerodha" in page
+    assert "Open Console, then Reports, then Tradebook." in page

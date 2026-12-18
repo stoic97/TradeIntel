@@ -84,6 +84,18 @@ ADAPTERS: tuple[Adapter, ...] = (
 )
 
 
+def readable_brokers() -> tuple[str, ...]:
+    """The brokers whose file Scope reads, by their own names, in the registry's order: one
+    per verified file map. The upload page and the door say this list, so a new reader joins
+    it by being added here and verified, with no page to edit."""
+    names: list[str] = []
+    for a in ADAPTERS:
+        fm = a.file_map()
+        if fm.verified and fm.broker not in names:
+            names.append(fm.broker)
+    return tuple(names)
+
+
 def headers() -> tuple[tuple[str, ...], ...]:
     """Every header an adapter is selected by, for finding one under a preamble."""
     return tuple(h for a in ADAPTERS for h in (a.header, *a.also_headers))
