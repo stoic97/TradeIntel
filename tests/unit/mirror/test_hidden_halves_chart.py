@@ -255,7 +255,9 @@ class _Focusable(HTMLParser):
 
 def test_the_hidden_text_table_is_plain_text_and_nothing_hidden_takes_focus():
     html = fact_page("hidden", trips=_book())
-    hidden = re.search(r'<div class="[^"]*visually-hidden[^"]*"[^>]*>(.*?)</div>', _chart(html), re.S)
+    hidden = re.search(
+        r'<div class="[^"]*visually-hidden[^"]*"[^>]*>(.*?)</div>', _chart(html), re.S
+    )
     assert hidden, "the chart's text table is not built yet"
     assert "<a " not in hidden.group(1), "a link a keyboard user can't see"
     probe = _Focusable()
