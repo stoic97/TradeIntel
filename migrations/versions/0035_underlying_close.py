@@ -6,14 +6,14 @@ a day, never a trader. And one nullable column on trip: whether the exchange clo
 Every trip stored before this keeps NULL; none of them was.
 
 Revision ID: 0035
-Revises: 0032
+Revises: 0033
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0035"
-down_revision = "0032"
+down_revision = "0033"
 branch_labels = None
 depends_on = None
 
