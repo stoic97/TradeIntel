@@ -110,3 +110,13 @@ def home(request: Request):
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
         )
+
+
+@router.get("/questions", response_class=HTMLResponse)
+def questions_page(request: Request):
+    """What traders ask before they hand us a tradebook: public, signed in or out."""
+    from services.production.api import questions
+
+    return page(
+        request, "questions.html", title=questions.TITLE, q=questions, items=questions.answers()
+    )

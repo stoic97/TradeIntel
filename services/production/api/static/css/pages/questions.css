@@ -1,0 +1,7 @@
+/* /questions (TICKET-1308): one column of questions, each a tap target on a phone. */
+.questions { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.questions__item { border-bottom: var(--hairline-thin) solid var(--color-hairline); padding-bottom: var(--space-3); }
+.questions__q { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.questions__a { margin-top: var(--space-2); }
+.door__bar-links { display: inline-flex; gap: var(--space-4); align-items: center; }
+.broker-questions { margin-top: var(--space-4); }

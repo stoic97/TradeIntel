@@ -230,7 +230,13 @@ def test_the_page_carries_nothing_of_a_trader_and_no_absolute_asset():
 def test_the_door_links_to_the_questions_beside_sign_in():
     page = visitor().get("/").text
     bar = page.split('<div class="stage__bar">', 1)[1].split("</div>", 1)[0]
-    assert '<a class="link link--on-navy door__questions" href="/questions">Questions</a>' in bar
+    # The door keeps its 60 words (1254's ruling), so the way in is an icon with a spoken name.
+    assert re.search(
+        r'<a class="link link--on-navy door__questions" href="/questions" '
+        r'aria-label="Questions"[^>]*><svg',
+        bar,
+    )
+    assert "Questions" not in words(bar)
 
 
 def test_step_one_links_to_the_questions():
@@ -242,4 +248,4 @@ def test_step_one_links_to_the_questions():
 
 def test_the_account_page_links_to_the_questions():
     template = (REPO / "services/production/api/templates/account.html").read_text(encoding="utf-8")
-    assert 'href="/questions">Questions</a>' in template
+    assert re.search(r'href="/questions"><span class="body">Questions</span>', template)

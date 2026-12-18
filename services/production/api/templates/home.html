@@ -7,7 +7,7 @@
 {% from "_components.html" import lockup %}
 {% block stage %}
 <header class="stage stage--door on-navy">
-  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></div>
+  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><span class="door__bar-links"><a class="link link--on-navy door__questions" href="/questions" aria-label="Questions" title="Questions"><svg class="door__questions-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.1" fill="currentColor"/></svg></a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></span></div>
   <h1 class="title door__title">{{ door.SENTENCE }}</h1>
   <div class="door__ways">
     <a class="btn btn--on-navy btn--block" href="{{ door.USE[1] }}">{{ door.USE[0] }}</a>
