@@ -138,6 +138,21 @@ def test_a_row_that_cannot_be_read_is_rejected_with_its_reason(words, marker):
     assert words in refused.reason
 
 
+def test_a_commodity_option_is_refused_because_its_symbol_names_no_expiry_day():
+    """MCX options are written without a day (underlying, year, month, strike, side), and no
+    rule in Scope gives the day MCX sets for them yet: refused with that reason, and the page
+    says the contract could not be told apart (signed line A), never a guessed day."""
+    from services.production.api import row_words
+
+    row = ("CRUDEOIL26DEC7900CE", "11 Nov 2026, 07:00:00 PM", "BUY", "Intraday", "100", "90",
+           "9,000.00", "Commodity", "1.8E+15", "2.6E+13")  # fmt: skip
+    got = read(text([row]))
+    assert got.fills == []
+    (refused,) = got.rejected
+    assert "names its month but not its expiry day" in refused.reason
+    assert row_words.plain(refused.reason) == row_words.CONTRACT_NOT_TOLD_APART
+
+
 def test_the_trade_book_has_no_charges_so_every_figure_is_gross():
     assert parsed().fees_available is False
 
