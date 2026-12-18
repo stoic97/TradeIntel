@@ -30,3 +30,14 @@ def test_the_groww_connect_tab_has_guide_me_with_the_blocked_line(client):
     assert f'href="{URL}"' in blocked.group(1)
     script = "".join(re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.DOTALL))
     assert "window.open(" in script and "opener = null" in script and "matchMedia" in script
+
+
+# Review of 19 Dec: Groww's connect page existed, but its upload tab had no connect tab beside it
+# (Dhan's, Zerodha's and Upstox's did), so a trader on step 2 never saw Groww's connect.
+TABS = 'aria-label="How to add your trades"'
+
+
+def test_growws_upload_tab_has_a_connect_tab_beside_it(client):
+    page = client.get("/upload?broker=groww")
+    assert TABS in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/groww">Connect Groww</a>' in page.text
