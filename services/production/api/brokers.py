@@ -44,7 +44,7 @@ class Broker:
     @property
     def mark(self) -> str:
         """The letter mark drawn until the broker's own logo is in place."""
-        return (re.sub(r"[^0-9A-Za-z]", "", self.name)[:1] or "?").upper()
+        return (re.sub(r"[^A-Za-z]", "", self.name)[:1] or "?").upper()
 
 
 BROKERS: tuple[Broker, ...] = (

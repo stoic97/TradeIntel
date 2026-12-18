@@ -43,7 +43,7 @@
 {% macro steps_bar(at) -%}
 <ol class="steps-bar" aria-label="Adding your trades">
 {%- for label in ["Choose broker", "Add your trades", "Sync & review"] %}
-<li class="steps-bar__step{% if loop.index < at %} steps-bar__step--done{% endif %}"{% if loop.index == at %} aria-current="step"{% endif %}><span class="steps-bar__n">{{ loop.index }}</span> {{ label }}</li>
+<li class="steps-bar__step{% if loop.index < at %} steps-bar__step--done{% endif %}"{% if loop.index == at %} aria-current="step"{% endif %}><span class="steps-bar__n">{{ Figure(loop.index, "step") }}</span> {{ label }}</li>
 {%- endfor %}
 </ol>
 {%- endmacro %}

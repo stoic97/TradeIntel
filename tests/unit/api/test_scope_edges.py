@@ -47,7 +47,7 @@ def test_no_trades_rebuilt_says_so_and_offers_the_upload():
     assert (
         "There is nothing here yet. Upload a tradebook and this page fills with what it says."
     ) in page
-    assert '<a class="btn btn--primary btn--block" href="/upload">Upload a tradebook</a>' in page
+    assert '<a class="btn btn--primary btn--block" href="/connect">Upload a tradebook</a>' in page
     assert "0%" not in page
 
 
