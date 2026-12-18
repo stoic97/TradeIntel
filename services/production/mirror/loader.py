@@ -528,6 +528,7 @@ def load_for(
                 uncapped=any(leg.uncapped for leg in legs),
                 premium=_premium(legs),
                 point_value=profile_for(first).currency_per_point,
+                held_to_expiry=any(leg.held_to_expiry for leg in legs),
             )
         )
     # A day's first entry is the earliest entry of anything entered that day, counted or not,

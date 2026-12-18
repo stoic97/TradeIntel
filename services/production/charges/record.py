@@ -105,6 +105,25 @@ def not_priced_count(sess: Session, imp: m.Import) -> int:
     )
 
 
+def exercise_left_out(sess: Session, imp: m.Import) -> int:
+    """How many calculated trades are options held to expiry in the money (TICKET-1285): each
+    owes exercise STT, which the rate table has no row for, so none is in its charges."""
+    priced = set(
+        sess.scalars(
+            select(m.TripCharge.trip_row_id).where(
+                m.TripCharge.import_id == imp.id, m.TripCharge.source == "calculated"
+            )
+        )
+    )
+    held = sess.execute(
+        select(m.Trip.id, m.Trip.exit_price).where(
+            m.Trip.import_id == imp.id, m.Trip.held_to_expiry.is_(True)
+        )
+    ).all()
+    # Compared as Decimals here: the price is stored as text.
+    return len([i for i, price in held if price is not None and price > 0 and i in priced])
+
+
 @dataclass(frozen=True)
 class Basis:
     """A page's trades by what their result counts: after charges, or without them because

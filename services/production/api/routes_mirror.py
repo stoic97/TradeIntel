@@ -265,6 +265,7 @@ def scope_home(request: Request):
             {
                 "total": charge_record.calculated_total(sess, imp),
                 "not_priced": charge_record.not_priced_count(sess, imp),
+                "exercise_left_out": charge_record.exercise_left_out(sess, imp),
                 "dhan": charges_words.is_dhan(imp.adapter_id),
                 "since": charges_words.table_start(),
             }

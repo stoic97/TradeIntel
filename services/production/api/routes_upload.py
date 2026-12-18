@@ -307,6 +307,7 @@ def _ingest(
                 export_date=export_date,
                 export_date_source="trader" if export_date else None,
                 charges=_charges_for(sess, trader, source_account),
+                closes=persist.closes_for(sess, pl.closes_needed(text)),
             ),
             production=request.app.state.settings.production,
         )
@@ -429,6 +430,7 @@ def import_review(request: Request, import_id: int):
             rows_confirmed=len(confirmed) if pl.rebuilt_without_confirmed(imp) else 0,
             trades_before=earlier.trips_reconstructed if earlier else None,
             moved=_what_moved(sess, trader, earlier, imp) if earlier else [],
+            held_unsettled=persist.held_unsettled(sess, imp),
             charges_offered=(
                 charges_open(request) and not imp.fees_available and imp.trips_reconstructed > 0
             ),
@@ -635,6 +637,7 @@ def _read_stored(
             export_date=imp.export_date,
             export_date_source=imp.export_date_source,
             charges=_charges_for(sess, trader, imp.source_account),
+            closes=persist.closes_for(sess, pl.closes_needed(text)),
         ),
         production=request.app.state.settings.production,
         confirmed_groups=persist.confirmed_groups(sess, imp) | set(also_confirm),

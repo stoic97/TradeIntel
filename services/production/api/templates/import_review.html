@@ -42,7 +42,15 @@
     <dt>Rows we could read</dt><dd>{{ counted(imp.rows_parsed, "row", "rows") }}</dd>
     <dt>Rows set aside</dt><dd>{{ counted(imp.rows_excluded, "row", "rows") }}</dd>
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
+    {%- if held_unsettled is defined and held_unsettled %}
+    {#- TICKET-1285: options the exchange closed at expiry, whose settlement we can't work out
+        yet. New words, for D9 on the ticket. -#}
+    <dt>Held to expiry, settlement not known yet</dt><dd>{{ counted(held_unsettled, "position", "positions") }}</dd>
+    {%- endif %}
   </dl>
+  {%- if held_unsettled is defined and held_unsettled %}
+  <p class="body-small">Options your file never closes, held past their expiry. Scope does not hold the underlying's close on that day, so {{ "it is" if held_unsettled == 1 else "they are" }} not in your figures.</p>
+  {%- endif %}
   <a class="link import__next" href="/guess">See your record — what these trades say, with the trades behind every line.</a>
   {%- if charges_offered is defined and charges_offered %}
   <a class="link import__next" href="/imports/{{ imp.id }}/charges">Add charges, if you have them: a file from your broker.</a>
