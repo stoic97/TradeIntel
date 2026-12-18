@@ -98,6 +98,45 @@ CHAPTERS: tuple[Chapter, ...] = (
 FACTS: dict[str, Fact] = {f.key: f for c in CHAPTERS for f in c.facts}
 
 
+@dataclass(frozen=True)
+class TourCard:
+    """One card of a page's "Guide me" tour: the part of the page it points at (a class on the
+    fact page) and what it says. Never a figure, a verdict or a cause (D9-signed words)."""
+
+    target: str
+    title: str
+    text: str
+
+
+def tour(key: str) -> tuple[TourCard, ...]:
+    """A report page's "Guide me" tour, declared here once for every fact page. The first card
+    names the page by its own title; the rest point at the parts every fact page has. A card whose
+    part isn't on the page (a page in a "too few" state has no trade list) is skipped there."""
+    return (
+        TourCard(
+            ".fact__title",
+            FACTS[key].title,
+            "What this page shows, counted trade by trade from the file.",
+        ),
+        TourCard(
+            ".fact__head",
+            "Under the title",
+            "The figures, and the lines that say what each one counts.",
+        ),
+        TourCard(
+            ".page-notes",
+            "How it was counted",
+            "Tap Notes beside the label to read how this page was counted and which file it came "
+            "from.",
+        ),
+        TourCard(
+            ".evidence",
+            "The trades behind this",
+            "Every trade behind these figures is listed here.",
+        ),
+    )
+
+
 FIGURES: dict[str, Fact] = {**FACTS, "share": Fact("share", "Share of your losses", "share")}
 """Everything with a figure. The share has no page of its own now: its one new row is a line on
 the worst-days page, and /mirror/fact/share goes there. Home and the reveal still read it."""

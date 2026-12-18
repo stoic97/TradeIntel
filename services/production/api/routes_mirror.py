@@ -539,6 +539,7 @@ def scope_fact(request: Request, key: str):
         fact=fact,
         back_href=SM.chapter_href(chapter.number, fact=index + 1),
         spine=SM.spine(key, _read_pages(request), counted_days),
+        tour=SM.tour(key),
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,
