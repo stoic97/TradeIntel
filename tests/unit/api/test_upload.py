@@ -30,10 +30,12 @@ def test_upload_needs_consent(engine):
     assert client.get("/upload", follow_redirects=False).status_code in (302, 303)
 
 
-def test_a_good_file_creates_an_import_and_redirects_to_its_review(client, engine):
+def test_a_good_file_creates_an_import_and_redirects_home_when_it_needs_nothing(client, engine):
     response = upload(client, DUPES / "clean.csv")
     assert response.status_code in (302, 303)
-    assert "/imports/" in response.headers["location"]
+    assert (
+        response.headers["location"] == "/"
+    )  # clean, so home: nothing for the import check to ask
     with make_session(engine) as sess:
         imp = sess.scalars(select(m.Import)).one()
         assert imp.outcome is s.ImportOutcome.ACCEPTED_PARTIAL_FIELDS
@@ -111,7 +113,7 @@ def test_the_account_page_offers_what_he_can_do(client):
     """Found 17 Oct: the account page named no action, so the only way to the
     upload was typing the URL."""
     body = client.get("/account").text
-    assert "/upload" in body
+    assert 'href="/connect"' in body  # step 1, which broker, then the upload (1270)
     assert "/settings/consent" in body
 
 
@@ -131,20 +133,18 @@ def test_signing_in_lands_on_the_upload_when_there_is_nothing_yet(engine):
         data={"login_id": "fresh", "password": "a-long-enough-password", "csrf_token": csrf},
         follow_redirects=False,
     )
-    assert "/upload" in response.headers["location"]
+    assert response.headers["location"] == "/connect"  # step 1 of adding his trades (1270)
 
 
-def test_signing_in_lands_on_the_latest_import_when_there_is_one(client, engine):
+def test_signing_in_lands_on_home_when_the_record_needs_nothing(client, engine):
     upload(client, DUPES / "clean.csv")
-    with make_session(engine) as sess:
-        import_id = sess.scalars(select(m.Import)).one().id
     csrf = token_for(client)
     response = client.post(
         "/login",
         data={"login_id": "rikk", "password": "a-long-enough-password", "csrf_token": csrf},
         follow_redirects=False,
     )
-    assert f"/imports/{import_id}" in response.headers["location"]
+    assert response.headers["location"] == "/"
 
 
 def test_an_upload_writes_a_journal_for_every_complete_day(client, engine):
@@ -277,14 +277,15 @@ def test_an_htmx_upload_answers_with_the_final_counts_once(client, engine):
     assert '<h1 class="title" aria-live="polite">Your file is read.</h1>' in r.text
     assert f'<dd class="ledger__value">{read} of {rows} rows</dd>' in r.text
     assert f'<dd class="ledger__value">{trades} trades</dd>' in r.text
-    assert "Every row is accounted for on the next screen." in r.text
-    assert f'href="/imports/{imp.id}">Continue</a>' in r.text
+    # Clean, so the next screen is home, which has no rows to account for.
+    assert "Every row is accounted for on the next screen." not in r.text
+    assert 'href="/">Continue</a>' in r.text
     assert "The latest trade, from its first fill to its last" in r.text
 
 
-def test_without_javascript_the_upload_still_lands_on_its_review(client):
+def test_without_javascript_the_upload_still_lands_where_htmx_continues(client):
     r = upload(client, GOOD)
-    assert r.status_code == 303 and "/imports/" in r.headers["location"]
+    assert r.status_code == 303 and r.headers["location"] == "/"
 
 
 def test_a_refusal_through_htmx_keeps_its_status_and_its_words(client):

@@ -43,5 +43,5 @@
   {%- else %}
   <p class="body-small">A file from your broker is not open yet: we have not checked which one to ask for.</p>
   {%- endif %}
-  <div class="screen__actions">{{ button("See your record" if charges else "Skip this step", href="/guess", kind="text") }}</div>
+  <div class="screen__actions">{{ button("See your record" if charges else "Skip this step", href="/", kind="text") }}</div>
 {% endblock %}

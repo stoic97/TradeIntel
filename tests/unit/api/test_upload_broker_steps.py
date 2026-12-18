@@ -39,7 +39,7 @@ def steps() -> list[str]:
 
 
 def test_it_says_which_brokers_work():
-    assert "Works with: Dhan and Groww (more coming)" in idle_part()
+    assert "Works with: Dhan, Groww and Zerodha (more coming)" in idle_part()
 
 
 def test_there_are_three_steps():
