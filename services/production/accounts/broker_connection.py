@@ -105,6 +105,12 @@ def _grant_in_force(sess: Session, trader: m.Trader) -> m.ConsentEvent | None:
     return latest if in_force else None
 
 
+def has_grant_in_force(sess: Session, trader: m.Trader) -> bool:
+    """Whether his latest broker decision is a grant on the text in force: the connect page asks
+    for his agreement only when it is not."""
+    return _grant_in_force(sess, trader) is not None
+
+
 def store_key(
     sess: Session, trader: m.Trader, broker: str, key: str, file_key: str, *, expires_at: datetime
 ) -> None:
