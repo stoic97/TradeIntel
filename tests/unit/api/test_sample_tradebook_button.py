@@ -1,7 +1,7 @@
 """TICKET-1259: every sample page carries one button, "Use my tradebook", to the login screen.
 
 The gate, line by line:
-1. The door's way to the sample opens the sample's home with no account, and nothing is
+1. "See a demo" on the door opens the sample's home with no account, and nothing is
    asked of the visitor on the way: one tap, no redirect, no form.
 2. Every /sample page keeps the line that says the trader is invented, and carries exactly
    one button, "Use my tradebook", that opens the login screen (/signup until the login
@@ -110,6 +110,7 @@ def test_the_doors_way_to_the_sample_opens_its_home_with_no_account(engine):
     v = signed_out()
     to_sample = [a for a in anchors(v.get("/").text) if a[0] == "/sample"]
     assert len(to_sample) == 1, to_sample
+    assert to_sample[0][2] == "See a demo", to_sample  # 1254's button, the gate's words
     response = v.get(to_sample[0][0], follow_redirects=False)
     assert response.status_code == 200  # no sign-in, no redirect on the way
     page = response.text
