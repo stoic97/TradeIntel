@@ -26,7 +26,8 @@ from fastapi.testclient import TestClient
 
 from services.production.api.app import create_app
 from services.production.api.scope_map import FACTS
-from tests.helpers.upload import CSRF, sign_up
+from tests.helpers.form_token import token_for
+from tests.helpers.upload import sign_up
 
 PHONE = 390
 CSS_DIR = Path("services/production/api/static/css")
@@ -110,13 +111,11 @@ class _Walk(HTMLParser):
 @pytest.fixture()
 def rendered(engine) -> dict[str, str]:
     client = sign_up(TestClient(create_app()), engine, "N-1169", "phone390")
-    client.post(
-        "/upload/demo", data={"csrf_token": CSRF.search(client.get("/upload").text).group(1)}
-    )
+    client.post("/upload/demo", data={"csrf_token": token_for(client)})
     client.post(
         "/budget",
         data={
-            "csrf_token": CSRF.search(client.get("/budget").text).group(1),
+            "csrf_token": token_for(client),
             "value": "2",
             "unit": "PCT",
             "capital_amount": "200000",

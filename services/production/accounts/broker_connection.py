@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import cast
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import delete, select
@@ -186,7 +187,8 @@ def fetch_on_open(
     visit = key_for_visit(sess, trader, broker, file_key, now)
     if visit is None or visit.reconnect:
         return visit
-    fetch(visit.key, visit.since)
+    # a visit that is not a reconnect carries his key (Visit's docstring)
+    fetch(cast(str, visit.key), visit.since)
     row = _row(sess, trader, broker)
     if row is not None:
         row.last_fetched_at = now

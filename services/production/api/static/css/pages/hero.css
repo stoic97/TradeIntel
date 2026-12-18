@@ -22,6 +22,9 @@
 .hero-book { margin-top: var(--space-4); }
 .hero-bars { margin: var(--space-3) 0 var(--space-1); }
 .hero-numbers { margin-top: var(--space-2); }
+/* A row label wraps at 390 px rather than widen the page (TICKET-1244's "your other trades after
+   two had closed" did); the figures stay on one line. */
+.hero-numbers .table td:not(.table__num) { white-space: normal; overflow-wrap: anywhere; }
 .hero-remember { margin-top: var(--space-6); }
 .hero-remember__list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-3); }
 .hero-remember__item { padding: var(--space-3); background: var(--color-surface); border-radius: 12px; }

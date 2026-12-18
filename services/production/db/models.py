@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Boolean,
@@ -48,6 +48,9 @@ class Base(DeclarativeBase):
 
 class _InsertOnly:
     """Marker: rows of this table are never updated (design section 3)."""
+
+    if TYPE_CHECKING:
+        __tablename__: str  # every insert-only class is also a mapped table
 
 
 class Trader(Base):

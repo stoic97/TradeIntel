@@ -31,6 +31,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import time
 from decimal import Decimal
+from typing import cast
 
 from markupsafe import Markup
 
@@ -162,7 +163,8 @@ def pick_aha(blocks: list[Block]) -> Block:
     eligible = [b for b in blocks if b.in_aha] or blocks
     best = None
     for b in eligible:
-        if b.gap is not None and (best is None or b.gap > best.gap):
+        # best is only ever set to a block whose gap is not None (the line below)
+        if b.gap is not None and (best is None or b.gap > cast(Decimal, best.gap)):
             best = b
     return best if best is not None else eligible[0]
 
@@ -258,8 +260,8 @@ def _book_view(c: mx.BookClock, view: dict, symbols: set[str]) -> dict:
     by_hour = {h.hour: h for h in c.hours}
     first, last = min(by_hour), max(by_hour)
     slots = list(range(first, last + 1))
-    costliest = min(c.hours, key=lambda h: (h.net, h.hour))
-    costliest = costliest if costliest.net < 0 else None
+    lowest = min(c.hours, key=lambda h: (h.net, h.hour))
+    costliest = lowest if lowest.net < 0 else None
     sessions = _sessions(symbols)
     bars = charts.diverging_bars(
         [
@@ -374,7 +376,13 @@ def _clock_grid(r: Record) -> Block:
     )
 
 
+_COUNTED_AS = {"first-30": "opening", "overnight": "overnight"}
+"""The list's ``counted`` value for each block that can set trades apart."""
+
+
 def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> Block:
+    """Two rows of Your numbers as a split. When some trades are set apart, its trades open
+    as exactly the ones the block counted (the list's quiet ``counted`` filter)."""
     rows = data["rows"]
     return Block(
         key,
@@ -383,7 +391,9 @@ def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> 
         data,
         (_row_side(rows[0]), _row_side(rows[1])),
         sum(row["trades"] for row in rows),
-        _all_trades_href(left_out),
+        SM.see_all_href(N.EVERY_TRADE, counted=_COUNTED_AS[key])
+        if left_out
+        else _all_trades_href(0),
     )
 
 
@@ -924,7 +934,26 @@ def _behaviour_busiest(r: Record, f: dict) -> Block:
         "busiest",
         "Your busiest day",
         "scope/hero/behaviour/_busiest.html",
-        {"fact": f, "pair": pair, "busiest": days.busiest_trips, "usual": days.normal_day},
+        {
+            "fact": f,
+            "pair": pair,
+            "busiest": days.busiest_trips,
+            "usual": days.normal_day,
+            "table": charts.text_table(
+                [
+                    # Written as the bars write it (_written): whole, or to one decimal.
+                    [label, Figure(v, "trades" if v == v.to_integral_value() else "lots")]
+                    for label, v in (
+                        ("Your busiest day", Decimal(days.busiest_trips)),
+                        ("Your usual day", Decimal(days.normal_day)),
+                    )
+                ],
+                ["", "Trades"],
+                caption="Your busiest day, as numbers",
+            )
+            if pair
+            else None,
+        },
         None,
         f["trade_count"],
         SM.see_all_href("busiest"),

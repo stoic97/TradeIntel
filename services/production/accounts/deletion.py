@@ -34,8 +34,9 @@ import json
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any, cast
 
-from sqlalchemy import delete, event, select
+from sqlalchemy import CursorResult, Engine, delete, event, select
 from sqlalchemy.orm import Session
 
 from services.production.accounts.file_store import FileStore
@@ -83,7 +84,8 @@ def _ids(sess: Session, column, where) -> list[int]:
 
 
 def _delete_where(sess: Session, model, where, removed: Removed) -> None:
-    result = sess.execute(delete(model).where(where))
+    # a DELETE's result is a CursorResult, which carries rowcount
+    result = cast(CursorResult[Any], sess.execute(delete(model).where(where)))
     removed.record(model.__tablename__, result.rowcount or 0)
 
 
@@ -146,6 +148,7 @@ def delete_trader(
     _delete_where(sess, m.ChapterFeedback, m.ChapterFeedback.trader_id == trader_id, removed)
     _delete_where(sess, m.GuessAnswer, m.GuessAnswer.trader_id == trader_id, removed)
     # The leaving card (B7): that it was shown, and his words.
+    model: type[Any]  # the loops below run over different tables
     for model in (m.LeavingCardAnswer, m.LeavingCardShown):
         _delete_where(sess, model, model.trader_id == trader_id, removed)
 
@@ -248,6 +251,7 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
 
     journal_ids = _ids(sess, m.Journal.id, m.Journal.import_id.in_(import_ids))
     if journal_ids:
+        model: type[Any]  # the loops below run over different tables
         for model in (
             m.JournalFieldEntry,
             m.WtpAnswer,
@@ -324,7 +328,8 @@ def _remove_files(sess: Session, store: FileStore, digests: list[str], removed: 
 
     def after_commit(committed: Session) -> None:
         pending, going[:] = list(going), []
-        with committed.get_bind().connect() as conn:  # a new upload of the same bytes keeps it
+        bind = cast(Engine, committed.get_bind())  # the app's sessions are bound to an Engine
+        with bind.connect() as conn:  # a new upload of the same bytes keeps it
             pending = [d for d in pending if _still_referenced(conn, d) is None]
         for digest in pending:
             try:
@@ -355,6 +360,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
     so the drill checks the same list twice rather than two different ones.
     """
     found: list[str] = []
+    model: type[Any]  # the loops below run over different tables
     for model in (
         m.ConsentEvent,
         m.RiskBudgetDeclaration,

@@ -17,6 +17,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from services.production.api import (
     chance,
@@ -141,7 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return routes_mirror.record_not_ready(request, exc)
 
     @app.exception_handler(405)
-    async def method_not_allowed(request: Request, exc: Exception):
+    async def method_not_allowed(request: Request, exc: StarletteHTTPException):
         """A 405 at /admin would say something is there, so there it is the same 404."""
         if routes_admin.is_admin_path(request.url.path):
             return not_found(request, exc)

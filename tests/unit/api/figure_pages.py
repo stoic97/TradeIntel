@@ -23,6 +23,7 @@ from sqlalchemy import update
 from services.production.api import limits
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.form_token import token_for
 
 CLEAN = Path("data/fixtures/duplicates/clean.csv")
 HREF = re.compile(r'href="([^"]+)"')
@@ -75,7 +76,7 @@ def crawl(client: TestClient, start: tuple[str, ...]) -> dict[str, tuple[int, st
 
 
 def _token(client: TestClient, path: str) -> str:
-    return CSRF.search(client.get(path).text).group(1)
+    return token_for(client)
 
 
 def _sign_up(client: TestClient, engine, login_id: str) -> None:

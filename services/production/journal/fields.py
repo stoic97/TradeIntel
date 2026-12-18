@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -164,7 +165,8 @@ def latest_answers(
         query = query.where(m.JournalFieldEntry.trip_id.in_(tuple(trip_ids)))
     out: dict[str, dict[str, m.JournalFieldEntry]] = {}
     for row in sess.scalars(query).all():
-        out.setdefault(row.trip_id, {})[row.field] = row
+        # the query keeps only rows with a trip_id
+        out.setdefault(cast(str, row.trip_id), {})[row.field] = row
     return out
 
 
@@ -272,6 +274,7 @@ def answers_by_trip(sess: Session, trader: m.Trader) -> dict[str, dict[str, str]
     all his Journals. A trade's id is a hash of the trade, so an answer follows it
     from one version of a Journal to the next; the latest answer stands."""
     return {
-        trip_id: {name: row.value for name, row in given.items()}
+        # record() always writes a value, so a stored answer is never None
+        trip_id: {name: cast(str, row.value) for name, row in given.items()}
         for trip_id, given in latest_answers(sess, trader_id=trader.id, fields=CHOICES).items()
     }

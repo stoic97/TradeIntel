@@ -144,17 +144,17 @@ def r12_test(
     fam = len(FAMILY_CHECKS)
     if not obs:
         return ShuffleResult(0, 0, None, None, family_size=fam)
-    lots = np.asarray(lots, dtype=float)
-    sized = np.asarray(sized, dtype=bool)
+    lots_a = np.asarray(lots, dtype=float)
+    sized_a = np.asarray(sized, dtype=bool)
     r = np.array([o.r for o in obs], dtype=float)
-    observed, n_loss, n_win = _gap(r, lots, sized, r2_condition.last_resolved(obs, ids))
+    observed, n_loss, n_win = _gap(r, lots_a, sized_a, r2_condition.last_resolved(obs, ids))
     if n_loss < MIN_LOSS or n_win < MIN_WIN:
         return ShuffleResult(n_loss, n_win, None, None, level=NOT_ENOUGH, family_size=fam)
 
-    null, _ = null_draws(obs, lots, sized, ids, draws)
+    null, _ = null_draws(obs, lots_a, sized_a, ids, draws)
     p = two_sided_p(observed, null)
     adj = multiplicity.benjamini_hochberg({CHECK: p}, FAMILY_CHECKS)[CHECK]
-    split = halves(obs, lots, sized, ids)
+    split = halves(obs, lots_a, sized_a, ids)
     same_way = observed != 0 and all(g is not None and g * observed > 0 for g in split)
     if adj <= Q and abs(observed) >= THETA_MIN and same_way:
         level = FINDING

@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from functools import lru_cache
+from typing import Any, cast
 from urllib.parse import urlencode
 
 from services.production.api import formatting
@@ -482,6 +483,23 @@ def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
     return days, str(days), f"{days} day" if days == 1 else f"{days} days"
 
 
+COUNTED = (
+    (0, "opening", "Counted in your first 30 minutes"),
+    (1, "overnight", "Counted in held overnight"),
+)
+
+
+def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
+    """The blocks that count this trade, when a block sets some trades apart: the first 30
+    minutes reads only trades a profile gives an open for, held overnight only options and
+    futures. "N trades behind this" opens exactly the trades the block counted."""
+    return [
+        c
+        for c, read in zip(COUNTED, (opening, overnight), strict=True)
+        if read(t, lookup) is not None
+    ]
+
+
 BOOK_GROUP_OF = "the book each trade is in, as the verdict splits them"
 """The lookup's key for each trade's book as ``mx.book_groups`` names it, "Other options" too."""
 
@@ -505,8 +523,8 @@ class Filter:
     def choices(self, t: mx.Trip, lookup: dict) -> list[Choice]:
         got = self.read(t, lookup)
         if self.many:
-            return list(got or ())
-        return [] if got is None else [got]
+            return list(cast("list[Choice] | None", got) or ())  # a many filter reads a list
+        return [] if got is None else [cast(Choice, got)]  # any other reads one choice
 
 
 FILTERS = (
@@ -530,6 +548,7 @@ FILTERS = (
     # A worst day's book cell, "Other options" too, and the longest hold open exactly their trades.
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
+    Filter("counted", "Counted in", counted, only=frozenset({"risk"}), many=True, quiet=True),
     Filter("half", "Half of the book's days", _half, only=frozenset({"hidden"})),
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.
@@ -564,6 +583,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     with nothing in common says so on the page.
     """
     behind = S.trades_behind(key, ctx)
+    drawn: list[dict[str, Any]]
     drawn, shown = [], list(behind)
     lookup = {
         **expiries,
@@ -596,7 +616,8 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         if f.quiet and not query.get(f.name):
             continue
         read = [(t, f.choices(t, lookup)) for t in behind]
-        offered = sorted({c for _, chs in read for c in chs}, key=lambda c: c[0])
+        # how a choice sorts is the filter's own type, the same across one filter's choices
+        offered = sorted({c for _, chs in read for c in chs}, key=lambda c: cast(Any, c[0]))
         if f.quiet:
             offered = [c for c in offered if c[1] == query.get(f.name)]
             if not offered:

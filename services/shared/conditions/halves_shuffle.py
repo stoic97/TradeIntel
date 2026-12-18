@@ -42,7 +42,8 @@ def first_half_size(n_days: int) -> int:
 def _per_trade_change(net: np.ndarray, trades: np.ndarray, first: np.ndarray) -> np.ndarray:
     """Net per trade of the days not in `first`, less that of the days in it, row by row."""
     a_net, a_trades = net[first].sum(axis=-1), trades[first].sum(axis=-1)
-    return (net.sum() - a_net) / (trades.sum() - a_trades) - a_net / a_trades
+    change: np.ndarray = (net.sum() - a_net) / (trades.sum() - a_trades) - a_net / a_trades
+    return change
 
 
 def halves_test(

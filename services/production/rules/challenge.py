@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import cast
 
 from services.production.api import formatting
 from services.production.rules import adherence as A
@@ -224,7 +225,8 @@ def with_rules(line: str | None, rules: str | None) -> str | None:
     found = CARD.match(line or "")
     if not found or rules is None:
         return line
-    return line[: found.start("rules")] + rules + line[found.end("rules") :]
+    text = cast(str, line)  # CARD cannot match the empty string, so line is set here
+    return text[: found.start("rules")] + rules + text[found.end("rules") :]
 
 
 def card_line(p: Progress, *, stopped: bool) -> str:

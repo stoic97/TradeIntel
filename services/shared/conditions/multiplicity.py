@@ -27,6 +27,7 @@ this, research may import this, and this imports neither.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import cast
 
 import numpy as np
 
@@ -71,7 +72,8 @@ def step_down_min_p(
     if len(draws) != 1:
         raise ValueError("every check must be measured on the same draws")
     n = draws.pop()
-    raw = {c: raw_p(observed[c], null[c]) for c in eligible}
+    # eligible holds only the checks whose observed value is not None
+    raw = {c: raw_p(cast(float, observed[c]), null[c]) for c in eligible}
     per_draw = np.vstack([_null_p(null[c]) for c in eligible])  # checks x draws
     position = {c: i for i, c in enumerate(eligible)}
     ordered = sorted(eligible, key=lambda c: (raw[c], c))
@@ -89,10 +91,13 @@ def holm(raw: Mapping[str, float | None], checks: tuple[str, ...]) -> dict[str, 
     """Holm's step-down on the whole family, for a check that can't share the shuffle."""
     m = len(checks)
     adjusted = {c: 1.0 for c in checks}
-    ordered = sorted((c for c in checks if raw.get(c) is not None), key=lambda c: raw[c])
+    # ordered holds only the checks whose raw p is not None
+    ordered = sorted(
+        (c for c in checks if raw.get(c) is not None), key=lambda c: cast(float, raw[c])
+    )
     running = 0.0
     for i, check in enumerate(ordered):
-        running = max(running, min(1.0, (m - i) * raw[check]))
+        running = max(running, min(1.0, (m - i) * cast(float, raw[check])))
         adjusted[check] = running
     return adjusted
 
@@ -105,7 +110,7 @@ def benjamini_hochberg(
     each takes the smallest value at or above its rank. ``m`` is the whole family: a check with
     no raw p (None, or missing) can't run for this trader and stays in it at p = 1."""
     m = len(checks)
-    full = {c: 1.0 if raw.get(c) is None else float(raw[c]) for c in checks}
+    full = {c: 1.0 if raw.get(c) is None else float(cast(float, raw[c])) for c in checks}
     ordered = sorted(checks, key=lambda c: (full[c], c))
     adjusted: dict[str, float] = {}
     running = 1.0

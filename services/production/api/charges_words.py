@@ -4,6 +4,8 @@ D9 signed 30 Nov: the sentences below are the signed ones. Templates fill the fi
 through ``Figure``, so a placeholder here marks where the number goes, never a number.
 """
 
+from typing import cast
+
 # D9 signed 30 Nov (TICKET-1111)
 CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
 
@@ -94,7 +96,8 @@ def table_start() -> str:
 
 
 def is_dhan(adapter_id: str | None) -> bool:
-    return bool(adapter_id) and adapter_id.lower().startswith(DHAN)
+    # .lower() is reached only when adapter_id is truthy, so a str
+    return bool(adapter_id) and cast(str, adapter_id).lower().startswith(DHAN)
 
 
 # D9 FINAL (TICKET-1113, ticket description): the brokerage section, verbatim.
