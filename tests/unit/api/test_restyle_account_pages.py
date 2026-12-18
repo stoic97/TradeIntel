@@ -100,7 +100,7 @@ def test_account_is_the_kits_with_the_account_tab():
     page = render("account.html")
     assert '<h1 class="title fact__title">Ravi</h1>' in page
     assert '<a class="link" href="/imports/3">Open</a>' in page
-    assert '<a class="btn btn--secondary btn--block account__upload" href="/upload">' in page
+    assert '<a class="btn btn--secondary btn--block account__upload" href="/connect">' in page
     assert '<a class="settings-row" href="/settings/consent">' in page
     assert 'href="/account" aria-current="page"' in page
 

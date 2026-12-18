@@ -1816,7 +1816,9 @@ def test_a_load_runs_the_same_queries_for_three_traders_as_for_thirty(app, engin
     # The N+1 guard above is the invariant and still holds; this is a budget, and it is set to
     # today's real count with no headroom on purpose. The next panel breaches it and that breach
     # is meant to be a decision, not a formality. Consolidate before 868 and 873 land.
-    assert few < 52
+    # 52 -> 53 on 18 Dec: "Brokers traders asked for" is one count over its own small table,
+    # read once whatever the number of traders, so the N+1 guard above is untouched.
+    assert few < 53
 
 
 def test_a_load_reads_no_trade_and_no_stored_file_row(app, engine):

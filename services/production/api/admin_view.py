@@ -868,6 +868,23 @@ def _left_out(count: int) -> str:
     )
 
 
+def broker_asks(sess: Session) -> list[tuple[str, int]]:
+    """What traders picked on step 1 that Scope can't read yet, most asked first.
+    A registry broker by its name; a typed name as typed, its case set aside."""
+    from services.production.api import brokers
+
+    counts: dict[str, int] = {}
+    labels: dict[str, str] = {}
+    for key, name in sess.execute(select(m.BrokerAsked.broker_key, m.BrokerAsked.name)):
+        label = brokers.BY_KEY[key].name if key in brokers.BY_KEY else (name or "")
+        if not label:
+            continue
+        fold = label.lower()
+        labels.setdefault(fold, label)
+        counts[fold] = counts.get(fold, 0) + 1
+    return sorted(((labels[k], n) for k, n in counts.items()), key=lambda kv: (-kv[1], kv[0]))
+
+
 def build(
     sess: Session,
     *,
@@ -970,6 +987,7 @@ def build(
     on_demo = [r for r in real.values() if r.file == FILE_DEMO]
     trail, admin_views = _trail(sess, accounts, tally)
     return {
+        "broker_asks": broker_asks(sess),
         "new_since": {
             "last_looked": _when(last_looked) if last_looked else None,
             "lines": admin_ladder.new_since(sess, real, imports, last_looked),

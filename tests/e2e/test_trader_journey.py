@@ -21,7 +21,6 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from services.production.api.app import create_app
-from services.production.mirror import guess as GUESS
 
 ROOT = Path(__file__).resolve().parents[2]
 TRADEBOOK = ROOT / "data" / "fixtures" / "demo" / "scope_demo_tradebook.csv"
@@ -175,10 +174,17 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     assert (asked.status, asked.at) == (200, "/consent"), (asked.status, asked.at)
 
     # He agrees to what the page asks, as the page offers it, and uploads the tradebook.
-    upload = trader.send(asked, "/consent")
+    picking = trader.send(asked, "/consent")
+    assert (picking.status, picking.at) == (200, "/connect"), (picking.status, picking.at)
+    upload = trader.send(picking, "/connect", broker="dhan")  # step 1: he taps Dhan
     assert (upload.status, upload.at) == (200, "/upload"), (upload.status, upload.at)
     tradebook = {"file": ("tradebook.csv", TRADEBOOK.read_bytes(), "text/csv")}
-    review = trader.send(upload, "/upload", files=tradebook)
+    home = trader.send(upload, "/upload", files=tradebook)
+    # A clean first upload goes from the upload to home: no import check, guess or reveal.
+    assert (home.status, home.at) == (200, "/"), (home.status, home.at)
+
+    # The import check is still his to open, from the account page's list of uploads.
+    review = trader.follow(trader.open("/account"), r"^/imports/\d+$")
     assert review.status == 200 and re.fullmatch(r"/imports/\d+", review.at), review.at
 
     # What we read: every row he sent, none set aside, and trades rebuilt from them.
@@ -188,22 +194,11 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     (trades,) = review.figures(r"Trades rebuilt ([\d,]+) trades?")
     assert trades > 0, "no trade was rebuilt from the tradebook"
 
-    # On to his record: the question before it, the reveal, and the first page it shows.
-    guess = trader.follow(review, r"^/guess$")
-    if GUESS.ready(production=False):
-        assert (guess.status, guess.at) == (200, "/guess"), (guess.status, guess.at)
-        answers = guess.form("/guess")["buttons"]
-        assert answers, "the question offers no answer"
-        reveal = trader.send(guess, "/guess", **dict(answers[:1]))
-    else:
-        # The guess is never asked on placeholder labels (TICKET-1027's gate): /guess goes
-        # straight on to the reveal until TR-009's words are written.
-        reveal = guess
-    assert (reveal.status, reveal.at) == (200, "/mirror/reveal"), (reveal.status, reveal.at)
-    shown = trader.follow(reveal, r"^/mirror/fact/")
+    # On to his record: the first page home continues with.
+    shown = trader.follow(home, r"^/mirror/fact/")
     assert shown.status == 200 and shown.dwell, f"{shown.at} is not a page of the report"
 
-    # Home, and from Home the Scope. It counts the file he sent.
+    # Home again, and from Home the Scope. It counts the file he sent.
     home = trader.follow(shown, r"^/$")
     assert (home.status, home.at) == (200, "/")
     scope = trader.follow(home, r"^/mirror$")
