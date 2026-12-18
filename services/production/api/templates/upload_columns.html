@@ -1,0 +1,61 @@
+{#- Which column is which, for a file from a broker Scope has no checked reader for
+    (intake.confirmed; the founder's ruling on the broker-connect epic, 18 Dec 2026).
+
+    Scope's pick for each field, then the field he is on: his file's column headers, each a
+    button that posts its place in the header, never a name, so nothing is typed. A plain form:
+    every tap works without a script. Nothing is read until every field is confirmed; then one
+    button reads the file. Its words are new: their D9 is listed on the pull request. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, steps_bar %}
+{% block content %}
+<p class="body-small"><a class="link link--back" href="/connect">‹ Change broker</a></p>
+{{ steps_bar(2) }}
+<h1 class="title">Which column is which?</h1>
+<p class="lead">Scope has no checked reader for {{ broker }}, so it reads your file from the columns you confirm. Scope's pick is marked. Tap the right column header for each; nothing is read until every one is confirmed.</p>
+{%- if error %}
+<p class="field__error field__error--block" role="alert">{{ error }}</p>
+{%- endif %}
+<ol class="columns-fields">
+  {%- for f in fields %}
+  <li class="columns-fields__field{% if f.role == active %} columns-fields__field--on{% endif %}" data-field="{{ f.role }}">
+    <span class="columns-fields__label">{{ f.label|capitalize }}</span>
+    <span class="columns-fields__column">{% if f.column %}{{ f.column }}{% else %}No pick{% endif %}</span>
+    <span class="columns-fields__state">{% if f.confirmed %}You confirmed{% elif f.column %}Scope's pick{% else %}Tap its column{% endif %}</span>
+    {%- if f.role != active %}
+    <a class="link columns-fields__change" href="/upload/columns/{{ map_id }}?field={{ f.role }}">Change</a>
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ol>
+{%- if active %}
+<form class="columns-pick" method="post" action="/upload/columns/{{ map_id }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="field" value="{{ active }}">
+  <h2 class="subhead columns-pick__ask">Which column is the {{ active_label }}?</h2>
+  <p class="body-small columns-pick__hint">{% if active_pick and active_confirmed %}You confirmed {{ active_pick }}. Tap another header to change it.{% elif active_pick %}Scope's pick is {{ active_pick }}. Tap it to confirm, or tap another.{% else %}Scope found no column for this. Tap it.{% endif %}</p>
+  <div class="columns-pick__scroll">
+    <table class="columns-pick__table">
+      <thead><tr>
+        {%- for c in columns %}
+        <th scope="col">{% if c.tappable %}<button class="columns-pick__header{% if c.picked %} columns-pick__header--pick{% endif %}" type="submit" name="column" value="{{ c.at }}"{% if c.picked %} aria-current="true"{% endif %}>{{ c.name }}</button>{% else %}<span class="columns-pick__plain">{{ c.name }}</span>{% endif %}</th>
+        {%- endfor %}
+      </tr></thead>
+      <tbody>
+        {%- for row in samples %}
+        <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- if active == "time" %}
+  <button class="btn btn--secondary columns-pick__in-date{% if time_in_date %} columns-pick__header--pick{% endif %}" type="submit" name="column" value="in_date"{% if time_in_date %} aria-current="true"{% endif %}>The time is in the date column</button>
+  {%- endif %}
+</form>
+{%- endif %}
+{%- if ready %}
+<form class="columns-read" method="post" action="/upload/columns/{{ map_id }}/read">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ button("Read my file", block=true) }}
+</form>
+{%- endif %}
+{% endblock %}
