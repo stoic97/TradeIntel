@@ -35,6 +35,7 @@ import pytest
 from services.production.ctr.profiles import registry as reg
 from services.production.mirror import loader
 from tests.helpers import worlds
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.read_again import HEADER, send, words
 
 
@@ -140,7 +141,9 @@ def _sized_in_units(response, instrument: str, leaks: tuple[str, ...], where: st
     """TICKET-1286 gate 3: a lot-data gap is sized in units, never the not-ready page."""
     assert response.status_code == 200, f"{where}: {response.status_code}"
     assert _heading(response.text) != HEADING, where
-    said = words(response.text)
+    # TICKET-1279: every signed-in page carries the broker chip; this test reads the page
+    # without it.
+    said = words(without_account_chip(response.text))
     assert MISSING.format(instrument) not in said, where
     assert "whole number of lots" not in said, f"{where}: blames his quantity"
     for leaked in ("NSE:", "units of", "at any lot size", "SECRETTEXT", "expiry_", "no_entry"):
