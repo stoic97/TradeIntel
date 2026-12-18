@@ -51,7 +51,8 @@ router = APIRouter()
 
 IST = ZoneInfo("Asia/Kolkata")
 CLIENT_ID = re.compile(r"[A-Z]{1,4}[0-9]{2,6}")
-APP_VALUE = re.compile(r"[A-Za-z0-9]{6,128}")
+APP_VALUE = re.compile(r"[A-Za-z0-9]{6,64}")
+"""An app key, secret or request token: Kite's are letters and digits, 16 to 32 long."""
 CALLBACK = "/connect/zerodha/callback"
 
 INTRO = "Connect your own free Kite Connect app. Scope reads your trades with it and nothing else."
@@ -271,6 +272,9 @@ def callback(request: Request):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
         params = request.query_params
+        if "state" not in params and "request_token" not in params:
+            # Opened by hand, not on the way back from Kite: the tab is where to go.
+            return RedirectResponse("/connect/zerodha", status_code=303)
         if not hmac.compare_digest(params.get("state", ""), _state(request)):
             return refuse(STALE_LINK)
         request_token = params.get("request_token", "")

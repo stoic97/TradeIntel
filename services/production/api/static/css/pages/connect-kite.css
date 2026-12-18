@@ -1,6 +1,7 @@
 /* Connect Zerodha: the app steps with the redirect box, the form, the consent he ticks, signing
-   in again, and the connection he has. components.css stays the kit's. The two tabs (upload a
-   file, connect) are connect-dhan.css's .broker-tabs. */
+   in again, and the connection he has. The file is named for Kite so that the broker's name is
+   not in the head of every page. components.css stays the kit's. The two tabs (upload a file,
+   connect) are connect-dhan.css's .broker-tabs. */
 .connect-zerodha__notice { margin-top: var(--space-3); }
 .connect-zerodha__again { margin-top: var(--space-3); }
 .connect-zerodha__today { margin-top: var(--space-3); }
