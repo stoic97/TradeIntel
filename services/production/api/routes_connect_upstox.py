@@ -301,12 +301,13 @@ def callback(request: Request):
         def refuse(sentence: str, status_code: int = 400):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
-        if not uf.open_to_traders():
-            return refuse(NOT_READABLE, status_code=403)  # no token is asked for or kept
         params = request.query_params
         if "state" not in params and "code" not in params:
-            # Not a sign-in coming back (a bookmark, a link walked): the tab itself.
+            # Not a sign-in coming back (a bookmark, a link walked): the tab itself, which says
+            # whether connecting is open.
             return RedirectResponse("/connect/upstox", status_code=303)
+        if not uf.open_to_traders():
+            return refuse(NOT_READABLE, status_code=403)  # no token is asked for or kept
         if not hmac.compare_digest(params.get("state", ""), _state(request)):
             return refuse(STALE_LINK)
         code = params.get("code", "")
