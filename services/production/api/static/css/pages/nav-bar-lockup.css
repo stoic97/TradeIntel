@@ -4,4 +4,4 @@
    white on white and gone. The lockup is ink on white, white on navy (handoff 7, D5): in the
    bar it is ink, on every screen. On a phone the bar shows no lockup, so nothing changes there. */
 .screen--navy .bottom-nav .lockup,
-.on-navy .bottom-nav .lockup { color: var(--color-ink); }
+.on-navy .bottom-nav .lockup { color: var(--color-ink); --mark-square: var(--color-action-blue); --mark-chevron: #FFFFFF; }

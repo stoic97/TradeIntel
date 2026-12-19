@@ -9,11 +9,12 @@
 </nav>
 {%- endmacro %}
 
-{#- The PlusEV lockup: the mark at the wordmark's height, PlusEV, Scope beneath. Ink on
-    white, white on navy (components.css does that from .on-navy). The mark's shapes are
-    the kit's icons/mark.svg exactly: never redrawn, respaced or recoloured. -#}
+{#- The PlusEV lockup: the mark at the wordmark's height, PlusEV, Scope beneath. The mark
+    is the PlusEV square and chevron of icons/mark.svg (the same as plusev.in): blue square,
+    white chevron on white; white square, blue chevron on navy (components.css does that
+    from .on-navy). Its shapes are never redrawn or respaced. -#}
 {% macro lockup() -%}
-<span class="lockup"><svg class="lockup__mark" viewBox="0 0 30 24" aria-hidden="true"><path d="M9.5 3 H3.5 V21 H9.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><path d="M20.5 3 H26.5 V21 H20.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><circle cx="15" cy="7" r="1.9" fill="currentColor"/><circle cx="15" cy="11.8" r="1.9" fill="currentColor"/><circle cx="15" cy="18" r="1.9" fill="currentColor"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
+<span class="lockup"><svg class="lockup__mark" viewBox="0 0 50 50" aria-hidden="true"><rect class="lockup__square" width="50" height="50" rx="6" fill="#04408D"/><path d="M12.3 30.8 L24.6 15.4 L36.9 30.8" class="lockup__chevron" fill="none" stroke="#FFFFFF" stroke-width="6.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
 {%- endmacro %}
 
 {#- The lockup as the way back to Home (TICKET-860): on every signed-in page it links to /.
