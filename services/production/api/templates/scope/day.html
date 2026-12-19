@@ -11,7 +11,7 @@
   {%- endif %}
   <p class="label label--plain">One trading day</p>
   <h1 class="title">{{ when }}</h1>
-  <p class="body"><span class="num">{{ Figure(count, "trades")|count }}</span> {{ "trade" if count == 1 else "trades" }} opened this day.</p>
+  <p class="body"><span class="num">{{ Figure(count, unit_noun())|count }}</span> {{ unit_noun(count) }} opened this day.</p>
   {%- if sample %}
   {{ sample_charges_line() }}
   {%- endif %}
@@ -21,7 +21,7 @@
   {%- if chart %}{% include "scope/_market_chart.html" %}{% endif %}
   {%- if path %}
   {% include "scope/_daychart.html" %}
-  {%- elif no_times %}
+  {%- elif no_times and (record_unit is not defined or record_unit.single_trades) %}
   <p class="body">Your file gives each trade its day and not its time, so the day's path isn't drawn.</p>
   {%- endif %}
   {{ trades(groups) }}

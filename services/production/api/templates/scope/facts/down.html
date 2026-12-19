@@ -18,5 +18,5 @@
     <p class="mirror">{{ down_how(tl) }}</p>
 {% endblock %}
 {% block caption %}Every trade you opened right after two straight losses.{% endblock %}
-{% block caption_more %}<p class="evidence__caption">{% if two_losses.population %}From the <span class="num">{{ Figure(two_losses.population, "trades")|count }}</span> {{ "trade" if two_losses.population == 1 else "trades" }} counted above. {% endif %}Listed in the order you opened them.</p>{% endblock %}
+{% block caption_more %}<p class="evidence__caption">{% if two_losses.population %}From the <span class="num">{{ Figure(two_losses.population, unit_noun())|count }}</span> {{ unit_noun(two_losses.population) }} counted above. {% endif %}Listed in the order you opened them.</p>{% endblock %}
 

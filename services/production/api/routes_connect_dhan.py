@@ -29,6 +29,7 @@ from services.production.accounts import consent as cs
 from services.production.accounts import dhan_client as dc
 from services.production.api import formatting
 from services.production.api.broker_fetch import BROKER
+from services.production.api.brokers import BLOCKED, BY_KEY
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -39,9 +40,6 @@ router = APIRouter()
 CLIENT_ID = re.compile(r"\d{5,20}")
 MAX_TOKEN = 4 * 1024  # a Dhan token is a few hundred characters; anything far longer is not one
 ASSUMED_LIFE = timedelta(hours=24)
-API_PAGE = "https://web.dhan.co/"
-"""Where his token is made: Dhan Web, then his profile's API page. The upload guide's link is
-the Global Transactions report instead (brokers.py), a different page for a different step."""
 """Used only when a token carries no expiry of its own: Dhan's documented 24 hours."""
 
 NOT_OPEN = "Connecting Dhan isn't open yet. Upload your tradebook in the meantime."
@@ -117,7 +115,8 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         steps=STEPS,
         footer=FOOTER,
         again_how=AGAIN_HOW,
-        open_url=API_PAGE,
+        open_url=BY_KEY[BROKER].connect_url or BY_KEY[BROKER].open_url,
+        blocked=BLOCKED.format(name=BY_KEY[BROKER].name),
         **extra,
     )
 

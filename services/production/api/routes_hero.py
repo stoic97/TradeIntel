@@ -16,7 +16,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api.routes_identity import page
 from services.production.api.routes_mirror import is_sample, load_record, reader
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.db.session import make_session
 from services.production.mirror import loader
 
@@ -37,7 +37,12 @@ def _earlier(sess, request: Request, imp) -> H.Record | None:
     shown = RF.apply(trips, chosen, None) if chosen is not None else trips
     if not shown:
         return None
-    return H.Record(shown, before, SF.record_context(shown), loader.expiries_for(sess, before))
+    return H.Record(
+        shown,
+        before,
+        SF.record_context(shown, unit=outcomes.unit_of(before.adapter_id)),
+        loader.expiries_for(sess, before),
+    )
 
 
 @router.get("/scope/hero/{key}", response_class=HTMLResponse)
