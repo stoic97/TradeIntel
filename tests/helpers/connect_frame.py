@@ -1,0 +1,82 @@
+"""The Connect tab's frame drawn for one broker, and its page read as text (TICKET-1333).
+
+Only Dhan's connect page has a route on main; Zerodha's, Upstox's and Groww's routes come with
+their own pull requests. So the frame is drawn here straight from its macro, through the app's
+own template set-up, with the registry entry for any of the four brokers.
+"""
+
+from __future__ import annotations
+
+import re
+from html import unescape
+
+from tests.unit.api.templating import template_env
+
+try:
+    from services.production.api import connect_guides
+except ImportError:  # the RED commit: the registry does not exist yet
+    connect_guides = None  # type: ignore[assignment]
+
+BASE_URL = "http://testserver/"
+BROKERS = ("dhan", "zerodha", "upstox", "groww")
+"""The brokers whose Connect words this ticket signed. Not the list of brokers that connect: a
+broker added later (Fyers is next, 1342) is one more registry entry and its route, and the
+frame's tests that are not about words run over ``registry_keys()``."""
+
+
+def registry_keys() -> tuple[str, ...]:
+    """Every broker the Connect registry holds, however many."""
+    assert connect_guides is not None, "the connect registry exists"
+    return tuple(connect_guides.BY_BROKER)
+
+
+PROBE = (
+    '{% from "connect/_frame.html" import connect_frame with context %}'
+    "<main>{{ connect_frame(f) }}</main>"
+)
+
+
+def frame(key: str, *, agreed: bool = True) -> dict:
+    assert connect_guides is not None, "the connect registry exists"
+    return connect_guides.frame_for(key, BASE_URL, agreed=agreed)
+
+
+def render_frame(key: str, *, agreed: bool = True) -> str:
+    """The frame's HTML for one broker, as its page would draw it."""
+    env = template_env({"probe_connect.html": PROBE})
+    return env.get_template("probe_connect.html").render(
+        f=frame(key, agreed=agreed), csrf_token="probe"
+    )
+
+
+def said(html: str) -> str:
+    """What a trader reads: tags, scripts and styles out, entities in, spaces joined."""
+    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def main_of(html: str) -> str:
+    return html.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def inputs(html: str) -> dict[str, str]:
+    """Each form input by its name, as its whole tag."""
+    return {
+        m.group(1): m.group(0)
+        for m in re.finditer(r'<input\b[^>]*\bname="([^"]+)"[^>]*>', html)
+        if m.group(1) not in ("csrf_token", "agree")
+    }
+
+
+def copy_buttons(html: str) -> dict[str, str]:
+    """Each Copy button by the value it copies, as its whole tag."""
+    return {
+        unescape(m.group(1)): m.group(0)
+        for m in re.finditer(r'<button\b[^>]*\bdata-copy="([^"]*)"[^>]*>', html)
+    }
+
+
+def submit_button(html: str) -> str:
+    found = re.search(r'<button\b[^>]*type="submit"[^>]*>.*?</button>', html, re.DOTALL)
+    assert found, "the form has a button"
+    return found.group(0)
