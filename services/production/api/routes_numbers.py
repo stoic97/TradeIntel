@@ -27,12 +27,12 @@ def your_numbers(request: Request):
     trips, imp, _context = record
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
-        calculated = charge_record.calculated(sess, imp)
+        known = charge_record.known(sess, imp)
         # The capital the record's owner declared last on /budget (TICKET-907), read as /budget
         # reads it: the latest declaration with a capital amount (TICKET-1159).
         owner = sess.get(m.Trader, imp.trader_id)
         capital = _latest_capital(_history(sess, owner)) if owner is not None else None
-    view = N.build(trips, expiries, gross=not (imp.fees_available or calculated), capital=capital)
+    view = N.build(trips, expiries, gross=not known, capital=capital)
     chosen = getattr(request.state, "report_filter", None) or {}
     year_chosen = any(p["current"] and p["label"].isdigit() for p in chosen.get("periods", []))
     view["calendar"] = N.calendar(
