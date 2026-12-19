@@ -132,7 +132,15 @@ def bar(
     asked: ReportFilter | None = None,
     earlier: bool = True,
 ) -> dict:
-    """What the filter bar draws: each period and book with the address that chooses it."""
+    """What the filter bar draws: each period and book with the address that chooses it.
+
+    Each book choice carries ``trades``: how many trades the report reads for that book under
+    the period chosen, counted from ``apply`` itself so the chip and the report can never read
+    different trades. A thin book shows its count too, so he sees why its pages say "not
+    enough" before he taps."""
+
+    def counted(book: str | None) -> int:
+        return len(apply(trips, ReportFilter(f.period, book), new_days))
 
     def href(period: str, book: str | None) -> str:
         from urllib.parse import urlencode
@@ -148,9 +156,19 @@ def bar(
             for p, label in periods
         ],
         "books": [
-            {"label": "All books", "href": href(f.period, None), "current": f.book is None},
+            {
+                "label": "All books",
+                "href": href(f.period, None),
+                "current": f.book is None,
+                "trades": counted(None),
+            },
             *(
-                {"label": b, "href": href(f.period, b), "current": b == f.book}
+                {
+                    "label": b,
+                    "href": href(f.period, b),
+                    "current": b == f.book,
+                    "trades": counted(b),
+                }
                 for b in books(trips)
             ),
         ],
