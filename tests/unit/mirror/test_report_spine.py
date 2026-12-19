@@ -299,9 +299,15 @@ def test_continue_moves_to_the_first_page_not_yet_read(client, engine):
 
 def test_a_view_kept_under_an_old_key_counts(client, engine):
     read(engine, "fx", "hidden", "worst-days", "best-worst-trades")  # the long page's key for money
+    # The old key counts as money read. The first page not read is now Your best trading days (it
+    # sits right after the worst days, ruled 18 Dec); with it read too, chapter 1's last page.
+    assert continues(client.get("/mirror").text) == [
+        ("/mirror/fact/best-days", f"Continue: {TITLE['best-days']}")
+    ]
+    read(engine, "fx", "best-days")
     assert continues(client.get("/mirror").text) == [
         ("/mirror/fact/charges", f"Continue: {TITLE['charges']}")
-    ]  # chapter 1's fourth page
+    ]
 
 
 def test_with_every_page_read_continue_goes_away(client, engine):
