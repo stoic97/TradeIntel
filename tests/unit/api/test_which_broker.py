@@ -126,7 +126,10 @@ def test_cards_sit_in_one_form_so_they_work_without_javascript(client):
 
 def test_other_broker_offers_the_nine_as_taps(client):
     html = client.get("/connect").text
-    fold = re.search(r'<details class="broker-others".*?</details>', html, re.DOTALL).group(0)
+    # Changed by hand for 1334: Other's field is a div under the cards, no longer a <details>.
+    fold = re.search(
+        r'<div class="broker-others".*?<!-- /broker-others -->', html, re.DOTALL
+    ).group(0)
     names = [
         unescape(n) for n in re.findall(r'<span class="broker-chip__name">([^<]+)</span>', fold)
     ]

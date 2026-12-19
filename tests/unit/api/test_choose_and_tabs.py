@@ -203,8 +203,8 @@ def test_a_tap_on_a_card_does_not_go_on_next_does(client):
     radios = re.findall(r'<input class="broker-card__pick" type="radio" name="broker"[^>]*>', body)
     assert len(radios) == 7 and all("required" in r for r in radios)
     assert not any("checked" in r for r in radios), "nothing is picked for him"
-    nxt = re.search(r'<button class="btn btn--primary broker-next"[^>]*>Next</button>', body)
-    assert nxt and 'type="submit"' in nxt.group(0)
+    nxt = re.search(r'<button class="btn btn--primary broker-next"[^>]*>Next</button>', html)
+    assert nxt and 'type="submit"' in nxt.group(0) and 'form="broker-pick"' in nxt.group(0)
     assert "disabled" not in nxt.group(0), "without a script, Next is a plain submit"
 
 
@@ -240,7 +240,9 @@ def test_the_trust_row_is_three_short_items_where_a_connect_is_open(client, engi
 
 def test_other_broker_keeps_its_named_chips_and_typed_name(client):
     html = client.get("/connect").text
-    fold = re.search(r'<details class="broker-others".*?</details>', html, re.DOTALL).group(0)
+    fold = re.search(
+        r'<div class="broker-others".*?<!-- /broker-others -->', html, re.DOTALL
+    ).group(0)
     assert fold.count('class="broker-chip"') == len(brokers.OTHERS)
     assert 'name="broker_name"' in fold
 
@@ -386,7 +388,7 @@ def test_change_broker_keeps_a_typed_name(client):
     back = client.get(href).text
     radio = re.search(r'<input class="broker-card__pick"[^>]*value="other"[^>]*>', back).group(0)
     assert "checked" in radio
-    assert re.search(r'<details class="broker-others"[^>]*\bopen\b', back)
+    assert re.search(r'<div class="broker-others" id="other-broker">', back), "shown, not hidden"
     field = re.search(r'<input [^>]*name="broker_name"[^>]*>', back).group(0)
     assert 'value="Zebu Trade"' in field
 
@@ -447,3 +449,53 @@ def test_a_broker_turns_on_by_its_entry_alone(client, monkeypatch):
 def test_fyers_stays_upload_only_today(client):
     assert card_lines(client.get("/connect").text)["fyers"] == UPLOAD_ONLY_LINE
     assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == []
+
+
+# ---------- Other broker: its field opens in place, under the cards ----------
+
+
+def _fold(html: str) -> str:
+    return re.search(r'<div class="broker-others".*?<!-- /broker-others -->', html, re.DOTALL)[0]
+
+
+def test_other_broker_has_no_second_way_in(client):
+    """Picking the Other card is the only way to its field: no summary link repeats it."""
+    html = main_of(client.get("/connect").text)
+    assert "<details" not in html and "<summary" not in html
+    assert said(html).count("Other broker") == 2, "the card's name and the sub-line's"
+
+
+def test_the_field_sits_under_the_cards_before_next_hidden_until_other(client):
+    html = main_of(client.get("/connect").text)
+    cards_end = html.index("</form>")
+    fold_at = html.index('<div class="broker-others"')
+    next_at = html.index('id="broker-next"')
+    assert cards_end < fold_at < next_at, "cards, then Other's field, then Next"
+    assert '<div class="broker-others" id="other-broker" hidden>' in html
+    fold = _fold(html)
+    assert fold.count('class="broker-chip"') == len(brokers.OTHERS)
+    assert 'name="broker_name"' in fold
+
+
+def test_with_a_script_picking_other_opens_its_field(client):
+    script = re.search(r"<script>(.*?broker-next.*?)</script>", client.get("/connect").text, re.S)
+    body = script.group(1)
+    assert 'on.value === "other"' in body
+    assert "fold.hidden = !other" in body, "Other shows the field, any other card hides it"
+    assert "next.hidden = other" in body, "Other goes on from its own field"
+
+
+def test_without_a_script_other_and_next_come_back_with_the_field_open(client):
+    r = pick(client, broker="other")
+    assert r.status_code == 200
+    html = main_of(r.text)
+    radio = re.search(r'<input class="broker-card__pick"[^>]*value="other"[^>]*>', html).group(0)
+    assert "checked" in radio, "Other is still picked"
+    assert '<div class="broker-others" id="other-broker">' in html, "the field is shown"
+    fold = _fold(html)
+    assert fold.count('class="broker-chip"') == len(brokers.OTHERS)
+    assert 'name="broker_name"' in fold
+    # A named tap and a typed name go on exactly as before.
+    assert pick(client, broker="kotak").headers["location"] == "/upload?broker=kotak&mode=upload"
+    typed = pick(client, broker_name="Zebu Trade").headers["location"]
+    assert typed == "/upload?broker=other&name=Zebu+Trade&mode=upload"

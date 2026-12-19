@@ -1,7 +1,7 @@
 {#- Step 1 of adding his trades: which broker. A card is a choice (a radio) and Next goes on to
     step 2 with it; each card's line says the broker's mode. "Other broker" opens the named
     brokers as taps and a field for any other name. Plain forms work without a script; the one
-    script only keeps Next off until a card is picked, and opens the Other fold when it is.
+    script only keeps Next off until a card is picked, and shows Other's field when it is.
     Its new words are D9-signed on the ticket (19 Dec 2026); the four connect lines and
     "Upload its tradebook" keep their own D9 on #408. -#}
 {% extends "layout.html" %}
@@ -23,15 +23,12 @@
       {%- endfor %}
       <label class="broker-card"><input class="broker-card__pick" type="radio" name="broker" value="other" required{% if other_picked %} checked{% endif %}><span class="broker-logo broker-logo--mark" style="--logo-size: 32px" aria-hidden="true">+</span><span class="broker-card__text"><span class="broker-card__name">Other broker</span><span class="broker-card__line">{{ other_line }}</span></span></label>
     </div>
-    <button class="btn btn--primary broker-next" id="broker-next" type="submit">Next</button>
   </form>
-  {%- if trust %}
-  <ul class="broker-trust body-small" aria-label="What Scope does with your broker account">
-    {%- for line in trust %}<li>{{ line }}</li>{% endfor %}
-  </ul>
-  {%- endif %}
-  <details class="broker-others" id="other-broker"{% if other_picked %} open{% endif %}>
-    <summary class="broker-others__summary">Other broker</summary>
+  {#- Other broker's field sits right under the cards, shown once the Other card is picked: the
+      named brokers as taps and a field for any other name. Without a script, Other and Next come
+      back here with it shown. Its own forms, so it can't sit inside the cards' form; Next
+      belongs to that form by its form attribute. #}
+  <div class="broker-others" id="other-broker"{% if not other_picked %} hidden{% endif %}>
     <form class="broker-pick" method="post" action="/connect">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="broker-chips">
@@ -45,7 +42,13 @@
       <label class="field"><span class="field__label">Not in the list? Type your broker's name</span><input class="field__input" type="text" name="broker_name" minlength="3" maxlength="40" autocomplete="off" autocapitalize="words" required{% if typed %} value="{{ typed }}"{% endif %}></label>
       <button class="btn btn--secondary btn--block" type="submit">Next</button>
     </form>
-  </details>
+  </div><!-- /broker-others -->
+  <button class="btn btn--primary broker-next" id="broker-next" type="submit" form="broker-pick">Next</button>
+  {%- if trust %}
+  <ul class="broker-trust body-small" aria-label="What Scope does with your broker account">
+    {%- for line in trust %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  {%- endif %}
   <p class="body-small broker-demo"><a class="link" href="/sample">See a demo instead</a></p>
 {% endblock %}
 {% block scripts %}
@@ -57,8 +60,10 @@
   if (!form || !next) return;
   function sync() {
     var on = form.querySelector('input[name="broker"]:checked');
-    next.disabled = !on || on.value === "other";
-    if (on && on.value === "other" && fold) fold.open = true;
+    var other = !!on && on.value === "other";
+    next.disabled = !on;
+    next.hidden = other; // Other goes on by a named tap or a typed name, in its own field
+    if (fold) fold.hidden = !other;
   }
   form.addEventListener("change", sync);
   sync();
