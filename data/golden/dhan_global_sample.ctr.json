@@ -1,0 +1,211 @@
+{
+  "fills": [
+    {
+      "exchange": "NSE",
+      "expiry": "2026-04-28",
+      "fill_id": "c53c7b6c2ac6b1de",
+      "option_type": "PE",
+      "price": "300.00",
+      "product": null,
+      "quantity": 30,
+      "quoted_price": null,
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "52000",
+      "symbol": "BANKNIFTY",
+      "trade_value": "9000.00",
+      "ts": "2026-04-06T00:00:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-04-09",
+      "fill_id": "67625c082cc76427",
+      "option_type": "CE",
+      "price": "100.00",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": null,
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "23000",
+      "symbol": "NIFTY",
+      "trade_value": "6500.00",
+      "ts": "2026-04-06T00:00:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-04-09",
+      "fill_id": "f09905fa6d475674",
+      "option_type": "CE",
+      "price": "110.00",
+      "product": null,
+      "quantity": 65,
+      "quoted_price": null,
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "23000",
+      "symbol": "NIFTY",
+      "trade_value": "7150.00",
+      "ts": "2026-04-06T00:00:00+05:30"
+    },
+    {
+      "exchange": "MCX",
+      "expiry": "2026-04-16",
+      "fill_id": "d24ececd58981533",
+      "option_type": "PE",
+      "price": "120.00",
+      "product": null,
+      "quantity": 10,
+      "quoted_price": null,
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "6500",
+      "symbol": "CRUDEOILM",
+      "trade_value": "1200.00",
+      "ts": "2026-04-08T00:00:00+05:30"
+    },
+    {
+      "exchange": "MCX",
+      "expiry": "2026-04-16",
+      "fill_id": "f2ccb2d7fcf112a9",
+      "option_type": "PE",
+      "price": "140.00",
+      "product": null,
+      "quantity": 10,
+      "quoted_price": null,
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "6500",
+      "symbol": "CRUDEOILM",
+      "trade_value": "1400.00",
+      "ts": "2026-04-08T00:00:00+05:30"
+    },
+    {
+      "exchange": "NSE",
+      "expiry": "2026-04-28",
+      "fill_id": "a5ee356d52da2192",
+      "option_type": "PE",
+      "price": "250.00",
+      "product": null,
+      "quantity": 30,
+      "quoted_price": null,
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "52000",
+      "symbol": "BANKNIFTY",
+      "trade_value": "7500.00",
+      "ts": "2026-04-08T00:00:00+05:30"
+    }
+  ],
+  "parse": {
+    "fees_available": false,
+    "fills_parsed": 6,
+    "format_id": "dhan_global_v1",
+    "rejected": [
+      {
+        "reason": "scrip name 'EQ RELIANCE' is not in a form this reader knows (OPT or FUT, underlying, expiry, strike and side)",
+        "row": 6
+      },
+      {
+        "reason": "nothing bought and nothing sold on this row",
+        "row": 7
+      },
+      {
+        "reason": "Not a trade: the broker's own line.",
+        "row": 9
+      },
+      {
+        "reason": "Not a trade: the broker's own line.",
+        "row": 11
+      }
+    ],
+    "rows_in": 8
+  },
+  "reconstruction": {
+    "fees_available": false,
+    "open_positions": [],
+    "quantity_in": 210,
+    "round_trips": [
+      {
+        "direction": "LONG",
+        "entry_price": "100.00",
+        "entry_ts": "2026-04-06T00:00:00+05:30",
+        "exchange": "NSE",
+        "exit_price": "110.00",
+        "exit_ts": "2026-04-06T00:00:00+05:30",
+        "expiry": "2026-04-09",
+        "fees": "0",
+        "fill_ids": [
+          "67625c082cc76427",
+          "f09905fa6d475674"
+        ],
+        "gross_pnl": "650.00",
+        "holding_seconds": 0,
+        "net_pnl": "650.00",
+        "option_type": "CE",
+        "quantity": 65,
+        "r_multiple": "0.1",
+        "risk_unit": "6500.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "23000",
+        "symbol": "NIFTY",
+        "trip_id": "72956bc1171351ef"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "120.00",
+        "entry_ts": "2026-04-08T00:00:00+05:30",
+        "exchange": "MCX",
+        "exit_price": "140.00",
+        "exit_ts": "2026-04-08T00:00:00+05:30",
+        "expiry": "2026-04-16",
+        "fees": "0",
+        "fill_ids": [
+          "d24ececd58981533",
+          "f2ccb2d7fcf112a9"
+        ],
+        "gross_pnl": "200.00",
+        "holding_seconds": 0,
+        "net_pnl": "200.00",
+        "option_type": "PE",
+        "quantity": 10,
+        "r_multiple": "0.1666666666666666666666666667",
+        "risk_unit": "1200.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "6500",
+        "symbol": "CRUDEOILM",
+        "trip_id": "e41fb4d9fd017561"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "300.00",
+        "entry_ts": "2026-04-06T00:00:00+05:30",
+        "exchange": "NSE",
+        "exit_price": "250.00",
+        "exit_ts": "2026-04-08T00:00:00+05:30",
+        "expiry": "2026-04-28",
+        "fees": "0",
+        "fill_ids": [
+          "a5ee356d52da2192",
+          "c53c7b6c2ac6b1de"
+        ],
+        "gross_pnl": "-1500.00",
+        "holding_seconds": 172800,
+        "net_pnl": "-1500.00",
+        "option_type": "PE",
+        "quantity": 30,
+        "r_multiple": "-0.1666666666666666666666666667",
+        "risk_unit": "9000.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "52000",
+        "symbol": "BANKNIFTY",
+        "trip_id": "bebcf9ec468cb4b1"
+      }
+    ],
+    "skipped": []
+  },
+  "schema_version": "ctr_v1"
+}

@@ -126,7 +126,9 @@ def test_every_count_is_written_through_a_figure():
     template = (REPO / "services/production/api/templates/scope/_filter_bar.html").read_text(
         encoding="utf-8"
     )
-    assert 'Figure(b.trades, "trades")' in template
+    # The noun is the record's unit (1304): "trades", or "contract-days" on a Global
+    # Transactions record.
+    assert "Figure(b.trades, unit_noun())" in template
 
 
 # ---------- gate 3: a book under the minimum still shows its count ----------

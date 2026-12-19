@@ -9,7 +9,7 @@
 {%- endmacro %}
 
 {%- macro books_fold_words(count, minimum) -%}
-<span class="num">{{ Figure(count, "books") }}</span> smaller {{ "book" if count == 1 else "books" }}, under <span class="num">{{ Figure(minimum, "trades") }}</span> same-day trades{{ "" if count == 1 else " each" }}
+<span class="num">{{ Figure(count, "books") }}</span> smaller {{ "book" if count == 1 else "books" }}, under <span class="num">{{ Figure(minimum, unit_noun()) }}</span> same-day {{ unit_noun() }}{{ "" if count == 1 else " each" }}
 {%- endmacro %}
 
 {#- `open`: the reader came from the card, so the fold is drawn open, with the id the card's

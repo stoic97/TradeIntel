@@ -3,7 +3,7 @@
 {% call story_card(number, f.title, f.href, Figure(f.figure, f.noun), trades_behind(f.trade_count)) %}
   {%- if not f.state %}
   {%- if f.lead %}
-  <span class="mirror mirror--card">{{ f.lead.book }}: {{ Figure(f.lead.first, "rupees")|rupees_on_a_trade }} a trade in the first half of its days, {{ Figure(f.lead.second, "rupees")|rupees_on_a_trade }} in the second.</span>
+  <span class="mirror mirror--card">{{ f.lead.book }}: {{ Figure(f.lead.first, "rupees")|rupees_on_a_trade }} a {{ unit_noun(1) }} in the first half of its days, {{ Figure(f.lead.second, "rupees")|rupees_on_a_trade }} in the second.</span>
   {%- endif %}
   {%- endif %}
 {% endcall %}

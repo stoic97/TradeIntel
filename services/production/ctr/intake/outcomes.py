@@ -30,7 +30,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from services.production.ctr.adapters import columns, dhan_tradebook, filemap, groww_orders
+from services.production.ctr.adapters import (
+    columns,
+    dhan_global,
+    dhan_tradebook,
+    filemap,
+    groww_orders,
+    units,
+)
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
 from services.shared.schemas import scope_v1 as s
@@ -69,6 +76,8 @@ class Adapter:
     read_map: rmap.ReadMap | None = None
     """The broker's declared map, for a broker read by the generic reader (``columns``); None
     for a reader written by hand, chosen by its exact header."""
+    unit: units.Unit = units.TRADE
+    """What one line of a record read by it counts (``units``): a trade, unless it says not."""
     own_map: filemap.FileMap | None = None
     """The map itself, where it is not a file (a trader's confirmed columns)."""
     confirmed: bool = False
@@ -128,6 +137,15 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=dhan_tradebook.parse,
     ),
     Adapter(
+        adapter_id=dhan_global.FORMAT_ID,
+        header=dhan_global.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_global_filemap.yaml",
+        parse=dhan_global.parse,
+        not_a_trade=dhan_global.not_a_trade,
+        row_ids=dhan_global.row_ids,
+        unit=units.CONTRACT_DAY,  # one line per contract per day, its trades added together
+    ),
+    Adapter(
         adapter_id=groww_orders.FORMAT_ID,
         header=groww_orders.HEADER,
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
@@ -165,6 +183,14 @@ def readable_brokers() -> tuple[str, ...]:
         if fm.verified and fm.broker not in names:
             names.append(fm.broker)
     return tuple(names)
+
+
+def unit_of(adapter_id: str | None) -> units.Unit:
+    """What a record read by this reader counts: decided here once, for every page."""
+    for a in ADAPTERS:
+        if a.adapter_id == adapter_id:
+            return a.unit
+    return units.TRADE
 
 
 def checked_reader_takes(header: tuple[str, ...]) -> bool:

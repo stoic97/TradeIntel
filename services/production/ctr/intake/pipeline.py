@@ -546,6 +546,37 @@ def _what_priced(broker: str, given: ChargesInput) -> dict[str, str | None] | No
     return {"plan": plan.name, "read_on": plan.read_on} if plan else None
 
 
+def _priced_by_file(
+    trips: list[RoundTrip], file_charges: dict[str, Decimal]
+) -> tuple[
+    list[RoundTrip],
+    tuple[str, ...],
+    int,
+    str | None,
+    tuple[tuple[str, str | None, str], ...],
+    tuple[tuple[tuple[str, Decimal], ...], ...],
+    tuple[str | None, ...],
+]:
+    """Each trip's charges from the broker's own figures per fill (Dhan's Global Transactions):
+    a fill's charges go to the trips it belongs to, shared equally where a fill is split
+    between trips. A record of the file, not a calculation: the source is "statement", his
+    own figures, as a charges file's are (ruled 14 Nov 2026, Q4)."""
+    trips_per_fill: dict[str, int] = {}
+    for t in trips:
+        for fid in t.fill_ids:
+            trips_per_fill[fid] = trips_per_fill.get(fid, 0) + 1
+    priced = []
+    for t in trips:
+        fees = sum(
+            (file_charges.get(fid, Decimal(0)) / trips_per_fill[fid] for fid in t.fill_ids),
+            Decimal(0),
+        )
+        priced.append(t.model_copy(update={"fees": fees}))
+    none: tuple[tuple[str, Decimal], ...] = ()
+    unsaid: tuple[str | None, ...] = (None,) * len(trips)  # every trip is priced: no reason owed
+    return priced, ("statement",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
+
+
 def _price(
     trips: list[RoundTrip],
     fills: list[Fill],
@@ -553,6 +584,7 @@ def _price(
     *,
     fees_in_file: bool,
     given: ChargesInput | None,
+    file_charges: dict[str, Decimal] | None = None,
 ) -> tuple[
     list[RoundTrip],
     tuple[str, ...],
@@ -569,6 +601,8 @@ def _price(
     unsaid: tuple[str | None, ...] = (None,) * len(trips)
     if fees_in_file:
         return trips, ("tradebook",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
+    if file_charges:
+        return _priced_by_file(trips, file_charges)
     if given is None:
         return trips, ("none",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
     fills_by_id = {f.fill_id: f for f in fills}
@@ -750,11 +784,14 @@ def plan_import(
 
     # The whole file above says what each row is; only what remains is read into fills.
     fills: list[Fill] = parsed.fills
+    fill_charges = parsed.fill_charges
+    rows_built = parsed.rows_read
     if classification.excluded:
         remaining = [r.raw_text for r in classification.rows if not r.excluded]
-        fills = adapter.parse(
+        reread = adapter.parse(
             [lines[0], *remaining], trader_id=context.trader_id, raw_hash=raw_hash
-        ).fills
+        )
+        fills, fill_charges, rows_built = reread.fills, reread.fill_charges, reread.rows_read
     result = rc.reconstruct(
         fills, fees_available=parsed.fees_available, short_options=True, closes=context.closes
     )
@@ -783,6 +820,7 @@ def plan_import(
         days,
         fees_in_file=parsed.fees_available,
         given=context.charges,
+        file_charges=fill_charges,
     )
     fees_source = (
         "tradebook"
@@ -827,7 +865,7 @@ def plan_import(
         reconstruction_version=rc.RECONSTRUCTION_VERSION,
         rows=tuple(rows),
         rows_in=parsed.rows_in,
-        rows_parsed=len(fills),
+        rows_parsed=len(fills) if rows_built is None else rows_built,
         rows_excluded=excluded_count,
         fees_available=parsed.fees_available,
         missing_fields=tuple(missing_fields),

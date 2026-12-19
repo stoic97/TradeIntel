@@ -34,6 +34,7 @@ from markupsafe import Markup, escape
 
 from services.production.api import formatting
 from services.production.api.figures import Figure, opened, through_figure
+from services.production.ctr.adapters import units
 
 LAKH = Decimal(10) ** 5
 """The Indian hundred thousand an axis label counts in."""
@@ -856,7 +857,7 @@ def _books_bar(row: BookBar, x: Callable[[object], float], zero: float) -> Marku
         cls = "chart__hatch books-chart__fill books-chart__fill--hatched"
     else:  # a result printed as ₹0 is plain, as the figure beside it is
         cls = f"books-chart__fill books-chart__fill--{formatting.tone(row.net)}"
-    label = f"{row.name}: {written} on {formatting.count(row.trades)} trades"
+    label = f"{row.name}: {written} on {formatting.count(row.trades)} {units.noun()}"
     svg = (
         f'<svg class="books-chart__bar" viewBox="0 0 {BOOKS_W} {BOOKS_BAR_H}" width="100%" '
         f'role="img" aria-label="{escape(label)}">'
@@ -899,9 +900,9 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
     result = _opens(row.href, "rupees", row.net, formatting.rupees(row.net))
     trades = _opens(
         row.href,
-        "trades",
+        units.noun(),
         row.trades,
-        f"{formatting.count(row.trades)} {'trade' if row.trades == 1 else 'trades'}",
+        f"{formatting.count(row.trades)} {units.noun(row.trades)}",
     )
     if row.win is not None and row.need is not None:
         said = (
@@ -946,12 +947,12 @@ def _books_axis(lo: Decimal, hi: Decimal, x: Callable[[object], float]) -> Marku
 
 
 def _books_table(rows: Sequence[BookBar], label: str) -> Markup:
-    headings = ("Book", "Result", "Trades", "Win rate", "Break-even", "Note")
+    headings = ("Book", "Result", units.noun().capitalize(), "Win rate", "Break-even", "Note")
     body = [
         (
             r.name,
             Figure(r.net, "rupees"),
-            Figure(r.trades, "trades"),
+            Figure(r.trades, units.noun()),
             formatting.out_of_a_hundred_beside(r.win, r.need) if r.win is not None else "-",
             formatting.out_of_a_hundred_beside(r.need, r.win) if r.need is not None else "-",
             r.note or "",

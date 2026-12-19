@@ -21,7 +21,9 @@ from sqlalchemy.orm import Session
 from services.production.accounts import day_limit as dl
 from services.production.accounts import risk_budget as rb
 from services.production.ctr import reconstruct as rc
+from services.production.ctr.adapters import units
 from services.production.ctr.intake import confirmed as cf
+from services.production.ctr.intake import outcomes
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.mirror.metrics import LOT_IN_UNITS, Leg, TradeLine, Trip
@@ -424,6 +426,9 @@ def load_for(
     imp = imp or current_import(sess, trader)
     if imp is None:
         return [], None
+    # What a line of this record counts, current from here on, so every count a page builds
+    # says its noun (ctr.adapters.units): trades, or contract-days.
+    units.use(outcomes.unit_of(imp.adapter_id))
     rows = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts)
     ).all()

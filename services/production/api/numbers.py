@@ -35,6 +35,7 @@ from services.production.api import charts, formatting
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.journal import constants as k
 from services.production.mirror import metrics as mx
 from services.shared.market import closures
@@ -296,7 +297,7 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
         )
 
     rows = [
-        [formatting.day(c.period), Figure(c.trades, "trades"), Figure(c.net, "rupees")]
+        [formatting.day(c.period), Figure(c.trades, units.noun()), Figure(c.net, "rupees")]
         for c in sorted(in_view, key=lambda c: c.period, reverse=True)
         if c.trades
     ]
@@ -308,7 +309,7 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
         "letters": WEEKDAY_LETTERS,
         "table": charts.text_table(
             rows,
-            ["Day", "Trades", "Result"],
+            ["Day", units.noun().capitalize(), "Result"],
             caption=(
                 "Every day you closed a trade in the months shown, as numbers"
                 if cut
@@ -421,7 +422,7 @@ def when(
                 [
                     TL.WEEKDAYS[d],
                     f"{h:02d}:00",
-                    Figure(len(ts), "trades"),
+                    Figure(len(ts), units.noun()),
                     Figure(nets[(d, h)], "rupees"),
                     Figure(rate, "percent") if rate is not None else "too few",
                 ]
@@ -441,7 +442,7 @@ def when(
         "cell_h": CELL_H - 2,
         "table": charts.text_table(
             table,
-            ["Day", "Hour", "Trades", "Result", "Made money"],
+            ["Day", "Hour", units.noun().capitalize(), "Result", "Made money"],
             caption="Every hour you opened trades in, as numbers",
         ),
     }

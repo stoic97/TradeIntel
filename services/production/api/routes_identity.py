@@ -22,8 +22,9 @@ from sqlalchemy.exc import IntegrityError
 
 from services.production.accounts import auth
 from services.production.api import door, limits
+from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -79,14 +80,64 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
         context["confirmed_line"] = _confirmed_line(request, session, context)
     if "calculated" not in context:  # the gross wording retires where charges were calculated
         context["calculated"] = _charges_calculated(request, context.get("imp"))
+    if "charges_known" not in context:  # every page's gross wording follows this one question
+        context["charges_known"], context["stated"] = _charges_known(request, context.get("imp"))
     # The report's year and book filter (report_filter), set where the record was loaded.
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
     _with_account_chip(request, session, context)
-    return _templates(request).TemplateResponse(
-        request=request, name=name, context=context, status_code=status_code
-    )
+    # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
+    # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
+    # the layout says the unit's line once. Nothing rendered is rewritten afterwards.
+    unit = context.get("record_unit") or _record_unit(request, session, name, context)
+    context["record_unit"] = unit
+    with units.counting(unit):
+        return _templates(request).TemplateResponse(
+            request=request, name=name, context=context, status_code=status_code
+        )
+
+
+COUNTING_PAGES = (
+    "scope/",
+    "home_signed_in.html",
+    "numbers.html",
+    "charges.html",
+    "import_review.html",
+    "calculating.html",
+    "reveal.html",
+    "factors.html",
+    "eligibility.html",
+    "journal",
+    "rules.html",
+    "rules_click.html",
+    "budget",
+    "challenge",
+)
+"""The pages that count a record's lines, by template name (a prefix): the report, its facts,
+days and trade lists, the numbers, the charges, the reading of a file, the Journals, and the
+rules, budget and challenge pages where they count his record against a rule or a number. Each
+says the unit's line once where the unit isn't a trade. Upload, connect, consent and account
+pages, and the screens where a rule or a number is set, describe files and settings, not
+counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
+
+
+def _record_unit(request: Request, session, name: str, context: dict) -> units.Unit:
+    """The unit of the record a counting page is drawn from: the upload it is about, else the
+    signed-in trader's record, else the record the request loaded (``loader.load_for``). Any
+    other page, and the sample, count nothing of his."""
+    if not name.startswith(COUNTING_PAGES) or context.get("sample"):
+        return units.TRADE
+    if context.get("imp") is not None:
+        return outcomes.unit_of(getattr(context["imp"], "adapter_id", None))
+    if session is None:  # a page signed out (a shared challenge): the record it loaded
+        return units.current()
+    from services.production import demo
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, session.trader_id)
+        imp = demo.current_import(sess, trader) if trader is not None else None
+        return outcomes.unit_of(imp.adapter_id if imp is not None else None)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:
@@ -120,6 +171,17 @@ def _charges_calculated(request: Request, imp) -> bool:
 
     with make_session(request.app.state.engine) as sess:
         return charge_record.calculated(sess, imp)
+
+
+def _charges_known(request: Request, imp) -> tuple[bool, bool]:
+    """Whether the import a page is drawn from has its charges known, and whether they are his
+    broker's own (charges.record.known and stated)."""
+    if imp is None or getattr(imp, "id", None) is None:
+        return bool(getattr(imp, "fees_available", False)), False
+    from services.production.charges import record as charge_record
+
+    with make_session(request.app.state.engine) as sess:
+        return charge_record.known(sess, imp), charge_record.stated(sess, imp)
 
 
 def _confirmed_line(request: Request, session, context: dict) -> str | None:
