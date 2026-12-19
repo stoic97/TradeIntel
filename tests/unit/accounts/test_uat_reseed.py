@@ -68,7 +68,7 @@ def _run(capsys, seed: Path) -> tuple[int, str]:
     capsys.readouterr()
     code = 0
     try:
-        cli.main(["reseed-uat", "--file", str(seed)])
+        cli.main(["--db", os.environ["SCOPE_DB"], "reseed-uat", "--file", str(seed)])
     except SystemExit as stop:
         code = stop.code if isinstance(stop.code, int) else 1
     seen = capsys.readouterr()
@@ -108,7 +108,11 @@ def test_each_account_is_created_consented_able_to_sign_in_and_has_its_import(
                 select(m.ConsentEvent).where(m.ConsentEvent.trader_id == trader.id)
             ).all()
             assert {e.terms_version for e in events} == {cs.CURRENT.version}
-            trips = sess.scalars(select(m.Trip).where(m.Trip.trader_id == trader.id)).all()
+            trips = sess.scalars(
+                select(m.Trip)
+                .join(m.Import, m.Trip.import_id == m.Import.id)
+                .where(m.Import.trader_id == trader.id)
+            ).all()
             assert len(trips) == 1, login_id  # the made-up book is one round trip
 
     for login_id, password in (ONE, TWO):
