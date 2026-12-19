@@ -151,7 +151,9 @@ def test_a_reason_is_not_asked_after_accurate(client, engine):
         headers=HTMX,
         follow_redirects=False,
     )
-    assert r.status_code == 400
+    assert r.status_code == 200  # as a chapter does: nothing changes, the state comes back
+    with make_session(engine) as sess:
+        assert list(sess.scalars(select(m.HeroFeedbackReason))) == []
 
 
 def test_without_script_the_post_comes_back_to_the_screen(client):
@@ -248,7 +250,11 @@ def test_the_clock_blocks_say_which_trades_they_open(client):
 def test_one_template_one_route_one_declaration():
     frames = sorted(p.name for p in (API / "templates" / "scope" / "hero").glob("frame*.html"))
     assert frames == ["frame.html"]
-    drawn = [p.name for p in API.glob("*.py") if "hero/frame.html" in p.read_text("utf-8")]
+    drawn = [
+        p.name
+        for p in API.glob("*.py")
+        if re.search(r'page\(\s*request,\s*"scope/hero/frame.html"', p.read_text("utf-8"))
+    ]
     assert drawn == ["routes_hero.py"]
     declared = [
         p.name for p in API.glob("*.py") if re.search(r"^HEROES\b", p.read_text("utf-8"), re.M)
