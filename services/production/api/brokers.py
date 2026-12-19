@@ -43,6 +43,9 @@ class Broker:
     steps: tuple[str, ...] = ()
     logo: str | None = None
     note: str = ""  # said above the steps, where the broker's export needs a word first
+    closed: str = ""
+    """Why no file of this broker's is taken at all, where its export is not a list of trades:
+    the page says it, there is no drop zone, and an upload is refused with it."""
 
     @property
     def reader(self) -> bool:
@@ -174,11 +177,12 @@ BROKERS: tuple[Broker, ...] = (
         logo="sahi.png",
         open_url="https://web.sahi.com/",
         note=("Sahi has no tradebook: it sends P&L statements by email."),
-        steps=(
-            "Open Profile, then Statements.",
-            "Under Profit & Loss, pick Stocks P&L and the year, then Email statement. Do the same "
-            "for F&O.",
-            "Save the Excel files from the email and drop them here.",
+        # Founder's ruling on the epic, 18 Dec 2026: a P&L statement holds results per
+        # instrument, not trades, so Sahi stays upload-closed, and its guide no longer says to
+        # drop its statements here.
+        closed=(
+            "Sahi gives a profit-and-loss statement, not a list of your trades, so Scope can't "
+            "read it yet."
         ),
     ),
     Broker(
@@ -410,13 +414,36 @@ def clean_name(name: str) -> str | None:
 
 
 def chosen(key: str | None, name: str | None) -> dict | None:
-    """The broker step 2 names, from the address step 1 sent him to; None for anything else."""
+    """The broker step 2 names, from the address step 1 sent him to; None for anything else.
+    ``columns`` is whether his file is read from the columns he confirms: every broker with no
+    checked reader, except one whose file is no list of trades (``closed``)."""
     if key in BY_KEY:
         b = BY_KEY[key]
-        return {"key": b.key, "name": b.name, "reader": b.reader, "broker": b}
+        return {
+            "key": b.key,
+            "name": b.name,
+            "reader": b.reader,
+            "broker": b,
+            "closed": b.closed,
+            "columns": not b.reader and not b.closed,
+        }
     if key == OTHER and (kept := clean_name(name or "")):
-        return {"key": OTHER, "name": kept, "reader": False, "broker": None}
+        return {
+            "key": OTHER,
+            "name": kept,
+            "reader": False,
+            "broker": None,
+            "closed": "",
+            "columns": True,
+        }
     return None
+
+
+NO_CHECKED_READER = (
+    "Scope has no checked reader for {name}'s file yet. Drop it here and tap which column is "
+    "which; nothing is read until you have confirmed every one."
+)
+"""Step 2's line for a broker with no checked reader. New words, pending D9."""
 
 
 def any_connect_live() -> bool:
@@ -440,10 +467,13 @@ def guide_for(chosen: dict | None) -> dict | None:
         return None
     name = chosen["name"]
     b = chosen["broker"]
-    steps = _steps_shown(b.steps if b else OTHER_STEPS, bool(chosen["reader"]))
+    # A broker with no checked reader has a drop box too (his file is read from the
+    # columns he confirms); only a closed broker has none.
+    drop_box = bool(chosen["reader"] or chosen["columns"])
+    steps = _steps_shown(b.steps if b else OTHER_STEPS, drop_box)
     if not steps:
         last_line = ""
-    elif chosen["reader"]:
+    elif drop_box:
         last_line = GUIDE_LAST_LINE
     else:
         last_line = KEEP_LINE.format(name=name)

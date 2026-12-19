@@ -49,9 +49,6 @@ OPEN = {
     "nuvama": "https://www.nuvamawealth.com/reports/transaction-history",
 }
 
-# Changed by hand for TICKET-1320: a broker Scope can't read yet shows no drop box, so its
-# guide leaves off the steps that say "drop" (Upstox, Paytm Money, Nuvama, the generic guide)
-# and Sahi's step loses its "and drop them here" clause.
 STEPS = {
     "zerodha": [
         "Open Console, then Reports, then Tradebook.",
@@ -73,6 +70,7 @@ STEPS = {
     "upstox": [
         "Log in; you land on Reports, then Trade.",
         "Pick the segment and the dates, then Download XLSX. The PDF can't be read.",
+        "Drop the files here, one for each range.",
     ],
     "angelone": [
         "Open Trades and Charges. The Ledger is money in and out, not trades.",
@@ -90,12 +88,9 @@ STEPS = {
         "records, pick a quarter; a custom range stops at 90 days.",
         "Download CSV or EXCEL. Repeat on the Derivative tab for F&O.",
     ],
-    "sahi": [
-        "Open Profile, then Statements.",
-        "Under Profit & Loss, pick Stocks P&L and the year, then Email statement. Do the same "
-        "for F&O.",
-        "Save the Excel files from the email.",
-    ],
+    # 1288: Sahi stays upload-closed (rikk's ruling on 1283, comment 18529), so its guide no
+    # longer tells him to drop its P&L statements here.
+    "sahi": [],
     # 5paisa, Motilal Oswal and Sharekhan changed by hand: refreshed on 19 Dec 2026, words
     # signed on the registry's own ticket.
     "5paisa": [
@@ -115,14 +110,16 @@ STEPS = {
         "Open Statements, then Trade Book.",
         "Pick Equity or F&O and a date range.",
         "Choose Email; the Excel file arrives by email.",
+        "Drop it here.",
     ],
     "sharekhan": [
         "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
         "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
         "For F&O: Transaction Reports, then FNO, then Trade List.",
-        # Changed by hand for TICKET-1305: the caution is a step of its own, so it stays on a
-        # page with no drop box; the "Drop the files here." step after it is left off.
+        # The caution is a step of its own (1305); since 1288 Sharekhan has a drop box (read
+        # from the columns he confirms), so the "Drop the files here." step shows too.
         "The Ledger, Scrip and Bill Summaries are not the trade list.",
+        "Drop the files here.",
     ],
     "axis": [
         "In Swift Trade, open Reports, then Equity Reports, then Trade Details (Trade Details "
@@ -138,11 +135,13 @@ STEPS = {
     "nuvama": [
         "Open Reports, then Transaction History.",
         "Set the dates, then Download as Excel, not PDF.",
+        "Drop it here.",
     ],
 }
 OTHER_STEPS = [
     "Open your broker's reports or back office.",
     "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
+    "Drop the files here.",
 ]
 NOTES = {
     # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
@@ -212,9 +211,7 @@ def test_each_broker_has_its_own_guide_with_its_steps(client, key):
     assert steps_of(html) == STEPS[key]
     if STEPS[key]:
         assert f"{len(STEPS[key])} steps · about two minutes" in guide
-        # Changed by hand for TICKET-1320: the "drop them all together" line is for a page
-        # with a drop box; a broker Scope can't read yet gets the keep line instead.
-        assert (LAST_LINE if brokers.BY_KEY[key].reader else KEEP.format(name=name)) in guide
+        assert LAST_LINE in guide
     if key in NOTES:
         assert NOTES[key] in guide
 
@@ -260,21 +257,29 @@ def test_the_guide_sits_beside_the_drop_zone_in_one_tab(client):
 
 
 # ---------- gate 3: a broker Scope can't read yet ----------
+# Since 1288 (rikk's ruling on 1283, comment 18529) a broker with no checked reader takes its
+# file, read from the columns the trader confirms; only Sahi, whose file is no list of trades,
+# has no drop zone. The line and the ask stay.
 
 
 @pytest.mark.parametrize("key", ["upstox", "angelone", "kotak"])
-def test_a_broker_with_no_reader_has_no_drop_zone_one_line_and_its_guide(client, key):
+def test_a_broker_with_no_reader_has_one_line_its_guide_and_its_ask(client, key):
     html = tab(client, key)
     name = brokers.BY_KEY[key].name
-    assert drop_zone(html) is None
-    assert f"Scope can't read {name}'s file yet." in said(main_of(html))
+    assert drop_zone(html) is not None, "read from the columns he confirms (1288)"
+    assert f"Scope has no checked reader for {name}'s file yet." in said(main_of(html))
     assert steps_of(html) == STEPS[key], "the guide stays so he knows what to have ready"
     assert ASK.format(name=name) in said(main_of(html))
 
 
-def test_the_other_broker_has_no_drop_zone_either(client):
-    html = tab(client, "other", "Hill Securities")
+def test_sahi_has_no_drop_zone(client):
+    html = tab(client, "sahi")
     assert drop_zone(html) is None
+    assert ASK.format(name="Sahi") in said(main_of(html))
+
+
+def test_the_other_broker_has_its_ask_too(client):
+    html = tab(client, "other", "Hill Securities")
     assert ASK.format(name="Hill Securities") in said(main_of(html))
 
 
@@ -313,17 +318,19 @@ def test_the_ask_needs_the_form_token(client):
     assert _ask(client, broker="zerodha", csrf_token="wrong").status_code == 403
 
 
-def test_a_file_posted_for_a_broker_with_no_reader_is_not_read(client, engine):
+def test_a_file_posted_for_a_broker_with_no_reader_is_not_read_before_its_columns(client, engine):
+    """1288: it waits for the trader to confirm its columns; nothing is read until he has."""
     with make_session(engine) as sess:
         before = sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1))
+    unknown = b"Contract,B/S,Traded Qty,Trade Price,Trade Date Time\nRELIANCE,B,1,1.00,x\n"
     response = client.post(
         "/upload",
         data={"csrf_token": token_for(client), "broker": "kotak"},
-        files=[("file", ("tradebook.csv", WHOLE, "text/csv"))],
+        files=[("file", ("tradebook.csv", unknown, "text/csv"))],
         follow_redirects=False,
     )
-    assert response.status_code == 400
-    assert "Scope can't read Kotak Securities's file yet." in said(response.text)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/upload/columns/")
     with make_session(engine) as sess:
         assert sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1)) == before
 
