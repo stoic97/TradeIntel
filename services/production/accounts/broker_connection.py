@@ -263,6 +263,21 @@ def fetch_on_open(
     return visit
 
 
+def live_account(sess: Session, trader: m.Trader, broker: str) -> str | None:
+    """The broker's id for the account connected for him now, with a key kept that has not
+    ended; None when there is no such connection. Used to say "already connected" before
+    anything is sent to the broker; the key itself is never read here."""
+    row = _row(sess, trader, broker)
+    if row is None or not row.token_ciphertext or not row.account:
+        return None
+    ends = row.key_expires_at
+    if ends is not None and ends.tzinfo is None:
+        ends = ends.replace(tzinfo=UTC)
+    if ends is not None and ends <= datetime.now(UTC):
+        return None
+    return row.account
+
+
 def is_connected(sess: Session, trader: m.Trader) -> bool:
     return (
         sess.scalars(

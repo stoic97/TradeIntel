@@ -70,18 +70,6 @@ def _connection(sess, trader: m.Trader) -> m.BrokerConnection | None:
     ).first()
 
 
-def _already(sess, trader: m.Trader, client_id: str) -> bool:
-    """This Dhan account is connected for him now, with a key that has not ended: a second
-    press keeps the one he has and sends nothing to Dhan."""
-    row = _connection(sess, trader)
-    if row is None or row.account != client_id or not row.token_ciphertext:
-        return False
-    ends = row.key_expires_at
-    if ends is not None and ends.tzinfo is None:
-        ends = ends.replace(tzinfo=UTC)
-    return ends is None or ends > datetime.now(UTC)
-
-
 def _dhan_terms() -> cs.BrokerTerms:
     return next(b for b in cs.BROKER_PULL.brokers if b.key == BROKER)
 
@@ -164,7 +152,9 @@ def connect(
             client_id = connect_guides.check_client_id(BROKER, client_id)
         except connect_guides.ClientIdRefused as why:
             return refuse(why.sentence)
-        if _already(sess, trader, client_id):
+        # This Dhan account connected now, with a key that has not ended: a second press keeps
+        # the one he has and sends nothing to Dhan.
+        if bc.live_account(sess, trader, BROKER) == client_id:
             return refuse(connect_guides.already_connected(BROKER, client_id), status_code=409)
         token = token.strip()
         if not token or len(token) > MAX_TOKEN:
