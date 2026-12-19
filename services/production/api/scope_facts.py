@@ -40,7 +40,9 @@ from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
 from services.production.charges import waterfall as W
+from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profile_registry
+from services.production.mirror import hour_labels
 from services.production.mirror import metrics as mx
 from services.production.mirror.loader import PROFILE_DIR
 from services.shared.conditions import b2_shuffle, multiplicity, r2_shuffle
@@ -72,16 +74,20 @@ NOT_TOLD = 4
 score, a cost, a change. Counted from the sentence, which is the Mirror's own."""
 
 
-def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> dict:
+def record_context(
+    trips: list[mx.Trip], charges: W.Waterfall | None = None, unit: units.Unit = units.TRADE
+) -> dict:
     """Every Appendix A figure the Mirror and the Scope read, computed once.
 
     Moved here from routes_mirror so a page test reads the same figures the route
     does. The last five are PRD 6.3's comparison: trades after two straight losses
     against the rest, on strike rate and average lots. ``charges`` is where the money went
     (TICKET-995), read from the database by the route over the same trades; without it no
-    trade's charges are known.
+    trade's charges are known. ``unit`` is what the record's lines count (``units``): where a
+    line isn't one trade, no figure that needs single trades is worked out (``SINGLE_TRADE_KEYS``).
     """
     same_day = mx.same_day_trips(trips)
+    singles = trips if unit.single_trades else []  # a losing run is a run of single trades
     # A day-level file gives a trade its day and no time (definitions_v1.md, "A trade with
     # its day and no time"): every figure that needs a time of day, or the order of trades
     # within a day, reads only the trades whose times the file gave. A file with times gives
@@ -120,8 +126,9 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
         "clocks": mx.clocks_by_book(timed),
         "no_times": bool(same_day) and not timed,
         "untimed": len(same_day) - len(timed),
-        "run": mx.longest_losing_run(trips),
-        "costliest_run": mx.costliest_losing_run(trips),
+        "run": mx.longest_losing_run(singles),
+        "costliest_run": mx.costliest_losing_run(singles),
+        "record_unit": unit,
         "risk": mx.risk_figure_counts(trips),
         "five_days": _five_days(trips, printed),
         "loss_sizes": mx.loss_sizes(same_day),
@@ -372,7 +379,18 @@ times can't say them, and each says so in one line (definitions_v1.md, "A trade 
 day and no time")."""
 
 
+SINGLE_TRADE_KEYS = frozenset(
+    {"clock", "before", "after", "after-close", "down", "size", "back-in", "same-way", "run"}
+)
+"""Facts that need single trades: the time of day, the minute around a click, the after-a-loss
+sequence, back-in times and losing runs. A record whose lines are contract-days leaves them
+out, and the page says why in the unit's one line (``units.CONTRACT_DAY``, the ruling of 19
+Dec on the ticket). Holding time, the math page's, is left out there too."""
+
+
 def _state(key: str, ctx: dict) -> str:
+    if key in SINGLE_TRADE_KEYS and not ctx.get("record_unit", units.TRADE).single_trades:
+        return "single-trades"
     if key in NO_TIMES_KEYS and ctx.get("no_times"):
         return "no-times"
     if key == "before":
@@ -1833,6 +1851,7 @@ def _clock_view(ctx: dict) -> dict:
         symbols.setdefault(mx.trade_book(t), set()).add(t.symbol)
     views = []
     for number, c in enumerate(ctx["clocks"], start=1):
+        tags = hour_labels.hour_labels(c.hours)
         hours = [
             {
                 "label": _hour_words(h.hour),
@@ -1842,6 +1861,7 @@ def _clock_view(ctx: dict) -> dict:
                 "per_trade": h.per_trade,
                 "small_sample": h.small_sample,
                 "win_rate": h.win_rate,
+                "tag": tags.get(h.hour),
             }
             for h in c.hours
         ]

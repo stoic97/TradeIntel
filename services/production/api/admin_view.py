@@ -891,6 +891,23 @@ def broker_counts(sess: Session) -> tuple[list[tuple[str, int]], list[tuple[str,
     return ranked(counts[False]), ranked(counts[True])
 
 
+def unknown_header_lines(sess: Session) -> list[dict]:
+    """The column names of uploads no broker's map reads, the most seen first: what the next
+    map is drafted from (``cli draft-map <id>``). Only the names: nothing else was kept."""
+    from services.production.ctr.intake import unknown_headers
+
+    return [
+        {
+            "id": row.id,
+            "columns": row.columns.replace(",", ", "),
+            "count": row.seen_count,
+            "first": _when(row.first_seen),
+            "last": _when(row.last_seen),
+        }
+        for row in unknown_headers.listed(sess)
+    ]
+
+
 def broker_asks(sess: Session) -> list[tuple[str, int]]:
     """What traders picked on step 1 that Scope can't read yet, most asked first."""
     return broker_counts(sess)[0]
@@ -999,6 +1016,7 @@ def build(
     trail, admin_views = _trail(sess, accounts, tally)
     return {
         **dict(zip(("broker_asks", "broker_taps"), broker_counts(sess), strict=True)),
+        "unknown_headers": unknown_header_lines(sess),
         "new_since": {
             "last_looked": _when(last_looked) if last_looked else None,
             "lines": admin_ladder.new_since(sess, real, imports, last_looked),

@@ -72,13 +72,18 @@ def test_no_page_shows_a_time_the_file_did_not_give(client):
 
 
 def test_the_day_page_says_why_its_path_is_not_drawn(client):
+    """The day's path needs single trades in order. On a Global Transactions record the page's
+    one unit line says why (the ruling of 19 Dec, test_contract_days.py), so comment 18629's
+    sentence, which says "each trade", stands for a file with times missing on a record of
+    trades only."""
     _record(client)
     pages = _pages(client)
     day_pages = [html for path, html in pages.items() if path.startswith("/mirror/day/")]
     assert day_pages
     for html in day_pages:
         body = _main(html)
-        assert NO_PATH in body
+        assert NO_PATH not in body
+        assert "not single trades" in body
         assert "daychart" not in body
 
 

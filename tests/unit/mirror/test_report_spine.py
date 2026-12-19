@@ -420,6 +420,9 @@ def test_opening_a_report_page_counts_as_having_walked(client, engine):
             trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
             return landing_for(sess, trader)
 
+    from tests.helpers.record_needs_him import set_a_row_aside
+
+    set_a_row_aside(engine)  # a clean record goes home whatever he opened (1325)
     assert landing().startswith("/imports/"), "no guess, no number, nothing read: the walk"
     read(engine, "fx", ORDER[0])
     assert landing() == "/"

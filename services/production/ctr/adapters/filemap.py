@@ -21,6 +21,8 @@ from typing import Any
 
 import yaml
 
+from services.production.ctr.adapters import read_map
+
 QUANTITY_UNITS = frozenset({"lots", "units"})
 
 
@@ -65,6 +67,9 @@ class FileMap:
     For a reader whose own file is no longer the export the broker shows: the rejection
     names the export to download and still says this reader's file is read.
     """
+    read: read_map.ReadMap | None = None
+    """How the broker's file is read, declared (``read_map``); None for a broker whose reader
+    is still written by hand (Dhan, Groww)."""
 
     @property
     def wanted(self) -> Export:
@@ -72,7 +77,7 @@ class FileMap:
 
 
 def load(path: Path) -> FileMap:
-    raw: Any = yaml.safe_load(Path(path).read_text())
+    raw: Any = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise InvalidFileMap(f"{path.name}: expected a mapping")
     for field in ("broker", "adapter_id", "version", "verified", "quantity_unit", "exports"):
@@ -100,6 +105,13 @@ def load(path: Path) -> FileMap:
             f"not {quantity_unit!r} -- it decides whether a trader's size reads "
             "as lots or as hundreds of them"
         )
+    read = (
+        read_map.parse_section(
+            raw["read"], where=Path(path).name, adapter_id=str(raw["adapter_id"])
+        )
+        if "read" in raw
+        else None
+    )
     return FileMap(
         broker=str(raw["broker"]),
         adapter_id=str(raw["adapter_id"]),
@@ -109,6 +121,7 @@ def load(path: Path) -> FileMap:
         quantity_unit=quantity_unit,
         exports=exports,
         also_works=raw.get("also_works"),
+        read=read,
     )
 
 

@@ -43,7 +43,7 @@ from services.production.api.routes_consent import has_diagnosis_consent, trader
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
 from services.production.charges import waterfall
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -129,6 +129,7 @@ def load_record(request: Request):
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+        unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
         if is_sample(request):
             return None, (
                 trips,
@@ -137,7 +138,9 @@ def load_record(request: Request):
                     sess,
                     imp,
                     _with_bars(
-                        sess, imp, SF.record_context(trips, waterfall.build(entries, trips))
+                        sess,
+                        imp,
+                        SF.record_context(trips, waterfall.build(entries, trips), unit),
                     ),
                 ),
             )
@@ -160,7 +163,7 @@ def load_record(request: Request):
         context = _with_close_bars(
             sess,
             imp,
-            _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))),
+            _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown), unit)),
         )
         context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
         context["chosen_period"] = chosen.period  # the period chosen on it, as its chip names it

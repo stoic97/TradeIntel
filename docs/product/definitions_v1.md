@@ -125,3 +125,13 @@ Some broker files give each trade only its day. Dhan Web's Global Transactions C
 - **Figures that need a time of day, or the order of trades within a day, read only the trades whose times the file gave:** the clock, coming back after a trade, after two straight losses, size after a loss, how long a trade was open. Where no trade has a time, each says in one line that the file has no times, and shows no figure. Every other figure (the day's result, worst days, charges, the books, the break-even) reads every trade.
 - **Charges are the file's own.** A row's charges (brokerage, GST, STT, SEBI fees, stamp duty, transaction and other charges) are added up as stated, and go to the row's buy and its sell in proportion to their values, to the paisa. A fill's charges go to the trades it belongs to, shared equally where a fill is split between trades. Nothing is estimated.
 - **When the day's buy and sell come from a flat start,** the buy is taken first. The result is the same either way: the day's sells less the day's buys.
+
+## What a record counts: trades or contract-days (TICKET-1304)
+
+Ruled by the founder on 19 Dec 2026, on the review of the Global Transactions reader. A Global Transactions row is one contract on one day, with that day's buys and sells added together, so eight round trips in one contract on one day are one row.
+
+- **The unit is the reader's.** Each reader says what one of its lines counts (`outcomes.Adapter.unit`, `ctr/adapters/units.py`): a trade, or, for Global Transactions, a **contract-day**. It is decided once, from the reader that read the record.
+- **Every figure that counts says the unit.** On a record of contract-days the noun is "contract-days" ("contract-day" for one) wherever "trades" would be printed: counts, "the trades behind this", list captions, and the base of a rate. One place does it for every page that counts (`api/unit_words.py`, from `routes_identity.page`), so no template carries a second wording.
+- **One line says why,** once per page that counts: "Your Dhan Global Transactions file gives one line per contract per day, so Scope counts contract-days here, not single trades. A Trade History file gives every trade."
+- **Figures that need single trades are left out with that line:** the time of day (the clock, the minute before and after a click, when you trade, your first 30 minutes), back-in times, the after-a-loss sequence (after two straight losses, size after a loss, same way again), holding time, and losing runs. Rupee totals by day, book and month are read as usual.
+- **A record of trades is unchanged:** its pages are rendered exactly as before.
