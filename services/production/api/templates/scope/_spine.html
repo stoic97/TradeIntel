@@ -21,8 +21,8 @@
 
 {% macro steps(s) -%}
 <nav class="pn" aria-label="Previous and next" data-spine="pn">
-  {%- if s.previous %}<a class="pn__prev" rel="prev" href="{{ s.previous.href }}" aria-label="{{ s.previous.label }}"><small>&lsaquo; {{ s.previous.small }}</small><b>{{ s.previous.title }}</b></a>{% endif -%}
-  <a class="pn__next" rel="next" href="{{ s.next.href }}" aria-label="{{ s.next.label }}"><small>{{ s.next.small }} &rsaquo;</small><b>{{ s.next.title }}</b></a>
+  {%- if s.previous %}<a class="pn__prev" rel="prev" href="{{ s.previous.href }}" aria-label="{{ s.previous.label }}"><small>&lsaquo; {{ s.previous.small }}</small><b>{{ s.previous.title }}</b><span class="pn__line">{{ s.previous.line }}</span></a>{% endif -%}
+  <a class="pn__next" rel="next" href="{{ s.next.href }}" aria-label="{{ s.next.label }}"><small>{{ s.next.small }} &rsaquo;</small><b>{{ s.next.title }}</b><span class="pn__line">{{ s.next.line }}</span></a>
 </nav>
 {%- endmacro %}
 
@@ -43,8 +43,8 @@
 
 {% macro report_bar(s) -%}
 <nav class="rbar" aria-label="Report" data-spine="rbar">
-  {%- if s.previous %}<a class="rbar__prev" rel="prev" href="{{ s.previous.href }}" aria-label="{{ s.previous.label }}"><small>&lsaquo; {{ s.previous.small }}</small>{{ s.previous.title }}</a>{% else %}<span class="rbar__none"></span>{% endif -%}
+  {%- if s.previous %}<a class="rbar__prev" rel="prev" href="{{ s.previous.href }}" aria-label="{{ s.previous.label }}"><small>&lsaquo; {{ s.previous.small }}</small>{{ s.previous.title }}<span class="rbar__line">{{ s.previous.line }}</span></a>{% else %}<span class="rbar__none"></span>{% endif -%}
   <a class="rbar__mid" href="#all-pages">{{ Figure(s.number, "page") }} of {{ Figure(s.total, "pages") }}<br>All pages</a>
-  <a class="rbar__next" rel="next" href="{{ s.next.href }}" aria-label="{{ s.next.label }}"><small>{{ s.next.small }} &rsaquo;</small>{{ s.next.title }}</a>
+  <a class="rbar__next" rel="next" href="{{ s.next.href }}" aria-label="{{ s.next.label }}"><small>{{ s.next.small }} &rsaquo;</small>{{ s.next.title }}<span class="rbar__line">{{ s.next.line }}</span></a>
 </nav>
 {%- endmacro %}

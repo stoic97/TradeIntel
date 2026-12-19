@@ -6,7 +6,7 @@
   <p class="report-filter__row"><span class="label label--plain">Period</span>
     {%- for p in report_filter.periods %} <a class="report-filter__choice" href="{{ p.href }}"{% if p.current %} aria-current="true"{% endif %}>{{ Figure(p.label, "period") }}</a>{% endfor %}</p>
   <p class="report-filter__row"><span class="label label--plain">Book</span>
-    {%- for b in report_filter.books %} <a class="report-filter__choice" href="{{ b.href }}"{% if b.current %} aria-current="true"{% endif %}>{{ b.label }}</a>{% endfor %}</p>
+    {%- for b in report_filter.books %} <a class="report-filter__choice" href="{{ b.href }}"{% if b.current %} aria-current="true"{% endif %}>{{ b.label }} <span class="report-filter__count">· {{ Figure(b.trades, "trades")|count }} {{ "trade" if b.trades == 1 else "trades" }}</span></a>{% endfor %}</p>
 {%- endmacro %}
 <nav class="report-filter" aria-label="Which trades this report reads">
   <details class="report-filter__phone">

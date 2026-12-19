@@ -240,7 +240,15 @@ def test_the_headline_names_the_hour_as_what_happened():
 
 @pytest.mark.parametrize("words", ["worst hour", "best hour", "your worst", "your best"])
 def test_the_headline_calls_no_hour_good_or_bad(words):
-    assert words not in PAGE.lower()
+    """Changed by hand for TICKET-1299: the founder's ruling of 18 Dec allows the label "Your best
+    window" on a counted hour's row (test_hour_labels.py). The rest of the page still calls no hour
+    good or bad, so the page is read here without those row labels."""
+    import re
+
+    without_labels = re.sub(
+        r'<span class="clock-book__tag">.*?</span>', "", fact_page("clock", TRIPS), flags=re.S
+    )
+    assert words not in readable(without_labels).lower()
 
 
 def test_the_figure_is_an_hour_not_a_span():
