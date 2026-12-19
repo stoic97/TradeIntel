@@ -37,6 +37,10 @@ from services.production.mirror import metrics as mx
 
 router = APIRouter()
 
+# The landing page's browser tab says what the product does, as trading products' landing tabs
+# do; every other page keeps "<page> · PlusEV Scope" (layout.html).
+DOOR_TAB_TITLE = "PlusEV Scope · See what your tradebook has been hiding"
+
 DAYS_ON_HOME = 3
 """Journal rows on home; the Journal tab has the rest."""
 
@@ -52,7 +56,13 @@ def home(request: Request):
         trader = current_trader(request, sess)
         if trader is None:
             # Any ?said= an old link carries lands here as the door (TICKET-914's answers).
-            return page(request, "home.html", title="Scope", link_card=door.card(request))
+            return page(
+                request,
+                "home.html",
+                title="Scope",
+                tab_title=DOOR_TAB_TITLE,
+                link_card=door.card(request),
+            )
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
         told: dict = {}
