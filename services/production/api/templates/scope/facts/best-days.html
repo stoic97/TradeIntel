@@ -1,0 +1,76 @@
+{#- The five best days, beside the worst: the worst-days page with the sign turned. What at least
+    four of the five share, a collapsed block for each day, their sum; then the ten days, five
+    best and five worst, on one clock and one rupee scale, and what four of each five share side
+    by side as counts. No share line, no cause. Every trade stays one tap away, and on its own list. -#}
+{% extends "scope/fact.html" %}
+{% from "_components.html" import money, trades, button, worst_count, chart_caption %}
+{%- set n = best_days.days|length %}{% set days_word = "day" if n == 1 else "days" %}
+{% from "scope/_story_lines.html" import story_lines %}
+{% block head %}
+    {%- if f.short %}
+    <div class="fact__figure">{{ money(best_days.sum, "hero") }}</div>
+    <p class="mirror">You have <span class="num">{{ Figure(f.days_have, "days")|count }}</span> trading {{ days_word }}, fewer than the five this needs.</p>
+    {%- elif f.in_common %}
+    {%- for line in f.in_common %}
+    <p class="mirror">{{ line }}</p>
+    {%- endfor %}
+    {%- else %}
+    <div class="fact__figure">{{ money(best_days.sum, "hero") }}</div>
+    <p class="mirror">They don't share a book, an hour or a size.</p>
+    {%- endif %}
+    <p class="mirror">{% if n == 1 %}That day{% else %}Those {{ worst_count(n) }} {{ days_word }}{% endif %} came to {{ money(best_days.sum) }}.</p>
+    {%- if f.counted_on %}
+    <p class="body-small">{{ f.counted_on }}</p>
+    {%- endif %}
+{% endblock %}
+{% block body %}{% endblock %}
+{% block evidence %}
+  {%- if not f.state %}
+  <section class="day-blocks" aria-labelledby="days-title">
+    <h2 class="heading" id="days-title">The {{ worst_count(n) }} {{ days_word }}</h2>
+    <p class="body-small">Each line is your running result through the day, first trade to last. Tap a day to see its trades.</p>
+    {%- for b in f.blocks %}
+    <details class="day-block" id="day-{{ b.iso }}">
+      <summary class="day-block__summary">
+        <span class="day-block__when" id="day-{{ b.iso }}-when"><span class="num">{{ b.day }}</span> <span class="body-small">{{ b.books }} · {{ Figure(b.trades, unit_noun())|count }} {{ unit_noun(b.trades) }} · {{ b.span }}</span></span>
+        {{ b.line }}
+        <span class="day-block__net">{{ money(b.net) }}</span>
+        <span class="body-small day-block__went">{{ b.went }}{% if b.vs_normal %} {{ b.vs_normal }}.{% endif %}</span>
+        {%- if b.story.flips_words or b.story.size_words or b.story.back_in %}
+        <span class="run__lines day-block__story">{{- story_lines(b.story, tag="span") }}</span>
+        {%- endif %}
+      </summary>
+      <div class="trades-scroll" role="region" aria-labelledby="day-{{ b.iso }}-when">{{ trades(b.groups) }}</div>
+    </details>
+    {%- endfor %}
+  </section>
+  {%- if f.picture %}
+  <section class="ten-days" aria-labelledby="ten-days-title">
+    <h2 class="heading" id="ten-days-title">Your best and worst days</h2>
+    <p class="body-small">Your five best days and your five worst, each as your running result through the day, on one clock and one rupee scale. A dot is where a trade closed.</p>
+    {{ f.picture }}
+    {{ chart_caption("day") }}
+    {%- if f.counts %}
+    <div class="table-scroll" role="region" aria-label="What four or five of each share" tabindex="0">{{ f.counts }}</div>
+    {%- else %}
+    <p class="mirror">No four of your best days share a book, an hour or a size, and no four of your worst do.</p>
+    {%- endif %}
+  </section>
+  {%- elif f.needs_ten %}
+  <section class="ten-days" aria-label="The ten days">
+    <p class="body-small">The picture of your ten days needs ten trading days. You have <span class="num">{{ Figure(f.days_have, "days")|count }}</span>.</p>
+  </section>
+  {%- endif %}
+  <section class="evidence" aria-labelledby="evidence-title">
+    <h2 class="heading" id="evidence-title">The trades behind this</h2>
+    <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
+    <p class="evidence__see-all">{{ button("See all trades", f.all_trades_href, "secondary") }}</p>
+  </section>
+  {%- else %}
+  <section class="evidence" aria-labelledby="evidence-title">
+    <h2 class="heading" id="evidence-title">The trades behind this</h2>
+    <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
+    <div class="trades-scroll" role="region" aria-labelledby="evidence-title">{{ trades(groups) }}</div>
+  </section>
+  {%- endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{#- Your best trading days, as a card: what the five came to, the worst days' card with the sign
+    turned and no share. -#}
+{% from "_components.html" import story_card, trades_behind, money, worst_count %}
+{%- set n = best_days.days|length %}{% set days_word = "day" if n == 1 else "days" %}
+{% call story_card(number, f.title, f.href, money(best_days.sum), trades_behind(f.trade_count)) %}
+  <span class="mirror mirror--card">{% if n == 1 %}That day{% else %}Those {{ worst_count(n) }} {{ days_word }}{% endif %} came to {{ money(best_days.sum) }}.{% if f.counted_on %} {{ f.counted_on }}{% endif %}</span>
+{% endcall %}
