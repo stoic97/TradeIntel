@@ -48,6 +48,9 @@ OPEN = {
     "nuvama": "https://www.nuvamawealth.com/reports/transaction-history",
 }
 
+# Changed by hand for TICKET-1320: a broker Scope can't read yet shows no drop box, so its
+# guide leaves off the steps that say "drop" (Upstox, Paytm Money, Nuvama, the generic guide)
+# and Sahi's step loses its "and drop them here" clause.
 STEPS = {
     "zerodha": [
         "Open Console, then Reports, then Tradebook.",
@@ -64,7 +67,6 @@ STEPS = {
     "upstox": [
         "Log in; you land on Reports, then Trade.",
         "Pick the segment and the dates, then Download XLSX. The PDF can't be read.",
-        "Drop the files here, one for each range.",
     ],
     "angelone": [
         "Open Trades and Charges. The Ledger is money in and out, not trades.",
@@ -86,7 +88,7 @@ STEPS = {
         "Open Profile, then Statements.",
         "Under Profit & Loss, pick Stocks P&L and the year, then Email statement. Do the same "
         "for F&O.",
-        "Save the Excel files from the email and drop them here.",
+        "Save the Excel files from the email.",
     ],
     # 5paisa, Motilal Oswal and Sharekhan changed by hand: refreshed on 19 Dec 2026, words
     # signed on the registry's own ticket.
@@ -107,7 +109,6 @@ STEPS = {
         "Open Statements, then Trade Book.",
         "Pick Equity or F&O and a date range.",
         "Choose Email; the Excel file arrives by email.",
-        "Drop it here.",
     ],
     "sharekhan": [
         "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
@@ -129,13 +130,11 @@ STEPS = {
     "nuvama": [
         "Open Reports, then Transaction History.",
         "Set the dates, then Download as Excel, not PDF.",
-        "Drop it here.",
     ],
 }
 OTHER_STEPS = [
     "Open your broker's reports or back office.",
     "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
-    "Drop the files here.",
 ]
 NOTES = {
     "dhan": (
@@ -149,6 +148,7 @@ LAST_LINE = (
     "If your broker limits the dates, download one file per year or segment and drop them all "
     "together."
 )
+KEEP = "Keep these files. Once Scope reads {name}'s files, you can add them all at once."
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
@@ -203,7 +203,9 @@ def test_each_broker_has_its_own_guide_with_its_steps(client, key):
     assert steps_of(html) == STEPS[key]
     if STEPS[key]:
         assert f"{len(STEPS[key])} steps · about two minutes" in guide
-        assert LAST_LINE in guide
+        # Changed by hand for TICKET-1320: the "drop them all together" line is for a page
+        # with a drop box; a broker Scope can't read yet gets the keep line instead.
+        assert (LAST_LINE if brokers.BY_KEY[key].reader else KEEP.format(name=name)) in guide
     if key in NOTES:
         assert NOTES[key] in guide
 
