@@ -176,8 +176,8 @@ the phone templates with a media query — the components are shared.
 ## The mark and the lockup
 
 The PlusEV mark is the same as plusev.in's: a #04408D square with rounded corners and a white chevron. Copy it exactly
-from `static/icons/mark.svg`. Never redraw or respace it. In the lockup the square and chevron take `--mark-square` and
-`--mark-chevron`, so the mark is blue and white on white and white and blue on navy.
+from `static/icons/mark.svg`. Never redraw or respace it. The square stays blue and the chevron white on every
+background; in the lockup the wordmark reads PLUSEV and SCOPE in capitals, like the website's logo.
 
 ```html
 <svg viewBox="0 0 50 50" aria-hidden="true">

@@ -6,10 +6,10 @@ plusev.in's own icon (stoic97/plusev-web, app/icon.tsx), not read back from thes
 in a 50 x 50 box, a #04408D square with rounded corners (rx 6) and a white chevron
 M12.3 30.8 L24.6 15.4 L36.9 30.8, stroke 6.9, round caps and joins.
 
-Pinned here: every icon Scope serves and its design-kit copy draws that mark, the PNGs at
-their sizes are blue where the square is, the lockup draws it beside "PlusEV / Scope", it
-turns white-with-blue on navy and back to blue in the white nav bar, and the old
-bracket-and-dots mark is gone from every icon file, the lockup and the rendered door.
+Pinned here: every icon Scope serves and its design-kit copy draws that mark at the logo's own
+proportions, the PNGs at their sizes are blue where the square is, the lockup draws it beside
+the wordmark and is styled like the website's logo, and the old bracket-and-dots mark is gone
+from every icon file, the lockup and the rendered door.
 """
 
 from __future__ import annotations
@@ -19,9 +19,8 @@ import zlib
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
-from services.production.api.app import create_app
+from tests.helpers.worlds import signed_out
 from tests.unit.api.templating import template_env
 
 APP = Path("services/production/api/static")
@@ -117,15 +116,20 @@ def test_the_lockup_draws_the_mark_beside_the_wordmark():
     assert '<span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span>' in html
 
 
-def test_the_mark_is_blue_on_white_and_white_on_navy():
-    css = (APP / "css" / "components.css").read_text()
-    assert ".lockup__square { fill: var(--mark-square); }" in css
-    assert ".lockup__chevron { stroke: var(--mark-chevron); }" in css
-    assert "--mark-square: var(--color-action-blue); --mark-chevron: #FFFFFF;" in css
-    assert "--mark-square: var(--color-on-navy); --mark-chevron: var(--color-action-blue);" in css
-    # In the white nav bar on a navy screen the lockup is ink, and the mark is blue again.
-    bar = (APP / "css" / "pages" / "nav-bar-lockup.css").read_text()
-    assert "--mark-square: var(--color-action-blue); --mark-chevron: #FFFFFF;" in bar
+def test_the_lockup_is_styled_like_the_website_logo():
+    """plusev.in's logo (SiteHeader): the blue square and white chevron on every background,
+    PLUSEV in capitals at 700 with 0.5 letter-spacing at 26, and the tagline in mono capitals at
+    700 and 8.5 under it. components.css stays byte for byte (test_page_stylesheets), so the
+    lockup's look lives in a page stylesheet served after it on every page."""
+    css = (APP / "css" / "pages" / "plusev-mark.css").read_text()
+    assert ".lockup__mark, .mark { width: var(--mark-size); }" in css
+    assert ".lockup__square { fill: #04408D; }" in css
+    assert ".lockup__chevron { stroke: #FFFFFF; }" in css
+    assert ".lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; }" in css
+    assert "font-size: calc(var(--mark-size) * 8.5 / 26)" in css
+    assert "text-transform: uppercase; font-weight: 700; letter-spacing: 0.12em;" in css
+    # No reversed mark on navy: the square stays blue there too.
+    assert "--color-on-navy" not in css and ".on-navy" not in css
 
 
 def test_the_old_mark_is_in_no_icon_file_and_not_on_the_door():
@@ -133,6 +137,6 @@ def test_the_old_mark_is_in_no_icon_file_and_not_on_the_door():
         for path in (base / "icons").iterdir():
             if path.suffix == ".svg":
                 assert OLD_BRACKET not in path.read_text(), path
-    door = TestClient(create_app()).get("/").text
+    door = signed_out().get("/").text
     assert OLD_BRACKET not in door
     assert CHEVRON in door
