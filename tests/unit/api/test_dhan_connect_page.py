@@ -315,7 +315,15 @@ def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
 
 def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
     page = _trader(client, engine).get("/connect/dhan")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a>' in page.text
+    # Changed by hand for TICKET-1333: the tabs read "Upload tradebook" / "Connect broker" (signed
+    # on the step-1 ticket, comment 18764), and Upload asks for the upload tab by name, since a
+    # bare ?broker= will open Connect once step 1's tabs land.
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=dhan&amp;mode=upload">Upload tradebook</a>'
+    ) in page.text
+    assert (
+        '<span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect broker</span>'
+    ) in page.text
     # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
     # where the token is made, not to Dhan Web's front page.
     # Changed by hand for TICKET-1333: the button sits in the frame's panel, as the upload

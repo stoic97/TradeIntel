@@ -3,7 +3,7 @@
     from connect_guides.py and its route's own lines (``f`` is the frame for this broker).
     Every sentence here is the app's own, D9-signed on its ticket. The broker consent's full
     text is folded into a <details> he opens (it works without a script); the tick that grants
-    it stays outside the fold, directly above the button (rikk's ruling on 1333). -#}
+    it stays outside the fold, directly above the button (the founder's ruling on the ticket). -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
@@ -34,7 +34,7 @@
   <p>{{ button("Upload your tradebook", href="/upload", kind="secondary") }}</p>
   {%- else %}
   {{ steps_bar(2) }}
-  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="/upload?broker={{ f.key }}">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect {{ f.name }}</span></nav>
+  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="/upload?broker={{ f.key }}&amp;mode=upload">Upload tradebook</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect broker</span></nav>
   {%- call connect_frame(f, heading=heading, lead=lead, error=error) %}
     {%- if not agreed %}
     <details class="connect-broker__consent">

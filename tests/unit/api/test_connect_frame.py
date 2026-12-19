@@ -487,7 +487,7 @@ def test_dhans_page_keeps_no_old_one_column_steps(client):
 # ---------- page read of #481 (rikk's session, 19 Dec): titles, the folded consent, Guide me ----------
 
 CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how to stop"
-"""rikk's ruling on the ticket, D9-signed with the frame's words."""
+"""The founder's ruling on the ticket; D9 request 18766, signed in 18767."""
 CSS_DIR = Path("services/production/api/static/css/pages")
 
 
