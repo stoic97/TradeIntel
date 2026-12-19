@@ -19,16 +19,15 @@ from __future__ import annotations
 
 import re
 
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from services.production.api import findings as F
 from services.production.api import scope_map as SM
-from services.production.api.app import create_app
 from services.production.api.routes_consent import trader_today
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.rules import chips
+from tests.helpers import worlds
 from tests.helpers.read_again import words
 
 # Typed from the ticket's description, approved with the gate on 18 Dec (comment 18403).
@@ -161,7 +160,7 @@ def test_the_button_never_names_a_kind_or_a_value(client):
 
 
 def test_the_sample_pages_carry_no_button(engine):
-    visitor = TestClient(create_app())
+    visitor = worlds.signed_out()
     for key in sorted(SM.FACTS):
         r = visitor.get(f"/sample/fact/{key}", follow_redirects=False)
         assert r.status_code == 200, key
