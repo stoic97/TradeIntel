@@ -1,0 +1,6 @@
+/* Scope's navy surfaces wear plusev.in's hero background (dark navy with blue light from the
+   lower left), still, without the website's animation, so the product and the site look like one
+   brand. The navy stays underneath as the colour while the image loads. */
+.stage, .screen--navy, .desk__stage, .scope-card {
+  background: var(--color-navy) url("/static/images/plusev-hero-bg.jpg") left bottom / cover no-repeat;
+}

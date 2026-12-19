@@ -147,3 +147,16 @@ def test_the_old_mark_is_in_no_icon_file_and_not_on_the_door():
     door = signed_out().get("/").text
     assert OLD_BRACKET not in door
     assert CHEVRON in door
+
+
+def test_navy_surfaces_wear_the_website_hero_background():
+    """rikk asked (19 Dec 2026) for Scope's navy to look like plusev.in's hero: the same dark navy
+    with blue light from the lower left, still (no animation). The image is a 16 KB JPEG made from
+    the website's hero picture; navy stays underneath while it loads."""
+    css = (APP / "css" / "pages" / "plusev-background.css").read_text()
+    assert ".stage, .screen--navy, .desk__stage, .scope-card {" in css
+    assert 'url("/static/images/plusev-hero-bg.jpg") left bottom / cover no-repeat' in css
+    assert "var(--color-navy)" in css
+    image = APP / "images" / "plusev-hero-bg.jpg"
+    assert image.exists() and image.stat().st_size < 64_000
+    assert "animation:" not in css and "@keyframes" not in css
