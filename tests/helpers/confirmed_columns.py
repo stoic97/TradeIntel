@@ -40,6 +40,8 @@ A_PICKS = {
     "price": "Trade Price",
     "date": "Trade Date Time",
     "time": "in_date",
+    "exchange": "none",
+    "unit": "units",
 }
 
 
@@ -72,7 +74,7 @@ def map_id_of(response) -> int:
 
 
 def tap(client, map_id: int, field: str, column: str, header=A_HEADER):
-    at = column if column == "in_date" else header.index(column)
+    at = column if column in ("in_date", "none", "lots", "units") else header.index(column)
     return client.post(
         f"/upload/columns/{map_id}",
         data={"csrf_token": token_for(client), "field": field, "column": str(at)},

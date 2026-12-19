@@ -166,6 +166,24 @@ def test_a_checked_reader_that_takes_his_export_is_still_offered(
     assert _reads_differently(fresh.app, engine) == "yes"
 
 
+def test_two_checked_readers_that_both_take_his_export_offer_nothing_and_raise_nothing(
+    fresh, engine, monkeypatch, tmp_path
+):
+    """The reader choice is the one a file's reading makes: two maps that both take his header
+    choose none (``select_adapter``), so every page shows and offers nothing."""
+    imp = a_record(fresh, engine)
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.mkdir()
+    two.mkdir()
+    both = (_kotak_checked(one, READ_COLUMNS), _kotak_checked(two, READ_COLUMNS))
+    monkeypatch.setattr(oc, "ADAPTERS", (*oc.ADAPTERS, *both))
+    for path in _pages(imp.id):
+        page = fresh.get(path)
+        assert page.status_code == 200, path
+        assert f"/imports/{imp.id}/read-again" not in page.text, path
+    assert _reads_differently(fresh.app, engine) == "no"
+
+
 # ---------- gate 2: /charges says plainly, and offers no file it would ignore ----------
 
 
