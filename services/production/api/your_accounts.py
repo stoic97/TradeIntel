@@ -21,7 +21,7 @@ For a broker whose API gives only the day's trades (the registry's ``today_only`
 what that leaves missing: the days before he connected, a trading day he did not sync, and a gap
 between his tradebook and the first sync. Nothing here says anything about the trades themselves.
 
-The words are new and wait for D9 on the ticket.
+The words are new and D9-signed by rikk, as founder, on the ticket (20 Dec 2026).
 """
 
 from __future__ import annotations

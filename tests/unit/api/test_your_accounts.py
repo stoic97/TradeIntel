@@ -6,7 +6,8 @@ Gate 2: a test for each state label, the cooldown, both reconnect kinds and each
 Gate 3: the consent's "disconnect in your settings" points to this list.
 Gate 4: D9 for every new sentence, signed on the ticket.
 
-The words below are typed from the D9 request on the ticket, not read back from the code. Every
+The words below are typed from the D9 request on the ticket (comment 18783, signed by rikk as
+founder in comment 18784), not read back from the code. Every
 key, token, secret and client id is made up; fake transports stand in for Dhan and Kite, so no
 broker is ever called. Times are worked by hand from the values each test sets.
 """
