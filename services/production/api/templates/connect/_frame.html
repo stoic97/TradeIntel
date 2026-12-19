@@ -1,0 +1,70 @@
+{#- The Connect tab of step 2, one frame for every broker that connects (connect_guides.py).
+
+    Left, a card: the broker's logo and "Connect {broker}", the read-only line, the intro with
+    a link to the broker's page, for an OAuth broker the redirect URL he copies into his app,
+    and the form. Right, "How to connect {broker}": the broker's own steps, numbered, each a
+    title and a body, with the values he types into the broker's form boxed beside a Copy
+    button, and how long the access lasts. Two columns on a wide screen; on a phone the steps
+    sit under the card.
+
+    The page's own lines go in as ``lead`` (said under the heading) and the call's body (the
+    consent block, inside the form above the button). Without a script the button is live and
+    the server checks what he sent; with one it waits until every box is filled. Every box
+    asks password managers to leave it alone, and a secret is a password box: nothing he
+    pasted is written back into the page. -#}
+{% from "_components.html" import button, broker_logo, field %}
+{% from "_copy.html" import copy_value %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked %}
+
+{% macro connect_frame(f, heading=none, lead=none, error=none) -%}
+<div class="connect-frame">
+  <section class="card card--white connect-frame__card" aria-labelledby="connect-title">
+    <p class="connect-frame__logo">{{ broker_logo(f.broker, 40) }}</p>
+    <h1 class="title connect-frame__title" id="connect-title">{{ heading or f.heading }}</h1>
+    <p class="body-small connect-frame__read-only">{{ f.read_only }}</p>
+    {%- if lead %}
+    <p class="lead connect-frame__lead">{{ lead }}</p>
+    {%- endif %}
+    <p class="body connect-frame__intro">{{ f.intro[0] }}<a class="link" href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.intro[1] }}</a>{{ f.intro[2] }}</p>
+    {%- if f.redirect_url %}
+    <div class="connect-frame__redirect">
+      <p class="field__label">{{ f.redirect_label }}</p>
+      {{ copy_value(f.redirect_url, f.redirect_label, f.copy_label, f.copied_label) }}
+      <p class="field__hint">{{ f.redirect_help }}</p>
+    </div>
+    {%- endif %}
+    {%- if error %}
+    <p class="field__error field__error--block" role="alert">{{ error }}</p>
+    {%- endif %}
+    <form class="connect-frame__form" method="post" action="{{ f.action }}" autocomplete="off" data-ready-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {%- for x in f.fields %}
+      {{ field(x.label, x.name, type="password" if x.secret else "text", autocomplete="new-password" if x.secret else "off", required=true, as_typed=true, placeholder=x.placeholder, hint=x.helper or none, no_autofill=true) }}
+      {%- endfor %}
+      {%- if caller %}{{ caller() }}{% endif %}
+      {{ button(f.button, block=true) }}
+      <p class="body-small connect-frame__hint" data-ready-hint data-empty="{{ f.hint_empty }}" data-ready="{{ f.hint_ready }}" aria-live="polite">{{ f.hint_empty }}</p>
+    </form>
+  </section>
+  <aside class="guide connect-frame__panel" aria-labelledby="connect-steps-title">
+    <h2 class="subhead guide__title" id="connect-steps-title">{{ f.panel_title }}</h2>
+    <p class="body-small guide__meta">{{ Figure(f.steps|length, "steps")|count }} steps · {{ f.time }}</p>
+    <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.open_label }}</a> {{ guide_me_button(f.url) }}</p>
+    {{ guide_me_blocked(f.blocked, f.url) }}
+    <ol class="guide__steps connect-steps body-small">
+      {%- for s in f.steps %}
+      <li class="connect-steps__step"><strong class="connect-steps__title">{{ s.title }}</strong> {{ s.body }}
+        {%- if s.boxed %}
+        <dl class="connect-boxed">
+          {%- for b in s.boxed %}
+          <div class="connect-boxed__row"><dt class="connect-boxed__label">{{ b.label }}</dt><dd class="connect-boxed__value">{{ copy_value(b.value, b.label, f.copy_label, f.copied_label, button=b.copy) }}</dd></div>
+          {%- endfor %}
+        </dl>
+        {%- endif %}
+      </li>
+      {%- endfor %}
+    </ol>
+    <p class="body-small guide__last connect-frame__expiry">{{ f.expiry }}</p>
+  </aside>
+</div>
+{%- endmacro %}

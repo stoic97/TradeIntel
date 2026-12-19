@@ -27,9 +27,8 @@ from sqlalchemy import select
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import dhan_client as dc
-from services.production.api import formatting
+from services.production.api import connect_guides, formatting
 from services.production.api.broker_fetch import BROKER
-from services.production.api.brokers import BLOCKED, BY_KEY
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -54,23 +53,7 @@ DISCONNECTED = (
     "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing more. "
     "Your record and reports stay as they are."
 )
-INTRO = (
-    "Paste a Dhan access token and your Client ID. Scope reads your trades with it and nothing "
-    "else."
-)
-STEPS = (
-    "Open Dhan's API page: log in to Dhan Web, then your name (top right), My Profile, "
-    "DhanHQ Trading APIs. No developer sign-up is needed.",
-    "Generate an access token. Leave the switch on Access Token. Application name: Scope. "
-    "Postback URL: leave it empty.",
-    "Tap Generate Access Token, then copy the token with its copy icon and your Client ID from "
-    "the same page. Paste both here and tap Connect Dhan.",
-)
-"""The three Dhan steps walked on 18 Dec 2026, in Scope's words (the founder's ruling of 18 Dec)."""
-FOOTER = (
-    "Scope only reads your trades. It never places, changes or cancels an order. When your "
-    "token expires, you paste a fresh one here."
-)
+CONNECTED_LINE = "Scope fetches your new trades each time you open it."
 AGAIN_HOW = "Make a new token on Dhan and paste it here."
 AGAIN = "When Dhan's key expires, we delete our copy and ask you to connect again."
 """Consent version 2's second sentence, D9-signed by rikk on 11 Dec 2026 (key-lifecycle ticket)."""
@@ -90,6 +73,8 @@ def _dhan_terms() -> cs.BrokerTerms:
 
 def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200, **extra):
     row = _connection(sess, trader)
+    agreed = bc.has_grant_in_force(sess, trader)
+    again = bool(extra.pop("again", False))
     try:
         cs.require_reviewed(cs.BROKER_PULL, development_data=trader.development_data)
         open_to_him = True
@@ -97,7 +82,7 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         open_to_him = False
     return page(
         request,
-        "connect/dhan.html",
+        "connect/broker.html",
         status_code=status_code,
         title="Connect Dhan",
         connected=row is not None,
@@ -106,17 +91,14 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         else None,
         key_ends=formatting.local_day(row.key_expires_at) if row is not None else None,
         open_to_him=open_to_him,
-        agreed=bc.has_grant_in_force(sess, trader),
+        agreed=agreed,
         consent=cs.BROKER_PULL,
-        dhan=_dhan_terms(),
-        again_sentence=AGAIN,
+        terms=_dhan_terms(),
+        f=connect_guides.frame_for(BROKER, str(request.base_url), agreed=agreed),
+        heading="Connect Dhan again" if again else "Connect Dhan",
+        lead=f"{AGAIN} {AGAIN_HOW}" if again else None,
+        connected_line=CONNECTED_LINE,
         not_open=NOT_OPEN,
-        intro=INTRO,
-        steps=STEPS,
-        footer=FOOTER,
-        again_how=AGAIN_HOW,
-        open_url=BY_KEY[BROKER].connect_url or BY_KEY[BROKER].open_url,
-        blocked=BLOCKED.format(name=BY_KEY[BROKER].name),
         **extra,
     )
 

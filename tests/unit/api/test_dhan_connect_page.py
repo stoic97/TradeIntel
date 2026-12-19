@@ -92,10 +92,11 @@ def test_the_page_shows_the_three_steps_the_form_and_the_consent(client, engine)
     assert page.status_code == 200
     text = _text(page.text)
     assert "Connect Dhan" in text
-    assert "Make a token on Dhan · 3 steps, about two minutes" in text
-    for step in rc.STEPS:
-        assert step in text
-    assert rc.FOOTER in text and rc.INTRO in text
+    # Changed by hand for TICKET-1333: the steps, the intro and the footer moved into the
+    # Connect frame (connect_guides.py), in the panel "How to connect Dhan"; their words are
+    # pinned in test_connect_frame.py, typed from the D9 request on 1333.
+    assert "How to connect Dhan" in text
+    assert "3 steps · about two minutes" in text
     assert 'name="token" type="password"' in page.text
     assert 'name="client_id"' in page.text
     assert cs.BROKER_PULL.what_we_fetch in text
@@ -270,11 +271,11 @@ def test_signed_out_goes_to_sign_in(client):
 
 # ---------- the words, typed from comment 18504 (D9-signed in 18505) ----------
 
+# Changed by hand for TICKET-1333: INTRO, FOOTER and STEPS left this module for the Connect
+# frame's registry. The footer's two sentences stay word for word (the card's read-only line and
+# the panel's expiry footnote); the intro and the steps were re-worded for the frame, with the
+# app named "PlusEV Scope" (ruling 18758), and are pinned in test_connect_frame.py.
 SIGNED = {
-    "INTRO": "Paste a Dhan access token and your Client ID. Scope reads your trades with it and "
-    "nothing else.",
-    "FOOTER": "Scope only reads your trades. It never places, changes or cancels an order. When "
-    "your token expires, you paste a fresh one here.",
     "AGAIN_HOW": "Make a new token on Dhan and paste it here.",
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
     "more. Your record and reports stay as they are.",
@@ -287,25 +288,17 @@ SIGNED = {
     "UNREACHABLE": "We couldn't reach Dhan just now, so nothing was kept. Try again in a minute.",
     "EXPIRED_ALREADY": "That token has already ended. Make a new one on Dhan and paste it here.",
 }
-SIGNED_STEPS = (
-    "Open Dhan's API page: log in to Dhan Web, then your name (top right), My Profile, DhanHQ "
-    "Trading APIs. No developer sign-up is needed.",
-    "Generate an access token. Leave the switch on Access Token. Application name: Scope. "
-    "Postback URL: leave it empty.",
-    "Tap Generate Access Token, then copy the token with its copy icon and your Client ID from the "
-    "same page. Paste both here and tap Connect Dhan.",
-)
 
 
 def test_the_page_words_are_the_signed_ones():
     for name, words in SIGNED.items():
         assert getattr(rc, name) == words, name
-    assert rc.STEPS == SIGNED_STEPS
 
 
 def test_the_page_shows_the_signed_headings(client, engine):
     text = _text(_trader(client, engine).get("/connect/dhan").text)
-    for heading in ("Connect Dhan", "Make a token on Dhan · 3 steps, about two minutes"):
+    # Changed by hand for TICKET-1333: the steps' heading is the frame's panel title.
+    for heading in ("Connect Dhan", "How to connect Dhan"):
         assert heading in text
 
 
@@ -325,9 +318,11 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     assert '<a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a>' in page.text
     # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
     # where the token is made, not to Dhan Web's front page.
+    # Changed by hand for TICKET-1333: the button sits in the frame's panel, as the upload
+    # guide's does, so it carries the guide's class too.
     assert (
-        '<a class="btn btn--secondary" href="https://web.dhan.co/index/profile" target="_blank" '
-        'rel="noopener noreferrer">Open Dhan</a>'
+        '<a class="btn btn--secondary guide__open" href="https://web.dhan.co/index/profile" '
+        'target="_blank" rel="noopener noreferrer">Open Dhan</a>'
     ) in page.text
 
 

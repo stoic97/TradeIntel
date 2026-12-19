@@ -81,6 +81,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="zerodha.png",
         connect_line="Connect · sign in on Kite each day",
         open_url="https://console.zerodha.com/reports/tradebook",
+        connect_url="https://developers.kite.trade/apps",
         steps=(
             "Open Console, then Reports, then Tradebook.",
             "Pick a segment (Equity, then F&O, Currency or Commodity) and a date range.",
@@ -114,6 +115,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="upstox.png",
         connect_line="Connect · sign in on Upstox each day",
         open_url="https://account.upstox.com/reports/trade",
+        connect_url="https://account.upstox.com/developer/apps",
         steps=(
             "Log in; you land on Reports, then Trade.",
             "Pick the segment and the dates, then Download XLSX. The PDF can't be read.",
@@ -127,6 +129,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="groww.png",
         connect_line="Connect · paste a Groww token each day",
         open_url="https://groww.in/user/profile/report",
+        connect_url="https://groww.in/trade-api/api-keys",
         steps=(
             "Open Profile, then Reports.",
             "Download the stocks order history, and the F&O one if you trade F&O, for each year.",

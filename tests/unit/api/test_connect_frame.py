@@ -4,8 +4,9 @@ Gate 1: one template and one registry entry per broker, with no per-broker copy 
 Dhan's page on main renders through it. Gate 2: each broker's frame shows its fields, its boxed
 values with Copy, the redirect box only for a broker that signs in on its own page, the button
 waiting until every box is filled, and its expiry footnote. Gate 3: at phone width the steps
-sit under the card. Gate 4: every new sentence is D9-signed on the ticket; they are typed below
-from that request, not read back from connect_guides.py.
+sit under the card. Gate 4: every new sentence is D9-signed on the ticket (request in comment
+18761, signed by rikk in 18762); they are typed below from that request, not read back from
+connect_guides.py.
 
 The app's name and description in every broker's form are the founder's ruling on the epic
 (comment 18758, item 2): "PlusEV Scope" and "Trade review with PlusEV Scope", postback empty.
@@ -31,7 +32,7 @@ DESCRIPTION = "Trade review with PlusEV Scope"  # ruling 18758, item 2
 OAUTH = ("zerodha", "upstox")
 TOKEN = ("dhan", "groww")
 
-# ---------- the words, typed from the D9 request on the ticket ----------
+# ---------- the words, typed from the D9 request on the ticket (18761, signed in 18762) ----------
 
 READ_ONLY = "Scope only reads your trades. It never places, changes or cancels an order."
 HINT_EMPTY = "Fill in the details above first. The steps show where to find each one."
@@ -357,6 +358,17 @@ def test_the_app_name_is_plusev_scope_with_a_copy_button(key):
     tag = buttons[APP_NAME]
     assert " hidden" in tag, "without a script the value is text he selects"
     assert 'type="button"' in tag
+
+
+@pytest.mark.parametrize("key", cf.BROKERS)
+def test_every_copy_button_says_copy_then_copied(key):
+    """Found in the page read: the button printed a method's name, not "Copy"."""
+    html = cf.render_frame(key)
+    tags = re.findall(r"<button\b[^>]*\bdata-copy=[^>]*>(.*?)</button>", html, re.DOTALL)
+    assert tags and all(cf.said(t) == "Copy" for t in tags), tags
+    for value, tag in cf.copy_buttons(html).items():
+        assert 'data-copied="Copied"' in tag, value
+        assert re.search(r'aria-label="Copy [^"]+"', tag), value
 
 
 @pytest.mark.parametrize("key", OAUTH)

@@ -1,0 +1,48 @@
+/* A broker's Connect tab (connect/broker.html, connect/_frame.html): the form in a card on the
+   left and the broker's steps on the right on a wide screen, one under the other on a phone.
+   components.css stays the kit's. */
+.connect-broker__notice { margin-top: var(--space-3); }
+.connect-broker__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 var(--space-5); }
+.connect-broker__facts dt { color: var(--color-faint); }
+.connect-broker__facts dd { margin: 0; }
+.connect-broker__consent { margin: var(--space-4) 0; padding: var(--space-4); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); }
+.connect-broker__consent p + p { margin-top: var(--space-2); }
+.connect-broker__agree { display: flex; gap: var(--space-2); align-items: flex-start; min-height: var(--tap-min); margin-top: var(--space-3); }
+.connect-broker__agree input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+
+.connect-frame { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
+.connect-frame > * { min-width: 0; }
+@media (min-width: 900px) { .connect-frame { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.connect-frame__logo { margin: 0; }
+.connect-frame__title { margin-top: var(--space-2); }
+.connect-frame__read-only { margin-top: var(--space-1); color: var(--color-faint); }
+.connect-frame__lead { margin-top: var(--space-3); }
+.connect-frame__intro { margin-top: var(--space-3); }
+.connect-frame__redirect { margin-top: var(--space-4); }
+.connect-frame__redirect .copy-row { margin-top: var(--space-1); }
+.connect-frame__redirect .field__hint { display: block; margin-top: var(--space-1); }
+.connect-frame__form { margin-top: var(--space-4); }
+.connect-frame__form .field { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
+.connect-frame__form .field__input { width: 100%; box-sizing: border-box; }
+.connect-frame__hint { margin-top: var(--space-2); color: var(--color-faint); }
+.connect-frame__expiry { color: var(--color-faint); }
+
+/* The broker's steps: a bold title, then the body, then the values for its form, boxed. */
+.connect-steps__title { font-weight: 600; }
+.connect-boxed { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-hairline); border-radius: 10px; }
+.connect-boxed__row { padding: var(--space-2) 0; }
+.connect-boxed__row + .connect-boxed__row { border-top: 1px solid var(--color-hairline); }
+.connect-boxed__label { color: var(--color-faint); }
+.connect-boxed__value { margin: 0; }
+.connect-boxed__value .copy-row { justify-content: space-between; }
+
+/* A value he copies, and its Copy button (_copy.html). The value is text he can select whole,
+   so it copies by hand where there is no script. */
+.copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.copy-row__value { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px; -webkit-user-select: all; user-select: all; }
+.copy-button { padding: 0 var(--space-3); }
+
+/* The two ways in for a broker that can connect: upload a file, or connect. */
+.broker-tabs { display: flex; gap: var(--space-2); margin-top: var(--space-4); border-bottom: 1px solid var(--color-hairline); }
+.broker-tabs__tab { display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-3); color: var(--color-faint); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.broker-tabs__tab--on { color: var(--color-ink); border-bottom-color: var(--color-ink); font-weight: 600; }
