@@ -52,10 +52,10 @@ def _pages(client) -> dict[str, str]:
 
 def test_a_record_priced_from_the_brokers_own_charges_is_never_called_gross(client):
     _record(client)
-    for path, html in _pages(client).items():
-        assert GROSS not in html, path
-        assert GROSS_IN_FILE not in html, path
-        assert FOOT not in html, path
+    for path, text in _pages(client).items():
+        assert GROSS not in text, path
+        assert GROSS_IN_FILE not in text, path
+        assert FOOT not in text, path
 
 
 def test_what_we_read_says_the_charges_are_the_brokers_own(client):
