@@ -23,6 +23,7 @@ from services.production.api import (
     chance,
     dial,
     door,
+    file_accept,
     findings,
     formatting,
     limits,
@@ -71,6 +72,7 @@ wins_gap.register(TEMPLATES.env)  # the math page's gap bar and years
 findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Finding
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
+file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
 
 
 def code_version() -> str:
