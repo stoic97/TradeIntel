@@ -21,12 +21,12 @@
     <h2 class="card-title">{{ c.rule.text }}</h2>
     <p class="body-small">Set {{ c.rule.declared_at|local_day }}, {% if c.rule.applies_to == c.rule.applies_from %}for that day{% else %}from that day on{% endif %}.
     {%- if c.replaced_at %} Replaced {{ c.replaced_at|local_day }} by the newer one above; it still counts for the trades before it.{% endif %}</p>
-    <p class="body"><span class="num">{{ Figure(c.trades|length, "trades")|count }}</span> {{ "trade" if c.trades|length == 1 else "trades" }} counted.
+    <p class="body"><span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> {{ unit_noun(c.trades|length) }} counted.
     {%- if c.fees is not none %} Charges on them: {{ money(c.fees, signed=false) }}.{% elif not fees_known %} Your file has no charges, so their cost isn't known.{% endif %}</p>
     {%- if c.enough %}
-    <p class="lead">Kept on <span class="num">{{ Figure(c.kept, "trades")|count }}</span> of <span class="num">{{ Figure(c.trades|length, "trades")|count }}</span> trades.</p>
+    <p class="lead">Kept on <span class="num">{{ Figure(c.kept, unit_noun())|count }}</span> of <span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> {{ unit_noun() }}.</p>
     {%- else %}
-    <p class="lead">Not enough trades yet: <span class="num">{{ Figure(c.trades|length, "trades")|count }}</span> of <span class="num">{{ Figure(verdict_at, "trades")|count }}</span>.</p>
+    <p class="lead">Not enough trades yet: <span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> of <span class="num">{{ Figure(verdict_at, unit_noun())|count }}</span>.</p>
     {%- endif %}
     {%- if c.trades %}
     <details><summary class="link">Trade by trade</summary>

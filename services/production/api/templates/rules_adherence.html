@@ -17,16 +17,16 @@
   <section class="import__section">
     <h2 class="card-title">Rule adherence</h2>
     {%- if d.adherence is not none %}
-    <p class="lead">Kept your rules on <span class="num">{{ Figure(d.adherence, "trades", opens=governed_href)|count }}</span> of every <span class="num">{{ Figure(100, "trades")|count }}</span> trades.</p>
-    <p class="body"><span class="num">{{ Figure(d.kept, "trades", opens="#kept" if d.kept else none)|count }}</span> of <span class="num">{{ Figure(d.governed, "trades", opens=governed_href)|count }}</span> trades kept every rule that applied to them.</p>
+    <p class="lead">Kept your rules on <span class="num">{{ Figure(d.adherence, unit_noun(), opens=governed_href)|count }}</span> of every <span class="num">{{ Figure(100, unit_noun())|count }}</span> {{ unit_noun(100) }}.</p>
+    <p class="body"><span class="num">{{ Figure(d.kept, unit_noun(), opens="#kept" if d.kept else none)|count }}</span> of <span class="num">{{ Figure(d.governed, unit_noun(), opens=governed_href)|count }}</span> {{ unit_noun(d.governed) }} kept every rule that applied to them.</p>
     {%- else %}
-    <p class="lead">Not enough trades yet: <span class="num">{{ Figure(d.governed, "trades", opens=governed_href)|count }}</span> of <span class="num">{{ Figure(minimum, "trades")|count }}</span> trades.</p>
+    <p class="lead">Not enough {{ unit_noun() }} yet: <span class="num">{{ Figure(d.governed, unit_noun(), opens=governed_href)|count }}</span> of <span class="num">{{ Figure(minimum, unit_noun())|count }}</span> {{ unit_noun(minimum) }}.</p>
     {%- endif %}
   </section>
   <section class="import__section">
     <h2 class="card-title">P&amp;L on rule breaches</h2>
     {%- if d.broke %}
-    <p class="lead"><span class="num">{{ Figure(d.breach_pnl, "rupees", opens="#broke")|rupees }}</span> on the <span class="num">{{ Figure(d.broke, "trades")|count }}</span> {{ "trade" if d.broke == 1 else "trades" }} that broke a rule, {{ "after charges" if after_charges else "before charges" }}.</p>
+    <p class="lead"><span class="num">{{ Figure(d.breach_pnl, "rupees", opens="#broke")|rupees }}</span> on the <span class="num">{{ Figure(d.broke, unit_noun())|count }}</span> {{ unit_noun(d.broke) }} that broke a rule, {{ "after charges" if after_charges else "before charges" }}.</p>
     {%- else %}
     <p class="lead">No trade broke a rule.</p>
     {%- endif %}

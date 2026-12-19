@@ -6,12 +6,25 @@ through ``Figure``, so a placeholder here marks where the number goes, never a n
 
 from typing import cast
 
+# A reading made from the columns he confirmed, for a broker with no checked reader: no charges
+# are added to it, from a file or worked out, until a checked reader reads it. Said on the
+# charges step in place of its offer of a file. New words, for D9 on the ticket.
+NO_CHECKED_READER = (
+    "Charges can't be added until Scope has a checked reader for {broker}. "
+    "Until then, your result is before charges."
+)
+NOTHING_ADDED = "Nothing was added."
+
 # D9 signed 30 Nov (TICKET-1111)
 CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
 
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
 
+# D9-signed on the Dhan Global Transactions ticket, 19 Dec 2026: his broker's own charges.
+STATED_READ = "yes — your broker's own figures"
+
+# A trade before the rate table starts (charges.compute.BEFORE_TABLE).
 # Reworded from the signed 30 Nov line ("has no charges counted"), which read unclearly; the
 # signed close, "the rates start that day", is kept. New words, for D9 on the ticket.
 BEFORE_TABLE_ONE = (
@@ -22,6 +35,34 @@ BEFORE_TABLE_ONE = (
 BEFORE_TABLE_MANY = (
     "{n} trades are before {day}, so their charges aren't included: the rates start that day."
 )
+
+# The other reasons the pricing step gives for a trade it can't price (charges.compute.WHY),
+# one line each. New words, for D9 on the ticket.
+SEGMENT_ONE = (
+    "1 trade's charges aren't included: the rate table has no rate for its segment on its exchange."
+)
+SEGMENT_MANY = (
+    "{n} trades' charges aren't included: the rate table has no rate for their segment on "
+    "their exchange."
+)
+INSTRUMENT_ONE = "1 trade's charges aren't included: the rate table has no rate for its instrument."
+INSTRUMENT_MANY = (
+    "{n} trades' charges aren't included: the rate table has no rate for their instruments."
+)
+BROKER_ONE = "1 trade's charges aren't included: Scope has no brokerage plan for its broker."
+BROKER_MANY = "{n} trades' charges aren't included: Scope has no brokerage plan for their brokers."
+# A trade stored before its reason was kept: no reason is guessed.
+UNSAID_ONE = "1 trade's charges aren't included: the rate table can't price it."
+UNSAID_MANY = "{n} trades' charges aren't included: the rate table can't price them."
+
+NOT_PRICED = {
+    "before_table": (BEFORE_TABLE_ONE, BEFORE_TABLE_MANY),
+    "segment": (SEGMENT_ONE, SEGMENT_MANY),
+    "instrument": (INSTRUMENT_ONE, INSTRUMENT_MANY),
+    "broker": (BROKER_ONE, BROKER_MANY),
+    "unsaid": (UNSAID_ONE, UNSAID_MANY),
+}
+"""Each reason's line, singular and plural, keyed as the pricing step stores the reason."""
 
 # An option held to expiry in the money owes exercise STT, and the rate table has
 # no row for it, so it is not in the calculated charges. New words, for D9 on the ticket.
@@ -42,21 +83,23 @@ GROSS_ON_ONE = "Result is gross on 1 trade: your export carries no charges for i
 GROSS_ON_MANY = "Result is gross on {n} trades: your export carries no charges for them."
 
 
-def before_table(n: int, day: str) -> str:
-    """The line for trades the rate table does not reach, as text (a Journal's paragraphs are
-    escaped text; the record page fills the count through Figure itself)."""
+def not_priced_line(why: str, n: int, day: str) -> str:
+    """The line for ``n`` trades the rate table can't price for one reason, as text (a
+    Journal's paragraphs are escaped text; the record page fills the count through Figure
+    itself)."""
     from services.production.api import formatting
 
+    one, many = NOT_PRICED[why]
     if n == 1:
-        return BEFORE_TABLE_ONE.replace("{day}", day)
-    return BEFORE_TABLE_MANY.replace("{day}", day).replace("{n}", formatting.count(n))
+        return one.replace("{day}", day)
+    return many.replace("{day}", day).replace("{n}", formatting.count(n))
 
 
 def basis_lines(basis, gross_line: str) -> list[str]:
     """What a Journal says, once, about its figures' basis. Every trade after
     charges: nothing here, and the trades' line says "Result is net." None: the gross line, or
     the rate table's line where that is why. Some of each: how many of each."""
-    if basis.all_net or not (basis.net or basis.before_table or basis.gross):
+    if basis.all_net or not (basis.net or basis.unpriced or basis.gross):
         return []
     from services.production.api import formatting
 
@@ -67,10 +110,11 @@ def basis_lines(basis, gross_line: str) -> list[str]:
             if basis.net == 1
             else NET_ON_MANY.replace("{n}", formatting.count(basis.net))
         )
-    if basis.before_table:
-        lines.append(before_table(basis.before_table, table_start()))
+    if basis.unpriced:
+        day = table_start()
+        lines.extend(not_priced_line(why, n, day) for why, n in basis.not_priced)
     if basis.gross:
-        if not basis.net and not basis.before_table:
+        if not basis.net and not basis.unpriced:
             lines.append(gross_line)
         else:
             lines.append(
