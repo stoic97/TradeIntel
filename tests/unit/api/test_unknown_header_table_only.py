@@ -272,7 +272,7 @@ def _stored(engine) -> list[str]:
 
 def test_the_migration_empties_the_table_once_and_it_refills_under_the_new_rule(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'before.db'}")
-    run_migrations(engine, "0037")  # the table as the first rule left it
+    run_migrations(engine, "0038")  # the table as the first rule left it (main's head before this)
     _store(engine, STORED_HEADER)
     _store(engine, STORED_NAME)
     assert len(_stored(engine)) == 2
@@ -288,4 +288,4 @@ def test_the_migration_empties_the_table_once_and_it_refills_under_the_new_rule(
 def test_the_migration_imports_no_application_code():
     text = Path("migrations/versions/0039_unknown_header_emptied.py").read_text(encoding="utf-8")
     assert "services." not in text
-    assert 'down_revision = "0037"' in text
+    assert 'down_revision = "0038"' in text

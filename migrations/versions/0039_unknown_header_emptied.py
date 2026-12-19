@@ -11,13 +11,13 @@ maps). This one follows main's head; whichever of the two lands later re-points 
 ``down_revision``.
 
 Revision ID: 0039
-Revises: 0037
+Revises: 0038
 """
 
 from alembic import op
 
 revision = "0039"
-down_revision = "0037"
+down_revision = "0038"
 branch_labels = None
 depends_on = None
 
