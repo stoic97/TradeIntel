@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from services.production import demo
 from services.production.api import brokers
+from services.production.ctr.adapters import units
 from services.production.ctr.intake import confirmed as cf
 from services.production.ctr.intake import outcomes as oc
 from services.production.db import models as m
@@ -59,6 +60,14 @@ def _readings(sess: Session, trader: m.Trader) -> list[tuple[brokers.Broker, m.I
         if broker is not None:
             latest[broker.key] = (broker, imp)  # rows go oldest first, so the last one stays
     return list(latest.values())
+
+
+def unit_for(sess: Session, trader: m.Trader) -> units.Unit:
+    """What the page's counts are said in: a trade where every broker's record counts trades;
+    where any counts contract-days (a Dhan Global Transactions file), contract-days, and the
+    layout says why once. One unit for the page, decided by its records' readers."""
+    found = {oc.unit_of(imp.adapter_id) for _, imp in _readings(sess, trader)}
+    return units.TRADE if found <= {units.TRADE} else units.CONTRACT_DAY
 
 
 def has_two(sess: Session, trader: m.Trader) -> bool:

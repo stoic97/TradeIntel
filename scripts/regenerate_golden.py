@@ -58,6 +58,11 @@ OTHERS = {
         Path("data/fixtures/fyers_tradebook_sample.csv"),
         Path("data/golden/fyers_tradebook_sample.ctr.json"),
     ),
+    "--dhan-global": (
+        "dhan_global_v1",
+        Path("data/fixtures/dhan_global_sample.csv"),
+        Path("data/golden/dhan_global_sample.ctr.json"),
+    ),
 }
 ZERODHA_FIXTURE = Path("data/fixtures/zerodha_tradebook_sample.csv")
 ZERODHA_GOLDEN = Path("data/golden/zerodha_tradebook_sample.ctr.json")

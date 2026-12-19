@@ -124,3 +124,24 @@ A record that spans his brokers is the trips of each broker's own record, togeth
 
 - **The day's result** is `daily_series` over the combined trips: the same rule as section 10's, so a combined day is worked out like any other. Pending the research seat's sign-off (TICKET-1289).
 - **Two brokers' trips with the same id stay two trips**: each is known by its broker's key and its own id. Pending the research seat's sign-off (TICKET-1289).
+
+## A trade with its day and no time (TICKET-1304)
+
+Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.
+
+- **A row becomes up to two fills:** the day's buys at their total value, and the day's sells at theirs. A side with no quantity gives no fill, so a position bought one day and sold on another is read as it happened. Fills pair first in, first out, as every file's do.
+- **Each fill carries its trading day at midnight in India.** No exchange trades at midnight, so a trade that opened and closed at exactly 00:00:00 IST has no time (`metrics.has_times`). That midnight is a marker, never shown as a time.
+- **Figures that need a time of day, or the order of trades within a day, read only the trades whose times the file gave:** the clock, coming back after a trade, after two straight losses, size after a loss, how long a trade was open. Where no trade has a time, each says in one line that the file has no times, and shows no figure. Every other figure (the day's result, worst days, charges, the books, the break-even) reads every trade.
+- **Charges are the file's own.** A row's charges (brokerage, GST, STT, SEBI fees, stamp duty, transaction and other charges) are added up as stated, and go to the row's buy and its sell in proportion to their values, to the paisa. A fill's charges go to the trades it belongs to, shared equally where a fill is split between trades. Nothing is estimated.
+- **When the day's buy and sell come from a flat start,** the buy is taken first. The result is the same either way: the day's sells less the day's buys.
+
+## What a record counts: trades or contract-days (TICKET-1304)
+
+Ruled by the founder on 19 Dec 2026, on the review of the Global Transactions reader. A Global Transactions row is one contract on one day, with that day's buys and sells added together, so eight round trips in one contract on one day are one row.
+
+- **The unit is the reader's.** Each reader says what one of its lines counts (`outcomes.Adapter.unit`, `ctr/adapters/units.py`): a trade, or, for Global Transactions, a **contract-day**. It is decided once, from the reader that read the record.
+- **Every figure that counts says the unit.** On a record of contract-days the noun is "contract-days" ("contract-day" for one) wherever a count is printed: counts, "N trades behind this", list captions, a table's count column, and the base of a rate. Each count carries the noun itself: the record's unit is made current where its trips are loaded (`loader.load_for`) and the page is drawn under it (`routes_identity.page`), and every count is written with `units.noun(n)` (`unit_noun(n)` in a template, or a `Figure` whose noun it is). Nothing rendered is rewritten afterwards, so his own words (a note, a journal answer, a rule's words) are printed exactly as he wrote them. A repo guard fails when a template writes "trade" or "trades" beside a count itself.
+- **The rules, budget and challenge pages** count his record against a rule or a number, so they say the unit and its line too. The words of a rule ("At most 3 trades in a day") and the budget's own question ("on a single trade") are his settings, not counts of his record, and stay as written.
+- **One line says why,** once per page that counts: "Your Dhan Global Transactions file gives one line per contract per day, so Scope counts contract-days here, not single trades. A Trade History file gives every trade."
+- **Figures that need single trades are left out with that line:** the time of day (the clock, the minute before and after a click, when you trade, your first 30 minutes), back-in times, the after-a-loss sequence (after two straight losses, size after a loss, same way again), holding time, and losing runs. Rupee totals by day, book and month are read as usual.
+- **A record of trades is unchanged:** its pages are rendered exactly as before.

@@ -34,6 +34,7 @@ def all_my_brokers(request: Request):
             records = all_brokers.records_for(sess, trader)
         except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit) as exc:
             return record_not_ready(request, exc)
+        unit = all_brokers.unit_for(sess, trader)
     if sum(1 for r in records if r.trips) < 2:
         return RedirectResponse("/mirror", status_code=303)
     return page(
@@ -41,4 +42,5 @@ def all_my_brokers(request: Request):
         "all_brokers.html",
         title=ab.ALL_BROKERS,
         review=all_brokers.build(records),
+        record_unit=unit,
     )

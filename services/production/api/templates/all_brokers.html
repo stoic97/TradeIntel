@@ -10,21 +10,21 @@
   <h1 class="title">{{ title }}</h1>
   <ul class="all-brokers__sources">
     {%- for one in review.sources %}
-    <li>{{ one.name }}: {{ Figure(one.trades, "trades")|count }} {{ "trade" if one.trades == 1 else "trades" }}, {{ one.first|day }} to {{ one.last|day }}</li>
+    <li>{{ one.name }}: {{ Figure(one.trades, unit_noun())|count }} {{ unit_noun(one.trades) }}, {{ one.first|day }} to {{ one.last|day }}</li>
     {%- endfor %}
   </ul>
   <dl class="facts-list">
     <dt>Your result, all your brokers</dt><dd>{{ money(review.whole) }}</dd>
-    <dt>Trades</dt><dd>{{ Figure(review.trades, "trades")|count }}</dd>
+    <dt>{{ unit_noun()|capitalize }}</dt><dd>{{ Figure(review.trades, unit_noun())|count }}</dd>
   </dl>
 
   <h2 class="subtitle" id="all-brokers-days">Each day, across your brokers</h2>
   <div class="table-scroll" role="region" aria-labelledby="all-brokers-days" tabindex="0">
   <table class="table">
-    <thead><tr><th scope="col">Day</th><th scope="col" class="table__num">Trades</th><th scope="col" class="table__num">Result</th></tr></thead>
+    <thead><tr><th scope="col">Day</th><th scope="col" class="table__num">{{ unit_noun()|capitalize }}</th><th scope="col" class="table__num">Result</th></tr></thead>
     <tbody>
       {%- for d in review.days %}
-      <tr><th scope="row">{{ d.trading_day|day }}</th><td class="table__num">{{ Figure(d.trips, "trades")|count }}</td><td class="table__num">{{ money(d.net) }}</td></tr>
+      <tr><th scope="row">{{ d.trading_day|day }}</th><td class="table__num">{{ Figure(d.trips, unit_noun())|count }}</td><td class="table__num">{{ money(d.net) }}</td></tr>
       {%- endfor %}
     </tbody>
   </table>
@@ -33,10 +33,10 @@
   <h2 class="subtitle" id="all-brokers-books">Each book</h2>
   <div class="table-scroll" role="region" aria-labelledby="all-brokers-books" tabindex="0">
   <table class="table">
-    <thead><tr><th scope="col">Book</th><th scope="col" class="table__num">Trades</th><th scope="col" class="table__num">Result</th></tr></thead>
+    <thead><tr><th scope="col">Book</th><th scope="col" class="table__num">{{ unit_noun()|capitalize }}</th><th scope="col" class="table__num">Result</th></tr></thead>
     <tbody>
       {%- for b in review.books %}
-      <tr><th scope="row">{{ b.name }}</th><td class="table__num">{{ Figure(b.trades, "trades")|count }}</td><td class="table__num">{{ money(b.net) }}</td></tr>
+      <tr><th scope="row">{{ b.name }}</th><td class="table__num">{{ Figure(b.trades, unit_noun())|count }}</td><td class="table__num">{{ money(b.net) }}</td></tr>
       {%- endfor %}
     </tbody>
   </table>

@@ -13,10 +13,12 @@ import html as html_lib
 import re
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from sqlalchemy import select
 
 from services.production.api import all_brokers
+from services.production.ctr.adapters import units
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
@@ -153,3 +155,20 @@ def test_each_brokers_own_review_stays_as_it_was(client, engine):
         after, imp_after = loader.load_for(sess, trader)
     assert (imp_after.id, after) == (imp.id, before)
     assert him.get("/mirror").text == own_before.text
+
+
+def test_the_page_counts_in_its_records_unit(client, engine):
+    """Every count on the page says its unit: trades where both brokers' files give trades."""
+    text = _text(_two_brokers(client).get(PAGE).text)
+    assert re.search(r"Dhan: \d+ trades?, ", text) and re.search(r"Zerodha: \d+ trades?, ", text)
+    assert "contract-day" not in text
+
+
+def test_a_record_of_contract_days_makes_the_page_count_contract_days(monkeypatch):
+    """Where any broker's file gives one line per contract per day (Dhan's Global Transactions
+    file), the page's counts are said in contract-days, and the layout says why once."""
+    imps = [SimpleNamespace(adapter_id="zerodha_tradebook_v1")]
+    monkeypatch.setattr(all_brokers, "_readings", lambda sess, trader: [(None, i) for i in imps])
+    assert all_brokers.unit_for(None, None) is units.TRADE
+    imps.append(SimpleNamespace(adapter_id="dhan_global_v1"))
+    assert all_brokers.unit_for(None, None) is units.CONTRACT_DAY

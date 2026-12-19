@@ -32,7 +32,8 @@ from tests.helpers.form_token import token_for
 
 OPEN = {
     "zerodha": "https://console.zerodha.com/reports/tradebook",
-    "dhan": "https://web.dhan.co/",
+    # Changed by hand for TICKET-1304: Dhan Web's Global Transactions page (D9 comment 18614).
+    "dhan": "https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
     "groww": "https://groww.in/user/profile/report",
     "upstox": "https://account.upstox.com/reports/trade",
     "angelone": "https://www.angelone.in/trade/reports/trades-charges",
@@ -55,7 +56,12 @@ STEPS = {
         "Download it as CSV or Excel. If Console limits the dates, download one file per year.",
         "Drop them all here.",
     ],
-    "dhan": [],
+    # Changed by hand for TICKET-1304: signed in comments 18614 and 18615.
+    "dhan": [
+        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "Pick a financial year and the dates, then press CSV above the table.",
+        "Drop the files here, one for each financial year.",
+    ],
     "groww": [
         "Open Profile, then Reports.",
         "Download the stocks order history, and the F&O one if you trade F&O, for each year.",
@@ -138,10 +144,11 @@ OTHER_STEPS = [
     "Drop the files here.",
 ]
 NOTES = {
+    # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
     "dhan": (
-        "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-        "download button, and the P&L and contract notes are not a list of trades. We are "
-        "checking the Dhan app's export."
+        "This file gives each trade its day and Dhan's own charges, but not its time. If "
+        "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
+        "instead: it has the times."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }

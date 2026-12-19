@@ -29,6 +29,7 @@ from urllib.parse import urlencode
 
 from services.production.api import formatting
 from services.production.api import scope_map as S
+from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
@@ -341,10 +342,10 @@ DAY_THIRD_OF = "the third of his days by trades"
 
 def _trades_label(lo: int, hi: int | None) -> str:
     if hi is None:
-        return f"{lo} or more trades"
+        return f"{lo} or more {units.noun()}"
     if lo == hi:
-        return f"{lo} trade" if lo == 1 else f"{lo} trades"
-    return f"{lo}–{hi} trades"
+        return f"{lo} {units.noun(lo)}"
+    return f"{lo}–{hi} {units.noun()}"
 
 
 def day_thirds(

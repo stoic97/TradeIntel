@@ -28,6 +28,7 @@ UNKNOWN = (
     "Trade Date,Order Execution Time,Trading Symbol,Buy/Sell,Traded Qty,Trade Price\n"
     "2026-11-02,2026-11-02 09:31:00,WIDGETCO,BUY,7,431.55\n"
     "2026-11-02,2026-11-02 10:02:09,WIDGETCO,SELL,7,436.10\n"
+    "2026-11-03,2026-11-03 09:45:12,GADGETCO,BUY,3,98.20\n"
 ).encode()
 STORED = "trade date,order execution time,trading symbol,buy sell,traded qty,trade price"
 
