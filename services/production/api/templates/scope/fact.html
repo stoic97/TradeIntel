@@ -37,6 +37,7 @@
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
     <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}</div>
+    {% include "scope/_set_rule.html" %}
     {% block more %}{% endblock %}
     {{ uncounted_line(imp.trips_refused) }}
   </div>
