@@ -118,9 +118,9 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 
 ## 11. One review across his brokers
 
-Settled by rikk, as founder, on 18 Dec 2026 (TICKET-1280, comment 18528); the words D9-signed on TICKET-1289 (comments 18578 and 18579). Built in `mirror/across_brokers.py`.
+Settled by rikk, as founder, on 18 Dec 2026 (TICKET-1280, comment 18528); the words D9-signed on TICKET-1289 (comments 18578 and 18579). Built in `mirror/across_brokers.py`, and shown on the "All my brokers" page (`api/all_brokers.py`). **(closed here)** Pending the research seat's sign-off (TICKET-1289): the gate asks the research seat to write this text, and it has not yet.
 
 A record that spans his brokers is the trips of each broker's own record, together, and nothing else. A day is one IST trading day across all his brokers: the day's result is the sum of each broker's net for that day. Each trip keeps the charges its own broker's rate table gave it when that broker's record was read; combining never works charges out again and never mixes two brokers' rates. Every book is named by its broker, "{broker} · {book}". Each broker's own review stays as it is: the combined review is an addition, not a replacement.
 
-- **The day's result** is `daily_series` over the combined trips: the same rule as section 10's, so a combined day is worked out like any other.
-- **Two brokers' trips with the same id stay two trips**: each is known by its broker's key and its own id.
+- **The day's result** is `daily_series` over the combined trips: the same rule as section 10's, so a combined day is worked out like any other. Pending the research seat's sign-off (TICKET-1289).
+- **Two brokers' trips with the same id stay two trips**: each is known by its broker's key and its own id. Pending the research seat's sign-off (TICKET-1289).

@@ -73,15 +73,18 @@ class AcrossBrokers:
         """Each IST trading day across his brokers: the sum of each broker's net that day."""
         return mx.daily_series(list(self.trips))
 
-    def charges_by_broker(self) -> dict[str, Decimal]:
-        """Each broker's charges, from its own trips only (gross minus net, as its record has
-        them). A trip whose record gives no gross adds nothing here."""
-        out: dict[str, Decimal] = {}
+    def charges_by_broker(self) -> dict[str, Decimal | None]:
+        """Each broker's charges, from its own trips only: gross minus net, as its record has
+        them. A broker with a trip whose record gives no gross has no charges figure (None),
+        never a sum that leaves that trip out. A stored record always gives a trip's gross."""
+        out: dict[str, Decimal | None] = {}
         for trip in self.trips:
-            if trip.gross is None:
-                continue
             name = self.broker_of(trip)
-            out[name] = out.get(name, Decimal(0)) + (trip.gross - trip.net)
+            so_far = out.get(name, Decimal(0))
+            if trip.gross is None or so_far is None:
+                out[name] = None
+                continue
+            out[name] = so_far + (trip.gross - trip.net)
         return out
 
 

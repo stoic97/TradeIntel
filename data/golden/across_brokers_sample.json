@@ -1,0 +1,130 @@
+{
+  "alone": {
+    "dhan": {
+      "books": {
+        "Crude options": "288.00",
+        "NIFTY options": "-391.75"
+      },
+      "charges": "53.75",
+      "days": [
+        {
+          "day": "2026-11-02",
+          "net": "-237.00",
+          "trades": 2
+        },
+        {
+          "day": "2026-11-04",
+          "net": "133.25",
+          "trades": 1
+        }
+      ],
+      "whole": "-103.75"
+    },
+    "zerodha": {
+      "books": {
+        "BANKNIFTY options": "-318.50",
+        "NIFTY options": "740.00"
+      },
+      "charges": "78.50",
+      "days": [
+        {
+          "day": "2026-11-02",
+          "net": "641.50",
+          "trades": 2
+        },
+        {
+          "day": "2026-11-03",
+          "net": "-220.00",
+          "trades": 1
+        }
+      ],
+      "whole": "421.50"
+    }
+  },
+  "combined": {
+    "books": {
+      "Dhan · Crude options": "288.00",
+      "Dhan · NIFTY options": "-391.75",
+      "Zerodha · BANKNIFTY options": "-318.50",
+      "Zerodha · NIFTY options": "740.00"
+    },
+    "charges": {
+      "Dhan": "53.75",
+      "Zerodha": "78.50"
+    },
+    "days": [
+      {
+        "day": "2026-11-02",
+        "net": "404.50",
+        "trades": 4
+      },
+      {
+        "day": "2026-11-03",
+        "net": "-220.00",
+        "trades": 1
+      },
+      {
+        "day": "2026-11-04",
+        "net": "133.25",
+        "trades": 1
+      }
+    ],
+    "trips": [
+      {
+        "book": "Zerodha · NIFTY options",
+        "broker": "Zerodha",
+        "day": "2026-11-02",
+        "gross": "1000.00",
+        "id": "zerodha:T1",
+        "net": "960.00",
+        "own_id": "T1"
+      },
+      {
+        "book": "Dhan · NIFTY options",
+        "broker": "Dhan",
+        "day": "2026-11-02",
+        "gross": "-500.00",
+        "id": "dhan:T1",
+        "net": "-525.00",
+        "own_id": "T1"
+      },
+      {
+        "book": "Dhan · Crude options",
+        "broker": "Dhan",
+        "day": "2026-11-02",
+        "gross": "300.00",
+        "id": "dhan:T2",
+        "net": "288.00",
+        "own_id": "T2"
+      },
+      {
+        "book": "Zerodha · BANKNIFTY options",
+        "broker": "Zerodha",
+        "day": "2026-11-02",
+        "gross": "-300.00",
+        "id": "zerodha:T2",
+        "net": "-318.50",
+        "own_id": "T2"
+      },
+      {
+        "book": "Zerodha · NIFTY options",
+        "broker": "Zerodha",
+        "day": "2026-11-03",
+        "gross": "-200.00",
+        "id": "zerodha:T3",
+        "net": "-220.00",
+        "own_id": "T3"
+      },
+      {
+        "book": "Dhan · NIFTY options",
+        "broker": "Dhan",
+        "day": "2026-11-04",
+        "gross": "150.00",
+        "id": "dhan:T3",
+        "net": "133.25",
+        "own_id": "T3"
+      }
+    ],
+    "whole": "317.75"
+  }
+}

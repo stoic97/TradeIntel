@@ -25,6 +25,7 @@ The fixture below is worked by hand from those sentences, before any code ran:
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -109,6 +110,19 @@ def test_each_brokers_charges_stay_its_own():
     assert _both().charges_by_broker() == {"Zerodha": Decimal("60.00"), "Dhan": Decimal("37.00")}
 
 
+def test_a_broker_with_a_trip_that_has_no_gross_has_no_charges_figure():
+    """Never a sum that leaves a trip out: that broker's charges are not known, the other's are."""
+    assert ab is not None, "services.production.mirror.across_brokers does not exist yet"
+    no_gross = (replace(_trip("T9", "2026-11-03", 12, "NIFTY", "0", "-10.00"), gross=None),)
+    combined = ab.combine(
+        [
+            ab.BrokerRecord(key="zerodha", name="Zerodha", trips=ZERODHA + no_gross),
+            ab.BrokerRecord(key="dhan", name="Dhan", trips=DHAN),
+        ]
+    )
+    assert combined.charges_by_broker() == {"Zerodha": None, "Dhan": Decimal("37.00")}
+
+
 def test_no_trip_is_charged_again_when_combined():
     """Each trip's net is the one its own broker's record gave it: combining never re-prices."""
     combined = _both()
@@ -148,20 +162,7 @@ def test_a_broker_given_twice_is_refused():
         )
 
 
-# ---------- gates 3 and 5: each broker's own review is unchanged ----------
-
-
-@pytest.mark.parametrize("trips", [ZERODHA, DHAN], ids=["zerodha", "dhan"])
-def test_one_brokers_own_figures_do_not_change(trips):
-    """Golden: a broker's own record, read alone, gives the figures it gave before this ticket."""
-    assert ab is not None, "services.production.mirror.across_brokers does not exist yet"
-    alone = list(trips)
-    before_days = mx.daily_series(alone)
-    before_books = sorted(mx.trade_book(t) for t in alone)
-    ab.combine([ab.BrokerRecord(key="x", name="X", trips=trips)])  # building a combined view
-    assert mx.daily_series(alone) == before_days
-    assert sorted(mx.trade_book(t) for t in alone) == before_books
-    assert [t.trip_id for t in alone] == [t.trip_id for t in trips]
+# ---------- gate 5's golden is in tests/reproducibility/test_golden_across_brokers.py ----------
 
 
 def test_the_combined_days_match_the_existing_day_rule():
