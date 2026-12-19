@@ -125,7 +125,10 @@ def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
     assert _row(engine, RIKK) is None and _broker_grants(engine, RIKK) == []
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    """Changed by hand for TICKET-1338: version 4 is reviewed (TICKET-1269 comment 18773), so a
+    real account may connect; the refusal is pinned on a draft text in force."""
+    monkeypatch.setattr(cs, "BROKER_PULL", cs.BROKER_PULL_V3)
     fake = FakeDhan()
     client.app.state.dhan_transport = fake
     him = _trader(client, engine, real=True)
@@ -331,9 +334,11 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     ) in page.text
 
 
-def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine):
+def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine, monkeypatch):
     """Changed by hand for TICKET-1276: Zerodha now has its connect tab too, so the broker with
-    none is Upstox."""
+    none is Upstox. Changed by hand for TICKET-1338: version 4 is reviewed, so the real account's
+    case is pinned on a draft text in force."""
+    monkeypatch.setattr(cs, "BROKER_PULL", cs.BROKER_PULL_V3)
     him = _trader(client, engine)
     assert TABS not in him.get("/upload?broker=upstox").text
     _trader(client, engine, real=True)

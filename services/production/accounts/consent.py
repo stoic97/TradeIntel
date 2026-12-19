@@ -170,6 +170,12 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # because a grant on it is answered from its own words. Still a draft: a real account cannot
 # grant it until each broker's check has passed (Dhan's order-rejection test; for Zerodha,
 # Upstox and Groww, a test that their connections only ever ask for his trades).
+#
+# Version 4 (the after-close sync): a server job fetches each live connection after each trading
+# day, with nobody signed in, so "How often" says so. That is the one sentence changed; every other
+# sentence is version 3's, word for word, and version 3 stays below as it was shown. Reviewed by
+# rikk, as founder, 20 Dec 2026 (the founder's ruling of that day on the broker-connect epic, which
+# reviews version 4 as it merges). Written so it does not depend on version 3's own flag.
 
 READ_ONLY_HEAD = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
@@ -208,6 +214,9 @@ class BrokerPullText:
     what_stopping_keeps: str
     brokers: tuple[BrokerTerms, ...]
     promise: str
+    after_close: bool = False
+    """Whether these words tell him Scope also fetches after each trading day, with nobody signed
+    in. The after-close sync fetches only for a grant on a text that says so."""
 
     def names(self, broker: str) -> bool:
         """Whether this text names the broker, so a grant on it may keep that broker's key."""
@@ -226,6 +235,10 @@ _BROKER_PULL_PURPOSE = Purpose(
     required=False,
 )
 _HOW_OFTEN = "When you open Scope, we fetch the trades you've made since the last time."
+_HOW_OFTEN_V4 = (
+    "After each trading day, and when you open Scope, we fetch the trades you've made since the "
+    "last time."
+)
 _HOW_TO_STOP = (
     "Press Disconnect in your settings. Anything held is deleted at once and nothing more "
     "is fetched."
@@ -302,7 +315,7 @@ _BROKERS_V3 = (
     ),
 )
 
-BROKER_PULL = BrokerPullText(
+BROKER_PULL_V3 = BrokerPullText(
     version="broker-3-draft",
     reviewed=False,
     purpose=_BROKER_PULL_PURPOSE,
@@ -324,7 +337,22 @@ BROKER_PULL = BrokerPullText(
     promise=" ".join([READ_ONLY_HEAD, *(b.read_only for b in _BROKERS_V3)]),
 )
 
-_BROKER_TEXTS = {t.version: t for t in (BROKER_PULL_V2, BROKER_PULL)}
+BROKER_PULL = BrokerPullText(
+    version="broker-4",
+    reviewed=True,
+    purpose=BROKER_PULL_V3.purpose,
+    what_we_fetch=BROKER_PULL_V3.what_we_fetch,
+    how_often=_HOW_OFTEN_V4,
+    how_long=BROKER_PULL_V3.how_long,
+    how_to_stop=BROKER_PULL_V3.how_to_stop,
+    what_stopping_keeps=BROKER_PULL_V3.what_stopping_keeps,
+    brokers=BROKER_PULL_V3.brokers,
+    promise=BROKER_PULL_V3.promise,
+    after_close=True,
+)
+"""Version 4, in force. Reviewed by rikk, as founder, 20 Dec 2026."""
+
+_BROKER_TEXTS = {t.version: t for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL)}
 
 
 def broker_text(version: str) -> BrokerPullText | None:

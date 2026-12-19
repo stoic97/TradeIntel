@@ -225,9 +225,10 @@ def test_only_the_broker_connection_module_touches_the_column():
     assert source.count(".decrypt(") == 1
 
 
-# Gate 4: the consent text stays a draft. Version 2 since TICKET-1186 (ruling B, D9-signed on
-# that ticket), version 3 since TICKET-1275 (names Dhan, Zerodha and Upstox); still unreviewed
-# until each broker's check has passed (16 Nov ruling).
+# Gate 4: the consent text stayed a draft through version 3 (TICKET-1275). Changed by hand for
+# TICKET-1338: version 4 is reviewed by the founder's ruling of 20 Dec 2026 (TICKET-1269 comment
+# 18773); version 3 stays the draft it was.
 def test_the_broker_text_is_still_an_unreviewed_draft():
-    assert cs.BROKER_PULL.version == "broker-3-draft"
-    assert cs.BROKER_PULL.reviewed is False
+    assert cs.BROKER_PULL_V3.version == "broker-3-draft"
+    assert cs.BROKER_PULL_V3.reviewed is False
+    assert (cs.BROKER_PULL.version, cs.BROKER_PULL.reviewed) == ("broker-4", True)

@@ -18,11 +18,16 @@ Usage:
     python -m services.production.api.cli review --import-id 1
     python -m services.production.api.cli reseed-uat --file /etc/scope/staging-uat.env
     python -m services.production.api.cli market-sync
+    python -m services.production.api.cli broker-sync
     python -m services.production.api.cli draft-map 3 --out draft_filemap.yaml
 
 ``market-sync`` (TICKET-998) is the timer's job, not a person's: it adds each finished session
 to the market data and fetches the stock days traders need, then exits. It prints counts, dates
 and reasons only. With no usable Fyers login it says "needs login", touches nothing, and exits 0.
+
+``broker-sync`` is a timer's job too (``deploy/scope-broker-sync.timer``): after each trading day
+it fetches every live broker connection, as opening Scope would (``broker_sync``). On a day the
+exchanges were shut it says so and exits 0; on a day the calendar has no data for, it exits 2.
 """
 
 from __future__ import annotations
@@ -390,6 +395,45 @@ def cmd_market_sync(args: argparse.Namespace) -> None:
             print(f"    refused {day}: {why}")
 
 
+def cmd_broker_sync(args: argparse.Namespace) -> None:
+    """Fetch every live broker connection after the close (broker_sync). Logs outcomes and counts
+    only, never a key, a token or an account."""
+    import dataclasses
+    from datetime import date
+    from types import SimpleNamespace
+    from zoneinfo import ZoneInfo
+
+    from services.production.api import broker_sync
+    from services.production.api.settings import Settings
+
+    today = (
+        date.fromisoformat(args.today)
+        if args.today
+        else datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    )
+    day = broker_sync.trading_day(today)
+    if day == broker_sync.CLOSED:
+        print(f"broker-sync: {today.isoformat()} is not a trading day; nothing fetched")
+        return
+    if day == broker_sync.UNKNOWN:
+        print(
+            f"broker-sync: the exchange calendar has no data for {today.isoformat()}; "
+            "nothing fetched (add the exchanges' holiday circulars to exchange_closures.yaml)"
+        )
+        raise SystemExit(2)
+    settings = dataclasses.replace(Settings.from_env(), database_url=args.db)
+    engine = make_engine(args.db)
+    state = SimpleNamespace(settings=settings, code_version=code_version(), engine=engine)
+    with make_session(engine) as sess:
+        outcomes = broker_sync.run(
+            sess,
+            SimpleNamespace(app=SimpleNamespace(state=state)),
+            today=today,
+            login_ids=frozenset(args.login_id) if args.login_id else None,
+        )
+    print(f"broker-sync: {today.isoformat()}: {len(outcomes)} connections")
+
+
 def cmd_bar_figures(args: argparse.Namespace) -> None:
     """Work out every pending import's bar figures (TICKET-999). The timer runs it after
     market-sync. Prints counts only."""
@@ -481,6 +525,13 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("market-sync").set_defaults(func=cmd_market_sync)
     sub.add_parser("bar-figures").set_defaults(func=cmd_bar_figures)
+
+    syncing = sub.add_parser("broker-sync", help="fetch every live broker connection")
+    syncing.add_argument("--today", help="the India date to run for (YYYY-MM-DD); default today")
+    syncing.add_argument(
+        "--login-id", action="append", help="only this trader (repeatable): staging's check"
+    )
+    syncing.set_defaults(func=cmd_broker_sync)
 
     drafting = sub.add_parser("draft-map", help="draft a broker's map from an unknown header")
     drafting.add_argument("header_id", type=int)

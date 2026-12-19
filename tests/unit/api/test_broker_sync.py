@@ -28,8 +28,7 @@ from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.api import broker_fetch as bf
 from services.production.api import broker_sync as bs
-from services.production.api import cli
-from services.production.api import fetch_gaps
+from services.production.api import cli, fetch_gaps
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
@@ -233,13 +232,19 @@ def test_the_job_fetches_even_right_after_a_visit(engine):
 
 def test_a_trader_whose_grant_is_not_on_version_4_is_not_fetched(engine):
     rikk, dhan, _ = _two_connected(engine)
-    with make_session(engine) as sess:
-        latest = sess.scalars(
-            select(m.ConsentEvent)
-            .where(m.ConsentEvent.trader_id == _trader(sess, worlds.LOGIN_ID).id)
-            .order_by(m.ConsentEvent.id.desc())
-        ).first()
-        latest.terms_version = "broker-3-draft"
+    with make_session(engine) as sess:  # a later grant, on version 3: the ledger is insert-only
+        sess.add(
+            m.ConsentEvent(
+                trader_id=_trader(sess, worlds.LOGIN_ID).id,
+                purpose=s.ConsentPurpose.BROKER_PULL,
+                scope="v1",
+                terms_version="broker-3-draft",
+                granted=True,
+                at=datetime.now(UTC),
+                method="web",
+                wording_shown="[broker-3-draft] x",
+            )
+        )
         sess.commit()
     outcomes = {o.broker: o for o in _run(rikk.app, engine)}
     assert (outcomes["dhan"].word, outcomes["dhan"].reason) == ("skipped", "consent")

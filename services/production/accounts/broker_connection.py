@@ -165,6 +165,7 @@ def store_key(
     else:
         row.token_ciphertext, row.connected_at, row.key_expires_at = ciphertext, now, expires_at
         row.account = account
+        row.sync_state = row.sync_reason = None  # a new key: nothing to reconnect, nothing failed
     sess.flush()
 
 
@@ -263,6 +264,7 @@ def fetch_on_open(
     row = _row(sess, trader, broker)
     if row is not None:
         row.last_fetched_at = now
+        row.sync_state = row.sync_reason = None  # a fetch that worked clears the sync's mark
         sess.flush()
     return visit
 
@@ -344,6 +346,25 @@ def note_fetch_day(sess: Session, trader: m.Trader, broker: str, day: date) -> N
     days = set((row.fetched_days or "").split()) | {day.isoformat()}
     row.fetched_days = " ".join(sorted(days))
     sess.flush()
+
+
+def note_missed_day(sess: Session, trader: m.Trader, broker: str, day: date) -> None:
+    """Remember that the after-close sync found his day's key ended on this India day, so no
+    fetch read it. Caller commits. No app kept: nothing to note."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return
+    days = set((row.missed_days or "").split()) | {day.isoformat()}
+    row.missed_days = " ".join(sorted(days))
+    sess.flush()
+
+
+def missed_days(sess: Session, trader: m.Trader, broker: str) -> list[date]:
+    """The India days the after-close sync recorded as missed, oldest first."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return []
+    return [date.fromisoformat(d) for d in sorted((row.missed_days or "").split())]
 
 
 def fetched_days(sess: Session, trader: m.Trader, broker: str) -> list[date]:

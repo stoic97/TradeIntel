@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import Request
 from sqlalchemy import delete, select
@@ -40,9 +40,15 @@ RECONNECT = "/connect/zerodha?again=1"
 FILE_NAME = "zerodha-connection.csv"
 
 
-def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
+def _fetcher(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    now: datetime,
+    gap: timedelta = bf.FETCH_GAP,
+):
     def fetch(token: str, since: datetime | None) -> None:
-        if since is not None and now - since < bf.FETCH_GAP:
+        if since is not None and now - since < gap:
             raise bf._TooSoon
         app = bc.app_for(sess, trader, BROKER, request.app.state.settings.file_key)
         if app is None:
@@ -90,36 +96,57 @@ def _forget_days_key(sess: Session, trader: m.Trader) -> None:
     )
 
 
-def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
-    """Fetch on opening Scope. Returns where to send him (to sign in again), or None."""
+def run(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    *,
+    gap: timedelta = bf.FETCH_GAP,
+    told: dict | None = None,
+) -> str:
+    """One Zerodha fetch, one at a time for his connection (``claim_fetch``), answered in
+    broker_fetch's words: NONE, DONE, BUSY, AGAIN, FAILED or SOON. ``told``, when given, gets
+    ``failed``: a reason word, when the run failed."""
     kept = sess.scalars(
         select(m.BrokerConnection.id).where(
             m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
         )
     ).first()
     if kept is None:
-        return None
+        return bf.NONE
     now = datetime.now(UTC)
+    if not bc.claim_fetch(sess, trader, BROKER, now):
+        return bf.BUSY
     file_key = request.app.state.settings.file_key
     try:
         visit = bc.fetch_on_open(
-            sess, trader, BROKER, file_key, _fetcher(request, sess, trader, now), now=now
+            sess, trader, BROKER, file_key, _fetcher(request, sess, trader, now, gap), now=now
         )
     except bf._TooSoon:
         sess.rollback()
-        return None
+        return bf.SOON
     except kc.TokenRejected:
         sess.rollback()
         _forget_days_key(sess, trader)
         sess.commit()
-        return RECONNECT
+        return bf.AGAIN
     except Exception as failed:  # noqa: BLE001 - a fetch that fails never stops the page opening
         sess.rollback()
+        if told is not None:
+            told["failed"] = "record" if isinstance(failed, bf._RecordNotCarried) else "no_answer"
         logger.warning(
             "trader %s: the Zerodha fetch did not finish (%s)", trader.id, type(failed).__name__
         )
-        return None
+        return bf.FAILED
+    finally:
+        bc.release_fetch(sess, trader, BROKER)
     sess.commit()
     if visit is not None and visit.reconnect:
-        return RECONNECT
-    return None
+        return bf.AGAIN
+    return bf.DONE
+
+
+def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
+    """Fetch on opening Scope. Returns where to send him (to sign in again), or None. A fetch
+    already running for his connection (the after-close sync) is left to finish."""
+    return RECONNECT if run(request, sess, trader) == bf.AGAIN else None

@@ -266,6 +266,8 @@ def _run(
         return SOON
     except _RecordNotCarried as why:
         sess.rollback()
+        if told is not None:
+            told["failed"] = "record"
         logger.warning(
             "trader %s: the Dhan fetch stopped before writing; his record is kept as it was (%s)",
             trader.id,
@@ -279,6 +281,8 @@ def _run(
         return AGAIN
     except Exception as failed:  # noqa: BLE001 - a fetch that fails never stops the page opening
         sess.rollback()
+        if told is not None:
+            told["failed"] = "no_answer"
         logger.warning(
             "trader %s: the Dhan fetch did not finish (%s)", trader.id, type(failed).__name__
         )

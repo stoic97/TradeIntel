@@ -126,11 +126,14 @@ def _tokens(text: str) -> list[str]:
 
 
 def test_version_3_is_in_force_and_still_a_draft():
-    assert cs.BROKER_PULL.version == "broker-3-draft"
-    assert cs.version_in_force(s.ConsentPurpose.BROKER_PULL) == "broker-3-draft"
-    assert cs.BROKER_PULL.reviewed is False
+    """Changed by hand for TICKET-1338: version 4 is in force (it adds the after-close sync to
+    "How often"); version 3 is kept as it was shown, still a draft."""
+    v3 = cs.broker_text("broker-3-draft")
+    assert v3 is cs.BROKER_PULL_V3
+    assert cs.version_in_force(s.ConsentPurpose.BROKER_PULL) == "broker-4"
+    assert v3.reviewed is False
     with pytest.raises(cs.UnreviewedConsentText):
-        cs.require_reviewed(cs.BROKER_PULL, development_data=False)
+        cs.require_reviewed(v3, development_data=False)
 
 
 def test_version_3_names_dhan_zerodha_upstox_and_groww_and_no_other():
@@ -155,7 +158,8 @@ def test_what_we_fetch_matches_the_d9_words_token_by_token():
 
 
 def test_every_version_2_sentence_that_still_holds_is_kept():
-    text = cs.BROKER_PULL
+    # Changed by hand for TICKET-1338: pinned on version 3 as shown; version 4 changes How often.
+    text = cs.BROKER_PULL_V3
     assert text.purpose.title == TITLE
     assert text.purpose.body == BODY
     assert text.how_often == HOW_OFTEN
@@ -164,11 +168,12 @@ def test_every_version_2_sentence_that_still_holds_is_kept():
     assert text.how_long == cs.CURRENT.how_long
     assert text.promise.startswith(PROMISE_HEAD + " " + ORDER_SENTENCE["dhan"])
     # The one v2 sentence that no longer holds for every broker is replaced, not kept.
-    assert "Dhan's key expires" not in cs.broker_pull_wording()
+    assert "Dhan's key expires" not in cs.broker_pull_wording(text)
 
 
 def test_the_wording_a_trader_reads_is_in_this_order():
-    words = cs.broker_pull_wording()
+    # Changed by hand for TICKET-1338: version 3 as shown; version 4's order is the same.
+    words = cs.broker_pull_wording(cs.BROKER_PULL_V3)
     order = [
         "[broker-3-draft] " + TITLE,
         "What we fetch: " + WHAT_WE_FETCH_V3,

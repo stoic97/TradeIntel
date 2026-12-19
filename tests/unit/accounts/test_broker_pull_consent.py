@@ -99,10 +99,15 @@ def test_retention_is_the_existing_wording_not_a_new_period():
 
 
 def test_the_words_are_a_draft_until_someone_reviews_them():
-    assert cs.BROKER_PULL.reviewed is False
+    """Changed by hand for TICKET-1338: version 4 is reviewed (rikk, as founder, 20 Dec 2026,
+    TICKET-1269 comment 18773), so the draft rule is pinned on version 3, still a draft."""
+    v3 = cs.BROKER_PULL_V3
+    assert v3.reviewed is False
     with pytest.raises(cs.UnreviewedConsentText):
-        cs.require_reviewed(cs.BROKER_PULL, development_data=False)
-    cs.require_reviewed(cs.BROKER_PULL, development_data=True)
+        cs.require_reviewed(v3, development_data=False)
+    cs.require_reviewed(v3, development_data=True)
+    assert cs.BROKER_PULL.reviewed is True
+    cs.require_reviewed(cs.BROKER_PULL, development_data=False)
 
 
 @pytest.mark.parametrize(
@@ -112,11 +117,20 @@ def test_the_words_make_no_claim(never):
     assert never not in cs.broker_pull_wording().lower()
 
 
-def test_a_real_account_cannot_grant_on_the_draft(engine, store):
+def test_a_real_account_cannot_grant_on_the_draft(engine, store, monkeypatch):
+    """Changed by hand for TICKET-1338: the text in force (version 4) is reviewed, so a real
+    account may grant it (TICKET-1269 comment 18773). The refusal is pinned on a draft in force."""
     with make_session(engine) as sess:
         trader = a_trader(sess, "real", store, b"his own file\n")
+        monkeypatch.setattr(cs, "BROKER_PULL", cs.BROKER_PULL_V3)
         with pytest.raises(cs.UnreviewedConsentText):
             bc.grant(sess, trader)
+
+
+def test_a_real_account_can_grant_version_4(engine, store):
+    with make_session(engine) as sess:
+        trader = a_trader(sess, "real-on-v4", store, b"his own file\n")
+        assert bc.grant(sess, trader).terms_version == "broker-4"
 
 
 def test_a_grant_is_a_new_row_and_the_diagnosis_consent_is_untouched(engine, store):
@@ -169,12 +183,16 @@ def test_deleting_a_connected_trader_leaves_no_key_behind(engine, store):
 
 
 def test_how_often_is_when_he_opens_scope_not_a_schedule():
-    assert cs.BROKER_PULL.how_often == (
+    """Changed by hand for TICKET-1338: version 3 said a visit only; version 4 adds the job after
+    each trading day (its words are pinned in tests/unit/api/test_broker_sync.py). Version 3 is
+    kept as it was shown."""
+    assert cs.BROKER_PULL_V3.how_often == (
         "When you open Scope, we fetch the trades you've made since the last time."
     )
-    words = cs.broker_pull_wording().lower()
+    words = cs.broker_pull_wording(cs.BROKER_PULL_V3).lower()
     for scheduled in ("trading day", "every day", "again and again"):
         assert scheduled not in words, scheduled
+    assert cs.BROKER_PULL.how_often.startswith("After each trading day, and when you open Scope")
 
 
 def test_the_key_is_kept_until_he_disconnects_or_the_brokers_key_expires():

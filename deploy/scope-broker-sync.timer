@@ -1,0 +1,21 @@
+# /etc/systemd/system/scope-broker-sync.timer
+#
+# Starts scope-broker-sync.service twice a day, in India time: at 16:00, after the equity and F&O
+# close, and at 23:30, late in MCX's evening session, before a Kite or Upstox day's key ends
+# overnight. The command itself checks the exchange calendar: on a holiday or a weekend it fetches
+# nothing, and on a day the calendar has no data for it refuses and exits non-zero. Each run is
+# also the one retry of a fetch that failed at the run before. systemd never starts a second run
+# while one is still going.
+
+[Unit]
+Description=PlusEV Scope broker sync, after the close and late evening
+
+[Timer]
+OnCalendar=*-*-* 16:00:00 Asia/Kolkata
+OnCalendar=*-*-* 23:30:00 Asia/Kolkata
+RandomizedDelaySec=60
+Persistent=false
+Unit=scope-broker-sync.service
+
+[Install]
+WantedBy=timers.target

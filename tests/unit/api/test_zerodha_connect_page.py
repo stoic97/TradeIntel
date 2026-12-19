@@ -235,7 +235,10 @@ def test_a_missing_key_or_secret_is_refused(client, engine):
     assert _app(engine) is None
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    """Changed by hand for TICKET-1338: version 4 is reviewed (TICKET-1269 comment 18773), so a
+    real account may connect; the refusal is pinned on a draft text in force."""
+    monkeypatch.setattr(cs, "BROKER_PULL", cs.BROKER_PULL_V3)
     _real(engine)
     client.app.state.kite_transport = fake = FakeKite()
     page = client.get("/connect/zerodha")

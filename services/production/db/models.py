@@ -118,6 +118,11 @@ class BrokerConnection(Base):
     # the fetch now running began (one run at a time).
     account: Mapped[str | None] = mapped_column(String(32))
     fetch_started_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    # What the after-close sync last found, when it was not a fetch that worked: "reconnect" (the
+    # key had ended) or "failed", with a short reason word. None once a fetch works or a new key
+    # is kept.
+    sync_state: Mapped[str | None] = mapped_column(String(16))
+    sync_reason: Mapped[str | None] = mapped_column(String(16))
 
 
 class BrokerApp(Base):
@@ -146,6 +151,9 @@ class BrokerApp(Base):
     secret_ciphertext: Mapped[str] = mapped_column(Text)
     saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
     fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # The trading days the after-close sync found his day's key ended, in the same form: a day
+    # missed unless a later fetch or his tradebook fills it (fetch_gaps).
+    missed_days: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):
