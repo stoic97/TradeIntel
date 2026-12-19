@@ -60,9 +60,16 @@ def client(engine):
     return upload_client(engine)
 
 
-def _import_id(response) -> int:
+def _import_id(response, engine) -> int:
+    """The upload's import: from its import check's address, or, where a clean first file went
+    straight home (a trade before the rate table is Scope's gap, not his: 1325), the latest."""
     assert response.status_code in (302, 303), response.text[:300]
-    return int(re.search(r"/imports/(\d+)", response.headers["location"]).group(1))
+    found = re.search(r"/imports/(\d+)", response.headers["location"])
+    if found:
+        return int(found.group(1))
+    assert response.headers["location"] == "/"
+    with make_session(engine) as sess:
+        return sess.scalars(select(m.Import.id).order_by(m.Import.id.desc())).first()
 
 
 def _rows(engine, import_id: int) -> list[tuple[m.Trip, str]]:
@@ -88,14 +95,14 @@ def _priced(rows):
 
 
 def test_a_fresh_upload_stores_calculated_charges_for_trades_from_oct_2024(client, engine):
-    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME)))
+    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME), engine))
     priced = _priced(rows)
     assert priced
     assert [src for _, src in priced] == ["calculated"] * len(priced)
 
 
 def test_a_calculated_trade_nets_less_than_gross_by_exactly_its_fees(client, engine):
-    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME)))
+    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME), engine))
     priced = _priced(rows)
     assert priced
     for trip, _ in priced:
@@ -105,7 +112,7 @@ def test_a_calculated_trade_nets_less_than_gross_by_exactly_its_fees(client, eng
 
 
 def test_a_trade_before_oct_2024_is_not_priced_and_stays_gross(client, engine):
-    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME)))
+    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME), engine))
     before = [(t, src) for t, src in rows if t.trading_day == BEFORE]
     assert len(before) == 1
     trip, source = before[0]
@@ -113,8 +120,8 @@ def test_a_trade_before_oct_2024_is_not_priced_and_stays_gross(client, engine):
     assert trip.net == trip.gross
 
 
-def test_home_after_a_fresh_upload_drops_the_gross_sentence(client):
-    _import_id(upload(client, content=FILE, name=NAME))
+def test_home_after_a_fresh_upload_drops_the_gross_sentence(client, engine):
+    _import_id(upload(client, content=FILE, name=NAME), engine)
     page = client.get("/mirror")  # Scope home; "/" never carried the sentence
     assert page.status_code == 200
     assert "Counted from your file" in page.text  # the verdict page itself, not an empty state
@@ -124,9 +131,11 @@ def test_home_after_a_fresh_upload_drops_the_gross_sentence(client):
 def test_a_re_read_stores_calculated_charges_for_the_new_import_version(
     client, engine, monkeypatch
 ):
-    first = _import_id(upload_older(client, monkeypatch, content=FILE, logic=False, name=NAME))
+    first = _import_id(
+        upload_older(client, monkeypatch, content=FILE, logic=False, name=NAME), engine
+    )
     response = read_again(client, first)
-    second = _import_id(response)
+    second = _import_id(response, engine)
     assert second != first
     with make_session(engine) as sess:
         assert sess.get(m.Import, second).version_no == sess.get(m.Import, first).version_no + 1
@@ -177,8 +186,8 @@ def test_a_dhan_upload_says_more_orders_cost_more(client):
     assert charges_words.DHAN_ORDERS in _home_words(client, FILE)
 
 
-def test_what_we_read_says_the_charges_were_calculated(client):
-    _import_id(upload(client, content=FILE, name=NAME))
+def test_what_we_read_says_the_charges_were_calculated(client, engine):
+    _import_id(upload(client, content=FILE, name=NAME), engine)
     page = client.get("/mirror/fact/unread")
     assert page.status_code == 200
     assert charges_words.WHAT_WE_READ in words(page.text)
@@ -213,7 +222,7 @@ def _home_as_read(client, content: bytes) -> str:
 
 
 def test_the_two_priced_trades_carry_the_charges_worked_by_hand(client, engine):
-    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME)))
+    rows = _rows(engine, _import_id(upload(client, content=FILE, name=NAME), engine))
     assert sum((t.fees for t, _ in _priced(rows)), Decimal(0)) == TWO_TRADES_CHARGES
 
 
@@ -238,8 +247,8 @@ def test_home_says_the_signed_plural_sentence(client):
     ) in seen
 
 
-def test_what_we_read_says_the_signed_answer(client):
-    _import_id(upload(client, content=FILE, name=NAME))
+def test_what_we_read_says_the_signed_answer(client, engine):
+    _import_id(upload(client, content=FILE, name=NAME), engine)
     page = client.get("/mirror/fact/unread")
     assert page.status_code == 200
     assert "Charges in the file no — calculated, not from your broker" in _as_read(page.text)

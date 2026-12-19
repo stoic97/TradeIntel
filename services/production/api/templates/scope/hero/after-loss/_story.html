@@ -15,12 +15,12 @@
     {%- if s.units %}<p class="body-small">Lots for this contract aren't known yet, so its size is in units.</p>{% endif %}
   </li>
 {%- endmacro %}
-<p class="mirror">On {{ d.day|day_link }}, <span class="num">{{ Figure(d.count.k, "trades")|count }}</span> of your <span class="num">{{ Figure(d.count.n, "trades", opens=d.href)|count }}</span> trades came right after a loss.</p>
+<p class="mirror">On {{ d.day|day_link }}, <span class="num">{{ Figure(d.count.k, unit_noun())|count }}</span> of your <span class="num">{{ Figure(d.count.n, unit_noun(), opens=d.href)|count }}</span> {{ unit_noun() }} came right after a loss.</p>
 <ol class="hero-strip">
   {%- for s in d.steps %}{{ step(s) }}{% endfor %}
 </ol>
 {%- if d.more %}
-<details class="hero-strip__more"><summary class="link"><span class="num">{{ Figure(d.more|length, "trades")|count }}</span> more {{ "trade" if d.more|length == 1 else "trades" }} that day</summary>
+<details class="hero-strip__more"><summary class="link"><span class="num">{{ Figure(d.more|length, unit_noun())|count }}</span> more {{ unit_noun(d.more|length) }} that day</summary>
 <ol class="hero-strip">
   {%- for s in d.more %}{{ step(s) }}{% endfor %}
 </ol>
