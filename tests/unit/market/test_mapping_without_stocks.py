@@ -15,7 +15,7 @@ from sqlalchemy import select
 from services.production.db import models as m
 from services.production.market import fyers, sync
 from services.production.prices import layer as L
-from tests.unit.market.test_market_sync import (
+from tests.helpers.market_sync import (
     CAL,
     CLOSED,
     CRUDE,
