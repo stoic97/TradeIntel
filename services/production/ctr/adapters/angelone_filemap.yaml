@@ -42,3 +42,53 @@ exports:
     where_it_lives: Reports
     is_the_one_we_need: false
     note: Realised profit per scrip. No individual trades. Not usable.
+# How the trade history is read: the columns, their words, and the one symbol decoder. Checked
+# against read_map's schema when the app starts. The charges columns are not read: a fill
+# carries no charges, so the file is read as gross and priced from the rate table.
+read:
+  broker_id: angelone
+  file: [xlsx]
+  header:
+    columns: [Scrip/Contract, Buy/Sell, Buy Price, Sell Price, Quantity, Brokerage, GST, STT,
+              Sebi Tax, Exchange Turnover Charges, Stamp Duty, Other Charges, IPFT Charges,
+              Order Type, Segment, Exchange, Order ID, Trade ID, Date]
+  not_a_trade:
+    - fewer_filled_cells_than: 3  # the note under the table
+    - all:  # an order's brokerage line: quantity 0, no Trade ID
+        - {column: Quantity, positive_number: false}
+        - {column: Trade ID, empty: true}
+  timestamp:
+    # An Excel date; a row whose Date has no time of day is refused: a time is never invented.
+    column: Date
+    formats: ["%d-%m-%Y %H:%M:%S", "%d/%m/%Y %H:%M:%S", "%d-%m-%Y %H:%M", "%d/%m/%Y %H:%M"]
+    day_formats: ["%d-%m-%Y", "%d/%m/%Y"]
+    excel_serial: true
+    serial_without_time: refuse
+    unreadable: "date {raw!r} has no time of day, and a time is never invented"
+  side:
+    column: Buy/Sell
+    buy: [BUY, B]
+    sell: [SELL, S]
+    unknown: "unknown side {label!r}"
+  exchange:
+    columns: [Exchange]
+    aliases: {NSE: NSE, BSE: BSE}
+    unknown: "exchange {label!r} is not one this reader knows"
+  quantity:
+    column: Quantity
+    unit: units
+  price:
+    # The price sits in Buy Price or Sell Price, by side; the value is that price x quantity.
+    by_side: {buy: Buy Price, sell: Sell Price}
+    positive: [price]
+    not_positive: "{column} must be positive on a {side} row, got {price}"
+    quoted: true
+  product: Order Type
+  instrument:
+    decoder: angelone_contract
+    columns: {name: Scrip/Contract, segment: Segment}
+  overlap:
+    by: trading_day
+    with: Segment
+  fixture: data/fixtures/angelone_trades_sample.xlsx
+  golden: data/golden/angelone_trades_sample.ctr.json

@@ -28,9 +28,11 @@ from services.production.api import (
     limits,
     request_log,
     routes_admin,
+    routes_broker_account,
     routes_budget,
     routes_challenge,
     routes_charges,
+    routes_columns,
     routes_connect,
     routes_connect_dhan,
     routes_consent,
@@ -103,6 +105,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_identity.router)
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
+    app.include_router(routes_columns.router)
+    app.include_router(routes_broker_account.router)
     app.include_router(routes_connect_dhan.router)
     app.include_router(routes_charges.router)
     app.include_router(routes_mirror.router)

@@ -159,6 +159,21 @@
 <svg class="chart{% if cls %} {{ cls }}{% endif %}{% if fluid %} chart--fluid{% endif %}" viewBox="0 0 {{ c.w }} {{ c.h }}"{% if fluid %} style="max-width: {{ c.w }}px"{% else %} width="{{ c.w }}" height="{{ c.h }}"{% endif %} aria-hidden="true">{% for part in c.parts %}<path class="chart__{{ part.role }}" d="{{ part.d }}"/>{% endfor %}{% for l in c.labels or [] %}<text class="chart__label" x="{{ l.x }}" y="{{ l.y }}" text-anchor="middle">{{ l.t }}</text>{% endfor %}</svg>
 {%- endmacro %}
 
+{#- One line under a chart whose marks open trades, in the page's small text, in words that
+    fit its mark: bars, days, hours, rows, or the text table below it. A mark with no words draws
+    nothing. The words are D9-signed on the ticket that added them; the page scan
+    (test_chart_captions) checks every report chart that opens trades has one, and no other. -#}
+{% macro chart_caption(mark) -%}
+{%- set said = {
+  "bar": "Tap any bar to see those trades",
+  "day": "Tap a day to see its trades",
+  "hour": "Tap an hour to see its trades",
+  "row": "Tap a row to see its trades",
+  "table": "Each row below opens its trades",
+} -%}
+{%- if mark in said %}<p class="chart-caption body-small" data-chart-caption="{{ mark }}">{{ said[mark] }}</p>{% endif -%}
+{%- endmacro %}
+
 {#- A figure on a fact page: its number and caption, the chart, then - from a call
     block - its axis and legend, which differ from fact to fact. -#}
 {% macro figure(number, caption, c) -%}

@@ -1,0 +1,17 @@
+{#- Disconnect, asked once, on its own page: no browser pop-up. "Disconnect" posts to the broker's
+    own disconnect; "Keep it" goes back. The words are D9-signed on the chip's ticket. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button %}
+{% block content %}
+<div class="disconnect-ask">
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  <h1 class="title">{{ ask }}</h1>
+  <div class="disconnect-ask__actions">
+    <form method="post" action="{{ where }}/disconnect">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ button(chip.DISCONNECT_YES, kind="primary") }}
+    </form>
+    <a class="link" href="/">{{ chip.KEEP }}</a>
+  </div>
+</div>
+{% endblock %}

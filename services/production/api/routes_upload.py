@@ -20,6 +20,7 @@ read, the message also offers to read the stored file again; he decides (TICKET-
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import threading
 from datetime import date
@@ -48,8 +49,9 @@ from services.production.api.routes_identity import (
 )
 from services.production.charges import statement as charge_statement
 from services.production.ctr.adapters import filemap, table
+from services.production.ctr.intake import confirmed as cols
 from services.production.ctr.intake import outcomes as oc
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import persist, unknown_headers
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -152,14 +154,106 @@ def _not_a_tradebook(name: str) -> str:
     return f"We could not read {name} as a tradebook. Nothing was added."
 
 
-def _no_reader(broker: str | None) -> str | None:
-    """The sentence for a broker step 1 named whose file Scope can't read; None otherwise.
-    Its file is not read: nothing is guessed about a shape nobody has checked."""
-    if broker in brokers.BY_KEY and not brokers.BY_KEY[broker].reader:
-        return f"Scope can't read {brokers.BY_KEY[broker].name}'s file yet. Nothing was read."
-    if broker == brokers.OTHER:
-        return "Scope can't read your broker's file yet. Nothing was read."
+def _keep_unknown_headers(sess, texts: list[str]) -> None:
+    """Each file no broker's map reads keeps its column names, for the next map
+    (``unknown_headers``): only the header, never a row or the file's name. A PDF has none."""
+    for text in texts:
+        if oc.matching_adapters(text) or text.lstrip("\ufeff").startswith("%PDF-"):
+            continue
+        unknown_headers.note(sess, text)
+
+
+DIFFERENT_LAYOUTS = (
+    "These files have different columns. Drop the files that share one layout together. "
+    "Nothing was added."
+)
+"""New words, pending D9: files dropped together for a broker with no checked reader are
+confirmed once, so they must share their columns."""
+
+
+def _closed(broker: str | None) -> str | None:
+    """The sentence for a broker whose file is no list of trades (Sahi's P&L statement); None
+    otherwise. Its file is not read, and not kept."""
+    if broker in brokers.BY_KEY and brokers.BY_KEY[broker].closed:
+        return brokers.BY_KEY[broker].closed
     return None
+
+
+def _by_columns(broker: str | None, name: str | None) -> tuple[str, str] | None:
+    """The broker's key and name, where step 1 named a broker with no checked reader: his file
+    is then read from the columns he confirms (``intake.confirmed``). None otherwise."""
+    chosen = brokers.chosen(broker, name)
+    return (chosen["key"], chosen["name"]) if chosen and chosen["columns"] else None
+
+
+def _checked(text: str) -> bool:
+    """Whether a checked reader (a verified map) takes this file as it is."""
+    adapter = oc.select_adapter(text)
+    return adapter is not None and adapter.file_map().verified
+
+
+def _to_columns(request: Request, row: m.ColumnMap):
+    """On to the page where he confirms which column is which."""
+    where = f"/upload/columns/{row.id}"
+    if request.headers.get("HX-Request") == "true":
+        return Response(status_code=200, headers={"HX-Redirect": where})
+    return RedirectResponse(where, status_code=303)
+
+
+def _await_columns(
+    request: Request,
+    sess,
+    trader: m.Trader,
+    dropped: list[tuple[bytes, str]],
+    export_date: str | None,
+    broker: tuple[str, str],
+    again,
+):
+    """Keep the files and send him to confirm their columns; nothing is read yet.
+
+    A PDF, a file with no header, and a P&L statement, a tax statement or a ledger are refused
+    here as at any upload: no column he could tap would make them a list of trades."""
+    headers: list[tuple[str, ...]] = []
+    for content, name in dropped:
+        if content.lstrip(b"\xef\xbb\xbf").startswith(b"%PDF-"):
+            return again(400, oc.PDF_REFUSAL)
+        header = cols.header_of(content)
+        if header is None:
+            _keep_unknown_headers(sess, [pl.text_of(content)])
+            sess.commit()
+            return again(400, _not_a_tradebook(name))
+        looks = oc.describe(header)
+        if looks != oc.describe(()):
+            decision = oc.FormatDecision(
+                outcome=s.ImportOutcome.REJECTED,
+                looks_like=looks,
+                missing=oc.first_missing(header) or "the trade-level detail we need",
+            )
+            return again(400, oc.rejection_for(decision))
+        headers.append(header)
+    if len({cols.key_of(h) for h in headers}) > 1:
+        return again(400, DIFFERENT_LAYOUTS)
+    _keep_unknown_headers(sess, [pl.text_of(content) for content, _ in dropped])
+    store = _store(request)
+    recorded = []
+    for content, name in dropped:
+        one = store.put(content)
+        recorded.append(
+            persist.record_file(
+                sess,
+                trader=trader,
+                sha256=one.sha256,
+                original_name=name,
+                stored_path=str(one.path),
+                size=one.size,
+            )
+        )
+    row = cols.map_for(sess, trader, headers[0], *broker)
+    row.pending = json.dumps(
+        {"files": [raw.id for raw in recorded], "export_date": export_date or None}
+    )
+    sess.commit()
+    return _to_columns(request, row)
 
 
 @router.post("/upload")
@@ -169,9 +263,11 @@ async def upload_file(
     csrf_token: str = Form(None),
     export_date: str = Form(None),
     broker: str = Form(None),
+    name: str = Form(None),
 ):
     """One file or several dropped together: several are one upload, read as one record, and
-    each is kept as the file he sent."""
+    each is kept as the file he sent. For a broker with no checked reader, the files wait for
+    him to confirm their columns (``routes_columns``); nothing is read until he has."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
 
@@ -183,11 +279,14 @@ async def upload_file(
             return RedirectResponse("/consent", status_code=303)
 
         def again(status_code: int, error: str, **more):
-            return upload_page(request, status_code=status_code, error=error, broker=broker, **more)
+            return upload_page(
+                request, status_code=status_code, error=error, broker=broker, name=name, **more
+            )
 
-        refused = _no_reader(broker)
+        refused = _closed(broker)
         if refused is not None:
             return again(400, refused)
+        by_columns = _by_columns(broker, name)
 
         refusal = limits.upload_refusal(request, sess, trader, adding=len(file))
         if refusal is not None:
@@ -225,17 +324,28 @@ async def upload_file(
         for content, _ in dropped:
             digest = hashlib.sha256(content).hexdigest()
             if _first_upload(sess, trader, digest) is not None:
+                waiting = cols.pending_with(sess, trader, digest)
+                if waiting is not None:  # sent before, still waiting on his columns
+                    return _to_columns(request, waiting)
                 limits.count_refusal(request, limits.SAME_FILE)
                 sentence, offered = _same_file_again(sess, trader, digest)
                 if len(dropped) > 1:
                     return again(400, f"{sentence} Drop the others again without it.")
                 return again(400, sentence, read_again_id=offered)
 
+        if by_columns is not None and not all(
+            _checked(pl.text_of(content)) for content, _ in dropped
+        ):
+            return _await_columns(request, sess, trader, dropped, export_date, by_columns, again)
+
         if len(dropped) > 1:
             formats = set()
             for content, name in dropped:
-                adapter = oc.select_adapter(pl.text_of(content))
+                text = pl.text_of(content)
+                adapter = oc.select_adapter(text)
                 if adapter is None:
+                    _keep_unknown_headers(sess, [text])
+                    sess.commit()
                     return again(400, _not_a_tradebook(name))
                 formats.add(adapter.adapter_id)
             if len(formats) > 1:
@@ -282,15 +392,24 @@ def upload_demo(request: Request, csrf_token: str = Form(None)):
         )
 
 
-def _texts_of(request: Request, sess, imp: m.Import) -> list[tuple[m.RawFile, str]]:
-    """Every file a reading read, with its text, oldest first."""
+def _texts_of(
+    request: Request, sess, imp: m.Import, reader: oc.Adapter | None = None
+) -> list[tuple[m.RawFile, str]]:
+    """Every file a reading read, with its text, oldest first. ``reader`` is the trader's
+    confirmed columns, where the files are read from them."""
     return [
-        (raw, pl.text_of(_store(request).get(raw.sha256))) for raw in persist.files_read(sess, imp)
+        (raw, pl.text_of(_store(request).get(raw.sha256), reader))
+        for raw in persist.files_read(sess, imp)
     ]
 
 
 def _read_with(
-    request: Request, sess, trader: m.Trader, text: str, source_account: str
+    request: Request,
+    sess,
+    trader: m.Trader,
+    text: str,
+    source_account: str,
+    reader: oc.Adapter | None = None,
 ) -> list[tuple[m.RawFile, str]]:
     """The record's files this upload is read together with (TICKET-926).
 
@@ -304,11 +423,11 @@ def _read_with(
     if current is None:
         return []
     try:
-        record = _texts_of(request, sess, current)
+        record = _texts_of(request, sess, current, reader)
     except (NoSuchFile, CannotDecrypt):
         logger.exception("import %s: a stored file could not be opened to add to", current.id)
         return []
-    return [record[at] for at in pl.files_kept([t for _, t in record], text)]
+    return [record[at] for at in pl.files_kept([t for _, t in record], text, reader)]
 
 
 def _charges_for(sess, trader: m.Trader, source_account: str) -> pl.ChargesInput | None:
@@ -330,8 +449,14 @@ def _ingest(
     files: list[tuple[bytes, str]],
     export_date: str | None,
     source_account: str,
+    reader: oc.Adapter | None = None,
+    recorded: list[m.RawFile] | None = None,
 ):
     """Store the files, plan them, write them and their Journals: one path for every upload.
+
+    ``reader`` is the trader's confirmed columns, for a broker with no checked reader, and
+    ``recorded`` the files he sent, already kept while they waited on his confirmation: they are
+    read from the store, and no file is recorded twice.
 
     Several files dropped together are read as one, with the record's files they
     are read together with, and ``pipeline.combine`` gives a trade two files share once. Each
@@ -342,13 +467,17 @@ def _ingest(
     A real file refused outright leaves the demo where it was.
     """
     store = _store(request)
-    kept = [(store.put(content), name, pl.text_of(content)) for content, name in files]
-    stored, file_name, _ = kept[-1]
-    dropped_text = pl.combine([t for _, _, t in kept])
-    read_with = _read_with(request, sess, trader, dropped_text, source_account)
+    if recorded is None:
+        kept = [(store.put(content), name, pl.text_of(content, reader)) for content, name in files]
+        texts = [t for _, _, t in kept]
+    else:
+        kept = []
+        texts = [pl.text_of(store.get(raw.sha256), reader) for raw in recorded]
+    dropped_text = pl.combine(texts)
+    read_with = _read_with(request, sess, trader, dropped_text, source_account, reader)
     text = dropped_text
-    if read_with or len(kept) > 1:
-        text = pl.combine([*(t for _, t in read_with), *(t for _, _, t in kept)])
+    if read_with or len(texts) > 1:
+        text = pl.combine([*(t for _, t in read_with), *texts])
     existing = persist.existing_days(sess, trader=trader, source_account=source_account)
     # In production the pipeline refuses a file whose broker map nobody has
     # checked, which is right: a rejection built from a guessed map names an
@@ -368,7 +497,8 @@ def _ingest(
                 export_date=export_date,
                 export_date_source="trader" if export_date else None,
                 charges=_charges_for(sess, trader, source_account),
-                closes=persist.closes_for(sess, pl.closes_needed(text)),
+                closes=persist.closes_for(sess, pl.closes_needed(text, reader)),
+                reader=reader,
             ),
             production=request.app.state.settings.production,
         )
@@ -377,32 +507,46 @@ def _ingest(
         return page(
             request, "upload_closed.html", status_code=503, title="Not open for your broker yet"
         )
+    if plan.adapter_id is None:
+        _keep_unknown_headers(sess, texts)
     if source_account != demo.ACCOUNT and plan.positions:
         deletion.remove_demo(sess, _store(request), trader=trader)
-    imp = persist.write_plan(
-        sess,
-        trader=trader,
-        plan=plan,
-        raw_sha256=stored.sha256,
-        original_name=file_name,
-        stored_path=str(stored.path),
-        size=stored.size,
-        source_account=source_account,
-        also_reads=(
-            *(raw for raw, _ in read_with),
-            *(
-                persist.record_file(
-                    sess,
-                    trader=trader,
-                    sha256=one.sha256,
-                    original_name=name,
-                    stored_path=str(one.path),
-                    size=one.size,
-                )
-                for one, name, _ in kept[:-1]
+    if recorded is not None:
+        also = (*(raw for raw, _ in read_with), *recorded[:-1])
+        imp = persist.write_reading(
+            sess,
+            trader=trader,
+            plan=plan,
+            raw=recorded[-1],
+            source_account=source_account,
+            reads=(*also, recorded[-1]) if also else (),
+        )
+    else:
+        stored, file_name, _ = kept[-1]
+        imp = persist.write_plan(
+            sess,
+            trader=trader,
+            plan=plan,
+            raw_sha256=stored.sha256,
+            original_name=file_name,
+            stored_path=str(stored.path),
+            size=stored.size,
+            source_account=source_account,
+            also_reads=(
+                *(raw for raw, _ in read_with),
+                *(
+                    persist.record_file(
+                        sess,
+                        trader=trader,
+                        sha256=one.sha256,
+                        original_name=name,
+                        stored_path=str(one.path),
+                        size=one.size,
+                    )
+                    for one, name, _ in kept[:-1]
+                ),
             ),
-        ),
-    )
+        )
     sess.commit()
     logger.info(
         "upload import=%s outcome=%s rows_in=%s rows_parsed=%s rows_excluded=%s",
@@ -527,8 +671,12 @@ def import_review(request: Request, import_id: int):
             trades_before=earlier.trips_reconstructed if earlier else None,
             moved=_what_moved(sess, trader, earlier, imp) if earlier else [],
             held_unsettled=persist.held_unsettled(sess, imp),
+            # A broker with no checked reader has no charges reader either: none are guessed.
             charges_offered=(
-                charges_open(request) and not imp.fees_available and imp.trips_reconstructed > 0
+                charges_open(request)
+                and not imp.fees_available
+                and imp.trips_reconstructed > 0
+                and not cols.is_confirmed(imp.adapter_id)
             ),
         )
 
@@ -718,9 +866,12 @@ def _read_stored(
 ) -> pl.ImportPlan:
     """A new plan of an import's stored files, keeping what was stated and confirmed on it.
 
-    Every file the reading read, together, as when they were uploaded (TICKET-926).
+    Every file the reading read, together, as when they were uploaded (TICKET-926). A reading
+    made from his confirmed columns is read from them again, unless a checked reader now takes
+    the file, which then reads it (``pipeline.reader_of``).
     """
-    text = pl.combine([t for _, t in _texts_of(request, sess, imp)])
+    reader = cols.reader_of(sess, imp) if cols.is_confirmed(imp.adapter_id) else None
+    text = pl.combine([t for _, t in _texts_of(request, sess, imp, reader)])
     return pl.plan_import(
         text,
         context=pl.ImportContext(
@@ -733,7 +884,8 @@ def _read_stored(
             export_date=imp.export_date,
             export_date_source=imp.export_date_source,
             charges=_charges_for(sess, trader, imp.source_account),
-            closes=persist.closes_for(sess, pl.closes_needed(text)),
+            closes=persist.closes_for(sess, pl.closes_needed(text, reader)),
+            reader=reader,
         ),
         production=request.app.state.settings.production,
         confirmed_groups=persist.confirmed_groups(sess, imp) | set(also_confirm),

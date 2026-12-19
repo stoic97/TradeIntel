@@ -1,9 +1,13 @@
 """Adapter selection, the format check, and the three outcomes (PRD 5.3).
 
-**Selection is by exact header match.** A near-miss is a different export, not a bad
-row. Treating it as a bad file produces a rejection naming the export we need;
-treating it as rows would produce a screen full of parse errors that tells the trader
-nothing he can act on.
+**Selection is exact and deterministic.** Dhan's and Groww's readers are chosen by their
+exact header. A broker read from a map (``read_map``) is chosen when the file's header, its
+names normalised, holds every column the map requires, in any order and among others. A file
+two adapters both match is refused, naming both: selection is never a coin toss, and a repo
+test keeps any map's required columns from matching another broker's own file. A near-miss is
+a different export, not a bad row. Treating it as a bad file produces a rejection naming the
+export we need; treating it as rows would produce a screen full of parse errors that tells the
+trader nothing he can act on.
 
 **The format check runs before parsing**, because the highest-yield validation in the
 product is telling someone his file is the wrong one. Of the first five histories
@@ -20,19 +24,13 @@ cannot proceed.
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from services.production.ctr.adapters import (
-    angelone_trades,
-    dhan_tradebook,
-    filemap,
-    fyers_tradebook,
-    groww_orders,
-    upstox_trades,
-    zerodha_tradebook,
-)
+from services.production.ctr.adapters import columns, dhan_tradebook, filemap, groww_orders
+from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
 from services.shared.schemas import scope_v1 as s
 
@@ -61,21 +59,65 @@ class Adapter:
     """The trading day (and segment) a row belongs to, where the broker gives one file per
     period. A file of the record stays unless the new file holds every day it holds
     (``pipeline.files_kept``); files kept are read together, each line once."""
-    other_headers: tuple[tuple[str, ...], ...] = ()
-    """The same export under another header the public record shows for it. A file under
-    one is read as if under ``header``: each of its columns renamed by ``renames`` (or kept
-    by its own name), and a column ``header`` has no place for left out."""
-    renames: tuple[tuple[str, str], ...] = ()
     also_headers: tuple[tuple[str, ...], ...] = ()
-    """Other headers the same reader takes, for a broker whose downloads differ by segment
-    (Zerodha's equity file has no expiry column). Files of either are read together."""
+    """Other headers the same reader takes as its own, for a broker whose downloads differ by
+    segment (Zerodha's equity file has no expiry column). Files of either are read together."""
     row_ids: Callable[[list[str]], list[str | None]] | None = None
     """Each data row's own trade id, for a format that carries one: a
     repeat is then provably the same trade, and files that overlap make one record."""
+    read_map: rmap.ReadMap | None = None
+    """The broker's declared map, for a broker read by the generic reader (``columns``); None
+    for a reader written by hand, chosen by its exact header."""
+    own_map: filemap.FileMap | None = None
+    """The map itself, where it is not a file (a trader's confirmed columns)."""
+    confirmed: bool = False
+    """A trader's confirmed columns (``intake.confirmed``), not a broker's reader. Never in
+    :data:`ADAPTERS`, so no other file is chosen by it: it reads only the files it was
+    confirmed for, and prices no charges."""
 
     def file_map(self) -> filemap.FileMap:
-        return filemap.load(self.filemap_path)
+        return self.own_map if self.own_map is not None else filemap.load(self.filemap_path)
 
+    def matches(self, found: tuple[str, ...]) -> bool:
+        """Whether a header (its cells stripped) is this adapter's file."""
+        if self.read_map is None:
+            return found == self.header or found in self.also_headers
+        return rmap.matches(self.read_map, found)
+
+
+def _mapped(name: str) -> Adapter:
+    """A broker read from its map: the map is loaded, and checked, here, at start-up."""
+    path = ADAPTER_DIR / f"{name}_filemap.yaml"
+    rm = filemap.load(path).read
+    if rm is None:
+        raise filemap.InvalidFileMap(f"{path.name}: read: missing")
+    return read_by(rm, path)
+
+
+def read_by(
+    rm: rmap.ReadMap, path: Path, own_map: filemap.FileMap | None = None, confirmed: bool = False
+) -> Adapter:
+    """The adapter that reads a map's files with the one generic reader (``columns``)."""
+    return Adapter(
+        adapter_id=rm.adapter_id,
+        header=rm.header.columns,
+        filemap_path=path,
+        parse=lambda source, *, trader_id, raw_hash: columns.parse(
+            rm, source, trader_id=trader_id, raw_hash=raw_hash
+        ),
+        not_a_trade=(lambda row: columns.not_a_trade(rm, row)) if rm.not_a_trade else None,
+        period_key=(lambda row: columns.period_key(rm, row)) if rm.overlap else None,
+        also_headers=(rm.header.required,) if rm.header.optional else (),
+        row_ids=(lambda lines: columns.row_ids(rm, lines)) if rm.trade_id else None,
+        read_map=rm,
+        own_map=own_map,
+        confirmed=confirmed,
+    )
+
+
+MAPPED = ("zerodha", "upstox", "angelone", "fyers")
+"""The brokers read from their maps, in the registry's order (the order readable_brokers
+names them in)."""
 
 ADAPTERS: tuple[Adapter, ...] = (
     Adapter(
@@ -90,40 +132,7 @@ ADAPTERS: tuple[Adapter, ...] = (
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
         parse=groww_orders.parse,
     ),
-    Adapter(
-        adapter_id=zerodha_tradebook.FORMAT_ID,
-        header=zerodha_tradebook.HEADER,
-        filemap_path=ADAPTER_DIR / "zerodha_filemap.yaml",
-        parse=zerodha_tradebook.parse,
-        also_headers=(zerodha_tradebook.EQUITY_HEADER,),
-        row_ids=zerodha_tradebook.row_ids,
-    ),
-    Adapter(
-        adapter_id=upstox_trades.FORMAT_ID,
-        header=upstox_trades.HEADER,
-        filemap_path=ADAPTER_DIR / "upstox_filemap.yaml",
-        parse=upstox_trades.parse,
-        not_a_trade=upstox_trades.not_a_trade,
-        period_key=upstox_trades.period_key,
-    ),
-    Adapter(
-        adapter_id=angelone_trades.FORMAT_ID,
-        header=angelone_trades.HEADER,
-        filemap_path=ADAPTER_DIR / "angelone_filemap.yaml",
-        parse=angelone_trades.parse,
-        not_a_trade=angelone_trades.not_a_trade,
-        period_key=angelone_trades.period_key,
-    ),
-    Adapter(
-        adapter_id=fyers_tradebook.FORMAT_ID,
-        header=fyers_tradebook.HEADER,
-        filemap_path=ADAPTER_DIR / "fyers_filemap.yaml",
-        parse=fyers_tradebook.parse,
-        not_a_trade=fyers_tradebook.not_a_trade,
-        period_key=fyers_tradebook.period_key,
-        other_headers=(fyers_tradebook.OBSERVED_HEADER,),
-        renames=fyers_tradebook.RENAMES,
-    ),
+    *(_mapped(name) for name in MAPPED),
 )
 
 PDF = "a PDF"
@@ -132,6 +141,17 @@ PDF_REFUSAL = (
     "This is a PDF, and Scope can't read a PDF. Download the same report again and "
     "choose XLSX (or CSV) instead."
 )
+AMBIGUOUS = "a file two brokers' layouts both fit"
+
+
+def ambiguous_refusal(brokers: tuple[str, ...]) -> str:
+    """New words, pending D9: a file whose columns fit two brokers' files is not guessed at."""
+    named = " and ".join(brokers)
+    return (
+        f"This file has the columns of more than one broker's trade file ({named}), so Scope "
+        "can't tell which it is, and doesn't guess. Download the trade file again from your "
+        "broker and add that."
+    )
 
 
 def readable_brokers() -> tuple[str, ...]:
@@ -146,9 +166,21 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
-def headers() -> tuple[tuple[str, ...], ...]:
-    """Every header an adapter is selected by, for finding one under a preamble."""
-    return tuple(h for a in ADAPTERS for h in (a.header, *a.other_headers, *a.also_headers))
+def checked_reader_for(broker_key: str) -> bool:
+    """Whether a checked reader (a verified map) reads this broker's files now, by the key
+    step 1 gives the broker (``zerodha``, ``angelone``)."""
+    for a in ADAPTERS:
+        fm = a.file_map()
+        own = a.read_map.broker_id if a.read_map is not None else fm.broker.lower()
+        if fm.verified and broker_key in (own, fm.broker.lower().replace(" ", "")):
+            return True
+    return False
+
+
+def is_header(cells: tuple[str, ...]) -> bool:
+    """Whether a row (its cells stripped) is a header some adapter is selected by, for finding
+    one under a preamble."""
+    return any(a.matches(cells) for a in ADAPTERS)
 
 
 @dataclass(frozen=True)
@@ -159,11 +191,39 @@ class FormatDecision:
     adapter_id: str | None = None
     looks_like: str = "a file we do not recognise"
     missing: str = ""
+    brokers: tuple[str, ...] = ()
+    """The brokers whose files it fits, where it fits more than one."""
 
 
 def _header_of(text: str) -> tuple[str, ...]:
     first = text.splitlines()[0] if text.splitlines() else ""
     return tuple(h.strip().lstrip("\ufeff") for h in first.split(","))
+
+
+def header_cells(text: str) -> tuple[str, ...]:
+    """The first line's cells, read as CSV, stripped: the header a reader is chosen by."""
+    return _cells_of(text)
+
+
+def describe(header: tuple[str, ...]) -> str:
+    """What a file's column names say it is: a P&L statement, a tax statement, a ledger, or a
+    file we do not recognise."""
+    return _describe(header)
+
+
+def first_missing(header: tuple[str, ...]) -> str:
+    """Which of prices, quantities and time of day the column names lack, or ''."""
+    return _first_missing(header)
+
+
+def _cells_of(text: str) -> tuple[str, ...]:
+    """The first line's cells, read as CSV (a broker may quote a name), stripped."""
+    first = text.splitlines()[0] if text.splitlines() else ""
+    try:
+        cells = next(csv.reader([first]), [])
+    except csv.Error:
+        return _header_of(text)
+    return tuple(c.strip().lstrip("\ufeff") for c in cells)
 
 
 def adapter_for(adapter_id: str) -> Adapter | None:
@@ -178,13 +238,17 @@ def adapter_for(adapter_id: str) -> Adapter | None:
     return None
 
 
+def matching_adapters(text: str) -> list[Adapter]:
+    """Every adapter whose file this is, by its first line: one, or none, or (refused) more."""
+    exact = _header_of(text)
+    cells = _cells_of(text)
+    return [a for a in ADAPTERS if a.matches(exact if a.read_map is None else cells)]
+
+
 def select_adapter(text: str) -> Adapter | None:
-    """The adapter whose header matches exactly, or none."""
-    header = _header_of(text)
-    for adapter in ADAPTERS:
-        if header == adapter.header or header in (*adapter.other_headers, *adapter.also_headers):
-            return adapter
-    return None
+    """The one adapter whose file this is; none when no adapter matches, or more than one."""
+    found = matching_adapters(text)
+    return found[0] if len(found) == 1 else None
 
 
 def _describe(header: tuple[str, ...]) -> str:
@@ -216,9 +280,14 @@ def _first_missing(header: tuple[str, ...]) -> str:
 
 def check_format(text: str) -> FormatDecision:
     """Decide before parsing whether this file can proceed at all."""
-    adapter = select_adapter(text)
-    if adapter is not None:
-        return FormatDecision(outcome=None, adapter_id=adapter.adapter_id)
+    found = matching_adapters(text)
+    if len(found) == 1:
+        return FormatDecision(outcome=None, adapter_id=found[0].adapter_id)
+    if found:
+        brokers = tuple(a.file_map().broker for a in found)
+        return FormatDecision(
+            outcome=s.ImportOutcome.REJECTED, looks_like=AMBIGUOUS, brokers=brokers
+        )
     if text.lstrip("\ufeff").startswith("%PDF-"):
         return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=PDF, missing="")
 
@@ -256,6 +325,8 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
     """
     if decision.looks_like == PDF:
         return PDF_REFUSAL
+    if decision.looks_like == AMBIGUOUS:
+        return ambiguous_refusal(decision.brokers)
     if adapter is None:
         return (
             f"This looks like {decision.looks_like}, and it has no {decision.missing}. "

@@ -1,8 +1,23 @@
-# NSE BANKNIFTY index options. # Contract facts: CHECK AGAINST THE EXCHANGE before merge.
-# Weekly expiry withdrawn Nov 2024; monthly only since.
+# NSE BANKNIFTY index options. Every lot size below is NSE's own, from the circular named beside
+# it (circular number and date), keyed to the contract's expiry as NSE_NIFTY.yaml is: an existing
+# contract keeps its lot until its own expiry, so `expiries_from` / `expiries_until` decide.
+# Expiry days a circular names by month are written as that month's expiry by calendar, and
+# said so. Nothing before 1 Jan 2018 is stated.
+#
+# Not stated, so a contract in it is sized in units (no lot is guessed):
+# - the July 2020 weeklies (expiring 2 to 23 Jul 2020). NSE/FAOP/44039 revises the July 2020
+#   monthly to 25 and keeps May and June 2020 at 20, and does not name the weeklies.
+# - a trade dated before the day an entry's `from` names in a contract whose expiry falls in it,
+#   where far-month contracts changed lot mid-life and no lot_switches entry says how (56233,
+#   64625, 70616): a new contract cannot be told from an old far-month one.
+#
+# lot_switches states two changes in which existing contracts changed lot on a trade date:
+# 39012 revised every open contract 40 -> 20 after the October 2018 expiry, and 67372 gave every
+# quarterly contract available from trade date 25 Apr 2025 the revised lot of 35. Neither lists a
+# new-lot contract before its switch day, so no window opens where both lots are alive.
 exchange: NSE
 symbol: BANKNIFTY
-version: "3"
+version: "4"
 contract_multiplier: "30"
 tick_size: "0.05"
 currency_per_point: "30"
@@ -11,10 +26,108 @@ timezone: Asia/Kolkata
 session_start: "09:15"
 session_end: "15:30"
 expiry_rule: from_instrument_name
-# Lot sizes with the dates they were in force. Windows overlap at a changeover
-# because expiries already listed keep the old lot. Dates marked ~ are the
-# boundary seen in the first real history, not yet confirmed from the circular.
+lot_rule: by_expiry
 lot_sizes:
-  - {units: "15", from: "2000-01-01", until: "2024-12-31"}
-  - {units: "30", from: "2024-11-20"}                          # listed on every live expiry: Fyers symbol master, 4 Nov 2026
-  - {units: "35", from: "2025-04-01", until: "2026-11-04"}     # ~ first seen 1 Sep 2025; dates unconfirmed
+  - units: "40"
+    # The October 2018 monthly expired 25 Oct 2018 by calendar.
+    from: "2018-01-01"
+    until: "2018-10-25"
+    expiries_from: "2018-01-01"
+    expiries_until: "2018-10-25"
+    source: >-
+      NSE/FAOP/35977, 29 Sep 2017 (no change: 40); NSE/FAOP/39012, 28 Sep 2018 (present lot 40,
+      revised after expiry of the October 2018 contracts)
+  - units: "20"
+    # until: the July 2020 weeklies, which no circular names, could still have been 20 until the
+    # last of them, 23 Jul 2020 by calendar; the June 2020 monthly expired 25 Jun 2020 by calendar.
+    from: "2018-10-26"
+    until: "2020-07-23"
+    expiries_from: "2018-10-26"
+    expiries_until: "2020-06-25"
+    source: >-
+      NSE/FAOP/39012, 28 Sep 2018 (40 -> 20 after expiry of the October 2018 contracts, in effect
+      from 26 Oct 2018); NSE/FAOP/44039, 31 Mar 2020 (the May 2020 and June 2020 contracts keep 20)
+  - units: "25"
+    # The July 2020 monthly expired 30 Jul 2020 by calendar. The July 2023 weeklies keep 25 (the
+    # first 15-lot weekly is August 2023's); the last of them expired 20 Jul 2023 and the July 2023
+    # monthly, the first 15-lot contract, 27 Jul 2023, by calendar, with no weekly on its day.
+    from: "2020-05-04"
+    until: "2023-07-20"
+    expiries_from: "2020-07-30"
+    expiries_until: "2023-07-26"
+    source: >-
+      NSE/FAOP/44039, 31 Mar 2020 (20 -> 25 from the July 2020 expiry, the far month, in effect
+      from 4 May 2020); NSE/FAOP/47854, 31 Mar 2021 (no change: 25); NSE/FAOP/56233, 31 Mar 2023
+      (April, May and June 2023 keep 25; the July 2023 monthly and the August 2023 weekly are the
+      first at 15)
+  - units: "15"
+    # from: the day after 56233's far-month switch (after expiry of the June 2023 contracts, on
+    # 30 Jun 2023); listed_from: its first 15-lot contracts, read by lot_for_trading_day only.
+    from: "2023-07-01"
+    until: "2025-01-29"
+    expiries_from: "2023-07-27"
+    expiries_until: "2025-01-29"
+    listed_from: "2023-04-28"
+    listed_source: >-
+      NSE/FAOP/56233, 31 Mar 2023 (in effect from 28 Apr 2023, the July 2023 monthly being the
+      first contract with the revised lot of 15)
+    source: >-
+      NSE/FAOP/56233, 31 Mar 2023 (25 -> 15 from the July 2023 monthly and the August 2023 weekly;
+      long-term options revised after expiry of the June 2023 contracts, 30 Jun 2023);
+      NSE/FAOP/61415, 2 Apr 2024 (no change: 15); NSE/FAOP/64625, 18 Oct 2024 and its corrigendum
+      NSE/FAOP/64672, 22 Oct 2024 (the last 15-lot monthly expires 29 Jan 2025)
+  - units: "30"
+    # from: the day after 64625's quarterly switch (24 Dec 2024 EOD), so a far contract traded
+    # earlier is never read at 30; listed_from: its first 30-lot contracts.
+    from: "2024-12-25"
+    until: "2025-06-26"
+    expiries_from: "2025-01-30"
+    expiries_until: "2025-06-26"
+    listed_from: "2024-11-21"
+    listed_source: >-
+      NSE/FAOP/64990, 8 Nov 2024 (new contracts with the revised lot from trade date 21 Nov 2024)
+    source: >-
+      NSE/FAOP/64625, 18 Oct 2024 and its corrigendum NSE/FAOP/64672, 22 Oct 2024 (15 -> 30; the
+      first 30-lot monthly expires 26 Feb 2025; the quarterly expiring 26 Mar 2025 is revised from
+      24 Dec 2024 EOD); NSE/FAOP/64990, 8 Nov 2024 (new contracts from trade date 21 Nov 2024);
+      NSE/FAOP/67372, 28 Mar 2025 (the monthlies expiring 24 Apr, 29 May and 26 Jun 2025 keep 30)
+  - units: "35"
+    from: "2025-04-25"
+    until: "2025-12-30"
+    expiries_from: "2025-06-27"
+    expiries_until: "2025-12-30"
+    source: >-
+      NSE/FAOP/67372, 28 Mar 2025 (30 -> 35, in effect from 25 Apr 2025; the first 35-lot monthly
+      expires 31 Jul 2025, and every quarterly contract available from trade date 25 Apr 2025
+      carries 35); NSE/FAOP/70616, 3 Oct 2025 (the last 35-lot monthly expires 30 Dec 2025)
+  - units: "30"
+    # from: the day after 70616's quarterly switch (30 Dec 2025 EOD); listed_from: its first
+    # 30-lot contracts (in effect from 28 Oct 2025 EOD).
+    from: "2025-12-31"
+    expiries_from: "2025-12-31"
+    listed_from: "2025-10-29"
+    listed_source: >-
+      NSE/FAOP/70616, 3 Oct 2025 (in effect from 28 Oct 2025 EOD, so new contracts carry 30 from
+      trade date 29 Oct 2025)
+    source: >-
+      NSE/FAOP/70616, 3 Oct 2025 (35 -> 30; the first 30-lot monthly expires 27 Jan 2026; the
+      quarterly expiring 31 Mar 2026 is revised from 30 Dec 2025 EOD)
+lot_switches:
+  - through: "2018-10-25"
+    before: "40"
+    after: "20"
+    new_contracts_from: "2018-10-26"
+    quarterly_from: "2018-10-26"
+    source: >-
+      NSE/FAOP/39012, 28 Sep 2018 (a downward revision: the lot is revised after expiry of the
+      October 2018 contracts, in effect from 26 Oct 2018, so every contract open after that day
+      carries 20 and every one traded up to 25 Oct 2018 carried 40)
+  - through: "2025-04-24"
+    before: "30"
+    after: "35"
+    new_contracts_from: "2025-04-25"
+    quarterly_from: "2025-04-25"
+    source: >-
+      NSE/FAOP/67372, 28 Mar 2025 (every quarterly contract available for trading from trade date
+      25 Apr 2025 carries the revised lot, so a contract expiring after 26 Jun 2025 and traded on
+      or before 24 Apr 2025 carries 30)

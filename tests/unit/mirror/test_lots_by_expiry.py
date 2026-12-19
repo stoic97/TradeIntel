@@ -14,10 +14,16 @@ HDFCBANK has 650 and 750:
 A profile that states no expiry boundary (here a synthetic one with 20 and 25 live) stays at the
 largest size that divides, as before. NIFTY now states its boundaries by expiry and is read in
 tests/unit/shared/test_lot_series_by_expiry.py.
+
+TICKET-1286 keyed the shipped SENSEX profile by expiry from BSE's notices, so the windowed rules
+here are read on SENSEX_WINDOWED, a synthetic copy of the windowed SENSEX table this file was
+written against (20 to 31 Dec 2026 expiries, 25 from Jan 2027). The uploads still read the
+shipped SENSEX, whose November and January answers are the same.
 """
 
 from __future__ import annotations
 
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -48,7 +54,32 @@ DEC_2026 = date(2026, 12, 17)
 JAN_2027 = date(2027, 1, 21)
 
 ALL = profiles.load_all(loader.PROFILE_DIR)
-SENSEX = ALL[("BSE", "SENSEX")]
+WINDOWED_HEAD = """exchange: BSE
+symbol: SENSEX
+version: "3"
+contract_multiplier: "25"
+tick_size: "0.05"
+currency_per_point: "25"
+currency: INR
+timezone: Asia/Kolkata
+session_start: "09:15"
+session_end: "15:30"
+expiry_rule: from_instrument_name
+"""
+WINDOWED_ROWS = (
+    '  - {units: "10", from: "2000-01-01", until: "2024-12-31"}',
+    '  - {units: "25", from: "2026-10-01", expiries_from: "2027-01-01"}',
+    '  - {units: "20", from: "2024-11-20", until: "2026-12-31", expiries_until: "2026-12-31"}',
+)
+
+
+def _windowed(directory: Path, rows: tuple[str, ...]) -> Path:
+    path = directory / "BSE_SENSEX.yaml"
+    path.write_text(WINDOWED_HEAD + "lot_sizes:\n" + "\n".join(rows) + "\n")
+    return path
+
+
+SENSEX = profiles.load_one(_windowed(Path(tempfile.mkdtemp()), WINDOWED_ROWS))
 HDFCBANK = ALL[("NSE", "HDFCBANK")]
 CRUDEOIL = ALL[("MCX", "CRUDEOIL")]
 
@@ -147,10 +178,7 @@ def test_lots_counted_by_the_broker_are_still_the_quantity():
 
 
 def _profile(tmp_path: Path, rows: tuple[str, ...]) -> Path:
-    head = (loader.PROFILE_DIR / "BSE_SENSEX.yaml").read_text().split("lot_sizes:")[0]
-    path = tmp_path / "BSE_SENSEX.yaml"
-    path.write_text(head + "lot_sizes:\n" + "\n".join(rows) + "\n")
-    return path
+    return _windowed(tmp_path, rows)
 
 
 def test_a_stated_boundary_must_be_a_date(tmp_path):
@@ -239,20 +267,34 @@ def test_a_share_on_the_same_day_keeps_its_answer(client, engine):
     assert _lots_by_hour(client, engine, content) == {10: 5, 11: 100}
 
 
-def test_one_contract_at_one_instant_under_two_expiries_keeps_todays_answer(client, engine):
-    """The stored row cannot be told apart from its twin, so its expiry is not read."""
+def test_one_contract_at_one_instant_under_two_expiries_is_sized_in_units(client, engine):
+    """The stored row cannot be told apart from its twin, so its expiry is not read. SENSEX is
+    keyed by expiry since TICKET-1286, and on 15 Oct 2026 both 20 and 25 are alive, so the day
+    cannot name the lot either: each trade is sized in units (100), never the larger lot."""
     content = _tradebook(
         [
             *_round_trip("10:00:00", "10:30:00", "19 NOV"),
             *_round_trip("10:00:00", "10:45:00", "21 JAN"),
         ]
     )
-    assert set(_lots_by_hour(client, engine, content).values()) == {4}
+    assert upload(client, content=content).status_code == 303
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).one()
+        trips, _ = loader.load_for(sess, trader)
+    assert {(t.lots, t.units, t.lot_read) for t in trips} == {(0, 100, "units")}
 
 
 def test_a_quantity_only_one_size_divides_does_not_read_the_raw_file(client, engine, monkeypatch):
     """Every page loads the record, and parsing the whole file each time would be waste."""
-    content = _tradebook(_round_trip("10:00:00", "10:30:00", "19 NOV", quantity="40"))
+    # HDFCBANK keeps windowed sizes: on 15 Oct 2026 650 and 750 are live, and 1,300 = 2 x 650
+    # fits 650 only. (SENSEX is keyed by expiry since TICKET-1286 and always reads it.)
+    name = "HDFCBANK 29 DEC 1500 CALL"
+    content = _tradebook(
+        [
+            ("10:00:00", name, "BUY", "NSE,Derivative", "1300"),
+            ("10:30:00", name, "SELL", "NSE,Derivative", "1300"),
+        ]
+    )
     assert upload(client, content=content).status_code == 303
 
     def refuse(*_args):

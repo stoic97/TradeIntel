@@ -10,8 +10,9 @@ the specs folder, not from the profile it checks:
                                August 2021 weekly expiry and beyond, carry 50 (the circular names
                                the months; 29 Jul and 5 Aug 2021 are their calendar expiries).
                                Existing long-term contracts change 75 -> 50 after 25 Jun 2021.
-                               There is no 75 entry, so an expiry before 29 Jul 2021 is a named
-                               miss, and so is a trade before 26 Jun 2021 in a 50-lot contract.
+                               TICKET-1286 added the 75 entry (NSE/FAOP/30449, in force from
+                               2018), so an expiry up to the July 2021 weeklies is 75; a trade
+                               before 26 Jun 2021 in a 50-lot contract is still a named miss.
   NSE/FAOP/61415, 2 Apr 2024   NIFTY 50 -> 25. Contracts available from trade date 26 Apr 2024
                                carry 25. The first 25-lot weekly expires 2 May 2024. The April
                                2024 monthly (25 Apr 2024) stays at 50 and is the last 50-lot
@@ -132,14 +133,14 @@ def test_case_4_a_quarterly_reads_its_old_lot_then_its_new_one_across_the_switch
 
 
 def test_case_5_an_expiry_before_the_earliest_entry_is_a_miss_never_the_nearest_value():
-    """The 75-lot era has no entry (no circular for 75 is in hand), so it is a named miss."""
-    for expiry in (date(2021, 7, 22), date(2021, 7, 1), date(2021, 1, 28)):
-        found = lot(expiry, date(2021, 7, 1))
+    """Nothing before 1 Jan 2018 is stated (TICKET-1286), so an earlier expiry is a named miss."""
+    for expiry in (date(2017, 12, 28), date(2017, 6, 29), date(2015, 1, 29)):
+        found = lot(expiry, date(2017, 6, 1))
         assert isinstance(found, reg.LotMiss), expiry
         assert not isinstance(found, Decimal), expiry
         assert found.reason == reg.MISS_BEFORE_EARLIEST, expiry
     with pytest.raises(loader.LotSizeNotReady):
-        lots(75, date(2021, 7, 22), date(2021, 7, 1))
+        lots(75, date(2017, 12, 28), date(2017, 6, 1))
 
 
 def test_the_first_50_lot_expiries_are_the_monthly_and_the_august_weekly():
@@ -153,11 +154,10 @@ def test_the_first_50_lot_expiries_are_the_monthly_and_the_august_weekly():
     assert lots(100, date(2021, 8, 5), date(2021, 7, 20)) == 2
 
 
-def test_a_weekly_expiring_in_july_2021_before_the_first_50_expiry_is_a_named_miss():
+def test_a_weekly_expiring_in_july_2021_before_the_first_50_expiry_is_75():
+    """47854: the first 50-lot weekly is August 2021's, so the July 2021 weeklies keep 75."""
     for day in (date(2021, 7, 1), date(2021, 7, 8), date(2021, 7, 15), date(2021, 7, 22)):
-        found = lot(day, date(2021, 7, 1), cycle="weekly")
-        assert isinstance(found, reg.LotMiss), day
-        assert found.reason == reg.MISS_BEFORE_EARLIEST, day
+        assert lot(day, date(2021, 7, 1), cycle="weekly") == Decimal(75), day
 
 
 def test_the_last_50_lot_expiry_and_the_first_25_lot_weekly_meet_at_61415():
@@ -171,7 +171,7 @@ def test_the_last_50_lot_expiry_and_the_first_25_lot_weekly_meet_at_61415():
 
 
 def test_no_expiry_is_claimed_by_both_the_50_and_the_25_entry_and_none_is_left_to_a_guess():
-    fifty, twenty_five = NIFTY.lot_sizes[:2]
+    fifty, twenty_five = NIFTY.lot_sizes[1:3]
     assert (fifty.units, twenty_five.units) == (Decimal(50), Decimal(25))
     assert fifty.expiries_until < twenty_five.expiries_from
     assert fifty.cycle is None and twenty_five.cycle is None
@@ -217,7 +217,7 @@ def test_a_named_miss_names_its_instrument_and_is_a_lot_data_fault_not_a_quantit
     """TICKET-1164 (rikk, 18032, Q3 a): every miss uses the "Scope is missing the lot size"
     sentence, which names the instrument. It was None while the page had no sentence of its own."""
     with pytest.raises(loader.LotSizeNotReady) as raised:
-        lots(50, date(2021, 7, 22), date(2021, 7, 1))
+        lots(50, date(2017, 12, 28), date(2017, 12, 1))
     assert isinstance(raised.value, loader.LotDataFault)
     assert raised.value.instrument == "NIFTY"
 
@@ -242,23 +242,35 @@ def test_no_expiry_is_covered_by_two_entries_so_no_nifty_entry_needs_a_cycle():
         day += timedelta(days=1)
 
 
-def test_the_series_starts_at_50_from_47854_and_has_no_75():
+def test_the_series_starts_at_75_in_2018_then_50_from_47854():
     units = [ls.units for ls in NIFTY.lot_sizes]
-    assert units == [Decimal(50), Decimal(25), Decimal(75), Decimal(25), Decimal(75), Decimal(65)]
-    first, second = NIFTY.lot_sizes[:2]
+    assert units == [
+        Decimal(75),
+        Decimal(50),
+        Decimal(25),
+        Decimal(75),
+        Decimal(25),
+        Decimal(75),
+        Decimal(65),
+    ]
+    oldest = NIFTY.lot_sizes[0]
+    assert oldest.from_day == oldest.expiries_from == date(2018, 1, 1)  # where the table starts
+    assert oldest.expiries_until == date(2021, 7, 28)  # the day before 47854's first 50 expiry
+    assert "NSE/FAOP/30449, 7 Aug 2015" in (oldest.source or "")
+    first, second = NIFTY.lot_sizes[1:3]
     assert first.from_day == date(2021, 6, 26)  # the day after 47854's 25 Jun 2021 far-month switch
     assert first.until_day == date(2024, 4, 25)
     assert first.expiries_from == date(2021, 7, 29)  # 47854: the July 2021 monthly
     assert first.expiries_until == date(2024, 4, 25)  # 61415: the April 2024 monthly, not revised
     assert second.from_day == date(2024, 4, 26)  # 61415: available for trading from this trade date
     assert second.expiries_from == date(2024, 5, 2)  # 61415: the first 25-lot weekly expires here
-    assert all(ls.rules_out(date(2021, 7, 22)) for ls in NIFTY.lot_sizes)  # no 75 entry
+    assert all(ls.rules_out(date(2017, 12, 28)) for ls in NIFTY.lot_sizes)  # nothing before 2018
 
 
 def test_the_two_wrong_values_are_corrected():
-    assert len(NIFTY.lot_sizes) == 6
-    seventy_five = NIFTY.lot_sizes[2]
-    assert NIFTY.lot_sizes[4].from_day == seventy_five.from_day  # both 75 entries: 64990
+    assert len(NIFTY.lot_sizes) == 7
+    seventy_five = NIFTY.lot_sizes[3]
+    assert NIFTY.lot_sizes[5].from_day == seventy_five.from_day  # both 75 entries: 64990
     assert seventy_five.from_day == date(2024, 11, 21)  # 64990, not 20 Nov
     sixty_five = NIFTY.lot_sizes[-1]
     assert sixty_five.from_day != date(2025, 12, 29)  # a trade date no circular gives
@@ -286,8 +298,8 @@ def test_the_65_entry_starts_on_the_first_trade_date_a_65_lot_contract_exists():
 
 
 def test_the_boundary_expiries_are_the_circulars():
-    assert len(NIFTY.lot_sizes) == 6
-    fifty, twenty_five, jan_weeklies, jan_monthly, seventy_five, sixty_five = NIFTY.lot_sizes
+    assert len(NIFTY.lot_sizes) == 7
+    _, fifty, twenty_five, jan_weeklies, jan_monthly, seventy_five, sixty_five = NIFTY.lot_sizes
     assert fifty.expiries_from == date(2021, 7, 29)  # 47854: first 50-lot monthly (calendar day)
     assert fifty.expiries_until == date(2024, 4, 25)  # 61415: last 50-lot monthly
     assert twenty_five.expiries_from == date(2024, 5, 2)  # 61415: first 25-lot weekly
@@ -383,7 +395,7 @@ def test_every_entry_and_every_switch_names_its_circular_and_its_date():
 
 
 def test_the_50_entry_says_the_days_are_calendar_days_for_the_months_the_circular_names():
-    source = NIFTY.lot_sizes[0].source
+    source = NIFTY.lot_sizes[1].source
     assert "NSE/FAOP/47854, 31 Mar 2021" in source and "NSE/FAOP/61415, 2 Apr 2024" in source
     assert "calendar" in source and "29 Jul 2021" in source and "5 Aug 2021" in source
 
@@ -394,9 +406,17 @@ def test_a_found_size_carries_its_source():
     assert "NSE/FAOP/70616, 3 Oct 2025" in found.source
 
 
-def test_nifty_is_the_only_profile_keyed_on_expiry():
+def test_the_index_profiles_are_the_ones_keyed_on_expiry():
+    """TICKET-1286 keyed the other five index profiles by expiry too."""
     assert NIFTY.lot_rule == reg.BY_EXPIRY
-    assert [p.key for p in ALL.values() if p.lot_rule is not None] == [("NSE", "NIFTY")]
+    assert sorted(p.key for p in ALL.values() if p.lot_rule is not None) == [
+        ("BSE", "BANKEX"),
+        ("BSE", "SENSEX"),
+        ("NSE", "BANKNIFTY"),
+        ("NSE", "FINNIFTY"),
+        ("NSE", "MIDCPNIFTY"),
+        ("NSE", "NIFTY"),
+    ]
 
 
 # ---------- the generic shape: any instrument whose specification changes ----------
@@ -479,7 +499,7 @@ def test_a_cycle_that_is_neither_weekly_nor_monthly_is_refused(tmp_path):
         reg.load_one(_widget(tmp_path, OLD % ', cycle: "daily"', NEW % ""))
 
 
-# ---------- through the loader and a real upload: the existing not-ready path ----------
+# ---------- through the loader and a real upload: a gap is sized in units ----------
 
 
 def _tradebook(rows: list[tuple[str, str, str]]) -> bytes:
@@ -519,26 +539,23 @@ def test_the_january_2025_monthly_reads_through_a_real_upload_at_its_own_lot(cli
     assert [t.lots for t in trips] == [3]
 
 
-def test_a_dhan_contract_no_entry_covers_reaches_the_trader_as_not_ready(client, engine):
-    """31 Jan 2025 is a day no NIFTY contract expires, so no entry states a lot for it."""
-    # The upload itself lands on the not-ready page, not the review (TICKET-1198).
+def test_a_dhan_contract_no_entry_covers_is_sized_in_units_not_refused(client, engine):
+    """31 Jan 2025 is a day no NIFTY contract expires, so no entry states a lot for it. Since
+    TICKET-1286 such a trade is sized in units (75 units), never the not-ready page."""
     landed = upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")]))
-    assert landed.status_code == 200 and "Your record is not ready yet" in landed.text
+    assert landed.status_code == 303
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
-        with pytest.raises(loader.MisdeclaredQuantityUnit):
-            loader.load_for(sess, trader)
-    page = client.get("/mirror").text
-    assert "Your record is not ready yet" in page
+        trips, _ = loader.load_for(sess, trader)
+    assert [(t.lots, t.units, t.lot_read) for t in trips] == [(0, 75, "units")]
+    assert "Your record is not ready yet" not in client.get("/mirror").text
 
 
-def test_the_not_ready_page_carries_no_circular_and_no_series(client, engine):
+def test_the_page_for_a_units_trade_carries_no_circular_and_no_series(client, engine):
     """What must never appear on a trader's page: the profile's sources or its other lot sizes."""
-    landed = upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")])).text
+    upload(client, content=_tradebook([("10:00:00", "31 JAN", "75")]))
     page = client.get("/mirror").text
-    assert "Your record is not ready yet" in page
-    for leak in ("FAOP", "circular", "Oct 2025", "Nov 2024"):
-        assert leak not in landed, leak
+    assert "Your record is not ready yet" not in page
     for leak in ("FAOP", "circular", "Oct 2025", "Nov 2024"):
         assert leak not in page, leak
 

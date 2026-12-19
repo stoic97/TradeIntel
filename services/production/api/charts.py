@@ -770,6 +770,38 @@ def halves_chart(
     )
 
 
+# ---------- numbers to carry: a figure against its break-even mark ----------
+# Its classes are ``ntc-<role>``, styled in static/css/pages/numbers-to-carry.css.
+
+CARRY_W, CARRY_ROW_H = 358, 34
+
+
+def carry_marks(
+    book: str, rows: Sequence[tuple[str, float | Decimal, float | Decimal, str, str]]
+) -> Markup:
+    """One drawing for a book: a row per line, each a bar from zero to what the trader did and a
+    mark where break-even is, on a scale of its own that runs from zero to just past the larger of
+    the two. ``rows`` is ``[(name, you, mark, you_said, mark_said), ...]``: the figures, then as the
+    page writes them for a screen reader. No colour: ink and grey only, since colour
+    is for rupees. The figures are read from the table the page puts beside it, not from here."""
+    parts = []
+    for i, (name, you, mark, _you_said, _mark_said) in enumerate(rows):
+        top = i * CARRY_ROW_H
+        x = rate_scale(0, float(max(you, mark)) * 1.15 or 1, 0, CARRY_W)
+        parts.append(
+            f'<text x="0" y="{top + 11}" class="ntc-name">{escape(name)}</text>'
+            f'<rect x="0" y="{top + 17}" width="{CARRY_W}" height="8" class="ntc-track"/>'
+            f'<rect x="0" y="{top + 17}" width="{x(float(you)):.1f}" height="8" class="ntc-you"/>'
+            f'<line x1="{x(float(mark)):.1f}" x2="{x(float(mark)):.1f}" y1="{top + 13}" '
+            f'y2="{top + 29}" class="ntc-mark"/>'
+        )
+    label = f"{book}: " + "; ".join(
+        f"{name}, you {you_said}, break-even {mark_said}"
+        for name, _you, _mark, you_said, mark_said in rows
+    )
+    return rate_chart("ntc-chart", CARRY_W, CARRY_ROW_H * len(rows), label, parts)
+
+
 # ---------- books as one chart ----------
 # Each book is a row: what it made or lost as a bar on one rupee scale shared by every row, its
 # trades, and its win rate marked beside its break-even on one rate scale shared by every row.

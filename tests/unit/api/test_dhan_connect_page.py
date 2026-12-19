@@ -108,7 +108,9 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     him = _trader(client, engine)
     exp = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=20)
     answer = _connect(him, token=made_up_token("1000000001", exp))
-    assert answer.status_code == 303 and answer.headers["location"] == "/"
+    # Changed by hand for TICKET-1279: the connect lands on home with ?connected=dhan, so the
+    # page says what the first fetch brought (step 3); it is still home, his report.
+    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
     row = _row(engine, RIKK)
     assert row is not None and row.key_expires_at == exp
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
@@ -321,8 +323,10 @@ def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
 def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
     page = _trader(client, engine).get("/connect/dhan")
     assert '<a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a>' in page.text
+    # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
+    # where the token is made, not to Dhan Web's front page.
     assert (
-        '<a class="btn btn--secondary" href="https://web.dhan.co/" target="_blank" '
+        '<a class="btn btn--secondary" href="https://web.dhan.co/index/profile" target="_blank" '
         'rel="noopener noreferrer">Open Dhan</a>'
     ) in page.text
 

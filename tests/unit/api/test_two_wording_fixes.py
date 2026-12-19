@@ -23,6 +23,7 @@ from datetime import timedelta
 import pytest
 
 from services.production.api.routes_budget import _today
+from services.production.mirror import loader
 from tests.helpers import worlds
 from tests.helpers.form_token import token_for
 from tests.helpers.read_again import HEADER, send, words
@@ -59,7 +60,6 @@ def _rows(name: str, day: str, quantity: int) -> bytes:
 
 
 SHARE_OPTION = _rows("RELIANCE 26 FEB 2500 CALL", "2026-02-02", 10)
-OLD_NIFTY = _rows("NIFTY 23 JUL 10000 CALL", "2020-07-02", 75)
 
 
 def _landed(client, response):
@@ -94,9 +94,19 @@ def test_the_same_quantity_on_home_and_the_record_page_has_no_gap_line(quiet):
         assert GAP not in said, path
 
 
-def test_our_lot_data_at_fault_keeps_the_gap_line(quiet):
-    said = _not_ready(quiet, OLD_NIFTY)
-    assert f"{MISSING} {GAP} {KEPT}" in said
+def test_our_lot_data_at_fault_keeps_the_gap_line(quiet, monkeypatch):
+    """Since TICKET-1286 a real upload's lot gap is sized in units, so the page is reached here
+    by the loader raising the fault itself, as any future gap would."""
+    send(quiet, SHARE_OPTION, "first.csv")
+
+    def refuses(*_args, **_kwargs):
+        raise loader.LotDataFault("lot data", instrument="NIFTY")
+
+    monkeypatch.setattr(loader, "load_for", refuses)
+    page = quiet.get("/", follow_redirects=True)
+    found = re.search(r"<h1[^>]*>(.*?)</h1>", page.text, re.DOTALL)
+    assert found and " ".join(found.group(1).split()) == HEADING
+    assert f"{MISSING} {GAP} {KEPT}" in words(page.text)
 
 
 # ---------- 2. the budget page ----------
