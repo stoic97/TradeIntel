@@ -29,6 +29,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from services.production.api import after_clicked as AC
 from services.production.api import formatting
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 from services.production.mirror import prior_minute as pm
 
@@ -182,7 +183,7 @@ def too_few(v: dict) -> str:
     if v["unworked"]:
         return "Its figures aren't worked out yet."
     return (
-        f"{formatting.count(v['before']['measured'])} trades measured; "
+        f"{formatting.count(v['before']['measured'])} {units.noun()} measured; "
         f"this needs {formatting.count(v['minimum'])}."
     )
 
@@ -192,5 +193,5 @@ def figure(v: dict) -> Figure:
     minute before."""
     rate = v["before"]["rate"]
     if rate is None:
-        return Figure("—", "trades")
-    return Figure(f"{rate} of 100 trades", "trades")
+        return Figure("—", units.noun())
+    return Figure(f"{rate} of 100 {units.noun()}", units.noun())
