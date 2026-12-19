@@ -1561,8 +1561,8 @@ def _days_in_common(ctx: dict, blocks: tuple[mx.DayBlock, ...], word: str) -> li
             lines.append(f"{_of_the_five(len(hour[1]), word)} began {hour[0]}.")
     if shared["busier"]:
         lines.append(
-            f"{_of_the_five(shared['busier'], word)} had more {units.noun()} than your normal day of "
-            f"{shared['normal']}."
+            f"{_of_the_five(shared['busier'], word)} had more {units.noun()} "
+            f"than your normal day of {shared['normal']}."
         )
     if shared["run"]:
         count, longest = shared["run"]

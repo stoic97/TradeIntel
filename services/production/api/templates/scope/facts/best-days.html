@@ -32,7 +32,7 @@
     {%- for b in f.blocks %}
     <details class="day-block" id="day-{{ b.iso }}">
       <summary class="day-block__summary">
-        <span class="day-block__when" id="day-{{ b.iso }}-when"><span class="num">{{ b.day }}</span> <span class="body-small">{{ b.books }} · {{ Figure(b.trades, "trades")|count }} {{ "trade" if b.trades == 1 else "trades" }} · {{ b.span }}</span></span>
+        <span class="day-block__when" id="day-{{ b.iso }}-when"><span class="num">{{ b.day }}</span> <span class="body-small">{{ b.books }} · {{ Figure(b.trades, unit_noun())|count }} {{ unit_noun(b.trades) }} · {{ b.span }}</span></span>
         {{ b.line }}
         <span class="day-block__net">{{ money(b.net) }}</span>
         <span class="body-small day-block__went">{{ b.went }}{% if b.vs_normal %} {{ b.vs_normal }}.{% endif %}</span>
@@ -63,13 +63,13 @@
   {%- endif %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
-    <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.</p>
+    <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
     <p class="evidence__see-all">{{ button("See all trades", f.all_trades_href, "secondary") }}</p>
   </section>
   {%- else %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
-    <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.</p>
+    <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
     <div class="trades-scroll" role="region" aria-labelledby="evidence-title">{{ trades(groups) }}</div>
   </section>
   {%- endif %}
