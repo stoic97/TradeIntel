@@ -127,6 +127,7 @@ ON_THE_PHONE_DIAL = {
 }
 OFF_THE_PHONE_DIAL = {
     "charges",  # Where the money went (995)
+    "best-days",  # Your best trading days, beside the worst: added after the phone dial was sized
     "size",  # Your size after a loss (996)
     "back-in",
     "same-way",

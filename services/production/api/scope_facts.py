@@ -94,8 +94,10 @@ def record_context(trips: list[mx.Trip], charges: W.Waterfall | None = None) -> 
     return {
         "printed": printed,
         "worst_days": mx.five_worst_days(trips),
+        "best_days": mx.five_best_days(trips),
         "share": mx.share_of_losses(trips),
         "day_blocks": mx.worst_day_blocks(trips),
+        "best_day_blocks": mx.best_day_blocks(trips),
         "days": mx.day_counts(same_day),
         "file_trading_days": len({t.trading_day for t in trips}),
         "best": best,
@@ -171,6 +173,8 @@ def _f(value) -> float:
 def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
     """The chart a fact draws, at a size; None where the fact has nothing to draw."""
     trips = ctx["trips"]
+    if kind == "best":  # the ten days' picture is charts.ten_days_chart's, built with the page
+        return None
     if kind == "after":  # stored figures only; not a kit chart, so not in G.CHARTS
         return AC.geometry(AC.view(ctx), w, h, mini=mini)
     if kind == "after-close":  # stored figures only; not a kit chart, so not in G.CHARTS
@@ -376,6 +380,7 @@ def _state(key: str, ctx: dict) -> str:
         return "not-in-file"  # no stop column and no budget: the kit's edge state e4
     metric = {
         "worst-days": "worst_days",
+        "best-days": "best_days",
         "share": "share",
         "math": "holding",  # both a winner and a loser, or there is nothing to balance
         "run": "run",
@@ -695,6 +700,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         return Figure(f"{formatting.count(_counted_days(ctx))} days", "days")
     if key == "worst-days":
         return Figure(formatting.rupees(ctx["worst_days"].sum), "rupees")
+    if key == "best-days":
+        return Figure(formatting.rupees(ctx["best_days"].sum), "rupees")
     if key == "share":
         share = ctx["share"]
         if share.shown_as_percentage:
@@ -1456,8 +1463,61 @@ def _shared(labels: dict[str, str | None]) -> tuple[str, frozenset[str]] | None:
     return label, frozenset(day for day, value in labels.items() if value == label)
 
 
-def _of_the_five(count: int) -> str:
-    return "All 5 of your worst days" if count == 5 else f"{count} of your 5 worst days"
+def _of_the_five(count: int, word: str = "worst") -> str:
+    return f"All 5 of your {word} days" if count == 5 else f"{count} of your 5 {word} days"
+
+
+def _shared_by(ctx: dict, blocks: tuple[mx.DayBlock, ...]) -> dict | None:
+    """What at least four of five days share, from the ruling's four things only: the book, the
+    part of the day the first trade opened in, more trades than his normal day, and the longest
+    losing run all or four of them reached. None under five days. One definition for the worst
+    five and the best five."""
+    if len(blocks) < 5:
+        return None
+    normal = ctx["days"].normal_day
+    busier = sum(b.trades > normal for b in blocks) if normal else 0
+    runs = sorted(b.longest_run for b in blocks)
+    run = (
+        (5, runs[0])
+        if runs[0] >= SHORTEST_RUN
+        else (4, runs[1])
+        if runs[1] >= SHORTEST_RUN
+        else None
+    )
+    return {
+        "book": _shared({b.trading_day: b.book for b in blocks}),
+        "hour": _shared({b.trading_day: _part_of_day(b.first_in.hour) for b in blocks}),
+        "busier": busier if busier >= SHARED_BY_AT_LEAST else 0,
+        "normal": normal,
+        "run": run,
+    }
+
+
+def _days_in_common(ctx: dict, blocks: tuple[mx.DayBlock, ...], word: str) -> list[str]:
+    """What the five days share, each said as a count. An empty list means nothing is shared (or
+    there are fewer than five days), and the page says so."""
+    shared = _shared_by(ctx, blocks)
+    if shared is None:
+        return []
+    lines = []
+    book, hour = shared["book"], shared["hour"]
+    book_words = formatting.book_in_a_sentence(book[0]) if book else ""
+    if book and hour and book[1] == hour[1]:
+        lines.append(f"{_of_the_five(len(book[1]), word)} were {book_words}, {hour[0]}.")
+    else:
+        if book:
+            lines.append(f"{_of_the_five(len(book[1]), word)} were {book_words}.")
+        if hour:
+            lines.append(f"{_of_the_five(len(hour[1]), word)} began {hour[0]}.")
+    if shared["busier"]:
+        lines.append(
+            f"{_of_the_five(shared['busier'], word)} had more trades than your normal day of "
+            f"{shared['normal']}."
+        )
+    if shared["run"]:
+        count, longest = shared["run"]
+        lines.append(f"{_of_the_five(count, word)} had at least {longest} losses in a row.")
+    return lines
 
 
 def worst_days_in_common(ctx: dict) -> list[str]:
@@ -1467,38 +1527,94 @@ def worst_days_in_common(ctx: dict) -> list[str]:
     four. Nothing here is a new number or a cause. An empty list means nothing is shared, and
     the page says so.
     """
-    blocks = ctx["day_blocks"]
-    if len(blocks) < 5:
-        return []
+    return _days_in_common(ctx, ctx["day_blocks"], "worst")
 
-    lines = []
-    book = _shared({b.trading_day: b.book for b in blocks})
-    hour = _shared({b.trading_day: _part_of_day(b.first_in.hour) for b in blocks})
-    book_words = formatting.book_in_a_sentence(book[0]) if book else ""
-    if book and hour and book[1] == hour[1]:
-        lines.append(f"{_of_the_five(len(book[1]))} were {book_words}, {hour[0]}.")
-    else:
-        if book:
-            lines.append(f"{_of_the_five(len(book[1]))} were {book_words}.")
-        if hour:
-            lines.append(f"{_of_the_five(len(hour[1]))} began {hour[0]}.")
 
-    normal = ctx["days"].normal_day
-    if (
-        normal
-    ):  # a record with no same-day trade has no normal day; there is nothing to compare with
-        busier = sum(b.trades > normal for b in blocks)
-        if busier >= SHARED_BY_AT_LEAST:
-            lines.append(
-                f"{_of_the_five(busier)} had more trades than your normal day of {normal}."
-            )
+def best_days_in_common(ctx: dict) -> list[str]:
+    """What the five best days share: the worst days' rule, word for word, with "best"."""
+    return _days_in_common(ctx, ctx["best_day_blocks"], "best")
 
-    runs = sorted(b.longest_run for b in blocks)
-    if runs[0] >= SHORTEST_RUN:
-        lines.append(f"{_of_the_five(5)} had at least {runs[0]} losses in a row.")
-    elif runs[1] >= SHORTEST_RUN:
-        lines.append(f"{_of_the_five(4)} had at least {runs[1]} losses in a row.")
-    return lines
+
+COUNTS_ROWS = ("Book", "Began", "Trades in a day", "Losses in a row")
+NOT_SHARED = "fewer than 4 of 5"
+
+
+def _count_cells(shared: dict | None) -> list[str]:
+    """The four things, as the side-by-side table writes what four or five days share."""
+    if shared is None:
+        return [NOT_SHARED] * len(COUNTS_ROWS)
+    book, hour, run = shared["book"], shared["hour"], shared["run"]
+    return [
+        f"{len(book[1])} of 5: {formatting.book_in_a_sentence(book[0])}" if book else NOT_SHARED,
+        f"{len(hour[1])} of 5: {hour[0]}" if hour else NOT_SHARED,
+        f"{shared['busier']} of 5: more than your normal day of {shared['normal']}"
+        if shared["busier"]
+        else NOT_SHARED,
+        f"{run[0]} of 5: at least {run[1]} losses in a row" if run else NOT_SHARED,
+    ]
+
+
+def _counts_table(ctx: dict) -> Markup | None:
+    """What at least four of each five share, side by side, as counts: a row for each thing one
+    of the two fives shares. None when neither shares anything."""
+    best = _count_cells(_shared_by(ctx, ctx["best_day_blocks"]))
+    worst = _count_cells(_shared_by(ctx, ctx["day_blocks"]))
+    rows = [
+        (name, b, w)
+        for name, b, w in zip(COUNTS_ROWS, best, worst, strict=True)
+        if b != NOT_SHARED or w != NOT_SHARED
+    ]
+    if not rows:
+        return None
+    return charts.text_table(
+        rows,
+        ("", "Your five best days", "Your five worst days"),
+        caption="What four or five of each share",
+        p="ten-days-counts",
+    )
+
+
+def _ten_days(ctx: dict) -> Markup | None:
+    """The five best days and the five worst, drawn together; None unless there are ten days."""
+    best, worst = ctx["best_days"].days, ctx["worst_days"].days
+    if len({d.trading_day for d in (*best, *worst)}) < 10:
+        return None
+    by_day: dict[str, list[mx.Trip]] = {}
+    for t in ctx["trips"]:
+        by_day.setdefault(t.trading_day, []).append(t)
+    worst_page = S.fact_href("worst-days", lens=False)  # the worst five's trades are on its page
+    days = [
+        day_chart.ten_day(
+            d,
+            group,
+            f"#day-{d.trading_day}" if group == "best" else f"{worst_page}#day-{d.trading_day}",
+            by_day[d.trading_day],
+        )
+        for group, five in (("best", best), ("worst", worst))
+        for d in five
+    ]
+    return charts.ten_days_chart(days)
+
+
+def best_days_page(ctx: dict, state: str) -> dict:
+    """What the best-days page has beyond the figures every fact has: what the five share, each
+    day's block, the ten days drawn together and what four of each five share beside each other.
+    The picture needs ten days; a record with fewer is told how many it has."""
+    have = ctx["file_trading_days"]
+    picture = None if state else _ten_days(ctx)
+    counts = _counts_table(ctx) if picture else None
+    return {
+        "in_common": best_days_in_common(ctx),
+        "blocks": [_day_block(b, ctx, "best-days") for b in ctx["best_day_blocks"]],
+        "counted_on": _counted_on(state, ctx["trips"]),
+        "all_trades_href": S.see_all_href("best-days"),
+        "picture": picture,
+        "counts": counts,
+        "nothing_shared": bool(picture) and counts is None,
+        "days_have": have,
+        "short": have < 5,
+        "needs_ten": not state and picture is None and have < 10,
+    }
 
 
 def _day_span(block: mx.DayBlock) -> str:
@@ -1521,7 +1637,7 @@ def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
     )
 
 
-def _day_block(block: mx.DayBlock, ctx: dict) -> dict:
+def _day_block(block: mx.DayBlock, ctx: dict, key: str = "worst-days") -> dict:
     normal = ctx["days"].normal_day
     only = [t for t in ctx["trips"] if t.trading_day == block.trading_day]
     times = f"{block.trades / float(normal):.1f}".removesuffix(".0") if normal else None
@@ -1536,7 +1652,7 @@ def _day_block(block: mx.DayBlock, ctx: dict) -> dict:
         "line": day_chart.mini(mx.day_path(only)),  # the day page's path, drawn small
         "story": _story_words(mx.day_story(only)),
         "vs_normal": f"{times}× your normal day's trades" if times else None,
-        "groups": S.groups("worst-days", ctx, only=only),
+        "groups": S.groups(key, ctx, only=only),
     }
 
 
@@ -1674,6 +1790,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         counted_on=_counted_on(out["worst-days"]["state"], trips),
         all_trades_href=S.see_all_href("worst-days"),
     )
+    out["best-days"].update(best_days_page(ctx, out["best-days"]["state"]))
     for key, fig in out.items():  # the chapter's dial: a wedge says what it says with no label
         fig["wedge"] = _no_answer(fig["state"]) if fig["state"] else _chapter_wedge(key, ctx, fig)
         fig["wedge"]["worse"] = worse(key, ctx, fig)
@@ -1949,6 +2066,19 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
         return _wedge(
             Figure(n, "days", of=f"came to {came}{other}"), phone=f"came to {came}"
         )  # a phone's wedge has room for two lines (fit test)
+    if key == "best-days":
+        came = formatting.rupees(ctx["best_days"].sum)
+        n = len(ctx["best_days"].days)
+        if n < 5:  # every day he has: the same words the worst days' wedge says
+            words = (
+                "Your only trading day" if n == 1 else f"Your {formatting.count(n)} trading days"
+            )
+            return _wedge(
+                Figure(came, "rupees", of=words),
+                shown=came,
+                phone=words.replace(" trading", "\ntrading", 1),
+            )
+        return _wedge(Figure(n, "days", of=f"were best, came to {came}"), phone=f"came to {came}")
     if key == "money" and ctx["best"]:
         # A phone's wedge: the same words on two lines; a plus may go, never a minus (ruled 14 Nov).
         net = ctx["best"][0].net
@@ -2299,7 +2429,7 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     items, every, rows = [], [], []
     states = reading_states([f.key for f in c.facts], read or frozenset())
     on_phone: list[str] = []
-    for f in c.facts:
+    for i, f in enumerate(c.facts):
         fig = figs[f.key]
         item = {
             "name": fig["title"],
@@ -2315,13 +2445,17 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
                 item["mini"] = fig["mini"]
                 if fig["mini_label"]:
                     item["miniLabel"] = fig["mini_label"]
-        every.append(item)
+        if f.on_desktop_dial:
+            every.append(item)
         if f.on_phone_dial:
             items.append(item)
-            on_phone.append(states[len(every) - 1])
+            on_phone.append(states[i])
         else:
             rows.append(_list_row(f, fig, item))
     items, every = mark_first(items), mark_first(every)
+    on_desk = reading_states(
+        [f.key for f in c.facts if f.on_desktop_dial], read or frozenset()
+    )  # the ring and its line count the pages the desktop dial draws
     view: dict[str, Any] = {
         "kind": "chapter",
         "items": items,
@@ -2332,11 +2466,11 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     if rows:
         view.update(desktop_items=every, phone_list=rows)
     if read is not None:  # the page passes his reading; the ring replaces the ticks
-        words = read_line(states.count("opened"), len(states))
+        words = read_line(on_desk.count("opened"), len(on_desk))
         view["centre"]["readLine"] = words
         view.update(progress=on_phone, progressLabel=words)
         if rows:
-            view["desktop_progress"] = states
+            view["desktop_progress"] = on_desk
     return view
 
 
@@ -2553,7 +2687,7 @@ def home_view(
         states = ["opened" if d else "unread" for d in done]
         if "unread" in states:
             states[states.index("unread")] = "current"
-        every = [f.key for c in S.CHAPTERS for f in c.facts]
+        every = [f.key for c in S.CHAPTERS for f in c.facts if f.on_desktop_dial]
         view.update(
             progress=states, progressLabel=read_line(sum(k in read for k in every), len(every))
         )

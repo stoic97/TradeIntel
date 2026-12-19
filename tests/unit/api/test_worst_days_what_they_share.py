@@ -382,11 +382,13 @@ def test_every_trade_stays_within_reach():
 
 
 def test_chapter_one_has_the_plain_counts_then_its_two_facts():
-    assert [f.key for f in S.chapter(1).facts][:3] == [
+    # TICKET-910; TICKET-1224 (ruled 18 Dec) puts Your best trading days right after the worst days
+    # in the chapter's list, off both dials' wedges: the dial's own order is as it was.
+    assert [f.key for f in S.chapter(1).facts if f.on_phone_dial and f.on_desktop_dial] == [
         "hidden",
         "worst-days",
         "money",
-    ]  # TICKET-910
+    ]
 
 
 def test_the_dial_says_findings_not_counts():
