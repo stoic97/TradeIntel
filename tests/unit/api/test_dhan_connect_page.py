@@ -323,8 +323,10 @@ def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
 def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
     page = _trader(client, engine).get("/connect/dhan")
     assert '<a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a>' in page.text
+    # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
+    # where the token is made, not to Dhan Web's front page.
     assert (
-        '<a class="btn btn--secondary" href="https://web.dhan.co/" target="_blank" '
+        '<a class="btn btn--secondary" href="https://web.dhan.co/index/profile" target="_blank" '
         'rel="noopener noreferrer">Open Dhan</a>'
     ) in page.text
 

@@ -2,7 +2,7 @@
 # Quoted in rupees per 10 grams; the lot is one kilogram.
 exchange: MCX
 symbol: GOLD
-version: "1"
+version: "2"
 contract_multiplier: "100"      # units of 10 g per lot: 1 kg
 tick_size: "1"
 currency_per_point: "100"       # one rupee per quoted unit, times the lot
@@ -11,3 +11,47 @@ timezone: Asia/Kolkata
 session_start: "09:00"
 session_end: "23:30"
 expiry_rule: from_instrument_name
+# The day a contract written with its month and no day expires (Fyers writes MCX options so),
+# by MCX's own rule, each cited with the day it was read. See month_expiry.py.
+month_expiry:
+  futures:
+    - rule: day_of_month
+      day: 5
+      months: [2, 4, 6, 8, 10, 12]
+      held_from: "2026-01"
+      source: >-
+        MCX contract specification, Gold (1 kg) futures (mcxindia.com/docs/default-source/products/
+        contract-specification/gold/gold-december-2024-contract-onwards.pdf): "5th day of contract
+        expiry month. If 5th day is a holiday then preceding working day", read as the search
+        index returns it (the page refuses automated reads, 403). The futures months are those
+        of MCX/TRD/387/2025's launch calendar: February, April, June, August, October, December.
+      read_on: "2026-12-18"
+  options:
+    # MCX's specification gives no rule in words: "Expiry Day: As per the Contract Launch
+    # Calendar", so each contract's day is the calendar's. Contract month = the month the option
+    # expires (the calendar's "Contract Expiry Month").
+    - rule: listed
+      held_from: "2026-01"
+      held_until: "2026-12"
+      listed:
+        "2026-01": "2026-01-27"
+        "2026-02": "2026-02-27"
+        "2026-03": "2026-03-24"
+        "2026-04": "2026-04-30"
+        "2026-05": "2026-05-27"
+        "2026-06": "2026-06-30"
+        "2026-07": "2026-07-29"
+        "2026-08": "2026-08-31"
+        "2026-09": "2026-09-25"
+        "2026-10": "2026-10-30"
+        "2026-11": "2026-11-27"
+        "2026-12": "2026-12-31"
+      source: >-
+        January to November 2026: MCX/TRD/387/2025, 5 Aug 2025, Annexure 3, Contract
+        Specification for Gold Options ("Expiry Day: As per the Contract Launch Calendar") and its
+        Launch Calendar of MCX Gold 1 kg Options on Futures for contracts expiring in 2025 and 2026
+        (read from the copy at steelcitynettrade.com/Circulars/Revised details of Gold and Gold
+        Mini Options Contracts.pdf). December 2026: the calendar of MCX/TRD/052/2026 is not read
+        (mcxindia.com refuses automated reads); the day is as relayed in Fyers' MCX symbol master
+        (public.fyers.in/sym_details/MCX_COM.csv: GOLD26DEC...CE, 31 Dec 26).
+      read_on: "2026-12-18"

@@ -14,7 +14,7 @@
   <thead><tr><th class="table__num">Trade</th><th class="table__num">Its result</th><th class="table__num">Running result</th></tr></thead>
   <tbody>
     {%- for s in steps %}
-    <tr><td class="table__num num">{{ Figure(s.n, "trade") }}</td><td class="table__num num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees")|rupees }}</td><td class="table__num num num--{{ s.running|tone }}">{{ Figure(s.running, "rupees")|rupees }}</td></tr>
+    <tr><td class="table__num num">{{ Figure(s.n, unit_noun(1)) }}</td><td class="table__num num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees")|rupees }}</td><td class="table__num num num--{{ s.running|tone }}">{{ Figure(s.running, "rupees")|rupees }}</td></tr>
     {%- endfor %}
   </tbody>
 </table>

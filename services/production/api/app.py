@@ -23,6 +23,7 @@ from services.production.api import (
     chance,
     dial,
     door,
+    file_accept,
     findings,
     formatting,
     limits,
@@ -32,6 +33,7 @@ from services.production.api import (
     routes_budget,
     routes_challenge,
     routes_charges,
+    routes_columns,
     routes_connect,
     routes_connect_dhan,
     routes_consent,
@@ -70,6 +72,7 @@ wins_gap.register(TEMPLATES.env)  # the math page's gap bar and years
 findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Finding
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
+file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
 
 
 def code_version() -> str:
@@ -104,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_identity.router)
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
+    app.include_router(routes_columns.router)
     app.include_router(routes_broker_account.router)
     app.include_router(routes_connect_dhan.router)
     app.include_router(routes_charges.router)

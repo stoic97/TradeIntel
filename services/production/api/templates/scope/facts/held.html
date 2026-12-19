@@ -23,11 +23,11 @@
     <thead><tr><th>Held</th><th>Trades</th><th>Result</th><th>Made money (of 100)</th></tr></thead>
     <tbody>
     {%- for r in f.held_rows %}
-    <tr><td>{{ r.label }}</td><td class="table__num">{% if r.href %}<a class="link" href="{{ r.href }}">{{ Figure(r.trades, "trades")|count }}</a>{% else %}{{ Figure(r.trades, "trades")|count }}{% endif %}</td><td class="table__num">{{ Figure(r.net, "rupees")|rupees }}</td><td class="table__num">{% if r.rate is not none %}{{ Figure(r.rate, "percent")|out_of_a_hundred }}{% else %}—{% endif %}</td></tr>
+    <tr><td>{{ r.label }}</td><td class="table__num">{% if r.href %}<a class="link" href="{{ r.href }}">{{ Figure(r.trades, unit_noun())|count }}</a>{% else %}{{ Figure(r.trades, unit_noun())|count }}{% endif %}</td><td class="table__num">{{ Figure(r.net, "rupees")|rupees }}</td><td class="table__num">{% if r.rate is not none %}{{ Figure(r.rate, "percent")|out_of_a_hundred }}{% else %}—{% endif %}</td></tr>
     {%- endfor %}
     </tbody>
   </table>
-  <p class="body-small held__note">A row with fewer than <span class="num">{{ Figure(f.minimum, "trades")|count }}</span> trades shows its trades and result, not how many of 100 made money.</p>
+  <p class="body-small held__note">A row with fewer than <span class="num">{{ Figure(f.minimum, unit_noun())|count }}</span> {{ unit_noun(f.minimum) }} shows its trades and result, not how many of 100 made money.</p>
 </section>
 {% endblock %}
 {% block caption %}Every trade, by how long it was held:{% endblock %}

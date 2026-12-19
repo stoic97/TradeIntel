@@ -31,7 +31,9 @@ PAGES = (
 )
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
     # Changed by hand, with test_phone_dial_list's: How long you held is one more page.
-    "/mirror": "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
+    # Home's reading line counts the report's pages as the rail does (20 since TICKET-1224): "of 19" is "of 20", nothing else.
+    # With How long you held it is 21: "of 20" is "of 21", nothing else.
+    "/mirror": "2db572d060cc045221a4815b397f72350515033882af4e4a13ad6b3616a396a3",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
     "/mirror/chapter/2": "7f29c2f0b49a531f5af2a2206b2012f6388724eb7e107bceeaac6045ec40c4ca",  # How long you held's wedge
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words

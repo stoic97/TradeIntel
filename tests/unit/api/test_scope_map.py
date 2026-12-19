@@ -32,7 +32,11 @@ def test_the_chapters_and_facts_are_the_handoffs():
     """Handoff section 4 in slice order, with strike rate and hold time as one fact and the
     share as a line on worst days."""
     assert [(c.number, c.name, [f.key for f in c.facts]) for c in S.CHAPTERS] == [
-        (1, "Where your results came from", ["hidden", "worst-days", "money", "charges"]),
+        (
+            1,
+            "Where your results came from",
+            ["hidden", "worst-days", "best-days", "money", "charges"],
+        ),
         # Changed by hand: How long you held joins chapter 2 after the clock (its D9 words).
         (2, "Your patterns", ["math", "run", "clock", "held", "before", "after"]),
         (
@@ -54,11 +58,13 @@ def test_every_fact_has_a_chart_the_geometry_draws():
 
     # The minute before you bought (899) is counts and words: it draws no chart at all. How long
     # you held draws its rows in its own template, so it is no kit chart either.
+    # Your best trading days is drawn by charts.ten_days_chart, not by the kit.
     assert {f.chart for f in S.FIGURES.values()} - {
         "after",
         "after-close",
         "before",
         "held",
+        "best",
     } <= set(G.CHARTS)
     assert "before" not in G.CHARTS and "held" not in G.CHARTS
     assert "after" not in G.CHARTS and callable(after_clicked.geometry)
@@ -84,6 +90,7 @@ def test_every_fact_title_is_a_heading_the_mirror_already_uses():
             "next-day",
             "after-close",
             "held",
+            "best-days",
         ):
             continue  # told inside another section's sentences, or a new title (D9)
         assert f.title in mirror, f.key
