@@ -47,10 +47,36 @@ GOLDEN_BEFORE = {
     "data/golden/angelone_trades_sample.ctr.json": (
         "5b8f18790ec46cbf0aaa1ba4a1eae30cf63073488e1e1db11436bb0f175e7934"
     ),
+    # Moved by hand for TICKET-1300 (MCX contracts Fyers names by month), from
+    # 101ccd7bce3611a1ab04066b9e7fc38e94e8ad8141d25d754fd9f24766a848f3. The fixture gained five
+    # Commodity rows, worked by hand before the map was run:
+    # * C1, CRUDEOIL26DEC7900CE: MCX's December 2026 crude future is Fri 18 Dec (listed), the
+    #   option two business days before it, 17 then 16 Dec, so expiry 16 Dec 2026. Bought 100 at
+    #   90.00 (9000.00), sold 100 at 104.50 (10450.00): 10450.00 - 9000.00 = 1450.00.
+    # * C2, GOLDM26NOV130000PE: the December 2026 Gold Mini future is the 5th, a Saturday, so Fri
+    #   4 Dec; its tender period is its last 3 business days, 2, 3 and 4 Dec; the option is 3
+    #   business days before 2 Dec: 1 Dec, 30 Nov, 27 Nov (28 and 29 Nov a weekend), so expiry
+    #   27 Nov 2026. Bought 10 at 1520.00 (15200.00), sold 10 at 1388.50 (13885.00):
+    #   13885.00 - 15200.00 = -1315.00.
+    # * Refused: SILVERM26NOV150000PE (no Silver Mini options rule is held for November 2026).
+    # So rows_in 10 -> 15, fills 7 -> 11, and two MCX trips beside the earlier ones, which are
+    # unchanged (tests/reproducibility/test_golden_fyers.py holds the same figures).
     "data/golden/fyers_tradebook_sample.ctr.json": (
-        "101ccd7bce3611a1ab04066b9e7fc38e94e8ad8141d25d754fd9f24766a848f3"
+        "9d4bdad88222abf4fd1828f65bcac0a3c719b6a3c4cbdf8b457b9016186e7105"
     ),
 }
+
+
+def test_the_fyers_golden_holds_the_two_mcx_trips_worked_above():
+    golden = Path("data/golden/fyers_tradebook_sample.ctr.json")
+    g = yaml.safe_load(golden.read_text(encoding="utf-8"))
+    assert (g["parse"]["rows_in"], g["parse"]["fills_parsed"]) == (15, 11)
+    mcx = {
+        (t["symbol"], t["expiry"], t["gross_pnl"])
+        for t in g["reconstruction"]["round_trips"]
+        if t["exchange"] == "MCX"
+    }
+    assert mcx == {("CRUDEOIL", "2026-12-16", "1450.00"), ("GOLDM", "2026-11-27", "-1315.00")}
 
 
 def module(name: str):
