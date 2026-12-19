@@ -16,6 +16,7 @@ Usage:
     python -m services.production.api.cli classify --login-id rikk --development-data
     python -m services.production.api.cli import --login-id rikk --file path/to/export.csv
     python -m services.production.api.cli review --import-id 1
+    python -m services.production.api.cli reseed-uat --file /etc/scope/staging-uat.env
     python -m services.production.api.cli market-sync
     python -m services.production.api.cli draft-map 3 --out draft_filemap.yaml
 
@@ -180,55 +181,95 @@ def cmd_delete_trader(args: argparse.Namespace) -> None:
     print("  backups   roll off within 30 days; check them per the runbook")
 
 
-def cmd_import(args: argparse.Namespace) -> None:
-    path = Path(args.file)
+def import_file(
+    sess,
+    trader: m.Trader,
+    path: Path,
+    *,
+    source_account: str = "A",
+    export_date: str | None = None,
+    production: bool = False,
+) -> m.Import:
+    """Read one file into a trader's record, as the admin import does, and commit it.
+
+    The one path for ``import`` and for the staging re-seed: the file goes
+    through the encrypted store, is planned, written and has its Journals made.
+    """
     content = path.read_bytes()
     text = pl.text_of(content)
+    # Through the same encrypted store the upload route uses. This wrote the
+    # file in plaintext until 21 Oct 2026, which meant an admin-imported
+    # tradebook sat unencrypted on the disk and survived the trader's own
+    # deletion -- the deletion record said "files_deleted: 0" and that is how
+    # it was found. ADR-007 says raw files are encrypted at rest; this is the
+    # path that was not.
+    store = file_store()
+    kept = store.put(content)
+    digest = kept.sha256
+
+    existing = persist.existing_days(sess, trader=trader, source_account=source_account)
+    plan = pl.plan_import(
+        text,
+        context=pl.ImportContext(
+            trader_id=str(trader.id),
+            source_account=source_account,
+            code_version=code_version(),
+            existing_days=existing,
+            export_date=export_date,
+            export_date_source="admin" if export_date else None,
+            charges=persist.charges_input(sess, trader),
+            closes=persist.closes_for(sess, pl.closes_needed(text)),
+        ),
+        production=production,
+    )
+    imp = persist.write_plan(
+        sess,
+        trader=trader,
+        plan=plan,
+        raw_sha256=digest,
+        original_name=path.name,
+        stored_path=str(kept.path),
+        size=kept.size,
+        source_account=source_account,
+    )
+    sess.commit()
+    gen.for_import(sess, trader=trader)
+    sess.commit()
+    return imp
+
+
+def cmd_import(args: argparse.Namespace) -> None:
     engine = make_engine(args.db)
     run_migrations(engine)
 
     with make_session(engine) as sess:
         trader = _trader(sess, args.login_id)
-        # Through the same encrypted store the upload route uses. This wrote the
-        # file in plaintext until 21 Oct 2026, which meant an admin-imported
-        # tradebook sat unencrypted on the disk and survived the trader's own
-        # deletion -- the deletion record said "files_deleted: 0" and that is how
-        # it was found. ADR-007 says raw files are encrypted at rest; this is the
-        # path that was not.
-        store = file_store()
-        kept = store.put(content)
-        digest = kept.sha256
-
-        existing = persist.existing_days(sess, trader=trader, source_account=args.source_account)
-        plan = pl.plan_import(
-            text,
-            context=pl.ImportContext(
-                trader_id=str(trader.id),
-                source_account=args.source_account,
-                code_version=code_version(),
-                existing_days=existing,
-                export_date=args.export_date,
-                export_date_source="admin" if args.export_date else None,
-                charges=persist.charges_input(sess, trader),
-                closes=persist.closes_for(sess, pl.closes_needed(text)),
-            ),
+        imp = import_file(
+            sess,
+            trader,
+            Path(args.file),
+            source_account=args.source_account,
+            export_date=args.export_date,
             production=args.production,
         )
-        imp = persist.write_plan(
-            sess,
-            trader=trader,
-            plan=plan,
-            raw_sha256=digest,
-            original_name=path.name,
-            stored_path=str(kept.path),
-            size=kept.size,
-            source_account=args.source_account,
-        )
-        sess.commit()
-        gen.for_import(sess, trader=trader)
-        sess.commit()
         print(f"import {imp.id}: {imp.outcome.value}")
         _print_review(sess, imp)
+
+
+def cmd_reseed_uat(args: argparse.Namespace) -> None:
+    """Print how many staging test accounts were re-seeded, and nothing that names one."""
+    from services.production.api import uat_reseed
+
+    try:
+        engine = make_engine(args.db)
+        run_migrations(engine)
+        result = uat_reseed.reseed(engine, Path(args.file))
+    except Exception as exc:  # noqa: BLE001 - the refresh goes on without test accounts
+        print(uat_reseed.NONE)
+        print(f"the re-seed failed ({type(exc).__name__})")
+        return
+    for line in result.lines():
+        print(line)
 
 
 def cmd_wrong_reports(args: argparse.Namespace) -> None:
@@ -415,6 +456,10 @@ def main(argv: list[str] | None = None) -> None:
         "--production", action="store_true", help="refuse an unverified broker file map (TD-024)"
     )
     imp.set_defaults(func=cmd_import)
+
+    reseed = sub.add_parser("reseed-uat", help="re-create the staging test accounts and uploads")
+    reseed.add_argument("--file", required=True, help="the root-only seed file")
+    reseed.set_defaults(func=cmd_reseed_uat)
 
     delete = sub.add_parser("delete-trader")
     delete.add_argument("--login-id", required=True)

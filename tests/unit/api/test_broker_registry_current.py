@@ -214,10 +214,10 @@ def test_each_new_broker_shows_its_guide_on_step_2(client, key):
     html = client.get(f"/upload?broker={key}").text
     guide = said(guide_of(html))
     assert f"Export your {name} tradebook" in guide
-    # A broker Scope can't read yet has no drop box, so its steps that say to drop the files
-    # (or not to) are left off the page; the rest show as signed.
+    # Since 1288 a broker with no checked reader has a drop box too (his file is read from the
+    # columns he confirms); only a closed broker has none and loses its "Drop" steps.
     shown = [s for s in steps if not s.startswith(("Drop", "Don't drop"))]
-    assert steps_of(html) == (steps if brokers.BY_KEY[key].reader else shown)
+    assert steps_of(html) == (shown if brokers.BY_KEY[key].closed else steps)
     if note:
         assert note in guide
     if url:
@@ -292,14 +292,9 @@ def test_each_caution_shows_on_the_page_in_a_step_of_its_own(client, key):
     assert CAUTIONS[key] in steps_of(html), key
 
 
-def test_iifl_says_not_to_drop_both_only_where_there_is_a_drop_box(client, monkeypatch):
+def test_iifl_says_not_to_drop_both_only_where_there_is_a_drop_box(client):
+    # Since 1288 IIFL has a drop box (read from the columns he confirms), so the caution shows.
     html = client.get("/upload?broker=iifl").text
     assert not brokers.BY_KEY["iifl"].reader
-    assert "upload__input" not in html
-    assert IIFL_NOTE in steps_of(html)
-    assert IIFL_TWICE not in said(html), "no drop box, so no word about dropping"
-    # Once Scope reads IIFL's files, the page has a drop box and the caution comes back.
-    monkeypatch.setattr(brokers, "READABLE", brokers.READABLE | {"IIFL Securities"})
-    html = client.get("/upload?broker=iifl").text
     assert "upload__input" in html
     assert steps_of(html)[-2:] == [IIFL_NOTE, IIFL_TWICE]

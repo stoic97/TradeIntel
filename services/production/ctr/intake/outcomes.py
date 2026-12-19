@@ -25,6 +25,7 @@ cannot proceed.
 from __future__ import annotations
 
 import csv
+import io
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,9 +69,15 @@ class Adapter:
     read_map: rmap.ReadMap | None = None
     """The broker's declared map, for a broker read by the generic reader (``columns``); None
     for a reader written by hand, chosen by its exact header."""
+    own_map: filemap.FileMap | None = None
+    """The map itself, where it is not a file (a trader's confirmed columns)."""
+    confirmed: bool = False
+    """A trader's confirmed columns (``intake.confirmed``), not a broker's reader. Never in
+    :data:`ADAPTERS`, so no other file is chosen by it: it reads only the files it was
+    confirmed for, and prices no charges."""
 
     def file_map(self) -> filemap.FileMap:
-        return filemap.load(self.filemap_path)
+        return self.own_map if self.own_map is not None else filemap.load(self.filemap_path)
 
     def matches(self, found: tuple[str, ...]) -> bool:
         """Whether a header (its cells stripped) is this adapter's file."""
@@ -85,6 +92,13 @@ def _mapped(name: str) -> Adapter:
     rm = filemap.load(path).read
     if rm is None:
         raise filemap.InvalidFileMap(f"{path.name}: read: missing")
+    return read_by(rm, path)
+
+
+def read_by(
+    rm: rmap.ReadMap, path: Path, own_map: filemap.FileMap | None = None, confirmed: bool = False
+) -> Adapter:
+    """The adapter that reads a map's files with the one generic reader (``columns``)."""
     return Adapter(
         adapter_id=rm.adapter_id,
         header=rm.header.columns,
@@ -97,6 +111,8 @@ def _mapped(name: str) -> Adapter:
         also_headers=(rm.header.required,) if rm.header.optional else (),
         row_ids=(lambda lines: columns.row_ids(rm, lines)) if rm.trade_id else None,
         read_map=rm,
+        own_map=own_map,
+        confirmed=confirmed,
     )
 
 
@@ -151,6 +167,17 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
+def checked_reader_takes(header: tuple[str, ...]) -> bool:
+    """Whether a checked reader (a verified map) takes a file under this header: the one
+    adapter its column names choose is verified. The same choice a file's reading makes
+    (``pipeline.reader_of``), so a reader that lands for a broker but reads another of its
+    exports does not count."""
+    line = io.StringIO()
+    csv.writer(line).writerow(header)
+    found = select_adapter(line.getvalue())
+    return found is not None and not found.confirmed and found.file_map().verified
+
+
 def is_header(cells: tuple[str, ...]) -> bool:
     """Whether a row (its cells stripped) is a header some adapter is selected by, for finding
     one under a preamble."""
@@ -172,6 +199,22 @@ class FormatDecision:
 def _header_of(text: str) -> tuple[str, ...]:
     first = text.splitlines()[0] if text.splitlines() else ""
     return tuple(h.strip().lstrip("\ufeff") for h in first.split(","))
+
+
+def header_cells(text: str) -> tuple[str, ...]:
+    """The first line's cells, read as CSV, stripped: the header a reader is chosen by."""
+    return _cells_of(text)
+
+
+def describe(header: tuple[str, ...]) -> str:
+    """What a file's column names say it is: a P&L statement, a tax statement, a ledger, or a
+    file we do not recognise."""
+    return _describe(header)
+
+
+def first_missing(header: tuple[str, ...]) -> str:
+    """Which of prices, quantities and time of day the column names lack, or ''."""
+    return _first_missing(header)
 
 
 def _cells_of(text: str) -> tuple[str, ...]:

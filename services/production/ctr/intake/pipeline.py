@@ -32,6 +32,7 @@ from services.production.charges import rates
 from services.production.ctr import reconstruct as rc
 from services.production.ctr.adapters import filemap, table
 from services.production.ctr.adapters import read_map as rmap
+from services.production.ctr.intake import confirmed as cf
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import duplicates as dup
 from services.production.ctr.intake import outcomes as oc
@@ -44,18 +45,38 @@ from services.shared.schemas.ctr_v1 import Fill, RoundTrip, Segment
 PROFILE_DIR = oc.ADAPTER_DIR.parent / "profiles"
 
 
-def text_of(content: bytes) -> str:
+def text_of(content: bytes, reader: oc.Adapter | None = None) -> str:
     """An upload's bytes as the text ``plan_import`` reads (TICKET-895).
 
     A CSV is decoded as it always was. A workbook (Groww) becomes CSV from its header
     down, leaving its preamble's name and client code behind. A file that claims to be
     a workbook and is not one comes back decoded as it is, and the format check
-    rejects it like any file we do not recognise.
+    rejects it like any file we do not recognise. ``reader`` is the trader's confirmed
+    columns (``intake.confirmed``), where his file is read from them: its header is found
+    the same way, under any preamble.
     """
+    is_header = oc.is_header
+    if reader is not None:
+        confirmed = reader
+
+        def is_header(cells: tuple[str, ...]) -> bool:
+            return oc.is_header(cells) or confirmed.matches(cells)
+
     try:
-        return _trade_lines(workbook.text_of(content, oc.is_header))
+        return _trade_lines(workbook.text_of(content, is_header), reader)
     except workbook.UnreadableWorkbook:
         return content.decode("utf-8-sig", errors="replace")
+
+
+def reader_of(text: str, reader: oc.Adapter | None = None) -> oc.Adapter | None:
+    """The adapter that reads this text. A checked reader (a verified map) chosen by the
+    header comes first, always: when one lands for a broker, its files are read by it. Then
+    the trader's confirmed columns, where given and the header holds them. Otherwise the
+    registry's choice, as for every upload."""
+    found = oc.select_adapter(text)
+    if reader is None or (found is not None and found.file_map().verified):
+        return found
+    return reader if reader.matches(oc.header_cells(text)) else found
 
 
 def _cells(line: str) -> list[str]:
@@ -66,7 +87,7 @@ def _row(header: tuple[str, ...] | list[str], line: str) -> dict[str, str]:
     return dict(zip(header, _cells(line), strict=False))
 
 
-def _trade_lines(text: str) -> str:
+def _trade_lines(text: str, reader: oc.Adapter | None = None) -> str:
     """The text as its reader reads it: under the reader's own header. Every line stays,
     the broker's own lines that are not trades too: the reader counts those and sets them
     aside with their reason (``table.NOT_A_TRADE``). A file under its reader's own header
@@ -75,8 +96,9 @@ def _trade_lines(text: str) -> str:
     A broker read from a map is chosen by its columns' names, in any order and among others
     (``read_map``); its file is written here under the map's own header, its columns in the
     map's order, a column the map has no place for left out. That is the text every row's
-    raw line is kept in, so a row reads the same whichever order the broker wrote it in."""
-    adapter = oc.select_adapter(text)
+    raw line is kept in, so a row reads the same whichever order the broker wrote it in.
+    The trader's confirmed columns are written so too: only the columns he confirmed are kept."""
+    adapter = reader_of(text, reader)
     if adapter is None or adapter.read_map is None:
         return text
     lines = text.splitlines()
@@ -101,23 +123,23 @@ def _trade_lines(text: str) -> str:
 SHARES, DERIVATIVES = "shares", "F&O"
 
 
-def _fills_of(text: str) -> list[Fill]:
+def _fills_of(text: str, reader: oc.Adapter | None = None) -> list[Fill]:
     """A file's readable fills, read and not kept. Empty for a file we can't read."""
-    adapter = oc.select_adapter(text)
+    adapter = reader_of(text, reader)
     if adapter is None:
         return []
     return list(adapter.parse(text.splitlines(), trader_id="kinds", raw_hash="0" * 64).fills)
 
 
-def days_in(text: str) -> tuple[date, date] | None:
+def days_in(text: str, reader: oc.Adapter | None = None) -> tuple[date, date] | None:
     """The first and last day a file's readable trades fall on; None for a file we can't read."""
-    days = [f.ts.date() for f in _fills_of(text)]
+    days = [f.ts.date() for f in _fills_of(text, reader)]
     return (min(days), max(days)) if days else None
 
 
-def kinds_in(text: str) -> frozenset[str]:
+def kinds_in(text: str, reader: oc.Adapter | None = None) -> frozenset[str]:
     """What a file's readable rows hold: shares, F&O, or both. Empty for a file we can't read."""
-    adapter = oc.select_adapter(text)
+    adapter = reader_of(text, reader)
     if adapter is None:
         return frozenset()
     parsed = adapter.parse(
@@ -126,17 +148,17 @@ def kinds_in(text: str) -> frozenset[str]:
     return frozenset(SHARES if f.segment is Segment.EQ else DERIVATIVES for f in parsed.fills)
 
 
-def closes_needed(text: str) -> set[tuple[str, date]]:
+def closes_needed(text: str, reader: oc.Adapter | None = None) -> set[tuple[str, date]]:
     """Which underlyings' closes could settle an option this file held to expiry,
     so a caller reads just those from what it has stored. Empty for a file we can't read."""
-    adapter = oc.select_adapter(text)
+    adapter = reader_of(text, reader)
     if adapter is None:
         return set()
     parsed = adapter.parse(text.splitlines(), trader_id="closes", raw_hash="0" * 64)
     return rc.closes_needed(parsed.fills)
 
 
-def files_kept(record: list[str], new: str) -> list[int]:
+def files_kept(record: list[str], new: str, reader: oc.Adapter | None = None) -> list[int]:
     """Which of the record's files a new upload is read together with (TICKET-926).
 
     Groww gives stocks and F&O as two downloads under one header, so a trader's record can
@@ -146,24 +168,25 @@ def files_kept(record: list[str], new: str) -> list[int]:
     earlier year is never a newer download of a later one). Anything it shares a kind and a
     span of days with, the new file replaces, as a newer download of the same thing. A file
     of another format, or a new file with nothing readable, replaces the whole record, which
-    is what happened before.
+    is what happened before. ``reader`` is the trader's confirmed columns, where the new
+    file is read from them: a file of the record read from the same stays by the same rules.
     """
-    adapter = oc.select_adapter(new)
-    new_kinds = kinds_in(new)
-    new_days = days_in(new)
+    adapter = reader_of(new, reader)
+    new_kinds = kinds_in(new, reader)
+    new_days = days_in(new, reader)
     if adapter is None or not new_kinds or new_days is None:
         return []
     if adapter.row_ids is not None:
         return _kept_by_trade_id(adapter.adapter_id, adapter.row_ids, record, new)
     if adapter.period_key is not None:
-        return _kept_by_period(adapter, record, new)
+        return _kept_by_period(adapter, record, new, reader)
     kept: list[int] = []
     for at, text in enumerate(record):
-        other = oc.select_adapter(text)
+        other = reader_of(text, reader)
         if other is None or other.adapter_id != adapter.adapter_id:
             return []
-        kinds = kinds_in(text)
-        days = days_in(text)
+        kinds = kinds_in(text, reader)
+        days = days_in(text, reader)
         apart = days is not None and (days[1] < new_days[0] or days[0] > new_days[1])
         if kinds and (not kinds & new_kinds or apart):
             kept.append(at)
@@ -208,7 +231,9 @@ def _days_of(adapter: oc.Adapter, text: str) -> set[str]:
     return keys
 
 
-def _kept_by_period(adapter: oc.Adapter, record: list[str], new: str) -> list[int]:
+def _kept_by_period(
+    adapter: oc.Adapter, record: list[str], new: str, reader: oc.Adapter | None = None
+) -> list[int]:
     """For a format the broker gives one file per period (Upstox, Angel One, Fyers): a file
     of the record stays unless every day it holds is in the new file, a newer download of
     the same thing. A file the new one only partly overlaps stays, so a day of it the new
@@ -216,7 +241,7 @@ def _kept_by_period(adapter: oc.Adapter, record: list[str], new: str) -> list[in
     new_days = _days_of(adapter, new)
     kept: list[int] = []
     for at, text in enumerate(record):
-        other = oc.select_adapter(text)
+        other = reader_of(text, reader)
         if other is None or other.adapter_id != adapter.adapter_id:
             return []
         if not _days_of(adapter, text) <= new_days:
@@ -298,6 +323,9 @@ class ImportContext:
     closes: rc.Closes = field(default_factory=dict)
     """The underlyings' closes the caller holds, by (symbol, day), to settle an option held to
     expiry. Read from what is stored, never fetched for an upload."""
+    reader: oc.Adapter | None = None
+    """The trader's confirmed columns (``intake.confirmed``), where the file is from a broker
+    with no checked reader. A checked reader that takes the file still comes first."""
 
 
 @dataclass(frozen=True)
@@ -349,6 +377,11 @@ class ImportPlan:
     total shared across the day, ruled 14 Nov 2026 Q4), ``not_priced`` (the rate table
     doesn't reach it) or ``none``."""
     trips_not_priced: int = 0
+    trip_not_priced_why: tuple[str | None, ...] = ()
+    """Per trip, in ``trips`` order: why the pricing step could not price it
+    (``compute.WHY``), None for every other source. Decided there, once, and stored with the
+    trip, so no page infers it. Not in the digest: it follows from the trips and the rate
+    table, as their sources do."""
     trip_fees_components: tuple[tuple[tuple[str, Decimal], ...], ...] = ()
     """Per trip, in ``trips`` order: what the charges were made of, by component, where they
     were calculated (TICKET-995); empty for every other source. Not in the digest: it is the
@@ -441,18 +474,34 @@ def _density_default(trips: list[RoundTrip], days: list[str]) -> str:
     return s.JournalUnit.DAY.value if median >= 2 else s.JournalUnit.PER_N_TRIPS.value
 
 
-def out_of_date(imp) -> bool:
+def out_of_date(imp, layout: tuple[str, ...] | None = None) -> bool:
     """Whether this code would read this stored import's file differently.
 
     Asks what reconstruction and the broker's file map say, never ``code_version``, which
     moves on every deploy. An import from before the version was stored has none, so it
     reads as out of date. Profile versions stay out of it: nothing stored comes from a
     profile's lot sizes, the pages read those live, so a new one needs no re-read.
+
+    ``layout`` is the column names a reading made from his confirmed columns was read under
+    (``confirmed.layout_of``); :func:`read_again_due` passes it.
     """
     if imp.reconstruction_version != rc.RECONSTRUCTION_VERSION:
         return True
+    if cf.is_confirmed(imp.adapter_id):
+        # Read from the columns he confirmed: out of date once a checked reader takes his
+        # file, so it is read again by that reader and the record stops saying so. A checked
+        # reader for his broker that does not take this export would read it from his columns
+        # again and change nothing, so it is no reason to offer a read.
+        return layout is not None and oc.checked_reader_takes(layout)
     adapter = oc.adapter_for(imp.adapter_id)
     return adapter is None or adapter.file_map().version != imp.adapter_version
+
+
+def read_again_due(sess, imp) -> bool:
+    """:func:`out_of_date`, asked with what the session holds about the reading: the column
+    names a reading made from his confirmed columns was read under. The one check the
+    read-again offer, the read-again route and the admin page ask."""
+    return out_of_date(imp, layout=cf.layout_of(sess, imp))
 
 
 def rebuilt_without_confirmed(imp) -> bool:
@@ -511,15 +560,17 @@ def _price(
     str | None,
     tuple[tuple[str, str | None, str], ...],
     tuple[tuple[tuple[str, Decimal], ...], ...],
+    tuple[str | None, ...],
 ]:
     """Each trip's charges (TICKET-912). Returns the trips, each one's source, how many the
-    rate table doesn't reach, the provenance, his day totals against ours, and each trip's
-    components where they were calculated (TICKET-995)."""
+    rate table doesn't reach, the provenance, his day totals against ours, each trip's
+    components where they were calculated (TICKET-995), and why each unpriced one is."""
     none: tuple[tuple[str, Decimal], ...] = ()
+    unsaid: tuple[str | None, ...] = (None,) * len(trips)
     if fees_in_file:
-        return trips, ("tradebook",) * len(trips), 0, None, (), (none,) * len(trips)
+        return trips, ("tradebook",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
     if given is None:
-        return trips, ("none",) * len(trips), 0, None, (), (none,) * len(trips)
+        return trips, ("none",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
     fills_by_id = {f.fill_id: f for f in fills}
     trips_per_fill: dict[str, int] = {}
     for t in trips:
@@ -529,6 +580,7 @@ def _price(
     sources: list[str] = []
     ours: list[Decimal | None] = []
     parts: list[tuple[tuple[str, Decimal], ...]] = []
+    why: list[str | None] = []
     for t in trips:
         entry_orders, exit_orders = _orders(t, fills_by_id, trips_per_fill)
         got = charges.trip_charges(
@@ -546,7 +598,9 @@ def _price(
             entry_orders=entry_orders,
             exit_orders=exit_orders,
             settled_at_expiry=t.held_to_expiry,
+            symbol=t.symbol,
         )
+        why.append(got.why)
         if got.covered:
             priced.append(t.model_copy(update={"fees": got.total}))
             sources.append("calculated")
@@ -570,6 +624,7 @@ def _price(
             priced[i] = priced[i].model_copy(update={"fees": share})
             sources[i] = "statement"
             parts[i] = none  # his total, shared: it has no breakdown
+            why[i] = None
         scales.append((day, None if mine is None else str(mine), str(his)))
 
     start, table_rows, _raw = rates.load()
@@ -595,6 +650,7 @@ def _price(
         provenance,
         tuple(scales),
         tuple(parts),
+        tuple(why),
     )
 
 
@@ -635,10 +691,21 @@ def plan_import(
     so every figure below comes from what remains. Rows and trips are decided here together
     and nothing changes one without the other.
     """
-    decision = oc.check_format(text)
-    adapter = oc.select_adapter(text)
+    adapter = reader_of(text, context.reader)
+    if adapter is not None and adapter.confirmed:
+        # His confirmed columns are the check: he said which column is which. Charges for a
+        # broker with no checked reader are never guessed, so none are worked out.
+        decision = oc.FormatDecision(outcome=None, adapter_id=adapter.adapter_id)
+        context = replace(context, charges=None)
+    else:
+        decision = oc.check_format(text)
 
-    if production and adapter is not None:
+    # A confirmed reading skips the verified-map check on purpose (founder's ruling, 19 Dec
+    # 2026): an Upstox or Angel One file, whose maps stay unverified until a real export is read
+    # for each, may be read in production from the columns he confirms, because every page then
+    # says it was read from his confirmed columns, not a checked reader. Their unverified maps
+    # themselves are still refused here.
+    if production and adapter is not None and not adapter.confirmed:
         filemap.require_verified(adapter.file_map())
 
     if decision.outcome is s.ImportOutcome.REJECTED or adapter is None:
@@ -710,7 +777,7 @@ def plan_import(
         if profile is None
     )
     days = [_trading_day(t, profile_map) for t in result.round_trips]
-    trips, trip_sources, not_priced, provenance, day_scales, trip_parts = _price(
+    trips, trip_sources, not_priced, provenance, day_scales, trip_parts, trip_why = _price(
         list(result.round_trips),
         fills,
         days,
@@ -777,6 +844,7 @@ def plan_import(
         fees_source=fees_source,
         trip_fees_source=trip_sources,
         trips_not_priced=not_priced,
+        trip_not_priced_why=trip_why,
         trip_fees_components=trip_parts,
         trip_trading_days=tuple(days),
         charges_provenance=provenance,

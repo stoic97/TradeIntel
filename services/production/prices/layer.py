@@ -353,6 +353,13 @@ class Mapping:
     entries: dict[str, dict]
     stocks: dict | None
 
+    def stock_section(self) -> dict:
+        """The stocks section, for a name with no entry of its own. Missing, bare or empty, there
+        are no stock underlyings, and that is the ``Unusable`` reason."""
+        if not self.stocks:
+            raise Unusable("the mapping has no stock underlyings")
+        return self.stocks
+
 
 def load_mapping(path: Path = MAPPING) -> Mapping:
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -429,12 +436,12 @@ class Prices:
     def exchange(self, underlying: str) -> str:
         """The exchange of the underlying's first profile: which session check its days take."""
         entry = self.mapping.entries.get(underlying)
-        keys = entry["profiles"] if entry else (self.mapping.stocks or {}).get("profiles", [])
+        keys = entry["profiles"] if entry else self.mapping.stock_section().get("profiles", [])
         return keys[0].split(":")[0]
 
     def _session(self, underlying: str) -> tuple[time, time]:
         entry = self.mapping.entries.get(underlying)
-        keys = entry["profiles"] if entry else (self.mapping.stocks or {}).get("profiles", [])
+        keys = entry["profiles"] if entry else self.mapping.stock_section().get("profiles", [])
         exchange, symbol = keys[0].split(":")
         profile = self.profiles[(exchange, symbol)]
         return profile.session_start, profile.session_end
@@ -467,7 +474,7 @@ class Prices:
             name = (
                 entry["folder"]
                 if entry
-                else self.mapping.stocks["folder"].format(symbol=underlying)  # type: ignore[index]  # no stocks section raises TypeError, not Unusable, see follow-up
+                else self.mapping.stock_section()["folder"].format(symbol=underlying)
             )
             return DaySeries.open(underlying, self.data_dir / name)
         except Unusable as exc:

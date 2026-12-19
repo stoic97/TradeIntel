@@ -26,6 +26,7 @@ from decimal import Decimal
 from services.production.ctr.adapters import excel_cells, table
 from services.production.ctr.adapters import groww_orders as exchange_symbols
 from services.production.ctr.adapters.table import RowRejected
+from services.production.ctr.profiles import month_expiry, registry
 from services.shared.schemas.ctr_v1 import OptionType, Segment
 
 
@@ -200,6 +201,65 @@ def nse_trading_symbol_derivative(
     return Contract(exchange, segment, symbol, expiry, strike, option_type)
 
 
+# ---------- MCX's contracts written with their month and no day (Fyers' Commodity rows) ----------
+
+_MCX_MONTH_SYMBOL = re.compile(
+    rf"^(?P<u>[A-Z][A-Z0-9]*?)(?P<yy>\d{{2}})(?P<mon>{exchange_symbols._MON})"
+    rf"(?:(?P<strike>\d+(?:\.\d+)?)(?P<kind>CE|PE)|FUT)$"
+)
+
+
+def mcx_month_symbol(name: str, when: datetime) -> Contract:
+    """An MCX contract written underlying, year, month and strike plus side (or ``FUT``), with
+    no day (``CRUDEOIL26DEC7900CE``, ``CRUDEOILM26DECFUT``). The day is MCX's: the underlying's
+    profile carries MCX's rule and ``registry.month_only_expiry`` works it out from that and
+    MCX's own days. A contract it cannot place is refused with the reason, never a guessed day."""
+    match = _MCX_MONTH_SYMBOL.match(name)
+    if match is None:
+        raise RowRejected(
+            f"commodity contract {name!r} is not in the form this reader knows -- "
+            "the contract cannot be identified"
+        )
+    underlying, kind = match["u"], match["kind"]
+    profile = registry.shipped().get(("MCX", underlying))
+    if profile is None:
+        raise RowRejected(f"commodity contract {name!r}: Scope has no MCX profile for it")
+    try:
+        expiry = registry.month_only_expiry(
+            profile,
+            month_expiry.OPTIONS if kind else month_expiry.FUTURES,
+            2000 + int(match["yy"]),
+            exchange_symbols._MONTHS[match["mon"]],
+        )
+    except month_expiry.NotHeld as exc:
+        raise RowRejected(
+            f"commodity contract {name!r} names its month but not its expiry day, "
+            f"and MCX's day cannot be placed: {exc}"
+        ) from exc
+    if expiry < when.date():
+        raise RowRejected(f"contract {name!r} expired {expiry}, before the trade")
+    if kind is None:
+        return Contract("MCX", Segment.FUT, underlying, expiry)
+    return Contract(
+        "MCX", Segment.OPT, underlying, expiry, Decimal(match["strike"]), _OPTION_TYPES[kind]
+    )
+
+
+COMMODITY = "COMMODITY"
+
+
+def fyers_trading_symbol(cells: Mapping[str, str], venue: str | None, when: datetime) -> Contract:
+    """Fyers' Name column, read by its Segment: a ``Commodity`` row is MCX's contract named by
+    its month (:func:`mcx_month_symbol`); every other row is a derivative by its trading symbol
+    (:func:`nse_trading_symbol_derivative`)."""
+    if cells["segment"].strip().upper() != COMMODITY:
+        return nse_trading_symbol_derivative(cells, venue, when)
+    name = cells["symbol"].strip().upper()
+    if not name:
+        raise RowRejected("name is empty -- the instrument cannot be identified")
+    return mcx_month_symbol(name, when)
+
+
 # ---------- Upstox's structured columns ----------
 
 _UPSTOX_DATES = ("%d-%m-%Y", "%d/%m/%Y")
@@ -283,14 +343,66 @@ def angelone_contract(cells: Mapping[str, str], venue: str | None, when: datetim
     raise RowRejected(f"segment {segment_label!r} is not one this reader knows")
 
 
+# ---------- a symbol column the trader pointed at, any broker (columns he confirmed) ----------
+
+_SHARE = re.compile(r"^(?P<u>[A-Z0-9][A-Z0-9&]*(?:-[A-Z0-9&]+)*?)(?:-(?:EQ|BE))?$")
+"""A share as the exchanges write it (``RELIANCE``, ``M&M``, ``BAJAJ-AUTO``): letters, digits,
+``&`` and ``-`` only, no spaces; the ``-EQ`` or ``-BE`` series some brokers add is left off."""
+
+SUMMARY_WORDS = frozenset(
+    {
+        "TOTAL",
+        "TOTALS",
+        "SUBTOTAL",
+        "SUB-TOTAL",
+        "GRANDTOTAL",
+        "GRAND-TOTAL",
+        "GRAND TOTAL",
+        "NET",
+        "NETTOTAL",
+        "NET-TOTAL",
+        "NET TOTAL",
+        "SUMMARY",
+    }
+)
+"""The words a summary line is labelled with in a symbol column: never a share's symbol."""
+
+_SHARE_VENUES = frozenset({"NSE", "BSE"})
+
+
+def trading_symbol(cells: Mapping[str, str], venue: str | None, when: datetime) -> Contract:
+    """A broker's symbol column, read where the trader said it is: the exchanges' trading
+    symbol of a future or an option (its exchange the symbol's, its monthly expiry the
+    exchange's weekday rule), or a share's symbol. A share is read on BSE where the file's
+    exchange column (one he confirmed) says BSE, else on NSE. Anything else is refused with its
+    reason, never guessed at: a name with spaces, a description, a code, a summary line's label
+    (:data:`SUMMARY_WORDS`)."""
+    name = " ".join(cells["symbol"].split()).upper()
+    if not name:
+        raise RowRejected("symbol is empty -- the instrument cannot be identified")
+    if name in SUMMARY_WORDS:
+        raise RowRejected(f"{name!r} labels a summary line, not a trade's symbol")
+    if any(form.match(name) for form in exchange_symbols._FORMS):
+        return nse_trading_symbol_derivative({"symbol": name}, venue, when)
+    share = _SHARE.match(name)
+    if share is None:
+        raise RowRejected(
+            f"symbol {name!r} is neither a share's symbol nor a contract's -- "
+            "the instrument cannot be identified"
+        )
+    return Contract(venue if venue in _SHARE_VENUES else "NSE", Segment.EQ, share["u"])
+
+
 DECODERS: dict[str, Decoder] = {
     "nse_trading_symbol": Decoder(
         ("symbol", "isin", "segment", "expiry"), False, nse_trading_symbol
     ),
     "nse_trading_symbol_derivative": Decoder(("symbol",), True, nse_trading_symbol_derivative),
+    "fyers_trading_symbol": Decoder(("symbol", "segment"), True, fyers_trading_symbol),
     "upstox_contract": Decoder(
         ("segment", "kind", "code", "company", "expiry", "strike"), False, upstox_contract
     ),
     "angelone_contract": Decoder(("name", "segment"), False, angelone_contract),
+    "trading_symbol": Decoder(("symbol",), True, trading_symbol),
 }
 """Every symbol grammar a map may name, by name."""

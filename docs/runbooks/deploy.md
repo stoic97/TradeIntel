@@ -220,6 +220,15 @@ ref that does not resolve, or that `origin/main` does not hold, is refused befor
 service stops, and staging keeps running what it was running. To judge a ref and change
 nothing, put `REFRESH_STAGING_CHECK_ONLY=1` before the command.
 
+**The testers' accounts (TICKET-1263).** A refresh restores production's backup, so every
+account made on staging is wiped. If `/etc/scope/staging-uat.env` exists (root, mode 600), step
+6 re-creates each account in it, consented and able to sign in, and imports the upload beside
+it, so a tester signs straight in after the refresh and lands on Home. The refresh prints only
+how many (`2 test accounts re-seeded`, or `no test accounts re-seeded`); a failure there never
+stops staging from starting and never touches production. The file's format and how to create
+or change it are in the first-install notes at the top of `deploy/refresh-staging.sh`. Logins,
+passwords and upload files live on the droplet only, never in the repo, a ticket or a chat.
+
 It restores the newest backup from `/var/backups/scope` into staging, checks out the ref
 it was given, starts `scope-staging`, and prints the version it runs and whether that
 version was `main`. Migrations
