@@ -41,6 +41,7 @@ from services.production.api import scope_map as S
 from services.production.api.figures import Figure
 from services.production.charges import waterfall as W
 from services.production.ctr.profiles import registry as profile_registry
+from services.production.mirror import hour_labels
 from services.production.mirror import metrics as mx
 from services.production.mirror.loader import PROFILE_DIR
 from services.shared.conditions import b2_shuffle, multiplicity, r2_shuffle
@@ -1800,6 +1801,7 @@ def _clock_view(ctx: dict) -> dict:
         symbols.setdefault(mx.trade_book(t), set()).add(t.symbol)
     views = []
     for number, c in enumerate(ctx["clocks"], start=1):
+        tags = hour_labels.hour_labels(c.hours)
         hours = [
             {
                 "label": _hour_words(h.hour),
@@ -1809,6 +1811,7 @@ def _clock_view(ctx: dict) -> dict:
                 "per_trade": h.per_trade,
                 "small_sample": h.small_sample,
                 "win_rate": h.win_rate,
+                "tag": tags.get(h.hour),
             }
             for h in c.hours
         ]
