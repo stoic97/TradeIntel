@@ -41,6 +41,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
 from services.production.market import stored_reasons
 from services.production.mirror import loader
@@ -524,10 +525,10 @@ def _list_side(key: str, ctx: dict, side: str, label: str, enough: bool) -> Side
 def _sides_table(title: str, sides: tuple[Side, Side]) -> Markup:
     return charts.text_table(
         [
-            [s.label, Figure(s.trades, "trades"), Figure(s.net, "rupees", opens=s.href)]
+            [s.label, Figure(s.trades, units.noun()), Figure(s.net, "rupees", opens=s.href)]
             for s in sides
         ],
-        ["", "Trades", "Result"],
+        ["", units.noun().capitalize(), "Result"],
         caption=f"{title}, as numbers",
     )
 
@@ -994,13 +995,13 @@ def _behaviour_busiest(r: Record, f: dict) -> Block:
             "table": charts.text_table(
                 [
                     # Written as the bars write it (_written): whole, or to one decimal.
-                    [label, Figure(v, "trades" if v == v.to_integral_value() else "lots")]
+                    [label, Figure(v, units.noun() if v == v.to_integral_value() else "lots")]
                     for label, v in (
                         ("Your busiest day", Decimal(days.busiest_trips)),
                         ("Your usual day", Decimal(days.normal_day)),
                     )
                 ],
-                ["", "Trades"],
+                ["", units.noun().capitalize()],
                 caption="Your busiest day, as numbers",
             )
             if pair
