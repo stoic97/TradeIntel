@@ -109,9 +109,9 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     him = _trader(client, engine)
     exp = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=20)
     answer = _connect(him, token=made_up_token("1000000001", exp))
-    # Changed by hand for TICKET-1279: the connect lands on home with ?connected=dhan, so the
-    # page says what the first fetch brought (step 3); it is still home, his report.
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand for TICKET-1336: the connect goes to step 3, the Syncing page, which runs
+    # the first fetch and then goes home with ?connected=dhan (test_connect_sync.py).
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     row = _row(engine, RIKK)
     assert row is not None and row.key_expires_at == exp
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
