@@ -512,6 +512,10 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 @media (max-width: 599px) {
   .report-filter__phone { display: block; }
   .report-filter__desk { display: none; }
+  /* On a phone the five marks take their own line under the ladder's label, and wrap inside
+     their list before they would leave the row. */
+  .ladder-row { flex-wrap: wrap; }
+  .ladder { flex-wrap: wrap; }
 }
 .home__book-years { display: block; }
 .replay__chart { width: 100%; height: auto; margin: var(--space-4) 0; color: var(--color-navy); }
