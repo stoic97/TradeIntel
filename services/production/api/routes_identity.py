@@ -77,6 +77,8 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context.setdefault("stale_import_id", _read_again_offer(request, session, context))
     if "calculated" not in context:  # the gross wording retires where charges were calculated
         context["calculated"] = _charges_calculated(request, context.get("imp"))
+    if "charges_known" not in context:  # every page's gross wording follows this one question
+        context["charges_known"], context["stated"] = _charges_known(request, context.get("imp"))
     # The report's year and book filter (report_filter), set where the record was loaded.
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
@@ -118,6 +120,17 @@ def _charges_calculated(request: Request, imp) -> bool:
 
     with make_session(request.app.state.engine) as sess:
         return charge_record.calculated(sess, imp)
+
+
+def _charges_known(request: Request, imp) -> tuple[bool, bool]:
+    """Whether the import a page is drawn from has its charges known, and whether they are his
+    broker's own (charges.record.known and stated)."""
+    if imp is None or getattr(imp, "id", None) is None:
+        return bool(getattr(imp, "fees_available", False)), False
+    from services.production.charges import record as charge_record
+
+    with make_session(request.app.state.engine) as sess:
+        return charge_record.known(sess, imp), charge_record.stated(sess, imp)
 
 
 def _drawn_from_demo(request: Request, session, context: dict) -> bool:
@@ -228,7 +241,7 @@ def record_is_clean(sess, imp: m.Import) -> bool:
         return False
     if charge_record.not_priced_count(sess, imp):
         return False
-    return bool(imp.fees_available) or charge_record.calculated(sess, imp)
+    return charge_record.known(sess, imp)
 
 
 LOGIN_ID_MAX = 100

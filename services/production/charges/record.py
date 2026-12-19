@@ -76,6 +76,30 @@ def gross_of(sess: Session, imp: m.Import) -> Decimal:
     return sum(sess.scalars(select(m.Trip.gross).where(m.Trip.import_id == imp.id)), Decimal(0))
 
 
+def stated(sess: Session, imp: m.Import | None) -> bool:
+    """Whether any of this import's trips carry his broker's own charges: source "statement",
+    from his file (Dhan's Global Transactions) or from his statements."""
+    if imp is None or getattr(imp, "id", None) is None:
+        return False
+    return (
+        sess.scalar(
+            select(m.TripCharge.id)
+            .where(m.TripCharge.import_id == imp.id, m.TripCharge.source == "statement")
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def known(sess: Session, imp: m.Import | None) -> bool:
+    """Whether this import's charges are known: in the file, worked out by us from the rate
+    table, or his broker's own. The one question every page's gross wording follows;
+    ``calculated`` stays for the "worked out from published rates" line alone."""
+    if imp is None:
+        return False
+    return bool(getattr(imp, "fees_available", False)) or calculated(sess, imp) or stated(sess, imp)
+
+
 def calculated(sess: Session, imp: m.Import | None) -> bool:
     """Whether this import's charges were worked out by us: any trip charge of source
     "calculated". The one place pages ask it, so none queries for itself."""

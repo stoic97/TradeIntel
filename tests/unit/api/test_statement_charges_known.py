@@ -12,6 +12,7 @@ The new words for "Charges in the file" are from comment 18659, D9-signed in com
 
 from __future__ import annotations
 
+import html
 import re
 
 from scripts import make_dhan_global_fixture as fixture
@@ -61,7 +62,7 @@ def test_what_we_read_says_the_charges_are_the_brokers_own(client):
     _record(client)
     page = client.get("/mirror/fact/unread")
     assert page.status_code == 200
-    assert STATED in page.text
+    assert STATED in html.unescape(page.text)
 
 
 def test_the_charges_page_still_shows_dhans_own_figures(client):
