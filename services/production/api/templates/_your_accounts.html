@@ -13,14 +13,14 @@
 {%- if your_accounts.rows %}
 <ul class="your-accounts__rows">
 {%- for row in your_accounts.rows %}
-<li class="your-accounts__row" data-broker="{{ row.broker.key }}" data-kind="{{ row.kind }}">
+<li class="your-accounts__row card card--white" data-broker="{{ row.broker.key }}" data-kind="{{ row.kind }}">
 <p class="your-accounts__who">{{ broker_logo(row.broker, 28) }} <span class="your-accounts__name">{{ row.broker.name }}</span>{% if row.account %} <span class="your-accounts__account">{{ row.account }}</span>{% endif %} <span class="your-accounts__kind">{{ row.kind_label }}</span></p>
-<p class="your-accounts__state{% if row.warn %} your-accounts__state--warn{% endif %}">{{ row.state }}</p>
+<p class="your-accounts__status"><span class="chip your-accounts__state your-accounts__state--{{ row.tone }}">{{ row.state }}</span></p>
 <div class="your-accounts__actions">
 {%- if row.sync %}
 <form class="your-accounts__form" method="post" action="{{ row.where }}/fetch"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="/account">{{ button(w.SYNC_NOW, kind="secondary") }}</form>
 {%- elif row.sync_again_at %}
-<span class="body-small your-accounts__again">{{ row.sync_again_at }}</span>
+<span class="your-accounts__again" role="status">{{ row.sync_again_at }}</span>
 {%- endif %}
 {%- if row.renew == "sign_in" %}
 <form class="your-accounts__form" method="post" action="{{ row.where }}/sign-in"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ button(row.renew_label, kind="primary") }}</form>
@@ -40,7 +40,6 @@
 {%- endif %}
 {%- if row.kind == "uploaded" %}
 <a class="link your-accounts__link" href="{{ row.add_missing_href }}">{{ w.ADD_MISSING }}</a>
-<a class="link your-accounts__link" href="/account/delete">{{ w.DELETE }}</a>
 {%- endif %}
 {%- if row.disconnect_href %}
 <a class="link your-accounts__link" href="{{ row.disconnect_href }}">{{ chip.DISCONNECT.format(broker=row.broker.name) }}</a>

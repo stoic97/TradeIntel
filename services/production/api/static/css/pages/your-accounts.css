@@ -1,28 +1,36 @@
-/* Your accounts on the Account page: one row per connection and per uploaded tradebook, its state
-   in words, and its actions as links and forms. A state that asks something of him is set in
-   bold, never in colour alone (red and green are for rupees). On a phone each row stacks; on a
-   desktop the actions sit on one line under the state. Every tap is at least --tap-min high. */
+/* Your accounts on the Account page: one card per connection and per uploaded tradebook. The
+   card's head is the logo, broker, masked account and kind on one line; under it the state, in
+   the kit's chip; its foot holds the actions. Only kit tokens: the chip's tone is told by its
+   fill and edge (surface for a finished sync, an outline for the rest, ink for what asks
+   something of him), never by colour alone, so red and green stay for rupees. On a phone the
+   foot's actions wrap; every tap is at least --tap-min high. */
 .your-accounts { margin: var(--space-6) 0 var(--space-4); }
 .your-accounts__intro { margin: var(--space-1) 0 var(--space-3); color: var(--color-ink); }
-.your-accounts__banner { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--color-hairline); border-left: 4px solid var(--color-ink); border-radius: 10px; background: var(--color-surface); }
+.your-accounts__banner { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-hairline); border-left: 4px solid var(--color-ink); border-radius: var(--radius-card); background: var(--color-surface); }
 .your-accounts__banner-title { margin: 0 0 var(--space-1); font-weight: 600; }
 .your-accounts__banner .body-small { margin: 0; }
 .your-accounts__banner-act { margin: var(--space-2) 0 0; }
-.your-accounts__rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-hairline); }
-.your-accounts__row { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-hairline); }
+.your-accounts__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.your-accounts__row { margin: 0; }
 .your-accounts__who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; }
 .your-accounts__name { font-weight: 600; color: var(--color-ink); }
 .your-accounts__account { font-family: var(--font-mono); font-size: 13px; color: var(--color-ink); }
-.your-accounts__kind { font-size: 13px; color: var(--color-faint); }
-.your-accounts__state { margin: var(--space-1) 0 0; font-size: 14px; color: var(--color-ink); overflow-wrap: anywhere; }
-.your-accounts__state--warn { font-weight: 600; }
-.your-accounts__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); }
+.your-accounts__kind { margin-left: auto; font-size: 13px; color: var(--color-faint); }
+.your-accounts__status { margin: var(--space-2) 0 0; }
+.your-accounts__state { white-space: normal; overflow-wrap: anywhere; }
+.your-accounts__state--good { background: var(--color-surface); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-action-blue); }
+.your-accounts__state--neutral { background: transparent; color: var(--color-faint); box-shadow: inset 0 0 0 1px var(--color-hairline); }
+.your-accounts__state--warn { background: var(--color-ink); color: var(--color-on-navy); font-weight: 600; }
+.your-accounts__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-hairline); }
+.your-accounts__actions:empty { display: none; }
 .your-accounts__form { margin: 0; }
 .your-accounts__form .btn { min-height: var(--tap-min); }
-.your-accounts__again { color: var(--color-ink); }
+.your-accounts__again { display: inline-flex; align-items: center; min-height: var(--tap-min); font-size: var(--type-body-small-size); line-height: var(--type-body-small-line); color: var(--color-ink); }
 .your-accounts__link { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--color-action-blue); }
 .your-accounts__renew { flex-basis: 100%; }
 .your-accounts__summary { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--color-action-blue); font-weight: 600; cursor: pointer; }
 .your-accounts__token { margin-top: var(--space-2); max-width: 420px; }
+.your-accounts__token .field { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
+.your-accounts__token .field__input { width: 100%; box-sizing: border-box; }
 .your-accounts__token .field__input[readonly] { background: var(--color-surface); color: var(--color-ink); font-family: var(--font-mono); }
-.your-accounts__foot { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-3) 0 0; }
+.your-accounts__foot { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 0; }

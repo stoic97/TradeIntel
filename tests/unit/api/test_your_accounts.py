@@ -18,6 +18,7 @@ import html as html_lib
 import inspect
 import re
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
@@ -389,6 +390,71 @@ def test_a_fetched_record_is_not_listed_as_an_upload(client, engine):
     assert _row_for(_account(client), "zerodha", "connected")
 
 
+# ---------- each row is a card: its head, a toned state chip, its actions in the foot ----------
+
+
+def _chip_of(row: str) -> str:
+    found = re.search(r'<span class="chip your-accounts__state your-accounts__state--(\w+)">', row)
+    return found.group(1) if found else ""
+
+
+def test_each_row_is_a_card_with_its_actions_in_the_foot(client):
+    _connect_dhan(client)
+    row = _row_for(_account(client), "dhan", "connected")
+    assert 'class="your-accounts__row card card--white"' in row
+    head, foot = row.split('<div class="your-accounts__actions">', 1)
+    assert "Dhan" in _text(head) and "••••0001" in _text(head) and CONNECTED in _text(head)
+    assert "Disconnect Dhan" in _text(foot) and SYNC_NOW in _text(foot)
+
+
+def test_the_state_chip_is_good_once_synced_warn_when_it_asks_and_neutral_otherwise(client, engine):
+    _connect_dhan(client)
+    assert _chip_of(_row_for(_account(client), "dhan", "connected")) == "neutral"  # not synced
+    now = datetime.now(UTC)
+    _set(engine, "dhan", last_fetched_at=now - timedelta(minutes=30))
+    assert _chip_of(_row_for(_account(client), "dhan", "connected")) == "good"
+    _set(engine, "dhan", fetch_started_at=now)
+    assert _chip_of(_row_for(_account(client), "dhan", "connected")) == "neutral"  # syncing
+    _set(engine, "dhan", fetch_started_at=None, fetch_failed="no_answer", fetch_failed_at=now)
+    assert _chip_of(_row_for(_account(client), "dhan", "connected")) == "warn"
+    _set(engine, "dhan", key_expires_at=now - timedelta(minutes=1))
+    assert _chip_of(_row_for(_account(client), "dhan", "connected")) == "warn"
+    upload(client, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook-ZZ0001.csv")
+    assert _chip_of(_row_for(_account(client), "zerodha", "uploaded")) == "neutral"
+
+
+def test_in_the_cooldown_the_line_takes_the_buttons_place_in_the_foot(client, engine):
+    _connect_dhan(client)
+    _set(engine, "dhan", last_fetched_at=datetime.now(UTC) - timedelta(minutes=1))
+    row = _row_for(_account(client), "dhan", "connected")
+    foot = row.split('<div class="your-accounts__actions">', 1)[1]
+    assert re.match(r'\s*<span class="your-accounts__again"', foot)
+    assert "You can sync again at" in _text(foot) and SYNC_NOW not in _text(foot)
+
+
+def test_the_chip_sits_where_every_signed_in_page_has_it(client):
+    """rikk's page read saw the chip above the header on /account#accounts. Measured in a browser
+    (1280 wide): at the top of /account the header is at 0 and the chip at 120, as on /upload; the
+    anchor scrolls the page 145px and the sticky header follows, which a full-page screenshot
+    draws below the chip. So /account keeps the shared layout: the chip is the first thing in
+    <main>, the site header is the layout's own nav, and the stylesheet puts that nav first and
+    keeps it at the top."""
+    _connect_dhan(client)
+
+    def chip_place(page: str) -> str:
+        main = page[page.index("<main") :]
+        return main[: main.index('<section class="account-chip"')]
+
+    account, upload_page = _account(client), client.get("/upload").text
+    assert chip_place(account) == chip_place(upload_page)
+    for page in (account, upload_page):
+        assert page.count('<nav class="bottom-nav"') == 1
+        assert page.index('<section class="account-chip"') < page.index('<nav class="bottom-nav"')
+    css = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")
+    assert re.search(r"\.bottom-nav \{ order: -1; position: sticky; top: 0;", css)
+    assert ":target { scroll-margin-top: calc(var(--bottom-nav-height)" in css
+
+
 # ---------- Sync now and its 5-minute cooldown ----------
 
 
@@ -539,7 +605,9 @@ def test_an_uploaded_book_of_a_connectable_broker_offers_its_connect(client):
     row = _row_for(_account(client), "zerodha", "uploaded")
     assert re.search(r'href="/connect/zerodha">Connect Zerodha</a>', row)
     assert re.search(rf'href="/upload\?broker=zerodha&amp;mode=upload">{ADD_MISSING}</a>', row)
-    assert re.search(r'href="/account/delete">Delete everything</a>', row)
+    # Deleting removes his whole account, too strong beside one tradebook: it stays in settings.
+    assert "/account/delete" not in row and "Delete everything" not in _text(row)
+    assert "/account/delete" in _account(client)
     assert SYNC_NOW not in _text(row) and "Disconnect" not in _text(row)
 
 

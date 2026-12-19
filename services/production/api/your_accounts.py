@@ -15,7 +15,8 @@ founder's ruling of 18 Dec on the broker-connect epic, carried in the registry's
   button that reuses his kept app; for one he pastes a token for, a form with the account locked
   and a field for the fresh token, posted to that broker's own connect;
 - an uploaded tradebook: Connect {broker} where Scope has a connect for it and it is not already
-  connected, Add missing trades (the upload, for that broker), and the one deletion that exists.
+  connected, and Add missing trades (the upload, for that broker). Deleting is not offered on the
+  card: the one deletion that exists removes his whole account, so it stays in Your settings.
 
 For a broker whose API gives only the day's trades (the registry's ``today_only``), banners say
 what that leaves missing: the days before he connected, a trading day he did not sync, and a gap
@@ -73,8 +74,6 @@ TOKEN_LABEL = "Access token"
 CLIENT_ID_LABEL = "{broker} Client ID"
 CONNECT = "Connect {broker}"
 ADD_MISSING = "Add missing trades"
-DELETE = "Delete everything"
-"""The one deletion that exists (``/account/delete``): a tradebook is not deleted on its own."""
 CONNECT_ANOTHER = broker_chip.CONNECT_ANOTHER
 UPLOAD_A_TRADEBOOK = "Upload a tradebook"
 
@@ -129,6 +128,16 @@ class Row:
     def warn(self) -> bool:
         """A state that asks something of him: reconnect, or a sync that failed."""
         return bool(self.renew) or self.state.startswith(SYNC_FAILED.split("{")[0])
+
+    @property
+    def tone(self) -> str:
+        """The state chip's tone: ``warn`` when it asks something of him, ``good`` once a sync
+        finished, ``neutral`` otherwise (syncing, not synced yet, uploaded)."""
+        if self.warn:
+            return "warn"
+        if self.state.startswith(SYNCED.split("{")[0]):
+            return "good"
+        return "neutral"
 
     @property
     def kind_label(self) -> str:
