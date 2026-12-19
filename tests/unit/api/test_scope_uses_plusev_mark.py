@@ -160,3 +160,12 @@ def test_navy_surfaces_wear_the_website_hero_background():
     image = APP / "images" / "plusev-hero-bg.jpg"
     assert image.exists() and image.stat().st_size < 64_000
     assert "animation:" not in css and "@keyframes" not in css
+
+
+def test_the_landing_tab_says_what_scope_does():
+    """The signed-out landing page's browser tab carries Scope's headline, as trading products'
+    landing tabs do; every other page keeps "<page> · PlusEV Scope". D9 request 18747, signed as
+    rikk in 18748, on TICKET-1330."""
+    door = signed_out().get("/").text
+    assert "<title>PlusEV Scope · See what your tradebook has been hiding</title>" in door
+    assert "<title>Scope · PlusEV Scope</title>" not in door
