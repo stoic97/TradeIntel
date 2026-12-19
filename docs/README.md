@@ -60,6 +60,7 @@ deploy runbook and log) are listed in `docs/references.md` with where each lives
 | [research/experiments/TICKET-834/TICKET-834-FB-0109-S5-R8-regime.md](research/experiments/TICKET-834/TICKET-834-FB-0109-S5-R8-regime.md) | FB-0109: routed to S5 and R8 | live | research seat | 2026-11-20 |
 | [research/experiments/TICKET-834/TICKET-834-FB-0110-admissibility-journal-answers-r7.md](research/experiments/TICKET-834/TICKET-834-FB-0110-admissibility-journal-answers-r7.md) | FB-0110: Journal answers for R7, decline recommended | live | research seat | 2026-11-20 |
 | [research/experiments/TICKET-852/TICKET-852-decline-post-loss-better.md](research/experiments/TICKET-852/TICKET-852-decline-post-loss-better.md) | TICKET-852: declined, to the candidate register | live | research seat | 2026-11-20 |
+| [runbooks/adding-a-broker.md](runbooks/adding-a-broker.md) | Adding a broker: store the header, draft the map, complete it, make a fixture, verify | live | engineering | 2026-12-18 |
 | [runbooks/charge-rates.md](runbooks/charge-rates.md) | The statutory charge rates, and how they are locked | live | engineering | 2026-11-20 |
 | [runbooks/crude-series.md](runbooks/crude-series.md) | The crude 1-minute series, and how it is extended | live | engineering | 2026-11-20 |
 | [runbooks/data-deletion.md](runbooks/data-deletion.md) | Deleting a trader's data | live | engineering | 2026-11-20 |

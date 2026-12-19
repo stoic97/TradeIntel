@@ -679,6 +679,23 @@ class BrokerAsked(Base, _InsertOnly):
     tapped: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
+class UnknownHeader(Base):
+    """The column names of an uploaded file no broker's map reads, so the next map is drafted
+    from them (``cli draft-map``). Only the header, normalised (lower case, punctuation as
+    spaces), joined by commas: no row, no file name (a file name can carry an account id), no
+    account id, no trader id. One row per header, counted, with the first and last time it was
+    seen. Nothing of a trader's, so there is nothing here for deletion to reach."""
+
+    __tablename__ = "unknown_header"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), unique=True)
+    """The sha256 of ``columns``: one row per header."""
+    columns: Mapped[str] = mapped_column(Text)
+    seen_count: Mapped[int] = mapped_column(Integer)
+    first_seen: Mapped[datetime] = mapped_column(AwareDateTime)
+    last_seen: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class MarketToken(Base):
     """The day's Fyers token, one row (TICKET-998). It can place orders, so only its Fernet
     ciphertext is kept, under the file key; the sync is the one reader that decrypts it. A new
