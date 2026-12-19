@@ -113,3 +113,29 @@ class FakeKite:
 
 
 TOKEN_EXPIRED = {"status": "error", "error_type": "TokenException", "message": "expired"}
+
+
+def connect(him):
+    """Connect Zerodha end to end through the fake: the tab's form, then Kite's way back with the
+    state the tab made. Returns the callback's answer."""
+    from urllib.parse import urlparse
+
+    from tests.helpers.form_token import token_for
+
+    him.app.state.kite_transport = FakeKite(SAME_DAY_AS_KITE)
+    started = him.post(
+        "/connect/zerodha",
+        data={
+            "csrf_token": token_for(him),
+            "client_id": CLIENT_ID,
+            "api_key": API_KEY,
+            "api_secret": API_SECRET,
+            "agree": "yes",
+        },
+        follow_redirects=False,
+    )
+    assert started.status_code == 303, started.text[:300]
+    query = parse_qs(urlparse(started.headers["location"]).query)
+    state = parse_qs(query["redirect_params"][0])["state"][0]
+    params = {"request_token": "madeuprequesttoken", "status": "success", "state": state}
+    return him.get("/connect/zerodha/callback", params=params, follow_redirects=False)

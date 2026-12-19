@@ -28,7 +28,7 @@ from services.production.accounts import deletion
 from services.production.accounts import kite_client as kc
 from services.production.accounts import zerodha_trades as zt
 from services.production.api import zerodha_fetch as zf
-from services.production.ctr.adapters import zerodha_tradebook
+from services.production.ctr.intake import outcomes as oc
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
@@ -179,7 +179,9 @@ def test_a_days_key_ends_at_the_next_six_in_the_morning_in_india(now_ist, ends_i
 
 
 def _fills(text: str):
-    result = zerodha_tradebook.parse(text.splitlines(), trader_id="T", raw_hash="0" * 64)
+    reader = oc.adapter_for("zerodha_tradebook_v1")
+    assert reader is not None and reader.read_map is not None, "Zerodha is read from its map"
+    result = reader.parse(text.splitlines(), trader_id="T", raw_hash="0" * 64)
     return [
         (
             f.ts,
@@ -209,7 +211,7 @@ def test_fetched_trades_read_as_the_same_fills_as_the_console_file():
 def test_the_same_trade_twice_is_one_row():
     twice = [*SAME_DAY_AS_KITE, SAME_DAY_AS_KITE[0]]
     lines = zt.to_tradebook(twice).strip().splitlines()
-    assert lines[0] == ",".join(zerodha_tradebook.HEADER)
+    assert lines[0] == ",".join(zt.HEADER)
     assert len(lines) == 1 + 5
 
 
@@ -230,7 +232,7 @@ def test_the_record_keeps_earlier_days_and_takes_the_fetched_day_from_the_fetch(
     ]
     text = zt.record_text([earlier], zt.to_tradebook(later), from_day=date(2026, 11, 3))
     lines = text.strip().splitlines()
-    assert lines[0] == ",".join(zerodha_tradebook.HEADER)
+    assert lines[0] == ",".join(zt.HEADER)
     days = sorted(line.split(",")[2] for line in lines[1:])
     assert days == ["2026-11-02"] * 5 + ["2026-11-03"] * 2
 

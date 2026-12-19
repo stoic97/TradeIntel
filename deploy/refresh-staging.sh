@@ -43,7 +43,22 @@
 #     ( set -a; . /etc/caddy/staging-auth.env; set +a; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile ) && systemctl reload caddy
 #     (the staging block reads its user and hash from that file, as systemd hands them to Caddy)
 #     Let's Encrypt issues the certificate on this first reload.
-#  8. Run this script.
+#  8. Optional: the UAT test accounts (TICKET-1263). A refresh restores production's backup, which
+#     wipes every account made on staging, so the testers' accounts and uploads are listed in a
+#     root-only seed file and the refresh re-creates them (each consented, able to sign in, its
+#     upload imported). To create it, and again to change it:
+#       install -m 600 -o root -g root /dev/null /etc/scope/staging-uat.env   # first time only
+#       # one account a line, written with an editor, never pasted into a chat, ticket or repo:
+#       #   login_id|password|/path/to/upload
+#       # the password may hold any character, even |; the upload is a tradebook file kept on
+#       # the droplet (say /etc/scope/uat/<code>.csv, mode 600, root); # starts a comment.
+#     To change an account or its upload, edit its line (or the file it names) and refresh; to
+#     drop one, delete its line. A password is changed by editing the line, never by hand in
+#     the app: the next refresh puts the line's password back. A login id the restored backup
+#     already holds is left alone and reported. A seed file others can read is not used. With
+#     no file the refresh succeeds and prints "no test accounts re-seeded"; it prints only how
+#     many accounts it made, never a login, a password or a file name.
+#  9. Run this script.
 set -Eeuo pipefail
 shopt -s nullglob
 
@@ -64,6 +79,8 @@ HOST=staging.scope.plusev.in
 PORT=8001
 STARTUP_SECONDS=90
 REF="${1:-origin/main}"   # a tag or sha origin/main holds, or origin/main (TICKET-1003)
+UAT_SEED="${REFRESH_STAGING_UAT_SEED:-/etc/scope/staging-uat.env}"   # TICKET-1263, root-only
+STAGING_ENV="${REFRESH_STAGING_ENV:-/etc/scope/staging.env}"
 
 STEP="checking it runs as root"
 trap 'echo "FAILED at step: $STEP" >&2; exit 1' ERR
@@ -123,7 +140,31 @@ echo "at $(git -c safe.directory="$STAGING" -C "$STAGING" log -1 --format='%h %s
 step "5/9 install dependencies"
 (cd "$STAGING" && UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research)
 
-step "6/9 hand the checkout to the scope user"
+step "6/9 re-seed the UAT test accounts, then hand the checkout to the scope user"
+# TICKET-1263. Staging is rebuilt from production's backup, so the accounts the testers made
+# on staging are gone; the root-only seed file lists them and this makes them again. It runs
+# as root, because only root can read the seed file, BEFORE the chown below (so the database
+# and files it writes end up the scope user's) and BEFORE the service starts (so nothing else
+# has the database open). The sourced file only supplies the file key; the database and the
+# file store are named here, so whatever staging.env says, production cannot be reached.
+# It prints only how many accounts it made. A failure of any kind prints one line and the
+# refresh goes on: staging must start, with or without its test accounts.
+reseed_uat() {
+    (
+        set -a; . "$STAGING_ENV"; set +a
+        export SCOPE_DB="sqlite:///$DATA/scope.db" SCOPE_FILES="$DATA/files"
+        cd "$STAGING"
+        UV_PYTHON_INSTALL_DIR=/opt/uv/python uv run --no-sync python -m services.production.api.cli \
+            --db "$SCOPE_DB" reseed-uat --file "$UAT_SEED"
+    )
+}
+if [ ! -f "$UAT_SEED" ]; then
+    echo "no test accounts re-seeded"
+elif seeded="$(reseed_uat 2>/dev/null)"; then
+    echo "$seeded"
+else   # its own words are not shown: a failure before the command runs could name a key
+    echo "no test accounts re-seeded: the re-seed failed, and staging starts without them"
+fi
 chown -R scope:scope "$STAGING"
 echo "done"
 

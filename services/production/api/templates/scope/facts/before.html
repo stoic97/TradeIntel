@@ -7,20 +7,20 @@
 {% set v = f.view %}
 {% macro not_measured(n, reasons) -%}
   {%- if n %}
-  <p class="body-small before__count">Not measured: <span class="num">{{ Figure(n, "trades")|count }}</span> {{ "trade" if n == 1 else "trades" }}.</p>
-  <ul class="before__reasons">{% for reason, k in reasons %}<li>{{ reason }} (<span class="num">{{ Figure(k, "trades")|count }}</span>)</li>{% endfor %}</ul>
+  <p class="body-small before__count">Not measured: <span class="num">{{ Figure(n, unit_noun())|count }}</span> {{ unit_noun(n) }}.</p>
+  <ul class="before__reasons">{% for reason, k in reasons %}<li>{{ reason }} (<span class="num">{{ Figure(k, unit_noun())|count }}</span>)</li>{% endfor %}</ul>
   {%- endif %}
 {%- endmacro %}
 {% macro counts(c) -%}
-  <p class="body-small before__exact"><span class="num">{{ Figure(c.agreed, "trades")|count }}</span> of <span class="num">{{ Figure(c.measured, "trades")|count }}</span> trades measured.</p>
+  <p class="body-small before__exact"><span class="num">{{ Figure(c.agreed, unit_noun())|count }}</span> of <span class="num">{{ Figure(c.measured, unit_noun())|count }}</span> {{ unit_noun() }} measured.</p>
   {%- if c.low is not none %}
-  <p class="body-small before__band">Shuffling which way each trade pointed gives <span class="num">{{ Figure(c.low, "trades")|count }}</span> to <span class="num">{{ Figure(c.high, "trades")|count }}</span> of 100.{% if c.count|inside_shuffle %} Can't be told apart from chance.{% endif %}</p>
+  <p class="body-small before__band">Shuffling which way each trade pointed gives <span class="num">{{ Figure(c.low, unit_noun())|count }}</span> to <span class="num">{{ Figure(c.high, unit_noun())|count }}</span> of 100.{% if c.count|inside_shuffle %} Can't be told apart from chance.{% endif %}</p>
   {%- endif %}
 {%- endmacro %}
 {% block head %}
     <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
     <section class="before" id="before" aria-label="The minute before you bought">
-    <p class="mirror">In the last full minute before you bought, the market had already moved your way on <span class="num">{{ Figure(v.before.rate ~ " of 100 trades", "trades", opens=f.opens)|opens }}</span>.</p>
+    <p class="mirror">In the last full minute before you bought, the market had already moved your way on <span class="num">{{ Figure(v.before.rate ~ " of 100 trades", unit_noun(), opens=f.opens)|opens }}</span>.</p>
     {{ counts(v.before) }}
     {{ not_measured(v.not_before, v.reasons_before) }}
     </section>
@@ -29,10 +29,10 @@
 {% block body %}
   <section class="before" id="after-entry" aria-label="The 30 minutes from the end of the minute you bought">
     {%- if v.after.enough %}
-    <p class="mirror">In the 30 minutes from the end of the minute you bought, it moved your way on <span class="num">{{ Figure(v.after.rate ~ " of 100 trades", "trades", opens=f.opens)|opens }}</span>.</p>
+    <p class="mirror">In the 30 minutes from the end of the minute you bought, it moved your way on <span class="num">{{ Figure(v.after.rate ~ " of 100 trades", unit_noun(), opens=f.opens)|opens }}</span>.</p>
     {{ counts(v.after) }}
     {%- elif not v.unworked %}
-    <p class="body before__thin">In the 30 minutes from the end of the minute you bought: <span class="num">{{ Figure(v.after.measured, "trades")|count }}</span> {{ "trade" if v.after.measured == 1 else "trades" }} measured; this needs <span class="num">{{ Figure(v.minimum, "trades")|count }}</span>.</p>
+    <p class="body before__thin">In the 30 minutes from the end of the minute you bought: <span class="num">{{ Figure(v.after.measured, unit_noun())|count }}</span> {{ unit_noun(v.after.measured) }} measured; this needs <span class="num">{{ Figure(v.minimum, unit_noun())|count }}</span>.</p>
     {%- endif %}
     {{ not_measured(v.not_after, v.reasons_after) }}
     <p class="body-small before__flats">A minute that didn't move counts as neither with you nor against you, but it is still one of the trades.</p>

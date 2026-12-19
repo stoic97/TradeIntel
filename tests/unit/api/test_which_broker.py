@@ -37,6 +37,14 @@ NINE = [
     "Axis Direct",
     "Alice Blue",
     "Nuvama",
+    # Changed by hand: seven more brokers listed on 19 Dec 2026, in the registry's order.
+    "Geojit",
+    "HDFC Securities",
+    "ICICI Direct",
+    "IIFL Securities",
+    "INDmoney",
+    "mStock",
+    "SBI Securities",
 ]
 STEPS = ["Choose broker", "Add your trades", "Sync & review"]
 
@@ -222,7 +230,8 @@ def test_change_broker_comes_back_with_it_chosen(client):
 def test_step_two_names_the_broker_and_says_plainly_when_its_file_cannot_be_read_yet(client):
     text = said(main_of(client.get("/upload?broker=angelone").text))
     assert "Angel One" in text
-    assert "Scope can't read Angel One's file yet" in text
+    # 1288: read from the columns he confirms, until a checked reader exists.
+    assert "Scope has no checked reader for Angel One's file yet" in text
     dhan = said(main_of(client.get("/upload?broker=dhan").text))
     assert "can't read" not in dhan
 

@@ -15,11 +15,15 @@
   {%- if connected %}
   <h1 class="title">Connected to Zerodha</h1>
   <p class="body">{{ connected_line }}</p>
+  {%- if missed %}
+  <p class="body connect-zerodha__missed" role="status">{{ missed }}</p>
+  {%- endif %}
   <dl class="connect-zerodha__facts body-small">
     {%- if account_end %}<dt>Account</dt><dd>ending {{ account_end }}</dd>{% endif %}
     <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
     <dt>Your key ends</dt><dd>{{ key_ends }}</dd>
   </dl>
+  <p class="body-small connect-zerodha__note">{{ footer }}</p>
   <form method="post" action="/connect/zerodha/disconnect">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {{ button("Disconnect Zerodha", kind="secondary", block=true) }}
@@ -27,6 +31,9 @@
   {%- elif sign_in_again %}
   <h1 class="title">Sign in on Zerodha again</h1>
   <p class="lead connect-zerodha__again">{{ again_sentence }}</p>
+  {%- if missed %}
+  <p class="body connect-zerodha__missed" role="status">{{ missed }}</p>
+  {%- endif %}
   {%- if error %}
   <p class="field__error field__error--block" role="alert">{{ error }}</p>
   {%- endif %}

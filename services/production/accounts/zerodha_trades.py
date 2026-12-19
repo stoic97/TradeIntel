@@ -3,7 +3,7 @@
 A fetch goes through exactly the intake an upload goes through, so the same trades give the same
 record whichever way they arrive. As for Dhan, the way to make that true by construction is to hand
 the pipeline the same thing in both cases: Kite's trades are written as the tradebook's rows, under
-its full header (``zerodha_tradebook.HEADER``), and read by the same reader.
+its full header (the ``read`` header of ``zerodha_filemap.yaml``), and read by the same reader.
 
 One row per trade, keyed by Kite's ``trade_id`` with its ``order_id``, so a trade listed twice is
 one row. A trade the reader can't read is still written: the reader records why, as it does for a
@@ -12,7 +12,8 @@ file. Nothing is dropped here and nothing is guessed.
 Field by field, from Kite's ``GET /trades`` (https://kite.trade/docs/connect/v3/, read 18 Dec 2026):
 
 - symbol: ``tradingsymbol``, the exchange's trading symbol, as Console writes it.
-- isin and series: empty. Kite's trade carries neither; a share is read by its segment (EQ).
+- isin and series: empty. Kite's trade carries neither; a share is read by its segment (EQ), as
+  the map's decoder (``symbols.nse_trading_symbol``) reads it.
 - trade_date and order_execution_time: ``exchange_timestamp`` (else ``fill_timestamp``),
   "YYYY-MM-DD HH:MM:SS", taken as IST like Console's times. Kite's docs give no zone; this is an
   assumption to check on a consenting live account.
@@ -35,7 +36,17 @@ import io
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from services.production.ctr.adapters import zerodha_tradebook as ztb
+from services.production.ctr.adapters import symbols
+from services.production.ctr.adapters.table import RowRejected
+from services.production.ctr.intake import outcomes
+
+_MAP = outcomes.adapter_for("zerodha_tradebook_v1")
+assert _MAP is not None and _MAP.read_map is not None  # the Zerodha map is read at import
+HEADER: tuple[str, ...] = _MAP.read_map.header.columns
+"""Console's full tradebook header, from the Zerodha map: a derivatives download's columns."""
+EQUITY_HEADER: tuple[str, ...] = _MAP.read_map.header.required
+"""An equity download's header: the same columns without the optional ``expiry_date``."""
+HEADERS = (HEADER, EQUITY_HEADER)
 
 _SEGMENTS = {"NSE": "EQ", "BSE": "EQ", "NFO": "FO", "BFO": "FO", "MCX": "COM"}
 
@@ -79,7 +90,7 @@ def _row(trade: dict) -> list[str]:
 def _write(rows: list[list[str]]) -> str:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(ztb.HEADER)
+    writer.writerow(HEADER)
     writer.writerows(rows)
     return out.getvalue()
 
@@ -106,7 +117,7 @@ def carries(text: str) -> bool:
     if not lines:
         return True
     header = tuple(h.strip().lstrip("\ufeff") for h in next(csv.reader(lines[:1])))
-    return header in ztb.HEADERS
+    return header in HEADERS
 
 
 def _rows_of(text: str) -> list[list[str]]:
@@ -116,20 +127,20 @@ def _rows_of(text: str) -> list[list[str]]:
         return []
     reader = csv.reader(lines)
     header = tuple(h.strip().lstrip("\ufeff") for h in next(reader))
-    if header not in ztb.HEADERS:
+    if header not in HEADERS:
         return []
     rows = []
     for values in reader:
         if not any(v.strip() for v in values):
             continue
-        rows.append([*values, ""] if len(values) == len(ztb.EQUITY_HEADER) else values)
+        rows.append([*values, ""] if len(values) == len(EQUITY_HEADER) else values)
     return rows
 
 
 def _day(row: list[str]) -> date | None:
     try:
-        return ztb.read_day(row[2]) if len(row) > 2 else None
-    except ztb.RowRejected:
+        return symbols.read_day(row[2]) if len(row) > 2 else None
+    except RowRejected:
         return None
 
 

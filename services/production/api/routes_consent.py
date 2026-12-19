@@ -27,7 +27,13 @@ from services.shared.schemas import scope_v1 as s
 
 router = APIRouter()
 
-CONNECT_TABS = frozenset({"dhan", "zerodha", "groww"})
+CONNECT_TABS = frozenset(
+    {
+        "dhan",
+        "zerodha",
+        "groww",
+    }
+)
 """Brokers whose upload tab has a connect tab beside it: each has its own /connect/<key> page."""
 
 
@@ -71,6 +77,7 @@ def upload_page(
     error: str | None = None,
     read_again_id: int | None = None,
     broker: str | None = None,
+    name: str | None = None,
 ):
     """The upload form, with its download date starting at today (definitions 1).
 
@@ -85,11 +92,11 @@ def upload_page(
         trader = current_trader(request, sess)
         demo_offered = trader is not None and not demo.has_real_record(sess, trader)
     chosen_broker = brokers.chosen(
-        broker or request.query_params.get("broker"), request.query_params.get("name")
+        broker or request.query_params.get("broker"), name or request.query_params.get("name")
     )
-    # A broker's connect sits beside its upload as a second tab (Dhan's; Zerodha's since
-    # TICKET-1276; Groww's), for a trader it is open to: while the broker consent is an
-    # unreviewed draft, that is a development account only.
+    # A broker's connect sits beside its upload as a second tab (Dhan's, Zerodha's and Groww's),
+    # for a trader it is open to: while the broker consent is an unreviewed draft,
+    # that is a development account only.
     connect_tab = (
         chosen_broker["key"]
         if trader is not None
@@ -109,6 +116,9 @@ def upload_page(
         demo_offered=demo_offered,
         chosen_broker=chosen_broker,
         guide=brokers.guide_for(chosen_broker),
+        columns_line=(
+            brokers.NO_CHECKED_READER.format(name=chosen_broker["name"]) if chosen_broker else ""
+        ),
         asked=request.query_params.get("asked") == "1",
         connect_tab=connect_tab,
     )

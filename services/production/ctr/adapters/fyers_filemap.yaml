@@ -18,8 +18,8 @@ broker: Fyers
 adapter_id: fyers_tradebook_v1
 version: "1"
 # Verified on a real Trade Book CSV read by the owner on 18 Dec 2026: its header is the
-# observed one (Symbol name ... OMS order ID), its F&O rows read whole. Commodity rows are
-# refused with their reason until MCX's option expiry is read (a follow-up ticket).
+# observed one (Symbol name ... OMS order ID), its F&O rows read whole. A Commodity row is
+# MCX's contract named by its month; its day is MCX's rule's (the decoder below).
 verified: true
 verified_on: '2026-12-18'
 # A derivative's quantity is the exchange's contract quantity (one NIFTY lot is 65), as the
@@ -46,3 +46,58 @@ exports:
     where_it_lives: Reports
     is_the_one_we_need: false
     note: Funds in and out. Not trades at all.
+# How the Trade Book is read: the columns, their words, and the one symbol decoder. Checked
+# against read_map's schema when the app starts. The header is the support page's; a file
+# under the one the public readers recorded is read through the aliases, and its Symbol code
+# (a second spelling of the name) is left out.
+read:
+  broker_id: fyers
+  file: [csv]
+  header:
+    columns: [Name, Date and time, Side, Product type, Qty, Traded price, Total value, Segment,
+              Exchange order ID, FYERS order ID]
+    aliases: {Symbol name: Name, Date & time: Date and time, OMS order ID: FYERS order ID}
+  rows:
+    keep:
+      column: Segment
+      one_of: [Derivatives, Commodity]
+      otherwise: "segment {cells[Segment]!r} is not one this reader knows"
+  not_a_trade:
+    - all:  # Fyers' offsetting entry: product "-", stamped midnight, an NDIR order id
+        - {column: Product type, equals: "-"}
+        - {column: Date and time, ends_with: "12:00:00 AM"}
+        - {column: FYERS order ID, starts_with: NDIR}
+  timestamp:
+    column: Date and time
+    formats: ["%d %b %Y, %I:%M:%S %p"]
+    unreadable: "unparseable date/time: {error}"
+  side:
+    column: Side
+    buy: [BUY]
+    sell: [SELL]
+    unknown: "unknown side {label!r}"
+  quantity:
+    column: Qty
+    unit: units
+  price:
+    # Total value is the trade's total and must round to Traded price; the price is derived.
+    column: Traded price
+    value: Total value
+    positive: [value]
+    not_positive: "total value must be positive, got {value}"
+    agree: rounds_to_price
+    disagree: "total value {value} over quantity {quantity} is {each:.6f}, which does not round to the traded price {price}"
+    fill_price: value_over_quantity
+    quoted: true
+  product: Product type
+  instrument:
+    # No exchange column: the decoder says a Commodity row is MCX's, its symbol naming the
+    # month and not the day, which MCX's rule in the underlying's profile gives; of the rest,
+    # SENSEX and BANKEX are BSE's, every other NSE's.
+    decoder: fyers_trading_symbol
+    columns: {symbol: Name, segment: Segment}
+  overlap:
+    by: trading_day
+    with: Segment
+  fixture: data/fixtures/fyers_tradebook_sample.csv
+  golden: data/golden/fyers_tradebook_sample.ctr.json
