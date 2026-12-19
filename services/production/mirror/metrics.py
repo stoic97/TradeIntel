@@ -1012,6 +1012,88 @@ def holding_time(trips: list[Trip]) -> HoldingTime:
     return HoldingTime(winners_median, losers_median, ratio, s.ResultState.COUNTED_FACT)
 
 
+HELD_BUCKETS: tuple[tuple[str, str], ...] = (
+    ("under-5-min", "Under 5 minutes"),
+    ("5-to-30-min", "5 to 30 minutes"),
+    ("30-min-to-2-hours", "30 minutes to 2 hours"),
+    ("2-hours-to-close", "2 hours to the close"),
+    ("overnight", "Held overnight"),
+    ("week-or-more", "Held a week or more"),
+)
+"""How long a trade was held, as "How long you held" rows it: its key in a link, its words.
+
+A trade closed the day it opened falls in one of the first four by its hold (exit less entry);
+one closed on a later date is held overnight, or a week or more from seven days. Each lower
+edge belongs to its own row: exactly 5 minutes is "5 to 30 minutes"."""
+
+FIVE_MINUTES, HALF_HOUR, TWO_HOURS = 5 * 60, 30 * 60, 2 * 60 * 60
+A_WEEK = 7 * 24 * 60 * 60
+
+
+def held_bucket(t: Trip) -> str:
+    """The key of the "How long you held" row a trade sits in (``HELD_BUCKETS``)."""
+    if t.closed_same_day:
+        if t.holding_seconds < FIVE_MINUTES:
+            return "under-5-min"
+        if t.holding_seconds < HALF_HOUR:
+            return "5-to-30-min"
+        if t.holding_seconds < TWO_HOURS:
+            return "30-min-to-2-hours"
+        return "2-hours-to-close"
+    return "week-or-more" if t.holding_seconds >= A_WEEK else "overnight"
+
+
+@dataclass(frozen=True)
+class HeldRow:
+    key: str
+    label: str
+    trades: int
+    net: Decimal  # after charges, as each trade's net is
+    rate_percent: Decimal | None  # made money of 100, only with CLOCK_MINIMUM_TRADES or more
+    trip_ids: tuple[str, ...]
+
+    @property
+    def enough(self) -> bool:
+        return self.trades >= CLOCK_MINIMUM_TRADES
+
+
+@dataclass(frozen=True)
+class HeldBy:
+    rows: tuple[HeldRow, ...]
+    winners_median_seconds: int | None
+    losers_median_seconds: int | None
+    state: s.ResultState
+
+
+def held_by_time(trips: list[Trip]) -> HeldBy:
+    """Every trade in its "How long you held" row, every row kept in order even when empty.
+
+    A row's rate is the strike rate's own (wins over wins plus losses), shown only from the
+    clock's minimum of trades, as an hour under it shows its result and count but no rate. The
+    two holds are the medians ``holding_time`` gives, over every trade, held overnight too."""
+    rows = []
+    for key, label in HELD_BUCKETS:
+        mine = [t for t in trips if held_bucket(t) == key]
+        rate = strike_rate(mine).rate_percent if len(mine) >= CLOCK_MINIMUM_TRADES else None
+        rows.append(
+            HeldRow(
+                key=key,
+                label=label,
+                trades=len(mine),
+                net=sum((t.net for t in mine), Decimal(0)),
+                rate_percent=rate,
+                trip_ids=tuple(t.trip_id for t in mine),
+            )
+        )
+    held = holding_time(trips)
+    return HeldBy(
+        rows=tuple(rows),
+        winners_median_seconds=held.winners_median_seconds,
+        losers_median_seconds=held.losers_median_seconds,
+        state=s.ResultState.COUNTED_FACT if trips else s.ResultState.INSUFFICIENT_SAMPLE,
+    )
+
+
 def result_by_hour(trips: list[Trip]) -> list[HourResult]:
     """Net by entry hour in the instrument's timezone. Thin hours flagged, not hidden."""
     hours: dict[int, list[Trip]] = {}

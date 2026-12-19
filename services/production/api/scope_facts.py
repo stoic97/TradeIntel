@@ -36,6 +36,7 @@ from services.production.api import (
     formatting,
     numbers_to_carry,
 )
+from services.production.api import held as HLD
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
@@ -369,6 +370,8 @@ def _state(key: str, ctx: dict) -> str:
         return "unworked" if ACL.view(ctx)["unworked"] else "not-enough"
     if key == "clock" and not ctx["hours"]:
         return "not-enough"  # every trade was held past its day
+    if key == "held" and not ctx["trips"]:
+        return "not-enough"  # no trade to put in a row
     if key == "hidden" and not any(r.state is COUNTED for r in ctx["book_halves"]):
         return "not-enough"  # no book has the minimum of same-day trades
     if key == "charges" and not ctx["charges"].included:
@@ -723,6 +726,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         # shown only when there are same-day trades (_state: "not-enough" otherwise)
         lead = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
         return Figure(f"{_hour_words(lead.largest.hour)} hour", "hour")
+    if key == "held":  # the row most of his trades sit in, in the row's own words
+        return Figure(HLD.view(ctx)["busiest"]["label"], "holding time")
     if key == "down":  # the trades right after two losses: the fact, as its wedge counts it
         return Figure(_trades_said(ctx["two_losses"].condition), "trades")
     if key == "back-in":
@@ -1709,6 +1714,8 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["after"].update(after_page(ctx))
     out["after-close"].update(after_close_page(ctx))
     out["before"].update(before_page(ctx))
+    if not out["held"]["state"]:
+        out["held"].update(HLD.view(ctx))
     return out
 
 
@@ -2111,6 +2118,13 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
             ),
             phone="came back\nafter you closed",
             shown=formatting.count(v["came_back"]),
+        )
+    if key == "held":
+        label = HLD.view(ctx)["busiest"]["label"]
+        return _wedge(
+            Figure(label, "holding time", of="where most of your trades sit"),
+            phone="held",
+            shown=label,
         )
     if key == "not-told":
         return _wedge(

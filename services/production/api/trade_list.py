@@ -161,6 +161,15 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     return iso, iso, formatting.day(iso)
 
 
+HELD_ORDER = {key: i for i, (key, _) in enumerate(mx.HELD_BUCKETS)}
+
+
+def _held(t: mx.Trip, _expiries: dict) -> Choice:
+    """The "How long you held" row a trade sits in, in the page's own order and words."""
+    key = mx.held_bucket(t)
+    return HELD_ORDER[key], key, dict(mx.HELD_BUCKETS)[key]
+
+
 def _year(t: mx.Trip, _expiries: dict) -> Choice:
     year = t.trading_day[:4]
     return year, year, year
@@ -562,6 +571,7 @@ FILTERS = (
         only=frozenset({"size", "back-in", "same-way", "hidden"}),
     ),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
+    Filter("held", "How long you held", _held, only=frozenset({"held"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
 

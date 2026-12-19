@@ -33,7 +33,8 @@ def test_the_chapters_and_facts_are_the_handoffs():
     share as a line on worst days."""
     assert [(c.number, c.name, [f.key for f in c.facts]) for c in S.CHAPTERS] == [
         (1, "Where your results came from", ["hidden", "worst-days", "money", "charges"]),
-        (2, "Your patterns", ["math", "run", "clock", "before", "after"]),
+        # Changed by hand: How long you held joins chapter 2 after the clock (its D9 words).
+        (2, "Your patterns", ["math", "run", "clock", "held", "before", "after"]),
         (
             3,
             "Your behaviour",
@@ -51,11 +52,15 @@ def test_every_fact_has_a_chart_the_geometry_draws():
     from services.production.api import after_clicked, after_closed
     from services.production.api import scope_geometry as G
 
-    # The minute before you bought (899) is counts and words: it draws no chart at all.
-    assert {f.chart for f in S.FIGURES.values()} - {"after", "after-close", "before"} <= set(
-        G.CHARTS
-    )
-    assert "before" not in G.CHARTS
+    # The minute before you bought (899) is counts and words: it draws no chart at all. How long
+    # you held draws its rows in its own template, so it is no kit chart either.
+    assert {f.chart for f in S.FIGURES.values()} - {
+        "after",
+        "after-close",
+        "before",
+        "held",
+    } <= set(G.CHARTS)
+    assert "before" not in G.CHARTS and "held" not in G.CHARTS
     assert "after" not in G.CHARTS and callable(after_clicked.geometry)
     assert "after-close" not in G.CHARTS and callable(after_closed.geometry)
 
@@ -78,6 +83,7 @@ def test_every_fact_title_is_a_heading_the_mirror_already_uses():
             "same-way",
             "next-day",
             "after-close",
+            "held",
         ):
             continue  # told inside another section's sentences, or a new title (D9)
         assert f.title in mirror, f.key
