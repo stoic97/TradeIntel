@@ -27,6 +27,7 @@ from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page
 from services.production.api.routes_journal import trades_of, trips_of
 from services.production.api.routes_mirror import read_pages
+from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
 from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
@@ -65,6 +66,10 @@ def home(request: Request):
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
         assert imp is not None  # load_for gives trips only with the import they came from
+        # Sent a file again: the note under the chip names the file his record now reads.
+        note = sent_again_note(sess, trader, imp, request.query_params.get("again"))
+        if note is not None:
+            request.state.connected_note = note
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.
