@@ -586,42 +586,44 @@ def _points_opening(value: Decimal, key: str) -> Markup:
 
 def _excursion(name: str, group: list) -> Line | None:
     """The median MAE and MFE of his winners beside his losers' (MAE and MFE named on the ticket
-    that added them). Only trades with both stored; under the rate minimum, no line."""
+    that added them). Only trades with both stored. Each side needs the rate minimum on its own:
+    a side under it gives its count and "too few", never a median; a side with none is left out."""
     both = [(t, b) for t, b in group if b.against is not None and b.way is not None]
-    if len(both) < RATE_AT:
-        return None
     won = [(t, b) for t, b in both if t.net > 0]
     lost = [(t, b) for t, b in both if t.net < 0]
     if not won and not lost:
         return None
-    won_key, lost_key = f"excursion-winners-{name}", f"excursion-losers-{name}"
-    parts: list = [f"In {name}, while open, "]
+    sides = (("winners", won), ("losers", lost))
     sets: dict[str, frozenset[str]] = {}
-    if won:
-        parts += [
-            "your winners went a median ",
-            _points_opening(_median([b.against for _t, b in won]), won_key),
-            " points against you (MAE) and ",
-            _points_opening(_median([b.way for _t, b in won]), won_key),
-            " points your way (MFE)",
+    medians: list = []
+    few: list = []
+    for side, trades in sides:
+        if not trades:
+            continue
+        key = f"excursion-{side}-{name}"
+        sets[key] = _ids(t for t, _b in trades)
+        if len(trades) < RATE_AT:
+            n = len(trades)
+            few.append((side, (_count(n, "trades", key), f" {_s(n, 'trade', 'trades')}, too few")))
+            continue
+        named = not medians  # the first median shown names MAE and MFE and says "a median"
+        medians += ["; your losers went "] if medians else [f"your {side} went a median "]
+        medians += [
+            _points_opening(_median([b.against for _t, b in trades]), key),
+            " points against you (MAE) and " if named else " points against you and ",
+            _points_opening(_median([b.way for _t, b in trades]), key),
+            " points your way (MFE)" if named else " points your way",
         ]
-        sets[won_key] = _ids(t for t, _b in won)
-    if lost:
-        if won:
-            parts += ["; your losers went "]
-            tail_against, tail_way = " points against you and ", " points your way"
-        else:
-            parts += ["your losers went a median "]
-            tail_against, tail_way = " points against you (MAE) and ", " points your way (MFE)"
-        parts += [
-            _points_opening(_median([b.against for _t, b in lost]), lost_key),
-            tail_against,
-            _points_opening(_median([b.way for _t, b in lost]), lost_key),
-            tail_way,
-        ]
-        sets[lost_key] = _ids(t for t, _b in lost)
-    parts.append(f", {UNDERLYING_POINTS}")
-    return Line(f"excursion-{name}", tuple(parts), sets)
+    parts: list = [f"In {name}, while open, "]
+    if medians:
+        parts += [*medians, f", {UNDERLYING_POINTS}"]
+        for side, count in few:
+            parts += [f" Your {side}: ", *count, "."]
+    else:
+        for i, (side, count) in enumerate(few):
+            parts += ["; " if i else "", f"your {side}: ", *count]
+        parts.append(".")
+    return Line(f"excursion-{name}", tuple(parts), sets, meets=not few)
 
 
 def _coverage(reading: Reading) -> tuple[str, ...]:

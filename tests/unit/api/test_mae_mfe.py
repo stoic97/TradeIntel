@@ -66,11 +66,11 @@ def bars(way=None, against=None, took=1, reason=None, underlying="NIFTY"):
     )
 
 
-def record():
-    """20 winners (net +50) that went 5 against and 60 his way; 10 losers (net -50) that went 40
+def record(n_won: int = 30, n_lost: int = 30):
+    """30 winners (net +50) that went 5 against and 60 his way; 30 losers (net -50) that went 40
     against and 15 his way. Each held 60 minutes. Medians: winners 5 and 60, losers 40 and 15."""
-    winners = [trip(f"w{i}", 50, 60, i) for i in range(20)]
-    losers = [trip(f"l{i}", -50, 60, i) for i in range(10)]
+    winners = [trip(f"w{i}", 50, 60, i) for i in range(n_won)]
+    losers = [trip(f"l{i}", -50, 60, i) for i in range(n_lost)]
     figures = {t.trip_id: bars(60, 5) for t in winners}
     figures.update({t.trip_id: bars(15, 40) for t in losers})
     return winners, losers, figures
@@ -120,9 +120,58 @@ def test_a_side_with_no_trades_is_left_out():
 
 
 def test_under_30_held_trades_draws_no_excursion_line():
-    winners, losers, figures = record()
-    row = execution(winners + losers[:9], figures)
+    winners, losers, figures = record(5, 5)
+    row = execution(winners + losers, figures)
     assert not any(ln.key.startswith("excursion-") for ln in row.lines)
+
+
+# ---------- gate 3: the minimum is each side's own (founder's ruling, 19 Dec) ----------
+
+
+def test_1_winner_and_29_losers_shows_no_median_for_either():
+    winners, losers, figures = record(1, 29)
+    line = excursion(execution(winners + losers, figures))
+    assert words(line) == (
+        "In NIFTY, while open, your winners: 1 trade, too few; your losers: 29 trades, too few."
+    )
+    assert "median" not in words(line) and not line.meets
+
+
+def test_30_winners_and_30_losers_shows_both_medians():
+    winners, losers, figures = record(30, 30)
+    line = excursion(execution(winners + losers, figures))
+    assert words(line) == LINE and line.meets
+
+
+def test_29_winners_and_30_losers_shows_only_the_losers_median():
+    winners, losers, figures = record(29, 30)
+    assert words(excursion(execution(winners + losers, figures))) == (
+        "In NIFTY, while open, your losers went a median 40 points against you (MAE) and 15 "
+        "points your way (MFE), in the underlying's points, not your option's price. "
+        "Your winners: 29 trades, too few."
+    )
+
+
+def test_30_winners_and_29_losers_shows_only_the_winners_median():
+    winners, losers, figures = record(30, 29)
+    assert words(excursion(execution(winners + losers, figures))) == (
+        "In NIFTY, while open, your winners went a median 5 points against you (MAE) and 60 "
+        "points your way (MFE), in the underlying's points, not your option's price. "
+        "Your losers: 29 trades, too few."
+    )
+
+
+def test_a_too_few_count_opens_exactly_its_sides_trades():
+    p = P()
+    winners, losers, figures = record(1, 29)
+    trips = winners + losers
+    line = excursion(execution(trips, figures))
+    assert set(line.sets.values()) == {
+        frozenset(t.trip_id for t in winners),
+        frozenset(t.trip_id for t in losers),
+    }
+    for key, ids in line.sets.items():
+        assert p.members(trips, key, figures=figures) == ids
 
 
 def test_short_holds_and_unmeasured_trades_are_left_out_of_the_medians():
@@ -136,12 +185,12 @@ def test_short_holds_and_unmeasured_trades_are_left_out_of_the_medians():
 
 
 def test_the_median_of_an_even_count_is_the_middle_of_the_two():
-    # Winners' MAE 2, 4, ..., 40 (20 trades): the 10th and 11th are 20 and 22, median 21.
-    winners = [trip(f"w{i}", 50, 60, i) for i in range(20)]
-    losers = [trip(f"l{i}", -50, 60, i) for i in range(10)]
+    # Winners' MAE 2, 4, ..., 60 (30 trades): the 15th and 16th are 30 and 32, median 31.
+    winners = [trip(f"w{i}", 50, 60, i) for i in range(30)]
+    losers = [trip(f"l{i}", -50, 60, i) for i in range(30)]
     figures = {t.trip_id: bars(60, 2 * (i + 1)) for i, t in enumerate(winners)}
     figures.update({t.trip_id: bars(15, 40) for t in losers})
-    assert "your winners went a median 21 points against you" in words(
+    assert "your winners went a median 31 points against you" in words(
         excursion(execution(winners + losers, figures))
     )
 
@@ -155,7 +204,7 @@ def test_the_row_says_how_many_trades_have_figures():
     figures.update({t.trip_id: bars(reason="no market data for this underlying") for t in extra})
     row = execution(winners + losers + extra, figures)
     note = (
-        "30 of 33 trades have market figures from minute bars; each of the others shows why it "
+        "60 of 63 trades have market figures from minute bars; each of the others shows why it "
         "has none on its day's chart."
     )
     assert note in row.notes
@@ -243,12 +292,12 @@ def test_the_stored_mae_is_read_back():
 # ---------- the day chart names them ----------
 
 
-def test_the_day_chart_names_mfe_and_mae_on_both_lists():
+def test_the_day_chart_writes_the_gates_sentence_on_both_lists():
     src = (REPO / "services/production/api/templates/scope/_market_chart.html").read_text(
         encoding="utf-8"
     )
-    assert src.count("Went your way (MFE)") == 2
-    assert src.count("Against you (MAE)") == 2
+    assert src.count("pts against you (MAE) and") == 2
+    assert src.count("pts your way (MFE) while open · You took") == 2
 
 
 # ---------- gate 1: the definitions ----------
@@ -259,8 +308,9 @@ def test_definitions_name_mae_and_mfe_in_points():
     assert "Maximum adverse excursion (MAE)" in text
     assert "Maximum favourable excursion (MFE)" in text
     start = text.index("Maximum adverse excursion (MAE)")
-    section = text[start : start + 1500]
+    section = text[start:]
     assert "underlying's points" in section and "bar_figures" in section
+    assert "**(closed here)** Pending the research seat's sign-off" in section
 
 
 # ---------- the words ----------
