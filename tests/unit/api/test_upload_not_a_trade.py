@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from scripts import make_fyers_fixture as fixture
 from services.production.api.routes_identity import record_is_clean
-from services.production.ctr.adapters import fyers_tradebook, table
+from services.production.ctr.adapters import columns, table
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.upload import upload
@@ -124,7 +124,7 @@ def test_a_test_too_wide_shows_the_trades_it_caught_rather_than_losing_them(
     """Were Fyers' test to take every sell for its own line, the sells would be counted and
     set aside on the import check, each with the reason: never silently gone."""
     monkeypatch.setattr(
-        fyers_tradebook, "not_a_trade", lambda row: row.get("Side", "").strip() == "SELL"
+        columns, "not_a_trade", lambda _map, row: row.get("Side", "").strip() == "SELL"
     )
     upload(client, content=WITH_ITS_LINE)
     imp = latest(engine)

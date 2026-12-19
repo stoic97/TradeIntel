@@ -31,7 +31,7 @@ DEMO = ("See a demo", "/sample")
 
 LINES: tuple[str, ...] = (
     f"Brokers: {BROKERS}.",
-    "We don't ask for your broker login.",
+    "We never ask for your broker password.",
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",
 )

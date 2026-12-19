@@ -40,3 +40,56 @@ exports:
     where_it_lives: Reports, then Ledger
     is_the_one_we_need: false
     note: Funds in and out. Not trades at all.
+# How the trade report is read: the columns, their words, and the one symbol decoder. Checked
+# against read_map's schema when the app starts.
+read:
+  broker_id: upstox
+  file: [xlsx]
+  header:
+    columns: [Date, Company, Amount, Exchange, Segment, Scrip Code, Instrument Type, Strike Price,
+              Expiry, Trade Num, Trade Time, Side, Quantity, Price]
+  order: [exchange, side, timestamp, instrument, quantity, price]
+  not_a_trade:
+    - fewer_filled_cells_than: 3  # the note under the table
+  timestamp:
+    date:
+      column: Date
+      formats: ["%d-%m-%Y", "%d/%m/%Y"]
+      unreadable: "Date is not a date: {raw!r}"
+    time:
+      column: Trade Time
+      formats: ["%H:%M:%S", "%H:%M"]
+      unreadable: "trade time is not a time of day: {raw!r}"
+  side:
+    column: Side
+    buy: [BUY]
+    sell: [SELL]
+    unknown: "unknown side {label!r}"
+  exchange:
+    # (Exchange, Segment) as the report writes them: FON and FOB are NSE's and BSE's F&O.
+    columns: [Exchange, Segment]
+    aliases: {FON FO: NSE, FOB FO: BSE, NSE EQ: NSE, BSE EQ: BSE}
+    unknown: "exchange {labels[Exchange]!r} in segment {labels[Segment]!r} is not one this reader knows"
+  quantity:
+    column: Quantity
+    unit: units
+  price:
+    # Amount is the execution's total and must equal quantity x price to the paisa; the
+    # price is derived from it.
+    column: Price
+    value: Amount
+    positive: [value, price]
+    not_positive: "amount {value} and price {price} must both be positive"
+    agree: paisa
+    disagree: "amount {value} does not match quantity {quantity} x price {price}"
+    fill_price: value_over_quantity
+    quoted: true
+  instrument:
+    decoder: upstox_contract
+    columns: {segment: Segment, kind: Instrument Type, code: Scrip Code, company: Company,
+              expiry: Expiry, strike: Strike Price}
+  overlap:
+    by: trading_day
+    with: Segment
+  fixture: data/fixtures/upstox_trades_sample.xlsx
+  golden: data/golden/upstox_trades_sample.ctr.json
