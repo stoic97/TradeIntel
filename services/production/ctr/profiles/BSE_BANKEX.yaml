@@ -1,0 +1,45 @@
+# BSE BANKEX index options. Every lot size below is BSE's own, from the notice named beside it
+# (notice number and date), keyed to the contract's expiry as NSE_NIFTY.yaml is: an existing
+# contract keeps its lot until its own expiry, so `expiries_from` / `expiries_until` decide.
+#
+# Not stated, so a contract in it is sized in units (no lot is guessed): expiries before
+# 13 May 2023. BSE notice 20230327-65 names 20 as the lot it replaced, but no notice setting a
+# lot for 2018 to May 2023 was in hand.
+#
+# BSE notice 20241021-13 keeps the November and December 2024 and January 2025 monthlies at 15
+# and gives 30 to the monthlies generated after 20 Nov 2024, the first expiring in February 2025.
+# BANKEX has no weekly or long-dated contract in that notice, so no contract changes lot mid-life
+# and there is no lot_switches. BSE moved the January 2025 monthly's day by a later notice not
+# read here; it fell on 27 or 28 Jan 2025, so 28 Jan 2025 bounds the 15 entry and every expiry
+# from 29 Jan 2025 is 30, with no BANKEX expiry between.
+exchange: BSE
+symbol: BANKEX
+version: "1"
+contract_multiplier: "30"
+tick_size: "0.05"
+currency_per_point: "30"
+currency: INR
+timezone: Asia/Kolkata
+session_start: "09:15"
+session_end: "15:30"
+expiry_rule: from_instrument_name
+lot_rule: by_expiry
+lot_sizes:
+  - units: "15"
+    # BSE expired every Thursday contract at the end of 12 May 2023 and listed its Friday
+    # replacements, at the new lot, that evening: 15 May 2023 is the first trade date.
+    from: "2023-05-15"
+    until: "2025-01-28"
+    expiries_from: "2023-05-13"
+    expiries_until: "2025-01-28"
+    source: >-
+      BSE notice 20230327-65, 27 Mar 2023 (lot 20 -> 15 with effect from 15 May 2023; the
+      existing Thursday contracts expire at end of day 12 May 2023 and new contracts with the
+      revised lot are generated that day); BSE notice 20241021-13, 21 Oct 2024 (the November
+      2024, December 2024 and January 2025 monthlies retain the current lot of 15)
+  - units: "30"
+    from: "2024-11-21"
+    expiries_from: "2025-01-29"
+    source: >-
+      BSE notice 20241021-13, 21 Oct 2024 (lot 15 -> 30 for new monthly contracts generated after
+      20 Nov 2024, the first expiring in February 2025)

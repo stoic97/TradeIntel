@@ -423,8 +423,11 @@ SIGNED = {
     "TODAY_ONLY": "Zerodha lets an app read only today's trades. So connecting fills your record "
     "from today on, and your Console tradebook fills the days before: upload it once.",
     "STEPS_TITLE": "Make your app on Zerodha · 5 steps, about two minutes",
-    "FOOTER": "Zerodha ends this access each morning around 6am. Sign in again and Scope picks up "
-    "where it left off.",
+    # Changed by hand: the founder's ruling of 19 Dec on Vishal's review replaced the footer, which
+    # promised a gap Kite can't fill (test_zerodha_fetch_gaps.py holds the ruling's words).
+    "FOOTER": "Zerodha ends this access each morning around 6am. Kite gives Scope only the trades "
+    "of the day you sign in. Sign in on each day you trade, or upload your Zerodha tradebook for "
+    "the days you missed.",
     "AGAIN": "Sign in on Zerodha again to fetch your latest trades.",
     "CONNECTED_LINE": "Scope fetches today's trades each time you open it.",
     "NOT_OPEN": "Connecting Zerodha isn't open yet. Upload your tradebook in the meantime.",

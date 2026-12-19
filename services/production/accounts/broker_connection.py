@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -326,9 +326,32 @@ def store_app(
             )
         )
     else:
+        if row.client_id != client_id:
+            row.fetched_days = ""  # another account's fetches say nothing about this one's days
         row.client_id, row.key_ciphertext, row.secret_ciphertext = client_id, key_ct, secret_ct
         row.saved_at = now
     sess.flush()
+
+
+def note_fetch_day(sess: Session, trader: m.Trader, broker: str, day: date) -> None:
+    """Remember that a fetch with his app read this India day's trades. Caller commits.
+
+    The broker gives an app the day's trades only, so these days are the ones a fetch can have
+    filled; ``fetched_days`` reads them back for the line naming the days in between."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return
+    days = set((row.fetched_days or "").split()) | {day.isoformat()}
+    row.fetched_days = " ".join(sorted(days))
+    sess.flush()
+
+
+def fetched_days(sess: Session, trader: m.Trader, broker: str) -> list[date]:
+    """The India days a fetch with his app read, oldest first; none when no app is kept."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return []
+    return [date.fromisoformat(d) for d in sorted((row.fetched_days or "").split())]
 
 
 def app_for(sess: Session, trader: m.Trader, broker: str, file_key: str) -> AppKeys | None:

@@ -87,8 +87,8 @@ def upload_page(
     chosen_broker = brokers.chosen(
         broker or request.query_params.get("broker"), request.query_params.get("name")
     )
-    # A broker's connect sits beside its upload as a second tab (Dhan's, and Zerodha's since
-    # TICKET-1276), for a trader it is open to: while the broker consent is an unreviewed draft,
+    # A broker's connect sits beside its upload as a second tab (Dhan's and Zerodha's), for a
+    # trader it is open to: while the broker consent is an unreviewed draft,
     # that is a development account only.
     connect_tab = (
         chosen_broker["key"]

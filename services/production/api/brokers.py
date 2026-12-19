@@ -86,6 +86,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="dhan.png",
         connect_line="Connect · sign in on Dhan each day",
         open_url="https://web.dhan.co/",
+        connect_url="https://web.dhan.co/index/profile",
         note=(
             "Dhan Web has no download of your trades today. Past Trades lists them but has no "
             "download button, and the P&L and contract notes are not a list of trades. We are "
@@ -275,10 +276,16 @@ GUIDE_LAST_LINE = (
     "If your broker limits the dates, download one file per year or segment and drop them all "
     "together."
 )
+KEEP_LINE = "Keep these files. Once Scope reads {name}'s files, you can add them all at once."
+"""The guide's last line where step 2 has no drop box: what to keep, never "drop"."""
+_DROP_STEP = re.compile(r"^drop\b", re.IGNORECASE)
+_DROP_TAIL = re.compile(r",? (?:then |and )?drop (?:them|it)(?: all)? here\b", re.IGNORECASE)
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
 POINTER = "This file is a one-off. Connect {name} and Scope keeps your trades current."
+FILE_ONLY = "Scope reads your {name} trades from the tradebook you download from {name}."
+"""Step 2's line for a broker with no connect at all (D9-signed on the ticket)."""
 SHORTEST_NAME = 3
 LONGEST_NAME = 40
 
@@ -313,19 +320,34 @@ def any_connect_live() -> bool:
     return any(b.connect for b in BROKERS)
 
 
+def _steps_shown(steps: tuple[str, ...], reader: bool) -> tuple[str, ...]:
+    """The guide's steps as the page shows them. Where step 2 has no drop box (a broker Scope
+    can't read yet), a step that only says to drop the files is left off, and a step that ends
+    by saying it loses that clause, so no sentence asks for a box that isn't there."""
+    if reader:
+        return steps
+    return tuple(_DROP_TAIL.sub("", s) for s in steps if not _DROP_STEP.match(s))
+
+
 def guide_for(chosen: dict | None) -> dict | None:
     """Step 2's export guide for the broker step 1 named, its words ready to print (T7)."""
     if chosen is None:
         return None
     name = chosen["name"]
     b = chosen["broker"]
-    steps = b.steps if b else OTHER_STEPS
+    steps = _steps_shown(b.steps if b else OTHER_STEPS, bool(chosen["reader"]))
+    if not steps:
+        last_line = ""
+    elif chosen["reader"]:
+        last_line = GUIDE_LAST_LINE
+    else:
+        last_line = KEEP_LINE.format(name=name)
     return {
         "title": f"Export your {name} tradebook",
         "note": b.note if b else "",
         "steps": steps,
         "time": GUIDE_TIME,
-        "last_line": GUIDE_LAST_LINE if steps else "",
+        "last_line": last_line,
         "open_url": b.open_url if b else "",
         "open_label": f"Open {name}",
         "blocked": BLOCKED.format(name=name),
@@ -333,4 +355,7 @@ def guide_for(chosen: dict | None) -> dict | None:
         "asked": ASKED,
         "pointer": POINTER.format(name=name) if b and b.connect else "",
         "heading": f"Add your {name} trades",
+        # Only true where Scope has a reader and no connect: a broker it cannot read yet keeps
+        # the can't-read line alone (review 19 Dec).
+        "file_only": FILE_ONLY.format(name=name) if b and b.reader and not b.connect_line else "",
     }
