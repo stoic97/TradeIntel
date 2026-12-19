@@ -1,0 +1,67 @@
+# NSE MIDCPNIFTY (Nifty Midcap Select) index options. Every lot size below is NSE's own, from the
+# circular named beside it (circular number and date), keyed to the contract's expiry as
+# NSE_NIFTY.yaml is: an existing contract keeps its lot until its own expiry, so `expiries_from` /
+# `expiries_until` decide. MIDCPNIFTY has weekly and monthly contracts only (weeklies until
+# Nov 2024), none longer than three months, so no contract changes lot mid-life and there is no
+# lot_switches. Each later entry's `from` is the first trade date its circular lists new
+# contracts with that lot.
+#
+# Options began trading on 24 Jan 2022 (NSE/FAOP/50968); nothing earlier is stated.
+exchange: NSE
+symbol: MIDCPNIFTY
+version: "1"
+contract_multiplier: "120"
+tick_size: "0.05"
+currency_per_point: "120"
+currency: INR
+timezone: Asia/Kolkata
+session_start: "09:15"
+session_end: "15:30"
+expiry_rule: from_instrument_name
+lot_rule: by_expiry
+lot_sizes:
+  - units: "75"
+    # The last 75-lot weekly expires 22 Jul 2024 and the first 50-lot monthly 29 Jul 2024, with no
+    # weekly on a monthly's day, so expiries_until is the day before 29 Jul 2024.
+    from: "2022-01-24"
+    until: "2024-07-22"
+    expiries_from: "2022-01-24"
+    expiries_until: "2024-07-28"
+    source: >-
+      NSE/FAOP/50968, 10 Jan 2022 (index options on Nifty Midcap Select, lot 75, trading from
+      24 Jan 2022); NSE/FAOP/56233, 31 Mar 2023 (no change: 75); NSE/FAOP/61415, 2 Apr 2024 (the
+      monthlies expiring 29 Apr, 27 May and 24 Jun 2024 and the weeklies up to 22 Jul 2024 keep 75)
+  - units: "50"
+    from: "2024-04-26"
+    until: "2025-01-27"
+    expiries_from: "2024-07-29"
+    expiries_until: "2025-01-27"
+    source: >-
+      NSE/FAOP/61415, 2 Apr 2024 (75 -> 50, in effect from 26 Apr 2024; the first 50-lot monthly
+      expires 29 Jul 2024 and the first 50-lot weekly 5 Aug 2024); NSE/FAOP/64625, 18 Oct 2024 and
+      its corrigendum NSE/FAOP/64672, 22 Oct 2024 (the last 50-lot monthly expires 27 Jan 2025)
+  - units: "120"
+    from: "2024-11-21"
+    until: "2025-06-26"
+    expiries_from: "2025-01-28"
+    expiries_until: "2025-06-26"
+    source: >-
+      NSE/FAOP/64625, 18 Oct 2024 and its corrigendum NSE/FAOP/64672, 22 Oct 2024 (50 -> 120; the
+      first 120-lot monthly expires 24 Feb 2025); NSE/FAOP/64990, 8 Nov 2024 (new contracts from
+      trade date 21 Nov 2024); NSE/FAOP/67372, 28 Mar 2025 (the monthlies expiring 24 Apr, 29 May
+      and 26 Jun 2025 keep 120)
+  - units: "140"
+    from: "2025-04-25"
+    until: "2025-12-30"
+    expiries_from: "2025-06-27"
+    expiries_until: "2025-12-30"
+    source: >-
+      NSE/FAOP/67372, 28 Mar 2025 (120 -> 140, in effect from 25 Apr 2025; the first 140-lot monthly
+      expires 31 Jul 2025); NSE/FAOP/70616, 3 Oct 2025 (the last 140-lot monthly expires
+      30 Dec 2025)
+  - units: "120"
+    from: "2025-10-29"
+    expiries_from: "2025-12-31"
+    source: >-
+      NSE/FAOP/70616, 3 Oct 2025 (140 -> 120, in effect from 28 Oct 2025 EOD, so new contracts carry
+      120 from trade date 29 Oct 2025; the first 120-lot monthly expires 27 Jan 2026)
