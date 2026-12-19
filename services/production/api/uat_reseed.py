@@ -139,7 +139,7 @@ def _one(engine, line: str) -> str | None:
         return None
     try:
         with make_session(engine) as sess:
-            trader = sess.get(m.Trader, trader_id)
+            trader = sess.scalars(select(m.Trader).where(m.Trader.id == trader_id)).one()
             imp = cli.import_file(sess, trader, book, production=True)
             refused = imp.outcome is s.ImportOutcome.REJECTED
     except Exception as exc:  # noqa: BLE001 - one account's failure must not stop the rest
