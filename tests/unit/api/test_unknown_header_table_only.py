@@ -2,15 +2,18 @@
 
 The store must hold column names and nothing else. A preamble line (a client's name split into
 cells, a report's title) could pass the old test of "at least three cells, no digit, no ``@``,
-no long cell" and be kept. Now a line is kept only when the next non-empty line has as many
-cells and at least one of them reads as a number or a date, and never when a cell reads as a
-person's name or a title: two or more words, none of them a word a column is named with.
+no long cell" and be kept. Under the founder's ruling of 19 Dec on the review of #464, a line
+is kept only when it heads a table: at least three non-empty rows follow it in a run, each with
+as many cells and each with a cell that reads as a number or a date. Of such lines, the one
+with the most rows under it wins (then the widest). A cell that reads as a person's name or a
+title (two or more words, none of them a column word) still keeps nothing.
 
 1. A line that does not head a table keeps nothing.
 2. A name- or title-like cell keeps nothing; made-up preambles in Fyers', Angel One's and
-   Upstox's shapes keep nothing from the preamble.
+   Upstox's shapes, and the reviewer's three label-and-value shapes, keep nothing of
+   themselves.
 3. Every broker's header in the fixtures is still kept, as its map names it.
-4. A stored header the rule no longer keeps is deleted when the app starts.
+4. Every row stored under the first rule is deleted, once, by migration 0039.
 
 Every name, code and figure here is made up.
 """
@@ -29,14 +32,14 @@ from services.production.ctr.adapters.read_map import normalise
 from services.production.ctr.intake import pipeline as pl
 from services.production.ctr.intake import unknown_headers as uh
 from services.production.db import models as m
-from services.production.db.session import make_session
-from tests.helpers.admin_page import admin_page_app
+from services.production.db.session import make_engine, make_session, run_migrations
 from tests.helpers.upload import upload
 
 ADAPTERS = Path("services/production/ctr/adapters")
 
 # A table no broker's map reads: its header, then its first rows.
-TABLE = "Symbol,Buy Qty,Sell Qty,Net Value\nWIDGETCO,7,7,31.50\nGADGETCO,3,0,-12.25\n"
+ROWS = "WIDGETCO,7,7,31.50\nGADGETCO,3,0,-12.25\nSPROCKETCO,0,4,8.75\n"
+TABLE = "Symbol,Buy Qty,Sell Qty,Net Value\n" + ROWS
 TABLE_NAMES = ("symbol", "buy qty", "sell qty", "net value")
 
 
@@ -52,19 +55,29 @@ def test_a_line_with_no_table_under_it_keeps_nothing():
     assert names_of(text) is None
 
 
-def test_a_line_whose_next_line_has_other_cells_keeps_nothing():
-    text = "Trade Date,Trade Price,Quantity\n2026-11-02,431.55\n"
+def test_a_line_whose_rows_have_other_cells_keeps_nothing():
+    text = "Trade Date,Trade Price,Quantity\n" + "2026-11-02,431.55\n" * 4
     assert names_of(text) is None
 
 
-def test_a_line_whose_next_line_holds_no_number_or_date_keeps_nothing():
-    text = "Zorbo,Quillfeather,Testerson\nClient,Branch,Desk\n"
+def test_a_line_whose_rows_hold_no_number_or_date_keeps_nothing():
+    text = "Zorbo,Quillfeather,Testerson\n" + "Client,Branch,Desk\n" * 4
     assert names_of(text) is None
 
 
-def test_a_header_over_its_first_row_is_kept_and_blank_lines_between_are_skipped():
+def test_two_rows_under_a_line_are_not_a_table():
+    two = "".join(ROWS.splitlines(keepends=True)[:2])
+    assert names_of("Symbol,Buy Qty,Sell Qty,Net Value\n" + two) is None
+
+
+def test_a_header_over_three_rows_is_kept_and_blank_lines_between_are_skipped():
     assert names_of(TABLE) == TABLE_NAMES
-    assert names_of(TABLE.replace("\n", "\n\n", 1)) == TABLE_NAMES
+    assert names_of(TABLE.replace("\n", "\n\n")) == TABLE_NAMES
+
+
+def test_the_line_with_the_most_rows_under_it_wins_over_a_wider_one():
+    wide = "Alpha,Beta,Gamma,Delta,Epsilon\n" + "a,1,b,c,d\n" * 3 + "\n"
+    assert names_of(wide + TABLE + ROWS) == TABLE_NAMES
 
 
 @pytest.mark.parametrize(
@@ -78,16 +91,38 @@ def test_a_header_over_its_first_row_is_kept_and_blank_lines_between_are_skipped
         'WIDGETCO,"1,563,607.50",abc,BUY',
     ],
 )
-def test_a_number_or_a_date_in_the_next_line_is_enough(first_row):
-    assert names_of(f"Symbol,When,Qty,Side\n{first_row}\n") == ("symbol", "when", "qty", "side")
+def test_a_number_or_a_date_in_each_row_is_enough(first_row):
+    text = "Symbol,When,Qty,Side\n" + f"{first_row}\n" * 3
+    assert names_of(text) == ("symbol", "when", "qty", "side")
 
 
 # Gate 2: a name or a title is never kept.
 
 
-def test_a_cell_reading_as_a_name_or_title_keeps_nothing_even_over_a_row():
-    text = "Zorbo Quill,Madeup Holdings,Monthly Statement\n12,2026-11-02,7\n"
+def test_a_cell_reading_as_a_name_or_title_keeps_nothing_even_over_rows():
+    text = "Zorbo Quill,Madeup Holdings,Monthly Statement\n" + "12,2026-11-02,7\n" * 4
     assert names_of(text) is None
+
+
+# The reviewer's three shapes on #464, with made-up names: a label-and-value preamble line,
+# a single-word name, and a name beside a column word. Each keeps nothing of itself.
+REAL = (
+    "Symbol,Side,Qty,Price\nWIDGETCO,BUY,7,431.55\nWIDGETCO,SELL,7,436.10\nGADGETCO,BUY,3,98.20\n"
+)
+REAL_NAMES = ("symbol", "side", "qty", "price")
+LABEL_AND_VALUE = "Client Name,Zorbo,Branch,Testville\nClient Code,ZQ1234,Mobile,9000000000\n"
+SINGLE_WORD_NAME = "Name,Zorbo,City,Madeupur\nPAN,ABCDE0000F,Phone,9000000001\n"
+NAME_BESIDE_A_COLUMN_WORD = "Name,Zorbo Total,City,Madeupur\n12,34,56,78\n"
+
+
+@pytest.mark.parametrize(
+    "preamble",
+    [LABEL_AND_VALUE, SINGLE_WORD_NAME, NAME_BESIDE_A_COLUMN_WORD],
+    ids=["label-and-value", "single-word-name", "name-beside-column-word"],
+)
+def test_the_reviewers_preambles_keep_nothing_alone_and_the_real_header_under_them(preamble):
+    assert names_of(preamble) is None
+    assert names_of(preamble + "\n" + REAL) == REAL_NAMES
 
 
 FYERS_SHAPE = (
@@ -206,10 +241,11 @@ def test_the_coded_readers_fixtures_keep_their_header(fixture, header):
     assert names_of(text) == tuple(normalise(c) for c in header)
 
 
-# Gate 4: anything already stored that fails the rule is deleted at start-up.
+# Gate 4: every row stored under the first rule is deleted, once, by a migration. A stored
+# row keeps neither the rows that were under it nor its case, so none can be judged again.
 
-REAL = "trade date,order execution time,trading symbol,buy sell,traded qty,trade price"
-TITLE = "zorbo quill,madeup holdings,monthly statement"
+STORED_HEADER = "trade date,order execution time,trading symbol,buy sell,traded qty,trade price"
+STORED_NAME = "client name,zorbo,branch,testville"
 
 
 def _store(engine, columns: str) -> None:
@@ -229,11 +265,27 @@ def _store(engine, columns: str) -> None:
         sess.commit()
 
 
-def test_a_stored_name_or_title_is_deleted_when_the_app_starts_and_a_header_stays(monkeypatch):
-    first = admin_page_app(monkeypatch)
-    _store(first.state.engine, REAL)
-    _store(first.state.engine, TITLE)
-    again = admin_page_app(monkeypatch)  # the app starting again, on the same database
-    with make_session(again.state.engine) as sess:
-        stored = [r.columns for r in sess.scalars(select(m.UnknownHeader))]
-    assert stored == [REAL]
+def _stored(engine) -> list[str]:
+    with make_session(engine) as sess:
+        return [r.columns for r in sess.scalars(select(m.UnknownHeader))]
+
+
+def test_the_migration_empties_the_table_once_and_it_refills_under_the_new_rule(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'before.db'}")
+    run_migrations(engine, "0037")  # the table as the first rule left it
+    _store(engine, STORED_HEADER)
+    _store(engine, STORED_NAME)
+    assert len(_stored(engine)) == 2
+    run_migrations(engine)  # to head, through 0039
+    assert _stored(engine) == []
+    with make_session(engine) as sess:
+        uh.note(sess, TABLE)
+        sess.commit()
+    assert _stored(engine) == [",".join(TABLE_NAMES)]
+    engine.dispose()
+
+
+def test_the_migration_imports_no_application_code():
+    text = Path("migrations/versions/0039_unknown_header_emptied.py").read_text(encoding="utf-8")
+    assert "services." not in text
+    assert 'down_revision = "0037"' in text
