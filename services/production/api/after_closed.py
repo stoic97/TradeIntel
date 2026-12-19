@@ -63,6 +63,8 @@ def load(sess, imp) -> dict:
             "reason": r.reason,
             "took": Decimal(r.took) if r.took is not None else None,
             "after_exit": _decimals(r.after_exit),
+            "left": Decimal(r.left_on_table) if r.left_on_table is not None else None,
+            "left_reason": r.left_reason,
         }
         for r in rows
     }
@@ -156,6 +158,76 @@ def view(ctx: dict, pick: str | None = None) -> dict:
         for k in SHOWN_MINUTES
     ]
     return out
+
+
+# ---------- Post-exit excursion and Exit capture (docs/product/definitions_v1.md 11) ----------
+
+LEFT_SHOWN = 5
+"""The trades with the largest post-exit excursion that the section lists, largest first."""
+
+
+def _capture(realised: Decimal, excursion: Decimal) -> int | None:
+    """Exit capture, per 100: realised move / (realised move + post-exit excursion), half up.
+
+    Shown only where the realised move is 0 or more and the sum is above 0."""
+    whole = realised + excursion
+    if realised < 0 or whole <= 0:
+        return None
+    return int((realised * 100 / whole).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def left_view(ctx: dict) -> dict:
+    """The total over the trades with a figure, the count with none and why, the top trades, and
+    Exit capture per trade and over every trade it can be said for.
+
+    Reads what the job stored. A trade with no stored figure and no reason is one whose import
+    hasn't been worked out since this was built; it is counted, never guessed."""
+    stored = ctx.get("bars_after_close") or {}
+    with_figure: list[tuple[Any, Decimal]] = []
+    no_bars = not_worked_out = 0
+    for t in ctx["trips"]:
+        row = stored.get(t.trip_id)
+        left = row.get("left") if row else None
+        if left is not None:
+            with_figure.append((t, left))
+        elif row and row.get("left_reason"):
+            no_bars += 1
+        else:
+            not_worked_out += 1
+    most = sorted(with_figure, key=lambda tl: (-tl[1], tl[0].trading_day, tl[0].trip_id))
+    captured = [
+        (t.gross, v)
+        for t, v in with_figure
+        if getattr(t, "gross", None) is not None and _capture(t.gross, v) is not None
+    ]
+    total_capture = (
+        _capture(
+            sum((g for g, _v in captured), Decimal(0)), sum((v for _g, v in captured), Decimal(0))
+        )
+        if captured
+        else None
+    )
+    return {
+        "total": sum((v for _t, v in with_figure), Decimal(0)),
+        "with_figure": len(with_figure),
+        "no_bars": no_bars,
+        "not_worked_out": not_worked_out,
+        "capture": total_capture,
+        "capture_trades": len(captured),
+        "rows": [
+            {
+                "trip_id": t.trip_id,
+                "day": t.trading_day,
+                "symbol": t.symbol,
+                "rupees": v,
+                "capture": (
+                    _capture(t.gross, v) if getattr(t, "gross", None) is not None else None
+                ),
+                "href": f"/mirror/day/{t.trading_day}",
+            }
+            for t, v in most[:LEFT_SHOWN]
+        ],
+    }
 
 
 def _at(series: tuple, k: int) -> Decimal | None:

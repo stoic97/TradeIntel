@@ -55,6 +55,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from services.production.db import models as m
+from services.production.market import left_on_table as lot
 from services.production.market import sync
 from services.production.market.stored_reasons import (  # the words it stores
     NO_DAY,
@@ -101,6 +102,7 @@ class Leg:
     expiry: date | None
     entry_ts: datetime
     exit_ts: datetime
+    exit_price: Decimal | None = None  # what he got on the way out, for the post-exit excursion
 
 
 @dataclass(frozen=True)
@@ -507,6 +509,7 @@ def positions_of(sess: Session, imp: m.Import) -> list[Position]:
                         # a stored trip always has both times (a checked round trip)
                         entry_ts=cast(datetime, r.entry_ts),
                         exit_ts=cast(datetime, r.exit_ts),
+                        exit_price=r.exit_price,
                     )
                     for r in legs
                 ),
@@ -591,6 +594,7 @@ def work(
             )
         )
     by_trip = {p.trip_id: p for p in positions}
+    left = {p.trip_id: lot.of_position(p, prices, closed=closed) for p in positions}
     for x in settled:
         sess.add(
             m.BarTradeFigure(
@@ -605,6 +609,8 @@ def work(
                 short=x.short,
                 after_exit=_series_json(x.after_exit) if x.after_exit else None,
                 prior_minute=prior_minute_json(by_trip[x.trip_id], x, prices),
+                left_on_table=_text(left[x.trip_id].rupees),
+                left_reason=left[x.trip_id].reason,
             )
         )
     # a measured trade (no reason) always has its underlying

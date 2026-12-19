@@ -1743,7 +1743,7 @@ def after_close_page(ctx: dict, pick: str | None = None) -> dict:
     """The after-you-closed page for one underlying: its view and its chart at the page's size.
     The route passes the chip the trader picked."""
     v = ACL.view(ctx, pick)
-    return {"view": v, "page_chart": ACL.geometry(v)}
+    return {"view": v, "page_chart": ACL.geometry(v), "left": ACL.left_view(ctx)}
 
 
 def _zone_words(trip: mx.Trip) -> str:

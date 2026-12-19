@@ -115,3 +115,22 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## 11. Post-exit excursion and Exit capture
+
+How far the price went his way after he exited, to that session's close. First named "Left on table"; renamed to the desk term Post-exit excursion on 19 Dec 2026, with Exit capture added (TICKET-1309, comment 18608, signed in 18609). The definition below is unchanged. Signed by rikk, as founder, on 18 Dec 2026 (TICKET-1297, comment 18543), reversing R35 and section W for this one named figure only. Pawan can reverse it in a sentence.
+
+For one closed trade:
+
+- **Which trades:** a trade closed on a session day for which Scope holds the instrument's 1-minute bars, from the minute after his exit to that session's close (the exchange's close for that instrument; NSE and BSE 15:30 IST, MCX as in Scope's session table). Scope keeps the bars of each NSE stock and of MCX crude oil's near-month future; an option, an index future (Scope keeps the index, not the future) or another contract month has no bars of its own.
+- **Long trade:** (the highest bar high in that window − his exit price) × his quantity. If the price never went above his exit, it is 0.
+- **Short trade:** (his exit price − the lowest bar low in that window) × his quantity, with 0 as the floor.
+- **Rupees before charges,** and the page says "before charges". No extra exit's charges are estimated.
+- **The window never crosses into the next session or day.** A position carried overnight counts from its final exit only.
+- **No bars, no figure.** Such a trade shows "No minute bars for this trade, so nothing to show", and the page states how many trades had none (for example, expired option contracts that the price feed no longer serves).
+- **The page total is the sum over the trades with a figure,** with the count of trades it covers printed beside it.
+- **Words.** Label: "Post-exit excursion". Explainer: "How far the price moved in your favour after you exited, to that session's close."
+- **Exit capture,** per trade and over the trades it can be said for: realised move ÷ (realised move + post-exit excursion), both in rupees before charges, said per 100 and rounded half up ("Exit capture: 59 of every 100, over 3 trades"). The realised move is the trade's result before charges. It is shown only where the realised move is 0 or more and the sum is above 0; the total is the sum of the realised moves over the sum of both, over those trades. Explainer: "Of the move in your favour from entry to that session's close, the share you had at your exit."
+- **Still never:** calling it a loss, a mistake or a cost; putting it on the home dial; comparing it with other traders.
+
+Worked out by the bar-figure job (`services/production/market/left_on_table.py`), stored on `bar_trade_figure`, and shown in its own section on "After you closed".
