@@ -82,6 +82,18 @@ def chart(wf: W.Waterfall) -> Markup:
     return Markup("".join(out))
 
 
+HUNDRED = Decimal(100)
+
+
+def cost_drag(wf: W.Waterfall) -> Decimal | None:
+    """Cost drag: the waterfall's charges for every ₹100 of its result before charges, on the
+    result's size (a loss before charges drags by its size too). None when nothing was
+    charged on a result of zero, or there is no waterfall (definitions_v1.md, "Cost drag")."""
+    if not wf.included or not wf.before:
+        return None
+    return wf.charges / abs(wf.before) * HUNDRED
+
+
 def view(wf: W.Waterfall, ctx: dict) -> dict:
     """Everything the page draws; the template computes nothing."""
     if not wf.included:
@@ -111,4 +123,6 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         "left_out": wf.left_out,
         "included": len(wf.included),
         "all_href": S.see_all_href(KEY),
+        "drag": cost_drag(wf),
+        "charged": wf.charges,
     }
