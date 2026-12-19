@@ -16,7 +16,7 @@ import pytest
 
 from services.production.api import routes_mirror as RM
 from services.production.mirror import metrics as mx
-from tests.helpers.form_token import token_for
+from tests.helpers import worlds
 from tests.helpers.math_of_trading import make
 from tests.helpers.scope_chapters import readable
 
@@ -38,9 +38,9 @@ NAMES = [f"{symbol} options" for symbol in SMALL]
 
 
 @pytest.fixture()
-def read(client, monkeypatch):
+def read(engine, monkeypatch):
     """Point the report's routes at a made-up record, and read a page."""
-    client.post("/upload/demo", data={"csrf_token": token_for(client)})
+    client = worlds.client_of(worlds.demo(follow=True), engine)
     real = RM.loader.load_for
 
     def of(trips: list):
