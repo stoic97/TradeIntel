@@ -758,8 +758,9 @@ def year_in_review(request: Request, year: str):
     hrefs = {
         "all": YV.list_href(chosen),
         "charges": YV.charges_href(chosen),
-        "best": YV.list_href(chosen, month=review.best.key) if review.best else None,
-        "worst": YV.list_href(chosen, month=review.worst.key) if review.worst else None,
+        "high": YV.list_href(chosen, month=review.high.key) if review.high else None,
+        "low": YV.list_href(chosen, month=review.low.key) if review.low else None,
+        "only": YV.list_href(chosen, month=review.only.key) if review.only else None,
         "hour": YV.list_href(chosen, hour=review.busiest.hour) if review.busiest else None,
     }
     return page(
@@ -770,8 +771,9 @@ def year_in_review(request: Request, year: str):
         review=review,
         labels=YV.LABELS,
         hrefs=hrefs,
-        best_month=YV.month_label(review.best.key) if review.best else None,
-        worst_month=YV.month_label(review.worst.key) if review.worst else None,
+        high_month=YV.month_label(review.high.key) if review.high else None,
+        low_month=YV.month_label(review.low.key) if review.low else None,
+        only_month=YV.month_label(review.only.key) if review.only else None,
         busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
         not_back=YV.NOT_BACK,
         fall_printed=YV.fall_printed,

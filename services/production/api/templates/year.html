@@ -19,13 +19,17 @@
     {%- endif %}
     <div class="year-review__line"><dt class="label label--plain">{{ labels.months }}</dt>
       <dd><a class="figure-link" href="{{ hrefs.all }}"><span class="num">{{ Figure(r.months_made, "months")|count }}</span> of the <span class="num">{{ Figure(r.months_traded, "months")|count }}</span> {{ "month" if r.months_traded == 1 else "months" }} you traded</a></dd></div>
-    {%- if r.best %}
-    <div class="year-review__line"><dt class="label label--plain">{{ labels.best }}</dt>
-      <dd><a class="figure-link" href="{{ hrefs.best }}">{{ best_month }}</a>: {{ money(r.best.net) }}</dd></div>
+    {%- if r.only %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.only }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.only }}">{{ only_month }}</a>, {{ money(r.only.net) }}</dd></div>
     {%- endif %}
-    {%- if r.worst %}
-    <div class="year-review__line"><dt class="label label--plain">{{ labels.worst }}</dt>
-      <dd><a class="figure-link" href="{{ hrefs.worst }}">{{ worst_month }}</a>: {{ money(r.worst.net) }}</dd></div>
+    {%- if r.high %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels[r.high_label] }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.high }}">{{ high_month }}</a>: {{ money(r.high.net) }}</dd></div>
+    {%- endif %}
+    {%- if r.low %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels[r.low_label] }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.low }}">{{ low_month }}</a>: {{ money(r.low.net) }}</dd></div>
     {%- endif %}
     {%- if r.busiest %}
     <div class="year-review__line"><dt class="label label--plain">{{ labels.hour }}</dt>

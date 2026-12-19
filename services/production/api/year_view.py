@@ -42,6 +42,12 @@ LABELS = {
     "months": "Months that made money",
     "best": "Best month",
     "worst": "Worst month",
+    # Exact month words (rikk, 19 Dec; D9 on the ticket): "best" never names a losing month.
+    "smallest_loss": "Smallest loss",
+    "largest_loss": "Largest loss",
+    "largest_gain": "Largest gain",
+    "smallest_gain": "Smallest gain",
+    "only": "One month traded",
     "hour": "Busiest hour",
     "drawdown": "Max drawdown (peak to trough)",
     "adherence": "Rule adherence",
@@ -99,8 +105,11 @@ class YearReview:
     charges: Decimal | None  # None when no trade's charges are known
     months_made: int
     months_traded: int
-    best: Month | None
-    worst: Month | None  # None when he traded in one month only
+    high: Month | None  # the higher month of the pair, named by high_label
+    high_label: str | None
+    low: Month | None  # the lower month of the pair, named by low_label
+    low_label: str | None
+    only: Month | None  # set, and no pair, when he traded in one month only
     busiest: Hour | None
     drawdown: Any | None  # metrics.PeakFall, once that figure exists
     adherence: Any | None  # rule_adherence.Adherence, once that figure exists and he set rules
@@ -112,6 +121,41 @@ def _months(trips: list[mx.Trip]) -> list[Month]:
     for t in trips:
         nets[t.trading_day[:7]] += t.net
     return [Month(key, nets[key]) for key in sorted(nets)]
+
+
+def month_pair(
+    months: list[Month],
+) -> tuple[Month | None, str | None, Month | None, str | None]:
+    """The two months the page names, and the words for each, so that "best" never names a
+    losing month. A month at exactly zero is neither a gain nor a loss.
+
+    - Gains and losses both: best (highest net) and worst (lowest net).
+    - Losses only: smallest loss (nearest zero) and largest loss; one losing month, largest only.
+    - Gains only: largest gain and smallest gain; one winning month, largest only.
+    - One month traded, or every month at zero: no pair.
+    """
+    if len(months) < 2:
+        return None, None, None, None
+    gains = [m for m in months if m.net > 0]
+    losses = [m for m in months if m.net < 0]
+
+    def top(ms: list[Month]) -> Month:
+        return max(ms, key=lambda m: (m.net, m.key))
+
+    def bottom(ms: list[Month]) -> Month:
+        return min(ms, key=lambda m: (m.net, m.key))
+
+    if gains and losses:
+        return top(months), "best", bottom(months), "worst"
+    if losses:
+        if len(losses) == 1:
+            return None, None, losses[0], "largest_loss"
+        return top(losses), "smallest_loss", bottom(losses), "largest_loss"
+    if gains:
+        if len(gains) == 1:
+            return gains[0], "largest_gain", None, None
+        return top(gains), "largest_gain", bottom(gains), "smallest_gain"
+    return None, None, None, None
 
 
 def months_line(made: int, traded: int) -> str:
@@ -167,8 +211,7 @@ def build(
     counted them; ``rules`` are the rules he set, for rule adherence."""
     mine = of_year(trips, year)
     months = _months(mine)
-    best = max(months, key=lambda m: (m.net, m.key)) if months else None
-    worst = min(months, key=lambda m: (m.net, m.key)) if len(months) > 1 else None
+    high, high_label, low, low_label = month_pair(months)
     return YearReview(
         year=year,
         trades=len(mine),
@@ -176,8 +219,11 @@ def build(
         charges=charges,
         months_made=sum(1 for m in months if m.net > 0),
         months_traded=len(months),
-        best=best,
-        worst=worst,
+        high=high,
+        high_label=high_label,
+        low=low,
+        low_label=low_label,
+        only=months[0] if len(months) == 1 else None,
         busiest=_busiest(mine),
         drawdown=drawdown_of(mine),
         adherence=adherence_of(rules, mine),

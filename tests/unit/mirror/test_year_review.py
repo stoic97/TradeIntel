@@ -66,14 +66,18 @@ def test_months_that_made_money_count_out_of_the_months_he_traded():
     """By hand: January 10 - 4 = 6, March -6 + 3 = -3, May 2. Made money: January and May."""
     review = YV.build(YEAR, 2026)
     assert (review.months_made, review.months_traded) == (2, 3)
-    assert review.best == YV.Month("2026-01", Decimal("6"))
-    assert review.worst == YV.Month("2026-03", Decimal("-3"))
+    # Changed by hand for the exact month words (19 Dec): best and worst are now high and low,
+    # each with its label; this year has gains and losses, so the labels are best and worst.
+    assert (review.high, review.high_label) == (YV.Month("2026-01", Decimal("6")), "best")
+    assert (review.low, review.low_label) == (YV.Month("2026-03", Decimal("-3")), "worst")
 
 
-def test_one_month_has_a_best_and_no_worst():
+def test_one_month_has_its_own_line_and_no_pair():
+    """Changed by hand for the exact month words (19 Dec): one month traded is shown on its own
+    line, never as a "best month"."""
     review = YV.build(YEAR, 2025)
-    assert review.best == YV.Month("2025-12", Decimal("5"))
-    assert review.worst is None
+    assert review.only == YV.Month("2025-12", Decimal("5"))
+    assert review.high is None and review.low is None
 
 
 def test_the_busiest_hour_is_the_hour_he_opened_most_in():
@@ -104,7 +108,8 @@ def test_rule_adherence_needs_rules_he_set():
 
 def test_a_year_with_no_trades_has_nothing():
     review = YV.build(YEAR, 2024)
-    assert review.trades == 0 and review.best is None and review.busiest is None
+    assert review.trades == 0 and review.high is None and review.only is None
+    assert review.busiest is None
 
 
 # ---------- gate 2: home links to it in the first fourteen days of January ----------
