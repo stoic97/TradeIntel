@@ -204,15 +204,15 @@ def test_a_mix_with_no_charges_in_the_export_counts_both():
     """Not reached by any upload today (an import is calculated or it is not); worded anyway."""
     from services.production.charges.record import Basis
 
-    line = charges_words.basis_lines(Basis(net=3, before_table=0, gross=1), GROSS)
+    line = charges_words.basis_lines(Basis(net=3, not_priced=(), gross=1), GROSS)
     assert line == [
         (
             "Result is net on 3 trades. Result is gross on 1 trade: your export carries "
             "no charges for it."
         )
     ]
-    assert charges_words.basis_lines(Basis(net=3, before_table=0, gross=0), GROSS) == []
-    assert charges_words.basis_lines(Basis(net=0, before_table=0, gross=2), GROSS) == [GROSS]
+    assert charges_words.basis_lines(Basis(net=3, not_priced=(), gross=0), GROSS) == []
+    assert charges_words.basis_lines(Basis(net=0, not_priced=(), gross=2), GROSS) == [GROSS]
 
 
 # ---------- Gate 2 and 3: the record page ----------

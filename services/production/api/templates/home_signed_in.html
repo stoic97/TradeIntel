@@ -14,8 +14,8 @@
     {%- set books = printed_books(verdict) %}
     {%- set split = [books.options, books.others] %}
     <span class="scope-card__split">
-      <span class="body-small">Option trades {{ money(split[0]) }} · <span class="num">{{ Figure(verdict.options_trades, "trades")|count }}</span> {{ "trade" if verdict.options_trades == 1 else "trades" }}</span>
-      <span class="body-small">Stocks, ETFs and futures {{ money(split[1]) }} · <span class="num">{{ Figure(verdict.others_trades, "trades")|count }}</span> {{ "trade" if verdict.others_trades == 1 else "trades" }}</span>
+      <span class="body-small">Option trades {{ money(split[0]) }} · <span class="num">{{ Figure(verdict.options_trades, unit_noun())|count }}</span> {{ unit_noun(verdict.options_trades) }}</span>
+      <span class="body-small">Stocks, ETFs and futures {{ money(split[1]) }} · <span class="num">{{ Figure(verdict.others_trades, unit_noun())|count }}</span> {{ unit_noun(verdict.others_trades) }}</span>
     </span>
     {%- endif %}
     <span class="scope-card__foot"><span>Open your report</span><span aria-hidden="true">›</span></span>
@@ -31,7 +31,7 @@
   <section class="latest">
     <div class="latest__head"><h2 class="card-title">{{ days_heading }}</h2><a class="link link--back" href="/journals">All days</a></div>
     {%- for day in latest %}
-    <a class="latest__row" href="/journals/{{ day.id }}"><span class="latest__when"><span class="body">{{ day.period }}</span>{% if day.why %}<span class="body-small">{{ day.why }}</span>{% endif %}</span><span class="num table__num">{{ Figure(day.trades, "trades")|count }} {{ "trade" if day.trades == 1 else "trades" }}</span><span class="num table__num num--{{ day.net|tone }}">{{ Figure(day.net, "rupees")|rupees }}</span><span class="journal-index__go" aria-hidden="true">›</span></a>
+    <a class="latest__row" href="/journals/{{ day.id }}"><span class="latest__when"><span class="body">{{ day.period }}</span>{% if day.why %}<span class="body-small">{{ day.why }}</span>{% endif %}</span><span class="num table__num">{{ Figure(day.trades, unit_noun())|count }} {{ unit_noun(day.trades) }}</span><span class="num table__num num--{{ day.net|tone }}">{{ Figure(day.net, "rupees")|rupees }}</span><span class="journal-index__go" aria-hidden="true">›</span></a>
     {%- endfor %}
   </section>
   {%- endif %}

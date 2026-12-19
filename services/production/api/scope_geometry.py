@@ -578,7 +578,7 @@ def build_dial(view: dict, size_name: str = "phone", opts: dict | None = None) -
                         rr["divStart"] + 3,
                         rr["inner"] - 3,
                     )
-                    if state in ("not-in-file", "no-prices")
+                    if state in ("not-in-file", "no-prices", "single-trades")
                     else ""
                 ),
                 # Worse than its own reference: a quiet fill, under the ticks and words.

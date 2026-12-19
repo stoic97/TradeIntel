@@ -6,7 +6,7 @@
 {%- if f.state or not f.story %}
 {% include "scope/_state.html" %}
 {%- else %}
-<p class="mirror"><span class="num">{{ Figure(b.data.busiest, "trades")|count }}</span> {{ "trade" if b.data.busiest == 1 else "trades" }}, against your usual <span class="num">{{ Figure(b.data.usual, "trades") }}</span>.</p>
+<p class="mirror"><span class="num">{{ Figure(b.data.busiest, unit_noun())|count }}</span> {{ unit_noun(b.data.busiest) }}, against your usual <span class="num">{{ Figure(b.data.usual, unit_noun()) }}</span>.</p>
 {{ ink_bars(b.data.pair) }}
 <details class="hero-numbers" id="busiest"><summary class="link">As numbers</summary>
 {{ b.data.table }}

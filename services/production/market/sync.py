@@ -52,9 +52,9 @@ WAITING, FETCHED, GAVE_UP = "waiting", "fetched", "gave up"
 
 def folder_of(prices: layer.Prices, underlying: str) -> str:
     entry = prices.mapping.entries.get(underlying)
-    # stocks is None when the mapping has no stocks section, and that raises TypeError here
-    stocks = prices.mapping.stocks
-    return entry["folder"] if entry else stocks["folder"].format(symbol=underlying)  # type: ignore[index]  # stocks may be None, see follow-up
+    if entry:
+        return entry["folder"]
+    return prices.mapping.stock_section()["folder"].format(symbol=underlying)
 
 
 def session_check(
@@ -186,6 +186,14 @@ def _stock_days(
         .where(m.MarketDayRequest.status == WAITING)
         .order_by(m.MarketDayRequest.id)
     ).all():
+        # With no stock underlyings, a stock's day asked for earlier is not requested: it is left
+        # as it was, and counted nowhere.
+        if not (
+            req.underlying in KEPT_WHOLE
+            or req.underlying in prices.mapping.entries
+            or prices.mapping.stocks
+        ):
+            continue
         day = date.fromisoformat(req.trading_day)
         req.updated_at = now
         if req.underlying in KEPT_WHOLE:

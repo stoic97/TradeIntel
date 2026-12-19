@@ -28,6 +28,7 @@ from markupsafe import Markup
 
 from services.production.api import charts, formatting, wins_gap
 from services.production.api import scope_map as SM
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 
 MINIMUM = mx.BOOK_ROW_MINIMUM
@@ -47,10 +48,10 @@ def _trades_href(name: str) -> str:
 def _why_hatched(same_day: int) -> str:
     """What a row with no win rate says: its same-day trades against the minimum a rate needs."""
     if same_day >= MINIMUM:
-        return f"Hatched: fewer than {formatting.count(MINIMUM)} of its trades won or lost."
+        return f"Hatched: fewer than {formatting.count(MINIMUM)} of its {units.noun()} won or lost."
     return (
-        f"Hatched: {formatting.count(same_day)} of {formatting.count(MINIMUM)} same-day trades "
-        "a win rate needs."
+        f"Hatched: {formatting.count(same_day)} of {formatting.count(MINIMUM)} same-day "
+        f"{units.noun()} a win rate needs."
     )
 
 
@@ -147,4 +148,6 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
         if inside
         else Markup(""),
         "instrument_count": len(inside),
+        "opens": any(r.href for r in rows),
+        "instruments_open": any(r.href for r in inside),
     }

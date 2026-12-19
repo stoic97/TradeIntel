@@ -32,6 +32,10 @@ class Fact:
     the facts main has; a fact added after them sits in a list under the phone dial instead, and
     keeps its wedge on desktop. A new fact sets this on purpose: test_phone_dial_list names the
     rest."""
+    on_desktop_dial: bool = True
+    """Whether it has a wedge on its chapter's desktop dial. Every fact has, as on main; one set
+    False is reached from its neighbouring pages and the chapter's list instead, and the desktop
+    dial, its reading line and its ring are drawn as they were without it."""
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,17 @@ CHAPTERS: tuple[Chapter, ...] = (
         (
             Fact("hidden", "What your tradebook has been hiding", "notold"),
             Fact("worst-days", "Your worst trading days", "worst"),
+            # The worst days' page with the sign turned, and one picture of both. Drawn by
+            # charts.ten_days_chart, not by the kit. Off the phone dial like every fact added after
+            # it was sized, and off the desktop dial too (ruled 18 Dec: no fifth wedge): it is
+            # reached from the worst days' page and the chapter's list.
+            Fact(
+                "best-days",
+                "Your best trading days",
+                "best",
+                on_phone_dial=False,
+                on_desktop_dial=False,
+            ),
             Fact("money", "Where the money came from", "money"),
             Fact("charges", "Where the money went", "waterfall", on_phone_dial=False),
         ),
@@ -181,11 +196,16 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
 
 
 def title_of(key: str, counted_days: int) -> str:
-    """A page's name on one record. The worst-days page follows its own body: under five counted
-    days it names "trading days", never "worst" (D9)."""
+    """A page's name on one record. The worst-days page, and the best-days page beside it, follow
+    their own body: under five counted days they name "trading days", never "worst" or "best"
+    (D9)."""
     if key == "worst-days" and counted_days < 5:
         only = "only " if counted_days == 1 else ""
         return f"Your {only}{formatting.worst_days_noun(counted_days)}"
+    if key == "best-days" and counted_days < 5:  # the count is in the name
+        if counted_days == 1:
+            return "Your only trading day"
+        return f"Your {formatting.count(counted_days)} trading days"
     return FIGURES[key].title
 
 
@@ -235,12 +255,39 @@ def see_all_href(key: str, **filters) -> str:
 
 PAGES: tuple[Fact, ...] = tuple(f for c in CHAPTERS for f in c.facts)
 
+PAGE_LINES: dict[str, str] = {
+    "hidden": "The counts your broker's statements don't show",
+    "worst-days": "The five days with the largest losses",
+    "best-days": "The five days with the largest gains",
+    "money": "Your largest wins and losses, trade by trade",
+    "charges": "Charges and taxes taken from each trade",
+    "math": "How often you won, and by how much",
+    "run": "Your longest string of losing trades",
+    "clock": "Your results by the hour you traded",
+    "before": "The market in the minute before you bought",
+    "after": "What the price did after your entry",
+    "down": "What you did after two straight losses",
+    "size": "Your trade size after a losing trade",
+    "back-in": "How soon you traded again after closing",
+    "same-way": "When you traded the same direction again",
+    "next-day": "Your trading the day after a big day",
+    "busiest": "The day you made the most trades",
+    "after-close": "What the price did after you closed",
+    "unread": "Which rows of your file we read",
+    "risk": "Trades where your file gave a risk figure",
+    "not-told": "What this report leaves out, and why",
+}
+"""What each page holds, in one line under its title in Previous and Next: at most eight
+words, what the page shows and never what it found. One per page; a page added without one fails
+its test. The words are D9-signed on the ticket that added them."""
+
 LAST_STEP = {
     "key": None,
     "small": "You've read the report",
     "title": "Start with your days worth a look",
     "label": "You've read the report. Start with your days worth a look.",
     "href": "/journals",
+    "line": "Your Journal, one day at a time",
 }
 
 
@@ -257,6 +304,8 @@ def _step(to: Fact, small: str, counted_days: int) -> dict:
         "title": title,
         "label": f"{small}: {title}",
         "href": fact_href(to.key),
+        # Fewer than five days are never called five: the best days' line waits for them.
+        "line": "" if to.key == "best-days" and counted_days < 5 else PAGE_LINES[to.key],
     }
 
 
@@ -352,6 +401,9 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
     trips: list[mx.Trip] = ctx["trips"]
     if key in ("worst-days", "share"):
         days = {d.trading_day for d in ctx["worst_days"].days}
+        return [t for t in trips if t.trading_day in days]
+    if key == "best-days":
+        days = {d.trading_day for d in ctx["best_days"].days}
         return [t for t in trips if t.trading_day in days]
     if key == "money":
         ids = {t.trip_id for t in ctx["best"] + ctx["worst"] + ctx["held_past_day"].trips}
@@ -452,6 +504,8 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
     elif key == "math":
         parts = [(title, [t for t in shown if getattr(t, flag)]) for title, flag in OUTCOMES]
     elif key == "clock":
+        # By the hour opened: a trade from a day-level file has no hour (definitions_v1.md).
+        shown = [t for t in shown if mx.has_times(t)]
         hours = sorted({t.entry_ts.hour for t in shown})
         books = sorted({mx.trade_book(t) for t in shown})
         if len(books) > 1:  # one book per clock, so the list keeps them apart too
@@ -576,9 +630,11 @@ def trade(
         "paid": t.premium,
         "result_percent": t.result_percent,
         "day": formatting.day(t.trading_day),
-        "time_in": t.entry_ts.strftime("%H:%M"),
-        "time_out": t.exit_ts.strftime("%H:%M"),
-        "held_seconds": t.holding_seconds,
+        # A day-level file gives the day and no time: no time is printed, and a trade opened
+        # and closed the same day has no hold to say (definitions_v1.md).
+        "time_in": t.entry_ts.strftime("%H:%M") if mx.has_times(t) else None,
+        "time_out": t.exit_ts.strftime("%H:%M") if mx.has_times(t) else None,
+        "held_seconds": t.holding_seconds if mx.has_times(t) or not t.closed_same_day else None,
         "net": net,
         "fill_minutes": [0, t.holding_seconds / 60],
         "fills": [],
