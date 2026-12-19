@@ -213,10 +213,10 @@ def landing_for(sess, trader: m.Trader) -> str:
 def record_is_clean(sess, imp: m.Import) -> bool:
     """Whether an import needs nothing from him, so its import check can be skipped.
 
-    No row set aside as unreadable, no suspected duplicate he has yet to confirm, and charges
-    priced: in the file, or worked out by us for every trade. The one place that says it.
+    No row set aside as unreadable, and no suspected duplicate he has yet to confirm. The one
+    place that says it. Charges are not asked: a trade Scope's own rate table cannot price is
+    Scope's gap, not something he can act on, and the pages say "before charges" for it.
     """
-    from services.production.charges import record as charge_record
     from services.production.ctr.intake import persist
 
     unreadable = sess.scalars(
@@ -224,11 +224,7 @@ def record_is_clean(sess, imp: m.Import) -> bool:
         .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "REJECTED")
         .limit(1)
     ).first()
-    if unreadable is not None or persist.still_suspected(sess, imp):
-        return False
-    if charge_record.not_priced_count(sess, imp):
-        return False
-    return bool(imp.fees_available) or charge_record.calculated(sess, imp)
+    return unreadable is None and not persist.still_suspected(sess, imp)
 
 
 LOGIN_ID_MAX = 100

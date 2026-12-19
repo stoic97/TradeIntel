@@ -48,7 +48,9 @@ BOTH = DUPLICATED + (
     b"2026-10-15,15:00:00,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,,,Traded\n"
 )
 
-ASKS = re.compile(r'<h1 class="title">What we read</h1>\s*<p class="lead import__asks">(.*?)</p>', re.S)
+ASKS = re.compile(
+    r'<h1 class="title">What we read</h1>\s*<p class="lead import__asks">(.*?)</p>', re.S
+)
 
 
 def text(html: str) -> str:
@@ -116,7 +118,9 @@ def test_the_pages_still_say_the_unpriced_trade_is_before_charges(client):
 
 
 def test_a_row_set_aside_sends_him_to_the_check_whose_first_line_says_so(client, engine):
-    assert upload(client, content=UNREADABLE).headers["location"] == f"/imports/{the_import(engine)}"
+    assert (
+        upload(client, content=UNREADABLE).headers["location"] == f"/imports/{the_import(engine)}"
+    )
     assert first_line(client, engine) == "1 row was set aside: we could not read it."
 
 
