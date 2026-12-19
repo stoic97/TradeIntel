@@ -927,7 +927,7 @@ def ten_days_chart(days: Sequence[TenDay]) -> Markup:
     )
     return Markup(
         '<figure class="td" data-chart="ten-days">'
-        f'<svg class="td-svg" viewBox="0 0 {TEN_W} {height:.0f}" width="100%" role="group" '
+        f'<svg class="td-svg" viewBox="0 0 {TEN_W} {height:.0f}" width="100%" role="img" '
         'aria-label="Your five best days and your five worst, each as your running result '
         'through the day, on one clock and one rupee scale">'
         + "".join(parts)

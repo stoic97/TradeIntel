@@ -2690,7 +2690,7 @@ def home_view(
         states = ["opened" if d else "unread" for d in done]
         if "unread" in states:
             states[states.index("unread")] = "current"
-        every = [f.key for c in S.CHAPTERS for f in c.facts if f.on_desktop_dial]
+        every = [f.key for c in S.CHAPTERS for f in c.facts]  # the pages the rail counts
         view.update(
             progress=states, progressLabel=read_line(sum(k in read for k in every), len(every))
         )

@@ -258,6 +258,7 @@ PAGES: tuple[Fact, ...] = tuple(f for c in CHAPTERS for f in c.facts)
 PAGE_LINES: dict[str, str] = {
     "hidden": "The counts your broker's statements don't show",
     "worst-days": "The five days with the largest losses",
+    "best-days": "The five days with the largest gains",
     "money": "Your largest wins and losses, trade by trade",
     "charges": "Charges and taxes taken from each trade",
     "math": "How often you won, and by how much",
