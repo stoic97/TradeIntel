@@ -27,6 +27,7 @@ from pathlib import Path
 from services.production.ctr.adapters import (
     angelone_trades,
     dhan_global,
+    dhan_joined,
     dhan_tradebook,
     filemap,
     fyers_tradebook,
@@ -92,6 +93,14 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=dhan_global.parse,
         not_a_trade=dhan_global.not_a_trade,
         row_ids=dhan_global.row_ids,
+    ),
+    Adapter(
+        # Both Dhan files read as one record: only ``pipeline.combine`` writes this heading.
+        adapter_id=dhan_joined.FORMAT_ID,
+        header=dhan_joined.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_joined_filemap.yaml",
+        parse=dhan_joined.parse,
+        row_ids=dhan_joined.row_ids,
     ),
     Adapter(
         adapter_id=groww_orders.FORMAT_ID,
