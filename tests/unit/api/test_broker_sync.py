@@ -55,6 +55,13 @@ HOW_OFTEN_V4 = (
     "last time."
 )
 HOW_OFTEN_V3 = "When you open Scope, we fetch the trades you've made since the last time."
+LETS_US_V4 = (
+    "You let us fetch your trades from your broker after each trading day, and when you open "
+    "Scope, until you disconnect."
+)
+LETS_US_V3 = (
+    "You let us fetch your trades from your broker each time you open Scope, until you disconnect."
+)
 NEEDS_RECONNECT = "Needs reconnect"
 SYNC_FAILED = "Sync failed: {reason}"
 
@@ -133,6 +140,8 @@ def test_version_4_is_in_force_and_reviewed_by_the_founders_ruling():
 
 def test_version_4_says_after_each_trading_day_and_when_he_opens_scope():
     assert cs.BROKER_PULL.how_often == HOW_OFTEN_V4
+    assert LETS_US_V4 in cs.BROKER_PULL.purpose.body
+    assert "each time you open Scope" not in cs.broker_pull_wording()
     assert "How often: " + HOW_OFTEN_V4 in cs.broker_pull_wording()
     assert cs.BROKER_PULL.after_close is True
 
@@ -141,7 +150,10 @@ def test_every_other_sentence_of_version_4_is_version_3s():
     v3 = cs.broker_text("broker-3-draft")
     v4 = cs.BROKER_PULL
     assert v3 is not None and v3.how_often == HOW_OFTEN_V3 and v3.after_close is False
-    assert v4.purpose == v3.purpose
+    assert v4.purpose.title == v3.purpose.title
+    assert v4.purpose.key == v3.purpose.key and v4.purpose.enum == v3.purpose.enum
+    assert v4.purpose.body == v3.purpose.body.replace(LETS_US_V3, LETS_US_V4)
+    assert LETS_US_V3 in v3.purpose.body and LETS_US_V4 in v4.purpose.body
     assert v4.what_we_fetch == v3.what_we_fetch
     assert v4.how_long == v3.how_long
     assert v4.how_to_stop == v3.how_to_stop
@@ -149,7 +161,9 @@ def test_every_other_sentence_of_version_4_is_version_3s():
     assert v4.brokers == v3.brokers
     assert v4.promise == v3.promise
     v3_words = cs.broker_pull_wording(v3).replace("[broker-3-draft]", "[broker-4]")
-    assert cs.broker_pull_wording(v4) == v3_words.replace(HOW_OFTEN_V3, HOW_OFTEN_V4)
+    assert cs.broker_pull_wording(v4) == v3_words.replace(HOW_OFTEN_V3, HOW_OFTEN_V4).replace(
+        LETS_US_V3, LETS_US_V4
+    )
 
 
 def test_a_grant_on_version_3_is_asked_again(engine):

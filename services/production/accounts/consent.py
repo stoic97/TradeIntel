@@ -20,6 +20,7 @@ from the row rather than from whatever the template says today.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
@@ -172,10 +173,11 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # Upstox and Groww, a test that their connections only ever ask for his trades).
 #
 # Version 4 (the after-close sync): a server job fetches each live connection after each trading
-# day, with nobody signed in, so "How often" says so. That is the one sentence changed; every other
-# sentence is version 3's, word for word, and version 3 stays below as it was shown. Reviewed by
-# rikk, as founder, 20 Dec 2026 (the founder's ruling of that day on the broker-connect epic, which
-# reviews version 4 as it merges). Written so it does not depend on version 3's own flag.
+# day, with nobody signed in, so "How often" says so, and so does the purpose's sentence on what he
+# lets us do. Those are the two sentences changed; every other sentence is version 3's, word for
+# word, and version 3 stays below as it was shown. Reviewed by rikk, as founder, 20 Dec 2026
+# (the founder's ruling of that day on the broker-connect epic, which reviews version 4 as it
+# merges). Written so it does not depend on version 3's own flag.
 
 READ_ONLY_HEAD = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
@@ -340,7 +342,14 @@ BROKER_PULL_V3 = BrokerPullText(
 BROKER_PULL = BrokerPullText(
     version="broker-4",
     reviewed=True,
-    purpose=BROKER_PULL_V3.purpose,
+    purpose=dataclasses.replace(
+        _BROKER_PULL_PURPOSE,
+        body=(
+            "This is separate from the file you uploaded. You let us fetch your trades from your "
+            "broker after each trading day, and when you open Scope, until you disconnect. Without "
+            "it you can still upload files by hand, exactly as before."
+        ),
+    ),
     what_we_fetch=BROKER_PULL_V3.what_we_fetch,
     how_often=_HOW_OFTEN_V4,
     how_long=BROKER_PULL_V3.how_long,
