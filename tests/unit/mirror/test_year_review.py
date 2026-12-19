@@ -161,7 +161,7 @@ def test_his_year_shows_every_line_and_no_way_to_share_it(client, engine):
     html = client.get(f"/year/{year}").text
     assert YV.TITLE.format(year=year) in html
     assert YV.INTRO.format(year=year) in html
-    for key in ("trades", "months", "best", "hour"):
+    for key in ("trades", "months", "hour"):
         assert YV.LABELS[key] in html, key
     # The contract record carries no charges: its net says so, and no charges line shows.
     assert YV.LABELS["net_before"] in html
@@ -245,3 +245,92 @@ def test_the_drawdown_prints_the_amount_home_prints_for_the_same_drop():
     assert YV.fall_printed(fall) == Decimal("27646")
     start = SimpleNamespace(amount=Decimal("300.40"), points=(("d", Decimal("-300.40")),), first=0)
     assert YV.fall_printed(start) == Decimal("300")
+
+
+# ---------- exact month labels (rikk, 19 Dec; D9 comment 18673, signed in 18674) ----------
+
+MONTH_WORDS_SIGNED = ("18673", "18674")
+
+
+def _months(*nets: str) -> list:
+    """One trade per month, January onward, each with the net given."""
+    return mx.load_trips(
+        [row(i, f"2026-{i:02d}-05", "10:00", net) for i, net in enumerate(nets, start=1)]
+    )
+
+
+def _pair(review) -> tuple:
+    high = (review.high_label, review.high.net) if review.high else None
+    low = (review.low_label, review.low.net) if review.low else None
+    return high, low
+
+
+def test_a_year_with_gains_and_losses_says_best_and_worst_month():
+    """By hand: +5, -3, +2. Best +5 (January), worst -3 (February)."""
+    assert _pair(YV.build(_months("5", "-3", "2"), 2026)) == (
+        ("best", Decimal("5")),
+        ("worst", Decimal("-3")),
+    )
+
+
+def test_a_year_of_losses_never_says_best_month():
+    """By hand: -5, -3, -8. Smallest loss -3, largest loss -8."""
+    assert _pair(YV.build(_months("-5", "-3", "-8"), 2026)) == (
+        ("smallest_loss", Decimal("-3")),
+        ("largest_loss", Decimal("-8")),
+    )
+
+
+def test_a_year_of_gains_says_largest_and_smallest_gain():
+    """By hand: +5, +3, +8. Largest gain +8, smallest gain +3."""
+    assert _pair(YV.build(_months("5", "3", "8"), 2026)) == (
+        ("largest_gain", Decimal("8")),
+        ("smallest_gain", Decimal("3")),
+    )
+
+
+def test_a_flat_month_is_neither_a_gain_nor_a_loss():
+    """By hand: +5 and 0: one gain only, so "Largest gain" alone. -4 and 0: "Largest loss"
+    alone. 0 and 0: no pair."""
+    assert _pair(YV.build(_months("5", "0"), 2026)) == (("largest_gain", Decimal("5")), None)
+    assert _pair(YV.build(_months("-4", "0"), 2026)) == (None, ("largest_loss", Decimal("-4")))
+    assert _pair(YV.build(_months("0", "0"), 2026)) == (None, None)
+
+
+def test_a_flat_month_beside_gains_and_losses_is_not_the_worst():
+    """By hand: +5, 0, -2. Mixed: best +5, worst -2, never the flat month."""
+    assert _pair(YV.build(_months("5", "0", "-2"), 2026)) == (
+        ("best", Decimal("5")),
+        ("worst", Decimal("-2")),
+    )
+
+
+def test_one_month_traded_is_one_line_and_no_pair():
+    review = YV.build(_months("-7"), 2026)
+    assert review.only == YV.Month("2026-01", Decimal("-7"))
+    assert _pair(review) == (None, None)
+
+
+def test_the_month_labels_are_the_signed_ones():
+    assert MONTH_WORDS_SIGNED == ("18673", "18674")
+    assert YV.LABELS["best"] == "Best month"
+    assert YV.LABELS["worst"] == "Worst month"
+    assert YV.LABELS["smallest_loss"] == "Smallest loss"
+    assert YV.LABELS["largest_loss"] == "Largest loss"
+    assert YV.LABELS["largest_gain"] == "Largest gain"
+    assert YV.LABELS["smallest_gain"] == "Smallest gain"
+    assert YV.LABELS["only"] == "One month traded"
+
+
+def test_a_losing_year_page_never_prints_best_month(client, engine, monkeypatch):
+    """Through the route: with every month losing, the page says the loss words, not "Best"."""
+    year = _first_year(engine)
+    real = YV.build
+
+    def all_losing(trips, y, charges=None, rules=None):
+        return real(_months("-5", "-3"), 2026, charges=charges, rules=rules)
+
+    monkeypatch.setattr(YV, "build", all_losing)
+    html = client.get(f"/year/{year}").text
+    assert YV.LABELS["smallest_loss"] in html and YV.LABELS["largest_loss"] in html
+    assert YV.LABELS["best"] not in html and YV.LABELS["worst"] not in html
