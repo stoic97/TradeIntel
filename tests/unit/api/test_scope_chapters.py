@@ -111,22 +111,22 @@ def test_a_chapter_in_states_still_draws(n):
 @pytest.mark.parametrize("n", [1, 2, 3, 4])
 def test_the_dial_has_a_slice_per_fact_in_slice_order(n):
     view = SF.chapter_view(n, FIGS)
-    # On desktop every fact has its wedge; a fact off the phone dial (1006) is in its list there.
-    assert [i["name"] for i in view.get("desktop_items", view["items"])] == [
-        f.title for f in S.chapter(n).facts
-    ]
+    # On desktop every fact has its wedge but one the founder's ruling of 18 Dec keeps off it (no
+    # fifth wedge for Your best trading days); a fact off the phone dial (1006) is in its list there.
+    drawn = [f for f in S.chapter(n).facts if f.on_desktop_dial]
+    assert [i["name"] for i in view.get("desktop_items", view["items"])] == [f.title for f in drawn]
     assert [i["name"] for i in view["items"]] == [
         f.title for f in S.chapter(n).facts if f.on_phone_dial
     ]
     assert view["centre"] == {"name": S.chapter(n).name, "scopeHref": S.home_href(tap=n)}
     svg = str(dial.scope_dial(view, "desktop"))
-    assert svg.count('<a class="scope__slice') == len(S.chapter(n).facts)
+    assert svg.count('<a class="scope__slice') == len(drawn)
     # Each wedge opens the trades behind its figure (TICKET-905); one with none is plain.
-    for f in S.chapter(n).facts:
+    for f in drawn:
         opens = FIGS[f.key]["opens"]
         if opens:
             assert f'href="{opens.replace("&", "&amp;")}"' in svg
-    plain = [f for f in S.chapter(n).facts if not FIGS[f.key]["opens"]]
+    plain = [f for f in drawn if not FIGS[f.key]["opens"]]
     assert svg.count("scope__slice--plain") == len(plain)
 
 

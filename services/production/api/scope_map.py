@@ -32,6 +32,10 @@ class Fact:
     the facts main has; a fact added after them sits in a list under the phone dial instead, and
     keeps its wedge on desktop. A new fact sets this on purpose: test_phone_dial_list names the
     rest."""
+    on_desktop_dial: bool = True
+    """Whether it has a wedge on its chapter's desktop dial. Every fact has, as on main; one set
+    False is reached from its neighbouring pages and the chapter's list instead, and the desktop
+    dial, its reading line and its ring are drawn as they were without it."""
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,17 @@ CHAPTERS: tuple[Chapter, ...] = (
         (
             Fact("hidden", "What your tradebook has been hiding", "notold"),
             Fact("worst-days", "Your worst trading days", "worst"),
+            # The worst days' page with the sign turned, and one picture of both. Drawn by
+            # charts.ten_days_chart, not by the kit. Off the phone dial like every fact added after
+            # it was sized, and off the desktop dial too (ruled 18 Dec: no fifth wedge): it is
+            # reached from the worst days' page and the chapter's list.
+            Fact(
+                "best-days",
+                "Your best trading days",
+                "best",
+                on_phone_dial=False,
+                on_desktop_dial=False,
+            ),
             Fact("money", "Where the money came from", "money"),
             Fact("charges", "Where the money went", "waterfall", on_phone_dial=False),
         ),
@@ -184,11 +199,16 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
 
 
 def title_of(key: str, counted_days: int) -> str:
-    """A page's name on one record. The worst-days page follows its own body: under five counted
-    days it names "trading days", never "worst" (D9)."""
+    """A page's name on one record. The worst-days page, and the best-days page beside it, follow
+    their own body: under five counted days they name "trading days", never "worst" or "best"
+    (D9)."""
     if key == "worst-days" and counted_days < 5:
         only = "only " if counted_days == 1 else ""
         return f"Your {only}{formatting.worst_days_noun(counted_days)}"
+    if key == "best-days" and counted_days < 5:  # the count is in the name
+        if counted_days == 1:
+            return "Your only trading day"
+        return f"Your {formatting.count(counted_days)} trading days"
     return FIGURES[key].title
 
 
@@ -241,6 +261,7 @@ PAGES: tuple[Fact, ...] = tuple(f for c in CHAPTERS for f in c.facts)
 PAGE_LINES: dict[str, str] = {
     "hidden": "The counts your broker's statements don't show",
     "worst-days": "The five days with the largest losses",
+    "best-days": "The five days with the largest gains",
     "money": "Your largest wins and losses, trade by trade",
     "charges": "Charges and taxes taken from each trade",
     "math": "How often you won, and by how much",
@@ -287,7 +308,8 @@ def _step(to: Fact, small: str, counted_days: int) -> dict:
         "title": title,
         "label": f"{small}: {title}",
         "href": fact_href(to.key),
-        "line": PAGE_LINES[to.key],
+        # Fewer than five days are never called five: the best days' line waits for them.
+        "line": "" if to.key == "best-days" and counted_days < 5 else PAGE_LINES[to.key],
     }
 
 
@@ -383,6 +405,9 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
     trips: list[mx.Trip] = ctx["trips"]
     if key in ("worst-days", "share"):
         days = {d.trading_day for d in ctx["worst_days"].days}
+        return [t for t in trips if t.trading_day in days]
+    if key == "best-days":
+        days = {d.trading_day for d in ctx["best_days"].days}
         return [t for t in trips if t.trading_day in days]
     if key == "money":
         ids = {t.trip_id for t in ctx["best"] + ctx["worst"] + ctx["held_past_day"].trips}

@@ -183,6 +183,7 @@ FACTORS: tuple[Factor, ...] = (
     F("Holding and exits", "Losses that grew late", K.ONLY_AFTER, S.NEEDS_BARS, checks=("E4p",)),
     # Results
     F("Results", "Worst days", K.ONLY_AFTER, S.WORKED_OUT, facts=("worst-days",)),
+    F("Results", "Best days", K.ONLY_AFTER, S.WORKED_OUT, facts=("best-days",)),
     F("Results", "Best and worst trades", K.ONLY_AFTER, S.WORKED_OUT, facts=("money",)),
     F(
         "Results",
