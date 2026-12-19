@@ -172,6 +172,15 @@ def test_a_grant_on_version_3_is_asked_again(engine):
         assert bc.has_grant_in_force(sess, trader) is False
 
 
+@pytest.mark.parametrize("broker", ["dhan", "zerodha"])
+def test_the_connect_page_shows_the_version_4_sentence_before_he_agrees(client, broker):
+    """The sentence that says the job exists is on the page he agrees on, not only on the row."""
+    page = client.get(f"/connect/{broker}").text.replace("&#39;", "'")
+    assert 'name="agree"' in page
+    assert HOW_OFTEN_V4 in page
+    assert HOW_OFTEN_V3 not in page.replace(HOW_OFTEN_V4, "")
+
+
 # ---------- trading days: the calendar the repo keeps, never a guess ----------
 
 
