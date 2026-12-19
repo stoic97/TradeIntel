@@ -145,7 +145,7 @@ PDF_REFUSAL = (
 )
 
 DHAN_PNL = "Dhan's profit-and-loss report"
-# D9-signed by rikk, 19 Dec 2026 (TICKET-1301, comments 18678 and 18679).
+# D9-signed by rikk, 19 Dec 2026, on TICKET-1301 (the comment ids are in its test).
 DHAN_PNL_REFUSAL = (
     "This is Dhan's profit-and-loss report: one row for each instrument, not a list of your "
     "trades. Download Global Transactions instead, from Statements & Reports, then Equity & "
