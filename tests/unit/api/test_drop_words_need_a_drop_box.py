@@ -69,24 +69,38 @@ def test_a_guide_says_drop_only_where_the_page_has_a_drop_box(client, key):
     assert "drop" not in text, key
 
 
-def test_another_broker_has_no_drop_words_either(client):
+# Changed by hand for TICKET-1288 (founder's ruling, 18 Dec 2026): a broker with no checked
+# reader now has a drop box (his file is read from the columns he confirms), so its guide keeps
+# its drop steps and the "drop them all together" line, and the keep line is not shown. Sahi is
+# upload-closed: no drop box and no guide steps at all. Gate 2's rule is unchanged: "drop" only
+# where the page has a drop box (the first test above).
+
+
+def test_another_broker_has_a_drop_box_and_its_drop_words(client):
     html = tab(client, "other", "Hill Securities")
-    assert not has_drop_box(html)
+    assert has_drop_box(html)
     text = said(main_of(html))
-    assert "drop" not in text.lower()
-    assert KEEP.format(name="Hill Securities") in text
+    assert brokers.GUIDE_LAST_LINE in text
+    assert KEEP.format(name="Hill Securities") not in text
 
 
-@pytest.mark.parametrize("key", [b.key for b in brokers.BROKERS if not b.reader and b.steps])
-def test_an_unread_broker_ends_with_what_to_keep(client, key):
-    name = brokers.BY_KEY[key].name
-    assert KEEP.format(name=name) in said(main_of(tab(client, key)))
+@pytest.mark.parametrize(
+    "key", [b.key for b in brokers.BROKERS if not b.reader and not b.closed and b.steps]
+)
+def test_an_unread_broker_read_by_its_columns_keeps_its_drop_steps(client, key):
+    html = tab(client, key)
+    assert has_drop_box(html)
+    text = said(main_of(html))
+    assert list(brokers.BY_KEY[key].steps)[-1] in text
+    assert brokers.GUIDE_LAST_LINE in text
+    assert KEEP.format(name=brokers.BY_KEY[key].name) not in text
 
 
-def test_a_step_that_ends_by_dropping_keeps_the_rest_of_it(client):
-    if brokers.BY_KEY["sahi"].reader:
-        pytest.skip("Sahi is read now, so its step keeps the drop clause")
-    assert SAHI_STEP in said(main_of(tab(client, "sahi")))
+def test_sahi_is_closed_with_no_drop_box_and_no_steps(client):
+    html = tab(client, "sahi")
+    assert not has_drop_box(html)
+    assert SAHI_STEP not in said(main_of(html))
+    assert "drop" not in said(main_of(html)).lower()
 
 
 @pytest.mark.parametrize("key", [b.key for b in brokers.BROKERS if b.reader and b.steps])

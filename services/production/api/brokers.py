@@ -360,7 +360,7 @@ def guide_for(chosen: dict | None) -> dict | None:
         return None
     name = chosen["name"]
     b = chosen["broker"]
-    # Since 1288 a broker with no checked reader has a drop box too (his file is read from the
+    # A broker with no checked reader has a drop box too (his file is read from the
     # columns he confirms); only a closed broker has none.
     drop_box = bool(chosen["reader"] or chosen["columns"])
     steps = _steps_shown(b.steps if b else OTHER_STEPS, drop_box)
