@@ -138,7 +138,7 @@ def test_reading_again_reads_every_file(client, engine, monkeypatch):
     upload(client, content=STOCKS_FILE, name=STOCKS_NAME)
     upload(client, content=FNO_FILE, name=FNO_NAME)
     first = latest(engine)
-    monkeypatch.setattr(routes_upload.pl, "out_of_date", lambda imp: True)
+    monkeypatch.setattr(routes_upload.pl, "out_of_date", lambda imp, layout=None: True)
     csrf = token_for(client)
     done = client.post(
         f"/imports/{first.id}/read-again", data={"csrf_token": csrf}, follow_redirects=False
