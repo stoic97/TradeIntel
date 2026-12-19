@@ -35,10 +35,7 @@ from sqlalchemy.orm import Session
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import groww_client as gc
 from services.production.accounts import groww_fetched as gf
-from services.production.accounts.file_store import CannotDecrypt, NoSuchFile
 from services.production.api import broker_fetch as bf
-from services.production.ctr.intake import persist
-from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 
 logger = logging.getLogger(__name__)
@@ -48,31 +45,15 @@ RECONNECT = "/connect/groww?again=1"
 FILE_NAME = "groww-connection.csv"
 
 
-def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
-    """The files his current record was read from, oldest first; none when he has no record.
-
-    Raises ``broker_fetch._RecordNotCarried`` when one can't be opened or is not Groww's file.
-    """
-    current = persist.current_reading(sess, trader, bf.SOURCE_ACCOUNT)
-    if current is None:
-        return []
-    raws = persist.files_read(sess, current)
-    if any(raw is None for raw in raws):
-        raise bf._RecordNotCarried("an earlier file's row is missing")
-    try:
-        texts = [pl.text_of(bf._store(request).get(raw.sha256)) for raw in raws]
-    except (NoSuchFile, CannotDecrypt) as unopened:
-        raise bf._RecordNotCarried(type(unopened).__name__) from None
-    if not all(gf.carries(text) for text in texts):
-        raise bf._RecordNotCarried("an earlier file is not in Groww's order-history shape")
-    return texts
-
-
 def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime, gap: timedelta):
     def fetch(token: str, since: datetime | None) -> None:
         if since is not None and now - since < gap:
             raise bf._TooSoon
-        earlier = _earlier_texts(request, sess, trader)  # before Groww is called
+        # His record's earlier files first, in Groww's shape: one that can't be carried would be
+        # dropped from the record written below, so the fetch stops before calling Groww.
+        earlier = bf._earlier_texts(
+            request, sess, trader, carries=gf.carries, shape="Groww's order-history"
+        )
         client = gc.GrowwClient(
             token, transport=getattr(request.app.state, "groww_transport", None)
         )
