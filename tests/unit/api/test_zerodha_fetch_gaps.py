@@ -23,7 +23,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
 from tests.helpers.kite_fake import CLIENT_ID
-from tests.unit.api import test_zerodha_connect_page as connect_page_tests
+from tests.helpers.kite_fake import connect as kite_connect
 
 FOOTER = (
     "Zerodha ends this access each morning around 6am. Kite gives Scope only the trades of the day "
@@ -38,7 +38,7 @@ def _text(html: str) -> str:
 
 
 def _connect(him) -> None:
-    back = connect_page_tests._connect(him)
+    back = kite_connect(him)
     assert back.status_code == 303
 
 
