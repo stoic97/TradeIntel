@@ -125,7 +125,10 @@ def test_the_lockup_is_styled_like_the_website_logo():
     assert ".lockup__mark, .mark { width: var(--mark-size); }" in css
     assert ".lockup__square { fill: #04408D; }" in css
     assert ".lockup__chevron { stroke: #FFFFFF; }" in css
-    assert ".lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; }" in css
+    assert (
+        ".lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; }"
+        in css
+    )
     assert "font-size: calc(var(--mark-size) * 8.5 / 26)" in css
     assert "text-transform: uppercase; font-weight: 700; letter-spacing: 0.12em;" in css
     # No reversed mark on navy: the square stays blue there too.
