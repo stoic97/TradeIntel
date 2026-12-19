@@ -262,6 +262,7 @@ def scope_home(request: Request):
         trader = reader(request, sess)
         charges = charge_record.build(sess, trader, imp)
         calculated = charge_record.calculated(sess, imp)
+        charges_known = charge_record.known(sess, imp)
         calc = (
             {
                 "total": charge_record.calculated_total(sess, imp),
@@ -303,7 +304,7 @@ def scope_home(request: Request):
             _opened_chapters(request),
             number=number,
             read=_fact_reads(request, imp),
-            calculated=calculated,
+            calculated=charges_known,
         ),
     )
 

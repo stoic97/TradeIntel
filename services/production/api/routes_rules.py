@@ -119,7 +119,7 @@ def rules(request: Request):
         trips, imp = loader.load_for(sess, trader)
         fees = _fees(sess, imp)
         # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
-        fees_known = fees is not None or charge_record.calculated(sess, imp)
+        fees_known = fees is not None or charge_record.known(sess, imp)
         notes = sess.scalars(
             select(m.PreTradeNote).where(m.PreTradeNote.trader_id == trader.id)
         ).all()

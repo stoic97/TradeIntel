@@ -106,7 +106,7 @@ def home(request: Request):
                 imp,
                 request.query_params.get("book"),
                 request.query_params.get("tf"),
-                calculated=charge_record.calculated(sess, imp),
+                calculated=charge_record.known(sess, imp),
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
         )

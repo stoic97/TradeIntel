@@ -21,7 +21,7 @@
   <div class="fact__head" data-dwell-line="{{ fact.key }}">
     {%- set counted = not f.state and self.how()|trim %}
     {%- set leads %}{% block leads_to %}{% endblock %}{% endset %}
-    {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% block charges_note %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endblock %}{% endset %}
+    {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% block charges_note %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endblock %}{% endset %}
     {%- set what = notes_what(counted, self.came_from()|trim, gross|trim, leads=leads|trim)|trim %}
     <div class="page-label"><p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>
     <details class="page-notes">{{ notes_button(what) }}
