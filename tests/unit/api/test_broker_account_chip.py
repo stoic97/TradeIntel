@@ -67,7 +67,7 @@ def _connect(client) -> object:
             "csrf_token": token_for(client),
             "client_id": CLIENT_ID,
             "token": made_up_token(CLIENT_ID),
-            "agree": "yes",
+            # No tick since TICKET-1333 (ruling 18773): pressing Connect is the consent.
         },
         follow_redirects=False,
     )
@@ -130,7 +130,7 @@ def test_the_full_client_id_and_the_token_never_appear(client, engine):
             "csrf_token": token_for(client),
             "client_id": CLIENT_ID,
             "token": token,
-            "agree": "yes",
+            # No tick since TICKET-1333 (ruling 18773): pressing Connect is the consent.
         },
         follow_redirects=False,
     )

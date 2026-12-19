@@ -41,14 +41,13 @@ TOKEN = ("dhan", "groww")
 
 READ_ONLY = "Scope only reads your trades. It never places, changes or cancels an order."
 HINT_EMPTY = "Fill in the details above first. The steps show where to find each one."
-HINT_EMPTY_AGREE = (
-    "Fill in the details above and tick the box first. The steps show where to find each one."
-)
 HINT_READY = {
-    "zerodha": "You sign in on Zerodha's own page next. Your password stays with Zerodha.",
-    "upstox": "You sign in on Upstox's own page next. Your password stays with Upstox.",
-    "dhan": "Scope checks this token with Dhan, then uses it only to read your trades.",
-    "groww": "Scope checks this token with Groww, then uses it only to read your trades.",
+    # Changed for the founder's ruling of 20 Dec on the epic (18773): once filled, the hint says
+    # what happens next; D9 request 18774, signed in 18775.
+    "zerodha": "You sign in on Zerodha's own page next. Scope never sees your password.",
+    "upstox": "You sign in on Upstox's own page next. Scope never sees your password.",
+    "dhan": "Scope checks this token with Dhan, then links your account, read-only.",
+    "groww": "Scope checks this token with Groww, then links your account, read-only.",
 }
 BUTTON = {
     "zerodha": "Continue to Zerodha",
@@ -410,10 +409,11 @@ def test_the_button_waits_for_every_box_and_says_why(key):
     assert f'data-ready="{HINT_READY[key]}"'.replace("'", "&#39;") in hint.group(0)
 
 
-def test_before_he_agrees_the_hint_names_the_tick():
-    html = cf.render_frame("dhan", agreed=False)
-    hint = re.search(r"<p\b[^>]*data-ready-hint[^>]*>(.*?)</p>", html, re.DOTALL)
-    assert hint and cf.said(hint.group(1)) == HINT_EMPTY_AGREE
+def test_the_hint_never_asks_for_a_tick():
+    """Ruling 18773: pressing Connect is his agreement, so there is no tick to ask for."""
+    for key in cf.registry_keys():
+        assert cf.frame(key)["hint_empty"] == HINT_EMPTY, key
+        assert "tick" not in cf.said(cf.render_frame(key)), key
 
 
 @pytest.mark.parametrize("key", cf.BROKERS)
@@ -514,10 +514,39 @@ def _form_of(html: str) -> str:
     return found.group(0)
 
 
-def test_the_consent_text_is_folded_and_the_tick_sits_above_the_button(client):
-    form = _form_of(client.get("/connect/dhan").text)
+AGREEMENT = {
+    # Ruling 18773 on the epic; D9 request 18774, signed in 18775.
+    "zerodha": "Pressing Continue to Zerodha is your agreement: Scope reads your Zerodha trades, "
+    "read-only, and never places, changes or cancels an order. Your app's key and secret and each "
+    "day's key are kept encrypted and used only to read your trades. You can disconnect at any "
+    "time.",
+    "upstox": "Pressing Continue to Upstox is your agreement: Scope reads your Upstox trades, "
+    "read-only, and never places, changes or cancels an order. Your app's key and secret and each "
+    "day's key are kept encrypted and used only to read your trades. You can disconnect at any "
+    "time.",
+    "dhan": "Pressing Connect Dhan is your agreement: Scope reads your Dhan trades, read-only, and "
+    "never places, changes or cancels an order. Your token is kept encrypted and used only to "
+    "read your trades. You can disconnect at any time.",
+    "groww": "Pressing Connect Groww is your agreement: Scope reads your Groww trades, read-only, "
+    "and never places, changes or cancels an order. Your token is kept encrypted and used only "
+    "to read your trades. You can disconnect at any time.",
+}
+
+
+@pytest.mark.parametrize("key", cf.BROKERS)
+def test_each_broker_states_what_pressing_its_button_agrees_to(key):
+    assert cf.frame(key)["agreement"] == AGREEMENT[key]
+
+
+def _consent_part_of(form: str) -> tuple[re.Match, str]:
     fold = re.search(r'<details class="connect-broker__consent">(.*?)</details>', form, re.DOTALL)
     assert fold, "the consent text is in a fold he opens"
+    return fold, form.split("</details>", 1)[1]
+
+
+def test_the_consent_text_is_folded_and_the_statement_sits_above_the_button(client):
+    form = _form_of(client.get("/connect/dhan").text)
+    fold, after_fold = _consent_part_of(form)
     assert " open" not in fold.group(0).split(">", 1)[0], "folded until he opens it"
     summary = re.search(r"<summary\b[^>]*>(.*?)</summary>", fold.group(1), re.DOTALL)
     assert summary and cf.said(summary.group(1)) == CONSENT_SUMMARY
@@ -529,24 +558,32 @@ def test_the_consent_text_is_folded_and_the_tick_sits_above_the_button(client):
         cs.BROKER_PULL.what_stopping_keeps,
     ):
         assert words in inside, "the full text is unchanged and reachable"
-    assert 'name="agree"' not in fold.group(0), "the tick is outside the fold"
-    after_fold = form.split("</details>", 1)[1]
-    tick = re.search(
-        r'<label class="connect-broker__agree[^"]*">(.*?)</label>', after_fold, re.DOTALL
+    statement = re.search(
+        r'<p class="body-small connect-broker__agreement">(.*?)</p>(.*?)<button',
+        after_fold,
+        re.DOTALL,
     )
-    assert tick and 'name="agree"' in tick.group(1) and " required" in tick.group(1)
-    assert cf.said(tick.group(1)) == cs.BROKER_PULL.purpose.title
-    between = after_fold.split("</label>", 1)[1].split("<button", 1)[0]
-    assert between.strip() == "", "the tick sits directly above the button"
+    assert statement, "the statement comes after the fold and before the button"
+    assert cf.said(statement.group(1)) == AGREEMENT["dhan"]
+    assert statement.group(2).strip() == "", "the statement sits directly above the button"
 
 
-def test_once_agreed_there_is_no_fold_and_no_tick(client, engine):
+def test_there_is_no_tick_box(client):
+    """Ruling 18773: pressing Connect is the consent; the form has no checkbox at all."""
+    html = client.get("/connect/dhan").text
+    assert 'type="checkbox"' not in _form_of(html)
+    assert 'name="agree"' not in html
+
+
+def test_once_agreed_the_fold_and_statement_stay_and_there_is_still_no_tick(client, engine):
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).first()
         bc.grant(sess, trader)
         sess.commit()
     form = _form_of(client.get("/connect/dhan").text)
-    assert "<details" not in form and 'name="agree"' not in form
+    _consent_part_of(form)
+    assert AGREEMENT["dhan"] in cf.said(form)
+    assert 'type="checkbox"' not in form
 
 
 def test_guide_me_stays_hidden_while_its_hidden_attribute_is_set(client):

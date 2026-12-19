@@ -4,12 +4,15 @@ The connect is Dhan's access token, pasted with his Client ID. It is the one way
 nothing longer-lived than Dhan's own daily key: Dhan's API-key flow needs his 12-month app secret
 on every sign-in, which the consent and ruling B forbid Scope to keep (decided on the ticket).
 
-What a connect does, in order: the broker consent on the version in force is granted (his tap on
-the consent's own title; a real account is refused while the text is an unreviewed draft), the
-token is matched to the Client ID he typed, Dhan's profile call is asked whether the token works,
-and only then is it kept, encrypted, through ``broker_connection.store_key``, with the token's own
-expiry. Then step 3, the Syncing page (``connect_sync``), runs the first fetch while he watches
-and sends him on to his review.
+What a connect does, in order: a real account is refused while the broker consent is an
+unreviewed draft (before anything is sent to Dhan), the token is matched to the Client ID he
+typed, Dhan's profile call is asked whether the token works, and only then is the broker consent
+on the version in force granted and the token kept, encrypted, through
+``broker_connection.store_key``, with the token's own expiry, in one commit. Pressing Connect is
+his agreement (founder's ruling of 20 Dec 2026 on the epic): the page states what he agrees to
+above the button, with the full text one tap away, and there is no tick. A connect that fails a
+check records no grant and keeps nothing. Then step 3, the Syncing page
+(``connect_sync``), runs the first fetch while he watches and sends him on to his review.
 
 The token is a credential he copies from Dhan, not an answer about his trading, so it is a
 pasted field; every answer Scope asks of him stays a tap. It is never written back into a page,
@@ -43,7 +46,6 @@ ASSUMED_LIFE = timedelta(hours=24)
 """Used only when a token carries no expiry of its own: Dhan's documented 24 hours."""
 
 NOT_OPEN = "Connecting Dhan isn't open yet. Upload your tradebook in the meantime."
-NEED_AGREE = "Tick the box to agree before you connect."
 BAD_CLIENT_ID = "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only."
 NO_TOKEN = "Paste your Dhan access token."
 OTHER_ACCOUNT = "That token belongs to a different Dhan account from this Client ID."
@@ -74,7 +76,6 @@ def _dhan_terms() -> cs.BrokerTerms:
 
 def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200, **extra):
     row = _connection(sess, trader)
-    agreed = bc.has_grant_in_force(sess, trader)
     again = bool(extra.pop("again", False))
     try:
         cs.require_reviewed(cs.BROKER_PULL, development_data=trader.development_data)
@@ -92,10 +93,9 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         else None,
         key_ends=formatting.local_day(row.key_expires_at) if row is not None else None,
         open_to_him=open_to_him,
-        agreed=agreed,
         consent=cs.BROKER_PULL,
         terms=_dhan_terms(),
-        f=connect_guides.frame_for(BROKER, str(request.base_url), agreed=agreed),
+        f=connect_guides.frame_for(BROKER, str(request.base_url)),
         heading="Connect Dhan again" if again else "Connect Dhan",
         lead=f"{AGAIN} {AGAIN_HOW}" if again else None,
         connected_line=CONNECTED_LINE,
@@ -129,7 +129,6 @@ def connect(
     csrf_token: str = Form(None),
     client_id: str = Form(""),
     token: str = Form(""),
-    agree: str = Form(None),
 ):
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
@@ -142,13 +141,11 @@ def connect(
         def refuse(sentence: str, status_code: int = 400):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
-        if not bc.has_grant_in_force(sess, trader):
-            if agree != "yes":
-                return refuse(NEED_AGREE)
+        agreeing = not bc.has_grant_in_force(sess, trader)
+        if agreeing:
             try:
-                bc.grant(sess, trader)
+                cs.require_reviewed(cs.BROKER_PULL, development_data=trader.development_data)
             except cs.UnreviewedConsentText:
-                sess.rollback()
                 return refuse(NOT_OPEN, status_code=403)
         client_id, token = client_id.strip(), token.strip()
         if not CLIENT_ID.fullmatch(client_id):
@@ -172,6 +169,8 @@ def connect(
         expires_at = facts.expires_at or now + ASSUMED_LIFE
         if expires_at <= now:
             return refuse(EXPIRED_ALREADY)
+        if agreeing:
+            bc.grant(sess, trader)  # his press of Connect, recorded on the version in force
         bc.store_key(
             sess,
             trader,

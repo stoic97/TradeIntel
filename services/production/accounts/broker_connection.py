@@ -106,8 +106,8 @@ def _grant_in_force(sess: Session, trader: m.Trader) -> m.ConsentEvent | None:
 
 
 def has_grant_in_force(sess: Session, trader: m.Trader) -> bool:
-    """Whether his latest broker decision is a grant on the text in force: the connect page asks
-    for his agreement only when it is not."""
+    """Whether his latest broker decision is a grant on the text in force: a connect records his
+    agreement (his press of Connect) only when it is not."""
     return _grant_in_force(sess, trader) is not None
 
 

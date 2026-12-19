@@ -46,14 +46,14 @@ def _trader(client, engine, *, real: bool = False):
     return client
 
 
-def _connect(him, client_id: str = "1000000001", token: str | None = None, agree=True):
+def _connect(him, client_id: str = "1000000001", token: str | None = None):
+    # Changed by hand for TICKET-1333 (ruling 18773 on the epic): pressing Connect is his
+    # agreement, so the form posts no tick; the grant is recorded on the press.
     data = {
         "csrf_token": token_for(him),
         "client_id": client_id,
         "token": token if token is not None else made_up_token(client_id),
     }
-    if agree:
-        data["agree"] = "yes"
     return him.post("/connect/dhan", data=data, follow_redirects=False)
 
 
@@ -100,8 +100,12 @@ def test_the_page_shows_the_three_steps_the_form_and_the_consent(client, engine)
     assert 'name="token" type="password"' in page.text
     assert 'name="client_id"' in page.text
     assert cs.BROKER_PULL.what_we_fetch in text
-    assert cs.BROKER_PULL.purpose.title in text
-    assert 'name="agree"' in page.text
+    # Changed by hand for TICKET-1333 (ruling 18773): the tick, which carried the purpose's
+    # title, is gone; pressing Connect is the consent, stated above the button.
+    assert cs.BROKER_PULL.purpose.title not in text
+    assert "Pressing Connect Dhan is your agreement" in text
+    # Changed by hand for TICKET-1333 (ruling 18773): no tick; pressing Connect is the consent.
+    assert 'name="agree"' not in page.text
 
 
 def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_grant(client, engine):
@@ -117,13 +121,25 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
 
 
-def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
-    client.app.state.dhan_transport = FakeDhan()
+def test_pressing_connect_without_a_tick_grants_and_keeps(client, engine):
+    """Changed by hand for TICKET-1333 (ruling 18773): there is no tick. A press with no grant
+    field connects, and the broker-pull grant is recorded on the version in force."""
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
     him = _trader(client, engine)
-    answer = _connect(him, agree=False)
-    assert answer.status_code == 400
-    assert rc.NEED_AGREE in _text(answer.text)
-    assert _row(engine, RIKK) is None and _broker_grants(engine, RIKK) == []
+    answer = _connect(him)
+    assert answer.status_code == 303
+    assert _row(engine, RIKK) is not None
+    assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
+
+
+def test_a_second_connect_records_no_second_grant(client, engine):
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    him = _trader(client, engine)
+    _connect(him)
+    him.post("/connect/dhan/disconnect", data={"csrf_token": token_for(him)})
+    _connect(him)
+    _connect(him)
+    assert [g for g, _ in _broker_grants(engine, RIKK)] == [True, False, True]
 
 
 def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
@@ -146,6 +162,7 @@ def test_a_token_for_another_account_is_refused(client, engine):
     answer = _connect(him, client_id="1000000002", token=made_up_token("1000000001"))
     assert answer.status_code == 400 and rc.OTHER_ACCOUNT in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 def test_a_token_dhan_rejects_is_not_kept(client, engine):
@@ -156,6 +173,7 @@ def test_a_token_dhan_rejects_is_not_kept(client, engine):
     answer = _connect(him)
     assert answer.status_code == 400 and rc.REJECTED in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 def test_dhan_unreachable_keeps_nothing_and_says_so(client, engine):
@@ -164,6 +182,7 @@ def test_dhan_unreachable_keeps_nothing_and_says_so(client, engine):
     answer = _connect(him)
     assert answer.status_code == 503 and rc.UNREACHABLE in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 def test_a_token_that_has_already_ended_is_not_kept(client, engine):
@@ -174,6 +193,7 @@ def test_a_token_that_has_already_ended_is_not_kept(client, engine):
     )
     assert answer.status_code == 400 and rc.EXPIRED_ALREADY in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 # ---------- gate 3: connect again, in the words signed on 1186 ----------
@@ -280,7 +300,6 @@ SIGNED = {
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
     "more. Your record and reports stay as they are.",
     "NOT_OPEN": "Connecting Dhan isn't open yet. Upload your tradebook in the meantime.",
-    "NEED_AGREE": "Tick the box to agree before you connect.",
     "BAD_CLIENT_ID": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
     "NO_TOKEN": "Paste your Dhan access token.",
     "OTHER_ACCOUNT": "That token belongs to a different Dhan account from this Client ID.",
