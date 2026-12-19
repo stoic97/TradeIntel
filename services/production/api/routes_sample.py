@@ -24,6 +24,7 @@ never counts it as a reader, and sign-up refuses its login id.
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import threading
 from datetime import UTC, datetime
@@ -36,10 +37,12 @@ from sqlalchemy import select
 from services.production import demo
 from services.production.accounts import auth
 from services.production.api import door, routes_identity, routes_mirror, routes_upload
+from services.production.api import scope_facts as SF
 from services.production.db import models as m
 from services.production.db.session import make_session
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 LOGIN_ID = routes_identity.SAMPLE_LOGIN_ID
 """The account the sample is read into. Sign-up refuses it."""
@@ -87,6 +90,44 @@ def sample_trader_id(request: Request) -> int:
                 source_account=demo.ACCOUNT,
             )
         return trader.id
+
+
+_PREVIEW: dict[str, dict] = {}
+"""The door's look at the sample report, by the demo file's hash: computed once per file."""
+
+
+def door_preview(request: Request) -> dict | None:
+    """The sample report's dial and opening sentence, for the door: the pipeline's own figures
+    for the invented trader, never a visitor's. None if it cannot be drawn: the door never
+    fails for it."""
+    try:
+        sha = _file_sha256()
+        if sha in _PREVIEW:
+            return _PREVIEW[sha]
+        request.state.sample_trader_id = sample_trader_id(request)
+        try:
+            early, record = routes_mirror.load_record(request)
+        finally:
+            request.state.sample_trader_id = None
+        if early is not None or record is None:
+            return None
+        _trips, imp, ctx = record
+        home = SF.home_context(ctx, imp)
+        figs = SF.facts(ctx, imp)
+        rows = {row["key"]: row for row in SF.after_a_loss_rows(figs)}
+        _PREVIEW[sha] = {
+            "view": home["view"],
+            "verdict": home["verdict"],
+            "record_total": home["record_total"],
+            "record_books": home["record_books"],
+            "answers": {c["number"]: c["answer"] for c in home["chapters"]},
+            "facts": {k: figs[k] for k in ("back-in", "worst-days", "math", "run")},
+            "back_in": rows.get("back-in"),
+        }
+        return _PREVIEW[sha]
+    except Exception:  # the door shows without it
+        logger.exception("door: the sample preview could not be drawn")
+        return None
 
 
 def _as_sample(request: Request, draw) -> Response:

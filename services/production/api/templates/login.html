@@ -4,9 +4,10 @@
     password and an unknown login id give the same page (test_identity.py). -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, field, lockup %}
+{% from "_door_bar.html" import door_bar %}
 {% block stage %}
 <header class="stage stage--door on-navy">
-  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a></div>
+  {{ door_bar("login") }}
   <p class="lead door__said">Traded since your last upload? Sign in and see what changed.</p>
 </header>
 {% endblock %}
@@ -20,5 +21,5 @@
   <div class="screen__actions">{{ button("Sign in", block=true) }}</div>
 </form>
 <p class="body">Forgot your password? Your account has no email, so a reset goes through us: <a class="link" href="mailto:{{ door.CONTACT }}">{{ door.CONTACT }}</a></p>
-<p class="body"><a class="link" href="/">Create an account if you don't have one.</a></p>
+<p class="body"><a class="link" href="/signup">Create an account if you don't have one.</a></p>
 {% endblock %}

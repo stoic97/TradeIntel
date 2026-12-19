@@ -1,0 +1,6 @@
+{#- The bar of the signed-out pages (the door, sign in, sign up): the mark back to plusev.in, then
+    both ways in, Sign in and Sign up, so either is one tap from any of them. -#}
+{% from "_components.html" import lockup %}
+{% macro door_bar(current=none) -%}
+<div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><span class="door__bar-links"><a class="link link--on-navy door__sign-in" href="/login"{% if current == "login" %} aria-current="page"{% endif %}>Sign in</a><a class="door__sign-up" href="/signup"{% if current == "signup" %} aria-current="page"{% endif %}>Sign up</a></span></div>
+{%- endmacro %}

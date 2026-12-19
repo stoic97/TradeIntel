@@ -19,6 +19,7 @@ from services.production.api import (
     formatting,
     process,
     routes_challenge,
+    routes_sample,
 )
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
@@ -61,6 +62,8 @@ def home(request: Request):
                 title="Scope",
                 tab_title=DOOR_TAB_TITLE,
                 link_card=door.card(request),
+                preview=routes_sample.door_preview(request),
+                body_class="screen__body--door",
             )
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.

@@ -1,0 +1,149 @@
+/* The door as a page that shows the product: the sample report's dial beside the two ways in,
+   then the four chapters, the proof, the brokers, the promises and one more way in. Phone
+   first; at 1024px the navy band splits into the pitch and the sample. components.css stays
+   the kit's. */
+
+.door__lead { margin-top: var(--space-3); color: var(--color-on-navy-soft); }
+.door__trust { margin-top: var(--space-4); color: var(--color-on-navy-soft); }
+
+/* The sample, on the same navy as the sample report's own home. */
+.door__sample { margin: var(--space-8) 0 0; display: grid; justify-items: center; gap: var(--space-3); }
+/* The bar's 4px inset would put the mark and Sign in off the page's one edge. */
+.stage--door > .stage__bar { padding-inline: 0; }
+.door__bar-links { display: inline-flex; align-items: center; gap: var(--space-4); }
+.door__sign-up {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-4); border-radius: 999px;
+  background: var(--color-on-navy); color: var(--color-navy); font-weight: 600; text-decoration: none;
+}
+.door__sign-up[aria-current="page"], .door__sign-in[aria-current="page"] { opacity: .65; }
+.door__sample-tag {
+  justify-self: center; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--color-on-navy-soft); color: var(--color-on-navy-soft);
+}
+.door__sample .scope { width: min(100%, 420px); }
+
+/* The page under the band: one column on a phone, the kit's gutters. */
+/* The band's own inset, so every block starts where its words do. */
+.screen__body--door { display: grid; gap: var(--space-10); padding-top: var(--space-8); padding-inline: var(--space-5); }
+.door__section > .card-title { margin: 0 0 var(--space-4); }
+.door__verdict .title { margin-top: var(--space-2); }
+
+.door__proof { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.door__found { display: grid; gap: var(--space-5); }
+.door__found > .card-title { margin: 0; }
+.door__verdict-line { margin: var(--space-2) 0 0; max-width: 36ch; }
+.door__findings { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.door__finding {
+  display: grid; grid-template-rows: auto auto 1fr auto; gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-2); border: var(--hairline-thin) solid var(--color-hairline);
+  border-radius: var(--radius-card); background: var(--color-surface);
+}
+.door__finding-name { color: var(--color-action-blue); }
+.door__finding-figure { font-size: var(--type-heading-size); font-weight: 700; line-height: 1.1; color: var(--color-ink); }
+.door__finding-figure .num, .door__finding-figure a { color: inherit; font-family: inherit; }
+.door__finding-line { color: var(--color-muted); }
+.door__finding-open { justify-self: start; align-self: end; display: inline-block; min-height: var(--tap-min); padding: 11px 0; box-sizing: border-box; }
+.door__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+.door__step { display: grid; grid-template-columns: 32px 1fr; column-gap: var(--space-3); row-gap: var(--space-1); align-items: start; align-content: start; }
+.door__step-n {
+  grid-row: 1 / span 3; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--color-navy); color: var(--color-on-navy);
+}
+.door__step-title { font-weight: 600; }
+.door__step-line { color: var(--color-muted); }
+.door__step .door__chips { grid-column: 2; margin-top: var(--space-2); }
+
+.door__proof li { display: grid; gap: var(--space-1); padding: var(--space-4); border-left: 3px solid var(--color-action-blue); background: var(--color-surface); }
+.door__proof-title { font-weight: 600; }
+
+.door__closing {
+  background: var(--color-navy) url("/static/images/plusev-hero-bg.jpg") left bottom / cover no-repeat;
+  color: var(--color-on-navy); border-radius: var(--radius-card); padding: var(--space-8) var(--space-5);
+}
+.door__closing-line { margin: 0; }
+.door__brokers-line { margin: 0; }
+.door__chips { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.door__chip {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: 6px 12px 6px 6px;
+  border: var(--hairline-thin) solid var(--color-hairline); border-radius: 999px; background: var(--color-surface);
+  font-size: var(--type-body-small-size);
+}
+.door__chip .broker-logo { border-radius: 50%; }
+.door__chip--any { padding: 6px 12px; border-style: dashed; background: transparent; color: var(--color-muted); }
+/* What your broker's report leaves out: two columns, the broker's side quiet. */
+.door__why { display: grid; border: var(--hairline-thin) solid var(--color-hairline); border-radius: var(--radius-card); overflow: hidden; }
+.door__why-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.door__why-row > span { padding: var(--space-3) var(--space-4); }
+.door__why-row + .door__why-row { border-top: var(--hairline-thin) solid var(--color-hairline); }
+.door__why-row--head { background: var(--color-surface); font-size: var(--type-label-size); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: var(--type-label-tracking); color: var(--color-muted); }
+.door__why-row--head > span:last-child { color: var(--color-action-blue); }
+.door__why-theirs { color: var(--color-muted); }
+.door__why-ours { color: var(--color-ink); font-weight: 600; }
+
+/* What Scope adds: one tile per thing it does with the file. */
+.door__why-lead { margin: 0 0 var(--space-4); color: var(--color-muted); }
+.door__adds { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.door__add { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4); border-left: 3px solid var(--color-action-blue); background: var(--color-surface); }
+.door__add-title { font-weight: 600; color: var(--color-ink); }
+a.door__add-title { text-decoration: none; }
+a.door__add-title:hover { text-decoration: underline; }
+.door__add-line { color: var(--color-muted); }
+
+/* Bring your trades in: connect, or drop the file. */
+.door__ways-in { display: grid; gap: var(--space-3); }
+.door__way { padding: var(--space-5) var(--space-4); border: var(--hairline-thin) solid var(--color-hairline); border-radius: var(--radius-card); background: var(--color-surface); }
+.door__way-tag { margin: 0 0 var(--space-2); color: var(--color-action-blue); }
+.door__way-title { margin: 0; font-size: var(--type-heading-size); }
+.door__way-line { margin: var(--space-1) 0 0; color: var(--color-muted); }
+
+/* Questions: the answer opens under its question; no script. */
+.door__questions-list { border-top: var(--hairline-thin) solid var(--color-hairline); }
+.door__question { border-bottom: var(--hairline-thin) solid var(--color-hairline); }
+.door__question-asked { cursor: pointer; min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; font-weight: 600; list-style: none; }
+.door__question-asked::-webkit-details-marker { display: none; }
+.door__question-asked::after { content: "+"; font-weight: 400; font-size: 1.25em; color: var(--color-action-blue); }
+.door__question[open] .door__question-asked::after { content: "\2212"; }
+.door__question-answer { margin: 0 0 var(--space-4); color: var(--color-muted); max-width: 70ch; }
+.door__questions-all { margin: var(--space-3) 0 0; }
+.door__questions-all .link { display: inline-block; min-height: var(--tap-min); padding: 11px 0; box-sizing: border-box; }
+
+/* Get in touch: plusev.in's products page closes the same way, a large link in the site's blue
+   with its blue-to-sky bar, and one line under it. */
+.door__touch-title { margin: 0; font-size: clamp(1.8rem, 3.4vw, 2.55rem); line-height: 1.2; }
+.door__touch-link {
+  position: relative; display: inline-block; padding-bottom: 5px; color: #1d4ed8; font-weight: 700;
+  text-decoration: none; transition: color .4s ease, transform .4s ease;
+}
+.door__touch-link::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px;
+  background: linear-gradient(93deg, #1d4ed8, #38bdf8); transition: width .4s ease;
+}
+@media (min-width: 992px) {
+  .door__touch-link:hover { color: #38bdf8; transform: translateX(10px); }
+  .door__touch-link:hover::after { width: 0; }
+}
+.door__touch-line { margin: var(--space-3) 0 0; font-size: 1.125rem; line-height: 1.6; color: var(--color-muted); }
+
+@media (min-width: 1024px) {
+  /* The band: the pitch on the left, the sample on the right, both on the page's 1120px. */
+  .stage--door.door--with-sample {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); column-gap: var(--space-16);
+    align-items: center; padding-inline: max(var(--space-5), calc((100% - 1120px) / 2));
+  }
+  .door--with-sample > .stage__bar { grid-column: 1 / -1; }
+  .door--with-sample .door__pitch { max-width: 560px; }
+  .door--with-sample .door__ways { grid-template-columns: 1fr 1fr; }
+  .door__sample { margin-top: 0; }
+
+  /* The kit caps a page without the nav at 760px; the door's sections run the band's 1120px. */
+  .screen__body.screen__body--door:not(.screen__body--with-nav) { max-width: 1160px; padding-inline: var(--space-5); gap: var(--space-16); box-sizing: border-box; }
+  .door__findings { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+  .door__finding { padding: var(--space-5) var(--space-4) var(--space-3); }
+  .door__finding-figure { font-size: var(--type-title-size); }
+  .door__proof { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .door__ways-in { grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  .door__adds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+  .door__why-row > span { padding: var(--space-4) var(--space-5); }
+  .door__closing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); align-items: center; column-gap: var(--space-10); padding: var(--space-10) var(--space-12, 48px); }
+  .door__closing .door__ways { grid-template-columns: 1fr 1fr; margin-top: 0; }
+}

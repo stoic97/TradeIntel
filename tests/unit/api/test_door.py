@@ -106,8 +106,7 @@ def outside_the_sample(page: str) -> str:
     start = page.index('<section class="door__section door__found"')
     page = page[:start] + page[page.index('aria-labelledby="door-why"') :]
     start = page.index('aria-labelledby="door-questions"')
-    page = page[:start] + page[page.index("door__closing") :]
-    return page.split('<footer class="site-footer">', 1)[0]  # the company's line and its years
+    return page[:start] + page[page.index("door__closing") :]
 
 
 def main(page: str) -> str:
@@ -288,12 +287,13 @@ def test_the_story_runs_findings_why_bring_in_questions_then_the_closing_band(en
         0
     ]
     assert "Start with your own file." in words(closing) and USE in closing and DEMO in closing
-    footer = under.split('<footer class="site-footer">', 1)[1].split("</footer>", 1)[0]
-    assert "© PlusEV 2020-2026. All Rights Reserved." in words(footer)
-    for label, href in (("Products", "/products"), ("Contact us", "/contact")):
-        assert f'href="https://plusev.in{href}">{label}</a>' in footer
-    assert 'target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"' in footer
-    assert "Built by PlusEV" not in under
+    touch = under.split('class="door__section door__touch"', 1)[1].split("</section>", 1)[0]
+    assert '<a class="door__touch-link" href="https://plusev.in/contact">Get in touch</a>' in touch
+    assert words(touch).endswith(
+        "Questions about Scope, or about working with us? We read every message."
+    )
+    assert under.index("door__closing") < under.index("door__touch")
+    assert "site-footer" not in under and "Built by PlusEV" not in under
 
 
 def test_connect_with_auto_sync_or_drop_the_file_from_any_broker(engine):

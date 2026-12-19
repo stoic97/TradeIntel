@@ -6,9 +6,10 @@
     itself without another line to read. The bar is the door's: the mark, and Sign in. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import lockup %}
+{% from "_door_bar.html" import door_bar %}
 {% block stage %}
 <header class="stage stage--door on-navy signup__stage">
-  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></div>
+  {{ door_bar("signup") }}
 </header>
 {% endblock %}
 {% block content %}

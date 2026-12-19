@@ -1,25 +1,120 @@
-{#- The front door, signed out (handoff 5, screen 0): one sentence on what Scope is and two
-    buttons, his own tradebook or the sample, then a few short lines and one link for the
-    rest. At 390 x 844 it is one screen with no scrolling. The question that came first here
-    went on the founder's ruling of 18 Dec 2026; an old link with ?said= or #door-form still
-    lands on this page. The mark links back to plusev.in (test_home.py). Words: api/door.py. -#}
+{#- The front door, signed out: what Scope finds, shown with the sample report's own dial and
+    opening sentence beside the two ways in, then the four chapters, why its figures can be
+    trusted, the brokers, the promises and one more way in. On a 390 x 844 phone the first
+    screen is still the line, the sentence and the two buttons. An old link with ?said= or
+    #door-form still lands on this page. The mark links back to plusev.in (test_home.py).
+    Words: api/door.py. Figures: the sample's, from routes_sample.door_preview. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import lockup %}
+{% from "_components.html" import lockup, dials, broker_logo %}
+{% from "_verdict.html" import verdict_sentence %}
+{% from "_door_bar.html" import door_bar %}
 {% block stage %}
-<header class="stage stage--door on-navy">
-  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><span class="door__bar-links"><a class="link link--on-navy door__questions" href="/questions" aria-label="Questions" title="Questions"><svg class="door__questions-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.1" fill="currentColor"/></svg></a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></span></div>
-  <h1 class="title door__title">{{ door.SENTENCE }}</h1>
-  <div class="door__ways">
-    <a class="btn btn--on-navy btn--block" href="{{ door.USE[1] }}">{{ door.USE[0] }}</a>
-    <a class="btn btn--text-on-navy btn--block door__demo" href="{{ door.DEMO[1] }}">{{ door.DEMO[0] }}</a>
+<header class="stage stage--door on-navy{% if preview %} door--with-sample{% endif %}">
+  {{ door_bar() }}
+  <div class="door__pitch">
+    <h1 class="title door__title">{{ door.HEADLINE }}</h1>
+    <p class="lead door__lead">{{ door.SENTENCE }}</p>
+    <div class="door__ways">
+      <a class="btn btn--on-navy btn--block" href="{{ door.USE[1] }}">{{ door.USE[0] }}</a>
+      <a class="btn btn--text-on-navy btn--block door__demo" href="{{ door.DEMO[1] }}">{{ door.DEMO[0] }}</a>
+    </div>
+    <p class="body-small door__trust">{{ door.TRUST_LINE }}</p>
   </div>
+  {%- if preview %}
+  <figure class="door__sample">
+    {%- set drawn %}{{ dials(preview.view) }}{% endset %}
+    {{ drawn|replace('href="/mirror', 'href="/sample') }}
+    <figcaption class="label door__sample-tag">{{ door.SAMPLE_TAG }}</figcaption>
+  </figure>
+  {%- endif %}
 </header>
 {% endblock %}
 {% block content %}
-  <ul class="door__lines body">
-    {%- for line in door.LINES %}
-    <li>{{ line }}</li>
-    {%- endfor %}
-  </ul>
-  <p class="body door__more"><a class="link" href="{{ door.MORE[1] }}">{{ door.MORE[0] }}</a></p>
+  {%- if preview %}
+  {%- set f = preview.facts %}{% set a1 = preview.answers[1] %}{% set a2 = preview.answers[2] %}
+  <section class="door__section door__found" aria-labelledby="door-found">
+    <h2 class="card-title" id="door-found">{{ door.FOUND_TITLE }}</h2>
+    <div class="door__verdict">
+      <p class="label">{{ door.VERDICT_LABEL }}</p>
+      <p class="heading door__verdict-line">{{ verdict_sentence(preview.verdict, preview.record_total, preview.record_books) }}</p>
+    </div>
+    <ul class="door__findings">
+      {%- if preview.back_in and preview.back_in.sides[0].said and preview.back_in.sides[1].said %}
+      <li class="door__finding"><span class="label door__finding-name">{{ f["back-in"].title }}</span>
+        <span class="door__finding-figure">{{ preview.back_in.sides[0].said|replace('href="/mirror', 'href="/sample') }}</span>
+        <span class="body-small door__finding-line">from a losing trade to the next one. After a win: {{ preview.back_in.sides[1].said|replace('href="/mirror', 'href="/sample') }}.</span>
+        <a class="link door__finding-open" href="{{ f["back-in"].href|replace('/mirror', '/sample') }}">{{ door.SEE_TRADES }}</a></li>
+      {%- endif %}
+      {%- if a1.share and a1.share.shown_as_percentage %}
+      <li class="door__finding"><span class="label door__finding-name">{{ f["worst-days"].title }}</span>
+        <span class="door__finding-figure"><span class="num">{{ Figure(a1.share.share_percent, "percent") }}</span>%</span>
+        <span class="body-small door__finding-line">of the losses came on {{ a1.days_word|lower }} of <span class="num">{{ Figure(a1.share.trading_day_count, "days")|count }}</span> trading days.</span>
+        <a class="link door__finding-open" href="{{ f["worst-days"].href|replace('/mirror', '/sample') }}">{{ door.SEE_TRADES }}</a></li>
+      {%- endif %}
+      {%- if not a2.state and a2.even.percent is not none %}
+      <li class="door__finding"><span class="label door__finding-name">{{ f["math"].title }}</span>
+        <span class="door__finding-figure"><span class="num">{{ Figure(a2.strike.rate_percent, "percent")|out_of_a_hundred_beside(a2.even.percent) }}</span></span>
+        <span class="body-small door__finding-line">trades made money. Break-even needed <span class="num">{{ Figure(a2.even.percent, "percent")|out_of_a_hundred_beside(a2.strike.rate_percent) }}</span>.</span>
+        <a class="link door__finding-open" href="{{ f["math"].href|replace('/mirror', '/sample') }}">{{ door.SEE_TRADES }}</a></li>
+      {%- endif %}
+      {%- if not f["run"].state %}
+      <li class="door__finding"><span class="label door__finding-name">{{ f["run"].title }}</span>
+        <span class="door__finding-figure">{{ f["run"].lead_figure }}</span>
+        <span class="body-small door__finding-line">lost, one after another.</span>
+        <a class="link door__finding-open" href="{{ f["run"].href|replace('/mirror', '/sample') }}">{{ door.SEE_TRADES }}</a></li>
+      {%- endif %}
+    </ul>
+  </section>
+  {%- endif %}
+
+  <section class="door__section" aria-labelledby="door-why">
+    <h2 class="card-title" id="door-why">{{ door.WHY_TITLE }}</h2>
+    <p class="body door__why-lead">{{ door.WHY_LEAD }}</p>
+    <ul class="door__adds">
+      {%- for title, line, href in door.ADDS %}
+      <li class="door__add">{% if href %}<a class="door__add-title link" href="{{ href }}">{{ title }} ›</a>{% else %}<span class="door__add-title">{{ title }}</span>{% endif %}<span class="body-small door__add-line">{{ line }}</span></li>
+      {%- endfor %}
+    </ul>
+  </section>
+
+  <section class="door__section" aria-labelledby="door-bring">
+    <h2 class="card-title" id="door-bring">{{ door.BRING_TITLE }}</h2>
+    <div class="door__ways-in">
+      <div class="door__way">
+        <p class="label door__way-tag">{{ door.CONNECT_TAG }}</p>
+        <h3 class="door__way-title">{{ door.CONNECT_TITLE }}</h3>
+        <p class="body-small door__way-line">{{ door.CONNECT_LINE }}</p>
+        <ul class="door__chips">{% for b in door.connecting() %}<li class="door__chip">{{ broker_logo(b, 20) }}<span>{{ b.name }}</span></li>{% endfor %}</ul>
+      </div>
+      <div class="door__way">
+        <p class="label door__way-tag">{{ door.UPLOAD_TAG }}</p>
+        <h3 class="door__way-title">{{ door.UPLOAD_TITLE }}</h3>
+        <p class="body-small door__way-line">{{ door.UPLOAD_LINE }}</p>
+        <ul class="door__chips">{% for b in door.file_brokers() %}<li class="door__chip">{{ broker_logo(b, 20) }}<span>{{ b.name }}</span></li>{% endfor %}<li class="door__chip door__chip--any">{{ door.ANY_OTHER }}</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="door__section" aria-labelledby="door-questions">
+    <h2 class="card-title" id="door-questions">{{ door.QUESTIONS_TITLE }}</h2>
+    <div class="door__questions-list">
+      {%- for asked, answer in door.questions() %}
+      <details class="door__question"><summary class="door__question-asked">{{ asked }}</summary><p class="body-small door__question-answer">{{ answer }}</p></details>
+      {%- endfor %}
+    </div>
+    <p class="body-small door__questions-all"><a class="link" href="{{ door.ALL_QUESTIONS[1] }}">{{ door.ALL_QUESTIONS[0] }}</a></p>
+  </section>
+
+  <section class="door__section door__closing on-navy">
+    <p class="title door__closing-line">{{ door.CLOSING }}</p>
+    <div class="door__ways">
+      <a class="btn btn--on-navy btn--block" href="{{ door.USE[1] }}">{{ door.USE[0] }}</a>
+      <a class="btn btn--text-on-navy btn--block door__demo" href="{{ door.DEMO[1] }}">{{ door.DEMO[0] }}</a>
+    </div>
+  </section>
+
+  <section class="door__section door__touch" aria-labelledby="door-touch">
+    <h2 class="door__touch-title" id="door-touch"><a class="door__touch-link" href="{{ door.TOUCH[1] }}">{{ door.TOUCH[0] }}</a></h2>
+    <p class="door__touch-line">{{ door.TOUCH_LINE }}</p>
+  </section>
 {% endblock %}

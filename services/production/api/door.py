@@ -1,7 +1,7 @@
-"""The door's words: one sentence on what Scope is, the two ways in, and the few lines under them.
+"""The door's words: Scope's product page, from the line and the two ways in to the promises.
 
 One place, so the door, its tests and the pages that will carry the same sentence (the card a
-pasted link shows, plusev.in/scope) read the same words. The sentence waits for the founder's
+pasted link shows) read the same words. The sentence waits for the founder's
 signature; every other new line here waits for D9. The question the door used to ask first
 (TICKET-914) went on the founder's ruling of 18 Dec 2026: "Remove it".
 """
@@ -37,8 +37,124 @@ LINES: tuple[str, ...] = (
 )
 """At most four short lines under the buttons."""
 
-MORE = ("More about Scope", "https://plusev.in/scope")
-"""The one link, for the rest."""
+# The door as Scope's product page (rikk's ruling of 19 Dec 2026, replacing the one-screen
+# door). Words D9-signed on the ticket.
+HEADLINE = "See what your tradebook has been hiding."
+"""The door's first line: the words the tab and Home's continue button already say."""
+
+TRUST_LINE = "Read-only. We never ask for your broker password. No buy or sell calls."
+"""Under the two buttons, on navy: the three promises a trader asks about first."""
+
+SAMPLE_TAG = "Sample"
+"""On the dial in the band: its figures are an invented trader's, never a visitor's."""
+
+VERDICT_LABEL = "Every report opens with one sentence. The sample's:"
+
+FOUND_TITLE = "What Scope found in an invented trader's file"
+"""Over four of the sample's findings, each as its own page prints it: the name, one figure, one
+plain line and its trades."""
+
+SEE_TRADES = "See the trades ›"
+
+WHY_TITLE = "What Scope adds to your broker's report"
+WHY_LEAD = "Your broker gives you a P&L and a list of fills. From the same file, Scope adds:"
+ADDS: tuple[tuple[str, str, str | None], ...] = (
+    (
+        "Where your P&L came from",
+        "The days, the books and the trades behind your total.",
+        "/sample/chapter/1",
+    ),
+    (
+        "Your patterns",
+        "The hours that made you money and the hours that cost you, and how often you win "
+        "against what break-even needs.",
+        "/sample/chapter/2",
+    ),
+    (
+        "After a loss",
+        "How fast you went back in, how big, and whether the same way.",
+        "/sample/chapter/3",
+    ),
+    (
+        "Your process",
+        "Risk, sizing, under a drop, day control and consistency, counted the way an evaluation "
+        "desk reads a trader.",
+        None,
+    ),
+    (
+        "Your Journal",
+        "Each trading day written up from your trades, with a few questions for you.",
+        None,
+    ),
+    (
+        "Every rupee, traceable",
+        "Each figure opens to the trades behind it, and says so where your file is silent.",
+        None,
+    ),
+)
+"""What Scope does with a broker's file, one tile each, said humbly: what it adds, never what a
+broker lacks. A tile with a sample page opens it."""
+
+BRING_TITLE = "Bring your trades in"
+CONNECT_TITLE = "Connect your broker"
+CONNECT_TAG = "Auto-sync"
+CONNECT_LINE = "Connect once. Every trading session's trades come in on their own."
+"""rikk's ruling of 19 Dec 2026: said as working for every broker with a connect
+tab, the connections being in review and Dhan's live."""
+UPLOAD_TITLE = "Or drop its file"
+UPLOAD_TAG = "Any broker"
+UPLOAD_LINE = "Download your trade file and drop it in. Years of history in one go."
+ANY_OTHER = "Any other Indian broker"
+
+QUESTIONS_TITLE = "Questions traders ask"
+ALL_QUESTIONS = ("All questions ›", "/questions")
+DOOR_QUESTIONS = (
+    "What does Scope do?",
+    "How much history should I bring?",
+    "Which trades does Scope read?",
+    "Is my data safe, and can I delete it?",
+    'What does "before charges" mean?',
+    "My broker isn't on the list. Can I still use Scope?",
+)
+"""The questions the door opens with, by their own words on /questions. Which
+brokers is not among them: the cards above it answer that, and its answer reads the connect
+switches, which would contradict the Auto-sync card until they are on."""
+
+
+def _brokers():
+    from services.production.api import brokers  # here, so the words above load without it
+
+    return brokers.BROKERS
+
+
+AUTO_SYNC = ("zerodha", "dhan", "upstox", "groww", "fyers")
+"""The brokers the Auto-sync card names (rikk's rulings of 19 Dec 2026: the
+connections in review, Dhan's live, and Fyers added)."""
+
+
+def connecting() -> tuple:
+    """The Auto-sync brokers, in the upload page's order."""
+    return tuple(b for b in _brokers() if b.key in AUTO_SYNC)
+
+
+def file_brokers() -> tuple:
+    """Two brokers the connect card does not name, whose file Scope takes, then "any other"."""
+    named = {b.key for b in connecting()}
+    return tuple(b for b in _brokers() if not b.closed and b.key not in named)[:2]
+
+
+def questions() -> list[tuple[str, str]]:
+    """The door's questions with /questions' own answers, in the door's order."""
+    from services.production.api import questions as q
+
+    by = dict(q.answers())
+    return [(asked, by[asked]) for asked in DOOR_QUESTIONS if asked in by]
+
+
+CLOSING = "Start with your own file."
+TOUCH = ("Get in touch", "https://plusev.in/contact")
+TOUCH_LINE = "Questions about Scope, or about working with us? We read every message."
+"""The close of the door, as plusev.in's products page closes: its own words and its link."""
 
 CONTACT = "team@plusev.in"
 """Where a trader who forgot his password reaches us: a reset is an admin's step."""

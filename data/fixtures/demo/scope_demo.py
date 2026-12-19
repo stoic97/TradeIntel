@@ -22,6 +22,11 @@ didn't say what the words said. A loser now gives up 15-45% of its premium rathe
 10-35%, about -6% a trade. Same seed, nothing else changed, and the result was taken as
 it came. No other change was made to reach any figure in the report.
 
+*A second change, 19 Dec 2026, for the door, which names this holding.* The held
+position is RELIANCE instead of NIFTYBEES, a name traders search for, at its own price level and
+the same rupee size: 40 shares at 1,350-1,500 against 200 units at 260-290 (rikk's ruling). The
+same seed and the same draws, so no other row changes.
+
 **Reproducible.** The seed is committed and the generator uses only the standard
 library, so the same seed writes the same bytes on any machine.
 ``tests/unit/demo/test_demo_tradebook.py`` fails if the committed file and this
@@ -57,7 +62,7 @@ HEADER = (
 CRUDE = "CRUDEOILM"  # the mini: a retail account's crude (profile MCX_CRUDEOILM)
 CRUDE_LOT = 10  # barrels a lot (profile contract_multiplier)
 NIFTY_LOT = 65  # NSE NIFTY: 65 units a lot from 29 Dec 2025 (profile lot_sizes)
-ETF = "NIFTYBEES"  # an index ETF, held, not traded (profile NSE_EQUITY)
+ETF = "RELIANCE"  # a large-cap stock, held, not traded (profile NSE_EQUITY)
 
 
 @dataclass(frozen=True)
@@ -80,7 +85,7 @@ class Habits:
     loser_hold_min: tuple[int, int] = (3, 14)  # losers cut faster than winners
     gap_after_loss_min: tuple[int, int] = (1, 4)  # quick to go again after a loss
     gap_after_win_min: tuple[int, int] = (15, 60)
-    etf_units: int = 200  # one ETF position, bought early and held
+    etf_units: int = 40  # one stock position, bought early and held
 
 
 HABITS = Habits()
@@ -251,8 +256,8 @@ class Demo:
             clock += hold + timedelta(minutes=rng.randint(*gap), seconds=rng.randint(0, 59))
 
     def etf(self, bought: date, sold: date) -> None:
-        """One index ETF bought early and held to near the end (product DELIVERY)."""
-        price = self.rng.uniform(260, 290)
+        """One stock bought early and held to near the end (product DELIVERY)."""
+        price = self.rng.uniform(1350, 1500)
         self._trip(
             entry=datetime.combine(bought, time(10, 12, self.rng.randint(0, 59))),
             exit_=datetime.combine(sold, time(14, 41, self.rng.randint(0, 59))),
