@@ -30,7 +30,7 @@ from sqlalchemy import select
 from scripts import make_upstox_fixture
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import deletion
-from services.production.ctr.adapters import upstox_trades
+from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -231,7 +231,9 @@ def test_a_days_token_ends_at_the_next_half_past_three_in_the_morning_in_india(n
 
 
 def _fills(text: str):
-    result = upstox_trades.parse(text.splitlines(), trader_id="T", raw_hash="0" * 64)
+    reader = oc.adapter_for("upstox_trades_v1")
+    assert reader is not None and reader.read_map is not None, "Upstox is read from its map"
+    result = reader.parse(text.splitlines(), trader_id="T", raw_hash="0" * 64)
     return [
         (
             f.ts,
@@ -272,7 +274,7 @@ def test_fetched_trades_read_as_the_same_fills_as_the_report():
 def test_the_same_trade_twice_is_one_row():
     twice = [*SAME_DAY_AS_UPSTOX, SAME_DAY_AS_UPSTOX[0]]
     lines = uf().to_report(twice).strip().splitlines()
-    assert lines[0] == ",".join(upstox_trades.HEADER)
+    assert lines[0] == ",".join(uf().HEADER)
     assert len(lines) == 1 + 4
 
 
@@ -300,7 +302,7 @@ def test_the_record_keeps_earlier_days_and_takes_the_fetched_day_from_the_fetch(
     ]
     text = uf().record_text([_report_text()], uf().to_report(later), from_day=date(2026, 11, 3))
     lines = text.strip().splitlines()
-    assert lines[0] == ",".join(upstox_trades.HEADER)
+    assert lines[0] == ",".join(uf().HEADER)
     # Changed by hand: the report's note line is carried as it is, for the reader to refuse.
     dated = [line[:10] for line in lines[1:] if line[:2].isdigit()]
     assert sorted(dated) == ["02-11-2026"] * 4 + ["03-11-2026"] * 2
@@ -319,7 +321,7 @@ def test_a_day_fetched_again_replaces_that_day_rather_than_adding_to_it():
 def test_a_file_in_another_brokers_shape_is_not_carried():
     dhan = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price\n2026-11-01,x\n"
     text = uf().record_text([dhan], uf().to_report([]), from_day=date(2026, 11, 2))
-    assert text.strip().splitlines() == [",".join(upstox_trades.HEADER)]
+    assert text.strip().splitlines() == [",".join(uf().HEADER)]
 
 
 # ---------- gate 3 through the intake: the same day fetched and uploaded, the same record ----------

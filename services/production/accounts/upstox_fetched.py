@@ -3,7 +3,7 @@
 A fetch goes through exactly the intake an upload goes through, so the same trades give the same
 record whichever way they arrive. The way to make that true by construction is to hand the
 pipeline the same thing in both cases: the fetched trades are written as the trade report's rows,
-under its header (``upstox_trades.HEADER``), and read by the same reader.
+under its header (the ``read`` header of ``upstox_filemap.yaml``), and read by the same reader.
 
 One row per trade, keyed by ``trade_id``, so a trade listed twice is one row. A trade the reader
 can't read (a future, an exchange it doesn't know, a symbol in a form not seen) is still written
@@ -44,7 +44,16 @@ import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from services.production.ctr.adapters import excel_cells, upstox_trades
+from services.production.ctr.adapters import excel_cells
+from services.production.ctr.intake import outcomes
+
+_MAP = outcomes.adapter_for("upstox_trades_v1")
+assert _MAP is not None and _MAP.read_map is not None  # the Upstox map is read at import
+assert _MAP.read_map.timestamp.date is not None  # the report gives its date and time apart
+HEADER: tuple[str, ...] = _MAP.read_map.header.columns
+"""The trade report's header, from the Upstox map."""
+DATE_FORMS: tuple[str, ...] = _MAP.read_map.timestamp.date.formats
+"""The forms the reader takes a report's Date in, from the same map."""
 
 _VENUES = {
     "NSE": ("NSE", "EQ"),
@@ -121,13 +130,13 @@ def _row(trade: dict) -> list[str]:
         "Quantity": _text(trade.get("quantity")),
         "Price": _text(trade.get("average_price")),
     }
-    return [by_column[name] for name in upstox_trades.HEADER]
+    return [by_column[name] for name in HEADER]
 
 
 def _write(rows: list[list[str]]) -> str:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(upstox_trades.HEADER)
+    writer.writerow(HEADER)
     writer.writerows(rows)
     return out.getvalue()
 
@@ -153,7 +162,7 @@ def _rows_of(text: str) -> list[list[str]]:
     if not lines:
         return []
     reader = csv.reader(lines)
-    if tuple(h.strip().lstrip("\ufeff") for h in next(reader)) != upstox_trades.HEADER:
+    if tuple(h.strip().lstrip("\ufeff") for h in next(reader)) != HEADER:
         return []
     return [values for values in reader if any(v.strip() for v in values)]
 
@@ -164,11 +173,11 @@ def carries(text: str) -> bool:
     if not lines:
         return False
     header = tuple(h.strip().lstrip("\ufeff") for h in next(csv.reader(lines[:1])))
-    return header == upstox_trades.HEADER
+    return header == HEADER
 
 
 def _day(row: list[str]) -> date | None:
-    return excel_cells.day_of(row[0], upstox_trades.DATE_FORMS) if row else None
+    return excel_cells.day_of(row[0], DATE_FORMS) if row else None
 
 
 def days_in(text: str) -> list[date]:
