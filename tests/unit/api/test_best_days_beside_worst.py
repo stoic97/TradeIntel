@@ -515,6 +515,13 @@ def test_the_next_links_run_worst_days_then_best_days_then_what_followed_worst_d
     assert S.next_step("charges", 5)["label"] == f"Next, chapter 2: {S.FACTS['math'].title}"
 
 
+def test_under_five_days_the_spine_says_nothing_about_five_days_for_the_best_days():
+    """Fewer than five days are never called five: the signed line is drawn from five days on."""
+    _built()
+    assert S.next_step("worst-days", 5)["line"] == "The five days with the largest gains"
+    assert S.next_step("worst-days", 4)["line"] == ""
+
+
 def test_chapter_ones_desktop_dial_draws_the_wedges_main_draws_and_none_for_best_days():
     """Founder's ruling, 18 Dec: no fifth wedge. On main the desktop dial of chapter 1 has four
     wedges (hidden, worst days, money, charges); the best days are reached from the worst-days
