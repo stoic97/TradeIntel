@@ -304,7 +304,8 @@ def _step(to: Fact, small: str, counted_days: int) -> dict:
         "title": title,
         "label": f"{small}: {title}",
         "href": fact_href(to.key),
-        "line": PAGE_LINES[to.key],
+        # Fewer than five days are never called five: the best days' line waits for them.
+        "line": "" if to.key == "best-days" and counted_days < 5 else PAGE_LINES[to.key],
     }
 
 
