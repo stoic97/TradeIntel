@@ -543,6 +543,8 @@ def scope_fact(request: Request, key: str):
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,
+        # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
+        books_open=request.query_params.get("books") == "open",
         groups=[] if figs[key]["see_all"] else SM.groups(key, context),
         imp=imp,
         sources=s_enums.RiskUnitSourceV1,
