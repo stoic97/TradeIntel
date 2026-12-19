@@ -224,7 +224,8 @@ BROKERS: tuple[Broker, ...] = (
             "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
             "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
             "For F&O: Transaction Reports, then FNO, then Trade List.",
-            "Drop the files here. The Ledger, Scrip and Bill Summaries are not the trade list.",
+            "The Ledger, Scrip and Bill Summaries are not the trade list.",
+            "Drop the files here.",
         ),
     ),
     Broker(
@@ -289,8 +290,8 @@ BROKERS: tuple[Broker, ...] = (
             "Under Trade Details/Order Details, open Equity Trade Details (Equity Derivative "
             "Trade Details for F&O).",
             "Set the dates and download it as Excel.",
-            "Drop the files here. On HDFC SKY, the report is Reports & Statements, then Trade "
-            "Summary.",
+            "On HDFC SKY, the report is Reports & Statements, then Trade Summary.",
+            "Drop the files here.",
         ),
     ),
     Broker(
@@ -303,8 +304,8 @@ BROKERS: tuple[Broker, ...] = (
             "Open Stocks, then Trade Book. F&O trades have their own page: F&O, then Trade Book.",
             "Set the Period and tap View.",
             "Download it as Excel or CSV.",
-            "Drop the files here. The P&L Statement and Equity Capital Gain reports don't list "
-            "each trade.",
+            "The P&L Statement and Equity Capital Gain reports don't list each trade.",
+            "Drop the files here.",
         ),
     ),
     Broker(
@@ -317,8 +318,8 @@ BROKERS: tuple[Broker, ...] = (
             "Open the menu at the top right, then Reports.",
             "Under Account related, open Trade Listing.",
             "Pick the duration and the product, tap Show, then download it as Excel.",
-            "A day's contract note in Excel works too, and it has each trade's time. Don't drop "
-            "both for the same day: that day would count twice.",
+            "A day's contract note in Excel works too, and it has each trade's time.",
+            "Don't drop both for the same day: that day would count twice.",
         ),
     ),
     Broker(
@@ -373,9 +374,9 @@ GUIDE_LAST_LINE = (
     "If your broker limits the dates, download one file per year or segment and drop them all "
     "together."
 )
-KEEP_LINE = "Keep these files. Once Scope reads {name}'s files, you can add them all at once."
+KEEP_LINE = "Keep these files. Once Scope reads files from {name}, you can add them all at once."
 """The guide's last line where step 2 has no drop box: what to keep, never "drop"."""
-_DROP_STEP = re.compile(r"^drop\b", re.IGNORECASE)
+_DROP_STEP = re.compile(r"^(?:don['\u2019]t )?drop\b", re.IGNORECASE)
 _DROP_TAIL = re.compile(r",? (?:then |and )?drop (?:them|it)(?: all)? here\b", re.IGNORECASE)
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
@@ -419,8 +420,10 @@ def any_connect_live() -> bool:
 
 def _steps_shown(steps: tuple[str, ...], reader: bool) -> tuple[str, ...]:
     """The guide's steps as the page shows them. Where step 2 has no drop box (a broker Scope
-    can't read yet), a step that only says to drop the files is left off, and a step that ends
-    by saying it loses that clause, so no sentence asks for a box that isn't there."""
+    can't read yet), a step that says to drop the files, or not to drop them, is left off, and a
+    step that ends by saying it loses that clause, so no sentence asks for a box that isn't
+    there. So a caution that every page must show sits in a step of its own, never in a step
+    that begins with "Drop"."""
     if reader:
         return steps
     return tuple(_DROP_TAIL.sub("", s) for s in steps if not _DROP_STEP.match(s))

@@ -114,7 +114,9 @@ STEPS = {
         "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
         "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
         "For F&O: Transaction Reports, then FNO, then Trade List.",
-        "Drop the files here. The Ledger, Scrip and Bill Summaries are not the trade list.",
+        # Changed by hand for TICKET-1305: the caution is a step of its own, so it stays on a
+        # page with no drop box; the "Drop the files here." step after it is left off.
+        "The Ledger, Scrip and Bill Summaries are not the trade list.",
     ],
     "axis": [
         "In Swift Trade, open Reports, then Equity Reports, then Trade Details (Trade Details "
@@ -148,7 +150,7 @@ LAST_LINE = (
     "If your broker limits the dates, download one file per year or segment and drop them all "
     "together."
 )
-KEEP = "Keep these files. Once Scope reads {name}'s files, you can add them all at once."
+KEEP = "Keep these files. Once Scope reads files from {name}, you can add them all at once."
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."

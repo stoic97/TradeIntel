@@ -39,8 +39,8 @@ NEW = {
             "Under Trade Details/Order Details, open Equity Trade Details (Equity Derivative "
             "Trade Details for F&O).",
             "Set the dates and download it as Excel.",
-            "Drop the files here. On HDFC SKY, the report is Reports & Statements, then Trade "
-            "Summary.",
+            "On HDFC SKY, the report is Reports & Statements, then Trade Summary.",
+            "Drop the files here.",
         ],
         "",
     ),
@@ -51,8 +51,8 @@ NEW = {
             "Open Stocks, then Trade Book. F&O trades have their own page: F&O, then Trade Book.",
             "Set the Period and tap View.",
             "Download it as Excel or CSV.",
-            "Drop the files here. The P&L Statement and Equity Capital Gain reports don't list "
-            "each trade.",
+            "The P&L Statement and Equity Capital Gain reports don't list each trade.",
+            "Drop the files here.",
         ],
         "",
     ),
@@ -63,8 +63,8 @@ NEW = {
             "Open the menu at the top right, then Reports.",
             "Under Account related, open Trade Listing.",
             "Pick the duration and the product, tap Show, then download it as Excel.",
-            "A day's contract note in Excel works too, and it has each trade's time. Don't drop "
-            "both for the same day: that day would count twice.",
+            "A day's contract note in Excel works too, and it has each trade's time.",
+            "Don't drop both for the same day: that day would count twice.",
         ],
         "",
     ),
@@ -128,7 +128,8 @@ REFRESHED = {
             "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
             "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
             "For F&O: Transaction Reports, then FNO, then Trade List.",
-            "Drop the files here. The Ledger, Scrip and Bill Summaries are not the trade list.",
+            "The Ledger, Scrip and Bill Summaries are not the trade list.",
+            "Drop the files here.",
         ],
     ),
 }
@@ -160,6 +161,16 @@ OWN = {
 }
 
 GROWW_LINE = "Connect · paste a Groww token each day"
+
+# Each caution sits in a step of its own that doesn't begin with "Drop", so a page with no drop
+# box (a broker Scope can't read yet) still shows it (review on the PR, 19 Dec).
+CAUTIONS = {
+    "hdfc": "On HDFC SKY, the report is Reports & Statements, then Trade Summary.",
+    "sharekhan": "The Ledger, Scrip and Bill Summaries are not the trade list.",
+    "icici": "The P&L Statement and Equity Capital Gain reports don't list each trade.",
+}
+IIFL_NOTE = "A day's contract note in Excel works too, and it has each trade's time."
+IIFL_TWICE = "Don't drop both for the same day: that day would count twice."
 
 
 def said(html: str) -> str:
@@ -203,7 +214,10 @@ def test_each_new_broker_shows_its_guide_on_step_2(client, key):
     html = client.get(f"/upload?broker={key}").text
     guide = said(guide_of(html))
     assert f"Export your {name} tradebook" in guide
-    assert steps_of(html) == steps
+    # A broker Scope can't read yet has no drop box, so its steps that say to drop the files
+    # (or not to) are left off the page; the rest show as signed.
+    shown = [s for s in steps if not s.startswith(("Drop", "Don't drop"))]
+    assert steps_of(html) == (steps if brokers.BY_KEY[key].reader else shown)
     if note:
         assert note in guide
     if url:
@@ -266,3 +280,26 @@ def test_no_guide_names_another_broker_or_carries_a_web_address(b):
         # "Alice Blue" and the like are whole names; HDFC SKY is HDFC's own app.
         assert not re.search(rf"\b{re.escape(name)}\b", words), (b.key, name)
     assert not re.search(r"https?://|www\.|\.com\b|\.in\b", words), b.key
+
+
+# ---------- each caution survives on a page with no drop box ----------
+
+
+@pytest.mark.parametrize("key", list(CAUTIONS))
+def test_each_caution_shows_on_the_page_in_a_step_of_its_own(client, key):
+    html = client.get(f"/upload?broker={key}").text
+    assert not brokers.BY_KEY[key].reader
+    assert CAUTIONS[key] in steps_of(html), key
+
+
+def test_iifl_says_not_to_drop_both_only_where_there_is_a_drop_box(client, monkeypatch):
+    html = client.get("/upload?broker=iifl").text
+    assert not brokers.BY_KEY["iifl"].reader
+    assert "upload__input" not in html
+    assert IIFL_NOTE in steps_of(html)
+    assert IIFL_TWICE not in said(html), "no drop box, so no word about dropping"
+    # Once Scope reads IIFL's files, the page has a drop box and the caution comes back.
+    monkeypatch.setattr(brokers, "READABLE", brokers.READABLE | {"IIFL Securities"})
+    html = client.get("/upload?broker=iifl").text
+    assert "upload__input" in html
+    assert steps_of(html)[-2:] == [IIFL_NOTE, IIFL_TWICE]
