@@ -20,7 +20,7 @@
   {%- endfor %}
   {%- if f.other_clocks %}
   <details class="clock-others">
-    <summary class="body-small"><span class="num">{{ Figure(f.other_clocks|length, "books") }}</span> more {{ "book" if f.other_clocks|length == 1 else "books" }}, under <span class="num">{{ f.rate_minimum }}</span> same-day trades{{ "" if f.other_clocks|length == 1 else " each" }}.</summary>
+    <summary class="body-small"><span class="num">{{ Figure(f.other_clocks|length, "books") }}</span> more {{ "book" if f.other_clocks|length == 1 else "books" }}, under <span class="num">{{ f.rate_minimum }}</span> same-day {{ unit_noun() }}{{ "" if f.other_clocks|length == 1 else " each" }}.</summary>
     {%- for c in f.other_clocks %}
     {% with c=c, with_chart=false, minimum=f.rate_minimum %}{% include "scope/_clock_book.html" %}{% endwith %}
     {%- endfor %}

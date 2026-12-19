@@ -9,8 +9,8 @@ broker; the unique constraint leads with trader_id, so the foreign key needs no 
 connect page can name a trading day between two fetches that no fetch read.
 A new table only: no existing row or column changes.
 
-Revision ID: 0037
-Revises: 0036
+Revision ID: 0041
+Revises: 0039
 """
 
 import sqlalchemy as sa
@@ -18,8 +18,8 @@ from alembic import op
 
 from services.production.db import types as dbtypes
 
-revision = "0037"
-down_revision = "0036"
+revision = "0041"
+down_revision = "0039"
 branch_labels = None
 depends_on = None
 

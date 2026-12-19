@@ -64,12 +64,12 @@ The backend already computes every figure. This is mostly a **frontend rebuild i
 
 | # | Chapter | Facts, in slice order | Fact key |
 |---|---|---|---|
-| 1 | Where your results came from | What your tradebook has been hiding · Your worst trading days · Where the money came from · Where the money went | `hidden` · `worst-days` · `money` · `charges` |
+| 1 | Where your results came from | What your tradebook has been hiding · Your worst trading days · Your best trading days · Where the money came from · Where the money went | `hidden` · `worst-days` · `best-days` · `money` · `charges` |
 | 2 | Your patterns | Your wins and losses · Longest losing run · The clock · The minute before you bought · After you clicked | `math` · `run` · `clock` · `before` · `after` |
 | 3 | Your behaviour | After two straight losses · Your size after a loss · How fast you went back in · Same way again · The day after a big day · Your busiest day · After you closed | `down` · `size` · `back-in` · `same-way` · `next-day` · `busiest` · `after-close` |
 | 4 | What we read | What we read · Trades with a risk figure · What we have not told you | `unread` · `risk` · `not-told` |
 
-Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Eight facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Where the money went (TICKET-995), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
+Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Nine facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Your best trading days (TICKET-1224), the worst days' page with the sign turned and the ten days drawn together (it has no wedge on the desktop dial either, `on_desktop_dial=False`: it sits right after Your worst trading days in the chapter's list and is reached from that page and the list), Where the money went (TICKET-995), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
 
 ### States and edge cases
 
@@ -103,14 +103,14 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | 5, 5b, 5c | Consent, what you agreed to, consent declined | `/consent`, `/settings/consent` | Restyle; 5c new | Consent text in full from `services/production/accounts/consent.py` |
 | 6, 7a, 7b, 7c | Upload, broker not open, not a tradebook, Scope not open | `/upload` | Restyle | |
 | 8 | Calculating | during `POST /upload` | New | D1 = (a): the strip animates as "Reading your file" while the request runs, then the real final counts; no live counts, no backend change |
-| 9 | Import check | `/imports/{id}` | Restyle | Shown only when the record needs him (a row not read, a suspected duplicate, charges not worked out); its one button goes to home. A clean first upload goes from calculating to home |
+| 9 | Import check | `/imports/{id}` | Restyle | Shown only when the record needs him (a row not read, a suspected duplicate to confirm), and its first line says which; its one button goes to home. A trade Scope's own rate table cannot price does not count: the pages say "before charges" for it. A clean first upload goes from calculating to home |
 | 10 | Guess | `/guess` | New | B6; labels TR-009 |
 | 11 | What we can check | `/eligibility` | Restyle | From Notes on What we read; before the report it is one line on screen 10 (TR-008) |
 | 12 | The reveal | `/mirror/reveal` | New | §7 |
 | 13 | One number | `/budget` | Restyle; moved | Now straight after the reveal (TR-008) |
 | 14 | Scope home | `/mirror` | New | Replaces the long Mirror page |
 | 15 | Chapter 1–4 | `/mirror/chapter/{n}` | New | |
-| 16 | Fact (19) | `/mirror/fact/{key}` | New | Keys in §4 |
+| 16 | Fact (20) | `/mirror/fact/{key}` | New | Keys in §4 |
 | 17 | Accurate / Not sure / Wrong | `POST /mirror/chapter/{n}/feedback` | New | B4 |
 | 18, 18b, 18c | Journals, one Journal, earlier Journals | `/journals`, `/journals/{id}`, `/journals/catch-up` | Restyle | WTP question stays inside the Journal |
 | 19 | Leaving card | top of `/journals`, once, after the first Journal | New | B7; D2 |
@@ -259,7 +259,7 @@ systemctl restart scope && journalctl -u scope -n 20 --no-pager   # wait for "Ap
 1. `dig +short scope.plusev.in` → `139.59.38.160`; `https://scope.plusev.in` loads with a padlock.
 2. `make test` green in TradeIntel; `npm run lint && npm run typecheck && npm test && npm run build` green in plusev-web.
 3. A real (not development-data) account reaching `/consent` sees the consent page, not "Scope is not open yet".
-4. On the server, with a fixture account: sign up → consent → upload `data/fixtures/demo/demo_tradebook.csv` → calculating → home (this file is clean, so the import check is skipped; a file with a row not read, a suspected duplicate or charges not worked out shows its import check first) → Scope home → each chapter → each fact → Journal → leaving card → delete. Then add a row to the deletion log on the server, `/srv/scope/data/deletion-log.md` (never in git).
+4. On the server, with a fixture account: sign up → consent → upload `data/fixtures/demo/demo_tradebook.csv` → calculating → home (this file is clean, so the import check is skipped; a file with a row not read or a suspected duplicate shows its import check first, its first line saying what it needs; a trade Scope's rate table cannot price still goes home) → Scope home → each chapter → each fact → Journal → leaving card → delete. Then add a row to the deletion log on the server, `/srv/scope/data/deletion-log.md` (never in git).
 5. ₹ renders in Plex on the server (not a fallback font).
 6. `/scope/data` on plusev-web, the consent text and `docs/runbooks/data-flow-map.md` say the same thing about storage, access and backups.
 7. Sign-up is open at `https://scope.plusev.in` (TICKET-841): the first trader signs up there.

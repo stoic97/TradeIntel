@@ -2,7 +2,7 @@
 # Quoted in rupees per 10 grams; the lot is 100 grams.
 exchange: MCX
 symbol: GOLDM
-version: "1"
+version: "2"
 contract_multiplier: "10"      # units of 10 g per lot: 100 g (Gold Mini)
 tick_size: "1"
 currency_per_point: "10"       # one rupee per quoted unit, times the lot
@@ -11,3 +11,35 @@ timezone: Asia/Kolkata
 session_start: "09:00"
 session_end: "23:30"
 expiry_rule: from_instrument_name
+# The day a contract written with its month and no day expires (Fyers writes MCX options so),
+# by MCX's own rule, each cited with the day it was read. See month_expiry.py.
+month_expiry:
+  futures:
+    - rule: day_of_month
+      day: 5
+      held_from: "2026-01"
+      source: >-
+        MCX contract specification, Gold (1 kg) futures (mcxindia.com/docs/default-source/products/
+        contract-specification/gold/gold-december-2024-contract-onwards.pdf): "5th day of contract
+        expiry month. If 5th day is a holiday then preceding working day", read as the search
+        index returns it (the page refuses automated reads, 403); Gold Mini expires every month
+        on the same day (MCX/TRD/387/2025, 5 Aug 2025, Annexure 1: Gold Mini November 05, 2025).
+        MCX/TRD/081/2026, 20 Feb 2026, moved April 2026 from 3 Apr to 2 Apr, which is this rule's
+        own day once 3 Apr 2026 (Good Friday) is shut.
+      read_on: "2026-12-18"
+  options:
+    # Contract month = the month the option expires; its future is the next month's (MCX's
+    # launch calendar: options expiry month January 2026, futures expiry month February 2026).
+    - rule: business_days_before_tender
+      business_days: 3
+      tender_days: 3
+      underlying: next_futures_month
+      held_from: "2026-01"
+      source: >-
+        MCX/TRD/387/2025, 5 Aug 2025, Annexure 4, Contract Specification for Gold Mini Options:
+        "Expiry Day (Last Trading Day): Three business days prior to the first business day of
+        Tender Period of the underlying futures contract" (read from the copy at
+        steelcitynettrade.com/Circulars/Revised details of Gold and Gold Mini Options
+        Contracts.pdf). Tender period: "the last 3 trading days (including expiry day) of the
+        contracts", MCX/TRD/040/2026, 27 Jan 2026, read as the search index returns it.
+      read_on: "2026-12-18"

@@ -106,9 +106,10 @@ def _earlier_texts(
     current = persist.current_reading(sess, trader, SOURCE_ACCOUNT)
     if current is None:
         return []
-    raws = persist.files_read(sess, current)
-    if any(raw is None for raw in raws):
-        raise _RecordNotCarried("an earlier file's row is missing")
+    try:
+        raws = persist.files_read(sess, current)
+    except persist.FileRowMissing:
+        raise _RecordNotCarried("an earlier file's row is missing") from None
     try:
         texts = [pl.text_of(_store(request).get(raw.sha256)) for raw in raws]
     except (NoSuchFile, CannotDecrypt) as unopened:

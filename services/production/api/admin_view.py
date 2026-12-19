@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from services.production import demo
 from services.production.api import admin_ladder, admin_market, formatting
 from services.production.api import scope_map as SM
-from services.production.ctr.intake import pipeline
+from services.production.ctr.intake import confirmed, pipeline
 from services.production.db import models as m
 from services.production.journal import constants as k
 from services.production.journal import leaving as LC
@@ -200,6 +200,7 @@ class _Reader:
     brought_real: bool = False  # any file of his own, refused or read
     latest_any: tuple | None = None
     latest_read: tuple | None = None  # the latest not refused
+    latest_layout: tuple[str, ...] | None = None  # its column names, if read from his columns
     uploads: int = 0
     uploads_refused: int = 0
     fact_ms: dict[str, int] = field(default_factory=dict)  # each fact read, and for how long
@@ -262,6 +263,7 @@ def _read_imports(sess: Session, real: dict[int, _Reader]) -> list[Row]:
             reader.uploads_refused += 1
         else:
             reader.latest_read = row
+            reader.latest_layout = confirmed.layout_of(sess, row)
         # The record a report reads is the newest import with trades (loader.current_import).
         # The import's own count says so: this page reads no trade, as its limits require.
         if row.trips_reconstructed:
@@ -729,7 +731,7 @@ def _reads_differently(reader: _Reader) -> str:
     file reads nothing, so it neither counts nor hides the reading he is still looking at."""
     if reader.latest_read is None:
         return NOT_RECORDED
-    return "yes" if pipeline.out_of_date(reader.latest_read) else "no"
+    return "yes" if pipeline.out_of_date(reader.latest_read, layout=reader.latest_layout) else "no"
 
 
 def _health_from(reader: _Reader):
@@ -891,6 +893,23 @@ def broker_counts(sess: Session) -> tuple[list[tuple[str, int]], list[tuple[str,
     return ranked(counts[False]), ranked(counts[True])
 
 
+def unknown_header_lines(sess: Session) -> list[dict]:
+    """The column names of uploads no broker's map reads, the most seen first: what the next
+    map is drafted from (``cli draft-map <id>``). Only the names: nothing else was kept."""
+    from services.production.ctr.intake import unknown_headers
+
+    return [
+        {
+            "id": row.id,
+            "columns": row.columns.replace(",", ", "),
+            "count": row.seen_count,
+            "first": _when(row.first_seen),
+            "last": _when(row.last_seen),
+        }
+        for row in unknown_headers.listed(sess)
+    ]
+
+
 def broker_asks(sess: Session) -> list[tuple[str, int]]:
     """What traders picked on step 1 that Scope can't read yet, most asked first."""
     return broker_counts(sess)[0]
@@ -999,6 +1018,7 @@ def build(
     trail, admin_views = _trail(sess, accounts, tally)
     return {
         **dict(zip(("broker_asks", "broker_taps"), broker_counts(sess), strict=True)),
+        "unknown_headers": unknown_header_lines(sess),
         "new_since": {
             "last_looked": _when(last_looked) if last_looked else None,
             "lines": admin_ladder.new_since(sess, real, imports, last_looked),

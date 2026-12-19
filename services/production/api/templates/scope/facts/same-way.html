@@ -15,6 +15,6 @@
     <div class="legend"><span><span class="legend__swatch legend__swatch--ink"></span>The same way</span><span><span class="legend__swatch legend__swatch--light"></span>The other way</span></div>
   {% endcall %}{% endif %}
   <table class="table"><thead><tr><th></th><th class="table__num">The same way</th><th class="table__num">The other way</th></tr></thead>
-  <tbody>{% for g in f.groups %}<tr><td class="table__text">{% if g.same + g.other %}<a class="link" href="{{ g.href }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</td><td class="table__num">{{ Figure(g.same, "trades")|count }}</td><td class="table__num">{{ Figure(g.other, "trades")|count }}</td></tr>{% endfor %}</tbody></table>
+  <tbody>{% for g in f.groups %}<tr><td class="table__text">{% if g.same + g.other %}<a class="link" href="{{ g.href }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</td><td class="table__num">{{ Figure(g.same, unit_noun())|count }}</td><td class="table__num">{{ Figure(g.other, unit_noun())|count }}</td></tr>{% endfor %}</tbody></table>
 {% endblock %}
 {% block caption %}Every trade you opened right after a loss or a win, the same day, with a single direction.{% endblock %}
