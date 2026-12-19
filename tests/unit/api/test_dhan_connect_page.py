@@ -314,15 +314,22 @@ def test_the_page_shows_the_signed_headings(client, engine):
 TABS = 'aria-label="How to add your trades"'
 
 
+# Changed by hand for 1334: the tabs say "Upload tradebook" and "Connect broker" (the ticket's
+# words), and the Upload tab is /upload?broker=dhan&mode=upload, since the broker alone now opens
+# Connect.
+
+
 def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
-    page = _trader(client, engine).get("/upload?broker=dhan")
+    page = _trader(client, engine).get("/upload?broker=dhan&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/dhan">Connect broker</a>' in page.text
 
 
 def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
     page = _trader(client, engine).get("/connect/dhan")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=dhan">Upload a file</a>' in page.text
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=dhan&amp;mode=upload">Upload tradebook</a>'
+    ) in page.text
     # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
     # where the token is made, not to Dhan Web's front page.
     assert (

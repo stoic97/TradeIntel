@@ -11,8 +11,8 @@ The founders' rulings of 19 Dec 2026 on the epic narrow two things. A card says 
 broker's Connect is open to a real trader only once its read-only check has passed and the
 consent in force names it; today that is no broker, and Dhan for a development account.
 
-The words below are typed from the ticket and its D9 request, never read back from brokers.py
-or the route modules. The card lines of the four that connect are the registry's existing ones
+The words below are typed from the D9 request on this ticket (comment 18763, signed by rikk in
+18764), never read back from brokers.py or the route modules. The card lines of the four that connect are the registry's existing ones
 (Groww's D9-signed on the registry ticket); Fyers' upload-only line on step 2 is the signed one.
 """
 
@@ -229,7 +229,7 @@ def test_next_with_nothing_picked_says_so(client):
 
 def test_the_trust_row_is_three_short_items_where_a_connect_is_open(client, engine):
     html = main_of(client.get("/connect").text)
-    row = re.search(r'<ul class="broker-trust"[^>]*>(.*?)</ul>', html, re.DOTALL)
+    row = re.search(r'<ul class="broker-trust[^"]*"[^>]*>(.*?)</ul>', html, re.DOTALL)
     assert row
     assert [said(li) for li in re.findall(r"<li>(.*?)</li>", row.group(1))] == TRUST
     real_html = main_of(real(client, engine).get("/connect").text)
@@ -414,3 +414,36 @@ def test_a_real_traders_pages_never_point_at_a_connect_he_cannot_use(client, eng
         html = main_of(him.get(path).text)
         assert 'href="/connect/' not in html, path
         assert CONNECT_TAB not in said(html), path
+
+
+# ---------- another broker turns on by its registry entry alone ----------
+
+
+def test_a_broker_turns_on_by_its_entry_alone(client, monkeypatch):
+    """Fyers is upload only today; given a connect line, a page and the consent naming it, its
+    card says how it connects and step 2 has both tabs, with no list of brokers in the code."""
+    line = "Connect · a made-up way in"
+    fyers = dataclasses.replace(brokers.BY_KEY["fyers"], connect_line=line)
+    monkeypatch.setitem(brokers.BY_KEY, "fyers", fyers)
+    monkeypatch.setattr(
+        brokers, "CARDS", tuple(fyers if b.key == "fyers" else b for b in brokers.CARDS)
+    )
+    monkeypatch.setattr(
+        brokers, "CONNECT_PAGES", {**PAGES, "fyers": "/connect/fyers"}, raising=False
+    )
+    terms = dataclasses.replace(cs.BROKER_PULL.brokers[0], key="fyers", name="Fyers")
+    monkeypatch.setattr(
+        cs,
+        "BROKER_PULL",
+        dataclasses.replace(cs.BROKER_PULL, brokers=(*cs.BROKER_PULL.brokers, terms)),
+    )
+    assert card_lines(client.get("/connect").text)["fyers"] == line
+    assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == [
+        (UPLOAD_TAB, "/upload?broker=fyers&mode=upload", True),
+        (CONNECT_TAB, "/connect/fyers", False),
+    ]
+
+
+def test_fyers_stays_upload_only_today(client):
+    assert card_lines(client.get("/connect").text)["fyers"] == UPLOAD_ONLY_LINE
+    assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == []

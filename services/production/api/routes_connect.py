@@ -9,8 +9,11 @@ page. The page asks nothing else and stores nothing of the trader's.
 ``POST /upload/ask`` is step 2's one tap for such a broker, "Ask Scope to read" it:
 one more ``broker_asked`` row, marked as tapped, and back to step 2 saying it was counted.
 
-The trust lines are the broker consent's own words, and they show only while some broker's
-connection is live: none is yet, and "we fetch your trades" would claim what Scope doesn't do.
+Each card is a choice, not a jump: he picks one and presses Next, a plain form's submit (a
+small script keeps Next off until a pick). Each card's line says the broker's mode, and the
+sub-line and the trust row speak of connecting only where some broker's Connect is open to him
+(``brokers.open_connects``): for a real trader none is yet, and a promise about a connection he
+can't make would claim what Scope doesn't do. Step 1 sends him on to step 2's Upload tab.
 """
 
 from __future__ import annotations
@@ -21,7 +24,6 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from services.production.accounts import consent as cs
 from services.production.api import brokers
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
@@ -31,23 +33,47 @@ from services.production.db.session import make_session
 router = APIRouter()
 
 TOO_SHORT = "Type at least 3 letters of your broker's name."
+NO_PICK = "Pick your broker first."
+"""Said when Next is pressed with no card picked (a browser without the form's checks)."""
+
+# Step 1's words, D9-signed by rikk on the ticket, 19 Dec 2026.
+CHOOSE = "Pick yours to see how to bring its trades in. If it isn't here, pick Other broker."
+CHOOSE_CONNECT = (
+    "Pick yours to see how to bring its trades in, from a connection or from its tradebook. "
+    "If it isn't here, pick Other broker."
+)
+TRUST_ROW = (
+    "Read-only: Scope never places an order",
+    "Your password stays with your broker",
+    "Disconnect whenever you like",
+)
 
 
-def _choose(request: Request, chosen: str | None = None, status_code: int = 200, error=None):
+def _choose(
+    request: Request,
+    chosen: str | None = None,
+    status_code: int = 200,
+    error=None,
+    typed: str = "",
+):
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        open_keys = brokers.open_connects(
+            development_data=bool(trader is not None and trader.development_data)
+        )
     return page(
         request,
         "connect/choose.html",
         status_code=status_code,
         title="Which broker do you trade with?",
-        cards=brokers.CARDS,
+        cards=[(b, brokers.card_line(b, open_keys)) for b in brokers.CARDS],
+        other_line=brokers.OTHER_LINE,
         others=brokers.OTHERS,
         chosen=chosen,
+        typed=typed,
         error=error,
-        trust=(
-            [cs.READ_ONLY_PROMISE, brokers.PASSWORD_STAYS, cs.BROKER_PULL.how_to_stop]
-            if brokers.any_connect_live()
-            else []
-        ),
+        sub_line=CHOOSE_CONNECT if open_keys else CHOOSE,
+        trust=TRUST_ROW if open_keys else (),
     )
 
 
@@ -68,7 +94,12 @@ def choose_broker(request: Request):
     if away is not None:
         return away
     chosen = request.query_params.get("broker")
-    return _choose(request, chosen if chosen in brokers.BY_KEY or chosen == brokers.OTHER else None)
+    if chosen not in brokers.BY_KEY and chosen != brokers.OTHER:
+        chosen = None
+    typed = ""
+    if chosen == brokers.OTHER:  # Change broker from a typed name: the name comes back too
+        typed = brokers.clean_name(request.query_params.get("name", "")) or ""
+    return _choose(request, chosen, typed=typed)
 
 
 @router.post("/connect")
@@ -84,6 +115,8 @@ def pick_broker(
         away = _gate(request, sess)
         if away is not None:
             return away
+        if not broker and not broker_name.strip():
+            return _choose(request, status_code=400, error=NO_PICK)
         if broker == brokers.OTHER:  # the "Other broker" card, without a script: open the fold
             return _choose(request, brokers.OTHER)
         found = brokers.BY_KEY.get(broker) if broker else brokers.find(broker_name)
@@ -102,7 +135,7 @@ def pick_broker(
             )
             sess.commit()
     query = {"broker": found.key} if found else {"broker": brokers.OTHER, "name": name}
-    return RedirectResponse(f"/upload?{urlencode(query)}", status_code=303)
+    return RedirectResponse(f"/upload?{urlencode({**query, 'mode': 'upload'})}", status_code=303)
 
 
 @router.post("/upload/ask")
@@ -132,4 +165,6 @@ def ask_for_a_reader(
         )
         sess.commit()
     query = {"broker": found.key} if found else {"broker": brokers.OTHER, "name": kept}
-    return RedirectResponse(f"/upload?{urlencode({**query, 'asked': '1'})}", status_code=303)
+    return RedirectResponse(
+        f"/upload?{urlencode({**query, 'mode': 'upload', 'asked': '1'})}", status_code=303
+    )
