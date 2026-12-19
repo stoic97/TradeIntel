@@ -79,6 +79,8 @@
       dock.querySelectorAll('[data-mirror="' + name + '"]').forEach(function (g) {
         if (g !== from && g.value !== value) g.value = value;
       });
+      var note = dock.querySelector('[data-paste-blocked="' + name + '"]');
+      if (note && value.trim() !== "") note.hidden = true;
     }
     function toStep(i) {
       at = Math.max(0, Math.min(steps.length - 1, i));

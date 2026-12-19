@@ -346,6 +346,14 @@ def test_the_script_does_what_the_ticket_asks():
     assert "import " not in js and "require(" not in js, "no dependencies"
 
 
+def test_the_paste_by_hand_line_goes_once_the_box_is_filled():
+    """Page read: the line stayed under a box he had since filled by hand. Mirroring a value into
+    a box now hides that box's line (walked in the headless page read too)."""
+    js = JS.read_text(encoding="utf-8")
+    mirror = js.split("function mirror(", 1)[1].split("\n    }\n", 1)[0]
+    assert "data-paste-blocked" in mirror and "note.hidden = true" in mirror
+
+
 def test_on_a_phone_the_guide_is_a_full_width_sheet():
     css = CSS.read_text(encoding="utf-8")
     base = re.search(r"\.guide-dock \{([^}]*)\}", css)
