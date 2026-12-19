@@ -639,9 +639,18 @@ def _coverage(reading: Reading) -> tuple[str, ...]:
     )
     if total == 0 or have == total:
         return ()
+    return (coverage_words(have, total),)
+
+
+def coverage_words(have: int, total: int) -> str:
+    """The coverage note's words (D9): one trade's own form, else "each of the others"."""
+    if total == 1:
+        if have:
+            return "1 of 1 trade has market figures from minute bars."
+        return "0 of 1 trade has market figures from minute bars; it shows why on its day's chart."
     return (
-        f"{have} of {total} {_s(total, 'trade', 'trades')} have market figures from minute bars; "
-        "each of the others shows why it has none on its day's chart.",
+        f"{have} of {total} trades have market figures from minute bars; "
+        "each of the others shows why on its day's chart."
     )
 
 

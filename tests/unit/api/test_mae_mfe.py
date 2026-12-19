@@ -204,10 +204,31 @@ def test_the_row_says_how_many_trades_have_figures():
     figures.update({t.trip_id: bars(reason="no market data for this underlying") for t in extra})
     row = execution(winners + losers + extra, figures)
     note = (
-        "60 of 63 trades have market figures from minute bars; each of the others shows why it "
-        "has none on its day's chart."
+        "60 of 63 trades have market figures from minute bars; each of the others shows why on "
+        "its day's chart."
     )
     assert note in row.notes
+
+
+def test_one_trade_with_no_figures_has_its_own_note():
+    # D9 (rikk, 19 Dec): one trade says "has" and "it", not "have" and "each of the others".
+    lone = [trip("o1", 50, 60)]
+    figures = {"o1": bars(reason="no market data for this underlying")}
+    row = execution(lone, figures)
+    note = "0 of 1 trade has market figures from minute bars; it shows why on its day's chart."
+    assert note in row.notes
+
+
+def test_the_coverage_words_for_one_trade_and_for_many():
+    p = P()
+    assert p.coverage_words(0, 1) == (
+        "0 of 1 trade has market figures from minute bars; it shows why on its day's chart."
+    )
+    assert p.coverage_words(1, 1) == "1 of 1 trade has market figures from minute bars."
+    assert p.coverage_words(3, 5) == (
+        "3 of 5 trades have market figures from minute bars; each of the others shows why on "
+        "its day's chart."
+    )
 
 
 def test_no_coverage_note_when_every_trade_has_figures():
