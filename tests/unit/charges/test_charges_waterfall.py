@@ -123,7 +123,9 @@ def test_each_trade_s_source_and_components_are_stored_as_decimal_text(client, e
             by_source.setdefault(r.source, []).append(r)
     assert {r.component: r.amount for r in by_source["calculated"]} == ONE
     assert all(isinstance(r.amount, D) for r in by_source["calculated"])
-    assert [(r.component, r.amount) for r in by_source["not_priced"]] == [(None, None)]
+    # 30 Sep 2024 is the day before the rate table starts: the not-priced row keeps that
+    # reason, as the pricing step gave it, and no amount (TICKET-1326).
+    assert [(r.component, r.amount) for r in by_source["not_priced"]] == [("before_table", None)]
 
 
 def test_the_table_is_insert_only():

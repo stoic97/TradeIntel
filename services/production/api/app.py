@@ -23,8 +23,10 @@ from services.production.api import (
     chance,
     dial,
     door,
+    file_accept,
     findings,
     formatting,
+    head_requests,
     limits,
     request_log,
     routes_admin,
@@ -32,6 +34,7 @@ from services.production.api import (
     routes_budget,
     routes_challenge,
     routes_charges,
+    routes_columns,
     routes_connect,
     routes_connect_dhan,
     routes_connect_zerodha,
@@ -71,6 +74,7 @@ wins_gap.register(TEMPLATES.env)  # the math page's gap bar and years
 findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Finding
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
+file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
 
 
 def code_version() -> str:
@@ -94,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.signups = limits.HourlyCount(cap=k.SIGNUPS_PER_IP_PER_HOUR)
     app.state.login_ids = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_ID_PER_HOUR)
     app.state.login_connections = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_IP_PER_HOUR)
+    app.add_middleware(head_requests.HeadAsGet)  # innermost: added first
     app.add_middleware(limits.BodyCap, refuse=_body_too_large)
     app.state.since_restart = limits.SinceRestart()
     app.state.started_at = datetime.now(UTC)
@@ -105,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_identity.router)
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
+    app.include_router(routes_columns.router)
     app.include_router(routes_broker_account.router)
     app.include_router(routes_connect_dhan.router)
     app.include_router(routes_connect_zerodha.router)

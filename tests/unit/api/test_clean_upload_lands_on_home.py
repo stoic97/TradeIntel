@@ -1,10 +1,11 @@
 """TICKET-1255: after a clean first upload he lands on home; the import check shows only
 when it needs something from him.
 
-Clean means: no row set aside as unreadable, no suspected duplicate, and charges priced.
-A clean first record goes from "Upload" to home with only the reading in between; any of
-the three sends him to the import check first, whose one button goes to home. Neither path
-goes through the guess or the reveal.
+Clean means: no row set aside as unreadable and no suspected duplicate (1325 took charges
+out: a trade Scope's own rate table cannot price is Scope's gap, ruled 19 Dec 2026, and its
+tests are in test_clean_means_nothing_to_ask.py). A clean first record goes from "Upload" to
+home with only the reading in between; either of the two sends him to the import check
+first, whose one button goes to home. Neither path goes through the guess or the reveal.
 """
 
 from __future__ import annotations
@@ -24,7 +25,6 @@ ROW = (
     "2026-10-14,15:00:00,WIDGETOIL 19 NOV 5000 CALL,BUY,INTRADAY,MCX,Commodity,100,{price},,Traded"
 )
 UNREADABLE = CLEAN + (ROW.format(price="") + "\n").encode()
-BEFORE_THE_RATE_TABLE = CLEAN.replace(b"2026-10-14", b"2024-01-02")
 DUPLICATED = (DUPES / "duplicated_block.csv").read_bytes()
 
 THE_WALK = ("/guess", "/mirror/reveal")
@@ -80,10 +80,6 @@ def test_a_row_that_could_not_be_read_sends_him_to_the_import_check(client, engi
 
 def test_a_suspected_duplicate_sends_him_to_the_import_check(client, engine):
     assert sent_to(client, DUPLICATED) == f"/imports/{the_import(engine)}"
-
-
-def test_charges_that_could_not_be_worked_out_send_him_to_the_import_check(client, engine):
-    assert sent_to(client, BEFORE_THE_RATE_TABLE) == f"/imports/{the_import(engine)}"
 
 
 def test_the_import_check_has_one_button_and_it_goes_to_home(client, engine):

@@ -24,6 +24,7 @@ from markupsafe import Markup, escape
 
 from services.production.api import charts, formatting
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 
@@ -168,9 +169,7 @@ def view(book_math: list) -> dict:
                 "svg": _bar_svg(w.label, win, need),
                 "counts": Markup("Over all ")
                 + _count(w.trades, "trades")
-                + Markup(" same-day {} in this book.").format(
-                    "trade" if w.trades == 1 else "trades"
-                ),
+                + Markup(" same-day {} in this book.").format(units.noun(w.trades)),
             }
         )
         points: list[dict[str, Any]] = []
@@ -191,7 +190,7 @@ def view(book_math: list) -> dict:
                     (
                         w.label,
                         yr.label,
-                        Figure(yr.trades, "trades"),
+                        Figure(yr.trades, units.noun()),
                         formatting._FIGURE_FILTERS["out_of_a_hundred_beside"](
                             Figure(yr.win_percent, "percent"), yr.break_even_percent
                         ),
@@ -205,9 +204,9 @@ def view(book_math: list) -> dict:
                 thin.append(
                     Markup("{}: ").format(yr.label)
                     + _count(yr.trades, "trades")
-                    + Markup(" {}, too few").format("trade" if yr.trades == 1 else "trades")
+                    + Markup(" {}, too few").format(units.noun(yr.trades))
                 )
-                rows.append((w.label, yr.label, Figure(yr.trades, "trades"), "too few", ""))
+                rows.append((w.label, yr.label, Figure(yr.trades, units.noun()), "too few", ""))
         if points:
             drawn = sum(yr.trades for yr in book.years if _counted(yr))
             counts = (
@@ -234,7 +233,7 @@ def view(book_math: list) -> dict:
     table = (
         charts.text_table(
             rows,
-            ("Book", "Year", "Trades", "You win", "Break even at"),
+            ("Book", "Year", units.noun().capitalize(), "You win", "Break even at"),
             caption="Your win rate against break-even, by year",
         )
         if rows
