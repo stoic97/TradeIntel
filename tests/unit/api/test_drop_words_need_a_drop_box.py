@@ -20,7 +20,7 @@ import pytest
 from services.production.api import brokers, door
 
 DOOR_LINE = "We never ask for your broker password."
-KEEP = "Keep these files. Once Scope reads {name}'s files, you can add them all at once."
+KEEP = "Keep these files. Once Scope reads files from {name}, you can add them all at once."
 SAHI_STEP = "Save the Excel files from the email."
 
 
