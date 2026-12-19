@@ -12,6 +12,7 @@ Every token is made up here; a fake transport stands in for Dhan.
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import logging
 import re
@@ -125,7 +126,25 @@ def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
     assert _row(engine, RIKK) is None and _broker_grants(engine, RIKK) == []
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+# Changed by hand for the founder's ruling of 20 Dec 2026 (epic 1269, comment 18773): consent
+# version 3 is reviewed, so a real account connects; the refusal now needs a draft text.
+def test_a_real_account_connects_and_a_grant_is_recorded(client, engine):
+    """A made-up token against a stubbed Dhan: no real call. The tick stays on this branch; #481
+    replaces it with pressing Connect, and its merge settles that part of the ruling."""
+    fake = FakeDhan(CLEAN_AS_API)
+    client.app.state.dhan_transport = fake
+    him = _trader(client, engine, real=True)
+    page = him.get("/connect/dhan")
+    assert 'action="/connect/dhan"' in page.text and rc.NOT_OPEN not in _text(page.text)
+    answer = _connect(him)
+    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    assert _row(engine, RIKK) is not None
+    assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
+    assert all(call[0] == "GET" for call in fake.calls), "every call to Dhan only reads"
+
+
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     fake = FakeDhan()
     client.app.state.dhan_transport = fake
     him = _trader(client, engine, real=True)
@@ -338,7 +357,10 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     ) in page.text
 
 
-def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine):
+def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine, monkeypatch):
+    # Changed by hand for 18773: a real account has the tab under the reviewed version 3; under a
+    # draft it still has none.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     him = _trader(client, engine)
     assert TABS not in him.get("/upload?broker=zerodha").text
     _trader(client, engine, real=True)

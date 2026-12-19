@@ -498,18 +498,16 @@ def guide_for(chosen: dict | None) -> dict | None:
 # ---------- each broker's mode, and where Connect is open to him ----------
 # The founders' rulings of 19 Dec 2026 on the broker setup rebuild. A card says how he connects
 # ("sign in daily", "paste a token"), never "Auto-sync", until an after-close sync is live; it is
-# the broker's ``connect_line`` above. A broker's Connect is open to a real trader only once its
-# read-only client has passed the order-rejection check on staging and the consent in force names
-# it; a development account sees every Connect page that exists, as the draft consent allows.
+# the broker's ``connect_line`` above. Amended 20 Dec 2026: a broker's Connect is open to every
+# trader once its connect page is on main and the consent in force names it and is reviewed (each
+# connect page lands with its GET-only allow-list and order-rejection test in CI); a development
+# account sees every Connect page that exists, even under a draft consent.
 # A broker's connect spec is its ``connect_line`` (how he connects, said on its card) and its page
 # here; nothing names the brokers that connect but this data, so another broker turns on by its
 # entry alone (a line, a page, and the consent naming it).
 
 CONNECT_PAGES: dict[str, str] = {"dhan": "/connect/dhan"}
 """Each broker's connect page, where one is built: the Connect tab links there."""
-
-CONNECT_CHECKED: frozenset[str] = frozenset()
-"""The brokers whose read-only client has passed the order-rejection check on staging."""
 
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"
 """The card line of a broker Scope never connects to (D9-signed on the ticket, 19 Dec 2026)."""
@@ -528,7 +526,7 @@ def connect_page(key: str, *, development_data: bool) -> str:
     path = CONNECT_PAGES.get(key, "")
     if b is None or not b.connect_line or not path or not cs.BROKER_PULL.names(key):
         return ""
-    if development_data or (cs.BROKER_PULL.reviewed and key in CONNECT_CHECKED):
+    if development_data or cs.BROKER_PULL.reviewed:
         return path
     return ""
 

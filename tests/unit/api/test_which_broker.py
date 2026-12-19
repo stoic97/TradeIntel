@@ -19,12 +19,14 @@ gates are pinned in test_choose_and_tabs.py; the tests here keep the rest of 127
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from html import unescape
 
 import pytest
 from sqlalchemy import select, update
 
+from services.production.accounts import consent as cs
 from services.production.api import admin_view
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -187,7 +189,11 @@ def test_the_admin_page_counts_what_traders_asked_for(client, engine):
 # ---------- gate 4: the trust lines are the consent's own, and only while a connection is live ----------
 
 
-def test_no_trust_line_claims_a_connection_to_a_real_trader_while_none_is_open(client, engine):
+def test_no_trust_line_claims_a_connection_to_a_real_trader_while_none_is_open(
+    client, engine, monkeypatch
+):
+    # Changed by hand for 18773: version 3 is reviewed, so Dhan is open to him; a draft closes it.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     with make_session(engine) as sess:
         sess.execute(
             update(m.Trader).where(m.Trader.login_id == "rikk").values(development_data=False)

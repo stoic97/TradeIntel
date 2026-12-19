@@ -12,8 +12,8 @@ one more ``broker_asked`` row, marked as tapped, and back to step 2 saying it wa
 Each card is a choice, not a jump: he picks one and presses Next, a plain form's submit (a
 small script keeps Next off until a pick). Each card's line says the broker's mode, and the
 sub-line and the trust row speak of connecting only where some broker's Connect is open to him
-(``brokers.open_connects``): for a real trader none is yet, and a promise about a connection he
-can't make would claim what Scope doesn't do. Step 1 sends him on to step 2's Upload tab.
+(``brokers.open_connects``): a promise about a connection he can't make would claim what Scope
+doesn't do. Step 1 sends him on to step 2's Upload tab.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 # Consent for a recurring, read-only broker pull
 
-TICKET-896. Status: **draft wording, unreviewed**. Decisions of 12 Nov 2026 (Pawan) are applied as written. Pawan ruled on the two open points on 16 Nov 2026. On 25 Nov 2026 TICKET-1062's ruling B replaced "kept only while a fetch runs" with "kept between visits"; TICKET-1186 built it as consent version 2. On 18 Dec 2026 TICKET-1275 made version 3, which names Dhan, Zerodha, Upstox and Groww and says how each connects (rikk's founder ruling, TICKET-1269 comment 18500); its new sentences were D9-signed by rikk that day (TICKET-1275, comments 18486 and 18501, signed in 18492 and 18502). All three are in the last sections.
+TICKET-896. Status: **version 3 reviewed, 20 Dec 2026** (rikk, as founder; versions 1 and 2 stay unreviewed drafts). Decisions of 12 Nov 2026 (Pawan) are applied as written. Pawan ruled on the two open points on 16 Nov 2026. On 25 Nov 2026 TICKET-1062's ruling B replaced "kept only while a fetch runs" with "kept between visits"; TICKET-1186 built it as consent version 2. On 18 Dec 2026 TICKET-1275 made version 3, which names Dhan, Zerodha, Upstox and Groww and says how each connects (rikk's founder ruling, TICKET-1269 comment 18500); its new sentences were D9-signed by rikk that day (TICKET-1275, comments 18486 and 18501, signed in 18492 and 18502). All three are in the last sections.
 
 ## The decision
 
@@ -10,7 +10,7 @@ Settled: connections are for subscribers only (free visitors upload by hand); di
 
 ## The wording
 
-The words live in `services/production/accounts/consent.py` (`BROKER_PULL`, `broker_pull_wording()`). It covers what we fetch (and which brokers are named), how long each broker's key lasts, how often, the read-only promise, how long, how to stop, and what stopping keeps. Version `broker-3-draft` (TICKET-1275; version 2 was `broker-2-draft`, kept in the code as `BROKER_PULL_V2` because a grant on it is answered from its own words; version 1 was `broker-1-draft`), `reviewed=False`: `require_reviewed` refuses it for a real account, so nobody can grant it until it is reviewed and the version is bumped.
+The words live in `services/production/accounts/consent.py` (`BROKER_PULL`, `broker_pull_wording()`). It covers what we fetch (and which brokers are named), how long each broker's key lasts, how often, the read-only promise, how long, how to stop, and what stopping keeps. Version `broker-3-draft` (TICKET-1275; version 2 was `broker-2-draft`, kept in the code as `BROKER_PULL_V2` because a grant on it is answered from its own words; version 1 was `broker-1-draft`), `reviewed=True` since 20 Dec 2026 (rikk, as founder: the amended switch-on ruling on the broker-connect epic, comment 18773), so a real account may grant it. The version keeps its name, as its words did not change. A broker's Connect opens to every trader once its connect page is on main, with its GET-only allow-list and order-rejection test in CI; the live check on staging is a UAT line after merge.
 
 ## What changes in the consent ledger
 
