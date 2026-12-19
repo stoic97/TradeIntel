@@ -9,7 +9,7 @@
 <p class="gross-line">{{ one.replace("{day}", calc.since) }}</p>
 {%- else %}
 {%- set lead, tail = many.replace("{day}", calc.since).split("{n}") %}
-<p class="gross-line">{{ lead }}<span class="num">{{ Figure(n, "trades")|count }}</span>{{ tail }}</p>
+<p class="gross-line">{{ lead }}<span class="num">{{ Figure(n, unit_noun())|count }}</span>{{ tail }}</p>
 {%- endif %}
 {%- endfor %}
 {%- if calc.exercise_left_out == 1 %}

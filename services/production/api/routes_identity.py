@@ -17,12 +17,11 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from markupsafe import Markup
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from services.production.accounts import auth
-from services.production.api import door, limits, unit_words
+from services.production.api import door, limits
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import outcomes, persist
@@ -88,29 +87,51 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
     _with_account_chip(request, session, context)
-    # What the record's lines count (ctr.adapters.units), decided once by its reader. A page
-    # that counts says that noun, and the unit's line once (unit_words).
+    # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
+    # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
+    # the layout says the unit's line once. Nothing rendered is rewritten afterwards.
     unit = context.get("record_unit") or _record_unit(request, session, name, context)
     context["record_unit"] = unit
-    context["unit_line"] = Markup(unit_words.MARK) if not unit.single_trades else ""
-    response = _templates(request).TemplateResponse(
-        request=request, name=name, context=context, status_code=status_code
-    )
-    if not unit.single_trades:
-        response.body = unit_words.say(bytes(response.body).decode(), unit).encode()
-        response.headers["content-length"] = str(len(response.body))
-    return response
+    with units.counting(unit):
+        return _templates(request).TemplateResponse(
+            request=request, name=name, context=context, status_code=status_code
+        )
+
+
+COUNTING_PAGES = (
+    "scope/",
+    "home_signed_in.html",
+    "numbers.html",
+    "charges.html",
+    "import_review.html",
+    "calculating.html",
+    "reveal.html",
+    "factors.html",
+    "eligibility.html",
+    "journal",
+    "rules.html",
+    "rules_click.html",
+    "budget",
+    "challenge",
+)
+"""The pages that count a record's lines, by template name (a prefix): the report, its facts,
+days and trade lists, the numbers, the charges, the reading of a file, the Journals, and the
+rules, budget and challenge pages where they count his record against a rule or a number. Each
+says the unit's line once where the unit isn't a trade. Upload, connect, consent and account
+pages, and the screens where a rule or a number is set, describe files and settings, not
+counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
 
 
 def _record_unit(request: Request, session, name: str, context: dict) -> units.Unit:
-    """The unit of the record a counting page is drawn from: the upload it is about, or else
-    the signed-in trader's record. Any other page, and the sample, count nothing of his."""
-    if not unit_words.counts(name) or context.get("sample"):
+    """The unit of the record a counting page is drawn from: the upload it is about, else the
+    signed-in trader's record, else the record the request loaded (``loader.load_for``). Any
+    other page, and the sample, count nothing of his."""
+    if not name.startswith(COUNTING_PAGES) or context.get("sample"):
         return units.TRADE
-    if "imp" in context:
+    if context.get("imp") is not None:
         return outcomes.unit_of(getattr(context["imp"], "adapter_id", None))
-    if session is None:
-        return units.TRADE
+    if session is None:  # a page signed out (a shared challenge): the record it loaded
+        return units.current()
     from services.production import demo
 
     with make_session(request.app.state.engine) as sess:
