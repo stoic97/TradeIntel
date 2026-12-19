@@ -612,7 +612,9 @@ def _excursion(name: str, group: list) -> Line | None:
         sets[key] = _ids(t for t, _b in trades)
         if len(trades) < RATE_AT:
             n = len(trades)
-            few.append((side, (_count(n, units.noun(), key), f" {_s(n, 'trade', 'trades')}, too few")))
+            few.append(
+                (side, (_count(n, units.noun(), key), f" {_s(n, 'trade', 'trades')}, too few"))
+            )
             continue
         named = not medians  # the first median shown names MAE and MFE and says "a median"
         medians += ["; your losers went "] if medians else [f"your {side} went a median "]
