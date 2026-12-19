@@ -343,6 +343,56 @@ def angelone_contract(cells: Mapping[str, str], venue: str | None, when: datetim
     raise RowRejected(f"segment {segment_label!r} is not one this reader knows")
 
 
+# ---------- a symbol column the trader pointed at, any broker (columns he confirmed) ----------
+
+_SHARE = re.compile(r"^(?P<u>[A-Z0-9][A-Z0-9&]*(?:-[A-Z0-9&]+)*?)(?:-(?:EQ|BE))?$")
+"""A share as the exchanges write it (``RELIANCE``, ``M&M``, ``BAJAJ-AUTO``): letters, digits,
+``&`` and ``-`` only, no spaces; the ``-EQ`` or ``-BE`` series some brokers add is left off."""
+
+SUMMARY_WORDS = frozenset(
+    {
+        "TOTAL",
+        "TOTALS",
+        "SUBTOTAL",
+        "SUB-TOTAL",
+        "GRANDTOTAL",
+        "GRAND-TOTAL",
+        "GRAND TOTAL",
+        "NET",
+        "NETTOTAL",
+        "NET-TOTAL",
+        "NET TOTAL",
+        "SUMMARY",
+    }
+)
+"""The words a summary line is labelled with in a symbol column: never a share's symbol."""
+
+_SHARE_VENUES = frozenset({"NSE", "BSE"})
+
+
+def trading_symbol(cells: Mapping[str, str], venue: str | None, when: datetime) -> Contract:
+    """A broker's symbol column, read where the trader said it is: the exchanges' trading
+    symbol of a future or an option (its exchange the symbol's, its monthly expiry the
+    exchange's weekday rule), or a share's symbol. A share is read on BSE where the file's
+    exchange column (one he confirmed) says BSE, else on NSE. Anything else is refused with its
+    reason, never guessed at: a name with spaces, a description, a code, a summary line's label
+    (:data:`SUMMARY_WORDS`)."""
+    name = " ".join(cells["symbol"].split()).upper()
+    if not name:
+        raise RowRejected("symbol is empty -- the instrument cannot be identified")
+    if name in SUMMARY_WORDS:
+        raise RowRejected(f"{name!r} labels a summary line, not a trade's symbol")
+    if any(form.match(name) for form in exchange_symbols._FORMS):
+        return nse_trading_symbol_derivative({"symbol": name}, venue, when)
+    share = _SHARE.match(name)
+    if share is None:
+        raise RowRejected(
+            f"symbol {name!r} is neither a share's symbol nor a contract's -- "
+            "the instrument cannot be identified"
+        )
+    return Contract(venue if venue in _SHARE_VENUES else "NSE", Segment.EQ, share["u"])
+
+
 DECODERS: dict[str, Decoder] = {
     "nse_trading_symbol": Decoder(
         ("symbol", "isin", "segment", "expiry"), False, nse_trading_symbol
@@ -353,5 +403,6 @@ DECODERS: dict[str, Decoder] = {
         ("segment", "kind", "code", "company", "expiry", "strike"), False, upstox_contract
     ),
     "angelone_contract": Decoder(("name", "segment"), False, angelone_contract),
+    "trading_symbol": Decoder(("symbol",), True, trading_symbol),
 }
 """Every symbol grammar a map may name, by name."""
