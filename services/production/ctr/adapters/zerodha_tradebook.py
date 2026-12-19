@@ -33,7 +33,8 @@ Groww reader knows: weekly ``NIFTY25N1826000CE``, monthly ``BANKNIFTY26NOV5000PE
 ``NIFTY26NOVFUT``. ``expiry_date`` gives the day a monthly symbol leaves out; it is the
 only source for a commodity or currency month, whose expiry day no weekday rule
 gives. Where the symbol names a day too, the two must agree or the row is rejected. A
-share is a symbol with an ISIN. A row that is neither is rejected with its reason.
+share is a symbol with an ISIN, or one on the EQ segment of NSE or BSE (a trade fetched from
+Kite carries no ISIN). A row that is neither is rejected with its reason.
 Derivatives may name their segment's exchange (NFO, BFO); they are read as NSE and BSE.
 A currency trade stays on its currency segment (CDS, BCD).
 
@@ -96,6 +97,8 @@ _CURRENCY_SEGMENTS = frozenset({"CDS", "BCD", "CUR", "CURRENCY"})
 _CURRENCY_VENUE = {"NSE": "CDS", "BSE": "BCD"}
 """A currency trade is kept on the exchange's currency segment (CDS, BCD), never read as
 an equity derivative: it pays no STT, and no equity profile or rate row is its own."""
+_SHARE_SEGMENTS = frozenset({"EQ"})
+"""Console's equity segment: a row on it that is not a contract is a share."""
 _WEEKDAY_RULE_SEGMENTS = frozenset({"FO", "F&O", "NFO", "BFO"})
 """Segments whose monthly expiry day the exchange's weekday rule gives, when the file
 leaves ``expiry_date`` empty: equity derivatives on NSE and BSE only."""
@@ -241,7 +244,9 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
         segment, symbol, expiry, strike, option_type = contract
         if expiry < ts.date():
             raise RowRejected(f"contract {symbol_text!r} expired {expiry}, before the trade")
-    elif row["isin"]:
+    elif row["isin"] or (segment_label in _SHARE_SEGMENTS and exchange in ("NSE", "BSE")):
+        # A share: Console writes its ISIN; a trade fetched from Kite has none, and says it is a
+        # share by its segment alone (EQ on NSE or BSE).
         segment, symbol, expiry, strike, option_type = Segment.EQ, symbol_text, None, None, None
     else:
         raise RowRejected(

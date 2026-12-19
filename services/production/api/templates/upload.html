@@ -25,8 +25,8 @@
     {%- if guide.file_only %}
     <p class="body upload__file-only">{{ guide.file_only }}</p>
     {%- endif %}
-    {%- if connect_dhan %}
-    <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a></nav>
+    {%- if connect_tab %}
+    <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/{{ connect_tab }}">Connect {{ chosen_broker.name }}</a></nav>
     {%- endif %}
     {%- if guide.pointer %}
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>
