@@ -814,6 +814,33 @@ restart**, start the timer and see its next run:
 Expected: `active`, and a next run within ten minutes. The next night's backup prints
 `market bars copied to s3://<bucket>/market/`; step e's checks still apply.
 
+## 6. Before the first partner uploads
+
+The release gate, PRD section 10. None of it is optional and none of it is code:
+
+1. Re-read `docs/runbooks/data-flow-map.md` against the running box, and remove
+   its "not yet verified on a running server" line once it has been.
+2. Confirm nothing external is reached: no analytics, no error reporter, no
+   outbound client. The repository has none; check the box has none either.
+3. Delete a fixture account on the server through the page. Confirm the file is
+   gone from `/srv/scope/data/files` and the rows from the database, then note
+   the date the last backup holding it ages out, and check it on that date.
+4. Have someone who did not write it read the consent text, then set
+   `reviewed=True` and bump the version in
+   `services/production/accounts/consent.py`. **Until that happens the app
+   refuses real accounts on purpose** — a real account reaching `/consent` gets
+   the "not open yet" page, by design.
+
+## When uploads are refused
+
+The caps are in `services/production/journal/constants.py`, each with its argument.
+
+- **A trader says uploads are refused for storage:** the disk has passed
+  `UPLOADS_REFUSED_AT_DISK_PERCENT`. Nothing alerts on this. It's only in the log:
+  `journalctl -u scope | grep "uploads refused"`, and `df -h /srv/scope`.
+- **Someone can't sign up behind a shared connection:** the count is in memory, so
+  `systemctl restart scope` clears it.
+
 ## Broker sync (TICKET-1338)
 
 After each trading day Scope fetches every live broker connection, with nobody signed in, as
@@ -878,33 +905,6 @@ the founder's own staging login id, and `AT=` to a time a few minutes ahead, in 
 Sign out everywhere before `AT=`. After it fires, `journalctl -u scope-broker-sync-check --no-pager`
 shows `dhan done` for that one connection, and his header chip on staging shows the new
 "Fetched" time. The transient timer removes itself once it has run.
-
-## 6. Before the first partner uploads
-
-The release gate, PRD section 10. None of it is optional and none of it is code:
-
-1. Re-read `docs/runbooks/data-flow-map.md` against the running box, and remove
-   its "not yet verified on a running server" line once it has been.
-2. Confirm nothing external is reached: no analytics, no error reporter, no
-   outbound client. The repository has none; check the box has none either.
-3. Delete a fixture account on the server through the page. Confirm the file is
-   gone from `/srv/scope/data/files` and the rows from the database, then note
-   the date the last backup holding it ages out, and check it on that date.
-4. Have someone who did not write it read the consent text, then set
-   `reviewed=True` and bump the version in
-   `services/production/accounts/consent.py`. **Until that happens the app
-   refuses real accounts on purpose** — a real account reaching `/consent` gets
-   the "not open yet" page, by design.
-
-## When uploads are refused
-
-The caps are in `services/production/journal/constants.py`, each with its argument.
-
-- **A trader says uploads are refused for storage:** the disk has passed
-  `UPLOADS_REFUSED_AT_DISK_PERCENT`. Nothing alerts on this. It's only in the log:
-  `journalctl -u scope | grep "uploads refused"`, and `df -h /srv/scope`.
-- **Someone can't sign up behind a shared connection:** the count is in memory, so
-  `systemctl restart scope` clears it.
 
 ## What this does not cover
 
