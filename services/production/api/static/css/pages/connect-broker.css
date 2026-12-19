@@ -29,6 +29,9 @@
 .connect-frame__form .field__input { width: 100%; box-sizing: border-box; }
 .connect-frame__hint { margin-top: var(--space-2); color: var(--color-faint); }
 .connect-frame__expiry { color: var(--color-faint); }
+/* The kit's .btn sets a display, which beats the hidden attribute: Guide me stays hidden until
+   its script shows it on a wide screen, so without a script and on a phone it is not there. */
+.connect-frame [data-guide-me][hidden] { display: none; }
 
 /* The broker's steps: a bold title, then the body, then the values for its form, boxed. */
 .connect-steps__title { display: block; font-weight: 600; }
