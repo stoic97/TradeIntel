@@ -174,7 +174,7 @@ REPORTS = frozenset(
 )
 """A broker's report that is no list of trades: named as what it is, and refused."""
 REPORT_TAIL = "It isn't a tradebook: export the tradebook from your broker instead."
-"""Said after a report is named (new words, D9 on the upload tab's ticket)."""
+"""Said after a report is named (D9-signed on the upload tab's ticket, 20 Dec 2026)."""
 
 
 def ambiguous_refusal(brokers: tuple[str, ...]) -> str:

@@ -15,8 +15,8 @@ mark.
 
 Step 1's connect lines and "Upload its tradebook" are pending their own D9 on #408; the mode lines
 and step 2's connect line at the end are D9-signed on their ticket, 19 Dec 2026; step 2's guide
-words are D9-signed by rikk on the ticket, 18 Dec 2026; the upload card's words are D9 on the
-upload tab's own ticket.
+words are D9-signed by rikk on the ticket, 18 Dec 2026; the upload card's words are D9-signed
+on the upload tab's own ticket, 20 Dec 2026.
 """
 
 from __future__ import annotations
@@ -393,7 +393,7 @@ _DROP_TAIL = re.compile(r",? (?:then |and )?drop (?:them|it)(?: all)? here\b", r
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
-# The upload card on step 2's Upload tab. New words, D9 on the upload tab's ticket.
+# The upload card on step 2's Upload tab. D9-signed on the upload tab's ticket, 20 Dec 2026.
 CARD_TITLE = "Upload your {name} tradebook"
 CARD_SUB = "CSV or Excel, shares and F&O, as many files as you have."
 DROP_TITLE = "Drop your {name} files here"

@@ -151,7 +151,7 @@ DIFFERENT_BROKERS = (
 
 
 NO_FILE = "Choose a file first. Nothing was added."
-"""An upload with no file in it (new words, D9 on the upload tab's ticket)."""
+"""An upload with no file in it (D9-signed on the upload tab's ticket, 20 Dec 2026)."""
 
 
 def _not_a_tradebook(name: str) -> str:
