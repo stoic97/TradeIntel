@@ -26,13 +26,14 @@ never changes on reload.
 series, a contract month the series doesn't follow, or a day not in yet is stored with its reason.
 
 **Crude near the roll.** The crude series is MCX's near month (``ROLL_CONVENTION``): the nearest
-unexpired future, whose expiry is the 19th of its month or the working day before
-(``ctr/profiles/registry.py``, rule ``monthly_day_19``; holidays from ``mcx_sessions.yaml``, which
-is read from 25 Dec 2025, its ``calendar_from``, so an older 19th on a holiday is not moved: the
-2021-2023 lines in it are the in-sample session check's). A crude option or future on any
-other month moves against a different contract, about 23 points away (TICKET-893), and is left
-out. Gold and silver have no contract-month rule here yet, so their trades are left out with that
-reason rather than measured against a month they may not follow.
+unexpired future, whose last day is MCX's own, read from the CRUDEOIL profile's listed days
+(``prior_minute.crude_future_expiry``; 2026's ran from the 16th to the 21st). A month the list
+does not hold keeps the series' older convention, the 19th or the working day before (holidays
+from ``mcx_sessions.yaml``, read from 25 Dec 2025, its ``calendar_from``, so an older 19th on a
+holiday is not moved: the 2021-2023 lines in it are the in-sample session check's). A crude
+option or future on any other month moves against a different contract, about 23 points away
+(TICKET-893), and is left out. Gold and silver have no contract-month rule here yet, so their
+trades are left out with that reason rather than measured against a month they may not follow.
 
 **Stock days on request.** A stock's day the store lacks is asked for in ``market_day_request``;
 the next ``market-sync`` fetches it and the next run here fills the trade in. Indices and

@@ -55,8 +55,6 @@ def test_no_second_copy_of_the_days_and_no_old_rule_named_in_bar_figures():
     root = Path(__file__).resolve().parents[3]
     source = (root / "services/production/mirror/prior_minute.py").read_text(encoding="utf-8")
     assert "2026, 1, 16" not in source and "2026-01-16" not in source
-    bar_figures = (root / "services/production/market/bar_figures.py").read_text(
-        encoding="utf-8"
-    )
+    bar_figures = (root / "services/production/market/bar_figures.py").read_text(encoding="utf-8")
     assert "monthly_day_19" not in bar_figures
     assert "is the 19th of its month" not in bar_figures
