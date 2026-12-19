@@ -161,6 +161,14 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     return iso, iso, formatting.day(iso)
 
 
+def closed_week(t: mx.Trip, _expiries: dict) -> Choice:
+    """The Monday of the week he closed it, in the instrument's zone: home's "Your week"."""
+    day = t.exit_ts.date()
+    monday = day - timedelta(days=day.weekday())
+    iso = monday.isoformat()
+    return iso, iso, f"Week of {formatting.day(iso)}"
+
+
 def _year(t: mx.Trip, _expiries: dict) -> Choice:
     year = t.trading_day[:4]
     return year, year, year
@@ -540,6 +548,7 @@ FILTERS = (
     Filter("days", "Expiry day or not", expiry_day_or_not, only=frozenset({"risk"})),
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
+    Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
