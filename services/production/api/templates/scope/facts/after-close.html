@@ -6,11 +6,11 @@
 {% set v = f.view %}
 {% macro counts() -%}
   {%- if v.chips %}
-  <p class="chips">{% for c in v.chips %}<a class="chip{% if c.on %} chip--on{% endif %}" href="{{ c.href }}">{{ c.underlying }} · <span class="num">{{ Figure(c.trades, "trades")|count }}</span></a>{% endfor %}</p>
+  <p class="chips">{% for c in v.chips %}<a class="chip{% if c.on %} chip--on{% endif %}" href="{{ c.href }}">{{ c.underlying }} · <span class="num">{{ Figure(c.trades, unit_noun())|count }}</span></a>{% endfor %}</p>
   {%- endif %}
-  <p class="body-small after-close__count"><span class="num">{{ Figure(v.measured, "trades")|count }}</span> {{ "trade" if v.measured == 1 else "trades" }} measured, <span class="num">{{ Figure(v.not_measured, "trades")|count }}</span> not{% if v.reasons %}: {% for reason, n in v.reasons %}{{ reason }} (<span class="num">{{ Figure(n, "trades")|count }}</span>){{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
+  <p class="body-small after-close__count"><span class="num">{{ Figure(v.measured, unit_noun())|count }}</span> {{ unit_noun(v.measured) }} measured, <span class="num">{{ Figure(v.not_measured, unit_noun())|count }}</span> not{% if v.reasons %}: {% for reason, n in v.reasons %}{{ reason }} (<span class="num">{{ Figure(n, unit_noun())|count }}</span>){{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
   {%- if not v.enough and not v.unworked %}
-  <p class="body after-close__thin"><span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing {{ "trade" if v.losers == 1 else "trades" }} measured{% if v.underlying %} in {{ v.underlying }}{% endif %}; this needs <span class="num">{{ Figure(v.minimum, "trades")|count }}</span>.</p>
+  <p class="body after-close__thin"><span class="num">{{ Figure(v.losers, unit_noun())|count }}</span> losing {{ unit_noun(v.losers) }} measured{% if v.underlying %} in {{ v.underlying }}{% endif %}; this needs <span class="num">{{ Figure(v.minimum, unit_noun())|count }}</span>.</p>
   {%- endif %}
 {%- endmacro %}
 {% macro left_on_table() -%}
@@ -23,9 +23,9 @@
     <h2 class="subhead">Post-exit excursion</h2>
     <p class="body-small">How far the price moved in your favour after you exited, to that session's close.</p>
     {%- if lt.with_figure %}
-    <p class="body"><span class="num">{{ Figure(lt.total, "rupees")|rupees }}</span> before charges, over <span class="num">{{ Figure(lt.with_figure, "trades")|count }}</span> {{ "trade" if lt.with_figure == 1 else "trades" }} with minute bars for the rest of their session.</p>
+    <p class="body"><span class="num">{{ Figure(lt.total, "rupees")|rupees }}</span> before charges, over <span class="num">{{ Figure(lt.with_figure, unit_noun())|count }}</span> {{ unit_noun(lt.with_figure) }} with minute bars for the rest of their session.</p>
     {%- if lt.capture is not none %}
-    <p class="body">Exit capture: <span class="num">{{ Figure(lt.capture, "percent")|count }}</span> of every 100, over <span class="num">{{ Figure(lt.capture_trades, "trades")|count }}</span> {{ "trade" if lt.capture_trades == 1 else "trades" }}.</p>
+    <p class="body">Exit capture: <span class="num">{{ Figure(lt.capture, "percent")|count }}</span> of every 100, over <span class="num">{{ Figure(lt.capture_trades, unit_noun())|count }}</span> {{ unit_noun(lt.capture_trades) }}.</p>
     <p class="body-small">Of the move in your favour from entry to that session's close, the share you had at your exit.</p>
     {%- endif %}
     <table class="lot-table">
@@ -39,17 +39,17 @@
     </table>
     {%- endif %}
     {%- if lt.no_bars %}
-    <p class="body-small"><span class="num">{{ Figure(lt.no_bars, "trades")|count }}</span> {{ "trade has" if lt.no_bars == 1 else "trades have" }} no minute bars for the rest of their session, so nothing to show for them.</p>
+    <p class="body-small"><span class="num">{{ Figure(lt.no_bars, unit_noun())|count }}</span> {{ unit_noun(1) ~ " has" if lt.no_bars == 1 else unit_noun() ~ " have" }} no minute bars for the rest of their session, so nothing to show for them.</p>
     {%- endif %}
     {%- if lt.not_worked_out %}
-    <p class="body-small">Post-exit excursion is still to be worked out for <span class="num">{{ Figure(lt.not_worked_out, "trades")|count }}</span> {{ "trade" if lt.not_worked_out == 1 else "trades" }}.</p>
+    <p class="body-small">Post-exit excursion is still to be worked out for <span class="num">{{ Figure(lt.not_worked_out, unit_noun())|count }}</span> {{ unit_noun(lt.not_worked_out) }}.</p>
     {%- endif %}
   </section>
 {%- endmacro %}
 {% block head %}
     <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
     {%- if v.enough %}
-    <p class="mirror">On <span class="num">{{ Figure(v.came_back, "trades")|count }}</span> of <span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing trades, the market came back past your entry within 30 minutes of you closing.</p>
+    <p class="mirror">On <span class="num">{{ Figure(v.came_back, unit_noun())|count }}</span> of <span class="num">{{ Figure(v.losers, unit_noun())|count }}</span> losing {{ unit_noun() }}, the market came back past your entry within 30 minutes of you closing.</p>
     {%- endif %}
 {% endblock %}
 {% block more %}{% if f.state %}<section class="after-close" id="after-close" aria-label="After you closed">{{ counts() }}</section>{{ left_on_table() }}{% endif %}{% endblock %}

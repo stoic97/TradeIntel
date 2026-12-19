@@ -5,15 +5,17 @@ trade with its instrument's own minute bars, how far the price went his way afte
 that session's close, in rupees before charges. A trade with no bars of its own has no figure and
 its reason. Both start empty; the job fills them when it next works an import out.
 
-Revision ID: 0037
-Revises: 0036
+First written as 0037 after 0036; main took 0037 to 0039 meanwhile, so it follows 0039.
+
+Revision ID: 0040
+Revises: 0039
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0037"
-down_revision = "0036"
+revision = "0040"
+down_revision = "0039"
 branch_labels = None
 depends_on = None
 

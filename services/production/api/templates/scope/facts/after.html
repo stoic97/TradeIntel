@@ -6,11 +6,11 @@
 {% set v = f.view %}
 {% macro counts() -%}
   {%- if v.chips %}
-  <p class="chips">{% for c in v.chips %}<a class="chip{% if c.on %} chip--on{% endif %}" href="{{ c.href }}">{{ c.underlying }} · <span class="num">{{ Figure(c.trades, "trades")|count }}</span></a>{% endfor %}</p>
+  <p class="chips">{% for c in v.chips %}<a class="chip{% if c.on %} chip--on{% endif %}" href="{{ c.href }}">{{ c.underlying }} · <span class="num">{{ Figure(c.trades, unit_noun())|count }}</span></a>{% endfor %}</p>
   {%- endif %}
-  <p class="body-small after__count"><span class="num">{{ Figure(v.measured, "trades")|count }}</span> {{ "trade" if v.measured == 1 else "trades" }} measured, <span class="num">{{ Figure(v.not_measured, "trades")|count }}</span> not{% if v.reasons %}: {% for reason, n in v.reasons %}{{ reason }} (<span class="num">{{ Figure(n, "trades")|count }}</span>){{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
+  <p class="body-small after__count"><span class="num">{{ Figure(v.measured, unit_noun())|count }}</span> {{ unit_noun(v.measured) }} measured, <span class="num">{{ Figure(v.not_measured, unit_noun())|count }}</span> not{% if v.reasons %}: {% for reason, n in v.reasons %}{{ reason }} (<span class="num">{{ Figure(n, unit_noun())|count }}</span>){{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
   {%- if not v.enough and not v.unworked %}
-  <p class="body after__thin"><span class="num">{{ Figure(v.measured_here, "trades")|count }}</span> {{ "trade" if v.measured_here == 1 else "trades" }} measured{% if v.underlying %} in {{ v.underlying }}{% endif %}; this needs <span class="num">{{ Figure(v.minimum, "trades")|count }}</span>.</p>
+  <p class="body after__thin"><span class="num">{{ Figure(v.measured_here, unit_noun())|count }}</span> {{ unit_noun(v.measured_here) }} measured{% if v.underlying %} in {{ v.underlying }}{% endif %}; this needs <span class="num">{{ Figure(v.minimum, unit_noun())|count }}</span>.</p>
   {%- endif %}
 {%- endmacro %}
 {% block head %}

@@ -18,16 +18,21 @@ from sqlalchemy import select
 
 from scripts import make_fyers_fixture as fixture
 from services.production.api.routes_identity import record_is_clean
-from services.production.ctr.adapters import fyers_tradebook, table
+from services.production.ctr.adapters import columns, table
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.upload import upload
 
 # F1, a NIFTY weekly call on 11 Nov, and F2, a SENSEX weekly call on 12 Nov, with Fyers'
 # offsetting entry beside F1: four trades and one line that is not a trade.
-NDIR = fixture.THIS_YEAR[6]
-F1 = fixture.THIS_YEAR[7:9]
-F2 = fixture.THIS_YEAR[4:6]
+# Picked by name, not position: the fixture gained MCX rows (TICKET-1300).
+NDIR = next(r for r in fixture.THIS_YEAR if r[9].startswith("NDIR"))
+F1 = [
+    r
+    for r in fixture.THIS_YEAR
+    if r[0] == "NIFTY26N1724000CE" and r[1].startswith("11 Nov") and r[3] == "Intraday"
+]
+F2 = [r for r in fixture.THIS_YEAR if r[0] == "SENSEX26N1982000CE"]
 # A second pair on 11 Nov, at other times and another strike: the same day, other trades.
 F5 = [
     ("NIFTY26N1724100CE", "11 Nov 2026, 01:30:00 PM", "SELL", "Intraday", "65", "90",
@@ -124,7 +129,7 @@ def test_a_test_too_wide_shows_the_trades_it_caught_rather_than_losing_them(
     """Were Fyers' test to take every sell for its own line, the sells would be counted and
     set aside on the import check, each with the reason: never silently gone."""
     monkeypatch.setattr(
-        fyers_tradebook, "not_a_trade", lambda row: row.get("Side", "").strip() == "SELL"
+        columns, "not_a_trade", lambda _map, row: row.get("Side", "").strip() == "SELL"
     )
     upload(client, content=WITH_ITS_LINE)
     imp = latest(engine)

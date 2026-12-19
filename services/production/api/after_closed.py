@@ -30,6 +30,7 @@ from sqlalchemy import select
 from services.production.api import formatting
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.db import models as m
 from services.production.mirror import metrics as mx
 
@@ -237,7 +238,8 @@ def _at(series: tuple, k: int) -> Decimal | None:
 def figure(v: dict) -> Figure:
     """The fact's lead: how many of his measured losing trades came back past the entry."""
     return Figure(
-        f"{formatting.count(v['came_back'])} of {formatting.count(v['losers'])} trades", "trades"
+        f"{formatting.count(v['came_back'])} of {formatting.count(v['losers'])} {units.noun()}",
+        units.noun(),
     )
 
 
