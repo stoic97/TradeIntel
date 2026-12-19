@@ -1,8 +1,8 @@
 # The decision catalogue, v1
 
-TICKET-1218, gate line 2. **Draft for signature.** Pawan signs the standard first ([decision_list_standard_v1.md](decision_list_standard_v1.md)), then this list, in comments on TICKET-1218, and the second signature is dated before the decision trial (TICKET-1220) runs on a real tradebook. The definitions it reuses are the research seat's to sign. Written from the code on `main` at `e20155e9` and from synthetic books only: no figure of a real trader's was read, and none is here.
+TICKET-1218, gate line 2. **Draft for signature.** Pawan signs the standard first ([decision_list_standard_v1.md](decision_list_standard_v1.md)), then this list, in comments on TICKET-1218, and the second signature is dated before the decision trial (ticket 1220) runs on a real tradebook. The definitions it reuses are the research seat's to sign. Written from the code on `main` at `e20155e9` and from synthetic books only: no figure of a real trader's was read, and none is here.
 
-Each entry carries the twelve properties' fields in this order: name, definition, dimension, moment and what is known then, alternative, opportunities, labels (with *does not apply*), thresholds, population and condition and place in the gate, money, book and size, the function that counts it today or **gap**, and tier. The ledger row's `trip_id`s and `fill_id`s (P12) are the same for every type, so they are stated once, below.
+Each entry carries the standard's fields in this order: name, definition, dimension, moment and what is known then, alternative, opportunities, labels (with *does not apply*), thresholds, population and condition and place in the gate, money, book and size, the function that counts it today or **gap**, and tier. The ledger row's `trip_id`s and `fill_id`s (P12) are the same for every type, so they are stated once, below.
 
 ## Shared terms, taken unchanged
 
@@ -233,7 +233,7 @@ These are counted by the Mirror and are **not** decision types as written, becau
 - **Why.** Anything about intent: tilt, revenge, discipline, a plan. Tier 3: a question to refuse, never a type (`framework_v1.yaml`, language).
 - **Stop orders and their moves** (R7). Not in a tradebook. Conditional on an export with orders; Tier 2.
 - **What the market did.** The minute before entry (`mirror/prior_minute.py`), how far the strike was from the market, what the market did after he closed, scheduled releases (S10), the volatility regime (R8, S5), exit capture (E2, E4'). Tier 2: need bars, tick data or a public calendar. Named, not built.
-- **What a habit cost, or what stopping would have saved.** Never said (R35 of 12 Nov; the ruling of 19 Nov on TICKET-920).
+- **What a habit cost, or what stopping would have saved.** Never said (R35 of 12 Nov; the ruling of 19 Nov on ticket 920).
 
 ## Thresholds in one place
 

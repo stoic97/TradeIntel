@@ -14,7 +14,7 @@ The decision ledger is one row per decision a trader made, read from his fills. 
 - **Opportunity:** a moment at which the question could be asked of the file. A type's opportunities are all the moments of its kind in a file.
 - **Completed:** a decision is completed when its label is known. For most types that is the moment itself. For a type whose answer is "nothing more that day" it is the end of a complete day (definitions section 1).
 
-## The standard: twelve properties, each with its check
+## The standard: thirteen properties, each with its check
 
 Each check is a test a person or a program can run on a synthetic book. A type that fails one is not listed. "Where it is held" says who runs the check: the **catalogue test** is a test module under tests/unit, in a folder for decisions (written with the ledger, TICKET-1234), run on the synthetic books named in P13.
 
@@ -72,9 +72,9 @@ Every number in a definition has a stated reason that does not come from a resul
 
 ### P8. One gate, not a second
 
-A type that compares two groups of trades is read by the gate production already runs (`services/shared/conditions/b2_shuffle.py`, family in `multiplicity.py`, rule in spec section 5.5a): outcomes shuffled within each day, the condition worked out again on every draw, Westfall-Young step-down over the family fixed in advance, the same sign in both halves of his own trading days, the stated minimums. A comparison that is not one of the family's checks is a **count only**, carries no chance reading, and a bare split never gets one (ruling of 19 Nov 2026 on TICKET-920).
+A type that compares two groups of trades is read by the gate production already runs (`services/shared/conditions/b2_shuffle.py`, family in `multiplicity.py`, rule in spec section 5.5a): outcomes shuffled within each day, the condition worked out again on every draw, Westfall-Young step-down over the family fixed in advance, the same sign in both halves of his own trading days, the stated minimums. A comparison that is not one of the family's checks is a **count only**, carries no chance reading, and a bare split never gets one (ruling of 19 Nov 2026 on ticket 920).
 
-Each comparing type states its **population** (the trips it is read over) and its **condition** (the group inside it) apart, as the TICKET-1054 ruling did for B2, and writes the comparison group.
+Each comparing type states its **population** (the trips it is read over) and its **condition** (the group inside it) apart, as the ticket 1054 ruling did for B2, and writes the comparison group.
 
 *Check (on synthetic books, before a type joins the family).* (a) **The null rate.** On at least 1,000 books with nothing planted, the share with at least one finding is in [3.5%, 6.5%] (spec 5.5a.8), with the type in the family. (b) **Power.** On books with a planted gap of the size the catalogue states, the share finding it reaches the stated power, 0.80. (c) **No second shuffle.** The type calls the shared shuffle; a type that needs its own resampling unit is corrected by Holm with the same m, as 5.5a.5 says, and says so. A type that fails (a) or (b) stays a count.
 
@@ -159,7 +159,7 @@ How to read it.
 
 ## What is not in this standard
 
-It does not say what any habit cost or what stopping would have saved (R35 of 12 Nov; the ruling of 19 Nov on TICKET-920). It does not rule on the research seat's definitions: it names them. It does not build the ledger's table or pages, and it does not run the trial on a real book.
+It does not say what any habit cost or what stopping would have saved (R35 of 12 Nov; the ruling of 19 Nov on ticket 920). It does not rule on the research seat's definitions: it names them. It does not build the ledger's table or pages, and it does not run the trial on a real book.
 
 ## Open points for the research seat
 
