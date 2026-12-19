@@ -14,20 +14,32 @@
     <svg class="cal__grid" viewBox="0 0 308 {{ 18 + 40 * (m.weeks|length) }}" role="img" aria-label="{{ m.label }}, one cell a day">
       {%- for letter in cal.letters %}<text x="{{ 44 * loop.index0 + 22 }}" y="12" class="cal__dow">{{ letter }}</text>{% endfor %}
       {%- for week in m.weeks %}{% set r = loop.index0 %}{% for c in week %}{% if c %}{% set x = 44 * loop.index0 + 1 %}{% set y = 18 + 40 * r + 1 %}
-      {%- if c.href %}{% set opens.any = true %}<a href="{{ c.href }}" class="cal__day"><title>{{ c.iso|day }}: {{ Figure(c.trades, "trades")|count }} {{ "trade" if c.trades == 1 else "trades" }}, {{ Figure(c.net, "rupees")|rupees }}</title>{% endif -%}
+      {%- if c.href %}{% set opens.any = true %}<a href="{{ c.href }}" class="cal__day"><title>{{ c.iso|day }}: {{ Figure(c.trades, "trades")|count }} {{ "trade" if c.trades == 1 else "trades" }}, {{ Figure(c.net, "rupees")|rupees }}{% if c.expiry %} · {{ c.expiry|join(", ") }} expiry{% endif %}</title>{% endif -%}
       <rect x="{{ x }}" y="{{ y }}" width="42" height="38" rx="4" class="{{ c.tone }}{% if c.closed %} cal__closed{% endif %}"/><text x="{{ x + 6 }}" y="{{ y + 14 }}" class="cal__date">{{ Figure(c.day, "day of the month") }}</text>
+      {%- if c.expiry %}<text x="{{ x + 6 }}" y="{{ y + 24 }}" class="cal__expiry">{{ c.expiry[0] }}</text>{% if c.expiry|length > 1 %}<text x="{{ x + 6 }}" y="{{ y + 33 }}" class="cal__expiry-more">+{{ Figure(c.expiry|length - 1, "more underlyings")|count }}</text>{% endif %}{% endif %}
       {%- if c.short is not none %}<text x="{{ x + 38 }}" y="{{ y + 32 }}" class="cal__result" aria-hidden="true">{{ c.short }}</text>{% endif %}
       {%- if c.href %}</a>{% endif %}{% endif %}{% endfor %}{% endfor %}
     </svg>
   </div>
   {%- endfor %}
   </div>
+  {%- if cal.expiry_days %}
+  <p class="cal__expiry-legend body-small">A name in a day, such as NIFTY, marks a day a contract of yours on it expired.</p>
+  {%- endif %}
   {%- if opens.any %}
   {{ chart_caption("day") }}
   {%- endif %}
   <p class="cal__legend body-small"><span>Lost</span>{% for n in [4, 3, 2, 1] %}<span class="cal__swatch cal__swatch--loss-{{ n }}"></span>{% endfor %}{% for n in [1, 2, 3, 4] %}<span class="cal__swatch cal__swatch--gain-{{ n }}"></span>{% endfor %}<span>Made</span></p>
   {%- if cal.cut %}
   <p class="body-small"><a class="link" href="{{ cal.all_href }}">Show all {{ Figure(cal.cut[1], "months")|count }} months</a></p>
+  {%- endif %}
+  {%- if cal.expiry_days %}
+  <h3 class="cal__expiry-heading">Your expiry days</h3>
+  <ul class="cal__expiry-days body-small">
+    {%- for d in cal.expiry_days %}
+    <li>{{ d.iso|day }} · {{ d.names|join(", ") }}: {{ d.contracts|join(", ") }} · <a class="link" href="{{ d.href }}">Open those trades</a></li>
+    {%- endfor %}
+  </ul>
   {%- endif %}
   <details class="cal__numbers">
     <summary class="link" id="cal-numbers-title">Every day as numbers</summary>
