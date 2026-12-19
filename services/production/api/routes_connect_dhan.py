@@ -27,8 +27,9 @@ from sqlalchemy import select
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import dhan_client as dc
-from services.production.api import brokers, formatting
+from services.production.api import formatting
 from services.production.api.broker_fetch import BROKER
+from services.production.api.brokers import BLOCKED, BY_KEY
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -114,7 +115,8 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         steps=STEPS,
         footer=FOOTER,
         again_how=AGAIN_HOW,
-        open_url=brokers.BY_KEY[BROKER].open_url,
+        open_url=BY_KEY[BROKER].connect_url or BY_KEY[BROKER].open_url,
+        blocked=BLOCKED.format(name=BY_KEY[BROKER].name),
         **extra,
     )
 
