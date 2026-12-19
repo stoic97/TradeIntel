@@ -511,7 +511,7 @@ def journal_page(request: Request, journal_id: int):
         # The figures' basis is said once on the page, true for these trades: every one after
         # charges, the trades' line says "Result is net."; otherwise one line here.
         basis = charge_record.basis_of(sess, imp, trips)
-        known = bool(basis.net or basis.before_table or basis.gross)
+        known = bool(basis.net or basis.unpriced or basis.gross)
         gross = None if not known else False
         paragraphs = [
             *(
