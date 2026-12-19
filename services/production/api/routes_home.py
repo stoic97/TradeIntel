@@ -28,6 +28,7 @@ from services.production.api.routes_identity import current_trader, landing_for,
 from services.production.api.routes_journal import trades_of, trips_of
 from services.production.api.routes_mirror import read_pages
 from services.production.charges import record as charge_record
+from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
 from services.production.journal import generate as gen
 from services.production.mirror import loader
@@ -67,7 +68,7 @@ def home(request: Request):
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.
-        flags = worth.flags_by_day(trips)
+        flags = worth.flags_by_day(trips, outcomes.unit_of(imp.adapter_id))
         named = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)[:DAYS_ON_HOME]
         shown = named or gen.surface(sess, trader=trader).latest[:DAYS_ON_HOME]
         latest = []

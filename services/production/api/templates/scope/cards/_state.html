@@ -22,6 +22,12 @@
   <span class="body">We don't hold minute prices for the market and days of these trades, so this isn't counted.</span>
   <span class="story-card__foot"><span>What is missing, in full</span><span aria-hidden="true">›</span></span>
 </a>
+{%- elif f.state == "single-trades" %}
+<a class="story-card story-card--state story-card--dashed" href="{{ f.href }}" data-state="single-trades">
+  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>Not in your file</span>
+  <span class="story-card__head"><span class="story-card__num">{{ Figure(number, "card") }}</span><span class="story-card__title">{{ f.title }}</span><span class="story-card__figure story-card__figure--state">—</span></span>
+  <span class="story-card__foot"><span>What is missing, in full</span><span aria-hidden="true">›</span></span>
+</a>
 {%- elif f.state == "no-times" %}
 <a class="story-card story-card--state story-card--dashed" href="{{ f.href }}">
   <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>No times in your file</span>

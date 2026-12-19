@@ -59,13 +59,13 @@
 
   {% include "_calendar.html" %}
 
-  {% include "_when.html" %}
+  {% if record_unit is not defined or record_unit.single_trades %}{% include "_when.html" %}{% endif %}
 
   {% include "_worst_books.html" %}
 
   {% include "_day_trades.html" %}
 
-  {% include "_opening.html" %}
+  {% if record_unit is not defined or record_unit.single_trades %}{% include "_opening.html" %}{% endif %}
 
   {% include "_overnight.html" %}
 

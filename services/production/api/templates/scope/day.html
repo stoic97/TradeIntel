@@ -21,7 +21,7 @@
   {%- if chart %}{% include "scope/_market_chart.html" %}{% endif %}
   {%- if path %}
   {% include "scope/_daychart.html" %}
-  {%- elif no_times %}
+  {%- elif no_times and (record_unit is not defined or record_unit.single_trades) %}
   <p class="body">Your file gives each trade its day and not its time, so the day's path isn't drawn.</p>
   {%- endif %}
   {{ trades(groups) }}

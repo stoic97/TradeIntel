@@ -31,6 +31,7 @@ from services.production.ctr.adapters import (
     filemap,
     fyers_tradebook,
     groww_orders,
+    units,
     upstox_trades,
     zerodha_tradebook,
 )
@@ -73,6 +74,8 @@ class Adapter:
     row_ids: Callable[[list[str]], list[str | None]] | None = None
     """Each data row's own trade id, for a format that carries one: a
     repeat is then provably the same trade, and files that overlap make one record."""
+    unit: units.Unit = units.TRADE
+    """What one line of a record read by it counts (``units``): a trade, unless it says not."""
 
     def file_map(self) -> filemap.FileMap:
         return filemap.load(self.filemap_path)
@@ -92,6 +95,7 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=dhan_global.parse,
         not_a_trade=dhan_global.not_a_trade,
         row_ids=dhan_global.row_ids,
+        unit=units.CONTRACT_DAY,  # one line per contract per day, its trades added together
     ),
     Adapter(
         adapter_id=groww_orders.FORMAT_ID,
@@ -153,6 +157,14 @@ def readable_brokers() -> tuple[str, ...]:
         if fm.verified and fm.broker not in names:
             names.append(fm.broker)
     return tuple(names)
+
+
+def unit_of(adapter_id: str | None) -> units.Unit:
+    """What a record read by this reader counts: decided here once, for every page."""
+    for a in ADAPTERS:
+        if a.adapter_id == adapter_id:
+            return a.unit
+    return units.TRADE
 
 
 def headers() -> tuple[tuple[str, ...], ...]:

@@ -17,13 +17,15 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from markupsafe import Markup
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from services.production.accounts import auth
-from services.production.api import door, limits
+from services.production.api import door, limits, unit_words
+from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -84,9 +86,35 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
     _with_account_chip(request, session, context)
-    return _templates(request).TemplateResponse(
+    # What the record's lines count (ctr.adapters.units), decided once by its reader. A page
+    # that counts says that noun, and the unit's line once (unit_words).
+    unit = context.get("record_unit") or _record_unit(request, session, name, context)
+    context["record_unit"] = unit
+    context["unit_line"] = Markup(unit_words.MARK) if not unit.single_trades else ""
+    response = _templates(request).TemplateResponse(
         request=request, name=name, context=context, status_code=status_code
     )
+    if not unit.single_trades:
+        response.body = unit_words.say(bytes(response.body).decode(), unit).encode()
+        response.headers["content-length"] = str(len(response.body))
+    return response
+
+
+def _record_unit(request: Request, session, name: str, context: dict) -> units.Unit:
+    """The unit of the record a counting page is drawn from: the upload it is about, or else
+    the signed-in trader's record. Any other page, and the sample, count nothing of his."""
+    if not unit_words.counts(name) or context.get("sample"):
+        return units.TRADE
+    if "imp" in context:
+        return outcomes.unit_of(getattr(context["imp"], "adapter_id", None))
+    if session is None:
+        return units.TRADE
+    from services.production import demo
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, session.trader_id)
+        imp = demo.current_import(sess, trader) if trader is not None else None
+        return outcomes.unit_of(imp.adapter_id if imp is not None else None)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:
