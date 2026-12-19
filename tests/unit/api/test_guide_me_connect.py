@@ -98,18 +98,29 @@ def test_a_broker_with_no_connect_says_his_trades_come_from_its_tradebook(client
 # Review of 19 Dec: a broker Scope cannot read yet printed "Scope reads your X trades from the
 # tradebook" straight above "Scope can't read X's file yet". The line is only true where a
 # reader exists, so a broker with none (and a typed name) keeps only the can't-read line.
+# Changed by hand for TICKET-1288 (founder's ruling, 18 Dec 2026): a broker with no checked
+# reader no longer says "Scope can't read X's file yet"; its step 2 says "Scope has no checked
+# reader for X's file yet." and takes the file by the columns he confirms. Sahi stays closed
+# with the ruling's own sentence. The file-only line stays absent, as this review asked.
+NO_CHECKED_READER = "Scope has no checked reader for {name}'s file yet."
+SAHI = (
+    "Sahi gives a profit-and-loss statement, not a list of your trades, so Scope can't read it yet."
+)
+
+
 @pytest.mark.parametrize("key", ["angelone", "kotak", "sahi"])
 def test_a_broker_scope_cannot_read_does_not_say_scope_reads_it(client, key):
     html = client.get(f"/upload?broker={key}").text
     text = said(main_of(html))
     assert "tradebook you download from" not in text
-    assert f"can't read {brokers.BY_KEY[key].name}" in text
+    name = brokers.BY_KEY[key].name
+    assert (SAHI if key == "sahi" else NO_CHECKED_READER.format(name=name)) in text
 
 
 def test_a_typed_broker_name_does_not_say_scope_reads_it(client):
     text = said(main_of(client.get("/upload?broker=other&name=Zebu Trade").text))
     assert FILE_ONLY.format(name="Zebu Trade") not in text
-    assert "can't read Zebu Trade" in text
+    assert NO_CHECKED_READER.format(name="Zebu Trade") in text
 
 
 @pytest.mark.parametrize("key", ["zerodha", "dhan", "upstox"])

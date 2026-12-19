@@ -32,7 +32,11 @@
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>
     {%- endif %}
     {%- if not chosen_broker.reader %}
-    <p class="body upload__not-yet">Scope can't read {{ chosen_broker.name }}'s file yet. Today it reads {{ door.BROKERS }}.</p>
+    {%- if chosen_broker.closed %}
+    <p class="body upload__not-yet">{{ chosen_broker.closed }}</p>
+    {%- else %}
+    <p class="body upload__not-yet">{{ columns_line }}</p>
+    {%- endif %}
     {%- if asked %}
     <p class="body upload__asked" role="status">{{ guide.asked }}</p>
     {%- else %}
@@ -57,10 +61,13 @@
     </form>
     {%- endif %}
     <div class="upload-tab">
-      {%- if chosen_broker.reader %}
+      {%- if chosen_broker.reader or chosen_broker.columns %}
       <form class="upload" method="post" action="/upload" enctype="multipart/form-data" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="body" hx-indicator="#upload">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="broker" value="{{ chosen_broker.key }}">
+        {%- if not chosen_broker.broker %}
+        <input type="hidden" name="name" value="{{ chosen_broker.name }}">
+        {%- endif %}
         <label class="field upload__field upload__drop"><span class="field__label">Your {{ chosen_broker.name }} files</span><input class="upload__input" type="file" id="file" name="file" accept=".csv,.txt,.xlsx" multiple required><span class="field__hint">CSV or Excel, as many as you have: one per year, segment or account, up to 10 MB in all.</span></label>
         <label class="field"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
         {{ button("Upload") }}
