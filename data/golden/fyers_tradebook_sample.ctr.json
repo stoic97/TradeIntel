@@ -49,6 +49,54 @@
       "ts": "2026-11-11T10:40:00+05:30"
     },
     {
+      "exchange": "MCX",
+      "expiry": "2026-12-16",
+      "fill_id": "24435576ebd89c1b",
+      "option_type": "CE",
+      "price": "90.00",
+      "product": "Intraday",
+      "quantity": 100,
+      "quoted_price": "90",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "7900",
+      "symbol": "CRUDEOIL",
+      "trade_value": "9000.00",
+      "ts": "2026-11-11T19:00:00+05:30"
+    },
+    {
+      "exchange": "MCX",
+      "expiry": "2026-12-16",
+      "fill_id": "55e6e67f17deb124",
+      "option_type": "CE",
+      "price": "104.50",
+      "product": "Intraday",
+      "quantity": 100,
+      "quoted_price": "104.5",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "7900",
+      "symbol": "CRUDEOIL",
+      "trade_value": "10450.00",
+      "ts": "2026-11-11T21:15:00+05:30"
+    },
+    {
+      "exchange": "MCX",
+      "expiry": "2026-11-27",
+      "fill_id": "1612ae5aac0c96f1",
+      "option_type": "PE",
+      "price": "1520.00",
+      "product": "Intraday",
+      "quantity": 10,
+      "quoted_price": "1520",
+      "segment": "OPT",
+      "side": "BUY",
+      "strike": "130000",
+      "symbol": "GOLDM",
+      "trade_value": "15200.00",
+      "ts": "2026-11-12T11:00:00+05:30"
+    },
+    {
       "exchange": "BSE",
       "expiry": "2026-11-19",
       "fill_id": "3276ef6ec117636d",
@@ -63,6 +111,22 @@
       "symbol": "SENSEX",
       "trade_value": "8400.00",
       "ts": "2026-11-12T14:05:00+05:30"
+    },
+    {
+      "exchange": "MCX",
+      "expiry": "2026-11-27",
+      "fill_id": "5aff29485cad347b",
+      "option_type": "PE",
+      "price": "1388.50",
+      "product": "Intraday",
+      "quantity": 10,
+      "quoted_price": "1388.5",
+      "segment": "OPT",
+      "side": "SELL",
+      "strike": "130000",
+      "symbol": "GOLDM",
+      "trade_value": "13885.00",
+      "ts": "2026-11-12T14:30:00+05:30"
     },
     {
       "exchange": "BSE",
@@ -115,7 +179,7 @@
   ],
   "parse": {
     "fees_available": false,
-    "fills_parsed": 7,
+    "fills_parsed": 11,
     "format_id": "fyers_tradebook_v1",
     "rejected": [
       {
@@ -123,15 +187,19 @@
         "row": 3
       },
       {
-        "reason": "segment 'Capital Market' is not one this reader knows",
+        "reason": "commodity contract 'SILVERM26NOV150000PE' names its month but not its expiry day, and MCX's day cannot be placed: no options expiry rule is held for the Nov 2026 contract",
         "row": 4
       },
       {
+        "reason": "segment 'Capital Market' is not one this reader knows",
+        "row": 5
+      },
+      {
         "reason": "Not a trade: the broker's own line.",
-        "row": 8
+        "row": 13
       }
     ],
-    "rows_in": 10
+    "rows_in": 15
   },
   "reconstruction": {
     "fees_available": false,
@@ -148,7 +216,7 @@
         "symbol": "NIFTY"
       }
     ],
-    "quantity_in": 535,
+    "quantity_in": 755,
     "round_trips": [
       {
         "direction": "LONG",
@@ -175,6 +243,58 @@
         "strike": "24000",
         "symbol": "NIFTY",
         "trip_id": "ad3e4a76f930c78d"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "90.00",
+        "entry_ts": "2026-11-11T19:00:00+05:30",
+        "exchange": "MCX",
+        "exit_price": "104.50",
+        "exit_ts": "2026-11-11T21:15:00+05:30",
+        "expiry": "2026-12-16",
+        "fees": "0",
+        "fill_ids": [
+          "24435576ebd89c1b",
+          "55e6e67f17deb124"
+        ],
+        "gross_pnl": "1450.00",
+        "holding_seconds": 8100,
+        "net_pnl": "1450.00",
+        "option_type": "CE",
+        "quantity": 100,
+        "r_multiple": "0.1611111111111111111111111111",
+        "risk_unit": "9000.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "7900",
+        "symbol": "CRUDEOIL",
+        "trip_id": "77e80d4a08cb09fa"
+      },
+      {
+        "direction": "LONG",
+        "entry_price": "1520.00",
+        "entry_ts": "2026-11-12T11:00:00+05:30",
+        "exchange": "MCX",
+        "exit_price": "1388.50",
+        "exit_ts": "2026-11-12T14:30:00+05:30",
+        "expiry": "2026-11-27",
+        "fees": "0",
+        "fill_ids": [
+          "1612ae5aac0c96f1",
+          "5aff29485cad347b"
+        ],
+        "gross_pnl": "-1315.00",
+        "holding_seconds": 12600,
+        "net_pnl": "-1315.00",
+        "option_type": "PE",
+        "quantity": 10,
+        "r_multiple": "-0.08651315789473684210526315789",
+        "risk_unit": "15200.00",
+        "risk_unit_source": "PREMIUM_PAID",
+        "segment": "OPT",
+        "strike": "130000",
+        "symbol": "GOLDM",
+        "trip_id": "af51dcc938706123"
       },
       {
         "direction": "LONG",
