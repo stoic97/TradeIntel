@@ -191,7 +191,26 @@ def ladder(value) -> tuple[Step, ...]:
     )
 
 
+SETS_A_RULE: tuple[str, ...] = ("worst-days", "clock", "down", "size", "busiest")
+"""The fact pages whose "Set as a rule" step is a button to Set a rule: the founder's yes of
+18 Dec 2026. Each is about something a kind of rule on that screen is about (today's limit, the
+hour, losses in a row, size, most trades), but the button never says which: it opens the
+screen's first step, every kind alike and none chosen. The rule is his; Scope counts it."""
+
+SET_A_RULE_HREF = "/rules/set"
+
+
+def set_as_a_rule(key: str) -> tuple[str, str] | None:
+    """The button's words and where it goes, on a page ``SETS_A_RULE`` lists; else nothing.
+    Its words are the ladder's own name for the step."""
+    if key not in SETS_A_RULE:
+        return None
+    (name,) = [name for k, _label, name, _says in LADDER if k == "SET_AS_YOUR_RULE"]
+    return name, SET_A_RULE_HREF
+
+
 def register(env) -> None:
     """The filters a template reads the labels and the ladder through."""
     env.filters.update(known=known, rung=rung, ladder=ladder)
     env.globals["ladder_words"] = tuple((name, says) for _key, _label, name, says in LADDER)
+    env.globals["set_as_a_rule"] = set_as_a_rule
