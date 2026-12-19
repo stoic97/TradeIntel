@@ -445,3 +445,10 @@ def test_the_page_with_no_broker_keeps_its_own_form(client):
     html = client.get("/upload").text
     assert "Your export file" in said(main_of(html))
     assert "upload-box" not in html
+
+
+def test_guide_me_stays_hidden_without_its_script_and_on_a_phone():
+    """Found in the page read: the kit's .btn display beat the hidden attribute, so Guide me
+    showed with no script and on a phone, where it does nothing."""
+    css = Path("services/production/api/static/css/pages/upload-tab.css").read_text()
+    assert re.search(r"\.upload-box \[data-guide-me\]\[hidden\]\s*\{\s*display:\s*none", css)

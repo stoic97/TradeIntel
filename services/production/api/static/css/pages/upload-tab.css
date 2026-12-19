@@ -16,6 +16,9 @@
 .upload-box__sub { margin-top: var(--space-1); color: var(--color-faint); }
 .upload-box__guide { margin: 0; flex: none; }
 .upload-box__guide:empty { display: none; }
+/* The kit's .btn sets a display, which beats the hidden attribute: Guide me stays hidden until
+   its script shows it on a wide screen. */
+.upload-box [data-guide-me][hidden] { display: none; }
 .upload-box .guide__blocked { margin-top: var(--space-2); }
 .upload-box .upload { margin: var(--space-4) 0 0; padding: 0; border: 0; text-align: left; }
 
