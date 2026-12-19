@@ -1,4 +1,5 @@
 {#- His max drawdown (peak to trough). Words D9-signed on the tickets; every number is a Figure. -#}
+{% from "_components.html" import chart_caption %}
 <section class="peak-fall" aria-labelledby="peak-fall-title">
   <h2 class="subhead" id="peak-fall-title">Your max drawdown (peak to trough)</h2>
   {%- if pf.none %}
@@ -24,6 +25,7 @@
     </svg>
     <figcaption class="body-small" id="peak-fall-caption">Your running net after charges, trade by trade. The shaded stretch is your max drawdown.</figcaption>
   </figure>
+  {%- if pf.chart.band %}{{ chart_caption("band") }}{% endif %}
   {%- endif %}
   {%- if not pf.none %}
   <p class="peak-fall__link"><a class="link figure-link" href="{{ pf.href }}">See the trades in this drawdown</a></p>

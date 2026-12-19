@@ -160,6 +160,7 @@ def test_the_shaded_stretch_and_its_row_open_the_trades_in_the_fall():
     part = html.split('class="peak-fall"')[1]
     assert part.count("/mirror/fact/risk/trades?fall=deepest") >= 2  # the band and the row
     assert LINK in readable(part)
+    assert 'data-chart-caption="band">Tap the shaded stretch to see its trades</p>' in part
 
 
 def test_the_list_holds_exactly_the_trades_in_the_fall():
