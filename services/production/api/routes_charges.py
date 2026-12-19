@@ -29,6 +29,7 @@ from services.production.api.routes_upload import (
     read_current_again,
 )
 from services.production.charges import brokerage, compute, declared, record, statement
+from services.production.ctr.intake import confirmed as cols
 from services.production.ctr.intake import outcomes, persist
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -123,6 +124,7 @@ def _step(
 ):
     if imp.fees_available or not imp.trips_reconstructed:
         return RedirectResponse(f"/imports/{imp.id}", status_code=303)
+    no_reader_line = _no_reader_line(sess, imp)
     mine = brokerage_view(sess, trader, imp)
     # Said from the record, never from the address: the figure shown is the one in force.
     saved = mine if (mine is not None and done == mine.broker) else None
@@ -137,7 +139,8 @@ def _step(
         imp=imp,
         gross=record.gross_of(sess, imp),
         charges=record.build(sess, trader, imp),
-        file_open=charges_open(request),
+        file_open=charges_open(request) and no_reader_line is None,
+        no_reader_line=no_reader_line,
         error=error,
         words=words,
         mine=mine,
@@ -145,6 +148,14 @@ def _step(
         saved_line=words.saved_line(saved.name, saved.own) if saved else None,
         plan_lines=plan_lines,
     )
+
+
+def _no_reader_line(sess, imp: m.Import) -> str | None:
+    """What the step says in place of a charges file, for a reading made from the columns he
+    confirmed: no charges are added to it until a checked reader reads his broker's file
+    (``record.build``), so no file is offered. None for every other reading."""
+    broker = cols.broker_name_of(sess, imp)
+    return words.NO_CHECKED_READER.format(broker=broker) if broker is not None else None
 
 
 @router.get("/imports/{import_id}/charges", response_class=HTMLResponse)
@@ -171,6 +182,8 @@ async def add_file(
         if early is not None:
             return early
         trader, imp = found
+        if _no_reader_line(sess, imp) is not None:
+            return _step(request, sess, trader, imp, status_code=400, error=words.NOTHING_ADDED)
         if not charges_open(request):
             limits.count_refusal(request, limits.UNVERIFIED_MAP)
             return page(

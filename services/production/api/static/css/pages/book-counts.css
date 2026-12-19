@@ -1,0 +1,5 @@
+/* The Book row's trade counts: each choice keeps its count beside its name, and on a phone
+   the choices wrap and stay a thumb's width tall. */
+.report-filter__row { flex-wrap: wrap; }
+.report-filter__count { color: var(--color-muted); font-weight: 400; white-space: nowrap; }
+.report-filter__phone .report-filter__choice { display: inline-flex; align-items: center; min-height: var(--tap-min); }

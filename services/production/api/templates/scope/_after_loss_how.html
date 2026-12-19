@@ -4,18 +4,18 @@
 
 {% macro down_how(tl) -%}
 {%- if not tl.population %}No trade you opened had two earlier trades that day already closed.
-{%- else %}{% if tl.population == 1 %}This is the <span class="num">1</span> trade{% else %}These are the <span class="num">{{ Figure(tl.population, "trades")|count }}</span> trades{% endif %} you opened once at least two earlier trades that day had closed.
-  {%- if tl.condition %} <span class="num">{{ Figure(tl.condition, "trades")|count }}</span> came right after two losses in a row, and averaged <span class="opening-figure">{{ money(tl.condition_mean, exact=true) }}</span>.
+{%- else %}{% if tl.population == 1 %}This is the <span class="num">1</span> trade{% else %}These are the <span class="num">{{ Figure(tl.population, unit_noun())|count }}</span> {{ unit_noun() }}{% endif %} you opened once at least two earlier trades that day had closed.
+  {%- if tl.condition %} <span class="num">{{ Figure(tl.condition, unit_noun())|count }}</span> came right after two losses in a row, and averaged <span class="opening-figure">{{ money(tl.condition_mean, exact=true) }}</span>.
   {%- else %} None came right after two losses in a row.{% endif %}
-  {%- if tl.comparison %} The other <span class="num">{{ Figure(tl.comparison, "trades")|count }}</span> came when the two most recent had not both lost, and averaged <span class="opening-figure">{{ money(tl.comparison_mean, exact=true) }}</span>.
+  {%- if tl.comparison %} The other <span class="num">{{ Figure(tl.comparison, unit_noun())|count }}</span> came when the two most recent had not both lost, and averaged <span class="opening-figure">{{ money(tl.comparison_mean, exact=true) }}</span>.
   {%- else %} None came when the two most recent had not both lost.{% endif %}
 {%- endif %}
 {%- endmacro %}
 
 {% macro size_how(f) -%}
 These are trades you opened once an earlier trade that day had closed, on options and futures, each at its lots.
-{%- if f.scratch %} <span class="num">{{ Figure(f.scratch, "trades")|count }}</span> came right after a trade that finished level, and are in neither group.{% endif %}
-{%- if f.left_out %} <span class="num">{{ Figure(f.left_out, "trades")|count }}</span> {{ "was a share or ETF trade" if f.left_out == 1 else "were share or ETF trades" }}, not counted here: a share's lot is one share.{% endif %}
+{%- if f.scratch %} <span class="num">{{ Figure(f.scratch, unit_noun())|count }}</span> came right after a trade that finished level, and are in neither group.{% endif %}
+{%- if f.left_out %} <span class="num">{{ Figure(f.left_out, unit_noun())|count }}</span> {{ "was a share or ETF " ~ unit_noun(1) if f.left_out == 1 else "were share or ETF " ~ unit_noun() }}, not counted here: a share's lot is one share.{% endif %}
 {%- endmacro %}
 
 {% macro back_in_how() -%}
@@ -24,5 +24,5 @@ Each trade here opened once an earlier trade that day had closed, and is set aga
 
 {% macro same_way_how(f) -%}
 Each trade is paired with the last trade that closed before it on the same day. Pairs after a flat trade are left out. A bought call and a sold put gain when the underlying rises; a bought put and a sold call gain when it falls.
-{%- if f.no_direction %} <span class="num">{{ Figure(f.no_direction, "trades")|count }}</span> {{ "pair had a trade" if f.no_direction == 1 else "pairs had a trade" }} with no single direction, such as a spread, and {{ "is" if f.no_direction == 1 else "are" }} left out.{% endif %}
+{%- if f.no_direction %} <span class="num">{{ Figure(f.no_direction, unit_noun())|count }}</span> {{ "pair had a trade" if f.no_direction == 1 else "pairs had a trade" }} with no single direction, such as a spread, and {{ "is" if f.no_direction == 1 else "are" }} left out.{% endif %}
 {%- endmacro %}

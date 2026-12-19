@@ -13,6 +13,7 @@ drops"; Research Spec §4.2).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from services.shared.schemas.ctr_v1 import Fill
 
@@ -41,9 +42,16 @@ class ParseResult:
     fills: list[Fill] = field(default_factory=list)
     rejected: list[Rejection] = field(default_factory=list)
     fees_available: bool = False
+    rows_read: int | None = None
+    """Rows that became fills, where one row can give more than one (a day-level file's row
+    is that day's buys and that day's sells). None means one fill per row, as before."""
+    fill_charges: dict[str, Decimal] = field(default_factory=dict)
+    """The broker's own charges per fill, by ``fill_id``, where the file states them per row
+    (Dhan's Global Transactions). Empty everywhere else: charges are then worked out."""
 
     def __post_init__(self) -> None:
-        accounted = len(self.fills) + len(self.rejected)
+        read = len(self.fills) if self.rows_read is None else self.rows_read
+        accounted = read + len(self.rejected)
         if accounted != self.rows_in:
             raise AssertionError(
                 f"{self.rows_in} rows in but {accounted} accounted for — "

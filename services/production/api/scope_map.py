@@ -238,12 +238,38 @@ def see_all_href(key: str, **filters) -> str:
 
 PAGES: tuple[Fact, ...] = tuple(f for c in CHAPTERS for f in c.facts)
 
+PAGE_LINES: dict[str, str] = {
+    "hidden": "The counts your broker's statements don't show",
+    "worst-days": "The five days with the largest losses",
+    "money": "Your largest wins and losses, trade by trade",
+    "charges": "Charges and taxes taken from each trade",
+    "math": "How often you won, and by how much",
+    "run": "Your longest string of losing trades",
+    "clock": "Your results by the hour you traded",
+    "before": "The market in the minute before you bought",
+    "after": "What the price did after your entry",
+    "down": "What you did after two straight losses",
+    "size": "Your trade size after a losing trade",
+    "back-in": "How soon you traded again after closing",
+    "same-way": "When you traded the same direction again",
+    "next-day": "Your trading the day after a big day",
+    "busiest": "The day you made the most trades",
+    "after-close": "What the price did after you closed",
+    "unread": "Which rows of your file we read",
+    "risk": "Trades where your file gave a risk figure",
+    "not-told": "What this report leaves out, and why",
+}
+"""What each page holds, in one line under its title in Previous and Next: at most eight
+words, what the page shows and never what it found. One per page; a page added without one fails
+its test. The words are D9-signed on the ticket that added them."""
+
 LAST_STEP = {
     "key": None,
     "small": "You've read the report",
     "title": "Start with your days worth a look",
     "label": "You've read the report. Start with your days worth a look.",
     "href": "/journals",
+    "line": "Your Journal, one day at a time",
 }
 
 
@@ -260,6 +286,7 @@ def _step(to: Fact, small: str, counted_days: int) -> dict:
         "title": title,
         "label": f"{small}: {title}",
         "href": fact_href(to.key),
+        "line": PAGE_LINES[to.key],
     }
 
 
@@ -459,6 +486,8 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
     elif key == "math":
         parts = [(title, [t for t in shown if getattr(t, flag)]) for title, flag in OUTCOMES]
     elif key == "clock":
+        # By the hour opened: a trade from a day-level file has no hour (definitions_v1.md).
+        shown = [t for t in shown if mx.has_times(t)]
         hours = sorted({t.entry_ts.hour for t in shown})
         books = sorted({mx.trade_book(t) for t in shown})
         if len(books) > 1:  # one book per clock, so the list keeps them apart too
@@ -592,9 +621,11 @@ def trade(
         "paid": t.premium,
         "result_percent": t.result_percent,
         "day": formatting.day(t.trading_day),
-        "time_in": t.entry_ts.strftime("%H:%M"),
-        "time_out": t.exit_ts.strftime("%H:%M"),
-        "held_seconds": t.holding_seconds,
+        # A day-level file gives the day and no time: no time is printed, and a trade opened
+        # and closed the same day has no hold to say (definitions_v1.md).
+        "time_in": t.entry_ts.strftime("%H:%M") if mx.has_times(t) else None,
+        "time_out": t.exit_ts.strftime("%H:%M") if mx.has_times(t) else None,
+        "held_seconds": t.holding_seconds if mx.has_times(t) or not t.closed_same_day else None,
         "net": net,
         "fill_minutes": [0, t.holding_seconds / 60],
         "fills": [],
