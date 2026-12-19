@@ -19,8 +19,10 @@ Three answers come back to the page:
   deleted first, and the page asks him to connect again.
 
 One fetch runs at a time for his connection (``broker_connection.claim_fetch``): a visit or a
-"Fetch now" while one runs does not call Dhan. "Fetch now" (``fetch_now``) runs the same fetch
-with no wait since the last one, and answers in a word what happened.
+"Fetch now" while one runs does not call Dhan. "Fetch now" (``fetch_now``, Sync now on the
+accounts list) runs the same fetch once ``SYNC_COOLDOWN`` has passed since the last one, and
+answers in a word what happened. A run that does not finish is kept by its kind
+(``broker_connection.note_sync_failed``), so the accounts list can say why.
 
 **A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
 so it needs every file his record was read from. If one of them can't be opened, or is not in
@@ -39,7 +41,7 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import Request
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import broker_connection as bc
@@ -59,6 +61,9 @@ SOURCE_ACCOUNT = "A"
 RECONNECT = "/connect/dhan?again=1"
 FETCH_GAP = timedelta(minutes=15)
 """A visit within this long of the last fetch does not call Dhan again: home opens often."""
+SYNC_COOLDOWN = timedelta(minutes=5)
+"""A Sync now within this long of the last fetch does not call the broker again; the accounts
+list says when he can sync again. Only the tap waits this long: a visit keeps ``FETCH_GAP``."""
 FIRST_LOOKBACK_DAYS = 365
 """With no record, the first fetch reaches back a year. Dhan's docs give no limit on the range;
 how far back it really answers is to be measured on a consenting live account."""
@@ -212,11 +217,7 @@ def _fetcher(
 
 
 def _forget_key(sess: Session, trader: m.Trader) -> None:
-    sess.execute(
-        delete(m.BrokerConnection).where(
-            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
-        )
-    )
+    bc.lapse(sess, trader, BROKER)
 
 
 def _what_came(trades: list[dict]) -> tuple[int, str | None, str | None]:
@@ -233,6 +234,12 @@ def _what_came(trades: list[dict]) -> tuple[int, str | None, str | None]:
 NONE, DONE, BUSY, AGAIN, FAILED, SOON = "none", "done", "busy", "again", "failed", "soon"
 
 
+def _failed(sess: Session, trader: m.Trader, broker: str, kind: str, at: datetime) -> None:
+    """Keep that this run did not finish, by its kind, after the run's own rollback."""
+    bc.note_sync_failed(sess, trader, broker, kind, at)
+    sess.commit()
+
+
 def _run(
     request: Request,
     sess: Session,
@@ -241,12 +248,7 @@ def _run(
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
 ) -> str:
-    kept = sess.scalars(
-        select(m.BrokerConnection.id).where(
-            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
-        )
-    ).first()
-    if kept is None:
+    if not bc.kept(sess, trader, BROKER):
         return NONE
     now = datetime.now(UTC)
     if not bc.claim_fetch(sess, trader, BROKER, now):
@@ -271,6 +273,7 @@ def _run(
             trader.id,
             why,
         )
+        _failed(sess, trader, BROKER, "not_carried", now)
         return FAILED
     except dc.TokenRejected:
         sess.rollback()
@@ -282,6 +285,7 @@ def _run(
         logger.warning(
             "trader %s: the Dhan fetch did not finish (%s)", trader.id, type(failed).__name__
         )
+        _failed(sess, trader, BROKER, "no_answer", now)
         return FAILED
     finally:
         bc.release_fetch(sess, trader, BROKER)
@@ -302,6 +306,6 @@ def on_visit(
 
 
 def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
-    """ "Fetch now": the same fetch as opening Scope, with no wait since the last one. Returns
-    one of NONE, DONE, BUSY, AGAIN or FAILED."""
-    return _run(request, sess, trader, gap=timedelta(0))
+    """ "Fetch now" (Sync now): the same fetch as opening Scope, once ``SYNC_COOLDOWN`` has passed
+    since the last one. Returns one of NONE, DONE, BUSY, AGAIN, FAILED or SOON."""
+    return _run(request, sess, trader, gap=SYNC_COOLDOWN)

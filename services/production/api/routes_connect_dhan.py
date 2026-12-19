@@ -76,12 +76,19 @@ AGAIN = "When Dhan's key expires, we delete our copy and ask you to connect agai
 """Consent version 2's second sentence, D9-signed by rikk on 11 Dec 2026 (key-lifecycle ticket)."""
 
 
-def _connection(sess, trader: m.Trader) -> m.BrokerConnection | None:
+def _kept_row(sess, trader: m.Trader) -> m.BrokerConnection | None:
+    """His Dhan row, with a key or with only the account it was for (a lapsed key)."""
     return sess.scalars(
         select(m.BrokerConnection).where(
             m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
         )
     ).first()
+
+
+def _connection(sess, trader: m.Trader) -> m.BrokerConnection | None:
+    """His Dhan connection: a row whose key has lapsed is not one."""
+    row = _kept_row(sess, trader)
+    return None if row is None or bc.lapsed(row) else row
 
 
 def _dhan_terms() -> cs.BrokerTerms:
@@ -106,7 +113,7 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         else None,
         key_ends=formatting.local_day(row.key_expires_at) if row is not None else None,
         open_to_him=open_to_him,
-        agreed=bc.has_grant_in_force(sess, trader),
+        agreed=bc.has_grant_in_force(sess, trader, BROKER),
         consent=cs.BROKER_PULL,
         dhan=_dhan_terms(),
         again_sentence=AGAIN,
@@ -147,6 +154,7 @@ def connect(
     client_id: str = Form(""),
     token: str = Form(""),
     agree: str = Form(None),
+    again: str = Form(""),
 ):
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
@@ -157,9 +165,11 @@ def connect(
         assert trader is not None
 
         def refuse(sentence: str, status_code: int = 400):
-            return _render(request, sess, trader, status_code=status_code, error=sentence)
+            return _render(
+                request, sess, trader, status_code=status_code, error=sentence, again=again == "1"
+            )
 
-        if not bc.has_grant_in_force(sess, trader):
+        if not bc.has_grant_in_force(sess, trader, BROKER):
             if agree != "yes":
                 return refuse(NEED_AGREE)
             try:
@@ -168,6 +178,11 @@ def connect(
                 sess.rollback()
                 return refuse(NOT_OPEN, status_code=403)
         client_id, token = client_id.strip(), token.strip()
+        kept = _kept_row(sess, trader)
+        if again == "1" and kept is not None and kept.account:
+            # Reconnecting from his accounts list: the account is the one being reconnected, shown
+            # locked there, so a Client ID sent with it is not read.
+            client_id = kept.account
         if not CLIENT_ID.fullmatch(client_id):
             return refuse(BAD_CLIENT_ID)
         if not token or len(token) > MAX_TOKEN:
@@ -212,6 +227,6 @@ def disconnect(request: Request, csrf_token: str = Form(None)):
         if away is not None:
             return away
         assert trader is not None
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, BROKER)
         sess.commit()
         return _render(request, sess, trader, notice=DISCONNECTED)

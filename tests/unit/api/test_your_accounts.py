@@ -276,7 +276,9 @@ def test_sync_failed_with_its_reason_in_scopes_words(client, engine):
         fetch_failed_at=now - timedelta(minutes=2),
         fetch_failed="no_answer",
     )
-    assert "Sync failed: Dhan didn't answer" in _text(_row_for(_account(client), "dhan", "connected"))
+    assert "Sync failed: Dhan didn't answer" in _text(
+        _row_for(_account(client), "dhan", "connected")
+    )
     _set(engine, "dhan", fetch_failed="not_carried")
     assert "Sync failed: your record has a file this sync can't add to" in _text(
         _row_for(_account(client), "dhan", "connected")
@@ -289,7 +291,7 @@ def test_a_sync_after_the_failure_clears_it(client, engine):
     _set(
         engine,
         "dhan",
-        last_fetched_at=now - timedelta(minutes=1),
+        last_fetched_at=now - timedelta(seconds=30),
         fetch_failed_at=now - timedelta(hours=1),
         fetch_failed="no_answer",
     )
@@ -322,7 +324,10 @@ def test_an_ended_dhan_key_is_deleted_but_the_account_is_remembered(client, engi
     row = _dhan_row(engine)
     assert row is not None and row.token_ciphertext == "" and row.account == DHAN_ID
     with make_session(engine) as sess:
-        assert bc.key_for_fetch(sess, _trader(sess), "dhan", client.app.state.settings.file_key) is None
+        assert (
+            bc.key_for_fetch(sess, _trader(sess), "dhan", client.app.state.settings.file_key)
+            is None
+        )
     second = client.get("/", follow_redirects=False)
     assert second.headers.get("location") != bf.RECONNECT
     assert NEEDS_RECONNECT in _text(_row_for(_account(client), "dhan", "connected"))
@@ -632,7 +637,9 @@ def test_the_today_only_flag_is_in_the_broker_registry():
 
 def test_the_consents_how_to_stop_links_your_settings_to_the_list(client):
     page = client.get("/connect/dhan").text
-    assert re.search(r'Press Disconnect in <a class="link" href="/account#accounts">your settings</a>\.', page)
+    assert re.search(
+        r'Press Disconnect in <a class="link" href="/account#accounts">your settings</a>\.', page
+    )
     # the words are unchanged: only a link was added
     assert cs.BROKER_PULL.how_to_stop.startswith("Press Disconnect in your settings.")
     zerodha = client.get("/connect/zerodha").text

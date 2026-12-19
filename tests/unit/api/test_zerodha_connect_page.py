@@ -323,7 +323,13 @@ def test_disconnecting_zerodha_leaves_his_dhan_connection_and_his_agreement(clie
         brokers_kept = sess.scalars(select(m.BrokerConnection.broker)).all()
     assert brokers_kept == ["dhan"]
     assert _app(engine) is None
-    assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
+    # Changed by hand for TICKET-1337: Disconnect now writes the withdrawal for the broker it
+    # disconnects. Here that is Zerodha alone, so his agreement for Dhan stays in force.
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version), (False, cs.BROKER_PULL.version)]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        assert bc.has_grant_in_force(sess, trader, "dhan")
+        assert not bc.has_grant_in_force(sess, trader, "zerodha")
 
 
 # ---------- negative space ----------

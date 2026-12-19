@@ -83,7 +83,7 @@
       <p class="body-small">{{ consent.what_we_fetch }}</p>
       <p class="body-small">{{ terms.key_life }}</p>
       <p class="body-small">{{ consent.promise }}</p>
-      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+      <p class="body-small">{{ consent.how_to_stop|to_your_accounts }} {{ consent.what_stopping_keeps }}</p>
       <label class="connect-zerodha__agree body-small"><input type="checkbox" name="agree" value="yes" required> {{ consent.purpose.title }}</label>
     </div>
     {%- endif %}

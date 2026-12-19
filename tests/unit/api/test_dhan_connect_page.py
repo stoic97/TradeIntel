@@ -194,7 +194,7 @@ def test_an_expired_key_lands_on_connect_again_in_the_signed_words(client, engin
     assert SIGNED_AGAIN in text
     assert rc.AGAIN_HOW in text
     assert rc.AGAIN == SIGNED_AGAIN
-    assert _row(engine, RIKK) is None
+    assert _row(engine, RIKK).token_ciphertext == ""  # the key is gone (changed for TICKET-1337)
 
 
 # ---------- gate 4: Disconnect is a button, and it says what it did ----------

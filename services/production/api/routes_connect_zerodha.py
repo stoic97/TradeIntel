@@ -162,7 +162,7 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         else None,
         key_ends=formatting.local_day(row.key_expires_at) if row is not None else None,
         open_to_him=open_to_him,
-        agreed=bc.has_grant_in_force(sess, trader),
+        agreed=bc.has_grant_in_force(sess, trader, BROKER),
         consent=cs.BROKER_PULL,
         terms=_terms(),
         intro=INTRO,
@@ -224,7 +224,7 @@ def connect(
         def refuse(sentence: str, status_code: int = 400):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
-        if not bc.has_grant_in_force(sess, trader):
+        if not bc.has_grant_in_force(sess, trader, BROKER):
             if agree != "yes":
                 return refuse(NEED_AGREE)
             try:
@@ -332,8 +332,8 @@ def disconnect(request: Request, csrf_token: str = Form(None)):
         if away is not None:
             return away
         assert trader is not None
-        # Zerodha only: its day's key and its app go; another broker's connection and his
-        # agreement to the broker text stay, so a Dhan connection keeps fetching.
-        bc.forget_app(sess, trader, BROKER)
+        # Zerodha only: its day's key and its app go, and the withdrawal is for Zerodha alone;
+        # another broker's connection and his agreement for it stay, so it keeps fetching.
+        bc.disconnect(sess, trader, BROKER)
         sess.commit()
         return _render(request, sess, trader, notice=DISCONNECTED)
