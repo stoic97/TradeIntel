@@ -23,8 +23,10 @@ tests counts the brokers. New words are D9-signed on the ticket that brought the
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
+from services.production.api.broker_chip import mask
 from services.production.api.brokers import BLOCKED, BY_KEY
 
 OAUTH = "oauth"
@@ -66,6 +68,71 @@ CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how t
 """The line that opens the folded broker consent, above what he agrees to (ruling on the ticket)."""
 COPY = "Copy"
 COPIED = "Copied"
+
+FAILED = {
+    OAUTH: "Scope couldn't connect {name}. Check your API key, API secret and client ID.",
+    TOKEN: "Scope couldn't connect {name}. Check your client ID and access token.",
+}
+"""A connect the broker refused, naming the boxes to check again (D9 on the checks ticket)."""
+RECONNECT_FAILED = (
+    "Scope couldn't connect {name} again. Check the API key and API secret on your {name} app."
+)
+"""An OAuth broker's sign-in that failed on a connect again: his kept app is what to check."""
+FRESH_TOKEN = "If the token has ended, generate a fresh token on {name} and paste it here."
+"""A token broker's answer that the token must be made again. The phrase below is a link to
+the broker's token page wherever a refusal says it."""
+FRESH_TOKEN_WORDS = "generate a fresh token"
+ALREADY = "Your {name} account {account} is already connected. You can see it in Your accounts."
+"""The same broker account connected for him already: said by its last four only, with a link
+to the list of his connections. One connection per broker stays."""
+ACCOUNTS_WORDS = "Your accounts"
+ACCOUNTS_HREF = "/account#accounts"
+
+
+@dataclass(frozen=True)
+class ClientIdRule:
+    """What a broker's client ID looks like, checked before the broker is asked anything.
+
+    ``refusal`` says what one looks like and where he finds it, never what he typed: a value
+    typed into the wrong box can be a full account number. ``upper`` is True where the broker
+    writes its IDs in capitals, so "ab1234" is kept as "AB1234"."""
+
+    pattern: str
+    refusal: str
+    upper: bool = False
+
+
+class ClientIdRefused(ValueError):
+    """His client ID is not the shape his broker's are. ``sentence`` is the page's line."""
+
+    def __init__(self, sentence: str) -> None:
+        super().__init__(sentence)
+        self.sentence = sentence
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A refusal the Connect frame prints, with one phrase in it linked when ``href`` is set.
+
+    Printed as plain text it is the whole sentence, so a page or a test that reads it as text
+    reads the same words."""
+
+    text: str
+    words: str = ""
+    href: str = ""
+    external: bool = False
+
+    def __str__(self) -> str:
+        return self.text
+
+    @property
+    def parts(self) -> tuple[str, str, str]:
+        """The sentence as the words before the link, the link's words, and the words after."""
+        at = self.text.lower().find(self.words.lower()) if self.words else -1
+        if at < 0:
+            return self.text, "", ""
+        end = at + len(self.words)
+        return self.text[:at], self.text[at:end], self.text[end:]
 
 
 @dataclass(frozen=True)
@@ -110,6 +177,7 @@ class ConnectGuide:
     fields: tuple[Field, ...]
     steps: tuple[Step, ...]
     expiry: str
+    client_id: ClientIdRule
     redirect_path: str = ""
 
     @property
@@ -120,6 +188,11 @@ class ConnectGuide:
     def url(self) -> str:
         """The broker's page where the token or the app is made: the registry's ``connect_url``."""
         return BY_KEY[self.key].connect_url
+
+    @property
+    def token_page(self) -> str:
+        """Where a token broker's fresh token is made; an OAuth broker has none."""
+        return self.url if self.how == TOKEN else ""
 
 
 def _app_form(name: str, *, client_id: str = "") -> tuple[Boxed, ...]:
@@ -197,6 +270,12 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "Zerodha ends this access each morning around 6am, so you sign in on Zerodha again "
             "each day you trade."
         ),
+        client_id=ClientIdRule(
+            r"[A-Z]{1,4}[0-9]{2,6}",
+            "That isn't a Zerodha client ID. It's letters then digits, like AB1234, on your Kite "
+            "profile.",
+            upper=True,
+        ),
     ),
     ConnectGuide(
         key="dhan",
@@ -235,6 +314,11 @@ GUIDES: tuple[ConnectGuide, ...] = (
             ),
         ),
         expiry="When your token expires, you paste a fresh one here.",
+        client_id=ClientIdRule(
+            r"[0-9]{5,20}",
+            # Dhan's own, D9-signed on its connect ticket: it already says the rule.
+            "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+        ),
     ),
     ConnectGuide(
         key="upstox",
@@ -285,6 +369,12 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "Upstox ends this access each night around 3:30am, so you sign in on Upstox again "
             "each day you trade."
         ),
+        client_id=ClientIdRule(
+            r"[A-Z0-9]{4,12}",
+            "That isn't an Upstox user ID. It's your UCC, the letters and digits on your Upstox "
+            "profile.",
+            upper=True,
+        ),
     ),
     ConnectGuide(
         key="groww",
@@ -322,10 +412,64 @@ GUIDES: tuple[ConnectGuide, ...] = (
             ),
         ),
         expiry="When your Groww token ends, you make a fresh one and paste it here.",
+        client_id=ClientIdRule(
+            r"[A-Za-z0-9]{4,20}",
+            "That isn't a Groww account ID. It's the letters and digits under Profile, then "
+            "Trading preferences, on Groww.",
+        ),
     ),
 )
 
 BY_BROKER: dict[str, ConnectGuide] = {g.key: g for g in GUIDES}
+
+
+def check_client_id(key: str, value: str) -> str:
+    """His client ID as the broker writes it, or ``ClientIdRefused`` saying what one looks like.
+
+    Every broker's connect route calls this first, before anything is sent to the broker, so a
+    mistyped ID is caught on the page with the broker's own example. The value is trimmed, and
+    put in capitals where the broker's IDs are."""
+    rule = BY_BROKER[key].client_id
+    typed = value.strip()
+    if rule.upper:
+        typed = typed.upper()
+    if not re.fullmatch(rule.pattern, typed):
+        raise ClientIdRefused(rule.refusal)
+    return typed
+
+
+def failed(key: str) -> str:
+    """A connect the broker refused, naming the boxes he should check again."""
+    g = BY_BROKER[key]
+    return FAILED[g.how].format(name=g.name)
+
+
+def reconnect_failed(key: str) -> str:
+    """An OAuth broker's connect again that failed: the key and secret on his own app."""
+    return RECONNECT_FAILED.format(name=BY_BROKER[key].name)
+
+
+def fresh_token(key: str) -> str:
+    """A token broker's answer that the token must be made again."""
+    return FRESH_TOKEN.format(name=BY_BROKER[key].name)
+
+
+def already_connected(key: str, account: str) -> str:
+    """The same account is connected already, said by its last four only."""
+    return ALREADY.format(name=BY_BROKER[key].name, account=mask(account))
+
+
+def refusal(key: str, sentence: str) -> Refusal:
+    """A route's refusal ready for the frame: "generate a fresh token" links to a token broker's
+    token page, and "Your accounts" to the list of his connections. Any other sentence is
+    printed as it is."""
+    g = BY_BROKER[key]
+    low = sentence.lower()
+    if g.token_page and FRESH_TOKEN_WORDS in low:
+        return Refusal(sentence, FRESH_TOKEN_WORDS, g.token_page, external=True)
+    if ACCOUNTS_WORDS.lower() in low:
+        return Refusal(sentence, ACCOUNTS_WORDS, ACCOUNTS_HREF)
+    return Refusal(sentence)
 
 
 def frame_for(key: str, base_url: str) -> dict:

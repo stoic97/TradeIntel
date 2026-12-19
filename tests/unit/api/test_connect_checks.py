@@ -45,7 +45,9 @@ def _need(name: str):
 
 
 def _text(html: str) -> str:
-    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", html))).strip()
+    """What he reads; a full stop straight after a link stays against it."""
+    text = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", html))).strip()
+    return re.sub(r" ([.,])", r"\1", text)
 
 
 # ---------- the words, typed from the D9 request on this ticket ----------
