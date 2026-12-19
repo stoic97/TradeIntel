@@ -27,6 +27,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
 from services.production.api import scope_facts as SF
+from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
@@ -274,6 +275,12 @@ def before_click_note(
     )
 
 
+def adherence_of(sess, trader, trips) -> rule_adherence.Adherence:
+    """His rules against his whole record, each trade at the net every page prints for it. The
+    page and the trade list it opens both read this, so a figure opens exactly what it counted."""
+    return rule_adherence.reckon(_rules(sess, trader), trips, SM.trade_nets(trips))
+
+
 @router.get("/rules/kept", response_class=HTMLResponse)
 def adherence_page(request: Request):
     """Rule adherence and P&L on rule breaches, from his own rules (definitions_v1.md 11)."""
@@ -281,14 +288,17 @@ def adherence_page(request: Request):
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        declared = _rules(sess, trader)
         trips, imp = loader.load_for(sess, trader)
+        d = adherence_of(sess, trader, trips)
+        # The report's own test for "after charges": his file carries them or Scope worked them
+        # out; otherwise the report's "before charges" wording.
         after_charges = _fees(sess, imp) is not None or charge_record.calculated(sess, imp)
     return page(
         request,
         "rules_adherence.html",
         title="Rule adherence and P&L on rule breaches",
-        d=rule_adherence.reckon(declared, trips),
+        d=d,
         minimum=rule_adherence.MINIMUM,
         after_charges=after_charges,
+        governed_href=SM.see_all_href("risk", rules="governed") if d.governed else None,
     )

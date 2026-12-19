@@ -1,7 +1,10 @@
 {#- Rule adherence and P&L on rule breaches, from his own rules only (definitions_v1.md 11). The
-    words are D9-signed on the tickets. Each figure opens its trades on this page: the breach P&L the trades
-    that broke a rule, the kept count the trades that kept every rule. Never a comparison with
-    anyone, a cause, or a rule Scope chose. -#}
+    renamed words are D9-signed on the desk-terms ticket, not this page's own; its tests cite the
+    comments. The score and the governed count open the trade list filtered to exactly the
+    governed trades (governed_href); the breach P&L opens the trades that broke a rule, the kept
+    count the trades that kept every rule, on this page. Every result is the net the rest of the
+    report prints for that trade. Never a comparison with anyone, a cause, or a rule Scope
+    chose. -#}
 {% extends "layout.html" %}
 {% block content %}
   <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
@@ -14,16 +17,16 @@
   <section class="import__section">
     <h2 class="card-title">Rule adherence</h2>
     {%- if d.adherence is not none %}
-    <p class="lead">Kept your rules on <span class="num">{{ Figure(d.adherence, "trades")|count }}</span> of every <span class="num">{{ Figure(100, "trades")|count }}</span> trades.</p>
-    <p class="body"><span class="num">{{ Figure(d.kept, "trades", opens="#kept" if d.kept else none)|count }}</span> of <span class="num">{{ Figure(d.governed, "trades")|count }}</span> trades kept every rule that applied to them.</p>
+    <p class="lead">Kept your rules on <span class="num">{{ Figure(d.adherence, "trades", opens=governed_href)|count }}</span> of every <span class="num">{{ Figure(100, "trades")|count }}</span> trades.</p>
+    <p class="body"><span class="num">{{ Figure(d.kept, "trades", opens="#kept" if d.kept else none)|count }}</span> of <span class="num">{{ Figure(d.governed, "trades", opens=governed_href)|count }}</span> trades kept every rule that applied to them.</p>
     {%- else %}
-    <p class="lead">Not enough trades yet: <span class="num">{{ Figure(d.governed, "trades", opens="#kept" if d.kept else none)|count }}</span> of <span class="num">{{ Figure(minimum, "trades")|count }}</span> trades.</p>
+    <p class="lead">Not enough trades yet: <span class="num">{{ Figure(d.governed, "trades", opens=governed_href)|count }}</span> of <span class="num">{{ Figure(minimum, "trades")|count }}</span> trades.</p>
     {%- endif %}
   </section>
   <section class="import__section">
     <h2 class="card-title">P&amp;L on rule breaches</h2>
     {%- if d.broke %}
-    <p class="lead"><span class="num">{{ Figure(d.breach_pnl, "rupees", opens="#broke")|rupees }}</span> on the <span class="num">{{ Figure(d.broke, "trades")|count }}</span> trades that broke a rule, {{ "after charges" if after_charges else "before charges" }}.</p>
+    <p class="lead"><span class="num">{{ Figure(d.breach_pnl, "rupees", opens="#broke")|rupees }}</span> on the <span class="num">{{ Figure(d.broke, "trades")|count }}</span> {{ "trade" if d.broke == 1 else "trades" }} that broke a rule, {{ "after charges" if after_charges else "before charges" }}.</p>
     {%- else %}
     <p class="lead">No trade broke a rule.</p>
     {%- endif %}

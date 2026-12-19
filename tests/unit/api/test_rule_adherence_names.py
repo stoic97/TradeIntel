@@ -3,8 +3,8 @@
 "Discipline score" becomes Rule adherence: governed trades that kept every rule in force, per 100
 governed trades. "Discipline cost" becomes P&L on rule breaches: the signed net after charges of
 the governed trades that broke at least one rule. It can be a gain, so it is never called a cost,
-and it always shows its sign. The words are D9-signed on the desk-terms ticket (comment 18608,
-signed in 18609). The fixture's arithmetic is written beside it, from the definition.
+and it always shows its sign. The words are D9-signed on 1309 (comment 18608, signed in 18609),
+not on this ticket. The fixture's arithmetic is written beside it, from the definition.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ MODULE = "services.production.rules.rule_adherence"
 TEMPLATES = Path("services/production/api/templates")
 DEFINITIONS = Path("docs/product/definitions_v1.md")
 
-# The signed words (comment 18608, signed in 18609), typed from the comment.
+# The signed words (1309, comment 18608, signed in 18609), typed from the comment.
 TITLE = "Rule adherence and P&L on rule breaches"
 ADHERENCE = "Rule adherence"
 BREACHES = "P&L on rule breaches"
@@ -102,8 +102,14 @@ def _module():
     return importlib.import_module(MODULE)
 
 
+def reckon(rules, trips):
+    """The module's reckoning, each trade at its own whole-rupee net (these nets are already
+    whole, so they print as they are)."""
+    return _module().reckon(rules, trips, {t.trip_id: t.net for t in trips})
+
+
 def test_a_profitable_breach_is_a_signed_gain_not_a_cost():
-    a = _module().reckon([RULE], fixture(days=30, second_on=5, second_net="200"))
+    a = reckon([RULE], fixture(days=30, second_on=5, second_net="200"))
     # Governed: 30 first trades + 5 second trades = 35. Kept: the 30 first trades.
     assert (a.governed, a.kept, a.broke) == (35, 30, 5)
     # Rule adherence: 30 of 35 = 85.71 of every 100, half up to 86.
@@ -113,7 +119,7 @@ def test_a_profitable_breach_is_a_signed_gain_not_a_cost():
 
 
 def test_a_losing_breach_is_a_signed_loss():
-    a = _module().reckon([RULE], fixture(days=32, second_on=8))
+    a = reckon([RULE], fixture(days=32, second_on=8))
     # 8 breaches x (-150) = -1,200 rupees; adherence 32 of 40 = 80.
     assert (a.adherence, a.breach_pnl) == (80, Decimal("-1200"))
 

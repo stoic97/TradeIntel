@@ -8,13 +8,16 @@ against a rule Scope chose, compares him with anyone, or names a cause.
 - **Rule adherence:** of the governed trades, how many kept every rule that governed them, per
   100 governed trades, rounded half up. None before ``MINIMUM`` governed trades.
 - **P&L on rule breaches:** the signed net of the governed trades that broke at least one rule. It
-  can be a gain, so it is never called a cost. The page says whether that net is after charges or
-  before them.
+  can be a gain, so it is never called a cost. Each trade's net is the one every page prints
+  (``nets``, from ``scope_map.trade_nets``: after the charges his file states or Scope worked out,
+  where it has them), never a second net. The page says whether that net is after charges or
+  before them, as the rest of the report does.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -70,9 +73,17 @@ class Adherence:
         """The signed net of the trades that broke at least one rule: a gain or a loss."""
         return sum((g.net for g in self.trades if not g.kept), Decimal(0))
 
+    @property
+    def governed_ids(self) -> frozenset[str]:
+        """The trades the score and the governed count are counted over, for the trade list."""
+        return frozenset(g.trip_id for g in self.trades)
 
-def reckon(rules: list[A.Rule], trips: list) -> Adherence:
-    """Every trade a rule governed, kept or broken, from ``adherence.count``'s own checks."""
+
+def reckon(rules: list[A.Rule], trips: list, nets: Mapping[str, Decimal]) -> Adherence:
+    """Every trade a rule governed, kept or broken, from ``adherence.count``'s own checks.
+
+    ``nets`` is each trade's net as every page prints it (``scope_map.trade_nets`` of the whole
+    record), so a row and the breach sum print the figure the trade prints everywhere else."""
     broke: dict[str, list[str]] = defaultdict(list)
     governed: set[str] = set()
     for count in A.count(rules, trips):
@@ -86,7 +97,7 @@ def reckon(rules: list[A.Rule], trips: list) -> Adherence:
             trading_day=t.trading_day,
             opened=t.entry_ts.strftime("%H:%M"),
             instrument=getattr(t, "instrument", t.trip_id),
-            net=t.net,
+            net=nets[t.trip_id],
             broke=tuple(sorted(broke.get(t.trip_id, ()))),
         )
         for t in sorted(trips, key=lambda t: (t.entry_ts, t.trip_id))

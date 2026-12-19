@@ -2,8 +2,8 @@
 
 The definition is rikk's, signed on the ticket (comment 18544) and written into
 docs/product/definitions_v1.md section 11. The page's words were D9-signed in comment 18572
-(the words in 18571) and renamed to desk terms on the desk-terms ticket (comment 18608, signed
-in 18609): changed by hand for that rename. The hand-worked fixture below is written from the
+(the words in 18571); the renamed words are D9-signed on 1309, not on this ticket (comment 18608,
+signed in 18609): changed by hand for that rename. The hand-worked fixture below is written from the
 definition, never from the program's output: each figure's arithmetic is in a comment beside it.
 """
 
@@ -30,7 +30,7 @@ MODULE = "services.production.rules.rule_adherence"
 DEFINITIONS = Path("docs/product/definitions_v1.md")
 TEMPLATES = Path("services/production/api/templates")
 
-# The signed words (comment 18571, signed in 18572; the title renamed in 18608, signed in 18609).
+# The signed words (comment 18571, signed in 18572; the title renamed on 1309 in 18608, signed in 18609).
 TITLE = "Rule adherence and P&L on rule breaches"
 INTRO = (
     "Counted from the rules you set, trade by trade. A rule counts only for trades opened "
@@ -46,6 +46,12 @@ KEPT_HEADING = "Kept every rule"
 def _module():
     assert importlib.util.find_spec(MODULE) is not None, "no rule_adherence module yet"
     return importlib.import_module(MODULE)
+
+
+def reckon(rules, trips):
+    """The module's reckoning, each trade at its own whole-rupee net (these nets are already
+    whole, so they print as they are)."""
+    return _module().reckon(rules, trips, {t.trip_id: t.net for t in trips})
 
 
 @dataclass(frozen=True)
@@ -93,7 +99,7 @@ def fixture(days: int, second_on: int) -> list[T]:
 
 
 def test_adherence_and_breach_pnl_equal_the_hand_worked_fixture():
-    d = _module().reckon([RULE], fixture(days=32, second_on=8))
+    d = reckon([RULE], fixture(days=32, second_on=8))
     # Governed: 32 first trades + 8 second trades = 40; the trade before the rule is not.
     assert d.governed == 40
     # Kept every rule: the 32 first trades. Broke one: the 8 second trades.
@@ -105,7 +111,7 @@ def test_adherence_and_breach_pnl_equal_the_hand_worked_fixture():
 
 
 def test_under_thirty_governed_trades_there_is_no_adherence_but_there_is_a_count():
-    d = _module().reckon([RULE], fixture(days=10, second_on=4))
+    d = reckon([RULE], fixture(days=10, second_on=4))
     # 10 + 4 = 14 governed, under the framework's 30.
     assert d.governed == 14
     assert d.adherence is None
@@ -114,13 +120,13 @@ def test_under_thirty_governed_trades_there_is_no_adherence_but_there_is_a_count
 
 
 def test_adherence_rounds_half_up_to_a_whole_number():
-    d = _module().reckon([RULE], fixture(days=33, second_on=7))
+    d = reckon([RULE], fixture(days=33, second_on=7))
     # 33 kept of 40 = 82.5 of every 100, which rounds up to 83.
     assert (d.kept, d.governed, d.adherence) == (33, 40, 83)
 
 
 def test_each_broken_trade_names_the_rule_it_broke_and_a_kept_trade_names_none():
-    d = _module().reckon([RULE], fixture(days=32, second_on=8))
+    d = reckon([RULE], fixture(days=32, second_on=8))
     broke = [g for g in d.trades if not g.kept]
     kept = [g for g in d.trades if g.kept]
     assert {g.trip_id for g in broke} == {f"t{100 + i}" for i in range(8)}
@@ -130,7 +136,7 @@ def test_each_broken_trade_names_the_rule_it_broke_and_a_kept_trade_names_none()
 
 
 def test_no_rules_means_no_figure():
-    d = _module().reckon([], fixture(days=32, second_on=8))
+    d = reckon([], fixture(days=32, second_on=8))
     assert d.rules_set is False
     assert d.governed == 0 and d.adherence is None
 
@@ -218,9 +224,10 @@ def test_with_a_rule_each_figure_opens_its_trades_split_kept_and_broke(client, e
     assert TITLE in said and INTRO in said
     assert BROKE_HEADING in said and KEPT_HEADING in said
     assert 'id="broke"' in page and 'id="kept"' in page
-    # The breach P&L opens the trades that broke a rule; the kept count opens the kept ones.
+    # The breach P&L opens the trades that broke a rule; the governed count opens the trade list
+    # filtered to the governed trades (test_rule_adherence_opens pins exactly which).
     assert re.search(r'class="figure-link" href="#broke"', page)
-    assert re.search(r'class="figure-link" href="#kept"', page)
+    assert 'class="figure-link" href="/mirror/fact/risk/trades?rules=governed"' in page
     # Every row of the broke list names the rule it broke.
     broke = page.split('id="broke"', 1)[1].split("</table>", 1)[0]
     rows = re.findall(r"<tr>.*?</tr>", broke, re.DOTALL)[1:]
@@ -275,3 +282,15 @@ def test_no_page_or_template_uses_the_word():
         if re.search(r"\bdiscipline\b", p.read_text(encoding="utf-8").lower())
     ]
     assert found == []
+
+
+def test_a_trade_that_broke_two_rules_is_one_breach_naming_both():
+    # Two rules from before every trade: at most 1 trade in a day, and open before 05:00 UTC.
+    late = A.Rule(2, "last_hour", 5, SET_AT, "2026-09-30", None, "No trade after 05:00")
+    d = reckon([RULE, late], fixture(days=30, second_on=2))
+    # Each second trade opens at 05:00 as the day's second trade: it breaks both rules, and it is
+    # one trade, so it counts once. Governed 30 + 2 = 32; kept 30; breach 2 x (-150) = -300.
+    assert (d.governed, d.kept, d.broke) == (32, 30, 2)
+    assert d.breach_pnl == Decimal("-300")
+    broke = [g for g in d.trades if not g.kept]
+    assert all(g.broke == ("At most 1 trade in a day", "No trade after 05:00") for g in broke)

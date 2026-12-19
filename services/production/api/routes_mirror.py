@@ -787,6 +787,18 @@ def scope_fact_trades(request: Request, key: str):
     _trips, imp, context = record
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
+        if key == "risk" and request.query_params.get("rules") in TL.RULE_FIGURES:
+            from services.production.api import routes_rules
+
+            # Counted over the whole record, as the rules page counts them, never the filtered part.
+            whole = getattr(request.state, "history", context["trips"])
+            mine = sess.get(m.Trader, imp.trader_id)
+            context = {
+                **context,
+                "rule_members": {
+                    "governed": routes_rules.adherence_of(sess, mine, whole).governed_ids
+                },
+            }
         if key == "risk" and request.query_params.get("line"):
             from services.production.api import process_bars
 
