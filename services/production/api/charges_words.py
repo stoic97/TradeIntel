@@ -12,6 +12,9 @@ CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
 
+# D9-signed on the Dhan Global Transactions ticket, 19 Dec 2026: his broker's own charges.
+STATED_READ = "yes — your broker's own figures"
+
 # Reworded from the signed 30 Nov line ("has no charges counted"), which read unclearly; the
 # signed close, "the rates start that day", is kept. New words, for D9 on the ticket.
 BEFORE_TABLE_ONE = (
