@@ -32,7 +32,7 @@
     <p class="mirror mirror--card">Across your <span class="num">{{ Figure(usual.days, "days")|count }}</span> losing days, the usual one ended about <span class="num">{{ Figure(-usual.median, "rupees")|rupees(signed=false) }}</span> down. This one ended <span class="num">{{ Figure(-usual.this_day, "rupees")|rupees(signed=false) }}</span> down.</p>
     {%- endif %}
     {%- if moment %}
-    {%- set trades_word = "trade" if moment.after == 1 else "trades" %}
+    {%- set trades_word = unit_noun(moment.after) %}
     <p class="mirror mirror--card" id="the-moment">Your second loss in a row closed at {{ moment.closed }}. You opened {{ Figure(moment.after, trades_word)|count }} more {{ trades_word }} after it.</p>
     {%- endif %}
     {%- if size_line %}
@@ -91,7 +91,7 @@
     {%- endfor %}
     {%- if rest_rows %}
     <details class="journal__rest"{% if rest_answered %} open{% endif %}>
-      <summary class="body-small">{% if rest_rows|length == 1 %}The other trade{% else %}The other {{ Figure(rest_rows|length, "trades")|count }} trades{% endif %}</summary>
+      <summary class="body-small">{% if rest_rows|length == 1 %}The other trade{% else %}The other {{ Figure(rest_rows|length, unit_noun())|count }} {{ unit_noun() }}{% endif %}</summary>
       {%- for row in rest_rows %}
       {% include "_journal_trade.html" %}
       {%- endfor %}

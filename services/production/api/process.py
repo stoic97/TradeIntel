@@ -50,6 +50,7 @@ from markupsafe import Markup, escape
 from services.production.api import formatting
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 
 RATE_AT = mx.CLOCK_MINIMUM_TRADES
@@ -167,6 +168,8 @@ def _ids(trips) -> frozenset[str]:
 
 
 def _s(n, one: str, many: str) -> str:
+    if (one, many) == ("trade", "trades"):  # a count of the record's lines says its unit
+        return units.noun(n)
     return one if n == 1 else many
 
 
@@ -179,7 +182,7 @@ def _made_money(group, key: str) -> tuple:
     if len(group) >= RATE_AT:
         return ("you made money ", _rate(sum(t.is_win for t in group), len(group), key))
     return (
-        _count(len(group), "trades", key),
+        _count(len(group), units.noun(), key),
         f" {_s(len(group), 'trade', 'trades')}: too few for a rate",
     )
 
@@ -193,7 +196,7 @@ def _worst(trips) -> Line:
         return Line(
             "worst",
             (
-                _count(len(losses), "losing trades", "losses" if losses else None),
+                _count(len(losses), f"losing {units.noun()}", "losses" if losses else None),
                 f" losing {_s(len(losses), 'trade', 'trades')}: too few for this line.",
             ),
             {"losses": _ids(losses)},
@@ -209,7 +212,12 @@ def _worst(trips) -> Line:
             break
         reached += t.net
         m += 1
-    parts = ["Your ", _count(n, "trades", "worst"), " worst trades lost ", _rupees(lost, "worst")]
+    parts = [
+        "Your ",
+        _count(n, units.noun(), "worst"),
+        f" worst {units.noun()} lost ",
+        _rupees(lost, "worst"),
+    ]
     sets = {"worst": _ids(worst)}
     if reached >= lost:
         parts += [
@@ -343,7 +351,7 @@ def sizing(reading: Reading) -> Row:
         share = [
             "",
             _rate(len(at_usual), len(opts), "usual"),
-            " trades at your usual ",
+            f" {units.noun()} at your usual ",
             _usual(usual),
             f" {_lots(usual)}",
         ]
@@ -372,7 +380,7 @@ def sizing(reading: Reading) -> Row:
             Line(
                 "usual-share",
                 (
-                    _count(len(opts), "trades"),
+                    _count(len(opts), units.noun()),
                     f" {_s(len(opts), 'trade', 'trades')} in lots: too few for a rate.",
                 ),
                 meets=False,
@@ -392,7 +400,7 @@ def sizing(reading: Reading) -> Row:
             Line(
                 "left-out",
                 (
-                    _count(len(others), "trades", "left-out"),
+                    _count(len(others), units.noun(), "left-out"),
                     (
                         f" {_s(len(others), 'trade', 'trades')} in {kinds} "
                         f"{_s(len(others), 'is', 'are')} left out of this row."
@@ -604,7 +612,7 @@ def _excursion(name: str, group: list) -> Line | None:
         sets[key] = _ids(t for t, _b in trades)
         if len(trades) < RATE_AT:
             n = len(trades)
-            few.append((side, (_count(n, "trades", key), f" {_s(n, 'trade', 'trades')}, too few")))
+            few.append((side, (_count(n, units.noun(), key), f" {_s(n, 'trade', 'trades')}, too few")))
             continue
         named = not medians  # the first median shown names MAE and MFE and says "a median"
         medians += ["; your losers went "] if medians else [f"your {side} went a median "]
@@ -646,10 +654,13 @@ def coverage_words(have: int, total: int) -> str:
     """The coverage note's words (D9): one trade's own form, else "each of the others"."""
     if total == 1:
         if have:
-            return "1 of 1 trade has market figures from minute bars."
-        return "0 of 1 trade has market figures from minute bars; it shows why on its day's chart."
+            return f"1 of 1 {units.noun(1)} has market figures from minute bars."
+        return (
+            f"0 of 1 {units.noun(1)} has market figures from minute bars; "
+            "it shows why on its day's chart."
+        )
     return (
-        f"{have} of {total} trades have market figures from minute bars; "
+        f"{have} of {total} {units.noun(total)} have market figures from minute bars; "
         "each of the others shows why on its day's chart."
     )
 
@@ -687,7 +698,7 @@ def execution(reading: Reading) -> Row:
             lines.append(
                 Line(
                     kept_key,
-                    (f"In {name}: ", _count(len(moved), "trades", kept_key), too_few),
+                    (f"In {name}: ", _count(len(moved), units.noun(), kept_key), too_few),
                     {kept_key: ids},
                     meets=False,
                 )
@@ -702,7 +713,7 @@ def execution(reading: Reading) -> Row:
                         kept_key,
                         (
                             gave,
-                            _count(len(moved), "trades", kept_key),
+                            _count(len(moved), units.noun(), kept_key),
                             f" {trades}, {UNDERLYING_POINTS}",
                         ),
                         {kept_key: ids},
@@ -737,7 +748,7 @@ def execution(reading: Reading) -> Row:
                 back_key,
                 (
                     f"In {name}, ",
-                    _count(len(back), "trades", back_key),
+                    _count(len(back), units.noun(), back_key),
                     went,
                     _points(usual),
                     f" points your way and closed at a loss, {UNDERLYING_POINTS}",
@@ -835,7 +846,7 @@ def market(reading: Reading) -> Row:
                         f"{third.capitalize()} days: ",
                         _count(len(chosen), "days", key),
                         f" {_s(len(chosen), 'day', 'days')}, ",
-                        _count(len(trades), "trades", key),
+                        _count(len(trades), units.noun(), key),
                         f" {_s(len(trades), 'trade', 'trades')}, ",
                         _rupees(result, signed=True),
                         "; made money on ",

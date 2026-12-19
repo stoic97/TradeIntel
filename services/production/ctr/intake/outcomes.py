@@ -25,11 +25,19 @@ cannot proceed.
 from __future__ import annotations
 
 import csv
+import io
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from services.production.ctr.adapters import columns, dhan_tradebook, filemap, groww_orders
+from services.production.ctr.adapters import (
+    columns,
+    dhan_global,
+    dhan_tradebook,
+    filemap,
+    groww_orders,
+    units,
+)
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
 from services.shared.schemas import scope_v1 as s
@@ -68,6 +76,8 @@ class Adapter:
     read_map: rmap.ReadMap | None = None
     """The broker's declared map, for a broker read by the generic reader (``columns``); None
     for a reader written by hand, chosen by its exact header."""
+    unit: units.Unit = units.TRADE
+    """What one line of a record read by it counts (``units``): a trade, unless it says not."""
     own_map: filemap.FileMap | None = None
     """The map itself, where it is not a file (a trader's confirmed columns)."""
     confirmed: bool = False
@@ -127,6 +137,15 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=dhan_tradebook.parse,
     ),
     Adapter(
+        adapter_id=dhan_global.FORMAT_ID,
+        header=dhan_global.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_global_filemap.yaml",
+        parse=dhan_global.parse,
+        not_a_trade=dhan_global.not_a_trade,
+        row_ids=dhan_global.row_ids,
+        unit=units.CONTRACT_DAY,  # one line per contract per day, its trades added together
+    ),
+    Adapter(
         adapter_id=groww_orders.FORMAT_ID,
         header=groww_orders.HEADER,
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
@@ -166,15 +185,23 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
-def checked_reader_for(broker_key: str) -> bool:
-    """Whether a checked reader (a verified map) reads this broker's files now, by the key
-    step 1 gives the broker (``zerodha``, ``angelone``)."""
+def unit_of(adapter_id: str | None) -> units.Unit:
+    """What a record read by this reader counts: decided here once, for every page."""
     for a in ADAPTERS:
-        fm = a.file_map()
-        own = a.read_map.broker_id if a.read_map is not None else fm.broker.lower()
-        if fm.verified and broker_key in (own, fm.broker.lower().replace(" ", "")):
-            return True
-    return False
+        if a.adapter_id == adapter_id:
+            return a.unit
+    return units.TRADE
+
+
+def checked_reader_takes(header: tuple[str, ...]) -> bool:
+    """Whether a checked reader (a verified map) takes a file under this header: the one
+    adapter its column names choose is verified. The same choice a file's reading makes
+    (``pipeline.reader_of``), so a reader that lands for a broker but reads another of its
+    exports does not count."""
+    line = io.StringIO()
+    csv.writer(line).writerow(header)
+    found = select_adapter(line.getvalue())
+    return found is not None and not found.confirmed and found.file_map().verified
 
 
 def is_header(cells: tuple[str, ...]) -> bool:
