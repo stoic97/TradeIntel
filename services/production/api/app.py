@@ -25,6 +25,7 @@ from services.production.api import (
     door,
     findings,
     formatting,
+    head_requests,
     limits,
     request_log,
     routes_admin,
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.signups = limits.HourlyCount(cap=k.SIGNUPS_PER_IP_PER_HOUR)
     app.state.login_ids = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_ID_PER_HOUR)
     app.state.login_connections = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_IP_PER_HOUR)
+    app.add_middleware(head_requests.HeadAsGet)  # innermost: added first
     app.add_middleware(limits.BodyCap, refuse=_body_too_large)
     app.state.since_restart = limits.SinceRestart()
     app.state.started_at = datetime.now(UTC)
