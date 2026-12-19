@@ -126,6 +126,16 @@ def test_closed_nothing_is_kept_and_upstox_is_not_called(client, engine, closed)
     assert _rows(engine) == (0, 0)
 
 
+def test_closed_the_callback_with_nothing_from_upstox_opens_the_tab(client, engine, closed):
+    """A walked or bookmarked callback is not a sign-in coming back: it opens the tab, which says
+    connecting isn't open yet, rather than refusing. Nothing is asked of Upstox or kept."""
+    client.app.state.upstox_transport = _NeverCalled()
+    back = client.get("/connect/upstox/callback", follow_redirects=False)
+    assert back.status_code == 303 and back.headers["location"] == "/connect/upstox"
+    assert NOT_READABLE in _text(client.get("/connect/upstox/callback").text)
+    assert _rows(engine) == (0, 0)
+
+
 def test_closed_a_kept_token_is_never_shown_as_connected_or_fetched(client, engine, closed):
     """A token kept before the map was unverified (none can be in production) is not used."""
     with make_session(engine) as sess:
