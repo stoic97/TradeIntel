@@ -19,7 +19,13 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from services.production.charges import compute
 from services.production.db import models as m
+
+UNSAID = "unsaid"
+"""Why, for an unpriced trade stored before the pricing step's reason was kept. Never
+guessed from its date: the page says only that the rate table can't price it."""
+SAID_IN = (*compute.WHY, UNSAID)
 
 
 @dataclass(frozen=True)
@@ -93,7 +99,7 @@ def calculated(sess: Session, imp: m.Import | None) -> bool:
 
 
 def not_priced_count(sess: Session, imp: m.Import) -> int:
-    """How many trades the rate table does not reach (before its first day): no charges counted."""
+    """How many trades the rate table does not price, for any reason: no charges counted."""
     return len(
         set(
             sess.scalars(
@@ -103,6 +109,34 @@ def not_priced_count(sess: Session, imp: m.Import) -> int:
             )
         )
     )
+
+
+def _first(whys: set[str | None]) -> str:
+    """One reason for a trip or trade with several rows or legs: the first said."""
+    said = {UNSAID if w is None else w for w in whys}
+    return next((w for w in SAID_IN if w in said), UNSAID)
+
+
+def _in_order(counts: dict[str, int]) -> tuple[tuple[str, int], ...]:
+    return tuple((w, counts[w]) for w in SAID_IN if counts.get(w))
+
+
+def not_priced_reasons(sess: Session, imp: m.Import) -> tuple[tuple[str, int], ...]:
+    """How many trades the rate table does not price, by the reason the pricing step stored
+    with each (``compute.WHY``, or ``UNSAID`` for one stored before it was kept), in the order
+    the pages say them. They sum to ``not_priced_count``."""
+    by_trip: dict[int, set[str | None]] = {}
+    for trip_row_id, why in sess.execute(
+        select(m.TripCharge.trip_row_id, m.TripCharge.component).where(
+            m.TripCharge.import_id == imp.id, m.TripCharge.source == "not_priced"
+        )
+    ):
+        by_trip.setdefault(trip_row_id, set()).add(why)
+    counts: dict[str, int] = {}
+    for whys in by_trip.values():
+        why = _first(whys)
+        counts[why] = counts.get(why, 0) + 1
+    return _in_order(counts)
 
 
 def exercise_left_out(sess: Session, imp: m.Import) -> int:
@@ -127,17 +161,22 @@ def exercise_left_out(sess: Session, imp: m.Import) -> int:
 @dataclass(frozen=True)
 class Basis:
     """A page's trades by what their result counts: after charges, or without them because
-    the rate table starts later (``not_priced``), or because nothing gave any (``none``).
-    A trade is its position's legs together; one leg without charges leaves the trade out,
-    as the waterfall reads it."""
+    the rate table can't price them (``not_priced``, counted by the stored reason, in the
+    order the pages say them), or because nothing gave any (``none``). A trade is its
+    position's legs together; one leg without charges leaves the trade out, as the waterfall
+    reads it."""
 
     net: int
-    before_table: int
+    not_priced: tuple[tuple[str, int], ...]
     gross: int
 
     @property
+    def unpriced(self) -> int:
+        return sum(n for _why, n in self.not_priced)
+
+    @property
     def all_net(self) -> bool:
-        return self.net > 0 and not (self.before_table or self.gross)
+        return self.net > 0 and not (self.unpriced or self.gross)
 
 
 def basis_of(sess: Session, imp: m.Import | None, rows: list[m.Trip]) -> Basis:
@@ -145,28 +184,35 @@ def basis_of(sess: Session, imp: m.Import | None, rows: list[m.Trip]) -> Basis:
     read on another page, which changes no stored net. An import stored before trip charges
     were kept counts as its file says."""
     if imp is None or not rows:
-        return Basis(0, 0, 0)
+        return Basis(0, (), 0)
     stored: dict[int, str] = {}
-    for trip_row_id, source in sess.execute(
-        select(m.TripCharge.trip_row_id, m.TripCharge.source).where(
+    whys: dict[int, set[str | None]] = {}
+    for trip_row_id, source, component in sess.execute(
+        select(m.TripCharge.trip_row_id, m.TripCharge.source, m.TripCharge.component).where(
             m.TripCharge.import_id == imp.id, m.TripCharge.trip_row_id.in_([r.id for r in rows])
         )
     ):
         stored[trip_row_id] = source
+        if source == "not_priced":
+            whys.setdefault(trip_row_id, set()).add(component)
     old = "tradebook" if imp.fees_available else "none"
     trades: dict[object, set[str]] = {}
+    trade_whys: dict[object, set[str | None]] = {}
     for row in rows:
         key = row.position_id or row.id
         trades.setdefault(key, set()).add(stored.get(row.id, old))
-    net = before = gross = 0
-    for sources in trades.values():
+        trade_whys.setdefault(key, set()).update(whys.get(row.id, set()))
+    net = gross = 0
+    unpriced: dict[str, int] = {}
+    for trade, sources in trades.items():
         if "none" in sources:
             gross += 1
         elif "not_priced" in sources:
-            before += 1
+            why = _first(trade_whys[trade])
+            unpriced[why] = unpriced.get(why, 0) + 1
         else:
             net += 1
-    return Basis(net, before, gross)
+    return Basis(net, _in_order(unpriced), gross)
 
 
 def calculated_total(sess: Session, imp: m.Import) -> Decimal:

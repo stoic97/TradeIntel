@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from services.production.accounts import day_limit as dl
 from services.production.accounts import risk_budget as rb
 from services.production.ctr import reconstruct as rc
-from services.production.ctr.intake import outcomes as oc
+from services.production.ctr.intake import confirmed as cf
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.mirror.metrics import LOT_IN_UNITS, Leg, TradeLine, Trip
@@ -265,7 +265,7 @@ def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
     The same contract at the same instant under two expiries cannot be told apart, so it
     has no expiry here rather than a guessed one.
     """
-    adapter = oc.adapter_for(imp.adapter_id)
+    adapter = cf.reader_of(sess, imp)
     if adapter is None:
         return {}
     raw = sess.scalars(
@@ -302,7 +302,7 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
         is None
     ):
         return []
-    adapter = oc.adapter_for(imp.adapter_id)
+    adapter = cf.reader_of(sess, imp)
     if adapter is None:
         return []
     raw = sess.scalars(
@@ -465,7 +465,7 @@ def load_for(
 
     quantity_unit = "lots"
     if imp is not None:
-        adapter = oc.adapter_for(imp.adapter_id)
+        adapter = cf.reader_of(sess, imp)
         if adapter is None:
             raise UnknownAdapter(
                 f"import {imp.id} was read with {imp.adapter_id!r}, which this "

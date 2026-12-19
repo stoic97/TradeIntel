@@ -171,6 +171,8 @@ class SideSpec(_Section):
 class Quantity(_Section):
     column: str
     unit: Literal["units", "lots"] = "units"
+    """``lots``: the column counts lots; the reader multiplies each by its contract's lot size
+    from the instrument profiles, so a fill's quantity is always in units."""
 
 
 class Price(_Section):
@@ -378,6 +380,15 @@ def parse_section(raw: Any, *, where: str, adapter_id: str) -> ReadMap:
         problem = _check_template(field, template, columns)
         if problem is not None:
             raise InvalidFileMap(f"{where}: {problem}")
+    if rm.quantity.unit == "lots" and (
+        "instrument" not in rm.order
+        or "quantity" not in rm.order
+        or rm.order.index("instrument") > rm.order.index("quantity")
+    ):
+        raise InvalidFileMap(
+            f"{where}: read.order: a quantity in lots is read after the instrument, whose lot "
+            "size it is multiplied by"
+        )
     decoder = symbols.DECODERS.get(rm.instrument.decoder)
     if decoder is None:
         raise InvalidFileMap(
