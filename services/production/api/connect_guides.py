@@ -43,16 +43,27 @@ REDIRECT_HELP = (
     "differs, a slash at the end included."
 )
 HINT_EMPTY = "Fill in the details above first. The steps show where to find each one."
-HINT_EMPTY_AGREE = (
-    "Fill in the details above and tick the box first. The steps show where to find each one."
-)
 HINT_READY = {
-    OAUTH: "You sign in on {name}'s own page next. Your password stays with {name}.",
-    TOKEN: "Scope checks this token with {name}, then uses it only to read your trades.",
+    OAUTH: "You sign in on {name}'s own page next. Scope never sees your password.",
+    TOKEN: "Scope checks this token with {name}, then links your account, read-only.",
 }
+AGREEMENT = {
+    OAUTH: (
+        "Pressing {button} is your agreement: Scope reads your {name} trades, read-only, and "
+        "never places, changes or cancels an order. Your app's key and secret and each day's key "
+        "are kept encrypted and used only to read your trades. You can disconnect at any time."
+    ),
+    TOKEN: (
+        "Pressing {button} is your agreement: Scope reads your {name} trades, read-only, and "
+        "never places, changes or cancels an order. Your token is kept encrypted and used only "
+        "to read your trades. You can disconnect at any time."
+    ),
+}
+"""What he agrees to, said above the button: pressing it is his consent, with the full text one
+tap away in the fold above (founder's ruling of 20 Dec 2026 on the epic)."""
 BUTTON = {OAUTH: "Continue to {name}", TOKEN: "Connect {name}"}
 CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how to stop"
-"""The line that opens the folded broker consent above the tick (rikk's ruling on the ticket)."""
+"""The line that opens the folded broker consent, above what he agrees to (ruling on the ticket)."""
 COPY = "Copy"
 COPIED = "Copied"
 
@@ -317,13 +328,11 @@ GUIDES: tuple[ConnectGuide, ...] = (
 BY_BROKER: dict[str, ConnectGuide] = {g.key: g for g in GUIDES}
 
 
-def frame_for(key: str, base_url: str, *, agreed: bool = True) -> dict:
+def frame_for(key: str, base_url: str) -> dict:
     """The frame's words and values for one broker, ready to print.
 
     ``base_url`` is this Scope's own address as the request saw it, so the redirect URL he
-    copies is the one the broker will send him back to. ``agreed`` is whether he has already
-    granted the broker consent; until he has, the form carries the consent tick, and the hint
-    says so."""
+    copies is the one the broker will send him back to."""
     g = BY_BROKER[key]
     name = g.name
     redirect = base_url.rstrip("/") + g.redirect_path if g.redirect_path else ""
@@ -346,7 +355,8 @@ def frame_for(key: str, base_url: str, *, agreed: bool = True) -> dict:
         "redirect_help": REDIRECT_HELP.format(name=name) if redirect else "",
         "fields": g.fields,
         "button": BUTTON[g.how].format(name=name),
-        "hint_empty": HINT_EMPTY if agreed else HINT_EMPTY_AGREE,
+        "agreement": AGREEMENT[g.how].format(button=BUTTON[g.how].format(name=name), name=name),
+        "hint_empty": HINT_EMPTY,
         "hint_ready": HINT_READY[g.how].format(name=name),
         "panel_title": f"How to connect {name}",
         "time": GUIDE_TIME,

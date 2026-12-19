@@ -36,17 +36,15 @@ PROBE = (
 )
 
 
-def frame(key: str, *, agreed: bool = True) -> dict:
+def frame(key: str) -> dict:
     assert connect_guides is not None, "the connect registry exists"
-    return connect_guides.frame_for(key, BASE_URL, agreed=agreed)
+    return connect_guides.frame_for(key, BASE_URL)
 
 
-def render_frame(key: str, *, agreed: bool = True) -> str:
+def render_frame(key: str) -> str:
     """The frame's HTML for one broker, as its page would draw it."""
     env = template_env({"probe_connect.html": PROBE})
-    return env.get_template("probe_connect.html").render(
-        f=frame(key, agreed=agreed), csrf_token="probe"
-    )
+    return env.get_template("probe_connect.html").render(f=frame(key), csrf_token="probe")
 
 
 def said(html: str) -> str:
