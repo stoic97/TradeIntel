@@ -24,13 +24,13 @@ import pytest
 import yaml
 from sqlalchemy import select
 
-from services.production.api.app import create_app
 from services.production.ctr.adapters import dhan_tradebook, groww_orders
 from services.production.ctr.adapters.read_map import normalise
 from services.production.ctr.intake import pipeline as pl
 from services.production.ctr.intake import unknown_headers as uh
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.admin_page import admin_page_app
 from tests.helpers.upload import upload
 
 ADAPTERS = Path("services/production/ctr/adapters")
@@ -229,11 +229,11 @@ def _store(engine, columns: str) -> None:
         sess.commit()
 
 
-def test_a_stored_name_or_title_is_deleted_when_the_app_starts_and_a_header_stays():
-    first = create_app()
+def test_a_stored_name_or_title_is_deleted_when_the_app_starts_and_a_header_stays(monkeypatch):
+    first = admin_page_app(monkeypatch)
     _store(first.state.engine, REAL)
     _store(first.state.engine, TITLE)
-    again = create_app()
+    again = admin_page_app(monkeypatch)  # the app starting again, on the same database
     with make_session(again.state.engine) as sess:
         stored = [r.columns for r in sess.scalars(select(m.UnknownHeader))]
     assert stored == [REAL]

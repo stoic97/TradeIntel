@@ -56,8 +56,9 @@ from services.production.api import (
     wins_gap,
 )
 from services.production.api.settings import Settings
+from services.production.ctr.intake import unknown_headers
 from services.production.ctr.profiles.registry import UnknownInstrument
-from services.production.db.session import make_engine, run_migrations
+from services.production.db.session import make_engine, make_session, run_migrations
 from services.production.journal import constants as k
 from services.production.mirror.loader import MisdeclaredQuantityUnit
 
@@ -77,6 +78,14 @@ def code_version() -> str:
     return version.describe(HERE)
 
 
+def _prune_unknown_headers(engine) -> None:
+    """A header kept from an unknown upload before its rule tightened is judged again at each
+    start: a stored name that reads as a person's name or a title takes its row with it."""
+    with make_session(engine) as sess:
+        unknown_headers.prune(sess)
+        sess.commit()
+
+
 def _body_too_large(scope) -> HTMLResponse:
     return routes_consent.upload_page(Request(scope), status_code=413, error=limits.TOO_LARGE)
 
@@ -90,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = TEMPLATES
     app.state.engine = make_engine(config.database_url)
     run_migrations(app.state.engine)
+    _prune_unknown_headers(app.state.engine)
     app.state.signups = limits.HourlyCount(cap=k.SIGNUPS_PER_IP_PER_HOUR)
     app.state.login_ids = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_ID_PER_HOUR)
     app.state.login_connections = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_IP_PER_HOUR)
