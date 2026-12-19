@@ -39,6 +39,7 @@ from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
+from services.production.api import year_view as YV
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
@@ -297,6 +298,8 @@ def scope_home(request: Request):
         calculated=calculated,
         calc=calc,
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
+        # His year in review, from the facts index; never on the sample.
+        year_link=None if is_sample(request) else max(YV.years(history), default=None),
         **SF.home_context(
             context,
             imp,
@@ -715,6 +718,68 @@ def day_feedback(
 
 
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+YEAR = re.compile(r"\d{4}")
+
+
+def _his_rules(sess, trader) -> list | None:
+    """The rules he set, for rule adherence, where the adherence module exists."""
+    import importlib
+
+    try:
+        importlib.import_module("services.production.rules.rule_adherence")
+    except ImportError:
+        return None
+    from services.production.api.routes_rules import _rules
+
+    return _rules(sess, trader)
+
+
+@router.get("/year/{year}", response_class=HTMLResponse)
+def year_in_review(request: Request, year: str):
+    """His year in review: his own trades in one calendar year, every line opening
+    them. Behind sign-in; no share button, no image export, no public address."""
+    if not YEAR.fullmatch(year):
+        raise HTTPException(status_code=404)
+    chosen = int(year)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return RedirectResponse("/login", status_code=303)
+        if not has_diagnosis_consent(sess, trader):
+            return RedirectResponse("/consent", status_code=303)
+        trips, imp = loader.load_for(sess, trader)
+        mine = YV.of_year(trips, chosen)
+        if not mine:
+            raise HTTPException(status_code=404)
+        wf = waterfall.build(waterfall.load(sess, trader, imp), mine)
+        charges = wf.before - wf.after if wf.steps else None
+        rules = _his_rules(sess, trader)
+    review = YV.build(trips, chosen, charges=charges, rules=rules)
+    hrefs = {
+        "all": YV.list_href(chosen),
+        "charges": YV.charges_href(chosen),
+        "high": YV.list_href(chosen, month=review.high.key) if review.high else None,
+        "low": YV.list_href(chosen, month=review.low.key) if review.low else None,
+        "only": YV.list_href(chosen, month=review.only.key) if review.only else None,
+        "hour": YV.list_href(chosen, hour=review.busiest.hour) if review.busiest else None,
+    }
+    return page(
+        request,
+        "year.html",
+        title=YV.TITLE.format(year=chosen),
+        imp=imp,
+        review=review,
+        labels=YV.LABELS,
+        hrefs=hrefs,
+        high_month=YV.month_label(review.high.key) if review.high else None,
+        low_month=YV.month_label(review.low.key) if review.low else None,
+        only_month=YV.month_label(review.only.key) if review.only else None,
+        busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
+        not_back=YV.NOT_BACK,
+        fall_printed=YV.fall_printed,
+        no_fall=YV.NO_FALL,
+        not_enough=YV.NOT_ENOUGH,
+    )
 
 
 @router.get("/mirror/day/{iso}", response_class=HTMLResponse)

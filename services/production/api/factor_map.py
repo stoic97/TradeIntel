@@ -99,7 +99,13 @@ FACTORS: tuple[Factor, ...] = (
         facts=("clock",),
     ),
     F("Clock", "Weekday", K.AT_CLICK, S.WORKED_OUT, filters=("opened",)),
-    F("Clock", "Month and year", K.ONLY_AFTER, S.WORKED_OUT, filters=("year", "closed_day")),
+    F(
+        "Clock",
+        "Month and year",
+        K.ONLY_AFTER,
+        S.WORKED_OUT,
+        filters=("year", "month", "closed_day"),
+    ),
     F("Clock", "Around a scheduled release", K.BEFORE, S.HELD, checks=("S10",)),
     # Sequence
     F("Sequence", "Trade number in the day", K.AT_CLICK, S.IN_YOUR_FILE, checks=("B5",)),
