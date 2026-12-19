@@ -17,3 +17,5 @@
 .columns-pick__plain { color: var(--color-muted); }
 .columns-pick__in-date { margin-top: var(--space-3); min-height: var(--tap-min); }
 .columns-read { margin-top: var(--space-5); }
+.columns-fields__note { flex: 1 0 100%; color: var(--color-muted); }
+.columns-pick__units { display: flex; flex-wrap: wrap; gap: var(--space-3); }

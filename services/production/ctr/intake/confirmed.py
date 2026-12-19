@@ -33,12 +33,15 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from services.production.ctr.adapters import draft_map, filemap
+from services.production.ctr.adapters import columns as generic
+from services.production.ctr.adapters import draft_map, filemap, symbols
 from services.production.ctr.adapters import read_map as rmap
+from services.production.ctr.adapters.table import RowRejected
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import unknown_headers, workbook
 from services.production.db import models as m
@@ -46,8 +49,16 @@ from services.production.db import models as m
 CONFIRMED = "confirmed_columns_v1"
 """The adapter id's stem; a reading's own id adds the broker's key and the map's row id."""
 
-ROLES = ("symbol", "side", "quantity", "price", "date", "time")
-"""The columns he confirms, in the order the page asks for them."""
+COLUMNS = ("symbol", "side", "quantity", "price", "date", "time", "exchange")
+"""The columns he confirms by a tap on a header, in the order the page asks for them."""
+
+UNIT = "unit"
+"""Whether the quantity counts lots or units: two taps, no column, asked last."""
+
+INDIA = ZoneInfo("Asia/Kolkata")
+
+ROLES = (*COLUMNS, UNIT)
+"""Everything he confirms before anything is read, in the order the page asks."""
 
 LABELS = {
     "symbol": "symbol",
@@ -56,10 +67,36 @@ LABELS = {
     "price": "price",
     "date": "date",
     "time": "time",
+    "exchange": "exchange",
+    UNIT: "quantity in",
 }
 
 IN_DATE = "in_date"
 """The time's answer where the date column carries the time too."""
+
+NO_EXCHANGE = "none"
+"""The exchange's answer where the file has no exchange column."""
+
+LOTS = "lots"
+UNITS = "units"
+"""The quantity's two answers. Founder's ruling, 19 Dec 2026: a wrong unit changes every rupee
+figure silently, so he says which; with lots, each quantity is multiplied by its contract's lot
+size from the profiles, and a contract with no known lot size is refused, never guessed."""
+
+EXCHANGES = {
+    "NSE": "NSE",
+    "BSE": "BSE",
+    "NFO": "NSE",
+    "BFO": "BSE",
+    "MCX": "MCX",
+    "NSE_EQ": "NSE",
+    "BSE_EQ": "BSE",
+    "NSE_FNO": "NSE",
+    "BSE_FNO": "BSE",
+    "MCX_COMM": "MCX",
+}
+"""The words an exchange column is written in. A share on BSE is read on BSE; a future's or an
+option's exchange is its symbol's."""
 
 LINE = "Read from the columns you confirmed, not a checked {broker} reader."
 """Founder's ruling on the epic, 18 Dec 2026: the record and every page built from it."""
@@ -158,6 +195,13 @@ def proposals(header: tuple[str, ...]) -> dict[str, str | None]:
     that holds the date and the time gives both, the time as :data:`IN_DATE`."""
     ok = dict(zip(header, tappable(header), strict=True))
     got = {p["field"]: p["column"] for p in draft_map.picks(header) if ok.get(p["column"], False)}
+    # The exchange only by an exact name: a column holding the word (an exchange order id)
+    # is no exchange, and a file with none says so with one tap.
+    exact = {
+        p["column"]
+        for p in draft_map.picks(header)
+        if p["field"] == "exchange" and p["score"] == 1 and ok.get(p["column"], False)
+    }
     out: dict[str, str | None] = {
         "symbol": got.get("symbol"),
         "side": got.get("side"),
@@ -165,6 +209,8 @@ def proposals(header: tuple[str, ...]) -> dict[str, str | None]:
         "price": got.get("price"),
         "date": None,
         "time": None,
+        "exchange": next(iter(exact), NO_EXCHANGE),
+        UNIT: None,
     }
     if "timestamp" in got:
         out["date"], out["time"] = got["timestamp"], IN_DATE
@@ -174,16 +220,52 @@ def proposals(header: tuple[str, ...]) -> dict[str, str | None]:
 
 
 def complete(columns: dict[str, str]) -> bool:
-    """Whether every field is confirmed."""
-    return all(columns.get(role) for role in ROLES)
+    """Whether every field is confirmed, the quantity's unit among them."""
+    return all(columns.get(role) for role in ROLES) and columns[UNIT] in (LOTS, UNITS)
+
+
+def unit_pick(columns: dict[str, str], contents: list[bytes]) -> str | None:
+    """Scope's pick for the quantity's unit, where it can tell; None where it can't.
+
+    Units, where every row read is a whole number of its contract's known lot size and some
+    contract's lot is more than one (a file counting lots would hold 1, 2, 3 there). Nothing
+    else is a pick: a row whose lot size is unknown, a quantity that is not whole lots, or a
+    file of shares only (a share's lot is one share, so the two read alike) leaves the choice
+    to him. Read only once every column is confirmed; nothing read here is kept."""
+    if not all(columns.get(role) for role in COLUMNS):
+        return None
+    rm = read_map_of({**columns, UNIT: UNITS}, broker_id="pick", adapter_id=f"{CONFIRMED}:pick:0")
+    some_lot = False
+    for content in contents:
+        text = workbook.text_of(content, lambda cells: rmap.matches(rm, cells))
+        try:
+            # A stand-in trader and file hash: these fills are looked at here and never kept.
+            parsed = generic.parse(rm, text.splitlines(), trader_id="0", raw_hash="0" * 64)
+        except ValueError:
+            return None
+        for fill in parsed.fills:
+            contract = symbols.Contract(
+                fill.exchange, fill.segment, fill.symbol, fill.expiry, fill.strike, fill.option_type
+            )
+            try:
+                size = generic.lot_size(contract, fill.ts.astimezone(INDIA).date())
+            except RowRejected:
+                return None
+            if fill.quantity % size:
+                return None
+            some_lot = some_lot or size > 1
+    return UNITS if some_lot else None
 
 
 # ---------- the reader ----------
 
 
 def read_map_of(columns: dict[str, str], *, broker_id: str, adapter_id: str) -> rmap.ReadMap:
-    """The confirmed columns as a ``read:`` section, checked by the schema every map is."""
-    used = list(dict.fromkeys(columns[r] for r in ROLES if columns[r] != IN_DATE))
+    """The confirmed columns as a ``read:`` section, checked by the schema every map is. The
+    time is read as India's clock (the map's zone, ``Asia/Kolkata``), as the page says."""
+    sentinels = (IN_DATE, NO_EXCHANGE)
+    used = list(dict.fromkeys(columns[r] for r in COLUMNS if columns[r] not in sentinels))
+    exchange = columns["exchange"] if columns["exchange"] != NO_EXCHANGE else None
     if columns["time"] == IN_DATE:
         timestamp: dict[str, Any] = {
             "column": columns["date"],
@@ -208,7 +290,14 @@ def read_map_of(columns: dict[str, str], *, broker_id: str, adapter_id: str) -> 
         "broker_id": broker_id,
         "file": ["csv", "xlsx"],
         "header": {"columns": used, "strip": True},
-        "order": ["side", "timestamp", "instrument", "quantity", "price"],
+        "order": [
+            "side",
+            *(["exchange"] if exchange else []),
+            "timestamp",
+            "instrument",
+            "quantity",
+            "price",
+        ],
         "not_a_trade": [{"fewer_filled_cells_than": 3}],
         "timestamp": timestamp,
         "side": {
@@ -217,10 +306,21 @@ def read_map_of(columns: dict[str, str], *, broker_id: str, adapter_id: str) -> 
             "sell": list(SELL),
             "unknown": "{cell!r} is not a buy or a sell",
         },
-        "quantity": {"column": columns["quantity"], "unit": "units"},
+        "quantity": {"column": columns["quantity"], "unit": columns[UNIT]},
         "price": {"column": columns["price"], "not_positive": "price {price} is not positive"},
         "instrument": {"decoder": "trading_symbol", "columns": {"symbol": columns["symbol"]}},
         "overlap": {"by": "trading_day", "with": columns["symbol"]},
+        **(
+            {
+                "exchange": {
+                    "columns": [exchange],
+                    "aliases": EXCHANGES,
+                    "unknown": "{cell!r} is not an exchange Scope reads",
+                }
+            }
+            if exchange
+            else {}
+        ),
         "fixture": "",
         "golden": "",
     }
@@ -254,6 +354,7 @@ def reader(row: m.ColumnMap) -> oc.Adapter:
         version="1",
         verified=False,
         verified_on=None,
+        # Always units: a file in lots is multiplied out by the reader (``columns._quantity``).
         quantity_unit="units",
         exports=(filemap.Export("Your trade file", "your broker's reports", True),),
         read=rm,

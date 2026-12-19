@@ -91,3 +91,33 @@ Add the map's name to `MAPPED` in `ctr/intake/outcomes.py`. Then:
 - The map stays `verified: false` until a real export has been read against it by its owner
   and the comparison is on the ticket. Production refuses an unverified map, and the admin
   page's health panel says which.
+
+## Before a checked reader: the columns the trader confirms
+
+Until a broker's map is verified, its file is read from the columns the trader confirms
+(`ctr/intake/confirmed.py`, the page at `/upload/columns/{id}`). He taps a header for the
+symbol, buy or sell, quantity, price, date, time and exchange (or says the file has none), and
+says whether the quantity is in lots or in units; nothing is read until every answer is in. What
+this reading takes, and what it refuses:
+
+- **Dates are read day-first only** (`17-11-2026`, `17/11/2026`, `17-Nov-2026`, or ISO
+  `2026-11-17`). A file written month-first is misread for days up to the 12th (`03/04` is read
+  as 3 April) and refused after (`04/13` has no 13th month). No broker we know writes
+  month-first; if one does, it needs a checked reader, not the confirm page.
+- **Times are India time (IST)**, as the page says beside the time.
+- **Lots or units.** With lots, each quantity is multiplied by its contract's lot size from the
+  instrument profiles (`ctr/profiles/`); a contract with no known lot size is refused with its
+  reason. Scope picks units only where every quantity is a whole number of its contract's known
+  lot size and some lot is more than one; otherwise it shows no pick.
+- **The symbol** is a future's or an option's exchange trading symbol, or a share's: letters,
+  digits, `&` and `-` only, no spaces, and not a summary word (`TOTAL`, `NET`, `GRAND TOTAL`,
+  `SUBTOTAL`, ...). Anything else is refused with its reason. A share is read on NSE, or on BSE
+  where the exchange column he confirmed says BSE.
+- **Charges are never worked out**, and every page says the record was read from his confirmed
+  columns, not a checked reader.
+- **Production.** A confirmed reading is not refused for an unverified map: an Upstox or Angel
+  One file may be read this way in production while their maps are unverified, because the page
+  says how it was read. Their unverified maps themselves are still refused.
+
+When the broker's map is verified, the reading is out of date and the trader is offered a read
+again by the checked reader; the line goes.

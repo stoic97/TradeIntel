@@ -19,6 +19,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import ROUND_HALF_UP, Decimal
+from functools import cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -26,11 +27,13 @@ from services.production.ctr.adapters import excel_cells, symbols, table
 from services.production.ctr.adapters.base import ParseResult, Rejection
 from services.production.ctr.adapters.read_map import Condition, ReadMap, Timestamp, resolve
 from services.production.ctr.adapters.table import RowRejected
+from services.production.ctr.profiles import registry as profiles
 from services.shared.schemas.ctr_v1 import Fill, Side
 
 _SERIAL_LIMIT = 10**5
 """A workbook's day number is a few tens of thousands; a larger number is not a day."""
 _PAISA = Decimal("0.01")
+_PROFILE_DIR = Path(__file__).resolve().parents[1] / "profiles"
 
 
 class _Cells(dict[str, str]):
@@ -305,8 +308,49 @@ def _instrument(rm: ReadMap, row: _Row, got: _Read) -> None:
     got.contract = decoder.decode(by_role, got.exchange, got.ts)
 
 
+@cache
+def _profiles() -> dict[tuple[str, str], profiles.InstrumentProfile]:
+    return profiles.load_all(_PROFILE_DIR)
+
+
+def lot_size(contract: symbols.Contract, day: date) -> Decimal:
+    """The lot size of this contract on the day it was traded, from the instrument profiles, or
+    ``RowRejected`` with the reason none can be named. Never the nearest or the largest size: a
+    contract with no profile, or one whose lot the profile can't name for that day, is refused.
+    A share's lot is one share (the exchange's cash-equity profile)."""
+    name = f"{contract.exchange}:{contract.symbol}"
+    profile = profiles.lookup(_profiles(), contract.exchange, contract.symbol, contract.segment)
+    if profile is None:
+        raise RowRejected(f"no lot size is known for {name}, so a quantity in lots can't be read")
+    if profile.lot_rule == profiles.BY_EXPIRY:
+        found = profile.lot_for_contract(contract.expiry, day)
+        if isinstance(found, profiles.LotMiss) and found.reason == profiles.MISS_EXPIRY_UNREADABLE:
+            found = profile.lot_for_trading_day(day)
+        if isinstance(found, profiles.LotMiss):
+            raise RowRejected(
+                f"no lot size is known for {name}: {found.detail}, so a quantity in lots can't "
+                "be read"
+            )
+        return found.units
+    by_expiry = profile.lot_sizes_for_expiry(day, contract.expiry) if contract.expiry else ()
+    sizes = (by_expiry if profile.lot_sizes else ()) or profile.lot_sizes_on(day)
+    if len(sizes) != 1 or sizes[0] <= 0:
+        raise RowRejected(
+            f"no one lot size is known for {name} on {day:%d %b %Y}, so a quantity in lots "
+            "can't be read"
+        )
+    return sizes[0]
+
+
 def _quantity(rm: ReadMap, row: _Row, got: _Read) -> None:
-    got.quantity = table.whole_quantity(row.raw[rm.quantity.column], rm.quantity.column)
+    count = table.whole_quantity(row.raw[rm.quantity.column], rm.quantity.column)
+    if rm.quantity.unit == "lots":
+        # A file that counts lots: every fill is kept in units, the contract's lot size from its
+        # profile times the lots, so the trade's value (price x quantity) is in rupees.
+        # read_map puts the instrument before the quantity for such a map.
+        assert got.contract is not None and got.ts is not None
+        count *= int(lot_size(got.contract, got.ts.date()))
+    got.quantity = count
 
 
 def _price(rm: ReadMap, row: _Row, got: _Read) -> None:

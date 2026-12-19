@@ -20,14 +20,29 @@
   <li class="columns-fields__field{% if f.role == active %} columns-fields__field--on{% endif %}" data-field="{{ f.role }}">
     <span class="columns-fields__label">{{ f.label|capitalize }}</span>
     <span class="columns-fields__column">{% if f.column %}{{ f.column }}{% else %}No pick{% endif %}</span>
-    <span class="columns-fields__state">{% if f.confirmed %}You confirmed{% elif f.column %}Scope's pick{% else %}Tap its column{% endif %}</span>
+    <span class="columns-fields__state">{% if f.confirmed %}You confirmed{% elif f.column %}Scope's pick{% elif f.role == "unit" %}Tap one{% else %}Tap its column{% endif %}</span>
     {%- if f.role != active %}
     <a class="link columns-fields__change" href="/upload/columns/{{ map_id }}?field={{ f.role }}">Change</a>
+    {%- endif %}
+    {%- if f.note %}
+    <span class="body-small columns-fields__note">{{ f.note }}</span>
     {%- endif %}
   </li>
   {%- endfor %}
 </ol>
-{%- if active %}
+{%- if active == "unit" %}
+<form class="columns-pick" method="post" action="/upload/columns/{{ map_id }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="field" value="unit">
+  <h2 class="subhead columns-pick__ask">Is the quantity in lots or in units?</h2>
+  <p class="body-small columns-pick__hint">{% if active_pick and active_confirmed %}You confirmed {{ active_pick|lower }}. Tap the other to change it.{% elif active_pick %}Scope's pick is {{ active_pick|lower }}. Tap it to confirm, or tap the other.{% else %}Scope can't tell from your file. Tap one.{% endif %} With lots, each quantity is multiplied by its contract's lot size.</p>
+  <div class="columns-pick__units">
+    {%- for value, word in [("lots", "Lots"), ("units", "Units")] %}
+    <button class="btn btn--secondary columns-pick__header{% if unit_now == value %} columns-pick__header--pick{% endif %}" type="submit" name="column" value="{{ value }}"{% if unit_now == value %} aria-current="true"{% endif %}>{{ word }}</button>
+    {%- endfor %}
+  </div>
+</form>
+{%- elif active %}
 <form class="columns-pick" method="post" action="/upload/columns/{{ map_id }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="field" value="{{ active }}">
@@ -47,6 +62,9 @@
       </tbody>
     </table>
   </div>
+  {%- if active == "exchange" %}
+  <button class="btn btn--secondary columns-pick__in-date{% if no_exchange %} columns-pick__header--pick{% endif %}" type="submit" name="column" value="none"{% if no_exchange %} aria-current="true"{% endif %}>The file has no exchange column</button>
+  {%- endif %}
   {%- if active == "time" %}
   <button class="btn btn--secondary columns-pick__in-date{% if time_in_date %} columns-pick__header--pick{% endif %}" type="submit" name="column" value="in_date"{% if time_in_date %} aria-current="true"{% endif %}>The time is in the date column</button>
   {%- endif %}

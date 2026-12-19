@@ -676,6 +676,11 @@ def plan_import(
     else:
         decision = oc.check_format(text)
 
+    # A confirmed reading skips the verified-map check on purpose (founder's ruling, 19 Dec
+    # 2026): an Upstox or Angel One file, whose maps stay unverified until a real export is read
+    # for each, may be read in production from the columns he confirms, because every page then
+    # says it was read from his confirmed columns, not a checked reader. Their unverified maps
+    # themselves are still refused here.
     if production and adapter is not None and not adapter.confirmed:
         filemap.require_verified(adapter.file_map())
 
