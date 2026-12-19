@@ -4,7 +4,9 @@
     a link to the broker's page, for an OAuth broker the redirect URL he copies into his app,
     and the form. Right, "How to connect {broker}": the broker's own steps, numbered, each a
     title and a body, with the values he types into the broker's form boxed beside a Copy
-    button, and how long the access lasts. Two columns on a wide screen; on a phone the steps
+    button, and how long the access lasts. With a script, the card's guide button docks the
+    same steps over the page, one open at a time, asking each value at the step he gets it
+    (connect/_guide.html). Two columns on a wide screen; on a phone the steps
     sit under the card.
 
     The page's own lines go in as ``lead`` (said under the heading) and the call's body (the
@@ -14,7 +16,7 @@
     pasted is written back into the page. -#}
 {% from "_components.html" import button, broker_logo, field %}
 {% from "_copy.html" import copy_value %}
-{% from "_guide_me.html" import guide_me_button, guide_me_blocked %}
+{% from "connect/_guide.html" import connect_guide, connect_guide_button %}
 
 {% macro connect_frame(f, heading=none, lead=none, error=none) -%}
 <div class="connect-frame">
@@ -22,6 +24,7 @@
     <p class="connect-frame__logo">{{ broker_logo(f.broker, 40) }}</p>
     <h1 class="title connect-frame__title" id="connect-title">{{ heading or f.heading }}</h1>
     <p class="body-small connect-frame__read-only">{{ f.read_only }}</p>
+    {{ connect_guide_button(f) }}
     {%- if lead %}
     <p class="lead connect-frame__lead">{{ lead }}</p>
     {%- endif %}
@@ -49,8 +52,7 @@
   <aside class="guide connect-frame__panel" aria-labelledby="connect-steps-title">
     <h2 class="subhead guide__title" id="connect-steps-title">{{ f.panel_title }}</h2>
     <p class="body-small guide__meta">{{ Figure(f.steps|length, "steps")|count }} steps · {{ f.time }}</p>
-    <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.open_label }}</a> {{ guide_me_button(f.url) }}</p>
-    {{ guide_me_blocked(f.blocked, f.url) }}
+    <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.open_label }}</a></p>
     <ol class="guide__steps connect-steps body-small">
       {%- for s in f.steps %}
       <li class="connect-steps__step"><strong class="connect-steps__title">{{ s.title }}</strong>
@@ -67,5 +69,6 @@
     </ol>
     <p class="body-small guide__last connect-frame__expiry">{{ f.expiry }}</p>
   </aside>
+  {{ connect_guide(f, heading or f.heading) }}
 </div>
 {%- endmacro %}

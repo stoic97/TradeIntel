@@ -8,7 +8,6 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
-{% from "_guide_me.html" import guide_me_script %}
 {% from "connect/_frame.html" import connect_frame with context %}
 {% block content %}
 <div class="connect-broker">
@@ -52,5 +51,5 @@
 {% block scripts %}
 {{ copy_script() }}
 <script src="{{ asset('js/form-ready.js') }}"></script>
-{{ guide_me_script() }}
+<script src="{{ asset('js/connect-guide.js') }}"></script>
 {% endblock %}
