@@ -12,14 +12,22 @@
   {%- if notice %}
   <p class="body connect-upstox__notice" role="status">{{ notice }}</p>
   {%- endif %}
-  {%- if connected %}
+  {%- if not readable %}
+  <h1 class="title">Connect Upstox</h1>
+  <p class="body connect-upstox__closed">{{ not_readable }}</p>
+  <p>{{ button("Upload a file instead", href="/upload?broker=upstox", kind="secondary") }}</p>
+  {%- elif connected %}
   <h1 class="title">Connected to Upstox</h1>
   <p class="body">{{ connected_line }}</p>
+  {%- if missed %}
+  <p class="body connect-upstox__missed" role="status">{{ missed }}</p>
+  {%- endif %}
   <dl class="connect-upstox__facts body-small">
     {%- if account_end %}<dt>Account</dt><dd>ending {{ account_end }}</dd>{% endif %}
     <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
     <dt>Your key ends</dt><dd>{{ key_ends }}</dd>
   </dl>
+  <p class="body-small connect-upstox__note">{{ footer }}</p>
   <form method="post" action="/connect/upstox/disconnect">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {{ button("Disconnect Upstox", kind="secondary", block=true) }}
@@ -27,6 +35,9 @@
   {%- elif sign_in_again %}
   <h1 class="title">Sign in on Upstox again</h1>
   <p class="lead connect-upstox__again">{{ again_sentence }}</p>
+  {%- if missed %}
+  <p class="body connect-upstox__missed" role="status">{{ missed }}</p>
+  {%- endif %}
   {%- if error %}
   <p class="field__error field__error--block" role="alert">{{ error }}</p>
   {%- endif %}

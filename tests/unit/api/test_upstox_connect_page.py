@@ -25,6 +25,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
+import pytest
 from sqlalchemy import select, update
 
 from services.production.accounts import broker_connection as bc
@@ -42,7 +43,16 @@ from tests.helpers.upstox_fake import (
     SAME_DAY_AS_UPSTOX,
     USER_ID,
     FakeUpstox,
+    as_if_read,
 )
+
+
+@pytest.fixture(autouse=True)
+def _upstox_read(monkeypatch):
+    """Changed by hand: connect is offered only while Scope reads Upstox's trades (ruling of
+    19 Dec), so these tests of the connection run as once it does."""
+    as_if_read(monkeypatch)
+
 
 RIKK = worlds.LOGIN_ID
 UPSTOX_LOGIN = "https://api.upstox.com/v2/login/authorization/dialog"
@@ -504,8 +514,11 @@ SIGNED = {
     "them. So connecting fills your record from today on, and your Upstox trade report fills the "
     "days before: upload it once.",
     "STEPS_TITLE": "Make your app on Upstox · 5 steps, about two minutes",
-    "FOOTER": "Upstox ends this access each night around 3:30am. Sign in again and Scope picks up "
-    "where it left off.",
+    # Changed by hand: the founder's ruling of 19 Dec on Vishal's review replaced the footer, which
+    # promised a gap the day's trades can't fill (test_upstox_connect_closed.py holds the words).
+    "FOOTER": "Upstox ends this access each night around 3:30am. Upstox gives Scope only the "
+    "trades of the day you sign in. Sign in on each day you trade, or upload your Upstox trade "
+    "report for the days you missed.",
     "AGAIN": "Sign in on Upstox again to fetch your latest trades.",
     "CONNECTED_LINE": "Scope fetches today's trades each time you open it.",
     "NOT_OPEN": "Connecting Upstox isn't open yet. Upload your trade report in the meantime.",

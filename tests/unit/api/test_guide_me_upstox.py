@@ -7,6 +7,18 @@ from __future__ import annotations
 import re
 from html import unescape
 
+import pytest
+
+from tests.helpers.upstox_fake import as_if_read
+
+
+@pytest.fixture(autouse=True)
+def _upstox_read(monkeypatch):
+    """Changed by hand: connect is offered only while Scope reads Upstox's trades (ruling of
+    19 Dec), so these tests of the connection run as once it does."""
+    as_if_read(monkeypatch)
+
+
 URL = "https://account.upstox.com/developer/apps"
 
 

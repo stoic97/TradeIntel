@@ -87,14 +87,16 @@ def upload_page(
     chosen_broker = brokers.chosen(
         broker or request.query_params.get("broker"), request.query_params.get("name")
     )
-    # A broker's connect sits beside its upload as a second tab (Dhan's and Zerodha's), for a
-    # trader it is open to: while the broker consent is an unreviewed draft,
-    # that is a development account only.
+    # A broker's connect sits beside its upload as a second tab (Dhan's, Zerodha's and Upstox's)
+    # once Scope reads that broker's trades (a fetch goes through the same intake as a file), for
+    # a trader it is open to: while the broker consent is an unreviewed draft, that is a
+    # development account only.
     connect_tab = (
         chosen_broker["key"]
         if trader is not None
         and chosen_broker is not None
         and chosen_broker["key"] in CONNECT_TABS
+        and chosen_broker["reader"]
         and (cs.BROKER_PULL.reviewed or trader.development_data)
         else None
     )

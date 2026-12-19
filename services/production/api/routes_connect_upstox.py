@@ -40,7 +40,7 @@ from services.production.accounts import auth
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import upstox_client as uc
-from services.production.api import broker_chip, broker_fetch, brokers, formatting
+from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
 from services.production.api import upstox_fetch as uf
 from services.production.api.routes_broker_account import _back
 from services.production.api.routes_consent import has_diagnosis_consent
@@ -85,9 +85,19 @@ STEPS = (
 )
 """The five steps walked on 18 Dec 2026, in Scope's words (D9-signed on the ticket)."""
 FOOTER = (
-    "Upstox ends this access each night around 3:30am. Sign in again and Scope picks up where it "
-    "left off."
+    "Upstox ends this access each night around 3:30am. Upstox gives Scope only the trades of the "
+    "day you sign in. Sign in on each day you trade, or upload your Upstox trade report for the "
+    "days you missed."
 )
+"""What Upstox gives the connection: Get Trades is the day's trades only, and the day's token ends
+at 03:30 IST. Trade History reaches further back but has no time of day, so it is not called."""
+MISSED = "Scope has no fetch for {days}. Upload your Upstox trade report to fill {them}."
+"""Named only for trading days between two fetches with no fetch and no trade (``fetch_gaps``)."""
+NOT_READABLE = (
+    "Connecting Upstox isn't open yet: Scope can't read Upstox's trades today. It opens here once "
+    "it can."
+)
+"""Said in place of the tab while Upstox's file map is unverified (``open_to_traders``)."""
 AGAIN = "Sign in on Upstox again to fetch your latest trades."
 CONNECTED_LINE = "Scope fetches today's trades each time you open it."
 NOT_OPEN = "Connecting Upstox isn't open yet. Upload your trade report in the meantime."
@@ -144,8 +154,9 @@ def _terms() -> cs.BrokerTerms:
 
 
 def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200, **extra):
-    row = _connection(sess, trader)
-    app = _app_row(sess, trader)
+    readable = uf.open_to_traders()
+    row = _connection(sess, trader) if readable else None
+    app = _app_row(sess, trader) if readable else None
     try:
         cs.require_reviewed(cs.BROKER_PULL, development_data=trader.development_data)
         open_to_him = True
@@ -172,6 +183,11 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         steps_title=STEPS_TITLE,
         steps=STEPS,
         footer=FOOTER,
+        missed=fetch_gaps.sentence(MISSED, fetch_gaps.missed(sess, trader, BROKER))
+        if app is not None
+        else "",
+        readable=readable,
+        not_readable=NOT_READABLE,
         again_sentence=AGAIN,
         connected_line=CONNECTED_LINE,
         not_open=NOT_OPEN,
@@ -222,6 +238,8 @@ def connect(
         def refuse(sentence: str, status_code: int = 400):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
+        if not uf.open_to_traders():
+            return refuse(NOT_READABLE, status_code=403)
         if not bc.has_grant_in_force(sess, trader):
             if agree != "yes":
                 return refuse(NEED_AGREE)
@@ -261,6 +279,8 @@ def sign_in(request: Request, csrf_token: str = Form(None)):
         if away is not None:
             return away
         assert trader is not None
+        if not uf.open_to_traders():
+            return _render(request, sess, trader, status_code=403)
         app = bc.app_for(sess, trader, BROKER, request.app.state.settings.file_key)
         if app is None:
             return RedirectResponse("/connect/upstox", status_code=303)
@@ -281,6 +301,8 @@ def callback(request: Request):
         def refuse(sentence: str, status_code: int = 400):
             return _render(request, sess, trader, status_code=status_code, error=sentence)
 
+        if not uf.open_to_traders():
+            return refuse(NOT_READABLE, status_code=403)  # no token is asked for or kept
         params = request.query_params
         if "state" not in params and "code" not in params:
             # Not a sign-in coming back (a bookmark, a link walked): the tab itself.

@@ -45,8 +45,17 @@ from tests.helpers.upstox_fake import (
     SAME_DAY_AS_UPSTOX,
     USER_ID,
     FakeUpstox,
+    as_if_read,
     upstox_trade,
 )
+
+
+@pytest.fixture(autouse=True)
+def _upstox_read(monkeypatch):
+    """Changed by hand: connect is offered only while Scope reads Upstox's trades (ruling of
+    19 Dec), so these tests of the connection run as once it does."""
+    as_if_read(monkeypatch)
+
 
 IST = ZoneInfo("Asia/Kolkata")
 RIKK = worlds.LOGIN_ID

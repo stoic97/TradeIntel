@@ -17,6 +17,13 @@ When the day's key has ended, or Upstox rejects it, Scope's copy of the day's ke
 is sent to sign in again. His app's key and secret stay (the founder's ruling of 18 Dec on the
 epic), so signing in again is one button.
 
+Connecting is open only while Scope reads Upstox's trades: the fetch goes through the upload's
+intake, which refuses a file map that is not verified, so while Upstox's map is unverified
+(``brokers.Broker.reader``, from ``outcomes.readable_brokers``) ``open_to_traders`` is False, the
+connect page says it isn't open, and no fetch calls Upstox. It opens by itself once the map is
+verified. Each fetch notes its day (``broker_connection.note_fetch_day``), so the connect page can
+name a trading day between two fetches that none read (``fetch_gaps``).
+
 A fetch never shrinks his record: if a file his record was read from can't be opened, or is in
 another broker's shape, nothing is fetched or written and the page opens as usual. Nothing here
 logs or shows a key, a secret or a token.
@@ -37,6 +44,7 @@ from services.production.accounts import upstox_client as uc
 from services.production.accounts import upstox_fetched as uf
 from services.production.accounts.file_store import CannotDecrypt, NoSuchFile
 from services.production.api import broker_fetch as bf
+from services.production.api import brokers
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
@@ -46,6 +54,12 @@ logger = logging.getLogger(__name__)
 BROKER = "upstox"
 RECONNECT = "/connect/upstox?again=1"
 FILE_NAME = "upstox-connection.csv"
+
+
+def open_to_traders() -> bool:
+    """Whether Upstox connect is offered: only while Scope reads Upstox's trades (its file map is
+    verified), since a fetch goes through the same intake as a file."""
+    return brokers.BY_KEY[BROKER].reader
 
 
 class _RecordNotCarried(Exception):
@@ -86,6 +100,7 @@ def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime, g
         earlier = _earlier_texts(request, sess, trader)
         transport = getattr(request.app.state, "upstox_transport", None)
         trades = uc.UpstoxClient(token, transport=transport).trades()
+        bc.note_fetch_day(sess, trader, BROKER, bf._today())
         fetched = uf.to_report(trades)
         from_day = min([bf._today(), *uf.days_in(fetched)])
         content = uf.record_text(earlier, fetched, from_day=from_day).encode()
@@ -110,6 +125,8 @@ def _forget_days_key(sess: Session, trader: m.Trader) -> None:
 
 
 def _run(request: Request, sess: Session, trader: m.Trader, *, gap: timedelta) -> str:
+    if not open_to_traders():
+        return bf.NONE  # nothing it fetched could be read: Upstox is not called
     kept = sess.scalars(
         select(m.BrokerConnection.id).where(
             m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER

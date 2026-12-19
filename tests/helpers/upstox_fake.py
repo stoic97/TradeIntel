@@ -18,6 +18,17 @@ API_KEY = "madeup-upstox-key-0001"
 API_SECRET = "madeupupstoxsecret0123"
 ACCESS_TOKEN = "madeupupstoxtoken0123456789"
 USER_ID = "ZZ9001"
+
+
+def as_if_read(monkeypatch) -> None:
+    """Run as once Scope reads Upstox's trades (its file map verified). Connect is offered only
+    then (the founder's ruling of 19 Dec), so the tests of the connection itself run that way; the
+    closed state is held by test_upstox_connect_closed.py against the real registry."""
+    from services.production.api import brokers
+
+    monkeypatch.setattr(brokers, "READABLE", brokers.READABLE | {"Upstox"})
+
+
 CODE = "madeupcode01"
 
 
