@@ -150,6 +150,10 @@ DIFFERENT_BROKERS = (
 )
 
 
+NO_FILE = "Choose a file first. Nothing was added."
+"""An upload with no file in it (new words, D9 on the upload tab's ticket)."""
+
+
 def _not_a_tradebook(name: str) -> str:
     return f"We could not read {name} as a tradebook. Nothing was added."
 
@@ -259,7 +263,9 @@ def _await_columns(
 @router.post("/upload")
 async def upload_file(
     request: Request,
-    file: list[UploadFile] = File(...),  # noqa: B008 - FastAPI declares uploads this way
+    # A form sent with no file chosen (the button is live without a script) arrives with no
+    # part, or with an empty one, which comes as a string: both are refused in words below.
+    file: list[UploadFile | str] | None = File(None),  # noqa: B008 - FastAPI declares uploads this way
     csrf_token: str = Form(None),
     export_date: str = Form(None),
     broker: str = Form(None),
@@ -286,9 +292,12 @@ async def upload_file(
         refused = _closed(broker)
         if refused is not None:
             return again(400, refused)
+        chosen = [one for one in file or [] if not isinstance(one, str) and one.filename]
+        if not chosen:
+            return again(400, NO_FILE)
         by_columns = _by_columns(broker, name)
 
-        refusal = limits.upload_refusal(request, sess, trader, adding=len(file))
+        refusal = limits.upload_refusal(request, sess, trader, adding=len(chosen))
         if refusal is not None:
             return limits.with_retry_after(
                 again(refusal.status_code, refusal.sentence), refusal.retry_after
@@ -307,7 +316,7 @@ async def upload_file(
         dropped: list[tuple[bytes, str]] = []
         digests: set[str] = set()
         total = 0
-        for one in file:
+        for one in chosen:
             content = await one.read(k.MAX_UPLOAD_BYTES + 1)
             if len(content) > k.MAX_UPLOAD_BYTES:
                 limits.count_refusal(request, limits.FILE_TOO_LARGE)

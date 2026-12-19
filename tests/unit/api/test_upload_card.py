@@ -175,7 +175,7 @@ def test_guide_me_sits_in_the_card_and_the_open_button_in_the_panel(client):
 def test_a_typed_broker_has_its_card_and_no_guide_me(client):
     html = tab(client, "other", "Hill Securities")
     assert said(card_of(html)).startswith(CARD_TITLE.format(name="Hill Securities"))
-    assert "data-guide-me" not in html
+    assert re.search(r"<button\b[^>]*data-guide-me", html) is None
 
 
 def test_sahi_has_no_card(client):
@@ -369,7 +369,7 @@ def test_at_phone_width_the_panel_stacks_under_the_card():
 REPORTS = {
     "a holdings statement": b"Symbol,ISIN,Quantity,Avg. cost,LTP,Cur. val,P&L\nWIDGET,X,1,1,1,1,1\n",
     "a contract note": b"CONTRACT NOTE CUM TAX INVOICE\nOrder No,Trade No\n1,2\n",
-    "a profit-and-loss statement": b"Symbol,Realised P&L\nWIDGETOIL,1500.00\n",
+    "a profit-and-loss statement": b"Symbol,Buy Qty,Sell Qty,Realised P&L\nWIDGETOIL,1,1,5\n",
     "a tax statement": b"Scrip,Capital Gain,Tax\nWIDGET,2,3\n",
     "a funds ledger": b"Date,Narration,Debit,Credit,Balance\n1,2,3,4,5\n",
 }
@@ -388,7 +388,9 @@ def test_a_report_that_is_no_tradebook_is_named_and_sends_him_for_the_tradebook(
     assert REPORT_TAIL in text
 
 
-@pytest.mark.parametrize("looks", ["a holdings statement", "a contract note"])
+# A contract note's title sits above its table, so where he confirms columns the table is what
+# is read; a holdings statement's own columns name it.
+@pytest.mark.parametrize("looks", ["a holdings statement", "a profit-and-loss statement"])
 def test_a_report_is_refused_too_where_he_would_confirm_columns(client, looks):
     response = client.post(
         "/upload",

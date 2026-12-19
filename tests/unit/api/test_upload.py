@@ -73,7 +73,9 @@ def test_a_wrong_file_shows_the_rejection_and_nothing_else(client, engine):
     response = upload(client, content=PNL, name="pnl.csv")
     assert response.status_code in (302, 303)
     review = client.get(response.headers["location"]).text
-    assert "trade-level" in review.lower()
+    # Changed by hand for 1335: a P&L statement is named and sent for the tradebook instead
+    # (D9 on 1335); a file Scope does not recognise still asks for the trade-level export.
+    assert "export the tradebook from your broker instead" in review.lower()
     for absent in ("rows in", "trips", "journal unit"):
         assert absent not in review.lower()
 

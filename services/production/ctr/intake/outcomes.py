@@ -161,6 +161,20 @@ PDF_REFUSAL = (
     "choose XLSX (or CSV) instead."
 )
 AMBIGUOUS = "a file two brokers' layouts both fit"
+HOLDINGS = "a holdings statement"
+CONTRACT_NOTE = "a contract note"
+REPORTS = frozenset(
+    {
+        "a profit-and-loss statement",
+        "a tax statement",
+        "a funds ledger",
+        HOLDINGS,
+        CONTRACT_NOTE,
+    }
+)
+"""A broker's report that is no list of trades: named as what it is, and refused."""
+REPORT_TAIL = "It isn't a tradebook: export the tradebook from your broker instead."
+"""Said after a report is named (new words, D9 on the upload tab's ticket)."""
 
 
 def ambiguous_refusal(brokers: tuple[str, ...]) -> str:
@@ -280,6 +294,12 @@ def select_adapter(text: str) -> Adapter | None:
 
 def _describe(header: tuple[str, ...]) -> str:
     joined = " ".join(h.lower() for h in header)
+    # A contract note's title names its tax invoice, and a holdings statement carries a P&L
+    # column, so both are asked before the P&L and the tax statement.
+    if "contract note" in joined:
+        return CONTRACT_NOTE
+    if "holding" in joined or "cur. val" in joined or "current value" in joined:
+        return HOLDINGS
     if "p&l" in joined or "profit" in joined:
         return "a profit-and-loss statement"
     if "capital gain" in joined or "tax" in joined:
@@ -354,6 +374,11 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
         return PDF_REFUSAL
     if decision.looks_like == AMBIGUOUS:
         return ambiguous_refusal(decision.brokers)
+    if decision.looks_like in REPORTS:
+        return (
+            f"This looks like {decision.looks_like}, and it has no {decision.missing}. "
+            f"{REPORT_TAIL}"
+        )
     if adapter is None:
         return (
             f"This looks like {decision.looks_like}, and it has no {decision.missing}. "
