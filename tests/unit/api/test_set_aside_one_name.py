@@ -15,6 +15,7 @@ comment beside it, not read back from the code.
 from __future__ import annotations
 
 import re
+from html import unescape
 
 from scripts import make_fyers_fixture as fixture
 from tests.helpers.form_token import token_for
@@ -57,7 +58,8 @@ SET_ASIDE = re.compile(r"<dt>Rows set aside</dt>\s*<dd[^>]*>(.*?)</dd>", re.S)
 
 
 def text(html: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+    """As he reads it: tags out, entities (the apostrophe) back to characters."""
+    return unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip())
 
 
 def check(client, engine) -> str:
@@ -74,10 +76,8 @@ def set_aside(page: str) -> tuple[str, list[str]]:
     found = SET_ASIDE.search(page)
     assert found, "no Rows set aside on the import check"
     cell = found.group(1)
-    kinds = [
-        text(k) for k in re.findall(r'<span class="facts-list__kind">(.*?)</span>', cell, re.S)
-    ]
-    figure = text(re.sub(r'<span class="facts-list__kind">.*?</span>', "", cell, flags=re.S))
+    kinds = [text(k) for k in re.findall(r'<span class="import__kind">(.*?)</span>', cell, re.S)]
+    figure = text(re.sub(r'<span class="import__kind">.*?</span>', "", cell, flags=re.S))
     return figure, kinds
 
 

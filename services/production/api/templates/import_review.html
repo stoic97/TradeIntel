@@ -13,7 +13,7 @@
       things that keep a record from being clean. Never shown with nothing to ask. -#}
   {%- if imp.outcome.value != "rejected" and (rejected or groups) %}
   <p class="lead import__asks">
-    {%- if rejected %}<span class="num">{{ Figure(rejected|length, "rows")|count }}</span> {{ "row was set aside: we could not read it." if rejected|length == 1 else "rows were set aside: we could not read them." }}{% endif %}
+    {%- if rejected %}<span class="num">{{ Figure(rejected|length, "rows")|count }}</span> {% if rejected|length == 1 %}row{% else %}rows{% endif %} couldn't be read.{% endif %}
     {%- if rejected and groups %} {% endif %}
     {%- if groups %}<span class="num">{{ Figure(groups|length, "trades")|count }}</span> {{ "trade may be a duplicate; confirm it." if groups|length == 1 else "trades may be duplicates; confirm them." }}{% endif -%}
   </p>
@@ -49,10 +49,12 @@
   <dl class="facts-list">
     <dt>Rows in the {{ "files" if files is defined and files|length > 1 else "file" }}</dt><dd>{{ counted(imp.rows_in, "row", "rows") }}</dd>
     <dt>Rows we could read</dt><dd>{{ counted(imp.rows_parsed, "row", "rows") }}</dd>
-    <dt>Rows set aside</dt><dd>{{ counted(imp.rows_excluded, "row", "rows") }}</dd>
-    {%- if not_trades is defined and not_trades %}
-    <dt>Of these, not trades</dt><dd class="import__not-trades">{{ counted(not_trades, "line", "lines") }}: the broker's own, such as a note under the table</dd>
-    {%- endif %}
+    {#- Every row not read as a trade, with one line per kind under it, each counted. -#}
+    <dt>Rows set aside</dt><dd>{{ counted(set_aside.total, "row", "rows") }}
+      {%- if set_aside.unread %}<span class="import__kind">{{ Figure(set_aside.unread, "rows")|count }} couldn't be read</span>{% endif %}
+      {%- if set_aside.own_lines %}<span class="import__kind">{{ Figure(set_aside.own_lines, "rows")|count }} {% if set_aside.own_lines == 1 %}is the broker's own line{% else %}are the broker's own lines{% endif %}</span>{% endif %}
+      {%- if set_aside.repeats %}<span class="import__kind">{{ Figure(set_aside.repeats, "rows")|count }} {{ "repeats a trade already in the file" if set_aside.repeats == 1 else "repeat a trade already in the file" }}</span>{% endif -%}
+    </dd>
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
     {%- if held_unsettled is defined and held_unsettled %}
     {#- options the exchange closed at expiry, whose settlement we can't work out
