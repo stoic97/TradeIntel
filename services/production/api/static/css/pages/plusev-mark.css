@@ -3,11 +3,20 @@
    website's tagline, at the tagline's size against the wordmark (8.5 to 26). components.css stays
    byte for byte, so these are set here, served after it on every page. The wordmark's colour is
    unchanged: ink on white, white on navy. */
-.lockup__mark, .mark { width: var(--mark-size); }
+.mark { width: var(--mark-size); }
+/* As on plusev.in, the square spans both lines of text: PLUSEV and SCOPE sit inside its top and
+   bottom edges, with even space above and below (about 8% of the square, the website's
+   proportion). SCOPE is the product's name, so it is set nearly as large as PLUSEV (14px to
+   17px) in the website's mono capitals. */
+.lockup { row-gap: 0; align-content: center; }
+.lockup__mark { grid-row: 1 / span 2; width: 35px; height: 35px; }
 .lockup__square { fill: #04408D; }
 .lockup__chevron { stroke: #FFFFFF; }
-.lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; }
+.lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; line-height: 1; }
 .lockup__sub {
-  text-transform: uppercase; font-weight: 700; letter-spacing: 0.12em;
-  font-size: calc(var(--mark-size) * 8.5 / 26); margin-top: calc(var(--mark-size) * 0.34);
+  text-transform: uppercase; font-weight: 700; letter-spacing: 0.1em; line-height: 1;
+  font-size: 14px; margin-top: 1px;
 }
+/* The bar that carries the lockup grows to the lockup's height, so the square never spills
+   above it or crowds the line below. */
+.stage__bar:has(.lockup) { height: auto; min-height: 24px; }

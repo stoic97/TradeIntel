@@ -117,20 +117,24 @@ def test_the_lockup_draws_the_mark_beside_the_wordmark():
 
 
 def test_the_lockup_is_styled_like_the_website_logo():
-    """plusev.in's logo (SiteHeader): the blue square and white chevron on every background,
-    PLUSEV in capitals at 700 with 0.5 letter-spacing at 26, and the tagline in mono capitals at
-    700 and 8.5 under it. components.css stays byte for byte (test_page_stylesheets), so the
+    """plusev.in's logo (SiteHeader): the blue square and white chevron on every background, the
+    square spanning both lines of text, PLUSEV in capitals at 700. SCOPE is the product's name, so
+    rikk asked (19 Dec 2026) for it nearly as large as PLUSEV: 14px to 17px, in the website's mono
+    capitals, with the square at 35px so both lines sit inside its edges with even space (about 8%,
+    the website's proportion). components.css stays byte for byte (test_page_stylesheets), so the
     lockup's look lives in a page stylesheet served after it on every page."""
     css = (APP / "css" / "pages" / "plusev-mark.css").read_text()
-    assert ".lockup__mark, .mark { width: var(--mark-size); }" in css
+    assert ".lockup__mark { grid-row: 1 / span 2; width: 35px; height: 35px; }" in css
     assert ".lockup__square { fill: #04408D; }" in css
     assert ".lockup__chevron { stroke: #FFFFFF; }" in css
     assert (
-        ".lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; }"
-        in css
+        ".lockup__name { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em;"
+        " line-height: 1; }" in css
     )
-    assert "font-size: calc(var(--mark-size) * 8.5 / 26)" in css
-    assert "text-transform: uppercase; font-weight: 700; letter-spacing: 0.12em;" in css
+    assert "font-size: 14px; margin-top: 1px;" in css
+    assert "text-transform: uppercase; font-weight: 700; letter-spacing: 0.1em;" in css
+    # The bar carrying the lockup grows to it, so the square never spills out.
+    assert ".stage__bar:has(.lockup) { height: auto; min-height: 24px; }" in css
     # No reversed mark on navy: the square stays blue there too.
     assert "--color-on-navy" not in css and ".on-navy" not in css
 
