@@ -1,0 +1,18 @@
+{#- /questions (TICKET-1308): what traders ask before they hand us a tradebook. Public, signed
+    in or out. Without script every answer is open text; questions.js folds them into
+    <details> a reader can open one at a time. Words: api/questions.py, D9-signed on the ticket. -#}
+{% extends "layout.html" %}
+{% block content %}
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  <h1 class="title">{{ q.TITLE }}</h1>
+  <p class="body questions__intro">{{ q.INTRO }}</p>
+  <div class="questions">
+    {%- for question, answer in items %}
+    <details open class="questions__item">
+      <summary class="questions__q subhead">{{ question }}</summary>
+      <p class="body questions__a">{{ answer }}</p>
+    </details>
+    {%- endfor %}
+  </div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('js/questions.js') }}" defer></script>{% endblock %}
