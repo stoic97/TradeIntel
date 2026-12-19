@@ -150,14 +150,31 @@ def test_every_2026_option_day_is_the_one_the_exchange_relayed(symbol):
 
 
 def test_a_day_the_calendar_cannot_speak_for_is_refused_not_guessed():
-    """The Gold Mini December 2026 option needs the January 2027 future's days; MCX's
-    calendar held here ends 31 Dec 2026."""
-    assert "not held for 2027" in not_held("GOLDM", "options", 2026, 12)
+    """The Gold Mini December 2026 option needs the January 2027 future's days, and the
+    January 2027 crude option the days before its 19 Jan 2027 future. MCX's calendar held here
+    ends 31 Dec 2026: no 2027 holiday circular from MCX could be found on 19 Dec 2026, so each
+    is refused with that reason, never dated on a guessed calendar."""
+    said = "MCX's 2027 holiday list isn't held in Scope yet, so its trading days from 1 Jan 2027"
+    assert said in not_held("GOLDM", "options", 2026, 12)
+    assert said in not_held("CRUDEOIL", "options", 2027, 1)
+
+
+def test_a_contract_older_than_the_calendar_is_refused_in_words_a_trader_reads():
+    """MCX's calendar held here starts 25 Dec 2025, so January 2026 is its first whole month.
+    A contract of an earlier month (most of a trader's history) is refused by its age, not
+    by a rule's internals."""
+    for symbol, kind, year, month in (
+        ("CRUDEOIL", "futures", 2025, 12),
+        ("CRUDEOIL", "options", 2025, 11),
+        ("GOLDM", "options", 2024, 6),
+    ):
+        assert not_held(symbol, kind, year, month) == (
+            "MCX's expiry days before 2026 aren't held in Scope yet"
+        )
 
 
 def test_a_month_no_rule_holds_for_is_refused_with_its_reason():
     assert "no options expiry rule is held" in not_held("SILVERM", "options", 2026, 11)
-    assert "no futures expiry rule is held" in not_held("CRUDEOIL", "futures", 2025, 12)
     assert "no rule is held" in not_held("WIDGETOIL", "options", 2026, 12)
 
 
@@ -197,7 +214,8 @@ def test_a_fyers_commodity_future_is_mcxs_contract_on_its_day():
 @pytest.mark.parametrize(
     ("name", "words"),
     [
-        ("GOLDM26DEC130000CE", "not held for 2027"),
+        ("GOLDM26DEC130000CE", "MCX's 2027 holiday list isn't held in Scope yet"),
+        ("CRUDEOIL27JAN7900CE", "MCX's 2027 holiday list isn't held in Scope yet"),
         ("SILVERM26NOV150000PE", "no options expiry rule is held"),
         ("NATURALGAS26DEC300CE", "no MCX profile"),
     ],
@@ -209,4 +227,22 @@ def test_a_commodity_whose_day_cannot_be_placed_stays_refused_with_its_reason(na
     assert got.fills == []
     (refused,) = got.rejected
     assert words in refused.reason
+    assert row_words.plain(refused.reason) == row_words.CONTRACT_NOT_TOLD_APART
+
+
+def test_an_old_fyers_commodity_trade_stays_refused_and_says_why_in_a_traders_words():
+    """A made-up October 2025 crude option traded on 10 Oct 2025, before MCX's calendar held
+    here: refused, the stored reason says MCX's days before 2026 aren't held, and the page
+    shows the signed line A as for any contract it cannot tell apart."""
+    from services.production.api import row_words
+
+    old = ("CRUDEOIL25OCT5600CE", "10 Oct 2025, 07:00:00 PM", "BUY", "Intraday", "100", "90",
+           "9,000.00", "Commodity", "1.8E+15", "2.6E+13")  # fmt: skip
+    got = read([old])
+    assert got.fills == []
+    (refused,) = got.rejected
+    assert refused.reason == (
+        "commodity contract 'CRUDEOIL25OCT5600CE' names its month but not its expiry day, and "
+        "MCX's day cannot be placed: MCX's expiry days before 2026 aren't held in Scope yet"
+    )
     assert row_words.plain(refused.reason) == row_words.CONTRACT_NOT_TOLD_APART
