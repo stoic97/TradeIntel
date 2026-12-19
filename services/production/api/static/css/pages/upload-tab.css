@@ -9,9 +9,6 @@
 .guide__note { margin-top: var(--space-3); }
 .guide__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
 .guide__blocked { margin-top: var(--space-2); }
-/* "Guide me" is hidden until its script shows it on a wide screen; the kit's .btn--text sets
-   display: flex, which would beat the hidden attribute and show it on a phone. */
-.guide__me[hidden] { display: none; }
 .guide__steps { margin-top: var(--space-3); padding-left: var(--space-5); list-style: decimal; }
 .guide__steps li + li { margin-top: var(--space-2); }
 .guide__last { margin-top: var(--space-3); }

@@ -550,11 +550,13 @@ def test_once_agreed_there_is_no_fold_and_no_tick(client, engine):
 
 
 def test_guide_me_stays_hidden_while_its_hidden_attribute_is_set(client):
-    """At phone width "Guide me" showed: the kit's .btn--text sets display: flex, which beats
-    the hidden attribute. One rule fixes the connect tab and the upload tab together."""
-    css = "".join(p.read_text(encoding="utf-8") for p in sorted(CSS_DIR.glob("*.css")))
-    assert re.search(r"\.guide__me\[hidden\] \{ display: none; \}", css)
-    for path in ("/connect/dhan", "/upload?broker=dhan"):
-        button = re.search(r"<button\b[^>]*data-guide-me[^>]*>", client.get(path).text)
-        assert button and 'class="btn btn--text guide__me"' in button.group(0), path
-        assert " hidden" in button.group(0), path
+    """At phone width, and with no script, "Guide me" showed on the frame: the kit's .btn sets a
+    display, which beats the hidden attribute. The frame's own stylesheet hides it."""
+    css = CSS.read_text(encoding="utf-8")
+    rule = re.search(r"\.connect-frame \[data-guide-me\]\[hidden\] \{([^}]*)\}", css)
+    assert rule and "display: none" in rule.group(1)
+    html = cf.main_of(client.get("/connect/dhan").text)
+    frame = html.split('class="connect-frame"', 1)[1]
+    button = re.search(r"<button\b[^>]*data-guide-me[^>]*>", frame)
+    assert button, "Guide me sits inside the frame, where the rule reaches it"
+    assert " hidden" in button.group(0), "hidden until the script shows it on a wide screen"
