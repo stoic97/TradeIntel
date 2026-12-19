@@ -115,3 +115,16 @@ A Journal day that lost sets its result beside his usual losing day. Settled by 
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.
+
+## 11. Excursion while open: MAE and MFE (TICKET-1312)
+
+Two figures the bar-figures worker (`market/bar_figures.py`, 999) already stores for each trade, named here in desk terms:
+
+- **Maximum adverse excursion (MAE):** how far the trade's underlying went against him while he held it: the least favourable point from the minute after his entry through his exit minute (the low when he needed it up, the high when down), set against the close of his entry minute. Written as a size, 0 or more, because the words beside it already say "against you". Stored as `against`.
+- **Maximum favourable excursion (MFE):** the same for the most favourable point, 0 or more. Stored as `way`.
+- **The entry minute is the reference, not part of the span.** Its close is what both are measured from; its own high and low are left out, because part of that minute passed before he was in (the rule of the 891 count, `mirror/prior_minute.py`).
+- **Units:** in the underlying's points, never rupees (the ruling of 20 Nov in `bar_figures`): an option's own premium path isn't in the bars, so a rupee figure would be a would-have figure. Both are before charges.
+- **A trade held overnight** reads every day it spans. **A trade with no bars,** or none the worker can measure, has neither, and its row on the day chart says why.
+- **On the day chart,** each trade's row reads "Went {MAE} pts against you (MAE) and {MFE} pts your way (MFE) while open · You took {took} pts".
+- **Winners beside losers:** the Execution row gives, per underlying, the median MAE and MFE of his winning trades beside his losing trades', over trades held 45 minutes or more that have both stored. **Each side needs `RATE_AT` (30) trades of its own;** a side under it gives its count and "too few", never a median, and a side with none is left out. An even count takes the mean of the middle two. Nothing says which should be larger.
+- **(closed here)** Pending the research seat's sign-off (TICKET-1312).
