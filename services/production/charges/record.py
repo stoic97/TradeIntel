@@ -19,6 +19,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from services.production.ctr.intake import confirmed as cols
 from services.production.db import models as m
 
 
@@ -178,6 +179,10 @@ def build(sess: Session, trader: m.Trader, imp: m.Import) -> ChargesView | None:
     """The line's figures. None when nothing applies, and then no page changes."""
     if imp.fees_available:
         return None  # the tradebook carries its own charges
+    if cols.is_confirmed(imp.adapter_id):
+        # Read from the columns he confirmed: before charges until a checked reader reads
+        # his broker's file, so a charges file kept from an earlier record is not put here.
+        return None
     stated = statement_days(sess, trader)
     days = trading_days(sess, imp)
     covered = days & stated.keys()

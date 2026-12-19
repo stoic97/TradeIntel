@@ -20,7 +20,10 @@ What this module holds, and what it does not:
   other is refused with its reason, never guessed at.
 * **A checked reader replaces it.** A file a verified map's reader takes is read by that reader
   (``pipeline.reader_of``), and a reading made from confirmed columns is out of date as soon as
-  a checked reader exists for its broker (``pipeline.out_of_date``).
+  a checked reader takes the file it read (``pipeline.out_of_date``): one that lands for the
+  broker but reads another of its exports leaves the reading as it is, and offers nothing.
+* **No charges are added to it.** Not worked out, and not taken from a charges file either,
+  until a checked reader reads it (``charges.record.build``, ``routes_charges``).
 
 The record says how it was read: every page drawn from it carries :data:`LINE`.
 """
@@ -235,11 +238,6 @@ def is_confirmed(adapter_id: str | None) -> bool:
     return bool(adapter_id) and str(adapter_id).startswith(f"{CONFIRMED}:")
 
 
-def broker_key_of(adapter_id: str) -> str:
-    """The broker's key a confirmed reading names (``kotak``, ``other``)."""
-    return adapter_id.split(":")[1]
-
-
 def reader(row: m.ColumnMap) -> oc.Adapter:
     """The adapter that reads his files from the columns he confirmed. Raises
     ``filemap.InvalidFileMap`` where they are not every field's."""
@@ -282,6 +280,25 @@ def reader_of(sess: Session, imp: m.Import) -> oc.Adapter | None:
         return reader(row)
     except filemap.InvalidFileMap:
         return None
+
+
+def layout_of(sess: Session, imp: Any) -> tuple[str, ...] | None:
+    """The column names his file was read under, where this reading was made from his
+    confirmed columns; None for every other reading."""
+    adapter_id = getattr(imp, "adapter_id", None)
+    if not isinstance(adapter_id, str) or not is_confirmed(adapter_id):
+        return None
+    row = _row_of(sess, adapter_id, imp.trader_id)
+    return tuple(json.loads(row.header)) if row is not None else None
+
+
+def broker_name_of(sess: Session, imp: Any) -> str | None:
+    """The broker a reading made from his confirmed columns names; None for every other."""
+    adapter_id = getattr(imp, "adapter_id", None)
+    if not isinstance(adapter_id, str) or not is_confirmed(adapter_id):
+        return None
+    row = _row_of(sess, adapter_id, imp.trader_id)
+    return row.broker_name if row is not None else None
 
 
 def line_for(sess: Session, imp: Any) -> str | None:

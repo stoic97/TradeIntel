@@ -25,6 +25,7 @@ cannot proceed.
 from __future__ import annotations
 
 import csv
+import io
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,15 +167,15 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
-def checked_reader_for(broker_key: str) -> bool:
-    """Whether a checked reader (a verified map) reads this broker's files now, by the key
-    step 1 gives the broker (``zerodha``, ``angelone``)."""
-    for a in ADAPTERS:
-        fm = a.file_map()
-        own = a.read_map.broker_id if a.read_map is not None else fm.broker.lower()
-        if fm.verified and broker_key in (own, fm.broker.lower().replace(" ", "")):
-            return True
-    return False
+def checked_reader_takes(header: tuple[str, ...]) -> bool:
+    """Whether a checked reader (a verified map) takes a file under this header: the one
+    adapter its column names choose is verified. The same choice a file's reading makes
+    (``pipeline.reader_of``), so a reader that lands for a broker but reads another of its
+    exports does not count."""
+    line = io.StringIO()
+    csv.writer(line).writerow(header)
+    found = select_adapter(line.getvalue())
+    return found is not None and not found.confirmed and found.file_map().verified
 
 
 def is_header(cells: tuple[str, ...]) -> bool:

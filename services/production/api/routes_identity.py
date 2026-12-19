@@ -166,16 +166,16 @@ def _drawn_from_demo(request: Request, session, context: dict) -> bool:
 def _read_again_offer(request: Request, session, context: dict) -> int | None:
     """The import to offer a re-read of, on any page drawn from his current import.
 
-    Asked of ``pipeline.out_of_date``, the one check the read-again route and the admin page
-    ask too, never the deploy. Only the import the report reads can be read again, so a page
-    about an older upload offers nothing. The page itself is never blocked.
+    Asked of ``pipeline.read_again_due``, the one check the read-again route and the admin
+    page ask too, never the deploy. Only the import the report reads can be read again, so a
+    page about an older upload offers nothing. The page itself is never blocked.
     """
     imp = context.get("imp")
     if session is None or imp is None or not getattr(imp, "id", None):
         return None
-    if not pl.out_of_date(imp):
-        return None
     with make_session(request.app.state.engine) as sess:
+        if not pl.read_again_due(sess, imp):
+            return None
         trader = sess.get(m.Trader, session.trader_id)
         current = loader.current_import(sess, trader) if trader else None
     return imp.id if current is not None and current.id == imp.id else None
@@ -457,6 +457,6 @@ def account(request: Request):
             login_id=trader.login_id,
             imports=imports,
             changes=_upload_changes(sess, trader),
-            read_again_id=current.id if current and pl.out_of_date(current) else None,
+            read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
             reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
         )
