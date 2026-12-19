@@ -29,15 +29,16 @@ caught are on the import check, not gone. New words, pending D9."""
 
 
 def lines_of(source: Iterable[str] | str | Path) -> list[str]:
-    """A path's lines, or the lines given."""
-    if isinstance(source, (str, Path)) and Path(source).exists():
-        with Path(source).open(newline="", encoding="utf-8-sig") as handle:
-            return handle.read().splitlines()
-    if isinstance(source, str):
-        return source.splitlines()
-    if isinstance(source, Path):
+    """A path's lines, or the lines given.
+
+    A str or a Path is a path, never the file's text; anything else is the lines. Raises
+    ``ValueError``, naming the path, for a file that does not exist."""
+    if not isinstance(source, (str, Path)):
+        return list(source)
+    if not Path(source).exists():
         raise ValueError(f"no such file: {source}")
-    return list(source)
+    with Path(source).open(newline="", encoding="utf-8-sig") as handle:
+        return handle.read().splitlines()
 
 
 def number(raw: str, field_name: str) -> Decimal:

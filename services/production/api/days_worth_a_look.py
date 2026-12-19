@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from services.production.api import formatting
 from services.production.api import scope_map as S
+from services.production.ctr.adapters import units
 from services.production.journal import constants as k
 from services.production.mirror import metrics as mx
 
@@ -24,7 +25,7 @@ class Flag:
     href: str
 
 
-def flags_by_day(trips: list[mx.Trip]) -> dict[str, list[Flag]]:
+def flags_by_day(trips: list[mx.Trip], unit: units.Unit = units.TRADE) -> dict[str, list[Flag]]:
     """What the report says about each day it names, most worth starting with first.
 
     The run comes first, then the busiest day, then the worst days in order. Taking the worst
@@ -38,7 +39,8 @@ def flags_by_day(trips: list[mx.Trip]) -> dict[str, list[Flag]]:
     def name(day: str, label: str, key: str) -> None:
         flags.setdefault(day, []).append(Flag(label, S.fact_href(key, lens=False)))
 
-    run = mx.longest_losing_run(trips)
+    # A losing run is a run of single trades: a record of contract-days names none (units).
+    run = mx.longest_losing_run(trips if unit.single_trades else [])
     named_run = run.length >= SHORTEST_RUN
     run_label = (
         f"{'Part of your' if run.crosses_days else 'Your'} longest losing run: "

@@ -10,7 +10,7 @@
   <p class="body">Your own trades in {{ Figure(r.year, "year") }}, every one your record holds. Each line opens its trades.</p>
   <dl class="year-review__lines">
     <div class="year-review__line"><dt class="label label--plain">{{ labels.trades }}</dt>
-      <dd><span class="num">{{ Figure(r.trades, "trades", opens=hrefs.all)|count }}</span> {{ "trade" if r.trades == 1 else "trades" }}</dd></div>
+      <dd><span class="num">{{ Figure(r.trades, unit_noun(), opens=hrefs.all)|count }}</span> {{ unit_noun(r.trades) }}</dd></div>
     <div class="year-review__line"><dt class="label label--plain">{{ labels.net if r.charges is not none else labels.net_before }}</dt>
       <dd><a class="figure-link" href="{{ hrefs.all }}">{{ money(r.net) }}</a></dd></div>
     {%- if r.charges is not none %}
@@ -33,7 +33,7 @@
     {%- endif %}
     {%- if r.busiest %}
     <div class="year-review__line"><dt class="label label--plain">{{ labels.hour }}</dt>
-      <dd><a class="figure-link" href="{{ hrefs.hour }}"><span class="num">{{ busiest_hour }}</span></a>, when you opened <span class="num">{{ Figure(r.busiest.trades, "trades")|count }}</span> {{ "trade" if r.busiest.trades == 1 else "trades" }}</dd></div>
+      <dd><a class="figure-link" href="{{ hrefs.hour }}"><span class="num">{{ busiest_hour }}</span></a>, when you opened <span class="num">{{ Figure(r.busiest.trades, unit_noun())|count }}</span> {{ unit_noun(r.busiest.trades) }}</dd></div>
     {%- endif %}
     {%- if r.drawdown is not none %}
     <div class="year-review__line"><dt class="label label--plain">{{ labels.drawdown }}</dt>

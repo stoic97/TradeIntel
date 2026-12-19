@@ -34,7 +34,8 @@ SENTENCE = (
 )
 LINES = (
     "Brokers: Dhan, Groww, Zerodha and Fyers.",
-    "We don't ask for your broker login.",
+    # Changed by hand for TICKET-1320: "password" is exact; a connection takes a key, not it.
+    "We never ask for your broker password.",
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",
 )

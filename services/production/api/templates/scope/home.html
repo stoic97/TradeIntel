@@ -3,7 +3,7 @@
     answers in full, then the counts on one line. Every line describes: a post-loss comparison
     shows only where the file's own shuffle test lets it. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button %}
+{% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button, chart_caption %}
 {% set nav = "scope" %}
 {% from "_verdict.html" import came, held, verdict_sentence %}
 {% block stage %}
@@ -20,7 +20,7 @@
 {% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
   <h1 class="title fact__title">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
-  {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
+  {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
   <p class="label label--plain home__heading">Your books</p>
   {%- set filter_books = filter_books if filter_books is defined else {} %}
@@ -34,10 +34,16 @@
     <h2 class="books-chart__title" id="books-chart-title">Each book on one scale</h2>
     <p class="body-small books-chart__key">The bar is what each book made or lost, every book on one rupee scale. Under it, the solid mark is the win rate and the dashed mark the break-even rate, out of 100, every book on one scale. A hatched book has too few trades for a win rate.</p>
     {{ books_chart.chart }}
+    {%- if books_chart.opens %}
+    {{ chart_caption("bar") }}
+    {%- endif %}
     {%- if books_chart.instruments %}
     <details class="books-chart__other">
       <summary class="body-small">Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</summary>
       {{ books_chart.instruments }}
+      {%- if books_chart.instruments_open %}
+      {{ chart_caption("bar") }}
+      {%- endif %}
     </details>
     {%- endif %}
   </section>
@@ -46,7 +52,7 @@
     <summary class="body-small">Each book as a list</summary>
   <ul class="home__books">
     {%- for b in verdict.books %}
-    <li class="home__book"><span class="home__book-head"><span>{% if b.label in filter_books %}<a class="link" href="{{ filter_books[b.label] }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span> {{ money(book_nets[loop.index0]) }}</span> <span class="body-small"><span class="num">{{ Figure(b.trades, "trades")|count }}</span> trade{{ "" if b.trades == 1 else "s" }}.
+    <li class="home__book"><span class="home__book-head"><span>{% if b.label in filter_books %}<a class="link" href="{{ filter_books[b.label] }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span> {{ money(book_nets[loop.index0]) }}</span> <span class="body-small"><span class="num">{{ Figure(b.trades, unit_noun())|count }}</span> {{ unit_noun(b.trades) }}.
       {%- if b.standout %} {{ b.standout.symbol }} made {{ money(b.standout.net, signed=false) }}{{ held(b.standout) }}.
       {%- elif b.worst_day %} Worst day: {{ b.worst_day|day_link }}, {{ money(b.worst_net) }}.{% endif %}</span>
       {%- if by_year.get(b.label) and by_year[b.label]|length > 1 %}
@@ -68,7 +74,7 @@
   <p class="body home__year"><a class="link" href="/year/{{ year_link }}">Your {{ Figure(year_link, "year") }} in review</a></p>
   {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
-  <p class="label label--plain home__foot"><span>{{ Figure(imp.rows_parsed, "rows")|count }} of {{ Figure(imp.rows_in, "rows")|count }} rows read · {{ Figure(trade_count, "trades")|count }} trades · {{ Figure(trading_day_count, "days")|count }} trading days{% if not imp.fees_available and not calculated %} · before charges{% endif %}</span><span>No buy or sell calls, ever.</span></p>
+  <p class="label label--plain home__foot"><span>{{ Figure(imp.rows_parsed, "rows")|count }} of {{ Figure(imp.rows_in, "rows")|count }} rows read · {{ Figure(trade_count, unit_noun())|count }} {{ unit_noun() }} · {{ Figure(trading_day_count, "days")|count }} trading days{% if not imp.fees_available and not charges_known %} · before charges{% endif %}</span><span>No buy or sell calls, ever.</span></p>
   {% include "scope/_refused.html" %}
   {% include "scope/_lineage.html" %}
 {% endblock %}

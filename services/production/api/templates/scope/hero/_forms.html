@@ -5,7 +5,7 @@
 
 {#- One side as a sentence: its name, what it came to (opening its trades), across how many. -#}
 {% macro side_line(s) -%}
-{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, "trades")|count }}</span> {{ "trade" if s.trades == 1 else "trades" }}{% if not s.enough %} (too few {{ s.few }}){% endif %}.
+{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, unit_noun())|count }}</span> {{ unit_noun(s.trades) }}{% if not s.enough %} (too few {{ s.few }}){% endif %}.
 {%- endmacro %}
 
 {#- A part against the rest, as one sentence. -#}
@@ -25,12 +25,12 @@
 {#- k of n, in ink (charts.count_meter), with the gate's level as a chip when the block has one.
     `said` finishes the sentence; k and n open their trades where one list holds exactly them. -#}
 {% macro count_meter(m, chip=none, said="", k_href=none, n_href=none) -%}
-<div class="hero-meter"><p class="hero-meter__words"><span class="num">{{ Figure(m.k, "trades", opens=k_href)|count }}</span> of <span class="num">{{ Figure(m.n, "trades", opens=n_href)|count }}</span>{% if said %} {{ said }}.{% endif %}{% if chip %} <span class="hero-meter__chip">{{ chip }}</span>{% endif %}</p><span class="hero-meter__track" aria-hidden="true"><span class="hero-meter__fill" style="width:{{ m.width }}%"></span></span></div>
+<div class="hero-meter"><p class="hero-meter__words"><span class="num">{{ Figure(m.k, unit_noun(), opens=k_href)|count }}</span> of <span class="num">{{ Figure(m.n, unit_noun(), opens=n_href)|count }}</span>{% if said %} {{ said }}.{% endif %}{% if chip %} <span class="hero-meter__chip">{{ chip }}</span>{% endif %}</p><span class="hero-meter__track" aria-hidden="true"><span class="hero-meter__fill" style="width:{{ m.width }}%"></span></span></div>
 {%- endmacro %}
 
 {#- "N trades behind this", opening them where one list holds them all. -#}
 {% macro behind(n, href) -%}
-<p class="body-small hero-behind"><span class="num">{{ Figure(n, "trades", opens=href)|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this</p>
+<p class="body-small hero-behind"><span class="num">{{ Figure(n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(n) }} behind this</p>
 {%- endmacro %}
 
 {#- Counts side by side, in ink (charts.ink_widths): each row's name, its count as its page writes

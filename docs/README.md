@@ -41,9 +41,13 @@ deploy runbook and log) are listed in `docs/references.md` with where each lives
 | [process_standing_rules.md](process_standing_rules.md) | The standing rules, SR-001 onward | live | founder | 2026-11-20 |
 | [product/broker_connector_note_v1.md](product/broker_connector_note_v1.md) | The first read-only broker connector: what the APIs expose (TICKET-901, started) | live | founder | 2026-11-20 |
 | [product/consent_broker_pull_v1.md](product/consent_broker_pull_v1.md) | The consent for a standing, read-only broker pull: the wording, the ledger note, what deletion removes, ruling B and each broker's key lifetime (TICKET-896; version 2, TICKET-1186) | live | founder, engineering | 2026-12-11 |
+| [product/decision_catalogue_v1.md](product/decision_catalogue_v1.md) | Every v1 decision type certain from the fills, each with its definition, moment, alternative, opportunities, thresholds, place in the one gate and tier; what a tradebook cannot show; proposals for the research seat (TICKET-1218, draft for signature) | live | founder, research seat | 2026-12-19 |
+| [product/decision_list_standard_v1.md](product/decision_list_standard_v1.md) | The standard a decision type must meet before it is listed: thirteen properties, each with its check, and the smallest gap the gate can find (TICKET-1218, draft for signature) | live | founder, research seat | 2026-12-19 |
 | [product/definitions_v1.md](product/definitions_v1.md) | Definitions: trading day, the B2 rule, the Journal unit, the import states | live | founder | 2026-11-20 |
+| [product/home_standard_v1.md](product/home_standard_v1.md) | What home must do for an ICP trader, each line checkable on a phone, and the rule that fills each wedge and marks one (TICKET-1219) | live | founder | 2026-12-18 |
 | [product/reconciliation_v1.md](product/reconciliation_v1.md) | Why an outside FIFO count differs from Scope's (TICKET-788) | live | founder | 2026-11-20 |
 | [product/scope_engineering_handoff_v1.md](product/scope_engineering_handoff_v1.md) | The engineering handoff: the build spec for the Scope UI; it wins where others disagree | live | founder | 2026-11-20 |
+| [product/screen_map_v1.md](product/screen_map_v1.md) | Every calculation Scope computes, each with its one home: a wedge, the centre, one of 8 cards, a hero screen or behind a tap; the pages that retire (TICKET-1219) | live | founder | 2026-12-18 |
 | [references.md](references.md) | Where each document the repo cites lives, and who grants access | live | founder | 2026-11-20 |
 | [research/experiments/TICKET-834/_common.md](research/experiments/TICKET-834/_common.md) | TICKET-834: the rules every file in the folder shares | live | research seat | 2026-11-20 |
 | [research/experiments/TICKET-834/README.md](research/experiments/TICKET-834/README.md) | TICKET-834: T-001's research rows, pre-registered or declined | live | research seat | 2026-11-20 |
@@ -58,6 +62,7 @@ deploy runbook and log) are listed in `docs/references.md` with where each lives
 | [research/experiments/TICKET-834/TICKET-834-FB-0109-S5-R8-regime.md](research/experiments/TICKET-834/TICKET-834-FB-0109-S5-R8-regime.md) | FB-0109: routed to S5 and R8 | live | research seat | 2026-11-20 |
 | [research/experiments/TICKET-834/TICKET-834-FB-0110-admissibility-journal-answers-r7.md](research/experiments/TICKET-834/TICKET-834-FB-0110-admissibility-journal-answers-r7.md) | FB-0110: Journal answers for R7, decline recommended | live | research seat | 2026-11-20 |
 | [research/experiments/TICKET-852/TICKET-852-decline-post-loss-better.md](research/experiments/TICKET-852/TICKET-852-decline-post-loss-better.md) | TICKET-852: declined, to the candidate register | live | research seat | 2026-11-20 |
+| [runbooks/adding-a-broker.md](runbooks/adding-a-broker.md) | Adding a broker: store the header, draft the map, complete it, make a fixture, verify | live | engineering | 2026-12-18 |
 | [runbooks/charge-rates.md](runbooks/charge-rates.md) | The statutory charge rates, and how they are locked | live | engineering | 2026-11-20 |
 | [runbooks/crude-series.md](runbooks/crude-series.md) | The crude 1-minute series, and how it is extended | live | engineering | 2026-11-20 |
 | [runbooks/data-deletion.md](runbooks/data-deletion.md) | Deleting a trader's data | live | engineering | 2026-11-20 |

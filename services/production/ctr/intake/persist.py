@@ -258,12 +258,14 @@ def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.
     """Each trip's charges source, and its components where they were calculated (TICKET-995).
 
     What the import worked out and used to throw away. A plan from before charges were worked
-    out carries no sources, and writes nothing: its import reads as it always did."""
+    out carries no sources, and writes nothing: its import reads as it always did. A trip the
+    pricing step could not price keeps why in its row's ``component``, as that step said it."""
     if len(plan.trip_fees_source) != len(rows):
         return
     sess.flush()
     parts = plan.trip_fees_components or ((),) * len(rows)
-    for row, source, components in zip(rows, plan.trip_fees_source, parts, strict=True):
+    whys = plan.trip_not_priced_why or (None,) * len(rows)
+    for row, source, components, why in zip(rows, plan.trip_fees_source, parts, whys, strict=True):
         if components:
             for component, amount in components:
                 sess.add(
@@ -278,7 +280,11 @@ def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.
         else:
             sess.add(
                 m.TripCharge(
-                    import_id=imp.id, trip_row_id=row.id, source=source, component=None, amount=None
+                    import_id=imp.id,
+                    trip_row_id=row.id,
+                    source=source,
+                    component=why if source == "not_priced" else None,
+                    amount=None,
                 )
             )
 
