@@ -19,7 +19,7 @@ The seed file, the logins, the passwords and the upload below are all made up.
 from __future__ import annotations
 
 import os
-import re
+import subprocess
 from pathlib import Path
 
 from sqlalchemy import select
@@ -254,13 +254,70 @@ def test_the_step_is_pointed_at_staging_alone_whatever_the_env_file_says():
     )
 
 
-def test_a_failed_re_seed_cannot_stop_the_refresh():
+def _step_six(tmp_path: Path, *, uv: str, seed: bool = True) -> subprocess.CompletedProcess:
+    """Step 6 of the script, run for real under the script's own shell options and ERR trap,
+    with a fake `uv`, a fake `chown`, and an env file that names the PRODUCTION database."""
     body = _body()
-    assert "reseed-uat" in body
-    at = body.index("reseed-uat")
-    block = body[body.rindex("\n\n", 0, at) : body.index("\n\n", at)]
-    assert re.search(r"\bif ! ", block) or "|| " in block, block
-    assert "staging starts without" in body
+    step = body[body.index('step "6/9') : body.index('step "7/9')]
+    for name, text in {"uv": uv, "chown": 'echo chown >> "$TRACE"\n'}.items():
+        fake = tmp_path / name
+        fake.write_text("#!/usr/bin/env bash\n" + text, encoding="utf-8")
+        fake.chmod(0o755)
+    (tmp_path / "staging.env").write_text(
+        "SCOPE_FILE_KEY=a-made-up-key\nSCOPE_DB=sqlite:////srv/scope/data/scope.db\n"
+        "SCOPE_FILES=/srv/scope/data/files\n",
+        encoding="utf-8",
+    )
+    if seed:
+        (tmp_path / "seed").write_text("made-up\n", encoding="utf-8")
+    script = (
+        "set -Eeuo pipefail\n"
+        "trap 'echo \"FAILED at step: $STEP\" >&2; exit 1' ERR\n"
+        'step() { STEP="$1"; echo "==> $1"; }\n'
+        f'STAGING="{tmp_path}"; DATA="{tmp_path}/data"\n'
+        f'UAT_SEED="{tmp_path}/seed"; STAGING_ENV="{tmp_path}/staging.env"\n'
+        + step
+        + 'echo "reached the end"\n'
+    )
+    env = {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "TRACE": str(tmp_path / "trace"),
+        "HOME": str(tmp_path),
+    }
+    return subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, env=env, check=False
+    )
+
+
+def test_a_failed_re_seed_cannot_stop_the_refresh_or_leak_what_it_said(tmp_path):
+    result = _step_six(tmp_path, uv='echo "made-up-password-one is in this line" >&2; exit 1\n')
+    shown = result.stdout + result.stderr
+    assert result.returncode == 0, shown
+    assert "reached the end" in result.stdout, shown
+    assert "chown" in (tmp_path / "trace").read_text(encoding="utf-8")  # the hand-back still ran
+    assert "staging starts without" in result.stdout
+    assert "made-up-password-one" not in shown
+
+
+def test_the_step_hands_the_command_staging_s_own_database_whatever_the_env_file_says(tmp_path):
+    asked = tmp_path / "asked"
+    result = _step_six(
+        tmp_path,
+        uv=f'echo "$SCOPE_DB|$SCOPE_FILES|$SCOPE_FILE_KEY|$*" > "{asked}"\necho "2 test accounts re-seeded"\n',
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "2 test accounts re-seeded" in result.stdout
+    db, files, key, rest = asked.read_text(encoding="utf-8").strip().split("|", 3)
+    assert db == f"sqlite:///{tmp_path}/data/scope.db"
+    assert files == f"{tmp_path}/data/files"
+    assert key == "a-made-up-key"  # the env file still supplies the key
+    assert f"--db {db} reseed-uat --file {tmp_path}/seed" in rest
+
+
+def test_with_no_seed_file_the_step_does_not_even_run_the_command(tmp_path):
+    result = _step_six(tmp_path, uv="exit 1\n", seed=False)
+    assert result.returncode == 0
+    assert result.stdout.count("no test accounts re-seeded") == 1
 
 
 def test_the_first_install_notes_say_how_to_create_and_change_the_seed_file():
