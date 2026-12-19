@@ -104,7 +104,9 @@ def test_the_upload_page_offers_the_demo_beside_the_file_picker(client):
 def test_one_click_loads_the_demo_through_the_ordinary_pipeline(client, engine):
     r = try_the_demo(client)
     (imp,) = imports(engine)
-    assert (r.status_code, r.headers["location"]) == (303, f"/imports/{imp.id}")
+    # The demo has nothing set aside and no duplicate, so it goes home (1325: its charges,
+    # never worked out for the demo, are not something he can act on).
+    assert (r.status_code, r.headers["location"]) == (303, "/")
     assert imp.source_account == demo.ACCOUNT
     assert imp.adapter_id == "dhan_tradebook_v1" and imp.trips_reconstructed > 0
     with make_session(engine) as sess:
