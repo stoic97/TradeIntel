@@ -4,3 +4,28 @@
 .stage, .screen--navy, .desk__stage, .scope-card {
   background: var(--color-navy) url("/static/images/plusev-hero-bg.jpg") left bottom / cover no-repeat;
 }
+
+/* The full-width top band (door, sign in, sign up) ends as plusev.in's hero does: the light sweeps
+   along the bottom and fades into the white page. Same fade as the website's .section-hero__overlay
+   (its visible part: 56px on a phone, 83px from 1024px), and enough room above it that the band's
+   own text and buttons stay clear of the fade. */
+.stage--door { position: relative; padding-bottom: 72px; }
+.stage--door::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 28%,
+    rgba(255, 255, 255, 0.62) 48%, rgba(255, 255, 255, 0.84) 59%, #fff 73%, #fff 100%);
+}
+@media (min-width: 1024px) {
+  .stage--door { padding-bottom: 96px; }
+  .stage--door::after { height: 83px; }
+}
+
+/* The website hero's three soft glows on the right (static; the website's moving lines are left
+   out): its 280, 190 and 130px orbs at right 16% / top 8%, right 10% / top 38%, right 15% / top 55%. */
+.stage--door {
+  background:
+    radial-gradient(circle 140px at calc(84% - 140px) calc(8% + 140px), rgba(56, 189, 248, 0.2), rgba(56, 189, 248, 0) 70%),
+    radial-gradient(circle 95px at calc(90% - 95px) calc(38% + 95px), rgba(29, 78, 216, 0.2), rgba(29, 78, 216, 0) 70%),
+    radial-gradient(circle 65px at calc(85% - 65px) calc(55% + 65px), rgba(56, 189, 248, 0.22), rgba(56, 189, 248, 0) 70%),
+    var(--color-navy) url("/static/images/plusev-hero-bg.jpg") left bottom / cover no-repeat;
+}
