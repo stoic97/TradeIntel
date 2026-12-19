@@ -35,7 +35,7 @@ from services.production.accounts import auth
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import kite_client as kc
-from services.production.api import brokers, formatting
+from services.production.api import brokers, fetch_gaps, formatting
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import (
     current_session,
@@ -77,9 +77,13 @@ STEPS = (
 )
 """The five steps walked on 18 Dec 2026, in Scope's words (D9-signed on the ticket)."""
 FOOTER = (
-    "Zerodha ends this access each morning around 6am. Sign in again and Scope picks up where it "
-    "left off."
+    "Zerodha ends this access each morning around 6am. Kite gives Scope only the trades of the day "
+    "you sign in. Sign in on each day you trade, or upload your Zerodha tradebook for the days you "
+    "missed."
 )
+"""What Kite gives an app: ``GET /trades`` is the day's trades, and the day's key ends at 6am."""
+MISSED = "Scope has no fetch for {days}. Upload your Zerodha tradebook to fill {them}."
+"""Named only for trading days between two fetches with no fetch and no trade (``fetch_gaps``)."""
 AGAIN = "Sign in on Zerodha again to fetch your latest trades."
 CONNECTED_LINE = "Scope fetches today's trades each time you open it."
 NOT_OPEN = "Connecting Zerodha isn't open yet. Upload your tradebook in the meantime."
@@ -166,6 +170,9 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         steps_title=STEPS_TITLE,
         steps=STEPS,
         footer=FOOTER,
+        missed=fetch_gaps.sentence(MISSED, fetch_gaps.missed(sess, trader, BROKER))
+        if app is not None
+        else "",
         again_sentence=AGAIN,
         connected_line=CONNECTED_LINE,
         not_open=NOT_OPEN,

@@ -9,7 +9,8 @@ orders for the day"), so each fetch reads today's trades, writes them in the sha
 tradebook (``zerodha_trades``) together with the earlier days of his record, and sends that through
 the upload's own pipeline (``broker_fetch._ingest``). A day fetched again replaces that day; a day
 he never opened Scope on is filled from his Console file, as the connect tab says before he
-connects.
+connects. Each fetch notes its day (``broker_connection.note_fetch_day``), so the connect page
+can name a trading day between two fetches that none read (``fetch_gaps``).
 
 When the day's key has ended, or Kite rejects it, Scope's copy of the day's key is deleted and he
 is sent to sign in again. His app's key and secret stay (the founder's ruling of 18 Dec on the
@@ -53,6 +54,7 @@ def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
         )
         transport = getattr(request.app.state, "kite_transport", None)
         trades = kc.KiteClient(app.api_key, token, transport=transport).trades()
+        bc.note_fetch_day(sess, trader, BROKER, bf._today())
         fetched = zt.to_tradebook(trades)
         from_day = min([bf._today(), *_fetched_days(fetched)])
         content = zt.record_text(earlier, fetched, from_day=from_day).encode()

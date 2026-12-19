@@ -130,6 +130,10 @@ class BrokerApp(Base):
     he disconnects or deletes his account. ``client_id`` is his broker account's id, the one his
     sign-in must match; it is an account name, not a credential, and pages show its last four
     characters only. Written only by ``accounts.broker_connection.store_app``.
+
+    ``fetched_days`` is the India days a fetch with this app read, as ISO dates separated by
+    spaces (``broker_connection.note_fetch_day``): the broker gives an app only the day's trades,
+    so a trading day between two of them with no fetch is a day his record may be missing.
     """
 
     __tablename__ = "broker_app"
@@ -141,6 +145,7 @@ class BrokerApp(Base):
     key_ciphertext: Mapped[str] = mapped_column(Text)
     secret_ciphertext: Mapped[str] = mapped_column(Text)
     saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):
