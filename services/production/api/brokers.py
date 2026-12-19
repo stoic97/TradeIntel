@@ -100,6 +100,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="upstox.png",
         connect_line="Connect · sign in on Upstox each day",
         open_url="https://account.upstox.com/reports/trade",
+        connect_url="https://account.upstox.com/developer/apps",
         steps=(
             "Log in; you land on Reports, then Trade.",
             "Pick the segment and the dates, then Download XLSX. The PDF can't be read.",

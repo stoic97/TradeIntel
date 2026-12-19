@@ -333,9 +333,10 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
 
 def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine):
     """Changed by hand for TICKET-1276: Zerodha now has its connect tab too, so the broker with
-    none is Upstox."""
+    none is Upstox. Changed by hand for TICKET-1277: Upstox has its connect tab now too, so the
+    broker with none is Kotak Securities."""
     him = _trader(client, engine)
-    assert TABS not in him.get("/upload?broker=upstox").text
+    assert TABS not in him.get("/upload?broker=kotak").text
     _trader(client, engine, real=True)
     assert TABS not in him.get("/upload?broker=dhan").text
     assert TABS not in him.get("/connect/dhan").text

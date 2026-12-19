@@ -69,7 +69,7 @@ ADAPTER_BROKER = {
 """The broker each file reader reads: whose file a record read from a file came from. Every reader
 in ``outcomes.ADAPTERS`` is here (a test holds it to that), so no record goes without its chip."""
 
-WHERE = {"dhan": "/connect/dhan", "zerodha": "/connect/zerodha"}
+WHERE = {"dhan": "/connect/dhan", "zerodha": "/connect/zerodha", "upstox": "/connect/upstox"}
 """Each broker's connect page. A broker with none yet links nowhere from the chip."""
 
 
