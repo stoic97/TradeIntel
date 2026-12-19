@@ -39,6 +39,7 @@ class Broker:
     connect: bool = False
     connect_line: str = ""  # the card line once its connection is live
     open_url: str = ""
+    connect_url: str = ""  # where he makes the app a connection needs, opened from the connect tab
     steps: tuple[str, ...] = ()
     logo: str | None = None
     note: str = ""  # said above the steps, where the broker's export needs a word first
@@ -84,6 +85,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="dhan.png",
         connect_line="Connect · sign in on Dhan each day",
         open_url="https://web.dhan.co/",
+        connect_url="https://web.dhan.co/index/profile",
         note=(
             "Dhan Web has no download of your trades today. Past Trades lists them but has no "
             "download button, and the P&L and contract notes are not a list of trades. We are "
@@ -280,6 +282,8 @@ ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
 POINTER = "This file is a one-off. Connect {name} and Scope keeps your trades current."
+FILE_ONLY = "Scope reads your {name} trades from the tradebook you download from {name}."
+"""Step 2's line for a broker with no connect at all (D9-signed on the ticket)."""
 SHORTEST_NAME = 3
 LONGEST_NAME = 40
 
@@ -349,4 +353,7 @@ def guide_for(chosen: dict | None) -> dict | None:
         "asked": ASKED,
         "pointer": POINTER.format(name=name) if b and b.connect else "",
         "heading": f"Add your {name} trades",
+        # Only true where Scope has a reader and no connect: a broker it cannot read yet keeps
+        # the can't-read line alone (review 19 Dec).
+        "file_only": FILE_ONLY.format(name=name) if b and b.reader and not b.connect_line else "",
     }
