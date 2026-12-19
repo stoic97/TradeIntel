@@ -12,7 +12,7 @@
   {%- elif which == "rule-kept" %}{{ rp.rule.text }}: kept on <span class="num">{{ Figure(rp.kept_days, "days") }}</span> of <span class="num">{{ Figure(rp.days, "days") }}</span> days.
   {%- else %}{{ rp.rule.text }}: the trades that broke it.
   {%- endif %}</p>
-  <p class="evidence__caption"><span class="num">{{ Figure(total, "trades")|count }}</span> {{ "trade" if total == 1 else "trades" }}.</p>
+  <p class="evidence__caption"><span class="num">{{ Figure(total, unit_noun())|count }}</span> {{ unit_noun(total) }}.</p>
   {%- if groups %}
   {{ trades(groups, dense=true) }}
   {%- endif %}

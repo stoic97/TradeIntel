@@ -94,7 +94,7 @@
 
 {#- [TICKET-811] Interim, until sold options are counted (TICKET-810). Goes when n is 0. -#}
 {% macro uncounted_line(n) -%}
-{%- if n %}<p class="gross-line">{{ n }} sold-option trade{{ " is" if n == 1 else "s are" }} not yet counted — totals will change when {{ "it is" if n == 1 else "they are" }}.</p>{% endif -%}
+{%- if n %}<p class="gross-line">{{ n }} sold-option {{ unit_noun(n) }}{{ " is" if n == 1 else " are" }} not yet counted — totals will change when {{ "it is" if n == 1 else "they are" }}.</p>{% endif -%}
 {%- endmacro %}
 
 {#- The one info button of a report page (chapter or fact), in one place: beside the page's label,
@@ -116,7 +116,7 @@
     not in the file. The tag is written in sentence case; the kit's CSS sets it in
     capitals, so a screen reader reads words, not letters. -#}
 {% macro not_enough(have, need) -%}
-<div class="result-state result-state--not-enough"><span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-box"/><path d="M0 10L10 0M-3 5L5 -3M5 13L13 5" class="result-state__swatch-hatch"/></svg>Not enough trades yet</span><p class="result-state__figure">—</p><p class="result-state__text"><span class="num">{{ Figure(have, "trades")|count }}</span> trades, and it needs <span class="num">{{ Figure(need, "trades")|count }}</span>.</p><p class="result-state__note">We tell you what your history can't yet show, instead of guessing.</p></div>
+<div class="result-state result-state--not-enough"><span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-box"/><path d="M0 10L10 0M-3 5L5 -3M5 13L13 5" class="result-state__swatch-hatch"/></svg>Not enough trades yet</span><p class="result-state__figure">—</p><p class="result-state__text"><span class="num">{{ Figure(have, unit_noun())|count }}</span> {{ unit_noun() }}, and it needs <span class="num">{{ Figure(need, unit_noun())|count }}</span>.</p><p class="result-state__note">We tell you what your history can't yet show, instead of guessing.</p></div>
 {%- endmacro %}
 
 {% macro not_in_file(sentence) -%}
@@ -159,6 +159,21 @@
 <svg class="chart{% if cls %} {{ cls }}{% endif %}{% if fluid %} chart--fluid{% endif %}" viewBox="0 0 {{ c.w }} {{ c.h }}"{% if fluid %} style="max-width: {{ c.w }}px"{% else %} width="{{ c.w }}" height="{{ c.h }}"{% endif %} aria-hidden="true">{% for part in c.parts %}<path class="chart__{{ part.role }}" d="{{ part.d }}"/>{% endfor %}{% for l in c.labels or [] %}<text class="chart__label" x="{{ l.x }}" y="{{ l.y }}" text-anchor="middle">{{ l.t }}</text>{% endfor %}</svg>
 {%- endmacro %}
 
+{#- One line under a chart whose marks open trades, in the page's small text, in words that
+    fit its mark: bars, days, hours, rows, or the text table below it. A mark with no words draws
+    nothing. The words are D9-signed on the ticket that added them; the page scan
+    (test_chart_captions) checks every report chart that opens trades has one, and no other. -#}
+{% macro chart_caption(mark) -%}
+{%- set said = {
+  "bar": "Tap any bar to see those trades",
+  "day": "Tap a day to see its trades",
+  "hour": "Tap an hour to see its trades",
+  "row": "Tap a row to see its trades",
+  "table": "Each row below opens its trades",
+} -%}
+{%- if mark in said %}<p class="chart-caption body-small" data-chart-caption="{{ mark }}">{{ said[mark] }}</p>{% endif -%}
+{%- endmacro %}
+
 {#- A figure on a fact page: its number and caption, the chart, then - from a call
     block - its axis and legend, which differ from fact to fact. -#}
 {% macro figure(number, caption, c) -%}
@@ -196,11 +211,11 @@
 
 {#- "Your normal day is 1 trade" / "… 2 trades": one rule for the busiest card and the last page. -#}
 {% macro normal_day_is(days) -%}
-Your normal day is <span class="num">{{ Figure(days.normal_day, "trades") }}</span> {{ "trade" if days.normal_day == 1 else "trades" }}
+Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}</span> {{ unit_noun(days.normal_day) }}
 {%- endmacro %}
 
 {% macro trades_behind(n) -%}
-<span class="num">{{ Figure(n, "checks")|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this
+<span class="num">{{ Figure(n, "checks")|count }}</span> {{ unit_noun(n) }} behind this
 {%- endmacro %}
 
 {#- The bar at the top of a fact page: the lens (the chapter's dial at 56 px, this fact
@@ -270,7 +285,7 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, "trades") }}</sp
   {%- for group in groups %}
   <section class="trades__group">
     <div class="trades__head">
-      <div class="trades__title"><span class="trades__day">{{ group.title }}</span><span>{{ Figure(group.trade_count, "trades")|count }} {{ "trade" if group.trade_count == 1 else "trades" }} · {{ Figure(group.net, "rupees")|rupees }}</span></div>
+      <div class="trades__title"><span class="trades__day">{{ group.title }}</span><span>{{ Figure(group.trade_count, unit_noun())|count }} {{ unit_noun(group.trade_count) }} · {{ Figure(group.net, "rupees")|rupees }}</span></div>
       <div class="trades__cols" aria-hidden="true"><span>Day</span><span>In</span><span>Out</span><span>Held</span><span class="table__num">Result</span></div>
     </div>
     {%- for t in group.trades %}

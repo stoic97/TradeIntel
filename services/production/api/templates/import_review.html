@@ -9,13 +9,22 @@
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
   <p class="label label--plain">Your upload</p>
   <h1 class="title">What we read</h1>
+  {#- What it needs from him, first, whenever it needs anything: the same two
+      things that keep a record from being clean. Never shown with nothing to ask. -#}
+  {%- if imp.outcome.value != "rejected" and (rejected or groups) %}
+  <p class="lead import__asks">
+    {%- if rejected %}<span class="num">{{ Figure(rejected|length, "rows")|count }}</span> {{ "row was set aside: we could not read it." if rejected|length == 1 else "rows were set aside: we could not read them." }}{% endif %}
+    {%- if rejected and groups %} {% endif %}
+    {%- if groups %}<span class="num">{{ Figure(groups|length, unit_noun())|count }}</span> {{ unit_noun(1) ~ " may be a duplicate; confirm it." if groups|length == 1 else unit_noun() ~ " may be duplicates; confirm them." }}{% endif -%}
+  </p>
+  {%- endif %}
   {%- if imp.outcome.value == "rejected" %}
   <p class="lead file-error">{{ imp.rejection_text }}</p>
   <a class="btn btn--text" href="/connect">Upload a different file</a>
   {%- else %}
   {%- if read_again %}
   <p class="lead">This is the same file, read with newer code. Your figures may differ from before.</p>
-  <p class="body"><span class="num">{{ Figure(imp.trips_reconstructed, "trades")|count }}</span> {{ "trade" if imp.trips_reconstructed == 1 else "trades" }} now, <span class="num">{{ Figure(trades_before, "trades")|count }}</span> before.</p>
+  <p class="body"><span class="num">{{ Figure(imp.trips_reconstructed, unit_noun())|count }}</span> {{ unit_noun(imp.trips_reconstructed) }} now, <span class="num">{{ Figure(trades_before, unit_noun())|count }}</span> before.</p>
   {%- if moved %}
   <section class="import__section">
     <h2 class="card-title">What moved</h2>

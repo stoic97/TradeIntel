@@ -32,6 +32,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import or_, select
 
+from services.production import demo
 from services.production.api import after_clicked as AC
 from services.production.api import asking, charges_words, day_chart, formatting
 from services.production.api import before_clicked as BC
@@ -42,7 +43,8 @@ from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
-from services.production.ctr.intake import persist
+from services.production.ctr.adapters import units
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -170,6 +172,12 @@ def _record(sess, trader: m.Trader, imp: m.Import | None = None) -> list[mx.Trip
         return []
 
 
+def _unit(sess, trader: m.Trader) -> units.Unit:
+    """What his record's lines count (ctr.adapters.units), decided by the reader that read it."""
+    imp = demo.current_import(sess, trader)
+    return outcomes.unit_of(imp.adapter_id if imp is not None else None)
+
+
 def _flags_on(journal: m.Journal, flags: dict) -> list[worth.Flag]:
     """A flag is about a day, so a Journal covering longer has none."""
     if journal.period_start != journal.period_end:
@@ -177,14 +185,16 @@ def _flags_on(journal: m.Journal, flags: dict) -> list[worth.Flag]:
     return flags.get(journal.period_start, [])
 
 
-def _offered(journals: list[m.Journal], record: list[mx.Trip]) -> dict[int, str]:
+def _offered(
+    journals: list[m.Journal], record: list[mx.Trip], unit: units.Unit = units.TRADE
+) -> dict[int, str]:
     """How each Journal is offered (days_worth_a_look.offer), by one rule for every page.
 
     One day, one state, one destination (TICKET-906): Your Journals and the calendar read
     the same answer for the same Journal, so a day can't be worth a look on one and
     nothing on the other.
     """
-    flags = worth.flags_by_day(record)
+    flags = worth.flags_by_day(record, unit)
     new = recency.new_days(
         [j.period_start for j in journals if j.period_start == j.period_end], recency.today()
     )
@@ -197,7 +207,7 @@ def journal_list(request: Request):
         trader, elsewhere = _gate(request, sess)
         if elsewhere is not None:
             return elsewhere
-        flags = worth.flags_by_day(_record(sess, trader))
+        flags = worth.flags_by_day(_record(sess, trader), _unit(sess, trader))
         first = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)
         surface = gen.surface(sess, trader=trader, first=first)
         # The leaving card (B7): once, ever. Drawing it is what marks it shown.
@@ -277,7 +287,7 @@ def journal_catch_up(request: Request, month: str | None = None):
             shown=shown,
             days=days,
             strip=strip,
-            offered=_offered(current, _record(sess, trader)),
+            offered=_offered(current, _record(sess, trader), _unit(sess, trader)),
             answered=remember.answered_days(sess, trader),
             prev_title=month_view.title(shown.prev) if shown and shown.prev else None,
             next_title=month_view.title(shown.next) if shown and shown.next else None,
@@ -331,7 +341,7 @@ def _asks_first(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip
     unless he has answered it, or written on it, already."""
     how = worth.offer(
         journal,
-        worth.flags_by_day(record),
+        worth.flags_by_day(record, _unit(sess, trader)),
         recency.new_days([journal.period_start], recency.today()),
     )
     return how == worth.REMEMBER and journal.period_start not in remember.answered_days(
@@ -501,7 +511,7 @@ def journal_page(request: Request, journal_id: int):
         # The figures' basis is said once on the page, true for these trades: every one after
         # charges, the trades' line says "Result is net."; otherwise one line here.
         basis = charge_record.basis_of(sess, imp, trips)
-        known = bool(basis.net or basis.before_table or basis.gross)
+        known = bool(basis.net or basis.unpriced or basis.gross)
         gross = None if not known else False
         paragraphs = [
             *(
@@ -659,7 +669,7 @@ def journal_page(request: Request, journal_id: int):
                 if rest
                 else None
             ),
-            flags=_flags_on(journal, worth.flags_by_day(record)),
+            flags=_flags_on(journal, worth.flags_by_day(record, _unit(sess, trader))),
             size_line=size_line,
             changed_ids=gen.changed_by_upload(sess, trader=trader),
             earlier_id=gen.earlier_with_other_trades(sess, journal),

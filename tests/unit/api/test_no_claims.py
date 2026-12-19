@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
+from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED, verdict_words_in
 
 TEMPLATE_ROOT = Path("services/production/api/templates")
 
@@ -85,6 +85,14 @@ def test_no_template_uses_a_never_use_word(path):
     for word in NEVER_USED:
         found = re.search(rf"\b{re.escape(word)}\b", body)
         assert found is None, f"{template_id(path)} says {word!r}"
+
+
+@pytest.mark.parametrize("path", TEMPLATES, ids=template_id)
+def test_no_template_spells_a_verdict_word(path):
+    """The three labels the founder allowed come from hour_labels.py by name, never from a
+    template's own text; every other verdict word stays refused (no_claims.VERDICT_WORDS)."""
+    found = verdict_words_in(body_of(path))
+    assert found == [], f"{template_id(path)} says {found}"
 
 
 @pytest.mark.parametrize("path", TEMPLATES, ids=template_id)

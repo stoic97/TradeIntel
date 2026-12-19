@@ -93,8 +93,8 @@ def test_the_offsetting_entry_is_counted_and_set_aside_as_not_a_trade():
     reason, never dropped before the count and never read as a fill."""
     assert "NDIR" in text()
     got = parsed()
-    assert got.rows_in == 10
-    assert len(got.fills) == 7
+    assert got.rows_in == 15
+    assert len(got.fills) == 11
     (aside,) = [r for r in got.rejected if r.reason == table.NOT_A_TRADE]
     assert "NDIR" in aside.raw
 
@@ -138,15 +138,21 @@ def test_a_row_that_cannot_be_read_is_rejected_with_its_reason(words, marker):
     assert words in refused.reason
 
 
-def test_a_commodity_option_is_refused_because_its_symbol_names_no_expiry_day():
-    """MCX options are written without a day (underlying, year, month, strike, side), and no
-    rule in Scope gives the day MCX sets for them yet: refused with that reason, and the page
-    says the contract could not be told apart (signed line A), never a guessed day."""
+def test_a_commodity_option_reads_on_mcxs_day_and_one_it_cannot_place_is_refused():
+    """MCX options are written without a day (underlying, year, month, strike, side). The day
+    is MCX's rule's (TICKET-1300): the December 2026 crude option expires 16 Dec 2026, two
+    business days before the future's 18 Dec. A contract the rule cannot place is refused with
+    that reason, and the page says the contract could not be told apart (signed line A), never
+    a guessed day."""
     from services.production.api import row_words
 
     row = ("CRUDEOIL26DEC7900CE", "11 Nov 2026, 07:00:00 PM", "BUY", "Intraday", "100", "90",
            "9,000.00", "Commodity", "1.8E+15", "2.6E+13")  # fmt: skip
-    got = read(text([row]))
+    fills = read(text([row])).fills
+    assert len(fills) == 1
+    fill = fills[0]
+    assert (fill.exchange, fill.symbol, fill.expiry) == ("MCX", "CRUDEOIL", date(2026, 12, 16))
+    got = read(text([("GOLDM26DEC130000CE", *row[1:])]))
     assert got.fills == []
     (refused,) = got.rejected
     assert "names its month but not its expiry day" in refused.reason
@@ -191,7 +197,7 @@ def test_its_brokerage_preset_is_fyers_published_plan_with_its_source():
 
 def test_in_production_the_file_is_read():
     p = plan(text())
-    assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 7
+    assert p.adapter_id == ADAPTER_ID and p.rows_parsed == 11  # with the two MCX trips' four rows
 
 
 def test_the_fixture_is_what_its_script_writes():

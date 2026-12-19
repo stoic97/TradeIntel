@@ -25,6 +25,7 @@ from typing import Any, cast
 from markupsafe import Markup, escape
 
 from services.production.api import formatting
+from services.production.ctr.adapters import units
 
 WORDS = {
     0: "No",
@@ -141,7 +142,7 @@ def _what_happened(facts: dict[str, Any]) -> str:
             parts = [f"{_count(n, capital=False)} {phrase}" for phrase, n in present]
             outcome = " " + ", ".join(parts).capitalize() + "."
 
-    word = "trade" if count == 1 else "trades"
+    word = units.noun(count)  # a line of his record, in its unit (ctr.adapters.units)
     extra = _held_sentence(held) if held and not only_trade_held else ""
     return f"{_count(count)} {word}{when}. Net {net}.{outcome}{extra}"
 
@@ -215,9 +216,9 @@ def day_lines(facts: dict[str, Any], *, gross: bool | None = None) -> list[str]:
     count = facts["trades"]["count"]
     held = facts.get("held")
     if held and count == 1:
-        first = f"One trade, held past the day: {_held_span(held)}."
+        first = f"One {units.noun(1)}, held past the day: {_held_span(held)}."
     else:
-        first = f"{_count(count)} {'trade' if count == 1 else 'trades'}."
+        first = f"{_count(count)} {units.noun(count)}."
         if held:
             first += _held_sentence(held)
     lines = [first]

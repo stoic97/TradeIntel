@@ -2,12 +2,16 @@
     charges_words; every number goes through Figure. -#}
 {%- set before, after = charges_words.CALCULATED_LINE.split("{rupees}") %}
 <p class="gross-line">{{ before }}<span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>{{ after }}</p>
-{%- if calc.not_priced == 1 %}
-<p class="gross-line">{{ charges_words.BEFORE_TABLE_ONE.replace("{day}", calc.since) }}</p>
-{%- elif calc.not_priced > 1 %}
-{%- set lead, tail = charges_words.BEFORE_TABLE_MANY.replace("{day}", calc.since).split("{n}") %}
-<p class="gross-line">{{ lead }}<span class="num">{{ Figure(calc.not_priced, "trades")|count }}</span>{{ tail }}</p>
+{#- Each trade the rate table can't price, by the reason the pricing step stored: one line a reason. #}
+{%- for why, n in calc.not_priced %}
+{%- set one, many = charges_words.NOT_PRICED[why] %}
+{%- if n == 1 %}
+<p class="gross-line">{{ one.replace("{day}", calc.since) }}</p>
+{%- else %}
+{%- set lead, tail = many.replace("{day}", calc.since).split("{n}") %}
+<p class="gross-line">{{ lead }}<span class="num">{{ Figure(n, unit_noun())|count }}</span>{{ tail }}</p>
 {%- endif %}
+{%- endfor %}
 {%- if calc.exercise_left_out == 1 %}
 <p class="gross-line">{{ charges_words.EXERCISE_STT_ONE }}</p>
 {%- elif calc.exercise_left_out > 1 %}

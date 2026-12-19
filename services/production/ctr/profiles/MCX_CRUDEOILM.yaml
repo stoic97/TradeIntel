@@ -2,7 +2,7 @@
 # Quoted in rupees per barrel.
 exchange: MCX
 symbol: CRUDEOILM
-version: "1"
+version: "2"
 contract_multiplier: "10"      # barrels per lot (Crude Oil Mini)
 tick_size: "1"
 currency_per_point: "10"       # one rupee per quoted unit, times the lot
@@ -11,3 +11,52 @@ timezone: Asia/Kolkata
 session_start: "09:00"
 session_end: "23:30"
 expiry_rule: from_instrument_name
+# The day a contract written with its month and no day expires (Fyers writes MCX options so),
+# by MCX's own rule, each cited with the day it was read. See month_expiry.py.
+month_expiry:
+  futures:
+    # MCX ties a crude future's last day to NYMEX's crude contract, not to a fixed day of the
+    # month (2026's run from the 16th to the 21st), so no day-of-month rule is held: each
+    # contract's day is listed. MCX's own launch calendars refuse automated reads (403), so
+    # 2026's days are as brokers relay them, each checked: the options rule below, applied to
+    # every day listed, gives every 2026 option day the exchange's bulletins relay.
+    - rule: listed
+      held_from: "2026-01"
+      held_until: "2027-01"
+      listed:
+        "2026-01": "2026-01-16"
+        "2026-02": "2026-02-19"
+        "2026-03": "2026-03-19"
+        "2026-04": "2026-04-20"
+        "2026-05": "2026-05-18"
+        "2026-06": "2026-06-18"
+        "2026-07": "2026-07-20"
+        "2026-08": "2026-08-19"
+        "2026-09": "2026-09-21"
+        "2026-10": "2026-10-19"
+        "2026-11": "2026-11-19"
+        "2026-12": "2026-12-18"
+        "2027-01": "2027-01-19"
+      source: >-
+        January 2027: MCX/TRD/541/2026, 24 Sep 2026 (underlying futures contract Crude Oil Mini
+        January 19, 2027). January to December 2026: relayed by Dhan, "List of Crude Oil contract
+        FnO expiry schedule 2026" (dhan.co/blog/commodity-trading/crude-oil-contract-fno-expiry-schedule-2026),
+        the same days for Crude Oil Mini; December 2026 and January 2027 also in Fyers' MCX symbol
+        master (public.fyers.in/sym_details/MCX_COM.csv: CRUDEOIL26DECFUT 18 Dec 26,
+        CRUDEOIL27JANFUT 19 Jan 27). MCX's crude futures launch calendar (MCX/TRD/373/2026,
+        30 Jun 2026) is not read: mcxindia.com refuses automated reads.
+      read_on: "2026-12-18"
+  options:
+    # Contract month = the month the option expires, which is its future's month (MCX's launch
+    # calendar: contract month January 2027, expiry month January 2027).
+    - rule: business_days_before_futures
+      business_days: 2
+      underlying: same_month
+      held_from: "2026-01"
+      source: >-
+        MCX/TRD/541/2026, 24 Sep 2026, Annexure, Contract Specification for MCX Crude Oil Mini
+        Options with Crude Oil Mini (10 barrels) Futures as underlying: "Expiry Day (Last
+        Trading Day): Two business days prior to the Expiry Day of the underlying futures
+        contract"; its launch calendar names each contract month as its expiry month (read from
+        the copy at avantiscdnprodstorage.blob.core.windows.net/legalupdatedocs/59751/).
+      read_on: "2026-12-18"

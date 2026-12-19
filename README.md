@@ -120,7 +120,7 @@ Layout follows `docs/methodology.md` section 5. A folder is created when its fir
 | `docs/product/` | The Scope build spec (`scope_engineering_handoff_v1.md`), the shared definitions (`definitions_v1.md`), the trade-count reconciliation, the broker connector note |
 | `docs/design/` | The design kit and screens; start at `docs/design/README.md` |
 | `docs/adr/` | Architecture decisions, ADR-001 onward |
-| `docs/runbooks/` | Deploy, data deletion, the data-flow map, charge rates, the crude series |
+| `docs/runbooks/` | Deploy, data deletion, the data-flow map, charge rates, the crude series, adding a broker |
 | `docs/phase0/` | Phase 0 method findings, corpus A, measured results |
 | `docs/architecture/` | `tech-stack.md`: what the ADRs add up to |
 | `docs/research/` | Research experiment records (`experiments/`) |

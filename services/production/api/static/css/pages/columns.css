@@ -1,0 +1,21 @@
+/* Which column is which: a file from a broker with no checked reader (upload_columns.html).
+   The headers are buttons a thumb can hit; the table scrolls inside its own box, so a wide
+   file never makes the page scroll sideways. */
+.columns-fields { margin: var(--space-4) 0; padding: 0; list-style: none; }
+.columns-fields__field { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-hairline); }
+.columns-fields__field--on { font-weight: 600; }
+.columns-fields__label { flex: 0 0 7.5em; }
+.columns-fields__column { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+.columns-fields__state { font-size: 13px; color: var(--color-muted); }
+.columns-fields__change { display: inline-flex; align-items: center; min-height: var(--tap-min); }
+.columns-pick { margin: var(--space-5) 0; }
+.columns-pick__scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--color-hairline); border-radius: 8px; }
+.columns-pick__table { border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.columns-pick__table th, .columns-pick__table td { padding: var(--space-1) var(--space-2); text-align: left; border-bottom: 1px solid var(--color-hairline); }
+.columns-pick__header { min-height: var(--tap-min); padding: 0 var(--space-3); border: 1px solid var(--color-hairline); border-radius: 8px; background: var(--color-surface, #fff); color: var(--color-action-blue); font: inherit; font-weight: 600; cursor: pointer; }
+.columns-pick__header--pick { border-color: var(--color-action-blue); box-shadow: inset 0 0 0 1px var(--color-action-blue); }
+.columns-pick__plain { color: var(--color-muted); }
+.columns-pick__in-date { margin-top: var(--space-3); min-height: var(--tap-min); }
+.columns-read { margin-top: var(--space-5); }
+.columns-fields__note { flex: 1 0 100%; color: var(--color-muted); }
+.columns-pick__units { display: flex; flex-wrap: wrap; gap: var(--space-3); }

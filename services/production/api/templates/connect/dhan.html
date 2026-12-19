@@ -3,6 +3,7 @@
     password field: what he pasted is never written back into the page. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, field %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
 {% block content %}
 <div class="connect-dhan">
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
@@ -36,7 +37,8 @@
   <p class="body">{{ intro }}</p>
   <p class="subhead connect-dhan__steps-title">Make a token on Dhan · 3 steps, about two minutes</p>
   {%- if open_url %}
-  <p class="connect-dhan__open"><a class="btn btn--secondary" href="{{ open_url }}" target="_blank" rel="noopener noreferrer">Open Dhan</a></p>
+  <p class="connect-dhan__open"><a class="btn btn--secondary" href="{{ open_url }}" target="_blank" rel="noopener noreferrer">Open Dhan</a> {{ guide_me_button(open_url) }}</p>
+  {{ guide_me_blocked(blocked, open_url) }}
   {%- endif %}
   <ol class="connect-dhan__steps body-small">
   {%- for step in steps %}
@@ -66,4 +68,5 @@
   {%- endif %}
   {%- endif %}
 </div>
+{{ guide_me_script() }}
 {% endblock %}

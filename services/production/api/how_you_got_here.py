@@ -35,6 +35,7 @@ from typing import cast
 from markupsafe import Markup, escape
 
 from services.production.api import charts, formatting
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 
 WINDOW = 60
@@ -184,7 +185,7 @@ def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
             f"{label(c.period, frame)}: opened {formatting.rupees(c.open)}, high "
             f"{formatting.rupees(c.high)}, "
             f"low {formatting.rupees(c.low)}, closed {formatting.rupees(c.close)}; "
-            f"{formatting.count(c.trades)} {'trade' if c.trades == 1 else 'trades'}"
+            f"{formatting.count(c.trades)} {units.noun(c.trades)}"
         )
         target = f"/mirror/day/{opens[c.period]}"
         out.append(
@@ -214,7 +215,7 @@ def chart(run: mx.RunningResult, frame: str, opens: dict[str, str]) -> Markup:
     out.append(
         f'<line x1="{LEFT}" x2="{W - RIGHT}" y1="{VOL_BOTTOM}" y2="{VOL_BOTTOM}" class="hy-grid"/>'
         f'<text x="{W - 1}" y="{VOL_TOP + 8}" class="hy-axis" text-anchor="end">'
-        f"{formatting.count(most)} {'trade' if most == 1 else 'trades'}</text>"
+        f"{formatting.count(most)} {units.noun(most)}</text>"
         f'<text x="{W - RIGHT + 6}" y="{VOL_BOTTOM}" class="hy-axis">0</text>'
     )
     out.append(in_front + Markup("</svg>"))
