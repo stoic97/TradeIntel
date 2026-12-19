@@ -226,9 +226,10 @@ def test_the_weights_are_wall_seconds_not_cpu():
 
 def test_a_shard_keeps_each_files_tests_on_one_worker():
     """A file can build something once per process for its tests to share. Spread over
-    workers, each worker builds it again."""
+    workers, each worker builds it again. Under loadgroup a test with no xdist_group keeps
+    to its file's worker (tests/helpers/worker_groups.py, test_render_worker_group.py)."""
     run = re.search(r"- name: Tests\n\s+run: (.+)", _job("tests"))
-    assert run and "--dist loadfile" in run.group(1) and "worksteal" not in run.group(1)
+    assert run and "--dist loadgroup" in run.group(1) and "worksteal" not in run.group(1)
 
 
 # --- the line the last job prints ---
