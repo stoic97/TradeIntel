@@ -93,7 +93,7 @@ def test_it_names_no_one_and_trades_only_contracts_scope_reads(plan):
     assert {leg.symbol for p in plan.positions for leg in p.legs} == {
         "CRUDEOILM",
         "NIFTY",
-        "NIFTYBEES",
+        "RELIANCE",
     }
 
 

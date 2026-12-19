@@ -31,8 +31,13 @@ PAGES = (
 )
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
     # Home's reading line counts the report's pages as the rail does (20 since TICKET-1224): "of 19" is "of 20", nothing else.
-    "/mirror": "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
-    "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
+    # TICKET-1341: the sample's held stock is RELIANCE, so its result is −₹47,640 (worked in the
+    # hub test below). Checked: this dial with "−₹47,780" put back is main's 19acb268...9824.
+    "/mirror": "10a4f9a037047e8be23715dc7548af6f6ff31ea32e2bbb611e5b2bde30eaf2ae",
+    # TICKET-1341: "the other 57 days" is +₹3,004, was +₹2,864 (+₹140, RELIANCE's ₹4,170 against
+    # NIFTYBEES' ₹4,030). Diffed against main's dial: that figure, its spoken label and the two
+    # bar widths it sets (68.15/1.85 to 67.97/2.03) are the only changes.
+    "/mirror/chapter/1": "ad5ff426a4d86d7bbff8dc514bd7b241a9c015d2778e5f51f0a4aa9490c44c4f",
     "/mirror/chapter/2": "f9f597407647833ab16f5feb7ea1f5aa9459b48a1acc11a3a7326375bd21a128",  # TICKET-1214: unworked wedges' words
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
     "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
@@ -151,12 +156,15 @@ def test_the_phone_dial_writes_rupees_short_and_the_desktop_whole(demo):
 def test_the_phone_hub_centre_is_short_and_read_out_whole(demo):
     pages, _ = demo
     phone, desk = dials(pages["/mirror"])
-    assert ">−₹47.8k<" in phone
+    # The sample's result since its held stock became RELIANCE (TICKET-1341), worked by hand:
+    # it was −₹47,780 with NIFTYBEES making 200 x (296.15 − 276.00) = ₹4,030; RELIANCE makes
+    # 40 x (1,534.35 − 1,430.10) = ₹4,170, so −47,780 − 4,030 + 4,170 = −₹47,640, short −₹47.6k.
+    assert ">−₹47.6k<" in phone
     assert (
-        'aria-label="The Scope: four chapters of your story. −₹47,780 your result, before charges'
+        'aria-label="The Scope: four chapters of your story. −₹47,640 your result, before charges'
         in phone
     )
-    assert ">−₹47,780<" in desk
+    assert ">−₹47,640<" in desk
 
 
 # ---------- nothing overlaps ----------

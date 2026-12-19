@@ -225,16 +225,13 @@ def test_the_page_carries_nothing_of_a_trader_and_no_absolute_asset():
 # ---------- gate 4: the ways in ----------
 
 
-def test_the_door_links_to_the_questions_beside_sign_in():
+def test_the_door_links_to_the_questions():
+    """Changed by hand for 1341, the door as Scope's product page: it carries six of these
+    questions and links to the rest from under them, so its bar keeps Sign in and Sign up only."""
     page = visitor().get("/").text
     bar = page.split('<div class="stage__bar">', 1)[1].split("</div>", 1)[0]
-    # The door keeps its 60 words (1254's ruling), so the way in is an icon with a spoken name.
-    assert re.search(
-        r'<a class="link link--on-navy door__questions" href="/questions" '
-        r'aria-label="Questions"[^>]*><svg',
-        bar,
-    )
-    assert "Questions" not in words(bar)
+    assert "door__questions" not in bar
+    assert '<a class="link" href="/questions">All questions ›</a>' in page
 
 
 def test_step_one_links_to_the_questions():

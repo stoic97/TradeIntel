@@ -1,8 +1,10 @@
-"""TICKET-1254: the door on one screen. Signed out, "/" says what Scope is in one sentence and
-offers two buttons, "Use my tradebook" and "See a demo". The question, its four answers and
-"You said" are gone (Pawan's ruling of 18 Dec: "Remove it"). Under the buttons, at most four
-short lines and one link to plusev.in/scope; 60 words in all; the brokers line names Dhan and
-Groww. Old links (/?said=..., /#door-form) still land on it.
+"""TICKET-1341: the door is Scope's product page (rikk's ruling of 19 Dec 2026, replacing the
+one-screen door of 1254). Signed out, "/" opens with the line, the sentence, "Use my tradebook"
+and "See a demo", then the three promises; beside them the sample report's dial, and below its
+opening sentence, the four chapters, the proof, the brokers, the promises and a closing band.
+Every figure on it is the sample report's own. Words: D9 request 18759, signed in 18760.
+The question of 914 stays gone (Pawan's ruling of 18 Dec: "Remove it"); old links
+(/?said=..., /#door-form) still land on it.
 
 Also 1257's gate: "Use my tradebook" opens /signup, a screen of its own with the login id, the
 password and "Create account", one line on what comes next and the two field hints, and nothing
@@ -32,6 +34,19 @@ from tests.helpers.upload import CSRF
 SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
 )
+HEADLINE = "See what your tradebook has been hiding."
+TRUST = "Read-only. We never ask for your broker password. No buy or sell calls."
+CONNECT = ["Zerodha", "Dhan", "Upstox", "Groww", "Fyers"]
+BY_FILE = ["Angel One", "Kotak Securities", "Any other Indian broker"]
+ADDS = [
+    "Where your P&amp;L came from ›",
+    "Your patterns ›",
+    "After a loss ›",
+    "Your process",
+    "Your Journal",
+    "Every rupee, traceable",
+]
+FOUND = "What Scope found in an invented trader's file"
 LINES = (
     "Brokers: Dhan, Groww, Zerodha and Fyers.",
     # Changed by hand for TICKET-1320: "password" is exact; a connection takes a key, not it.
@@ -39,7 +54,6 @@ LINES = (
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",
 )
-MORE = '<a class="link" href="https://plusev.in/scope">More about Scope</a>'
 USE = '<a class="btn btn--on-navy btn--block" href="/signup">Use my tradebook</a>'
 DEMO = '<a class="btn btn--text-on-navy btn--block door__demo" href="/sample">See a demo</a>'
 
@@ -78,23 +92,47 @@ def body(page: str) -> str:
 
 
 def stage(page: str) -> str:
-    return page.split('<header class="stage stage--door on-navy">', 1)[1].split("</header>", 1)[0]
+    return page.split('<header class="stage stage--door on-navy', 1)[1].split("</header>", 1)[0]
+
+
+def pitch(page: str) -> str:
+    return stage(page).split('<div class="door__pitch">', 1)[1].split("<figure", 1)[0]
+
+
+def outside_the_sample(page: str) -> str:
+    """The door's words with the sample's dial and findings taken out, and the questions: those
+    are /questions' answers, product facts (a file limit, a backup window), not trading figures."""
+    page = re.sub(r'<figure class="door__sample">.*?</figure>', "", page, flags=re.DOTALL)
+    start = page.index('<section class="door__section door__found"')
+    page = page[:start] + page[page.index('aria-labelledby="door-why"') :]
+    start = page.index('aria-labelledby="door-questions"')
+    page = page[:start] + page[page.index("door__closing") :]
+    return page.split('<footer class="site-footer">', 1)[0]  # the company's line and its years
 
 
 def main(page: str) -> str:
     return page.split("<main", 1)[1].split("</main>", 1)[0].split(">", 1)[1]
 
 
-# ---------- Gate 1: one sentence and two buttons ----------
+# ---------- Gate 1: the line, the sentence, two buttons and the promises, first ----------
 
 
-def test_the_door_is_one_sentence_and_two_buttons(engine):
+def test_the_door_opens_with_the_line_the_sentence_two_buttons_and_the_promises(engine):
     page = visitor().get("/").text
-    top = stage(page)
+    top = pitch(page)
     h1 = re.findall(r'<h1 class="title door__title">(.*?)</h1>', top)
-    assert [words(h) for h in h1] == [SENTENCE]
+    assert [words(h) for h in h1] == [HEADLINE]
     assert re.findall(r'<a class="btn[^"]*"[^>]*>[^<]*</a>', top) == [USE, DEMO]
-    assert top.index("door__title") < top.index(USE) < top.index(DEMO)
+    order = [top.index(x) for x in ("door__title", "door__lead", USE, DEMO, "door__trust")]
+    assert order == sorted(order)
+    assert words(top) == f"{HEADLINE} {SENTENCE} Use my tradebook See a demo {TRUST}"
+
+
+def test_on_a_phone_nothing_comes_before_the_buttons_but_the_line_and_the_sentence(engine):
+    """At 390 x 844 the band is one column, so the first screen is what comes first in it: the
+    pitch, before the sample (read at 390 and 360 in the browser on 19 Dec)."""
+    top = stage(visitor().get("/").text)
+    assert top.index("door__pitch") < top.index("door__sample")
 
 
 def test_the_question_its_answers_and_what_he_said_are_gone(engine):
@@ -126,34 +164,181 @@ def test_see_a_demo_opens_the_sample_report_in_one_tap(engine):
     assert "Sample trader, invented." in words(page.text)
 
 
-# ---------- Gate 3: four short lines, one link, 60 words ----------
+# ---------- Gate 2: the sample report's own dial and sentence ----------
 
 
-def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine):
+def test_the_band_carries_the_sample_reports_dial_labelled_as_invented(engine):
+    top = stage(visitor().get("/").text)
+    sample = top.split('<figure class="door__sample">', 1)[1].split("</figure>", 1)[0]
+    assert (
+        words(
+            re.search(r'<figcaption class="label door__sample-tag">(.*?)</figcaption>', sample)[1]
+        )
+        == "Sample"
+    )
+    assert 'class="scope' in sample  # the dial itself
+    assert "Open the sample report" not in visitor().get("/").text  # See a demo already goes there
+    assert 'href="/mirror' not in sample  # its links stay inside the sample
+
+
+def card(door: str, name: str) -> tuple[str, str]:
+    """A finding card's big figure and its line, as words."""
+    cards = re.findall(r'<li class="door__finding">(.*?)</li>', door, re.DOTALL)
+    for c in cards:
+        if words(c).startswith(name):
+            big = re.search(
+                r'<span class="door__finding-figure">(.*?)</span>\s*<span', c, re.DOTALL
+            )
+            line = re.search(
+                r'<span class="body-small door__finding-line">(.*?)</span>\s*<a', c, re.DOTALL
+            )
+            return words(big[1]), words(line[1])
+    raise AssertionError(f"no card {name!r}: {[words(c)[:40] for c in cards]}")
+
+
+def test_four_findings_each_one_figure_one_line_and_its_trades(engine):
+    """Read against the sample report's own pages, not against the code that draws them."""
+    client = visitor()
+    door = main(client.get("/").text)
+    assert FOUND in words(door)
+    assert door.count('<li class="door__finding">') == 4
+    names = re.findall(r'<span class="label door__finding-name">(.*?)</span>', door)
+    assert names == [
+        "How fast you went back in",
+        "Your worst trading days",
+        "Your wins and losses",
+        "Longest losing run",
+    ]
+    for href in re.findall(r'<a class="link door__finding-open" href="([^"]+)">', door):
+        assert href.startswith("/sample/fact/"), href
+        assert client.get(href).status_code == 200, href
+    assert 'href="/mirror' not in door
+    assert "lots" not in words(door)  # an average of lots is not how a trader counts
+
+    chapter_3 = words(client.get("/sample/chapter/3").text)
+    big, line = card(door, "How fast you went back in")
+    after_win = re.search(r"After a win or a flat trade (\d+ minutes?)", chapter_3)[1]
+    assert f"After a loss {big}" in chapter_3 and line.endswith(f"After a win: {after_win}.")
+
+    home = words(client.get("/sample").text)
+    big, line = card(door, "Your worst trading days")
+    days = re.search(r"of (\d+) trading days", line)[1]
+    assert f"of your {days} trading days carried {big} of your losses" in home
+
+    big, line = card(door, "Your wins and losses")
+    even = re.search(r"Break-even needed (\d+ of 100)", line)[1]
+    assert f"{big} same-day trades made money" in home
+    assert f"Break-even at your average winner and loser: {even}" in home
+
+    big, _line = card(door, "Longest losing run")
+    assert big in words(client.get("/sample/chapter/2").text)
+
+
+def test_the_door_opens_the_samples_own_sentence(engine):
+    """Read against /sample itself, the page that sentence belongs to, not against the code."""
+    client = visitor()
+    door = client.get("/").text
+    verdict = door.split('<p class="heading door__verdict-line">', 1)[1].split("</p>", 1)[0]
+    sample = client.get("/sample").text
+    said = sample.split('<h1 class="title fact__title">', 1)[1].split("</h1>", 1)[0]
+    assert words(verdict) == words(said)
+    assert re.search(r"\d", words(verdict))  # a sentence with its figures, not an empty one
+
+
+def test_every_figure_on_the_door_is_the_sample_reports_own(engine):
+    """914 gate 4: the only figures are the sample's dial and findings. Outside them, the only
+    digits are the step numbers."""
+    rest = outside_the_sample(body(visitor().get("/").text))
+    assert not re.search(r"\d", words(rest)), words(rest)
+
+
+def test_the_door_shows_without_the_sample_when_it_cannot_be_drawn(engine, monkeypatch):
+    from services.production.api import routes_sample
+
+    def cannot(_request):
+        raise RuntimeError("the sample cannot be read")
+
+    monkeypatch.setattr(routes_sample, "_PREVIEW", {}, raising=False)
+    monkeypatch.setattr(routes_sample, "sample_trader_id", cannot)
+    page = visitor().get("/")
+    assert page.status_code == 200
+    assert HEADLINE in words(page.text) and USE in page.text and DEMO in page.text
+    assert "door__sample" not in page.text and "door__found" not in page.text
+
+
+# ---------- Gate 3: the chapters, the proof, the brokers, the promises, one more way in ----------
+
+
+def test_the_story_runs_findings_why_bring_in_questions_then_the_closing_band(engine):
+    under = main(visitor().get("/").text)
+    marks = (
+        'id="door-found"',
+        'id="door-why"',
+        'id="door-bring"',
+        'id="door-questions"',
+        "door__closing",
+    )
+    order = [under.index(x) for x in marks]
+    assert order == sorted(order)
+    adds = re.findall(r'class="door__add-title[^"]*"[^>]*>(.*?)</(?:a|span)>', under)
+    assert adds == ADDS
+    for href in re.findall(r'<a class="door__add-title link" href="([^"]+)">', under):
+        assert href.startswith("/sample/chapter/"), href
+    closing = under.split('class="door__section door__closing on-navy">', 1)[1].split("</section>")[
+        0
+    ]
+    assert "Start with your own file." in words(closing) and USE in closing and DEMO in closing
+    footer = under.split('<footer class="site-footer">', 1)[1].split("</footer>", 1)[0]
+    assert "© PlusEV 2020-2026. All Rights Reserved." in words(footer)
+    for label, href in (("Products", "/products"), ("Contact us", "/contact")):
+        assert f'href="https://plusev.in{href}">{label}</a>' in footer
+    assert 'target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"' in footer
+    assert "Built by PlusEV" not in under
+
+
+def test_connect_with_auto_sync_or_drop_the_file_from_any_broker(engine):
+    """rikk's ruling of 19 Dec (TICKET-1341, comment 18772): the connect card is said as working."""
+    under = main(visitor().get("/").text)
+    ways = re.findall(r'<div class="door__way">(.*?)</div>', under, re.DOTALL)
+    connect, by_file = (words(w) for w in ways)
+    assert connect.startswith("Auto-sync Connect your broker Connect once. Every trading session's")
+    assert connect.endswith(" ".join(CONNECT))
+    assert by_file.startswith(
+        "Any broker Or drop its file Download your trade file and drop it in."
+    )
+    assert by_file.endswith(" ".join(BY_FILE))
+    assert "Sahi" not in words(under)  # its file is a P&L statement, not a list of trades
+
+
+def test_the_questions_are_questions_own_answers_and_link_to_all(engine):
+    """Read against /questions itself (TICKET-1308), not against the door's code."""
+    client = visitor()
+    door = main(client.get("/").text)
+    asked = re.findall(r'<summary class="door__question-asked">(.*?)</summary>', door)
+    said = [
+        words(a)
+        for a in re.findall(
+            r'<p class="body-small door__question-answer">(.*?)</p>', door, re.DOTALL
+        )
+    ]
+    page = words(client.get("/questions").text)
+    assert len(asked) == 6 and "Which brokers can I bring?" not in [words(a) for a in asked]
+    for question, answer in zip(asked, said, strict=True):
+        assert f"{words(question)} {answer}" in page, question
+    assert '<a class="link" href="/questions">All questions ›</a>' in door
+
+
+def test_no_link_to_a_page_the_website_does_not_have(engine):
     page = visitor().get("/").text
-    under = main(page)
-    lines = re.findall(r"<li[^>]*>(.*?)</li>", under, re.DOTALL)
-    assert [words(li) for li in lines] == list(LINES)
-    assert len(lines) <= 4
-    assert words(under) == " ".join(LINES) + " More about Scope"
-    assert under.count("<a ") == 1 and MORE in under
+    assert "plusev.in/scope" not in page and "More about Scope" not in page
 
 
-def test_the_brokers_line_names_every_broker_scope_reads(engine):
-    text = words(visitor().get("/").text)
-    assert "Brokers: Dhan, Groww, Zerodha and Fyers." in text
+# ---------- Gate 4: no promise about results ----------
 
 
-def test_the_whole_door_is_sixty_words_or_fewer(engine):
-    said = words(body(visitor().get("/").text)).split()
-    assert len(said) <= 60, (len(said), " ".join(said))
-
-
-def test_the_door_carries_no_figure_and_no_promise(engine):
-    """No figure that is not the sample report's own (914 gate 4): the door has none. And no
-    better/best/first, nothing about returns, no never-used word."""
+def test_the_door_carries_no_promise(engine):
+    """No better/best/first, nothing about returns, no never-used word, anywhere on the door."""
     text = words(body(visitor().get("/").text))
-    assert not re.search(r"\d", text), text
     for word in ("better", "best", "first", "return", "profit", "guarantee"):
         assert not re.search(rf"(?i)\b{word}", text), word
     for word in NEVER_USED:
@@ -214,6 +399,17 @@ def test_sign_up_asks_no_question_and_no_email_phone_or_name(engine):
 def test_sign_up_keeps_the_mark_and_sign_in(engine):
     page = visitor().get("/signup").text
     assert 'href="https://plusev.in"' in page and 'href="/login"' in page
+
+
+def test_the_door_sign_in_and_sign_up_each_carry_both_ways_in(engine):
+    """rikk, 19 Dec 2026: Sign in and Sign up both on the bar of all three signed-out pages."""
+    for path, here in (("/", None), ("/login", "/login"), ("/signup", "/signup")):
+        bar = visitor().get(path).text.split('<div class="stage__bar">', 1)[1].split("</div>", 1)[0]
+        assert 'href="/login"' in bar and ">Sign in</a>" in bar, path
+        assert 'class="door__sign-up" href="/signup"' in bar and ">Sign up</a>" in bar, path
+        if here:
+            assert f'href="{here}" aria-current="page"' in bar, path
+    assert '<a class="link" href="/signup">Create an account' in visitor().get("/login").text
 
 
 # ---------- 1257, gate 4: errors redraw this screen; the cap still answers 429 ----------
@@ -315,4 +511,5 @@ def test_sign_in_carries_the_logo_and_a_way_to_reach_us(engine):
         "team@plusev.in"
     ) in words(page)
     assert 'href="mailto:team@plusev.in"' in page
-    assert 'href="/"' in page
+    # Changed by hand for 1341: "Create an account" opens the sign-up form, not the door.
+    assert 'href="/signup">Create an account' in page

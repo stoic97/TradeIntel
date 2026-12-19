@@ -34,12 +34,12 @@ def test_the_header_links_back_to_plusev(scope_environment):
 
 
 def test_the_front_door_is_the_kits_navy_door(scope_environment):
-    """Handoff 5, screen 0, as rebuilt by TICKET-1254: one sentence and two buttons (api/door.py);
-    the question of TICKET-914 is gone. Sign in is on the bar."""
+    """Handoff 5, screen 0, as rebuilt into Scope's product page (api/door.py, rikk's ruling of
+    19 Dec 2026); the question of 914 is gone. Sign in is on the bar."""
     page = TestClient(create_app()).get("/").text
-    assert '<header class="stage stage--door on-navy">' in page
+    assert '<header class="stage stage--door on-navy' in page
     assert "door__note" not in page
-    assert '<h1 class="title door__title">Scope reads your broker' in page
+    assert '<h1 class="title door__title">See what your tradebook has been hiding.</h1>' in page
     assert "When your first trade of the day loses" not in page
     assert '<a class="btn btn--on-navy btn--block" href="/signup">Use my tradebook</a>' in page
     assert '<a class="link link--on-navy door__sign-in" href="/login">Sign in</a>' in page
