@@ -18,10 +18,12 @@ from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import select
 
 from services.production.api import broker_chip, broker_fetch, brokers, zerodha_fetch
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.db import models as m
 from services.production.db.session import make_session
 
 router = APIRouter()
@@ -31,6 +33,15 @@ SYNC = {
     zerodha_fetch.BROKER: (zerodha_fetch.fetch_now, zerodha_fetch.RECONNECT),
 }
 """Each connected broker's Sync now, and where an ended key sends him."""
+
+
+def _failed_kind(sess, trader: m.Trader, broker: str) -> str | None:
+    """How the last sync that did not finish was kept (``broker_connection.SYNC_FAILED``)."""
+    return sess.scalars(
+        select(m.BrokerConnection.fetch_failed).where(
+            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == broker
+        )
+    ).first()
 
 
 def _back(back: str) -> str:
@@ -55,6 +66,8 @@ def fetch_now(request: Request, broker: str, csrf_token: str = Form(None), back:
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         answer = sync(request, sess, trader)
+        if answer == broker_fetch.FAILED and _failed_kind(sess, trader, broker) == "not_carried":
+            answer = "not_carried"  # the broker answered; his record is what stopped it
     if answer == broker_fetch.AGAIN:
         return RedirectResponse(reconnect, status_code=303)
     if answer == broker_fetch.NONE:

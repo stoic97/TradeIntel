@@ -307,6 +307,26 @@ def test_a_failed_sync_is_kept_with_its_kind(client, engine):
     assert row is not None and row.fetch_failed == "no_answer" and row.fetch_failed_at is not None
 
 
+def test_a_sync_his_record_stopped_never_says_the_broker_didnt_answer(client, engine):
+    """Found on the page read: a Dhan sync onto a record read from a Zerodha file stops before
+    calling Dhan, so the sentence after the tap names the record, as the list does."""
+    upload(client, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook-ZZ0001.csv")
+    _connect_dhan(client)
+    fake = FakeDhan(CLEAN_AS_API)
+    client.app.state.dhan_transport = fake
+    answer = client.post(
+        "/connect/dhan/fetch",
+        data={"csrf_token": token_for(client), "back": "/account"},
+        follow_redirects=False,
+    )
+    assert "fetch=not_carried" in answer.headers["location"]
+    page = client.get(answer.headers["location"]).text
+    said = "Dhan didn't sync: your record has a file this sync can't add to."
+    assert said in _text(page)
+    assert "didn't answer" not in _text(page)
+    assert not any("/v2/trades/" in url for _, url, _ in fake.calls)
+
+
 def test_needs_reconnect_once_the_key_has_ended(client, engine):
     _connect_dhan(client)
     _set(engine, "dhan", key_expires_at=datetime.now(UTC) - timedelta(minutes=1))
