@@ -8,7 +8,8 @@ What a connect does, in order: the broker consent on the version in force is gra
 the consent's own title; a real account is refused while the text is an unreviewed draft), the
 token is matched to the Client ID he typed, Dhan's profile call is asked whether the token works,
 and only then is it kept, encrypted, through ``broker_connection.store_key``, with the token's own
-expiry. The first fetch runs when he lands on home, as every later one does.
+expiry. Then step 3, the Syncing page (``connect_sync``), runs the first fetch while he watches
+and sends him on to his review.
 
 The token is a credential he copies from Dhan, not an answer about his trading, so it is a
 pasted field; every answer Scope asks of him stays a tap. It is never written back into a page,
@@ -27,7 +28,7 @@ from sqlalchemy import select
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import dhan_client as dc
-from services.production.api import connect_guides, formatting
+from services.production.api import connect_guides, connect_sync, formatting
 from services.production.api.broker_fetch import BROKER
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
@@ -181,8 +182,8 @@ def connect(
             account=client_id,
         )
         sess.commit()
-    # Home runs the first fetch, and ``connected`` asks it to say what that fetch brought.
-    return RedirectResponse(f"/?connected={BROKER}", status_code=303)
+        # Step 3: the Syncing page runs the first fetch and says what it brought.
+        return connect_sync.signed_in(request, trader, BROKER)
 
 
 @router.post("/connect/dhan/disconnect", response_class=HTMLResponse)

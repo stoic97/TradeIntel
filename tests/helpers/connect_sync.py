@@ -47,7 +47,9 @@ def stub_flow(key: str, *, outcome: str | None = None, came=CAME, login: bool = 
     def sign_in(request, sess, trader):
         return login_url(key)
 
-    return cy.Flow(key, run, reconnect=f"/connect/{key}?again=1", login_url=sign_in if login else None)
+    return cy.Flow(
+        key, run, reconnect=f"/connect/{key}?again=1", login_url=sign_in if login else None
+    )
 
 
 def mount_callback(app, key: str) -> None:

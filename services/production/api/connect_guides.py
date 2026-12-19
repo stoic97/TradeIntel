@@ -100,6 +100,9 @@ class ConnectGuide:
     steps: tuple[Step, ...]
     expiry: str
     redirect_path: str = ""
+    today_only: bool = False
+    """The broker gives an app only the current day's trades, so his earlier days come from his
+    tradebook: after the first sync, step 3 asks once for it (``connect_sync``)."""
 
     @property
     def name(self) -> str:
@@ -186,6 +189,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "Zerodha ends this access each morning around 6am, so you sign in on Zerodha again "
             "each day you trade."
         ),
+        today_only=True,
     ),
     ConnectGuide(
         key="dhan",
@@ -311,6 +315,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
             ),
         ),
         expiry="When your Groww token ends, you make a fresh one and paste it here.",
+        today_only=True,
     ),
 )
 

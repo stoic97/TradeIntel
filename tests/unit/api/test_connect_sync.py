@@ -55,11 +55,11 @@ PROMPT_LEAD = (
     "tradebook, and one upload is enough."
 )
 SAID_NO = (
-    'Zerodha turned down the sign-in and answered "denied". Nothing was kept. Connect again; if '
-    "Zerodha says no again, check your app's key and secret."
+    'Zerodha turned down the sign-in and answered "denied", so Scope has no access. Connect '
+    "again; if Zerodha says no again, check your app's key and secret."
 )
 LOST = (
-    "Scope couldn't match Zerodha's answer to a sign-in started here, so nothing was kept. Open "
+    "Scope couldn't match Zerodha's answer to a sign-in started here, so it kept no access. Open "
     "the Connect tab and connect again."
 )
 NO_TRADES = (
