@@ -147,4 +147,6 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
         if inside
         else Markup(""),
         "instrument_count": len(inside),
+        "opens": any(r.href for r in rows),
+        "instruments_open": any(r.href for r in inside),
     }

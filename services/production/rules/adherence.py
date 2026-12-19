@@ -133,6 +133,8 @@ def count(rules: list[Rule], trips: list, fees: dict[str, Decimal] | None = None
                 ]
                 if not live:
                     continue
+                if factor == "most_lots" and getattr(trip, "lot_read", None) == "units":
+                    continue  # no lot is known for its contract, so a lots rule cannot judge it
                 rule = max(live, key=lambda r: (r.declared_at, r.id))
                 governed[rule.id].append(
                     Checked(trip.trip_id, day, trip.entry_ts, _kept(rule, trip, day_trips[:i]))

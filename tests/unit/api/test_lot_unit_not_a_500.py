@@ -21,6 +21,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
+from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
 from tests.helpers.form_token import token_for
 from tests.helpers.read_again import HEADER, send, words
@@ -183,6 +184,9 @@ def test_the_instrument_comes_from_the_field_never_from_the_exceptions_text(clie
 
 
 # An instrument the profiles do not carry: the other exception the handler turns into a page.
+# Since TICKET-1286 one on an exchange Scope has a clock for is read, sized in units
+# (tests/unit/mirror/test_lots_in_units.py); the page stays for an exchange with no clock at
+# all, which the tests below stand in for by lending none.
 UNKNOWN = (
     f"{HEADER}\n"
     "2026-02-02,09:30:00,ZZQUUX 26 FEB 100 CALL,BUY,INTRADAY,NSE,Derivative,10,2500.00,25000.00,Traded\n"
@@ -191,7 +195,8 @@ UNKNOWN = (
 
 
 @pytest.mark.parametrize("path", ["/", "/rules", "/mirror"])
-def test_an_unknown_instrument_is_the_not_ready_page_without_its_text(client, path):
+def test_an_unknown_instrument_is_the_not_ready_page_without_its_text(client, monkeypatch, path):
+    monkeypatch.setattr(profiles, "exchange_timezone", lambda *_args: None)
     send(client, UNKNOWN, "unknown.csv")
     response = client.get(path, follow_redirects=True)
     assert response.status_code == 200, path
