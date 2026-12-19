@@ -39,9 +39,13 @@ class Broker:
     connect: bool = False
     connect_line: str = ""  # the card line once its connection is live
     open_url: str = ""
+    connect_url: str = ""  # where he makes the app a connection needs, opened from the connect tab
     steps: tuple[str, ...] = ()
     logo: str | None = None
     note: str = ""  # said above the steps, where the broker's export needs a word first
+    closed: str = ""
+    """Why no file of this broker's is taken at all, where its export is not a list of trades:
+    the page says it, there is no drop zone, and an upload is refused with it."""
 
     @property
     def reader(self) -> bool:
@@ -58,6 +62,13 @@ class Broker:
         """The letter mark drawn until the broker's own logo is in place."""
         return (re.sub(r"[^A-Za-z]", "", self.name)[:1] or "?").upper()
 
+
+GENERAL_STEPS: tuple[str, ...] = (
+    "Open your broker's reports or back office.",
+    "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
+    "Drop the files here.",
+)
+"""The general guide, for a broker whose own reports Scope hasn't walked: Scope's own words."""
 
 READABLE = frozenset(outcomes.readable_brokers())
 """The brokers whose file Scope reads, read once from the reader registry."""
@@ -84,6 +95,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="dhan.png",
         connect_line="Connect · sign in on Dhan each day",
         open_url="https://web.dhan.co/",
+        connect_url="https://web.dhan.co/index/profile",
         note=(
             "Dhan Web has no download of your trades today. Past Trades lists them but has no "
             "download button, and the P&L and contract notes are not a list of trades. We are "
@@ -108,6 +120,7 @@ BROKERS: tuple[Broker, ...] = (
         "Groww",
         card=True,
         logo="groww.png",
+        connect_line="Connect · paste a Groww token each day",
         open_url="https://groww.in/user/profile/report",
         steps=(
             "Open Profile, then Reports.",
@@ -159,11 +172,12 @@ BROKERS: tuple[Broker, ...] = (
         logo="sahi.png",
         open_url="https://web.sahi.com/",
         note=("Sahi has no tradebook: it sends P&L statements by email."),
-        steps=(
-            "Open Profile, then Statements.",
-            "Under Profit & Loss, pick Stocks P&L and the year, then Email statement. Do the same "
-            "for F&O.",
-            "Save the Excel files from the email and drop them here.",
+        # Founder's ruling on the epic, 18 Dec 2026: a P&L statement holds results per
+        # instrument, not trades, so Sahi stays upload-closed, and its guide no longer says to
+        # drop its statements here.
+        closed=(
+            "Sahi gives a profit-and-loss statement, not a list of your trades, so Scope can't "
+            "read it yet."
         ),
     ),
     Broker(
@@ -172,7 +186,8 @@ BROKERS: tuple[Broker, ...] = (
         card=False,
         open_url="https://myreports.5paisa.com/Trade/Transactions",
         steps=(
-            "Open Trade Report, then Transactions.",
+            "Open Trade Report, then Transactions. In the app, it is your profile icon, then "
+            "Reports & Statements.",
             "Set the dates.",
             "Download it as Excel, not PDF. The P&L and Tax Report are not the trade list.",
         ),
@@ -181,12 +196,13 @@ BROKERS: tuple[Broker, ...] = (
         "motilal",
         "Motilal Oswal",
         card=False,
-        open_url="https://invest.motilaloswal.com/",
+        open_url="https://invest.motilaloswal.com/riseapp_pilot/ReportsNew",
         steps=(
-            "In Riise Web, open your profile, then Reports.",
-            "Pick Stock, then Trade History.",
+            "In Riise Web, open Reports.",
+            "Under Stock, open P&L Report. Not Trade History: it leaves out the strike and expiry "
+            "of F&O trades.",
             "Set Duration to one financial year and tap Apply.",
-            "Tap the download icon above the trades. Repeat for each year.",
+            "Tap the download icon to save the Excel file. Repeat for each year.",
         ),
     ),
     Broker(
@@ -207,11 +223,13 @@ BROKERS: tuple[Broker, ...] = (
         "Sharekhan",
         card=False,
         logo="sharekhan.png",
-        open_url="https://newtrade.sharekhan.com/",
+        open_url="https://newtrade.sharekhan.com/skweb/",
         steps=(
             "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
             "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
             "For F&O: Transaction Reports, then FNO, then Trade List.",
+            "The Ledger, Scrip and Bill Summaries are not the trade list.",
+            "Drop the files here.",
         ),
     ),
     Broker(
@@ -251,6 +269,98 @@ BROKERS: tuple[Broker, ...] = (
             "Drop it here.",
         ),
     ),
+    Broker(
+        "geojit",
+        "Geojit",
+        card=False,
+        logo="geojit.svg",
+        open_url="https://my.geojit.com/report/trade-book",
+        steps=(
+            "Log in to MyGeojit; you land on Reports, then Trade Book.",
+            "On the Trade Report tab, pick the segment, the exchange and the dates, then tap "
+            "Submit.",
+            "Tap the download icon at the top right and choose Excel.",
+            "Drop it here.",
+        ),
+    ),
+    Broker(
+        "hdfc",
+        "HDFC Securities",
+        card=False,
+        open_url="https://investright.hdfcsec.com/profile",
+        steps=(
+            "Log in to InvestRight and open Reports. It is also under the profile icon at the "
+            "top right.",
+            "Under Trade Details/Order Details, open Equity Trade Details (Equity Derivative "
+            "Trade Details for F&O).",
+            "Set the dates and download it as Excel.",
+            "On HDFC SKY, the report is Reports & Statements, then Trade Summary.",
+            "Drop the files here.",
+        ),
+    ),
+    Broker(
+        "icici",
+        "ICICI Direct",
+        card=False,
+        logo="icici.png",
+        open_url="https://secure.icicidirect.com/trading/equity/tradebook",
+        steps=(
+            "Open Stocks, then Trade Book. F&O trades have their own page: F&O, then Trade Book.",
+            "Set the Period and tap View.",
+            "Download it as Excel or CSV.",
+            "The P&L Statement and Equity Capital Gain reports don't list each trade.",
+            "Drop the files here.",
+        ),
+    ),
+    Broker(
+        "iifl",
+        "IIFL Securities",
+        card=False,
+        logo="iifl.png",
+        open_url="https://markets.iiflcapital.com/",
+        steps=(
+            "Open the menu at the top right, then Reports.",
+            "Under Account related, open Trade Listing.",
+            "Pick the duration and the product, tap Show, then download it as Excel.",
+            "A day's contract note in Excel works too, and it has each trade's time.",
+            "Don't drop both for the same day: that day would count twice.",
+        ),
+    ),
+    Broker(
+        "indmoney",
+        "INDmoney",
+        card=False,
+        logo="indmoney.png",
+        open_url="https://www.indmoney.com/",
+        note="INDmoney gives its statements as PDF files, and Scope can't read a PDF yet.",
+        steps=(
+            "Log in on INDmoney's website, open the reports page, then Transaction Statement.",
+            "Download the statement for each financial year you traded in, or set a custom date "
+            "range.",
+        ),
+    ),
+    Broker(
+        "mstock",
+        "mStock",
+        card=False,
+        logo="mstock.png",
+        open_url="https://trade.miraeassetmaps.in/",
+        steps=(
+            "Log in; you land on Trade History. From the menu, it is Intelligent Reports, then "
+            "Trade History Report.",
+            "Pick the dates, up to 600 days at a time, and tap Download. Email sends the same "
+            "file.",
+            "Drop it here.",
+        ),
+    ),
+    Broker(
+        "sbi",
+        "SBI Securities",
+        card=False,
+        logo="sbi.png",
+        note="We haven't walked SBI Securities' reports yet, so these are the general steps.",
+        steps=GENERAL_STEPS,
+    ),
 )
 
 BY_KEY: dict[str, Broker] = {b.key: b for b in BROKERS}
@@ -261,21 +371,23 @@ OTHER = "other"
 """The key the page carries for a name that is not in the registry."""
 
 # Step 2's export guide. D9-signed by rikk on the ticket, 18 Dec 2026.
-OTHER_STEPS: tuple[str, ...] = (
-    "Open your broker's reports or back office.",
-    "Find the tradebook: every trade, not the P&L or the ledger, as CSV or Excel.",
-    "Drop the files here.",
-)
+OTHER_STEPS: tuple[str, ...] = GENERAL_STEPS
 """The guide for a broker not in the registry: Scope's own words, with no link."""
 GUIDE_TIME = "about two minutes"
 GUIDE_LAST_LINE = (
     "If your broker limits the dates, download one file per year or segment and drop them all "
     "together."
 )
+KEEP_LINE = "Keep these files. Once Scope reads files from {name}, you can add them all at once."
+"""The guide's last line where step 2 has no drop box: what to keep, never "drop"."""
+_DROP_STEP = re.compile(r"^(?:don['\u2019]t )?drop\b", re.IGNORECASE)
+_DROP_TAIL = re.compile(r",? (?:then |and )?drop (?:them|it)(?: all)? here\b", re.IGNORECASE)
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
 POINTER = "This file is a one-off. Connect {name} and Scope keeps your trades current."
+FILE_ONLY = "Scope reads your {name} trades from the tradebook you download from {name}."
+"""Step 2's line for a broker with no connect at all (D9-signed on the ticket)."""
 SHORTEST_NAME = 3
 LONGEST_NAME = 40
 
@@ -297,17 +409,51 @@ def clean_name(name: str) -> str | None:
 
 
 def chosen(key: str | None, name: str | None) -> dict | None:
-    """The broker step 2 names, from the address step 1 sent him to; None for anything else."""
+    """The broker step 2 names, from the address step 1 sent him to; None for anything else.
+    ``columns`` is whether his file is read from the columns he confirms: every broker with no
+    checked reader, except one whose file is no list of trades (``closed``)."""
     if key in BY_KEY:
         b = BY_KEY[key]
-        return {"key": b.key, "name": b.name, "reader": b.reader, "broker": b}
+        return {
+            "key": b.key,
+            "name": b.name,
+            "reader": b.reader,
+            "broker": b,
+            "closed": b.closed,
+            "columns": not b.reader and not b.closed,
+        }
     if key == OTHER and (kept := clean_name(name or "")):
-        return {"key": OTHER, "name": kept, "reader": False, "broker": None}
+        return {
+            "key": OTHER,
+            "name": kept,
+            "reader": False,
+            "broker": None,
+            "closed": "",
+            "columns": True,
+        }
     return None
+
+
+NO_CHECKED_READER = (
+    "Scope has no checked reader for {name}'s file yet. Drop it here and tap which column is "
+    "which; nothing is read until you have confirmed every one."
+)
+"""Step 2's line for a broker with no checked reader. New words, pending D9."""
 
 
 def any_connect_live() -> bool:
     return any(b.connect for b in BROKERS)
+
+
+def _steps_shown(steps: tuple[str, ...], reader: bool) -> tuple[str, ...]:
+    """The guide's steps as the page shows them. Where step 2 has no drop box (a broker Scope
+    can't read yet), a step that says to drop the files, or not to drop them, is left off, and a
+    step that ends by saying it loses that clause, so no sentence asks for a box that isn't
+    there. So a caution that every page must show sits in a step of its own, never in a step
+    that begins with "Drop"."""
+    if reader:
+        return steps
+    return tuple(_DROP_TAIL.sub("", s) for s in steps if not _DROP_STEP.match(s))
 
 
 def guide_for(chosen: dict | None) -> dict | None:
@@ -316,13 +462,22 @@ def guide_for(chosen: dict | None) -> dict | None:
         return None
     name = chosen["name"]
     b = chosen["broker"]
-    steps = b.steps if b else OTHER_STEPS
+    # A broker with no checked reader has a drop box too (his file is read from the
+    # columns he confirms); only a closed broker has none.
+    drop_box = bool(chosen["reader"] or chosen["columns"])
+    steps = _steps_shown(b.steps if b else OTHER_STEPS, drop_box)
+    if not steps:
+        last_line = ""
+    elif drop_box:
+        last_line = GUIDE_LAST_LINE
+    else:
+        last_line = KEEP_LINE.format(name=name)
     return {
         "title": f"Export your {name} tradebook",
         "note": b.note if b else "",
         "steps": steps,
         "time": GUIDE_TIME,
-        "last_line": GUIDE_LAST_LINE if steps else "",
+        "last_line": last_line,
         "open_url": b.open_url if b else "",
         "open_label": f"Open {name}",
         "blocked": BLOCKED.format(name=name),
@@ -330,4 +485,7 @@ def guide_for(chosen: dict | None) -> dict | None:
         "asked": ASKED,
         "pointer": POINTER.format(name=name) if b and b.connect else "",
         "heading": f"Add your {name} trades",
+        # Only true where Scope has a reader and no connect: a broker it cannot read yet keeps
+        # the can't-read line alone (review 19 Dec).
+        "file_only": FILE_ONLY.format(name=name) if b and b.reader and not b.connect_line else "",
     }

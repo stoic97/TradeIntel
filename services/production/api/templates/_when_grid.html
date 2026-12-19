@@ -1,5 +1,6 @@
 {#- When you trade's chips, grid and its table, under the heading of the page that shows it
     (Your numbers, the clock's hero screen). w.marked, when set, outlines one cell. -#}
+{%- from "_components.html" import chart_caption %}
 {%- set w = when %}
   {%- if w.chips %}
   <nav class="when__chips" aria-label="Which days">
@@ -10,16 +11,20 @@
   <p class="body-small numbers__thin"><span class="num">{{ Figure(w.left_out, "trades")|count }}</span> {{ "trade is" if w.left_out == 1 else "trades are" }} under All days only: shares, futures, and options whose expiry isn't in your file.</p>
   {%- endif %}
   {%- for b in w.blocks %}
+  {%- set opens = namespace(any=false) %}
   <svg class="when__grid" viewBox="0 0 {{ b.width }} {{ b.height }}" role="img" aria-label="Your trades by weekday and hour opened">
     {%- for col in b.columns %}<text x="{{ col.x }}" y="10" class="when__hour">{{ Figure(col.hour, "hour") }}</text>{% endfor %}
     {%- for r in b.rows %}<text x="0" y="{{ r.y + 14 }}" class="when__day">{{ r.short }}</text>
       {%- for c in r.cells %}
-      {%- if c.href %}<a href="{{ c.href }}" class="when__cell"><title>{{ r.weekday }}, {{ Figure(c.hour, "hour") }}:00: {{ Figure(c.trades, "trades")|count }} {{ "trade" if c.trades == 1 else "trades" }}, {{ Figure(c.net, "rupees")|rupees }}</title>{% endif -%}
+      {%- if c.href %}{% set opens.any = true %}<a href="{{ c.href }}" class="when__cell"><title>{{ r.weekday }}, {{ Figure(c.hour, "hour") }}:00: {{ Figure(c.trades, "trades")|count }} {{ "trade" if c.trades == 1 else "trades" }}, {{ Figure(c.net, "rupees")|rupees }}</title>{% endif -%}
       <rect x="{{ c.x }}" y="{{ c.y }}" width="{{ w.cell_w }}" height="{{ w.cell_h }}" rx="3" class="{{ c.tone }}"/>{% if c.hatch %}{{ c.hatch }}{% endif %}{% if w.marked and w.marked[0] == r.weekday and w.marked[1] == c.hour %}<rect x="{{ c.x - 1 }}" y="{{ c.y - 1 }}" width="{{ w.cell_w + 2 }}" height="{{ w.cell_h + 2 }}" rx="4" class="when__mark"/>{% endif %}
       {%- if c.href %}</a>{% endif %}
       {%- endfor %}
     {%- endfor %}
   </svg>
+  {%- if opens.any %}
+  {{ chart_caption("hour") }}
+  {%- endif %}
   {%- endfor %}
   <details class="when__numbers">
     <summary class="link" id="when-numbers-title">Every hour as numbers</summary>

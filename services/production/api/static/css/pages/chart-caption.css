@@ -1,0 +1,5 @@
+/* The one line under a chart whose marks open trades (chart_caption in _components.html):
+   the page's small text, close under the chart, one line on a 390px phone. */
+.chart-caption {
+  margin: var(--space-1) 0 0;
+}
