@@ -31,6 +31,7 @@ from services.production.charges import compute as charges
 from services.production.charges import rates
 from services.production.ctr import reconstruct as rc
 from services.production.ctr.adapters import filemap, table
+from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import duplicates as dup
 from services.production.ctr.intake import outcomes as oc
@@ -52,7 +53,7 @@ def text_of(content: bytes) -> str:
     rejects it like any file we do not recognise.
     """
     try:
-        return _trade_lines(workbook.text_of(content, oc.headers()))
+        return _trade_lines(workbook.text_of(content, oc.is_header))
     except workbook.UnreadableWorkbook:
         return content.decode("utf-8-sig", errors="replace")
 
@@ -69,22 +70,28 @@ def _trade_lines(text: str) -> str:
     """The text as its reader reads it: under the reader's own header. Every line stays,
     the broker's own lines that are not trades too: the reader counts those and sets them
     aside with their reason (``table.NOT_A_TRADE``). A file under its reader's own header
-    comes back unchanged, byte for byte."""
+    comes back unchanged, byte for byte.
+
+    A broker read from a map is chosen by its columns' names, in any order and among others
+    (``read_map``); its file is written here under the map's own header, its columns in the
+    map's order, a column the map has no place for left out. That is the text every row's
+    raw line is kept in, so a row reads the same whichever order the broker wrote it in."""
     adapter = oc.select_adapter(text)
-    if adapter is None:
+    if adapter is None or adapter.read_map is None:
         return text
     lines = text.splitlines()
     found = tuple(c.strip().lstrip("\ufeff") for c in _cells(lines[0]))
-    # A header the reader takes as its own (Zerodha's equity file) is read as it stands.
-    renamed = found != adapter.header and found not in adapter.also_headers
-    if not renamed:
+    named = rmap.resolve(adapter.read_map, found)
+    have = {c for c in named if c is not None}
+    # The map's own columns this file has, in the map's order; an optional one it lacks is
+    # left out, so a header the reader takes as its own (Zerodha's equity file) stands.
+    header = tuple(c for c in adapter.read_map.header.columns if c in have)
+    if found == header:
         return text
-    renames = dict(adapter.renames)
-    named = [renames.get(h, h) for h in found]
-    at = [named.index(h) for h in adapter.header]
+    at = [named.index(c) for c in header]
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(adapter.header)
+    writer.writerow(header)
     for line in lines[1:]:
         cells = _cells(line)
         writer.writerow([cells[i] if i < len(cells) else "" for i in at])

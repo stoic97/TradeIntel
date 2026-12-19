@@ -46,3 +46,61 @@ exports:
     where_it_lives: Reports
     is_the_one_we_need: false
     note: Funds in and out. Not trades at all.
+# How the Trade Book is read: the columns, their words, and the one symbol decoder. Checked
+# against read_map's schema when the app starts. The header is the support page's; a file
+# under the one the public readers recorded is read through the aliases, and its Symbol code
+# (a second spelling of the name) is left out.
+read:
+  broker_id: fyers
+  file: [csv]
+  header:
+    columns: [Name, Date and time, Side, Product type, Qty, Traded price, Total value, Segment,
+              Exchange order ID, FYERS order ID]
+    aliases: {Symbol name: Name, Date & time: Date and time, OMS order ID: FYERS order ID}
+  rows:
+    refuse:
+      # Its symbol names the contract's month and not its day, and the day an MCX option
+      # expires is set by the exchange per commodity: no rule in Scope gives it yet.
+      - when: {column: Segment, equals: Commodity}
+        reason: "commodity contract {cells[Name]!r} names its month but not its expiry day, and no rule in Scope gives MCX's expiry day yet"
+    keep:
+      column: Segment
+      one_of: [Derivatives]
+      otherwise: "segment {cells[Segment]!r} is not one this reader knows"
+  not_a_trade:
+    - all:  # Fyers' offsetting entry: product "-", stamped midnight, an NDIR order id
+        - {column: Product type, equals: "-"}
+        - {column: Date and time, ends_with: "12:00:00 AM"}
+        - {column: FYERS order ID, starts_with: NDIR}
+  timestamp:
+    column: Date and time
+    formats: ["%d %b %Y, %I:%M:%S %p"]
+    unreadable: "unparseable date/time: {error}"
+  side:
+    column: Side
+    buy: [BUY]
+    sell: [SELL]
+    unknown: "unknown side {label!r}"
+  quantity:
+    column: Qty
+    unit: units
+  price:
+    # Total value is the trade's total and must round to Traded price; the price is derived.
+    column: Traded price
+    value: Total value
+    positive: [value]
+    not_positive: "total value must be positive, got {value}"
+    agree: rounds_to_price
+    disagree: "total value {value} over quantity {quantity} is {each:.6f}, which does not round to the traded price {price}"
+    fill_price: value_over_quantity
+    quoted: true
+  product: Product type
+  instrument:
+    # No exchange column: the decoder says SENSEX and BANKEX are BSE's, every other NSE's.
+    decoder: nse_trading_symbol_derivative
+    columns: {symbol: Name}
+  overlap:
+    by: trading_day
+    with: Segment
+  fixture: data/fixtures/fyers_tradebook_sample.csv
+  golden: data/golden/fyers_tradebook_sample.ctr.json
