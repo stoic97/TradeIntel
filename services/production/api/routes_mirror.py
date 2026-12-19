@@ -129,7 +129,7 @@ def load_record(request: Request):
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
-        unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+        unit = outcomes.unit_of(imp)  # what a line counts
         if is_sample(request):
             return None, (
                 trips,

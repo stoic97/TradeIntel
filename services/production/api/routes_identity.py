@@ -19,6 +19,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import object_session
 
 from services.production.accounts import auth
 from services.production.api import door, limits
@@ -122,6 +123,17 @@ pages, and the screens where a rule or a number is set, describe files and setti
 counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
 
 
+def _unit_of(request: Request, imp) -> units.Unit:
+    """The unit of the upload a page is about. A record's unit can depend on its rows
+    (``outcomes.unit_of``), so an import whose session has closed is read again to decide it."""
+    if not isinstance(imp, m.Import):
+        return outcomes.unit_of(getattr(imp, "adapter_id", None))
+    if object_session(imp) is not None:
+        return outcomes.unit_of(imp)
+    with make_session(request.app.state.engine) as sess:
+        return outcomes.unit_of(sess.get(m.Import, imp.id))
+
+
 def _record_unit(request: Request, session, name: str, context: dict) -> units.Unit:
     """The unit of the record a counting page is drawn from: the upload it is about, else the
     signed-in trader's record, else the record the request loaded (``loader.load_for``). Any
@@ -129,7 +141,7 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
     if not name.startswith(COUNTING_PAGES) or context.get("sample"):
         return units.TRADE
     if context.get("imp") is not None:
-        return outcomes.unit_of(getattr(context["imp"], "adapter_id", None))
+        return _unit_of(request, context["imp"])
     if session is None:  # a page signed out (a shared challenge): the record it loaded
         return units.current()
     from services.production import demo
@@ -137,7 +149,7 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
     with make_session(request.app.state.engine) as sess:
         trader = sess.get(m.Trader, session.trader_id)
         imp = demo.current_import(sess, trader) if trader is not None else None
-        return outcomes.unit_of(imp.adapter_id if imp is not None else None)
+        return outcomes.unit_of(imp)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:

@@ -428,7 +428,7 @@ def load_for(
         return [], None
     # What a line of this record counts, current from here on, so every count a page builds
     # says its noun (ctr.adapters.units): trades, or contract-days.
-    units.use(outcomes.unit_of(imp.adapter_id))
+    units.use(outcomes.unit_of(imp))
     rows = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts)
     ).all()

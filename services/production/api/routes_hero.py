@@ -40,7 +40,7 @@ def _earlier(sess, request: Request, imp) -> H.Record | None:
     return H.Record(
         shown,
         before,
-        SF.record_context(shown, unit=outcomes.unit_of(before.adapter_id)),
+        SF.record_context(shown, unit=outcomes.unit_of(before)),
         loader.expiries_for(sess, before),
     )
 

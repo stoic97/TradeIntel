@@ -27,7 +27,7 @@ TRADE_ROWS = [
 ]
 
 
-def _global(rows: list[tuple[str, ...]]) -> str:
+def global_file(rows: list[tuple[str, ...]]) -> str:
     out = io.StringIO()
     writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n")
     out.write(",".join(dhan_global.HEADER) + "\n")  # Dhan writes its header unquoted
@@ -55,4 +55,4 @@ GLOBAL_ROWS = [
 ]  # fmt: skip
 
 TRADE_TEXT = "\n".join([TRADE_HEADER, *TRADE_ROWS]) + "\n"
-GLOBAL_TEXT = pl.text_of(_global(GLOBAL_ROWS).encode())  # as an upload is read
+GLOBAL_TEXT = pl.text_of(global_file(GLOBAL_ROWS).encode())  # as an upload is read
