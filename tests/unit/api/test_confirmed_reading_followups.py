@@ -13,7 +13,7 @@ Proposed for gate 2: the second branch. 1288's ruling (comment 18604, gate 2) sa
 confirmed reading: /charges says so and takes no file, and a charges file kept from an earlier
 record is not put against it either.
 
-Every file here is made up; the trades are 1288's layout A (tests/unit/api/test_confirm_columns).
+Every file here is made up; the trades are layout A (tests/helpers/confirmed_columns.py).
 """
 
 from __future__ import annotations
@@ -29,8 +29,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
 from tests.helpers.admin_page import row_of, view
-from tests.helpers.form_token import token_for
-from tests.unit.api.test_confirm_columns import (
+from tests.helpers.confirmed_columns import (
     LINE,
     a_record,
     drop,
@@ -38,6 +37,7 @@ from tests.unit.api.test_confirm_columns import (
     main_of,
     said,
 )
+from tests.helpers.form_token import token_for
 
 OFFER = "Scope reads files differently"
 KOTAK = "Kotak Securities"
