@@ -81,18 +81,33 @@ def plan_kind(exchange: str, segment: str, entry_ts: datetime, exit_ts: datetime
     return None if seg is None else _plan_kind(seg)
 
 
+BEFORE_TABLE = "before_table"
+"""An order is dated before the rate table starts."""
+NO_SEGMENT = "segment"
+"""The table has no rate for the trade's segment on its exchange (a BSE share)."""
+NO_INSTRUMENT = "instrument"
+"""The segment has rates, but not for this instrument (a BSE stock option)."""
+NO_BROKERAGE = "broker"
+"""No brokerage plan for the trade's broker, or for this kind of trade on it."""
+WHY = (BEFORE_TABLE, NO_SEGMENT, NO_INSTRUMENT, NO_BROKERAGE)
+"""Why a trade is not priced, decided here, once, and stored with it. In the order the pages
+say them."""
+
+
 @dataclass(frozen=True)
 class TripCharges:
-    """What one trade was charged, or why it can't be said."""
+    """What one trade was charged, or why it can't be said: ``why`` is one of ``WHY``, and
+    ``reason`` the detail, for a log."""
 
     covered: bool
     total: Decimal = ZERO
     by_component: dict[str, Decimal] = field(default_factory=dict)
     reason: str | None = None
+    why: str | None = None
 
 
-def _uncovered(reason: str) -> TripCharges:
-    return TripCharges(covered=False, reason=reason)
+def _uncovered(why: str, reason: str) -> TripCharges:
+    return TripCharges(covered=False, reason=reason, why=why)
 
 
 Orders = Sequence[tuple[Decimal, Decimal]]
@@ -152,17 +167,26 @@ def trip_charges(
     entry_orders: Orders | None = None,
     exit_orders: Orders | None = None,
     settled_at_expiry: bool = False,
+    symbol: str | None = None,
 ) -> TripCharges:
     """The charges on one trade: its opening side and its closing side, each on its own date.
 
     Without ``entry_orders`` / ``exit_orders`` each side is one executed order (Dhan's
     export has no order id, so that is its approximation: ruled 14 Nov 2026, Q2). A trade
     ``settled_at_expiry`` has no closing order, so only its opening side is charged.
+
+    A trade it can't price says why, in ``why``: its segment, then its instrument (by
+    ``symbol``, its underlying), then an order's date, then its brokerage. A segment or an
+    instrument the table has no rate for stays unpriced on any date, so that is the reason
+    said when the date is early too.
     """
     opened, closed = _day(entry_ts), _day(exit_ts)
     seg = rate_segment(exchange, segment, same_day=opened == closed)
     if seg is None:
-        return _uncovered(f"the rate table has no rows for {exchange} {segment}")
+        return _uncovered(NO_SEGMENT, f"the rate table has no rows for {exchange} {segment}")
+    only = R.ONLY_FOR.get(seg)
+    if only is not None and symbol is not None and symbol.upper() not in only:
+        return _uncovered(NO_INSTRUMENT, f"the rate table's {seg} rows are not for {symbol}")
     long = str(getattr(direction, "value", direction)).upper() == "LONG"
     sides = (
         ("buy" if long else "sell", entry_price * quantity, opened, entry_orders),
@@ -183,10 +207,12 @@ def trip_charges(
                 orders=orders,
             ).items():
                 total[component] = total.get(component, ZERO) + amount
+    except R.BeforeTable as exc:
+        return _uncovered(BEFORE_TABLE, str(exc))
     except R.NotCovered as exc:
-        return _uncovered(str(exc))
+        return _uncovered(NO_SEGMENT, str(exc))
     except B.UnknownBroker as exc:
-        return _uncovered(str(exc))
+        return _uncovered(NO_BROKERAGE, str(exc))
     return TripCharges(covered=True, total=sum(total.values(), ZERO), by_component=total)
 
 

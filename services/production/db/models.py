@@ -296,7 +296,9 @@ class TripCharge(Base, _InsertOnly):
     Kept as the import computed it, so "where the money went" reads it back rather than
     working it out again. One row per component when the charges were calculated
     (BROKERAGE, STT, CTT, EXCHANGE, SEBI, STAMP, GST, IPFT); one row with no component for
-    any other source (``tradebook``, ``statement``, ``not_priced``, ``none``).
+    any other source (``tradebook``, ``statement``, ``not_priced``, ``none``), except that a
+    ``not_priced`` row keeps in ``component`` why the pricing step could not price it
+    (``charges.compute.WHY``). One stored before that was kept has none.
     """
 
     __tablename__ = "trip_charge"

@@ -349,6 +349,11 @@ class ImportPlan:
     total shared across the day, ruled 14 Nov 2026 Q4), ``not_priced`` (the rate table
     doesn't reach it) or ``none``."""
     trips_not_priced: int = 0
+    trip_not_priced_why: tuple[str | None, ...] = ()
+    """Per trip, in ``trips`` order: why the pricing step could not price it
+    (``compute.WHY``), None for every other source. Decided there, once, and stored with the
+    trip, so no page infers it. Not in the digest: it follows from the trips and the rate
+    table, as their sources do."""
     trip_fees_components: tuple[tuple[tuple[str, Decimal], ...], ...] = ()
     """Per trip, in ``trips`` order: what the charges were made of, by component, where they
     were calculated (TICKET-995); empty for every other source. Not in the digest: it is the
@@ -511,15 +516,17 @@ def _price(
     str | None,
     tuple[tuple[str, str | None, str], ...],
     tuple[tuple[tuple[str, Decimal], ...], ...],
+    tuple[str | None, ...],
 ]:
     """Each trip's charges (TICKET-912). Returns the trips, each one's source, how many the
-    rate table doesn't reach, the provenance, his day totals against ours, and each trip's
-    components where they were calculated (TICKET-995)."""
+    rate table doesn't reach, the provenance, his day totals against ours, each trip's
+    components where they were calculated (TICKET-995), and why each unpriced one is."""
     none: tuple[tuple[str, Decimal], ...] = ()
+    unsaid: tuple[str | None, ...] = (None,) * len(trips)
     if fees_in_file:
-        return trips, ("tradebook",) * len(trips), 0, None, (), (none,) * len(trips)
+        return trips, ("tradebook",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
     if given is None:
-        return trips, ("none",) * len(trips), 0, None, (), (none,) * len(trips)
+        return trips, ("none",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
     fills_by_id = {f.fill_id: f for f in fills}
     trips_per_fill: dict[str, int] = {}
     for t in trips:
@@ -529,6 +536,7 @@ def _price(
     sources: list[str] = []
     ours: list[Decimal | None] = []
     parts: list[tuple[tuple[str, Decimal], ...]] = []
+    why: list[str | None] = []
     for t in trips:
         entry_orders, exit_orders = _orders(t, fills_by_id, trips_per_fill)
         got = charges.trip_charges(
@@ -546,7 +554,9 @@ def _price(
             entry_orders=entry_orders,
             exit_orders=exit_orders,
             settled_at_expiry=t.held_to_expiry,
+            symbol=t.symbol,
         )
+        why.append(got.why)
         if got.covered:
             priced.append(t.model_copy(update={"fees": got.total}))
             sources.append("calculated")
@@ -570,6 +580,7 @@ def _price(
             priced[i] = priced[i].model_copy(update={"fees": share})
             sources[i] = "statement"
             parts[i] = none  # his total, shared: it has no breakdown
+            why[i] = None
         scales.append((day, None if mine is None else str(mine), str(his)))
 
     start, table_rows, _raw = rates.load()
@@ -595,6 +606,7 @@ def _price(
         provenance,
         tuple(scales),
         tuple(parts),
+        tuple(why),
     )
 
 
@@ -710,7 +722,7 @@ def plan_import(
         if profile is None
     )
     days = [_trading_day(t, profile_map) for t in result.round_trips]
-    trips, trip_sources, not_priced, provenance, day_scales, trip_parts = _price(
+    trips, trip_sources, not_priced, provenance, day_scales, trip_parts, trip_why = _price(
         list(result.round_trips),
         fills,
         days,
@@ -777,6 +789,7 @@ def plan_import(
         fees_source=fees_source,
         trip_fees_source=trip_sources,
         trips_not_priced=not_priced,
+        trip_not_priced_why=trip_why,
         trip_fees_components=trip_parts,
         trip_trading_days=tuple(days),
         charges_provenance=provenance,
