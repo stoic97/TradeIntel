@@ -33,6 +33,15 @@ NAMES = [
     "Axis Direct",
     "Alice Blue",
     "Nuvama",
+    # Changed by hand: seven brokers joined the registry on 19 Dec 2026, each with a letter mark
+    # until its own square mark is taken from its own site.
+    "Geojit",
+    "HDFC Securities",
+    "ICICI Direct",
+    "IIFL Securities",
+    "INDmoney",
+    "mStock",
+    "SBI Securities",
 ]
 
 
@@ -61,7 +70,11 @@ def test_every_broker_has_its_file_or_a_documented_letter_mark():
 
 
 # Kotak's broker site; kotakneo.com, the registry's link, is its trading app.
-_OTHER_OWN_SITES = {"Kotak Securities": {"kotaksecurities.com"}}
+_OTHER_OWN_SITES = {
+    "Kotak Securities": {"kotaksecurities.com"},
+    # SBI Securities has no report link in the registry (its reports aren't walked yet).
+    "SBI Securities": {"sbisecurities.in"},
+}
 
 
 def _site(url: str) -> str:

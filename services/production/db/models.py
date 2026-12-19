@@ -696,6 +696,32 @@ class UnknownHeader(Base):
     last_seen: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
+class ColumnMap(Base):
+    """Which column of a trader's file is which, for a broker Scope has no checked reader for:
+    the symbol, buy or sell, quantity, price, date and time. Scope proposes each from the
+    column names; nothing is read until he has confirmed every one by tapping a column header
+    (``intake.confirmed``). One row per trader, broker and layout (``key``, the sha256 of the
+    file's column names, normalised), so a later file in the same layout is read with what he
+    confirmed and its trades join the same record.
+
+    ``header`` and ``columns`` are JSON: the file's column names as written, and each field's
+    column. ``pending`` is the upload waiting on his confirmation (its files' ids and the day he
+    downloaded them), emptied once read. His own record, so deletion removes it with him."""
+
+    __tablename__ = "column_map"
+    __table_args__ = (UniqueConstraint("trader_id", "key", "broker_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    key: Mapped[str] = mapped_column(String(64))
+    broker_key: Mapped[str] = mapped_column(String(32))
+    broker_name: Mapped[str] = mapped_column(String(40))
+    header: Mapped[str] = mapped_column(Text)
+    columns: Mapped[str] = mapped_column(Text)
+    pending: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
 class MarketToken(Base):
     """The day's Fyers token, one row (TICKET-998). It can place orders, so only its Fernet
     ciphertext is kept, under the file key; the sync is the one reader that decrypts it. A new

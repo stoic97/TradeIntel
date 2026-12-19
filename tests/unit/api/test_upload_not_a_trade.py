@@ -25,9 +25,14 @@ from tests.helpers.upload import upload
 
 # F1, a NIFTY weekly call on 11 Nov, and F2, a SENSEX weekly call on 12 Nov, with Fyers'
 # offsetting entry beside F1: four trades and one line that is not a trade.
-NDIR = fixture.THIS_YEAR[6]
-F1 = fixture.THIS_YEAR[7:9]
-F2 = fixture.THIS_YEAR[4:6]
+# Picked by name, not position: the fixture gained MCX rows (TICKET-1300).
+NDIR = next(r for r in fixture.THIS_YEAR if r[9].startswith("NDIR"))
+F1 = [
+    r
+    for r in fixture.THIS_YEAR
+    if r[0] == "NIFTY26N1724000CE" and r[1].startswith("11 Nov") and r[3] == "Intraday"
+]
+F2 = [r for r in fixture.THIS_YEAR if r[0] == "SENSEX26N1982000CE"]
 # A second pair on 11 Nov, at other times and another strike: the same day, other trades.
 F5 = [
     ("NIFTY26N1724100CE", "11 Nov 2026, 01:30:00 PM", "SELL", "Intraday", "65", "90",
