@@ -19,8 +19,13 @@ from html import unescape
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
+from services.production.accounts import broker_connection as bc
+from services.production.accounts import consent as cs
 from services.production.api import brokers
+from services.production.db import models as m
+from services.production.db.session import make_session
 from tests.helpers import connect_frame as cf
 
 TEMPLATES = Path("services/production/api/templates")
@@ -477,3 +482,79 @@ def test_dhans_page_keeps_no_old_one_column_steps(client):
     text = cf.said(cf.main_of(client.get("/connect/dhan").text))
     assert "Make a token on Dhan · 3 steps, about two minutes" not in text
     assert "Application name: Scope." not in text
+
+
+# ---------- page read of #481 (rikk's session, 19 Dec): titles, the folded consent, Guide me ----------
+
+CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how to stop"
+"""rikk's ruling on the ticket, D9-signed with the frame's words."""
+CSS_DIR = Path("services/production/api/static/css/pages")
+
+
+@pytest.mark.parametrize("key", cf.BROKERS)
+def test_a_steps_title_and_body_are_separate_elements(key):
+    """The title read into its body as one sentence; now it is a line of its own."""
+    for raw, (title, body, _boxed) in zip(_steps_of(cf.render_frame(key)), STEPS[key], strict=True):
+        li = unescape(raw)
+        assert re.search(
+            r'<strong class="connect-steps__title">' + re.escape(title) + r"</strong>\s*"
+            r'<p class="connect-steps__body">' + re.escape(body) + "</p>",
+            li,
+        ), title
+    css = CSS.read_text(encoding="utf-8")
+    title_rule = re.search(r"\.connect-steps__title \{([^}]*)\}", css)
+    assert title_rule and "display: block" in title_rule.group(1)
+    body_rule = re.search(r"\.connect-steps__body \{([^}]*)\}", css)
+    assert body_rule and "font-weight: 400" in body_rule.group(1)
+
+
+def _form_of(html: str) -> str:
+    found = re.search(r'<form class="connect-frame__form".*?</form>', html, re.DOTALL)
+    assert found, "the card has its form"
+    return found.group(0)
+
+
+def test_the_consent_text_is_folded_and_the_tick_sits_above_the_button(client):
+    form = _form_of(client.get("/connect/dhan").text)
+    fold = re.search(r'<details class="connect-broker__consent">(.*?)</details>', form, re.DOTALL)
+    assert fold, "the consent text is in a fold he opens"
+    assert " open" not in fold.group(0).split(">", 1)[0], "folded until he opens it"
+    summary = re.search(r"<summary\b[^>]*>(.*?)</summary>", fold.group(1), re.DOTALL)
+    assert summary and cf.said(summary.group(1)) == CONSENT_SUMMARY
+    inside = cf.said(fold.group(1))
+    for words in (
+        cs.BROKER_PULL.what_we_fetch,
+        cs.BROKER_PULL.promise,
+        cs.BROKER_PULL.how_to_stop,
+        cs.BROKER_PULL.what_stopping_keeps,
+    ):
+        assert words in inside, "the full text is unchanged and reachable"
+    assert 'name="agree"' not in fold.group(0), "the tick is outside the fold"
+    after_fold = form.split("</details>", 1)[1]
+    tick = re.search(
+        r'<label class="connect-broker__agree[^"]*">(.*?)</label>', after_fold, re.DOTALL
+    )
+    assert tick and 'name="agree"' in tick.group(1) and " required" in tick.group(1)
+    assert cf.said(tick.group(1)) == cs.BROKER_PULL.purpose.title
+    between = after_fold.split("</label>", 1)[1].split("<button", 1)[0]
+    assert between.strip() == "", "the tick sits directly above the button"
+
+
+def test_once_agreed_there_is_no_fold_and_no_tick(client, engine):
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader)).first()
+        bc.grant(sess, trader)
+        sess.commit()
+    form = _form_of(client.get("/connect/dhan").text)
+    assert "<details" not in form and 'name="agree"' not in form
+
+
+def test_guide_me_stays_hidden_while_its_hidden_attribute_is_set(client):
+    """At phone width "Guide me" showed: the kit's .btn--text sets display: flex, which beats
+    the hidden attribute. One rule fixes the connect tab and the upload tab together."""
+    css = "".join(p.read_text(encoding="utf-8") for p in sorted(CSS_DIR.glob("*.css")))
+    assert re.search(r"\.guide__me\[hidden\] \{ display: none; \}", css)
+    for path in ("/connect/dhan", "/upload?broker=dhan"):
+        button = re.search(r"<button\b[^>]*data-guide-me[^>]*>", client.get(path).text)
+        assert button and 'class="btn btn--text guide__me"' in button.group(0), path
+        assert " hidden" in button.group(0), path

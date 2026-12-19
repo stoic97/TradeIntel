@@ -1,7 +1,9 @@
 {#- A broker's Connect tab: the frame (connect/_frame.html), the connection he has, connect
     again, and Disconnect. One page for every broker that connects; the broker's words come
     from connect_guides.py and its route's own lines (``f`` is the frame for this broker).
-    Every sentence here is the app's own, D9-signed on its ticket. -#}
+    Every sentence here is the app's own, D9-signed on its ticket. The broker consent's full
+    text is folded into a <details> he opens (it works without a script); the tick that grants
+    it stays outside the fold, directly above the button (rikk's ruling on 1333). -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
@@ -35,14 +37,14 @@
   <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="/upload?broker={{ f.key }}">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect {{ f.name }}</span></nav>
   {%- call connect_frame(f, heading=heading, lead=lead, error=error) %}
     {%- if not agreed %}
-    <div class="connect-broker__consent">
-      <p class="subhead">Before you connect</p>
+    <details class="connect-broker__consent">
+      <summary class="body-small connect-broker__consent-summary">{{ f.consent_summary }}</summary>
       <p class="body-small">{{ consent.what_we_fetch }}</p>
       <p class="body-small">{{ terms.key_life }}</p>
       <p class="body-small">{{ consent.promise }}</p>
       <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
-      <label class="connect-broker__agree body-small"><input type="checkbox" name="agree" value="yes" required> {{ consent.purpose.title }}</label>
-    </div>
+    </details>
+    <label class="connect-broker__agree body-small"><input type="checkbox" name="agree" value="yes" required> {{ consent.purpose.title }}</label>
     {%- endif %}
   {%- endcall %}
   {%- endif %}

@@ -51,6 +51,8 @@ HINT_READY = {
     TOKEN: "Scope checks this token with {name}, then uses it only to read your trades.",
 }
 BUTTON = {OAUTH: "Continue to {name}", TOKEN: "Connect {name}"}
+CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how to stop"
+"""The line that opens the folded broker consent above the tick (rikk's ruling on the ticket)."""
 COPY = "Copy"
 COPIED = "Copied"
 
@@ -352,6 +354,7 @@ def frame_for(key: str, base_url: str, *, agreed: bool = True) -> dict:
         "blocked": BLOCKED.format(name=name),
         "steps": tuple(Step(s.title, s.body, tuple(boxed(b) for b in s.boxed)) for s in g.steps),
         "expiry": g.expiry,
+        "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,
     }

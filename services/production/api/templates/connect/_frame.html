@@ -53,7 +53,8 @@
     {{ guide_me_blocked(f.blocked, f.url) }}
     <ol class="guide__steps connect-steps body-small">
       {%- for s in f.steps %}
-      <li class="connect-steps__step"><strong class="connect-steps__title">{{ s.title }}</strong> {{ s.body }}
+      <li class="connect-steps__step"><strong class="connect-steps__title">{{ s.title }}</strong>
+        <p class="connect-steps__body">{{ s.body }}</p>
         {%- if s.boxed %}
         <dl class="connect-boxed">
           {%- for b in s.boxed %}
