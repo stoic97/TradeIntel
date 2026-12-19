@@ -13,6 +13,13 @@ Gate (rikk's founder ruling on 1283, 18 Dec 2026, comment 18529):
    so Scope can't read it yet."
 Do not: guess charges; read a P&L statement or a ledger as trades; accept typed column names.
 
+Founder's rulings on Vishal's review (rikk, 19 Dec 2026): one more confirmation, "Is the quantity
+in lots or in units?", two taps, Scope's pick shown where it can tell; nothing is read until it is
+answered; with lots, each quantity is multiplied by its contract's lot size from the profiles and
+a contract with no known lot size is refused. The page says "Times are read as India time
+(IST)." A symbol is a share only if it looks like an exchange symbol and is not a summary word;
+with an exchange column confirmed, a BSE share is read on BSE.
+
 The two sentences above are the ruling's own words, typed from comment 18529, not read from the
 code. Every file here is made up, and every expected figure is worked by hand in its comment.
 """
@@ -138,7 +145,8 @@ def map_id_of(response) -> int:
 
 
 def tap(client, map_id: int, field: str, column: str | int, header=A_HEADER):
-    at = column if isinstance(column, int) or column == "in_date" else header.index(column)
+    answers = ("in_date", "none", "lots", "units")
+    at = column if isinstance(column, int) or column in answers else header.index(column)
     return client.post(
         f"/upload/columns/{map_id}",
         data={"csrf_token": token_for(client), "field": field, "column": str(at)},
@@ -161,6 +169,8 @@ A_PICKS = {
     "price": "Trade Price",
     "date": "Trade Date Time",
     "time": "in_date",
+    "exchange": "none",
+    "unit": "units",
 }
 B_PICKS = {
     "symbol": "Symbol Name",
@@ -169,6 +179,8 @@ B_PICKS = {
     "price": "Avg Price",
     "date": "Order Date",
     "time": "Order Time",
+    "exchange": "none",
+    "unit": "units",
 }
 
 
@@ -229,8 +241,11 @@ def test_scope_shows_its_pick_for_each_column_and_every_header_is_a_tap(fresh):
         ("Price", "Trade Price"),
         ("Date", "Trade Date Time"),
         ("Time", "In the date column"),
+        ("Exchange", "No exchange column"),
     ]:
         assert f"{label} {column} Scope's pick" in text
+    assert "Quantity in No pick Tap one" in text
+    assert text.count("Times are read as India time (IST).") == 1
     headers = re.findall(r'<button class="columns-pick__header[^"]*"[^>]*value="(\d+)"', html)
     assert headers == [str(i) for i in range(len(A_HEADER))]
     assert "Which column is the symbol?" in text
@@ -250,6 +265,14 @@ def test_nothing_is_read_until_every_column_is_confirmed(fresh, engine):
     assert "Confirm every column first. Nothing was read." in said(refused.text)
     assert imports(engine) == []
     tap(fresh, map_id, "time", "in_date")
+    tap(fresh, map_id, "exchange", "none")
+    # Every column confirmed, but not whether the quantity is in lots or units: still nothing.
+    page = said(main_of(fresh.get(f"/upload/columns/{map_id}").text))
+    assert "Is the quantity in lots or in units?" in page
+    assert "Read my file" not in page
+    assert read(fresh, map_id).status_code == 400
+    assert imports(engine) == []
+    tap(fresh, map_id, "unit", "units")
     assert "Read my file" in said(main_of(fresh.get(f"/upload/columns/{map_id}").text))
 
 
@@ -525,3 +548,164 @@ def test_a_symbol_that_is_neither_is_refused_not_guessed(written):
     when = datetime(2026, 11, 17, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
     with pytest.raises(RowRejected):
         symbols.DECODERS["trading_symbol"].decode({"symbol": written}, None, when)
+
+
+# ---------- lots or units (founder's ruling on Vishal's review, 19 Dec 2026) ----------
+
+# One NIFTY option, made up, in each of two files. NIFTY's lot for the December 2026 contract is
+# 65 (NSE_NIFTY.yaml). Bought at 100.00 and sold at 110.00, 130 units = 2 lots:
+#   (110.00 - 100.00) x 130 = 1,300.00, whichever way the file counts.
+O_HEADER = ("Symbol", "Side", "Qty", "Price", "Date", "Time")
+O_PICKS = {
+    "symbol": "Symbol",
+    "side": "Side",
+    "quantity": "Qty",
+    "price": "Price",
+    "date": "Date",
+    "time": "Time",
+    "exchange": "none",
+}
+IN_UNITS = textwrap.dedent(
+    """\
+    Symbol,Side,Qty,Price,Date,Time
+    NIFTY26DEC24000CE,BUY,130,100.00,17-11-2026,09:30:00
+    NIFTY26DEC24000CE,SELL,130,110.00,17-11-2026,14:00:00
+    """
+).encode()
+IN_LOTS = IN_UNITS.replace(b",130,", b",2,")
+
+
+def _columns_up_to_unit(client, content: bytes) -> int:
+    map_id = map_id_of(drop(client, ("options.csv", content)))
+    confirm_all(client, map_id, O_PICKS, O_HEADER)
+    return map_id
+
+
+def _trip_sizes(engine, imp: m.Import) -> list[tuple[str, int, Decimal]]:
+    with make_session(engine) as sess:
+        rows = sess.scalars(select(m.Trip).where(m.Trip.import_id == imp.id)).all()
+        return sorted((t.symbol, int(t.quantity), t.gross) for t in rows)
+
+
+def test_a_file_in_units_shows_units_as_scopes_pick_and_reads_as_written(fresh, engine):
+    map_id = _columns_up_to_unit(fresh, IN_UNITS)
+    text = said(main_of(fresh.get(f"/upload/columns/{map_id}").text))
+    # 130 is a whole number of NIFTY's 65-lots, and a lot of 65 is more than one: units.
+    assert "Quantity in Units Scope's pick" in text
+    assert "Scope's pick is units. Tap it to confirm, or tap the other." in text
+    tap(fresh, map_id, "unit", "units")
+    read(fresh, map_id)
+    assert _trip_sizes(engine, imports(engine)[-1]) == [("NIFTY", 130, Decimal("1300.00"))]
+
+
+def test_a_file_in_lots_has_no_pick_and_lots_multiplies_by_the_contracts_lot(fresh, engine):
+    map_id = _columns_up_to_unit(fresh, IN_LOTS)
+    text = said(main_of(fresh.get(f"/upload/columns/{map_id}").text))
+    # 2 is not a whole number of 65-lots, so Scope can't tell: no pick.
+    assert "Quantity in No pick" in text
+    assert "Scope can't tell from your file. Tap one." in text
+    tap(fresh, map_id, "unit", "lots")
+    read(fresh, map_id)
+    # 2 lots x 65 = 130 units; (110.00 - 100.00) x 130 = 1,300.00, as the file in units.
+    assert _trip_sizes(engine, imports(engine)[-1]) == [("NIFTY", 130, Decimal("1300.00"))]
+
+
+def test_a_contract_with_no_known_lot_size_in_lots_is_refused_with_its_reason(fresh, engine):
+    # TCS options have no profile here, so no lot size: refused, never guessed. NIFTY reads.
+    stock = IN_LOTS + b"TCS26DEC3400CE,BUY,1,50.00,17-11-2026,10:00:00\n"
+    map_id = _columns_up_to_unit(fresh, stock)
+    assert "Quantity in No pick" in said(main_of(fresh.get(f"/upload/columns/{map_id}").text))
+    tap(fresh, map_id, "unit", "lots")
+    read(fresh, map_id)
+    imp = imports(engine)[-1]
+    with make_session(engine) as sess:
+        reasons = sess.scalars(
+            select(m.ImportRow.reason).where(
+                m.ImportRow.import_id == imp.id, m.ImportRow.status == "REJECTED"
+            )
+        ).all()
+    assert reasons == ["no lot size is known for NSE:TCS, so a quantity in lots can't be read"]
+    assert _trip_sizes(engine, imp) == [("NIFTY", 130, Decimal("1300.00"))]
+
+
+def test_the_unit_is_one_of_two_taps_and_nothing_else(fresh, engine):
+    map_id = _columns_up_to_unit(fresh, IN_UNITS)
+    html = main_of(fresh.get(f"/upload/columns/{map_id}").text)
+    assert re.findall(r'name="column" value="(lots|units)"', html) == ["lots", "units"]
+    assert not re.search(r'<input(?![^>]*type="hidden")[^>]*>', html)
+    refused = fresh.post(
+        f"/upload/columns/{map_id}",
+        data={"csrf_token": token_for(fresh), "field": "unit", "column": "dozens"},
+        follow_redirects=False,
+    )
+    assert refused.status_code == 400
+    assert "Tap lots or units." in said(refused.text)
+    with make_session(engine) as sess:
+        assert "unit" not in json.loads(sess.get(m.ColumnMap, map_id).columns)
+
+
+def test_a_share_file_has_no_pick_for_the_unit():
+    from services.production.ctr.intake import confirmed
+
+    columns = {**A_PICKS}
+    # Shares only: a share's lot is one share, so lots and units read alike: Scope can't tell.
+    assert confirmed.unit_pick(columns, [LAYOUT_A]) is None
+    assert confirmed.unit_pick({**O_PICKS, "unit": "units"}, [IN_UNITS]) == "units"
+    assert confirmed.unit_pick({**O_PICKS}, [IN_LOTS]) is None
+
+
+# ---------- a share's symbol, a summary line, and BSE ----------
+
+
+@pytest.mark.parametrize("written", ["TOTAL", "Grand Total", "SUBTOTAL", "Net", "SUB-TOTAL"])
+def test_a_summary_word_is_never_read_as_a_share(written):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    when = datetime(2026, 11, 17, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    with pytest.raises(RowRejected, match="labels a summary line"):
+        symbols.DECODERS["trading_symbol"].decode({"symbol": written}, None, when)
+
+
+@pytest.mark.parametrize("written", ["RELIANCE LTD", "TCS/EQ", "INFY.NS", "#123"])
+def test_a_symbol_that_does_not_look_like_an_exchange_symbol_is_refused(written):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    when = datetime(2026, 11, 17, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    with pytest.raises(RowRejected, match="neither a share's symbol nor a contract's"):
+        symbols.DECODERS["trading_symbol"].decode({"symbol": written}, None, when)
+
+
+# A file with an exchange column: RELIANCE bought and sold on BSE, 10 at 1,300.00 and 1,310.00
+# -> (1,310.00 - 1,300.00) x 10 = 100.00, on BSE; and a TOTAL line, refused.
+E_HEADER = ("Symbol", "Exch", "Side", "Qty", "Price", "Date", "Time")
+WITH_EXCHANGE = textwrap.dedent(
+    """\
+    Symbol,Exch,Side,Qty,Price,Date,Time
+    RELIANCE,BSE,BUY,10,1300.00,17-11-2026,09:30:00
+    RELIANCE,BSE,SELL,10,1310.00,17-11-2026,14:00:00
+    TOTAL,,,20,2610.00,17-11-2026,15:30:00
+    """
+).encode()
+
+
+def test_with_an_exchange_column_confirmed_a_bse_share_is_read_on_bse(fresh, engine):
+    map_id = map_id_of(drop(fresh, ("bse.csv", WITH_EXCHANGE)))
+    text = said(main_of(fresh.get(f"/upload/columns/{map_id}").text))
+    assert "Exchange Exch Scope's pick" in text
+    picks = {**O_PICKS, "exchange": "Exch", "unit": "units"}
+    confirm_all(fresh, map_id, picks, E_HEADER)
+    read(fresh, map_id)
+    imp = imports(engine)[-1]
+    with make_session(engine) as sess:
+        rows = sess.scalars(select(m.Trip).where(m.Trip.import_id == imp.id)).all()
+        assert [(t.exchange, t.symbol, t.gross) for t in rows] == [
+            ("BSE", "RELIANCE", Decimal("100.00"))
+        ]
+        reasons = sess.scalars(
+            select(m.ImportRow.reason).where(
+                m.ImportRow.import_id == imp.id, m.ImportRow.status == "REJECTED"
+            )
+        ).all()
+    assert len(reasons) == 1, reasons  # the TOTAL line, never a trade

@@ -82,6 +82,43 @@ def test_a_derivative_decoder_refuses_a_share():
         symbols.nse_trading_symbol_derivative({"symbol": "WIDGETCO"}, None, WHEN)
 
 
+def fyers(symbol: str, segment: str = "Commodity"):
+    return symbols.fyers_trading_symbol({"symbol": symbol, "segment": segment}, None, WHEN)
+
+
+def test_fyers_commodity_row_is_mcxs_contract_on_mcxs_day():
+    """TICKET-1300: a Commodity row names its month and no day; MCX's rule in the profile
+    gives the day. Crude's December 2026 option is two business days before the 18 Dec future
+    (17, 16 Dec); the Gold Mini future of December 2026 is the 5th, a Saturday, so 4 Dec."""
+    opt = fyers("crudeoil26dec7900ce")
+    fut = fyers("GOLDM26DECFUT")
+    assert (opt.exchange, opt.segment, opt.symbol) == ("MCX", Segment.OPT, "CRUDEOIL")
+    assert (opt.expiry, opt.strike, opt.option_type) == (date(2026, 12, 16), 7900, OptionType.CE)
+    assert (fut.exchange, fut.segment, fut.expiry) == ("MCX", Segment.FUT, date(2026, 12, 4))
+
+
+def test_fyers_derivative_row_is_read_as_before():
+    got = fyers("SENSEX26N1982000CE", "Derivatives")
+    assert (got.exchange, got.expiry) == ("BSE", date(2026, 11, 19))
+
+
+@pytest.mark.parametrize(
+    ("symbol", "words"),
+    [
+        ("CRUDEOIL25OCT5600CE", "MCX's expiry days before 2026 aren't held in Scope yet"),
+        ("CRUDEOIL27JAN7900CE", "MCX's 2027 holiday list isn't held in Scope yet"),
+        ("WIDGETOIL26DEC300CE", "no rule is held"),
+        ("NATURALGAS26DEC300CE", "no MCX profile"),
+        ("CRUDEOIL26DEC", "is not in the form this reader knows"),
+    ],
+)
+def test_fyers_commodity_row_mcx_cannot_place_is_refused_as_line_a(symbol, words):
+    with pytest.raises(RowRejected) as refused:
+        fyers(symbol)
+    assert words in str(refused.value)
+    assert which(str(refused.value)) == "A"
+
+
 def upstox(**cells):
     row = {"segment": "FO", "kind": "European Call", "code": "WIDGETIDX", "company": "",
            "expiry": "17-11-2026", "strike": "24000"} | cells  # fmt: skip
@@ -147,6 +184,7 @@ def test_every_decoder_names_the_columns_it_reads():
     assert set(symbols.DECODERS) == {
         "nse_trading_symbol",
         "nse_trading_symbol_derivative",
+        "fyers_trading_symbol",
         "upstox_contract",
         "angelone_contract",
         "trading_symbol",  # 1288: the symbol column a trader pointed at

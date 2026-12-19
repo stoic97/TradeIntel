@@ -37,12 +37,35 @@ SAMPLE_ROWS = 3
 TAKEN = "That column is already the {label}. Change the {label} first."
 NOT_YET = "Confirm every column first. Nothing was read."
 NOT_A_COLUMN = "Tap one of the column headers."
-"""New words, pending D9."""
+NOT_A_UNIT = "Tap lots or units."
+IST = "Times are read as India time (IST)."
+"""New words, pending D9 (IST is the founder's ruling's own sentence, 19 Dec 2026)."""
+
+SHOWN = {
+    confirmed.IN_DATE: "In the date column",
+    confirmed.NO_EXCHANGE: "No exchange column",
+    confirmed.LOTS: "Lots",
+    confirmed.UNITS: "Units",
+}
 
 
 def _owned(sess, trader: m.Trader, map_id: int) -> m.ColumnMap | None:
     row = sess.get(m.ColumnMap, map_id)
     return row if row is not None and row.trader_id == trader.id else None
+
+
+def _contents(request: Request, sess, row: m.ColumnMap) -> list[bytes]:
+    """The files waiting on this map, as sent. A file the store can't give back is left out."""
+    out = []
+    for raw_id in confirmed.pending_files(row):
+        raw = sess.get(m.RawFile, raw_id)
+        if raw is None:
+            continue
+        try:
+            out.append(up._store(request).get(raw.sha256))
+        except (NoSuchFile, CannotDecrypt):
+            continue
+    return out
 
 
 def _samples(request: Request, sess, row: m.ColumnMap, header: tuple[str, ...]) -> list[list[str]]:
@@ -72,11 +95,14 @@ def _page(
     header = tuple(json.loads(row.header))
     done: dict[str, str] = json.loads(row.columns)
     picks = confirmed.proposals(header)
+    if not done.get(confirmed.UNIT):
+        # Scope's pick for lots or units needs his columns, so it is worked out once they are.
+        picks[confirmed.UNIT] = confirmed.unit_pick(done, _contents(request, sess, row))
     if active not in confirmed.ROLES:
         active = next((r for r in confirmed.ROLES if not done.get(r)), None)
 
     def shown(column: str | None) -> str | None:
-        return "In the date column" if column == confirmed.IN_DATE else column
+        return SHOWN.get(column, column) if column else column
 
     fields = [
         {
@@ -84,6 +110,7 @@ def _page(
             "label": confirmed.LABELS[role],
             "confirmed": bool(done.get(role)),
             "column": shown(done.get(role) or picks[role]),
+            "note": IST if role == "time" else "",
         }
         for role in confirmed.ROLES
     ]
@@ -106,6 +133,8 @@ def _page(
         active_pick=shown(current),
         active_confirmed=bool(active and done.get(active)),
         time_in_date=current == confirmed.IN_DATE,
+        no_exchange=current == confirmed.NO_EXCHANGE,
+        unit_now=current if active == confirmed.UNIT else None,
         columns=columns,
         samples=_samples(request, sess, row, header),
         ready=confirmed.complete(done),
@@ -146,7 +175,8 @@ def confirm_column(
     csrf_token: str = Form(None),
 ):
     """One field confirmed by a tap on a column header: its place in the header, never a name.
-    The time can also be the date column's own."""
+    The time can also be the date column's own, and the exchange none. The quantity's unit is
+    one of two taps, lots or units."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
     with make_session(request.app.state.engine) as sess:
@@ -159,8 +189,14 @@ def confirm_column(
         if field not in confirmed.ROLES:
             return _page(request, sess, row, error=NOT_A_COLUMN, status_code=400)
         header = tuple(json.loads(row.header))
-        if field == "time" and column == confirmed.IN_DATE:
+        if field == confirmed.UNIT:
+            if column not in (confirmed.LOTS, confirmed.UNITS):
+                return _page(request, sess, row, active=field, error=NOT_A_UNIT, status_code=400)
+            chosen = column
+        elif field == "time" and column == confirmed.IN_DATE:
             chosen = confirmed.IN_DATE
+        elif field == "exchange" and column == confirmed.NO_EXCHANGE:
+            chosen = confirmed.NO_EXCHANGE
         else:
             if not column.isdigit() or int(column) >= len(header):
                 return _page(request, sess, row, active=field, error=NOT_A_COLUMN, status_code=400)
@@ -169,8 +205,9 @@ def confirm_column(
                 return _page(request, sess, row, active=field, error=NOT_A_COLUMN, status_code=400)
             chosen = header[at]
         done: dict[str, str] = json.loads(row.columns)
+        in_header = field in confirmed.COLUMNS and chosen in header
         for other, used in done.items():
-            if other != field and used == chosen:
+            if in_header and other != field and other in confirmed.COLUMNS and used == chosen:
                 return _page(
                     request,
                     sess,

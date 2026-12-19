@@ -37,6 +37,14 @@ NINE = [
     "Axis Direct",
     "Alice Blue",
     "Nuvama",
+    # Changed by hand: seven more brokers listed on 19 Dec 2026, in the registry's order.
+    "Geojit",
+    "HDFC Securities",
+    "ICICI Direct",
+    "IIFL Securities",
+    "INDmoney",
+    "mStock",
+    "SBI Securities",
 ]
 STEPS = ["Choose broker", "Add your trades", "Sync & review"]
 
