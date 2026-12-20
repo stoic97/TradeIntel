@@ -159,6 +159,7 @@ class Hero:
 
 
 HEROES: tuple[Hero, ...] = (
+    Hero("money", "Scope into your tradebook", 1, "Where your money went"),
     Hero("clock", "Scope into your clock", 2),
     Hero(
         "wins-and-losses",
