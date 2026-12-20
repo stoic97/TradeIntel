@@ -24,7 +24,8 @@ from services.production.mirror.metrics import DayNet
 
 HEADING = "All your days, by result"
 LINE = "Green days {g} · Red days {r} · Flat days {f}"
-CAPTION = "Each bar counts the days whose result fell in that band. Tap a bar to see those days."
+CAPTION = "Each bar counts the days whose result fell in that band."
+OPENS = "Tap a bar to see those days"  # the shared caption macro's days form (chart_caption)
 FLAT_NOTE = "A flat day came to less than one rupee either way."
 TOO_FEW = "There aren't enough trading days yet for a chart of your days by result."
 LISTS = "The days in each band"
@@ -125,7 +126,7 @@ def _part(html: str, start: str, end: str) -> str:
 def test_the_section_says_the_signed_words_and_each_bar_opens_its_band():
     html = _render(dbr.view(DAYS))
     words = _text(html)
-    for said in (HEADING, LINE.format(g=3, r=3, f=2), CAPTION, FLAT_NOTE, LISTS):
+    for said in (HEADING, LINE.format(g=3, r=3, f=2), CAPTION, OPENS, FLAT_NOTE, LISTS):
         assert said in words, said
     svg = _part(html, "<svg", "</svg>")
     assert _hrefs(svg) == ["#days-band-1", "#days-band-2", "#days-band-3"]

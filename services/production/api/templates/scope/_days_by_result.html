@@ -1,13 +1,14 @@
 {#- All his trading days by result, under the worst days (days_by_result). Every word is
     D9-signed on the ticket that built it; every number is a Figure. A bar and a row of the
     table each open the list of its band's days below; each day opens its trades. -#}
-{% from "_components.html" import money %}
+{% from "_components.html" import chart_caption, money %}
 <section class="days-result" aria-labelledby="days-result-title">
   <h2 class="heading" id="days-result-title">All your days, by result</h2>
   {%- if dbr.enough %}
   <p class="mirror days-result__counts">Green days <span class="num">{{ Figure(dbr.green, "days")|count }}</span> · Red days <span class="num">{{ Figure(dbr.red, "days")|count }}</span> · Flat days <span class="num">{{ Figure(dbr.flat, "days")|count }}</span></p>
   <div class="days-result__chart">{{ dbr.drawn }}</div>
-  <p class="body-small days-result__caption">Each bar counts the days whose result fell in that band. Tap a bar to see those days.</p>
+  {{ chart_caption("band_days") }}
+  <p class="body-small days-result__caption">Each bar counts the days whose result fell in that band.</p>
   <p class="body-small">A flat day came to less than one rupee either way.</p>
   <div class="table-scroll" role="region" aria-label="Your days by result" tabindex="0">{{ dbr.as_text }}</div>
   <h3 class="subhead days-result__lists-title">The days in each band</h3>
