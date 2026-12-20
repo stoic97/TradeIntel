@@ -111,10 +111,12 @@ jobs:
       # failure, not the first. Parallel by default (addopts -n auto, TICKET-1057); no -n here.
       # No -q either: the addopts in pyproject has it, and -qq would drop the line that counts
       # the results. The fits run in research-fits below (TICKET-954).
-      # loadfile: a file's tests stay on one worker, so what a file builds once per process is
-      # built once. The slowest files go out first (tests/helpers/shards.py).
+      # loadgroup: the tests that read the shared render of the site are one xdist_group and
+      # run on one worker, so the site is rendered once a shard; any other test stays with its
+      # file's worker, as under loadfile, so what a file builds once per process is built once
+      # (tests/helpers/worker_groups.py). The slowest files go out first (tests/helpers/shards.py).
       - name: Tests
-        run: uv run pytest tests -m "not research_fit" --dist loadfile --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: uv run pytest tests -m "not research_fit" --dist loadgroup --shard ${{ matrix.shard }}/${{ strategy.job-total }}
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm
