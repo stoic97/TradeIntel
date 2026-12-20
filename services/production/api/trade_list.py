@@ -232,6 +232,32 @@ def limit_members(figure: str, trips: list[mx.Trip]) -> frozenset[str]:
     return frozenset(counts.after_ids)
 
 
+RULES_OF = "your rules"
+"""The lookup's key for the trades behind a Rule adherence figure: the figure's name and the ids of
+the trades it counted. They are read from ``routes_rules.adherence_of`` over the whole record, the
+same reading the page counts with, so the score and the governed count open exactly their trades."""
+
+RULE_FIGURES = {"governed": "Trades your rules applied to"}
+
+
+def _rule(t: mx.Trip, lookup: dict) -> Choice | None:
+    chosen = lookup.get(RULES_OF)
+    if chosen is None or t.trip_id not in chosen[1]:
+        return None
+    return 0, chosen[0], RULE_FIGURES[chosen[0]]
+
+
+FALL_OF = "the trades in his max drawdown"
+"""The lookup's key for the trades closed in his deepest fall from a peak (``metrics.
+fall_from_peak``): the money page's shaded stretch and its row open exactly these."""
+
+
+def _fall(t: mx.Trip, lookup: dict) -> Choice | None:
+    if t.trip_id not in lookup.get(FALL_OF, frozenset()):
+        return None
+    return 0, "deepest", "In your max drawdown"
+
+
 AFTER_OF = "the last trade's result before each trade"
 """The lookup's key for each trade's group: the result of the last trade that closed before it
 opened, the same day. One filter for every fact that groups trades this way (Your size after a
@@ -556,6 +582,10 @@ FILTERS = (
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
     # Your day limit's counted figures open the trades they add up (TICKET-974).
     Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
+    # Rule adherence's score and governed count open the trades they counted.
+    Filter("rules", "Your rules", _rule, only=frozenset({"risk"}), quiet=True),
+    # The money page's max drawdown opens the trades closed in it.
+    Filter("fall", "Your max drawdown", _fall, only=frozenset({"risk"}), quiet=True),
     Filter(
         "after",
         "After a loss or a win",
@@ -609,8 +639,12 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
             )
             or frozenset(),
         )
+    if key == "risk" and query.get("fall") == "deepest":
+        lookup[FALL_OF] = frozenset(mx.fall_from_peak(behind).trip_ids)
     if key == "risk" and query.get("limit") in LIMIT_FIGURES:
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
+    if key == "risk" and query.get("rules") in RULE_FIGURES:
+        lookup[RULES_OF] = (query["rules"], ctx.get("rule_members", {}).get(query["rules"], ()))
     for f in FILTERS:
         if f.only is not None and key not in f.only:
             continue
