@@ -1,6 +1,6 @@
 """One review across every broker he has: the record that spans his brokers.
 
-The definitions are the founder's ruling, written into docs/product/definitions_v1.md section 11:
+The definitions are the founder's ruling, written into docs/product/definitions_v1.md section 18:
 a day is one IST trading day across all his brokers, and its result is the sum of each broker's
 net for that day; each trip keeps the charges its own broker's rate table gave it when that
 broker's record was read, so combining never works charges out again and never mixes two

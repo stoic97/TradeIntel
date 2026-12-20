@@ -1,0 +1,58 @@
+{#- A broker's Connect tab: the frame (connect/_frame.html), the connection he has, connect
+    again, and Disconnect. One page for every broker that connects; the broker's words come
+    from connect_guides.py and its route's own lines (``f`` is the frame for this broker).
+    Every sentence here is the app's own, D9-signed on its ticket. The broker consent's full
+    text is folded into a <details> he opens (it works without a script); under it, directly
+    above the button, one plain statement of what he agrees to. Pressing the button is his
+    agreement: there is no tick (the founder's rulings on the ticket and on the epic). -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, steps_bar %}
+{% from "_copy.html" import copy_script %}
+{% from "_guide_me.html" import guide_me_script %}
+{% from "connect/_frame.html" import connect_error, connect_frame with context %}
+{% from "_broker_tabs.html" import broker_tabs %}
+{% block content %}
+<div class="connect-broker">
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  {%- if notice %}
+  <p class="body connect-broker__notice" role="status">{{ notice }}</p>
+  {%- endif %}
+  {%- if connected %}
+  <p class="label label--plain">Your broker</p>
+  <h1 class="title">Connected to {{ f.name }}</h1>
+  {{- connect_error(error) }}
+  <p class="body">{{ connected_line }}</p>
+  <dl class="connect-broker__facts body-small">
+    <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
+    <dt>Your key ends</dt><dd>{{ key_ends }}</dd>
+  </dl>
+  <form method="post" action="{{ f.action }}/disconnect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Disconnect " ~ f.name, kind="secondary", block=true) }}
+  </form>
+  {%- elif not open_to_him %}
+  <p class="label label--plain">Your broker</p>
+  <h1 class="title">{{ heading }}</h1>
+  <p class="body">{{ not_open }}</p>
+  <p>{{ button("Upload your tradebook", href="/upload", kind="secondary") }}</p>
+  {%- else %}
+  {{ steps_bar(2) }}
+  {{ broker_tabs(f.key, f.action, "connect") }}
+  {%- call connect_frame(f, heading=heading, lead=lead, error=error) %}
+    <details class="connect-broker__consent">
+      <summary class="body-small connect-broker__consent-summary">{{ f.consent_summary }}</summary>
+      <p class="body-small">{{ consent.what_we_fetch }}</p>
+      <p class="body-small">{{ terms.key_life }}</p>
+      <p class="body-small">{{ consent.promise }}</p>
+      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+    </details>
+    <p class="body-small connect-broker__agreement">{{ f.agreement }}</p>
+  {%- endcall %}
+  {%- endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{{ copy_script() }}
+<script src="{{ asset('js/form-ready.js') }}"></script>
+{{ guide_me_script() }}
+{% endblock %}

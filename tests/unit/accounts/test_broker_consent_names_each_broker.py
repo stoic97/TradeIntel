@@ -125,12 +125,13 @@ def _tokens(text: str) -> list[str]:
 # ---------- gate 1: version 3 names each broker, with its key's life ----------
 
 
-def test_version_3_is_in_force_and_still_a_draft():
+# Changed by hand for the founder's ruling of 20 Dec 2026 (epic 1269, comment 18773): consent
+# version 3 is reviewed, so a real account may grant it.
+def test_version_3_is_in_force_and_reviewed():
     assert cs.BROKER_PULL.version == "broker-3-draft"
     assert cs.version_in_force(s.ConsentPurpose.BROKER_PULL) == "broker-3-draft"
-    assert cs.BROKER_PULL.reviewed is False
-    with pytest.raises(cs.UnreviewedConsentText):
-        cs.require_reviewed(cs.BROKER_PULL, development_data=False)
+    assert cs.BROKER_PULL.reviewed is True
+    assert cs.require_reviewed(cs.BROKER_PULL, development_data=False) is cs.BROKER_PULL
 
 
 def test_version_3_names_dhan_zerodha_upstox_and_groww_and_no_other():

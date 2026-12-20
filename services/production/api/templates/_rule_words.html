@@ -1,0 +1,33 @@
+{#- The words a rule he set is said in, wherever it is shown: the Rules page, and each screen
+    that leads to Set a rule and back (a hero screen's "Set this as my rule"). One set of words,
+    so a screen that adds the way in says what the Rules page says. Every one counts; none
+    suggests, ranks or prices a rule. -#}
+
+{#- The button's words, the gate's own. -#}
+{% set set_this_words = "Set this as my rule" %}
+
+{#- When he set it, and for how long. -#}
+{% macro set_on(c) -%}
+Set {{ c.rule.declared_at|local_day }}, {% if c.rule.applies_to == c.rule.applies_from %}for that day{% else %}from that day on{% endif %}.
+{%- if c.replaced_at %} Replaced {{ c.replaced_at|local_day }} by the newer one above; it still counts for the trades before it.{% endif %}
+{%- endmacro %}
+
+{#- How often it was kept, once the number stated at the start is reached; until then, how far. -#}
+{% macro kept(c, verdict_at) -%}
+{%- if c.enough -%}
+Kept on <span class="num">{{ Figure(c.kept, unit_noun())|count }}</span> of <span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> {{ unit_noun() }}.
+{%- else -%}
+Not enough trades yet: <span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> of <span class="num">{{ Figure(verdict_at, unit_noun())|count }}</span>.
+{%- endif -%}
+{%- endmacro %}
+
+{#- The way in to Set a rule from a screen: its first step, nothing chosen for him. `back` is the
+    screen's own address, where saving returns him (routes_rules.RETURNS_TO lists the screens). -#}
+{% macro set_this_as_my_rule(back) -%}
+<a class="btn btn--secondary" href="/rules/set?back={{ back|urlencode }}">{{ set_this_words }}</a>
+{%- endmacro %}
+
+{#- Said once, on the screen he is returned to, right after he saved a rule there. -#}
+{% macro counted_from_today() -%}
+Rule set. Scope counts it from today.
+{%- endmacro %}

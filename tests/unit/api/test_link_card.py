@@ -188,10 +188,15 @@ def test_no_image_was_added_under_static():
     # Images only: a page stylesheet under static/css/pages/ is not an image. The broker
     # logos under static/img/brokers/ are the one folder of images kept on purpose: each is
     # taken from its broker's own site and pinned with its source by test_broker_logos.py.
+    # One more file is allowed by name: plusev.in's hero background, which Scope's navy
+    # surfaces wear (rikk's ruling of 19 Dec 2026 on TICKET-1330, comment 18749; this file
+    # only, the rule stands for everything else).
+    allowed = {"services/production/api/static/images/plusev-hero-bg.jpg"}
     images = [
         line
         for line in added.stdout.splitlines()
         if line.rsplit(".", 1)[-1].lower() in IMAGE_KINDS
         and "services/production/api/static/img/brokers/" not in line.replace("\\", "/")
+        and line.split("\t", 1)[-1].replace("\\", "/") not in allowed
     ]
     assert images == []

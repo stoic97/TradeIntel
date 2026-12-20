@@ -21,7 +21,7 @@
 <li><a href="{{ chip.ALL_BROKERS_AT }}">{{ chip.ALL_BROKERS }}</a></li>
 {%- endif %}
 <li><a href="/connect">{{ chip.CONNECT_ANOTHER }}</a></li>
-<li><a href="/upload?broker={{ shown.broker.key }}">{{ chip.UPLOAD_A_FILE }}</a></li>
+<li><a href="/upload?broker={{ shown.broker.key }}&amp;mode=upload">{{ chip.UPLOAD_A_FILE }}</a></li>
 {%- for one in account_chip.accounts if one.connected and one.where %}
 <li><a href="{{ one.where }}/disconnect">{{ one.disconnect }}</a></li>
 {%- endfor %}

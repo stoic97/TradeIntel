@@ -1,7 +1,7 @@
 """TICKET-1289: one review across every broker he has.
 
 rikk's founder ruling on 1280 (comment 18528) gives the definitions, written into
-docs/product/definitions_v1.md section 11 as signed on this ticket (comments 18578 and 18579):
+docs/product/definitions_v1.md section 18 as signed on this ticket (comments 18578 and 18579):
 a day is one IST trading day across his brokers, and its result is the sum of each broker's net
 for that day; each trip keeps the charges its own broker's rate table gave it, never mixed; every
 book is named by its broker, "{broker} · {book}". Each broker's own review stays as it is.
@@ -176,7 +176,7 @@ def test_the_combined_days_match_the_existing_day_rule():
 
 def test_the_definition_is_in_definitions_v1_as_signed():
     text = (REPO / "docs/product/definitions_v1.md").read_text(encoding="utf-8")
-    assert "## 11. One review across his brokers" in text
+    assert "## 18. One review across his brokers" in text
     flat = " ".join(text.split())
     assert " ".join(SIGNED.split()) in flat
 

@@ -5,7 +5,7 @@ reader, a connection's fetch and his own files alike. The sample tradebook is no
 and is never counted. Each record is loaded the way its own review loads it
 (``loader.load_for``), so every trip keeps the net and the charges its own broker's rate table
 gave it; ``mirror.across_brokers`` puts them together and works out the day, the books and each
-broker's charges by the rules in definitions section 11.
+broker's charges by the rules in definitions section 18.
 
 The menu entry is offered only once two brokers have a record: with one, his own review is the
 whole of it.
