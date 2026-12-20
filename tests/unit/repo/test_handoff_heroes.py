@@ -10,8 +10,13 @@ says so. Same guard as test_handoff_facts.py, for the screens.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from services.production.api import scope_map
-from tests.unit.repo.test_handoff_facts import HANDOFF
+
+HANDOFF = (
+    Path(__file__).resolve().parents[3] / "docs" / "product" / "scope_engineering_handoff_v1.md"
+)
 
 HEADING = "### Hero screens"
 

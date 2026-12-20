@@ -15,5 +15,5 @@
 {%- if v.chips %}
 <p class="body-small hero-note">Points the market moved in your direction after you closed, {{ v.underlying }}</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.title) }}
 {%- endif %}

@@ -16,5 +16,5 @@
 {%- if c.low is not none %}
 <p class="body-small before__band">Shuffling which way each trade pointed gives <span class="num">{{ Figure(c.low, unit_noun())|count }}</span> to <span class="num">{{ Figure(c.high, unit_noun())|count }}</span> of 100.{% if c.count|inside_shuffle %} Can't be told apart from chance.{% endif %}</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.title) }}
 {%- endif %}

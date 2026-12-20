@@ -35,7 +35,7 @@ from sqlalchemy import select
 
 from services.production import demo
 from services.production.accounts import auth
-from services.production.api import door, routes_identity, routes_mirror, routes_upload
+from services.production.api import door, routes_hero, routes_identity, routes_mirror, routes_upload
 from services.production.db import models as m
 from services.production.db.session import make_session
 
@@ -122,6 +122,13 @@ def sample_chapter(request: Request, n: int):
 @router.get(PREFIX + "/fact/{key}", response_class=HTMLResponse)
 def sample_fact(request: Request, key: str):
     return _as_sample(request, lambda: routes_mirror.scope_fact(request, key))
+
+
+@router.get(PREFIX + "/hero/{key}", response_class=HTMLResponse)
+def sample_hero(request: Request, key: str):
+    """A hero screen of the sample, drawn by the one route that draws them (routes_hero): the
+    frame is not copied here. It asks nothing and offers no choice, as every sample page."""
+    return _as_sample(request, lambda: routes_hero.hero_screen(request, key))
 
 
 @router.get(PREFIX + "/day/{iso}", response_class=HTMLResponse)

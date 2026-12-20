@@ -167,8 +167,9 @@ HEROES: tuple[Hero, ...] = (
 HERO: dict[str, Hero] = {h.key: h for h in HEROES}
 
 
-def hero_href(key: str) -> str:
-    return f"/scope/hero/{key}"
+def hero_href(key: str, sample: bool = False) -> str:
+    """Where a hero screen is: /scope/hero/<key>, and for the sample report /sample/hero/<key>."""
+    return f"/sample/hero/{key}" if sample else f"/scope/hero/{key}"
 
 
 def heroes_in(n: int) -> list[Hero]:

@@ -67,6 +67,8 @@ def test_every_design_table_exists():
         "admin_action",
         "chapter_feedback",
         "chapter_feedback_reason",
+        "hero_feedback",
+        "hero_feedback_reason",
         "guess_answer",
         "leaving_card_shown",
         "leaving_card_answer",

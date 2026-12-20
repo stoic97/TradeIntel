@@ -71,6 +71,16 @@ The backend already computes every figure. This is mostly a **frontend rebuild i
 
 Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Nine facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Your best trading days (TICKET-1224), the worst days' page with the sign turned and the ten days drawn together (it has no wedge on the desktop dial either, `on_desktop_dial=False`: it sits right after Your worst trading days in the chapter's list and is reached from that page and the list), Where the money went (TICKET-995), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
 
+### Hero screens
+
+A hero screen is one subject, drawn in one frame (`services/production/api/templates/scope/hero/frame.html`) by one route (`routes_hero.hero_screen`), declared once in `scope_map.HEROES` and nowhere else. The frame holds no calculation: each screen's blocks are built in `services/production/api/heroes.py` from figures Scope already prints. Every screen has the Period and Book line, the info button, the question "Does this match your trading?" (kept against its key, `POST /scope/hero/{key}/feedback`) and, for the sample report, a page under `/sample/hero/{key}` that asks nothing. A chapter page links to its screens (TICKET-1238). `tests/unit/repo/test_handoff_heroes.py` holds this table to `scope_map.HEROES`.
+
+| Key | Route | Sample route | Chapter | Screen |
+|---|---|---|---|---|
+| `clock` | `/scope/hero/clock` | `/sample/hero/clock` | 2 | Scope into your clock |
+| `behaviour` | `/scope/hero/behaviour` | `/sample/hero/behaviour` | 3 | Scope into your behaviour |
+| `after-loss` | `/scope/hero/after-loss` | `/sample/hero/after-loss` | 3 | What you did after a loss |
+
 ### States and edge cases
 
 | Case | Behaviour |
@@ -111,7 +121,8 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | 14 | Scope home | `/mirror` | New | Replaces the long Mirror page |
 | 15 | Chapter 1–4 | `/mirror/chapter/{n}` | New | |
 | 16 | Fact (20) | `/mirror/fact/{key}` | New | Keys in §4 |
-| 17 | Accurate / Not sure / Wrong | `POST /mirror/chapter/{n}/feedback` | New | B4 |
+| 16b | Hero screen (3) | `/scope/hero/{key}` · sample `/sample/hero/{key}` | New | Keys in the table under "Hero screens" in §4 |
+| 17 | Accurate / Not sure / Wrong | `POST /mirror/chapter/{n}/feedback`, `POST /scope/hero/{key}/feedback` | New | B4; a hero screen asks it too (TICKET-1238) |
 | 18, 18b, 18c | Journals, one Journal, earlier Journals | `/journals`, `/journals/{id}`, `/journals/catch-up` | Restyle | WTP question stays inside the Journal |
 | 19 | Leaving card | top of `/journals`, once, after the first Journal | New | B7; D2 |
 | 20 | Home, signed in | `/` (signed in) | New | Headline card, latest Journals, upload |

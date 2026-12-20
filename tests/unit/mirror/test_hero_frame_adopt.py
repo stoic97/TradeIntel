@@ -12,7 +12,7 @@ trades, one book, so a block that counts every trade reads "40 trades". The by-h
 clock screen counts 14 + 21 + 4 + 1 = 40 trades by the hour each opened (test_hero_clock.py,
 worked by hand from the JSON).
 
-New words, pending D9 (listed on the ticket): "counted in" (line 4).
+New words, for D9 to sign (listed on the ticket): "counted in" (line 4).
 """
 
 from __future__ import annotations
@@ -182,17 +182,14 @@ def test_a_post_without_the_pages_token_is_refused(client, engine):
 
 
 @pytest.mark.parametrize("key", KEYS)
-def test_a_sample_hero_screen_opens_for_anyone(engine, key):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    visitor = TestClient(create_app())
+def test_a_sample_hero_screen_opens_for_anyone(client, key):
+    visitor = client
     r = visitor.get(f"/sample/hero/{key}", follow_redirects=False)
     assert r.status_code == 200, key
     html = r.text
     assert SM.HERO[key].screen_title in html
-    # read-only and nobody's: nothing to answer, nothing to choose, no form, no way into /scope
+    # read-only and nobody's (the invented trader's, even for a signed-in visitor):
+    # nothing to answer, nothing to choose, no form, no way into /scope
     assert 'class="feedback"' not in html
     assert "report-filter" not in html
     assert "<form" not in html
@@ -203,20 +200,12 @@ def test_a_sample_hero_screen_opens_for_anyone(engine, key):
     assert back == f"/sample/chapter/{SM.HERO[key].chapter}"
 
 
-def test_an_undeclared_sample_hero_is_not_found(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    assert TestClient(create_app()).get("/sample/hero/no-such-screen").status_code == 404
+def test_an_undeclared_sample_hero_is_not_found(client):
+    assert client.get("/sample/hero/no-such-screen").status_code == 404
 
 
-def test_the_sample_chapters_link_to_every_declared_hero(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    visitor = TestClient(create_app())
+def test_the_sample_chapters_link_to_every_declared_hero(client):
+    visitor = client
     linked = []
     for c in SM.CHAPTERS:
         html = visitor.get(f"/sample/chapter/{c.number}").text

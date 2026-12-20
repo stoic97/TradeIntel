@@ -29,7 +29,7 @@
 {%- if st.flips_words or st.size_words or st.back_in %}
 {{ story_lines(st, all_lost=True) }}
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.title) }}
 {{ steps_table(b.data.steps, "Your longest run, trade by trade") }}
 {%- if not st.costliest %}
 <p class="body-small">Your longest run is also your costliest: {{ st.summary }}, {{ money(st.net) }}.</p>

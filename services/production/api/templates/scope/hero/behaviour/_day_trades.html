@@ -15,7 +15,7 @@
 {%- if b.data.few %}
 <p class="body-small hero-note">Hatched: too few days, under <span class="num">{{ Figure(dt.minimum, "days")|count }}</span> in the group.</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.title) }}
 <details class="hero-numbers"><summary class="link">As numbers</summary>
 {% with day_trades=dt %}{% include "_day_trades_table.html" %}{% endwith %}
 </details>

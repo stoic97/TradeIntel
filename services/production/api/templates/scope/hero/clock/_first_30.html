@@ -3,7 +3,7 @@
 <h2 class="card-title numbers__heading" id="opening-title">{{ b.title }}</h2>
 {{ pair(b.sides) }}
 {{ split_bar(b.sides, b.split) }}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.title) }}
 <details class="hero-numbers" id="opening"><summary class="link">As numbers</summary>
 {% with first_half_hour=b.data %}{% include "_opening_numbers.html" %}{% endwith %}
 </details>

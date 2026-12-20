@@ -339,7 +339,10 @@ def scope_chapter(request: Request, n: int):
         imp=imp,
         next_step=SM.chapter_step(n, len(context["worst_days"].days)),
         # The hero screens this chapter opens, one tap each (the founder's ruling of 17 Dec 2026).
-        heroes=[{"href": SM.hero_href(h.key), "title": h.title} for h in SM.heroes_in(n)],
+        heroes=[
+            {"href": SM.hero_href(h.key, sample=is_sample(request)), "title": h.title}
+            for h in SM.heroes_in(n)
+        ],
         sources=s_enums.RiskUnitSourceV1,
         **_feedback_context(request, n),
         **context,

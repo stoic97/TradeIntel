@@ -10,7 +10,7 @@
 {%- if b.data.bars %}
 {{ ink_bars(b.data.bars) }}
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.title) }}
 <details class="hero-numbers"><summary class="link">As numbers</summary>
 {% include "scope/_next_day_table.html" %}
 </details>
