@@ -15,19 +15,19 @@
     from it ("The other N ..."). Nothing when every trade was measured. -#}
 {% macro rest(r, follows=false) -%}
 {%- if r %}
-{%- set n %}<span class="num">{{ Figure(r.other, "trades")|count }}</span>{% endset %}
-<p class="body-small hero-rest">{% if follows %}The other {{ n }} {% if r.no_prices %}had no minute prices{% else %}weren't measured: {{ reasons(r) }}{% endif %}{% else %}{{ n }} {{ "trade wasn't" if r.other == 1 else "trades weren't" }} measured: {% if r.no_prices %}no minute prices{% else %}{{ reasons(r) }}{% endif %}{% endif %}.</p>
+{%- set n %}<span class="num">{{ Figure(r.other, unit_noun())|count }}</span>{% endset %}
+<p class="body-small hero-rest">{% if follows %}The other {{ n }} {% if r.no_prices %}had no minute prices{% else %}weren't measured: {{ reasons(r) }}{% endif %}{% else %}{{ n }} {{ unit_noun(1) ~ " wasn't" if r.other == 1 else unit_noun() ~ " weren't" }} measured: {% if r.no_prices %}no minute prices{% else %}{{ reasons(r) }}{% endif %}{% endif %}.</p>
 {%- endif %}
 {%- endmacro %}
 
 {% macro reasons(r) -%}
-{% for reason, k in r.reasons %}{{ reason }} (<span class="num">{{ Figure(k, "trades")|count }}</span>){{ ", " if not loop.last }}{% endfor %}
+{% for reason, k in r.reasons %}{{ reason }} (<span class="num">{{ Figure(k, unit_noun())|count }}</span>){{ ", " if not loop.last }}{% endfor %}
 {%- endmacro %}
 
 {% macro sides(b) -%}
 {{ pair(b.sides) }}
 {{ split_bar(b.sides, b.split) }}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
 <details class="hero-numbers"><summary class="link">As numbers</summary>
 {{ b.data.table }}
 </details>

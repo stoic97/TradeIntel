@@ -67,7 +67,7 @@ def test_nothing_is_offered_when_the_report_is_current(client):
 def test_the_offer_asks_the_one_check_that_decides_a_reread(client, engine, monkeypatch):
     """The same question the admin page and the read-again route ask, never the deploy."""
     upload_older(client, monkeypatch)
-    monkeypatch.setattr(pl, "out_of_date", lambda imp: False)
+    monkeypatch.setattr(pl, "out_of_date", lambda imp, layout=None: False)
     for path in REPORT_PAGES:
         assert OFFER not in client.get(path).text, path
 

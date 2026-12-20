@@ -68,3 +68,32 @@ def test_the_tables_fact_keys_are_the_apps():
 def test_the_routes_row_counts_the_facts():
     counts = re.findall(r"^\| 16 \| Fact \((\d+)\) \|", handoff(), flags=re.MULTILINE)
     assert counts == [str(sum(len(c.facts) for c in scope_map.CHAPTERS))]
+
+
+# TICKET-1238 gate 5: the handoff's table of screens lists every declared hero screen.
+HERO_HEADING = "### Hero screens"
+
+
+def hero_rows() -> list[list[str]]:
+    text = handoff()
+    assert text.count(HERO_HEADING) == 1, f"one heading {HERO_HEADING!r}"
+    return table_rows(
+        text.replace(HEADING, "### (facts, read above)").replace(HERO_HEADING, HEADING)
+    )
+
+
+def test_the_hero_table_lists_every_declared_hero_screen_in_order():
+    listed_heroes = []
+    for cells in hero_rows():
+        assert len(cells) == 4, cells
+        key, title, chapter, route = cells
+        listed_heroes.append(
+            (re.findall(r"`([^`]+)`", key), title, int(chapter), re.findall(r"`([^`]+)`", route))
+        )
+    assert listed_heroes == [
+        ([h.key], h.title, h.chapter, [scope_map.hero_href(h.key)]) for h in scope_map.HEROES
+    ]
+
+
+def test_the_routes_table_names_the_hero_route():
+    assert re.search(r"^\| \d+ \| Hero screen \| `/scope/hero/\{key\}` \|", handoff(), re.MULTILINE)

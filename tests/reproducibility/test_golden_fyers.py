@@ -11,9 +11,16 @@ figure below was worked by hand from the fixture's rows before the reader was ru
   236.75 (9470.00): 9470.00 - 8400.00 = 1070.00
 * NIFTY December 2026 future (expiry 29 Dec, the month's last Tuesday): bought 65 at
   24010.00 (1560650.00), sold 65 at 24055.50 (1563607.50): 2957.50
+* MCX crude 7900 CE, December 2026 (TICKET-1300: expiry 16 Dec 2026, two MCX business days
+  before the future's 18 Dec): bought 100 at 90.00 (9000.00), sold 100 at 104.50 (10450.00):
+  10450.00 - 9000.00 = 1450.00
+* MCX Gold Mini 130000 PE, November 2026 (expiry 27 Nov 2026: the December future's 4 Dec
+  tender period starts 2 Dec, and three business days before it are 1 Dec, 30 Nov, 27 Nov):
+  bought 10 at 1520.00 (15200.00), sold 10 at 1388.50 (13885.00): 13885.00 - 15200.00 = -1315.00
 * the April 2026 future's sell on 1 Apr 2026: alone in this year's file it opens a short
   and stays open; with last year's file it closes a buy (test_fyers_tradebook)
-* refused: a total that is not quantity x price, and a share row
+* refused: a total that is not quantity x price, a share row, and an MCX Silver Mini November
+  option (no options rule is held for that month)
 """
 
 from __future__ import annotations
@@ -37,6 +44,8 @@ HAND_WORKED = {
     ("NIFTY", "24000", "CE"): Decimal("-819.00"),
     ("SENSEX", "82000", "CE"): Decimal("1070.00"),
     ("NIFTY", None, None): Decimal("2957.50"),
+    ("CRUDEOIL", "7900", "CE"): Decimal("1450.00"),
+    ("GOLDM", "130000", "PE"): Decimal("-1315.00"),
 }
 
 
@@ -81,13 +90,15 @@ def test_the_import_matches_the_committed_golden():
 def test_the_golden_covers_the_cases_it_claims_to():
     g = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert (g["parse"]["rows_in"], g["parse"]["fills_parsed"]) == (
-        10,
-        7,
+        15,
+        11,
     )  # the offsetting entry is counted, set aside
     assert g["parse"]["fees_available"] is False
     recon = g["reconstruction"]
     assert {t["segment"] for t in recon["round_trips"]} == {"OPT", "FUT"}
     assert any(t["exchange"] == "BSE" for t in recon["round_trips"])
+    mcx = {(t["symbol"], t["expiry"]) for t in recon["round_trips"] if t["exchange"] == "MCX"}
+    assert mcx == {("CRUDEOIL", "2026-12-16"), ("GOLDM", "2026-11-27")}
     assert len(recon["open_positions"]) == 1
 
 

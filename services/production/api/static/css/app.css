@@ -45,6 +45,7 @@
 /* "See all trades", and the filters on the page it opens (TICKET-822). A select takes the
    kit's input; two to a row on a phone, and min-width lets a long book name shrink. */
 .evidence__see-all { margin-top: var(--space-4); }
+.fact__set-rule { margin-top: var(--space-4); }
 .evidence--page { margin-top: 0; border-top: 0; padding-top: 0; }
 .trade-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-3); }
 .trade-filters .field__input { width: 100%; min-width: 0; }
@@ -512,6 +513,10 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 @media (max-width: 599px) {
   .report-filter__phone { display: block; }
   .report-filter__desk { display: none; }
+  /* On a phone the five marks take their own line under the ladder's label, and wrap inside
+     their list before they would leave the row. */
+  .ladder-row { flex-wrap: wrap; }
+  .ladder { flex-wrap: wrap; }
 }
 .home__book-years { display: block; }
 .replay__chart { width: 100%; height: auto; margin: var(--space-4) 0; color: var(--color-navy); }

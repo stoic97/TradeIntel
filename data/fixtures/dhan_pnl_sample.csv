@@ -1,0 +1,9 @@
+PnL report,Made-up period
+Name,Made Up Trader
+UCC,ZZZZ00000Z
+Mobile,0000000000
+Email ID,made.up@example.com
+
+Scrip Name,Buy Qty.,Avg. Buy Price,Buy Value,Sell Qty.,Avg. Sell Price,Sell Value,Closing Price,Realised P&L,Realised P&L %,Unrealised P&L,Unrealised P&L %
+Made Up Industries,10,100.00,1000.00,10,110.00,1100.00,105.00,100.00,10.00,0.00,0.00
+Invented Bank,5,200.00,1000.00,0,0.00,0.00,190.00,0.00,0.00,-50.00,-5.00

@@ -300,5 +300,6 @@ def test_the_stored_figures_are_read_as_points(sess):
     )
     sess.flush()
     got = process_bars.stored(sess, imp.id)
-    assert got["a"] == P().Bars("NIFTY", D(62), D(21), None)
+    # Changed by hand for TICKET-1312: the stored MAE (`against`) is read back too.
+    assert got["a"] == P().Bars("NIFTY", D(62), D(21), None, D(18))
     assert got["b"].reason == "no market data for this underlying" and got["b"].way is None

@@ -51,6 +51,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from services.production.ctr.adapters.base import ParseResult, Rejection
+from services.production.ctr.adapters.table import lines_of
 from services.shared.market import closures
 from services.shared.schemas.ctr_v1 import Fill, OptionType, Segment, Side
 
@@ -261,14 +262,11 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
 def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) -> ParseResult:
     """Read Groww order history, as CSV lines from its header down, into fills.
 
-    ``source`` is a path to such text, or any iterable of its lines. Raises ``ValueError``
-    if the header is not this format's: adapter selection is by exact header match.
+    ``source`` is a path (a str or a Path) to such text, or any other iterable of its lines.
+    Raises ``ValueError`` for a missing file, or if the header is not this format's: adapter
+    selection is by exact header match.
     """
-    if isinstance(source, (str, Path)) and Path(source).exists():
-        with Path(source).open(newline="", encoding="utf-8-sig") as handle:
-            lines = handle.read().splitlines()
-    else:
-        lines = list(source)  # type: ignore[arg-type]  # a str that is no file is split into characters, see follow-up
+    lines = lines_of(source)
     if not lines:
         raise ValueError("empty file: no header row")
 

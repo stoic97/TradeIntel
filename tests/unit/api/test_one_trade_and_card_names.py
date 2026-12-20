@@ -53,7 +53,7 @@ def long_names() -> list:
     trips = []
     for i, symbol in enumerate(LONG):
         trips += make(NETS, symbol=symbol, start_id=i * 100)
-    trips += make([100] * 2, symbol="SMALL", start_id=900)  # under the minimum: "not enough"
+    trips += make([100] * 2, symbol="SMALL", start_id=900)  # under the minimum: the one line
     return trips
 
 
@@ -77,7 +77,6 @@ def test_each_book_name_on_the_card_has_a_row_of_its_own_across_the_table():
         "NIFTY BANK options",
         "NIFTY MIDCAP SELECT options",
         "NIFTYNXT50 options",
-        "SMALL options",
     ):
         own = [r for r in rows if name in readable(r)]
         assert len(own) == 1, name
@@ -85,12 +84,15 @@ def test_each_book_name_on_the_card_has_a_row_of_its_own_across_the_table():
         assert len(cells) == 1, (name, own[0])  # the name alone, no figure beside it
         assert 'colspan="5"' in cells[0][0], (name, own[0])  # as wide as the whole table
         assert "table__text" in cells[0][0]
+    # the book under the minimum has no row of its own: it is in the one line (TICKET-1230)
+    assert not [r for r in rows if "SMALL options" in readable(r)]
+    assert [readable(r) for r in rows].count("1 smaller book, under 30 same-day trades") == 1
 
 
 def test_each_name_row_is_followed_by_its_figures_with_no_name_in_their_row():
     rows = body_rows(card_link(chapter_page(2, long_names())))
-    assert len(rows) == 10  # five books, a name row and a figures row each
-    for name_row, figures in zip(rows[::2], rows[1::2], strict=True):
+    assert len(rows) == 9  # four books, a name row and a figures row each, and the one line
+    for name_row, figures in zip(rows[:-1:2], rows[1::2], strict=True):
         assert "options" in readable(name_row)
         assert "options" not in readable(figures)
         first = re.search(r"<td[^>]*>(.*?)</td>", figures, re.DOTALL)[1]
@@ -105,7 +107,7 @@ def test_the_cards_figures_are_unchanged():
         return [readable(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)]
 
     assert cells(rows[1]) == ["", "30", "40 of 100", "54 of 100", "₹150+₹65"]
-    assert cells(rows[9]) == ["", "2", "not enough trades to say"]
+    assert cells(rows[8]) == ["1 smaller book, under 30 same-day trades"]
 
 
 def test_the_card_holds_no_scroll_box_or_focusable_element_inside_its_link():
@@ -116,6 +118,6 @@ def test_the_card_holds_no_scroll_box_or_focusable_element_inside_its_link():
 
 def test_a_name_and_its_figures_read_as_one_row_with_no_rule_between_them():
     rows = body_rows(card_link(chapter_page(2, long_names())))
-    assert all('class="table__text math__card-book" colspan="5"' in r for r in rows[::2])
+    assert all('class="table__text math__card-book" colspan="5"' in r for r in rows[:-1:2])
     css = (Path(__file__).parents[3] / "services/production/api/static/css/app.css").read_text()
     assert ".table--card td.math__card-book { border-bottom: 0; padding-bottom: 0; }" in css
