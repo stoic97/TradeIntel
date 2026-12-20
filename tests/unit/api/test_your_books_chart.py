@@ -449,7 +449,11 @@ def test_the_drawer_colours_rupees_only_and_hatches_a_thin_book():
     html = str(charts.books_chart(bars, charts.books_scale(b.net for b in bars), label="Books"))
     rows = re.findall(r'<li class="books-chart__row".*?</li>', html, re.DOTALL)
     assert "books-chart__fill--gain" in rows[0] and "books-chart__fill--loss" in rows[1]
-    assert "chart__hatch" in rows[2] and "--gain" not in rows[2] and "--loss" not in rows[2]
+    # TICKET-1344 (rikk's ruling of 19 Dec 2026): a thin book's bar stays hatched and uncoloured,
+    # and its rupee figure takes its sign's colour like every other.
+    thin_fill = re.search(r"<rect[^>]*books-chart__fill[^>]*>", rows[2]).group(0)
+    assert "chart__hatch" in thin_fill and "--gain" not in thin_fill and "--loss" not in thin_fill
+    assert re.search(r'books-chart__result num num--(gain|loss)"', rows[2]), rows[2][:300]
     assert "22 of 30 trades a win rate needs" in rows[2]
     for row in rows:
         trades = re.search(r'class="books-chart__trades".*?</(?:span|p|a)>', row, re.DOTALL).group(
