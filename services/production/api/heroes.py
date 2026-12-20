@@ -78,6 +78,9 @@ class Block:
     href: str | None = None  # where they open; None when no one list holds them
     in_aha: bool = True
     """False for a block that tells rather than compares (a story): never the aha, even first."""
+    aha_partial: str | None = None
+    """For a block with no two sides: what the aha draws when it picks it, a figure and a
+    sentence from the block's own data."""
 
     @property
     def gap(self) -> Decimal | None:
@@ -1182,6 +1185,7 @@ def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | No
                 None,
                 w.trades,
                 href,
+                aha_partial="scope/hero/wins-and-losses/_even_aha.html",
             )
         )
     out.append(
@@ -1234,6 +1238,7 @@ def _wins_blocks(r: Record) -> list[Block]:
                 None,
                 sum(b.whole.trades for b in book_math),
                 SM.see_all_href("math"),
+                aha_partial="scope/hero/wins-and-losses/_too_few_aha.html",
             )
         )
     if card:

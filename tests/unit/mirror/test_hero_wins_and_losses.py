@@ -117,7 +117,21 @@ def test_it_opens_on_one_aha_the_first_block_that_compares(client):
     assert html.count('data-hero-part="aha"') == 1
     # B3: no block prints two rupee sides with enough trades, so the first block that compares.
     assert 'href="#hero-even-1"' in aha
-    assert text(aha) == f"{BOOK}: your win rate against break-even"
+    # The aha is a figure and a sentence from his file (home standard B3): the block's own line,
+    # then its "more per winner". By hand: 16 of 100, needs 53, 37 more; ₹4,166 more per winner.
+    assert text(aha) == (
+        f"{BOOK}: your win rate against break-even "
+        "16 of 100 · needs 53 of 100 · 37 more winners in every 100 "
+        "₹4,166 more per winner"
+    )
+
+
+def test_the_block_under_the_aha_starts_at_its_bar_and_does_not_repeat_it(client):
+    b = block(client.get(HERO).text, "even-1")
+    said = text(b)
+    assert "· needs 53 of 100" not in said and "more per winner" not in said
+    assert re.search(r'<h2 class="visually-hidden">[^<]*</h2>', b)  # named for a reader only
+    assert '<svg class="wg-bar"' in b and "<table" in b
 
 
 # ---------- gate 2: three blocks for each book with enough trades ----------
@@ -136,7 +150,7 @@ def test_the_frame_fills_its_parts_in_the_gates_order(client):
 
 
 def test_the_gap_to_break_even_is_the_pages_own_lines(client):
-    said = text(block(client.get(HERO).text, "even-1"))
+    said = text(section(client.get(HERO).text, 'data-hero-part="aha"'))  # said once, in the aha
     # By hand (module docstring): 16 of 100, needs 53 of 100, 37 more; ₹4,166 more per winner.
     assert "16 of 100 · needs 53 of 100 · 37 more winners in every 100" in said
     assert "₹4,166 more per winner" in said
@@ -279,4 +293,31 @@ def test_with_no_book_at_the_minimum_one_block_says_so():
     said = text(drawn(s.blocks[0]))
     assert said == (
         "Not enough trades yet 1 smaller book, under 30 same-day trades. 10 trades behind this"
+    )
+
+
+def drawn_aha(s) -> str:
+    return template_env().get_template(s.aha.aha_partial).render(b=s.aha)
+
+
+@pytest.mark.parametrize(
+    "trips", [BOOKS, PAST, THIN], ids=["under break-even", "past break-even", "too few"]
+)
+def test_the_aha_always_carries_a_figure_and_a_sentence(trips):
+    s = screen(trips)
+    assert s.aha.aha_partial, s.aha.key
+    paragraphs = re.findall(r"<p\b.*?</p>", drawn_aha(s), re.DOTALL)
+    assert len(paragraphs) == 2, s.aha.key
+    figure, sentence = paragraphs
+    assert 'class="num"' in figure and re.search(r"\d", text(figure)), s.aha.key
+    assert len(text(sentence).split()) >= 3, s.aha.key
+
+
+def test_past_break_even_the_aha_says_the_books_line_and_its_count():
+    said = text(drawn_aha(screen(PAST)))
+    # By hand: 20 winners of 300, 10 losers of 100; 20 / 30 = 66.7 -> 67 of 100; break-even
+    # 100 / 400 = 25 of 100; 42 of 100 above it; 30 same-day trades.
+    assert said == (
+        "67 of 100 · needs 25 of 100 · 42 of 100 above break-even "
+        "Over all 30 same-day trades in this book."
     )
