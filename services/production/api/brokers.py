@@ -168,7 +168,9 @@ BROKERS: tuple[Broker, ...] = (
         "Fyers",
         card=True,
         logo="fyers.png",
+        connect_line="Connect · sign in on Fyers each day",
         open_url="https://fyers.in/web/reports/trade-book",
+        connect_url="https://fyers.in/web/api-dashboard/user-apps",
         steps=(
             "On Reports, then Trade Book, pick the financial year at the top right.",
             "Tap the download icon just left of the year.",
@@ -527,6 +529,7 @@ CONNECT_PAGES: dict[str, str] = {
     "zerodha": "/connect/zerodha",
     "upstox": "/connect/upstox",
     "groww": "/connect/groww",
+    "fyers": "/connect/fyers",
 }
 """Each broker's connect page, where one is built: the Connect tab links there."""
 

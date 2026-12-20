@@ -78,6 +78,7 @@ WHERE = {
     "zerodha": "/connect/zerodha",
     "upstox": "/connect/upstox",
     "groww": "/connect/groww",
+    "fyers": "/connect/fyers",
 }
 """Each broker's connect page. A broker with none yet links nowhere from the chip."""
 

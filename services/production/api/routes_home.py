@@ -18,6 +18,7 @@ from services.production.api import (
     connect_sync,
     door,
     formatting,
+    fyers_fetch,
     groww_fetch,
     process,
     routes_challenge,
@@ -75,6 +76,7 @@ def home(request: Request):
         # him to sign in again.
         for app_fetch in (
             zerodha_fetch.on_visit,
+            fyers_fetch.on_visit,
             groww_fetch.on_visit,
             upstox_fetch.on_visit,
         ):
