@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -208,13 +208,17 @@ def release_fetch(sess: Session, trader: m.Trader, broker: str) -> None:
     sess.commit()
 
 
-def _open(row: m.BrokerConnection, file_key: str) -> str | None:
+def _decrypt(ciphertext: str, file_key: str) -> str | None:
     """The one decrypt. None for a value that is not Fernet ciphertext under this key (a wrong
     key, or anything written before the key was encrypted): it is never handed out as it is."""
     try:
-        return Fernet(file_key.encode()).decrypt(row.token_ciphertext.encode()).decode()
+        return Fernet(file_key.encode()).decrypt(ciphertext.encode()).decode()
     except (InvalidToken, ValueError):
         return None
+
+
+def _open(row: m.BrokerConnection, file_key: str) -> str | None:
+    return _decrypt(row.token_ciphertext, file_key)
 
 
 def key_for_fetch(sess: Session, trader: m.Trader, broker: str, file_key: str) -> str | None:
@@ -278,6 +282,118 @@ def live_account(sess: Session, trader: m.Trader, broker: str) -> str | None:
     return row.account
 
 
+# --- his own app, for a broker whose daily sign-in needs it (Zerodha) ---------------------------
+# The founder's ruling of 18 Dec 2026 on the broker-connect epic: the app's key and secret are kept,
+# encrypted with the file key and never shown, until he disconnects or deletes his account, so each
+# morning he only signs in. Consent version 3 says so in its own words.
+
+
+@dataclass(frozen=True)
+class AppKeys:
+    """His app's key and secret, opened for one sign-in or one fetch, and his account's id.
+
+    Neither the key nor the secret is in the repr."""
+
+    client_id: str
+    api_key: str = field(repr=False)
+    api_secret: str = field(repr=False)
+
+
+def _app_row(sess: Session, trader: m.Trader, broker: str) -> m.BrokerApp | None:
+    return sess.scalars(
+        select(m.BrokerApp).where(m.BrokerApp.trader_id == trader.id, m.BrokerApp.broker == broker)
+    ).first()
+
+
+def store_app(
+    sess: Session,
+    trader: m.Trader,
+    broker: str,
+    client_id: str,
+    api_key: str,
+    api_secret: str,
+    file_key: str,
+) -> None:
+    """Keep his app's key and secret, encrypted, and his account's id, in his one row per broker.
+
+    Refused, as ``store_key`` is, unless his latest broker decision is a grant on the text in force
+    and that text names this broker. Caller commits."""
+    if not (client_id and api_key and api_secret):
+        raise ValueError("an app needs its client id, key and secret; nothing is kept")
+    granted = _grant_in_force(sess, trader)
+    text = cs.broker_text(granted.terms_version) if granted is not None else None
+    if text is None or not text.names(broker):
+        raise NoConsentInForce("no broker grant in force names this broker; nothing is kept")
+    fernet = Fernet(file_key.encode())
+    key_ct = fernet.encrypt(api_key.encode()).decode()
+    secret_ct = fernet.encrypt(api_secret.encode()).decode()
+    now = datetime.now(UTC)
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        sess.add(
+            m.BrokerApp(
+                trader_id=trader.id,
+                broker=broker,
+                client_id=client_id,
+                key_ciphertext=key_ct,
+                secret_ciphertext=secret_ct,
+                saved_at=now,
+            )
+        )
+    else:
+        if row.client_id != client_id:
+            row.fetched_days = ""  # another account's fetches say nothing about this one's days
+        row.client_id, row.key_ciphertext, row.secret_ciphertext = client_id, key_ct, secret_ct
+        row.saved_at = now
+    sess.flush()
+
+
+def note_fetch_day(sess: Session, trader: m.Trader, broker: str, day: date) -> None:
+    """Remember that a fetch with his app read this India day's trades. Caller commits.
+
+    The broker gives an app the day's trades only, so these days are the ones a fetch can have
+    filled; ``fetched_days`` reads them back for the line naming the days in between."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return
+    days = set((row.fetched_days or "").split()) | {day.isoformat()}
+    row.fetched_days = " ".join(sorted(days))
+    sess.flush()
+
+
+def fetched_days(sess: Session, trader: m.Trader, broker: str) -> list[date]:
+    """The India days a fetch with his app read, oldest first; none when no app is kept."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return []
+    return [date.fromisoformat(d) for d in sorted((row.fetched_days or "").split())]
+
+
+def app_for(sess: Session, trader: m.Trader, broker: str, file_key: str) -> AppKeys | None:
+    """His app, opened: None when none is kept or the file key can't open it."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return None
+    api_key = _decrypt(row.key_ciphertext, file_key)
+    api_secret = _decrypt(row.secret_ciphertext, file_key)
+    if api_key is None or api_secret is None:
+        return None
+    return AppKeys(client_id=row.client_id, api_key=api_key, api_secret=api_secret)
+
+
+def forget_app(sess: Session, trader: m.Trader, broker: str) -> None:
+    """Delete his app for this broker, and with it his day's key there. Caller commits."""
+    sess.execute(
+        delete(m.BrokerApp).where(m.BrokerApp.trader_id == trader.id, m.BrokerApp.broker == broker)
+    )
+    sess.execute(
+        delete(m.BrokerConnection).where(
+            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == broker
+        )
+    )
+    sess.flush()
+
+
 def is_connected(sess: Session, trader: m.Trader) -> bool:
     return (
         sess.scalars(
@@ -288,8 +404,10 @@ def is_connected(sess: Session, trader: m.Trader) -> bool:
 
 
 def disconnect(sess: Session, trader: m.Trader) -> m.ConsentEvent:
-    """One action: delete the stored key, then write the withdrawal. Caller commits."""
+    """One action: delete the stored keys and any kept app, then write the withdrawal. Caller
+    commits."""
     sess.execute(delete(m.BrokerConnection).where(m.BrokerConnection.trader_id == trader.id))
+    sess.execute(delete(m.BrokerApp).where(m.BrokerApp.trader_id == trader.id))
     event = m.ConsentEvent(
         trader_id=trader.id,
         purpose=s.ConsentPurpose.BROKER_PULL,

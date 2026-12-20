@@ -53,6 +53,24 @@ def test_a_share_is_a_symbol_with_an_isin():
     assert (got.segment, got.symbol, got.expiry) == (Segment.EQ, "WIDGETCO", None)
 
 
+@pytest.mark.parametrize("venue", ["NSE", "BSE"])
+def test_a_share_on_the_eq_segment_needs_no_isin(venue):
+    """A trade fetched from Kite carries no ISIN; its EQ segment on NSE or BSE says it is a
+    share (1276)."""
+    got = zerodha("WIDGETCO", segment="EQ", venue=venue)
+    assert (got.exchange, got.segment, got.symbol, got.expiry) == (
+        venue,
+        Segment.EQ,
+        "WIDGETCO",
+        None,
+    )
+
+
+def test_a_symbol_off_the_eq_segment_with_no_isin_is_still_refused():
+    with pytest.raises(RowRejected, match="has no ISIN"):
+        zerodha("WIDGETCO", segment="COM", venue="MCX")
+
+
 @pytest.mark.parametrize(
     ("symbol", "more", "words", "line"),
     [

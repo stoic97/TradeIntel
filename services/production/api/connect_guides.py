@@ -179,6 +179,9 @@ class ConnectGuide:
     expiry: str
     client_id: ClientIdRule
     redirect_path: str = ""
+    today_only: bool = False
+    """The broker gives an app only the current day's trades, so his earlier days come from his
+    tradebook: after the first sync, step 3 asks once for it (``connect_sync``)."""
 
     @property
     def name(self) -> str:
@@ -276,6 +279,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "profile.",
             upper=True,
         ),
+        today_only=True,
     ),
     ConnectGuide(
         key="dhan",
@@ -417,6 +421,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "That isn't a Groww account ID. It's the letters and digits under Profile, then "
             "Trading preferences, on Groww.",
         ),
+        today_only=True,
     ),
 )
 

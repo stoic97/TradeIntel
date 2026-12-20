@@ -285,7 +285,8 @@ def test_the_menu_lists_his_account_then_the_three_actions(client, engine):
     places = [text.index(part) for part in order]
     assert places == sorted(places)
     assert 'href="/connect"' in menu.group(0)
-    assert 'href="/upload?broker=dhan"' in menu.group(0)
+    # Changed by hand for 1334: Upload a file opens the Upload tab, not Dhan's Connect tab.
+    assert 'href="/upload?broker=dhan&amp;mode=upload"' in menu.group(0)
     assert 'href="/connect/dhan/disconnect"' in menu.group(0)
 
 
@@ -319,6 +320,9 @@ def test_the_question_page_is_for_a_signed_in_trader_only(client):
 def test_after_a_connect_the_page_says_what_was_fetched(client, engine):
     answer = _connect(client)
     assert answer.status_code == 303
+    # Changed by hand for TICKET-1336: the connect goes to step 3, the Syncing page, which runs
+    # the fetch; once it is over the page goes home, and home says what the fetch brought.
+    client.get(answer.headers["location"], follow_redirects=False)
     landed = client.get(answer.headers["location"])
     assert landed.status_code == 200
     assert LANDED_FOUR_ON_ONE_DAY in _text(landed.text)
