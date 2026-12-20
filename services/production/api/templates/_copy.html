@@ -1,0 +1,16 @@
+{#- A Copy button beside a value he types somewhere else (a broker's form). The value is
+    printed as plain, selectable text beside it; the button stays hidden until copy.js,
+    loaded by the page, shows it, so without a script he selects the text and copies it by
+    hand. On a tap the button says "Copied" for a moment. -#}
+
+{% macro copy_button(value, label, copy="Copy", copied="Copied") -%}
+<button class="btn btn--pill-small copy-button" type="button" data-copy="{{ value }}" data-copied="{{ copied }}" aria-label="{{ copy }} {{ label }}" hidden>{{ copy }}</button>
+{%- endmacro %}
+
+{% macro copy_value(value, label, copy="Copy", copied="Copied", button=true) -%}
+<span class="copy-row"><span class="copy-row__value">{{ value }}</span>{% if button %}{{ copy_button(value, label, copy, copied) }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro copy_script() -%}
+<script src="{{ asset('js/copy.js') }}"></script>
+{%- endmacro %}

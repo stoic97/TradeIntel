@@ -2,7 +2,7 @@
 # Quoted in rupees per kilogram.
 exchange: MCX
 symbol: SILVERM
-version: "1"
+version: "2"
 contract_multiplier: "5"      # kilograms per lot (Silver Mini)
 tick_size: "1"
 currency_per_point: "5"       # one rupee per quoted unit, times the lot
@@ -11,3 +11,34 @@ timezone: Asia/Kolkata
 session_start: "09:00"
 session_end: "23:30"
 expiry_rule: from_instrument_name
+# The day a contract written with its month and no day expires (Fyers writes MCX options so),
+# by MCX's own rule, each cited with the day it was read. See month_expiry.py.
+month_expiry:
+  futures:
+    - rule: last_day_of_month
+      months: [2, 4, 6, 8, 11]
+      held_from: "2026-01"
+      source: >-
+        MCX contract specification, Silver Mini futures: the last calendar day of the contract
+        month, or the preceding business day when it is a holiday, in February, April, June,
+        August and November, read as the search index returns it (mcxindia.com refuses
+        automated reads, 403). Checked against the days Fyers' MCX symbol master lists
+        (public.fyers.in/sym_details/MCX_COM.csv: SILVERM27FEBFUT 26 Feb 27, SILVERM27APRFUT
+        30 Apr 27, SILVERM27JUNFUT 30 Jun 27).
+      read_on: "2026-12-18"
+  options:
+    # Held from the December 2026 contract only, and only for the months with no Silver Mini
+    # future of their own: MCX's specification for those is "monthly" options; options in a
+    # futures month follow a tender-period rule whose length is not held, and the rule before
+    # December 2026 is not held either. Those stay refused with their reason.
+    - rule: nth_last_business_day
+      n: 4
+      held_from: "2026-12"
+      held_until: "2027-01"
+      source: >-
+        MCX contract specification, Silver Mini (5 kilograms) options, December 2026 contract
+        onwards (mcxindia.com/docs/default-source/options/
+        silver-mini-(5-kilograms)-options-december-2026-contract-onwards.pdf): "All Monthly
+        options contract will expire on the 4th last business day of the month", read as the
+        search index returns it (the page refuses automated reads, 403).
+      read_on: "2026-12-18"

@@ -21,7 +21,7 @@
   <div class="fact__head" data-dwell-line="{{ fact.key }}">
     {%- set counted = not f.state and self.how()|trim %}
     {%- set leads %}{% block leads_to %}{% endblock %}{% endset %}
-    {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% block charges_note %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endblock %}{% endset %}
+    {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% block charges_note %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endblock %}{% endset %}
     {%- set what = notes_what(counted, self.came_from()|trim, gross|trim, leads=leads|trim)|trim %}
     <div class="page-label"><p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>
     <details class="page-notes">{{ notes_button(what) }}
@@ -37,6 +37,7 @@
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
     <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}</div>
+    {% include "scope/_set_rule.html" %}
     {% block more %}{% endblock %}
     {{ uncounted_line(imp.trips_refused) }}
   </div>
@@ -45,7 +46,7 @@
   {%- if not (f.state and not f.trade_count) %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
-    <p class="evidence__caption">{% block caption %}{% endblock %} <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.</p>
+    <p class="evidence__caption">{% block caption %}{% endblock %} <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
     {% block caption_more %}{% endblock %}
     {% if f.see_all %}<p class="evidence__see-all">{{ button("See all trades", f.see_all, "secondary") }}</p>{% else %}<div class="trades-scroll" role="region" aria-labelledby="evidence-title">{{ trades(groups) }}</div>{% endif %}
   </section>

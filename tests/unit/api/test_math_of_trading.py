@@ -462,10 +462,12 @@ def test_a_book_with_no_loser_renders_dashes_and_no_none():
     assert "WIDGET options" in page
 
 
-def test_the_card_gives_a_row_per_book():
+def test_the_card_gives_a_row_per_book_and_one_line_for_the_small_ones():
     page = chapter_page(2, BOTH + make([100] * 2, symbol="SMALL"))
-    assert "WIDGET options" in page and "SMALL options" in page
-    assert NOT_ENOUGH in page
+    table = re.search(r'data-table="books".*?</table>', page, re.DOTALL)[0]
+    assert "WIDGET options" in page and "SMALL options" not in table
+    assert NOT_ENOUGH not in table
+    assert "1 smaller book, under 30 same-day trades" in readable(table)
 
 
 def test_the_chapter_reads_same_day_only():

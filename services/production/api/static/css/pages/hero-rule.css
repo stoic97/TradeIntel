@@ -1,0 +1,7 @@
+/* The end of a hero screen (scope/hero/_rule.html): the line said after a save, the rules he
+   has set as cards like the numbers to remember, then the one button. Spaced off the aha's line
+   above it so the saved line doesn't read as part of it. */
+.hero-rules { margin-top: var(--space-4); }
+.hero-rules__said { margin: 0 0 var(--space-3); }
+.hero-rules__name { margin: 0; }
+.hero-rules__set { margin-top: var(--space-4); }

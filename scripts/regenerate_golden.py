@@ -10,6 +10,7 @@ is to read the diff. So this script prints the diff and refuses to write unless
 
 Each broker has its own golden; ``--groww`` regenerates Groww's (TICKET-895), ``--zerodha``
 Zerodha's (TICKET-1281), and ``--upstox``, ``--angelone`` and ``--fyers`` theirs (TICKET-1282).
+Since TICKET-1287 those four are read from their maps, through the registry, as an upload is.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-from services.production.ctr.adapters import groww_orders, zerodha_tradebook
+from services.production.ctr.adapters import groww_orders
 from services.production.ctr.adapters.dhan_tradebook import parse
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
@@ -47,6 +48,11 @@ OTHERS = {
         "fyers_tradebook_v1",
         Path("data/fixtures/fyers_tradebook_sample.csv"),
         Path("data/golden/fyers_tradebook_sample.ctr.json"),
+    ),
+    "--dhan-global": (
+        "dhan_global_v1",
+        Path("data/fixtures/dhan_global_sample.csv"),
+        Path("data/golden/dhan_global_sample.ctr.json"),
     ),
 }
 ZERODHA_FIXTURE = Path("data/fixtures/zerodha_tradebook_sample.csv")
@@ -83,13 +89,8 @@ def build_other(adapter_id: str, fixture: Path) -> str:
 
 
 def build_zerodha() -> str:
-    """Zerodha's golden: the Console CSV read the way an upload reads it, then parsed."""
-    content = ZERODHA_FIXTURE.read_bytes()
-    raw_hash = hashlib.sha256(content).hexdigest()
-    lines = pl.text_of(content).splitlines()
-    parsed = zerodha_tradebook.parse(lines, trader_id=TRADER_ID, raw_hash=raw_hash)
-    recon = reconstruct(parsed.fills, fees_available=parsed.fees_available)
-    return canonical_json(snapshot(parsed, recon))
+    """Zerodha's golden: the Console CSV read the way an upload reads it, through its map."""
+    return build_other("zerodha_tradebook_v1", ZERODHA_FIXTURE)
 
 
 def main() -> int:

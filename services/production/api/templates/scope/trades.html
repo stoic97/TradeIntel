@@ -10,7 +10,7 @@
   <section class="evidence evidence--page" aria-labelledby="evidence-title">
     <h1 class="heading" id="evidence-title">The trades behind this</h1>
     {% if sample %}{{ sample_charges_line() }}{% endif %}
-    {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
+    {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
     {{ uncounted_line(imp.trips_refused) }}
     {%- if listing.filters %}
     <form class="trade-filters" method="get">
@@ -22,7 +22,7 @@
       <div class="trade-filters__go">{{ button("Show trades", kind="secondary", block=true) }}</div>
     </form>
     {%- endif %}
-    <p class="evidence__caption">{% if listing.filtered %}<span class="num">{{ Figure(listing.shown, "trades")|count }}</span> of <span class="num">{{ Figure(listing.total, "trades")|count }}</span>{% else %}<span class="num">{{ Figure(listing.total, "trades")|count }}</span>{% endif %} {{ "trade" if listing.total == 1 else "trades" }}.</p>
+    <p class="evidence__caption">{% if listing.filtered %}<span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span> of <span class="num">{{ Figure(listing.total, unit_noun())|count }}</span>{% else %}<span class="num">{{ Figure(listing.total, unit_noun())|count }}</span>{% endif %} {{ unit_noun(listing.total) }}.</p>
     {%- if listing.filtered %}
     <p class="trade-filters__clear"><a href="{{ listing.clear_href }}">Clear filters</a></p>
     {%- endif %}
@@ -37,7 +37,7 @@
     {%- endif %}
     {%- if listing.shown %}
     {%- if listing.pages > 1 %}
-    <p class="trade-pager__range body-small">Trades <span class="num">{{ Figure(listing.first, "trade") }}</span>–<span class="num">{{ Figure(listing.last, "trade") }}</span> of <span class="num">{{ Figure(listing.shown, "trades")|count }}</span>.</p>
+    <p class="trade-pager__range body-small">Trades <span class="num">{{ Figure(listing.first, unit_noun(1)) }}</span>–<span class="num">{{ Figure(listing.last, unit_noun(1)) }}</span> of <span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span>.</p>
     {%- endif %}
     {{ trades(listing.groups, dense=true) }}
     {%- if listing.pages > 1 %}

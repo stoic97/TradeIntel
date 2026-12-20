@@ -16,7 +16,9 @@ Usage:
     python -m services.production.api.cli classify --login-id rikk --development-data
     python -m services.production.api.cli import --login-id rikk --file path/to/export.csv
     python -m services.production.api.cli review --import-id 1
+    python -m services.production.api.cli reseed-uat --file /etc/scope/staging-uat.env
     python -m services.production.api.cli market-sync
+    python -m services.production.api.cli draft-map 3 --out draft_filemap.yaml
 
 ``market-sync`` (TICKET-998) is the timer's job, not a person's: it adds each finished session
 to the market data and fetches the stock days traders need, then exits. It prints counts, dates
@@ -179,55 +181,95 @@ def cmd_delete_trader(args: argparse.Namespace) -> None:
     print("  backups   roll off within 30 days; check them per the runbook")
 
 
-def cmd_import(args: argparse.Namespace) -> None:
-    path = Path(args.file)
+def import_file(
+    sess,
+    trader: m.Trader,
+    path: Path,
+    *,
+    source_account: str = "A",
+    export_date: str | None = None,
+    production: bool = False,
+) -> m.Import:
+    """Read one file into a trader's record, as the admin import does, and commit it.
+
+    The one path for ``import`` and for the staging re-seed: the file goes
+    through the encrypted store, is planned, written and has its Journals made.
+    """
     content = path.read_bytes()
     text = pl.text_of(content)
+    # Through the same encrypted store the upload route uses. This wrote the
+    # file in plaintext until 21 Oct 2026, which meant an admin-imported
+    # tradebook sat unencrypted on the disk and survived the trader's own
+    # deletion -- the deletion record said "files_deleted: 0" and that is how
+    # it was found. ADR-007 says raw files are encrypted at rest; this is the
+    # path that was not.
+    store = file_store()
+    kept = store.put(content)
+    digest = kept.sha256
+
+    existing = persist.existing_days(sess, trader=trader, source_account=source_account)
+    plan = pl.plan_import(
+        text,
+        context=pl.ImportContext(
+            trader_id=str(trader.id),
+            source_account=source_account,
+            code_version=code_version(),
+            existing_days=existing,
+            export_date=export_date,
+            export_date_source="admin" if export_date else None,
+            charges=persist.charges_input(sess, trader),
+            closes=persist.closes_for(sess, pl.closes_needed(text)),
+        ),
+        production=production,
+    )
+    imp = persist.write_plan(
+        sess,
+        trader=trader,
+        plan=plan,
+        raw_sha256=digest,
+        original_name=path.name,
+        stored_path=str(kept.path),
+        size=kept.size,
+        source_account=source_account,
+    )
+    sess.commit()
+    gen.for_import(sess, trader=trader)
+    sess.commit()
+    return imp
+
+
+def cmd_import(args: argparse.Namespace) -> None:
     engine = make_engine(args.db)
     run_migrations(engine)
 
     with make_session(engine) as sess:
         trader = _trader(sess, args.login_id)
-        # Through the same encrypted store the upload route uses. This wrote the
-        # file in plaintext until 21 Oct 2026, which meant an admin-imported
-        # tradebook sat unencrypted on the disk and survived the trader's own
-        # deletion -- the deletion record said "files_deleted: 0" and that is how
-        # it was found. ADR-007 says raw files are encrypted at rest; this is the
-        # path that was not.
-        store = file_store()
-        kept = store.put(content)
-        digest = kept.sha256
-
-        existing = persist.existing_days(sess, trader=trader, source_account=args.source_account)
-        plan = pl.plan_import(
-            text,
-            context=pl.ImportContext(
-                trader_id=str(trader.id),
-                source_account=args.source_account,
-                code_version=code_version(),
-                existing_days=existing,
-                export_date=args.export_date,
-                export_date_source="admin" if args.export_date else None,
-                charges=persist.charges_input(sess, trader),
-                closes=persist.closes_for(sess, pl.closes_needed(text)),
-            ),
+        imp = import_file(
+            sess,
+            trader,
+            Path(args.file),
+            source_account=args.source_account,
+            export_date=args.export_date,
             production=args.production,
         )
-        imp = persist.write_plan(
-            sess,
-            trader=trader,
-            plan=plan,
-            raw_sha256=digest,
-            original_name=path.name,
-            stored_path=str(kept.path),
-            size=kept.size,
-            source_account=args.source_account,
-        )
-        sess.commit()
-        gen.for_import(sess, trader=trader)
-        sess.commit()
         print(f"import {imp.id}: {imp.outcome.value}")
         _print_review(sess, imp)
+
+
+def cmd_reseed_uat(args: argparse.Namespace) -> None:
+    """Print how many staging test accounts were re-seeded, and nothing that names one."""
+    from services.production.api import uat_reseed
+
+    try:
+        engine = make_engine(args.db)
+        run_migrations(engine)
+        result = uat_reseed.reseed(engine, Path(args.file))
+    except Exception as exc:  # noqa: BLE001 - the refresh goes on without test accounts
+        print(uat_reseed.NONE)
+        print(f"the re-seed failed ({type(exc).__name__})")
+        return
+    for line in result.lines():
+        print(line)
 
 
 def cmd_wrong_reports(args: argparse.Namespace) -> None:
@@ -361,6 +403,37 @@ def cmd_bar_figures(args: argparse.Namespace) -> None:
     print(f"bar-figures: {done} imports done, {waiting} waiting for days")
 
 
+DRAFT_NOTE = """\
+# A draft map, made from the column names of an upload no map reads (cli draft-map), by the
+# synonym table in ctr/adapters/draft_map.py: nothing else of the file was kept or read. Not
+# verified, and not complete: fill in the broker, the words, the formats and the decoder, make a
+# made-up fixture in this shape with its golden, and verify it (docs/runbooks/adding-a-broker.md).
+"""
+
+
+def cmd_draft_map(args: argparse.Namespace) -> None:
+    """Write a draft map from a stored unknown header. Reads the header's names, nothing else."""
+    import yaml
+
+    from services.production.ctr.adapters import draft_map
+
+    engine = make_engine(args.db)
+    with make_session(engine) as sess:
+        row = sess.get(m.UnknownHeader, args.header_id)
+        if row is None:
+            raise SystemExit(f"no unknown header with id {args.header_id}")
+        made = draft_map.draft(tuple(row.columns.split(",")))
+    out = Path(args.out or f"draft_{args.header_id}_filemap.yaml")
+    out.write_text(
+        DRAFT_NOTE + yaml.safe_dump(made, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    print(f"draft map: {out} (verified: false)")
+    for pick in made["picks"]:
+        print(f"  {pick['field']}: {pick['column']} (score {pick['score']})")
+    if made["missing"]:
+        print(f"  not found: {', '.join(made['missing'])}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="scope", description=__doc__)
     parser.add_argument("--db", default=DEFAULT_DB)
@@ -384,6 +457,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     imp.set_defaults(func=cmd_import)
 
+    reseed = sub.add_parser("reseed-uat", help="re-create the staging test accounts and uploads")
+    reseed.add_argument("--file", required=True, help="the root-only seed file")
+    reseed.set_defaults(func=cmd_reseed_uat)
+
     delete = sub.add_parser("delete-trader")
     delete.add_argument("--login-id", required=True)
     delete.add_argument("--yes", action="store_true", help="required: this cannot be undone")
@@ -404,6 +481,11 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("market-sync").set_defaults(func=cmd_market_sync)
     sub.add_parser("bar-figures").set_defaults(func=cmd_bar_figures)
+
+    drafting = sub.add_parser("draft-map", help="draft a broker's map from an unknown header")
+    drafting.add_argument("header_id", type=int)
+    drafting.add_argument("--out", help="where to write it; draft_<id>_filemap.yaml by default")
+    drafting.set_defaults(func=cmd_draft_map)
 
     args = parser.parse_args(argv)
     request_log.configure_logging()
