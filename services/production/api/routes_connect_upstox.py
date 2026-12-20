@@ -30,7 +30,6 @@ import hashlib
 import hmac
 import re
 from datetime import UTC, datetime
-from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -40,9 +39,8 @@ from services.production.accounts import auth
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import upstox_client as uc
-from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
+from services.production.api import brokers, fetch_gaps, formatting
 from services.production.api import upstox_fetch as uf
-from services.production.api.routes_broker_account import _back
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import (
     current_session,
@@ -361,39 +359,3 @@ def disconnect(request: Request, csrf_token: str = Form(None)):
         bc.forget_app(sess, trader, BROKER)
         sess.commit()
         return _render(request, sess, trader, notice=DISCONNECTED)
-
-
-@router.post("/connect/upstox/fetch")
-def fetch_now(request: Request, csrf_token: str = Form(None), back: str = Form("/")):
-    """The chip's Fetch now for Upstox: the same fetch as opening Scope, with no wait."""
-    if not require_csrf(request, csrf_token):
-        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
-    with make_session(request.app.state.engine) as sess:
-        trader, away = _gate(request, sess)
-        if away is not None:
-            return away
-        assert trader is not None
-        answer = uf.fetch_now(request, sess, trader)
-    if answer == broker_fetch.AGAIN:
-        return RedirectResponse(uf.RECONNECT, status_code=303)
-    if answer == broker_fetch.NONE:
-        return RedirectResponse("/connect/upstox", status_code=303)
-    query = urlencode({"fetch": answer, "broker": BROKER})
-    return RedirectResponse(f"{_back(back)}?{query}", status_code=303)
-
-
-@router.get("/connect/upstox/disconnect", response_class=HTMLResponse)
-def ask_before_disconnect(request: Request):
-    """The chip's Disconnect for Upstox, asked once on a page of its own: no browser pop-up."""
-    with make_session(request.app.state.engine) as sess:
-        _, away = _gate(request, sess)
-        if away is not None:
-            return away
-    name = brokers.BY_KEY[BROKER].name
-    return page(
-        request,
-        "connect/disconnect.html",
-        title=broker_chip.DISCONNECT.format(broker=name),
-        ask=broker_chip.ASK.format(broker=name),
-        where="/connect/upstox",
-    )

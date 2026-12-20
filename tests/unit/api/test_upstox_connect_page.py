@@ -18,6 +18,7 @@ id is made up; a fake transport stands in for Upstox.
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import importlib
 import logging
@@ -283,7 +284,9 @@ def test_a_missing_key_or_secret_is_refused(client, engine):
     assert _app(engine) is None
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    # Changed by hand on merging 1334: consent version 3 is reviewed, so the refusal needs a draft.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     _real(engine)
     fake = FakeUpstox()
     client.app.state.upstox_transport = fake
