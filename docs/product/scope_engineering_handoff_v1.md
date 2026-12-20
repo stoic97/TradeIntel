@@ -79,6 +79,7 @@ One frame draws every hero screen (`templates/scope/hero/frame.html`, route `/sc
 |---|---|---|---|
 | `money` | Scope into your tradebook | 1 | `/scope/hero/money` |
 | `clock` | Scope into your clock | 2 | `/scope/hero/clock` |
+| `wins-and-losses` | Scope into your wins and losses | 2 | `/scope/hero/wins-and-losses` |
 | `behaviour` | Scope into your behaviour | 3 | `/scope/hero/behaviour` |
 | `after-loss` | Scope into your decisions | 3 | `/scope/hero/after-loss` |
 

@@ -1,12 +1,19 @@
-{#- Home, signed in (handoff 5, screen 20): the verdict that opens the report, the days worth a
+{#- Home, signed in (handoff 5, screen 20): the "Start here" card Scope home leads with (one tap
+    from his aha), or the verdict that opens the report where there is none; the days worth a
     look, and the upload. The sentence is Scope home's own (_verdict.html); the days are the first
     of the Journal tab's list. No tab is current: home is none of the three. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, home_lockup, money, uncounted_line %}
 {% from "_verdict.html" import verdict_sentence %}
+{% from "scope/_start_here.html" import start_here_card %}
 {% set nav = "home" %}
 {% block content %}
   <div class="stage__bar stage__bar--record">{{ home_lockup() }}<span class="num num--label">{{ trader_name }}</span></div>
+  {%- if start_here %}
+  {{ start_here_card(start_here) }}
+  <p class="label start-here__report">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</p>
+  <p class="body"><a class="link" href="/mirror">Open your report ›</a></p>
+  {%- else %}
   <a class="scope-card on-navy" href="/mirror">
     <span class="label label--soft">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</span>
     <span class="scope-card__verdict">{{ verdict_sentence(verdict) }}</span>
@@ -20,6 +27,7 @@
     {%- endif %}
     <span class="scope-card__foot"><span>Open your report</span><span aria-hidden="true">›</span></span>
   </a>
+  {%- endif %}
   {%- if continue_step is defined and continue_step %}
   <p class="home__continue">{{ button(continue_step.label, href=continue_step.href, block=true) }}</p>
   {%- endif %}

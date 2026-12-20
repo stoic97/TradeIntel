@@ -28,7 +28,7 @@ from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page
 from services.production.api.routes_journal import trades_of, trips_of
-from services.production.api.routes_mirror import read_pages
+from services.production.api.routes_mirror import read_pages, start_here
 from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
 from services.production.ctr.intake import outcomes
@@ -110,9 +110,12 @@ def home(request: Request):
                     else None,
                 }
             )
+        # The card Scope home leads with, so he lands one tap from his aha (home_groups).
+        card = start_here(request)
         return page(
             request,
             "home_signed_in.html",
+            start_here=card,
             upload_number=loader.upload_number(sess, trader, imp),
             title="Home",
             trader_name=trader.display_name,
