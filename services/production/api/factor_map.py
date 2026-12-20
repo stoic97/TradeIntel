@@ -169,6 +169,7 @@ FACTORS: tuple[Factor, ...] = (
     F("Holding and exits", "Losses that grew late", K.ONLY_AFTER, S.NEEDS_BARS, checks=("E4p",)),
     # Results
     F("Results", "Worst days", K.ONLY_AFTER, S.WORKED_OUT, facts=("worst-days",)),
+    F("Results", "Best days", K.ONLY_AFTER, S.WORKED_OUT, facts=("best-days",)),
     F("Results", "Best and worst trades", K.ONLY_AFTER, S.WORKED_OUT, facts=("money",)),
     F(
         "Results",
@@ -197,10 +198,11 @@ FACTORS: tuple[Factor, ...] = (
     F("Results", "Days past your day limit", K.ONLY_AFTER, S.WORKED_OUT, filters=("limit",)),
     F(
         "Results",
-        "Your max drawdown (peak to trough)",
+        "Rule adherence and P&L on rule breaches",
         K.ONLY_AFTER,
         S.WORKED_OUT,
-        filters=("fall",),
+        filters=("rules",),
+        sources=("services.production.rules.rule_adherence",),
     ),
     F(
         "Results",
