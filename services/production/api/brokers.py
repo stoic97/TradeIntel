@@ -8,7 +8,7 @@ reader registry (``outcomes.readable_brokers``). ``connect``
 is True only where a broker connection is live for traders; none is yet, so every card says
 "Upload its tradebook" until one is. ``steps`` and ``open_url`` are each broker's export guide,
 as walked on 18 Dec 2026 (the epic's research file); the upload tab renders them, with ``note``
-above the steps where an export needs a word first (Dhan Web has no trade download today).
+above the steps where an export needs a word first (Dhan's Global Transactions file has no times).
 ``logo`` names the file under ``static/img/brokers/``, taken from the broker's own website and
 listed with its source in ``docs/design/broker_logos.md``; a broker without one gets a letter
 mark.
@@ -93,13 +93,18 @@ BROKERS: tuple[Broker, ...] = (
         "Dhan",
         card=True,
         logo="dhan.png",
-        connect_line="Connect · sign in on Dhan each day",
-        open_url="https://web.dhan.co/",
+        connect_line="Connect · paste a Dhan token each day",
+        open_url="https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
         connect_url="https://web.dhan.co/index/profile",
+        steps=(
+            "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+            "Pick a financial year and the dates, then press CSV above the table.",
+            "Drop the files here, one for each financial year.",
+        ),
         note=(
-            "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-            "download button, and the P&L and contract notes are not a list of trades. We are "
-            "checking the Dhan app's export."
+            "This file gives each trade its day and Dhan's own charges, but not its time. If "
+            "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
+            "instead: it has the times."
         ),
     ),
     Broker(

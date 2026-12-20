@@ -296,7 +296,9 @@ class TripCharge(Base, _InsertOnly):
     Kept as the import computed it, so "where the money went" reads it back rather than
     working it out again. One row per component when the charges were calculated
     (BROKERAGE, STT, CTT, EXCHANGE, SEBI, STAMP, GST, IPFT); one row with no component for
-    any other source (``tradebook``, ``statement``, ``not_priced``, ``none``).
+    any other source (``tradebook``, ``statement``, ``not_priced``, ``none``), except that a
+    ``not_priced`` row keeps in ``component`` why the pricing step could not price it
+    (``charges.compute.WHY``). One stored before that was kept has none.
     """
 
     __tablename__ = "trip_charge"
@@ -408,6 +410,32 @@ class ChapterFeedbackReason(Base, _InsertOnly):
     __tablename__ = "chapter_feedback_reason"
     id: Mapped[int] = mapped_column(primary_key=True)
     feedback_id: Mapped[int] = mapped_column(ForeignKey("chapter_feedback.id"), unique=True)
+    reason: Mapped[str] = mapped_column(String(32))
+    given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedback(Base, _InsertOnly):
+    """The question "Does this match your trading?" on a hero screen, as a chapter asks it (B4).
+
+    One answer per screen per trader, kept against the screen's key (scope_map.HEROES), never
+    changed. The import is the record he was looking at when he answered."""
+
+    __tablename__ = "hero_feedback"
+    __table_args__ = (UniqueConstraint("trader_id", "screen"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    screen: Mapped[str] = mapped_column(String(32))
+    answer: Mapped[str] = mapped_column(String(16))
+    import_id: Mapped[int] = mapped_column(ForeignKey("import.id"))
+    answered_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedbackReason(Base, _InsertOnly):
+    """The optional reason after "Wrong" on a hero screen: its own row, at most one."""
+
+    __tablename__ = "hero_feedback_reason"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), unique=True)
     reason: Mapped[str] = mapped_column(String(32))
     given_at: Mapped[datetime] = mapped_column(AwareDateTime)
 

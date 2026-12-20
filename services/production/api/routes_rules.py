@@ -27,6 +27,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
 from services.production.api import scope_facts as SF
+from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
@@ -40,6 +41,13 @@ from services.production.rules import chips
 router = APIRouter()
 
 EXPIRED = "Form expired. Reload the page and try again."
+
+RETURNS_TO: frozenset[str] = frozenset(SM.hero_href(h.key) for h in SM.HEROES)
+"""The screens that lead to Set a rule and take him back once he saves: each hero screen's
+"Set this as my rule". Nothing else is gone back to, so the address can't send him off Scope."""
+
+JUST_SET = "set"
+"""The ``rule`` query value saving adds to the screen it returns to, for its one line."""
 
 
 def _signed_in(request: Request, sess):
@@ -71,6 +79,20 @@ def rule_words(r) -> str:
     if f is None or r.value is None:
         return r.text
     return f.words(r.value)
+
+
+def _back(back: str | None) -> str | None:
+    """The screen to return to, when it is one RETURNS_TO lists; anything else is ignored."""
+    return back if back in RETURNS_TO else None
+
+
+def counted(sess, trader):
+    """His rules, each with the trades it governed, counted over his whole record: the Rules
+    page's counts, and a hero screen's. Returns (counts, trips, import, charges per trade)."""
+    declared = _rules(sess, trader)
+    trips, imp = loader.load_for(sess, trader)
+    fees = _fees(sess, imp)
+    return A.count(declared, trips, fees), trips, imp, fees
 
 
 def _fees(sess, imp) -> dict[str, Decimal] | None:
@@ -115,15 +137,12 @@ def rules(request: Request):
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        declared = _rules(sess, trader)
-        trips, imp = loader.load_for(sess, trader)
-        fees = _fees(sess, imp)
+        counts, trips, imp, fees = counted(sess, trader)
         # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
-        fees_known = fees is not None or charge_record.calculated(sess, imp)
+        fees_known = fees is not None or charge_record.known(sess, imp)
         notes = sess.scalars(
             select(m.PreTradeNote).where(m.PreTradeNote.trader_id == trader.id)
         ).all()
-    counts = A.count(declared, trips, fees)
     matched = A.match_notes(list(notes), trips, book_of=mx.trade_book)
     return page(
         request,
@@ -180,7 +199,7 @@ def before_session_set(
 
 
 @router.get("/rules/set", response_class=HTMLResponse)
-def standing(request: Request, factor: str | None = None):
+def standing(request: Request, factor: str | None = None, back: str | None = None):
     with make_session(request.app.state.engine) as sess:
         _trader, away = _signed_in(request, sess)
         if away:
@@ -192,12 +211,17 @@ def standing(request: Request, factor: str | None = None):
         title="Set a rule",
         factors=list(chips.FACTORS.values()),
         chosen=chosen,
+        back=_back(back),
     )
 
 
 @router.post("/rules/set")
 def standing_set(
-    request: Request, factor: str = Form(""), value: str = Form(""), csrf_token: str = Form(None)
+    request: Request,
+    factor: str = Form(""),
+    value: str = Form(""),
+    back: str = Form(""),
+    csrf_token: str = Form(None),
 ):
     if not require_csrf(request, csrf_token):
         return HTMLResponse(EXPIRED, status_code=403)
@@ -209,7 +233,12 @@ def standing_set(
         if away:
             return away
         _declare(sess, trader, factor, chip, "standing")
-    return RedirectResponse("/rules", status_code=303)
+    to = _back(back)
+    if to is None:
+        return RedirectResponse("/rules", status_code=303)
+    # The same rule as from the Rules page; only where he lands differs: back on the screen
+    # he came from, at its rules, which say once that Scope counts it from today.
+    return RedirectResponse(f"{to}?rule={JUST_SET}#hero-rules", status_code=303)
 
 
 def _books(trips) -> list[str]:
