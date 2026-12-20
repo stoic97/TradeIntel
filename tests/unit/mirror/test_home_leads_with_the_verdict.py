@@ -63,9 +63,12 @@ def client(engine):
 
 
 def _card(client) -> str:
-    return re.search(
-        r'<a class="scope-card on-navy".*?</a>', client.get("/").text, flags=re.DOTALL
-    ).group(0)
+    """TICKET-1242 (ruling 3 of comment 18828): "/" leads with Scope home's "Start here" card in
+    place of the verdict card, and still says which upload it read and opens the report."""
+    body = client.get("/").text
+    at = body.index("data-start-here=")
+    start = body.rindex("<section", 0, at)
+    return body[start : body.index("</section>", at) + len("</section>")]
 
 
 def _rows(client) -> list[str]:
@@ -75,8 +78,10 @@ def _rows(client) -> list[str]:
 # ---------- The card ----------
 
 
-def test_the_card_says_the_verdict(client):
-    assert "Your option trades lost ₹2,379." in _readable(_card(client))
+def test_the_card_is_start_here_in_place_of_the_verdict_card(client):
+    body = client.get("/").text
+    assert 'class="scope-card' not in body
+    assert _readable(_card(client)).startswith("Start here ")
 
 
 def test_the_card_no_longer_leads_with_the_share(client):
@@ -85,23 +90,28 @@ def test_the_card_no_longer_leads_with_the_share(client):
     assert "%" not in card
 
 
-def test_the_two_screens_say_the_same_sentence(client):
-    home = _readable(client.get("/").text)
+def test_the_two_screens_lead_with_the_same_card(client):
     scope = client.get("/mirror").text
-    said = _readable(re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1))
-    assert said == "Your option trades lost ₹2,379."
-    assert said in home
+    at = scope.index("data-start-here=")
+    card = scope[
+        scope.rindex("<section", 0, at) : scope.index("</section>", at) + len("</section>")
+    ]
+    assert _readable(card) == _readable(_card(client))
+    # The report still leads with the verdict.
+    lead = re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1)
+    assert _readable(lead) == "Your option trades lost ₹2,379."
 
 
-def test_the_card_goes_to_the_report_and_says_so(client):
-    card = _card(client)
-    assert 'href="/mirror"' in card
-    assert "Open your report" in _readable(card)
-    assert "Open the Scope" not in card
+def test_home_still_goes_to_the_report_and_says_so(client):
+    body = client.get("/").text
+    assert '<a class="link" href="/mirror">Open your report ›</a>' in body
+    assert "Open the Scope" not in body
 
 
-def test_the_card_says_which_upload_it_read(client):
-    assert re.search(r"Your report · Upload \d+ · \d\d \w{3} \d{4}", _readable(_card(client)))
+def test_home_says_which_upload_it_read(client):
+    assert re.search(
+        r"Your report · Upload \d+ · \d\d \w{3} \d{4}", _readable(client.get("/").text)
+    )
 
 
 def test_the_card_splits_options_from_the_rest_only_when_both_exist(client):
