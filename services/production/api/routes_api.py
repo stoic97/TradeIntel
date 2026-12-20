@@ -23,6 +23,7 @@ import html
 import logging
 import re
 from decimal import Decimal
+from typing import Any
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -81,7 +82,8 @@ def _sentence(verdict: mx.Verdict) -> str:
     """The report's opening sentence, from the template every page says it with."""
     from services.production.api.app import TEMPLATES  # the app builds the env it reads
 
-    said = TEMPLATES.env.get_template("_verdict.html").module.verdict_sentence(verdict)
+    macros: Any = TEMPLATES.env.get_template("_verdict.html").module  # its macros, by name
+    said = macros.verdict_sentence(verdict)
     return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(said)))).strip()
 
 
