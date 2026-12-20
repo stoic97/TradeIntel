@@ -5,18 +5,18 @@ trade with its instrument's own minute bars, how far the price went his way afte
 that session's close, in rupees before charges. A trade with no bars of its own has no figure and
 its reason. Both start empty; the job fills them when it next works an import out.
 
-First written as 0037 after 0036, then 0040 after 0039; main's head moved to 0043 (0041, 0042 and
-0044 are held by open branches), so it is 0045 and follows 0043.
+First written as 0037 after 0036, then 0040 after 0039; main's head moved to 0041 (on 0043; 0042 and
+0044 are held by open branches), so it is 0045 and follows 0041.
 
 Revision ID: 0045
-Revises: 0043
+Revises: 0041
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0045"
-down_revision = "0043"
+down_revision = "0041"
 branch_labels = None
 depends_on = None
 
