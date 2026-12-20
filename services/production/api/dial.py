@@ -174,7 +174,42 @@ def scope_dial(view: dict, size: str = "phone") -> Markup:
         sizes = cast(list[Any], view.get("figSizes") or G.SIZES[size]["figSizesChapter"])
         items = fitted(items, sizes, size)
     built = G.build_dial({**view, "items": items, "centre": centre}, size, OPTS)
-    return Markup(G.render_dial_svg(built, minis))
+    return Markup(_with_hints(G.render_dial_svg(built, minis), built, view, items, centre))
+
+
+SLICE_OPEN = re.compile(r'(<a class="scope__slice[^"]*" href="([^"]*)" aria-label="[^"]*">)')
+
+
+def _with_hints(svg: str, built: dict, view: dict, items: list, centre: dict) -> str:
+    """Home's dial by group: what each wedge opens, said on hover (an SVG title), the centre
+    opening its page, and the dial read aloud as what it now holds. The drawing is the kit's,
+    untouched: these are added around it. A chapter dial, or a home dial without them, is as
+    the kit draws it."""
+    hints = {i["href"]: i["hint"] for i in items if i.get("href") and i.get("hint")}
+    if hints:
+        svg = SLICE_OPEN.sub(
+            lambda m: (
+                m.group(1)
+                + (f"<title>{escape(hints[m.group(2)])}</title>" if m.group(2) in hints else "")
+            ),
+            svg,
+        )
+    if view.get("said"):
+        svg = re.sub(
+            r'aria-label="The Scope: four chapters of your story',
+            f'aria-label="{escape(_text(view["said"], "reading"))}',
+            svg,
+            count=1,
+        )
+    if view["kind"] == "home" and centre.get("href"):
+        hint = escape(_text(centre.get("hint") or "", "centre hint"))
+        svg = svg.removesuffix("</svg>") + (
+            f'<a class="scope__centre-link" href="{escape(centre["href"])}" aria-label="{hint}">'
+            f"<title>{hint}</title>"
+            f'<circle cx="{G.fmt(built["cx"])}" cy="{G.fmt(built["cy"])}" '
+            f'r="{G.fmt(built["radii"]["disc"])}" class="scope__centre-hit"/></a></svg>'
+        )
+    return svg
 
 
 def crumb(chapter: str, fact: str) -> tuple[str, bool]:

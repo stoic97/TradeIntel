@@ -1,0 +1,31 @@
+{#- Home's "Start here" card and the list under the dial (home_groups). The card is the marked
+    group, or the first with enough trades: both sides of its figure as its own page prints them,
+    the same side on the earlier reading where there is one, and one button to that page. The list
+    is each wedge's few words, tied to it. Nothing here is computed; every figure opens its
+    trades. Shared by Scope home (/mirror) and the signed-in home (/). -#}
+{% from "_components.html" import button %}
+{% from "scope/hero/_forms.html" import side_line %}
+
+{% macro group_said(g) -%}
+{%- if g.state == "unworked" -%}Not worked out yet.
+{%- elif g.state -%}Not enough trades yet.
+{%- elif g.sides -%}{{ side_line(g.sides[0]) }} {{ side_line(g.sides[1]) }}
+{%- else -%}{% with c=g.answer %}{% include "scope/_hub_answer.html" %}{% endwith %}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro start_here_card(s) -%}
+<section class="card start-here" data-start-here="{{ s.key }}" aria-labelledby="start-here-title">
+  <p class="label" id="start-here-title">Start here</p>
+  <p class="body start-here__said">{{ group_said(s) }}{% if s.was is not none %} {{ s.low.label }} on your earlier reading: <span class="num num--{{ s.was|tone }}">{{ Figure(s.was, "rupees")|rupees }}</span>.{% endif %}</p>
+  {{ button(s.button, href=s.href, block=true) }}
+</section>
+{%- endmacro %}
+
+{% macro group_list(groups) -%}
+<ul class="home-groups" aria-label="The dial, group by group">
+  {%- for g in groups %}
+  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ group_said(g) }}{% endif %}</span></li>
+  {%- endfor %}
+</ul>
+{%- endmacro %}

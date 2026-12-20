@@ -35,7 +35,7 @@ from sqlalchemy import select
 
 from services.production import demo
 from services.production.accounts import auth
-from services.production.api import door, routes_identity, routes_mirror, routes_upload
+from services.production.api import door, routes_hero, routes_identity, routes_mirror, routes_upload
 from services.production.db import models as m
 from services.production.db.session import make_session
 
@@ -45,6 +45,8 @@ LOGIN_ID = routes_identity.SAMPLE_LOGIN_ID
 """The account the sample is read into. Sign-up refuses it."""
 
 PREFIX = "/sample"
+HERO = "/scope/hero"
+"""The hero screens' own prefix (scope_map.hero_href): on a sample page they open under /sample."""
 _READING = threading.Lock()
 
 
@@ -103,6 +105,7 @@ def _as_sample(request: Request, draw) -> Response:
     body = response.body.decode("utf-8")
     for attribute in ("href", "action"):
         body = body.replace(f'{attribute}="/mirror', f'{attribute}="{PREFIX}')
+        body = body.replace(f'{attribute}="{HERO}', f'{attribute}="{PREFIX}/hero')
     return HTMLResponse(body, status_code=response.status_code)
 
 
@@ -128,6 +131,13 @@ def sample_fact(request: Request, key: str):
 def sample_day(request: Request, iso: str):
     """A day of the sample, as any report date opens it: its trades, read-only, no Journal."""
     return _as_sample(request, lambda: routes_mirror.trading_day(request, iso))
+
+
+@router.get(PREFIX + "/hero/{key}", response_class=HTMLResponse)
+def sample_hero(request: Request, key: str):
+    """A hero screen on the sample file, so a visitor sees the best screens before signing in.
+    It reads no earlier reading and writes nothing (routes_hero)."""
+    return _as_sample(request, lambda: routes_hero.hero_screen(request, key))
 
 
 @router.get(PREFIX + "/fact/{key}/trades", response_class=HTMLResponse)

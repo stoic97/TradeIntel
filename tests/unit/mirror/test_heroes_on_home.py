@@ -284,7 +284,7 @@ def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
     assert stage.index("scope__svg") < stage.index("data-start-here=")
     assert 'data-start-here="math"' in card
     said = text(card)
-    assert said.startswith("Start here · Wins and losses")
+    assert said.startswith("Start here 16 of 100")
     assert "16 of 100" in said  # the patterns answer, both sides: its rate and break-even's
     assert "Break-even at your average winner and loser: 53 of 100" in said
     assert 'href="/mirror/fact/math"' in card
@@ -295,12 +295,23 @@ def test_the_four_chapters_stay_below_the_card(client):
     assert html.index("data-start-here=") < html.index("Four chapters")
 
 
+def test_the_first_screen_is_the_dial_and_the_card(client):
+    """Ruling 2: the first screen at 390 px stays within 40 words. The stage holds the dial and
+    the card only; the way into the report sits with the four chapters (ruling 5)."""
+    html = client.get("/mirror").text
+    stage = section(html, 'class="stage stage--home')
+    assert ">Continue: " not in stage
+    assert html.index(">Continue: ") < html.index("Four chapters")
+    words = text(section(stage, "data-start-here=")).split()
+    assert len(words) <= 30, words
+
+
 def test_the_card_names_the_same_side_on_the_earlier_reading(client, engine, monkeypatch):
     # Without Wins and losses, Clock is the first marked group (its 10:00 side is a loss).
     monkeypatch.setattr(hg(), "GROUPS", tuple(g for g in hg().GROUPS if g.hero))
     read_again(engine, "c", {"t02"})
     card = text(section(client.get("/mirror").text, "data-start-here="))
-    assert card.startswith("Start here · Clock")
+    assert card.startswith("Start here WIDGETOIL options · 10:00")
     assert "−₹12,850 across 20 trades" in card
     assert "−₹6,850 across 14 trades" in card
     assert card.endswith(

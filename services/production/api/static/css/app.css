@@ -253,6 +253,19 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__book-head { display: flex; justify-content: space-between; gap: var(--space-3); }
 .home__chapter--read .label { color: var(--color-muted); }
 
+/* Home's "Start here" card under the dial, and the dial's groups as a list (home_groups). The
+   card sits on the navy stage on Scope home and on the page on "/": a light card either way, its
+   figures in their own tones. */
+.start-here { margin-top: var(--space-4); }
+.on-navy .start-here .num--loss { color: var(--color-loss); } /* a light card on the navy stage */
+.on-navy .start-here .num--gain { color: var(--color-gain); }
+.start-here__said { margin: var(--space-2) 0 var(--space-3); }
+.start-here__report { margin-top: var(--space-3); }
+.home-groups { list-style: none; margin: 0 0 var(--space-5); padding: 0; }
+.home-groups__row { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }
+.home-groups__row:first-child { border-top: 0; }
+.home-groups__name { font-weight: 600; margin-right: var(--space-1); }
+
 /* Home after sign-in: the verdict on the card, and why each day is worth a look. */
 .scope-card__verdict { display: block; margin-top: 10px; font-size: var(--font-size-title, 1.5rem); line-height: 1.25; }
 .scope-card__verdict .num { color: inherit; }
