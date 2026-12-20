@@ -448,6 +448,32 @@ class ChapterFeedbackReason(Base, _InsertOnly):
     given_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
+class HeroFeedback(Base, _InsertOnly):
+    """The question "Does this match your trading?" on a hero screen, as a chapter asks it (B4).
+
+    One answer per screen per trader, kept against the screen's key (scope_map.HEROES), never
+    changed. The import is the record he was looking at when he answered."""
+
+    __tablename__ = "hero_feedback"
+    __table_args__ = (UniqueConstraint("trader_id", "screen"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    screen: Mapped[str] = mapped_column(String(32))
+    answer: Mapped[str] = mapped_column(String(16))
+    import_id: Mapped[int] = mapped_column(ForeignKey("import.id"))
+    answered_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedbackReason(Base, _InsertOnly):
+    """The optional reason after "Wrong" on a hero screen: its own row, at most one."""
+
+    __tablename__ = "hero_feedback_reason"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), unique=True)
+    reason: Mapped[str] = mapped_column(String(32))
+    given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class ReportFeedback(Base, _InsertOnly):
     """TICKET-825: "Does this match your trading?" about a whole report, with a note.
 

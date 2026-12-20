@@ -14,19 +14,20 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, broker_logo, steps_bar %}
 {% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
+{% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
 <div id="upload">
   <div class="upload__idle">
     <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
     {%- if chosen_broker %}
     {{ steps_bar(2) }}
-    <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="/connect?broker={{ chosen_broker.key }}">Change broker</a></p>
+    <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="{{ change_href }}">Change broker</a></p>
     <h1 class="title">{{ guide.heading }}</h1>
-    {%- if guide.file_only %}
+    {%- if connect_href %}
+    <p class="body upload__connect-line">{{ connect_line }}</p>
+    {{ broker_tabs(chosen_broker.key, connect_href, "upload") }}
+    {%- elif guide.file_only %}
     <p class="body upload__file-only">{{ guide.file_only }}</p>
-    {%- endif %}
-    {%- if connect_tab %}
-    <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/{{ connect_tab }}">Connect {{ chosen_broker.name }}</a></nav>
     {%- endif %}
     {%- if guide.pointer %}
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>

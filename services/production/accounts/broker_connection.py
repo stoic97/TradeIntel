@@ -129,8 +129,9 @@ def _grant_in_force(
 
 
 def has_grant_in_force(sess: Session, trader: m.Trader, broker: str | None = None) -> bool:
-    """Whether his latest broker decision is a grant on the text in force: the connect page asks
-    for his agreement only when it is not. For a broker he disconnected alone, it is not."""
+    """Whether his latest broker decision is a grant on the text in force: a connect records his
+    agreement (his press of Connect) only when it is not. For a broker he disconnected alone, it
+    is not."""
     return _grant_in_force(sess, trader, broker) is not None
 
 
@@ -336,6 +337,21 @@ def note_sync_failed(sess: Session, trader: m.Trader, broker: str, kind: str, at
         return
     row.fetch_failed_at, row.fetch_failed = at, kind
     sess.flush()
+
+
+def live_account(sess: Session, trader: m.Trader, broker: str) -> str | None:
+    """The broker's id for the account connected for him now, with a key kept that has not
+    ended; None when there is no such connection. Used to say "already connected" before
+    anything is sent to the broker; the key itself is never read here."""
+    row = _row(sess, trader, broker)
+    if row is None or not row.token_ciphertext or not row.account:
+        return None
+    ends = row.key_expires_at
+    if ends is not None and ends.tzinfo is None:
+        ends = ends.replace(tzinfo=UTC)
+    if ends is not None and ends <= datetime.now(UTC):
+        return None
+    return row.account
 
 
 # --- his own app, for a broker whose daily sign-in needs it (Zerodha) ---------------------------
