@@ -350,18 +350,5 @@ def test_the_samples_home_links_its_hero_screens(engine):
     assert 'href="/scope/hero' not in html and 'href="/mirror' not in html
 
 
-def test_a_sample_hero_screen_opens_on_the_sample_file(engine):
-    v = visitor()
-    for hero in SM.HEROES:
-        response = v.get(f"/sample/hero/{hero.key}", follow_redirects=False)
-        assert response.status_code == 200, hero.key
-        page = response.text
-        assert hero.screen_title in page
-        assert 'href="/mirror' not in page and 'href="/scope/hero' not in page
-        assert 'method="post"' not in page.lower()
-        assert "on your earlier reading" not in page
-    assert v.get("/sample/hero/nothing", follow_redirects=False).status_code == 404
-
-
-def test_the_samples_chapters_link_their_hero_screens(engine):
-    assert 'href="/sample/hero/clock"' in visitor().get("/sample/chapter/2").text
+# The /sample/hero/<key> route itself, and the chapters' links to it, belong to the hero frame
+# (test_hero_frame.py, gate 3): this file pins only the sample home's links.

@@ -45,8 +45,6 @@ LOGIN_ID = routes_identity.SAMPLE_LOGIN_ID
 """The account the sample is read into. Sign-up refuses it."""
 
 PREFIX = "/sample"
-HERO = "/scope/hero"
-"""The hero screens' own prefix (scope_map.hero_href): on a sample page they open under /sample."""
 _READING = threading.Lock()
 
 
@@ -103,9 +101,9 @@ def _as_sample(request: Request, draw) -> Response:
             )
         return response
     body = response.body.decode("utf-8")
-    for attribute in ("href", "action"):
+    for attribute in ("href", "action"):  # a hero screen is the sample's /sample/hero/<key>
+        body = body.replace(f'{attribute}="/scope/hero', f'{attribute}="{PREFIX}/hero')
         body = body.replace(f'{attribute}="/mirror', f'{attribute}="{PREFIX}')
-        body = body.replace(f'{attribute}="{HERO}', f'{attribute}="{PREFIX}/hero')
     return HTMLResponse(body, status_code=response.status_code)
 
 
@@ -135,8 +133,7 @@ def sample_day(request: Request, iso: str):
 
 @router.get(PREFIX + "/hero/{key}", response_class=HTMLResponse)
 def sample_hero(request: Request, key: str):
-    """A hero screen on the sample file, so a visitor sees the best screens before signing in.
-    It reads no earlier reading and writes nothing (routes_hero)."""
+    """A hero screen, drawn on the invented trader by the one hero route: nothing to answer."""
     return _as_sample(request, lambda: routes_hero.hero_screen(request, key))
 
 

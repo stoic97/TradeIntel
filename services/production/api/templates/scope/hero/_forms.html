@@ -28,9 +28,11 @@
 <div class="hero-meter"><p class="hero-meter__words"><span class="num">{{ Figure(m.k, unit_noun(), opens=k_href)|count }}</span> of <span class="num">{{ Figure(m.n, unit_noun(), opens=n_href)|count }}</span>{% if said %} {{ said }}.{% endif %}{% if chip %} <span class="hero-meter__chip">{{ chip }}</span>{% endif %}</p><span class="hero-meter__track" aria-hidden="true"><span class="hero-meter__fill" style="width:{{ m.width }}%"></span></span></div>
 {%- endmacro %}
 
-{#- "N trades behind this", opening them where one list holds them all. -#}
-{% macro behind(n, href) -%}
-<p class="body-small hero-behind"><span class="num">{{ Figure(n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(n) }} behind this</p>
+{#- The line that opens a block's trades: how many, opening them where one list holds them all,
+    then which trades they are in the block's own words ("40 trades you opened and closed the
+    same day"; Block.which), never "behind this" (the founder's note 46: "Behind what??"). -#}
+{% macro behind(n, href, which) -%}
+<p class="body-small hero-behind"><span class="num">{{ Figure(n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(n) }} {{ which }}</p>
 {%- endmacro %}
 
 {#- Counts side by side, in ink (charts.ink_widths): each row's name, its count as its page writes

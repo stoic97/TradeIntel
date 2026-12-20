@@ -3,16 +3,27 @@
     split bar. The blocks, each its own partial. Numbers to remember, two or three, each beside
     what it was on the earlier reading where there is one. The place for "Set this as my rule":
     the aha's part as its subject, and a control that does nothing yet. Nothing here is computed;
-    every figure is one its own page prints. -#}
+    every figure is one its own page prints.
+    Every screen also has the report's Period and Book line (layout.html), the
+    info button over its title holding the notes the report pages keep there, and "Does this
+    match your trading?" at its foot, kept against the screen's key (not on the sample). -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button, gross_line, sample_charges_line, uncounted_line %}
+{% from "_components.html" import before_charges, button, gross_line, notes_button, sample_charges_line, uncounted_line %}
 {% from "scope/hero/_forms.html" import pair, side_line, split_bar %}
 {% set nav = "scope" %}
 {% block content %}
-  <p class="body-small"><a class="link link--back" href="{{ back.href }}">‹ {{ back.title }}</a></p>
+  {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endset %}
+  {%- set what %}Where each figure on this screen comes from.{% if gross|trim %} Why it says before charges.{% endif %}{% endset %}
+  <div class="page-label"><p class="body-small"><a class="link link--back" href="{{ back.href }}">‹ {{ back.title }}</a></p>
+  <details class="page-notes">{{ notes_button(what|trim) }}
+  <div class="page-notes__panel">
+    <p class="page-notes__what body-small">{{ what|trim }}</p>
+    <p class="body-small">Every figure here is one its own report page counts, for the same period and book.</p>
+    {% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}
+  </div>
+  </details></div>
   <h1 class="title">{{ screen.hero.screen_title }}</h1>
-  {% if sample %}{{ sample_charges_line() }}{% endif %}
-  {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
+  {% if gross|trim %}<div class="fact__notes">{{ before_charges() }}</div>{% endif %}
   {{ uncounted_line(imp.trips_refused) }}
   {%- set a = screen.aha %}
   <section class="hero-aha" data-hero-part="aha" aria-labelledby="hero-aha-title">
@@ -27,6 +38,7 @@
     {% include b.partial %}
   </section>
   {%- endfor %}
+  {%- if screen.remember %}
   <section class="hero-remember" data-hero-part="remember" aria-labelledby="hero-remember-title">
     <h2 class="card-title" id="hero-remember-title">Numbers to remember</h2>
     <ul class="hero-remember__list">
@@ -44,10 +56,14 @@
       {%- endfor %}
     </ul>
   </section>
+  {%- endif %}
   <section class="hero-rule" data-hero-part="rule">
     {%- if a.sides %}
     <p class="body">{{ side_line(a.sides[0]) }}</p>
     {%- endif %}
     {{ button("Set this as my rule", kind="secondary", disabled=true, type="button") }}
   </section>
+  {%- if feedback is defined and not sample %}
+  {% include "scope/_feedback.html" %}
+  {%- endif %}
 {% endblock %}
