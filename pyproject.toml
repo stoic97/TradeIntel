@@ -59,7 +59,7 @@ include = ["services*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q -n auto"
+addopts = "-q -n auto --dist loadgroup"
 # A passed test's temp folder goes at once; a failed one's stays to be read (TICKET-1123).
 tmp_path_retention_policy = "failed"
 markers = [

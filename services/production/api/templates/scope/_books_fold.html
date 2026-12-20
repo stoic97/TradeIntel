@@ -1,8 +1,22 @@
 {#- Books under the minimum, folded into one row that opens to them, as the clock page folds its
-    small books: a book with a handful of trades doesn't push the main books down the page. -#}
-{%- macro books_fold(count, minimum) -%}
-<details class="books-fold">
-  <summary class="body-small"><span class="num">{{ Figure(count, "books") }}</span> smaller {{ "book" if count == 1 else "books" }}, under <span class="num">{{ Figure(minimum, unit_noun()) }}</span> same-day {{ unit_noun() }}{{ "" if count == 1 else " each" }}</summary>
+    small books: a book with a handful of trades doesn't push the main books down the page.
+    Chapter 2's card folds the same books into one plain line, so the rule and the words are
+    here for both. -#}
+
+{#- Each book's whole row, added to `main` or, under the minimum of trades, to `small`. -#}
+{%- macro split_books(book_math, minimum, main, small) -%}
+{%- for book in book_math %}{% if (main if book.whole.trades >= minimum else small).append(book.whole) %}{% endif %}{% endfor -%}
+{%- endmacro %}
+
+{%- macro books_fold_words(count, minimum) -%}
+<span class="num">{{ Figure(count, "books") }}</span> smaller {{ "book" if count == 1 else "books" }}, under <span class="num">{{ Figure(minimum, unit_noun()) }}</span> same-day {{ unit_noun() }}{{ "" if count == 1 else " each" }}
+{%- endmacro %}
+
+{#- `open`: the reader came from the card, so the fold is drawn open, with the id the card's
+    link scrolls to. -#}
+{%- macro books_fold(count, minimum, open=false) -%}
+<details class="books-fold"{% if open %} id="small-books" open{% endif %}>
+  <summary class="body-small">{{ books_fold_words(count, minimum) }}</summary>
   {{ caller() }}
 </details>
 {%- endmacro %}

@@ -203,12 +203,26 @@ def earlier_reading(sess: Session, imp: m.Import) -> m.Import | None:
     ).first()
 
 
+class FileRowMissing(LookupError):
+    """A reading lists a file whose row is not there, so what it read can't be said in full.
+
+    Never skipped: a new reading made without that file would lose its trades. The file's name
+    went with the row, so the message names it by the row's number.
+    """
+
+
 def files_read(sess: Session, imp: m.Import) -> list[m.RawFile]:
-    """Every file this reading read, oldest first: its own, or all it was read together with."""
-    if imp.reads_files:
-        return [sess.get(m.RawFile, file_id) for file_id in json.loads(imp.reads_files)]  # type: ignore[misc]  # reads_files ids have no foreign key, see follow-up
-    # raw_file_id is a foreign key, enforced (db.session turns foreign_keys on)
-    return [cast(m.RawFile, sess.get(m.RawFile, imp.raw_file_id))]
+    """Every file this reading read, oldest first: its own, or all it was read together with.
+
+    ``reads_files`` has no foreign key, so each id is checked: raises ``FileRowMissing``.
+    """
+    found = []
+    for file_id in json.loads(imp.reads_files) if imp.reads_files else [imp.raw_file_id]:
+        raw = sess.get(m.RawFile, file_id)
+        if raw is None:
+            raise FileRowMissing(f"import {imp.id} lists file row {file_id}, which is not there")
+        found.append(raw)
+    return found
 
 
 def current_reading(sess: Session, trader: m.Trader, source_account: str) -> m.Import | None:

@@ -66,8 +66,9 @@ def dials(html: str) -> list[str]:
 ON_MAIN = {
     # The reading line counts pages: one more page (TICKET-899), so "of 18" is "of 19" on Home.
     "/mirror": [
-        "086287f9f7e448c851c2e0d6a9271be03cca2bd16aaf608a346af577dcf4d04c",
-        "3e87cea92d4b2c1d90900a6f559b9931f62b6befb9593594f5e8216eb652d4c3",
+        # TICKET-1224: Home's reading line counts the pages the rail counts, 20: "of 19" is "of 20".
+        "97ab475fad1b13ca289189bfd999426c13b835df79e51ce5b53c3ef4fe7b48e8",
+        "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
@@ -127,6 +128,7 @@ ON_THE_PHONE_DIAL = {
 }
 OFF_THE_PHONE_DIAL = {
     "charges",  # Where the money went (995)
+    "best-days",  # Your best trading days, beside the worst: added after the phone dial was sized
     "size",  # Your size after a loss (996)
     "back-in",
     "same-way",

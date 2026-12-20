@@ -155,6 +155,18 @@ def a_trader(sess, login_id: str, store: FileStore, content: bytes) -> m.Trader:
             feedback_id=feedback.id, reason="wrong_facts", given_at=datetime.now(UTC)
         )
     )
+    hero = m.HeroFeedback(  # TICKET-1238: the question on a hero screen, kept by its key
+        trader_id=trader.id,
+        screen="clock",
+        answer="wrong",
+        import_id=imp.id,
+        answered_at=datetime.now(UTC),
+    )
+    sess.add(hero)
+    sess.flush()
+    sess.add(
+        m.HeroFeedbackReason(feedback_id=hero.id, reason="wrong_facts", given_at=datetime.now(UTC))
+    )
     sess.add(
         m.ReportFeedback(
             trader_id=trader.id,

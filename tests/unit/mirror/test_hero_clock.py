@@ -131,12 +131,14 @@ def test_numbers_to_remember_are_two_or_three_and_each_opens_its_trades(client):
         assert re.search(r'href="/mirror/fact/[a-z-]+/trades', item), item
 
 
-def test_the_rule_place_is_shown_and_does_nothing_yet(client):
+def test_the_rule_place_is_shown_and_opens_set_a_rule(client):
+    # Since TICKET-1250 the control works: a link to Set a rule, no form of its own here
+    # (tests/unit/mirror/test_hero_set_this_as_my_rule.py walks it).
     part = section(client.get(HERO).text, 'data-hero-part="rule"')
     assert "Set this as my rule" in part
-    assert "<form" not in part
-    button = re.search(r"<button[^>]*>.*?</button>", part, re.DOTALL).group(0)
-    assert "disabled" in button and 'type="button"' in button and "Set this as my rule" in button
+    assert "<form" not in part and "<button" not in part
+    link = re.search(r'<a class="btn[^"]*" href="/rules/set[^"]*">[^<]*</a>', part).group(0)
+    assert "Set this as my rule" in link and "disabled" not in link
 
 
 # ---------- entry: one tap from chapter 2 ----------
@@ -240,11 +242,19 @@ def test_the_grid_names_and_outlines_its_costliest_slot(client):
     assert block.count('class="when__mark"') == 1
 
 
-def test_each_block_says_how_many_trades_are_behind_it(client):
+def test_each_block_says_how_many_trades_it_opens_and_which(client):
+    """TICKET-1238 gate 4 changed "N trades behind this" by hand: the line says which trades
+    (the founder's note 46, "Behind what?? unclear."). The words are D9's, on that ticket."""
     html = client.get(HERO).text
-    for key, n in (("by-hour", 40), ("grid", 40), ("first-30", 40), ("overnight", 40)):
+    for key, line in (
+        ("by-hour", "40 trades you opened and closed the same day"),
+        ("grid", "40 trades in the grid, by the weekday and hour you opened them"),
+        ("first-30", "40 trades in your first 30 minutes and the rest"),
+        ("overnight", "40 trades held overnight or closed the same day"),
+    ):
         said = text(section(html, f'data-hero-block="{key}"'))
-        assert f"{n} trades behind this" in said, key
+        assert line in said, key
+        assert "behind this" not in said, key
 
 
 def test_every_hour_opens_its_trades(client):
