@@ -40,7 +40,9 @@ def test_every_export_entry_states_a_name_and_a_location():
 
 
 def test_the_dhan_map_was_checked_against_dhan():
-    """Verified 21 October 2026, and this test is how that is recorded.
+    """Verified 21 October 2026 and again on 19 December 2026 (TICKET-1301), when Dhan Web's
+    trade export had moved to Statements & Reports, Global Transactions. This test is how
+    that is recorded.
 
     It asserted the opposite until then, so flipping the flag had to be done on
     purpose rather than by someone editing a yaml file in passing. What was
@@ -49,10 +51,10 @@ def test_the_dhan_map_was_checked_against_dhan():
     """
     m = fm.load(MAP_DIR / "dhan_filemap.yaml")
     assert m.verified is True
-    assert m.verified_on == "2026-10-21"
+    assert m.verified_on == "2026-12-19"
     assert m.quantity_unit == "units"
-    assert m.wanted.broker_name == "All Exchange Transactions"
-    assert m.wanted.where_it_lives == "Profile"
+    assert m.wanted.broker_name == "Global Transactions"
+    assert m.wanted.where_it_lives == "Statements & Reports, then Equity & F&O"
 
 
 def test_an_unverified_map_is_still_refused_in_production(tmp_path):
@@ -61,7 +63,7 @@ def test_an_unverified_map_is_still_refused_in_production(tmp_path):
         (MAP_DIR / "dhan_filemap.yaml")
         .read_text()
         .replace("verified: true", "verified: false")
-        .replace("verified_on: '2026-10-21'", "verified_on: null")
+        .replace("verified_on: '2026-12-19'", "verified_on: null")
     )
     assert "verified: false" in draft, "the edit did not apply"
     path = tmp_path / "x_filemap.yaml"

@@ -36,7 +36,7 @@ from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
-from services.production.rules import chips
+from services.production.rules import chips, rule_adherence
 
 router = APIRouter()
 
@@ -300,4 +300,33 @@ def before_click_note(
         book=book,
         reasons=chips.REASONS,
         noted={"book": book, "reason": reason, **record},
+    )
+
+
+def adherence_of(sess, trader, trips) -> rule_adherence.Adherence:
+    """His rules against his whole record, each trade at the net every page prints for it. The
+    page and the trade list it opens both read this, so a figure opens exactly what it counted."""
+    return rule_adherence.reckon(_rules(sess, trader), trips, SM.trade_nets(trips))
+
+
+@router.get("/rules/kept", response_class=HTMLResponse)
+def adherence_page(request: Request):
+    """Rule adherence and P&L on rule breaches, from his own rules (definitions_v1.md 12)."""
+    with make_session(request.app.state.engine) as sess:
+        trader, away = _signed_in(request, sess)
+        if away:
+            return away
+        trips, imp = loader.load_for(sess, trader)
+        d = adherence_of(sess, trader, trips)
+        # The report's own test for "after charges": his file carries them or Scope worked them
+        # out; otherwise the report's "before charges" wording.
+        after_charges = _fees(sess, imp) is not None or charge_record.calculated(sess, imp)
+    return page(
+        request,
+        "rules_adherence.html",
+        title="Rule adherence and P&L on rule breaches",
+        d=d,
+        minimum=rule_adherence.MINIMUM,
+        after_charges=after_charges,
+        governed_href=SM.see_all_href("risk", rules="governed") if d.governed else None,
     )
