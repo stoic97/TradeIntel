@@ -9,4 +9,6 @@
 {%- else %}
 <p class="body">No winner or loser in this book was closed within 5 minutes.</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{%- if b.trades %}
+{{ behind(b.trades, b.href, b.which) }}
+{%- endif %}

@@ -16,7 +16,7 @@
 {%- endif %}
 {{ bar.svg }}
 <p class="body-small hero-note">The solid mark is the rate you won at, the dashed mark the rate your average winner and loser need.</p>
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
 <details class="hero-numbers"><summary class="link">As numbers</summary>
 <div class="table-scroll">{{ b.data.table }}</div>
 </details>

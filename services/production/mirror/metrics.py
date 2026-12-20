@@ -1537,6 +1537,17 @@ BIG_LOSS_RUPEES = Decimal(1000)
 figure from anyone's record."""
 
 
+def is_quick_close(t: Trip) -> bool:
+    """A winner or a loser closed within five minutes: the trades the quick-closes line reads.
+    One definition, so the line and the list it opens can never count two ways."""
+    return (t.is_win or t.is_loss) and t.holding_seconds <= QUICK_CLOSE_SECONDS
+
+
+def is_big_loss(t: Trip) -> bool:
+    """A loser past the line: the trades the biggest-losers line counts."""
+    return t.is_loss and -t.net > BIG_LOSS_RUPEES
+
+
 @dataclass(frozen=True)
 class MathRow:
     """One book, or one year of a book: the sizes, and the two ways to break even.
@@ -1571,6 +1582,8 @@ class QuickCloses:
 
     losers_percent: int
     winners_percent: int
+    closed: int = 0
+    """How many winners and losers were closed within five minutes (is_quick_close)."""
 
     @property
     def has_a_comparison(self) -> bool:
@@ -1670,12 +1683,13 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
 
 def _quick_closes(trips: list[Trip]) -> QuickCloses:
     def quick(side: list[Trip]) -> int:
-        closed = sum(1 for t in side if t.holding_seconds <= QUICK_CLOSE_SECONDS)
+        closed = sum(1 for t in side if is_quick_close(t))
         return _share(closed, len(side)) if side else 0
 
     return QuickCloses(
         losers_percent=quick([t for t in trips if t.is_loss]),
         winners_percent=quick([t for t in trips if t.is_win]),
+        closed=sum(1 for t in trips if is_quick_close(t)),
     )
 
 
@@ -1689,10 +1703,10 @@ def _top_winners(trips: list[Trip]) -> TopWinners | None:
 
 def _biggest_losers(trips: list[Trip]) -> BiggestLosers | None:
     losers = [t for t in trips if t.is_loss]
-    big = [t for t in losers if -t.net > BIG_LOSS_RUPEES]
+    big = [t for t in losers if is_big_loss(t)]
     if not big:
         return None
-    others = [t for t in losers if -t.net <= BIG_LOSS_RUPEES]
+    others = [t for t in losers if not is_big_loss(t)]
 
     def lots(side: list[Trip]) -> int | None:
         sized = [t.lots for t in side if in_lots(t)]

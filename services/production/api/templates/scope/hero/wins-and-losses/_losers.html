@@ -8,4 +8,6 @@
 {%- else %}
 <p class="body">No loser in this book lost more than {{ Figure(b.data.above, "rupees")|rupees(signed=false) }}.</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{%- if b.trades %}
+{{ behind(b.trades, b.href, b.which) }}
+{%- endif %}

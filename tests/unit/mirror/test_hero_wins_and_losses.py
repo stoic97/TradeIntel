@@ -30,13 +30,15 @@ from __future__ import annotations
 
 import re
 from html import unescape
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
 from services.production.api import scope_map as SM
+from services.production.api import trade_list as TL
 from services.production.mirror import metrics as mx
 from tests.helpers.math_of_trading import make
-from tests.helpers.scope_chapters import IMP
+from tests.helpers.scope_chapters import IMP, TRIPS
 from tests.helpers.scope_facts import fact_page
 from tests.unit.api.templating import template_env
 
@@ -176,12 +178,47 @@ def test_the_quick_closes_are_the_pages_own_line(client):
     assert page in said
 
 
-def test_every_block_opens_the_books_trades(client):
-    html = client.get(HERO).text
-    for key in ("even-1", "losers-1", "quick-1"):
-        b = block(html, key)
-        assert "40 trades behind this" in text(b), key
-        assert f'href="{BOOK_TRADES.replace("&", "&amp;")}"' in b, key
+# Vishal's review of #492: each block opens its own trades, with its own count, never the whole
+# book's. By hand from the contract fixture: the bar reads all 40; 8 losers lost more than ₹1,000;
+# 8 losers and 0 winners were closed within 5 minutes.
+OWN_LINES = {
+    "even-1": (
+        f"40 trades in {BOOK} you opened and closed the same day",
+        BOOK_TRADES,
+    ),
+    "losers-1": (
+        f"8 trades in {BOOK} that lost more than ₹1,000",
+        BOOK_TRADES + "&big_loss=yes",
+    ),
+    "quick-1": (
+        f"8 trades in {BOOK} won or lost and closed within 5 minutes",
+        BOOK_TRADES + "&quick=yes",
+    ),
+}
+
+
+def behind_line(b: str) -> str:
+    lines = re.findall(r'<p class="body-small hero-behind">.*?</p>', b, re.DOTALL)
+    assert len(lines) == 1
+    return lines[0]
+
+
+@pytest.mark.parametrize("key", list(OWN_LINES))
+def test_each_block_opens_its_own_trades_with_its_own_count(client, key):
+    line, href = OWN_LINES[key]
+    p = behind_line(block(client.get(HERO).text, key))
+    assert text(p) == line
+    assert f'href="{href.replace("&", "&amp;")}"' in p
+
+
+@pytest.mark.parametrize("key", list(OWN_LINES))
+def test_the_count_is_the_rows_its_link_opens(client, key):
+    line, href = OWN_LINES[key]
+    count = int(line.split()[0])
+    assert TL.listing("math", SF.record_context(TRIPS), query_of(href), {})["shown"] == count
+    listed = client.get(href)
+    assert listed.status_code == 200
+    assert len(re.findall(r'<article class="trade">', listed.text)) == min(count, TL.PAGE_SIZE)
 
 
 def test_the_gap_chart_carries_its_figures_as_a_table(client):
@@ -259,12 +296,10 @@ def test_across_books_every_line_is_the_pages_line():
 def test_a_book_with_no_line_on_the_page_says_so_plainly():
     said = {b.key: text(drawn(b)) for b in screen(BOOKS).blocks}
     # GADGET: no loser past ₹1,000, and every trade held 10 minutes: the page prints neither line.
-    assert said["losers-2"].endswith(
-        "No loser in this book lost more than ₹1,000. 30 trades behind this"
-    )
-    assert said["quick-2"].endswith(
-        "No winner or loser in this book was closed within 5 minutes. 30 trades behind this"
-    )
+    # With none of its own trades to open, the block opens no list and says nothing of one.
+    assert said["losers-2"].endswith("No loser in this book lost more than ₹1,000.")
+    assert said["quick-2"].endswith("No winner or loser in this book was closed within 5 minutes.")
+    assert "hero-behind" not in drawn(screen(BOOKS).blocks[4])
 
 
 def test_no_target_no_should_or_must_no_would_have_no_ranking(client):
@@ -292,7 +327,8 @@ def test_with_no_book_at_the_minimum_one_block_says_so():
     assert s.aha.key == "too-few"
     said = text(drawn(s.blocks[0]))
     assert said == (
-        "Not enough trades yet 1 smaller book, under 30 same-day trades. 10 trades behind this"
+        "Not enough trades yet 1 smaller book, under 30 same-day trades. "
+        "10 trades you opened and closed the same day, in all your books"
     )
 
 
@@ -321,3 +357,43 @@ def test_past_break_even_the_aha_says_the_books_line_and_its_count():
         "67 of 100 · needs 25 of 100 · 42 of 100 above break-even "
         "Over all 30 same-day trades in this book."
     )
+
+
+# By hand from BOOKS: WIDGET's 36 trades repeat +100 held 3 min, +100 held 10 min, -1,300 held
+# 4 min. 12 losers past ₹1,000; 12 winners and 12 losers closed within 5 minutes. GADGET's 30
+# lose 100 at most and are held 10 minutes each: no loser past the line, none closed that fast.
+ACROSS = {
+    "even-1": (36, "?book=WIDGET+options"),
+    "losers-1": (12, "?book=WIDGET+options&big_loss=yes"),
+    "quick-1": (24, "?book=WIDGET+options&quick=yes"),
+    "even-2": (30, "?book=GADGET+options"),
+    "losers-2": (0, None),
+    "quick-2": (0, None),
+}
+
+
+def query_of(href: str) -> dict[str, str]:
+    return dict(parse_qsl(urlsplit(href).query))
+
+
+def test_across_books_each_count_is_the_rows_its_link_opens():
+    ctx = SF.record_context(BOOKS)
+    got = {b.key: b for b in screen(BOOKS).blocks if b.key in ACROSS}
+    for key, (count, query) in ACROSS.items():
+        b = got[key]
+        assert b.trades == count, key
+        if query is None:
+            assert b.href is None, key
+            continue
+        assert b.href == f"/mirror/fact/math/trades{query}", key
+        assert TL.listing("math", ctx, query_of(b.href), {})["shown"] == count, key
+
+
+def test_every_line_on_the_screen_differs():
+    lines = [
+        text(p)
+        for b in screen(BOOKS).blocks
+        for p in re.findall(r'<p class="body-small hero-behind">.*?</p>', drawn(b), re.DOTALL)
+    ]
+    assert len(lines) == 4  # the two blocks with none of their own trades draw no line
+    assert len(set(lines)) == len(lines)

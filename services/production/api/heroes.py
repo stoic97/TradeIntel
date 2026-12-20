@@ -1201,6 +1201,12 @@ register("behaviour", blocks=_behaviour_blocks, remember=_behaviour_remember)
 def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | None) -> list[Block]:
     w = book.whole
     href = SM.see_all_href("math", book=w.label)
+    # Each block opens its own trades, and its count is the page's own count of them: the bar
+    # reads every same-day trade of the book; the losers line its losers past the line
+    # (mx.is_big_loss); the quick-closes line its winners and losers closed within five minutes
+    # (mx.is_quick_close). The trade list's filters of the same names hold exactly those.
+    losers = book.biggest_losers.count if book.biggest_losers else 0
+    quick = book.quick_closes.closed if book.quick_closes else 0
     out = []
     if bar is not None:
         out.append(
@@ -1224,6 +1230,7 @@ def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | No
                 w.trades,
                 href,
                 aha_partial="scope/hero/wins-and-losses/_even_aha.html",
+                which=f"in {w.label} you opened and closed the same day",
             )
         )
     out.append(
@@ -1233,8 +1240,9 @@ def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | No
             "scope/hero/wins-and-losses/_losers.html",
             {"losers": book.biggest_losers, "above": mx.BIG_LOSS_RUPEES},
             None,
-            w.trades,
-            href,
+            losers,
+            SM.see_all_href("math", book=w.label, big_loss="yes") if losers else None,
+            which=f"in {w.label} that lost more than ₹{mx.BIG_LOSS_RUPEES:,.0f}",
         )
     )
     out.append(
@@ -1244,8 +1252,9 @@ def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | No
             "scope/hero/wins-and-losses/_quick.html",
             {"quick": book.quick_closes},
             None,
-            w.trades,
-            href,
+            quick,
+            SM.see_all_href("math", book=w.label, quick="yes") if quick else None,
+            which=f"in {w.label} won or lost and closed within 5 minutes",
         )
     )
     return out
@@ -1277,6 +1286,7 @@ def _wins_blocks(r: Record) -> list[Block]:
                 sum(b.whole.trades for b in book_math),
                 SM.see_all_href("math"),
                 aha_partial="scope/hero/wins-and-losses/_too_few_aha.html",
+                which="you opened and closed the same day, in all your books",
             )
         )
     if card:
