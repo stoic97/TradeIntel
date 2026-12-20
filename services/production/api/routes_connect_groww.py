@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -30,9 +29,8 @@ from sqlalchemy import select
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.accounts import groww_client as gc
-from services.production.api import broker_chip, broker_fetch, brokers, formatting
+from services.production.api import brokers, formatting
 from services.production.api import groww_fetch as gw
-from services.production.api.routes_broker_account import _back
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -210,22 +208,6 @@ def connect(
     return RedirectResponse(f"/?connected={BROKER}", status_code=303)
 
 
-@router.get("/connect/groww/disconnect", response_class=HTMLResponse)
-def ask_before_disconnect(request: Request):
-    with make_session(request.app.state.engine) as sess:
-        _, away = _gate(request, sess)
-        if away is not None:
-            return away
-    name = brokers.BY_KEY[BROKER].name
-    return page(
-        request,
-        "connect/disconnect.html",
-        title=broker_chip.DISCONNECT.format(broker=name),
-        ask=broker_chip.ASK.format(broker=name),
-        where=broker_chip.WHERE[BROKER],
-    )
-
-
 @router.post("/connect/groww/disconnect", response_class=HTMLResponse)
 def disconnect(request: Request, csrf_token: str = Form(None)):
     if not require_csrf(request, csrf_token):
@@ -239,22 +221,3 @@ def disconnect(request: Request, csrf_token: str = Form(None)):
         bc.forget_app(sess, trader, BROKER)
         sess.commit()
         return _render(request, sess, trader, notice=DISCONNECTED)
-
-
-@router.post("/connect/groww/fetch")
-def fetch_now(request: Request, csrf_token: str = Form(None), back: str = Form("/")):
-    """The chip's Fetch now for Groww: the same fetch as opening Scope, with no wait."""
-    if not require_csrf(request, csrf_token):
-        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
-    with make_session(request.app.state.engine) as sess:
-        trader, away = _gate(request, sess)
-        if away is not None:
-            return away
-        assert trader is not None
-        answer = gw.fetch_now(request, sess, trader)
-    if answer == broker_fetch.AGAIN:
-        return RedirectResponse(gw.RECONNECT, status_code=303)
-    if answer == broker_fetch.NONE:
-        return RedirectResponse("/connect/groww", status_code=303)
-    query = urlencode({"fetch": answer, "broker": BROKER})
-    return RedirectResponse(f"{_back(back)}?{query}", status_code=303)

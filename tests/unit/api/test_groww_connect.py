@@ -17,6 +17,7 @@ fake transport stands in for Groww. The API shapes come from Groww's own documen
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import importlib
 import importlib.util
@@ -31,6 +32,7 @@ from sqlalchemy import select, update
 
 from scripts import make_groww_fixture
 from services.production.accounts import broker_connection as bc
+from services.production.accounts import consent as cs
 from services.production.api import broker_chip, brokers
 from services.production.ctr.adapters import groww_orders
 from services.production.ctr.intake import pipeline as pl
@@ -381,7 +383,10 @@ def test_an_ended_key_sends_him_to_paste_a_new_one_and_scopes_copy_is_gone(clien
     home = client.get("/", follow_redirects=False)
     assert home.status_code == 303 and home.headers["location"] == gw.RECONNECT
     assert gw.RECONNECT == "/connect/groww?again=1"
-    assert _row(engine, RIKK) is None
+    # Changed by hand on merging 1337: Scope's copy of the key is gone; a pasted-token broker's
+    # row stays, keyless, to remember which account needs reconnecting.
+    left = _row(engine, RIKK)
+    assert left is None or left.token_ciphertext == ""
     assert fake.calls == []
 
 
@@ -471,7 +476,9 @@ def test_a_connect_that_cannot_be_trusted_keeps_nothing_and_says_why(
     assert _row(engine, RIKK) is None
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    # Changed by hand on merging 1334: consent version 3 is reviewed, so the refusal needs a draft.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     _real(engine)
     client.app.state.groww_transport = fake = FakeGroww(RELIANCE_ORDERS, RELIANCE_TRADES)
     page = client.get("/connect/groww")

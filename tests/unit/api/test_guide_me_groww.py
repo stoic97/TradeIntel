@@ -38,6 +38,7 @@ TABS = 'aria-label="How to add your trades"'
 
 
 def test_growws_upload_tab_has_a_connect_tab_beside_it(client):
-    page = client.get("/upload?broker=groww")
+    # Changed by hand on merging 1334: the shared strip's words, and mode=upload names the tab.
+    page = client.get("/upload?broker=groww&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/groww">Connect Groww</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/groww">Connect broker</a>' in page.text

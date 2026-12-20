@@ -20,7 +20,14 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
-from services.production.api import broker_chip, broker_fetch, brokers, upstox_fetch, zerodha_fetch
+from services.production.api import (
+    broker_chip,
+    broker_fetch,
+    brokers,
+    groww_fetch,
+    upstox_fetch,
+    zerodha_fetch,
+)
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -32,6 +39,7 @@ SYNC = {
     broker_fetch.BROKER: (broker_fetch.fetch_now, broker_fetch.RECONNECT),
     zerodha_fetch.BROKER: (zerodha_fetch.fetch_now, zerodha_fetch.RECONNECT),
     upstox_fetch.BROKER: (upstox_fetch.fetch_now, upstox_fetch.RECONNECT),
+    groww_fetch.BROKER: (groww_fetch.fetch_now, groww_fetch.RECONNECT),
 }
 """Each connected broker's Sync now, and where an ended key sends him."""
 
