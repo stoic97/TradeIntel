@@ -1,6 +1,7 @@
-{#- A standing rule (TICKET-922): a factor his file can check, then a value. Two taps. `back` is
-    the screen he came from, when it is one routes_rules.RETURNS_TO lists: carried through both
-    taps unseen, so saving returns him there. Nothing on the screen says or chooses anything more. -#}
+{#- A standing rule (TICKET-922): a factor his file can check, then a value. Two taps. -#}
+{#- `back` is the screen he came from, when it is one routes_rules.RETURNS_TO lists: carried
+    through both taps unseen, so saving returns him there. The screen says and chooses nothing
+    more. -#}
 {% extends "layout.html" %}
 {% block content %}
   {%- set and_back = "&back=" ~ (back|urlencode) if back else "" %}
