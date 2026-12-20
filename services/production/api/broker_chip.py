@@ -58,8 +58,17 @@ PASTED_TOKEN = frozenset({"dhan", "groww"})
 FETCHING_FOR = 10 * 60
 """Seconds a started fetch shows as running; after that the run went stale (FETCH_RUN_STALE)."""
 
-ADAPTER_BROKER = {"dhan_tradebook_v1": "dhan", "dhan_global_v1": "dhan", "groww_orders_v1": "groww"}
-"""The broker each file reader reads: whose file a record read from a file came from."""
+ADAPTER_BROKER = {
+    "dhan_tradebook_v1": "dhan",
+    "dhan_global_v1": "dhan",
+    "groww_orders_v1": "groww",
+    "zerodha_tradebook_v1": "zerodha",
+    "fyers_tradebook_v1": "fyers",
+    "upstox_trades_v1": "upstox",
+    "angelone_trades_v1": "angelone",
+}
+"""The broker each file reader reads: whose file a record read from a file came from. Every
+reader is here, so the chip always says whose record the page shows."""
 
 WHERE = {"dhan": "/connect/dhan"}
 """Each broker's connect page. Only Dhan's exists yet; another broker's chip links nowhere."""
