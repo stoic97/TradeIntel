@@ -493,16 +493,21 @@ def test_the_page_offers_no_other_brokers_connection(client):
         assert other not in page
 
 
+# Changed by hand on merging 1334: the tabs are the shared strip ("Upload tradebook" /
+# "Connect broker"), and the Upload tab says mode=upload, since the broker alone opens Connect.
+
+
 def test_upstoxs_upload_tab_has_a_connect_tab_beside_it(client):
-    page = client.get("/upload?broker=upstox")
-    assert '<a class="broker-tabs__tab" href="/connect/upstox">Connect Upstox</a>' in page.text
+    page = client.get("/upload?broker=upstox&mode=upload")
+    assert '<a class="broker-tabs__tab" href="/connect/upstox">Connect broker</a>' in page.text
 
 
 def test_the_connect_page_has_the_upload_tab(client):
     page = client.get("/connect/upstox")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=upstox">Upload a file</a>' in (
-        page.text
-    )
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=upstox&amp;mode=upload">'
+        "Upload tradebook</a>"
+    ) in page.text
 
 
 # ---------- the words, typed from comment 18525 (D9-signed by rikk in 18526) ----------

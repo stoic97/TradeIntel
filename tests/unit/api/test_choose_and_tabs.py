@@ -34,6 +34,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
 from tests.helpers.upload import token_for
+from tests.helpers.upstox_fake import as_if_read
 
 # ---------- the words, typed from the ticket and the D9 request ----------
 
@@ -96,8 +97,10 @@ def real(client, engine):
 
 
 def every_page_built(monkeypatch):
-    """The four connect pages as if their tickets had landed: the registry says where each is."""
+    """The four connect pages as if their tickets had landed: the registry says where each is,
+    and Scope reads Upstox's file, which its Connect waits for (``brokers.READ_FIRST``)."""
     monkeypatch.setattr(brokers, "CONNECT_PAGES", dict(PAGES), raising=False)
+    as_if_read(monkeypatch)
 
 
 def draft(monkeypatch):
@@ -387,6 +390,30 @@ def test_the_upload_tab_on_a_connect_page_does_not_loop_back_to_connect(client, 
     r = client.get(upload_href, follow_redirects=False)
     assert r.status_code == 200
     assert [t for t in tabs(r.text) if t[2]] == [(UPLOAD_TAB, upload_href, True)]
+
+
+# ---------- Upstox: Connect opens only once Scope reads its file ----------
+
+
+def test_upstox_connect_stays_closed_while_its_file_map_is_unverified(client):
+    """Upstox's page says Connect is closed until Scope reads Upstox's trades, so step 1 and
+    step 2 say the same: its card says upload, it has no tabs, and its link opens the upload."""
+    assert not brokers.BY_KEY["upstox"].reader
+    assert brokers.connect_page("upstox", development_data=True) == ""
+    assert card_lines(client.get("/connect").text)["upstox"] == NOT_OPEN_LINE
+    r = client.get("/upload?broker=upstox", follow_redirects=False)
+    assert r.status_code == 200 and tabs(r.text) == []
+    assert "Connect Upstox" not in said(main_of(r.text))
+
+
+def test_upstox_connect_opens_once_scope_reads_its_file(client, monkeypatch):
+    as_if_read(monkeypatch)
+    assert card_lines(client.get("/connect").text)["upstox"] == CONNECT_LINES["upstox"]
+    r = client.get("/upload?broker=upstox", follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == (303, "/connect/upstox")
+    upload_tab = tabs(client.get("/connect/upstox").text)[0]
+    assert upload_tab == (UPLOAD_TAB, "/upload?broker=upstox&mode=upload", False)
+    assert client.get(upload_tab[1], follow_redirects=False).status_code == 200
 
 
 def test_mode_upload_forces_the_upload_tab(client):

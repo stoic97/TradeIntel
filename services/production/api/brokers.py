@@ -522,8 +522,17 @@ def guide_for(chosen: dict | None) -> dict | None:
 # here; nothing names the brokers that connect but this data, so another broker turns on by its
 # entry alone (a line, a page, and the consent naming it).
 
-CONNECT_PAGES: dict[str, str] = {"dhan": "/connect/dhan", "zerodha": "/connect/zerodha"}
+CONNECT_PAGES: dict[str, str] = {
+    "dhan": "/connect/dhan",
+    "zerodha": "/connect/zerodha",
+    "upstox": "/connect/upstox",
+}
 """Each broker's connect page, where one is built: the Connect tab links there."""
+
+READ_FIRST: frozenset[str] = frozenset({"upstox"})
+"""Brokers whose Connect opens only once Scope reads their file (its map verified): their fetch
+goes through the same intake as a file, and their connect page says it is closed until then
+(``upstox_fetch.open_to_traders``). Step 1 and step 2 ask the same."""
 
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"
 """The card line of a broker Scope never connects to (D9-signed on the ticket, 19 Dec 2026)."""
@@ -541,6 +550,8 @@ def connect_page(key: str, *, development_data: bool) -> str:
     b = BY_KEY.get(key)
     path = CONNECT_PAGES.get(key, "")
     if b is None or not b.connect_line or not path or not cs.BROKER_PULL.names(key):
+        return ""
+    if key in READ_FIRST and not b.reader:
         return ""
     if development_data or cs.BROKER_PULL.reviewed:
         return path
