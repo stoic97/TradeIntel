@@ -77,6 +77,7 @@ WHERE = {
     "dhan": "/connect/dhan",
     "zerodha": "/connect/zerodha",
     "upstox": "/connect/upstox",
+    "groww": "/connect/groww",
 }
 """Each broker's connect page. A broker with none yet links nowhere from the chip."""
 

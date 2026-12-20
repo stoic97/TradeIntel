@@ -526,6 +526,7 @@ CONNECT_PAGES: dict[str, str] = {
     "dhan": "/connect/dhan",
     "zerodha": "/connect/zerodha",
     "upstox": "/connect/upstox",
+    "groww": "/connect/groww",
 }
 """Each broker's connect page, where one is built: the Connect tab links there."""
 
