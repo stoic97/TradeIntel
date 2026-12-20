@@ -106,6 +106,24 @@ def test_rule_adherence_needs_rules_he_set():
     assert YV.build(YEAR, 2026, rules=[]).adherence is None
 
 
+def test_rule_adherence_counts_the_years_governed_trades():
+    from datetime import UTC, datetime
+
+    from services.production.rules import adherence as A
+
+    rule = A.Rule(
+        1,
+        "most_trades",
+        1,
+        datetime(2025, 1, 1, tzinfo=UTC),
+        "2025-01-01",
+        None,
+        "At most 1 trade in a day",
+    )
+    reckoned = YV.build(YEAR, 2026, rules=[rule]).adherence
+    assert (reckoned.governed, reckoned.kept, reckoned.broke) == (5, 5, 0)
+
+
 def test_a_year_with_no_trades_has_nothing():
     review = YV.build(YEAR, 2024)
     assert review.trades == 0 and review.high is None and review.only is None

@@ -23,6 +23,7 @@ from decimal import Decimal
 from typing import Any
 
 from services.production.api import formatting
+from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.mirror import metrics as mx
 
@@ -198,7 +199,8 @@ def adherence_of(rules: list | None, trips: list[mx.Trip]) -> Any | None:
         module = importlib.import_module("services.production.rules.rule_adherence")
     except ImportError:
         return None
-    return module.reckon(rules, trips)
+    # Each trade at the net every page prints for it (whole days, so the year's own suffice).
+    return module.reckon(rules, trips, SM.trade_nets(trips))
 
 
 def build(
