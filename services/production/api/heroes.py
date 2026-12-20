@@ -40,7 +40,8 @@ from typing import cast
 
 from markupsafe import Markup
 
-from services.production.api import before_clicked, charts, formatting
+from services.production.api import before_clicked, charts, formatting, wins_gap
+from services.production.api import books_chart as BK
 from services.production.api import numbers as N
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
@@ -153,6 +154,7 @@ class Record:
 class Builder:
     blocks: Callable[[Record], list[Block]]
     remember: Callable[[Record], list[Remember]]
+    once: bool = False
 
 
 @dataclass(frozen=True)
@@ -161,14 +163,18 @@ class Screen:
     blocks: list[Block]
     remember: list[Remember]
     aha: Block
+    once: bool = False
+    """The foot says each number once: a number to remember is its card alone (its figure, what
+    it is of and its trades, with no second side), and the rule place does not repeat the aha's
+    sentence, which the aha already says. Off for every screen that has not asked for it."""
 
 
 BUILDERS: dict[str, Builder] = {}
 REMEMBER_MOST = 3
 
 
-def register(key: str, *, blocks, remember) -> None:
-    BUILDERS[key] = Builder(blocks, remember)
+def register(key: str, *, blocks, remember, once: bool = False) -> None:
+    BUILDERS[key] = Builder(blocks, remember, once)
 
 
 def pick_aha(blocks: list[Block]) -> Block:
@@ -214,7 +220,7 @@ def build(key: str, record: Record, earlier: Record | None = None) -> Screen:
     blocks = builder.blocks(record)
     remember = builder.remember(record)[:REMEMBER_MOST]
     before = builder.remember(earlier) if earlier is not None and earlier.trips else None
-    return Screen(SM.HERO[key], blocks, with_was(remember, before), pick_aha(blocks))
+    return Screen(SM.HERO[key], blocks, with_was(remember, before), pick_aha(blocks), builder.once)
 
 
 # ---------- reading two sides off a page's rows ----------
@@ -238,6 +244,203 @@ def _ends(sides: list[Side]) -> tuple[Side, Side] | None:
 def _all_trades_href(left_out: int) -> str | None:
     """Every trade the report reads, when none of them is left out of the block."""
     return None if left_out else SM.see_all_href(N.EVERY_TRADE)
+
+
+# ---------- Where your money went ----------
+# The ticket's gate, accepted by the founder: three blocks in this order, each drawn from a page
+# that already prints it. The books as one chart (home's own, books_chart.build with home's
+# arguments); the five best days beside the five worst (the two pages' sums, and the best-days
+# page's picture of the ten); then each book as the wins-and-losses page prints it (its rate
+# against break-even, its winners' and losers' holds, its years). Nothing is counted here.
+
+
+_WHICH_MONEY = {
+    "books": "in every book on the chart",
+    "days": "on your five best days and your five worst",
+    "each-book": "in your {book} book",
+}
+"""Which trades each money block's line opens, named (the founder's note 46): every book's on
+the chart, the ten days', and one book's, under that book's own name."""
+
+
+def _book_sides(ctx: dict) -> tuple[Side, Side] | None:
+    """The books as home prints them (formatting.printed_books on the verdict): the lowest and
+    the highest, each opening its trades. A book has enough when the books chart draws it with a
+    win rate (wins_gap's rule); a hatched book is too few."""
+    verdict = mx.verdict(ctx["trips"], ctx.get("chosen_book"))
+    nets = formatting.printed_books(verdict, ctx["share"].total, ctx.get("record_books"))["books"]
+    rated = {bar["book"] for bar in wins_gap.view(ctx["book_math"])["bars"]}
+    return _ends(
+        [
+            Side(b.label, net, b.trades, BK._trades_href(b.label), b.label in rated)
+            for b, net in zip(verdict.books, nets, strict=True)
+        ]
+    )
+
+
+def _money_books(r: Record) -> Block:
+    ctx = r.context
+    verdict = mx.verdict(ctx["trips"], ctx.get("chosen_book"))
+    chart = BK.build(  # exactly as home builds it (scope_facts.home_context)
+        verdict,
+        ctx["share"].total,
+        ctx.get("record_books"),
+        ctx["book_math"],
+        ctx["trips"],
+        ctx.get("printed_history"),
+        ctx.get("chosen_period", "all"),
+    )
+    return Block(
+        "books",
+        "Your books",
+        "scope/hero/money/_books.html",
+        {"books_chart": chart},
+        _book_sides(ctx),
+        sum(b.trades for b in verdict.books),
+        SM.see_all_href(N.EVERY_TRADE),
+        which=_WHICH_MONEY["books"],
+    )
+
+
+def _five_days(ctx: dict) -> tuple[Side, Side] | None:
+    """The worst-days page's sum and the best-days page's, each under the page's own name and
+    opening that page's trades. Under five counted days the two are the same days: no sides. The
+    two fives are apart only with ten days (the best-days page's picture needs as many), so with
+    fewer each is too few days."""
+    worst, best = ctx["worst_days"], ctx["best_days"]
+    counted = len(worst.days)
+    if counted < 5:
+        return None
+    apart = len({d.trading_day for d in (*worst.days, *best.days)}) >= 10
+
+    def side(key: str, five: mx.FiveWorstDays) -> Side:
+        trades = len(SM.trades_behind(key, ctx))
+        return Side(
+            SM.title_of(key, counted),
+            five.sum,
+            trades,
+            SM.see_all_href(key) if trades else None,
+            apart,
+            "days",
+        )
+
+    return side("worst-days", worst), side("best-days", best)
+
+
+def _money_days(r: Record) -> Block:
+    ctx = r.context
+    sides = _five_days(ctx)
+    picture = SF._ten_days(ctx, SM.fact_href("best-days", lens=False)) if sides else None
+    return Block(
+        "days",
+        "Your best and worst days",
+        "scope/hero/money/_days.html",
+        {"picture": picture, "days_have": ctx["file_trading_days"]},
+        sides,
+        sum(s.trades for s in sides) if sides and picture else 0,
+        None,  # no one list holds both fives: each side opens its own
+        which=_WHICH_MONEY["days"],
+    )
+
+
+def _minutes(seconds: int) -> Markup:
+    return formatting._FIGURE_FILTERS["minutes"](Figure(seconds, "seconds"))
+
+
+def _holds(w: mx.MathRow) -> list[dict]:
+    """The book's winners' and losers' median holds as the math page writes them, as ink bars
+    (a time is not rupees)."""
+    if w.winners_median_seconds is None or w.losers_median_seconds is None:
+        return []
+    rows = [("Winners", w.winners_median_seconds), ("Losers", w.losers_median_seconds)]
+    widths = charts.ink_widths([Decimal(v) for _, v in rows])
+    return [
+        {"label": label, "said": _minutes(v), "unit": "min", "width": width}
+        for (label, v), width in zip(rows, widths, strict=True)
+    ]
+
+
+def _money_each_book(r: Record) -> Block:
+    """Each book the wins-and-losses page counts (``book_math``), in its order: its
+    rate against break-even (wins_gap's bar and years, drawn only past the page's minimum), its
+    break-even and its holds in the page's own sentences, and its years in the page's own
+    table. A book under the minimum shows its row, which says there are not enough trades."""
+    ctx = r.context
+    book_math = ctx["book_math"]
+    wg = wins_gap.view(book_math)
+    bars = {b["book"]: b for b in wg["bars"]}
+    years = {y["book"]: y for y in wg["years"]}
+    every = {b.label: b.trades for b in mx.verdict(ctx["trips"], None).books}
+    books = []
+    for book in book_math:
+        w = book.whole
+        trades = every.get(w.label) or sum(1 for t in ctx["trips"] if mx.trade_book(t) == w.label)
+        books.append(
+            {
+                "book": book,
+                "whole": w,
+                "bar": bars.get(w.label),
+                # A line through one year is a single point: the table says it, the chart waits
+                # for a second year.
+                "years": years.get(w.label) if len(book.years) >= 2 else None,
+                "one_year": len(book.years) == 1,
+                "holds": _holds(w),
+                "trades": trades,
+                "href": BK._trades_href(w.label),
+                "which": _WHICH_MONEY["each-book"].format(book=w.label),
+            }
+        )
+    return Block(
+        "each-book",
+        "Each book, from your wins and losses",
+        "scope/hero/money/_each_book.html",
+        {"books": books},
+        None,  # a rate and a time are not two rupee sides: never the aha by its gap
+        len(ctx["trips"]),
+        SM.see_all_href(N.EVERY_TRADE),
+    )
+
+
+def _money_blocks(r: Record) -> list[Block]:
+    return [_money_books(r), _money_days(r), _money_each_book(r)]
+
+
+def _money_remember(r: Record) -> list[Remember]:
+    """Each number once, as its own card: the five worst days' sum, the five best days' sum, and
+    the book home prints lowest; each a figure a block prints, opening its trades. With fewer
+    than two of those, the worst day, as the worst-days page prints it."""
+    ctx = r.context
+    out = []
+    days = _five_days(ctx)
+    if days:
+        worst, best = days
+        out.append(Remember("worst-five", worst.label, worst))
+        out.append(Remember("best-five", best.label, best))
+    books = _book_sides(ctx)
+    if books:
+        low = books[0]
+        out.append(Remember("books", low.label, low, subject=low.label))
+    if len(out) < 2 and ctx["worst_days"].days:
+        d = ctx["worst_days"].days[0]
+        day = formatting.day(d.trading_day)
+        out.append(
+            Remember(
+                "worst-day",
+                "Your worst day",
+                Side(
+                    day,
+                    d.net,
+                    d.trips,
+                    f"{SM.fact_href('worst-days', lens=False)}#day-{d.trading_day}",
+                    True,
+                ),
+                subject=day,
+            )
+        )
+    return out
+
+
+register("money", blocks=_money_blocks, remember=_money_remember, once=True)
 
 
 # ---------- Scope into your clock ----------
