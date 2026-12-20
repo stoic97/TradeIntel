@@ -206,6 +206,13 @@ FACTORS: tuple[Factor, ...] = (
     ),
     F(
         "Results",
+        "Your max drawdown (peak to trough)",
+        K.ONLY_AFTER,
+        S.WORKED_OUT,
+        filters=("fall",),
+    ),
+    F(
+        "Results",
         "Your process: risk, sizing, under a drop, day control, consistency",
         K.ONLY_AFTER,
         S.WORKED_OUT,

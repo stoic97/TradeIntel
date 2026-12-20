@@ -161,7 +161,7 @@
 {%- endmacro %}
 
 {#- One line under a chart whose marks open trades, in the page's small text, in words that
-    fit its mark: bars, days, hours, rows, or the text table below it. A mark with no words draws
+    fit its mark: bars, days, hours, rows, the text table below it, or a shaded stretch. A mark with no words draws
     nothing. The words are D9-signed on the ticket that added them; the page scan
     (test_chart_captions) checks every report chart that opens trades has one, and no other. -#}
 {% macro chart_caption(mark) -%}
@@ -171,6 +171,7 @@
   "hour": "Tap an hour to see its trades",
   "row": "Tap a row to see its trades",
   "table": "Each row below opens its trades",
+  "band": "Tap the shaded stretch to see its trades",
 } -%}
 {%- if mark in said %}<p class="chart-caption body-small" data-chart-caption="{{ mark }}">{{ said[mark] }}</p>{% endif -%}
 {%- endmacro %}
