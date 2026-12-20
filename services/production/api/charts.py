@@ -971,6 +971,9 @@ class BookBar:
     need: Decimal | None
     note: str | None
     state: str
+    only: str | None = None
+    """The one instrument in a book of shares or futures, named beside it, so a sentence naming
+    the instrument meets its book (rikk, 19 Dec 2026)."""
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -1032,8 +1035,14 @@ def _books_rate(win: Decimal, need: Decimal) -> Markup:
     )
 
 
+def _only(row: BookBar) -> str:
+    return f' <span class="books-chart__only">· {escape(row.only)}</span>' if row.only else ""
+
+
 def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
-    tone = formatting.tone(row.net) if row.state == COLOURED else "plain"
+    # Every rupee figure takes its sign's colour (rikk's ruling, 19 Dec 2026); a
+    # book under the minimum still says so by its hatched bar and its note.
+    tone = formatting.tone(row.net)
     result = _opens(row.href, "rupees", row.net, formatting.rupees(row.net))
     trades = _opens(
         row.href,
@@ -1052,7 +1061,8 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
     return (
         f'<li class="books-chart__row" data-book="{escape(row.name)}" data-state="{row.state}">'
-        f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}</span> '
+        f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}'
+        f"{_only(row)}</span> "
         f'<span class="books-chart__result num num--{tone}">{result}</span></p>'
         f"{_books_bar(row, x, zero)}"
         f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span></p>'

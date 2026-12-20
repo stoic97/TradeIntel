@@ -561,7 +561,9 @@ def test_the_consent_text_is_folded_and_the_statement_sits_above_the_button(clie
     assert " open" not in fold.group(0).split(">", 1)[0], "folded until he opens it"
     summary = re.search(r"<summary\b[^>]*>(.*?)</summary>", fold.group(1), re.DOTALL)
     assert summary and cf.said(summary.group(1)) == CONSENT_SUMMARY
-    inside = cf.said(fold.group(1))
+    # Changed by hand on merging 1337: "your settings" is a link to his accounts list, so the
+    # full stop after it follows a tag; the words read the same.
+    inside = re.sub(r" ([.,])", r"\1", cf.said(fold.group(1)))
     for words in (
         cs.BROKER_PULL.what_we_fetch,
         cs.BROKER_PULL.promise,
