@@ -3,21 +3,26 @@ unbuilt frame): one route and one template for every screen declared in scope_ma
 
 The record is the report's own, under the report's period and book filter, read exactly as the
 clock page and Your numbers read it (routes_mirror.load_record), so every figure on a screen is
-theirs for the same period and book. Nothing is computed here (heroes.build)."""
+theirs for the same period and book. Nothing is computed here (heroes.build).
+
+Every screen asks "Does this match your trading?" once, as a chapter does, and the answer is
+kept against the screen's key (``POST /scope/hero/<key>/feedback``). The sample draws the same
+screen through its own wrapper (routes_sample), read-only, and asks nothing."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from services.production.api import heroes as H
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
-from services.production.api.routes_identity import page
+from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.api.routes_mirror import is_sample, load_record, reader
 from services.production.ctr.intake import outcomes, persist
 from services.production.db.session import make_session
+from services.production.mirror import feedback as FB
 from services.production.mirror import loader
 
 router = APIRouter()
@@ -68,4 +73,63 @@ def hero_screen(request: Request, key: str):
         screen=screen,
         back={"href": SM.chapter_href(chapter.number), "title": chapter.name},
         imp=imp,
+        **_feedback_context(request, key),
     )
+
+
+def _feedback_context(request: Request, key: str) -> dict:
+    """What the question needs on a screen: where it stands, its choices, where it posts. The
+    sample asks nothing: a visitor leaves nothing behind, and /sample has no POST route."""
+    if is_sample(request):
+        return {}
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        assert trader is not None  # the screen's record was loaded for him; not on /sample
+        state = FB.hero_state(sess, trader, key)
+    return {
+        "feedback": state,
+        "feedback_answers": FB.ANSWERS,
+        "feedback_reasons": FB.REASONS,
+        "feedback_url": f"{SM.hero_href(key)}/feedback",
+    }
+
+
+@router.post("/scope/hero/{key}/feedback", response_class=HTMLResponse)
+def hero_feedback(
+    request: Request,
+    key: str,
+    answer: str = Form(None),
+    reason: str = Form(None),
+    csrf_token: str = Form(None),
+):
+    """One answer per screen, kept against its key, then an optional reason after Wrong.
+
+    htmx gets the question back to swap in place; a plain form post goes back to the screen,
+    where the question shows its new state.
+    """
+    if key not in SM.HERO:
+        return HTMLResponse("", status_code=404)
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return RedirectResponse("/login", status_code=303)
+        imp = loader.current_import(sess, trader)
+        if imp is None:
+            return HTMLResponse("", status_code=404)
+        try:
+            if answer is not None:
+                FB.record_hero_answer(
+                    sess, trader=trader, screen=key, answer=answer, import_id=imp.id
+                )
+            elif reason is not None:
+                FB.record_hero_reason(sess, trader=trader, screen=key, reason=reason)
+            else:
+                return HTMLResponse("", status_code=400)
+        except FB.NotAsked:
+            return HTMLResponse("", status_code=400)
+        sess.commit()
+    if request.headers.get("HX-Request") == "true":
+        return page(request, "scope/_feedback.html", **_feedback_context(request, key))
+    return RedirectResponse(f"{SM.hero_href(key)}#feedback", status_code=303)
