@@ -9,11 +9,12 @@
 </nav>
 {%- endmacro %}
 
-{#- The PlusEV lockup: the mark at the wordmark's height, PlusEV, Scope beneath. Ink on
-    white, white on navy (components.css does that from .on-navy). The mark's shapes are
-    the kit's icons/mark.svg exactly: never redrawn, respaced or recoloured. -#}
+{#- The PlusEV lockup, drawn as plusev.in draws its logo: the mark at the wordmark's height
+    (the blue square and white chevron of icons/mark.svg, on every background), PLUSEV, SCOPE
+    beneath (pages/plusev-mark.css sets the capitals and weights). The wordmark is ink on white,
+    white on navy. The mark's shapes are never redrawn or respaced. -#}
 {% macro lockup() -%}
-<span class="lockup"><svg class="lockup__mark" viewBox="0 0 30 24" aria-hidden="true"><path d="M9.5 3 H3.5 V21 H9.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><path d="M20.5 3 H26.5 V21 H20.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><circle cx="15" cy="7" r="1.9" fill="currentColor"/><circle cx="15" cy="11.8" r="1.9" fill="currentColor"/><circle cx="15" cy="18" r="1.9" fill="currentColor"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
+<span class="lockup"><svg class="lockup__mark" viewBox="0 0 50 50" aria-hidden="true"><rect class="lockup__square" width="50" height="50" rx="6" fill="#04408D"/><path d="M12.3 30.8 L24.6 15.4 L36.9 30.8" class="lockup__chevron" fill="none" stroke="#FFFFFF" stroke-width="6.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
 {%- endmacro %}
 
 {#- The lockup as the way back to Home (TICKET-860): on every signed-in page it links to /.
@@ -126,9 +127,11 @@
 {#- A labelled input. error=true marks the field (the page states the sentence once,
     above the form); error="..." marks it and says why under the input. A password is
     never written back into the page. as_typed=true asks a phone keyboard not to
-    capitalise, correct or check what goes in, as a login id needs. -#}
-{% macro field(label, name, type="text", value="", error=none, hint=none, autocomplete=none, required=false, as_typed=false) -%}
-<label class="field{% if error %} field--error{% endif %}"><span class="field__label">{{ label }}</span><input class="field__input" name="{{ name }}" type="{{ type }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if as_typed %} autocapitalize="none" autocorrect="off" spellcheck="false"{% endif %}{% if required %} required{% endif %}{% if value and type != "password" %} value="{{ value }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}>{% if error is string %}<span class="field__error">{{ error }}</span>{% endif %}{% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}</label>
+    capitalise, correct or check what goes in, as a login id needs. placeholder is the
+    example shown in an empty box. no_autofill=true asks password managers to leave the box
+    alone, as a broker's key or token needs: his broker password must never land in it. -#}
+{% macro field(label, name, type="text", value="", error=none, hint=none, autocomplete=none, required=false, as_typed=false, placeholder=none, no_autofill=false) -%}
+<label class="field{% if error %} field--error{% endif %}"><span class="field__label">{{ label }}</span><input class="field__input" name="{{ name }}" type="{{ type }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if no_autofill %} data-1p-ignore data-lpignore="true" data-form-type="other"{% endif %}{% if as_typed %} autocapitalize="none" autocorrect="off" spellcheck="false"{% endif %}{% if required %} required{% endif %}{% if value and type != "password" %} value="{{ value }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}>{% if error is string %}<span class="field__error">{{ error }}</span>{% endif %}{% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}</label>
 {%- endmacro %}
 
 {#- The Scope dial, drawn on the server with the page's own figures (handoff section 8,
@@ -160,7 +163,7 @@
 {%- endmacro %}
 
 {#- One line under a chart whose marks open trades, in the page's small text, in words that
-    fit its mark: bars, days, hours, rows, or the text table below it. A mark with no words draws
+    fit its mark: bars, days, hours, rows, the text table below it, or a shaded stretch. A mark with no words draws
     nothing. The words are D9-signed on the ticket that added them; the page scan
     (test_chart_captions) checks every report chart that opens trades has one, and no other. -#}
 {% macro chart_caption(mark) -%}
@@ -170,6 +173,7 @@
   "hour": "Tap an hour to see its trades",
   "row": "Tap a row to see its trades",
   "table": "Each row below opens its trades",
+  "band": "Tap the shaded stretch to see its trades",
 } -%}
 {%- if mark in said %}<p class="chart-caption body-small" data-chart-caption="{{ mark }}">{{ said[mark] }}</p>{% endif -%}
 {%- endmacro %}

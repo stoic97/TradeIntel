@@ -803,6 +803,143 @@ def carry_marks(
     return rate_chart("ntc-chart", CARRY_W, CARRY_ROW_H * len(rows), label, parts)
 
 
+# ---------- the ten days on one clock and one rupee scale ----------
+
+TEN_W = 358  # the drawing's width; it scales to its column, so a phone never scrolls
+TEN_LABEL = 84  # where a day's name ends and its line begins
+TEN_NET = 62  # the width kept at the right for the day's result
+TEN_ROW = 32  # one day's row
+TEN_PAD = 4  # inside a row, above and below the line
+TEN_HEAD = 18  # a group's heading
+TEN_AXIS = 20  # the clock's labels, under the last row
+TEN_DOT = 2.5
+TEN_GROUPS = {"best": "Best five", "worst": "Worst five"}
+
+
+@dataclass(frozen=True)
+class TenDayStep:
+    """One trade on a day's line: when it closed, where the running result stood once it had, and
+    its own result (only its sign draws). ``at`` is minutes after midnight on the day the trade
+    opened, and None for a trade that closed on a later day: that dot sits at the clock's end."""
+
+    at: float | None
+    running: Decimal
+    result: Decimal
+
+
+@dataclass(frozen=True)
+class TenDay:
+    iso: str
+    label: str
+    group: str  # "best" or "worst"
+    href: str  # where the day's trades are
+    net: Decimal
+    start: float  # minutes after midnight when the first trade opened: the line starts here, at 0
+    steps: tuple[TenDayStep, ...]  # in the order the trades closed
+
+
+def _clock(days: Sequence[TenDay]) -> tuple[int, int]:
+    """The one clock every day is drawn on: whole hours, from before the first trade of any day to
+    after the last close that day's own."""
+    moments = [d.start for d in days] + [s.at for d in days for s in d.steps if s.at is not None]
+    lo = int(min(moments) // 60) * 60
+    hi = -int(-max(moments) // 60) * 60
+    return lo, (hi if hi > lo else lo + 60)
+
+
+def _ten_row(
+    d: TenDay, top: float, x: Callable[[float | None], float], zero: float, scale: float, x0: float
+) -> str:
+    """One day: its zero line, its running result as a line, a dot where each trade closed, its
+    name and its result. The whole row is one link to the day's trades."""
+    line = [f"{x(d.start):.2f},{zero:.2f}"]
+    dots = []
+    for step in d.steps:
+        cx, cy = x(step.at), zero - float(step.running) * scale
+        line.append(f"{cx:.2f},{cy:.2f}")
+        dots.append(
+            f'<circle class="td-dot td-dot--{formatting.tone(step.result)}" '
+            f'cx="{cx:.2f}" cy="{cy:.2f}" r="{TEN_DOT}"/>'
+        )
+    mid = top + TEN_ROW / 2 + 4
+    said = _WRITE["rupees"](Figure(d.net, "rupees"))
+    return (
+        f'<a class="td-day td-day--{d.group}" data-day="{escape(d.iso)}" data-group="{d.group}" '
+        f'href="{escape(d.href)}" aria-label="{escape(d.label)}, {TEN_GROUPS[d.group].lower()}, '
+        f'{escape(said)}: opens its trades">'
+        f'<rect class="td-hit" x="0" y="{top:.2f}" width="{TEN_W}" height="{TEN_ROW}"/>'
+        f'<text class="td-label" x="0" y="{mid:.2f}">{escape(d.label)}</text>'
+        f'<line class="td-zero" x1="{x0:.2f}" x2="{x(None):.2f}" y1="{zero:.2f}" y2="{zero:.2f}"/>'
+        f'<polyline class="td-run" fill="none" points="{" ".join(line)}"/>'
+        f"{''.join(dots)}"
+        f'<text class="td-net td-net--{formatting.tone(d.net)}" x="{TEN_W}" y="{mid:.2f}" '
+        f'text-anchor="end">{escape(said)}</text></a>'
+    )
+
+
+def ten_days_chart(days: Sequence[TenDay]) -> Markup:
+    """Ten days, the five best then the five worst, each as its running result through the day on
+    one clock (across, in hours) and one rupee scale (the same pixels for every rupee, one zero
+    line's height in every row), with a dot where each trade closed. A trade that closed on a later
+    day sits at the clock's end. Each day is a link to its trades; the figures follow as a text
+    table that is visually hidden, so its cells are plain text and nothing in it takes focus.
+    Colour is for rupees: a dot, and a result, are green or red by sign; the lines are ink."""
+    lo, hi = _clock(days)
+    x0, x1 = TEN_LABEL, TEN_W - TEN_NET
+
+    def x(minutes: float | None) -> float:
+        return x1 if minutes is None else x0 + (minutes - lo) / (hi - lo) * (x1 - x0)
+
+    values = [Decimal(0)] + [s.running for d in days for s in d.steps]
+    top_value, low_value = max(values), min(values)
+    scale = (TEN_ROW - 2 * TEN_PAD) / float((top_value - low_value) or Decimal(1))
+    step = 60 if hi - lo <= 360 else 120
+    parts: list[str] = []
+    rows: list[str] = []
+    y, group = 0.0, None
+    for d in days:
+        if d.group != group:
+            group = d.group
+            rows.append(f'<text class="td-group" x="0" y="{y + 12:.2f}">{TEN_GROUPS[group]}</text>')
+            y += TEN_HEAD
+        zero = y + TEN_PAD + float(top_value) * scale
+        rows.append(_ten_row(d, y, x, zero, scale, x0))
+        y += TEN_ROW
+    for m in range(lo, hi + 1, step):
+        parts.append(
+            f'<line class="td-grid" x1="{x(m):.2f}" x2="{x(m):.2f}" y1="0" y2="{y:.2f}"/>'
+            f'<text class="td-axis" x="{x(m):.2f}" y="{y + 14:.2f}" text-anchor="middle">'
+            f"{m // 60:02d}:00</text>"
+        )
+    height = y + TEN_AXIS
+    figures = text_table(
+        [
+            (
+                d.label,
+                TEN_GROUPS[d.group],
+                str(len(d.steps)),
+                _WRITE["rupees"](Figure(d.net, "rupees")),
+            )
+            for d in days
+        ],
+        ("Day", "Group", "Trades", "Result"),
+        caption="The ten days, as numbers",
+        p="td",
+    )
+    return Markup(
+        '<figure class="td" data-chart="ten-days">'
+        f'<svg class="td-svg" viewBox="0 0 {TEN_W} {height:.0f}" width="100%" role="img" '
+        'aria-label="Your five best days and your five worst, each as your running result '
+        'through the day, on one clock and one rupee scale">'
+        + "".join(parts)
+        + "".join(rows)
+        + "</svg>"
+        + '<div class="table-scroll visually-hidden" role="group" aria-label="The ten days">'
+        + str(figures)
+        + "</div></figure>"
+    )
+
+
 # ---------- books as one chart ----------
 # Each book is a row: what it made or lost as a bar on one rupee scale shared by every row, its
 # trades, and its win rate marked beside its break-even on one rate scale shared by every row.
@@ -834,6 +971,9 @@ class BookBar:
     need: Decimal | None
     note: str | None
     state: str
+    only: str | None = None
+    """The one instrument in a book of shares or futures, named beside it, so a sentence naming
+    the instrument meets its book (rikk, 19 Dec 2026)."""
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -895,8 +1035,14 @@ def _books_rate(win: Decimal, need: Decimal) -> Markup:
     )
 
 
+def _only(row: BookBar) -> str:
+    return f' <span class="books-chart__only">· {escape(row.only)}</span>' if row.only else ""
+
+
 def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
-    tone = formatting.tone(row.net) if row.state == COLOURED else "plain"
+    # Every rupee figure takes its sign's colour (rikk's ruling, 19 Dec 2026); a
+    # book under the minimum still says so by its hatched bar and its note.
+    tone = formatting.tone(row.net)
     result = _opens(row.href, "rupees", row.net, formatting.rupees(row.net))
     trades = _opens(
         row.href,
@@ -915,7 +1061,8 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
     return (
         f'<li class="books-chart__row" data-book="{escape(row.name)}" data-state="{row.state}">'
-        f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}</span> '
+        f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}'
+        f"{_only(row)}</span> "
         f'<span class="books-chart__result num num--{tone}">{result}</span></p>'
         f"{_books_bar(row, x, zero)}"
         f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span></p>'

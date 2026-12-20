@@ -489,16 +489,30 @@ def closes_on_a_later_day(trips: list[Trip]) -> bool:
     return any(t.exit_ts.date().isoformat() != t.trading_day for t in trips)
 
 
-def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
-    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+def _five_days(trips: list[Trip], sign: int) -> FiveWorstDays:
+    """The one rule for the five days at an end of the record: the sum of net per trading day,
+    the five lowest (``sign`` 1) or the five highest (``sign`` -1), a tie going to the earlier
+    date. The best days are the worst days with the sign turned, so they cannot be counted any
+    other way."""
     if not trips:
         return FiveWorstDays((), Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE)
-    worst = sorted(daily_series(trips), key=lambda d: (d.net, d.trading_day))[:5]
+    five = sorted(daily_series(trips), key=lambda d: (sign * d.net, d.trading_day))[:5]
     return FiveWorstDays(
-        days=tuple(worst),
-        sum=sum((d.net for d in worst), Decimal(0)),
+        days=tuple(five),
+        sum=sum((d.net for d in five), Decimal(0)),
         state=s.ResultState.COUNTED_FACT,
     )
+
+
+def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
+    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+    return _five_days(trips, 1)
+
+
+def five_best_days(trips: list[Trip]) -> FiveWorstDays:
+    """The five best days, best first: five_worst_days with the sign turned, counted on the day
+    each trade opened. Ties: earlier date first."""
+    return _five_days(trips, -1)
 
 
 def _whole_percent(part: Decimal, whole: Decimal) -> Decimal:
@@ -2266,7 +2280,8 @@ def five_days_read(trips: list[Trip]) -> FiveDaysRead | None:
 
 @dataclass(frozen=True)
 class DayBlock:
-    """One of the five worst days, as the worst-days page reads it. Counts only, no cause."""
+    """One of the five worst (or best) days, as the worst-days page reads it. Counts only, no
+    cause."""
 
     trading_day: str
     books: tuple[str, ...]
@@ -2297,11 +2312,10 @@ def _main_book(ordered: list[Trip]) -> str | None:
     return counts[0][0]
 
 
-def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
-    """The five worst days, worst first, on the entry date as every other page counts them."""
+def _day_blocks(trips: list[Trip], five: FiveWorstDays) -> tuple[DayBlock, ...]:
     by_day = _by_day(trips)
     blocks = []
-    for day in five_worst_days(trips).days:
+    for day in five.days:
         ordered = sorted(by_day[day.trading_day], key=lambda t: t.entry_ts)
         running, total = [], Decimal(0)
         for trip in ordered:
@@ -2324,6 +2338,16 @@ def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
             )
         )
     return tuple(blocks)
+
+
+def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
+    """The five worst days, worst first, on the entry date as every other page counts them."""
+    return _day_blocks(trips, five_worst_days(trips))
+
+
+def best_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
+    """The five best days, best first, on the entry date as the worst days are counted."""
+    return _day_blocks(trips, five_best_days(trips))
 
 
 def risk_figure_counts(trips: list[Trip]) -> RiskFigureCounts:
@@ -2424,6 +2448,65 @@ def deepest_fall(trips: list[Trip]) -> Fall | None:
     if not drop.value or drop.to_day is None:
         return None
     return Fall(amount=drop.value, from_day=drop.from_day, to_day=drop.to_day)
+
+
+@dataclass(frozen=True)
+class PeakFall:
+    """His deepest fall from a peak, as definitions_v1.md defines it (the founder, 18 Dec 2026).
+
+    ``amount``, ``from_day`` and ``to_day`` are ``biggest_drop``'s: one definition, so Home's card,
+    What you risk and "Where the money came from" never print two falls. ``from_day`` is None when
+    the peak is the start of his file. ``amount`` is 0 and ``to_day`` None when there is no fall.
+    """
+
+    amount: Decimal
+    from_day: str | None
+    to_day: str | None
+    days_below: int  # the days he closed a trade on, from the day after the peak to the day back
+    back_day: str | None  # the exit day of the first trade at or above the peak; None: not back
+    trip_ids: tuple[str, ...]  # the trades closed in the fall: after the peak's, to the bottom's
+    points: tuple[tuple[str, Decimal], ...]  # his running net after each trade, in exit order
+    first: int  # the position in ``points`` of the first trade in the fall; -1 when none
+    last: int  # the position of the bottom trade; -1 when none
+
+
+def fall_from_peak(trips: list[Trip]) -> PeakFall:
+    """The deepest fall of his running net from a peak, with the days below it and the day back.
+
+    The same walk as ``biggest_drop``, trade by trade in exit order (ties by trip id): the peak is
+    the highest running net so far, 0 before the first trade; a deeper fall replaces the deepest
+    only when strictly deeper, so the earlier one stands on a tie.
+    """
+    ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
+    points = _running_points(ordered)
+    top, top_at = Decimal(0), -1
+    deepest, peak_at, bottom_at = Decimal(0), -1, -1
+    for i, (_day, value) in enumerate(points):
+        if value > top:
+            top, top_at = value, i
+        if top - value > deepest:
+            deepest, peak_at, bottom_at = top - value, top_at, i
+    flat = tuple((day.isoformat(), value) for day, value in points)
+    if not deepest:
+        return PeakFall(Decimal(0), None, None, 0, None, (), flat, -1, -1)
+    peak = points[peak_at][1] if peak_at >= 0 else Decimal(0)
+    back_at = next((i for i in range(bottom_at + 1, len(points)) if points[i][1] >= peak), None)
+    peak_day = points[peak_at][0] if peak_at >= 0 else None
+    end_day = points[back_at][0] if back_at is not None else points[-1][0]
+    days_below = len(
+        {day for day, _value in points if (peak_day is None or day > peak_day) and day <= end_day}
+    )
+    return PeakFall(
+        amount=deepest,
+        from_day=peak_day.isoformat() if peak_day else None,
+        to_day=points[bottom_at][0].isoformat(),
+        days_below=days_below,
+        back_day=points[back_at][0].isoformat() if back_at is not None else None,
+        trip_ids=tuple(t.trip_id for t in ordered[peak_at + 1 : bottom_at + 1]),
+        points=flat,
+        first=peak_at + 1,
+        last=bottom_at,
+    )
 
 
 @dataclass(frozen=True)

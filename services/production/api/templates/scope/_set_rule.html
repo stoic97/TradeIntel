@@ -1,0 +1,7 @@
+{#- The ladder's "Set as a rule" step as a button, on the page on its own (its five marks are in the
+    info panel), on the facts findings.SETS_A_RULE lists. It opens Set a rule at its first step:
+    no kind of rule and no value chosen for him. Its words and target come from findings; none are
+    written here. Not on the sample, whose findings are no visitor's to set as a rule. -#}
+{%- from "_components.html" import button %}
+{%- set step = set_as_a_rule(fact.key) %}
+{%- if step and not sample %}<p class="fact__set-rule">{{ button(step[0], step[1], "secondary") }}</p>{% endif -%}

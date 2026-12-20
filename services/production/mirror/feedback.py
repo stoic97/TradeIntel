@@ -184,3 +184,66 @@ def record_reason(sess: Session, *, trader: m.Trader, chapter: int, reason: str)
         except IntegrityError:
             sess.rollback()
     return state(sess, trader, chapter)
+
+
+# ---------- the same question on a hero screen, kept against the screen's key ----------
+# A hero screen asks it once, as a chapter does: one answer per screen per trader, never
+# changed, and one optional reason after "Wrong". The caller says which keys are screens
+# (scope_map.HEROES); a key it has not declared is never asked.
+
+
+def _hero_row(sess: Session, trader: m.Trader, screen: str) -> m.HeroFeedback | None:
+    return sess.scalars(
+        select(m.HeroFeedback).where(
+            m.HeroFeedback.trader_id == trader.id, m.HeroFeedback.screen == screen
+        )
+    ).first()
+
+
+def hero_state(sess: Session, trader: m.Trader, screen: str) -> State:
+    row = _hero_row(sess, trader, screen)
+    if row is None:
+        return State(None, None)
+    reason = sess.scalars(
+        select(m.HeroFeedbackReason.reason).where(m.HeroFeedbackReason.feedback_id == row.id)
+    ).first()
+    return State(row.answer, reason)
+
+
+def record_hero_answer(
+    sess: Session, *, trader: m.Trader, screen: str, answer: str, import_id: int
+) -> State:
+    """Keep the first answer on a screen; a later one is ignored and the state returned as it is."""
+    if answer not in ANSWERS:
+        raise NotAsked(f"screen {screen!r}, answer {answer!r}")
+    if _hero_row(sess, trader, screen) is None:
+        sess.add(
+            m.HeroFeedback(
+                trader_id=trader.id,
+                screen=screen,
+                answer=answer,
+                import_id=import_id,
+                answered_at=datetime.now(UTC),
+            )
+        )
+        try:
+            sess.flush()
+        except IntegrityError:  # a second tap raced the first: the first stands
+            sess.rollback()
+    return hero_state(sess, trader, screen)
+
+
+def record_hero_reason(sess: Session, *, trader: m.Trader, screen: str, reason: str) -> State:
+    """Keep the reason for a Wrong on a screen that has none yet; anything else changes nothing."""
+    if reason not in REASONS:
+        raise NotAsked(f"screen {screen!r}, reason {reason!r}")
+    row = _hero_row(sess, trader, screen)
+    if row is not None and hero_state(sess, trader, screen).stage == "why":
+        sess.add(
+            m.HeroFeedbackReason(feedback_id=row.id, reason=reason, given_at=datetime.now(UTC))
+        )
+        try:
+            sess.flush()
+        except IntegrityError:
+            sess.rollback()
+    return hero_state(sess, trader, screen)
