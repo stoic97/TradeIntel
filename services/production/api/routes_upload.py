@@ -138,7 +138,7 @@ def _same_file_again(sess, trader: m.Trader, digest: str) -> tuple[str, int | No
         return said, None
     read_now = persist.files_read(sess, current)
     if digest in {raw.sha256 for raw in read_now}:
-        return said, current.id if pl.out_of_date(current) else None
+        return said, current.id if pl.read_again_due(sess, current) else None
     # each file his current record reads is one of his uploads, so its first upload exists
     named_now = [cast(m.RawFile, _first_upload(sess, trader, raw.sha256)) for raw in read_now]
     reads = " and ".join(f"{raw.original_name}, from {_when(raw)}" for raw in named_now)
@@ -802,7 +802,7 @@ def read_again(request: Request, import_id: int, csrf_token: str = Form(None)):
         current = loader.current_import(sess, trader)
         if imp is None or current is None or not persist.same_file(sess, imp, current):
             return page(request, "404.html", status_code=404, title="Not found")
-        if not pl.out_of_date(current):
+        if not pl.read_again_due(sess, current):
             return RedirectResponse(f"/imports/{current.id}", status_code=303)
         return read_current_again(request, sess, trader, current)
 

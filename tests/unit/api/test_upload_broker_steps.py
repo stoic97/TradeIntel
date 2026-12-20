@@ -98,4 +98,6 @@ def test_groww_has_its_own_three_steps_in_its_maps_words():
 
 
 def test_the_file_picker_takes_an_excel_file():
-    assert 'accept=".csv,.txt,.xlsx"' in idle_part()
+    accept = re.search(r'accept="([^"]+)"', idle_part())
+    assert accept, "the file picker names nothing it takes"
+    assert ".xlsx" in accept[1].split(",")

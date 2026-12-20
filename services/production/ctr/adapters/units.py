@@ -8,10 +8,19 @@ is a count of contract-days, and a page that said "trades" for it would be wrong
 
 The unit is decided once, by the reader that read the file (``outcomes.Adapter.unit``), and
 every page that counts reads it from there: its noun, and the one line saying why.
+
+The record's unit is made ``current`` where its trips are loaded (``loader.load_for``, which
+every record page reads through), and a page is drawn under ``counting`` its record's unit
+(``routes_identity.page``). So every count a sentence builder or a template writes takes its
+noun from ``noun``, inside a macro too. No rendered text is rewritten afterwards: a trader's own
+words (a note, a journal answer, a rule's name) are printed exactly as he wrote them.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 
@@ -43,3 +52,37 @@ CONTRACT_DAY = Unit(
         "counts contract-days here, not single trades. A Trade History file gives every trade."
     ),
 )
+
+
+_CURRENT: ContextVar[Unit] = ContextVar("record_unit", default=TRADE)
+
+
+def current() -> Unit:
+    """The unit of the record the page being drawn counts: a trade, unless set."""
+    return _CURRENT.get()
+
+
+def use(unit: Unit) -> None:
+    """Make a record's unit current for the rest of the request reading it (``loader.load_for``).
+    A request runs in a context of its own, so the unit is never another request's."""
+    _CURRENT.set(unit)
+
+
+@contextmanager
+def counting(unit: Unit) -> Iterator[Unit]:
+    """Draw a page with its record's unit current, and put the last one back after."""
+    token = _CURRENT.set(unit)
+    try:
+        yield unit
+    finally:
+        _CURRENT.reset(token)
+
+
+def noun(n: object = None) -> str:
+    """The current unit's noun for a count of ``n``: "trade" or "trades", "contract-day" or
+    "contract-days". With no count, the noun a figure's kind is named by (the plural)."""
+    unit = current()
+    if n is None:
+        return unit.many
+    value = getattr(n, "value", n)  # a Figure counts by its value
+    return unit.one if value == 1 else unit.many

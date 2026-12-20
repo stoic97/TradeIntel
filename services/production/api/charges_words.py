@@ -6,6 +6,15 @@ through ``Figure``, so a placeholder here marks where the number goes, never a n
 
 from typing import cast
 
+# A reading made from the columns he confirmed, for a broker with no checked reader: no charges
+# are added to it, from a file or worked out, until a checked reader reads it. Said on the
+# charges step in place of its offer of a file. New words, for D9 on the ticket.
+NO_CHECKED_READER = (
+    "Charges can't be added until Scope has a checked reader for {broker}. "
+    "Until then, your result is before charges."
+)
+NOTHING_ADDED = "Nothing was added."
+
 # D9 signed 30 Nov (TICKET-1111)
 CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
 

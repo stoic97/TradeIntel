@@ -7,23 +7,34 @@ single trades (time of day, the minute around a click, back-in times, the after-
 sequence, holding time, losing runs) are left out with that line. Rupee totals by day, book and
 month are read as usual. A Trade History record is unchanged.
 
-The unit is decided once, by the reader (``outcomes.Adapter.unit``); the made-up files are the
-fixture scripts' own.
+The unit is decided once, by the reader (``outcomes.Adapter.unit``). Every count reaches the
+page with that unit's noun (``units.noun``, ``unit_noun`` in a template), and nothing rendered is
+rewritten afterwards, so a trader's own words (a note, a journal answer, a rule's words) print
+exactly as he wrote them (Vishal's review of 19 Dec; the founder's ruling on it). The made-up
+files are the fixture scripts' own.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from scripts import make_dhan_global_fixture as fixture
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
-from services.production.api import unit_words
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import outcomes
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.journal import fields as fl
+from services.production.journal import generate as gen
+from services.production.mirror import loader
+from services.shared.schemas import scope_v1 as s_v1
+from tests.helpers.form_token import token_for
 from tests.helpers.upload import upload
 
 # The ruling's words, D9-signed on the ticket.
@@ -35,7 +46,17 @@ TRADE_HEADER = Path("data/fixtures/dhan_tradebook_sample.csv").read_text().split
 # "trade" or "trades" as a word, as a page would print it (not "trader", "trading", "traded")
 TRADE_WORD = re.compile(r"(?<![\w-])[Tt]rades?(?![\w-])")
 UNIT_LINE = re.compile(r'<p class="demo-line unit-line"[^>]*>.*?</p>', re.DOTALL)
-OTHER_COUNTING_PAGES = ("/", "/numbers", "/journals")
+OTHER_COUNTING_PAGES = ("/", "/numbers", "/journals", "/rules", "/budget", "/challenge")
+NUMBER = (
+    r"(?:\d[\d,]*|[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Ss]even|[Ee]ight|[Nn]ine|[Tt]en)"
+)
+COUNT_OF_TRADES = re.compile(r"(?<![\w-])" + NUMBER + r"(?:\s+[\w-]+)?\s+[Tt]rades?(?![\w-])")
+"""A count said in trades: "3 trades", "1 trade", "5 same-day trades", "One trade:"."""
+NOT_A_COUNT = ("lose on one trade", "Trades with a risk figure")
+"""Words with a number beside "trade" that count nothing of his record: the budget's own
+question (how much he would lose on one trade), and a fact's name beside its page number in the
+report's list of pages ("18 Trades with a risk figure")."""
+INLINE = re.compile(r"</?(?:span|a|b|strong|em|small|abbr|time|tspan)\b[^>]*>")
 
 
 DAY_LINK = re.compile(r'href="(/mirror/day/\d{4}-\d{2}-\d{2})"')
@@ -80,6 +101,22 @@ def _text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body)) + " " + heard
 
 
+def _phrases(html: str) -> str:
+    """What a reader sees and hears, with a bar where a block ends, so a count is read only
+    inside its own sentence, label or cell."""
+    body = re.sub(r"<(script|style)\b.*?</\1>", "", _main(html), flags=re.DOTALL)
+    heard = " | ".join(re.findall(r'(?:aria-label|title|alt)="([^"]*)"', body))
+    body = re.sub(r"<[^>]+>", " | ", INLINE.sub(" ", body))
+    return re.sub(r"\s+", " ", body) + " | " + heard
+
+
+def _counts_in_trades(html: str) -> list[str]:
+    said = _phrases(UNIT_LINE.sub("", html))
+    for words in NOT_A_COUNT:
+        said = said.replace(words, "")
+    return COUNT_OF_TRADES.findall(said)
+
+
 def _global_record(client) -> dict[str, str]:
     response = upload(client, content=fixture.build(), name="global-transactions.csv")
     assert response.status_code == 303, response.text[:400]
@@ -110,14 +147,40 @@ def test_a_global_transactions_record_counts_contract_days_and_never_trades(clie
     pages = _global_record(client)
     counted = 0
     for path, html in pages.items():
+        assert not _counts_in_trades(html), (path, _counts_in_trades(html))
         lines = UNIT_LINE.findall(html)
-        rest = _text(UNIT_LINE.sub("", html))
-        assert not TRADE_WORD.findall(rest), (path, TRADE_WORD.findall(rest))
-        if "contract-day" in rest:
+        if "contract-day" in _text(UNIT_LINE.sub("", html)):
             counted += 1
             assert len(lines) == 1, path  # the line, once per page that counts
             assert LINE in lines[0], path
     assert counted >= len(SM.FACTS)  # the report, every fact, its trades, the days
+
+
+def test_every_counting_page_says_the_line_once(client):
+    pages = _global_record(client)
+    for path, html in pages.items():
+        assert len(UNIT_LINE.findall(html)) == 1, path
+        assert LINE in html, path
+
+
+def test_the_count_test_reads_a_count_in_trades():
+    """The scan above would see a count left in trades, in a sentence, a label or a cell."""
+    for said in (
+        "<p>3 trades</p>",
+        "<p><span>1</span> trade</p>",
+        '<p><span class="num">5</span> same-day trades made money</p>',
+        "<p>One trade: +₹1</p>",
+        '<a aria-label="7 trades: open the trades behind it">7</a>',
+    ):
+        assert _counts_in_trades(f"<main>{said}</main>"), said
+    for said in (
+        "<p>3 contract-days</p>",
+        "<p>The trades behind this</p>",
+        "<p>A Trade History file</p>",
+        "<td>3</td><td>Trades with a risk figure</td>",
+        "<p>How much you're willing to lose on one trade</p>",
+    ):
+        assert not _counts_in_trades(f"<main>{said}</main>"), said
 
 
 def test_the_figures_that_need_single_trades_are_left_out_with_the_line(client):
@@ -140,6 +203,54 @@ def test_rupees_by_day_book_and_month_are_read_as_usual(client):
     for key in ("worst-days", "money", "charges", "next-day", "busiest"):
         assert 'data-state="single-trades"' not in pages[f"/mirror/fact/{key}"], key
     assert "−₹966" in _text(pages["/mirror/day/2026-04-06"])  # the fixture's day, as before
+
+
+# His own words, each with "trades" in it, made up for the test.
+NOTE = "Took 4 trades before 10, then stopped. Fewer trades tomorrow."
+ANSWER = "Chased it: 3 trades in a row on the same strike"
+
+
+def test_his_own_words_print_exactly_as_he_wrote_them(client):
+    """A contract-day record never rewrites what he wrote: his note on a day, his answer on a
+    trade, and the words of a rule he set say "trades" exactly as he put it."""
+    assert upload(client, content=fixture.build(), name="g.csv").status_code == 303
+    # load_for makes the record's unit current; counting puts this thread's back after it.
+    with units.counting(units.TRADE), make_session(client.app.state.engine) as sess:
+        # A Journal for each line of the record, whatever unit his settings would choose.
+        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id.desc())).first()
+        assert trader is not None
+        trips, imp = loader.load_for(sess, trader)
+        assert imp is not None and outcomes.unit_of(imp.adapter_id) is units.CONTRACT_DAY
+        gen.generate(
+            sess,
+            trader=trader,
+            imp=imp,
+            trips=trips,
+            preference=s_v1.JournalUnit.PER_N_TRIPS,
+            preference_n=1,
+        )
+        sess.commit()
+        journal = sess.scalars(
+            select(m.Journal).where(m.Journal.import_id == imp.id).order_by(m.Journal.id)
+        ).first()
+        assert journal is not None
+        trip = json.loads(journal.trip_ids)[0]
+        fl.record(sess, journal=journal, field="note", value=NOTE, trip_id=None)
+        fl.record(sess, journal=journal, field="rationale", value=ANSWER, trip_id=trip)
+        sess.commit()
+        journal_id = journal.id
+    set_rule = client.post(
+        "/rules/set",
+        data={"factor": "most_trades", "value": "3", "csrf_token": token_for(client)},
+        follow_redirects=False,
+    )
+    assert set_rule.status_code == 303
+    day = client.get(f"/journals/{journal_id}").text
+    assert LINE in day  # the record counts contract-days, and says so
+    assert NOTE in day and ANSWER in day
+    rules = client.get("/rules").text
+    assert LINE in rules
+    assert "At most 3 trades in a day" in rules  # his rule, in its own words
 
 
 def _trade_history() -> bytes:
@@ -168,47 +279,8 @@ def trade_history(client) -> dict[str, str]:
 
 def test_a_trade_history_record_is_unchanged(trade_history):
     for path, html in trade_history.items():
-        assert unit_words.MARK not in html, path
+        assert "unit-line" not in html, path
         assert "contract-day" not in html, path
         assert 'data-state="single-trades"' not in html, path
     assert TRADE_WORD.search(_text(trade_history["/mirror"]))
     assert "When you trade" in _text(trade_history["/numbers"])  # time of day, as before
-
-
-def test_a_unit_of_trades_leaves_the_page_as_rendered():
-    html = '<main><p title="2 trades">2 trades</p>' + unit_words.MARK + "</main>"
-    assert unit_words.say(html, units.TRADE) is html
-
-
-@pytest.mark.parametrize(
-    ("said", "read"),
-    [
-        ("<p>3 trades, 1 trade</p>", "<p>3 contract-days, 1 contract-day</p>"),
-        ("<h2>Trades behind this</h2>", "<h2>Contract-days behind this</h2>"),
-        ("<p>each trade's net</p>", "<p>each contract-day's net</p>"),
-        ("<p>the days you trade</p>", "<p>the days you trade</p>"),
-        ("<p>you didn't trade</p>", "<p>you didn't trade</p>"),
-        ("<p>a Trade History file</p>", "<p>a Trade History file</p>"),
-        ("<p>a trade-level file</p>", "<p>a trade-level file</p>"),
-        ("<p>trader, trading, traded</p>", "<p>trader, trading, traded</p>"),
-        (
-            '<a href="/trades" aria-label="4 trades">4</a>',
-            '<a href="/trades" aria-label="4 contract-days">4</a>',
-        ),
-        ("<script>var trades = 1;</script>", "<script>var trades = 1;</script>"),
-        (
-            "<p data-unit-keep>2 <b>trades</b></p><p>2 trades</p>",
-            "<p data-unit-keep>2 <b>trades</b></p><p>2 contract-days</p>",
-        ),
-    ],
-)
-def test_the_noun_is_said_only_where_it_is_a_noun(said, read):
-    assert unit_words.say(said, units.CONTRACT_DAY) == read
-
-
-def test_the_line_goes_where_the_layout_marks_it_only_on_a_page_that_counts():
-    counting = f"<main>{unit_words.MARK}<p>2 trades</p></main>"
-    said = unit_words.say(counting, units.CONTRACT_DAY)
-    assert said.count(LINE) == 1 and unit_words.MARK not in said
-    quiet = f"<main>{unit_words.MARK}<p>Your charges</p></main>"
-    assert unit_words.say(quiet, units.CONTRACT_DAY) == "<main><p>Your charges</p></main>"

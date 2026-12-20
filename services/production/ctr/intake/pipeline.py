@@ -41,6 +41,8 @@ from services.production.ctr.profiles import registry as profiles
 from services.shared.positions import Position, group_positions
 from services.shared.schemas import scope_v1 as s
 from services.shared.schemas.ctr_v1 import Fill, RoundTrip, Segment
+from services.shared.schemas.ctr_v2 import RiskUnitSource as RiskUnitSourceV2
+from services.shared.schemas.ctr_v2 import RoundTrip as RoundTripV2
 
 PROFILE_DIR = oc.ADAPTER_DIR.parent / "profiles"
 
@@ -474,22 +476,34 @@ def _density_default(trips: list[RoundTrip], days: list[str]) -> str:
     return s.JournalUnit.DAY.value if median >= 2 else s.JournalUnit.PER_N_TRIPS.value
 
 
-def out_of_date(imp) -> bool:
+def out_of_date(imp, layout: tuple[str, ...] | None = None) -> bool:
     """Whether this code would read this stored import's file differently.
 
     Asks what reconstruction and the broker's file map say, never ``code_version``, which
     moves on every deploy. An import from before the version was stored has none, so it
     reads as out of date. Profile versions stay out of it: nothing stored comes from a
     profile's lot sizes, the pages read those live, so a new one needs no re-read.
+
+    ``layout`` is the column names a reading made from his confirmed columns was read under
+    (``confirmed.layout_of``); :func:`read_again_due` passes it.
     """
     if imp.reconstruction_version != rc.RECONSTRUCTION_VERSION:
         return True
     if cf.is_confirmed(imp.adapter_id):
-        # Read from the columns he confirmed: out of date once a checked reader reads his
-        # broker's files, so it is read again by that reader and the record stops saying so.
-        return oc.checked_reader_for(cf.broker_key_of(imp.adapter_id))
+        # Read from the columns he confirmed: out of date once a checked reader takes his
+        # file, so it is read again by that reader and the record stops saying so. A checked
+        # reader for his broker that does not take this export would read it from his columns
+        # again and change nothing, so it is no reason to offer a read.
+        return layout is not None and oc.checked_reader_takes(layout)
     adapter = oc.adapter_for(imp.adapter_id)
     return adapter is None or adapter.file_map().version != imp.adapter_version
+
+
+def read_again_due(sess, imp) -> bool:
+    """:func:`out_of_date`, asked with what the session holds about the reading: the column
+    names a reading made from his confirmed columns was read under. The one check the
+    read-again offer, the read-again route and the admin page ask."""
+    return out_of_date(imp, layout=cf.layout_of(sess, imp))
 
 
 def rebuilt_without_confirmed(imp) -> bool:
@@ -698,6 +712,16 @@ def _classify(
     )
 
 
+def _v2_leg(trip: RoundTrip) -> RoundTripV2:
+    """This trip as a ``ctr_v2`` leg, which positions are built from. A v2 trip is returned
+    itself; a v1 trip carries the same fields and ids, with v2's enum for the risk source."""
+    if isinstance(trip, RoundTripV2):
+        return trip
+    fields = {name: getattr(trip, name) for name in type(trip).model_fields}
+    fields["risk_unit_source"] = RiskUnitSourceV2(trip.risk_unit_source.value)
+    return RoundTripV2(**fields)
+
+
 def plan_import(
     text: str,
     *,
@@ -843,6 +867,8 @@ def plan_import(
         parsed_count=len(fills),
     )
 
+    # Converted once: persistence finds a trip's position by the object itself.
+    legs = [_v2_leg(t) for t in trips]
     return ImportPlan(
         outcome=outcome,
         adapter_id=adapter.adapter_id,
@@ -858,8 +884,8 @@ def plan_import(
         fees_available=parsed.fees_available,
         missing_fields=tuple(missing_fields),
         instruments_without_profile=tuple(unprofiled),
-        trips=tuple(trips),
-        positions=tuple(group_positions(trips)),  # type: ignore[arg-type]  # v1 trips reach a v2 signature, see follow-up
+        trips=tuple(legs),
+        positions=tuple(group_positions(legs)),
         open_positions=len(result.open_positions),
         held_unsettled=len(result.held_unsettled),
         skipped=tuple(sk.reason for sk in result.skipped),

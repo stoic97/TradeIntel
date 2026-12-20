@@ -9,11 +9,12 @@
 </nav>
 {%- endmacro %}
 
-{#- The PlusEV lockup: the mark at the wordmark's height, PlusEV, Scope beneath. Ink on
-    white, white on navy (components.css does that from .on-navy). The mark's shapes are
-    the kit's icons/mark.svg exactly: never redrawn, respaced or recoloured. -#}
+{#- The PlusEV lockup, drawn as plusev.in draws its logo: the mark at the wordmark's height
+    (the blue square and white chevron of icons/mark.svg, on every background), PLUSEV, SCOPE
+    beneath (pages/plusev-mark.css sets the capitals and weights). The wordmark is ink on white,
+    white on navy. The mark's shapes are never redrawn or respaced. -#}
 {% macro lockup() -%}
-<span class="lockup"><svg class="lockup__mark" viewBox="0 0 30 24" aria-hidden="true"><path d="M9.5 3 H3.5 V21 H9.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><path d="M20.5 3 H26.5 V21 H20.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><circle cx="15" cy="7" r="1.9" fill="currentColor"/><circle cx="15" cy="11.8" r="1.9" fill="currentColor"/><circle cx="15" cy="18" r="1.9" fill="currentColor"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
+<span class="lockup"><svg class="lockup__mark" viewBox="0 0 50 50" aria-hidden="true"><rect class="lockup__square" width="50" height="50" rx="6" fill="#04408D"/><path d="M12.3 30.8 L24.6 15.4 L36.9 30.8" class="lockup__chevron" fill="none" stroke="#FFFFFF" stroke-width="6.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
 {%- endmacro %}
 
 {#- The lockup as the way back to Home (TICKET-860): on every signed-in page it links to /.
@@ -94,7 +95,7 @@
 
 {#- [TICKET-811] Interim, until sold options are counted (TICKET-810). Goes when n is 0. -#}
 {% macro uncounted_line(n) -%}
-{%- if n %}<p class="gross-line">{{ n }} sold-option trade{{ " is" if n == 1 else "s are" }} not yet counted — totals will change when {{ "it is" if n == 1 else "they are" }}.</p>{% endif -%}
+{%- if n %}<p class="gross-line">{{ n }} sold-option {{ unit_noun(n) }}{{ " is" if n == 1 else " are" }} not yet counted — totals will change when {{ "it is" if n == 1 else "they are" }}.</p>{% endif -%}
 {%- endmacro %}
 
 {#- The one info button of a report page (chapter or fact), in one place: beside the page's label,
@@ -116,7 +117,7 @@
     not in the file. The tag is written in sentence case; the kit's CSS sets it in
     capitals, so a screen reader reads words, not letters. -#}
 {% macro not_enough(have, need) -%}
-<div class="result-state result-state--not-enough"><span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-box"/><path d="M0 10L10 0M-3 5L5 -3M5 13L13 5" class="result-state__swatch-hatch"/></svg>Not enough trades yet</span><p class="result-state__figure">—</p><p class="result-state__text"><span class="num">{{ Figure(have, "trades")|count }}</span> trades, and it needs <span class="num">{{ Figure(need, "trades")|count }}</span>.</p><p class="result-state__note">We tell you what your history can't yet show, instead of guessing.</p></div>
+<div class="result-state result-state--not-enough"><span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-box"/><path d="M0 10L10 0M-3 5L5 -3M5 13L13 5" class="result-state__swatch-hatch"/></svg>Not enough trades yet</span><p class="result-state__figure">—</p><p class="result-state__text"><span class="num">{{ Figure(have, unit_noun())|count }}</span> {{ unit_noun() }}, and it needs <span class="num">{{ Figure(need, unit_noun())|count }}</span>.</p><p class="result-state__note">We tell you what your history can't yet show, instead of guessing.</p></div>
 {%- endmacro %}
 
 {% macro not_in_file(sentence) -%}
@@ -211,11 +212,11 @@
 
 {#- "Your normal day is 1 trade" / "… 2 trades": one rule for the busiest card and the last page. -#}
 {% macro normal_day_is(days) -%}
-Your normal day is <span class="num">{{ Figure(days.normal_day, "trades") }}</span> {{ "trade" if days.normal_day == 1 else "trades" }}
+Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}</span> {{ unit_noun(days.normal_day) }}
 {%- endmacro %}
 
 {% macro trades_behind(n) -%}
-<span class="num">{{ Figure(n, "checks")|count }}</span> {{ "trade" if n == 1 else "trades" }} behind this
+<span class="num">{{ Figure(n, "checks")|count }}</span> {{ unit_noun(n) }} behind this
 {%- endmacro %}
 
 {#- The bar at the top of a fact page: the lens (the chapter's dial at 56 px, this fact
@@ -285,7 +286,7 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, "trades") }}</sp
   {%- for group in groups %}
   <section class="trades__group">
     <div class="trades__head">
-      <div class="trades__title"><span class="trades__day">{{ group.title }}</span><span>{{ Figure(group.trade_count, "trades")|count }} {{ "trade" if group.trade_count == 1 else "trades" }} · {{ Figure(group.net, "rupees")|rupees }}</span></div>
+      <div class="trades__title"><span class="trades__day">{{ group.title }}</span><span>{{ Figure(group.trade_count, unit_noun())|count }} {{ unit_noun(group.trade_count) }} · {{ Figure(group.net, "rupees")|rupees }}</span></div>
       <div class="trades__cols" aria-hidden="true"><span>Day</span><span>In</span><span>Out</span><span>Held</span><span class="table__num">Result</span></div>
     </div>
     {%- for t in group.trades %}

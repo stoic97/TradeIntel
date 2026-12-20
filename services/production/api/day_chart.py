@@ -5,7 +5,8 @@ closed, and the best and worst it stood marked. A dot is ringed where it switche
 and put from the trade opened before it: switches are counted in the order they were opened,
 as the "You switched ..." sentence counts them, so a ring can sit between two dots on one side,
 and the page says which order the rings mark. Each of
-the five worst days draws the same path small, as a line. The path itself is
+the five worst days draws the same path small, as a line, and the ten days of the best-days page
+draw it on one clock and one rupee scale. The path itself is
 ``metrics.day_path``'s; nothing here is counted, and a sentence says the peak, the trough and
 the close in counts, never a cause.
 """
@@ -91,6 +92,33 @@ def mini(path: mx.DayPath) -> Markup:
         f'width="{MINI_W}" height="{MINI_H}" aria-hidden="true">'
         f'<line class="day-block__zero" x1="0" x2="{MINI_W}" y1="{y(0.0)}" y2="{y(0.0)}"/>'
         f'<polyline class="day-block__run" fill="none" points="{points}"/></svg>'
+    )
+
+
+def _minutes(moment: datetime) -> float:
+    """Minutes after midnight."""
+    return moment.hour * 60 + moment.minute + moment.second / 60
+
+
+def ten_day(day: mx.DayNet, group: str, href: str, trips: list[mx.Trip]) -> charts.TenDay:
+    """One of the ten days, from the same path as its small line: where each trade closed and what
+    the running result stood at then. A trade that closed on a later day has no time on this day's
+    clock (the picture sets it at the end of the clock)."""
+    path = mx.day_path(trips)
+    opened = _opened_on(path)
+    return charts.TenDay(
+        iso=day.trading_day,
+        label=formatting.day(day.trading_day),
+        group=group,
+        href=href,
+        net=day.net,
+        start=_minutes(path.started),
+        steps=tuple(
+            charts.TenDayStep(
+                None if _later(p, opened) else _minutes(p.exit_ts), p.running, p.trip.net
+            )
+            for p in path.points
+        ),
     )
 
 
