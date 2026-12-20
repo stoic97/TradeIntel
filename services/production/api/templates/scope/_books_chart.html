@@ -1,0 +1,20 @@
+{#- "Each book on one scale" (books_chart.build): home draws it under "Your books", and the
+    "Where your money went" screen draws it as its first block, so both say it in one place. -#}
+{% from "_components.html" import chart_caption %}
+<section class="books-chart" aria-labelledby="books-chart-title">
+  <h2 class="books-chart__title" id="books-chart-title">Each book on one scale</h2>
+  <p class="body-small books-chart__key">The bar is what each book made or lost, every book on one rupee scale. Under it, the solid mark is the win rate and the dashed mark the break-even rate, out of 100, every book on one scale. A hatched book has too few trades for a win rate.</p>
+  {{ books_chart.chart }}
+  {%- if books_chart.opens %}
+  {{ chart_caption("bar") }}
+  {%- endif %}
+  {%- if books_chart.instruments %}
+  <details class="books-chart__other">
+    <summary class="body-small">Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</summary>
+    {{ books_chart.instruments }}
+    {%- if books_chart.instruments_open %}
+    {{ chart_caption("bar") }}
+    {%- endif %}
+  </details>
+  {%- endif %}
+</section>
