@@ -73,6 +73,8 @@ read:
     positive: [price]
     not_positive: "price must be positive, got {price}"
   instrument:
+    # A share is a symbol with an ISIN, or one on the EQ segment of NSE or BSE: a trade fetched
+    # from Kite (the connect page) carries no ISIN, and is written in this file's shape.
     decoder: nse_trading_symbol
     columns: {symbol: symbol, isin: isin, segment: segment, expiry: expiry_date}
   trade_id:

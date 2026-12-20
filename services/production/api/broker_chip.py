@@ -63,15 +63,18 @@ ADAPTER_BROKER = {
     "dhan_global_v1": "dhan",
     "groww_orders_v1": "groww",
     "zerodha_tradebook_v1": "zerodha",
-    "fyers_tradebook_v1": "fyers",
     "upstox_trades_v1": "upstox",
     "angelone_trades_v1": "angelone",
+    "fyers_tradebook_v1": "fyers",
 }
-"""The broker each file reader reads: whose file a record read from a file came from. Every
-reader is here, so the chip always says whose record the page shows."""
+"""The broker each file reader reads: whose file a record read from a file came from. Every reader
+in ``outcomes.ADAPTERS`` is here (a test holds it to that), so no record goes without its chip."""
 
-WHERE = {"dhan": "/connect/dhan"}
-"""Each broker's connect page. Only Dhan's exists yet; another broker's chip links nowhere."""
+WHERE = {
+    "dhan": "/connect/dhan",
+    "zerodha": "/connect/zerodha",
+}
+"""Each broker's connect page. A broker with none yet links nowhere from the chip."""
 
 
 @dataclass(frozen=True)
