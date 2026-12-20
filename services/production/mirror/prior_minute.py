@@ -43,6 +43,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from services.production.ctr.profiles import month_expiry as mx
+from services.production.ctr.profiles import registry
 from services.shared.market import series as ms
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -164,7 +166,26 @@ no month rule yet, so a trip in either is left out with its own reason."""
 
 
 def crude_future_expiry(year: int, month: int, closed: frozenset[date]) -> date:
-    """The 19th of the contract month, or the working day before when MCX is shut then."""
+    """The last trading day of MCX's crude future of that month.
+
+    MCX ties it to NYMEX's crude contract, not to a fixed day (2026's ran from the 16th to the
+    21st), so it is read from the CRUDEOIL profile's listed days (its ``month_expiry`` block,
+    each day cited there; ``registry.month_only_expiry``): one list, no second copy here. For a
+    month the list does not hold, the series' older convention stands: the 19th, or the working
+    day before when MCX is shut then.
+    """
+    profile = registry.shipped().get(("MCX", "CRUDEOIL"))
+    if profile is not None:
+        try:
+            return registry.month_only_expiry(
+                profile,
+                mx.FUTURES,
+                year,
+                month,
+                lambda d: d.weekday() < 5 and d not in closed,
+            )
+        except mx.NotHeld:
+            pass
     d = date(year, month, 19)
     while d.weekday() >= 5 or d in closed:
         d -= timedelta(days=1)

@@ -297,7 +297,13 @@ def test_under_each_trade_the_stored_figures_or_the_stored_reason(client, monkey
     monkeypatch.setattr(bar_figures, "measure", never)
     monkeypatch.setattr(bar_figures, "run", never)
     said = text(client.get(f"/mirror/day/{MON}").text)
-    assert re.search(r"Went your way 62 pts · Against you 18 pts · You took 21 pts", said)
+    # Changed by hand for TICKET-1312: each row carries the gate's line 2 sentence, naming MAE
+    # and MFE, beside what he took (gate line 2; MAE written as a size, the proposed amendment).
+    assert re.search(
+        r"Went 18 pts against you \(MAE\) and 62 pts your way \(MFE\) while open · "
+        r"You took 21 pts",
+        said,
+    )
     assert "waiting for this day's data" in said
 
 

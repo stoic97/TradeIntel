@@ -154,7 +154,8 @@ def test_a_real_account_connects_and_a_grant_is_recorded(client, engine):
     page = him.get("/connect/dhan")
     assert 'action="/connect/dhan"' in page.text and rc.NOT_OPEN not in _text(page.text)
     answer = _connect(him)
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand on merging 1336: a connect goes on to step 3's Syncing page.
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     assert _row(engine, RIKK) is not None
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
     assert all(call[0] == "GET" for call in fake.calls), "every call to Dhan only reads"
