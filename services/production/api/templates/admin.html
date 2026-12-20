@@ -174,6 +174,15 @@
   {%- else %}
   <p class="body-small admin__note">Nobody has tapped "Ask Scope to read" on step 2 yet.</p>
   {%- endif %}
+  <h2 class="heading admin__head">Files no map reads</h2>
+  {%- if unknown_headers %}
+  <ol class="admin__list body-small admin__unknown">
+    {%- for h in unknown_headers %}<li>{{ h.columns }}: {{ Figure(h.count, "times")|count }} {{ "time" if h.count == 1 else "times" }}, first {{ h.first }}, last {{ h.last }}; draft its map with <code>cli draft-map {{ h.id }}</code></li>{% endfor %}
+  </ol>
+  {%- else %}
+  <p class="body-small admin__note">Every file uploaded so far matched a broker's map.</p>
+  {%- endif %}
+  <p class="body-small admin__note">The column names of each file no broker's map reads, and nothing else of it: no row, no file name, no account. Draft the next map from the top.</p>
   <h2 class="heading admin__head">What traders told us</h2>
   <div class="admin__scroll">
     <table class="table admin__table">

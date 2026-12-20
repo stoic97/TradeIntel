@@ -37,3 +37,49 @@ exports:
     where_it_lives: Console, under Funds
     is_the_one_we_need: false
     note: Funds in and out. Not trades at all.
+# How the Tradebook is read: the columns, their words, and the one symbol decoder. Checked
+# against read_map's schema when the app starts. An equity download has no expiry_date.
+read:
+  broker_id: zerodha
+  file: [csv, xlsx]
+  header:
+    columns: [symbol, isin, trade_date, exchange, segment, series, trade_type, auction, quantity,
+              price, trade_id, order_id, order_execution_time, expiry_date]
+    optional: [expiry_date]
+    strip: true
+  timestamp:
+    column: order_execution_time
+    formats: ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"]
+    excel_serial: true
+    serial_without_time: midnight
+    empty: "order_execution_time is empty: the trade has no time of day"
+    unreadable: "unreadable order_execution_time {cell!r}"
+  side:
+    column: trade_type
+    buy: [BUY]
+    sell: [SELL]
+    unknown: "unknown side {cell!r}"
+  exchange:
+    # Console names an exchange; a derivative may come under its segment's own name.
+    columns: [exchange]
+    aliases: {NSE: NSE, NFO: NSE, BSE: BSE, BFO: BSE, MCX: MCX, CDS: CDS, BCD: BCD}
+    unknown: "unknown exchange {cell!r}"
+  quantity:
+    column: quantity
+    unit: units
+  price:
+    # The trade's own price: nothing was averaged, so the value is price x quantity exactly.
+    column: price
+    positive: [price]
+    not_positive: "price must be positive, got {price}"
+  instrument:
+    # A share is a symbol with an ISIN, or one on the EQ segment of NSE or BSE: a trade fetched
+    # from Kite (the connect page) carries no ISIN, and is written in this file's shape.
+    decoder: nse_trading_symbol
+    columns: {symbol: symbol, isin: isin, segment: segment, expiry: expiry_date}
+  trade_id:
+    column: trade_id
+    identity: ["exchange:upper", "segment:upper", "symbol:upper", "trade_date:day", order_id,
+               trade_id]
+  fixture: data/fixtures/zerodha_tradebook_sample.csv
+  golden: data/golden/zerodha_tradebook_sample.ctr.json

@@ -120,7 +120,7 @@ Layout follows `docs/methodology.md` section 5. A folder is created when its fir
 | `docs/product/` | The Scope build spec (`scope_engineering_handoff_v1.md`), the shared definitions (`definitions_v1.md`), the trade-count reconciliation, the broker connector note |
 | `docs/design/` | The design kit and screens; start at `docs/design/README.md` |
 | `docs/adr/` | Architecture decisions, ADR-001 onward |
-| `docs/runbooks/` | Deploy, data deletion, the data-flow map, charge rates, the crude series |
+| `docs/runbooks/` | Deploy, data deletion, the data-flow map, charge rates, the crude series, adding a broker |
 | `docs/phase0/` | Phase 0 method findings, corpus A, measured results |
 | `docs/architecture/` | `tech-stack.md`: what the ADRs add up to |
 | `docs/research/` | Research experiment records (`experiments/`) |
@@ -157,6 +157,7 @@ Each runs from the repo root with `uv run python scripts/<name>`, unless its row
 | `independent_count_898.py` | A second, independent count of the prior-minute figure and of +5, +15, +30 and +60 minutes after entry, written from Research Spec section 4.7 and the raw bars only (it does not import the TICKET-891 module); prints the counts, the trips it could not measure with their reason, and the denominators; `--per-trip` writes each trip's outcome, which stays outside git. What it prints for a real history is never committed (rule 1) | By hand, when TICKET-891's figure is checked against a real tradebook and 1-minute bars | Yes, by hand |
 | `lock_charge_rates.py` | Pins new rows of `rates.yaml` in its lock file; refuses if a pinned row changed | After appending rows to `rates.yaml` | Yes |
 | `make_angelone_fixture.py` | Writes the made-up Angel One trade history workbook (`python -m scripts.make_angelone_fixture`), the same bytes on every OS | When the Angel One fixture changes | Yes; the Angel One golden and reader tests use it |
+| `make_dhan_global_fixture.py` | Writes the made-up Dhan Global Transactions CSV, one row per contract per day with Dhan's charges (`python -m scripts.make_dhan_global_fixture`) | When the Dhan Global Transactions fixture changes | Yes; the Dhan Global Transactions golden and reader tests use it |
 | `make_fyers_fixture.py` | Writes the made-up Fyers trade book CSV for one financial year (`python -m scripts.make_fyers_fixture`); also builds last year's file and the header variant for tests | When the Fyers fixture changes | Yes; the Fyers golden and reader tests use it |
 | `make_groww_fixture.py` | Writes the made-up Groww fixture workbook, the same bytes on every OS | When the Groww fixture changes | Yes; the Groww golden test uses it |
 | `make_upstox_fixture.py` | Writes the made-up Upstox trade report workbook (`python -m scripts.make_upstox_fixture`), the same bytes on every OS | When the Upstox fixture changes | Yes; the Upstox golden and reader tests use it |

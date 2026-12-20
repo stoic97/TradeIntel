@@ -1,0 +1,10 @@
+/* Previous and Next: the one line under each title that says what the page holds
+   (scope_map.PAGE_LINES). It wraps under the title, never cut. */
+.pn__line, .rbar__line { display: block; margin-top: 2px; font-size: 13px; line-height: 1.3; font-weight: 400; white-space: normal; overflow-wrap: anywhere; color: var(--color-faint); }
+.pn .pn__next .pn__line { color: var(--color-hairline); }
+@media (max-width: 820px) {
+  .rbar .rbar__line { font-size: 12px; }
+  .rbar .rbar__next .rbar__line { color: var(--color-hairline); }
+  /* The report bar is taller with the line, so the page's last line stops above it. */
+  .screen:has(.rbar) .screen__body--with-nav { padding-bottom: calc(var(--bottom-nav-height) + var(--space-16) + var(--space-8)); }
+}

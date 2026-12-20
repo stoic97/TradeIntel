@@ -21,7 +21,9 @@ from sqlalchemy.orm import Session
 from services.production.accounts import day_limit as dl
 from services.production.accounts import risk_budget as rb
 from services.production.ctr import reconstruct as rc
-from services.production.ctr.intake import outcomes as oc
+from services.production.ctr.adapters import units
+from services.production.ctr.intake import confirmed as cf
+from services.production.ctr.intake import outcomes
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.mirror.metrics import LOT_IN_UNITS, Leg, TradeLine, Trip
@@ -265,7 +267,7 @@ def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
     The same contract at the same instant under two expiries cannot be told apart, so it
     has no expiry here rather than a guessed one.
     """
-    adapter = oc.adapter_for(imp.adapter_id)
+    adapter = cf.reader_of(sess, imp)
     if adapter is None:
         return {}
     raw = sess.scalars(
@@ -302,7 +304,7 @@ def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]
         is None
     ):
         return []
-    adapter = oc.adapter_for(imp.adapter_id)
+    adapter = cf.reader_of(sess, imp)
     if adapter is None:
         return []
     raw = sess.scalars(
@@ -364,10 +366,11 @@ def upload_number(sess: Session, trader: m.Trader, imp: m.Import) -> int:
     """How many of his own uploads, this one included, have trips: "Upload 3" is his third.
 
     Counted from his imports only, so another trader's uploads never move it (the import id
-    is the site's, one sequence for everyone)."""
+    is the site's, one sequence for everyone). Counted by the files he sent, not by readings:
+    a file read again, or sent again to make it his record, is not another upload."""
     return (
         sess.scalar(
-            select(func.count(func.distinct(m.Import.id)))
+            select(func.count(func.distinct(m.Import.raw_file_id)))
             .join(m.Trip, m.Trip.import_id == m.Import.id)
             .where(m.Import.trader_id == trader.id, m.Import.id <= imp.id)
         )
@@ -424,6 +427,9 @@ def load_for(
     imp = imp or current_import(sess, trader)
     if imp is None:
         return [], None
+    # What a line of this record counts, current from here on, so every count a page builds
+    # says its noun (ctr.adapters.units): trades, or contract-days.
+    units.use(outcomes.unit_of(imp.adapter_id))
     rows = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts)
     ).all()
@@ -465,7 +471,7 @@ def load_for(
 
     quantity_unit = "lots"
     if imp is not None:
-        adapter = oc.adapter_for(imp.adapter_id)
+        adapter = cf.reader_of(sess, imp)
         if adapter is None:
             raise UnknownAdapter(
                 f"import {imp.id} was read with {imp.adapter_id!r}, which this "

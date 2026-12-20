@@ -39,7 +39,11 @@ def stored(sess: Session, import_id: int) -> dict[str, Bars] | None:
         return None
     return {
         r.trip_id: Bars(
-            underlying=r.underlying, way=_point(r.way), took=_point(r.took), reason=r.reason
+            underlying=r.underlying,
+            way=_point(r.way),
+            took=_point(r.took),
+            reason=r.reason,
+            against=_point(r.against),
         )
         for r in rows
     }

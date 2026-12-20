@@ -81,9 +81,10 @@ def test_each_chapter_wedge_opens_its_trades_or_is_visibly_not_a_link():
         view = SF.chapter_view(n, FIGS)
         # A fact off the phone dial (1006's three in chapter 3) has its wedge on desktop.
         svg = str(dial.scope_dial(view)) + str(dial.scope_dial(view, "desktop"))
+        # Ruling of 18 Dec (no fifth wedge): a fact kept off the desktop dial has no wedge to open.
         for f in S.chapter(n).facts:
             opens = FIGS[f.key]["opens"]
-            if opens:
+            if opens and f.on_desktop_dial:
                 assert f'href="{opens.replace("&", "&amp;")}"' in svg, f.key
         plain = re.findall(
             r'<a class="scope__slice scope__slice--plain[^"]*" aria-label="([^"]+)"', svg
@@ -91,6 +92,23 @@ def test_each_chapter_wedge_opens_its_trades_or_is_visibly_not_a_link():
         assert all("href" not in p for p in plain)
     svg4 = str(dial.scope_dial(SF.chapter_view(4, FIGS)))
     assert svg4.count("scope__slice--plain") == 2  # what we read, what we have not told you
+
+
+def test_best_days_has_no_wedge_but_still_opens_its_trades(client):
+    """Ruling of 18 Dec: no wedge for Your best trading days. Its figure still opens its trades:
+    from its own page, and that page is reached from chapter 1's list of pages."""
+    send(client, BIG_FILE)
+    trades = "/mirror/fact/best-days/trades"
+    assert FIGS["best-days"]["opens"] == trades
+    assert f'href="{trades}"' not in str(dial.scope_dial(SF.chapter_view(1, FIGS), "desktop"))
+    chapter = client.get("/mirror/chapter/1").text
+    row = re.search(
+        r'<li class="scope__list-row" data-fact="best-days".*?</li>', chapter, re.DOTALL
+    )
+    assert row and re.search(r'href="/mirror/fact/best-days[?"]', row.group(0))
+    page = client.get("/mirror/fact/best-days").text
+    assert f'href="{trades}"' in page
+    assert client.get(trades).status_code == 200
 
 
 def test_the_hub_wedges_open_the_trades_behind_their_figures():

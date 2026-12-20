@@ -4,15 +4,16 @@
 {% block head %}
     <p class="money-headline">{% include "scope/_money_headline.html" %}</p>
     <div class="money-split">
-      {% if f.found.same_day_count %}<div class="money-split__side"><p class="money-split__label">Everything you closed the same day</p>{{ money(f.found.same_day_net, "medium") }}<p class="money-split__label"><span class="num">{{ Figure(f.found.same_day_count, "trades")|count }}</span> trade{{ "" if f.found.same_day_count == 1 else "s" }}</p></div>{% endif %}
+      {% if f.found.same_day_count %}<div class="money-split__side"><p class="money-split__label">Everything you closed the same day</p>{{ money(f.found.same_day_net, "medium") }}<p class="money-split__label"><span class="num">{{ Figure(f.found.same_day_count, unit_noun())|count }}</span> {{ unit_noun(f.found.same_day_count) }}</p></div>{% endif %}
       {% if f.held.count %}<div class="money-split__side"><p class="money-split__label">Positions you held past the day</p>{{ money(f.held.net, "medium") }}<p class="money-split__label"><span class="num">{{ Figure(f.held.count, "positions")|count }}</span> position{{ "" if f.held.count == 1 else "s" }}</p></div>{% endif %}
     </div>
+    {% with pf = f.peak_fall %}{% include "scope/_peak_fall.html" %}{% endwith %}
     {% if f.found.best_were_holdings %}<p class="mirror mirror--card table-note">Of the five biggest gains in your file, {{ f.found.holdings_in_best }} were stocks or ETFs held for a month or more.</p>{% endif %}
 {% endblock %}
 {% block evidence %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
-    <p class="evidence__caption">{% if f.held and f.held.count %}Your best five and worst five same-day trades, by result, and the <span class="num">{{ Figure(f.held.count, "positions")|count }}</span> {{ "position" if f.held.count == 1 else "positions" }} you held past the day. <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }} in all.{% else %}Your best five and worst five, by result. <span class="num">{{ Figure(f.trade_count, "trades")|count }}</span> {{ "trade" if f.trade_count == 1 else "trades" }}.{% endif %}</p>
+    <p class="evidence__caption">{% if f.held and f.held.count %}Your best five and worst five same-day {{ unit_noun() }}, by result, and the <span class="num">{{ Figure(f.held.count, "positions")|count }}</span> {{ "position" if f.held.count == 1 else "positions" }} you held past the day. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }} in all.{% else %}Your best five and worst five, by result. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.{% endif %}</p>
     {% if f.found.same_day_count %}
     <div class="trades-scroll" role="region" aria-labelledby="evidence-title"><div class="ranked-lists">
     {{ ranked_trades("Best five", f.best_rows) }}
@@ -22,11 +23,11 @@
     <div class="money-hook">
       {% if f.found.same_place %}<p class="money-hook__lead">Your best and worst trades are in the same place.</p>
       <p class="mirror mirror--card">All 10 trades are in one book: {{ f.found.same_place }}.</p>
-      {% else %}<p class="mirror mirror--card">Best five: {% for book, n in f.found.best_books %}{{ Figure(n, "trades") }} in {{ book }}{{ ", " if not loop.last }}{% endfor %}.</p>
-      <p class="mirror mirror--card">Worst five: {% for book, n in f.found.worst_books %}{{ Figure(n, "trades") }} in {{ book }}{{ ", " if not loop.last }}{% endfor %}.</p>
+      {% else %}<p class="mirror mirror--card">Best five: {% for book, n in f.found.best_books %}{{ Figure(n, unit_noun()) }} in {{ book }}{{ ", " if not loop.last }}{% endfor %}.</p>
+      <p class="mirror mirror--card">Worst five: {% for book, n in f.found.worst_books %}{{ Figure(n, unit_noun()) }} in {{ book }}{{ ", " if not loop.last }}{% endfor %}.</p>
       {% endif %}
-      {% if f.found.evening_told %}<p class="mirror mirror--card">{{ Figure(f.found.best_evening, "trades") }} of the 5 best were opened from 5 pm on, and {% if f.found.worst_mostly_late %}{{ Figure(f.found.worst_late, "trades") }} of the 5 worst from 8 pm on{% else %}{{ Figure(f.found.worst_evening, "trades") }} of the 5 worst from 5 pm on{% endif %}.</p>{% endif %}
-      {% if f.found.durations_told and f.found.same_day_count >= 5 %}<p class="mirror mirror--card">Your best five trades ran a median of {{ Figure(f.found.best_median_seconds, "seconds")|hold }}. Your worst five trades lost a median of {{ Figure(f.found.worst_median_loss, "rupees")|rupees(signed=false) }} each, in a median of {{ Figure(f.found.worst_median_seconds, "seconds")|hold }}.</p>
+      {% if f.found.evening_told %}<p class="mirror mirror--card">{{ Figure(f.found.best_evening, unit_noun()) }} of the 5 best were opened from 5 pm on, and {% if f.found.worst_mostly_late %}{{ Figure(f.found.worst_late, unit_noun()) }} of the 5 worst from 8 pm on{% else %}{{ Figure(f.found.worst_evening, unit_noun()) }} of the 5 worst from 5 pm on{% endif %}.</p>{% endif %}
+      {% if f.found.durations_told and f.found.same_day_count >= 5 %}<p class="mirror mirror--card">Your best five {{ unit_noun() }} ran a median of {{ Figure(f.found.best_median_seconds, "seconds")|hold }}. Your worst five {{ unit_noun() }} lost a median of {{ Figure(f.found.worst_median_loss, "rupees")|rupees(signed=false) }} each, in a median of {{ Figure(f.found.worst_median_seconds, "seconds")|hold }}.</p>
       {% endif %}
     </div>
     {% endif %}
