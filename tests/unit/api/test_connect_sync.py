@@ -429,7 +429,10 @@ def test_a_key_dhan_turns_down_during_the_sync_asks_him_to_connect_again(client,
     client.get("/connect/dhan/sync", follow_redirects=False)
     onward = client.get("/connect/dhan/sync", follow_redirects=False)
     assert onward.headers["location"] == "/connect/dhan?again=1"
-    assert _connection(engine) is None
+    # Changed by hand on merging 1337: the key is deleted; the row stays, keyless, to remember
+    # which account needs reconnecting.
+    row = _connection(engine)
+    assert row is None or row.token_ciphertext == ""
 
 
 # ---------- what must never be on these pages ----------

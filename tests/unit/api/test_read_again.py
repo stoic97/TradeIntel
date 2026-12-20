@@ -259,16 +259,21 @@ def test_an_ordinary_upload_says_no_such_thing(client):
     assert READ_WITH_NEWER_CODE not in client.get(response.headers["location"]).text
 
 
-def test_a_refusal_of_an_older_file_says_what_the_record_reads(client, engine, monkeypatch):
-    """The wrong file was picked more than once when two exports had near-identical names."""
+def test_an_older_file_sent_again_becomes_the_record_and_home_names_it(client, engine, monkeypatch):
+    """Changed by hand for TICKET-1331 (rikk's ruling of 19 Dec 2026): an older file sent again
+    is no longer refused; it becomes the record again. The worry this test was written for
+    stays answered: two exports with near-identical names are told apart, as Home's note names
+    the file the record now reads."""
     upload_older(client, monkeypatch)
     upload_older(client, monkeypatch, A_LATER_FILE, name="later.csv")
-    before = counts(engine)
-    page = words(send(client).text)
-    assert NAME in page
-    assert "later.csv" in page
+    again = send(client)
+    assert again.status_code == 303 and again.headers["location"].startswith("/?again=")
+    page = words(client.get(again.headers["location"]).text)
+    assert f"You sent {NAME} before" in page
     assert OFFER_BUTTON not in page
-    assert_nothing_written(before, engine)
+    with make_session(engine) as sess:
+        record = current(engine)
+        assert sess.get(m.RawFile, record.raw_file_id).original_name == NAME
 
 
 def test_a_refused_file_sent_again_says_it_could_not_be_read(client, engine):

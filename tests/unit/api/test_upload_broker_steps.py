@@ -53,6 +53,15 @@ def test_the_steps_use_the_names_a_rejection_gives():
     assert wanted.where_it_lives in steps()[0]
 
 
+def test_the_dhan_steps_are_the_words_signed_on_the_ticket():
+    """TICKET-1301, typed from comment 18678 (D9-signed by rikk, comment 18679)."""
+    assert steps() == [
+        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "Pick the financial year and the dates, then press CSV above the table.",
+        "Upload the CSV. A file named TRADE_HISTORY_CSV_<client>_<from>_<to> also works.",
+    ]
+
+
 def test_the_last_step_shows_the_file_name_shape():
     assert "TRADE_HISTORY_CSV_<client>_<from>_<to>" in steps()[2]
 
