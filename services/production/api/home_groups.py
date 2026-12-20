@@ -19,8 +19,8 @@ the page's minimum) shows its name and "Not enough trades yet", and is never mar
 **Start here**: the marked group; with none, the first group in B4 order with enough trades.
 Its sentence names both sides with their figures, as its own page prints them, and, where an
 earlier reading exists, the same side's figure on that reading. For Wins and losses it is the
-aha's own two lines: the bar's line ("16 of 100 · needs 53 of 100 · ...") and its "more per
-winner" from the page's Numbers to carry card.
+aha's own two lines, after its book's name: the bar's line ("16 of 100 · needs 53 of 100 · ...")
+and its "more per winner" from the page's Numbers to carry card.
 
 The centre opens "Where your money went" (``BASICS_HREF``).
 """
@@ -138,6 +138,7 @@ def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
         "figure": f"{bar['win']} of 100",
         "state": "",
         "worse": Decimal(str(whole.win_percent)) < Decimal(str(whole.break_even_percent)),
+        "book": bar["book"],  # which book's rate, as the screen's block title names it
         "line": bar["line"],
         "sentence": carried["rupees"] if carried else bar["counts"],
     }

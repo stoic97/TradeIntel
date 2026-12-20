@@ -196,7 +196,8 @@ def test_the_list_under_the_dial_says_each_wedges_words(client):
     assert rows["after-loss"] == "Decisions Not enough trades yet."
     assert "−₹13,250 across 21 trades" in rows["clock"]
     assert rows["wins-and-losses"] == (
-        "Wins and losses 16 of 100 · needs 53 of 100 · 37 more winners in every 100."
+        "Wins and losses WIDGETOIL options: 16 of 100 · needs 53 of 100 · 37 more winners in"
+        " every 100."
     )
 
 
@@ -344,8 +345,8 @@ def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
     assert 'data-start-here="wins-and-losses"' in card
     # The wins-and-losses screen's aha, its own two lines (by hand, the module docstring).
     assert text(card) == (
-        "Start here 16 of 100 · needs 53 of 100 · 37 more winners in every 100."
-        " ₹4,166 more per winner. Scope into your wins and losses"
+        "Start here WIDGETOIL options: 16 of 100 · needs 53 of 100 · 37 more winners in every"
+        " 100. ₹4,166 more per winner. Scope into your wins and losses"
     )
     assert 'href="/scope/hero/wins-and-losses"' in card
 
