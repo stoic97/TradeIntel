@@ -19,8 +19,8 @@ enough trades on both sides shows its name and "Not enough trades yet", and is n
 Its sentence names both sides with their figures, as its own page prints them, and, where an
 earlier reading exists, the same side's figure on that reading.
 
-Switching a group to its own hero screen, or the centre to its own page, is one line each:
-``Group.hero`` below, and ``BASICS_HREF``.
+The centre opens "Where your money went" (``BASICS_HREF``). Switching Wins and losses to its own
+hero screen is ``Group.hero`` below.
 """
 
 from __future__ import annotations
@@ -54,11 +54,10 @@ GROUPS: tuple[Group, ...] = (
 WINS_AND_LOSSES_FACT = "math"
 """The page the screen map names for Wins and losses until its hero screen is on main."""
 
-BASICS_HREF = SM.chapter_href(1)
-"""Where the centre opens: chapter 1, which holds the basics the map names for it, until the
-"Where your money went" screen is on main; then that screen's hero_href."""
+BASICS_HREF = SM.hero_href("money")
+"""Where the centre opens: "Where your money went", the screen the map names for Basics."""
 
-BASICS_PAGE = SM.CHAPTERS[0].name
+BASICS_PAGE = SM.HERO["money"].screen_title
 
 DIAL_SAID = "The Scope: Behaviour, Decisions, Wins and losses and Clock, around your result"
 """The dial read aloud, in place of the chapter dial's "four chapters of your story"."""

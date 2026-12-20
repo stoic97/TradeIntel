@@ -135,9 +135,12 @@ def test_the_wedges_are_the_four_groups_in_b4_order_each_opening_its_page(client
 
 
 def test_the_centre_opens_basics(client):
+    """Basics is "Where your money went" (screen map), its own hero screen since 1243."""
     for svg in dials(client.get("/mirror").text):
         centre = re.search(r'<a class="scope__centre-link" href="([^"]+)"', svg)
-        assert centre and centre.group(1) == "/mirror/chapter/1"
+        assert centre and centre.group(1) == "/scope/hero/money"
+        assert "Basics: Where your money went" in svg
+    assert client.get("/scope/hero/money").status_code == 200
 
 
 def test_hovering_a_wedge_says_what_he_will_see(client):

@@ -85,5 +85,5 @@ What each one's first screen does that Scope takes. Each is named, and was read 
 2. **Part A line 5:** the 40-word count above the fold was checked on TICKET-1242's page read, on the test fixture. It is checked again on each ICP book as it arrives.
 3. **Part A line 7:** home shows no number to carry yet (TICKET-1245, TICKET-1228).
 4. **Part A line 8:** home says one figure's earlier value (the Start here card), not everything that changed since the last reading. The hero screens say more (`heroes.with_was`).
-5. **B4** holds on main from TICKET-1242 (`services/production/api/home_groups.py`; asserted in `tests/unit/mirror/test_heroes_on_home.py`). Wins and losses and the centre switch to their own screens when those are on main: one line each (`home_groups.GROUPS`, `home_groups.BASICS_HREF`).
+5. **B4** holds on main from TICKET-1242 (`services/production/api/home_groups.py`; asserted in `tests/unit/mirror/test_heroes_on_home.py`). The centre opens "Where your money went" (`home_groups.BASICS_HREF`). Wins and losses switches to its own screen when that is on main (`home_groups.GROUPS`).
 6. **The founder's sheet of 13 Dec** (74 calculations) is outside the repo. The screen map is drawn from the code; see `docs/product/screen_map_v1.md`.
