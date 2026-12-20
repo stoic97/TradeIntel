@@ -5,6 +5,9 @@ The record is the report's own, under the report's period and book filter, read 
 clock page and Your numbers read it (routes_mirror.load_record), so every figure on a screen is
 theirs for the same period and book. Nothing is computed here (heroes.build).
 
+Each screen ends on "Set this as my rule", to Set a rule and back here, under the rules he has
+set, counted over his whole record as the Rules page counts them (routes_rules.counted).
+
 Every screen asks "Does this match your trading?" once, as a chapter does, and the answer is
 kept against the screen's key (``POST /scope/hero/<key>/feedback``). The sample draws the same
 screen through its own wrapper (routes_sample), read-only, and asks nothing."""
@@ -14,16 +17,20 @@ from __future__ import annotations
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from services.production.api import formatting
 from services.production.api import heroes as H
 from services.production.api import report_filter as RF
+from services.production.api import routes_rules as RR
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
+from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.api.routes_mirror import is_sample, load_record, reader
 from services.production.ctr.intake import outcomes, persist
 from services.production.db.session import make_session
 from services.production.mirror import feedback as FB
 from services.production.mirror import loader
+from services.production.rules import adherence as A
 
 router = APIRouter()
 
@@ -58,9 +65,14 @@ def hero_screen(request: Request, key: str):
     if early is not None:
         return early
     trips, imp, context = record
+    # Every book as printed across his history, as home reads it, so a screen's books chart is
+    # home's to the rupee under any period (books_chart.build).
+    history = getattr(request.state, "history", None) or trips
+    context["printed_history"] = formatting.printed_record(history)
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = _earlier(sess, request, imp)
+        his = None if is_sample(request) else RR.counted(sess, reader(request, sess))[0]
     hero = SM.HERO[key]
     chapter = SM.chapter(hero.chapter)
     screen = H.build(
@@ -73,8 +85,25 @@ def hero_screen(request: Request, key: str):
         screen=screen,
         back={"href": SM.chapter_href(chapter.number), "title": chapter.name},
         imp=imp,
+        rules=_rules_place(request, key, his),
         **_feedback_context(request, key),
     )
+
+
+def _rules_place(request: Request, key: str, counts: list[A.Count] | None) -> dict | None:
+    """What the rule place draws: the way to Set a rule and back, the rules he has set that are
+    current (an earlier one a newer one replaced is on the Rules page), and whether he has just
+    saved one here, today. None on the sample, which is no one's to set a rule on."""
+    if counts is None:
+        return None
+    today = trader_today().isoformat()
+    return {
+        "back": SM.hero_href(key),
+        "counts": [c for c in counts if c.replaced_at is None],
+        "verdict_at": A.VERDICT_AT,
+        "just_set": request.query_params.get("rule") == RR.JUST_SET
+        and any(c.rule.applies_from == today and c.rule.applies_to is None for c in counts),
+    }
 
 
 def _feedback_context(request: Request, key: str) -> dict:

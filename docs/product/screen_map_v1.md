@@ -15,7 +15,7 @@ The rule that fills home is in `docs/product/home_standard_v1.md`. This file say
   - Scope into your clock (`/scope/hero/clock`)
   - Scope into your behaviour (`/scope/hero/behaviour`)
   - Scope into your decisions (`/scope/hero/after-loss`)
-  - Where your money went (TICKET-1243, planned)
+  - Where your money went (`/scope/hero/money`), one tap from home under "Your books" and from chapter 1 (TICKET-1243)
   - Your numbers to hit (TICKET-1245, planned)
 - **Behind a tap:** the report's chapter and fact pages (`/mirror/chapter/<n>`, `/mirror/fact/<key>`, `services/production/api/scope_map.py`), Your numbers (`/numbers`), Your process (`/process`), the Journals, rules, challenge, budget, the factor map, the day page and the charges page.
 
@@ -38,7 +38,7 @@ Cards 2 to 7 are Your numbers' six tiles (`services/production/api/numbers.py`).
 |---|---|---|---|
 | 1 | His result for the period | `scope_facts.home_view` (centre) | Centre (Basics) |
 | 2 | Result by book (options, others): the verdict sentence | `mirror.metrics.verdict` | Centre (Basics), the line under it |
-| 3 | Each book on one scale | `books_chart.py` | Hero: Where your money went, block 1 (TICKET-1243). On home until then |
+| 3 | Each book on one scale | `books_chart.py` | Hero: Where your money went, block "books" (TICKET-1243). Also on home until TICKET-1242 rebuilds it |
 | 4 | Trades that made money, of a hundred, against break-even | `scope_facts._answer_two` | Wins and losses wedge; card 1 |
 | 5 | Average winner | `numbers.build` | Card 2 |
 | 6 | Average loser | `numbers.build` | Card 3 |
@@ -48,7 +48,7 @@ Cards 2 to 7 are Your numbers' six tiles (`services/production/api/numbers.py`).
 | 10 | Trades a day, and the busiest | `numbers.build` | Card 7 |
 | 11 | Charges paid, and where they went | `charges_view.py` | Card 8; the waterfall behind a tap (Where the money went page) |
 | 12 | What your tradebook has been hiding (first half against second) | `scope_facts._hidden_view` | Behind a tap (chapter 1) |
-| 13 | Your five worst trading days | `scope_facts._answer_one` | Hero: Where your money went, block 2 (TICKET-1243). Chapter 1 until then |
+| 13 | Your five worst trading days | `scope_facts._answer_one` | Hero: Where your money went, block "days", beside the five best (TICKET-1243). Also chapter 1 |
 | 14 | Share of your losses on those days | `mirror.metrics` (the share) | With 13: the line on the worst-days page |
 | 15 | Best five and worst five trades | `scope_map._money_parts` | Behind a tap (Where the money came from) |
 | 16 | Break-even: more per winner, or more winners | `scope_facts._break_even_lines`, `wins_gap.py` | Hero: Your numbers to hit (TICKET-1245). The wins-and-losses page until then |

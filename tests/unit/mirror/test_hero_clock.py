@@ -131,12 +131,14 @@ def test_numbers_to_remember_are_two_or_three_and_each_opens_its_trades(client):
         assert re.search(r'href="/mirror/fact/[a-z-]+/trades', item), item
 
 
-def test_the_rule_place_is_shown_and_does_nothing_yet(client):
+def test_the_rule_place_is_shown_and_opens_set_a_rule(client):
+    # Since TICKET-1250 the control works: a link to Set a rule, no form of its own here
+    # (tests/unit/mirror/test_hero_set_this_as_my_rule.py walks it).
     part = section(client.get(HERO).text, 'data-hero-part="rule"')
     assert "Set this as my rule" in part
-    assert "<form" not in part
-    button = re.search(r"<button[^>]*>.*?</button>", part, re.DOTALL).group(0)
-    assert "disabled" in button and 'type="button"' in button and "Set this as my rule" in button
+    assert "<form" not in part and "<button" not in part
+    link = re.search(r'<a class="btn[^"]*" href="/rules/set[^"]*">[^<]*</a>', part).group(0)
+    assert "Set this as my rule" in link and "disabled" not in link
 
 
 # ---------- entry: one tap from chapter 2 ----------

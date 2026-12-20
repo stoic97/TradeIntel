@@ -68,10 +68,15 @@ def test_the_dhan_connect_tab_has_guide_me_with_the_blocked_line(client):
 
 def test_without_a_script_the_dhan_api_page_is_a_plain_link_in_a_new_tab(client):
     html = main_of(client.get("/connect/dhan").text)
-    link = re.search(r'<a\b[^>]*href="' + re.escape(DHAN_API_PAGE) + r'"[^>]*>(.*?)</a>', html)
-    assert link, "the Open Dhan link goes to the API page"
-    assert 'target="_blank"' in link.group(0) and 'rel="noopener noreferrer"' in link.group(0)
-    assert said(link.group(1)) == "Open Dhan"
+    # Changed by hand for TICKET-1333: the frame's intro links to the same API page, so the
+    # Open Dhan link is found among every link there, not as the first.
+    links = list(
+        re.finditer(r'<a\b[^>]*href="' + re.escape(DHAN_API_PAGE) + r'"[^>]*>(.*?)</a>', html)
+    )
+    opens = [m for m in links if said(m.group(1)) == "Open Dhan"]
+    assert opens, "the Open Dhan link goes to the API page"
+    for link in links:
+        assert 'target="_blank"' in link.group(0) and 'rel="noopener noreferrer"' in link.group(0)
 
 
 def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
@@ -123,7 +128,10 @@ def test_a_typed_broker_name_does_not_say_scope_reads_it(client):
     assert NO_CHECKED_READER.format(name="Zebu Trade") in text
 
 
-@pytest.mark.parametrize("key", ["zerodha", "dhan", "upstox"])
+# Changed by hand for 1334: the file-only line now goes wherever Connect is not open to him and
+# Scope reads the file, so Zerodha (no connect page yet) gets it; Dhan, whose Connect is open to
+# this development account, says connect-or-upload instead.
+@pytest.mark.parametrize("key", ["dhan"])
 def test_a_broker_that_connects_does_not_get_the_file_only_line(client, key):
-    html = client.get(f"/upload?broker={key}").text
+    html = client.get(f"/upload?broker={key}&mode=upload").text
     assert "tradebook you download from" not in said(main_of(html))

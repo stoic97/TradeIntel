@@ -32,23 +32,7 @@
       of by_year's shown), so the years add up to the book on All books and filtered to it. #}
   {%- set book_nets = printed_books(verdict, record_total, record_books).books %}
   {%- if books_chart is defined and books_chart %}
-  <section class="books-chart" aria-labelledby="books-chart-title">
-    <h2 class="books-chart__title" id="books-chart-title">Each book on one scale</h2>
-    <p class="body-small books-chart__key">The bar is what each book made or lost, every book on one rupee scale. Under it, the solid mark is the win rate and the dashed mark the break-even rate, out of 100, every book on one scale. A hatched book has too few trades for a win rate.</p>
-    {{ books_chart.chart }}
-    {%- if books_chart.opens %}
-    {{ chart_caption("bar") }}
-    {%- endif %}
-    {%- if books_chart.instruments %}
-    <details class="books-chart__other">
-      <summary class="body-small">Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</summary>
-      {{ books_chart.instruments }}
-      {%- if books_chart.instruments_open %}
-      {{ chart_caption("bar") }}
-      {%- endif %}
-    </details>
-    {%- endif %}
-  </section>
+  {% include "scope/_books_chart.html" %}
   {%- endif %}
   <details class="home__list">
     <summary class="body-small">Each book as a list</summary>
@@ -63,6 +47,9 @@
     {%- endfor %}
   </ul>
   </details>
+  {%- if money_hero is defined and money_hero %}
+  <p class="body-small home__hero"><a class="link" href="{{ money_hero.href }}">{{ money_hero.title }} ›</a></p>
+  {%- endif %}
   {#- The way into the report, under the Start here card's first screen: the report stays whole, it
       just stops being the first thing (the founder's ruling 5 of 20 Dec 2026). #}
   {%- if continue_step is defined and continue_step %}

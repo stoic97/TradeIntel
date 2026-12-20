@@ -192,6 +192,7 @@ def delete_trader(
         m.ConsentEvent,
         m.ChargeStatement,
         m.BrokerConnection,
+        m.BrokerApp,
         m.ColumnMap,
         m.RawFile,
     ):
@@ -382,6 +383,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
         m.BrokerageDeclaration,
         m.ChargeStatement,
         m.BrokerConnection,
+        m.BrokerApp,
         m.ColumnMap,
         m.RawFile,
         m.Import,
