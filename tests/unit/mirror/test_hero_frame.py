@@ -343,4 +343,4 @@ def test_a_chapters_hero_links_sit_above_its_story_cards_as_cards(client, n):
     assert html.index('class="chapter__heroes"') < html.index('class="story-list"')
     cards = re.findall(r'<a class="hero-link" href="([^"]+)">(.*?)</a>', nav[1], re.S)
     assert [href for href, _ in cards] == [SM.hero_href(h.key) for h in SM.heroes_in(n)]
-    assert [said(words) for _, words in cards] == [f"{h.title} ›" for h in SM.heroes_in(n)]
+    assert [said(words) for _, words in cards] == [h.title for h in SM.heroes_in(n)]

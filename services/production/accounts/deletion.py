@@ -146,6 +146,13 @@ def delete_trader(
             removed,
         )
     _delete_where(sess, m.ChapterFeedback, m.ChapterFeedback.trader_id == trader_id, removed)
+    # The same question on each hero screen, kept against the screen's key: reasons first.
+    hero_ids = _ids(sess, m.HeroFeedback.id, m.HeroFeedback.trader_id == trader_id)
+    if hero_ids:
+        _delete_where(
+            sess, m.HeroFeedbackReason, m.HeroFeedbackReason.feedback_id.in_(hero_ids), removed
+        )
+    _delete_where(sess, m.HeroFeedback, m.HeroFeedback.trader_id == trader_id, removed)
     _delete_where(sess, m.GuessAnswer, m.GuessAnswer.trader_id == trader_id, removed)
     # The leaving card (B7): that it was shown, and his words.
     model: type[Any]  # the loops below run over different tables
@@ -271,8 +278,14 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
             m.ChapterFeedbackReason.feedback_id.in_(feedback_ids),
             removed,
         )
+    hero_ids = _ids(sess, m.HeroFeedback.id, m.HeroFeedback.import_id.in_(import_ids))
+    if hero_ids:
+        _delete_where(
+            sess, m.HeroFeedbackReason, m.HeroFeedbackReason.feedback_id.in_(hero_ids), removed
+        )
     for model in (
         m.ChapterFeedback,
+        m.HeroFeedback,
         m.ReportFeedback,
         m.GuessAnswer,
         m.FactRead,
