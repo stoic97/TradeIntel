@@ -220,7 +220,15 @@ def test_the_card_carries_the_signed_words_and_no_others():
     assert W.HIDE == HIDE and W.KEPT_ROW == KEPT_ROW and W.DETRACTOR_ROW == DETRACTOR_ROW
     assert W.MADE_VALUE == MADE and W.TITLE == TITLE
     template = Path("services/production/api/templates/_week_card.html").read_text(encoding="utf-8")
-    for words in (TITLE, TOO_FEW, NONE_THIS_WEEK, HIDE, *ROWS, "Usual week:", " trades</a>"):
+    for words in (
+        TITLE,
+        TOO_FEW,
+        NONE_THIS_WEEK,
+        HIDE,
+        *ROWS,
+        "Usual week:",
+        " {{ unit_noun(week.trades) }}</a>",
+    ):
         assert words in template, words
     card = _card(date(2026, 3, 23))
     assert card.under == UNDER.format(monday="16 Mar 2026", friday="20 Mar 2026")

@@ -9,7 +9,7 @@
   <dl class="week-card__rows">
     <div class="week-card__row">
       <dt class="body">Trades</dt>
-      <dd class="num"><a class="link" href="{{ week.trades_href }}">{{ Figure(week.trades, "trades")|count }}</a>{% if week.usual_trades is not none %}<span class="body-small week-card__usual">Usual week: <span class="num">{{ Figure(week.usual_trades, "trades")|count }}</span></span>{% endif %}</dd>
+      <dd class="num"><a class="link" href="{{ week.trades_href }}">{{ Figure(week.trades, unit_noun())|count }}</a>{% if week.usual_trades is not none %}<span class="body-small week-card__usual">Usual week: <span class="num">{{ Figure(week.usual_trades, unit_noun())|count }}</span></span>{% endif %}</dd>
     </div>
     <div class="week-card__row">
       <dt class="body">Result after charges</dt>
@@ -17,7 +17,7 @@
     </div>
     <div class="week-card__row">
       <dt class="body">Made money</dt>
-      <dd class="num"><a class="link" href="{{ week.made_money_href }}"><span class="num">{{ Figure(week.made_money, "trades")|count }}</span> of <span class="num">{{ Figure(week.trades, "trades")|count }}</span> trades</a></dd>
+      <dd class="num"><a class="link" href="{{ week.made_money_href }}"><span class="num">{{ Figure(week.made_money, unit_noun())|count }}</span> of <span class="num">{{ Figure(week.trades, unit_noun())|count }}</span> {{ unit_noun(week.trades) }}</a></dd>
     </div>
     {%- for extra in week.extras %}
     <div class="week-card__row">
