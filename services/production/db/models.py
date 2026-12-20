@@ -120,6 +120,29 @@ class BrokerConnection(Base):
     fetch_started_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
+class ApiKey(Base):
+    """A key an account's own system calls Scope's API with (/api/v1).
+
+    Made with a tap on /account and shown once: Scope keeps only its SHA-256, so a key can't be
+    read back out of Scope. ``revoked_at`` set means it is refused from the next call. Not
+    insert-only: a call sets ``last_used_at``, and /delete removes an account's keys with it. A
+    key acts as its account and reads only that account's own trades.
+    """
+
+    __tablename__ = "api_key"
+    __table_args__ = (
+        UniqueConstraint("key_hash", name="uq_api_key_hash"),
+        Index("ix_api_key_trader_id", "trader_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    key_hash: Mapped[str] = mapped_column(String(64))
+    prefix: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
 class RiskBudgetDeclaration(Base, _InsertOnly):
     """PRD 5.5. A percentage requires the capital, or no trip has a denominator."""
 

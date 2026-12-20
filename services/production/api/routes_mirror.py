@@ -131,19 +131,7 @@ def load_record(request: Request):
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
         unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
         if is_sample(request):
-            return None, (
-                trips,
-                imp,
-                _with_close_bars(
-                    sess,
-                    imp,
-                    _with_bars(
-                        sess,
-                        imp,
-                        SF.record_context(trips, waterfall.build(entries, trips), unit),
-                    ),
-                ),
-            )
+            return None, (trips, imp, whole_record(sess, trader, trips, imp))
         asked = RF.decode(request.cookies.get(RF.COOKIE))
         chosen = RF.valid(asked, trips, new_days)
         request.state.report_chosen = chosen
@@ -174,6 +162,18 @@ def load_record(request: Request):
             context["share"] = replace(context["share"], total=total)
         context["record_books"] = RF.printed_rows(trips, chosen)
         return None, (shown, imp, context)
+
+
+def whole_record(sess, trader, trips, imp) -> dict:
+    """Every figure the Mirror and the Scope read, over his whole record with no report filter:
+    what /sample reads, and what the API's report answers."""
+    entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+    unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+    return _with_close_bars(
+        sess,
+        imp,
+        _with_bars(sess, imp, SF.record_context(trips, waterfall.build(entries, trips), unit)),
+    )
 
 
 def _with_bars(sess, imp, context: dict) -> dict:

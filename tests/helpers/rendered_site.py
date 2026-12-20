@@ -294,6 +294,8 @@ NOT_A_TRADER_PAGE = {
     "/admin/traders/{trader_id}/",
 }
 """The operator's page: a trader gets the 404 (test_admin_page), and nothing links there."""
+API = "/api/"
+"""Scope's API answers an account's key, never a signed-in visit, and in JSON: not a page."""
 
 
 def params(engine) -> dict[str, list[str]]:
@@ -326,7 +328,7 @@ def signed_in_urls(engine) -> list[str]:
     for route in every_route(create_app().routes):
         if not isinstance(route, APIRoute) or "GET" not in route.methods:
             continue
-        if route.path in SIGNED_OUT | NOT_A_TRADER_PAGE:
+        if route.path in SIGNED_OUT | NOT_A_TRADER_PAGE or route.path.startswith(API):
             continue
         names = re.findall(r"\{(\w+)\}", route.path)
         missing = [n for n in names if n not in fill]
