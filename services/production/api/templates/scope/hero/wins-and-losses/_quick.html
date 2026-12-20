@@ -1,0 +1,12 @@
+{#- How a book's trades closed within five minutes did, in the wins-and-losses page's own line
+    (scope/_math_lines.html). With none closed that fast, where the page prints nothing, it says
+    so plainly. -#}
+{% from "scope/hero/_forms.html" import behind %}
+{% from "scope/_math_lines.html" import quick_closes_line %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if b.data.quick and b.data.quick.has_a_comparison %}
+{{ quick_closes_line(b.data.quick) }}
+{%- else %}
+<p class="body">No winner or loser in this book was closed within 5 minutes.</p>
+{%- endif %}
+{{ behind(b.trades, b.href) }}

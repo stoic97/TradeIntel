@@ -27,6 +27,7 @@
     {% include b.partial %}
   </section>
   {%- endfor %}
+  {%- if screen.remember %}
   <section class="hero-remember" data-hero-part="remember" aria-labelledby="hero-remember-title">
     <h2 class="card-title" id="hero-remember-title">Numbers to remember</h2>
     <ul class="hero-remember__list">
@@ -44,6 +45,7 @@
       {%- endfor %}
     </ul>
   </section>
+  {%- endif %}
   <section class="hero-rule" data-hero-part="rule">
     {%- if a.sides %}
     <p class="body">{{ side_line(a.sides[0]) }}</p>

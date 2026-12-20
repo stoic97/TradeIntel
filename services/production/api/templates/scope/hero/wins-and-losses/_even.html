@@ -1,0 +1,17 @@
+{#- A book's win rate against break-even, as the wins-and-losses page prints it: the page's own
+    line and bar (wins_gap.view), and its "more per winner" from the page's Numbers to carry card
+    where the book is under break-even. Rates are ink; the figures sit in a folded table. -#}
+{% from "scope/hero/_forms.html" import behind %}
+{%- set bar = b.data.bar %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+<p class="mirror">{{ bar.line }}</p>
+{%- if b.data.carried %}
+<p class="mirror">{{ b.data.carried.rupees }}</p>
+{%- endif %}
+<p class="body-small wg-count">{{ bar.counts }}</p>
+{{ bar.svg }}
+<p class="body-small hero-note">The solid mark is the rate you won at, the dashed mark the rate your average winner and loser need.</p>
+{{ behind(b.trades, b.href) }}
+<details class="hero-numbers"><summary class="link">As numbers</summary>
+<div class="table-scroll">{{ b.data.table }}</div>
+</details>

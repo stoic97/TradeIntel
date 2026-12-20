@@ -55,7 +55,7 @@ BLOCK_ORDER = ["even-1", "losers-1", "quick-1", "carry"]
 
 def text(html: str) -> str:
     said = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html))).strip()
-    return re.sub(r" ([,.:;)])", r"\1", said).replace("( ", "(")
+    return re.sub(r" ([,.:;)%])", r"\1", said).replace("( ", "(")
 
 
 def section(html: str, marker: str) -> str:
@@ -212,7 +212,7 @@ def drawn(b) -> str:
 
 def test_each_counted_book_has_its_three_blocks_in_the_pages_order():
     s = screen(BOOKS)
-    order = [b.label for b in mx.math_by_book(mx.same_day_trips(BOOKS))]
+    order = [b.whole.label for b in mx.math_by_book(mx.same_day_trips(BOOKS))]
     assert order[:2] == ["WIDGET options", "GADGET options"]  # the page's order, not ranked
     assert [b.key for b in s.blocks] == [
         "even-1",
