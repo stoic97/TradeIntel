@@ -285,7 +285,8 @@ def test_the_menu_lists_his_account_then_the_three_actions(client, engine):
     places = [text.index(part) for part in order]
     assert places == sorted(places)
     assert 'href="/connect"' in menu.group(0)
-    assert 'href="/upload?broker=dhan"' in menu.group(0)
+    # Changed by hand for 1334: Upload a file opens the Upload tab, not Dhan's Connect tab.
+    assert 'href="/upload?broker=dhan&amp;mode=upload"' in menu.group(0)
     assert 'href="/connect/dhan/disconnect"' in menu.group(0)
 
 

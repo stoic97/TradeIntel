@@ -20,6 +20,7 @@ from services.production.api import (
     formatting,
     process,
     routes_challenge,
+    zerodha_fetch,
 )
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
@@ -67,6 +68,10 @@ def home(request: Request):
         # connect again when the broker's key has expired.
         told: dict = {}
         again = broker_fetch.on_visit(request, sess, trader, told=told)
+        # Each broker connected with his own app fetches next, one per line, until one asks
+        # him to sign in again.
+        for app_fetch in (zerodha_fetch.on_visit,):
+            again = again or app_fetch(request, sess, trader)
         if again is not None:
             return RedirectResponse(again, status_code=303)
         connected = request.query_params.get("connected")
