@@ -9,11 +9,12 @@
 </nav>
 {%- endmacro %}
 
-{#- The PlusEV lockup: the mark at the wordmark's height, PlusEV, Scope beneath. Ink on
-    white, white on navy (components.css does that from .on-navy). The mark's shapes are
-    the kit's icons/mark.svg exactly: never redrawn, respaced or recoloured. -#}
+{#- The PlusEV lockup, drawn as plusev.in draws its logo: the mark at the wordmark's height
+    (the blue square and white chevron of icons/mark.svg, on every background), PLUSEV, SCOPE
+    beneath (pages/plusev-mark.css sets the capitals and weights). The wordmark is ink on white,
+    white on navy. The mark's shapes are never redrawn or respaced. -#}
 {% macro lockup() -%}
-<span class="lockup"><svg class="lockup__mark" viewBox="0 0 30 24" aria-hidden="true"><path d="M9.5 3 H3.5 V21 H9.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><path d="M20.5 3 H26.5 V21 H20.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/><circle cx="15" cy="7" r="1.9" fill="currentColor"/><circle cx="15" cy="11.8" r="1.9" fill="currentColor"/><circle cx="15" cy="18" r="1.9" fill="currentColor"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
+<span class="lockup"><svg class="lockup__mark" viewBox="0 0 50 50" aria-hidden="true"><rect class="lockup__square" width="50" height="50" rx="6" fill="#04408D"/><path d="M12.3 30.8 L24.6 15.4 L36.9 30.8" class="lockup__chevron" fill="none" stroke="#FFFFFF" stroke-width="6.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lockup__name">PlusEV</span><span class="lockup__sub">Scope</span></span>
 {%- endmacro %}
 
 {#- The lockup as the way back to Home (TICKET-860): on every signed-in page it links to /.
@@ -160,7 +161,7 @@
 {%- endmacro %}
 
 {#- One line under a chart whose marks open trades, in the page's small text, in words that
-    fit its mark: bars, days, hours, rows, or the text table below it. A mark with no words draws
+    fit its mark: bars, days, hours, rows, the text table below it, or a shaded stretch. A mark with no words draws
     nothing. The words are D9-signed on the ticket that added them; the page scan
     (test_chart_captions) checks every report chart that opens trades has one, and no other. -#}
 {% macro chart_caption(mark) -%}
@@ -170,6 +171,7 @@
   "hour": "Tap an hour to see its trades",
   "row": "Tap a row to see its trades",
   "table": "Each row below opens its trades",
+  "band": "Tap the shaded stretch to see its trades",
 } -%}
 {%- if mark in said %}<p class="chart-caption body-small" data-chart-caption="{{ mark }}">{{ said[mark] }}</p>{% endif -%}
 {%- endmacro %}

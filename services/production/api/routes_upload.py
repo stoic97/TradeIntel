@@ -145,6 +145,78 @@ def _same_file_again(sess, trader: m.Trader, digest: str) -> tuple[str, int | No
     return f"{said} Your record now reads {reads}.", None
 
 
+def _make_current_again(request: Request, sess, trader: m.Trader, digest: str):
+    """He sends a file he has sent before and his record reads a different one: sending it is
+    asking for it, so it becomes his record again. A new reading of the stored file (as
+    read-again makes, so nothing earlier changes and the day's upload limit doesn't count it),
+    which is then his most recent import. None when there is nothing to make current: the
+    record already reads this file, it was never read as a tradebook, or it cannot be read now;
+    the caller then says what it always said."""
+    reading = sess.scalars(
+        select(m.Import)
+        .join(m.RawFile, m.Import.raw_file_id == m.RawFile.id)
+        .where(m.Import.trader_id == trader.id, m.RawFile.sha256 == digest)
+        .order_by(m.Import.id.desc())
+    ).first()
+    if reading is None or reading.outcome is s.ImportOutcome.REJECTED:
+        return None
+    current = loader.current_import(sess, trader)
+    if current is not None and digest in {r.sha256 for r in persist.files_read(sess, current)}:
+        return None
+    raw = sess.get(m.RawFile, reading.raw_file_id)
+    try:
+        plan = _read_stored(request, sess, trader, reading, raw)
+    except Exception:  # cannot be read now: say what we always said, change nothing
+        logger.exception("import %s: a file sent again could not be read", reading.id)
+        return None
+    if plan.outcome is s.ImportOutcome.REJECTED or not plan.trips:
+        return None
+    try:
+        new_import = persist.write_reading(
+            sess,
+            trader=trader,
+            plan=plan,
+            raw=raw,
+            reads=persist.files_read(sess, reading),
+            source_account=reading.source_account,
+        )
+        sess.commit()
+    except Exception:  # nothing committed: the record stays as it was
+        sess.rollback()
+        logger.exception("import %s: a file sent again could not be written", reading.id)
+        return None
+    # Then its Journal, as an upload does: a record Scope's lot data cannot size goes to the
+    # page that says so, the same page the first sending of this file reached.
+    gen.for_import(sess, trader=trader, lot_gap_raises=True)
+    sess.commit()
+    # Home, where an upload with nothing to review lands, says which file his record reads.
+    return RedirectResponse(f"/?again={new_import.id}", status_code=303)
+
+
+SENT_AGAIN = "You sent {name} before, on {day}. Your record reads it again."
+"""Home's note after a file sent again became his record (D9 on this ticket)."""
+
+
+def sent_again_note(sess, trader: m.Trader, imp: m.Import, again: str | None) -> dict | None:
+    """The note Home shows when he lands from sending a file again: only for the reading that
+    sending made, while it is still his record, and only when an earlier reading of the same
+    file exists. A hand-typed ?again= on any other reading says nothing."""
+    if not again or again != str(imp.id):
+        return None
+    earlier = sess.scalars(
+        select(m.Import.id).where(
+            m.Import.trader_id == trader.id,
+            m.Import.raw_file_id == imp.raw_file_id,
+            m.Import.id < imp.id,
+        )
+    ).first()
+    raw = sess.get(m.RawFile, imp.raw_file_id)
+    first = _first_upload(sess, trader, raw.sha256) if raw is not None else None
+    if earlier is None or first is None:
+        return None
+    return {"n": None, "after": SENT_AGAIN.format(name=raw.original_name, day=_when(first))}
+
+
 DIFFERENT_BROKERS = (
     "These files come from different brokers. Drop one broker's files at a time. Nothing was added."
 )
@@ -327,6 +399,10 @@ async def upload_file(
                 waiting = cols.pending_with(sess, trader, digest)
                 if waiting is not None:  # sent before, still waiting on his columns
                     return _to_columns(request, waiting)
+                if len(dropped) == 1:
+                    made_current = _make_current_again(request, sess, trader, digest)
+                    if made_current is not None:
+                        return made_current
                 limits.count_refusal(request, limits.SAME_FILE)
                 sentence, offered = _same_file_again(sess, trader, digest)
                 if len(dropped) > 1:

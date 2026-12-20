@@ -27,7 +27,7 @@ from services.production.accounts.file_store import generate_key
 from services.production.api import app as app_module
 from services.production.api import limits
 from services.production.db.session import dispose_all_engines, make_engine, run_migrations
-from tests.helpers import shards, timing_ledger
+from tests.helpers import shards, timing_ledger, worker_groups
 
 TEST_SECRET_KEY = "test-secret-key-at-least-32-chars-long"
 TEST_FILE_KEY = generate_key()
@@ -188,6 +188,9 @@ def pytest_configure(config):
     timing_ledger.register(config)
     # This run's passed and skipped counts, written only when TEST_SHARD_TOTALS names a file.
     shards.register(config)
+    # Under --dist loadgroup: a test in an xdist_group goes with its group, any other with
+    # its file, as loadfile did (tests/helpers/worker_groups.py).
+    worker_groups.register(config)
 
 
 def pytest_addoption(parser):
