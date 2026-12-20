@@ -3,3 +3,7 @@
 .hero-book:first-of-type { border-top: 0; padding-top: 0; }
 .hero-book__name { margin-bottom: var(--space-2); }
 .home__hero { margin: var(--space-2) 0 var(--space-4); }
+/* Drawn at the kit's phone width, these charts would grow to the whole desktop column and their
+   labels with them: on this screen they stop at a reading width. */
+.hero-book .wg-bar, .hero-book .wg-years { max-width: 480px; }
+[data-hero-block="days"] .td-svg { max-width: 640px; }
