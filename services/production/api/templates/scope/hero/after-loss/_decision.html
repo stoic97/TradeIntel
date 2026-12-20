@@ -27,7 +27,7 @@
 {% macro sides(b) -%}
 {{ pair(b.sides) }}
 {{ split_bar(b.sides, b.split) }}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
 <details class="hero-numbers"><summary class="link">As numbers</summary>
 {{ b.data.table }}
 </details>

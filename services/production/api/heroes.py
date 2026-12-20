@@ -18,7 +18,12 @@ are. Where a block's page prints two sides, the block names those two printed fi
    list[Remember]``, and ``register("<key>", blocks=..., remember=...)``;
 3. one small partial per block under ``templates/scope/hero/<key>/``; each draws its headline,
    its form (``scope/hero/_forms.html``: split bar, count meter; ``charts.diverging_bars``),
-   "N trades behind this" and its figures as a folded table.
+   the line that opens its trades, saying which they are (``Block.which``: "40 trades you
+   opened and closed the same day"), and its figures as a folded table. Its partial draws that
+   line with ``behind(b.trades, b.href, b.which)``;
+4. the screen's question ("Does this match your trading?"), the info button and the Period and
+   Book line come with the frame: nothing to add. Add a row for it to the handoff's table of
+   hero screens (``docs/product/scope_engineering_handoff_v1.md``, "Hero screens").
 
 ``remember`` is also run on the earlier reading's trades, when there is one, so each number can
 say what it was (``Remember.was``): keep it to figures that need nothing but the trades.
@@ -74,10 +79,13 @@ class Block:
     partial: str  # the template that draws it
     data: dict = field(default_factory=dict)
     sides: tuple[Side, Side] | None = None
-    trades: int = 0  # "N trades behind this"
+    trades: int = 0  # how many trades the line under it opens
     href: str | None = None  # where they open; None when no one list holds them
     in_aha: bool = True
     """False for a block that tells rather than compares (a story): never the aha, even first."""
+    which: str = ""
+    """Which trades those are, after the count: "40 trades <which>" (the founder's note 46 on
+    "The trades behind this": "Behind what?? unclear."). Words, never a figure."""
 
     @property
     def gap(self) -> Decimal | None:
@@ -349,6 +357,7 @@ def _clock_by_hour(r: Record, fig: dict) -> Block:
         _hour_sides(ctx),
         sum(c.trips for c in ctx["clocks"]),
         SM.see_all_href("clock"),
+        which="you opened and closed the same day",
     )
 
 
@@ -387,11 +396,19 @@ def _clock_grid(r: Record) -> Block:
         ),
         sum(c["trades"] for c in cells),
         SM.see_all_href(N.EVERY_TRADE, **chip),
+        which="in the grid, by the weekday and hour you opened them",
     )
 
 
 _COUNTED_AS = {"first-30": "opening", "overnight": "overnight"}
 """The list's ``counted`` value for each block that can set trades apart."""
+
+
+_WHICH_ROWS = {
+    "first-30": "in your first 30 minutes and the rest",
+    "overnight": "held overnight or closed the same day",
+}
+"""Which trades each two-row block's line opens: its two rows' trades, named."""
 
 
 def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> Block:
@@ -408,6 +425,7 @@ def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> 
         SM.see_all_href(N.EVERY_TRADE, counted=_COUNTED_AS[key])
         if left_out
         else _all_trades_href(0),
+        which=_WHICH_ROWS[key],
     )
 
 
@@ -533,6 +551,21 @@ def _sides_table(title: str, sides: tuple[Side, Side]) -> Markup:
     )
 
 
+WHICH_FACT = {
+    "back-in": "you opened once an earlier trade that day had closed",
+    "size": "you opened once an earlier trade that day had closed, on options and futures",
+    "same-way": "paired with the last trade that closed before each on the same day",
+    "down": "you opened after two losses in a row",
+    "before": "measured in the minute before you bought",
+    "after": "measured for 30 minutes after you clicked",
+    "after-close": "the market came back past your entry on, after you closed at a loss",
+    "next-day": "on the days after your best days, your worst days and your other days",
+    "busiest": "you opened and closed on your busiest day",
+    "run": "in your longest losing run",
+}
+"""Which trades a fact's block opens: its page's own list (scope_map.trades_behind), named."""
+
+
 def _decision(key: str, f: dict, partial: str, data: dict, sides, count: Count, chip) -> Block:
     title = SM.FACTS[key].title
     return Block(
@@ -549,6 +582,7 @@ def _decision(key: str, f: dict, partial: str, data: dict, sides, count: Count, 
         sides,
         f["trade_count"],
         SM.see_all_href(key) if f["trade_count"] else None,
+        which=WHICH_FACT[key],
     )
 
 
@@ -954,6 +988,7 @@ def _behaviour_days(r: Record) -> Block:
         ends,
         sum(t["trades"] for t in dt["thirds"]),
         SM.see_all_href(N.EVERY_TRADE),
+        which="on your days in these groups",
     )
 
 
@@ -1010,6 +1045,7 @@ def _behaviour_busiest(r: Record, f: dict) -> Block:
         None,
         f["trade_count"],
         SM.see_all_href("busiest"),
+        which=WHICH_FACT["busiest"],
     )
 
 
@@ -1030,6 +1066,7 @@ def _behaviour_next_day(r: Record, f: dict) -> Block:
         None,
         f["trade_count"],
         SM.see_all_href("next-day"),
+        which=WHICH_FACT["next-day"],
     )
 
 
@@ -1078,6 +1115,7 @@ def _behaviour_run(r: Record, f: dict) -> Block:
         None,
         f["trade_count"],
         SM.see_all_href("run"),
+        which=WHICH_FACT["run"],
     )
 
 
