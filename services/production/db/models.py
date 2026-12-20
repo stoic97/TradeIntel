@@ -94,8 +94,10 @@ class BrokerConnection(Base):
     Kept between visits (ruling B): ``key_expires_at`` is the broker's own expiry, and
     ``last_fetched_at`` is when the last fetch began (None before the first).
 
-    Not insert-only: disconnecting deletes the row, so does /delete, and so does the broker's
-    key expiring (``broker_connection.key_for_visit``). The key is held
+    Not insert-only: disconnecting deletes the row, and so does /delete. When the broker's key
+    ends or is refused, the key is deleted (``broker_connection.lapse``): the row itself goes too
+    when a kept app remembers the account, and otherwise stays with no key, so the accounts list
+    can say which account needs reconnecting. The key is held
     encrypted (the same Fernet key as uploaded files) and never logged: only
     ``accounts.broker_connection.store_key`` writes the column and only ``key_for_fetch`` opens it.
     The consent for it
@@ -118,6 +120,10 @@ class BrokerConnection(Base):
     # the fetch now running began (one run at a time).
     account: Mapped[str | None] = mapped_column(String(32))
     fetch_started_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    # The accounts list: when the last sync that did not finish began, and its kind in one word
+    # (``broker_connection.SYNC_FAILED``); both empty once a sync finishes.
+    fetch_failed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    fetch_failed: Mapped[str | None] = mapped_column(String(16))
 
 
 class BrokerApp(Base):

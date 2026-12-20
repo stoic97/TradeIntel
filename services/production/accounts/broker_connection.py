@@ -85,18 +85,41 @@ def _row(sess: Session, trader: m.Trader, broker: str) -> m.BrokerConnection | N
     ).first()
 
 
-def _grant_in_force(sess: Session, trader: m.Trader) -> m.ConsentEvent | None:
+SCOPE = "v1"
+"""The scope every consent row carries."""
+
+
+def broker_scope(broker: str) -> str:
+    """The scope of a withdrawal for one broker only: ``v1:dhan``. Read by ``_grant_in_force``
+    for that broker, and passed over by every reader of the agreement as a whole
+    (``routes_consent``), so another broker's connection keeps its agreement."""
+    return f"{SCOPE}:{broker}"
+
+
+def for_one_broker(event: m.ConsentEvent) -> bool:
+    """Whether this row is about one broker only (a single disconnect), not the agreement."""
+    return event.scope.startswith(f"{SCOPE}:")
+
+
+def _grant_in_force(
+    sess: Session, trader: m.Trader, broker: str | None = None
+) -> m.ConsentEvent | None:
     """His latest broker decision, when it is a grant on the text in force (as routes_consent
-    reads it); else None."""
-    latest = sess.scalars(
+    reads it); else None. For a broker, a withdrawal for that broker alone counts too, and one for
+    another broker is passed over; with none named, only decisions on the whole agreement count."""
+    events = sess.scalars(
         select(m.ConsentEvent)
         .where(
             m.ConsentEvent.trader_id == trader.id,
             m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL,
         )
         .order_by(m.ConsentEvent.id.desc())
-        .limit(1)
-    ).first()
+    )
+    mine = broker_scope(broker) if broker is not None else None
+    latest = next(
+        (e for e in events if not for_one_broker(e) or e.scope == mine),
+        None,
+    )
     in_force = (
         latest is not None
         and latest.granted
@@ -105,10 +128,11 @@ def _grant_in_force(sess: Session, trader: m.Trader) -> m.ConsentEvent | None:
     return latest if in_force else None
 
 
-def has_grant_in_force(sess: Session, trader: m.Trader) -> bool:
+def has_grant_in_force(sess: Session, trader: m.Trader, broker: str | None = None) -> bool:
     """Whether his latest broker decision is a grant on the text in force: a connect records his
-    agreement (his press of Connect) only when it is not."""
-    return _grant_in_force(sess, trader) is not None
+    agreement (his press of Connect) only when it is not. For a broker he disconnected alone, it
+    is not."""
+    return _grant_in_force(sess, trader, broker) is not None
 
 
 def store_key(
@@ -135,7 +159,7 @@ def store_key(
         raise ValueError("there is no broker key to store")
     if expires_at.tzinfo is None or expires_at.utcoffset() is None:
         raise ValueError("the broker key's expiry must carry a timezone")
-    granted = _grant_in_force(sess, trader)
+    granted = _grant_in_force(sess, trader, broker)
     if granted is None:
         raise NoConsentInForce(
             f"no broker grant on the text in force ({cs.BROKER_PULL.version}); nothing is kept"
@@ -165,6 +189,7 @@ def store_key(
     else:
         row.token_ciphertext, row.connected_at, row.key_expires_at = ciphertext, now, expires_at
         row.account = account
+        row.fetch_failed_at, row.fetch_failed = None, None
     sess.flush()
 
 
@@ -227,18 +252,48 @@ def key_for_fetch(sess: Session, trader: m.Trader, broker: str, file_key: str) -
     return None if row is None else _open(row, file_key)
 
 
+def lapsed(row: m.BrokerConnection) -> bool:
+    """A row whose key has already been deleted: it only remembers which account to reconnect."""
+    return row.token_ciphertext == ""
+
+
+def lapse(sess: Session, trader: m.Trader, broker: str, now: datetime | None = None) -> None:
+    """The broker's key ended or was refused: delete Scope's copy of it (ruling B). Caller commits.
+
+    With an app kept for the broker, the app remembers his account, so the row goes. Otherwise the
+    row stays with no key and an expiry in the past, so the accounts list can say which account
+    needs reconnecting and the reconnect can keep the same account."""
+    row = _row(sess, trader, broker)
+    if row is None:
+        return
+    if _app_row(sess, trader, broker) is not None:
+        sess.delete(row)
+    else:
+        now = now or datetime.now(UTC)
+        row.token_ciphertext = ""
+        row.key_expires_at = min(row.key_expires_at, now)
+        row.fetch_started_at = None
+    sess.flush()
+
+
+def kept(sess: Session, trader: m.Trader, broker: str) -> bool:
+    """Whether a key is kept for this broker (a row whose key has lapsed is not one)."""
+    row = _row(sess, trader, broker)
+    return row is not None and not lapsed(row)
+
+
 def key_for_visit(
     sess: Session, trader: m.Trader, broker: str, file_key: str, now: datetime
 ) -> Visit | None:
-    """What a visit at ``now`` may use: None when no key is kept; a reconnect answer, after
-    deleting Scope's copy, when the broker's key has expired or can't be opened; else the key."""
+    """What a visit at ``now`` may use: None when no key is kept (or it already lapsed, so he is
+    asked to connect again once, not on every visit); a reconnect answer, after deleting Scope's
+    copy, when the broker's key has expired or can't be opened; else the key."""
     row = _row(sess, trader, broker)
-    if row is None:
+    if row is None or lapsed(row):
         return None
     key = None if now >= row.key_expires_at else _open(row, file_key)
     if key is None:
-        sess.delete(row)
-        sess.flush()
+        lapse(sess, trader, broker, now)
         return Visit(reconnect=True)
     return Visit(key=key, since=row.last_fetched_at)
 
@@ -263,8 +318,25 @@ def fetch_on_open(
     row = _row(sess, trader, broker)
     if row is not None:
         row.last_fetched_at = now
+        row.fetch_failed_at, row.fetch_failed = None, None
         sess.flush()
     return visit
+
+
+SYNC_FAILED = frozenset({"no_answer", "not_carried"})
+"""The kinds a sync that did not finish is kept as: the broker didn't answer, or his record holds a
+file the sync can't carry. The accounts list says each in its own words; nothing else is kept."""
+
+
+def note_sync_failed(sess: Session, trader: m.Trader, broker: str, kind: str, at: datetime) -> None:
+    """Keep that the sync begun at ``at`` did not finish, by its kind only. Caller commits."""
+    if kind not in SYNC_FAILED:
+        raise ValueError("not a kind of failed sync")
+    row = _row(sess, trader, broker)
+    if row is None:
+        return
+    row.fetch_failed_at, row.fetch_failed = at, kind
+    sess.flush()
 
 
 def live_account(sess: Session, trader: m.Trader, broker: str) -> str | None:
@@ -320,7 +392,7 @@ def store_app(
     and that text names this broker. Caller commits."""
     if not (client_id and api_key and api_secret):
         raise ValueError("an app needs its client id, key and secret; nothing is kept")
-    granted = _grant_in_force(sess, trader)
+    granted = _grant_in_force(sess, trader, broker)
     text = cs.broker_text(granted.terms_version) if granted is not None else None
     if text is None or not text.names(broker):
         raise NoConsentInForce("no broker grant in force names this broker; nothing is kept")
@@ -395,28 +467,40 @@ def forget_app(sess: Session, trader: m.Trader, broker: str) -> None:
 
 
 def is_connected(sess: Session, trader: m.Trader) -> bool:
+    """Whether any broker key is kept for him (a lapsed row, which keeps no key, is not one)."""
     return (
         sess.scalars(
-            select(m.BrokerConnection.id).where(m.BrokerConnection.trader_id == trader.id).limit(1)
+            select(m.BrokerConnection.id)
+            .where(m.BrokerConnection.trader_id == trader.id)
+            .where(m.BrokerConnection.token_ciphertext != "")
+            .limit(1)
         ).first()
         is not None
     )
 
 
-def disconnect(sess: Session, trader: m.Trader) -> m.ConsentEvent:
-    """One action: delete the stored keys and any kept app, then write the withdrawal. Caller
-    commits."""
-    sess.execute(delete(m.BrokerConnection).where(m.BrokerConnection.trader_id == trader.id))
-    sess.execute(delete(m.BrokerApp).where(m.BrokerApp.trader_id == trader.id))
+def disconnect(sess: Session, trader: m.Trader, broker: str) -> m.ConsentEvent:
+    """One action for one broker: delete that broker's key and any app kept for it, then write the
+    withdrawal for that broker. Another broker's key, app and agreement stay. Caller commits.
+
+    While another broker stays connected, the withdrawal is for this broker only
+    (``broker_scope``); when this was his last, it withdraws the agreement as a whole, as one
+    Disconnect always did. Deleting his account removes every row without this (``deletion``).
+    """
+    forget_app(sess, trader, broker)
+    keys = select(m.BrokerConnection.id).where(m.BrokerConnection.trader_id == trader.id)
+    apps = select(m.BrokerApp.id).where(m.BrokerApp.trader_id == trader.id)
+    others = sess.scalars(keys).first() is not None or sess.scalars(apps).first() is not None
+    name = next((b.name for b in cs.BROKER_PULL.brokers if b.key == broker), broker)
     event = m.ConsentEvent(
         trader_id=trader.id,
         purpose=s.ConsentPurpose.BROKER_PULL,
-        scope="v1",
+        scope=broker_scope(broker) if others else SCOPE,
         terms_version=cs.BROKER_PULL.version,
         granted=False,
         at=datetime.now(UTC),
         method="web",
-        wording_shown=f"[withdrawn] {cs.BROKER_PULL.purpose.title}",
+        wording_shown=f"[withdrawn] {cs.BROKER_PULL.purpose.title}: {name}",
     )
     sess.add(event)
     sess.flush()

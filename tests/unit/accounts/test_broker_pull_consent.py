@@ -158,7 +158,7 @@ def test_disconnect_is_one_action_and_his_reports_stay(engine, store):
         imports = sess.scalar(select(func.count()).select_from(m.Import))
         journals = sess.scalar(select(func.count()).select_from(m.Journal))
 
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, "dhan")
         sess.commit()
 
         assert not bc.is_connected(sess, trader)

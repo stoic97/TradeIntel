@@ -37,6 +37,7 @@ PASTE_AGAIN = "Paste a new {broker} token"
 FROM_FILE = "From your file of {day}"
 FETCH_NOW = "Fetch now"
 MANAGE = "Manage"
+YOUR_ACCOUNTS = "Your accounts"
 CONNECT_ANOTHER = "Connect another broker"
 UPLOAD_A_FILE = "Upload a file"
 DISCONNECT = "Disconnect {broker}"
@@ -47,6 +48,8 @@ SAID = {
     "busy": "A fetch is already running. It finishes on its own.",
     "done": "Fetched just now.",
     "failed": "{broker} didn't answer just now. Try again in a minute.",
+    "soon": "{broker} synced less than 5 minutes ago. Sync again in a few minutes.",
+    "not_carried": "{broker} didn't sync: your record has a file this sync can't add to.",
 }
 LANDED = "{n} trades fetched, {first} to {last}"
 LANDED_ONE_DAY = "{n} trades fetched, all on {day}"
