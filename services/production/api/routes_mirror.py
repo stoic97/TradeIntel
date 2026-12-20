@@ -294,6 +294,8 @@ def scope_home(request: Request):
         enter_class=enter_class(request),
         by_year=RF.by_year(history),
         filter_books=filter_books,
+        # "Where your money went", one tap from home under the books (gate 1 of its ticket).
+        money_hero={"href": SM.hero_href("money"), "title": SM.HERO["money"].title},
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],
