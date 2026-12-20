@@ -72,6 +72,9 @@ def mount_callback(app, key: str) -> None:
             return cy.signed_in(request, trader, key)
 
     app.include_router(router)
+    # Ahead of the app's own routes: a broker whose real connect is on main (Zerodha's) has its
+    # own callback at this path, which would otherwise answer first.
+    app.router.routes.insert(0, app.router.routes.pop())
 
 
 def said(page: str) -> str:
