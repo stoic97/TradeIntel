@@ -327,7 +327,13 @@ def test_disconnecting_zerodha_leaves_his_dhan_connection_and_his_agreement(clie
         brokers_kept = sess.scalars(select(m.BrokerConnection.broker)).all()
     assert brokers_kept == ["dhan"]
     assert _app(engine) is None
-    assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
+    # Changed by hand for TICKET-1337: Disconnect now writes the withdrawal for the broker it
+    # disconnects. Here that is Zerodha alone, so his agreement for Dhan stays in force.
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version), (False, cs.BROKER_PULL.version)]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        assert bc.has_grant_in_force(sess, trader, "dhan")
+        assert not bc.has_grant_in_force(sess, trader, "zerodha")
 
 
 # ---------- negative space ----------
@@ -400,17 +406,22 @@ def test_the_page_offers_no_other_brokers_connection(client):
 TABS = 'aria-label="How to add your trades"'
 
 
+# Changed by hand on merging 1334: the tabs are the shared strip ("Upload tradebook" /
+# "Connect broker"), and the Upload tab says mode=upload, since the broker alone opens Connect.
+
+
 def test_zerodhas_upload_tab_has_a_connect_tab_beside_it(client):
-    page = client.get("/upload?broker=zerodha")
+    page = client.get("/upload?broker=zerodha&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/zerodha">Connect Zerodha</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/zerodha">Connect broker</a>' in page.text
 
 
 def test_the_connect_page_has_the_upload_tab(client):
     page = client.get("/connect/zerodha")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=zerodha">Upload a file</a>' in (
-        page.text
-    )
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=zerodha&amp;mode=upload">'
+        "Upload tradebook</a>"
+    ) in page.text
 
 
 def test_the_registry_says_scope_reads_zerodhas_file():

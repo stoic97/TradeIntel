@@ -1,0 +1,19 @@
+/* Connect Groww: the paid-plan and day-only lines, the token steps, the form, the consent he
+   ticks, and the connection he has. The two tabs (upload or connect) are connect-dhan.css's
+   .broker-tabs. components.css stays the kit's. */
+.connect-groww__notice { margin-top: var(--space-3); }
+.connect-groww__again { margin-top: var(--space-3); }
+.connect-groww__before { margin-top: var(--space-3); color: var(--color-faint); }
+.connect-groww__steps-title { margin-top: var(--space-5); }
+.connect-groww__open { margin-top: var(--space-3); }
+.connect-groww__steps { margin-top: var(--space-2); padding-left: var(--space-5); }
+.connect-groww__steps li + li { margin-top: var(--space-2); }
+.connect-groww__form { margin-top: var(--space-5); }
+.connect-groww__consent { margin: var(--space-5) 0; padding: var(--space-4); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); }
+.connect-groww__consent p + p { margin-top: var(--space-2); }
+.connect-groww__agree { display: flex; gap: var(--space-2); align-items: flex-start; min-height: var(--tap-min); margin-top: var(--space-3); }
+.connect-groww__agree input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.connect-groww__note { margin-top: var(--space-4); color: var(--color-faint); }
+.connect-groww__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 var(--space-5); }
+.connect-groww__facts dt { color: var(--color-faint); }
+.connect-groww__facts dd { margin: 0; }

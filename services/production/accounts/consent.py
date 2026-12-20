@@ -167,9 +167,13 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # key could place an order. How each broker connects is the founder's ruling of 18 Dec on the
 # epic: for Zerodha and Upstox Scope also keeps the key and secret of
 # the app he makes there, so each morning he only signs in. Version 2 stays below, as it was shown,
-# because a grant on it is answered from its own words. Still a draft: a real account cannot
-# grant it until each broker's check has passed (Dhan's order-rejection test; for Zerodha,
-# Upstox and Groww, a test that their connections only ever ask for his trades).
+# because a grant on it is answered from its own words.
+#
+# Reviewed: rikk, as founder, 20 Dec 2026 (the founders' amended switch-on ruling on the epic).
+# A real account may grant it now. A broker's Connect opens to every trader once its connect
+# page is on main, and each connect page lands with its GET-only client allow-list and its
+# order-rejection test in CI; the live check on staging is a UAT line after merge. The version
+# keeps its name: the words did not change, and grants already given are stored against it.
 #
 # Version 3.1 (Connect Fyers): version 3's words with Fyers named in them, the way version 3 names
 # its brokers. Three places change, and nothing else: Fyers in the list of brokers he can connect;
@@ -316,7 +320,7 @@ _BROKERS_V3 = (
 
 BROKER_PULL_V3 = BrokerPullText(
     version="broker-3-draft",
-    reviewed=False,
+    reviewed=True,  # rikk, as founder, 20 Dec 2026
     purpose=_BROKER_PULL_PURPOSE,
     what_we_fetch=(
         "Your trades from the broker you connect, Dhan, Zerodha, Upstox or Groww, the good "

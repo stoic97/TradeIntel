@@ -127,6 +127,18 @@ def test_a_real_account_cannot_grant_on_a_draft(engine, store, monkeypatch):
             bc.grant(sess, trader)
 
 
+# Changed by hand for the founder's ruling of 20 Dec 2026 (epic 1269, comment 18773): consent
+# version 3 is reviewed, so a real account may grant it.
+def test_a_real_account_can_grant_on_version_3(engine, store):
+    with make_session(engine) as sess:
+        trader = a_trader(sess, "real", store, b"his own file\n")
+        assert trader.development_data is False
+        bc.grant(sess, trader)
+        sess.commit()
+        rows = broker_rows(sess, trader.id)
+        assert [(r.granted, r.terms_version) for r in rows] == [(True, cs.BROKER_PULL.version)]
+
+
 def test_a_grant_is_a_new_row_and_the_diagnosis_consent_is_untouched(engine, store):
     with make_session(engine) as sess:
         trader = connected(sess, store)
@@ -147,7 +159,7 @@ def test_disconnect_is_one_action_and_his_reports_stay(engine, store):
         imports = sess.scalar(select(func.count()).select_from(m.Import))
         journals = sess.scalar(select(func.count()).select_from(m.Journal))
 
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, "dhan")
         sess.commit()
 
         assert not bc.is_connected(sess, trader)

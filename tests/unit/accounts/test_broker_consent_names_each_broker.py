@@ -132,6 +132,7 @@ def test_version_3_is_kept_as_it_was_shown_and_version_3_1_is_in_force():
     assert cs.BROKER_PULL_V3.version == "broker-3-draft"
     assert cs.broker_text("broker-3-draft") is cs.BROKER_PULL_V3
     assert cs.version_in_force(s.ConsentPurpose.BROKER_PULL) == "broker-3.1"
+    assert cs.BROKER_PULL_V3.reviewed is True and cs.BROKER_PULL.reviewed is True
 
 
 def test_version_3_names_dhan_zerodha_upstox_and_groww_and_no_other():
