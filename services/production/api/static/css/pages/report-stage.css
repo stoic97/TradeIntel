@@ -1,0 +1,6 @@
+/* The report's navy panel on desktop sticks below the nav bar a signed-in trader has. With no
+   nav bar (the sample, open to anyone) it starts level with the column beside it, not 72px
+   lower. components.css stays the kit's. */
+@media (min-width: 1024px) {
+  .screen:has(> .stage:not(.stage--door)):not(:has(> .bottom-nav)) > .stage { top: var(--space-8); }
+}
