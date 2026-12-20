@@ -13,12 +13,14 @@ shown at each point.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
+from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -27,23 +29,16 @@ from services.shared.schemas import scope_v1 as s
 
 router = APIRouter()
 
-CONNECT_TABS = frozenset(
-    {
-        "dhan",
-        "zerodha",
-        "upstox",
-    }
-)
-"""Brokers whose upload tab has a connect tab beside it: each has its own /connect/<key> page."""
-
 
 def _latest_events(sess, trader: m.Trader) -> dict[s.ConsentPurpose, m.ConsentEvent]:
+    """The latest decision per purpose on the agreement as a whole: a withdrawal for one broker
+    alone (a single Disconnect while another broker stays connected) is not one."""
     events = sess.scalars(
         select(m.ConsentEvent)
         .where(m.ConsentEvent.trader_id == trader.id)
         .order_by(m.ConsentEvent.id)
     ).all()
-    return {event.purpose: event for event in events}
+    return {event.purpose: event for event in events if not bc.for_one_broker(event)}
 
 
 def consent_state(sess, trader: m.Trader) -> dict[s.ConsentPurpose, bool]:
@@ -94,19 +89,16 @@ def upload_page(
     chosen_broker = brokers.chosen(
         broker or request.query_params.get("broker"), name or request.query_params.get("name")
     )
-    # A broker's connect sits beside its upload as a second tab (Dhan's, Zerodha's and Upstox's)
-    # once Scope reads that broker's trades (a fetch goes through the same intake as a file), for
-    # a trader it is open to: while the broker consent is an unreviewed draft, that is a
-    # development account only.
-    connect_tab = (
-        chosen_broker["key"]
-        if trader is not None
-        and chosen_broker is not None
-        and chosen_broker["key"] in CONNECT_TABS
-        and chosen_broker["reader"]
-        and (cs.BROKER_PULL.reviewed or trader.development_data)
-        else None
+    # A broker's Connect sits beside its upload as a second tab where it is open to him
+    # (brokers.connect_page); an upload-only broker, or one not open yet, has no tabs.
+    connect_href = (
+        brokers.connect_page(chosen_broker["key"], development_data=trader.development_data)
+        if trader is not None and chosen_broker is not None
+        else ""
     )
+    change_query = {"broker": chosen_broker["key"]} if chosen_broker else {}
+    if chosen_broker and chosen_broker["broker"] is None:
+        change_query["name"] = chosen_broker["name"]
     return page(
         request,
         "upload.html",
@@ -122,7 +114,13 @@ def upload_page(
             brokers.NO_CHECKED_READER.format(name=chosen_broker["name"]) if chosen_broker else ""
         ),
         asked=request.query_params.get("asked") == "1",
-        connect_tab=connect_tab,
+        connect_href=connect_href,
+        connect_line=(
+            brokers.CONNECT_OR_UPLOAD.format(name=chosen_broker["name"])
+            if chosen_broker and connect_href
+            else ""
+        ),
+        change_href=f"/connect?{urlencode(change_query)}",
     )
 
 
@@ -296,4 +294,15 @@ def upload_placeholder(request: Request):
             return RedirectResponse("/login", status_code=303)
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
-        return upload_page(request)
+        development_data = trader.development_data
+    # A link naming only the broker (the accounts menu, connect again, a nudge) opens its
+    # Connect tab where Connect is open to him; step 1 and every upload link say mode=upload.
+    if request.query_params.get("mode") != "upload":
+        from services.production.api import brokers
+
+        connect_href = brokers.connect_page(
+            request.query_params.get("broker", ""), development_data=development_data
+        )
+        if connect_href:
+            return RedirectResponse(connect_href, status_code=303)
+    return upload_page(request)

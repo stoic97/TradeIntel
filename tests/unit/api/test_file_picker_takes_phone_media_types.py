@@ -38,7 +38,7 @@ ACCEPT = re.compile(r'\baccept="([^"]*)"')
 
 UPLOAD_PAGES = (
     "/upload",
-    "/upload?broker=dhan",
+    "/upload?broker=dhan&mode=upload",  # changed by hand for 1334: the Upload tab, not Connect
     "/upload?broker=groww",
     "/upload?broker=other&name=Some%20Broker",
 )
