@@ -15,11 +15,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from services.production.api import (
     broker_chip,
     broker_fetch,
+    connect_sync,
     door,
     formatting,
     groww_fetch,
     process,
     routes_challenge,
+    upstox_fetch,
     zerodha_fetch,
 )
 from services.production.api import days_worth_a_look as worth
@@ -73,13 +75,18 @@ def home(request: Request):
         for app_fetch in (
             zerodha_fetch.on_visit,
             groww_fetch.on_visit,
+            upstox_fetch.on_visit,
         ):
             again = again or app_fetch(request, sess, trader)
         if again is not None:
             return RedirectResponse(again, status_code=303)
-        if request.query_params.get("connected") == broker_fetch.BROKER:
-            # Step 3: the page he lands on after a connect says what that first fetch brought.
-            request.state.connected_note = broker_chip.landed(broker_fetch.BROKER, told)
+        connected = request.query_params.get("connected")
+        if connected in connect_sync.FLOWS:
+            # Step 3 ends here: home says what the sync he watched brought (this visit's own
+            # fetch is too soon after it to call the broker again).
+            if "fetched" not in told or connected != broker_fetch.BROKER:
+                told = connect_sync.told(request, trader, connected)
+            request.state.connected_note = broker_chip.landed(connected, told)
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)

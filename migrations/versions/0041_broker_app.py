@@ -10,7 +10,7 @@ connect page can name a trading day between two fetches that no fetch read.
 A new table only: no existing row or column changes.
 
 Revision ID: 0041
-Revises: 0039
+Revises: 0043
 """
 
 import sqlalchemy as sa
@@ -19,7 +19,7 @@ from alembic import op
 from services.production.db import types as dbtypes
 
 revision = "0041"
-down_revision = "0039"
+down_revision = "0043"
 branch_labels = None
 depends_on = None
 

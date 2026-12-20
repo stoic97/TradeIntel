@@ -19,13 +19,19 @@ Three answers come back to the page:
   deleted first, and the page asks him to connect again.
 
 One fetch runs at a time for his connection (``broker_connection.claim_fetch``): a visit or a
-"Fetch now" while one runs does not call Dhan. "Fetch now" (``fetch_now``) runs the same fetch
-with no wait since the last one, and answers in a word what happened.
+"Fetch now" while one runs does not call Dhan. "Fetch now" (``fetch_now``, Sync now on the
+accounts list) runs the same fetch once ``SYNC_COOLDOWN`` has passed since the last one, and
+answers in a word what happened. A run that does not finish is kept by its kind
+(``broker_connection.note_sync_failed``), so the accounts list can say why.
 
 **A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
 so it needs every file his record was read from. If one of them can't be opened, or is not in
 Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
 is written, the since-point stays, the page opens as usual, and the log says why by its kind.
+
+``sync`` is the run the step-3 Syncing page starts after a connect (``connect_sync``): the same
+run with no wait, which also says each part as it finishes (the key opened, his trades pulled,
+the fills paired into trades, the review built), so the page can tick its checklist.
 
 Nothing here logs or shows the key. A failure is logged by its kind only, never its text.
 """
@@ -39,7 +45,7 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import Request
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import broker_connection as bc
@@ -59,6 +65,9 @@ SOURCE_ACCOUNT = "A"
 RECONNECT = "/connect/dhan?again=1"
 FETCH_GAP = timedelta(minutes=15)
 """A visit within this long of the last fetch does not call Dhan again: home opens often."""
+SYNC_COOLDOWN = timedelta(minutes=5)
+"""A Sync now within this long of the last fetch does not call the broker again; the accounts
+list says when he can sync again. Only the tap waits this long: a visit keeps ``FETCH_GAP``."""
 FIRST_LOOKBACK_DAYS = 365
 """With no record, the first fetch reaches back a year. Dhan's docs give no limit on the range;
 how far back it really answers is to be measured on a consenting live account."""
@@ -66,6 +75,15 @@ VISIT_BUDGET_SECONDS = 10.0
 """The most a visit waits on Dhan in all, across every page: home opens after the fetch."""
 IST = ZoneInfo("Asia/Kolkata")
 FILE_NAME = "dhan-connection.csv"
+
+Progress = Callable[[str], None]
+"""Told each part of a run as it finishes: one of ``PARTS``, in that order."""
+OPENED, PULLED, PAIRED, BUILT = "opened", "pulled", "paired", "built"
+PARTS = (OPENED, PULLED, PAIRED, BUILT)
+
+
+def _quiet(part: str) -> None:
+    """A run nobody watches part by part: a visit, or Fetch now."""
 
 
 class _TooSoon(Exception):
@@ -136,7 +154,12 @@ def _first_day(earlier: list[str]) -> date:
 
 
 def _ingest(
-    request: Request, sess: Session, trader: m.Trader, content: bytes, file_name: str = FILE_NAME
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    content: bytes,
+    progress: Progress = _quiet,
+    file_name: str = FILE_NAME,
 ) -> None:
     """The upload's own path (routes_upload._ingest): store, plan, write, Journals.
 
@@ -169,6 +192,7 @@ def _ingest(
         also_reads=(),
     )
     sess.commit()
+    progress(PAIRED)
     logger.info(
         "connection import=%s outcome=%s rows_in=%s rows_parsed=%s",
         imp.id,
@@ -178,6 +202,7 @@ def _ingest(
     )
     gen.for_import(sess, trader=trader)
     sess.commit()
+    progress(BUILT)
 
 
 def _fetcher(
@@ -187,16 +212,19 @@ def _fetcher(
     now: datetime,
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
+    progress: Progress = _quiet,
 ):
     def fetch(key: str, since: datetime | None) -> None:
         if since is not None and now - since < gap:
             raise _TooSoon
+        progress(OPENED)
         earlier = _earlier_texts(request, sess, trader)
         start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
         client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
         trades = client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS)
         if told is not None:
             told["fetched"] = _what_came(trades)
+        progress(PULLED)
         fetched = dt.to_tradebook(trades)
         content = dt.record_text(earlier, fetched, from_day=start).encode()
         if len(content.splitlines()) < 2:
@@ -206,17 +234,13 @@ def _fetcher(
             select(m.RawFile.id).where(m.RawFile.trader_id == trader.id, m.RawFile.sha256 == digest)
         ).first()
         if already is None:
-            _ingest(request, sess, trader, content)
+            _ingest(request, sess, trader, content, progress)
 
     return fetch
 
 
 def _forget_key(sess: Session, trader: m.Trader) -> None:
-    sess.execute(
-        delete(m.BrokerConnection).where(
-            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
-        )
-    )
+    bc.lapse(sess, trader, BROKER)
 
 
 def _what_came(trades: list[dict]) -> tuple[int, str | None, str | None]:
@@ -233,6 +257,12 @@ def _what_came(trades: list[dict]) -> tuple[int, str | None, str | None]:
 NONE, DONE, BUSY, AGAIN, FAILED, SOON = "none", "done", "busy", "again", "failed", "soon"
 
 
+def _failed(sess: Session, trader: m.Trader, broker: str, kind: str, at: datetime) -> None:
+    """Keep that this run did not finish, by its kind, after the run's own rollback."""
+    bc.note_sync_failed(sess, trader, broker, kind, at)
+    sess.commit()
+
+
 def _run(
     request: Request,
     sess: Session,
@@ -240,13 +270,9 @@ def _run(
     *,
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
+    progress: Progress = _quiet,
 ) -> str:
-    kept = sess.scalars(
-        select(m.BrokerConnection.id).where(
-            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
-        )
-    ).first()
-    if kept is None:
+    if not bc.kept(sess, trader, BROKER):
         return NONE
     now = datetime.now(UTC)
     if not bc.claim_fetch(sess, trader, BROKER, now):
@@ -258,7 +284,7 @@ def _run(
             trader,
             BROKER,
             file_key,
-            _fetcher(request, sess, trader, now, gap=gap, told=told),
+            _fetcher(request, sess, trader, now, gap=gap, told=told, progress=progress),
             now=now,
         )
     except _TooSoon:
@@ -271,6 +297,7 @@ def _run(
             trader.id,
             why,
         )
+        _failed(sess, trader, BROKER, "not_carried", now)
         return FAILED
     except dc.TokenRejected:
         sess.rollback()
@@ -282,6 +309,7 @@ def _run(
         logger.warning(
             "trader %s: the Dhan fetch did not finish (%s)", trader.id, type(failed).__name__
         )
+        _failed(sess, trader, BROKER, "no_answer", now)
         return FAILED
     finally:
         bc.release_fetch(sess, trader, BROKER)
@@ -302,6 +330,20 @@ def on_visit(
 
 
 def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
-    """ "Fetch now": the same fetch as opening Scope, with no wait since the last one. Returns
-    one of NONE, DONE, BUSY, AGAIN or FAILED."""
-    return _run(request, sess, trader, gap=timedelta(0))
+    """ "Fetch now" (Sync now): the same fetch as opening Scope, once ``SYNC_COOLDOWN`` has passed
+    since the last one. Returns one of NONE, DONE, BUSY, AGAIN, FAILED or SOON."""
+    return _run(request, sess, trader, gap=SYNC_COOLDOWN)
+
+
+Came = tuple[int, str | None, str | None]
+"""What a fetch brought: how many trades, and the first and last day they fall on."""
+
+
+def sync(
+    request: Request, sess: Session, trader: m.Trader, progress: Progress
+) -> tuple[str, Came | None]:
+    """The Syncing page's run (``connect_sync``): Fetch now's run, told part by part. Returns
+    the run's word and what Dhan sent (None when the run never reached Dhan)."""
+    told: dict = {}
+    outcome = _run(request, sess, trader, gap=timedelta(0), told=told, progress=progress)
+    return outcome, told.get("fetched")
