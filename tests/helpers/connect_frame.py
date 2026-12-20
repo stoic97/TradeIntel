@@ -32,7 +32,7 @@ def registry_keys() -> tuple[str, ...]:
 
 PROBE = (
     '{% from "connect/_frame.html" import connect_frame with context %}'
-    "<main>{{ connect_frame(f) }}</main>"
+    "<main>{{ connect_frame(f, error=error) }}</main>"
 )
 
 
@@ -41,10 +41,13 @@ def frame(key: str) -> dict:
     return connect_guides.frame_for(key, BASE_URL)
 
 
-def render_frame(key: str) -> str:
-    """The frame's HTML for one broker, as its page would draw it."""
+def render_frame(key: str, error: object = None) -> str:
+    """The frame's HTML for one broker, as its page would draw it; ``error`` is a refusal the
+    route passes (a sentence, or a refusal with a link in it)."""
     env = template_env({"probe_connect.html": PROBE})
-    return env.get_template("probe_connect.html").render(f=frame(key), csrf_token="probe")
+    return env.get_template("probe_connect.html").render(
+        f=frame(key), csrf_token="probe", error=error
+    )
 
 
 def said(html: str) -> str:

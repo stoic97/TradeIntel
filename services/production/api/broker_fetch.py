@@ -27,6 +27,10 @@ so it needs every file his record was read from. If one of them can't be opened,
 Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
 is written, the since-point stays, the page opens as usual, and the log says why by its kind.
 
+``sync`` is the run the step-3 Syncing page starts after a connect (``connect_sync``): the same
+run with no wait, which also says each part as it finishes (the key opened, his trades pulled,
+the fills paired into trades, the review built), so the page can tick its checklist.
+
 Nothing here logs or shows the key. A failure is logged by its kind only, never its text.
 """
 
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -66,6 +71,15 @@ VISIT_BUDGET_SECONDS = 10.0
 IST = ZoneInfo("Asia/Kolkata")
 FILE_NAME = "dhan-connection.csv"
 
+Progress = Callable[[str], None]
+"""Told each part of a run as it finishes: one of ``PARTS``, in that order."""
+OPENED, PULLED, PAIRED, BUILT = "opened", "pulled", "paired", "built"
+PARTS = (OPENED, PULLED, PAIRED, BUILT)
+
+
+def _quiet(part: str) -> None:
+    """A run nobody watches part by part: a visit, or Fetch now."""
+
 
 class _TooSoon(Exception):
     """The last fetch was within ``FETCH_GAP``: nothing is fetched and the since-point stays."""
@@ -88,10 +102,19 @@ def _store(request: Request) -> FileStore:
     return FileStore(root=settings.file_store, key=settings.file_key)
 
 
-def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
+def _earlier_texts(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    *,
+    carries: Callable[[str], bool] = dt.carries,
+    shape: str = "Dhan's tradebook",
+) -> list[str]:
     """The files his current record was read from, oldest first; none when he has no record.
 
-    Raises ``_RecordNotCarried`` when one can't be opened or is in another broker's shape.
+    ``carries`` says whether a file is in the shape the fetching broker's record is written in
+    (Dhan's tradebook by default; a Zerodha fetch passes Console's). Raises ``_RecordNotCarried``
+    when one can't be opened or is in another shape.
     """
     current = persist.current_reading(sess, trader, SOURCE_ACCOUNT)
     if current is None:
@@ -104,8 +127,8 @@ def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[st
         texts = [pl.text_of(_store(request).get(raw.sha256)) for raw in raws]
     except (NoSuchFile, CannotDecrypt) as unopened:
         raise _RecordNotCarried(type(unopened).__name__) from None
-    if not all(dt.carries(text) for text in texts):
-        raise _RecordNotCarried("an earlier file is not in Dhan's tradebook shape")
+    if not all(carries(text) for text in texts):
+        raise _RecordNotCarried(f"an earlier file is not in {shape} shape")
     return texts
 
 
@@ -125,7 +148,14 @@ def _first_day(earlier: list[str]) -> date:
     return _today() - timedelta(days=FIRST_LOOKBACK_DAYS)
 
 
-def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -> None:
+def _ingest(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    content: bytes,
+    progress: Progress = _quiet,
+    file_name: str = FILE_NAME,
+) -> None:
     """The upload's own path (routes_upload._ingest): store, plan, write, Journals.
 
     It differs from an upload in one way: the file is his whole record already (the earlier days
@@ -150,13 +180,14 @@ def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -
         trader=trader,
         plan=plan,
         raw_sha256=stored.sha256,
-        original_name=FILE_NAME,
+        original_name=file_name,
         stored_path=str(stored.path),
         size=stored.size,
         source_account=SOURCE_ACCOUNT,
         also_reads=(),
     )
     sess.commit()
+    progress(PAIRED)
     logger.info(
         "connection import=%s outcome=%s rows_in=%s rows_parsed=%s",
         imp.id,
@@ -166,6 +197,7 @@ def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -
     )
     gen.for_import(sess, trader=trader)
     sess.commit()
+    progress(BUILT)
 
 
 def _fetcher(
@@ -175,16 +207,19 @@ def _fetcher(
     now: datetime,
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
+    progress: Progress = _quiet,
 ):
     def fetch(key: str, since: datetime | None) -> None:
         if since is not None and now - since < gap:
             raise _TooSoon
+        progress(OPENED)
         earlier = _earlier_texts(request, sess, trader)
         start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
         client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
         trades = client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS)
         if told is not None:
             told["fetched"] = _what_came(trades)
+        progress(PULLED)
         fetched = dt.to_tradebook(trades)
         content = dt.record_text(earlier, fetched, from_day=start).encode()
         if len(content.splitlines()) < 2:
@@ -194,7 +229,7 @@ def _fetcher(
             select(m.RawFile.id).where(m.RawFile.trader_id == trader.id, m.RawFile.sha256 == digest)
         ).first()
         if already is None:
-            _ingest(request, sess, trader, content)
+            _ingest(request, sess, trader, content, progress)
 
     return fetch
 
@@ -228,6 +263,7 @@ def _run(
     *,
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
+    progress: Progress = _quiet,
 ) -> str:
     kept = sess.scalars(
         select(m.BrokerConnection.id).where(
@@ -246,7 +282,7 @@ def _run(
             trader,
             BROKER,
             file_key,
-            _fetcher(request, sess, trader, now, gap=gap, told=told),
+            _fetcher(request, sess, trader, now, gap=gap, told=told, progress=progress),
             now=now,
         )
     except _TooSoon:
@@ -293,3 +329,17 @@ def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
     """ "Fetch now": the same fetch as opening Scope, with no wait since the last one. Returns
     one of NONE, DONE, BUSY, AGAIN or FAILED."""
     return _run(request, sess, trader, gap=timedelta(0))
+
+
+Came = tuple[int, str | None, str | None]
+"""What a fetch brought: how many trades, and the first and last day they fall on."""
+
+
+def sync(
+    request: Request, sess: Session, trader: m.Trader, progress: Progress
+) -> tuple[str, Came | None]:
+    """The Syncing page's run (``connect_sync``): Fetch now's run, told part by part. Returns
+    the run's word and what Dhan sent (None when the run never reached Dhan)."""
+    told: dict = {}
+    outcome = _run(request, sess, trader, gap=timedelta(0), told=told, progress=progress)
+    return outcome, told.get("fetched")

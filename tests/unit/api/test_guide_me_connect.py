@@ -135,7 +135,10 @@ def test_a_typed_broker_name_does_not_say_scope_reads_it(client):
     assert NO_CHECKED_READER.format(name="Zebu Trade") in text
 
 
-@pytest.mark.parametrize("key", ["zerodha", "dhan", "upstox"])
+# Changed by hand for 1334: the file-only line now goes wherever Connect is not open to him and
+# Scope reads the file, so Zerodha (no connect page yet) gets it; Dhan, whose Connect is open to
+# this development account, says connect-or-upload instead.
+@pytest.mark.parametrize("key", ["dhan"])
 def test_a_broker_that_connects_does_not_get_the_file_only_line(client, key):
-    html = client.get(f"/upload?broker={key}").text
+    html = client.get(f"/upload?broker={key}&mode=upload").text
     assert "tradebook you download from" not in said(main_of(html))

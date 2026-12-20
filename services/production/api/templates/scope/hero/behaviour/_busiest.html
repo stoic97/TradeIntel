@@ -14,4 +14,4 @@
 {%- set st = f.story %}
 {% include "scope/_busiest_story.html" %}
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
