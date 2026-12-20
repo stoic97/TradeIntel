@@ -190,7 +190,6 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
         redirect_url=_redirect_url(request),
         dashboard_url=brokers.BY_KEY[BROKER].connect_url,
         blocked=brokers.BLOCKED.format(name="Fyers"),
-        upload_href=f"/upload?broker={BROKER}",
         **extra,
     )
 

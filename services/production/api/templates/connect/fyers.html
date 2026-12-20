@@ -6,6 +6,7 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, field %}
 {% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
+{% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
 <div class="connect-app">
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
@@ -50,7 +51,7 @@
   {%- else %}
   <h1 class="title">Connect Fyers</h1>
   {%- if open_to_him %}
-  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="{{ upload_href }}">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect Fyers</span></nav>
+  {{ broker_tabs("fyers", "/connect/fyers", "connect") }}
   {%- endif %}
   {%- if not open_to_him %}
   <p class="body">{{ not_open }}</p>

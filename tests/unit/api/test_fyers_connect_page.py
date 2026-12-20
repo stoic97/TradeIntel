@@ -26,7 +26,7 @@ from sqlalchemy import select, update
 
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
-from services.production.api import broker_chip, routes_consent
+from services.production.api import broker_chip, brokers
 from services.production.api import fyers_fetch as ff
 from services.production.api import routes_connect_fyers as rf
 from services.production.db import models as m
@@ -395,15 +395,20 @@ def test_disconnect_forgets_fyers_alone(client, engine):
 def test_fyers_is_in_the_shared_lists():
     assert broker_chip.WHERE["fyers"] == "/connect/fyers"
     assert broker_chip.ADAPTER_BROKER["fyers_tradebook_v1"] == "fyers"
-    assert "fyers" in routes_consent.CONNECT_TABS
+    # Changed by hand on merging 1334: the connect registry is brokers.CONNECT_PAGES.
+    assert brokers.CONNECT_PAGES["fyers"] == "/connect/fyers"
 
 
 def test_fyers_upload_tab_has_a_connect_tab_beside_it(client):
-    page = client.get("/upload?broker=fyers")
+    # Changed by hand on merging 1334: the shared strip's words, and mode=upload names the tab.
+    page = client.get("/upload?broker=fyers&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/fyers">Connect Fyers</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/fyers">Connect broker</a>' in page.text
     tab = client.get("/connect/fyers")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=fyers">Upload a file</a>' in tab.text
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=fyers&amp;mode=upload">'
+        "Upload tradebook</a>"
+    ) in tab.text
 
 
 def test_a_visit_fetches_fyers_from_home(client, engine):

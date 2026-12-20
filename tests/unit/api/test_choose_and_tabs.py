@@ -43,6 +43,7 @@ CONNECT_LINES = {
     "dhan": "Connect · paste a Dhan token each day",
     "upstox": "Connect · sign in on Upstox each day",
     "groww": "Connect · paste a Groww token each day",
+    "fyers": "Connect · sign in on Fyers each day",
 }
 NOT_OPEN_LINE = "Upload its tradebook"
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"
@@ -151,7 +152,7 @@ def test_each_card_says_its_mode_for_a_development_account(client):
         "upstox": NOT_OPEN_LINE,
         "groww": CONNECT_LINES["groww"],
         "angelone": UPLOAD_ONLY_LINE,
-        "fyers": UPLOAD_ONLY_LINE,
+        "fyers": CONNECT_LINES["fyers"],
         "other": OTHER_LINE,
     }
 
@@ -161,7 +162,7 @@ def test_once_each_page_is_built_the_four_say_how_they_connect(client, monkeypat
     lines = card_lines(client.get("/connect").text)
     for key in FOUR:
         assert lines[key] == CONNECT_LINES[key], key
-    assert lines["angelone"] == lines["fyers"] == UPLOAD_ONLY_LINE
+    assert lines["angelone"] == UPLOAD_ONLY_LINE
 
 
 # Changed by hand for 18773: a real account sees Dhan's connect line now (consent version 3
@@ -282,10 +283,13 @@ def test_step_two_says_connect_or_upload_where_connect_is_open(client):
     assert FILE_ONLY.format(name="Dhan") not in text
 
 
-@pytest.mark.parametrize("key", ["fyers"])
-def test_step_two_says_upload_only_where_connect_is_not_open(client, key):
+# Changed by hand on merging 1342: Fyers connects now, so every broker Scope reads has a Connect;
+# where it is not open to him (a real account under a draft consent), step 2 says upload only.
+@pytest.mark.parametrize("key", ["fyers", "groww"])
+def test_step_two_says_upload_only_where_connect_is_not_open(client, engine, monkeypatch, key):
+    draft(monkeypatch)
     name = brokers.BY_KEY[key].name
-    text = said(main_of(client.get(f"/upload?broker={key}").text))
+    text = said(main_of(real(client, engine).get(f"/upload?broker={key}").text))
     assert FILE_ONLY.format(name=name) in text
     assert CONNECT_SUB.format(name=name) not in text
 
@@ -332,7 +336,7 @@ def test_each_of_the_four_has_the_tabs_once_its_page_is_built(client, monkeypatc
     ]
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers", "kotak", "sahi"])
+@pytest.mark.parametrize("key", ["angelone", "kotak", "sahi"])
 def test_an_upload_only_broker_has_no_tabs(client, monkeypatch, key):
     every_page_built(monkeypatch)
     html = client.get(f"/upload?broker={key}").text
@@ -377,7 +381,7 @@ def test_a_link_naming_only_the_broker_opens_connect(client):
     assert (r.status_code, r.headers["location"]) == (303, "/connect/dhan")
 
 
-@pytest.mark.parametrize("key", ["dhan", "zerodha", "groww"])
+@pytest.mark.parametrize("key", ["dhan", "zerodha", "groww", "fyers"])
 def test_the_upload_tab_on_a_connect_page_does_not_loop_back_to_connect(client, key):
     """The Upload tab on each connect page is the shared strip's, which says mode=upload: a link
     naming the broker alone would send him straight back to Connect."""
@@ -422,7 +426,7 @@ def test_mode_upload_forces_the_upload_tab(client):
     assert '<form class="upload"' in r.text
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers", "upstox"])
+@pytest.mark.parametrize("key", ["angelone", "kotak", "upstox"])
 def test_a_link_to_a_broker_with_no_connect_opens_its_upload(client, key):
     r = client.get(f"/upload?broker={key}", follow_redirects=False)
     assert r.status_code == 200
@@ -525,9 +529,13 @@ def test_a_broker_turns_on_by_its_entry_alone(client, monkeypatch):
     ]
 
 
-def test_fyers_stays_upload_only_today(client):
-    assert card_lines(client.get("/connect").text)["fyers"] == UPLOAD_ONLY_LINE
-    assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == []
+def test_fyers_connects_now_its_page_is_on_main(client):
+    """Changed by hand on merging 1342: Fyers' page is on main and consent 3.1 names it."""
+    assert card_lines(client.get("/connect").text)["fyers"] == CONNECT_LINES["fyers"]
+    assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == [
+        (UPLOAD_TAB, "/upload?broker=fyers&mode=upload", True),
+        (CONNECT_TAB, "/connect/fyers", False),
+    ]
 
 
 # ---------- Other broker: its field opens in place, under the cards ----------
