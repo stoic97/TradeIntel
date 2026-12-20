@@ -114,9 +114,9 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     him = _trader(client, engine)
     exp = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=20)
     answer = _connect(him, token=made_up_token("1000000001", exp))
-    # Changed by hand for TICKET-1279: the connect lands on home with ?connected=dhan, so the
-    # page says what the first fetch brought (step 3); it is still home, his report.
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand for TICKET-1336: the connect goes to step 3, the Syncing page, which runs
+    # the first fetch and then goes home with ?connected=dhan (test_connect_sync.py).
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     row = _row(engine, RIKK)
     assert row is not None and row.key_expires_at == exp
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
@@ -154,7 +154,8 @@ def test_a_real_account_connects_and_a_grant_is_recorded(client, engine):
     page = him.get("/connect/dhan")
     assert 'action="/connect/dhan"' in page.text and rc.NOT_OPEN not in _text(page.text)
     answer = _connect(him)
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand on merging 1336: a connect goes on to step 3's Syncing page.
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     assert _row(engine, RIKK) is not None
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
     assert all(call[0] == "GET" for call in fake.calls), "every call to Dhan only reads"
