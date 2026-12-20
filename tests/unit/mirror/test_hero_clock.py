@@ -244,7 +244,7 @@ def test_each_block_says_how_many_trades_are_behind_it(client):
     html = client.get(HERO).text
     for key, n in (("by-hour", 40), ("grid", 40), ("first-30", 40), ("overnight", 40)):
         said = text(section(html, f'data-hero-block="{key}"'))
-        assert f"{n} trades behind this" in said, key
+        assert f"{n} trades counted in “" in said, key
 
 
 def test_every_hour_opens_its_trades(client):
