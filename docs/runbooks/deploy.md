@@ -848,16 +848,18 @@ opening Scope does. `scope-broker-sync.timer` starts `scope-broker-sync.service`
 23:30 IST; each run is `cli broker-sync`, one connection at a time, then it exits, at nice 10,
 half a CPU and 300 MB at most.
 
-**What a run does.** It reads the exchange calendar the repo keeps
-(`services/shared/market/exchange_closures.yaml`, NSE and MCX). On a holiday or a weekend it
-prints `not a trading day` and fetches nothing. On a day the calendar has no data for it fetches
-nothing, prints `the exchange calendar has no data for <day>`, and exits 2, so the unit shows
-failed: add the exchanges' next holiday circulars to the yaml's `announced` block. **The calendar
-speaks for days up to 31 Dec 2026 today**; without next year's circulars every run from
-1 Jan 2027 stops there. On a trading day, for each connection:
+**What a run does.** It runs on every weekday (Monday to Friday, India time). It reads the
+exchange calendar the repo keeps (`services/shared/market/exchange_closures.yaml`, NSE's days: the
+equity and F&O session the job runs after). On a weekend, or a weekday the calendar knows NSE was
+shut, it prints `not a trading day` and fetches nothing. On a weekday the calendar has no data for
+it prints `calendar has no data for <day>; syncing anyway` and runs as usual, so a calendar that
+runs out never stops the sync; only the missed-day record (below) waits for the calendar. A repo
+test (`tests/unit/repo/test_exchange_calendar_ahead.py`) fails from 1 November if the next year's
+NSE, BSE or MCX holidays are not in the yaml. On each day it runs, for each connection:
 
 - a key that has ended is never sent to the broker: the connection is marked to reconnect, and
-  for a broker that gives only the day's trades (Zerodha) the day is recorded as missed;
+  for a broker that gives only the day's trades (Zerodha) the day is recorded as missed, on a day
+  the calendar knows NSE traded (never on a day it has no data for);
 - a trader whose broker consent is not on the version in force (v4, which says Scope fetches
   after each trading day) is skipped;
 - otherwise the same fetch as a visit runs; a failure is recorded on the connection with a short

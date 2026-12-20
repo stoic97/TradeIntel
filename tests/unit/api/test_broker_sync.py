@@ -3,7 +3,9 @@ nobody signed in, as opening Scope would.
 
 Gate 1 of the ticket, line by line: the job fetches every live connection; it skips an ended key
 and marks it; it records a failure; it never runs two fetches at once for one trader; it does
-nothing on a holiday, and refuses to guess on a day the exchange calendar has no data for. Beside
+nothing on a holiday. The founder's change of 20 Dec on the PR: the job runs on every weekday,
+skips only a day NSE's calendar knows was shut, and runs anyway on a weekday the calendar has no
+data for, recording no missed day there, so a calendar that runs out never stops it. Beside
 the gate: consent version 4 says the job exists, and no key, token or account number reaches the
 log.
 
@@ -47,7 +49,8 @@ from tests.helpers.kite_fake import connect as kite_connect
 TRADING_DAY = date(2026, 12, 18)  # a Friday NSE traded
 HOLIDAY = date(2026, 12, 25)  # Christmas, in NSE's holiday circular
 SATURDAY = date(2026, 12, 19)
-NO_DATA = date(2027, 3, 1)  # past the last day the kept calendar speaks for
+NO_DATA = date(2027, 3, 1)  # a Monday past the last day the kept calendar speaks for
+NO_DATA_SATURDAY = date(2027, 3, 6)
 DHAN_ACCOUNT = "1000000001"  # the made-up client id inside made_up_token()
 
 HOW_OFTEN_V4 = (
@@ -195,14 +198,14 @@ def test_the_connect_page_shows_the_version_4_sentence_before_he_agrees(client, 
     assert HOW_OFTEN_V3 not in page.replace(HOW_OFTEN_V4, "")
 
 
-# ---------- trading days: the calendar the repo keeps, never a guess ----------
+# ---------- trading days: every weekday but a holiday the calendar knows ----------
 
 
 def test_a_day_nse_traded_is_a_trading_day():
     assert bs.trading_day(TRADING_DAY) == bs.TRADING
 
 
-@pytest.mark.parametrize("day", [HOLIDAY, SATURDAY])
+@pytest.mark.parametrize("day", [HOLIDAY, SATURDAY, NO_DATA_SATURDAY])
 def test_a_holiday_or_a_weekend_is_not(day):
     assert bs.trading_day(day) == bs.CLOSED
 
@@ -211,17 +214,33 @@ def test_a_day_the_calendar_has_no_data_for_is_unknown():
     assert bs.trading_day(NO_DATA) == bs.UNKNOWN
 
 
-def test_on_a_holiday_the_job_does_nothing(engine):
+def test_the_job_skips_a_known_holiday(engine):
     rikk, dhan, kite = _two_connected(engine)
+    _end_key(engine, "other", "zerodha")
     assert _run(rikk.app, engine, today=HOLIDAY) == []
     assert dhan.calls == [] and _trades_calls(kite) == []
+    with make_session(engine) as sess:
+        assert fetch_gaps.missed(sess, _trader(sess, "other"), "zerodha") == []
 
 
-def test_on_a_day_with_no_calendar_data_the_job_refuses_and_calls_nobody(engine):
+@pytest.mark.parametrize("day", [SATURDAY, NO_DATA_SATURDAY])
+def test_the_job_skips_a_weekend(engine, day):
     rikk, dhan, kite = _two_connected(engine)
-    with pytest.raises(bs.CalendarUnknown):
-        _run(rikk.app, engine, today=NO_DATA)
+    assert _run(rikk.app, engine, today=day) == []
     assert dhan.calls == [] and _trades_calls(kite) == []
+
+
+def test_the_job_runs_on_an_unknown_weekday_and_records_no_missed_day(engine, caplog):
+    rikk, dhan, kite = _two_connected(engine)
+    _end_key(engine, "other", "zerodha")
+    caplog.set_level(logging.INFO)
+    outcomes = {o.broker: o.word for o in _run(rikk.app, engine, today=NO_DATA)}
+    assert outcomes == {"dhan": "done", "zerodha": "reconnect"}
+    assert _trades_calls(dhan) and _trades_calls(kite) == []
+    assert "calendar has no data for 2027-03-01; syncing anyway" in caplog.text
+    with make_session(engine) as sess:
+        assert _row(sess, "other", "zerodha").sync_state == bs.RECONNECT
+        assert bc.missed_days(sess, _trader(sess, "other"), "zerodha") == []
 
 
 # ---------- gate 1: every live connection is fetched, through each broker's own fetcher ----------
@@ -445,7 +464,21 @@ def test_the_command_on_a_holiday_says_so_and_exits_cleanly(capsys):
     assert "not a trading day" in capsys.readouterr().out
 
 
-def test_the_command_on_a_day_with_no_calendar_data_exits_non_zero(capsys):
-    with pytest.raises(SystemExit) as stopped:
-        cli.main(["--db", os.environ["SCOPE_DB"], "broker-sync", "--today", NO_DATA.isoformat()])
-    assert stopped.value.code not in (0, None)
+def test_the_command_on_a_weekday_with_no_calendar_data_runs_and_exits_cleanly(capsys, tmp_path):
+    # A new, empty database and one named login with no connection: the run reaches no broker.
+    db = f"sqlite:///{tmp_path}/scope.db"
+    cli.main(["--db", db, "init-db"])
+    cli.main(
+        [
+            "--db",
+            db,
+            "broker-sync",
+            "--today",
+            NO_DATA.isoformat(),
+            "--login-id",
+            "nobody-connected",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert "calendar has no data for 2027-03-01; syncing anyway" in out
+    assert "broker-sync: 2027-03-01: 0 connections" in out

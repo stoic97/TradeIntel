@@ -26,8 +26,9 @@ to the market data and fetches the stock days traders need, then exits. It print
 and reasons only. With no usable Fyers login it says "needs login", touches nothing, and exits 0.
 
 ``broker-sync`` is a timer's job too (``deploy/scope-broker-sync.timer``): after each trading day
-it fetches every live broker connection, as opening Scope would (``broker_sync``). On a day the
-exchanges were shut it says so and exits 0; on a day the calendar has no data for, it exits 2.
+it fetches every live broker connection, as opening Scope would (``broker_sync``). On a weekend or
+a holiday NSE's calendar knows, it says so and fetches nothing; on a weekday the calendar has no
+data for, it says so and syncs anyway.
 """
 
 from __future__ import annotations
@@ -416,11 +417,7 @@ def cmd_broker_sync(args: argparse.Namespace) -> None:
         print(f"broker-sync: {today.isoformat()} is not a trading day; nothing fetched")
         return
     if day == broker_sync.UNKNOWN:
-        print(
-            f"broker-sync: the exchange calendar has no data for {today.isoformat()}; "
-            "nothing fetched (add the exchanges' holiday circulars to exchange_closures.yaml)"
-        )
-        raise SystemExit(2)
+        print(f"broker-sync: calendar has no data for {today.isoformat()}; syncing anyway")
     settings = dataclasses.replace(Settings.from_env(), database_url=args.db)
     engine = make_engine(args.db)
     state = SimpleNamespace(settings=settings, code_version=code_version(), engine=engine)

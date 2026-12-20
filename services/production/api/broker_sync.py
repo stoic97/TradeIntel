@@ -7,15 +7,18 @@ the same fetch as opening Scope, through that broker's own fetcher (``FETCHERS``
 
 What a run does, in order:
 
-- **Trading days only.** The day is read from the exchange calendar the repo keeps
-  (``closures.calendars``, NSE and MCX). A holiday or a weekend fetches nothing. A day the calendar
-  cannot speak for is never guessed: ``CalendarUnknown`` is raised before anything is read.
+- **Every weekday but a known holiday.** A weekend fetches nothing, and neither does a weekday
+  NSE's calendar (``closures.calendars``; the equity and F&O session the job serves) knows was
+  shut. A weekday the calendar has no data for is synced anyway, and the log says so: a calendar
+  that runs out must never stop the sync (the founder's change of 20 Dec). A repo test reminds us
+  from 1 November to add the next year's holidays.
 - **His consent says so.** A connection is fetched only when his latest broker decision is a grant
   on the text in force and that text says Scope fetches after each trading day (``after_close``).
   A grant on an older text is asked again on his next visit, as every new version is.
 - **An ended key is never sent.** The connection is marked to reconnect (``RECONNECT``) and, for a
   broker that gives only the day's trades, the day is recorded as missed
-  (``broker_connection.note_missed_day``; ``fetch_gaps`` names it). A broker app kept with no
+  (``broker_connection.note_missed_day``; ``fetch_gaps`` names it), but only on a day the
+  calendar knows was a trading day, so a holiday is never named as missed. A broker app kept with no
   day's key left (a visit deleted the ended one) is the same: the day is recorded as missed.
 - **One fetch at a time for a trader.** Each fetcher takes the run with ``claim_fetch``, as a visit
   does; a run already going (a visit, "Fetch now") is left to finish (``busy``). The job itself
@@ -54,8 +57,8 @@ from services.shared.market import closures
 logger = logging.getLogger(__name__)
 
 TRADING, CLOSED, UNKNOWN = "trading", "closed", "unknown"
-EXCHANGES = ("NSE", "MCX")
-"""Whose sessions make a trading day: the equity and F&O close, and MCX's evening."""
+EXCHANGE = "NSE"
+"""Whose holidays the job skips: the equity and F&O session it runs after."""
 
 # A connection's state as the sync leaves it (broker_connection.sync_state). None is the usual
 # state: the last fetch worked, and last_fetched_at says when.
@@ -78,10 +81,6 @@ REASONS = {
 Fetcher = Callable[[Any, Session, m.Trader], tuple[str, str | None]]
 """One broker's fetch, as a visit runs it: (request, session, trader) -> (word, reason). The word
 is one of broker_fetch's (DONE, BUSY, AGAIN, FAILED, NONE, SOON); the reason, for FAILED only."""
-
-
-class CalendarUnknown(Exception):
-    """The exchange calendar has no data for the day, so whether it traded is not guessed."""
 
 
 @dataclass(frozen=True)
@@ -114,15 +113,16 @@ from the last fetch on, so an ended Dhan key loses no day."""
 
 
 def trading_day(day: date, calendars: Mapping[str, closures.Calendar] | None = None) -> str:
-    """TRADING when NSE or MCX was (or will be) open that day, CLOSED when both say shut, and
-    UNKNOWN when neither says open and one of them cannot speak for the day."""
+    """CLOSED on a weekend, or on a weekday NSE's calendar knows was (or will be) shut; TRADING
+    on a weekday it knows was open; UNKNOWN on a weekday it has no data for, which is synced."""
+    if day.weekday() >= 5:
+        return CLOSED
     known = closures.calendars() if calendars is None else calendars
-    said = [known[x].is_open(day) if x in known else None for x in EXCHANGES]
-    if any(s is True for s in said):
-        return TRADING
-    if any(s is None for s in said):
+    calendar = known.get(EXCHANGE)
+    said = calendar.is_open(day) if calendar is not None else None
+    if said is None:
         return UNKNOWN
-    return CLOSED
+    return TRADING if said else CLOSED
 
 
 def label(state: str | None, reason: str | None, broker_name: str) -> str:
@@ -175,9 +175,10 @@ def _mark(sess: Session, trader_id: int, broker: str, state: str, reason: str | 
     sess.commit()
 
 
-def _ended(sess: Session, trader: m.Trader, broker: str, today: date) -> Outcome:
+def _ended(sess: Session, trader: m.Trader, broker: str, today: date, known: bool) -> Outcome:
+    """Mark it to reconnect; record the day as missed only when the calendar knows it traded."""
     _mark(sess, trader.id, broker, RECONNECT, None)
-    if broker in DAY_ONLY:
+    if broker in DAY_ONLY and known:
         bc.note_missed_day(sess, trader, broker, today)
         sess.commit()
     return Outcome(trader.id, broker, RECONNECT)
@@ -190,6 +191,7 @@ def _one(
     broker: str,
     *,
     today: date,
+    known: bool,
     now: datetime,
     fetchers: Mapping[str, Fetcher],
 ) -> Outcome:
@@ -198,7 +200,7 @@ def _one(
         return Outcome(trader.id, broker, SKIPPED, NO_FETCHER)
     row = _row(sess, trader.id, broker)
     if row is None or now >= row.key_expires_at:
-        return _ended(sess, trader, broker, today)
+        return _ended(sess, trader, broker, today, known)
     if not _after_close_granted(sess, trader):
         return Outcome(trader.id, broker, SKIPPED, CONSENT)
     try:
@@ -213,7 +215,7 @@ def _one(
         )
         word, reason = bf.FAILED, NO_ANSWER
     if word == bf.AGAIN:  # the broker refused the key: the fetcher deleted Scope's copy
-        return _ended(sess, trader, broker, today)
+        return _ended(sess, trader, broker, today, known)
     if word == bf.FAILED:
         reason = reason if reason in REASONS else NO_ANSWER
         _mark(sess, trader.id, broker, FAILED, reason)
@@ -236,11 +238,13 @@ def run(
     """One run of the after-close sync for ``today`` (India's date). ``request`` is anything with
     the app's ``state`` (settings, code_version, the broker transports), as a visit has.
 
-    Returns one outcome per connection; none on a day the exchanges were shut. Raises
-    ``CalendarUnknown`` on a day the calendar cannot speak for, before anything is read."""
+    Returns one outcome per connection; none on a weekend or a known holiday. A weekday the
+    calendar has no data for is synced, and no day is recorded as missed on it."""
     day = trading_day(today, calendars)
     if day == UNKNOWN:
-        raise CalendarUnknown(f"the exchange calendar has no data for {today.isoformat()}")
+        logger.warning(
+            "broker-sync: calendar has no data for %s; syncing anyway", today.isoformat()
+        )
     if day == CLOSED:
         logger.info("broker-sync: %s is not a trading day; nothing fetched", today.isoformat())
         return []
@@ -251,7 +255,16 @@ def run(
         trader = sess.get(m.Trader, trader_id)
         if trader is None:
             continue
-        outcome = _one(sess, request, trader, broker, today=today, now=now, fetchers=chosen)
+        outcome = _one(
+            sess,
+            request,
+            trader,
+            broker,
+            today=today,
+            known=day == TRADING,
+            now=now,
+            fetchers=chosen,
+        )
         logger.info(
             "broker-sync: trader %s %s %s%s",
             trader_id,

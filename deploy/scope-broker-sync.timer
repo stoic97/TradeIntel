@@ -2,10 +2,10 @@
 #
 # Starts scope-broker-sync.service twice a day, in India time: at 16:00, after the equity and F&O
 # close, and at 23:30, late in MCX's evening session, before a Kite or Upstox day's key ends
-# overnight. The command itself checks the exchange calendar: on a holiday or a weekend it fetches
-# nothing, and on a day the calendar has no data for it refuses and exits non-zero. Each run is
-# also the one retry of a fetch that failed at the run before. systemd never starts a second run
-# while one is still going.
+# overnight. The command itself checks the exchange calendar: on a weekend or a holiday NSE's
+# calendar knows it fetches nothing, and on a weekday the calendar has no data for it syncs anyway.
+# Each run is also the one retry of a fetch that failed at the run before. systemd never starts a
+# second run while one is still going.
 
 [Unit]
 Description=PlusEV Scope broker sync, after the close and late evening
