@@ -254,6 +254,15 @@ def _all_trades_href(left_out: int) -> str | None:
 # against break-even, its winners' and losers' holds, its years). Nothing is counted here.
 
 
+_WHICH_MONEY = {
+    "books": "in every book on the chart",
+    "days": "on your five best days and your five worst",
+    "each-book": "in your {book} book",
+}
+"""Which trades each money block's line opens, named (the founder's note 46): every book's on
+the chart, the ten days', and one book's, under that book's own name."""
+
+
 def _book_sides(ctx: dict) -> tuple[Side, Side] | None:
     """The books as home prints them (formatting.printed_books on the verdict): the lowest and
     the highest, each opening its trades. A book has enough when the books chart draws it with a
@@ -289,6 +298,7 @@ def _money_books(r: Record) -> Block:
         _book_sides(ctx),
         sum(b.trades for b in verdict.books),
         SM.see_all_href(N.EVERY_TRADE),
+        which=_WHICH_MONEY["books"],
     )
 
 
@@ -329,6 +339,7 @@ def _money_days(r: Record) -> Block:
         sides,
         sum(s.trades for s in sides) if sides and picture else 0,
         None,  # no one list holds both fives: each side opens its own
+        which=_WHICH_MONEY["days"],
     )
 
 
@@ -376,6 +387,7 @@ def _money_each_book(r: Record) -> Block:
                 "holds": _holds(w),
                 "trades": trades,
                 "href": BK._trades_href(w.label),
+                "which": _WHICH_MONEY["each-book"].format(book=w.label),
             }
         )
     return Block(

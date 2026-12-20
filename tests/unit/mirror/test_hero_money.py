@@ -39,6 +39,7 @@ from html import unescape
 import pytest
 
 from services.production.api import scope_map as SM
+from tests.helpers import worlds
 
 try:
     from services.production.api import heroes as H
@@ -166,6 +167,14 @@ def test_the_link_sits_under_the_books(client):
     assert html.index("Your books") < at < html.index("Four chapters")
 
 
+def test_the_samples_home_links_to_the_samples_screen(engine):
+    """1238's gate 3: the sample reaches every hero screen, this one from its home too."""
+    html = worlds.signed_out().get("/sample").text
+    links = re.findall(r'<a [^>]*href="/sample/hero/money"[^>]*>(.*?)</a>', html, re.DOTALL)
+    assert len(links) == 1, links
+    assert text(links[0]).rstrip(" ›") == LINK_WORDS
+
+
 def test_chapter_one_links_to_the_screen(client):
     html = client.get("/mirror/chapter/1").text
     link = re.search(r'<a [^>]*href="/scope/hero/money"[^>]*>(.*?)</a>', html, re.DOTALL)
@@ -206,7 +215,7 @@ def test_books_block_is_homes_books_chart(client):
 
 def test_books_block_opens_every_trade(client):
     said = text(block(client.get(HERO).text, "books"))
-    assert "40 trades behind this" in said
+    assert "40 trades in every book on the chart" in said  # the words proposed for D9
 
 
 # ---------- block 2: five best days beside five worst (1224) ----------
@@ -268,7 +277,7 @@ def test_each_book_has_its_rate_against_break_even(client):
     said = text(block(client.get(HERO).text, "each-book"))
     # By hand: 6 of 38 decided trades won, 15.8, so 16 of 100.
     assert "16 of 100" in said
-    assert "40 trades behind this" in said
+    assert f"40 trades in your {BOOK} book" in said  # the words proposed for D9
 
 
 def test_a_book_with_too_few_trades_says_so(client, engine):

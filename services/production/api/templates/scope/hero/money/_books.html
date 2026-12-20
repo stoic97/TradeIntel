@@ -6,4 +6,4 @@
 {%- if books_chart %}
 {% include "scope/_books_chart.html" %}
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}

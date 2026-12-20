@@ -19,7 +19,7 @@
 <p class="body-small">Your five best days and your five worst, each as your running result through the day, on one clock and one rupee scale. A dot is where a trade closed.</p>
 <div class="hero-days__picture">{{ b.data.picture }}</div>
 {{ chart_caption("day") }}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
 {%- else %}
 <p class="body-small">The picture of your ten days needs ten trading days. You have <span class="num">{{ Figure(b.data.days_have, "days")|count }}</span>.</p>
 {%- endif %}

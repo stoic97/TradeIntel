@@ -34,6 +34,6 @@
   {%- endif %}
   {{ math_table(e.book.years, "Year", "years", labelledby="hero-book-years-" ~ loop.index) }}
   {%- endif %}
-  {{ behind(e.trades, e.href) }}
+  {{ behind(e.trades, e.href, e.which) }}
 </div>
 {%- endfor %}
