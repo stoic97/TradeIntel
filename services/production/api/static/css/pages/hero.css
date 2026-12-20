@@ -31,7 +31,12 @@
 .hero-remember__figure { font: 500 28px/34px var(--font-mono); margin: var(--space-1) 0; }
 .hero-remember__was { font-size: 14px; color: var(--color-faint); }
 .hero-rule { margin: var(--space-6) 0 var(--space-4); }
-.chapter__heroes { margin-top: var(--space-4); }
+/* A chapter's hero screens, above its story cards: one card each, a full-width tap target with
+   the screen's name and a chevron, so they are not missed at the foot of the page (20 Dec). */
+.chapter__heroes { display: grid; gap: var(--space-2); margin: var(--space-4) 0; }
+.hero-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); box-sizing: border-box; min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border: 1.5px solid var(--color-action-blue); border-radius: 12px; background: var(--color-surface); color: var(--color-action-blue); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.hero-link:hover, .hero-link:focus-visible { background: var(--color-hairline); }
+.hero-link::after { content: "›"; font-size: 22px; line-height: 1; }
 .ch-diverging { display: block; width: 100%; height: auto; }
 .ch-bar--loss { fill: var(--color-loss); }
 .ch-bar--gain { fill: var(--color-gain); }
