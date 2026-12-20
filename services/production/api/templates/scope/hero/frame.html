@@ -6,7 +6,8 @@
     every figure is one its own page prints.
     Every screen also has the report's Period and Book line (layout.html), the
     info button over its title holding the notes the report pages keep there, and "Does this
-    match your trading?" at its foot, kept against the screen's key (not on the sample). -#}
+    match your trading?" just above the place for his rule, kept against the screen's key (not
+    on the sample): the screen ends on "Set this as my rule". -#}
 {% extends "layout.html" %}
 {% from "_components.html" import before_charges, button, gross_line, notes_button, sample_charges_line, uncounted_line %}
 {% from "scope/hero/_forms.html" import pair, side_line, split_bar %}
@@ -57,13 +58,13 @@
     </ul>
   </section>
   {%- endif %}
+  {%- if feedback is defined and not sample %}
+  {% include "scope/_feedback.html" %}
+  {%- endif %}
   <section class="hero-rule" data-hero-part="rule">
     {%- if a.sides %}
     <p class="body">{{ side_line(a.sides[0]) }}</p>
     {%- endif %}
     {% include "scope/hero/_rule.html" %}
   </section>
-  {%- if feedback is defined and not sample %}
-  {% include "scope/_feedback.html" %}
-  {%- endif %}
 {% endblock %}
