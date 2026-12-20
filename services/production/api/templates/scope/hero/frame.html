@@ -38,14 +38,18 @@
         <p class="body-small">{% if r.line %}{{ r.line }}{% else %}<span class="num">{{ Figure(c.k, unit_noun())|count }}</span> of <span class="num">{{ Figure(c.n, unit_noun())|count }}</span> {{ c.said }}{% endif %}{% if not c.enough %} (too few trades){% endif %}.</p>
         {%- else %}
         <p class="hero-remember__figure"><span class="num num--{{ r.figure.net|tone }}">{{ Figure(r.figure.net, "rupees", opens=r.figure.href)|rupees }}</span>{% if r.was is not none %} <span class="hero-remember__was">was {% if r.was_subject %}{{ r.was_subject }}, {% endif %}<span class="num">{{ Figure(r.was, "rupees")|rupees }}</span></span>{% endif %}</p>
+        {%- if screen.once %}
+        <p class="body-small">{% if r.figure.label != r.label %}{{ r.figure.label }}, {% endif %}<span class="num">{{ Figure(r.figure.trades, unit_noun())|count }}</span> {{ unit_noun(r.figure.trades) }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.</p>
+        {%- else %}
         <p class="body-small">{{ r.figure.label }}, across <span class="num">{{ Figure(r.figure.trades, unit_noun())|count }}</span> {{ unit_noun(r.figure.trades) }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.{% if r.reference %} {{ side_line(r.reference) }}{% endif %}</p>
+        {%- endif %}
         {%- endif %}
       </li>
       {%- endfor %}
     </ul>
   </section>
   <section class="hero-rule" data-hero-part="rule">
-    {%- if a.sides %}
+    {%- if a.sides and not screen.once %}
     <p class="body">{{ side_line(a.sides[0]) }}</p>
     {%- endif %}
     {{ button("Set this as my rule", kind="secondary", disabled=true, type="button") }}

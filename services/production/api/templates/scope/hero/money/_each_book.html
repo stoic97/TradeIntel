@@ -29,6 +29,8 @@
   {%- if e.years %}
   {{ e.years.svg }}
   {%- if e.years.thin %}<p class="body-small">{{ e.years.thin }}</p>{% endif %}
+  {%- elif e.one_year %}
+  <p class="body-small hero-book__one-year">More years show here once your file spans them.</p>
   {%- endif %}
   {{ math_table(e.book.years, "Year", "years", labelledby="hero-book-years-" ~ loop.index) }}
   {%- endif %}

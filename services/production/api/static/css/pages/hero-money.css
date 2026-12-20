@@ -7,3 +7,12 @@
    labels with them: on this screen they stop at a reading width. */
 .hero-book .wg-bar, .hero-book .wg-years { max-width: 480px; }
 [data-hero-block="days"] .td-svg { max-width: 640px; }
+/* Best and worst days: each side's figure in words above its signed bar. */
+.hero-days__row { display: grid; gap: var(--space-1); }
+.hero-days__said { margin: 0; }
+/* On a phone the ten days take the card's full width, and their figures show as the table
+   under them (the chart's own text table, otherwise kept for screen readers). */
+@media (max-width: 560px) {
+  .hero-days__picture { margin-inline: calc(-1 * var(--gutter-phone)); }
+  .hero-days__picture .table-scroll.visually-hidden { position: static !important; width: auto; height: auto; overflow: auto; clip: auto; white-space: normal; margin-inline: var(--gutter-phone); }
+}

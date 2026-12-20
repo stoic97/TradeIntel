@@ -146,6 +146,7 @@ class Record:
 class Builder:
     blocks: Callable[[Record], list[Block]]
     remember: Callable[[Record], list[Remember]]
+    once: bool = False
 
 
 @dataclass(frozen=True)
@@ -154,14 +155,18 @@ class Screen:
     blocks: list[Block]
     remember: list[Remember]
     aha: Block
+    once: bool = False
+    """The foot says each number once: a number to remember is its card alone (its figure, what
+    it is of and its trades, with no second side), and the rule place does not repeat the aha's
+    sentence, which the aha already says. Off for every screen that has not asked for it."""
 
 
 BUILDERS: dict[str, Builder] = {}
 REMEMBER_MOST = 3
 
 
-def register(key: str, *, blocks, remember) -> None:
-    BUILDERS[key] = Builder(blocks, remember)
+def register(key: str, *, blocks, remember, once: bool = False) -> None:
+    BUILDERS[key] = Builder(blocks, remember, once)
 
 
 def pick_aha(blocks: list[Block]) -> Block:
@@ -207,7 +212,7 @@ def build(key: str, record: Record, earlier: Record | None = None) -> Screen:
     blocks = builder.blocks(record)
     remember = builder.remember(record)[:REMEMBER_MOST]
     before = builder.remember(earlier) if earlier is not None and earlier.trips else None
-    return Screen(SM.HERO[key], blocks, with_was(remember, before), pick_aha(blocks))
+    return Screen(SM.HERO[key], blocks, with_was(remember, before), pick_aha(blocks), builder.once)
 
 
 # ---------- reading two sides off a page's rows ----------
@@ -356,7 +361,10 @@ def _money_each_book(r: Record) -> Block:
                 "book": book,
                 "whole": w,
                 "bar": bars.get(w.label),
-                "years": years.get(w.label),
+                # A line through one year is a single point: the table says it, the chart waits
+                # for a second year.
+                "years": years.get(w.label) if len(book.years) >= 2 else None,
+                "one_year": len(book.years) == 1,
                 "holds": _holds(w),
                 "trades": trades,
                 "href": BK._trades_href(w.label),
@@ -378,16 +386,20 @@ def _money_blocks(r: Record) -> list[Block]:
 
 
 def _money_remember(r: Record) -> list[Remember]:
-    """The five worst days beside the five best, and the lowest book beside the highest: each a
-    figure a block prints. With one book, the worst day, as the worst-days page prints it."""
+    """Each number once, as its own card: the five worst days' sum, the five best days' sum, and
+    the book home prints lowest; each a figure a block prints, opening its trades. With fewer
+    than two of those, the worst day, as the worst-days page prints it."""
     ctx = r.context
     out = []
     days = _five_days(ctx)
     if days:
-        out.append(Remember("five-days", "Your best and worst days", *days))
+        worst, best = days
+        out.append(Remember("worst-five", worst.label, worst))
+        out.append(Remember("best-five", best.label, best))
     books = _book_sides(ctx)
     if books:
-        out.append(Remember("books", "Your books", *books, subject=books[0].label))
+        low = books[0]
+        out.append(Remember("books", low.label, low, subject=low.label))
     if len(out) < 2 and ctx["worst_days"].days:
         d = ctx["worst_days"].days[0]
         day = formatting.day(d.trading_day)
@@ -408,7 +420,7 @@ def _money_remember(r: Record) -> list[Remember]:
     return out
 
 
-register("money", blocks=_money_blocks, remember=_money_remember)
+register("money", blocks=_money_blocks, remember=_money_remember, once=True)
 
 
 # ---------- Scope into your clock ----------

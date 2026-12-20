@@ -75,10 +75,9 @@ def block(html: str, key: str) -> str:
     return section(html, f'data-hero-block="{key}"')
 
 
-def _second_book(engine) -> None:
-    """Moves t01-t10 (01-03 Sep: -300, -8,000, -100 of 03 Sep's -200) to a made-up second
-    underlying, WIDGETGAS, so the record has two option books. Trips are insert-only, so this
-    is a second reading of the same made-up record, as a new import."""
+def _reading(engine, mark: str, change, extra=None) -> None:
+    """A second reading of the same made-up record, as a new import (trips are insert-only):
+    `change(row)` edits each trip's row in place; `extra(row)` returns more rows to add."""
     from datetime import UTC, datetime
 
     from sqlalchemy import select
@@ -86,14 +85,13 @@ def _second_book(engine) -> None:
     from services.production.db import models as m
     from services.production.db.session import make_session
 
-    moved = {f"t{n:02d}" for n in range(1, 11)}
     with make_session(engine) as sess:
         first = sess.scalars(select(m.Import)).one()
         raw = sess.get(m.RawFile, first.raw_file_id)
         cols = lambda row: {  # noqa: E731
             c.name: getattr(row, c.name) for c in row.__table__.columns if c.name != "id"
         }
-        new_raw = m.RawFile(**{**cols(raw), "sha256": "b" * 64})
+        new_raw = m.RawFile(**{**cols(raw), "sha256": mark * 64})
         sess.add(new_raw)
         sess.flush()
         again = m.Import(
@@ -103,10 +101,44 @@ def _second_book(engine) -> None:
         sess.flush()
         for t in sess.scalars(select(m.Trip).where(m.Trip.import_id == first.id)).all():
             row = {**cols(t), "import_id": again.id}
-            if t.trip_id in moved:
-                row["symbol"] = "WIDGETGAS"
+            change(row)
             sess.add(m.Trip(**row))
+            for more in extra(dict(row)) if extra else []:
+                sess.add(m.Trip(**more))
         sess.commit()
+
+
+def _second_book(engine) -> None:
+    """Moves t01-t10 (01-03 Sep: -300, -8,000, -100 of 03 Sep's -200) to a made-up second
+    underlying, WIDGETGAS, so the record has two option books."""
+    moved = {f"t{n:02d}" for n in range(1, 11)}
+
+    def change(row):
+        if row["trip_id"] in moved:
+            row["symbol"] = "WIDGETGAS"
+
+    _reading(engine, "b", change)
+
+
+def _a_year_earlier(engine) -> None:
+    """Every trip again, a year earlier (made up): 2025 and 2026 each hold the same 40 trades,
+    38 decided, past the 30 a year's rate needs, so the book has two counted years."""
+
+    def earlier(row):
+        from datetime import timedelta
+
+        year = timedelta(days=365)
+        return [
+            {
+                **row,
+                "trip_id": row["trip_id"] + "y",
+                "trading_day": "2025" + row["trading_day"][4:],
+                "entry_ts": row["entry_ts"] - year,
+                "exit_ts": row["exit_ts"] - year,
+            }
+        ]
+
+    _reading(engine, "c", lambda row: None, earlier)
 
 
 # ---------- gate 1: declared, and one tap from home ----------
@@ -184,8 +216,8 @@ def test_days_block_prints_both_pages_sums(client):
     hero = block(client.get(HERO).text, "days")
     said = text(hero)
     # By hand (the docstring): the worst five -24,000 across 29; the best five -3,000 across 21.
-    assert "Your worst trading days: −₹24,000 across 29 trades (too few days)." in said
-    assert "Your best trading days: −₹3,000 across 21 trades (too few days)." in said
+    assert "Your worst trading days: −₹24,000 · 29 trades (too few days)" in said
+    assert "Your best trading days: −₹3,000 · 21 trades (too few days)" in said
     worst = text(client.get("/mirror/fact/worst-days").text)
     best = text(client.get("/mirror/fact/best-days").text)
     assert "−₹24,000" in worst and "−₹3,000" in best
@@ -255,21 +287,67 @@ def test_with_no_block_having_enough_the_aha_is_the_first(client):
     assert 'href="#hero-books"' in part
 
 
-def test_numbers_to_remember_read_the_blocks_figures(client):
+def test_numbers_to_remember_are_each_one_card(client):
     part = section(client.get(HERO).text, 'data-hero-part="remember"')
     items = re.findall(r"<li\b.*?</li>", part, re.DOTALL)
     said = [text(i) for i in items]
-    assert 2 <= len(items) <= 3, said
-    assert said[0].startswith("Your best and worst days −₹24,000")
-    assert "Your best trading days: −₹3,000 across 21 trades" in said[0]
-    # One book: the worst single day, 07 Sep, from the worst-days page.
-    assert said[1].startswith("Your worst day −₹12,000")
-    assert "07 Sep 2026, across 8 trades" in said[1]
+    # By hand: the five worst days -24,000 across 29, the five best -3,000 across 21; one book,
+    # so no book card. Each card is its number, what it is of and its trades: no second side.
+    assert said == [
+        "Your worst trading days −₹24,000 29 trades (too few days).",
+        "Your best trading days −₹3,000 21 trades (too few days).",
+    ]
     for item in items:
-        assert re.search(r'href="/mirror/fact/[a-z-]+(/trades|#day-)', item), item
+        assert re.search(r'href="/mirror/fact/[a-z-]+/trades', item), item
 
 
-def test_two_books_are_remembered_lowest_beside_highest(client, engine):
+def test_the_aha_sentence_is_said_once(client, engine):
+    """With a year earlier the record has 16 days, so the ten are apart and the days block is
+    the aha (the books block has one book). By hand: the worst five are 07, 02 Sep of each year
+    and 04 Sep 2026 (by date, the earlier first on a tie: 04 Sep 2025 is earlier, so it is 04 Sep
+    2025): -12,000 x2, -8,000 x2, -2,000 = -42,000."""
+    _a_year_earlier(engine)
+    html = client.get(HERO).text
+    aha = section(html, 'data-hero-part="aha"')
+    assert 'href="#hero-days"' in aha
+    sentence = text(re.search(r'<p class="mirror hero-pair">.*?</p>', aha, re.DOTALL).group(0))
+    assert sentence.startswith("Your worst trading days: −₹42,000 across")
+    said = text(html)
+    assert said.count(sentence) == 1
+    assert "₹" not in text(section(html, 'data-hero-part="rule"'))
+    days = block(html, "days")
+    assert "hero-pair" not in days  # block 2: a plain heading, then the bars
+
+
+def test_the_ten_days_show_their_figures_as_a_table(client, engine):
+    _a_year_earlier(engine)
+    days = block(client.get(HERO).text, "days")
+    assert '<div class="hero-days__picture">' in days
+    assert "The ten days, as numbers" in days
+    assert "Tap a day to see its trades" in text(days)
+
+
+# ---------- by year: a chart only with two years ----------
+
+
+def test_one_year_is_the_table_and_a_line(client):
+    hero = block(client.get(HERO).text, "each-book")
+    assert 'class="wg-years"' not in hero
+    assert "More years show here once your file spans them." in text(hero)
+    assert 'data-table="years"' in hero
+
+
+def test_two_years_keep_the_chart(client, engine):
+    _a_year_earlier(engine)
+    hero = block(client.get(HERO).text, "each-book")
+    assert 'class="wg-years"' in hero
+    assert "More years show here" not in text(hero)
+    years = section(hero, 'data-table="years"')
+    rows = re.findall(r'<tr[^>]*><td class="table__text">(\d{4})', years)
+    assert rows == ["2025", "2026"]
+
+
+def test_two_books_remember_the_book_home_prints_lowest(client, engine):
     """Two books: WIDGETGAS (t01-t10) and WIDGETOIL (t11-t40). By hand: t01-t09 are 01 and 02
     Sep (-300 - 8,000 = -8,300) and t10 is -100: WIDGETGAS -8,400 across 10 trades;
     WIDGETOIL -25,000 + 8,400 = -16,600 across 30. Ten trades are under the 20 a book needs
@@ -279,11 +357,8 @@ def test_two_books_are_remembered_lowest_beside_highest(client, engine):
     html = client.get(HERO).text
     part = section(html, 'data-hero-part="remember"')
     said = [text(i) for i in re.findall(r"<li\b.*?</li>", part, re.DOTALL)]
-    books = [s for s in said if s.startswith("Your books")]
-    assert books, said
-    assert "WIDGETOIL options, across 30 trades" in books[0]
-    assert "−₹16,600" in books[0]
-    assert "Other options: −₹8,400 across 10 trades" in books[0]
+    assert said[2].startswith("WIDGETOIL options −₹16,600")
+    assert said[2].endswith("30 trades (too few trades).")
     home = text(client.get("/mirror").text)
     assert "−₹16,600" in home and "−₹8,400" in home
 
