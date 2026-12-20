@@ -126,6 +126,21 @@ def test_a_trade_with_no_time_stays_single():
     assert not any("s1" in (x.trip_id for x in g.trips) and len(g.trips) > 1 for g in got)
 
 
+def test_a_day_level_trade_at_midnight_is_never_grouped():
+    from dataclasses import replace
+
+    midnight = datetime.fromisoformat(f"{DAY}T00:00:00").replace(tzinfo=IST)
+    day_level = [
+        replace(t, entry_ts=midnight, exit_ts=midnight, holding_seconds=0)
+        if t.trip_id in {"s1", "s2"}
+        else t
+        for t in TRIPS
+    ]
+    assert not LG.has_time(day_level[0])
+    got = LG.group_legs(day_level, EXPIRIES)
+    assert not any({"s1", "s2"} & {x.trip_id for x in g.trips} for g in got if len(g.trips) > 1)
+
+
 # ---------- the trade list: a view, never a change ----------
 
 

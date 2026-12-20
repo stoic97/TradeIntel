@@ -1,5 +1,5 @@
 """Option legs read as the positions he built: a view of the trade list
-(definitions_v1.md, "Positions as he built them").
+(definitions_v1.md 16).
 
 A trader who sells a spread, adds a leg or rolls to the next expiry thinks of one position. The
 record keeps each trade as it is (and Annex H already joins a bought and a sold leg opened
@@ -35,9 +35,9 @@ SINGLES = "Single trades"
 
 
 def has_time(t: mx.Trip) -> bool:
-    """Whether his file gave this trade's times. A day-level export marks its trades
-    ``no_time``; every other trade has them."""
-    return not getattr(t, "no_time", False)
+    """Whether his file gave this trade's times: ``metrics.has_times``, so a day-level export's
+    trade (written at midnight in India) is never placed in minutes."""
+    return mx.has_times(t)
 
 
 @dataclass
