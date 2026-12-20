@@ -19,8 +19,9 @@ Decided here:
   ones when the count is even), in rupees. Fewer than 4 earlier weeks give no usual week.
 * **Made money** is a count, "{w} of {n} trades": a week is too few trades for a rate.
 
-Two rows join the card the moment their code is on main, and not before: "Kept your rules"
-(rule adherence, ``rules.rule_adherence``) and "Largest detractor" (``mirror.hour_labels``).
+Two rows come from their own modules: "Kept your rules" (rule adherence,
+``rules.rule_adherence``) and the hour labelled the largest detractor (``mirror.hour_labels``,
+which holds the label's words).
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from services.production.api import formatting
 from services.production.api import scope_map as SM
+from services.production.mirror import hour_labels
 
 EVERY_TRADE = "risk"
 WEEKS_BACK = 8
@@ -53,7 +55,7 @@ NO_TRADES = "No trades this week."
 HIDE = "Hide until next week"
 KEPT_ROW = "Kept your rules"
 KEPT_VALUE = "{kept} of {governed} trades"
-DETRACTOR_ROW = "Largest detractor"
+DETRACTOR_ROW = hour_labels.LARGEST_DETRACTOR
 
 
 def today() -> date:
@@ -168,7 +170,8 @@ def _extras(week: list, monday: date, rules) -> list[Extra]:
     rows: list[Extra] = []
     adherence = _optional("services.production.rules.rule_adherence")
     if adherence is not None and rules and week:
-        reckoned = adherence.reckon(rules, week)
+        # The net each trade prints everywhere (whole days, so the week's own days suffice).
+        reckoned = adherence.reckon(rules, week, SM.trade_nets(week))
         if reckoned.governed:
             rows.append(
                 Extra(

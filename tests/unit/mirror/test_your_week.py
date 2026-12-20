@@ -125,6 +125,26 @@ def test_the_optional_rows_stay_away_until_their_code_is_on_main():
         assert row.label in (KEPT_ROW, DETRACTOR_ROW)
 
 
+def test_the_kept_row_counts_the_weeks_governed_trades_with_his_rules():
+    from datetime import UTC, datetime
+
+    from services.production.rules import adherence as A
+
+    rule = A.Rule(
+        1,
+        "most_trades",
+        1,
+        datetime(2026, 1, 1, tzinfo=UTC),
+        "2026-01-01",
+        None,
+        "At most 1 trade in a day",
+    )
+    card = W.build(list(HISTORY), date(2026, 3, 23), rules=[rule])
+    kept = [row for row in card.extras if row.label == KEPT_ROW]
+    assert [row.value for row in kept] == [W.KEPT_VALUE.format(kept=3, governed=3)]
+    assert kept[0].href == "/rules/kept"
+
+
 # ---------- the card on home, through the route ----------
 
 
