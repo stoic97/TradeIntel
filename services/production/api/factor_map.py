@@ -99,7 +99,13 @@ FACTORS: tuple[Factor, ...] = (
         facts=("clock",),
     ),
     F("Clock", "Weekday", K.AT_CLICK, S.WORKED_OUT, filters=("opened",)),
-    F("Clock", "Month and year", K.ONLY_AFTER, S.WORKED_OUT, filters=("year", "closed_day")),
+    F(
+        "Clock",
+        "Month and year",
+        K.ONLY_AFTER,
+        S.WORKED_OUT,
+        filters=("year", "closed_day", "expired_on"),
+    ),
     F("Clock", "Around a scheduled release", K.BEFORE, S.HELD, checks=("S10",)),
     # Sequence
     F("Sequence", "Trade number in the day", K.AT_CLICK, S.IN_YOUR_FILE, checks=("B5",)),
@@ -169,6 +175,7 @@ FACTORS: tuple[Factor, ...] = (
     F("Holding and exits", "Losses that grew late", K.ONLY_AFTER, S.NEEDS_BARS, checks=("E4p",)),
     # Results
     F("Results", "Worst days", K.ONLY_AFTER, S.WORKED_OUT, facts=("worst-days",)),
+    F("Results", "Best days", K.ONLY_AFTER, S.WORKED_OUT, facts=("best-days",)),
     F("Results", "Best and worst trades", K.ONLY_AFTER, S.WORKED_OUT, facts=("money",)),
     F(
         "Results",
@@ -195,6 +202,21 @@ FACTORS: tuple[Factor, ...] = (
         facts=("hidden",),
     ),
     F("Results", "Days past your day limit", K.ONLY_AFTER, S.WORKED_OUT, filters=("limit",)),
+    F(
+        "Results",
+        "Rule adherence and P&L on rule breaches",
+        K.ONLY_AFTER,
+        S.WORKED_OUT,
+        filters=("rules",),
+        sources=("services.production.rules.rule_adherence",),
+    ),
+    F(
+        "Results",
+        "Your max drawdown (peak to trough)",
+        K.ONLY_AFTER,
+        S.WORKED_OUT,
+        filters=("fall",),
+    ),
     F(
         "Results",
         "Your process: risk, sizing, under a drop, day control, consistency",

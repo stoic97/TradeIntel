@@ -64,6 +64,10 @@ _CURRENCY_SEGMENTS = frozenset({"CDS", "BCD", "CUR", "CURRENCY"})
 _CURRENCY_VENUE = {"NSE": "CDS", "BSE": "BCD"}
 """A currency trade is kept on the exchange's currency segment (CDS, BCD), never read as an
 equity derivative: it pays no STT, and no equity profile or rate row is its own."""
+_SHARE_SEGMENTS = frozenset({"EQ"})
+"""The equity segment's label: a row on it, on NSE or BSE, that is not a contract is a share,
+ISIN or none (a trade fetched from Kite carries no ISIN)."""
+_SHARE_EXCHANGES = frozenset({"NSE", "BSE"})
 _WEEKDAY_RULE_SEGMENTS = frozenset({"FO", "F&O", "NFO", "BFO"})
 """Segments whose monthly expiry day the exchange's weekday rule gives, when the file leaves
 the expiry column empty: equity derivatives on NSE and BSE only."""
@@ -138,8 +142,9 @@ def _symbol_with_expiry_column(
 def nse_trading_symbol(cells: Mapping[str, str], venue: str | None, when: datetime) -> Contract:
     """The exchange's trading symbol, with the file's expiry column for the day a monthly
     symbol leaves out (the only source for a commodity or currency month); where the symbol
-    names a day too, the two must agree. A share is a symbol with an ISIN. A currency trade
-    stays on its currency segment."""
+    names a day too, the two must agree. A share is a symbol with an ISIN, or one on the EQ
+    segment of NSE or BSE (a trade fetched from Kite carries no ISIN). A currency trade stays
+    on its currency segment."""
     assert venue is not None  # the map reads the exchange (read_map checks it)
     symbol_text = cells["symbol"].strip()
     segment_label = cells["segment"].strip().upper()
@@ -157,7 +162,7 @@ def nse_trading_symbol(cells: Mapping[str, str], venue: str | None, when: dateti
         if expiry < when.date():
             raise RowRejected(f"contract {symbol_text!r} expired {expiry}, before the trade")
         return Contract(exchange, segment, symbol, expiry, strike, option_type)
-    if cells["isin"].strip():
+    if cells["isin"].strip() or (segment_label in _SHARE_SEGMENTS and exchange in _SHARE_EXCHANGES):
         return Contract(exchange, Segment.EQ, symbol_text)
     raise RowRejected(
         f"symbol {symbol_text!r} is not a contract name and the row has no ISIN -- "

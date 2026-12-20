@@ -1,19 +1,15 @@
-# Dhan's exports. DRAFT: written from the one export we hold (3,828 rows, header
-# "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade
-# Value,Status") and from what a broker of this kind typically offers. The names and
-# locations below have NOT been checked against Dhan's interface, which PRD 5.2
-# requires before a partner sees a rejection built from them.
+# Dhan's exports, for the reader of its TRADE_HISTORY_CSV file (header "Date,Time,Name,
+# Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status").
 #
-# To verify: open Dhan, list every export offered and where it sits, correct the
-# entries below, confirm quantity_unit against a real derivative row, set
-# verified: true with the date, bump version, and update
-# tests/unit/shared/test_file_maps.py::test_the_dhan_map_is_marked_unverified_today
-# together with test_quantity_unit.py and TD-029.
+# Checked against Dhan's interface on 21 Oct 2026, and again on 19 Dec 2026, when the
+# trade export Dhan Web shows had become Statements & Reports, then Equity & F&O, then
+# Global Transactions (TICKET-1301). The names below are Dhan's own, as a rejection says
+# them; tests/unit/shared/test_file_maps.py records the check.
 broker: Dhan
 adapter_id: dhan_tradebook_v1
 version: "1"
 verified: true
-verified_on: '2026-10-21'
+verified_on: '2026-12-19'
 # DRAFT, and the one below is the riskiest line in this file. "Quantity/Lot" is
 # the column's real name and it does not say which it holds. Both readings satisfy
 # Trade Value / Quantity = Trade Price, so no file here can settle it. To check:
@@ -22,22 +18,27 @@ verified_on: '2026-10-21'
 # Getting it wrong prints a trader "100 lots" where he traded one, or the reverse.
 # Money does not depend on this; only the size figure does.
 quantity_unit: units
+# Said after the export's name on a rejection: this reader's own file is still read.
+also_works: A file named TRADE_HISTORY_CSV_<client>_<from>_<to> also works.
 exports:
-  - broker_name: All Exchange Transactions
-    where_it_lives: Profile
+  - broker_name: Global Transactions
+    where_it_lives: Statements & Reports, then Equity & F&O
     is_the_one_we_need: true
     note: >
-      Every executed trade with date, time, price, quantity and trade value. This is
-      the file the engine reads. Name and location unverified.
-  - broker_name: Profit & Loss statement
-    where_it_lives: Reports
+      Where Dhan Web keeps its trade export today, checked on 19 Dec 2026 (TICKET-1301).
+      This reader takes the older TRADE_HISTORY_CSV file; Global Transactions has its own
+      reader and map (dhan_global_filemap.yaml). The version stays: the reader is unchanged.
+  - broker_name: Profit & Loss
+    where_it_lives: Statements & Reports, then Equity & F&O
     is_the_one_we_need: false
-    note: Realised profit per position. No times, no individual fills. Not usable.
-  - broker_name: Ledger
-    where_it_lives: Reports
+    note: >
+      One row per instrument, realised and unrealised. Not the trades. Refused by its header
+      with its own line (outcomes.DHAN_PNL_REFUSAL).
+  - broker_name: Contract Note
+    where_it_lives: Statements & Reports
+    is_the_one_we_need: false
+    note: One day at a time, as a PDF or by email. Not usable.
+  - broker_name: Ledger Summary
+    where_it_lives: Statements & Reports, then Equity & F&O
     is_the_one_we_need: false
     note: Funds in and out. Not trades at all.
-  - broker_name: Tax / capital gains statement
-    where_it_lives: Reports
-    is_the_one_we_need: false
-    note: Prepared for filing; aggregated, no time of day. Not usable.

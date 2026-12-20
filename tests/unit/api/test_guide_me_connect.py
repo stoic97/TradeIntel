@@ -68,10 +68,15 @@ def test_the_dhan_connect_tab_has_guide_me_with_the_blocked_line(client):
 
 def test_without_a_script_the_dhan_api_page_is_a_plain_link_in_a_new_tab(client):
     html = main_of(client.get("/connect/dhan").text)
-    link = re.search(r'<a\b[^>]*href="' + re.escape(DHAN_API_PAGE) + r'"[^>]*>(.*?)</a>', html)
-    assert link, "the Open Dhan link goes to the API page"
-    assert 'target="_blank"' in link.group(0) and 'rel="noopener noreferrer"' in link.group(0)
-    assert said(link.group(1)) == "Open Dhan"
+    # Changed by hand for TICKET-1333: the frame's intro links to the same API page, so the
+    # Open Dhan link is found among every link there, not as the first.
+    links = list(
+        re.finditer(r'<a\b[^>]*href="' + re.escape(DHAN_API_PAGE) + r'"[^>]*>(.*?)</a>', html)
+    )
+    opens = [m for m in links if said(m.group(1)) == "Open Dhan"]
+    assert opens, "the Open Dhan link goes to the API page"
+    for link in links:
+        assert 'target="_blank"' in link.group(0) and 'rel="noopener noreferrer"' in link.group(0)
 
 
 def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
