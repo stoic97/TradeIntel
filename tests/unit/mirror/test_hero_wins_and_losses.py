@@ -268,3 +268,15 @@ def test_colour_is_for_rupees_only(client):
     for key in BLOCK_ORDER:
         b = block(html, key)
         assert "num--gain" not in b and "num--loss" not in b, key
+
+
+def test_with_no_book_at_the_minimum_one_block_says_so():
+    # By hand: TINYOIL has 10 same-day trades, under the page's 30, so the page writes up no
+    # book. The screen still opens, on one block in the home standard's too-few words (B4).
+    s = screen(THIN)
+    assert [b.key for b in s.blocks] == ["too-few"]
+    assert s.aha.key == "too-few"
+    said = text(drawn(s.blocks[0]))
+    assert said == (
+        "Not enough trades yet 1 smaller book, under 30 same-day trades. 10 trades behind this"
+    )

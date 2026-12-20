@@ -1222,6 +1222,20 @@ def _wins_blocks(r: Record) -> list[Block]:
             i, book, bars.get(book.whole.label), carried.get(book.whole.label)
         )
     ]
+    if not out:
+        # No book reaches the page's minimum: one block says so, in the words the home standard
+        # gives a group with too few trades, and the page's own count of its smaller books.
+        out.append(
+            Block(
+                "too-few",
+                NOT_ENOUGH_CHIP,
+                "scope/hero/wins-and-losses/_too_few.html",
+                {"books": len(book_math), "minimum": mx.BOOK_ROW_MINIMUM},
+                None,
+                sum(b.whole.trades for b in book_math),
+                SM.see_all_href("math"),
+            )
+        )
     if card:
         out.append(
             Block(
