@@ -9,7 +9,7 @@ The rule that fills home is in `docs/product/home_standard_v1.md`. This file say
 ## The screens, and how he moves
 
 - **Home: the dial and the 8 cards under it.**
-  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), built by TICKET-1242 (`services/production/api/home_groups.py`). The centre opens "Where your money went" (`/scope/hero/money`). Wins and losses opens the wins-and-losses page until its own screen is on main.
+  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), built by TICKET-1242 (`services/production/api/home_groups.py`). The centre opens "Where your money went" (`/scope/hero/money`). Wins and losses opens its own screen (`/scope/hero/wins-and-losses`).
   - Under the dial, "Start here" opens the marked group's screen; the signed-in "/" carries the same card. The four chapters stay on home, below it.
 - **Hero screens, one tap from their wedge:**
   - Scope into your clock (`/scope/hero/clock`)

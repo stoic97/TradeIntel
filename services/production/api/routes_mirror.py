@@ -298,7 +298,7 @@ def scope_home(request: Request):
         calculated=charges_known,
     )
     # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
-    items = hero_groups(request, trips, imp, context, home["chapters"][1]["answer"])
+    items = hero_groups(request, trips, imp, context)
     home["view"] = HG.view(
         items, context["share"].total, gross=not (imp.fees_available or charges_known)
     )
@@ -323,7 +323,7 @@ def scope_home(request: Request):
     )
 
 
-def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> list[dict]:
+def hero_groups(request: Request, trips, imp, context: dict) -> list[dict]:
     """Home's four groups on the record a hero screen reads (routes_hero: the same trades, the
     same filter, the same earlier reading), so each wedge is that screen's own aha."""
     from services.production.api import routes_hero  # it reads this module's record
@@ -331,7 +331,7 @@ def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> 
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = routes_hero._earlier(sess, request, imp)
-    return HG.groups(H.Record(trips, imp, context, expiries), earlier, patterns)
+    return HG.groups(H.Record(trips, imp, context, expiries), earlier)
 
 
 def start_here(request: Request) -> dict | None:
@@ -342,8 +342,7 @@ def start_here(request: Request) -> dict | None:
     if early is not None or record is None:
         return None
     trips, imp, context = record
-    patterns = SF.hub_answers(context, SF.facts(context, imp))[2]
-    return HG.start_here(hero_groups(request, trips, imp, context, patterns))
+    return HG.start_here(hero_groups(request, trips, imp, context))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
