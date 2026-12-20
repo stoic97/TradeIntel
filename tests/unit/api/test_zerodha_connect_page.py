@@ -14,6 +14,7 @@ is made up; a fake transport stands in for Kite.
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import logging
 import re
@@ -235,7 +236,9 @@ def test_a_missing_key_or_secret_is_refused(client, engine):
     assert _app(engine) is None
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    # Changed by hand on merging 1334: consent version 3 is reviewed, so the refusal needs a draft.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     _real(engine)
     client.app.state.kite_transport = fake = FakeKite()
     page = client.get("/connect/zerodha")
@@ -396,17 +399,22 @@ def test_the_page_offers_no_other_brokers_connection(client):
 TABS = 'aria-label="How to add your trades"'
 
 
+# Changed by hand on merging 1334: the tabs are the shared strip ("Upload tradebook" /
+# "Connect broker"), and the Upload tab says mode=upload, since the broker alone opens Connect.
+
+
 def test_zerodhas_upload_tab_has_a_connect_tab_beside_it(client):
-    page = client.get("/upload?broker=zerodha")
+    page = client.get("/upload?broker=zerodha&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/zerodha">Connect Zerodha</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/zerodha">Connect broker</a>' in page.text
 
 
 def test_the_connect_page_has_the_upload_tab(client):
     page = client.get("/connect/zerodha")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=zerodha">Upload a file</a>' in (
-        page.text
-    )
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=zerodha&amp;mode=upload">'
+        "Upload tradebook</a>"
+    ) in page.text
 
 
 def test_the_registry_says_scope_reads_zerodhas_file():
