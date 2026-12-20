@@ -176,7 +176,7 @@ def test_day_groups_are_diverging_bars_hatched_when_too_few(client):
     assert bars.count('class="chart__hatch"') == 3
     assert "ch-bar--loss" not in bars and "ch-bar--gain" not in bars
     assert "Hatched: too few days, under 30 in the group." in text(hero)
-    assert "40 trades behind this" in text(hero)
+    assert "40 trades on your days in these groups" in text(hero)  # TICKET-1238 gate 4, by hand
 
 
 # ---------- block 2: the busiest day (the busiest page's own words) ----------
@@ -191,7 +191,7 @@ def test_busiest_day_is_a_count_pair_in_ink_with_its_page_figures(client):
     pair = section(hero, 'class="hero-ink"')
     assert "num--gain" not in pair and "num--loss" not in pair  # counts are ink
     assert "−₹12,000" in said  # the day's result, as the busiest page says it
-    assert "8 trades behind this" in said
+    assert "8 trades you opened and closed on your busiest day" in said
     assert 'href="/mirror/fact/busiest/trades"' in hero
 
 
@@ -222,7 +222,10 @@ def test_next_day_is_the_next_day_pages_line_and_table(client):
     line = text(re.search(r'<p class="mirror">On the days after.*?</p>', page, re.DOTALL).group(0))
     assert line in text(hero)
     assert _next_day_table(hero) == _next_day_table(page)
-    assert "37 trades behind this" in text(hero)
+    assert (
+        "37 trades on the days after your best days, your worst days and your other days"
+        in text(hero)
+    )
 
 
 def test_next_day_bars_are_ink(client):
@@ -243,7 +246,7 @@ def test_the_run_leads_with_its_pages_title(client):
         "10 losses in a row, across 2 days: 04 Sep 2026 to 07 Sep 2026, WIDGETOIL options, −₹14,000."
     )
     assert title in text(hero)
-    assert "10 trades behind this" in text(hero)
+    assert "10 trades in your longest losing run" in text(hero)
     assert 'href="/mirror/fact/run/trades"' in hero
 
 

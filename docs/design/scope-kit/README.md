@@ -175,21 +175,18 @@ the phone templates with a media query — the components are shared.
 
 ## The mark and the lockup
 
-The PlusEV mark is the expectation operator holding a trade: the brackets are the trade, the three dots its fills,
-unevenly spaced on purpose. Copy it exactly from `static/icons/mark.svg` (or `MARK_PATHS` in the lockup). Never redraw,
-respace or recolour it beyond `currentColor`.
+The PlusEV mark is the same as plusev.in's: a #04408D square with rounded corners and a white chevron. Copy it exactly
+from `static/icons/mark.svg`. Never redraw or respace it. The square stays blue and the chevron white on every
+background; in the lockup the wordmark reads PLUSEV and SCOPE in capitals, like the website's logo.
 
 ```html
-<svg viewBox="0 0 30 24" aria-hidden="true">
-  <path d="M9.5 3 H3.5 V21 H9.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/>
-  <path d="M20.5 3 H26.5 V21 H20.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"/>
-  <circle cx="15" cy="7" r="1.9" fill="currentColor"/>
-  <circle cx="15" cy="11.8" r="1.9" fill="currentColor"/>
-  <circle cx="15" cy="18" r="1.9" fill="currentColor"/>
+<svg viewBox="0 0 50 50" aria-hidden="true">
+  <rect width="50" height="50" rx="6" fill="#04408D"/>
+  <path d="M12.3 30.8 L24.6 15.4 L36.9 30.8" fill="none" stroke="#FFFFFF" stroke-width="6.9" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 ```
 
-* **Lockup** (`.lockup`): the mark at the height of the wordmark, never larger (`--mark-size: 17px`, width × 1.25),
+* **Lockup** (`.lockup`): the mark at the height of the wordmark, never larger (`--mark-size: 17px`, square),
   `--mark-gap` 7 px, then **PlusEV** in IBM Plex Sans 600 at 17; **Scope** beneath in IBM Plex Mono 11. Ink on white,
   white on navy (inside `.stage`, `.screen--navy` or `.on-navy` it turns white by itself).
 * **The mark alone** only where the name is already present: favicon (16, 32), app icon, browser tab. Every page's

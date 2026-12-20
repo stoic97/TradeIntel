@@ -42,7 +42,7 @@
   {%- elif file_open %}
   <form method="post" action="/imports/{{ imp.id }}/charges" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label class="field"><span class="field__label">A file from your broker</span><input class="field__input" type="file" name="file" required><span class="field__hint">We take the amounts as your file states them, and work none of them out.</span></label>
+    <label class="field"><span class="field__label">A file from your broker</span><input class="field__input" type="file" name="file" accept="{{ file_accept }}" required><span class="field__hint">We take the amounts as your file states them, and work none of them out.</span></label>
     <div class="screen__actions">{{ button("Upload it", block=true) }}</div>
   </form>
   {%- else %}
