@@ -1,0 +1,20 @@
+{#- His five best days beside his five worst: the two pages' sums as a split, then the best-days
+    page's picture of the ten on one clock and one rupee scale, or its line on how many days the
+    picture needs. Under five days the best-days page's own line. -#}
+{% from "_components.html" import chart_caption %}
+{% from "scope/hero/_forms.html" import behind, pair, split_bar %}
+<h2 class="card-title numbers__heading" id="hero-days-title">{{ b.title }}</h2>
+{%- if b.sides %}
+{{ pair(b.sides) }}
+{{ split_bar(b.sides, b.split) }}
+{%- if b.data.picture %}
+<p class="body-small">Your five best days and your five worst, each as your running result through the day, on one clock and one rupee scale. A dot is where a trade closed.</p>
+{{ b.data.picture }}
+{{ chart_caption("day") }}
+{{ behind(b.trades, b.href) }}
+{%- else %}
+<p class="body-small">The picture of your ten days needs ten trading days. You have <span class="num">{{ Figure(b.data.days_have, "days")|count }}</span>.</p>
+{%- endif %}
+{%- else %}
+<p class="mirror">You have <span class="num">{{ Figure(b.data.days_have, "days")|count }}</span> trading {{ "day" if b.data.days_have == 1 else "days" }}, fewer than the five this needs.</p>
+{%- endif %}

@@ -1,0 +1,37 @@
+{#- One book at a time, as "Your wins and losses" prints it: its win rate against break-even
+    (wins_gap), its break-even and its winners' and losers' holds in that page's own sentences,
+    the holds as ink bars, and its years in that page's own table. A book under the page's
+    minimum shows its row, which says there are not enough trades. -#}
+{% from "_components.html" import money %}
+{% from "scope/_math.html" import math_table %}
+{% from "scope/hero/_forms.html" import behind, ink_bars %}
+<h2 class="card-title numbers__heading" id="hero-each-book-title">{{ b.title }}</h2>
+{%- for e in b.data.books %}{% set w = e.whole %}
+<div class="hero-book" data-hero-book="{{ w.label }}">
+  <h3 class="label label--plain hero-book__name" id="hero-book-{{ loop.index }}">{{ w.label }}</h3>
+  {%- if e.bar %}
+  <p class="body">{{ e.bar.line }}</p>
+  <p class="body-small wg-count">{{ e.bar.counts }}</p>
+  {{ e.bar.svg }}
+  {%- else %}
+  {{ math_table([w], "Book", "hero-book", labelledby="hero-book-" ~ loop.index) }}
+  {%- endif %}
+  {%- if w.break_even_percent is not none %}
+  <p class="body">Break even at <span class="num">{{ Figure(w.break_even_percent, "percent")|out_of_a_hundred_beside(w.win_percent) }}</span>{% if w.more_winners is not none %}, about <span class="num">{{ Figure(w.more_winners, "winners")|count }}</span> more {{ "winner" if w.more_winners == 1 else "winners" }} in <span class="num">{{ Figure(w.decided, unit_noun())|count }}</span>{% endif %}. Or at an average winner of {{ Figure(w.winner_needed, "rupees")|rupees(signed=false) }}, {{ money(w.winner_gap) }} on your {{ Figure(w.average_winner, "rupees")|rupees(signed=false) }}.</p>
+  {%- endif %}
+  {%- if e.holds %}
+  {{ ink_bars(e.holds) }}
+  {%- endif %}
+  {%- if w.losers_median_seconds is not none %}<p class="body">Losers were open a median <span class="num">{{ Figure(w.losers_median_seconds, "seconds")|minutes }}</span> min and lost a median {{ Figure(w.median_loser, "rupees")|rupees(signed=false) }}.</p>{% endif %}
+  {%- if w.winners_median_seconds is not none %}<p class="body">Winners were open a median <span class="num">{{ Figure(w.winners_median_seconds, "seconds")|minutes }}</span> min and made a median {{ Figure(w.median_winner, "rupees")|rupees(signed=false) }}.</p>{% endif %}
+  {%- if e.book.years %}
+  <p class="table-label" id="hero-book-years-{{ loop.index }}">By year</p>
+  {%- if e.years %}
+  {{ e.years.svg }}
+  {%- if e.years.thin %}<p class="body-small">{{ e.years.thin }}</p>{% endif %}
+  {%- endif %}
+  {{ math_table(e.book.years, "Year", "years", labelledby="hero-book-years-" ~ loop.index) }}
+  {%- endif %}
+  {{ behind(e.trades, e.href) }}
+</div>
+{%- endfor %}

@@ -166,7 +166,7 @@ def test_the_frame_fills_its_parts_in_the_tickets_order(client):
 def test_books_block_is_homes_books_chart(client):
     hero = block(client.get(HERO).text, "books")
     home = section(client.get("/mirror").text, 'class="books-chart"')
-    chart = re.search(r'<svg class="ch-books".*?</svg>', home, re.DOTALL)
+    chart = re.search(r'<ol class="books-chart__rows".*?</ol>', home, re.DOTALL)
     assert chart, "home draws no books chart"
     assert chart.group(0) in hero
     assert text(home) in text(hero)
@@ -244,7 +244,7 @@ def test_a_book_with_too_few_trades_says_so(client, engine):
     hero = block(client.get(HERO).text, "each-book")
     gas = section(hero, 'data-hero-book="WIDGETGAS options"')
     assert "not enough trades to say" in text(gas)
-    assert "Break even at" not in text(gas)
+    assert '<p class="body">Break even at' not in gas  # the sentence; the table heads a column so
 
 
 # ---------- the aha, numbers to remember, the rule place ----------
@@ -272,7 +272,9 @@ def test_numbers_to_remember_read_the_blocks_figures(client):
 def test_two_books_are_remembered_lowest_beside_highest(client, engine):
     """Two books: WIDGETGAS (t01-t10) and WIDGETOIL (t11-t40). By hand: t01-t09 are 01 and 02
     Sep (-300 - 8,000 = -8,300) and t10 is -100: WIDGETGAS -8,400 across 10 trades;
-    WIDGETOIL -25,000 + 8,400 = -16,600 across 30."""
+    WIDGETOIL -25,000 + 8,400 = -16,600 across 30. Ten trades are under the 20 a book needs
+    for a row of its own (metrics.NAMED_BOOK_MINIMUM), so home prints WIDGETGAS as "Other
+    options"."""
     _second_book(engine)
     html = client.get(HERO).text
     part = section(html, 'data-hero-part="remember"')
@@ -281,7 +283,7 @@ def test_two_books_are_remembered_lowest_beside_highest(client, engine):
     assert books, said
     assert "WIDGETOIL options, across 30 trades" in books[0]
     assert "−₹16,600" in books[0]
-    assert "WIDGETGAS options: −₹8,400 across 10 trades" in books[0]
+    assert "Other options: −₹8,400 across 10 trades" in books[0]
     home = text(client.get("/mirror").text)
     assert "−₹16,600" in home and "−₹8,400" in home
 

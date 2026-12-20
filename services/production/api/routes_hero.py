@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from services.production.api import formatting
 from services.production.api import heroes as H
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
@@ -53,6 +54,10 @@ def hero_screen(request: Request, key: str):
     if early is not None:
         return early
     trips, imp, context = record
+    # Every book as printed across his history, as home reads it, so a screen's books chart is
+    # home's to the rupee under any period (books_chart.build).
+    history = getattr(request.state, "history", None) or trips
+    context["printed_history"] = formatting.printed_record(history)
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = _earlier(sess, request, imp)

@@ -1624,8 +1624,10 @@ def _counts_table(ctx: dict) -> Markup | None:
     )
 
 
-def _ten_days(ctx: dict) -> Markup | None:
-    """The five best days and the five worst, drawn together; None unless there are ten days."""
+def _ten_days(ctx: dict, best_page: str = "") -> Markup | None:
+    """The five best days and the five worst, drawn together; None unless there are ten days.
+    A best day opens its block on the best-days page: ``best_page`` is that page's address when
+    the picture is drawn anywhere else (a hero screen), and empty on the page itself."""
     best, worst = ctx["best_days"].days, ctx["worst_days"].days
     if len({d.trading_day for d in (*best, *worst)}) < 10:
         return None
@@ -1637,7 +1639,9 @@ def _ten_days(ctx: dict) -> Markup | None:
         day_chart.ten_day(
             d,
             group,
-            f"#day-{d.trading_day}" if group == "best" else f"{worst_page}#day-{d.trading_day}",
+            f"{best_page}#day-{d.trading_day}"
+            if group == "best"
+            else f"{worst_page}#day-{d.trading_day}",
             by_day[d.trading_day],
         )
         for group, five in (("best", best), ("worst", worst))

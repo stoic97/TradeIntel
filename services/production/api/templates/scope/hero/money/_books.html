@@ -1,0 +1,9 @@
+{#- His books as one chart: home's own "Each book on one scale" (books_chart.build, built with
+    home's arguments), so every bar is the figure home prints for that book. -#}
+{% from "scope/hero/_forms.html" import behind %}
+<h2 class="card-title numbers__heading" id="hero-books-title">{{ b.title }}</h2>
+{%- set books_chart = b.data.books_chart %}
+{%- if books_chart %}
+{% include "scope/_books_chart.html" %}
+{%- endif %}
+{{ behind(b.trades, b.href) }}
