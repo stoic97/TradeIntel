@@ -20,6 +20,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
+from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.db import models as m
@@ -30,12 +31,14 @@ router = APIRouter()
 
 
 def _latest_events(sess, trader: m.Trader) -> dict[s.ConsentPurpose, m.ConsentEvent]:
+    """The latest decision per purpose on the agreement as a whole: a withdrawal for one broker
+    alone (a single Disconnect while another broker stays connected) is not one."""
     events = sess.scalars(
         select(m.ConsentEvent)
         .where(m.ConsentEvent.trader_id == trader.id)
         .order_by(m.ConsentEvent.id)
     ).all()
-    return {event.purpose: event for event in events}
+    return {event.purpose: event for event in events if not bc.for_one_broker(event)}
 
 
 def consent_state(sess, trader: m.Trader) -> dict[s.ConsentPurpose, bool]:

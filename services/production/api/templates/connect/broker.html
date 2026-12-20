@@ -8,7 +8,6 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
-{% from "_guide_me.html" import guide_me_script %}
 {% from "connect/_frame.html" import connect_error, connect_frame with context %}
 {% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
@@ -44,7 +43,7 @@
       <p class="body-small">{{ consent.what_we_fetch }}</p>
       <p class="body-small">{{ terms.key_life }}</p>
       <p class="body-small">{{ consent.promise }}</p>
-      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+      <p class="body-small">{{ consent.how_to_stop|to_your_accounts }} {{ consent.what_stopping_keeps }}</p>
     </details>
     <p class="body-small connect-broker__agreement">{{ f.agreement }}</p>
   {%- endcall %}
@@ -54,5 +53,5 @@
 {% block scripts %}
 {{ copy_script() }}
 <script src="{{ asset('js/form-ready.js') }}"></script>
-{{ guide_me_script() }}
+<script src="{{ asset('js/connect-guide.js') }}"></script>
 {% endblock %}

@@ -81,3 +81,36 @@ def submit_button(html: str) -> str:
     found = re.search(r'<button\b[^>]*type="submit"[^>]*>.*?</button>', html, re.DOTALL)
     assert found, "the form has a button"
     return found.group(0)
+
+
+# ---------- the docked guide (TICKET-1339) ----------
+
+
+def dock(html: str) -> str:
+    """The docked guide's whole element, as the page draws it (hidden until its script runs)."""
+    found = re.search(r"<section\b[^>]*\bdata-connect-guide\b[^>]*>.*?</section>", html, re.DOTALL)
+    assert found, "the frame carries the docked guide"
+    return found.group(0)
+
+
+def open_tag(html: str) -> str:
+    """The first tag of an element's HTML."""
+    return html.split(">", 1)[0] + ">"
+
+
+def attr(tag: str, name: str) -> str | None:
+    """One attribute's value from a tag: None when it is absent, "" when it has no value."""
+    found = re.search(r"\s" + re.escape(name) + r'(?:="([^"]*)")?(?=[\s>/])', tag)
+    if not found:
+        return None
+    return unescape(found.group(1) or "")
+
+
+def dock_steps(html: str) -> list[tuple[str, str]]:
+    """Each of the guide's steps as (its opening tag, its inside), in order."""
+    return [
+        (m.group(1), m.group(2))
+        for m in re.finditer(
+            r"(<li\b[^>]*\bdata-guide-step\b[^>]*>)(.*?)</li>", dock(html), re.DOTALL
+        )
+    ]

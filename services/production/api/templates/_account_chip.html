@@ -20,6 +20,7 @@
 {%- if account_chip.across %}
 <li><a href="{{ chip.ALL_BROKERS_AT }}">{{ chip.ALL_BROKERS }}</a></li>
 {%- endif %}
+<li><a href="/account#accounts">{{ chip.YOUR_ACCOUNTS }}</a></li>
 <li><a href="/connect">{{ chip.CONNECT_ANOTHER }}</a></li>
 <li><a href="/upload?broker={{ shown.broker.key }}&amp;mode=upload">{{ chip.UPLOAD_A_FILE }}</a></li>
 {%- for one in account_chip.accounts if one.connected and one.where %}

@@ -60,6 +60,7 @@ from services.production.api import (
     static_assets,
     version,
     wins_gap,
+    your_accounts,
 )
 from services.production.api.settings import Settings
 from services.production.ctr.profiles.registry import UnknownInstrument
@@ -77,6 +78,7 @@ findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Fin
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
 file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
+your_accounts.register(TEMPLATES.env)  # the consent's "your settings" links to Your accounts
 
 
 def code_version() -> str:

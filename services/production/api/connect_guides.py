@@ -69,6 +69,34 @@ CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how t
 COPY = "Copy"
 COPIED = "Copied"
 
+# The docked guide: "Guide me" opens the broker's page in a new tab and docks the steps here,
+# one open at a time, each asking for the values he gets at that step. Its words are D9-signed
+# on the ticket that brought it.
+GUIDE_ME = "Guide me, step by step"
+GUIDE_SHOWN = "Guide showing"
+STEP_OF = "Step {k} of {n}"
+"""Filled in by the guide's script, so the page itself prints no bare count."""
+BACK = "Back"
+NEXT = "Next step"
+CLOSE = "Close guide"
+CLOSE_LABEL = "Close the guide"
+PASTE = "Paste"
+PASTE_BLOCKED = (
+    "Your browser kept Scope from reading what you copied. Tap the box and paste it yourself: "
+    "Ctrl+V, or ⌘V on a Mac."
+)
+GUIDE_NOTE = (
+    "{name} opens in a new tab. This guide stays here: switch back to this tab whenever you have "
+    "a value to paste."
+)
+DONE = "Done"
+"""Read out beside a step's tick."""
+
+OPENED = "opened"
+"""A step that ticks once he has opened the broker's page."""
+REDIRECT_COPIED = "redirect"
+"""A step that ticks once he has copied the redirect URL."""
+
 FAILED = {
     OAUTH: "Scope couldn't connect {name}. Check your API key, API secret and client ID.",
     TOKEN: "Scope couldn't connect {name}. Check your client ID and access token.",
@@ -162,9 +190,16 @@ REDIRECT = "{redirect}"
 
 @dataclass(frozen=True)
 class Step:
+    """One of the broker's steps. ``asks`` names the form fields whose values he gets at this
+    step: the guide asks for them here. ``done_when`` is what he does at this step that ticks it
+    (``OPENED``, ``REDIRECT_COPIED``), on top of filling what it asks; a step with neither ticks
+    once a later step has, and the last such step once the form is complete."""
+
     title: str
     body: str
     boxed: tuple[Boxed, ...] = ()
+    asks: tuple[str, ...] = ()
+    done_when: str = ""
 
 
 @dataclass(frozen=True)
@@ -245,6 +280,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Use the button above. The console is a separate account from your Kite login: "
                 "sign up with the email on your Zerodha account, or log in if you already have "
                 "one.",
+                done_when=OPENED,
             ),
             Step(
                 "Create a free Personal app",
@@ -256,12 +292,15 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Copy each value into the matching box. Paste the redirect URL exactly: Kite "
                 "refuses even one extra slash.",
                 _app_form("Zerodha", client_id="Yours, from your Kite profile"),
+                asks=("client_id",),
+                done_when=REDIRECT_COPIED,
             ),
             Step(
                 "Copy your API key and secret",
                 "Accept the terms, tap Create and open the app. Copy the API key, then tap Show "
                 "API secret and copy that too. If the secret isn't there yet, wait a minute and "
                 "reload.",
+                asks=("api_key", "api_secret"),
             ),
             Step(
                 "Continue to Zerodha",
@@ -300,6 +339,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Open Dhan's API page",
                 "Use the button above and log in to Dhan Web. Then your name (top right), My "
                 "Profile, DhanHQ Trading APIs. No developer sign-up is needed.",
+                done_when=OPENED,
             ),
             Step(
                 "Generate an access token",
@@ -315,6 +355,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Tap Generate Access Token. Dhan shows the token only once, so keep its page open "
                 "while you copy it, and your Client ID from the same page. Paste both here and "
                 "tap Connect Dhan.",
+                asks=("token", "client_id"),
             ),
         ),
         expiry="When your token expires, you paste a fresh one here.",
@@ -349,6 +390,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Sign in to Upstox developer apps",
                 "Use the button above and log in with your usual Upstox account. Developer apps "
                 "are free; there is no plan to choose.",
+                done_when=OPENED,
             ),
             Step("Create a new app", "Tap Create New App."),
             Step(
@@ -356,17 +398,20 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Copy each value into the matching box. Paste the redirect URL exactly: Upstox "
                 "refuses even one extra slash.",
                 _app_form("Upstox"),
+                done_when=REDIRECT_COPIED,
             ),
             Step(
                 "Copy your API key and secret",
                 "Accept the terms, tap Done and open the app. Copy the API key, then reveal the "
                 "API secret and copy it.",
+                asks=("api_key", "api_secret"),
             ),
             Step(
                 "Continue to Upstox",
                 "Paste the key and the secret here with your Upstox user ID (UCC, on your Upstox "
                 "profile). Tap Continue to Upstox and sign in. Upstox then sends you back to "
                 "Scope.",
+                asks=("user_id",),
             ),
         ),
         expiry=(
@@ -403,16 +448,19 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Open Groww's API keys page",
                 "Use the button above and log in. If Groww asks you to turn on the Trade API "
                 "first, accept it and come back to API keys.",
+                done_when=OPENED,
             ),
             Step(
                 "Generate an access token",
                 "Tap Generate access token, name it as below, and copy the token.",
                 (Boxed("Token name", APP_NAME),),
+                asks=("token",),
             ),
             Step(
                 "Find your account ID and connect",
                 "Your Groww account ID is under Profile, then Trading preferences. Paste it here "
                 "with the token, then tap Connect Groww.",
+                asks=("client_id",),
             ),
         ),
         expiry="When your Groww token ends, you make a fresh one and paste it here.",
@@ -511,9 +559,26 @@ def frame_for(key: str, base_url: str) -> dict:
         "time": GUIDE_TIME,
         "open_label": g.open_label,
         "blocked": BLOCKED.format(name=name),
-        "steps": tuple(Step(s.title, s.body, tuple(boxed(b) for b in s.boxed)) for s in g.steps),
+        "steps": tuple(
+            Step(s.title, s.body, tuple(boxed(b) for b in s.boxed), s.asks, s.done_when)
+            for s in g.steps
+        ),
+        "field_by_name": {x.name: x for x in g.fields},
         "expiry": g.expiry,
         "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,
+        "guide": {
+            "open": GUIDE_ME,
+            "shown": GUIDE_SHOWN,
+            "step_of": STEP_OF,
+            "back": BACK,
+            "next": NEXT,
+            "close": CLOSE,
+            "close_label": CLOSE_LABEL,
+            "paste": PASTE,
+            "paste_blocked": PASTE_BLOCKED,
+            "note": GUIDE_NOTE.format(name=name),
+            "done": DONE,
+        },
     }

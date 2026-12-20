@@ -216,10 +216,13 @@ def test_fetch_now_is_a_form_beside_the_chip_while_the_key_is_live(client, engin
     assert FETCH_NOW in _text(chip)
 
 
-def test_fetch_now_runs_the_fetch_even_just_after_the_last_one(client, engine):
+# Changed by hand for TICKET-1337: Fetch now (Sync now) waits 5 minutes after the last fetch; the
+# visit's 15-minute gap is unchanged. Inside the 5 minutes, test_your_accounts pins that it waits.
+def test_fetch_now_runs_the_fetch_once_five_minutes_have_passed(client, engine):
     him = _connected(client)
     fake = FakeDhan(CLEAN_AS_API)
     him.app.state.dhan_transport = fake
+    _set(engine, last_fetched_at=datetime.now(UTC) - timedelta(minutes=5, seconds=1))
     before = _row(engine).last_fetched_at
     answer = _fetch_now(him)
     assert answer.status_code == 303
@@ -246,7 +249,11 @@ def test_a_run_left_behind_by_a_crash_does_not_block_fetching_for_ever(client, e
     him = _connected(client)
     fake = FakeDhan(CLEAN_AS_API)
     him.app.state.dhan_transport = fake
-    _set(engine, fetch_started_at=datetime.now(UTC) - timedelta(hours=1))
+    _set(
+        engine,
+        fetch_started_at=datetime.now(UTC) - timedelta(hours=1),
+        last_fetched_at=datetime.now(UTC) - timedelta(hours=1),  # past the 5 minutes (1337)
+    )
     _fetch_now(him)
     assert any("/v2/trades/" in url for _, url, _ in fake.calls)
 
