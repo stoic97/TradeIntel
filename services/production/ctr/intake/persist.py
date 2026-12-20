@@ -203,12 +203,26 @@ def earlier_reading(sess: Session, imp: m.Import) -> m.Import | None:
     ).first()
 
 
+class FileRowMissing(LookupError):
+    """A reading lists a file whose row is not there, so what it read can't be said in full.
+
+    Never skipped: a new reading made without that file would lose its trades. The file's name
+    went with the row, so the message names it by the row's number.
+    """
+
+
 def files_read(sess: Session, imp: m.Import) -> list[m.RawFile]:
-    """Every file this reading read, oldest first: its own, or all it was read together with."""
-    if imp.reads_files:
-        return [sess.get(m.RawFile, file_id) for file_id in json.loads(imp.reads_files)]  # type: ignore[misc]  # reads_files ids have no foreign key, see follow-up
-    # raw_file_id is a foreign key, enforced (db.session turns foreign_keys on)
-    return [cast(m.RawFile, sess.get(m.RawFile, imp.raw_file_id))]
+    """Every file this reading read, oldest first: its own, or all it was read together with.
+
+    ``reads_files`` has no foreign key, so each id is checked: raises ``FileRowMissing``.
+    """
+    found = []
+    for file_id in json.loads(imp.reads_files) if imp.reads_files else [imp.raw_file_id]:
+        raw = sess.get(m.RawFile, file_id)
+        if raw is None:
+            raise FileRowMissing(f"import {imp.id} lists file row {file_id}, which is not there")
+        found.append(raw)
+    return found
 
 
 def current_reading(sess: Session, trader: m.Trader, source_account: str) -> m.Import | None:
@@ -258,12 +272,14 @@ def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.
     """Each trip's charges source, and its components where they were calculated (TICKET-995).
 
     What the import worked out and used to throw away. A plan from before charges were worked
-    out carries no sources, and writes nothing: its import reads as it always did."""
+    out carries no sources, and writes nothing: its import reads as it always did. A trip the
+    pricing step could not price keeps why in its row's ``component``, as that step said it."""
     if len(plan.trip_fees_source) != len(rows):
         return
     sess.flush()
     parts = plan.trip_fees_components or ((),) * len(rows)
-    for row, source, components in zip(rows, plan.trip_fees_source, parts, strict=True):
+    whys = plan.trip_not_priced_why or (None,) * len(rows)
+    for row, source, components, why in zip(rows, plan.trip_fees_source, parts, whys, strict=True):
         if components:
             for component, amount in components:
                 sess.add(
@@ -278,7 +294,11 @@ def _write_charges(sess: Session, imp: m.Import, plan: ImportPlan, rows: list[m.
         else:
             sess.add(
                 m.TripCharge(
-                    import_id=imp.id, trip_row_id=row.id, source=source, component=None, amount=None
+                    import_id=imp.id,
+                    trip_row_id=row.id,
+                    source=source,
+                    component=why if source == "not_priced" else None,
+                    amount=None,
                 )
             )
 

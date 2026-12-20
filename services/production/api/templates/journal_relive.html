@@ -26,7 +26,7 @@
     {%- endif %}
     <ol class="dc-rows">
       <li class="dc-row" id="trade-1">
-        <span class="dc-row__n num">{{ Figure(1, "trade")|count }}</span>
+        <span class="dc-row__n num">{{ Figure(1, unit_noun(1))|count }}</span>
         <span class="dc-row__what">Your entry {{ step.entry_at }}{% if step.exit_at %} · Your exit {{ step.exit_at }}{% endif %}</span>
       </li>
     </ol>

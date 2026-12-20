@@ -1,0 +1,44 @@
+{#- "Guide me": one mechanism for the upload tab and the connect tabs.
+
+    The button stays hidden until the script, on a screen wide enough to hold both windows,
+    shows it; a tap opens the broker's own page beside Scope, and the steps stay here. A
+    blocked window is said plainly, with a plain link. Without a script, and on a phone, the
+    page's own "Open" link (a new tab) is all there is, so Scope's tab keeps its place. -#}
+
+{% macro guide_me_button(url) -%}
+<button class="btn btn--text guide__me" type="button" data-guide-me data-url="{{ url }}" hidden>Guide me</button>
+{%- endmacro %}
+
+{% macro guide_me_blocked(line, url) -%}
+<p class="body-small guide__blocked" role="status" hidden>{{ line }} <a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">Open it here</a></p>
+{%- endmacro %}
+
+{% macro guide_me_script() -%}
+<script>
+if (!window.scopeGuideMe) {
+  window.scopeGuideMe = true;
+  /* "Guide me": on a desktop wide enough to hold both, the broker's page opens in a window
+     beside Scope from his own tap, and the steps stay here. A blocked window is said plainly,
+     with the plain link. On a phone, and without a script, the "Open" link is all there is:
+     a new tab, so Scope's tab keeps the broker and any files already chosen. */
+  var wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
+  if (wide) {
+    document.querySelectorAll("[data-guide-me]").forEach(function (b) { b.hidden = false; });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-guide-me]");
+    if (!b) return;
+    var half = Math.round(screen.availWidth / 2);
+    var w = window.open("", "scope_broker",
+      "popup,width=" + half + ",height=" + screen.availHeight + ",left=" + half + ",top=0");
+    var blocked = document.querySelector(".guide__blocked");
+    if (!w) {
+      if (blocked) blocked.hidden = false;
+      return;
+    }
+    w.opener = null;
+    w.location.href = b.getAttribute("data-url");
+  });
+}
+</script>
+{%- endmacro %}

@@ -22,8 +22,9 @@ from sqlalchemy.exc import IntegrityError
 
 from services.production.accounts import auth
 from services.production.api import door, limits
+from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -69,14 +70,18 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     if getattr(request.state, "sample_trader_id", None) is not None:
         # /sample (routes_sample): the invented trader's page says so itself, and carries
         # nothing of the visitor's: no demo line, no offer to read a file again.
-        context.update(sample=True, demo=None, stale_import_id=None)
+        context.update(sample=True, demo=None, stale_import_id=None, confirmed_line=None)
     if "demo" not in context:
         from services.production import demo
 
         context["demo"] = demo.LINE if _drawn_from_demo(request, session, context) else None
     context.setdefault("stale_import_id", _read_again_offer(request, session, context))
+    if "confirmed_line" not in context:
+        context["confirmed_line"] = _confirmed_line(request, session, context)
     if "calculated" not in context:  # the gross wording retires where charges were calculated
         context["calculated"] = _charges_calculated(request, context.get("imp"))
+    if "charges_known" not in context:  # every page's gross wording follows this one question
+        context["charges_known"], context["stated"] = _charges_known(request, context.get("imp"))
     # The report's year and book filter (report_filter), set where the record was loaded.
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
@@ -86,9 +91,57 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
 
     context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
-    return _templates(request).TemplateResponse(
-        request=request, name=name, context=context, status_code=status_code
-    )
+    # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
+    # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
+    # the layout says the unit's line once. Nothing rendered is rewritten afterwards.
+    unit = context.get("record_unit") or _record_unit(request, session, name, context)
+    context["record_unit"] = unit
+    with units.counting(unit):
+        return _templates(request).TemplateResponse(
+            request=request, name=name, context=context, status_code=status_code
+        )
+
+
+COUNTING_PAGES = (
+    "scope/",
+    "home_signed_in.html",
+    "numbers.html",
+    "charges.html",
+    "import_review.html",
+    "calculating.html",
+    "reveal.html",
+    "factors.html",
+    "eligibility.html",
+    "journal",
+    "rules.html",
+    "rules_click.html",
+    "budget",
+    "challenge",
+)
+"""The pages that count a record's lines, by template name (a prefix): the report, its facts,
+days and trade lists, the numbers, the charges, the reading of a file, the Journals, and the
+rules, budget and challenge pages where they count his record against a rule or a number. Each
+says the unit's line once where the unit isn't a trade. Upload, connect, consent and account
+pages, and the screens where a rule or a number is set, describe files and settings, not
+counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
+
+
+def _record_unit(request: Request, session, name: str, context: dict) -> units.Unit:
+    """The unit of the record a counting page is drawn from: the upload it is about, else the
+    signed-in trader's record, else the record the request loaded (``loader.load_for``). Any
+    other page, and the sample, count nothing of his."""
+    if not name.startswith(COUNTING_PAGES) or context.get("sample"):
+        return units.TRADE
+    if context.get("imp") is not None:
+        return outcomes.unit_of(getattr(context["imp"], "adapter_id", None))
+    if session is None:  # a page signed out (a shared challenge): the record it loaded
+        return units.current()
+    from services.production import demo
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, session.trader_id)
+        imp = demo.current_import(sess, trader) if trader is not None else None
+        return outcomes.unit_of(imp.adapter_id if imp is not None else None)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:
@@ -124,6 +177,40 @@ def _charges_calculated(request: Request, imp) -> bool:
         return charge_record.calculated(sess, imp)
 
 
+def _charges_known(request: Request, imp) -> tuple[bool, bool]:
+    """Whether the import a page is drawn from has its charges known, and whether they are his
+    broker's own (charges.record.known and stated)."""
+    if imp is None or getattr(imp, "id", None) is None:
+        return bool(getattr(imp, "fees_available", False)), False
+    from services.production.charges import record as charge_record
+
+    with make_session(request.app.state.engine) as sess:
+        return charge_record.known(sess, imp), charge_record.stated(sess, imp)
+
+
+def _confirmed_line(request: Request, session, context: dict) -> str | None:
+    """The line a page carries when the record it is drawn from was read from the columns the
+    trader confirmed, not by a checked reader (``intake.confirmed``). Drawn from the same
+    reading the demo line is: the page's own upload, or the record the report reads."""
+    from services.production.ctr.intake import confirmed
+
+    if "imp" in context:
+        imp = context["imp"]
+        if not confirmed.is_confirmed(getattr(imp, "adapter_id", None)):
+            return None
+    elif session is None:
+        return None
+    with make_session(request.app.state.engine) as sess:
+        if "imp" not in context:
+            # Most traders never confirm columns: one look at his own maps settles it, before
+            # the record is looked for.
+            if not confirmed.has_confirmed(sess, session.trader_id):
+                return None
+            trader = sess.get(m.Trader, session.trader_id)
+            imp = loader.current_import(sess, trader) if trader else None
+        return confirmed.line_for(sess, imp) if imp is not None else None
+
+
 def _drawn_from_demo(request: Request, session, context: dict) -> bool:
     """Whether this page is drawn from the demo tradebook (TICKET-842), so it says so.
 
@@ -145,16 +232,16 @@ def _drawn_from_demo(request: Request, session, context: dict) -> bool:
 def _read_again_offer(request: Request, session, context: dict) -> int | None:
     """The import to offer a re-read of, on any page drawn from his current import.
 
-    Asked of ``pipeline.out_of_date``, the one check the read-again route and the admin page
-    ask too, never the deploy. Only the import the report reads can be read again, so a page
-    about an older upload offers nothing. The page itself is never blocked.
+    Asked of ``pipeline.read_again_due``, the one check the read-again route and the admin
+    page ask too, never the deploy. Only the import the report reads can be read again, so a
+    page about an older upload offers nothing. The page itself is never blocked.
     """
     imp = context.get("imp")
     if session is None or imp is None or not getattr(imp, "id", None):
         return None
-    if not pl.out_of_date(imp):
-        return None
     with make_session(request.app.state.engine) as sess:
+        if not pl.read_again_due(sess, imp):
+            return None
         trader = sess.get(m.Trader, session.trader_id)
         current = loader.current_import(sess, trader) if trader else None
     return imp.id if current is not None and current.id == imp.id else None
@@ -217,10 +304,10 @@ def landing_for(sess, trader: m.Trader) -> str:
 def record_is_clean(sess, imp: m.Import) -> bool:
     """Whether an import needs nothing from him, so its import check can be skipped.
 
-    No row set aside as unreadable, no suspected duplicate he has yet to confirm, and charges
-    priced: in the file, or worked out by us for every trade. The one place that says it.
+    No row set aside as unreadable, and no suspected duplicate he has yet to confirm. The one
+    place that says it. Charges are not asked: a trade Scope's own rate table cannot price is
+    Scope's gap, not something he can act on, and the pages say "before charges" for it.
     """
-    from services.production.charges import record as charge_record
     from services.production.ctr.intake import persist
 
     unreadable = sess.scalars(
@@ -228,11 +315,7 @@ def record_is_clean(sess, imp: m.Import) -> bool:
         .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "REJECTED")
         .limit(1)
     ).first()
-    if unreadable is not None or persist.still_suspected(sess, imp):
-        return False
-    if charge_record.not_priced_count(sess, imp):
-        return False
-    return bool(imp.fees_available) or charge_record.calculated(sess, imp)
+    return unreadable is None and not persist.still_suspected(sess, imp)
 
 
 LOGIN_ID_MAX = 100
@@ -436,6 +519,6 @@ def account(request: Request):
             login_id=trader.login_id,
             imports=imports,
             changes=_upload_changes(sess, trader),
-            read_again_id=current.id if current and pl.out_of_date(current) else None,
+            read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
             reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
         )

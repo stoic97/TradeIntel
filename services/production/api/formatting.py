@@ -23,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from services.production.api.figures import Figure, through_figure
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 
 MINUS = "\u2212"
@@ -485,6 +486,8 @@ def register(env) -> None:
     from services.production.api import charges_words
 
     env.globals["Figure"] = Figure
+    # A count's noun is its record's unit (ctr.adapters.units): "trades" or "contract-days".
+    env.globals["unit_noun"] = units.noun
     env.globals["charges_words"] = charges_words
     env.globals["worst_count_text"] = worst_count
     env.globals["worst_days_noun"] = worst_days_noun
