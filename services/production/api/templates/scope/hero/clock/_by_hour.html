@@ -22,7 +22,7 @@
   {%- if not k.shaded %}
   <p class="body-small hero-note">Hours only: this book's instruments do not share one session.</p>
   {%- endif %}
-  {{ behind(c.trades, k.href) }}
+  {{ behind(c.trades, k.href, b.which) }}
   <details class="hero-numbers"><summary class="link">As numbers</summary>
   {% with c=c, with_chart=false, minimum=f.rate_minimum %}{% include "scope/_clock_book.html" %}{% endwith %}
   </details>
