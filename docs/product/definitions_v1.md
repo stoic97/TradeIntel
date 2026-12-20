@@ -164,6 +164,11 @@ If two falls are equally deep, the earlier one is shown.
 
 It is the same walk as the biggest drop Home's card and What you risk already show (`metrics.biggest_drop`), so the amount and its two days are one figure on every page. `metrics.fall_from_peak` adds the days below the peak and the day back. When the peak is the start of his file (his first trades lost), "from" is the start of his file and the days below are counted from his first day.
 
+## 15. Cost drag, and the charges tie-out (TICKET-1314)
+
+- **Cost drag** is the charges on the trades the charges waterfall counts, for every ₹100 of their result before charges: charges ÷ |result before charges| × 100. The result's size is used, so a loss before charges drags by its size too. There is no figure when the result before charges is 0, or when no trade's charges are known. It is printed to the paisa: ₹25.31 in charges for every ₹100.
+- **The tie-out** sets a broker file's own charges beside the ones Scope works out from the published rate table, one row per charge, where the record was read from a file that states them (Dhan's Global Transactions). The file's side is every row its reader read; Scope's is every trade the record closed, priced as at import (each side one executed order). The difference is the file's figure less Scope's; within ₹1 a row reads "matches". STT and CTT are one row, and so are the exchange's transaction charge and NSE's IPFT, because the file has one column for each pair. "Other charges" has no rate of Scope's own and no difference. A position still open at the end of the file is in the file's figures and in none of Scope's closed trades, and the page says so.
+
 ## A trade with its day and no time (TICKET-1304)
 
 Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.
@@ -173,11 +178,6 @@ Some broker files give each trade only its day. Dhan Web's Global Transactions C
 - **Figures that need a time of day, or the order of trades within a day, read only the trades whose times the file gave:** the clock, coming back after a trade, after two straight losses, size after a loss, how long a trade was open. Where no trade has a time, each says in one line that the file has no times, and shows no figure. Every other figure (the day's result, worst days, charges, the books, the break-even) reads every trade.
 - **Charges are the file's own.** A row's charges (brokerage, GST, STT, SEBI fees, stamp duty, transaction and other charges) are added up as stated, and go to the row's buy and its sell in proportion to their values, to the paisa. A fill's charges go to the trades it belongs to, shared equally where a fill is split between trades. Nothing is estimated.
 - **When the day's buy and sell come from a flat start,** the buy is taken first. The result is the same either way: the day's sells less the day's buys.
-
-## Cost drag, and the charges tie-out (TICKET-1314)
-
-- **Cost drag** is the charges on the trades the charges waterfall counts, for every ₹100 of their result before charges: charges ÷ |result before charges| × 100. The result's size is used, so a loss before charges drags by its size too. There is no figure when the result before charges is 0, or when no trade's charges are known. It is printed to the paisa: ₹25.31 in charges for every ₹100.
-- **The tie-out** sets a broker file's own charges beside the ones Scope works out from the published rate table, one row per charge, where the record was read from a file that states them (Dhan's Global Transactions). The file's side is every row its reader read; Scope's is every trade the record closed, priced as at import (each side one executed order). The difference is the file's figure less Scope's; within ₹1 a row reads "matches". STT and CTT are one row, and so are the exchange's transaction charge and NSE's IPFT, because the file has one column for each pair. "Other charges" has no rate of Scope's own and no difference. A position still open at the end of the file is in the file's figures and in none of Scope's closed trades, and the page says so.
 
 ## What a record counts: trades or contract-days (TICKET-1304)
 

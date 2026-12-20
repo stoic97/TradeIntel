@@ -88,7 +88,7 @@ HUNDRED = Decimal(100)
 def cost_drag(wf: W.Waterfall) -> Decimal | None:
     """Cost drag: the waterfall's charges for every ₹100 of its result before charges, on the
     result's size (a loss before charges drags by its size too). None when nothing was
-    charged on a result of zero, or there is no waterfall (definitions_v1.md, "Cost drag")."""
+    charged on a result of zero, or there is no waterfall (definitions_v1.md 15)."""
     if not wf.included or not wf.before:
         return None
     return wf.charges / abs(wf.before) * HUNDRED
