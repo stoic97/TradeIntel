@@ -366,10 +366,11 @@ def upload_number(sess: Session, trader: m.Trader, imp: m.Import) -> int:
     """How many of his own uploads, this one included, have trips: "Upload 3" is his third.
 
     Counted from his imports only, so another trader's uploads never move it (the import id
-    is the site's, one sequence for everyone)."""
+    is the site's, one sequence for everyone). Counted by the files he sent, not by readings:
+    a file read again, or sent again to make it his record, is not another upload."""
     return (
         sess.scalar(
-            select(func.count(func.distinct(m.Import.id)))
+            select(func.count(func.distinct(m.Import.raw_file_id)))
             .join(m.Trip, m.Trip.import_id == m.Import.id)
             .where(m.Import.trader_id == trader.id, m.Import.id <= imp.id)
         )

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -88,23 +89,33 @@ def _store(request: Request) -> FileStore:
     return FileStore(root=settings.file_store, key=settings.file_key)
 
 
-def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
+def _earlier_texts(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    *,
+    carries: Callable[[str], bool] = dt.carries,
+    shape: str = "Dhan's tradebook",
+) -> list[str]:
     """The files his current record was read from, oldest first; none when he has no record.
 
-    Raises ``_RecordNotCarried`` when one can't be opened or is in another broker's shape.
+    ``carries`` says whether a file is in the shape the fetching broker's record is written in
+    (Dhan's tradebook by default; a Zerodha fetch passes Console's). Raises ``_RecordNotCarried``
+    when one can't be opened or is in another shape.
     """
     current = persist.current_reading(sess, trader, SOURCE_ACCOUNT)
     if current is None:
         return []
-    raws = persist.files_read(sess, current)
-    if any(raw is None for raw in raws):
-        raise _RecordNotCarried("an earlier file's row is missing")
+    try:
+        raws = persist.files_read(sess, current)
+    except persist.FileRowMissing:
+        raise _RecordNotCarried("an earlier file's row is missing") from None
     try:
         texts = [pl.text_of(_store(request).get(raw.sha256)) for raw in raws]
     except (NoSuchFile, CannotDecrypt) as unopened:
         raise _RecordNotCarried(type(unopened).__name__) from None
-    if not all(dt.carries(text) for text in texts):
-        raise _RecordNotCarried("an earlier file is not in Dhan's tradebook shape")
+    if not all(carries(text) for text in texts):
+        raise _RecordNotCarried(f"an earlier file is not in {shape} shape")
     return texts
 
 
@@ -124,7 +135,9 @@ def _first_day(earlier: list[str]) -> date:
     return _today() - timedelta(days=FIRST_LOOKBACK_DAYS)
 
 
-def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -> None:
+def _ingest(
+    request: Request, sess: Session, trader: m.Trader, content: bytes, file_name: str = FILE_NAME
+) -> None:
     """The upload's own path (routes_upload._ingest): store, plan, write, Journals.
 
     It differs from an upload in one way: the file is his whole record already (the earlier days
@@ -149,7 +162,7 @@ def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -
         trader=trader,
         plan=plan,
         raw_sha256=stored.sha256,
-        original_name=FILE_NAME,
+        original_name=file_name,
         stored_path=str(stored.path),
         size=stored.size,
         source_account=SOURCE_ACCOUNT,

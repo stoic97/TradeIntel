@@ -81,6 +81,16 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
     named = {b.label for b in verdict.books}
     names = sorted({mx.trade_book(t) for t in trips} - named) if pooled is not None else []
 
+    held: dict[str, set[str]] = {}
+    for t in trips:
+        if not t.is_option:
+            held.setdefault(mx.trade_book(t), set()).add(t.symbol)
+
+    def only(label: str) -> str | None:
+        """The book's one instrument, for a book of shares or futures that holds just one."""
+        names = held.get(label, set())
+        return next(iter(names)) if len(names) == 1 else None
+
     rows = []
     for book, net in zip(verdict.books, nets, strict=True):
         row = math.get(book.label)
@@ -108,6 +118,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     row.break_even_percent,
                     None,
                     charts.COLOURED,
+                    only(book.label),
                 )
             )
         else:
@@ -121,6 +132,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     None,
                     _why_hatched(row.trades if row else 0),
                     "thin",
+                    only(book.label),
                 )
             )
 

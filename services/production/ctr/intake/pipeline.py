@@ -41,6 +41,8 @@ from services.production.ctr.profiles import registry as profiles
 from services.shared.positions import Position, group_positions
 from services.shared.schemas import scope_v1 as s
 from services.shared.schemas.ctr_v1 import Fill, RoundTrip, Segment
+from services.shared.schemas.ctr_v2 import RiskUnitSource as RiskUnitSourceV2
+from services.shared.schemas.ctr_v2 import RoundTrip as RoundTripV2
 
 SET_ASIDE = frozenset({table.NOT_A_TRADE, dhan_joined.COVERED})
 """The reasons a row is set aside with, counted and kept but never read as a trade: the
@@ -814,6 +816,16 @@ def _classify(
     )
 
 
+def _v2_leg(trip: RoundTrip) -> RoundTripV2:
+    """This trip as a ``ctr_v2`` leg, which positions are built from. A v2 trip is returned
+    itself; a v1 trip carries the same fields and ids, with v2's enum for the risk source."""
+    if isinstance(trip, RoundTripV2):
+        return trip
+    fields = {name: getattr(trip, name) for name in type(trip).model_fields}
+    fields["risk_unit_source"] = RiskUnitSourceV2(trip.risk_unit_source.value)
+    return RoundTripV2(**fields)
+
+
 def plan_import(
     text: str,
     *,
@@ -959,6 +971,8 @@ def plan_import(
         parsed_count=len(fills),
     )
 
+    # Converted once: persistence finds a trip's position by the object itself.
+    legs = [_v2_leg(t) for t in trips]
     return ImportPlan(
         outcome=outcome,
         adapter_id=adapter.adapter_id,
@@ -974,8 +988,8 @@ def plan_import(
         fees_available=parsed.fees_available,
         missing_fields=tuple(missing_fields),
         instruments_without_profile=tuple(unprofiled),
-        trips=tuple(trips),
-        positions=tuple(group_positions(trips)),  # type: ignore[arg-type]  # v1 trips reach a v2 signature, see follow-up
+        trips=tuple(legs),
+        positions=tuple(group_positions(legs)),
         open_positions=len(result.open_positions),
         held_unsettled=len(result.held_unsettled),
         skipped=tuple(sk.reason for sk in result.skipped),

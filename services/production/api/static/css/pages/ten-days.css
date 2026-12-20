@@ -1,0 +1,23 @@
+/* The best-days page: the ten days drawn together, five best then five worst, each a small running-result line on one clock and one rupee scale. Rupees are green or red by sign; lines, labels and counts are ink. */
+.ten-days { margin: var(--space-4) 0; }
+.td { margin: var(--space-3) 0; }
+.td-svg { display: block; width: 100%; height: auto; }
+.td-grid { stroke: var(--color-hairline); stroke-width: 1; }
+.td-axis { font: 400 10px var(--font-mono); fill: var(--color-faint); }
+.td-group { font: 500 11px var(--font-mono); fill: var(--color-muted); }
+.td-label { font: 500 11px var(--font-mono); fill: var(--color-ink); }
+.td-hit { fill: transparent; }
+.td-day { cursor: pointer; }
+.td-day:hover .td-hit { fill: var(--color-surface); }
+.td-day:focus { outline: none; }
+.td-day:focus-visible .td-hit { fill: var(--color-surface); stroke: var(--color-ink); stroke-width: 2; }
+.td-zero { stroke: var(--color-hairline); stroke-width: 1; }
+.td-run { stroke: var(--color-ink); stroke-width: 1.5; stroke-linejoin: round; }
+.td-dot--gain { fill: var(--color-gain); }
+.td-dot--loss { fill: var(--color-loss); }
+.td-dot--plain { fill: var(--color-faint); }
+.td-net { font: 500 11px var(--font-mono); }
+.td-net--gain { fill: var(--color-gain); }
+.td-net--loss { fill: var(--color-loss); }
+.td-net--plain { fill: var(--color-ink); }
+.ten-days-counts-table td, .ten-days-counts-table th { font-size: 12px; text-align: left; }

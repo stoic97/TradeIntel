@@ -44,6 +44,7 @@ from services.production.ctr.adapters import (
 )
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
+from services.production.ctr.intake import workbook
 from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
@@ -190,6 +191,18 @@ def ambiguous_refusal(brokers: tuple[str, ...]) -> str:
     )
 
 
+DHAN_PNL = "Dhan's profit-and-loss report"
+# D9-signed by rikk, 19 Dec 2026, on TICKET-1301 (the comment ids are in its test).
+DHAN_PNL_REFUSAL = (
+    "This is Dhan's profit-and-loss report: one row for each instrument, not a list of your "
+    "trades. Download Global Transactions instead, from Statements & Reports, then Equity & "
+    "F&O, and upload that."
+)
+DHAN_PNL_COLUMNS = frozenset({"Scrip Name", "Realised P&L", "Unrealised P&L"})
+"""Columns only Dhan's P&L report has together. Its header sits under a preamble of the
+account holder's details, so it is looked for on every line near the top."""
+
+
 def readable_brokers() -> tuple[str, ...]:
     """The brokers whose file Scope reads, by their own names, in the registry's order: one
     per verified file map. The upload page and the door say this list, so a new reader joins
@@ -312,6 +325,18 @@ def select_adapter(text: str) -> Adapter | None:
     return found[0] if len(found) == 1 else None
 
 
+def _is_dhan_pnl(text: str) -> bool:
+    """A Dhan P&L report: its header, on any line near the top. Never a value is read."""
+    for line in text.splitlines()[: workbook.PREAMBLE_LIMIT]:
+        try:
+            cells = next(csv.reader([line]), [])
+        except csv.Error:
+            continue
+        if DHAN_PNL_COLUMNS <= {c.strip().lstrip("\ufeff") for c in cells}:
+            return True
+    return False
+
+
 def _describe(header: tuple[str, ...]) -> str:
     joined = " ".join(h.lower() for h in header)
     if "p&l" in joined or "profit" in joined:
@@ -351,6 +376,8 @@ def check_format(text: str) -> FormatDecision:
         )
     if text.lstrip("\ufeff").startswith("%PDF-"):
         return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=PDF, missing="")
+    if _is_dhan_pnl(text):
+        return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=DHAN_PNL, missing="")
 
     header = _header_of(text)
     return FormatDecision(
@@ -386,6 +413,8 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
     """
     if decision.looks_like == PDF:
         return PDF_REFUSAL
+    if decision.looks_like == DHAN_PNL:
+        return DHAN_PNL_REFUSAL
     if decision.looks_like == AMBIGUOUS:
         return ambiguous_refusal(decision.brokers)
     if adapter is None:
