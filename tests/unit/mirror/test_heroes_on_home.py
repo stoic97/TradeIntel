@@ -39,15 +39,14 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from html import unescape
 
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from services.production.api import heroes as H
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
-from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers import worlds
 
 try:
     from services.production.api import home_groups as _HG
@@ -340,8 +339,8 @@ def test_the_signed_in_home_carries_the_same_card(client):
 # ---------- the sample ----------
 
 
-def visitor() -> TestClient:
-    return TestClient(create_app())
+def visitor():
+    return worlds.signed_out()
 
 
 def test_the_samples_home_links_its_hero_screens(engine):

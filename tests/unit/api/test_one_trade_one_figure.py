@@ -352,9 +352,10 @@ def _after(body: str, words: str) -> Decimal:
 
 
 def test_homes_group_lines_are_their_books_as_printed(home):
+    """TICKET-1242: "/" leads with the "Start here" card in place of the card that split options
+    from the rest; where that card still shows (no Start here), its lines are the books' sums."""
     page = home.get("/").text
     body = text(page)
-    options, others = _after(body, "Option trades"), _after(body, "Stocks, ETFs and futures")
     books = {
         b: _whole(home.get(f"/?book={b}&tf=m").text)
         for b in ("nifty-options", "banknifty-options", "stocks-and-etfs")
@@ -363,9 +364,12 @@ def test_homes_group_lines_are_their_books_as_printed(home):
     assert books == {"nifty-options": D(11), "banknifty-options": D(20), "stocks-and-etfs": D(5)}, (
         books
     )
-    assert options == books["nifty-options"] + books["banknifty-options"], (options, books)
-    assert others == books["stocks-and-etfs"], (others, books)
-    assert options + others == _whole(page)  # and the split still adds up to the record (1140)
+    assert sum(books.values()) == _whole(page)  # the books still add up to the record (1140)
+    if "data-start-here=" not in page:
+        options = _after(body, "Option trades")
+        others = _after(body, "Stocks, ETFs and futures")
+        assert options == books["nifty-options"] + books["banknifty-options"], (options, books)
+        assert others == books["stocks-and-etfs"], (others, books)
 
 
 def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):
