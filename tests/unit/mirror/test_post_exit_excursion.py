@@ -92,7 +92,7 @@ def test_the_section_says_the_desk_names(client, monkeypatch):
 
 def test_the_definition_names_post_exit_excursion_and_exit_capture():
     text = Path("docs/product/definitions_v1.md").read_text(encoding="utf-8")
-    assert "## 11. Post-exit excursion and Exit capture" in text
-    section = text.split("## 11. Post-exit excursion and Exit capture", 1)[1].split("\n## ", 1)[0]
+    assert "## 14. Post-exit excursion and Exit capture" in text
+    section = text.split("## 14. Post-exit excursion and Exit capture", 1)[1].split("\n## ", 1)[0]
     for phrase in ("comment 18608", "realised move ÷ (realised move + post-exit excursion)"):
         assert phrase in section, phrase

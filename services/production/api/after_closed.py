@@ -161,7 +161,7 @@ def view(ctx: dict, pick: str | None = None) -> dict:
     return out
 
 
-# ---------- Post-exit excursion and Exit capture (docs/product/definitions_v1.md 11) ----------
+# ---------- Post-exit excursion and Exit capture (docs/product/definitions_v1.md 14) ----------
 
 LEFT_SHOWN = 5
 """The trades with the largest post-exit excursion that the section lists, largest first."""

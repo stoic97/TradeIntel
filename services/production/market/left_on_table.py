@@ -1,6 +1,6 @@
 """Post-exit excursion: how far the price went his way after he exited, to the session close.
 
-The founder's definition (signed 18 Dec 2026, ``docs/product/definitions_v1.md`` section 11):
+The founder's definition (signed 18 Dec 2026, ``docs/product/definitions_v1.md`` section 14):
 
 * **Which trades:** a trade closed on a session day for which Scope holds the instrument's own
   1-minute bars, from the minute after his exit to that session's close. Scope keeps the bars of

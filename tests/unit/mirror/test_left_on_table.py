@@ -265,7 +265,7 @@ def test_the_migration_imports_no_live_code():
 
 def test_the_definition_is_in_the_definitions_file_as_signed():
     text = Path("docs/product/definitions_v1.md").read_text(encoding="utf-8")
-    assert "## 11. Post-exit excursion and Exit capture" in text
+    assert "## 14. Post-exit excursion and Exit capture" in text
     for line in (
         "(the highest bar high in that window − his exit price) × his quantity",
         "(his exit price − the lowest bar low in that window) × his quantity",

@@ -164,7 +164,7 @@ If two falls are equally deep, the earlier one is shown.
 
 It is the same walk as the biggest drop Home's card and What you risk already show (`metrics.biggest_drop`), so the amount and its two days are one figure on every page. `metrics.fall_from_peak` adds the days below the peak and the day back. When the peak is the start of his file (his first trades lost), "from" is the start of his file and the days below are counted from his first day.
 
-## 11. Post-exit excursion and Exit capture
+## 14. Post-exit excursion and Exit capture
 
 How far the price went his way after he exited, to that session's close. First named "Left on table"; renamed to the desk term Post-exit excursion on 19 Dec 2026, with Exit capture added (TICKET-1309, comment 18608, signed in 18609). The definition below is unchanged. Signed by rikk, as founder, on 18 Dec 2026 (TICKET-1297, comment 18543), reversing R35 and section W for this one named figure only. Pawan can reverse it in a sentence.
 
