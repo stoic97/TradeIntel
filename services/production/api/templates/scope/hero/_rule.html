@@ -1,0 +1,30 @@
+{#- The end of a hero screen (TICKET-1250): the rules he has set, each counted in the Rules page's
+    own words (_rule_words.html), then the one button, "Set this as my rule". It opens Set a rule
+    on its first step, every kind alike and none chosen, and saving brings him back here, where
+    one line says Scope counts it from today. It never names a kind of rule or a value, and never
+    says what a rule would have done on earlier trades. On the sample, no one's to set a rule on,
+    the button stays as it was, doing nothing. -#}
+{%- from "_rule_words.html" import counted_from_today, kept, set_on, set_this_as_my_rule, set_this_words %}
+{%- if rules %}
+    <div class="hero-rules" id="hero-rules">
+      {%- if rules.just_set %}
+      <p class="body hero-rules__said">{{ counted_from_today() }}</p>
+      {%- endif %}
+      {%- if rules.counts %}
+      <h2 class="card-title"><a class="link" href="/rules">Rules you set</a></h2>
+      <ul class="hero-remember__list">
+        {%- for c in rules.counts %}
+        <li class="hero-remember__item">
+          <p class="card-title hero-rules__name">{{ c.rule.text }}</p>
+          <p class="body-small">{{ set_on(c) }}</p>
+          <p class="body">{{ kept(c, rules.verdict_at) }}</p>
+        </li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+    </div>
+    <p class="hero-rules__set">{{ set_this_as_my_rule(rules.back) }}</p>
+{%- else %}
+    {%- from "_components.html" import button %}
+    {{ button(set_this_words, kind="secondary", disabled=true, type="button") }}
+{%- endif %}

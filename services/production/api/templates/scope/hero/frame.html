@@ -48,6 +48,6 @@
     {%- if a.sides %}
     <p class="body">{{ side_line(a.sides[0]) }}</p>
     {%- endif %}
-    {{ button("Set this as my rule", kind="secondary", disabled=true, type="button") }}
+    {% include "scope/hero/_rule.html" %}
   </section>
 {% endblock %}
