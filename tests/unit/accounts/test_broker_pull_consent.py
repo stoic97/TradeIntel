@@ -10,6 +10,7 @@ the key with everything else.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -98,11 +99,16 @@ def test_retention_is_the_existing_wording_not_a_new_period():
     assert cs.CURRENT.what_deletion_covers in words
 
 
-def test_the_words_are_a_draft_until_someone_reviews_them():
-    assert cs.BROKER_PULL.reviewed is False
+# Changed by hand for 1342: the version in force (3.1) is reviewed under the founders' switch-on
+# ruling of 20 Dec 2026 (epic 1269, comment 18773). The rule for a draft still holds, so it is
+# checked on a draft copy of the same text.
+def test_a_draft_is_refused_to_a_real_account_and_the_version_in_force_is_reviewed():
+    draft = dataclasses.replace(cs.BROKER_PULL, reviewed=False)
     with pytest.raises(cs.UnreviewedConsentText):
-        cs.require_reviewed(cs.BROKER_PULL, development_data=False)
-    cs.require_reviewed(cs.BROKER_PULL, development_data=True)
+        cs.require_reviewed(draft, development_data=False)
+    cs.require_reviewed(draft, development_data=True)
+    assert cs.BROKER_PULL.reviewed is True
+    cs.require_reviewed(cs.BROKER_PULL, development_data=False)
 
 
 @pytest.mark.parametrize(
@@ -112,7 +118,9 @@ def test_the_words_make_no_claim(never):
     assert never not in cs.broker_pull_wording().lower()
 
 
-def test_a_real_account_cannot_grant_on_the_draft(engine, store):
+def test_a_real_account_cannot_grant_on_a_draft(engine, store, monkeypatch):
+    # Changed by hand for 1342 (18773): the version in force is reviewed; a draft is still refused.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     with make_session(engine) as sess:
         trader = a_trader(sess, "real", store, b"his own file\n")
         with pytest.raises(cs.UnreviewedConsentText):

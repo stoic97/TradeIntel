@@ -17,6 +17,7 @@ from services.production.api import (
     broker_fetch,
     door,
     formatting,
+    fyers_fetch,
     process,
     routes_challenge,
     zerodha_fetch,
@@ -69,7 +70,10 @@ def home(request: Request):
         again = broker_fetch.on_visit(request, sess, trader, told=told)
         # Each broker connected with his own app fetches next, one per line, until one asks
         # him to sign in again.
-        for app_fetch in (zerodha_fetch.on_visit,):
+        for app_fetch in (
+            zerodha_fetch.on_visit,
+            fyers_fetch.on_visit,
+        ):
             again = again or app_fetch(request, sess, trader)
         if again is not None:
             return RedirectResponse(again, status_code=303)

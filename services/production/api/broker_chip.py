@@ -73,6 +73,7 @@ in ``outcomes.ADAPTERS`` is here (a test holds it to that), so no record goes wi
 WHERE = {
     "dhan": "/connect/dhan",
     "zerodha": "/connect/zerodha",
+    "fyers": "/connect/fyers",
 }
 """Each broker's connect page. A broker with none yet links nowhere from the chip."""
 

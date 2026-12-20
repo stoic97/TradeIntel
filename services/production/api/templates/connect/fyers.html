@@ -1,0 +1,108 @@
+{#- Connect Fyers: his own free Fyers API app, the sign-in on Fyers' page, signing in again,
+    the connection he has, and Disconnect. Every sentence here is the app's own, with its D9
+    record on the ticket. The Secret ID field is a password field: nothing he pasted is written back into
+    the page, and his client ID is shown by its last four only. Same frame as the Zerodha tab
+    until the shared connect layout replaces both. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, field %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
+{% block content %}
+<div class="connect-app">
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  <p class="label label--plain">Your broker</p>
+  {%- if notice %}
+  <p class="body connect-app__notice" role="status">{{ notice }}</p>
+  {%- endif %}
+  {%- if connected %}
+  <h1 class="title">Connected to Fyers</h1>
+  <p class="body">{{ connected_line }}</p>
+  {%- if missed %}
+  <p class="body connect-app__missed" role="status">{{ missed }}</p>
+  {%- endif %}
+  <dl class="connect-app__facts body-small">
+    {%- if account_end %}<dt>Account</dt><dd>ending {{ account_end }}</dd>{% endif %}
+    <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
+    <dt>Your key ends</dt><dd>{{ key_ends }}</dd>
+  </dl>
+  <p class="body-small connect-app__note">{{ footer }}</p>
+  <form method="post" action="/connect/fyers/disconnect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Disconnect Fyers", kind="secondary", block=true) }}
+  </form>
+  {%- elif sign_in_again %}
+  <h1 class="title">Sign in on Fyers again</h1>
+  <p class="lead connect-app__again">{{ again_sentence }}</p>
+  {%- if missed %}
+  <p class="body connect-app__missed" role="status">{{ missed }}</p>
+  {%- endif %}
+  {%- if error %}
+  <p class="field__error field__error--block" role="alert">{{ error }}</p>
+  {%- endif %}
+  <form class="connect-app__form" method="post" action="/connect/fyers/sign-in">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Sign in on Fyers", block=true) }}
+  </form>
+  <p class="body-small connect-app__note">{{ footer }}</p>
+  <form class="connect-app__leave" method="post" action="/connect/fyers/disconnect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Disconnect Fyers", kind="secondary", block=true) }}
+  </form>
+  {%- else %}
+  <h1 class="title">Connect Fyers</h1>
+  {%- if open_to_him %}
+  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="{{ upload_href }}">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect Fyers</span></nav>
+  {%- endif %}
+  {%- if not open_to_him %}
+  <p class="body">{{ not_open }}</p>
+  <p>{{ button("Upload your tradebook", href="/upload", kind="secondary") }}</p>
+  {%- else %}
+  <p class="body">{{ intro }}</p>
+  <p class="body connect-app__today">{{ today_only }}</p>
+  <p class="subhead connect-app__steps-title">{{ steps_title }}</p>
+  <p class="connect-app__open"><a class="btn btn--secondary" href="{{ dashboard_url }}" target="_blank" rel="noopener noreferrer">Open Fyers API dashboard</a> {{ guide_me_button(dashboard_url) }}</p>
+  {{ guide_me_blocked(blocked, dashboard_url) }}
+  <div class="connect-app__redirect">
+    <label class="field"><span class="field__label">Your redirect URL</span><input class="field__input" id="fyers-redirect" type="text" readonly value="{{ redirect_url }}"></label>
+    <button class="btn btn--secondary connect-app__copy" type="button" data-copy="fyers-redirect">Copy</button>
+  </div>
+  <ol class="connect-app__steps body-small">
+  {%- for step in steps %}
+    <li>{{ step }}</li>
+  {%- endfor %}
+  </ol>
+  {%- if error %}
+  <p class="field__error field__error--block" role="alert">{{ error }}</p>
+  {%- endif %}
+  <form class="connect-app__form" method="post" action="/connect/fyers" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field("App ID", "app_id", autocomplete="off", required=true, as_typed=true) }}
+    {{ field("Secret ID", "secret_id", type="password", autocomplete="off", required=true, as_typed=true) }}
+    {{ field("Fyers client ID", "client_id", autocomplete="off", required=true, as_typed=true) }}
+    {%- if not agreed %}
+    <div class="connect-app__consent">
+      <p class="subhead">Before you connect</p>
+      <p class="body-small">{{ consent.what_we_fetch }}</p>
+      <p class="body-small">{{ terms.key_life }}</p>
+      <p class="body-small">{{ consent.promise }}</p>
+      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+      <label class="connect-app__agree body-small"><input type="checkbox" name="agree" value="yes" required> {{ consent.purpose.title }}</label>
+    </div>
+    {%- endif %}
+    {{ button("Continue to Fyers", block=true) }}
+  </form>
+  <p class="body-small connect-app__note">{{ footer }}</p>
+  {%- endif %}
+  {%- endif %}
+</div>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var box = document.getElementById(b.getAttribute("data-copy"));
+    if (!box) { return; }
+    box.select();
+    if (navigator.clipboard) { navigator.clipboard.writeText(box.value); }
+  });
+});
+</script>
+{{ guide_me_script() }}
+{% endblock %}

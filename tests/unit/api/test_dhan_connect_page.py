@@ -12,6 +12,7 @@ Every token is made up here; a fake transport stands in for Dhan.
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import logging
 import re
@@ -125,7 +126,10 @@ def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
     assert _row(engine, RIKK) is None and _broker_grants(engine, RIKK) == []
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    # Changed by hand for 1342: the consent in force (3.1) is reviewed (18773), so the refusal
+    # is checked on a draft copy of it.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     fake = FakeDhan()
     client.app.state.dhan_transport = fake
     him = _trader(client, engine, real=True)
@@ -331,9 +335,12 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     ) in page.text
 
 
-def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine):
+def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine, monkeypatch):
     """Changed by hand for TICKET-1276: Zerodha now has its connect tab too, so the broker with
     none is Upstox."""
+    # Changed by hand for 1342: the consent in force (3.1) is reviewed (18773), so the refusal
+    # is checked on a draft copy of it.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     him = _trader(client, engine)
     assert TABS not in him.get("/upload?broker=upstox").text
     _trader(client, engine, real=True)

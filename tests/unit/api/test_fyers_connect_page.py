@@ -329,7 +329,9 @@ def test_no_secret_reaches_a_page_or_the_log_on_any_answer(client, engine, caplo
     for secret in (APP_ID, SECRET_ID, ACCESS_TOKEN, AUTH_CODE, CLIENT_ID):
         for text in pages:
             assert secret not in text, secret
-        assert secret not in caplog.text, secret
+        # Scope's own log only: the test client's httpx line prints the URL it was asked to get.
+        ours = "\n".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))
+        assert secret not in ours, secret
 
 
 # ---------- connected, signing in again, and Disconnect (Fyers alone) ----------

@@ -31,6 +31,7 @@ CONNECT_TABS = frozenset(
     {
         "dhan",
         "zerodha",
+        "fyers",
     }
 )
 """Brokers whose upload tab has a connect tab beside it: each has its own /connect/<key> page."""
@@ -93,7 +94,7 @@ def upload_page(
     chosen_broker = brokers.chosen(
         broker or request.query_params.get("broker"), name or request.query_params.get("name")
     )
-    # A broker's connect sits beside its upload as a second tab (Dhan's and Zerodha's), for a
+    # A broker's connect sits beside its upload as a second tab (``CONNECT_TABS``), for a
     # trader it is open to: while the broker consent is an unreviewed draft,
     # that is a development account only.
     connect_tab = (
