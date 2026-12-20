@@ -82,6 +82,13 @@ def test_a_tap_makes_a_key_shown_once_and_kept_only_as_its_hash(engine, client):
     assert key[:10] in later  # its start names it in the list
 
 
+def test_the_page_that_shows_a_new_key_is_never_cached(engine, client):
+    trader = worlds.client_of(worlds.TRADER, engine)
+    page = trader.post("/account/api-keys", data={"csrf_token": token_for(trader)})
+    assert KEY.search(page.text)
+    assert page.headers["Cache-Control"] == "no-store"
+
+
 def test_a_revoked_key_is_refused_from_the_next_call(engine, client):
     trader = worlds.client_of(worlds.TRADER, engine)
     key = make_key(trader)

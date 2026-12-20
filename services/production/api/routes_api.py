@@ -148,7 +148,11 @@ def make_api_key(request: Request, csrf_token: str = Form(None)):
             return RedirectResponse("/login", status_code=303)
         key = api_keys.make(sess, trader)
         sess.commit()
-        return account_page(request, sess, trader, new_key=key)
+        shown = account_page(request, sess, trader, new_key=key)
+    # The page with the key is never stored: not in the browser's cache, not by a proxy, and Back
+    # does not bring it up again from a cache.
+    shown.headers["Cache-Control"] = "no-store"
+    return shown
 
 
 @router.post("/account/api-keys/{key_id}/revoke")
