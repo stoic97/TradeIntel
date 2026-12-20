@@ -152,7 +152,9 @@ def connect(
                 request, sess, trader, status_code=status_code, error=error, again=again == "1"
             )
 
-        agreeing = not bc.has_grant_in_force(sess, trader)
+        # Dhan's own grant: after a Dhan-only disconnect another broker's grant still stands, and
+        # reconnecting Dhan records a new grant for it.
+        agreeing = not bc.has_grant_in_force(sess, trader, BROKER)
         if agreeing:
             try:
                 cs.require_reviewed(cs.BROKER_PULL, development_data=trader.development_data)

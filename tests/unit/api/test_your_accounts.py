@@ -177,6 +177,36 @@ def test_the_withdrawal_names_the_broker_it_was_for_only(client, engine):
     assert "Dhan" in latest.wording_shown and "Zerodha" not in latest.wording_shown
 
 
+def test_reconnecting_dhan_after_a_dhan_only_disconnect_records_a_new_grant(client, engine):
+    """Zerodha's grant still stands after Dhan alone is disconnected, so the connect asks about
+    Dhan's own grant: the press of Connect is recorded again, and the key is kept."""
+    _connect_dhan(client)
+    _connect_zerodha(client)
+    client.post("/connect/dhan/disconnect", data={"csrf_token": token_for(client)})
+    with make_session(engine) as sess:
+        before = len(
+            sess.scalars(
+                select(m.ConsentEvent).where(
+                    m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL,
+                    m.ConsentEvent.granted.is_(True),
+                )
+            ).all()
+        )
+    _connect_dhan(client)
+    with make_session(engine) as sess:
+        trader = _trader(sess)
+        grants = sess.scalars(
+            select(m.ConsentEvent).where(
+                m.ConsentEvent.purpose == s.ConsentPurpose.BROKER_PULL,
+                m.ConsentEvent.granted.is_(True),
+            )
+        ).all()
+        assert len(grants) == before + 1
+        assert bc.has_grant_in_force(sess, trader, "dhan")
+        assert bc.has_grant_in_force(sess, trader, "zerodha")
+    assert _dhan_row(engine) is not None
+
+
 def test_the_last_broker_disconnected_withdraws_the_whole_agreement(client, engine):
     from services.production.api.routes_consent import consent_state
 
