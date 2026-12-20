@@ -240,11 +240,19 @@ def test_the_grid_names_and_outlines_its_costliest_slot(client):
     assert block.count('class="when__mark"') == 1
 
 
-def test_each_block_says_how_many_trades_are_behind_it(client):
+def test_each_block_says_how_many_trades_it_opens_and_which(client):
+    """TICKET-1238 gate 4 changed "N trades behind this" by hand: the line says which trades
+    (the founder's note 46, "Behind what?? unclear."). The words are D9's, on that ticket."""
     html = client.get(HERO).text
-    for key, n in (("by-hour", 40), ("grid", 40), ("first-30", 40), ("overnight", 40)):
+    for key, line in (
+        ("by-hour", "40 trades you opened and closed the same day"),
+        ("grid", "40 trades in the grid, by the weekday and hour you opened them"),
+        ("first-30", "40 trades in your first 30 minutes and the rest"),
+        ("overnight", "40 trades held overnight or closed the same day"),
+    ):
         said = text(section(html, f'data-hero-block="{key}"'))
-        assert f"{n} trades behind this" in said, key
+        assert line in said, key
+        assert "behind this" not in said, key
 
 
 def test_every_hour_opens_its_trades(client):
