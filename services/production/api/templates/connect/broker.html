@@ -9,7 +9,7 @@
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
 {% from "_guide_me.html" import guide_me_script %}
-{% from "connect/_frame.html" import connect_frame with context %}
+{% from "connect/_frame.html" import connect_error, connect_frame with context %}
 {% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
 <div class="connect-broker">
@@ -20,6 +20,7 @@
   {%- if connected %}
   <p class="label label--plain">Your broker</p>
   <h1 class="title">Connected to {{ f.name }}</h1>
+  {{- connect_error(error) }}
   <p class="body">{{ connected_line }}</p>
   <dl class="connect-broker__facts body-small">
     <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>

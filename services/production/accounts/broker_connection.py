@@ -267,6 +267,21 @@ def fetch_on_open(
     return visit
 
 
+def live_account(sess: Session, trader: m.Trader, broker: str) -> str | None:
+    """The broker's id for the account connected for him now, with a key kept that has not
+    ended; None when there is no such connection. Used to say "already connected" before
+    anything is sent to the broker; the key itself is never read here."""
+    row = _row(sess, trader, broker)
+    if row is None or not row.token_ciphertext or not row.account:
+        return None
+    ends = row.key_expires_at
+    if ends is not None and ends.tzinfo is None:
+        ends = ends.replace(tzinfo=UTC)
+    if ends is not None and ends <= datetime.now(UTC):
+        return None
+    return row.account
+
+
 # --- his own app, for a broker whose daily sign-in needs it (Zerodha) ---------------------------
 # The founder's ruling of 18 Dec 2026 on the broker-connect epic: the app's key and secret are kept,
 # encrypted with the file key and never shown, until he disconnects or deletes his account, so each

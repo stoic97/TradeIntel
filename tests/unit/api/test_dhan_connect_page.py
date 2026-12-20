@@ -320,12 +320,13 @@ SIGNED = {
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
     "more. Your record and reports stay as they are.",
     "NOT_OPEN": "Connecting Dhan isn't open yet. Upload your tradebook in the meantime.",
-    "BAD_CLIENT_ID": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+    # Changed by hand for TICKET-1340: BAD_CLIENT_ID moved, word for word, into the Connect
+    # registry's client-ID rule for Dhan; REJECTED and EXPIRED_ALREADY now name what to check
+    # and link "generate a fresh token". All three are pinned in test_connect_checks.py, typed
+    # from the D9 request on 1340.
     "NO_TOKEN": "Paste your Dhan access token.",
     "OTHER_ACCOUNT": "That token belongs to a different Dhan account from this Client ID.",
-    "REJECTED": "Dhan did not accept that token. Make a new one on Dhan and paste it here.",
     "UNREACHABLE": "We couldn't reach Dhan just now, so nothing was kept. Try again in a minute.",
-    "EXPIRED_ALREADY": "That token has already ended. Make a new one on Dhan and paste it here.",
 }
 
 

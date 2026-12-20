@@ -9,12 +9,25 @@
 
     The page's own lines go in as ``lead`` (said under the heading) and the call's body (the
     consent block, inside the form above the button). Without a script the button is live and
-    the server checks what he sent; with one it waits until every box is filled. Every box
+    the server checks what he sent; with one it waits until every box is filled. A refusal
+    (``error``) is a sentence, or a connect_guides.Refusal whose one phrase is a link: "generate
+    a fresh token" to the broker's token page, "Your accounts" to his list of connections. Every box
     asks password managers to leave it alone, and a secret is a password box: nothing he
     pasted is written back into the page. -#}
 {% from "_components.html" import button, broker_logo, field %}
 {% from "_copy.html" import copy_value %}
 {% from "_guide_me.html" import guide_me_button, guide_me_blocked %}
+
+{#- A refusal, said where he can see it: a sentence, or a connect_guides.Refusal whose one
+    phrase is a link. Nothing he typed is ever in it. -#}
+{% macro connect_error(error) -%}
+{%- if error %}
+    <p class="field__error field__error--block" role="alert">
+      {%- if error is not string and error.href %}{% set part = error.parts %}{{ part[0] }}<a class="link" href="{{ error.href }}"{% if error.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ part[1] }}</a>{{ part[2] }}
+      {%- else %}{{ error }}{% endif -%}
+    </p>
+{%- endif %}
+{%- endmacro %}
 
 {% macro connect_frame(f, heading=none, lead=none, error=none) -%}
 <div class="connect-frame">
@@ -33,9 +46,7 @@
       <p class="field__hint">{{ f.redirect_help }}</p>
     </div>
     {%- endif %}
-    {%- if error %}
-    <p class="field__error field__error--block" role="alert">{{ error }}</p>
-    {%- endif %}
+    {{- connect_error(error) }}
     <form class="connect-frame__form" method="post" action="{{ f.action }}" autocomplete="off" data-ready-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {%- for x in f.fields %}
