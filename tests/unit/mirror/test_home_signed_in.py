@@ -21,11 +21,13 @@ from tests.helpers.form_token import token_for
 
 
 def test_home_opens_the_scope_from_its_headline(client):
+    """TICKET-1242: the "Start here" card leads in place of the verdict card; the report is a
+    link under it, with the upload it read."""
     body = client.get("/").text
-    assert '<a class="scope-card on-navy" href="/mirror">' in body
+    assert "data-start-here=" in body and 'class="scope-card' not in body
     assert "of your losses in five days" not in body
-    assert re.search(r"Your report · Upload \d+ · \d\d \w{3} \d{4}</span>", body)
-    assert "Open your report" in body
+    assert re.search(r"Your report · Upload \d+ · \d\d \w{3} \d{4}</p>", body)
+    assert '<a class="link" href="/mirror">Open your report ›</a>' in body
 
 
 def test_home_names_the_trader_and_offers_the_upload(client):
