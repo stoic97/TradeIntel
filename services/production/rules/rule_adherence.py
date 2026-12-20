@@ -1,4 +1,4 @@
-"""Rule adherence and P&L on rule breaches, from his own rules only (definitions_v1.md 11).
+"""Rule adherence and P&L on rule breaches, from his own rules only (definitions_v1.md 12).
 
 Both figures are counted from the rules he set by tapping (``rules.chips``) and the kept or
 broken check per trade in ``rules.adherence``: a trade is governed by the newest rule of each

@@ -129,7 +129,7 @@ Two figures the bar-figures worker (`market/bar_figures.py`, 999) already stores
 - **Winners beside losers:** the Execution row gives, per underlying, the median MAE and MFE of his winning trades beside his losing trades', over trades held 45 minutes or more that have both stored. **Each side needs `RATE_AT` (30) trades of its own;** a side under it gives its count and "too few", never a median, and a side with none is left out. An even count takes the mean of the middle two. Nothing says which should be larger.
 - **(closed here)** Pending the research seat's sign-off (TICKET-1312).
 
-## 11. Rule adherence and P&L on rule breaches
+## 12. Rule adherence and P&L on rule breaches
 
 Defined by rikk as founder on 18 Dec 2026 (TICKET-1298, comment 18544), reversing ruling 1 of 15 Dec (no score) and R35 (no cost of a habit) for these two named figures only. Renamed to desk terms with exact formulas on 19 Dec 2026 (TICKET-1309, comment 18608, signed in 18609). Built in `services/production/rules/rule_adherence.py`, on the page "Rule adherence and P&L on rule breaches" (`/rules/kept`). Pending the research seat's sign-off: written from rikk's ruling, not yet by the research seat.
 

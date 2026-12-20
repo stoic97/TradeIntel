@@ -311,7 +311,7 @@ def adherence_of(sess, trader, trips) -> rule_adherence.Adherence:
 
 @router.get("/rules/kept", response_class=HTMLResponse)
 def adherence_page(request: Request):
-    """Rule adherence and P&L on rule breaches, from his own rules (definitions_v1.md 11)."""
+    """Rule adherence and P&L on rule breaches, from his own rules (definitions_v1.md 12)."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:

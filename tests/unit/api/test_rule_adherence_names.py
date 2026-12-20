@@ -158,8 +158,8 @@ def test_the_word_discipline_is_back_on_the_never_use_list_everywhere():
 
 def test_the_definition_is_written_with_the_desk_names_and_the_signed_net():
     text = DEFINITIONS.read_text(encoding="utf-8")
-    assert "## 11. Rule adherence and P&L on rule breaches" in text
-    heading = "## 11. Rule adherence and P&L on rule breaches"
+    assert "## 12. Rule adherence and P&L on rule breaches" in text
+    heading = "## 12. Rule adherence and P&L on rule breaches"
     section = text.split(heading, 1)[1].split("\n## ", 1)[0]
     for phrase in ("comment 18608", "per 100 governed trades", "signed net", "can be a gain"):
         assert phrase in section, phrase

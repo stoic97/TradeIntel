@@ -1,7 +1,7 @@
 """TICKET-1298: Rule adherence and P&L on rule breaches, from his own rules only.
 
 The definition is rikk's, signed on the ticket (comment 18544) and written into
-docs/product/definitions_v1.md section 11. The page's words were D9-signed in comment 18572
+docs/product/definitions_v1.md section 12. The page's words were D9-signed in comment 18572
 (the words in 18571); the renamed words are D9-signed on 1309, not on this ticket (comment 18608,
 signed in 18609): changed by hand for that rename. The hand-worked fixture below is written from the
 definition, never from the program's output: each figure's arithmetic is in a comment beside it.
@@ -150,8 +150,8 @@ def test_the_minimum_is_the_frameworks_own():
 
 def test_the_definition_is_written_down_as_signed():
     text = DEFINITIONS.read_text(encoding="utf-8")
-    assert "## 11. Rule adherence and P&L on rule breaches" in text
-    section = text.split("## 11. Rule adherence and P&L on rule breaches", 1)[1]
+    assert "## 12. Rule adherence and P&L on rule breaches" in text
+    section = text.split("## 12. Rule adherence and P&L on rule breaches", 1)[1]
     for phrase in (
         "comment 18544",
         "the trades governed by at least one of his rules",
