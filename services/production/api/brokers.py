@@ -81,6 +81,7 @@ BROKERS: tuple[Broker, ...] = (
         logo="zerodha.png",
         connect_line="Connect · sign in on Kite each day",
         open_url="https://console.zerodha.com/reports/tradebook",
+        connect_url="https://developers.kite.trade/apps",
         steps=(
             "Open Console, then Reports, then Tradebook.",
             "Pick a segment (Equity, then F&O, Currency or Commodity) and a date range.",
