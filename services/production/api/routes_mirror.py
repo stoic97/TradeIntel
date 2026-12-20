@@ -294,6 +294,8 @@ def scope_home(request: Request):
         enter_class=enter_class(request),
         by_year=RF.by_year(history),
         filter_books=filter_books,
+        # "Where your money went", one tap from home under the books (gate 1 of its ticket).
+        money_hero={"href": SM.hero_href("money"), "title": SM.HERO["money"].title},
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],
@@ -547,6 +549,8 @@ def scope_fact(request: Request, key: str):
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,
+        # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
+        books_open=request.query_params.get("books") == "open",
         groups=[] if figs[key]["see_all"] else SM.groups(key, context),
         imp=imp,
         sources=s_enums.RiskUnitSourceV1,

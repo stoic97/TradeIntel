@@ -30,7 +30,8 @@ PAGES = (
     "/mirror/chapter/4",
 )
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
-    "/mirror": "3e87cea92d4b2c1d90900a6f559b9931f62b6befb9593594f5e8216eb652d4c3",
+    # Home's reading line counts the report's pages as the rail does (20 since TICKET-1224): "of 19" is "of 20", nothing else.
+    "/mirror": "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
     "/mirror/chapter/2": "f9f597407647833ab16f5feb7ea1f5aa9459b48a1acc11a3a7326375bd21a128",  # TICKET-1214: unworked wedges' words
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
