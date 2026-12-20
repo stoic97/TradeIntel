@@ -18,6 +18,10 @@ Three answers come back to the page:
 - ``RECONNECT``, when Dhan's key has expired or Dhan rejects it (DH-901): Scope's copy is
   deleted first, and the page asks him to connect again.
 
+One fetch runs at a time for his connection (``broker_connection.claim_fetch``): a visit or a
+"Fetch now" while one runs does not call Dhan. "Fetch now" (``fetch_now``) runs the same fetch
+with no wait since the last one, and answers in a word what happened.
+
 **A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
 so it needs every file his record was read from. If one of them can't be opened, or is not in
 Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
@@ -30,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -84,23 +89,33 @@ def _store(request: Request) -> FileStore:
     return FileStore(root=settings.file_store, key=settings.file_key)
 
 
-def _earlier_texts(request: Request, sess: Session, trader: m.Trader) -> list[str]:
+def _earlier_texts(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    *,
+    carries: Callable[[str], bool] = dt.carries,
+    shape: str = "Dhan's tradebook",
+) -> list[str]:
     """The files his current record was read from, oldest first; none when he has no record.
 
-    Raises ``_RecordNotCarried`` when one can't be opened or is in another broker's shape.
+    ``carries`` says whether a file is in the shape the fetching broker's record is written in
+    (Dhan's tradebook by default; a Zerodha fetch passes Console's). Raises ``_RecordNotCarried``
+    when one can't be opened or is in another shape.
     """
     current = persist.current_reading(sess, trader, SOURCE_ACCOUNT)
     if current is None:
         return []
-    raws = persist.files_read(sess, current)
-    if any(raw is None for raw in raws):
-        raise _RecordNotCarried("an earlier file's row is missing")
+    try:
+        raws = persist.files_read(sess, current)
+    except persist.FileRowMissing:
+        raise _RecordNotCarried("an earlier file's row is missing") from None
     try:
         texts = [pl.text_of(_store(request).get(raw.sha256)) for raw in raws]
     except (NoSuchFile, CannotDecrypt) as unopened:
         raise _RecordNotCarried(type(unopened).__name__) from None
-    if not all(dt.carries(text) for text in texts):
-        raise _RecordNotCarried("an earlier file is not in Dhan's tradebook shape")
+    if not all(carries(text) for text in texts):
+        raise _RecordNotCarried(f"an earlier file is not in {shape} shape")
     return texts
 
 
@@ -120,7 +135,9 @@ def _first_day(earlier: list[str]) -> date:
     return _today() - timedelta(days=FIRST_LOOKBACK_DAYS)
 
 
-def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -> None:
+def _ingest(
+    request: Request, sess: Session, trader: m.Trader, content: bytes, file_name: str = FILE_NAME
+) -> None:
     """The upload's own path (routes_upload._ingest): store, plan, write, Journals.
 
     It differs from an upload in one way: the file is his whole record already (the earlier days
@@ -145,7 +162,7 @@ def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -
         trader=trader,
         plan=plan,
         raw_sha256=stored.sha256,
-        original_name=FILE_NAME,
+        original_name=file_name,
         stored_path=str(stored.path),
         size=stored.size,
         source_account=SOURCE_ACCOUNT,
@@ -163,14 +180,24 @@ def _ingest(request: Request, sess: Session, trader: m.Trader, content: bytes) -
     sess.commit()
 
 
-def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
+def _fetcher(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    now: datetime,
+    gap: timedelta = FETCH_GAP,
+    told: dict | None = None,
+):
     def fetch(key: str, since: datetime | None) -> None:
-        if since is not None and now - since < FETCH_GAP:
+        if since is not None and now - since < gap:
             raise _TooSoon
         earlier = _earlier_texts(request, sess, trader)
         start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
         client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
-        fetched = dt.to_tradebook(client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS))
+        trades = client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS)
+        if told is not None:
+            told["fetched"] = _what_came(trades)
+        fetched = dt.to_tradebook(trades)
         content = dt.record_text(earlier, fetched, from_day=start).encode()
         if len(content.splitlines()) < 2:
             return  # no trades in his record at all yet: nothing to read
@@ -192,44 +219,89 @@ def _forget_key(sess: Session, trader: m.Trader) -> None:
     )
 
 
-def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
-    """Fetch on opening Scope. Returns where to send him (to connect again), or None."""
+def _what_came(trades: list[dict]) -> tuple[int, str | None, str | None]:
+    """How many trades a fetch brought, and the first and last day they fall on (IST dates)."""
+    days = sorted(
+        str(t.get("exchangeTime") or t.get("createTime") or "")[:10]
+        for t in trades
+        if str(t.get("exchangeTime") or t.get("createTime") or "")[:10]
+    )
+    return len(trades), (days[0] if days else None), (days[-1] if days else None)
+
+
+# What a run comes to, in a word: what "Fetch now" says, and what a visit does next.
+NONE, DONE, BUSY, AGAIN, FAILED, SOON = "none", "done", "busy", "again", "failed", "soon"
+
+
+def _run(
+    request: Request,
+    sess: Session,
+    trader: m.Trader,
+    *,
+    gap: timedelta = FETCH_GAP,
+    told: dict | None = None,
+) -> str:
     kept = sess.scalars(
         select(m.BrokerConnection.id).where(
             m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
         )
     ).first()
     if kept is None:
-        return None
+        return NONE
     now = datetime.now(UTC)
+    if not bc.claim_fetch(sess, trader, BROKER, now):
+        return BUSY
     file_key = request.app.state.settings.file_key
     try:
         visit = bc.fetch_on_open(
-            sess, trader, BROKER, file_key, _fetcher(request, sess, trader, now), now=now
+            sess,
+            trader,
+            BROKER,
+            file_key,
+            _fetcher(request, sess, trader, now, gap=gap, told=told),
+            now=now,
         )
     except _TooSoon:
         sess.rollback()
-        return None
-    except _RecordNotCarried as kept:
+        return SOON
+    except _RecordNotCarried as why:
         sess.rollback()
         logger.warning(
             "trader %s: the Dhan fetch stopped before writing; his record is kept as it was (%s)",
             trader.id,
-            kept,
+            why,
         )
-        return None
+        return FAILED
     except dc.TokenRejected:
         sess.rollback()
         _forget_key(sess, trader)
         sess.commit()
-        return RECONNECT
+        return AGAIN
     except Exception as failed:  # noqa: BLE001 - a fetch that fails never stops the page opening
         sess.rollback()
         logger.warning(
             "trader %s: the Dhan fetch did not finish (%s)", trader.id, type(failed).__name__
         )
-        return None
+        return FAILED
+    finally:
+        bc.release_fetch(sess, trader, BROKER)
     sess.commit()
     if visit is not None and visit.reconnect:
-        return RECONNECT
-    return None
+        return AGAIN
+    return DONE
+
+
+def on_visit(
+    request: Request, sess: Session, trader: m.Trader, told: dict | None = None
+) -> str | None:
+    """Fetch on opening Scope. Returns where to send him (to connect again), or None.
+
+    ``told``, when given, is filled with what this fetch brought (``fetched``: the count and the
+    first and last day), so the page after a connect can say it."""
+    return RECONNECT if _run(request, sess, trader, told=told) == AGAIN else None
+
+
+def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
+    """ "Fetch now": the same fetch as opening Scope, with no wait since the last one. Returns
+    one of NONE, DONE, BUSY, AGAIN or FAILED."""
+    return _run(request, sess, trader, gap=timedelta(0))

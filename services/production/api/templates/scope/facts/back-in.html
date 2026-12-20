@@ -16,6 +16,6 @@
     <div class="legend"><span><span class="legend__swatch legend__swatch--ink"></span>After a loss</span><span><span class="legend__swatch legend__swatch--faint"></span>After a win or a flat trade</span><span>| the median</span></div>
   {% endcall %}{% endif %}
   <table class="table"><thead><tr><th></th><th class="table__num">Trades</th><th class="table__num">Median minutes</th></tr></thead>
-  <tbody>{% for g in f.groups %}<tr><td class="table__text">{% if g.trades %}<a class="link" href="{{ g.href }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</td><td class="table__num">{{ Figure(g.trades, "trades")|count }}</td><td class="table__num">{% if g.median is not none %}{{ Figure(g.median, "minutes")|count }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table>
+  <tbody>{% for g in f.groups %}<tr><td class="table__text">{% if g.trades %}<a class="link" href="{{ g.href }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</td><td class="table__num">{{ Figure(g.trades, unit_noun())|count }}</td><td class="table__num">{% if g.median is not none %}{{ Figure(g.median, "minutes")|count }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table>
 {% endblock %}
 {% block caption %}Every trade you opened right after a loss, a win or a flat trade, the same day.{% endblock %}

@@ -154,9 +154,11 @@ def test_a_crude_option_on_the_near_month_is_measured(prices):
 
 
 def test_the_near_month_rolls_after_the_futures_expiry_on_the_19th():
+    # Changed by hand for the crude roll fix: April 2026's future expired on MCX's listed day,
+    # Monday the 20th, not the Friday before a Sunday 19th (test_crude_roll_expiry.py).
     closed = frozenset({date(2026, 4, 3)})
     assert BF.crude_future_expiry(2026, 3, closed) == date(2026, 3, 19)  # a Thursday
-    assert BF.crude_future_expiry(2026, 4, closed) == date(2026, 4, 17)  # the 19th is a Sunday
+    assert BF.crude_future_expiry(2026, 4, closed) == date(2026, 4, 20)  # MCX's listed day
     assert BF.near_month(date(2026, 3, 19), closed) == (2026, 3)
     assert BF.near_month(date(2026, 3, 20), closed) == (2026, 4)
     assert BF.near_month(date(2026, 12, 21), closed) == (2027, 1)

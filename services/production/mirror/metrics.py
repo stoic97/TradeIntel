@@ -25,6 +25,7 @@ from itertools import accumulate, pairwise
 from math import ceil
 from statistics import median, median_low
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -38,6 +39,8 @@ from services.shared.conditions import (
 )
 from services.shared.conditions.b2_condition import Obs, population_and_condition
 from services.shared.schemas import scope_v1 as s
+
+_INDIA = ZoneInfo("Asia/Kolkata")
 
 SMALL_SAMPLE_TRIPS = 5
 """Below this, an hour is shown with a small-sample flag rather than hidden.
@@ -85,6 +88,10 @@ class TradeLine:
         return f"{self.symbol} {self.strike.normalize():f} {self.option_type}"
 
 
+# How a trip's lot was found where none is known for its contract: its size is in units.
+LOT_IN_UNITS = "units"
+
+
 @dataclass(frozen=True)
 class Trip:
     """One decision as the Mirror sees it: a round trip, or a position of several legs."""
@@ -112,6 +119,9 @@ class Trip:
     )
     gross: Decimal | None = None  # result before charges; None in fixtures that don't give it
     lot_read: str = "contract"  # how its lot was found: "contract", or "trading_day" when deduced
+    # Its size in units, set only where no lot is known for its contract (lot_read "units"):
+    # then ``lots`` is 0 and every figure counted in lots leaves it out (``in_lots``).
+    units: int | None = None
     held_to_expiry: bool = False  # closed by the exchange at expiry, not by a fill
 
     @property
@@ -479,16 +489,30 @@ def closes_on_a_later_day(trips: list[Trip]) -> bool:
     return any(t.exit_ts.date().isoformat() != t.trading_day for t in trips)
 
 
-def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
-    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+def _five_days(trips: list[Trip], sign: int) -> FiveWorstDays:
+    """The one rule for the five days at an end of the record: the sum of net per trading day,
+    the five lowest (``sign`` 1) or the five highest (``sign`` -1), a tie going to the earlier
+    date. The best days are the worst days with the sign turned, so they cannot be counted any
+    other way."""
     if not trips:
         return FiveWorstDays((), Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE)
-    worst = sorted(daily_series(trips), key=lambda d: (d.net, d.trading_day))[:5]
+    five = sorted(daily_series(trips), key=lambda d: (sign * d.net, d.trading_day))[:5]
     return FiveWorstDays(
-        days=tuple(worst),
-        sum=sum((d.net for d in worst), Decimal(0)),
+        days=tuple(five),
+        sum=sum((d.net for d in five), Decimal(0)),
         state=s.ResultState.COUNTED_FACT,
     )
+
+
+def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
+    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+    return _five_days(trips, 1)
+
+
+def five_best_days(trips: list[Trip]) -> FiveWorstDays:
+    """The five best days, best first: five_worst_days with the sign turned, counted on the day
+    each trade opened. Ties: earlier date first."""
+    return _five_days(trips, -1)
 
 
 def _whole_percent(part: Decimal, whole: Decimal) -> Decimal:
@@ -567,6 +591,32 @@ class HeldPastDay:
 
 def same_day_trips(trips: list[Trip]) -> list[Trip]:
     return [t for t in trips if t.closed_same_day]
+
+
+def timeless(moment: datetime) -> bool:
+    """Whether a moment is a day-level file's day with no time: midnight in India exactly
+    (definitions_v1.md, "A trade with its day and no time"). A moment without a zone is read
+    as already in India."""
+    local = moment.astimezone(_INDIA) if moment.tzinfo is not None else moment
+    return (local.hour, local.minute, local.second, local.microsecond) == (0, 0, 0, 0)
+
+
+def has_times(trip: Trip) -> bool:
+    """Whether the file gave this trade its times (definitions_v1.md, "A trade with its day and
+    no time").
+
+    A day-level file (Dhan's Global Transactions) gives each trade only its day, written at
+    midnight in India. No exchange trades at midnight, so a trade that opened and closed at
+    exactly 00:00:00 IST has no time, and no figure that needs a time of day reads it."""
+    entry = trip.entry_ts.astimezone(_INDIA)
+    exit_ = trip.exit_ts.astimezone(_INDIA)
+    midnight = (entry.hour, entry.minute, entry.second, exit_.hour, exit_.minute, exit_.second)
+    return midnight != (0, 0, 0, 0, 0, 0)
+
+
+def timed_trips(trips: list[Trip]) -> list[Trip]:
+    """The trades whose times the file gave: every trade of a file with times."""
+    return [t for t in trips if has_times(t)]
 
 
 def held_past_day(trips: list[Trip]) -> HeldPastDay:
@@ -807,8 +857,17 @@ def post_loss_check(trips: list[Trip]) -> b2_shuffle.ShuffleResult:
 
 def sized_in_lots(trip: Trip) -> bool:
     """Is this trade's size a number of lots? Options and futures, yes; a share's "lot" is one
-    share, so shares and ETFs are not (TICKET-797, TICKET-996)."""
+    share, so shares and ETFs are not (TICKET-797, TICKET-996). Nor is a contract whose lot is
+    not known: its size is in units."""
+    if trip.lot_read == LOT_IN_UNITS:
+        return False
     return trip.is_option or bool(trip.lines) and trip.lines[0].segment == "FUT"
+
+
+def in_lots(trip: Trip) -> bool:
+    """An option whose size is a known number of lots: what every lots figure counts. An option
+    whose contract has no known lot is sized in units and left out of them."""
+    return trip.is_option and trip.lot_read != LOT_IN_UNITS
 
 
 @lru_cache(maxsize=64)
@@ -942,8 +1001,9 @@ def break_even(trips: list[Trip]) -> BreakEven:
 
 
 def average_lots(trips: list[Trip]) -> AverageLots:
-    """Mean lots on option trades only. A share's "lot" is one share, not a size."""
-    options = [t for t in trips if t.is_option]
+    """Mean lots on option trades only. A share's "lot" is one share, not a size, and an option
+    whose lot is not known is sized in units, so neither is counted."""
+    options = [t for t in trips if in_lots(t)]
     if not options:
         return AverageLots(0, None, s.ResultState.INSUFFICIENT_SAMPLE)
     total = sum(t.lots for t in options)
@@ -958,7 +1018,7 @@ def usual_lots(trips: list[Trip]) -> int | None:
     """His usual size: the lower middle of his lots on option trades, so it is a size he traded.
     None without an option trade. Every page that says "your usual" reads this one figure: Home,
     Your process and the Journal (where a mean once gave 1.5 beside the others' 1)."""
-    options = [t.lots for t in trips if t.is_option]
+    options = [t.lots for t in trips if in_lots(t)]
     return median_low(options) if options else None
 
 
@@ -1635,7 +1695,7 @@ def _biggest_losers(trips: list[Trip]) -> BiggestLosers | None:
     others = [t for t in losers if -t.net <= BIG_LOSS_RUPEES]
 
     def lots(side: list[Trip]) -> int | None:
-        sized = [t.lots for t in side if t.is_option]
+        sized = [t.lots for t in side if in_lots(t)]
         return int(median(sized)) if sized else None
 
     return BiggestLosers(
@@ -1783,7 +1843,7 @@ def _option_parts(trips: list[Trip]) -> dict[str, Any]:
         if len(strikes) == 1:
             parts["strike"] = next(iter(strikes))
     single = [t for t in trips if len(t.lines) == 1]
-    if len(single) == len(trips):
+    if len(single) == len(trips) and all(in_lots(t) for t in trips):
         sizes = {t.lots for t in trips}
         if len(sizes) == 1:
             parts["lots"] = next(iter(sizes))
@@ -2220,7 +2280,8 @@ def five_days_read(trips: list[Trip]) -> FiveDaysRead | None:
 
 @dataclass(frozen=True)
 class DayBlock:
-    """One of the five worst days, as the worst-days page reads it. Counts only, no cause."""
+    """One of the five worst (or best) days, as the worst-days page reads it. Counts only, no
+    cause."""
 
     trading_day: str
     books: tuple[str, ...]
@@ -2251,11 +2312,10 @@ def _main_book(ordered: list[Trip]) -> str | None:
     return counts[0][0]
 
 
-def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
-    """The five worst days, worst first, on the entry date as every other page counts them."""
+def _day_blocks(trips: list[Trip], five: FiveWorstDays) -> tuple[DayBlock, ...]:
     by_day = _by_day(trips)
     blocks = []
-    for day in five_worst_days(trips).days:
+    for day in five.days:
         ordered = sorted(by_day[day.trading_day], key=lambda t: t.entry_ts)
         running, total = [], Decimal(0)
         for trip in ordered:
@@ -2278,6 +2338,16 @@ def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
             )
         )
     return tuple(blocks)
+
+
+def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
+    """The five worst days, worst first, on the entry date as every other page counts them."""
+    return _day_blocks(trips, five_worst_days(trips))
+
+
+def best_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
+    """The five best days, best first, on the entry date as the worst days are counted."""
+    return _day_blocks(trips, five_best_days(trips))
 
 
 def risk_figure_counts(trips: list[Trip]) -> RiskFigureCounts:
@@ -2378,6 +2448,65 @@ def deepest_fall(trips: list[Trip]) -> Fall | None:
     if not drop.value or drop.to_day is None:
         return None
     return Fall(amount=drop.value, from_day=drop.from_day, to_day=drop.to_day)
+
+
+@dataclass(frozen=True)
+class PeakFall:
+    """His deepest fall from a peak, as definitions_v1.md defines it (the founder, 18 Dec 2026).
+
+    ``amount``, ``from_day`` and ``to_day`` are ``biggest_drop``'s: one definition, so Home's card,
+    What you risk and "Where the money came from" never print two falls. ``from_day`` is None when
+    the peak is the start of his file. ``amount`` is 0 and ``to_day`` None when there is no fall.
+    """
+
+    amount: Decimal
+    from_day: str | None
+    to_day: str | None
+    days_below: int  # the days he closed a trade on, from the day after the peak to the day back
+    back_day: str | None  # the exit day of the first trade at or above the peak; None: not back
+    trip_ids: tuple[str, ...]  # the trades closed in the fall: after the peak's, to the bottom's
+    points: tuple[tuple[str, Decimal], ...]  # his running net after each trade, in exit order
+    first: int  # the position in ``points`` of the first trade in the fall; -1 when none
+    last: int  # the position of the bottom trade; -1 when none
+
+
+def fall_from_peak(trips: list[Trip]) -> PeakFall:
+    """The deepest fall of his running net from a peak, with the days below it and the day back.
+
+    The same walk as ``biggest_drop``, trade by trade in exit order (ties by trip id): the peak is
+    the highest running net so far, 0 before the first trade; a deeper fall replaces the deepest
+    only when strictly deeper, so the earlier one stands on a tie.
+    """
+    ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
+    points = _running_points(ordered)
+    top, top_at = Decimal(0), -1
+    deepest, peak_at, bottom_at = Decimal(0), -1, -1
+    for i, (_day, value) in enumerate(points):
+        if value > top:
+            top, top_at = value, i
+        if top - value > deepest:
+            deepest, peak_at, bottom_at = top - value, top_at, i
+    flat = tuple((day.isoformat(), value) for day, value in points)
+    if not deepest:
+        return PeakFall(Decimal(0), None, None, 0, None, (), flat, -1, -1)
+    peak = points[peak_at][1] if peak_at >= 0 else Decimal(0)
+    back_at = next((i for i in range(bottom_at + 1, len(points)) if points[i][1] >= peak), None)
+    peak_day = points[peak_at][0] if peak_at >= 0 else None
+    end_day = points[back_at][0] if back_at is not None else points[-1][0]
+    days_below = len(
+        {day for day, _value in points if (peak_day is None or day > peak_day) and day <= end_day}
+    )
+    return PeakFall(
+        amount=deepest,
+        from_day=peak_day.isoformat() if peak_day else None,
+        to_day=points[bottom_at][0].isoformat(),
+        days_below=days_below,
+        back_day=points[back_at][0].isoformat() if back_at is not None else None,
+        trip_ids=tuple(t.trip_id for t in ordered[peak_at + 1 : bottom_at + 1]),
+        points=flat,
+        first=peak_at + 1,
+        last=bottom_at,
+    )
 
 
 @dataclass(frozen=True)

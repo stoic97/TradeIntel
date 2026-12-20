@@ -105,7 +105,9 @@ def test_a_trade_before_23_jul_2021_and_the_old_expiries_are_unchanged():
             assert isinstance(found, reg.LotMiss), (expiry, traded)
             assert found.reason == reg.MISS_TRADED_EARLY, (expiry, traded)
     assert read(date(2024, 4, 25), TEN_APR) == Decimal(50)
-    assert read(date(2021, 7, 22), date(2021, 7, 1)).reason == reg.MISS_BEFORE_EARLIEST
+    # TICKET-1286 states the 75 era (NSE/FAOP/30449; 47854 keeps the July 2021 weeklies at 75).
+    assert read(date(2021, 7, 22), date(2021, 7, 1)) == Decimal(75)
+    assert read(date(2017, 12, 28), date(2017, 12, 1)).reason == reg.MISS_BEFORE_EARLIEST
 
 
 def test_with_no_trade_date_a_far_contract_reads_the_table_as_before():
@@ -114,5 +116,5 @@ def test_with_no_trade_date_a_far_contract_reads_the_table_as_before():
         assert isinstance(found, reg.LotFound) and found.units == Decimal(25), expiry
 
 
-def test_the_profile_version_is_6():
-    assert NIFTY.version == "6"
+def test_the_profile_version_is_7():
+    assert NIFTY.version == "7"  # TICKET-1286 added the 75 entry

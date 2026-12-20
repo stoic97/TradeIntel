@@ -26,6 +26,7 @@ def test_the_test_environment_matches_the_apps():
     for name in ("rupees", "tone", "count", "minutes", "day"):
         assert ours.filters[name] is APP.env.filters[name], name
     assert ours.globals["scope_dial"] is APP.env.globals["scope_dial"]
+    assert ours.globals["file_accept"] == APP.env.globals["file_accept"]
 
 
 def test_a_probe_template_is_rendered_alongside_the_apps():

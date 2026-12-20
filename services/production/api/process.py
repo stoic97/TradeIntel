@@ -50,6 +50,7 @@ from markupsafe import Markup, escape
 from services.production.api import formatting
 from services.production.api import scope_map as S
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 
 RATE_AT = mx.CLOCK_MINIMUM_TRADES
@@ -83,6 +84,8 @@ class Bars:
     way: Decimal | None
     took: Decimal | None
     reason: str | None = None
+    against: Decimal | None = None
+    """How far it went against him while he held (MAE), in points; None where not stored."""
 
 
 @dataclass(frozen=True)
@@ -165,6 +168,8 @@ def _ids(trips) -> frozenset[str]:
 
 
 def _s(n, one: str, many: str) -> str:
+    if (one, many) == ("trade", "trades"):  # a count of the record's lines says its unit
+        return units.noun(n)
     return one if n == 1 else many
 
 
@@ -177,7 +182,7 @@ def _made_money(group, key: str) -> tuple:
     if len(group) >= RATE_AT:
         return ("you made money ", _rate(sum(t.is_win for t in group), len(group), key))
     return (
-        _count(len(group), "trades", key),
+        _count(len(group), units.noun(), key),
         f" {_s(len(group), 'trade', 'trades')}: too few for a rate",
     )
 
@@ -191,7 +196,7 @@ def _worst(trips) -> Line:
         return Line(
             "worst",
             (
-                _count(len(losses), "losing trades", "losses" if losses else None),
+                _count(len(losses), f"losing {units.noun()}", "losses" if losses else None),
                 f" losing {_s(len(losses), 'trade', 'trades')}: too few for this line.",
             ),
             {"losses": _ids(losses)},
@@ -207,7 +212,12 @@ def _worst(trips) -> Line:
             break
         reached += t.net
         m += 1
-    parts = ["Your ", _count(n, "trades", "worst"), " worst trades lost ", _rupees(lost, "worst")]
+    parts = [
+        "Your ",
+        _count(n, units.noun(), "worst"),
+        f" worst {units.noun()} lost ",
+        _rupees(lost, "worst"),
+    ]
     sets = {"worst": _ids(worst)}
     if reached >= lost:
         parts += [
@@ -302,7 +312,8 @@ def _usual(n) -> Markup:
 
 
 def sizing(reading: Reading) -> Row:
-    opts = [t for t in reading.trips if t.is_option]
+    # An option whose lot is not known is sized in units: in neither group.
+    opts = [t for t in reading.trips if mx.in_lots(t)]
     others = [t for t in reading.trips if not t.is_option]
     if not opts:
         return Row("sizing", "Sizing", (), empty="No trades in lots.")
@@ -340,7 +351,7 @@ def sizing(reading: Reading) -> Row:
         share = [
             "",
             _rate(len(at_usual), len(opts), "usual"),
-            " trades at your usual ",
+            f" {units.noun()} at your usual ",
             _usual(usual),
             f" {_lots(usual)}",
         ]
@@ -369,7 +380,7 @@ def sizing(reading: Reading) -> Row:
             Line(
                 "usual-share",
                 (
-                    _count(len(opts), "trades"),
+                    _count(len(opts), units.noun()),
                     f" {_s(len(opts), 'trade', 'trades')} in lots: too few for a rate.",
                 ),
                 meets=False,
@@ -389,7 +400,7 @@ def sizing(reading: Reading) -> Row:
             Line(
                 "left-out",
                 (
-                    _count(len(others), "trades", "left-out"),
+                    _count(len(others), units.noun(), "left-out"),
                     (
                         f" {_s(len(others), 'trade', 'trades')} in {kinds} "
                         f"{_s(len(others), 'is', 'are')} left out of this row."
@@ -571,6 +582,91 @@ def _points(value: Decimal) -> Markup:
 UNDERLYING_POINTS = "in the underlying's points, not your option's price."
 
 
+def _points_opening(value: Decimal, key: str) -> Markup:
+    """A median in points, as ``_points`` writes it, opening the trades behind it."""
+    shown = (
+        value.normalize() if value == value.to_integral_value() else value.quantize(Decimal("0.1"))
+    )
+    if shown == shown.to_integral_value():
+        return _write(int(shown), "points", "count", key)
+    return _write(shown, "points", "lots", key)
+
+
+def _excursion(name: str, group: list) -> Line | None:
+    """The median MAE and MFE of his winners beside his losers' (MAE and MFE named on the ticket
+    that added them). Only trades with both stored. Each side needs the rate minimum on its own:
+    a side under it gives its count and "too few", never a median; a side with none is left out."""
+    both = [(t, b) for t, b in group if b.against is not None and b.way is not None]
+    won = [(t, b) for t, b in both if t.net > 0]
+    lost = [(t, b) for t, b in both if t.net < 0]
+    if not won and not lost:
+        return None
+    sides = (("winners", won), ("losers", lost))
+    sets: dict[str, frozenset[str]] = {}
+    medians: list = []
+    few: list = []
+    for side, trades in sides:
+        if not trades:
+            continue
+        key = f"excursion-{side}-{name}"
+        sets[key] = _ids(t for t, _b in trades)
+        if len(trades) < RATE_AT:
+            n = len(trades)
+            few.append(
+                (side, (_count(n, units.noun(), key), f" {_s(n, 'trade', 'trades')}, too few"))
+            )
+            continue
+        named = not medians  # the first median shown names MAE and MFE and says "a median"
+        medians += ["; your losers went "] if medians else [f"your {side} went a median "]
+        medians += [
+            _points_opening(_median([b.against for _t, b in trades]), key),
+            " points against you (MAE) and " if named else " points against you and ",
+            _points_opening(_median([b.way for _t, b in trades]), key),
+            " points your way (MFE)" if named else " points your way",
+        ]
+    parts: list = [f"In {name}, while open, "]
+    if medians:
+        parts += [*medians, f", {UNDERLYING_POINTS}"]
+        for side, count in few:
+            parts += [f" Your {side}: ", *count, "."]
+    else:
+        for i, (side, count) in enumerate(few):
+            parts += ["; " if i else "", f"your {side}: ", *count]
+        parts.append(".")
+    return Line(f"excursion-{name}", tuple(parts), sets, meets=not few)
+
+
+def _coverage(reading: Reading) -> tuple[str, ...]:
+    """How many of his trades have market figures, said only when some don't."""
+    figures = reading.figures or {}
+    total = len(reading.trips)
+    have = sum(
+        1
+        for t in reading.trips
+        if t.trip_id in figures
+        and figures[t.trip_id].reason is None
+        and figures[t.trip_id].way is not None
+    )
+    if total == 0 or have == total:
+        return ()
+    return (coverage_words(have, total),)
+
+
+def coverage_words(have: int, total: int) -> str:
+    """The coverage note's words (D9): one trade's own form, else "each of the others"."""
+    if total == 1:
+        if have:
+            return f"1 of 1 {units.noun(1)} has market figures from minute bars."
+        return (
+            f"0 of 1 {units.noun(1)} has market figures from minute bars; "
+            "it shows why on its day's chart."
+        )
+    return (
+        f"{have} of {total} {units.noun(total)} have market figures from minute bars; "
+        "each of the others shows why on its day's chart."
+    )
+
+
 def execution(reading: Reading) -> Row:
     """Kept points and gave-back trades, per underlying, from the stored bar figures."""
     figures = reading.figures
@@ -604,7 +700,7 @@ def execution(reading: Reading) -> Row:
             lines.append(
                 Line(
                     kept_key,
-                    (f"In {name}: ", _count(len(moved), "trades", kept_key), too_few),
+                    (f"In {name}: ", _count(len(moved), units.noun(), kept_key), too_few),
                     {kept_key: ids},
                     meets=False,
                 )
@@ -619,7 +715,7 @@ def execution(reading: Reading) -> Row:
                         kept_key,
                         (
                             gave,
-                            _count(len(moved), "trades", kept_key),
+                            _count(len(moved), units.noun(), kept_key),
                             f" {trades}, {UNDERLYING_POINTS}",
                         ),
                         {kept_key: ids},
@@ -654,7 +750,7 @@ def execution(reading: Reading) -> Row:
                 back_key,
                 (
                     f"In {name}, ",
-                    _count(len(back), "trades", back_key),
+                    _count(len(back), units.noun(), back_key),
                     went,
                     _points(usual),
                     f" points your way and closed at a loss, {UNDERLYING_POINTS}",
@@ -663,12 +759,15 @@ def execution(reading: Reading) -> Row:
                 Measure(len(back), "trades", "count"),
             )
         )
+        excursion = _excursion(name, group)
+        if excursion is not None:
+            lines.append(excursion)
     are = "is" if len(short) == 1 else "are"
     too_short = (
         f"{len(short)} {_s(len(short), 'trade', 'trades')} under 45 minutes {are} too "
         "short to measure"
     )
-    notes = (f"{too_short} on minute bars.",) if short else ()
+    notes = ((f"{too_short} on minute bars.",) if short else ()) + _coverage(reading)
     if not lines:
         empty = "No trades held 45 minutes or more with market figures."
         return Row("execution", "Execution", (), empty=empty, notes=notes)
@@ -749,7 +848,7 @@ def market(reading: Reading) -> Row:
                         f"{third.capitalize()} days: ",
                         _count(len(chosen), "days", key),
                         f" {_s(len(chosen), 'day', 'days')}, ",
-                        _count(len(trades), "trades", key),
+                        _count(len(trades), units.noun(), key),
                         f" {_s(len(trades), 'trade', 'trades')}, ",
                         _rupees(result, signed=True),
                         "; made money on ",

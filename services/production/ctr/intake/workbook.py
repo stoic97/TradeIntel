@@ -7,7 +7,9 @@ reads text that starts at a header, so this turns either kind of file into that:
 * a workbook's first sheet becomes CSV lines, each cell's stored text kept as written,
   so a value is never round-tripped through a float;
 * anything above a known adapter's header is dropped, so the name and client code are
-  never read into a row, kept in a row's raw text, or shown back.
+  never read into a row, kept in a row's raw text, or shown back. Which rows are a header
+  the caller says (``outcomes.is_header``): an exact header, or one holding every column a
+  broker's map requires.
 
 The raw file itself is stored as uploaded, encrypted (ADR-007), like every upload. A
 file with no known header comes back whole, and the format check rejects it as before.
@@ -20,7 +22,7 @@ import csv
 import io
 import re
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree as ET
 
@@ -106,9 +108,12 @@ def workbook_rows(content: bytes) -> list[list[str]]:
     return rows
 
 
-def _from_header(rows: list[list[str]], headers: Iterable[tuple[str, ...]]) -> list[list[str]]:
+IsHeader = Callable[[tuple[str, ...]], bool]
+"""Whether a row's cells, stripped and without trailing empties, are a header we know."""
+
+
+def _from_header(rows: list[list[str]], is_header: IsHeader) -> list[list[str]]:
     """The rows from the first known header down, or all of them if there is none."""
-    known = set(headers)
     for at, row in enumerate(rows[:PREAMBLE_LIMIT]):
         cells = [c.strip().lstrip("\ufeff") for c in row]
         while cells and not cells[-1]:
@@ -118,14 +123,14 @@ def _from_header(rows: list[list[str]], headers: Iterable[tuple[str, ...]]) -> l
         # empty is stored without them, so it is given back the header's width.
         lead = next((i for i, c in enumerate(cells) if c), 0)
         header = cells[lead:]
-        if tuple(header) in known:
+        if is_header(tuple(header)):
             width = len(header)
             body = [r[lead:] + [""] * (width - len(r[lead:])) for r in rows[at + 1 :]]
             return [header, *body]
     return rows
 
 
-def _csv_from_header(text: str, known: set[tuple[str, ...]]) -> str:
+def _csv_from_header(text: str, is_header: IsHeader) -> str:
     """A CSV from its header line down, read only near the top; the rest is never parsed.
 
     A file whose header is its first line comes back byte for byte. Only the first
@@ -141,17 +146,16 @@ def _csv_from_header(text: str, known: set[tuple[str, ...]]) -> str:
         cells = [c.strip().lstrip("\ufeff") for c in cells]
         while cells and not cells[-1]:
             cells.pop()
-        if tuple(cells) in known:
+        if is_header(tuple(cells)):
             return text if at == 0 else "".join(lines[at:])
     return text
 
 
-def text_of(content: bytes, headers: Iterable[tuple[str, ...]]) -> str:
+def text_of(content: bytes, is_header: IsHeader) -> str:
     """The upload as the pipeline reads it: CSV text beginning at its header."""
-    headers = list(headers)
     if not is_workbook(content):
-        return _csv_from_header(content.decode("utf-8-sig", errors="replace"), set(headers))
-    rows = _from_header(workbook_rows(content), headers)
+        return _csv_from_header(content.decode("utf-8-sig", errors="replace"), is_header)
+    rows = _from_header(workbook_rows(content), is_header)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     for row in rows:

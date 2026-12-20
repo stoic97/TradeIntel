@@ -19,20 +19,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
+from functools import cache
 from pathlib import Path
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
+from services.production.ctr.profiles import month_expiry as mx
+from services.shared.market import closures
+
 KNOWN_EXPIRY_RULES: frozenset[str] = frozenset(
     {
         # The contract's expiry is written in the instrument name in the export and is
         # parsed by the adapter; the profile records that this is how it arrives.
         "from_instrument_name",
-        # MCX crude futures expire on the 19th of the contract month, or the previous
-        # working day when the 19th is a holiday. Declared here, implemented when a
-        # futures history needs it; no caller may assume it before then.
+        # Declared, not implemented: no caller may assume it. MCX's crude futures do not
+        # keep to the 19th (2026's ran from the 16th to the 21st); the day a month-only
+        # MCX contract expires is the profile's ``month_expiry`` rule (month_expiry.py).
         "monthly_day_19",
         # Cash equity and anything else with no expiry.
         "none",
@@ -232,6 +236,9 @@ class InstrumentProfile:
     lot_sizes: tuple[LotSize, ...] = ()
     lot_rule: str | None = None
     lot_switches: tuple[LotSwitch, ...] = ()
+    # The exchange's rule for the day a contract named only by its month expires (futures and
+    # options), each rule cited; None where no such rule is held. See ``month_expiry``.
+    month_expiry: mx.MonthExpiry | None = None
 
     def lot_for_contract(
         self, expiry: date | None, traded: date | None = None, cycle: str | None = None
@@ -296,17 +303,18 @@ class InstrumentProfile:
         return LotFound(chosen.units, chosen.source or "")
 
     def _first_lot_reaches(self, switch: LotSwitch, chosen: LotSize, traded: date | None) -> bool:
-        """True where the table's first lot, on its last day, still holds for a far contract.
+        """True where the earliest switch's old lot, on its last day, holds for a far contract.
 
-        A trade on or before the day the first lot gives way (``through_day``) is in a contract
-        every one of which still carried the first lot, whichever later entry the contract's
+        A trade on or before the day the earliest switch's old lot gives way (``through_day``) is in
+        a contract every one of which still carried that lot, whichever later entry the contract's
         expiry falls in; switches are read oldest first, so this one answers before a later one. No
         other switch reaches past its own ``after`` entry: a trade between two later switches stays
-        the named miss the table gives.
+        the named miss the table gives. (The earliest switch, not the first entry: a table may state
+        older lots, with no switch of their own, before it.)
         """
         return (
             traded is not None
-            and switch.before == self.lot_sizes[0].units
+            and switch == min(self.lot_switches, key=lambda sw: sw.through_day)
             and traded <= switch.through_day
             and chosen.from_day > switch.through_day
         )
@@ -368,7 +376,17 @@ class InstrumentProfile:
                     "has one lot size if it is quarterly and another if it is monthly, "
                     "and the row does not say which it is",
                 )
-        floor = min(ls.from_day for ls in self.lot_sizes if ls.units == switch.before)
+        # The era of the old lot that the switch ends: the latest entry of that lot starting by
+        # the switch day. An older era of the same lot (NIFTY's 75, before 50 and again after 25)
+        # is other contracts', and a trade before this era's start is no answer of this switch.
+        floor = max(
+            (
+                ls.from_day
+                for ls in self.lot_sizes
+                if ls.units == switch.before and ls.from_day <= switch.through_day
+            ),
+            default=date.max,
+        )
         if traded < floor:
             return LotMiss(
                 MISS_TRADED_EARLY,
@@ -692,7 +710,27 @@ def load_one(path: Path) -> InstrumentProfile:
         lot_sizes=lot_sizes,
         lot_rule=lot_rule,
         lot_switches=_lot_switches(raw.get("lot_switches"), lot_sizes, where),
+        month_expiry=_month_expiry(raw.get("month_expiry"), where),
     )
+
+
+def _month_expiry(raw: Any, where: str) -> mx.MonthExpiry | None:
+    if raw is None:
+        return None
+    try:
+        return mx.parse(raw, where)
+    except mx.InvalidRule as exc:
+        raise InvalidProfile(str(exc)) from exc
+
+
+SHIPPED = Path(__file__).resolve().parent
+"""Where the shipped profiles live."""
+
+
+@cache
+def shipped() -> dict[tuple[str, str], InstrumentProfile]:
+    """The shipped profiles, read once."""
+    return load_all(SHIPPED)
 
 
 def load_all(directory: Path) -> dict[tuple[str, str], InstrumentProfile]:
@@ -746,6 +784,81 @@ def lookup(
     return None
 
 
+def exchange_timezone(
+    profiles: dict[tuple[str, str], InstrumentProfile], exchange: str
+) -> ZoneInfo | None:
+    """The exchange's own clock, for a contract on it that has no profile of its own.
+
+    A stock option without a profile still trades on its exchange's clock, so its trading day
+    and times can be read; nothing else is taken (no lot, multiplier or tick: those are the
+    contract's own, and its size is then in units). Only where every profile on the exchange
+    keeps one timezone; an exchange with none, or with two, has no clock to lend.
+    """
+    zones = {p.timezone_name for p in profiles.values() if p.exchange == exchange}
+    return ZoneInfo(next(iter(zones))) if len(zones) == 1 else None
+
+
 def versions_used(used: list[InstrumentProfile]) -> dict[str, str]:
     """What an import records, so its reconstruction can be reproduced later."""
     return {f"{p.exchange}:{p.symbol}": p.version for p in used}
+
+
+def month_only_expiry(
+    profile: InstrumentProfile, kind: str, year: int, month: int, is_open: mx.IsOpen | None = None
+) -> date:
+    """The day ``profile``'s ``kind`` (``futures`` or ``options``) contract of a month expires.
+
+    For a contract written with its month and no day. Worked out from the profile's cited rule
+    and the exchange's own days (``services.shared.market.closures.calendars``), never guessed:
+    :class:`month_expiry.NotHeld` says why when it cannot be.
+    """
+    if profile.month_expiry is None:
+        raise mx.NotHeld(
+            f"no rule is held for the day a {profile.exchange} {profile.symbol} contract "
+            "named only by its month expires"
+        )
+    if is_open is not None:
+        return mx.expiry(profile.month_expiry, kind, (year, month), is_open)
+    calendar = closures.calendars().get(profile.exchange)
+    if calendar is None:
+        raise mx.NotHeld(f"{profile.exchange}'s trading days are not held")
+    first = _first_whole_month(calendar.first)
+    if (year, month) < first:
+        raise mx.NotHeld(
+            f"{profile.exchange}'s expiry days before {_month_words(first)} aren't held in "
+            "Scope yet"
+        )
+    try:
+        return mx.expiry(profile.month_expiry, kind, (year, month), _business_day(calendar))
+    except mx.DayNotHeld as exc:
+        if exc.day <= calendar.through:
+            raise
+        after = calendar.through + timedelta(days=1)
+        raise mx.NotHeld(
+            f"{profile.exchange}'s {exc.day.year} holiday list isn't held in Scope yet, so its "
+            f"trading days from {after.day} {after:%b %Y} aren't known"
+        ) from exc
+
+
+def _first_whole_month(first: date) -> tuple[int, int]:
+    """The first contract month whose every day the calendar speaks for."""
+    if first.day == 1:
+        return first.year, first.month
+    return (first.year + 1, 1) if first.month == 12 else (first.year, first.month + 1)
+
+
+def _month_words(month: tuple[int, int]) -> str:
+    """``2026`` for a January (a trader reads "before 2026"), else ``March 2026``."""
+    return str(month[0]) if month[1] == 1 else f"{date(*month, 1):%B %Y}"
+
+
+def _business_day(calendar: closures.Calendar) -> mx.IsOpen:
+    """A weekday the exchange held a session. A weekend session (a budget day, muhurat) is
+    not a business day: MCX's Gold Mini January 2026 option expired on 29 Jan 2026, three
+    business days before 3 Feb, not counting the budget-day session of Sunday 1 Feb 2026."""
+
+    def is_open(day: date) -> bool | None:
+        known = calendar.is_open(day)
+        return known if known is None or day.weekday() < 5 else False
+
+    return is_open

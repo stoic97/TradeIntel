@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.account_chip import without_account_chip
 from tests.helpers.restyle_journal_pages import CONTEXT, day
 from tests.helpers.scope_chapters import readable
 from tests.helpers.upload import _two_days, upload
@@ -27,7 +28,9 @@ MORE = (
 def latest_page(client, engine) -> str:
     with make_session(engine) as sess:
         newest = sess.scalars(select(m.Import).order_by(m.Import.id.desc())).first().id
-    return client.get(f"/imports/{newest}").text
+    # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
+    # its own details menu and a date; this test reads the page without it.
+    return without_account_chip(client.get(f"/imports/{newest}").text)
 
 
 def later(**changes) -> str:

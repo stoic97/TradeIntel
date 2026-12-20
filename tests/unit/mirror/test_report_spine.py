@@ -299,9 +299,15 @@ def test_continue_moves_to_the_first_page_not_yet_read(client, engine):
 
 def test_a_view_kept_under_an_old_key_counts(client, engine):
     read(engine, "fx", "hidden", "worst-days", "best-worst-trades")  # the long page's key for money
+    # The old key counts as money read. The first page not read is now Your best trading days (it
+    # sits right after the worst days, ruled 18 Dec); with it read too, chapter 1's last page.
+    assert continues(client.get("/mirror").text) == [
+        ("/mirror/fact/best-days", f"Continue: {TITLE['best-days']}")
+    ]
+    read(engine, "fx", "best-days")
     assert continues(client.get("/mirror").text) == [
         ("/mirror/fact/charges", f"Continue: {TITLE['charges']}")
-    ]  # chapter 1's fourth page
+    ]
 
 
 def test_with_every_page_read_continue_goes_away(client, engine):
@@ -420,6 +426,9 @@ def test_opening_a_report_page_counts_as_having_walked(client, engine):
             trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
             return landing_for(sess, trader)
 
+    from tests.helpers.record_needs_him import set_a_row_aside
+
+    set_a_row_aside(engine)  # a clean record goes home whatever he opened (1325)
     assert landing().startswith("/imports/"), "no guess, no number, nothing read: the walk"
     read(engine, "fx", ORDER[0])
     assert landing() == "/"

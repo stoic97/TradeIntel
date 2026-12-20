@@ -17,18 +17,18 @@
   <p class="body-small">Open <span class="num">{{ Figure(chart.day.open, "points")|count }}</span> · High <span class="num">{{ Figure(chart.day.high, "points")|count }}</span> · Low <span class="num">{{ Figure(chart.day.low, "points")|count }}</span> · Close <span class="num">{{ Figure(chart.day.close, "points")|count }}</span></p>
   {%- endif %}
   {%- if chart.unmarked %}
-  <p class="body-small">{{ chart.crude_line }} <span class="num">{{ Figure(chart.unmarked, "trades")|count }}</span> {{ "trade" if chart.unmarked == 1 else "trades" }} on the next month's contract.</p>
+  <p class="body-small">{{ chart.crude_line }} <span class="num">{{ Figure(chart.unmarked, unit_noun())|count }}</span> {{ unit_noun(chart.unmarked) }} on the next month's contract.</p>
   {%- endif %}
   {%- endif %}
   <ol class="dc-rows">
     {%- for row in chart.rows %}
     <li class="dc-row" id="{{ row.anchor }}">
-      <span class="dc-row__n num">{{ Figure(row.number, "trade")|count }}</span>
+      <span class="dc-row__n num">{{ Figure(row.number, unit_noun(1))|count }}</span>
       <span class="dc-row__what">{{ row.instrument }} · {{ row.entry }} to {{ row.exit }}{% if row.note %} · {{ row.note }}{% endif %}</span>
       {%- if row.reason %}
       <span class="dc-row__figures body-small">{{ row.reason }}</span>
       {%- elif row.took is not none %}
-      <span class="dc-row__figures body-small">Went your way <span class="num">{{ Figure(row.way, "points")|count }}</span> pts · Against you <span class="num">{{ Figure(row.against, "points")|count }}</span> pts · You took <span class="num">{{ Figure(row.took, "points")|count }}</span> pts</span>
+      <span class="dc-row__figures body-small">Went <span class="num">{{ Figure(row.against, "points")|count }}</span> pts against you (MAE) and <span class="num">{{ Figure(row.way, "points")|count }}</span> pts your way (MFE) while open · You took <span class="num">{{ Figure(row.took, "points")|count }}</span> pts</span>
       {%- endif %}
     </li>
     {%- endfor %}
@@ -44,7 +44,7 @@
       {%- if row.reason %}
       <span class="dc-row__figures body-small">{{ row.reason }}</span>
       {%- elif row.took is not none %}
-      <span class="dc-row__figures body-small">Went your way <span class="num">{{ Figure(row.way, "points")|count }}</span> pts · Against you <span class="num">{{ Figure(row.against, "points")|count }}</span> pts · You took <span class="num">{{ Figure(row.took, "points")|count }}</span> pts</span>
+      <span class="dc-row__figures body-small">Went <span class="num">{{ Figure(row.against, "points")|count }}</span> pts against you (MAE) and <span class="num">{{ Figure(row.way, "points")|count }}</span> pts your way (MFE) while open · You took <span class="num">{{ Figure(row.took, "points")|count }}</span> pts</span>
       {%- endif %}
     </li>
     {%- endfor %}

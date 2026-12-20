@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import calendar as _calendar
 import math
+import re
 from collections import Counter
 from collections.abc import Sequence
 from datetime import date
@@ -35,6 +36,7 @@ from services.production.api import charts, formatting
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.figures import Figure
+from services.production.ctr.adapters import units
 from services.production.journal import constants as k
 from services.production.mirror import metrics as mx
 from services.shared.market import closures
@@ -235,12 +237,43 @@ def _cell_short(net: Decimal) -> Figure:
     return Figure(text, "rupees", of="that day's result")
 
 
-def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool = False) -> dict:
+def underlying_name(symbol: str) -> str:
+    """The word a calendar cell carries for a contract: its underlying's name, the letters the
+    broker's symbol starts with (NIFTY, SENSEX, CRUDEOIL), never a price or a date."""
+    match = re.match(r"[A-Za-z&]+", symbol.strip())
+    return (match.group(0) if match else symbol.strip()).upper()
+
+
+def expiry_days(trips: list[mx.Trip], expiries: dict) -> dict[str, dict]:
+    """The days his own contracts expired, from the record's expiry lookup only:
+    each date with the underlyings' names and the contracts of his that expired on it."""
+    days: dict[str, dict] = {}
+    for t in trips:
+        expiry = TL.expiry_of(t, expiries)
+        if expiry is None:
+            continue
+        iso = expiry.isoformat()
+        day = days.setdefault(iso, {"names": set(), "contracts": set()})
+        day["names"].add(underlying_name(t.lines[0].symbol))
+        day["contracts"].add(t.lines[0].instrument)
+    return days
+
+
+def calendar(
+    trips: list[mx.Trip],
+    *,
+    show_all: bool = False,
+    year_chosen: bool = False,
+    expiries: dict | None = None,
+) -> dict:
     """His calendar: a block a month, newest first, a cell a day he closed trades on.
 
     Each day's result and each month's are the running result's own candles (986), so a cell
     and a candle can't disagree; nothing is added up a second way. A day is the day he closed.
+    A day one of his contracts expired carries its underlying's name as a word,
+    read from every trade he holds, not only the cells' same-day trades.
     """
+    expired = expiry_days(trips, expiries or {})
     same = same_day_or_every(sorted(trips, key=lambda t: (t.exit_ts, t.trip_id)))
     only = {"same_day": "yes"} if len(same) < len(trips) else {}
     run = mx.running_result(same)  # the same trades as the tiles, so a cell and its tile agree
@@ -282,6 +315,7 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
                         "href": href,
                         "closed": not traded and d.weekday() < 5 and d in shut,
                         "short": _cell_short(day_c.net) if traded else None,
+                        "expiry": tuple(sorted(expired[iso]["names"])) if iso in expired else (),
                     }
                 )
             weeks.append(row)
@@ -296,19 +330,30 @@ def calendar(trips: list[mx.Trip], *, show_all: bool = False, year_chosen: bool 
         )
 
     rows = [
-        [formatting.day(c.period), Figure(c.trades, "trades"), Figure(c.net, "rupees")]
+        [formatting.day(c.period), Figure(c.trades, units.noun()), Figure(c.net, "rupees")]
         for c in sorted(in_view, key=lambda c: c.period, reverse=True)
         if c.trades
     ]
+    listed = [
+        {
+            "iso": iso,
+            "names": sorted(expired[iso]["names"]),
+            "contracts": sorted(expired[iso]["contracts"]),
+            "href": _trades(expired_on=iso),
+        }
+        for iso in sorted(expired, reverse=True)
+        if iso[:7] in shown
+    ]
     return {
         "months": blocks,
+        "expiry_days": listed,
         "cut": cut,
         "all_href": "?months=all#calendar",
         "scale": scale,
         "letters": WEEKDAY_LETTERS,
         "table": charts.text_table(
             rows,
-            ["Day", "Trades", "Result"],
+            ["Day", units.noun().capitalize(), "Result"],
             caption=(
                 "Every day you closed a trade in the months shown, as numbers"
                 if cut
@@ -421,7 +466,7 @@ def when(
                 [
                     TL.WEEKDAYS[d],
                     f"{h:02d}:00",
-                    Figure(len(ts), "trades"),
+                    Figure(len(ts), units.noun()),
                     Figure(nets[(d, h)], "rupees"),
                     Figure(rate, "percent") if rate is not None else "too few",
                 ]
@@ -441,7 +486,7 @@ def when(
         "cell_h": CELL_H - 2,
         "table": charts.text_table(
             table,
-            ["Day", "Hour", "Trades", "Result", "Made money"],
+            ["Day", "Hour", units.noun().capitalize(), "Result", "Made money"],
             caption="Every hour you opened trades in, as numbers",
         ),
     }

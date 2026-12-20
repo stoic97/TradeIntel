@@ -54,6 +54,9 @@ THIS_YEAR = [
     # Refused: a total value that is not quantity x price
     ("NIFTY26N1724000CE", "13 Nov 2026, 11:00:00 AM", "BUY", "Intraday", "65", "100",
      "9,999.00", "Derivatives", "1.1E+15", "2.6E+13"),
+    # Refused: an MCX Silver Mini November option, a month whose options rule is not held
+    ("SILVERM26NOV150000PE", "13 Nov 2026, 10:30:00 AM", "BUY", "Intraday", "5", "2000",
+     "10,000.00", "Commodity", "1.6E+15", "2.6E+13"),
     # Refused: a share row (no real Fyers share row has been described, so not guessed)
     ("SBIN", "13 Nov 2026, 10:00:00 AM", "BUY", "Intraday", "10", "800",
      "8,000.00", "Capital Market", "1.1E+15", "2.6E+13"),
@@ -62,8 +65,20 @@ THIS_YEAR = [
     # F2: a SENSEX weekly call on BSE, 19 Nov 2026. Gross 40 x (236.75 - 210.00) = 1070.00
     ("SENSEX26N1982000CE", "12 Nov 2026, 02:50:30 PM", "SELL", "Intraday", "40", "236.75",
      "9,470.00", "Derivatives", "1.2E+15", "2.6E+13"),
+    # C2: an MCX Gold Mini put, November 2026 (expires 27 Nov 2026 by MCX's rule).
+    # Gross 10 x (1388.50 - 1520.00) = -1315.00
+    ("GOLDM26NOV130000PE", "12 Nov 2026, 02:30:00 PM", "SELL", "Intraday", "10", "1388.5",
+     "13,885.00", "Commodity", "1.7E+15", "2.6E+13"),
     ("SENSEX26N1982000CE", "12 Nov 2026, 02:05:00 PM", "BUY", "Intraday", "40", "210",
      "8,400.00", "Derivatives", "1.2E+15", "2.6E+13"),
+    ("GOLDM26NOV130000PE", "12 Nov 2026, 11:00:00 AM", "BUY", "Intraday", "10", "1520",
+     "15,200.00", "Commodity", "1.7E+15", "2.6E+13"),
+    # C1: an MCX crude call, December 2026 (expires 16 Dec 2026 by MCX's rule), in the evening
+    # session. Gross 100 x (104.50 - 90.00) = 1450.00
+    ("CRUDEOIL26DEC7900CE", "11 Nov 2026, 09:15:00 PM", "SELL", "Intraday", "100", "104.5",
+     "10,450.00", "Commodity", "1.8E+15", "2.6E+13"),
+    ("CRUDEOIL26DEC7900CE", "11 Nov 2026, 07:00:00 PM", "BUY", "Intraday", "100", "90",
+     "9,000.00", "Commodity", "1.8E+15", "2.6E+13"),
     # Fyers' offsetting entry: the opposite side, no time, product "-", an NDIR id. Not a trade.
     ("NIFTY26N1724000CE", "11 Nov 2026, 12:00:00 AM", "SELL", "-", "130", "105.5",
      "13,715.00", "Derivatives", "NDIR0000001", "NDIR0000001"),

@@ -12,7 +12,15 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from services.production.api import broker_fetch, door, formatting, process, routes_challenge
+from services.production.api import (
+    broker_chip,
+    broker_fetch,
+    door,
+    formatting,
+    process,
+    routes_challenge,
+    zerodha_fetch,
+)
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
@@ -20,13 +28,19 @@ from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page
 from services.production.api.routes_journal import trades_of, trips_of
 from services.production.api.routes_mirror import read_pages
+from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
+from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
 from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 
 router = APIRouter()
+
+# The landing page's browser tab says what the product does, as trading products' landing tabs
+# do; every other page keeps "<page> · PlusEV Scope" (layout.html).
+DOOR_TAB_TITLE = "PlusEV Scope · See what your tradebook has been hiding"
 
 DAYS_ON_HOME = 3
 """Journal rows on home; the Journal tab has the rest."""
@@ -43,20 +57,38 @@ def home(request: Request):
         trader = current_trader(request, sess)
         if trader is None:
             # Any ?said= an old link carries lands here as the door (TICKET-914's answers).
-            return page(request, "home.html", title="Scope", link_card=door.card(request))
+            return page(
+                request,
+                "home.html",
+                title="Scope",
+                tab_title=DOOR_TAB_TITLE,
+                link_card=door.card(request),
+            )
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
-        again = broker_fetch.on_visit(request, sess, trader)
+        told: dict = {}
+        again = broker_fetch.on_visit(request, sess, trader, told=told)
+        # Each broker connected with his own app fetches next, one per line, until one asks
+        # him to sign in again.
+        for app_fetch in (zerodha_fetch.on_visit,):
+            again = again or app_fetch(request, sess, trader)
         if again is not None:
             return RedirectResponse(again, status_code=303)
+        if request.query_params.get("connected") == broker_fetch.BROKER:
+            # Step 3: the page he lands on after a connect says what that first fetch brought.
+            request.state.connected_note = broker_chip.landed(broker_fetch.BROKER, told)
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
         assert imp is not None  # load_for gives trips only with the import they came from
+        # Sent a file again: the note under the chip names the file his record now reads.
+        note = sent_again_note(sess, trader, imp, request.query_params.get("again"))
+        if note is not None:
+            request.state.connected_note = note
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.
-        flags = worth.flags_by_day(trips)
+        flags = worth.flags_by_day(trips, outcomes.unit_of(imp.adapter_id))
         named = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)[:DAYS_ON_HOME]
         shown = named or gen.surface(sess, trader=trader).latest[:DAYS_ON_HOME]
         latest = []
@@ -95,7 +127,7 @@ def home(request: Request):
                 imp,
                 request.query_params.get("book"),
                 request.query_params.get("tf"),
-                calculated=charge_record.calculated(sess, imp),
+                calculated=charge_record.known(sess, imp),
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
         )
