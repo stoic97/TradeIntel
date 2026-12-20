@@ -1,7 +1,7 @@
 """His max drawdown (peak to trough), on "Where the money came from": the running net as a line with
 the fall shaded, three facts, and the way to the trades in it.
 
-The figure is ``metrics.fall_from_peak`` (definitions_v1.md section 11, signed by the founder on
+The figure is ``metrics.fall_from_peak`` (definitions_v1.md section 13, signed by the founder on
 18 Dec 2026). The words are D9-signed on the ticket. Nothing here names a cause or calls the fall
 good or bad: it says how deep, when, how many days below, and whether he is back.
 """

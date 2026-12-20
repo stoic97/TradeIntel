@@ -247,6 +247,17 @@ def _rule(t: mx.Trip, lookup: dict) -> Choice | None:
     return 0, chosen[0], RULE_FIGURES[chosen[0]]
 
 
+FALL_OF = "the trades in his max drawdown"
+"""The lookup's key for the trades closed in his deepest fall from a peak (``metrics.
+fall_from_peak``): the money page's shaded stretch and its row open exactly these."""
+
+
+def _fall(t: mx.Trip, lookup: dict) -> Choice | None:
+    if t.trip_id not in lookup.get(FALL_OF, frozenset()):
+        return None
+    return 0, "deepest", "In your max drawdown"
+
+
 AFTER_OF = "the last trade's result before each trade"
 """The lookup's key for each trade's group: the result of the last trade that closed before it
 opened, the same day. One filter for every fact that groups trades this way (Your size after a
@@ -573,6 +584,8 @@ FILTERS = (
     Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
     # Rule adherence's score and governed count open the trades they counted.
     Filter("rules", "Your rules", _rule, only=frozenset({"risk"}), quiet=True),
+    # The money page's max drawdown opens the trades closed in it.
+    Filter("fall", "Your max drawdown", _fall, only=frozenset({"risk"}), quiet=True),
     Filter(
         "after",
         "After a loss or a win",
