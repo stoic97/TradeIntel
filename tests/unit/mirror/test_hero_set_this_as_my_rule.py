@@ -209,7 +209,14 @@ def test_the_hero_screen_lists_his_rules_in_the_rules_pages_own_words(client, en
         assert "Rules you set" in part
         assert "At most 5 trades in a day" in part
         assert "Kept on 35 of 40 trades." in part
-        assert page.index('data-hero-part="remember"') < page.index('data-hero-part="rule"')
+        # After the numbers to remember, or after the last block on a screen with none
+        # (wins and losses ends on its own Numbers to carry card).
+        last = (
+            'data-hero-part="remember"'
+            if 'data-hero-part="remember"' in page
+            else "data-hero-block="
+        )
+        assert page.rindex(last) < page.index('data-hero-part="rule"'), hero
 
 
 def test_a_rule_set_from_the_hero_screen_says_not_enough_trades_yet(client, engine):

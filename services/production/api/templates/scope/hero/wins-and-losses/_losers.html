@@ -1,0 +1,13 @@
+{#- A book's biggest losers, in the wins-and-losses page's own line (scope/_math_lines.html). A
+    book with no loser past the line, where the page prints nothing, says so plainly. -#}
+{% from "scope/hero/_forms.html" import behind %}
+{% from "scope/_math_lines.html" import biggest_losers_line %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if b.data.losers %}
+{{ biggest_losers_line(b.data.losers) }}
+{%- else %}
+<p class="body">No loser in this book lost more than {{ Figure(b.data.above, "rupees")|rupees(signed=false) }}.</p>
+{%- endif %}
+{%- if b.trades %}
+{{ behind(b.trades, b.href, b.which) }}
+{%- endif %}

@@ -2,6 +2,7 @@
 {% from "scope/_books_fold.html" import books_fold, split_books %}
 {% from "_components.html" import figure, money %}
 {% from "scope/_math.html" import math_table, sizes_table %}
+{% from "scope/_math_lines.html" import biggest_losers_line, quick_closes_line %}
 {% from "scope/_opening.html" import math_gap %}
 {% block head %}
     <div class="fact__figure"><span class="num num--hero">{{ f.lead_figure|opens }}</span></div>
@@ -56,9 +57,9 @@
   <p class="table-label" id="math-years-{{ loop.index }}">By year</p>
   {{ math_table(book.years, "Year", "years", labelledby="math-years-" ~ loop.index) }}
   {{ sizes_table(book.years, labelledby="math-years-" ~ loop.index) }}
-  {% if book.quick_closes.has_a_comparison %}<p class="body table-note"><span class="num">{{ Figure(book.quick_closes.losers_percent, "percent")|out_of_a_hundred }}</span> losers closed within 5 minutes, against <span class="num">{{ Figure(book.quick_closes.winners_percent, "percent")|out_of_a_hundred }}</span> winners. This is how trades were closed. It says nothing about the entries.</p>{% endif %}
+  {% if book.quick_closes.has_a_comparison %}{{ quick_closes_line(book.quick_closes) }}{% endif %}
   {% if book.top_winners %}<p class="body table-note">The <span class="num">{{ Figure(book.top_winners.count, "winners")|count }}</span> biggest of your <span class="num">{{ Figure(book.top_winners.winners, "winners")|count }}</span> winners made <span class="num">{{ Figure(book.top_winners.percent, "percent") }}</span>% of what your winners made in this book.</p>{% endif %}
-  {% if book.biggest_losers %}{% set b = book.biggest_losers %}{% set one = b.count == 1 %}<p class="body-small math__secondary"><span class="num">{{ Figure(b.count, unit_noun())|count }}</span> {{ unit_noun(b.count) }} (<span class="num">{{ Figure(b.trades_percent, "percent")|out_of_a_hundred }}</span>) lost more than {{ Figure(b.above, "rupees")|rupees(signed=false) }}{{ "" if one else " each" }}, <span class="num">{{ Figure(b.losses_percent, "percent") }}</span>% of this book's losses.{% if b.median_lots is not none and b.others_median_lots is not none %} {{ "It was" if one else "They were a median" }} <span class="num">{{ Figure(b.median_lots, "lots")|count }}</span> {{ "lot" if b.median_lots == 1 else "lots" }}, the other losers a median <span class="num">{{ Figure(b.others_median_lots, "lots")|count }}</span> {{ "lot" if b.others_median_lots == 1 else "lots" }}.{% endif %}{% if b.others_median_seconds is not none %} {{ "It was open" if one else "They were open a median" }} <span class="num">{{ Figure(b.median_seconds, "seconds")|minutes }}</span> min, the other losers a median <span class="num">{{ Figure(b.others_median_seconds, "seconds")|minutes }}</span> min.{% endif %}</p>{% endif %}
+  {% if book.biggest_losers %}{{ biggest_losers_line(book.biggest_losers) }}{% endif %}
   {% endfor %}
   {%- if f.carry %}
   {% with card=f.carry, short=false %}{% include "scope/_numbers_to_carry.html" %}{% endwith %}

@@ -156,7 +156,14 @@ FACTORS: tuple[Factor, ...] = (
     F("Size", "Risk against your number", K.BEFORE, S.WORKED_OUT, facts=("risk",)),
     F("Size", "Size when the market is moving", K.AT_CLICK, S.NEEDS_BARS, checks=("R8",)),
     # Holding and exits
-    F("Holding and exits", "How long you hold", K.ONLY_AFTER, S.WORKED_OUT, checks=("E5",)),
+    F(
+        "Holding and exits",
+        "How long you hold",
+        K.ONLY_AFTER,
+        S.WORKED_OUT,
+        checks=("E5",),
+        filters=("quick",),
+    ),
     F(
         "Holding and exits",
         "Held past the day",
@@ -190,7 +197,7 @@ FACTORS: tuple[Factor, ...] = (
         "Wins, losses and break-even",
         K.ONLY_AFTER,
         S.WORKED_OUT,
-        filters=("result",),
+        filters=("result", "big_loss"),
         facts=("math",),
     ),
     F(
