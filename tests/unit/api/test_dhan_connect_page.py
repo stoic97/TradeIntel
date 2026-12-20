@@ -364,8 +364,10 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     assert (
         '<a class="broker-tabs__tab" href="/upload?broker=dhan&amp;mode=upload">Upload tradebook</a>'
     ) in page.text
+    # Changed by hand on merging 1334: the Connect tab is the shared strip's link, marked current.
     assert (
-        '<span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect broker</span>'
+        '<a class="broker-tabs__tab broker-tabs__tab--on" href="/connect/dhan" aria-current="page">'
+        "Connect broker</a>"
     ) in page.text
     # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
     # where the token is made, not to Dhan Web's front page.

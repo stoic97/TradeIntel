@@ -509,7 +509,7 @@ def guide_for(chosen: dict | None) -> dict | None:
 # here; nothing names the brokers that connect but this data, so another broker turns on by its
 # entry alone (a line, a page, and the consent naming it).
 
-CONNECT_PAGES: dict[str, str] = {"dhan": "/connect/dhan"}
+CONNECT_PAGES: dict[str, str] = {"dhan": "/connect/dhan", "zerodha": "/connect/zerodha"}
 """Each broker's connect page, where one is built: the Connect tab links there."""
 
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"

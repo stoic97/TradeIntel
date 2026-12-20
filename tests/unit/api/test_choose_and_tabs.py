@@ -139,11 +139,11 @@ def pick(client, **data):
 
 
 def test_each_card_says_its_mode_for_a_development_account(client):
-    """Dhan's connect page is the one on main, so Dhan says how he connects; the other three
-    that will connect say "Upload its tradebook" until their pages land."""
+    """Dhan's and Zerodha's connect pages are on main, so each says how he connects; the other
+    two that will connect say "Upload its tradebook" until their pages land."""
     lines = card_lines(client.get("/connect").text)
     assert lines == {
-        "zerodha": NOT_OPEN_LINE,
+        "zerodha": CONNECT_LINES["zerodha"],
         "dhan": CONNECT_LINES["dhan"],
         "upstox": NOT_OPEN_LINE,
         "groww": NOT_OPEN_LINE,
@@ -168,7 +168,8 @@ def test_once_each_page_is_built_the_four_say_how_they_connect(client, monkeypat
 def test_a_real_trader_sees_dhans_mode_line(client, engine):
     lines = card_lines(real(client, engine).get("/connect").text)
     assert lines["dhan"] == CONNECT_LINES["dhan"]
-    for key in ("zerodha", "upstox", "groww"):
+    assert lines["zerodha"] == CONNECT_LINES["zerodha"]
+    for key in ("upstox", "groww"):
         assert lines[key] == NOT_OPEN_LINE, key
     assert "Auto-sync" not in said(main_of(client.get("/connect").text))
 
@@ -278,7 +279,7 @@ def test_step_two_says_connect_or_upload_where_connect_is_open(client):
     assert FILE_ONLY.format(name="Dhan") not in text
 
 
-@pytest.mark.parametrize("key", ["fyers", "zerodha", "groww"])
+@pytest.mark.parametrize("key", ["fyers", "groww"])
 def test_step_two_says_upload_only_where_connect_is_not_open(client, key):
     name = brokers.BY_KEY[key].name
     text = said(main_of(client.get(f"/upload?broker={key}").text))
@@ -339,7 +340,7 @@ def test_a_typed_broker_has_no_tabs(client):
     assert tabs(client.get("/upload?broker=other&name=Zebu Trade").text) == []
 
 
-@pytest.mark.parametrize("key", ["zerodha", "upstox", "groww"])
+@pytest.mark.parametrize("key", ["upstox", "groww"])
 def test_a_broker_whose_page_is_not_built_shows_the_upload_card_alone(client, key):
     html = client.get(f"/upload?broker={key}").text
     assert tabs(html) == []
@@ -373,13 +374,28 @@ def test_a_link_naming_only_the_broker_opens_connect(client):
     assert (r.status_code, r.headers["location"]) == (303, "/connect/dhan")
 
 
+@pytest.mark.parametrize("key", ["dhan", "zerodha"])
+def test_the_upload_tab_on_a_connect_page_does_not_loop_back_to_connect(client, key):
+    """The Upload tab on each connect page is the shared strip's, which says mode=upload: a link
+    naming the broker alone would send him straight back to Connect."""
+    connect = client.get(f"/connect/{key}")
+    assert tabs(connect.text) == [
+        (UPLOAD_TAB, f"/upload?broker={key}&mode=upload", False),
+        (CONNECT_TAB, f"/connect/{key}", True),
+    ]
+    upload_href = tabs(connect.text)[0][1]
+    r = client.get(upload_href, follow_redirects=False)
+    assert r.status_code == 200
+    assert [t for t in tabs(r.text) if t[2]] == [(UPLOAD_TAB, upload_href, True)]
+
+
 def test_mode_upload_forces_the_upload_tab(client):
     r = client.get("/upload?broker=dhan&mode=upload", follow_redirects=False)
     assert r.status_code == 200
     assert '<form class="upload"' in r.text
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers", "zerodha"])
+@pytest.mark.parametrize("key", ["angelone", "fyers", "upstox"])
 def test_a_link_to_a_broker_with_no_connect_opens_its_upload(client, key):
     r = client.get(f"/upload?broker={key}", follow_redirects=False)
     assert r.status_code == 200
