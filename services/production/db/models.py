@@ -94,8 +94,10 @@ class BrokerConnection(Base):
     Kept between visits (ruling B): ``key_expires_at`` is the broker's own expiry, and
     ``last_fetched_at`` is when the last fetch began (None before the first).
 
-    Not insert-only: disconnecting deletes the row, so does /delete, and so does the broker's
-    key expiring (``broker_connection.key_for_visit``). The key is held
+    Not insert-only: disconnecting deletes the row, and so does /delete. When the broker's key
+    ends or is refused, the key is deleted (``broker_connection.lapse``): the row itself goes too
+    when a kept app remembers the account, and otherwise stays with no key, so the accounts list
+    can say which account needs reconnecting. The key is held
     encrypted (the same Fernet key as uploaded files) and never logged: only
     ``accounts.broker_connection.store_key`` writes the column and only ``key_for_fetch`` opens it.
     The consent for it
@@ -118,6 +120,38 @@ class BrokerConnection(Base):
     # the fetch now running began (one run at a time).
     account: Mapped[str | None] = mapped_column(String(32))
     fetch_started_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    # The accounts list: when the last sync that did not finish began, and its kind in one word
+    # (``broker_connection.SYNC_FAILED``); both empty once a sync finishes.
+    fetch_failed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    fetch_failed: Mapped[str | None] = mapped_column(String(16))
+
+
+class BrokerApp(Base):
+    """The app a trader made on his broker's developer site, for brokers whose daily sign-in needs
+    it (Zerodha's Kite Connect). One row per trader per broker.
+
+    The founder's ruling of 18 Dec 2026 on the broker-connect epic: Scope keeps the app's key and
+    secret, encrypted with the same Fernet key as the day's key and never shown, so each morning
+    he only signs in. Unlike ``broker_connection`` the row outlives the day's key: it goes when
+    he disconnects or deletes his account. ``client_id`` is his broker account's id, the one his
+    sign-in must match; it is an account name, not a credential, and pages show its last four
+    characters only. Written only by ``accounts.broker_connection.store_app``.
+
+    ``fetched_days`` is the India days a fetch with this app read, as ISO dates separated by
+    spaces (``broker_connection.note_fetch_day``): the broker gives an app only the day's trades,
+    so a trading day between two of them with no fetch is a day his record may be missing.
+    """
+
+    __tablename__ = "broker_app"
+    __table_args__ = (UniqueConstraint("trader_id", "broker", name="uq_broker_app_trader_broker"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    broker: Mapped[str] = mapped_column(String(32))
+    client_id: Mapped[str] = mapped_column(String(32))
+    key_ciphertext: Mapped[str] = mapped_column(Text)
+    secret_ciphertext: Mapped[str] = mapped_column(Text)
+    saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):

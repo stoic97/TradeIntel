@@ -37,6 +37,7 @@ PASTE_AGAIN = "Paste a new {broker} token"
 FROM_FILE = "From your file of {day}"
 FETCH_NOW = "Fetch now"
 MANAGE = "Manage"
+YOUR_ACCOUNTS = "Your accounts"
 CONNECT_ANOTHER = "Connect another broker"
 UPLOAD_A_FILE = "Upload a file"
 DISCONNECT = "Disconnect {broker}"
@@ -47,6 +48,8 @@ SAID = {
     "busy": "A fetch is already running. It finishes on its own.",
     "done": "Fetched just now.",
     "failed": "{broker} didn't answer just now. Try again in a minute.",
+    "soon": "{broker} synced less than 5 minutes ago. Sync again in a few minutes.",
+    "not_carried": "{broker} didn't sync: your record has a file this sync can't add to.",
 }
 LANDED = "{n} trades fetched, {first} to {last}"
 LANDED_ONE_DAY = "{n} trades fetched, all on {day}"
@@ -58,11 +61,23 @@ PASTED_TOKEN = frozenset({"dhan", "groww"})
 FETCHING_FOR = 10 * 60
 """Seconds a started fetch shows as running; after that the run went stale (FETCH_RUN_STALE)."""
 
-ADAPTER_BROKER = {"dhan_tradebook_v1": "dhan", "dhan_global_v1": "dhan", "groww_orders_v1": "groww"}
-"""The broker each file reader reads: whose file a record read from a file came from."""
+ADAPTER_BROKER = {
+    "dhan_tradebook_v1": "dhan",
+    "dhan_global_v1": "dhan",
+    "groww_orders_v1": "groww",
+    "zerodha_tradebook_v1": "zerodha",
+    "upstox_trades_v1": "upstox",
+    "angelone_trades_v1": "angelone",
+    "fyers_tradebook_v1": "fyers",
+}
+"""The broker each file reader reads: whose file a record read from a file came from. Every reader
+in ``outcomes.ADAPTERS`` is here (a test holds it to that), so no record goes without its chip."""
 
-WHERE = {"dhan": "/connect/dhan"}
-"""Each broker's connect page. Only Dhan's exists yet; another broker's chip links nowhere."""
+WHERE = {
+    "dhan": "/connect/dhan",
+    "zerodha": "/connect/zerodha",
+}
+"""Each broker's connect page. A broker with none yet links nowhere from the chip."""
 
 
 @dataclass(frozen=True)

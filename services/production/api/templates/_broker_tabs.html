@@ -1,0 +1,6 @@
+{#- Step 2's two ways in, for a broker whose Connect is open to him: "Upload tradebook" and
+    "Connect broker". Both are links, so they work without a script; the one open says so with
+    aria-current. The upload page and the broker's connect page draw the same strip. -#}
+{% macro broker_tabs(key, connect_href, on) -%}
+<nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab{% if on == 'upload' %} broker-tabs__tab--on{% endif %}" href="/upload?broker={{ key }}&amp;mode=upload"{% if on == 'upload' %} aria-current="page"{% endif %}>Upload tradebook</a><a class="broker-tabs__tab{% if on == 'connect' %} broker-tabs__tab--on{% endif %}" href="{{ connect_href }}"{% if on == 'connect' %} aria-current="page"{% endif %}>Connect broker</a></nav>
+{%- endmacro %}

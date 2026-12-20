@@ -9,8 +9,8 @@ The rule that fills home is in `docs/product/home_standard_v1.md`. This file say
 ## The screens, and how he moves
 
 - **Home: the dial and the 8 cards under it.**
-  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), as TICKET-1242 builds them.
-  - Until then, the dial's wedges are the four report chapters (`scope_facts.hub_answers`).
+  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), built by TICKET-1242 (`services/production/api/home_groups.py`). Wins and losses opens the wins-and-losses page and the centre opens chapter 1 until their own screens are on main.
+  - Under the dial, "Start here" opens the marked group's screen; the signed-in "/" carries the same card. The four chapters stay on home, below it.
 - **Hero screens, one tap from their wedge:**
   - Scope into your clock (`/scope/hero/clock`)
   - Scope into your behaviour (`/scope/hero/behaviour`)
@@ -127,7 +127,7 @@ When a page here is renamed, moved or retired, each addition moves with its page
 | Route | What happens | Open tickets that change only this page |
 |---|---|---|
 | `/` (the signed-in home, `templates/home_signed_in.html`) | **Home becomes the dial and the 8 cards.** This page's blocks stay one tap away on their own pages: Your process (`/process`), Your challenge (`/challenge`), How you got here (`/process`) and the latest Journal days (`/journals`). | TICKET-1236 (the daily check), TICKET-1201 |
-| `/mirror` | Becomes the same home as `/` (one home, TICKET-1242). An old link still arrives. | TICKET-1216 (PR #389) |
+| `/mirror` | Becomes the same home as `/` (one home). TICKET-1242 gives both the same "Start here" card; merging the two pages stays with TICKET-1201 and TICKET-1216. An old link still arrives. | TICKET-1216 (PR #389) |
 
 **No report page retires.** The chapter and fact pages stay behind a tap, and the hero screens draw from them.
 
