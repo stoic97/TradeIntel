@@ -135,7 +135,8 @@ def test_every_hero_screen_asks_once(client, key):
     for value, label in (("accurate", "Accurate"), ("not_sure", "Not sure"), ("wrong", "Wrong")):
         assert f'name="answer" value="{value}">{label}</button>' in html
     rule = html.index('data-hero-part="rule"')
-    assert html.index('id="feedback"') > rule, "after the place for his rule, at the foot"
+    # just above the place for his rule: the screen ends on "Set this as my rule" (1250)
+    assert html.index('id="feedback"') < rule, "above the place for his rule"
 
 
 def test_the_answer_is_kept_against_the_screens_key_once(client, engine):
