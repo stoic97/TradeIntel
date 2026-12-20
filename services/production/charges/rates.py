@@ -72,6 +72,10 @@ class NotCovered(LookupError):
     """No row covers this segment, component, side and date, so the rupees can't be stated."""
 
 
+class BeforeTable(NotCovered):
+    """The date is before the table starts: no row covers any segment then."""
+
+
 class InvalidTable(ValueError):
     """The table breaks one of its own rules. Raised at load, where it is visible."""
 
@@ -193,7 +197,7 @@ def rate(
     """
     starts, rows, _ = table if table is not None else _shipped()
     if on < starts:
-        raise NotCovered(
+        raise BeforeTable(
             f"the rate table starts on {starts.isoformat()}; {on.isoformat()} is before it"
         )
     found = [
@@ -236,6 +240,13 @@ REQUIRED: dict[Segment, tuple[tuple[Component, str], ...]] = {
 """What each segment must have a row for, from the table's first day to today. Option
 exercise (STT/CTT on settlement value) is not here: a trip the product reads is closed by a
 trade, and exercise is its own row when a history needs it."""
+
+ONLY_FOR: dict[Segment, frozenset[str]] = {
+    Segment.BSE_OPT: frozenset({"SENSEX", "BANKEX"}),
+}
+"""Segments whose rows are for some instruments only, by underlying. The BSE option rows are
+SENSEX and BANKEX options; SENSEX 50 and stock options are charged at another rate, which the
+table has no row for (the rows' own note), so a trade in one is not priced."""
 
 GST_ON = (Component.EXCHANGE, Component.SEBI, Component.IPFT)
 """What GST is levied on, of what this table holds. Brokerage is the broker's (TICKET-912)."""

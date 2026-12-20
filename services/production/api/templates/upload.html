@@ -13,6 +13,7 @@
     arrive with its honest status code, for this form's requests only. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, broker_logo, steps_bar %}
+{% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
 {% block content %}
 <div id="upload">
   <div class="upload__idle">
@@ -21,6 +22,9 @@
     {{ steps_bar(2) }}
     <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="/connect?broker={{ chosen_broker.key }}">Change broker</a></p>
     <h1 class="title">{{ guide.heading }}</h1>
+    {%- if guide.file_only %}
+    <p class="body upload__file-only">{{ guide.file_only }}</p>
+    {%- endif %}
     {%- if connect_dhan %}
     <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a></nav>
     {%- endif %}
@@ -28,7 +32,11 @@
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>
     {%- endif %}
     {%- if not chosen_broker.reader %}
-    <p class="body upload__not-yet">Scope can't read {{ chosen_broker.name }}'s file yet. Today it reads {{ door.BROKERS }}.</p>
+    {%- if chosen_broker.closed %}
+    <p class="body upload__not-yet">{{ chosen_broker.closed }}</p>
+    {%- else %}
+    <p class="body upload__not-yet">{{ columns_line }}</p>
+    {%- endif %}
     {%- if asked %}
     <p class="body upload__asked" role="status">{{ guide.asked }}</p>
     {%- else %}
@@ -53,11 +61,14 @@
     </form>
     {%- endif %}
     <div class="upload-tab">
-      {%- if chosen_broker.reader %}
+      {%- if chosen_broker.reader or chosen_broker.columns %}
       <form class="upload" method="post" action="/upload" enctype="multipart/form-data" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="body" hx-indicator="#upload">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="broker" value="{{ chosen_broker.key }}">
-        <label class="field upload__field upload__drop"><span class="field__label">Your {{ chosen_broker.name }} files</span><input class="upload__input" type="file" id="file" name="file" accept=".csv,.txt,.xlsx" multiple required><span class="field__hint">CSV or Excel, as many as you have: one per year, segment or account, up to 10 MB in all.</span></label>
+        {%- if not chosen_broker.broker %}
+        <input type="hidden" name="name" value="{{ chosen_broker.name }}">
+        {%- endif %}
+        <label class="field upload__field upload__drop"><span class="field__label">Your {{ chosen_broker.name }} files</span><input class="upload__input" type="file" id="file" name="file" accept="{{ file_accept }}" multiple required><span class="field__hint">CSV or Excel, as many as you have: one per year, segment or account, up to 10 MB in all.</span></label>
         <label class="field"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
         {{ button("Upload") }}
       </form>
@@ -71,8 +82,8 @@
         <p class="body-small guide__note">{{ guide.note }}</p>
         {%- endif %}
         {%- if guide.open_url %}
-        <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ guide.open_url }}" target="_blank" rel="noopener noreferrer">{{ guide.open_label }}</a> <button class="btn btn--text guide__me" type="button" data-guide-me data-url="{{ guide.open_url }}" hidden>Guide me</button></p>
-        <p class="body-small guide__blocked" role="status" hidden>{{ guide.blocked }} <a class="link" href="{{ guide.open_url }}" target="_blank" rel="noopener noreferrer">Open it here</a></p>
+        <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ guide.open_url }}" target="_blank" rel="noopener noreferrer">{{ guide.open_label }}</a> {{ guide_me_button(guide.open_url) }}</p>
+        {{ guide_me_blocked(guide.blocked, guide.open_url) }}
         {%- endif %}
         {%- if guide.steps %}
         <ol class="guide__steps body-small">
@@ -125,7 +136,7 @@
     {%- endif %}
     <form class="upload" method="post" action="/upload" enctype="multipart/form-data" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="body" hx-indicator="#upload">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="field upload__field"><span class="field__label">Your export file</span><input class="upload__input" type="file" id="file" name="file" accept=".csv,.txt,.xlsx" required></label>
+      <label class="field upload__field"><span class="field__label">Your export file</span><input class="upload__input" type="file" id="file" name="file" accept="{{ file_accept }}" required></label>
       <label class="field"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
       {{ button("Upload") }}
     </form>
@@ -162,31 +173,5 @@ if (!window.scopeUploadRefusals) {
   });
 }
 </script>
-<script>
-if (!window.scopeGuideMe) {
-  window.scopeGuideMe = true;
-  /* "Guide me": on a desktop wide enough to hold both, the broker's page opens in a window
-     beside Scope from his own tap, and the steps stay here. A blocked window is said plainly,
-     with the plain link. On a phone, and without a script, the "Open" link is all there is:
-     a new tab, so Scope's tab keeps the broker and any files already chosen. */
-  var wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
-  if (wide) {
-    document.querySelectorAll("[data-guide-me]").forEach(function (b) { b.hidden = false; });
-  }
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-guide-me]");
-    if (!b) return;
-    var half = Math.round(screen.availWidth / 2);
-    var w = window.open("", "scope_broker",
-      "popup,width=" + half + ",height=" + screen.availHeight + ",left=" + half + ",top=0");
-    var blocked = document.querySelector(".guide__blocked");
-    if (!w) {
-      if (blocked) blocked.hidden = false;
-      return;
-    }
-    w.opener = null;
-    w.location.href = b.getAttribute("data-url");
-  });
-}
-</script>
+{{ guide_me_script() }}
 {% endblock %}

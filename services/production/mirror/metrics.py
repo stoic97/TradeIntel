@@ -25,6 +25,7 @@ from itertools import accumulate, pairwise
 from math import ceil
 from statistics import median, median_low
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -38,6 +39,8 @@ from services.shared.conditions import (
 )
 from services.shared.conditions.b2_condition import Obs, population_and_condition
 from services.shared.schemas import scope_v1 as s
+
+_INDIA = ZoneInfo("Asia/Kolkata")
 
 SMALL_SAMPLE_TRIPS = 5
 """Below this, an hour is shown with a small-sample flag rather than hidden.
@@ -486,16 +489,30 @@ def closes_on_a_later_day(trips: list[Trip]) -> bool:
     return any(t.exit_ts.date().isoformat() != t.trading_day for t in trips)
 
 
-def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
-    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+def _five_days(trips: list[Trip], sign: int) -> FiveWorstDays:
+    """The one rule for the five days at an end of the record: the sum of net per trading day,
+    the five lowest (``sign`` 1) or the five highest (``sign`` -1), a tie going to the earlier
+    date. The best days are the worst days with the sign turned, so they cannot be counted any
+    other way."""
     if not trips:
         return FiveWorstDays((), Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE)
-    worst = sorted(daily_series(trips), key=lambda d: (d.net, d.trading_day))[:5]
+    five = sorted(daily_series(trips), key=lambda d: (sign * d.net, d.trading_day))[:5]
     return FiveWorstDays(
-        days=tuple(worst),
-        sum=sum((d.net for d in worst), Decimal(0)),
+        days=tuple(five),
+        sum=sum((d.net for d in five), Decimal(0)),
         state=s.ResultState.COUNTED_FACT,
     )
+
+
+def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
+    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+    return _five_days(trips, 1)
+
+
+def five_best_days(trips: list[Trip]) -> FiveWorstDays:
+    """The five best days, best first: five_worst_days with the sign turned, counted on the day
+    each trade opened. Ties: earlier date first."""
+    return _five_days(trips, -1)
 
 
 def _whole_percent(part: Decimal, whole: Decimal) -> Decimal:
@@ -574,6 +591,32 @@ class HeldPastDay:
 
 def same_day_trips(trips: list[Trip]) -> list[Trip]:
     return [t for t in trips if t.closed_same_day]
+
+
+def timeless(moment: datetime) -> bool:
+    """Whether a moment is a day-level file's day with no time: midnight in India exactly
+    (definitions_v1.md, "A trade with its day and no time"). A moment without a zone is read
+    as already in India."""
+    local = moment.astimezone(_INDIA) if moment.tzinfo is not None else moment
+    return (local.hour, local.minute, local.second, local.microsecond) == (0, 0, 0, 0)
+
+
+def has_times(trip: Trip) -> bool:
+    """Whether the file gave this trade its times (definitions_v1.md, "A trade with its day and
+    no time").
+
+    A day-level file (Dhan's Global Transactions) gives each trade only its day, written at
+    midnight in India. No exchange trades at midnight, so a trade that opened and closed at
+    exactly 00:00:00 IST has no time, and no figure that needs a time of day reads it."""
+    entry = trip.entry_ts.astimezone(_INDIA)
+    exit_ = trip.exit_ts.astimezone(_INDIA)
+    midnight = (entry.hour, entry.minute, entry.second, exit_.hour, exit_.minute, exit_.second)
+    return midnight != (0, 0, 0, 0, 0, 0)
+
+
+def timed_trips(trips: list[Trip]) -> list[Trip]:
+    """The trades whose times the file gave: every trade of a file with times."""
+    return [t for t in trips if has_times(t)]
 
 
 def held_past_day(trips: list[Trip]) -> HeldPastDay:
@@ -2237,7 +2280,8 @@ def five_days_read(trips: list[Trip]) -> FiveDaysRead | None:
 
 @dataclass(frozen=True)
 class DayBlock:
-    """One of the five worst days, as the worst-days page reads it. Counts only, no cause."""
+    """One of the five worst (or best) days, as the worst-days page reads it. Counts only, no
+    cause."""
 
     trading_day: str
     books: tuple[str, ...]
@@ -2268,11 +2312,10 @@ def _main_book(ordered: list[Trip]) -> str | None:
     return counts[0][0]
 
 
-def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
-    """The five worst days, worst first, on the entry date as every other page counts them."""
+def _day_blocks(trips: list[Trip], five: FiveWorstDays) -> tuple[DayBlock, ...]:
     by_day = _by_day(trips)
     blocks = []
-    for day in five_worst_days(trips).days:
+    for day in five.days:
         ordered = sorted(by_day[day.trading_day], key=lambda t: t.entry_ts)
         running, total = [], Decimal(0)
         for trip in ordered:
@@ -2295,6 +2338,16 @@ def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
             )
         )
     return tuple(blocks)
+
+
+def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
+    """The five worst days, worst first, on the entry date as every other page counts them."""
+    return _day_blocks(trips, five_worst_days(trips))
+
+
+def best_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
+    """The five best days, best first, on the entry date as the worst days are counted."""
+    return _day_blocks(trips, five_best_days(trips))
 
 
 def risk_figure_counts(trips: list[Trip]) -> RiskFigureCounts:

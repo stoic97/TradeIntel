@@ -1,0 +1,34 @@
+# Dhan Web's Global Transactions export. Verified on a real download read by the owner's
+# session on 19 Dec 2026 (TICKET-1304): Statements & Reports -> Equity & F&O -> Global
+# Transactions, a financial year and dates, then the CSV button above the table. The file
+# opens with the account holder's details, then the header the reader matches, one quoted
+# row per contract per trading day, a summary line and a download note. Column names only
+# are recorded here, never a row.
+broker: Dhan
+adapter_id: dhan_global_v1
+version: "1"
+verified: true
+verified_on: '2026-12-19'
+# Buy Qty. and Sell Qty. are the exchange's contract quantity (one NIFTY lot is 65 on the
+# real file), as the trade-level Dhan export counts it.
+quantity_unit: units
+exports:
+  - broker_name: Global Transactions
+    where_it_lives: Statements & Reports, Equity & F&O
+    is_the_one_we_need: true
+    note: >
+      One row per contract per trading day: what you bought and sold, and Dhan's own charges
+      item by item. No times. Pick a financial year and the dates, then CSV; one file per
+      financial year, dropped together.
+  - broker_name: Profit & Loss
+    where_it_lives: Statements & Reports, Equity & F&O
+    is_the_one_we_need: false
+    note: One row per instrument, realised and unrealised. Not the trades. Not usable.
+  - broker_name: Contract Note
+    where_it_lives: Statements & Reports
+    is_the_one_we_need: false
+    note: One day at a time, as a PDF or by email. Not usable.
+  - broker_name: Ledger Summary
+    where_it_lives: Statements & Reports, Equity & F&O
+    is_the_one_we_need: false
+    note: Funds in and out. Not trades at all.

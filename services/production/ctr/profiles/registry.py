@@ -817,12 +817,39 @@ def month_only_expiry(
             f"no rule is held for the day a {profile.exchange} {profile.symbol} contract "
             "named only by its month expires"
         )
-    if is_open is None:
-        calendar = closures.calendars().get(profile.exchange)
-        if calendar is None:
-            raise mx.NotHeld(f"{profile.exchange}'s trading days are not held")
-        is_open = _business_day(calendar)
-    return mx.expiry(profile.month_expiry, kind, (year, month), is_open)
+    if is_open is not None:
+        return mx.expiry(profile.month_expiry, kind, (year, month), is_open)
+    calendar = closures.calendars().get(profile.exchange)
+    if calendar is None:
+        raise mx.NotHeld(f"{profile.exchange}'s trading days are not held")
+    first = _first_whole_month(calendar.first)
+    if (year, month) < first:
+        raise mx.NotHeld(
+            f"{profile.exchange}'s expiry days before {_month_words(first)} aren't held in "
+            "Scope yet"
+        )
+    try:
+        return mx.expiry(profile.month_expiry, kind, (year, month), _business_day(calendar))
+    except mx.DayNotHeld as exc:
+        if exc.day <= calendar.through:
+            raise
+        after = calendar.through + timedelta(days=1)
+        raise mx.NotHeld(
+            f"{profile.exchange}'s {exc.day.year} holiday list isn't held in Scope yet, so its "
+            f"trading days from {after.day} {after:%b %Y} aren't known"
+        ) from exc
+
+
+def _first_whole_month(first: date) -> tuple[int, int]:
+    """The first contract month whose every day the calendar speaks for."""
+    if first.day == 1:
+        return first.year, first.month
+    return (first.year + 1, 1) if first.month == 12 else (first.year, first.month + 1)
+
+
+def _month_words(month: tuple[int, int]) -> str:
+    """``2026`` for a January (a trader reads "before 2026"), else ``March 2026``."""
+    return str(month[0]) if month[1] == 1 else f"{date(*month, 1):%B %Y}"
 
 
 def _business_day(calendar: closures.Calendar) -> mx.IsOpen:

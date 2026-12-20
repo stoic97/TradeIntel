@@ -5,14 +5,14 @@
 {%- if against %}
 {%- set n = Figure(against.amount, "rupees")|rupees(signed=false) %}
 {%- if against.count %}
-<p class="mirror"><span class="num">{{ Figure(against.count, "trades")|count }}</span> of your {{ Figure(against.same_day, "trades")|count }} same-day trades lost more than {{ n }}. The part past {{ n }} came to {{ Figure(against.beyond, "rupees")|rupees(signed=false) }}.</p>
+<p class="mirror"><span class="num">{{ Figure(against.count, unit_noun())|count }}</span> of your {{ Figure(against.same_day, unit_noun())|count }} same-day {{ unit_noun() }} lost more than {{ n }}. The part past {{ n }} came to {{ Figure(against.beyond, "rupees")|rupees(signed=false) }}.</p>
 {%- else %}
-<p class="mirror">None of your {{ Figure(against.same_day, "trades")|count }} same-day trades lost more than {{ n }}.</p>
+<p class="mirror">None of your {{ Figure(against.same_day, unit_noun())|count }} same-day {{ unit_noun() }} lost more than {{ n }}.</p>
 {%- endif %}
 {%- for row in points %}
 <p class="gross-line">On one lot, {{ n }} is {% for sym, pts in row.parts %}{{ Figure(pts, "points")|price }} points of {{ sym }}{% if not loop.last %} and {% endif %}{% endfor %}.</p>
 {%- endfor %}
 {%- if against.held_past_day %}
-<p class="gross-line">{{ Figure(against.held_past_day, "trades")|count }} position{{ " held past the day is" if against.held_past_day == 1 else "s held past the day are" }} not counted here.</p>
+<p class="gross-line">{{ Figure(against.held_past_day, unit_noun())|count }} position{{ " held past the day is" if against.held_past_day == 1 else "s held past the day are" }} not counted here.</p>
 {%- endif %}
 {%- endif %}

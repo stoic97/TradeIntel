@@ -32,7 +32,8 @@ from tests.helpers.form_token import token_for
 
 OPEN = {
     "zerodha": "https://console.zerodha.com/reports/tradebook",
-    "dhan": "https://web.dhan.co/",
+    # Changed by hand for TICKET-1304: Dhan Web's Global Transactions page (D9 comment 18614).
+    "dhan": "https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
     "groww": "https://groww.in/user/profile/report",
     "upstox": "https://account.upstox.com/reports/trade",
     "angelone": "https://www.angelone.in/trade/reports/trades-charges",
@@ -40,9 +41,9 @@ OPEN = {
     "kotak": "https://www.kotakneo.com/statement/market-tran",
     "sahi": "https://web.sahi.com/",
     "5paisa": "https://myreports.5paisa.com/Trade/Transactions",
-    "motilal": "https://invest.motilaloswal.com/",
+    "motilal": "https://invest.motilaloswal.com/riseapp_pilot/ReportsNew",
     "paytm": "https://www.paytmmoney.com/stocks/profile/statements/tradebook",
-    "sharekhan": "https://newtrade.sharekhan.com/",
+    "sharekhan": "https://newtrade.sharekhan.com/skweb/",
     "axis": "https://login.axisdirect.in/",
     "aliceblue": "https://bot.aliceblueonline.com/reports/trade-book",
     "nuvama": "https://www.nuvamawealth.com/reports/transaction-history",
@@ -55,7 +56,12 @@ STEPS = {
         "Download it as CSV or Excel. If Console limits the dates, download one file per year.",
         "Drop them all here.",
     ],
-    "dhan": [],
+    # Changed by hand for TICKET-1304: signed in comments 18614 and 18615.
+    "dhan": [
+        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "Pick a financial year and the dates, then press CSV above the table.",
+        "Drop the files here, one for each financial year.",
+    ],
     "groww": [
         "Open Profile, then Reports.",
         "Download the stocks order history, and the F&O one if you trade F&O, for each year.",
@@ -82,22 +88,23 @@ STEPS = {
         "records, pick a quarter; a custom range stops at 90 days.",
         "Download CSV or EXCEL. Repeat on the Derivative tab for F&O.",
     ],
-    "sahi": [
-        "Open Profile, then Statements.",
-        "Under Profit & Loss, pick Stocks P&L and the year, then Email statement. Do the same "
-        "for F&O.",
-        "Save the Excel files from the email and drop them here.",
-    ],
+    # 1288: Sahi stays upload-closed (rikk's ruling on 1283, comment 18529), so its guide no
+    # longer tells him to drop its P&L statements here.
+    "sahi": [],
+    # 5paisa, Motilal Oswal and Sharekhan changed by hand: refreshed on 19 Dec 2026, words
+    # signed on the registry's own ticket.
     "5paisa": [
-        "Open Trade Report, then Transactions.",
+        "Open Trade Report, then Transactions. In the app, it is your profile icon, then "
+        "Reports & Statements.",
         "Set the dates.",
         "Download it as Excel, not PDF. The P&L and Tax Report are not the trade list.",
     ],
     "motilal": [
-        "In Riise Web, open your profile, then Reports.",
-        "Pick Stock, then Trade History.",
+        "In Riise Web, open Reports.",
+        "Under Stock, open P&L Report. Not Trade History: it leaves out the strike and expiry "
+        "of F&O trades.",
         "Set Duration to one financial year and tap Apply.",
-        "Tap the download icon above the trades. Repeat for each year.",
+        "Tap the download icon to save the Excel file. Repeat for each year.",
     ],
     "paytm": [
         "Open Statements, then Trade Book.",
@@ -109,6 +116,10 @@ STEPS = {
         "Open Reports, then Transaction Reports, then Equity, then Trade Listing Summary.",
         "Download Excel. If it saves as .xls, save it again as .xlsx or CSV.",
         "For F&O: Transaction Reports, then FNO, then Trade List.",
+        # The caution is a step of its own (1305); since 1288 Sharekhan has a drop box (read
+        # from the columns he confirms), so the "Drop the files here." step shows too.
+        "The Ledger, Scrip and Bill Summaries are not the trade list.",
+        "Drop the files here.",
     ],
     "axis": [
         "In Swift Trade, open Reports, then Equity Reports, then Trade Details (Trade Details "
@@ -133,10 +144,11 @@ OTHER_STEPS = [
     "Drop the files here.",
 ]
 NOTES = {
+    # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
     "dhan": (
-        "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-        "download button, and the P&L and contract notes are not a list of trades. We are "
-        "checking the Dhan app's export."
+        "This file gives each trade its day and Dhan's own charges, but not its time. If "
+        "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
+        "instead: it has the times."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }
@@ -144,6 +156,7 @@ LAST_LINE = (
     "If your broker limits the dates, download one file per year or segment and drop them all "
     "together."
 )
+KEEP = "Keep these files. Once Scope reads files from {name}, you can add them all at once."
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
@@ -244,21 +257,29 @@ def test_the_guide_sits_beside_the_drop_zone_in_one_tab(client):
 
 
 # ---------- gate 3: a broker Scope can't read yet ----------
+# Since 1288 (rikk's ruling on 1283, comment 18529) a broker with no checked reader takes its
+# file, read from the columns the trader confirms; only Sahi, whose file is no list of trades,
+# has no drop zone. The line and the ask stay.
 
 
 @pytest.mark.parametrize("key", ["upstox", "angelone", "kotak"])
-def test_a_broker_with_no_reader_has_no_drop_zone_one_line_and_its_guide(client, key):
+def test_a_broker_with_no_reader_has_one_line_its_guide_and_its_ask(client, key):
     html = tab(client, key)
     name = brokers.BY_KEY[key].name
-    assert drop_zone(html) is None
-    assert f"Scope can't read {name}'s file yet." in said(main_of(html))
+    assert drop_zone(html) is not None, "read from the columns he confirms (1288)"
+    assert f"Scope has no checked reader for {name}'s file yet." in said(main_of(html))
     assert steps_of(html) == STEPS[key], "the guide stays so he knows what to have ready"
     assert ASK.format(name=name) in said(main_of(html))
 
 
-def test_the_other_broker_has_no_drop_zone_either(client):
-    html = tab(client, "other", "Hill Securities")
+def test_sahi_has_no_drop_zone(client):
+    html = tab(client, "sahi")
     assert drop_zone(html) is None
+    assert ASK.format(name="Sahi") in said(main_of(html))
+
+
+def test_the_other_broker_has_its_ask_too(client):
+    html = tab(client, "other", "Hill Securities")
     assert ASK.format(name="Hill Securities") in said(main_of(html))
 
 
@@ -297,17 +318,19 @@ def test_the_ask_needs_the_form_token(client):
     assert _ask(client, broker="zerodha", csrf_token="wrong").status_code == 403
 
 
-def test_a_file_posted_for_a_broker_with_no_reader_is_not_read(client, engine):
+def test_a_file_posted_for_a_broker_with_no_reader_is_not_read_before_its_columns(client, engine):
+    """1288: it waits for the trader to confirm its columns; nothing is read until he has."""
     with make_session(engine) as sess:
         before = sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1))
+    unknown = b"Contract,B/S,Traded Qty,Trade Price,Trade Date Time\nRELIANCE,B,1,1.00,x\n"
     response = client.post(
         "/upload",
         data={"csrf_token": token_for(client), "broker": "kotak"},
-        files=[("file", ("tradebook.csv", WHOLE, "text/csv"))],
+        files=[("file", ("tradebook.csv", unknown, "text/csv"))],
         follow_redirects=False,
     )
-    assert response.status_code == 400
-    assert "Scope can't read Kotak Securities's file yet." in said(response.text)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/upload/columns/")
     with make_session(engine) as sess:
         assert sess.scalar(select(m.Import.id).order_by(m.Import.id.desc()).limit(1)) == before
 

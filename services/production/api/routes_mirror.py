@@ -43,7 +43,7 @@ from services.production.api.routes_consent import has_diagnosis_consent, trader
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
 from services.production.charges import waterfall
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -129,6 +129,7 @@ def load_record(request: Request):
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+        unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
         if is_sample(request):
             return None, (
                 trips,
@@ -137,7 +138,9 @@ def load_record(request: Request):
                     sess,
                     imp,
                     _with_bars(
-                        sess, imp, SF.record_context(trips, waterfall.build(entries, trips))
+                        sess,
+                        imp,
+                        SF.record_context(trips, waterfall.build(entries, trips), unit),
                     ),
                 ),
             )
@@ -160,7 +163,7 @@ def load_record(request: Request):
         context = _with_close_bars(
             sess,
             imp,
-            _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))),
+            _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown), unit)),
         )
         context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
         context["chosen_period"] = chosen.period  # the period chosen on it, as its chip names it
@@ -262,10 +265,11 @@ def scope_home(request: Request):
         trader = reader(request, sess)
         charges = charge_record.build(sess, trader, imp)
         calculated = charge_record.calculated(sess, imp)
+        charges_known = charge_record.known(sess, imp)
         calc = (
             {
                 "total": charge_record.calculated_total(sess, imp),
-                "not_priced": charge_record.not_priced_count(sess, imp),
+                "not_priced": charge_record.not_priced_reasons(sess, imp),
                 "exercise_left_out": charge_record.exercise_left_out(sess, imp),
                 "dhan": charges_words.counts_one_order_a_side(imp.adapter_id),
                 "since": charges_words.table_start(),
@@ -290,6 +294,8 @@ def scope_home(request: Request):
         enter_class=enter_class(request),
         by_year=RF.by_year(history),
         filter_books=filter_books,
+        # "Where your money went", one tap from home under the books (gate 1 of its ticket).
+        money_hero={"href": SM.hero_href("money"), "title": SM.HERO["money"].title},
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],
@@ -303,7 +309,7 @@ def scope_home(request: Request):
             _opened_chapters(request),
             number=number,
             read=_fact_reads(request, imp),
-            calculated=calculated,
+            calculated=charges_known,
         ),
     )
 
@@ -543,6 +549,8 @@ def scope_fact(request: Request, key: str):
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,
+        # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
+        books_open=request.query_params.get("books") == "open",
         groups=[] if figs[key]["see_all"] else SM.groups(key, context),
         imp=imp,
         sources=s_enums.RiskUnitSourceV1,
@@ -749,8 +757,20 @@ def trading_day(request: Request, iso: str):
                     select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id)
                 )
             }
-    chart = MC.build(
-        MC.prices(), date.fromisoformat(iso), trips, legs, figures, request.query_params.get("u")
+    # The day's prices are drawn with each trade where it was opened and closed, so a trade
+    # with no times (a day-level file, definitions_v1.md) is left off it.
+    timed = [t for t in trips if mx.has_times(t)]
+    chart = (
+        MC.build(
+            MC.prices(),
+            date.fromisoformat(iso),
+            timed,
+            legs,
+            figures,
+            request.query_params.get("u"),
+        )
+        if day_chart.drawable(that_day)
+        else None
     )
     before, after = mx.day_neighbours(trips, iso)
     return page(
@@ -763,7 +783,8 @@ def trading_day(request: Request, iso: str):
         groups=SM.groups("busiest", context, only=that_day),
         chart=chart,
         journal_href=f"/journals/{opens[iso]}" if iso in opens else None,
-        path=day_chart.view(mx.day_path(that_day)),
+        path=day_chart.view(mx.day_path(that_day)) if day_chart.drawable(that_day) else None,
+        no_times=bool(that_day) and not day_chart.drawable(that_day),
         # What Your numbers gives this day: its same-day trades.
         same_day_net=sum((t.net for t in that_day if t.closed_same_day), Decimal(0))
         if any(t.closed_same_day for t in that_day)

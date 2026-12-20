@@ -67,6 +67,15 @@ class NotHeld(Exception):
     """The contract's day cannot be worked out from what Scope holds; the message says why."""
 
 
+class DayNotHeld(NotHeld):
+    """A day the exchange's calendar cannot speak for: the caller, who knows the calendar's
+    span, can say which end it fell off."""
+
+    def __init__(self, day: date) -> None:
+        super().__init__(f"MCX's trading days are not held for {day.isoformat()}")
+        self.day = day
+
+
 Month = tuple[int, int]
 
 
@@ -239,7 +248,7 @@ def parse(raw: Any, where: str) -> MonthExpiry:
 def _open(is_open: IsOpen, day: date) -> bool:
     known = is_open(day)
     if known is None:
-        raise NotHeld(f"MCX's trading days are not held for {day.isoformat()}")
+        raise DayNotHeld(day)
     return known
 
 

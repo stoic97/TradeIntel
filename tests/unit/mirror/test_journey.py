@@ -18,6 +18,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.record_needs_him import set_a_row_aside
 
 
 def the_import(engine) -> int:
@@ -77,6 +78,11 @@ def record_a_number(client):
     )
 
 
+def test_a_clean_record_not_yet_walked_through_lands_on_home(client, engine):
+    """1325: the fixture's record needs nothing from him, so the walk does not start."""
+    assert landing(engine) == "/"
+
+
 def test_the_import_check_goes_on_to_home(client, engine):
     page = client.get(f"/imports/{the_import(engine)}").text
     assert page.count('href="/">See your record') == 2  # the line and the button
@@ -116,6 +122,7 @@ def test_recorded_the_page_shows_the_count_and_the_journey_goes_on_from_it(clien
 
 
 def test_a_record_not_yet_walked_through_lands_on_its_import_check(client, engine):
+    set_a_row_aside(engine)  # the fixture's record is clean, and a clean one goes home (1325)
     assert landing(engine) == f"/imports/{the_import(engine)}"
 
 
@@ -133,6 +140,7 @@ def test_once_he_has_guessed_he_lands_home(client, engine, monkeypatch):
 def test_where_the_guess_is_skipped_the_one_number_ends_the_walk(client, engine):
     """In production, until TR-009 freezes the labels, no one guesses: the one number,
     the walk's last step, is what says he has been through it."""
+    set_a_row_aside(engine)
     assert landing(engine).startswith("/imports/")
     record_a_number(client)
     assert landing(engine) == "/"
@@ -140,6 +148,7 @@ def test_where_the_guess_is_skipped_the_one_number_ends_the_walk(client, engine)
 
 def test_a_refused_later_file_does_not_hide_the_walk(client, engine):
     """Found walking it: his latest upload was a refused file, whose page has no way on."""
+    set_a_row_aside(engine)
     refused = refuse_a_later_file(engine)
     assert refused != the_import(engine)
     assert landing(engine) == f"/imports/{the_import(engine)}"
