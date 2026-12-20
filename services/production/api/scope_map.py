@@ -160,8 +160,12 @@ class Hero:
 
 HEROES: tuple[Hero, ...] = (
     Hero("clock", "Scope into your clock", 2),
-    # "Your numbers to hit" is the plan's working name; D9 settles the heading.
-    Hero("wins-and-losses", "Scope into your wins and losses", 2, "Your numbers to hit"),
+    Hero(
+        "wins-and-losses",
+        "Scope into your wins and losses",
+        2,
+        "Your wins and losses, book by book",
+    ),
     Hero("behaviour", "Scope into your behaviour", 3),
     Hero("after-loss", "Scope into your decisions", 3, "What you did after a loss"),
 )

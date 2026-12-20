@@ -1,5 +1,5 @@
-"""TICKET-1245: the wins-and-losses hero screen ("Your numbers to hit", the working name until D9),
-in the frame 1246 built.
+"""TICKET-1245: the wins-and-losses hero screen, "Your wins and losses, book by book" (D9: the
+request in comment 18811, signed in 18812), in the frame 1246 built.
 
 Gate (the ticket, accepted as written by the founder in comment 18809):
 1. Reached from the Wins and losses chapter in one tap, under "Scope into your wins and losses";
@@ -93,7 +93,9 @@ def test_the_screen_is_declared_for_the_wins_and_losses_chapter():
     assert hero is not None, "scope_map.HEROES has no wins-and-losses screen"
     assert hero.title == "Scope into your wins and losses"  # the gate's link words
     assert hero.chapter == 2
-    assert hero.screen_title == "Your numbers to hit"  # the working name (18809), until D9
+    # The D9 request (comment 18811) proposed it in place of the working name "Your numbers to
+    # hit"; signed in 18812.
+    assert hero.screen_title == "Your wins and losses, book by book"
     assert KEY in H.BUILDERS
 
 
