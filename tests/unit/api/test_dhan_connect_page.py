@@ -47,14 +47,14 @@ def _trader(client, engine, *, real: bool = False):
     return client
 
 
-def _connect(him, client_id: str = "1000000001", token: str | None = None, agree=True):
+def _connect(him, client_id: str = "1000000001", token: str | None = None):
+    # Changed by hand for TICKET-1333 (ruling 18773 on the epic): pressing Connect is his
+    # agreement, so the form posts no tick; the grant is recorded on the press.
     data = {
         "csrf_token": token_for(him),
         "client_id": client_id,
         "token": token if token is not None else made_up_token(client_id),
     }
-    if agree:
-        data["agree"] = "yes"
     return him.post("/connect/dhan", data=data, follow_redirects=False)
 
 
@@ -93,15 +93,20 @@ def test_the_page_shows_the_three_steps_the_form_and_the_consent(client, engine)
     assert page.status_code == 200
     text = _text(page.text)
     assert "Connect Dhan" in text
-    assert "Make a token on Dhan · 3 steps, about two minutes" in text
-    for step in rc.STEPS:
-        assert step in text
-    assert rc.FOOTER in text and rc.INTRO in text
+    # Changed by hand for TICKET-1333: the steps, the intro and the footer moved into the
+    # Connect frame (connect_guides.py), in the panel "How to connect Dhan"; their words are
+    # pinned in test_connect_frame.py, typed from the D9 request on 1333.
+    assert "How to connect Dhan" in text
+    assert "3 steps · about two minutes" in text
     assert 'name="token" type="password"' in page.text
     assert 'name="client_id"' in page.text
     assert cs.BROKER_PULL.what_we_fetch in text
-    assert cs.BROKER_PULL.purpose.title in text
-    assert 'name="agree"' in page.text
+    # Changed by hand for TICKET-1333 (ruling 18773): the tick, which carried the purpose's
+    # title, is gone; pressing Connect is the consent, stated above the button.
+    assert cs.BROKER_PULL.purpose.title not in text
+    assert "Pressing Connect Dhan is your agreement" in text
+    # Changed by hand for TICKET-1333 (ruling 18773): no tick; pressing Connect is the consent.
+    assert 'name="agree"' not in page.text
 
 
 def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_grant(client, engine):
@@ -117,13 +122,25 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
 
 
-def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
-    client.app.state.dhan_transport = FakeDhan()
+def test_pressing_connect_without_a_tick_grants_and_keeps(client, engine):
+    """Changed by hand for TICKET-1333 (ruling 18773): there is no tick. A press with no grant
+    field connects, and the broker-pull grant is recorded on the version in force."""
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
     him = _trader(client, engine)
-    answer = _connect(him, agree=False)
-    assert answer.status_code == 400
-    assert rc.NEED_AGREE in _text(answer.text)
-    assert _row(engine, RIKK) is None and _broker_grants(engine, RIKK) == []
+    answer = _connect(him)
+    assert answer.status_code == 303
+    assert _row(engine, RIKK) is not None
+    assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
+
+
+def test_a_second_connect_records_no_second_grant(client, engine):
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    him = _trader(client, engine)
+    _connect(him)
+    him.post("/connect/dhan/disconnect", data={"csrf_token": token_for(him)})
+    _connect(him)
+    _connect(him)
+    assert [g for g, _ in _broker_grants(engine, RIKK)] == [True, False, True]
 
 
 # Changed by hand for the founder's ruling of 20 Dec 2026 (epic 1269, comment 18773): consent
@@ -164,6 +181,7 @@ def test_a_token_for_another_account_is_refused(client, engine):
     answer = _connect(him, client_id="1000000002", token=made_up_token("1000000001"))
     assert answer.status_code == 400 and rc.OTHER_ACCOUNT in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 def test_a_token_dhan_rejects_is_not_kept(client, engine):
@@ -174,6 +192,7 @@ def test_a_token_dhan_rejects_is_not_kept(client, engine):
     answer = _connect(him)
     assert answer.status_code == 400 and rc.REJECTED in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 def test_dhan_unreachable_keeps_nothing_and_says_so(client, engine):
@@ -182,6 +201,7 @@ def test_dhan_unreachable_keeps_nothing_and_says_so(client, engine):
     answer = _connect(him)
     assert answer.status_code == 503 and rc.UNREACHABLE in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 def test_a_token_that_has_already_ended_is_not_kept(client, engine):
@@ -192,6 +212,7 @@ def test_a_token_that_has_already_ended_is_not_kept(client, engine):
     )
     assert answer.status_code == 400 and rc.EXPIRED_ALREADY in _text(answer.text)
     assert _row(engine, RIKK) is None
+    assert _broker_grants(engine, RIKK) == [], "a refused press records no grant"
 
 
 # ---------- gate 3: connect again, in the words signed on 1186 ----------
@@ -289,16 +310,15 @@ def test_signed_out_goes_to_sign_in(client):
 
 # ---------- the words, typed from comment 18504 (D9-signed in 18505) ----------
 
+# Changed by hand for TICKET-1333: INTRO, FOOTER and STEPS left this module for the Connect
+# frame's registry. The footer's two sentences stay word for word (the card's read-only line and
+# the panel's expiry footnote); the intro and the steps were re-worded for the frame, with the
+# app named "PlusEV Scope" (ruling 18758), and are pinned in test_connect_frame.py.
 SIGNED = {
-    "INTRO": "Paste a Dhan access token and your Client ID. Scope reads your trades with it and "
-    "nothing else.",
-    "FOOTER": "Scope only reads your trades. It never places, changes or cancels an order. When "
-    "your token expires, you paste a fresh one here.",
     "AGAIN_HOW": "Make a new token on Dhan and paste it here.",
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
     "more. Your record and reports stay as they are.",
     "NOT_OPEN": "Connecting Dhan isn't open yet. Upload your tradebook in the meantime.",
-    "NEED_AGREE": "Tick the box to agree before you connect.",
     "BAD_CLIENT_ID": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
     "NO_TOKEN": "Paste your Dhan access token.",
     "OTHER_ACCOUNT": "That token belongs to a different Dhan account from this Client ID.",
@@ -306,25 +326,17 @@ SIGNED = {
     "UNREACHABLE": "We couldn't reach Dhan just now, so nothing was kept. Try again in a minute.",
     "EXPIRED_ALREADY": "That token has already ended. Make a new one on Dhan and paste it here.",
 }
-SIGNED_STEPS = (
-    "Open Dhan's API page: log in to Dhan Web, then your name (top right), My Profile, DhanHQ "
-    "Trading APIs. No developer sign-up is needed.",
-    "Generate an access token. Leave the switch on Access Token. Application name: Scope. "
-    "Postback URL: leave it empty.",
-    "Tap Generate Access Token, then copy the token with its copy icon and your Client ID from the "
-    "same page. Paste both here and tap Connect Dhan.",
-)
 
 
 def test_the_page_words_are_the_signed_ones():
     for name, words in SIGNED.items():
         assert getattr(rc, name) == words, name
-    assert rc.STEPS == SIGNED_STEPS
 
 
 def test_the_page_shows_the_signed_headings(client, engine):
     text = _text(_trader(client, engine).get("/connect/dhan").text)
-    for heading in ("Connect Dhan", "Make a token on Dhan · 3 steps, about two minutes"):
+    # Changed by hand for TICKET-1333: the steps' heading is the frame's panel title.
+    for heading in ("Connect Dhan", "How to connect Dhan"):
         assert heading in text
 
 
@@ -346,23 +358,33 @@ def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
 
 def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
     page = _trader(client, engine).get("/connect/dhan")
+    # Changed by hand for TICKET-1333: the tabs read "Upload tradebook" / "Connect broker" (signed
+    # on the step-1 ticket, comment 18764), and Upload asks for the upload tab by name, since a
+    # bare ?broker= will open Connect once step 1's tabs land.
     assert (
         '<a class="broker-tabs__tab" href="/upload?broker=dhan&amp;mode=upload">Upload tradebook</a>'
     ) in page.text
+    assert (
+        '<span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect broker</span>'
+    ) in page.text
     # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
     # where the token is made, not to Dhan Web's front page.
+    # Changed by hand for TICKET-1333: the button sits in the frame's panel, as the upload
+    # guide's does, so it carries the guide's class too.
     assert (
-        '<a class="btn btn--secondary" href="https://web.dhan.co/index/profile" target="_blank" '
-        'rel="noopener noreferrer">Open Dhan</a>'
+        '<a class="btn btn--secondary guide__open" href="https://web.dhan.co/index/profile" '
+        'target="_blank" rel="noopener noreferrer">Open Dhan</a>'
     ) in page.text
 
 
 def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine, monkeypatch):
+    """Changed by hand for TICKET-1276: Zerodha now has its connect tab too, so the broker with
+    none is Upstox."""
     # Changed by hand for 18773: a real account has the tab under the reviewed version 3; under a
     # draft it still has none.
     monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     him = _trader(client, engine)
-    assert TABS not in him.get("/upload?broker=zerodha").text
+    assert TABS not in him.get("/upload?broker=upstox").text
     _trader(client, engine, real=True)
     assert TABS not in him.get("/upload?broker=dhan").text
     assert TABS not in him.get("/connect/dhan").text
