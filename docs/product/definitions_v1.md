@@ -183,6 +183,11 @@ For one closed trade:
 
 Worked out by the bar-figure job (`services/production/market/left_on_table.py`), stored on `bar_trade_figure`, and shown in its own section on "After you closed".
 
+## 15. Cost drag, and the charges tie-out (TICKET-1314)
+
+- **Cost drag** is the charges on the trades the charges waterfall counts, for every ₹100 of their result before charges: charges ÷ |result before charges| × 100. The result's size is used, so a loss before charges drags by its size too. There is no figure when the result before charges is 0, or when no trade's charges are known. It is printed to the paisa: ₹25.31 in charges for every ₹100.
+- **The tie-out** sets a broker file's own charges beside the ones Scope works out from the published rate table, one row per charge, where the record was read from a file that states them (Dhan's Global Transactions). The file's side is every row its reader read; Scope's is every trade the record closed, priced as at import (each side one executed order). The difference is the file's figure less Scope's; within ₹1 a row reads "matches". STT and CTT are one row, and so are the exchange's transaction charge and NSE's IPFT, because the file has one column for each pair. "Other charges" has no rate of Scope's own and no difference. A position still open at the end of the file is in the file's figures and in none of Scope's closed trades, and the page says so.
+
 ## A trade with its day and no time (TICKET-1304)
 
 Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.
