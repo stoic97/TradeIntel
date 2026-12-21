@@ -25,6 +25,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from services.production.api import charts, formatting
 from services.production.api import how_you_got_here as how
@@ -114,7 +115,7 @@ def _split(better, worse) -> Decimal:
 class Sizes:
     """The Size row's two groups, as Your process's sizing line splits them."""
 
-    usual_lots: Decimal
+    usual_lots: int
     usual: list
     biggest: list
 
@@ -158,7 +159,7 @@ def pairs(record, facts: dict) -> list[tuple[str, tuple, str]]:
     if record is None:
         return []
     rtrips, _imp, ctx = record
-    out = []
+    out: list[tuple[str, tuple, str]] = []
     if not (facts.get("same-way") or {"state": "none"})["state"]:
         sides = (
             H._list_side("same-way", ctx, "loss", "After a loss", True),
@@ -194,12 +195,12 @@ def habits(
     rows = rows if rows is not None else process_rows(trips)
     s = sizes(trips, rows)
     if s is not None:
-        usual = {
+        usual: dict[str, Any] = {
             "label": f"Usual {formatting.usual_size(s.usual_lots)} {_lots(s.usual_lots)}",
             "value": _rate(s.usual),
             "href": P.href("usual"),
         }
-        big = {
+        big: dict[str, Any] = {
             "label": f"{formatting.count(s.top)} lots or more",
             "value": _rate(s.biggest),
             "href": P.href("biggest"),
@@ -313,7 +314,7 @@ def noticed(trips, nets, worst: str | None = None) -> list[dict]:
     by_day: dict[str, list] = defaultdict(list)
     for t in recent:
         by_day[t.trading_day].append(t)
-    out = []
+    out: list[dict[str, Any]] = []
     best = sorted(((SM.printed_sum(v, nets), d) for d, v in by_day.items()), reverse=True)[:3]
     if len(best) == 3 and all(n > 0 for n, _ in best):
         counts = sorted(len(by_day[d]) for _, d in best)
@@ -382,7 +383,12 @@ def noticed(trips, nets, worst: str | None = None) -> list[dict]:
     for d in days:
         wd_last[date.fromisoformat(d).weekday()] = d
     wd = TL.WEEKDAYS.index(worst) if worst in TL.WEEKDAYS else None
-    if wd is not None and wd in wd_last and (last_day - date.fromisoformat(wd_last[wd])).days > 7:
+    if (
+        worst is not None
+        and wd is not None
+        and wd in wd_last
+        and (last_day - date.fromisoformat(wd_last[wd])).days > 7
+    ):
         out.append(
             {
                 "key": "weekday",
@@ -407,7 +413,7 @@ def weekdays(same, nets, only: dict) -> dict | None:
     if not groups:
         return None
     days = [*range(5), *sorted(d for d in groups if d >= 5)]
-    rows = []
+    rows: list[dict[str, Any]] = []
     for d in days:
         ts = groups.get(d, [])
         rows.append(
@@ -575,6 +581,7 @@ def home_context(request, sess, trader, trips, imp) -> dict:
     from services.production.api import year_view as YV
     from services.production.api.routes_mirror import hero_groups, whole_record
     from services.production.charges import record as charge_record
+    from services.production.ctr.intake import outcomes
     from services.production.mirror import loader
     from services.production.rules import adherence as A
 
@@ -604,16 +611,19 @@ def home_context(request, sess, trader, trips, imp) -> dict:
     last_file = date.fromisoformat(max(t.trading_day for t in trips))
     today = YV.today()
     rows = process_rows(trips)
+    # A record counted in contract-days has no single trades to say a habit, a trade's figure or
+    # a trades-a-day option in: those wait for words of their own, as Recently's do.
+    single = outcomes.unit_of(imp).single_trades
     return {
         "card": card,
-        "habits": habits(pairs(record, facts), trips, nets, rows),
-        "works": working(groups, card, trips, nets),
-        "noticed": noticed(trips, nets, worst),
+        "habits": habits(pairs(record, facts), trips, nets, rows) if single else [],
+        "works": working(groups, card, trips, nets) if single else [],
+        "noticed": noticed(trips, nets, worst) if single else [],
         "weekday": week,
         "focus": focus_state(pick, last_file, formatting.local_day(imp.created_at))
         if pick
         else None,
-        "focus_opts": [] if pick else focus_options(card, trips, rows),
+        "focus_opts": [] if pick or not single else focus_options(card, trips, rows),
         "found": HF.band(
             facts,
             found,
