@@ -4,11 +4,21 @@ from __future__ import annotations
 
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as S
+from services.production.ctr.adapters import table
+from services.production.ctr.intake import persist
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.scope_chapters import IMP, TRIPS
 from tests.unit.api.templating import template_env
 
 UNREAD = {"excluded": [(3, "A header row repeated mid-file")], "rejected": [], "refused": []}
+
+
+def set_aside_of(unread: dict) -> persist.SetAside:
+    """The "Rows set aside" count as the route counts it, from the rows it lists."""
+    own = sum(1 for _, reason in unread["excluded"] if reason == table.NOT_A_TRADE)
+    return persist.SetAside(
+        unread=len(unread["rejected"]), own_lines=own, repeats=len(unread["excluded"]) - own
+    )
 
 
 ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}}
@@ -39,7 +49,7 @@ def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD, stored=None) -> str
             imp=imp,
             trading_day_count=len(ctx["days"].counts),
             sources=s.RiskUnitSourceV1,
-            **(unread if key == "unread" else {}),
+            **({"set_aside": set_aside_of(unread), **unread} if key == "unread" else {}),
             **({"ending": ENDING} if key == "not-told" else {}),
             **ctx,
         )
