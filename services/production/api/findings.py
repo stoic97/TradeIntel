@@ -195,8 +195,9 @@ def ladder(value) -> tuple[Step, ...]:
 SETS_A_RULE: tuple[str, ...] = ("worst-days", "clock", "down", "size", "busiest")
 """The fact pages whose "Set as a rule" step is a button to Set a rule: the founder's yes of
 18 Dec 2026. Each is about something a kind of rule on that screen is about (today's limit, the
-hour, losses in a row, size, most trades), but the button never says which: it opens the
-screen's first step, every kind alike and none chosen. The rule is his; Scope counts it."""
+hour, losses in a row, size, most trades). The button opens Set a rule on that kind first
+(``rules.chips.FACT_KINDS``; the founder's addition of 20 Dec 2026), no value chosen, every other
+kind alike after it. The rule is his; Scope counts it."""
 
 SET_A_RULE_HREF = "/rules/set"
 
@@ -207,7 +208,7 @@ def set_as_a_rule(key: str) -> tuple[str, str] | None:
     if key not in SETS_A_RULE:
         return None
     (name,) = [name for k, _label, name, _says in LADDER if k == "SET_AS_YOUR_RULE"]
-    return name, SET_A_RULE_HREF
+    return name, f"{SET_A_RULE_HREF}?fact={key}"
 
 
 def register(env) -> None:

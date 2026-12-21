@@ -46,6 +46,15 @@ RETURNS_TO: frozenset[str] = frozenset(SM.hero_href(h.key) for h in SM.HEROES)
 """The screens that lead to Set a rule and take him back once he saves: each hero screen's
 "Set this as my rule". Nothing else is gone back to, so the address can't send him off Scope."""
 
+HERO_OF: dict[str, str] = {SM.hero_href(h.key): h.key for h in SM.HEROES}
+"""Each screen RETURNS_TO lists, by its address: its hero key, which a rule saved from it keeps."""
+
+STANDING = "standing"
+"""The screen a rule set from the Rules page keeps."""
+
+FACT = "fact:"
+"""What a rule saved from a fact page's button keeps before the fact's key."""
+
 JUST_SET = "set"
 """The ``rule`` query value saving adds to the screen it returns to, for its one line."""
 
@@ -84,6 +93,40 @@ def rule_words(r) -> str:
 def _back(back: str | None) -> str | None:
     """The screen to return to, when it is one RETURNS_TO lists; anything else is ignored."""
     return back if back in RETURNS_TO else None
+
+
+def _fact(fact: str | None) -> str | None:
+    """The fact page he came from, when its button is one chips.FACT_KINDS lists; else none."""
+    return fact if fact in chips.FACT_KINDS else None
+
+
+def _kinds(back: str | None, fact: str | None) -> tuple[str, ...]:
+    """The kinds of rule of the screen he came from, shown first; none from the Rules page."""
+    if back is not None:
+        return chips.HERO_KINDS.get(HERO_OF[back], ())
+    if fact is not None:
+        return chips.FACT_KINDS[fact]
+    return ()
+
+
+def _screen(back: str | None, fact: str | None) -> str:
+    """What a saved rule keeps of where it was set: the hero key, the fact, or "standing"."""
+    if back is not None:
+        return HERO_OF[back]
+    if fact is not None:
+        return FACT + fact
+    return STANDING
+
+
+def from_screen(sess, trader, screen: str) -> set[int]:
+    """The ids of his rules saved from this screen."""
+    return set(
+        sess.scalars(
+            select(m.RuleDeclaration.id).where(
+                m.RuleDeclaration.trader_id == trader.id, m.RuleDeclaration.screen == screen
+            )
+        )
+    )
 
 
 def counted(sess, trader):
@@ -199,19 +242,29 @@ def before_session_set(
 
 
 @router.get("/rules/set", response_class=HTMLResponse)
-def standing(request: Request, factor: str | None = None, back: str | None = None):
+def standing(
+    request: Request, factor: str | None = None, back: str | None = None, fact: str | None = None
+):
     with make_session(request.app.state.engine) as sess:
         _trader, away = _signed_in(request, sess)
         if away:
             return away
     chosen = chips.FACTORS.get(factor) if factor else None
+    back = _back(back)
+    fact = None if back else _fact(fact)
+    # The kind follows the screen (ruling (b), 20 Dec 2026): its own kinds first, each with its
+    # chips as the lists hold them and none chosen; every other kind after, all alike.
+    own = [chips.FACTORS[k] for k in _kinds(back, fact)]
     return page(
         request,
         "rules_set.html",
         title="Set a rule",
         factors=list(chips.FACTORS.values()),
+        own=own,
+        others=[f for f in chips.FACTORS.values() if f not in own],
         chosen=chosen,
-        back=_back(back),
+        back=back,
+        fact=fact,
     )
 
 
@@ -221,6 +274,7 @@ def standing_set(
     factor: str = Form(""),
     value: str = Form(""),
     back: str = Form(""),
+    fact: str = Form(""),
     csrf_token: str = Form(None),
 ):
     if not require_csrf(request, csrf_token):
@@ -228,12 +282,13 @@ def standing_set(
     chip = _chip(factor, value)
     if chip is None:
         return HTMLResponse("That is not one of the choices.", status_code=400)
+    to = _back(back)
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        _declare(sess, trader, factor, chip, "standing")
-    to = _back(back)
+        # The same rule as from the Rules page, with the screen it was set from kept on it.
+        _declare(sess, trader, factor, chip, _screen(to, None if to else _fact(fact)))
     if to is None:
         return RedirectResponse("/rules", status_code=303)
     # The same rule as from the Rules page; only where he lands differs: back on the screen

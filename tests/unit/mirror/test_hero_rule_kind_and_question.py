@@ -43,11 +43,19 @@ from html import unescape
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import func, select
 
 from services.production.api import scope_map as SM
 from services.production.db import models as m
-from services.production.db.session import make_session
+from services.production.db.session import (
+    ALEMBIC_INI,
+    make_engine,
+    make_session,
+    run_migrations,
+)
 from services.production.rules import chips
 from tests.helpers import worlds
 from tests.helpers.upload import CSRF
@@ -323,7 +331,7 @@ def test_before_any_rule_from_this_screen_the_place_is_just_the_button(client, e
     add_rule(engine, "day_down", 2, datetime(2026, 8, 31, tzinfo=UTC), "behaviour")
     part = rule_place(client, CLOCK)
     assert 'id="hero-rules"' not in part and "Rules you set" not in part
-    assert text(part[part.index('class="hero-rules__set"') :]) == BUTTON
+    assert text(part[part.rindex("<p", 0, part.index('class="hero-rules__set"')) :]) == BUTTON
     assert "Your other rules" not in part and "Kept on" not in part
 
 
@@ -394,7 +402,7 @@ def new_reading(engine, same_file: bool) -> int:
                     if c.name != "id"
                 }
             )
-            copy.sha256 = "f" * 64
+            copy.sha256 = raw.sha256[:-1] + ("1" if raw.sha256[-1] == "0" else "0")  # new bytes
             sess.add(copy)
             sess.flush()
             raw_id = copy.id
@@ -577,3 +585,106 @@ def test_the_sample_keeps_the_button_inactive_and_asks_nothing(engine, key):
         part = section(page, 'data-hero-part="rule"')
         assert "disabled" in part and BUTTON in part
     assert counts(engine) == before
+
+
+# ---------- the migration: every answer and reason kept on the way up ----------
+
+
+def _filled(table: sa.Table, **given) -> dict:
+    """A row for ``table`` with a made-up value in every column that must have one."""
+    out = dict(given)
+    for column in table.columns:
+        if column.name in out or column.nullable or column.primary_key:
+            continue
+        kind = column.type
+        out[column.name] = (
+            False
+            if isinstance(kind, sa.Boolean)
+            else 0
+            if isinstance(kind, sa.Integer)
+            else datetime(2026, 1, 1, tzinfo=UTC)
+            if isinstance(kind, sa.DateTime)
+            else "x"
+        )
+    return out
+
+
+def test_the_migration_keeps_every_answer_and_reason_and_takes_one_per_upload(tmp_path):
+    engine = make_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    run_migrations(engine, "0042")
+    meta = sa.MetaData()
+    names = ["trader", "raw_file", "import", "hero_feedback", "hero_feedback_reason"]
+    meta.reflect(bind=engine, only=names)
+    t = meta.tables
+    with engine.begin() as conn:
+        trader = conn.execute(
+            sa.insert(t["trader"]).values(**_filled(t["trader"], login_id="a", display_name="a"))
+        ).inserted_primary_key[0]
+        raw = conn.execute(
+            sa.insert(t["raw_file"]).values(**_filled(t["raw_file"], trader_id=trader))
+        ).inserted_primary_key[0]
+        first, second = (
+            conn.execute(
+                sa.insert(t["import"]).values(
+                    **_filled(t["import"], trader_id=trader, raw_file_id=raw)
+                )
+            ).inserted_primary_key[0]
+            for _ in range(2)
+        )
+        for screen, answer in (("clock", "wrong"), ("behaviour", "accurate")):
+            conn.execute(
+                sa.insert(t["hero_feedback"]).values(
+                    trader_id=trader,
+                    screen=screen,
+                    answer=answer,
+                    import_id=first,
+                    answered_at=datetime(2026, 12, 1, tzinfo=UTC),
+                )
+            )
+        conn.execute(
+            sa.insert(t["hero_feedback_reason"]).values(
+                feedback_id=1, reason="wrong_facts", given_at=datetime(2026, 12, 1, tzinfo=UTC)
+            )
+        )
+    run_migrations(engine, "0047")
+    with engine.begin() as conn:
+        assert conn.execute(
+            sa.text("SELECT id, screen, answer, import_id FROM hero_feedback ORDER BY id")
+        ).all() == [(1, "clock", "wrong", first), (2, "behaviour", "accurate", first)]
+        assert conn.execute(
+            sa.text("SELECT feedback_id, reason FROM hero_feedback_reason")
+        ).all() == [(1, "wrong_facts")]
+        # the same screen on the next upload now has its own answer, and a change its row
+        conn.execute(
+            sa.text(
+                "INSERT INTO hero_feedback (trader_id, screen, answer, import_id, answered_at) "
+                "VALUES (:t, 'clock', 'accurate', :i, '2026-12-20 00:00:00')"
+            ),
+            {"t": trader, "i": second},
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO hero_feedback_change (feedback_id, answer, changed_at) "
+                "VALUES (1, 'not_sure', '2026-12-20 00:00:00')"
+            )
+        )
+        with pytest.raises(sa.exc.IntegrityError):  # still one per screen per upload
+            with conn.begin_nested():
+                conn.execute(
+                    sa.text(
+                        "INSERT INTO hero_feedback (trader_id, screen, answer, import_id, "
+                        "answered_at) VALUES (:t, 'clock', 'wrong', :i, '2026-12-20 00:00:00')"
+                    ),
+                    {"t": trader, "i": second},
+                )
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["connection"] = engine
+    command.downgrade(config, "0042")
+    with engine.begin() as conn:
+        assert conn.execute(
+            sa.text("SELECT id, screen, answer FROM hero_feedback ORDER BY id")
+        ).all() == [(1, "clock", "wrong"), (2, "behaviour", "accurate")], "each first answer"
+        assert conn.execute(
+            sa.text("SELECT feedback_id, reason FROM hero_feedback_reason")
+        ).all() == [(1, "wrong_facts")]
+    engine.dispose()

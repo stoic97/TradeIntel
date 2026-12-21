@@ -11,6 +11,10 @@ The gate (founder's yes, 18 Dec 2026, Jira comment 18403):
 Since TICKET-1235 the five marks sit inside the page's one info panel; comment 18346 on the
 ticket says the button then "stays on the page on its own", so it is looked for outside it.
 
+TICKET-1349 narrows gate 2 (its comment 18839, founder, 20 Dec 2026): the button opens Set a rule
+on the page's own matching kind first (the pairs below, by_hand), still with no value chosen, and
+every other kind alike after it; a rule saved from it keeps the fact it was set from.
+
 Sources independent of the code: the five page titles and the words "Set as a rule" are typed
 from the ticket's description ("Proposed list of facts that carry the button") and its gate.
 """
@@ -103,7 +107,7 @@ def test_each_listed_fact_page_carries_the_button_outside_the_info_panel(client)
     for key in sorted(TICKET_KEYS):
         classes, href, label = the_button(client, key)
         assert "btn" in classes.split(), (key, classes)
-        assert href == SET_A_RULE, (key, href)
+        assert href == f"{SET_A_RULE}?fact={key}", (key, href)  # 1349: the page's own kind
         assert label.strip() == LABEL, (key, label)
 
 
@@ -113,34 +117,44 @@ def test_no_other_fact_page_carries_it(client):
 
 
 # Gate 2: the button opens the first step, nothing chosen for him.
-def test_the_button_opens_set_a_rule_at_its_first_step_with_nothing_chosen(client):
+def test_the_button_opens_set_a_rule_on_its_own_kind_with_no_value_chosen(client):
+    by_hand = {
+        "busiest": "most_trades",
+        "clock": "last_hour",
+        "down": "losses_in_a_row",
+        "size": "most_lots",
+        "worst-days": "day_down",
+    }
     for key in sorted(TICKET_KEYS):
         (_classes, href, _label) = the_button(client, key)
-        assert "?" not in href and "#" not in href, (key, href)  # no kind of rule picked for him
-    r = client.get(SET_A_RULE)
-    assert r.status_code == 200
-    main = r.text.split("<main", 1)[1]
-    kinds = re.findall(r'<a class="([^"]+)" href="/rules/set\?factor=([\w_]+)">', main)
-    assert [k for _c, k in kinds] == list(chips.FACTORS), "every kind, in the listed order"
-    assert len({c for c, _k in kinds}) == 1, "every kind shown alike"
-    for mark in ('name="value"', "checked", "selected", 'aria-pressed="true"', "btn--primary"):
-        assert mark not in main, mark
+        assert "factor=" not in href and "value=" not in href and "#" not in href, (key, href)
+        r = client.get(href)
+        assert r.status_code == 200
+        main = r.text.split("<main", 1)[1]
+        own = re.findall(r'<input type="hidden" name="factor" value="([\w_]+)">', main)
+        assert own == [by_hand[key]], (key, own)
+        kinds = re.findall(r'<a class="([^"]+)" href="/rules/set\?factor=([\w_]+)[^"]*">', main)
+        assert [k for _c, k in kinds] == [k for k in chips.FACTORS if k != by_hand[key]]
+        assert len({c for c, _k in kinds}) == 1, "every other kind shown alike"
+        for mark in ("checked", "selected", 'aria-pressed="true"', "btn--primary"):
+            assert mark not in main, mark
 
 
 # Gate 3, second sentence: a rule set this way counts only trades opened after it.
 def test_a_rule_set_from_the_button_counts_only_later_trades(client, engine):
     (_c, href, _l) = the_button(client, "busiest")
-    kind = client.get(f"{href}?factor=most_trades").text
+    kind = client.get(href).text
     token = re.search(r'name="csrf_token"\s+value="([^"]+)"', kind).group(1)
     r = client.post(
         SET_A_RULE,
-        data={"factor": "most_trades", "value": "3", "csrf_token": token},
+        data={"factor": "most_trades", "value": "3", "fact": "busiest", "csrf_token": token},
         follow_redirects=False,
     )
     assert r.status_code == 303
     with make_session(engine) as sess:
         (rule,) = sess.scalars(select(m.RuleDeclaration)).all()
-    assert (rule.factor, rule.value, rule.screen) == ("most_trades", 3, "standing")
+    # 1349: it keeps the fact page it was set from
+    assert (rule.factor, rule.value, rule.screen) == ("most_trades", 3, "fact:busiest")
     assert rule.applies_from == trader_today().isoformat()  # dated the day he tapped
     assert rule.applies_to is None  # a standing rule, from that day on
     # Every trade in the 40-trip contract fixture was opened before today, so none is counted.
