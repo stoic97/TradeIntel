@@ -445,7 +445,7 @@ def test_disconnect_deletes_the_app_too(client, engine):
     _keep(engine, RIKK)
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, "zerodha")
         sess.commit()
     assert _row(engine, RIKK) is None and _app(engine, RIKK) is None
 

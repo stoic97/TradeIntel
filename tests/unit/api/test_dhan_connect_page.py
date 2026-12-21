@@ -12,6 +12,7 @@ Every token is made up here; a fake transport stands in for Dhan.
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import logging
 import re
@@ -113,9 +114,9 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     him = _trader(client, engine)
     exp = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=20)
     answer = _connect(him, token=made_up_token("1000000001", exp))
-    # Changed by hand for TICKET-1279: the connect lands on home with ?connected=dhan, so the
-    # page says what the first fetch brought (step 3); it is still home, his report.
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand for TICKET-1336: the connect goes to step 3, the Syncing page, which runs
+    # the first fetch and then goes home with ?connected=dhan (test_connect_sync.py).
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     row = _row(engine, RIKK)
     assert row is not None and row.key_expires_at == exp
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
@@ -142,7 +143,26 @@ def test_a_second_connect_records_no_second_grant(client, engine):
     assert [g for g, _ in _broker_grants(engine, RIKK)] == [True, False, True]
 
 
-def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine):
+# Changed by hand for the founder's ruling of 20 Dec 2026 (epic 1269, comment 18773): consent
+# version 3 is reviewed, so a real account connects; the refusal now needs a draft text.
+def test_a_real_account_connects_and_a_grant_is_recorded(client, engine):
+    """A made-up token against a stubbed Dhan: no real call. The tick stays on this branch; #481
+    replaces it with pressing Connect, and its merge settles that part of the ruling."""
+    fake = FakeDhan(CLEAN_AS_API)
+    client.app.state.dhan_transport = fake
+    him = _trader(client, engine, real=True)
+    page = him.get("/connect/dhan")
+    assert 'action="/connect/dhan"' in page.text and rc.NOT_OPEN not in _text(page.text)
+    answer = _connect(him)
+    # Changed by hand on merging 1336: a connect goes on to step 3's Syncing page.
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
+    assert _row(engine, RIKK) is not None
+    assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
+    assert all(call[0] == "GET" for call in fake.calls), "every call to Dhan only reads"
+
+
+def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     fake = FakeDhan()
     client.app.state.dhan_transport = fake
     him = _trader(client, engine, real=True)
@@ -215,7 +235,7 @@ def test_an_expired_key_lands_on_connect_again_in_the_signed_words(client, engin
     assert SIGNED_AGAIN in text
     assert rc.AGAIN_HOW in text
     assert rc.AGAIN == SIGNED_AGAIN
-    assert _row(engine, RIKK) is None
+    assert _row(engine, RIKK).token_ciphertext == ""  # the key is gone (changed for TICKET-1337)
 
 
 # ---------- gate 4: Disconnect is a button, and it says what it did ----------
@@ -300,12 +320,13 @@ SIGNED = {
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
     "more. Your record and reports stay as they are.",
     "NOT_OPEN": "Connecting Dhan isn't open yet. Upload your tradebook in the meantime.",
-    "BAD_CLIENT_ID": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+    # Changed by hand for TICKET-1340: BAD_CLIENT_ID moved, word for word, into the Connect
+    # registry's client-ID rule for Dhan; REJECTED and EXPIRED_ALREADY now name what to check
+    # and link "generate a fresh token". All three are pinned in test_connect_checks.py, typed
+    # from the D9 request on 1340.
     "NO_TOKEN": "Paste your Dhan access token.",
     "OTHER_ACCOUNT": "That token belongs to a different Dhan account from this Client ID.",
-    "REJECTED": "Dhan did not accept that token. Make a new one on Dhan and paste it here.",
     "UNREACHABLE": "We couldn't reach Dhan just now, so nothing was kept. Try again in a minute.",
-    "EXPIRED_ALREADY": "That token has already ended. Make a new one on Dhan and paste it here.",
 }
 
 
@@ -326,10 +347,15 @@ def test_the_page_shows_the_signed_headings(client, engine):
 TABS = 'aria-label="How to add your trades"'
 
 
+# Changed by hand for 1334: the tabs say "Upload tradebook" and "Connect broker" (the ticket's
+# words), and the Upload tab is /upload?broker=dhan&mode=upload, since the broker alone now opens
+# Connect.
+
+
 def test_dhans_upload_tab_has_a_connect_tab_beside_it(client, engine):
-    page = _trader(client, engine).get("/upload?broker=dhan")
+    page = _trader(client, engine).get("/upload?broker=dhan&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/dhan">Connect broker</a>' in page.text
 
 
 def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client, engine):
@@ -340,8 +366,10 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     assert (
         '<a class="broker-tabs__tab" href="/upload?broker=dhan&amp;mode=upload">Upload tradebook</a>'
     ) in page.text
+    # Changed by hand on merging 1334: the Connect tab is the shared strip's link, marked current.
     assert (
-        '<span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect broker</span>'
+        '<a class="broker-tabs__tab broker-tabs__tab--on" href="/connect/dhan" aria-current="page">'
+        "Connect broker</a>"
     ) in page.text
     # Changed by hand for "Guide me" on the connect tab: Open Dhan goes to Dhan's API page,
     # where the token is made, not to Dhan Web's front page.
@@ -353,11 +381,15 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
     ) in page.text
 
 
-def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine):
+def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine, monkeypatch):
     """Changed by hand for TICKET-1276: Zerodha now has its connect tab too, so the broker with
-    none is Upstox."""
+    none is Upstox. Changed by hand for TICKET-1277: Upstox has its connect tab now too, so the
+    broker with none is Kotak Securities."""
+    # Changed by hand for 18773: a real account has the tab under the reviewed version 3; under a
+    # draft it still has none.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     him = _trader(client, engine)
-    assert TABS not in him.get("/upload?broker=upstox").text
+    assert TABS not in him.get("/upload?broker=kotak").text
     _trader(client, engine, real=True)
     assert TABS not in him.get("/upload?broker=dhan").text
     assert TABS not in him.get("/connect/dhan").text

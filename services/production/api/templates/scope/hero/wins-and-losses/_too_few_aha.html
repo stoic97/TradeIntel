@@ -1,0 +1,5 @@
+{#- The aha when no book reaches the page's minimum: his same-day trades, and the page's words for
+    its smaller books. -#}
+{% from "scope/_books_fold.html" import books_fold_words %}
+<p class="mirror hero-pair"><span class="num">{{ Figure(b.trades, unit_noun(), opens=b.href)|count }}</span> same-day {{ unit_noun(b.trades) }}</p>
+<p class="body">{{ books_fold_words(b.data.books, b.data.minimum) }}.</p>

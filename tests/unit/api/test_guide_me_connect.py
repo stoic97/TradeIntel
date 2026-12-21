@@ -48,12 +48,17 @@ def test_dhan_keeps_its_api_page_apart_from_its_report_page():
 
 
 def test_the_dhan_connect_tab_has_guide_me_with_the_blocked_line(client):
+    """Changed by hand for TICKET-1339: on a connect tab the side window gave way to the docked
+    guide, which opens the same API page in a new tab and collects the values step by step. It
+    keeps the hidden button, the blocked-window line and its plain link; its own tests are in
+    test_connect_guide.py."""
     html = client.get("/connect/dhan").text
-    button = re.search(r"<button\b[^>]*data-guide-me[^>]*>(.*?)</button>", html, re.DOTALL)
-    assert button, "the connect tab has a Guide me button"
-    assert said(button.group(1)) == "Guide me"
+    button = re.search(r"<button\b[^>]*data-guide-open[^>]*>(.*?)</button>", html, re.DOTALL)
+    assert button, "the connect tab has a guide button"
     assert " hidden" in button.group(0), "without a script there is only the plain link"
-    assert f'data-url="{DHAN_API_PAGE}"' in button.group(0)
+    assert "data-guide-me" not in main_of(html), "the side window's button is gone from it"
+    guide = re.search(r"<section\b[^>]*data-connect-guide[^>]*>", html)
+    assert guide and f'data-url="{DHAN_API_PAGE}"' in guide.group(0)
     blocked = re.search(
         r'<p\b[^>]*class="[^"]*guide__blocked[^"]*"[^>]*>(.*?)</p>', html, re.DOTALL
     )
@@ -61,9 +66,7 @@ def test_the_dhan_connect_tab_has_guide_me_with_the_blocked_line(client):
     assert BLOCKED.format(name="Dhan") in said(blocked.group(1))
     assert f'href="{DHAN_API_PAGE}"' in blocked.group(1)
     assert "Open it here" in said(blocked.group(1))
-    script = scripts_of(html)
-    assert "window.open(" in script and "opener = null" in script
-    assert "matchMedia" in script, "a phone keeps the plain link"
+    assert re.search(r'<script src="/static/js/connect-guide\.js', html)
 
 
 def test_without_a_script_the_dhan_api_page_is_a_plain_link_in_a_new_tab(client):
@@ -80,24 +83,29 @@ def test_without_a_script_the_dhan_api_page_is_a_plain_link_in_a_new_tab(client)
 
 
 def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
-    """One script, whichever page carries it: the same guard, so it never runs twice."""
+    """One script, whichever page carries it: the same guard, so it never runs twice.
+
+    Changed by hand for TICKET-1339: the connect tab now runs the docked guide's script, with
+    its own guard; the upload tab keeps the side window."""
     upload = scripts_of(client.get("/upload?broker=zerodha").text)
-    connect = scripts_of(client.get("/connect/dhan").text)
-    marker = "window.scopeGuideMe"
-    assert marker in upload and marker in connect
+    connect = client.get("/connect/dhan").text
+    assert "window.scopeGuideMe" in upload
+    assert "window.scopeGuideMe" not in scripts_of(connect)
+    assert re.search(r'<script src="/static/js/connect-guide\.js', connect)
 
 
 # ---------- gate 2: a broker with no connect says a file is how his trades come in ----------
 
 
+# Changed by hand for 1342: Fyers, the one readable broker that had no connect, now has its
+# connect tab (as Zerodha), so its upload tab carries the tab and not the file-only line.
 @pytest.mark.parametrize("key", ["fyers"])
-def test_a_broker_with_no_connect_says_his_trades_come_from_its_tradebook(client, key):
+def test_a_broker_with_a_connect_has_its_tab_and_no_file_only_line(client, key):
     html = client.get(f"/upload?broker={key}").text
     name = brokers.BY_KEY[key].name
     text = said(main_of(html))
-    assert FILE_ONLY.format(name=name) in text
-    assert "broker-tabs" not in html, "no connect tab"
-    assert f"Connect {name}" not in text, "no line about connecting"
+    assert FILE_ONLY.format(name=name) not in text
+    assert "broker-tabs" in html and f'href="/connect/{key}"' in html
 
 
 # Review of 19 Dec: a broker Scope cannot read yet printed "Scope reads your X trades from the
@@ -128,7 +136,10 @@ def test_a_typed_broker_name_does_not_say_scope_reads_it(client):
     assert NO_CHECKED_READER.format(name="Zebu Trade") in text
 
 
-@pytest.mark.parametrize("key", ["zerodha", "dhan", "upstox"])
+# Changed by hand for 1334: the file-only line now goes wherever Connect is not open to him and
+# Scope reads the file, so Zerodha (no connect page yet) gets it; Dhan, whose Connect is open to
+# this development account, says connect-or-upload instead.
+@pytest.mark.parametrize("key", ["dhan"])
 def test_a_broker_that_connects_does_not_get_the_file_only_line(client, key):
-    html = client.get(f"/upload?broker={key}").text
+    html = client.get(f"/upload?broker={key}&mode=upload").text
     assert "tradebook you download from" not in said(main_of(html))

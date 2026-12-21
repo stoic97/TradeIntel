@@ -1,0 +1,4 @@
+{#- The aha, when it picks a book's win rate against break-even: the block's own line as the
+    figure, and its "more per winner" (or, past break-even, its count of trades) as the sentence. -#}
+<p class="mirror hero-pair">{{ b.data.bar.line }}</p>
+<p class="body">{{ b.data.carried.rupees if b.data.carried else b.data.bar.counts }}</p>
