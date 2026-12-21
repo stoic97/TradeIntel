@@ -231,3 +231,5 @@ a.hs-cell:hover, a.hs-spot:hover {box-shadow: 0 0 0 1px var(--color-action-blue)
 .hn .hs-head > .link--back { min-height: 44px; }
 .hn .hs-sess__add .link { display: inline-flex; align-items: center; min-height: 44px; }
 .hs-tl__dot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+a.hs-lt__cell { color: var(--color-ink); text-decoration: none; }
+a.hs-lt__cell:hover { box-shadow: inset 0 0 0 1px var(--color-action-blue); }

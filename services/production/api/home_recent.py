@@ -34,6 +34,9 @@ QUICK_BACK = 5 * 60
 """Seconds: a loss then the next trade within this gap is said ("N minutes later")."""
 SHOWN = 3
 """Sentences said about the last session, at most."""
+LINK_LATELY = False
+"""Off until the trades list reads a from/to range on main; then each last-30 cell opens its
+trades (``range_href``)."""
 
 
 # ---------- Your last session ----------
@@ -201,6 +204,12 @@ def _way(now, then) -> str | None:
     return "up" if now > then else "down"
 
 
+def range_href(first: str, last: str, **filters) -> str:
+    """The trades list over a range of trading days, the URL the range filter reads:
+    ``/mirror/fact/risk/trades?from=…&to=…`` plus any filter (``same_day``, ``book``)."""
+    return SM.see_all_href("risk", **{"from": first, "to": last, **filters})
+
+
 def lately(trips, nets) -> dict | None:
     """Your last 30 trading days against all time: batting average (same-day trades, as the
     KPIs), per trade, trades a day (the middle day) and net P&L (each trade as printed).
@@ -226,6 +235,7 @@ def lately(trips, nets) -> dict | None:
     return {
         "from": cut,
         "to": days[-1],
+        "href": range_href(cut, days[-1], same_day="yes") if LINK_LATELY else None,
         "rate": (r_now, r_all, _way(r_now, r_all)),
         "per": (p_now, p_all, _way(p_now, p_all)),
         "day": (d_now, d_all, _way(d_now, d_all)),

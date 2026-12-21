@@ -658,3 +658,18 @@ def test_on_any_width_a_figure_is_never_cut_and_every_link_is_a_44px_tap():
         ".hn .hs-sess__add .link { display: inline-flex; align-items: center; min-height: 44px; }"
         in css
     )
+
+
+def test_the_last_30_cells_wait_for_the_range_link():
+    """The range link is built here exactly as that
+    filter reads it, and stays off until the range filter is on main."""
+    R = _recent()
+    assert R.range_href("2026-07-20", "2026-08-31", same_day="yes") == (
+        "/mirror/fact/risk/trades?from=2026-07-20&to=2026-08-31&same_day=yes"
+    )
+    assert R.range_href("2026-07-20", "2026-08-31", same_day="yes", book="NIFTY options") == (
+        "/mirror/fact/risk/trades?from=2026-07-20&to=2026-08-31&same_day=yes&book=NIFTY+options"
+    )
+    trips, _ = _forty()
+    assert R.LINK_LATELY is False
+    assert R.lately(trips, SM.trade_nets(trips))["href"] is None
