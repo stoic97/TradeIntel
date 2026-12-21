@@ -36,7 +36,7 @@ STEPS = (
     ),
     (".start-here", "Read your finding in Start here."),
     ('main a[href="/rules"]', "Check your rules: tap Your rules."),
-    (".week-card", "On Sunday, see your week in Your week."),
+    (".hn-week", "On Sunday, see your week in Your week."),
 )
 
 
@@ -144,10 +144,13 @@ def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch
     assert card is not None and 'href="/connect"' in card.group(1)
 
 
-def test_on_sunday_the_week_card_is_on_home(client, engine, monkeypatch):
-    """The fourth step's words claim a behaviour: walk the route on a Sunday and see it."""
+def test_on_sunday_your_week_is_on_home(client, engine, monkeypatch):
+    """The fourth step's words claim a behaviour: walk the route on a Sunday and see it. The
+    week card left Home; "Your week ›" opens the week just closed."""
     html = _home(client, engine, monkeypatch)
-    assert 'id="week-card-title"' in html
+    assert re.search(
+        r'<p class="hn-week"><a class="link hn-week__link" href="[^"]+">Your week ›</a>', html
+    )
 
 
 def test_the_script_lets_a_step_light_its_place():

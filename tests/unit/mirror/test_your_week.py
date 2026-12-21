@@ -33,7 +33,8 @@ TOO_FEW = "Fewer than 4 earlier weeks, so no usual week yet."
 NONE_THIS_WEEK = "No trades this week."
 HIDE = "Hide until next week"
 KEPT_ROW = "Kept your rules"
-CARD = 'id="week-card-title"'  # the card's heading on Home
+CARD = 'id="week-card-title"'  # the card's heading
+YOUR_WEEK = "Your week ›"  # Home's way to the week since the card left Home (comment 18927)
 DETRACTOR_ROW = "Largest detractor"
 
 # --- a hand-worked history: weeks start on Monday, a trade counts in the week it closed ---
@@ -174,10 +175,18 @@ def _said(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
 
-def test_home_carries_the_card_in_the_signed_words(client, engine, monkeypatch):
-    monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
-    monkeypatch.setattr(W, "today", lambda: today)
-    html = client.get("/").text
+def _card_html(trips, today, rules=None) -> str:
+    """The card as its template draws it: Home no longer carries it, the weekly page will."""
+    from services.production.api.app import TEMPLATES
+
+    card = W.build(trips, today, rules=rules)
+    return TEMPLATES.env.get_template("_week_card.html").render(week=card, csrf_token="t")
+
+
+def test_the_card_draws_in_the_signed_words(client, engine):
+    trips = _fixture_trips(engine)
+    monday, today = _a_monday_after_his_last_week(trips)
+    html = _card_html(trips, today)
     said = _said(html)
     assert TITLE in said
     for label in ROWS:
@@ -187,8 +196,16 @@ def test_home_carries_the_card_in_the_signed_words(client, engine, monkeypatch):
     assert "week-card" in html
 
 
-def test_home_renders_the_kept_row_from_his_own_rule(client, engine, monkeypatch):
-    """Through the route: a standing rule he set makes the real ``rule_adherence.reckon`` row."""
+def test_home_links_your_week_to_the_weeks_trades_not_the_card(client, engine, monkeypatch):
+    monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
+    monkeypatch.setattr(W, "today", lambda: today)
+    html = client.get("/").text
+    assert CARD not in html
+    assert f'href="/mirror/fact/risk/trades?week={monday.isoformat()}">{YOUR_WEEK}</a>' in html
+
+
+def test_the_card_renders_the_kept_row_from_his_own_rule(client, engine, monkeypatch):
+    """A standing rule he set makes the real ``rule_adherence.reckon`` row."""
     from datetime import UTC, datetime
 
     from services.production.api.routes_rules import _rules
@@ -218,7 +235,7 @@ def test_home_renders_the_kept_row_from_his_own_rule(client, engine, monkeypatch
 
     reckoned = rule_adherence.reckon(rules, week, SM.trade_nets(week))
     assert reckoned.governed
-    said = _said(client.get("/").text)
+    said = _said(_card_html(trips, today, rules=rules))
     assert KEPT_ROW in said
     assert W.KEPT_VALUE.format(kept=reckoned.kept, governed=reckoned.governed) in said
 
@@ -232,19 +249,19 @@ def test_hiding_it_lasts_for_that_week_only(client, engine, monkeypatch):
         follow_redirects=False,
     )
     assert response.status_code == 303 and response.headers["location"] == "/"
-    # The card itself, by its heading: Home's guide names "Your week" in its hidden steps.
-    assert CARD not in client.get("/").text
+    # Home's way to the week follows the card's own rule: hidden for that week.
+    assert YOUR_WEEK not in client.get("/").text
     # Another week's card is not hidden by an earlier week's tap.
     for cookie in [c for c in client.cookies.jar if c.name == W.COOKIE]:
         client.cookies.jar.clear(cookie.domain, cookie.path, cookie.name)
     client.cookies.set(W.COOKIE, (monday - timedelta(days=7)).isoformat())
-    assert CARD in client.get("/").text
+    assert YOUR_WEEK in client.get("/").text
 
 
-def test_the_card_names_no_cause_gives_no_advice_and_no_other_trader(client, engine, monkeypatch):
-    monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
-    monkeypatch.setattr(W, "today", lambda: today)
-    html = client.get("/").text
+def test_the_card_names_no_cause_gives_no_advice_and_no_other_trader(client, engine):
+    trips = _fixture_trips(engine)
+    monday, today = _a_monday_after_his_last_week(trips)
+    html = _card_html(trips, today)
     start = html.index("week-card")
     card = _said(html[start : html.index("</section>", start)]).lower()
     for word in (
