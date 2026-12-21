@@ -126,8 +126,16 @@ def _run(request: Request, sess: Session, trader: m.Trader, gap: timedelta) -> s
 
 
 def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
-    """Fetch on opening Scope. Returns where to send him (to sign in again), or None."""
-    return RECONNECT if _run(request, sess, trader, bf.FETCH_GAP) == bf.AGAIN else None
+    """Fetch on opening Scope. Returns where to send him (to sign in again), or None. A run
+    already going for his connection (Sync now, the after-close sync) is left to finish."""
+    if not bc.kept(sess, trader, BROKER):
+        return None
+    if not bc.claim_fetch(sess, trader, BROKER, datetime.now(UTC)):
+        return None
+    try:
+        return RECONNECT if _run(request, sess, trader, bf.FETCH_GAP) == bf.AGAIN else None
+    finally:
+        bc.release_fetch(sess, trader, BROKER)
 
 
 def _claimed(request: Request, sess: Session, trader: m.Trader, gap: timedelta) -> str:

@@ -1,17 +1,19 @@
-{#- The end of a hero screen: the rules he has set, each counted in the Rules page's
-    own words (_rule_words.html), then the one button, "Set this as my rule". It opens Set a rule
-    on its first step, every kind alike and none chosen, and saving brings him back here, where
-    one line says Scope counts it from today. It never names a kind of rule or a value, and never
-    says what a rule would have done on earlier trades. On the sample, no one's to set a rule on,
-    the button stays as it was, doing nothing. -#}
+{#- The end of a hero screen: the rules he set from this screen, each counted in the Rules
+    page's own words (_rule_words.html), then one line for his other rules, which opens the Rules
+    page, then the one button, "Set this as my rule". It opens Set a rule on this screen's own
+    kinds of rule, no value chosen, every other kind alike after them; saving brings him back
+    here, where one line says Scope counts it from today. Before any rule from this screen the
+    place is just the button. It never suggests a value, and never says what a rule would have
+    done on earlier trades. On the sample, no one's to set a rule on, the button stays as it
+    was, doing nothing. -#}
 {%- from "_rule_words.html" import counted_from_today, kept, set_on, set_this_as_my_rule, set_this_words %}
 {%- if rules %}
+    {%- if rules.counts or rules.just_set %}
     <div class="hero-rules" id="hero-rules">
       {%- if rules.just_set %}
       <p class="body hero-rules__said">{{ counted_from_today() }}</p>
       {%- endif %}
       {%- if rules.counts %}
-      <h2 class="card-title"><a class="link" href="/rules">Rules you set</a></h2>
       <ul class="hero-remember__list">
         {%- for c in rules.counts %}
         <li class="hero-remember__item">
@@ -21,8 +23,12 @@
         </li>
         {%- endfor %}
       </ul>
+      {%- if rules.others %}
+      <p class="body-small"><a class="link" href="/rules">Your other rules ({{ Figure(rules.others, "rules")|count }}) ›</a></p>
+      {%- endif %}
       {%- endif %}
     </div>
+    {%- endif %}
     <p class="hero-rules__set">{{ set_this_as_my_rule(rules.back) }}</p>
 {%- else %}
     {%- from "_components.html" import button %}

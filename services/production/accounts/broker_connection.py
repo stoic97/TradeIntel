@@ -433,6 +433,25 @@ def note_fetch_day(sess: Session, trader: m.Trader, broker: str, day: date) -> N
     sess.flush()
 
 
+def note_missed_day(sess: Session, trader: m.Trader, broker: str, day: date) -> None:
+    """Remember that the after-close sync found his day's key ended on this India day, so no
+    fetch read it. Caller commits. No app kept: nothing to note."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return
+    days = set((row.missed_days or "").split()) | {day.isoformat()}
+    row.missed_days = " ".join(sorted(days))
+    sess.flush()
+
+
+def missed_days(sess: Session, trader: m.Trader, broker: str) -> list[date]:
+    """The India days the after-close sync recorded as missed, oldest first."""
+    row = _app_row(sess, trader, broker)
+    if row is None:
+        return []
+    return [date.fromisoformat(d) for d in sorted((row.missed_days or "").split())]
+
+
 def fetched_days(sess: Session, trader: m.Trader, broker: str) -> list[date]:
     """The India days a fetch with his app read, oldest first; none when no app is kept."""
     row = _app_row(sess, trader, broker)

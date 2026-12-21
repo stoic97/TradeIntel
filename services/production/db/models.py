@@ -153,6 +153,9 @@ class BrokerApp(Base):
     secret_ciphertext: Mapped[str] = mapped_column(Text)
     saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
     fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # The trading days the after-close sync found his day's key ended, in the same form: a day
+    # missed unless a later fetch or his tradebook fills it (fetch_gaps). 0046.
+    missed_days: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class ApiKey(Base):
@@ -475,11 +478,12 @@ class ChapterFeedbackReason(Base, _InsertOnly):
 class HeroFeedback(Base, _InsertOnly):
     """The question "Does this match your trading?" on a hero screen, as a chapter asks it (B4).
 
-    One answer per screen per trader, kept against the screen's key (scope_map.HEROES), never
-    changed. The import is the record he was looking at when he answered."""
+    One answer per screen per trader per upload, kept against the screen's key (scope_map.HEROES)
+    and the import he was looking at when he answered: each upload is a new reading, asked again
+    (ruling (c), 20 Dec 2026). The row is never changed; a change is a HeroFeedbackChange."""
 
     __tablename__ = "hero_feedback"
-    __table_args__ = (UniqueConstraint("trader_id", "screen"),)
+    __table_args__ = (UniqueConstraint("trader_id", "screen", "import_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
     screen: Mapped[str] = mapped_column(String(32))
@@ -496,6 +500,17 @@ class HeroFeedbackReason(Base, _InsertOnly):
     feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), unique=True)
     reason: Mapped[str] = mapped_column(String(32))
     given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedbackChange(Base, _InsertOnly):
+    """A change to the answer on a hero screen for one upload ("Change"), kept with its time.
+    The latest stands; the first answer and every change before it are kept."""
+
+    __tablename__ = "hero_feedback_change"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), index=True)
+    answer: Mapped[str] = mapped_column(String(16))
+    changed_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class ReportFeedback(Base, _InsertOnly):
