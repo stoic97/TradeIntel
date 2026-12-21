@@ -26,6 +26,8 @@ SIGNED = {
     "hour": "Tap an hour to see its trades",
     "row": "Tap a row to see its trades",
     "table": "Each row below opens its trades",
+    # A chart whose bars open days, not trades: the worst-days page's days by result (1292).
+    "band_days": "Tap a bar to see those days",
 }
 
 REPORT_PAGE = re.compile(r"^/(mirror|numbers|scope/hero|sample)(/|\?|$)")
