@@ -641,8 +641,23 @@ def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> 
     )
 
 
+_FACTS = "_hero_facts"
+"""Where a record's context keeps its facts once a hero screen has worked them out."""
+
+
+def _facts(r: Record) -> dict[str, dict]:
+    """``scope_facts.facts`` for this record, worked out once per context: Home builds every
+    hero screen's group on one context, and each used to work all the facts out again. Hero
+    screens only read them."""
+    memo = r.context.get(_FACTS)
+    if memo is None or memo[0] is not r.imp:
+        memo = (r.imp, SF.facts(r.context, r.imp))
+        r.context[_FACTS] = memo
+    return memo[1]
+
+
 def _clock_blocks(r: Record) -> list[Block]:
-    fig = SF.facts(r.context, r.imp)["clock"]
+    fig = _facts(r)["clock"]
     printed = SM.printed(r.context)
     first = N.first_half_hour(r.trips, printed)
     held = N.overnight(r.trips, printed)
@@ -1127,7 +1142,7 @@ def _bar_blocks(ctx: dict, figs: dict) -> list[Block]:
 
 def _after_loss_blocks(r: Record) -> list[Block]:
     ctx = r.context
-    figs = SF.facts(ctx, r.imp)
+    figs = _facts(r)
     return [
         _story(ctx),
         _back_in(ctx, figs["back-in"]),
@@ -1334,7 +1349,7 @@ def _behaviour_run(r: Record, f: dict) -> Block:
 
 
 def _behaviour_blocks(r: Record) -> list[Block]:
-    fig = SF.facts(r.context, r.imp)
+    fig = _facts(r)
     return [
         _behaviour_days(r),
         _behaviour_busiest(r, fig["busiest"]),
