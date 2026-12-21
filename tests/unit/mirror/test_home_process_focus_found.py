@@ -473,7 +473,29 @@ def _rule(engine, factor: str, value: int, applies_from: str, at: datetime) -> N
         sess.commit()
 
 
-def test_with_no_focus_the_card_sits_after_whats_working_and_offers_set_a_rule(client, engine):
+def test_with_no_focus_the_card_sits_after_whats_working_and_offers_set_a_rule(
+    client, engine, monkeypatch
+):
+    # Ruled on 1364: the card shows only with an option to pick; one made-up option here.
+    HH = _mod("home_habits")
+    real = HH.focus_options
+
+    def one_option(card, trips, rows=None):
+        return real(card, trips, rows) or [
+            {
+                "from": "Size",
+                "words": "Stay at 1 lot",
+                "kind": "most_lots",
+                "why": "size",
+                "usual": "1 lot",
+                "usual_rate": 80,
+                "top": 3,
+                "top_rate": 20,
+                "href": "/rules/set?factor=most_lots",
+            }
+        ]
+
+    monkeypatch.setattr(HH, "focus_options", one_option)
     made_up(engine, OPPOSITE)
     html = client.get("/").text
     focus = section(html, "hm-focus")
@@ -613,11 +635,31 @@ def test_the_stale_line_names_the_worst_weekday(client, engine, monkeypatch):
 # ---------- gate 5: Guide me lights places that are on Home ----------
 
 
-def test_guide_mes_rules_step_lights_your_focus(client):
-    step = [s for s in SM.home_tour()[0].steps if s.text == "Check your rules: tap Your rules."]
-    assert [s.target for s in step] == ['.hm-focus a[href="/rules"]']
-    focus = section(client.get("/").text, "hm-focus")
-    assert 'href="/rules"' in focus
+def test_guide_mes_rules_step_lights_your_focus_or_the_nav(client):
+    # Ruled on 1364: Your focus's "Your rules ›", or the nav's Rules when the card is hidden.
+    def rules_step(**shown):
+        steps = SM.home_tour(**shown)[0].steps
+        return [s.target for s in steps if s.text == "Check your rules: tap Your rules."]
+
+    assert rules_step(focus=True) == ['.hm-focus a[href="/rules"]']
+    assert rules_step(focus=False) == ['.bottom-nav a[href="/rules"]']
+    html = client.get("/").text
+    said = unescape(html)
+    if 'id="hm-focus"' in html:
+        assert 'href="/rules"' in section(html, "hm-focus")
+        assert 'data-tour-step=".hm-focus a[href="/rules"]"' in said
+    else:
+        assert 'data-tour-step=".bottom-nav a[href="/rules"]"' in said
+
+
+def test_with_no_focus_and_no_option_there_is_no_focus_card(client, engine, monkeypatch):
+    # Ruled on 1364: an empty card with only its intro line adds nothing.
+    from services.production.api import home_habits as HH
+
+    real = HH.home_context
+    monkeypatch.setattr(HH, "home_context", lambda *a: real(*a) | {"focus": None, "focus_opts": []})
+    html = client.get("/").text
+    assert 'id="hm-focus"' not in html and "Pick one thing from your process" not in html
 
 
 # ---------- gate 6: the words are the signed ones ----------
