@@ -164,6 +164,34 @@ def test_edge_puts_the_side_that_made_more_first_and_opens_its_hero():
     assert HP.finding(None) is None and HP.finding({"sides": None}) is None
 
 
+# Ruled on 1364 (comment 18928): the chip shows only when its better side made money. Worked by
+# hand: +400 and -900 -> shown, +400 first; -100 and -900 -> hidden (the better side lost);
+# +0.60 and -50 -> hidden (the better side prints ₹0); +1 and -50 -> shown (prints +₹1).
+def test_edge_shows_only_when_its_better_side_made_money():
+    def edge(a, b):
+        return HP.finding(
+            {"sides": [Side("3 or more trades", a), Side("1–2 trades", b)], "href": "/h"}
+        )
+
+    assert edge(-900, 400) is not None
+    assert edge(-900, -100) is None
+    assert edge(-50, "0.60") is None
+    assert edge("-50", 1) is not None
+
+
+def test_home_has_no_edge_chip_when_both_sides_lost():
+    from services.production.api.app import TEMPLATES
+
+    card = {"sides": [Side("3 or more trades", -900), Side("1–2 trades", -100)], "href": "/h"}
+    html = TEMPLATES.env.get_template("home/_account_progress.html").render(
+        how={"anchor": "how", "enough": False},
+        tid=None,
+        kpis={"net": D(-1000), "strike": None, "ratio": None, "even": None},
+        finding=HP.finding(card),
+    )
+    assert "hs-find" not in html and "Your edge" not in html
+
+
 def test_win_loss_ratio_is_average_win_over_average_loss():
     assert HP.ratio(D(900), D(600)) == D("1.5")
     assert HP.ratio(None, D(1)) is None

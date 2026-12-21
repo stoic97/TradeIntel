@@ -159,10 +159,14 @@ def kpis(trips, nets) -> dict:
 
 def finding(card: dict | None) -> dict | None:
     """Your edge: the Start here finding's two sides, the side that made more first, and its
-    hero screen behind "Why? ›"."""
+    hero screen behind "Why? ›". Only when that better side made money, in whole rupees as
+    printed (ruled on 1364, comment 18928): an "edge" that lost money is no edge, so with both
+    sides at ₹0 or below there is no chip; the finding stays in Your process and its hero."""
     if not card or not card.get("sides"):
         return None
     sides = sorted(card["sides"], key=lambda s: s.net, reverse=True)
+    if int(sides[0].net) <= 0:  # whole rupees cut toward zero, as the chip prints them
+        return None
     return {
         "sides": [
             {
