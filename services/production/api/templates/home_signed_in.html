@@ -9,7 +9,7 @@
 {% from "_rules_line.html" import rules_line %}
 {% set nav = "home" %}
 {% block content %}
-  <div class="stage__bar stage__bar--record">{{ home_lockup() }}<span class="num num--label">{{ trader_name }}</span></div>
+  <div class="stage__bar stage__bar--record">{{ home_lockup() }}<span class="num num--label">{{ trader_name }}</span>{% if tour is defined %}<button class="tour-open" type="button" data-tour-open hidden>Guide me</button>{% endif %}</div>
   {%- if start_here %}
   {{ start_here_card(start_here, rules=rules_home) }}
   <p class="label start-here__report">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</p>
@@ -54,4 +54,6 @@
     <a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>
     <p class="body-small upload-card__note">A new file replaces the days it covers.</p>
   </section>
+  {%- if tour is defined %}{% include "scope/_tour.html" %}{% endif %}
 {% endblock %}
+{% block scripts %}{% if tour is defined %}<script src="{{ asset('js/tour.js') }}" defer></script>{% endif %}{% endblock %}

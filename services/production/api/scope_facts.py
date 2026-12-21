@@ -38,6 +38,7 @@ from services.production.api import (
     numbers_to_carry,
     peak_fall,
 )
+from services.production.api import held as HLD
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
 from services.production.api import strikes as STK
@@ -415,6 +416,8 @@ def _state(key: str, ctx: dict) -> str:
         return "not-enough"  # no single option to place
     if key == "clock" and not ctx["hours"]:
         return "not-enough"  # every trade was held past its day
+    if key == "held" and not ctx["trips"]:
+        return "not-enough"  # no trade to put in a row
     if key == "hidden" and not any(r.state is COUNTED for r in ctx["book_halves"]):
         return "not-enough"  # no book has the minimum of same-day trades
     if key == "charges" and not ctx["charges"].included:
@@ -775,6 +778,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         # shown only when there are same-day trades (_state: "not-enough" otherwise)
         lead = cast(mx.BookClock, mx.lead_clock(ctx["clocks"]))
         return Figure(f"{_hour_words(lead.largest.hour)} hour", "hour")
+    if key == "held":  # the row most of his trades sit in, in the row's own words
+        return Figure(HLD.view(ctx)["busiest"]["label"], "holding time")
     if key == "strikes":  # the single options the page places, as its card counts them
         return Figure(STK.options(ctx), units.noun())
     if key == "down":  # the trades right after two losses: the fact, as its wedge counts it
@@ -1897,6 +1902,8 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["after"].update(after_page(ctx))
     out["after-close"].update(after_close_page(ctx))
     out["before"].update(before_page(ctx))
+    if not out["held"]["state"]:
+        out["held"].update(HLD.view(ctx))
     if not out["strikes"]["state"]:
         out["strikes"].update(STK.view(ctx))
     return out
@@ -2324,6 +2331,13 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
             ),
             phone="came back\nafter you closed",
             shown=formatting.count(v["came_back"]),
+        )
+    if key == "held":
+        busiest = HLD.view(ctx)["busiest"]
+        return _wedge(
+            Figure(busiest["label"], "holding time", of="where most of your trades sit"),
+            phone="held",
+            shown=HLD.ON_THE_DIAL[busiest["key"]],
         )
     if key == "strikes":
         n = STK.options(ctx)

@@ -367,7 +367,8 @@ def test_a_joined_record_whose_global_days_are_all_covered_renders_like_trade_hi
         if path == "/mirror/fact/unread":
             # What we read lists the file's own rows, and the joined file has three more, each
             # set aside with its reason: the two covered days and Dhan's line under its table.
-            assert "<dt>Rows set aside</dt><dd>3 rows</dd>" in page.text
+            # The kind of each is said under the figure, as on the import check.
+            assert "<dt>Rows set aside</dt><dd>3 rows<" in page.text
             continue
         # Byte for byte, but for how many rows the joined file has (its stamp says 15, not 12).
         joined_page = _same_but_token(page.text).replace("12 of 15 rows", "12 of 12 rows")

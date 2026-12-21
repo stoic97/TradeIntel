@@ -73,3 +73,33 @@
 .tour-open-page .screen__body {
   padding-bottom: 240px;
 }
+
+/* A card's steps (Home's "How Scope works"): each a tap that lights its part of the page. A step
+   whose part isn't on the page this time is disabled by tour.js and reads as plain words. */
+.tour__steps {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.tour__step {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #3b6fe0;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.tour__step:disabled {
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+
+.tour-open-page .screen__body:has(.tour__steps) {
+  padding-bottom: 360px;
+}
