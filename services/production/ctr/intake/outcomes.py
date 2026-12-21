@@ -179,6 +179,20 @@ PDF_REFUSAL = (
     "choose XLSX (or CSV) instead."
 )
 AMBIGUOUS = "a file two brokers' layouts both fit"
+HOLDINGS = "a holdings statement"
+CONTRACT_NOTE = "a contract note"
+REPORTS = frozenset(
+    {
+        "a profit-and-loss statement",
+        "a tax statement",
+        "a funds ledger",
+        HOLDINGS,
+        CONTRACT_NOTE,
+    }
+)
+"""A broker's report that is no list of trades: named as what it is, and refused."""
+REPORT_TAIL = "It isn't a tradebook: export the tradebook from your broker instead."
+"""Said after a report is named (D9-signed on the upload tab's ticket, 20 Dec 2026)."""
 
 
 def ambiguous_refusal(brokers: tuple[str, ...]) -> str:
@@ -339,6 +353,15 @@ def _is_dhan_pnl(text: str) -> bool:
 
 def _describe(header: tuple[str, ...]) -> str:
     joined = " ".join(h.lower() for h in header)
+    # A contract note's title names its tax invoice, and a holdings statement carries a P&L
+    # column, so both are asked before the P&L and the tax statement.
+    if "contract note" in joined:
+        return CONTRACT_NOTE
+    # Whole columns only, so a P&L file's "Holding period" column is not named a holdings
+    # statement (review 20 Dec).
+    columns = {h.strip().lower() for h in header}
+    if columns & {"holding", "holdings", "cur. val", "current value"}:
+        return HOLDINGS
     if "p&l" in joined or "profit" in joined:
         return "a profit-and-loss statement"
     if "capital gain" in joined or "tax" in joined:
@@ -417,6 +440,11 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
         return DHAN_PNL_REFUSAL
     if decision.looks_like == AMBIGUOUS:
         return ambiguous_refusal(decision.brokers)
+    if decision.looks_like in REPORTS:
+        return (
+            f"This looks like {decision.looks_like}, and it has no {decision.missing}. "
+            f"{REPORT_TAIL}"
+        )
     if adapter is None:
         return (
             f"This looks like {decision.looks_like}, and it has no {decision.missing}. "

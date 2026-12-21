@@ -15,7 +15,8 @@ mark.
 
 Step 1's connect lines and "Upload its tradebook" are pending their own D9 on #408; the mode lines
 and step 2's connect line at the end are D9-signed on their ticket, 19 Dec 2026; step 2's guide
-words are D9-signed by rikk on the ticket, 18 Dec 2026.
+words are D9-signed by rikk on the ticket, 18 Dec 2026; the upload card's words are D9-signed
+on the upload tab's own ticket, 20 Dec 2026.
 """
 
 from __future__ import annotations
@@ -410,7 +411,31 @@ _DROP_TAIL = re.compile(r",? (?:then |and )?drop (?:them|it)(?: all)? here\b", r
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
-POINTER = "This file is a one-off. Connect {name} and Scope keeps your trades current."
+# The upload card on step 2's Upload tab. D9-signed on the upload tab's ticket, 20 Dec 2026.
+CARD_TITLE = "Upload your {name} tradebook"
+CARD_SUB = "CSV or Excel, shares and F&O, as many files as you have."
+DROP_TITLE = "Drop your {name} files here"
+CHIP = "More than one file? Drop them in together"
+TOGETHER = (
+    "A file for each year or segment is fine: Scope reads them together, and your earlier "
+    "{name} trades stay in your record."
+)
+CHOOSE = "Choose files"
+HELP = (
+    "CSV or Excel (.xlsx), up to 10 MB in all. If a file is from a broker Scope reads, it is "
+    "read as that broker's file."
+)
+ONE_OFF = (
+    "An upload is a one-off: after each trading session you'd upload a fresh file. Connect "
+    "{name} and Scope fetches your trades from it instead."
+)
+"""Said only where Connect is open to him (``connect_page``), with a link to the Connect tab."""
+ONE_OFF_LINK = "Go to Connect broker"
+FRESH = "To keep your record current, upload a fresh {name} tradebook after each trading session."
+"""Said where Connect is not open to him: an upload-only broker, or one not switched on yet."""
+BUTTON_ONE = "Read my {name} tradebook"
+BUTTON_MANY = "Read my {n} {name} files"
+"""The button once several files are chosen; the page's script puts the count in for ``{n}``."""
 FILE_ONLY = "Scope reads your {name} trades from the tradebook you download from {name}."
 """Step 2's line for a broker with no connect at all (D9-signed on the ticket)."""
 SHORTEST_NAME = 3
@@ -504,7 +529,19 @@ def guide_for(chosen: dict | None) -> dict | None:
         "blocked": BLOCKED.format(name=name),
         "ask": ASK.format(name=name),
         "asked": ASKED,
-        "pointer": POINTER.format(name=name) if b and b.connect else "",
+        "card_title": CARD_TITLE.format(name=name),
+        "card_sub": CARD_SUB,
+        "drop_title": DROP_TITLE.format(name=name),
+        "chip": CHIP,
+        "together": TOGETHER.format(name=name),
+        "choose": CHOOSE,
+        "help": HELP,
+        "one_off": ONE_OFF.format(name=name),
+        "one_off_link": ONE_OFF_LINK,
+        "fresh": FRESH.format(name=name),
+        "button_one": BUTTON_ONE.format(name=name),
+        # ``{n}`` stays for the script; the name is filled here.
+        "button_many": BUTTON_MANY.replace("{name}", name),
         "heading": f"Add your {name} trades",
         # Only true where Scope has a reader and no connect: a broker it cannot read yet keeps
         # the can't-read line alone (review 19 Dec).
