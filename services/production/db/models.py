@@ -152,6 +152,9 @@ class BrokerApp(Base):
     secret_ciphertext: Mapped[str] = mapped_column(Text)
     saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
     fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # The trading days the after-close sync found his day's key ended, in the same form: a day
+    # missed unless a later fetch or his tradebook fills it (fetch_gaps). 0046.
+    missed_days: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class ApiKey(Base):

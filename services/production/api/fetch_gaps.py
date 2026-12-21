@@ -9,6 +9,10 @@ What counts, so the line is never wrong in the other direction:
 - only days NSE's calendar says were open (``closures.calendars``); a day it can't speak for is
   never assumed open, so it is not named;
 - not a day his record already has trades on, so a tradebook he uploads for those days clears it.
+
+The after-close sync also records a trading day it found his day's key ended on
+(``broker_connection.missed_days``); such a day is named too, by the same three rules but the
+first, even after his latest fetch, until a fetch or his tradebook fills it.
 """
 
 from __future__ import annotations
@@ -36,18 +40,21 @@ def _open(day: date) -> bool:
 def missed(sess: Session, trader: m.Trader, broker: str) -> list[date]:
     """Trading days between his first and latest fetch with no fetch and no trade in his record."""
     fetched = bc.fetched_days(sess, trader, broker)
-    if len(fetched) < 2:
+    recorded = bc.missed_days(sess, trader, broker)
+    if len(fetched) < 2 and not recorded:
         return []
     imp = loader.current_import(sess, trader)
     in_record = record.trading_days(sess, imp) if imp is not None else set()
     seen = set(fetched)
-    out = []
-    day = fetched[0] + timedelta(days=1)
-    while day < fetched[-1]:
-        if day not in seen and day.isoformat() not in in_record and _open(day):
-            out.append(day)
-        day += timedelta(days=1)
-    return out
+    candidates = set(recorded)
+    if len(fetched) >= 2:
+        day = fetched[0] + timedelta(days=1)
+        while day < fetched[-1]:
+            candidates.add(day)
+            day += timedelta(days=1)
+    return sorted(
+        d for d in candidates if d not in seen and d.isoformat() not in in_record and _open(d)
+    )
 
 
 def sentence(template: str, days: list[date]) -> str:
