@@ -13,7 +13,7 @@ again, from a checkout of main:
 
     SINGLE_BROKER_SNAPSHOT_WRITE=1 uv run pytest -n 0 tests/unit/api/test_single_broker_review_on_main.py
 
-Taken on main fa3f2c61 (21 Dec 2026). All of it is made-up data.
+Taken on main 2b189363 (21 Dec 2026). All of it is made-up data.
 """
 
 from __future__ import annotations
