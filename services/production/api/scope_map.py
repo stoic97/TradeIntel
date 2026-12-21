@@ -170,23 +170,35 @@ def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
     )
 
 
-def home_tour() -> tuple[TourCard, ...]:
+HOME_TOUR_STEPS = (
+    "After each session, your trades come in: sync your broker, or upload a file.",
+    "Read your edge, then tap Why?",
+    "Check your rules: tap Your rules.",
+    "On Sunday, see your week: tap Your week.",
+)
+"""Guide me's four steps on Home, as signed (1364, comment 18928)."""
+
+
+def home_tour(edge: bool = True, focus: bool = True, week: bool = True) -> tuple[TourCard, ...]:
     """Home's "Guide me": it opens with how Scope works, four steps, each pointing at the place
     on Home it names. Home opens it only from the button, never by itself. The steps say where
-    things are; never a figure, a score or advice."""
+    things are; never a figure, a score or advice. A step whose place is not on this Home lights
+    the place that holds it instead (ruled on 1364): Your edge's chip or Account progress; Your
+    focus's "Your rules ›" or the nav's Rules; "Your week ›" or the Recently row."""
+    one, two, three, four = HOME_TOUR_STEPS
     return (
         TourCard(
             ".hs-actions",
             "How Scope works",
             "Four steps. Tap one to see where it is on Home.",
             steps=(
+                TourStep("#how", one),
+                TourStep(".hs-find" if edge else "#how", two),
                 TourStep(
-                    "#how",
-                    "After each session, your trades come in: sync your broker, or upload a file.",
+                    '.hm-focus a[href="/rules"]' if focus else '.bottom-nav a[href="/rules"]',
+                    three,
                 ),
-                TourStep('.hs-actions a[href="/mirror"]', "Read your finding in Start here."),
-                TourStep('.hm-focus a[href="/rules"]', "Check your rules: tap Your rules."),
-                TourStep(".hs-numbers", "On Sunday, see your week in Your week."),
+                TourStep(".hn-week__link" if week else ".hn-recent", four),
             ),
         ),
     )

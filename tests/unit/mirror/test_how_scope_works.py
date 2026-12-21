@@ -14,6 +14,7 @@ from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 
 from services.production.api import scope_map as S
@@ -29,18 +30,21 @@ TOUR_JS = ROOT / "services/production/api/static/js/tour.js"
 # --- the words, typed from the gate (D9 on the ticket) -------------------------------------
 TITLE = "How Scope works"
 TEXT = "Four steps. Tap one to see where it is on Home."
-# TICKET-1364 (gate 5, the ticket's four places on the new Home), the words unchanged: trades
-# come in on the chart card (Account progress, #how); the finding is Start here, which Open Scope
-# opens; the rules are Your focus's "Your rules ›"; the fourth step lights Know your numbers.
-STEPS = (
-    (
-        "#how",
-        "After each session, your trades come in: sync your broker, or upload a file.",
-    ),
-    ('.hs-actions a[href="/mirror"]', "Read your finding in Start here."),
-    ('.hm-focus a[href="/rules"]', "Check your rules: tap Your rules."),
-    (".hs-numbers", "On Sunday, see your week in Your week."),
+# Ruled on 1364 (comment 18928, D9 signed there): the four steps' words, and each step's place
+# with the place that holds it when that is not on Home.
+WORDS = (
+    "After each session, your trades come in: sync your broker, or upload a file.",
+    "Read your edge, then tap Why?",
+    "Check your rules: tap Your rules.",
+    "On Sunday, see your week: tap Your week.",
 )
+PLACES = (
+    ("#how", "#how"),  # Account progress, always there
+    (".hs-find", "#how"),  # the Your edge chip, or Account progress
+    ('.hm-focus a[href="/rules"]', '.bottom-nav a[href="/rules"]'),  # Your rules ›, or the nav's
+    (".hn-week__link", ".hn-recent"),  # Your week ›, or the Recently row
+)
+STEPS = tuple((place, said) for (place, _), said in zip(PLACES, WORDS, strict=True))
 
 
 class _Tour(HTMLParser):
@@ -131,7 +135,48 @@ def test_home_carries_the_button_and_the_card_with_its_four_steps(client, engine
     first = tour.cards[0]
     said = words(first["text"])
     assert TITLE in said and TEXT in said
-    assert steps_of(html) == list(STEPS)
+    steps = steps_of(html)
+    assert [t for _, t in steps] == list(WORDS)
+    for (target, _), places in zip(steps, PLACES, strict=True):
+        assert target in places, target
+
+
+@pytest.mark.parametrize("shown", [(e, f, w) for e in (1, 0) for f in (1, 0) for w in (1, 0)])
+def test_each_step_falls_back_to_the_place_that_holds_it(shown):
+    edge, focus, week = map(bool, shown)
+    steps = S.home_tour(edge=edge, focus=focus, week=week)[0].steps
+    assert [s.text for s in steps] == list(WORDS)
+    assert [s.target for s in steps] == [
+        PLACES[0][0],
+        PLACES[1][0 if edge else 1],
+        PLACES[2][0 if focus else 1],
+        PLACES[3][0 if week else 1],
+    ]
+
+
+def test_without_the_edge_focus_or_week_home_lights_each_steps_fallback(
+    client, engine, monkeypatch
+):
+    """No Your edge chip, no focus card and no Your week link on this Home: every step still
+    lights a place that is on it."""
+    from services.production.api import home_habits as HH
+    from services.production.api import home_progress as HP
+    from services.production.api import home_recent as HR
+
+    monkeypatch.setattr(HP, "finding", lambda card: None)
+    monkeypatch.setattr(HR, "week_href", lambda week: None)
+    real = HH.home_context
+
+    def no_focus(*args):
+        hm = real(*args)
+        return hm | {"focus": None, "focus_opts": []}
+
+    monkeypatch.setattr(HH, "home_context", no_focus)
+    html = client.get("/").text
+    assert "hs-find" not in html and 'id="hm-focus"' not in html and "hn-week__link" not in html
+    assert [t for t, _ in steps_of(html)] == [fallback for _, fallback in PLACES]
+    for target, _ in steps_of(html):
+        _assert_on_home(html, target)
 
 
 def _element(html: str, name: str) -> str:
@@ -146,19 +191,22 @@ def _element(html: str, name: str) -> str:
     return html[start.start() :]
 
 
+def _assert_on_home(html: str, target: str) -> None:
+    """The place a step lights is on the page: its class or id, and a link inside it."""
+    if target.startswith("#"):
+        assert f'id="{target[1:]}"' in html, target
+        return
+    name, _, inside = target.lstrip(".").partition(" ")
+    assert re.search(rf'class="[^"]*\b{re.escape(name)}\b', html), target
+    if inside:  # a link inside that place: Your focus's or the nav's "Your rules"
+        href = re.search(r'href="([^"]+)"', inside).group(1)
+        assert f'href="{href}"' in _element(html, name), target
+
+
 def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch):
     html = _home(client, engine, monkeypatch)
-    for target, _ in STEPS:
-        if target.startswith("."):
-            name, _, inside = target.lstrip(".").partition(" ")
-            assert re.search(rf'class="[^"]*\b{re.escape(name)}\b', html), target
-            if inside:  # a link inside that place: Open Scope, Your focus's "Your rules ›"
-                href = re.search(r'href="([^"]+)"', inside).group(1)
-                assert f'href="{href}"' in _element(html, name), target
-        elif target.startswith("#"):
-            assert f'id="{target[1:]}"' in html, target
-    body = html[html.index("<main") :]
-    assert 'href="/rules"' in body[: body.index("data-tour=")]
+    for target, _ in steps_of(html):
+        _assert_on_home(html, target)
     # Trades come in at the top row's Upload new trades: it opens the page that syncs a broker or
     # takes a file.
     row = re.search(r'<div class="hs-actions">(.*?)</div>\s*</div>', html, re.S)
@@ -216,7 +264,9 @@ def test_no_step_holds_a_figure_a_never_used_word_a_verdict_or_a_claim():
     first = S.home_tour()[0]
     for said in (first.title, first.text, *(s.text for s in first.steps)):
         assert not re.search(r"\d", said), said
-        low = said.lower()
+        # "your edge" is signed for step 2 (1364, comment 18928), as for Account progress's chip
+        # (no_claims.SIGNED_PHRASES); "edge" anywhere else stays refused.
+        low = said.lower().replace("read your edge,", "read ,")
         for word in NEVER_USED:
             assert not re.search(rf"\b{re.escape(word)}\b", low), (word, said)
         for pattern, why in CLAIM_PATTERNS:

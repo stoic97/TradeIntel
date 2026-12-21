@@ -105,6 +105,10 @@ def home(request: Request):
         chip = broker_chip.chip_for(sess, trader)
         imported = formatting.local_day(imp.created_at)
         calculated = charge_record.known(sess, imp)
+        edge = HP.finding(card)
+        recent = _recently_and_numbers(
+            request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
+        )
         return page(
             request,
             "home_signed_in.html",
@@ -117,7 +121,7 @@ def home(request: Request):
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
             kpis=HP.kpis(trips, nets),
-            finding=HP.finding(card),
+            finding=edge,
             how=HP.candles(
                 trips,
                 imp,
@@ -130,12 +134,15 @@ def home(request: Request):
             # rules, opening that day on Your rules.
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
             # Recently (with "Your week ›", the week card's way in) and Know your numbers.
-            **_recently_and_numbers(
-                request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
-            ),
+            **recent,
             hm=hm,
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
-            tour=SM.home_tour(),
+            # Each step lights its place, or the place that holds it when that is not shown.
+            tour=SM.home_tour(
+                edge=edge is not None,
+                focus=bool(hm["focus"] or hm["focus_opts"]),
+                week=bool(recent["week_href"]),
+            ),
             tour_key="home",
             tour_auto=False,
         )
