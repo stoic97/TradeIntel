@@ -79,9 +79,11 @@ ON_MAIN = {
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
     # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
+    # Changed by hand: chapter 2 reads one more page, Your strikes and expiries ("of 6"), and the
+    # desktop dial gains its wedge.
     "/mirror/chapter/2": [
-        "d453be890d40d98b1472bb1ee763122a0656aa30064582a90feef4ebdbad0544",
-        "f9f597407647833ab16f5feb7ea1f5aa9459b48a1acc11a3a7326375bd21a128",  # TICKET-1214: its unworked wedges' words
+        "e2b6c8b90d88d75e8bd31e3043e432826ecdfbb502a8889e1d26d67f916436a9",
+        "fccdd9141c9ba55fcab9368f01b7cd6783fdc87b85f3d17a27a7ecebc4d7ccc8",
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
@@ -103,7 +105,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "0cbc710ada59505a4a04ef6d076952eafe7fc4384a9349f4e8f10dbb56195091",  # 1001's wedge, and 899's
+    ): "321396fcc3b3076f86038f6edcdc552a83ddd79ada51a3bc6f56d14672c54819",  # 1001's, 899's, strikes' wedges
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,
@@ -138,6 +140,7 @@ OFF_THE_PHONE_DIAL = {
     "after-close",  # After you closed: added after the phone dial was sized
     "after",  # After you clicked (1001), in chapter 2's list
     "before",
+    "strikes",  # Your strikes and expiries: two tables, in chapter 2's list
 }  # The minute before you bought (899), in chapter 2's list
 
 
