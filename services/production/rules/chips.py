@@ -87,3 +87,25 @@ REASONS: tuple[str, ...] = ("My setup", "Following a move", "Against a move", "N
 """Screen B's reasons, as chips. Neutral words: none is a better reason than another."""
 
 OTHER_BOOK = "Other"
+
+HERO_KINDS: dict[str, tuple[str, ...]] = {
+    "clock": ("last_hour",),
+    "after-loss": ("losses_in_a_row", "day_down"),
+    "behaviour": ("most_trades", "most_lots"),
+    "money": ("day_down", "most_trades"),
+    "wins-and-losses": ("day_down", "most_trades"),
+}
+"""Each hero screen's own kinds of rule, in the order Set a rule shows them first when he comes
+from that screen's "Set this as my rule" (the founder's ruling (b) of 20 Dec 2026: the kind
+follows the screen). Every other kind follows under one line, all alike. Only the kinds: no
+value is ever chosen, ranked or suggested for him."""
+
+FACT_KINDS: dict[str, tuple[str, ...]] = {
+    "busiest": ("most_trades",),
+    "clock": ("last_hour",),
+    "down": ("losses_in_a_row",),
+    "size": ("most_lots",),
+    "worst-days": ("day_down",),
+}
+"""The same for the fact pages whose "Set as a rule" step is a button (findings.SETS_A_RULE):
+each page's own kind, the subject it is about."""

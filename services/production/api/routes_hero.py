@@ -5,12 +5,15 @@ The record is the report's own, under the report's period and book filter, read 
 clock page and Your numbers read it (routes_mirror.load_record), so every figure on a screen is
 theirs for the same period and book. Nothing is computed here (heroes.build).
 
-Each screen ends on "Set this as my rule", to Set a rule and back here, under the rules he has
-set, counted over his whole record as the Rules page counts them (routes_rules.counted).
+Each screen ends on "Set this as my rule", to Set a rule on this screen's own kinds and back here.
+The rule keeps the screen's key, and the screen shows first the rules set from it, counted over
+his whole record as the Rules page counts them (routes_rules.counted), then one line for his
+others: rules are his, not a book's or an account's (ruling (a), 20 Dec 2026).
 
-Every screen asks "Does this match your trading?" once, as a chapter does, and the answer is
-kept against the screen's key (``POST /scope/hero/<key>/feedback``). The sample draws the same
-screen through its own wrapper (routes_sample), read-only, and asks nothing."""
+Every screen asks "Does this match your trading?" once per upload, and the answer is kept against
+the screen's key and the upload (``POST /scope/hero/<key>/feedback``); "Change" changes the latest
+answer on this upload. The sample draws the same screen through its own wrapper (routes_sample),
+read-only, and asks nothing."""
 
 from __future__ import annotations
 
@@ -33,6 +36,9 @@ from services.production.mirror import loader
 from services.production.rules import adherence as A
 
 router = APIRouter()
+
+CHANGE = "change"
+"""The ``feedback`` query value that asks the question again, for "Change"."""
 
 
 def _earlier(sess, request: Request, imp) -> H.Record | None:
@@ -72,7 +78,11 @@ def hero_screen(request: Request, key: str):
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = _earlier(sess, request, imp)
-        his = None if is_sample(request) else RR.counted(sess, reader(request, sess))[0]
+        his = mine = None
+        if not is_sample(request):
+            trader = reader(request, sess)
+            his = RR.counted(sess, trader)[0]
+            mine = RR.from_screen(sess, trader, key)
     hero = SM.HERO[key]
     chapter = SM.chapter(hero.chapter)
     screen = H.build(
@@ -85,41 +95,67 @@ def hero_screen(request: Request, key: str):
         screen=screen,
         back={"href": SM.chapter_href(chapter.number), "title": chapter.name},
         imp=imp,
-        rules=_rules_place(request, key, his),
-        **_feedback_context(request, key),
+        rules=_rules_place(request, key, his, mine or set()),
+        **_feedback_context(request, key, request.query_params.get("feedback") == CHANGE),
     )
 
 
-def _rules_place(request: Request, key: str, counts: list[A.Count] | None) -> dict | None:
-    """What the rule place draws: the way to Set a rule and back, the rules he has set that are
-    current (an earlier one a newer one replaced is on the Rules page), and whether he has just
-    saved one here, today. None on the sample, which is no one's to set a rule on."""
+def _rules_place(
+    request: Request, key: str, counts: list[A.Count] | None, mine: set[int]
+) -> dict | None:
+    """What the rule place draws: the way to Set a rule and back, the current rules he set from
+    this screen (`mine`, the ids that keep its key; an earlier one a newer one replaced is on the
+    Rules page), how many of his other current rules there are, and whether he has just saved
+    one here, today. None on the sample, which is no one's to set a rule on."""
     if counts is None:
         return None
     today = trader_today().isoformat()
+    current = [c for c in counts if c.replaced_at is None]
+    here = [c for c in current if c.rule.id in mine]
     return {
         "back": SM.hero_href(key),
-        "counts": [c for c in counts if c.replaced_at is None],
+        "counts": here,
+        "others": len(current) - len(here),
         "verdict_at": A.VERDICT_AT,
         "just_set": request.query_params.get("rule") == RR.JUST_SET
         and any(c.rule.applies_from == today and c.rule.applies_to is None for c in counts),
     }
 
 
-def _feedback_context(request: Request, key: str) -> dict:
-    """What the question needs on a screen: where it stands, its choices, where it posts. The
+def _upload(sess, imp) -> list[int]:
+    """The import ids of this upload, newest first: the reading he is looking at, and each
+    earlier reading of the very same file, which is the same upload read again (it asks once)."""
+    if imp is None:
+        return []
+    ids = [imp.id]
+    while (before := persist.earlier_reading(sess, imp)) is not None:
+        try:
+            if not persist.same_file(sess, imp, before):
+                break
+        except persist.FileRowMissing:
+            break
+        ids.append(before.id)
+        imp = before
+    return ids
+
+
+def _feedback_context(request: Request, key: str, changing: bool = False) -> dict:
+    """What the question needs on a screen: where it stands on this upload, its choices, where it
+    posts, and the quiet way to change an answer. `changing` asks again, for "Change". The
     sample asks nothing: a visitor leaves nothing behind, and /sample has no POST route."""
     if is_sample(request):
         return {}
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         assert trader is not None  # the screen's record was loaded for him; not on /sample
-        state = FB.hero_state(sess, trader, key)
+        state = FB.hero_state(sess, trader, key, _upload(sess, loader.current_import(sess, trader)))
     return {
         "feedback": state,
         "feedback_answers": FB.ANSWERS,
         "feedback_reasons": FB.REASONS,
         "feedback_url": f"{SM.hero_href(key)}/feedback",
+        "feedback_change_url": f"{SM.hero_href(key)}?feedback={CHANGE}#feedback",
+        "feedback_changing": changing and state.answer is not None,
     }
 
 
@@ -129,9 +165,11 @@ def hero_feedback(
     key: str,
     answer: str = Form(None),
     reason: str = Form(None),
+    change: str = Form(None),
     csrf_token: str = Form(None),
 ):
-    """One answer per screen, kept against its key, then an optional reason after Wrong.
+    """One answer per screen per upload, kept against its key, then an optional reason after
+    Wrong; with ``change``, a change to the latest answer on this upload.
 
     htmx gets the question back to swap in place; a plain form post goes back to the screen,
     where the question shows its new state.
@@ -144,16 +182,21 @@ def hero_feedback(
         trader = current_trader(request, sess)
         if trader is None:
             return RedirectResponse("/login", status_code=303)
-        imp = loader.current_import(sess, trader)
-        if imp is None:
+        upload = _upload(sess, loader.current_import(sess, trader))
+        if not upload:
             return HTMLResponse("", status_code=404)
         try:
             if answer is not None:
                 FB.record_hero_answer(
-                    sess, trader=trader, screen=key, answer=answer, import_id=imp.id
+                    sess,
+                    trader=trader,
+                    screen=key,
+                    answer=answer,
+                    upload=upload,
+                    change=change is not None,
                 )
             elif reason is not None:
-                FB.record_hero_reason(sess, trader=trader, screen=key, reason=reason)
+                FB.record_hero_reason(sess, trader=trader, screen=key, reason=reason, upload=upload)
             else:
                 return HTMLResponse("", status_code=400)
         except FB.NotAsked:

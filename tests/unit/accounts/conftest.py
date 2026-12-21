@@ -167,6 +167,9 @@ def a_trader(sess, login_id: str, store: FileStore, content: bytes) -> m.Trader:
     sess.add(
         m.HeroFeedbackReason(feedback_id=hero.id, reason="wrong_facts", given_at=datetime.now(UTC))
     )
+    sess.add(  # "Change" on that answer, kept with its time
+        m.HeroFeedbackChange(feedback_id=hero.id, answer="accurate", changed_at=datetime.now(UTC))
+    )
     sess.add(
         m.ReportFeedback(
             trader_id=trader.id,
