@@ -192,7 +192,7 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # because a server job fetches each live connection after each trading day, with nobody signed
 # in: "How often", and the purpose's sentence on what he lets us do. Every other sentence is
 # version 3.1's, word for word, the Fyers line included, and version 3.1 stays in force until
-# switch-on. Its D9 is signed on the ticket (comment 18789). Not reviewed: it is a draft and not
+# switch-on. Its D9 is signed on the ticket. Not reviewed: it is a draft and not
 # in force, so no grant is asked on it and the after-close sync fetches for nobody until the
 # switch-on makes it the text in force, reviewed.
 
