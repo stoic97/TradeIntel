@@ -1,0 +1,21 @@
+{#- "Guide me" (the tour of a fact page): the cards scope_map.tour declares for this page, each
+    pointing at one part of it. Hidden until tour.js runs, so with JavaScript off the page reads as
+    it always did. tour.js opens it by itself on his first visit to the page only (kept in his
+    browser's local storage, never sent), and again from the Guide me button. -#}
+<div class="tour" data-tour="{{ fact.key }}" role="dialog" aria-label="Guide me" hidden>
+{%- for card in tour %}
+  <div class="tour__card" data-tour-card data-tour-target="{{ card.target }}" hidden>
+    <p class="tour__count">{{ Figure(loop.index, "card") }} of {{ Figure(loop.length, "cards") }}</p>
+    <p class="tour__title subhead">{{ card.title }}</p>
+    <p class="tour__text body-small">{{ card.text }}</p>
+    <p class="tour__actions">
+      <button class="btn btn--secondary tour__button" type="button" data-tour-action="close">Close</button>
+      {%- if loop.last %}
+      <button class="btn btn--primary tour__button" type="button" data-tour-action="close">Done</button>
+      {%- else %}
+      <button class="btn btn--primary tour__button" type="button" data-tour-action="next">Next</button>
+      {%- endif %}
+    </p>
+  </div>
+{%- endfor %}
+</div>
