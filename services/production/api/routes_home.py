@@ -153,6 +153,10 @@ def home(request: Request):
             # His year in review, the first fourteen days of January.
             year_link=YV.home_link_year(trips, YV.today()),
             week=_week(request, sess, trader, trips),
+            # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
+            tour=SM.home_tour(),
+            tour_key="home",
+            tour_auto=False,
         )
 
 
