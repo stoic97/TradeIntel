@@ -11,8 +11,8 @@ The gate (founder's yes, 18 Dec 2026, Jira comment 18403):
 Since TICKET-1235 the five marks sit inside the page's one info panel; comment 18346 on the
 ticket says the button then "stays on the page on its own", so it is looked for outside it.
 
-Sources independent of the code: the five page titles and the words "Set as a rule" are typed
-from the ticket's description ("Proposed list of facts that carry the button") and its gate.
+Sources independent of the code: the five page titles are typed from the ticket's description
+("Proposed list of facts that carry the button"); the button's words from 1250's signed D9 text.
 """
 
 from __future__ import annotations
@@ -38,7 +38,9 @@ TICKET_TITLES = {
     "Your size after a loss",
     "Your worst trading days",
 }
-LABEL = "Set as a rule"  # the gate's own words for the step
+# The button's words: comment 18346 asks for one set of words for this button and the hero
+# screens' (1250); those were signed for D9 on 1250 (comment 18823) as "Set this as my rule".
+LABEL = "Set this as my rule"
 SET_A_RULE = "/rules/set"
 
 PANEL = re.compile(r'<details class="page-notes">.*?</details>', re.DOTALL)
