@@ -102,8 +102,9 @@ def _readable(page: str) -> str:
 
 
 def _home_row(client) -> str:
+    # TICKET-1362: Upload new trades moved to Home's top row, so the days run to the page's end.
     text = _readable(client.get("/").text)
-    return text[text.index("Days worth a look") : text.index("Upload new trades")]
+    return text[text.index("Days worth a look") :]
 
 
 def test_one_upload_shows_each_trade_once(engine, client):

@@ -32,7 +32,7 @@ def trades_href(**filters) -> str:
     return SM.see_all_href("risk", **filters)
 
 
-def _median(values: list) -> object:
+def _median(values: list[int]) -> int:
     ordered = sorted(values)
     return ordered[(len(ordered) - 1) // 2]
 
@@ -52,14 +52,14 @@ def style(trips) -> tuple[str, str]:
     return "Intraday", "From your median hold: 15 minutes or more, closed the same day"
 
 
-def trader_id(trips) -> dict | None:
+def trader_id(trips) -> dict[str, object] | None:
     """The ID strip: the style word and five traits, each from his own trades, each opening the
     most specific page that counts it (where one exists). ``value`` is the trait as said;
     ``fig`` is its number as the template prints it through ``Figure`` (value, noun, how)."""
     if not trips:
         return None
     word, why = style(trips)
-    out = []
+    out: list[dict[str, object]] = []
     books = mx.book_groups(trips)
     if books:
         name = max(books, key=lambda b: len(b[1]))[0]
@@ -98,7 +98,7 @@ def trader_id(trips) -> dict | None:
             "icon": "count",
             "value": formatting.count(median_per_day(trips)),
             "fig": (median_per_day(trips), "trades", "count"),
-            "label": "trades a day",
+            "label": f"{units.noun()} a day",
             "href": None,
         }
     )

@@ -139,7 +139,6 @@ def home(request: Request):
             trader_name=trader.display_name,
             imp=imp,
             imported=imported,
-            imported_short=" ".join(imported.split(" ")[:2]),
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
             kpis=HP.kpis(trips, nets),
