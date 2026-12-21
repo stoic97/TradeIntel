@@ -60,6 +60,8 @@ PICKS = {
 
 
 def _text(html: str) -> str:
+    """What the chip says in words: the logo or its mark is drawn, not read."""
+    html = re.sub(r'<span class="broker-logo[^"]*"[^>]*aria-hidden="true">[^<]*</span>', " ", html)
     return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", html))).strip()
 
 
@@ -132,6 +134,8 @@ def test_a_typed_broker_not_on_the_list_shows_other_broker_from_your_file(fresh)
         text = _text(chip)
         assert text.startswith(f"{OTHER_BROKER} {_from_today()}"), text
         assert "Hill Securities" not in text, "a typed name not on the list is Other broker"
+        # The mark of step 1's Other broker card, not a letter of the typed name.
+        assert re.search(r'broker-logo--mark"[^>]*aria-hidden="true">\+</span>', chip)
 
 
 # ---------- gate 1 and 2: a broker he chose from the list keeps its name ----------
