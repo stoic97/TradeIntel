@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as S
+from services.production.ctr.intake import persist
 from services.production.mirror import feedback as FB
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
@@ -76,6 +77,11 @@ def chapter_page(n: int, trips=TRIPS, imp=IMP, feedback=None, stored=None) -> st
             facts=figs,
             imp=imp,
             sources=s.RiskUnitSourceV1,
+            # the card's "Rows set aside", as the route counts it: here, from imp
+            set_aside=persist.SetAside(
+                unread=max(0, imp.rows_in - imp.rows_parsed - imp.rows_excluded),
+                repeats=imp.rows_excluded,
+            ),
             **(asked if n in FB.CHAPTERS else {}),
             **ctx,
         )

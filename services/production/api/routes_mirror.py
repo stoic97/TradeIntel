@@ -387,6 +387,10 @@ def scope_chapter(request: Request, n: int):
         view=SF.chapter_view(n, figs, read=_fact_reads(request, imp)),
         facts=figs,
         imp=imp,
+        # the "What we could not read" card counts "Rows set aside" as its page does
+        set_aside=(
+            _set_aside(request, imp) if any(f.key == "unread" for f in chapter.facts) else None
+        ),
         next_step=SM.chapter_step(n, len(context["worst_days"].days)),
         # The hero screens this chapter opens, one tap each (the founder's ruling of 17 Dec 2026).
         heroes=[{"href": SM.hero_href(h.key), "title": h.title} for h in SM.heroes_in(n)],
@@ -1009,6 +1013,12 @@ def _plain_refusal(reason: str) -> str:
     return "Scope could not count this trade when this file was read."
 
 
+def _set_aside(request: Request, imp) -> persist.SetAside:
+    """The card's "Rows set aside", counted as the import check counts it."""
+    with make_session(request.app.state.engine) as sess:
+        return persist.set_aside(sess, imp)
+
+
 def _unread(request: Request, imp) -> dict:
     """The rows behind "What we could not read": every row set aside or not read,
     each with its reason, and every trade refused - as the import review lists them."""
@@ -1033,4 +1043,6 @@ def _unread(request: Request, imp) -> dict:
                 (r.row_no, row_words.plain(r.reason)) for r in rows if r.status == "REJECTED"
             ],
             "refused": [_plain_refusal(t.reason) for t in refused],
+            # "Rows set aside" counts what the import check counts, by kind.
+            "set_aside": persist.count_set_aside(rows),
         }
