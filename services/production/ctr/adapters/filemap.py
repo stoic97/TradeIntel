@@ -61,6 +61,12 @@ class FileMap:
     """
 
     exports: tuple[Export, ...]
+    also_works: str | None = None
+    """One sentence a rejection says after the export's name, or none.
+
+    For a reader whose own file is no longer the export the broker shows: the rejection
+    names the export to download and still says this reader's file is read.
+    """
     read: read_map.ReadMap | None = None
     """How the broker's file is read, declared (``read_map``); None for a broker whose reader
     is still written by hand (Dhan, Groww)."""
@@ -114,6 +120,7 @@ def load(path: Path) -> FileMap:
         verified_on=raw.get("verified_on"),
         quantity_unit=quantity_unit,
         exports=exports,
+        also_works=raw.get("also_works"),
         read=read,
     )
 
@@ -135,8 +142,9 @@ def rejection_text(file_map: FileMap, *, looks_like: str, missing: str) -> str:
     Nothing else is shown -- no next step, no other screen, no encouragement.
     """
     wanted = file_map.wanted
-    return (
+    sentence = (
         f"This looks like {looks_like}, and it has no {missing}. "
         f"We need the trade-level export: on {file_map.broker} it is called "
         f"'{wanted.broker_name}' and is under {wanted.where_it_lives}."
     )
+    return f"{sentence} {file_map.also_works}" if file_map.also_works else sentence

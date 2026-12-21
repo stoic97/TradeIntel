@@ -1,0 +1,18 @@
+{#- Step 2's Authorize card and step 3, Sync & review (connect_sync.py): the step bar, then
+    the card. While the sync runs, a page without a script reloads itself; with one, htmx
+    swaps the card. Authorize takes him on to the broker's sign-in page by itself, script or
+    not, and its buttons are plain links. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import steps_bar %}
+{% from "connect/_sync_card.html" import sync_card with context %}
+{% block head_scripts %}{{ super() }}
+{%- if s.go %}<meta http-equiv="refresh" content="1;url={{ s.go }}">{% endif %}
+{%- if s.refresh %}<noscript><meta http-equiv="refresh" content="{{ s.refresh }}"></noscript>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="connect-sync">
+  <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
+  {{ steps_bar(s.step) }}
+  {{ sync_card(s) }}
+</div>
+{% endblock %}

@@ -65,12 +65,12 @@ def dials(html: str) -> list[str]:
 # views with no reading (CHAPTERS_ON_MAIN below) are unchanged.
 ON_MAIN = {
     # The reading line counts pages: one more page (TICKET-899), so "of 18" is "of 19" on Home.
-    # Changed by hand: Your strikes and expiries is one more page, so Home's reading line counts 21.
     "/mirror": [
         # TICKET-1224: Home's reading line counts the pages the rail counts, 20: "of 19" is "of 20".
-        # With Your strikes and expiries it is 21: "of 20" is "of 21", nothing else.
-        "09764b1740b6d8a775d2ea0d0c029e9df9ed4f11781b5be202dccfccddcc36d3",
-        "2db572d060cc045221a4815b397f72350515033882af4e4a13ad6b3616a396a3",
+        # TICKET-1242: Home's dial is by group (home_groups), its figures and mark pinned by hand
+        # in tests/unit/mirror/test_heroes_on_home.py; the chapter dials below are unchanged.
+        "8c810fa14f7c42e1a89f94b355a5bff1de5bd3347fb2a03bc2e03c83b38fecac",
+        "41d6be5627785ca73614a38d7dac93182f76abfed5452ab67ad9e279f15a9974",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade

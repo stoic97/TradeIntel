@@ -6,7 +6,7 @@ day, 1-2 days, 3 days or more). Each cell gives its trades, its result after cha
 of 100 made money, the rate only from 30 trades; each cell opens its trades.
 
 The expected values below are worked by hand from the definition (docs/product/definitions_v1.md,
-section 12), never read back from the program. The words are typed from the D9 request on the
+section 15), never read back from the program. The words are typed from the D9 request on the
 ticket (comment 18633), signed in 18634.
 """
 

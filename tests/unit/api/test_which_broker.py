@@ -10,18 +10,24 @@ have). Gate 5: "See a demo instead" opens the sample; the chosen broker is kept,
 broker" comes back here with it chosen.
 
 The names and lines below are typed from the ticket's gate, not read from the registry.
+
+Changed by hand for 1334: a card is a radio and Next goes on (a tap no longer jumps ahead), each
+card's line says its mode where Connect is open to him, the trust row is three short items shown
+where some Connect is open to him, and step 1 goes on to the Upload tab (mode=upload). Those
+gates are pinned in test_choose_and_tabs.py; the tests here keep the rest of 1270's gate.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from html import unescape
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from services.production.accounts import consent as cs
-from services.production.api import admin_view, brokers
+from services.production.api import admin_view
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.upload import token_for
@@ -98,37 +104,22 @@ def test_signed_out_goes_to_login(client):
 
 def test_seven_cards_in_order_each_with_a_mark_and_a_line(client):
     html = client.get("/connect").text
-    cards = re.findall(
-        r'<button class="broker-card"[^>]*value="([^"]+)"[^>]*>(.*?)</button>', html, re.DOTALL
-    )
+    cards = re.findall(r'<label class="broker-card"[^>]*>(.*?)</label>', html, re.DOTALL)
     names = [
-        re.search(r'<span class="broker-card__name">([^<]+)</span>', c).group(1) for _, c in cards
+        re.search(r'<span class="broker-card__name">([^<]+)</span>', c).group(1) for c in cards
     ]
     assert [unescape(n) for n in names] == CARDS
-    for key, body in cards:
-        assert 'class="broker-logo' in body, key
-        if key != "other":
-            assert "Upload its tradebook" in said(body), "no connection is live today"
+    for body in cards:
+        assert 'class="broker-logo' in body
+        assert said(re.search(r'<span class="broker-card__line">(.*?)</span>', body).group(1))
 
 
-def test_a_card_line_becomes_the_connect_line_once_its_connection_is_live(monkeypatch):
-    live = brokers.Broker(
-        "zerodha",
-        "Zerodha",
-        card=True,
-        connect=True,
-        connect_line="Connect · sign in on Kite each day",
-    )
-    assert live.line == "Connect · sign in on Kite each day"
-    assert brokers.BY_KEY["zerodha"].line == "Upload its tradebook"
-
-
-def test_cards_are_buttons_in_one_form_so_they_work_without_javascript(client):
+def test_cards_sit_in_one_form_so_they_work_without_javascript(client):
     html = client.get("/connect").text
     form = re.search(
         r'<form class="broker-pick"[^>]*method="post"[^>]*action="/connect"[^>]*>', html
     )
-    assert form, "a plain form: a tap posts, no script needed"
+    assert form, "a plain form: Next posts, no script needed"
     assert "<script" not in main_of(html)
 
 
@@ -137,7 +128,10 @@ def test_cards_are_buttons_in_one_form_so_they_work_without_javascript(client):
 
 def test_other_broker_offers_the_nine_as_taps(client):
     html = client.get("/connect").text
-    fold = re.search(r'<details class="broker-others".*?</details>', html, re.DOTALL).group(0)
+    # Changed by hand for 1334: Other's field is a div under the cards, no longer a <details>.
+    fold = re.search(
+        r'<div class="broker-others".*?<!-- /broker-others -->', html, re.DOTALL
+    ).group(0)
     names = [
         unescape(n) for n in re.findall(r'<span class="broker-chip__name">([^<]+)</span>', fold)
     ]
@@ -147,24 +141,24 @@ def test_other_broker_offers_the_nine_as_taps(client):
 
 def test_a_named_broker_goes_on_to_add_your_trades_with_it_chosen(client, engine):
     r = pick(client, broker="dhan")
-    assert (r.status_code, r.headers["location"]) == (303, "/upload?broker=dhan")
+    assert (r.status_code, r.headers["location"]) == (303, "/upload?broker=dhan&mode=upload")
     assert asks(engine) == [], "Scope reads Dhan: nothing to ask for"
 
 
 def test_a_broker_scope_cannot_read_yet_is_counted(client, engine):
     r = pick(client, broker="kotak")
-    assert r.headers["location"] == "/upload?broker=kotak"
+    assert r.headers["location"] == "/upload?broker=kotak&mode=upload"
     assert asks(engine) == [("kotak", None)]
 
 
 def test_a_typed_name_that_is_in_the_list_is_that_broker(client, engine):
     r = pick(client, broker_name="  paytm   money ")
-    assert r.headers["location"] == "/upload?broker=paytm"
+    assert r.headers["location"] == "/upload?broker=paytm&mode=upload"
 
 
 def test_any_other_name_goes_on_and_is_recorded_for_the_admin_page(client, engine):
     r = pick(client, broker_name="ICICI Direct<script>")
-    assert r.headers["location"] == "/upload?broker=other&name=ICICI+Directscript"
+    assert r.headers["location"] == "/upload?broker=other&name=ICICI+Directscript&mode=upload"
     assert asks(engine) == [(None, "ICICI Directscript")]
     page = client.get(r.headers["location"]).text
     assert "<script>" not in main_of(page)
@@ -195,20 +189,19 @@ def test_the_admin_page_counts_what_traders_asked_for(client, engine):
 # ---------- gate 4: the trust lines are the consent's own, and only while a connection is live ----------
 
 
-def test_no_trust_line_claims_a_connection_while_none_is_live(client):
-    assert not brokers.any_connect_live()
-    text = said(main_of(client.get("/connect").text))
-    assert cs.READ_ONLY_PROMISE not in text
-    assert "fetch" not in text.lower()
-
-
-def test_once_a_connection_is_live_the_lines_are_the_consent_text_word_for_word(
-    client, monkeypatch
+def test_no_trust_line_claims_a_connection_to_a_real_trader_while_none_is_open(
+    client, engine, monkeypatch
 ):
-    monkeypatch.setattr(brokers, "any_connect_live", lambda: True)
+    # Changed by hand for 18773: version 3 is reviewed, so Dhan is open to him; a draft closes it.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
+    with make_session(engine) as sess:
+        sess.execute(
+            update(m.Trader).where(m.Trader.login_id == "rikk").values(development_data=False)
+        )
+        sess.commit()
     text = said(main_of(client.get("/connect").text))
-    assert cs.READ_ONLY_PROMISE in text
-    assert cs.BROKER_PULL.how_to_stop in text
+    assert "Read-only" not in text
+    assert "fetch" not in text.lower()
 
 
 # ---------- gate 5: the demo, and the broker kept ----------
@@ -220,11 +213,12 @@ def test_see_a_demo_instead_opens_the_sample(client):
 
 
 def test_change_broker_comes_back_with_it_chosen(client):
-    step2 = client.get("/upload?broker=fyers").text
+    # Changed by hand on merging 1342: Fyers connects now, so its upload tab is named by mode.
+    step2 = client.get("/upload?broker=fyers&mode=upload").text
     assert re.search(r'<a [^>]*href="/connect\?broker=fyers"[^>]*>Change broker</a>', step2)
     back = client.get("/connect?broker=fyers").text
-    chosen = re.search(r'<button class="broker-card[^"]*"[^>]*value="fyers"[^>]*>', back).group(0)
-    assert 'aria-pressed="true"' in chosen
+    chosen = re.search(r'<input class="broker-card__pick"[^>]*value="fyers"[^>]*>', back).group(0)
+    assert "checked" in chosen
 
 
 def test_step_two_names_the_broker_and_says_plainly_when_its_file_cannot_be_read_yet(client):
@@ -232,7 +226,7 @@ def test_step_two_names_the_broker_and_says_plainly_when_its_file_cannot_be_read
     assert "Angel One" in text
     # 1288: read from the columns he confirms, until a checked reader exists.
     assert "Scope has no checked reader for Angel One's file yet" in text
-    dhan = said(main_of(client.get("/upload?broker=dhan").text))
+    dhan = said(main_of(client.get("/upload?broker=dhan&mode=upload").text))
     assert "can't read" not in dhan
 
 
