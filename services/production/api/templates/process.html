@@ -5,6 +5,9 @@
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
   <h1 class="title">Your process</h1>
   <p class="body nb-top"><span class="num">{{ Figure(trades, unit_noun())|count }}</span> {{ unit_noun() }}, counted row by row from your own file.{% if earlier %} Beside each line, the same figure from your last file.{% endif %}</p>
+  {%- if held %}
+  <p class="body process__line">{{ held.text }}</p>
+  {%- endif %}
   {%- for row in rows %}
   <section class="process__row" id="{{ row.key }}">
     <h2 class="card-title">{{ row.name }}</h2>

@@ -19,8 +19,11 @@ Decided here, and each threshold is his own:
   **biggest** is his top tenth by lots, from the smallest size among them up.
 * **Lots** are counted on option trades, as ``mx.average_lots`` counts them; every other trade
   is left out of the Sizing row and counted.
-* **The biggest drop** is ``mx.running_result``'s, by the day he closed, inside from its high's
-  day to its low's day.
+* **Same-day trades only** (``mx.same_day_trips``, applied once, in ``Reading``): every line
+  counts them and opens them. Positions held past the day have their own line (``held_line``).
+* **The biggest drop** is ``mx.running_result``'s over every closed trade, held positions
+  included, so one drop has one pair of dates on every page. By the day he closed, inside from
+  its high's day to its low's day; the trades counted inside and outside it are same-day.
 * **His usual losing day** is the median result of his losing days, a trading day's running
   result read in order of exit time.
 * **A rate needs 30 trades** in its group (``mx.CLOCK_MINIMUM_TRADES``); a thinner group shows
@@ -72,6 +75,7 @@ LABELS: dict[str, str] = {
     "dipped": "Days down more than your usual losing day",
     "fell": "Days that finished lower than that",
     "months": "Months that made money",
+    "held": "Held past the day",
 }
 """What the trade list's filter says a line's trades are. A later row adds its own keys here."""
 
@@ -90,12 +94,21 @@ class Bars:
 
 @dataclass(frozen=True)
 class Reading:
+    """One record as the rows read it. Built from every closed trade; ``trips`` then holds the
+    same-day trades, which every trading figure reads, and ``every`` all of them."""
+
     trips: list
     capital: Decimal | None = None
     figures: dict[str, Bars] | None = None  # by trip id; None when none are stored for this file
     ranges: dict[tuple[str, str], Decimal] | None = (
         None  # (underlying, day) -> the day's range, points
     )
+    every: list = field(init=False)
+
+    def __post_init__(self) -> None:
+        every = list(self.trips)
+        object.__setattr__(self, "every", every)
+        object.__setattr__(self, "trips", mx.same_day_trips(every))
 
 
 @dataclass(frozen=True)
@@ -184,6 +197,24 @@ def _made_money(group, key: str) -> tuple:
     return (
         _count(len(group), units.noun(), key),
         f" {_s(len(group), 'trade', 'trades')}: too few for a rate",
+    )
+
+
+# ---------- Held past the day ----------
+
+
+def held_line(reading: Reading) -> Line | None:
+    """The positions no trading figure counts, said once and opening them; None with none."""
+    held = mx.held_past_day(reading.every)
+    if not held.count:
+        return None
+    return Line(
+        "held",
+        (
+            _count(held.count, "positions", "held"),
+            f" {formatting.held_not_counted(held.count)}",
+        ),
+        {"held": _ids(held.trips)},
     )
 
 
@@ -441,10 +472,20 @@ def _group(trips, key: str) -> tuple:
     return (*out, *_made_money(trips, key))
 
 
+SAME_DAY_COUNTS = "These are trades you closed the day you opened them."
+"""Said under the drop when some positions were held: the report's own sentence, so the counts
+here are not read against a total that holds them."""
+
+
+def _counted(group, key: str) -> tuple:
+    return (*_group(group, key), ".") if group else ("no trades.",)
+
+
 def under_drawdown(reading: Reading) -> Row:
     trips = reading.trips
-    drop = mx.running_result(trips).drop
-    notes = () if reading.capital else ("No capital told.",)
+    drop = mx.running_result(reading.every).drop
+    notes = (SAME_DAY_COUNTS,) if len(trips) < len(reading.every) else ()
+    notes += () if reading.capital else ("No capital told.",)
     if not drop.value or drop.to_day is None:
         return Row(
             "drawdown",
@@ -453,7 +494,7 @@ def under_drawdown(reading: Reading) -> Row:
             empty="No drop: your result never fell from a high.",
             notes=notes,
         )
-    start = drop.from_day or min(_closed(t) for t in trips)
+    start = drop.from_day or min(_closed(t) for t in reading.every)
     inside = [t for t in trips if start <= _closed(t) <= drop.to_day]
     rest = [t for t in trips if t not in inside]
     parts = [
@@ -462,19 +503,17 @@ def under_drawdown(reading: Reading) -> Row:
         " to ",
         formatting.day(drop.to_day),
         ": ",
-        *_group(inside, "drop"),
-        ". The rest of your record: ",
+        *_counted(inside, "drop"),
+        " The rest of your record: ",
+        *_counted(rest, "rest"),
     ]
-    parts += [*_group(rest, "rest"), "."] if rest else ["no trades."]
-    per_day = Decimal(len(inside)) / len({_closed(t) for t in inside})
-    lines = [
-        Line(
-            "drop",
-            tuple(parts),
-            {"drop": _ids(inside), "rest": _ids(rest)},
-            Measure(per_day, "trades a day", "lots"),
-        )
-    ]
+    per_day = (
+        Measure(Decimal(len(inside)) / len({_closed(t) for t in inside}), "trades a day", "lots")
+        if inside
+        else None
+    )
+    sets = {"drop": _ids(inside), "rest": _ids(rest)}
+    lines = [Line("drop", tuple(parts), sets, per_day, meets=per_day is not None)]
     if reading.capital:
         lines.append(
             Line(
@@ -482,7 +521,10 @@ def under_drawdown(reading: Reading) -> Row:
                 (
                     "Your biggest drop was ",
                     _write(
-                        drop.value * 100 / reading.capital, "percent", "out_of_a_hundred", "drop"
+                        drop.value * 100 / reading.capital,
+                        "percent",
+                        "out_of_a_hundred",
+                        "drop" if inside else None,
                     ),
                     " of the capital you told us.",
                 ),
@@ -933,11 +975,10 @@ def members(
 ) -> frozenset[str] | None:
     """The trades behind one figure, asked of the same builders the page drew it from."""
     reading = Reading(list(trips), figures=figures, ranges=ranges)
-    for builder in ROWS:
-        for ln in builder(reading).lines:
-            if key in ln.sets:
-                return ln.sets[key]
-    return None
+    held = held_line(reading)
+    lines = [held] if held else []
+    lines += [ln for builder in ROWS for ln in builder(reading).lines]
+    return next((ln.sets[key] for ln in lines if key in ln.sets), None)
 
 
 def home_preview(trips) -> list[Row]:
