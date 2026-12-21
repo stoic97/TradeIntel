@@ -317,6 +317,7 @@ def params(engine) -> dict[str, list[str]]:
         "trip_id": [first_trip],  # the re-live page: a trade on that Journal
         "year": [str(day)[:4]],  # his year in review: a year his record holds
         "map_id": ["1"],  # columns to confirm (1288): homeward has none, so it 404s
+        "broker": ["dhan", "zerodha"],  # the disconnect ask, one page per broker (1337)
     }
 
 

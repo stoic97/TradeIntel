@@ -96,6 +96,13 @@ def _rows(sess) -> int:
     return sess.execute(text("SELECT count(*) FROM broker_connection")).scalar()
 
 
+def _keys(sess) -> int:
+    """Rows that still hold a key (a lapsed row keeps none)."""
+    return sess.execute(
+        text("SELECT count(*) FROM broker_connection WHERE token_ciphertext != ''")
+    ).scalar()
+
+
 class FakeFetch:
     """Stands in for the connector's fetch: records the key and the since-point it was given."""
 
@@ -181,7 +188,7 @@ def test_disconnect_deletes_the_kept_key(engine, store):
         _store(sess, trader, broker_key, file_key, expires_at=T0 + DAY)
         _api("fetch_on_open")(sess, trader, "dhan", file_key, FakeFetch(), now=T0)
         sess.commit()
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, "dhan")
         sess.commit()
         assert _rows(sess) == 0
         fetch = FakeFetch()
@@ -216,8 +223,11 @@ def test_expiry_deletes_the_copy_and_asks_him_to_connect_again(engine, store, af
         sess.commit()
         assert visit is not None and visit.reconnect is True
         assert fetch.calls == [], "an expired key was used"
-        assert _rows(sess) == 0
+        # Changed by hand for TICKET-1337: the copy of the key is deleted as before; the row stays
+        # with no key, only so the accounts list can say which account needs reconnecting.
+        assert _keys(sess) == 0
         assert not bc.is_connected(sess, trader)
+        assert bc.key_for_fetch(sess, trader, "dhan", file_key) is None
 
 
 def test_a_key_still_alive_one_second_before_expiry_is_used(engine, store):
@@ -361,7 +371,7 @@ def test_a_withdrawn_grant_cannot_keep_a_key(engine, store):
     file_key, broker_key = _fresh()
     with make_session(engine) as sess:
         trader = _trader(sess, store)
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, "dhan")
         with pytest.raises(_api("NoConsentInForce")):
             _store(sess, trader, broker_key, file_key, expires_at=T0 + DAY)
 

@@ -34,6 +34,8 @@ from services.production.api import (
     record_words,
     row_words,
 )
+from services.production.api import heroes as H
+from services.production.api import home_groups as HG
 from services.production.api import market_chart as MC
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
@@ -288,6 +290,19 @@ def scope_home(request: Request):
         if bar is None
         else {b["label"]: b["href"] for b in bar["books"] if b["label"] != "All books"}
     )
+    home = SF.home_context(
+        context,
+        imp,
+        _opened_chapters(request),
+        number=number,
+        read=_fact_reads(request, imp),
+        calculated=charges_known,
+    )
+    # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
+    items = hero_groups(request, trips, imp, context, home["chapters"][1]["answer"])
+    home["view"] = HG.view(
+        items, context["share"].total, gross=not (imp.fees_available or charges_known)
+    )
     return page(
         request,
         "scope/home.html",
@@ -306,15 +321,32 @@ def scope_home(request: Request):
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
-        **SF.home_context(
-            context,
-            imp,
-            _opened_chapters(request),
-            number=number,
-            read=_fact_reads(request, imp),
-            calculated=charges_known,
-        ),
+        start_here=HG.start_here(items),
+        **home,
     )
+
+
+def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> list[dict]:
+    """Home's four groups on the record a hero screen reads (routes_hero: the same trades, the
+    same filter, the same earlier reading), so each wedge is that screen's own aha."""
+    from services.production.api import routes_hero  # it reads this module's record
+
+    with make_session(request.app.state.engine) as sess:
+        expiries = loader.expiries_for(sess, imp)
+        earlier = routes_hero._earlier(sess, request, imp)
+    return HG.groups(H.Record(trips, imp, context, expiries), earlier, patterns)
+
+
+def start_here(request: Request) -> dict | None:
+    """The "Start here" card for the signed-in home (/): the one Scope home shows, read on the
+    record its hero screen reads. None where Scope home would show something else instead."""
+    early, record = load_record(request)
+    request.state.report_filter = None  # "/" draws no report filter bar
+    if early is not None or record is None:
+        return None
+    trips, imp, context = record
+    patterns = SF.hub_answers(context, SF.facts(context, imp))[2]
+    return HG.start_here(hero_groups(request, trips, imp, context, patterns))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
@@ -549,6 +581,7 @@ def scope_fact(request: Request, key: str):
         fact=fact,
         back_href=SM.chapter_href(chapter.number, fact=index + 1),
         spine=SM.spine(key, _read_pages(request), counted_days),
+        tour=SM.tour(key, counted_days),
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,

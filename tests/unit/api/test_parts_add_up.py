@@ -232,6 +232,8 @@ def test_the_books_add_up_to_the_result_on_scope_home(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/mirror").text)
     section = body.split("Your books", 1)[1].split("Four chapters", 1)[0]
     books = [rupee(m.group(0)) for m in re.finditer(MONEY.pattern + r"(?= \d+ trades?\.)", section)]
-    total = figure_after(body, "What we read")
+    # The centre's figure follows the last wedge's name: "Clock" since home's dial is by group
+    # (TICKET-1242), "What we read" before.
+    total = figure_after(body, "Clock")
     assert total == D(4) and len(books) == 2, (books, total, section)
     assert sum(books) == total, (books, total)

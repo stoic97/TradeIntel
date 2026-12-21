@@ -23,8 +23,10 @@ tests counts the brokers. New words are D9-signed on the ticket that brought the
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
+from services.production.api.broker_chip import mask
 from services.production.api.brokers import BLOCKED, BY_KEY
 
 OAUTH = "oauth"
@@ -67,6 +69,99 @@ CONSENT_SUMMARY = "Before you connect: what Scope keeps, for how long, and how t
 COPY = "Copy"
 COPIED = "Copied"
 
+# The docked guide: "Guide me" opens the broker's page in a new tab and docks the steps here,
+# one open at a time, each asking for the values he gets at that step. Its words are D9-signed
+# on the ticket that brought it.
+GUIDE_ME = "Guide me, step by step"
+GUIDE_SHOWN = "Guide showing"
+STEP_OF = "Step {k} of {n}"
+"""Filled in by the guide's script, so the page itself prints no bare count."""
+BACK = "Back"
+NEXT = "Next step"
+CLOSE = "Close guide"
+CLOSE_LABEL = "Close the guide"
+PASTE = "Paste"
+PASTE_BLOCKED = (
+    "Your browser kept Scope from reading what you copied. Tap the box and paste it yourself: "
+    "Ctrl+V, or ⌘V on a Mac."
+)
+GUIDE_NOTE = (
+    "{name} opens in a new tab. This guide stays here: switch back to this tab whenever you have "
+    "a value to paste."
+)
+DONE = "Done"
+"""Read out beside a step's tick."""
+
+OPENED = "opened"
+"""A step that ticks once he has opened the broker's page."""
+REDIRECT_COPIED = "redirect"
+"""A step that ticks once he has copied the redirect URL."""
+
+FAILED = {
+    OAUTH: "Scope couldn't connect {name}. Check your API key, API secret and client ID.",
+    TOKEN: "Scope couldn't connect {name}. Check your client ID and access token.",
+}
+"""A connect the broker refused, naming the boxes to check again (D9 on the checks ticket)."""
+RECONNECT_FAILED = (
+    "Scope couldn't connect {name} again. Check the API key and API secret on your {name} app."
+)
+"""An OAuth broker's sign-in that failed on a connect again: his kept app is what to check."""
+FRESH_TOKEN = "If the token has ended, generate a fresh token on {name} and paste it here."
+"""A token broker's answer that the token must be made again. The phrase below is a link to
+the broker's token page wherever a refusal says it."""
+FRESH_TOKEN_WORDS = "generate a fresh token"
+ALREADY = "Your {name} account {account} is already connected. You can see it in Your accounts."
+"""The same broker account connected for him already: said by its last four only, with a link
+to the list of his connections. One connection per broker stays."""
+ACCOUNTS_WORDS = "Your accounts"
+ACCOUNTS_HREF = "/account#accounts"
+
+
+@dataclass(frozen=True)
+class ClientIdRule:
+    """What a broker's client ID looks like, checked before the broker is asked anything.
+
+    ``refusal`` says what one looks like and where he finds it, never what he typed: a value
+    typed into the wrong box can be a full account number. ``upper`` is True where the broker
+    writes its IDs in capitals, so "ab1234" is kept as "AB1234"."""
+
+    pattern: str
+    refusal: str
+    upper: bool = False
+
+
+class ClientIdRefused(ValueError):
+    """His client ID is not the shape his broker's are. ``sentence`` is the page's line."""
+
+    def __init__(self, sentence: str) -> None:
+        super().__init__(sentence)
+        self.sentence = sentence
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A refusal the Connect frame prints, with one phrase in it linked when ``href`` is set.
+
+    Printed as plain text it is the whole sentence, so a page or a test that reads it as text
+    reads the same words."""
+
+    text: str
+    words: str = ""
+    href: str = ""
+    external: bool = False
+
+    def __str__(self) -> str:
+        return self.text
+
+    @property
+    def parts(self) -> tuple[str, str, str]:
+        """The sentence as the words before the link, the link's words, and the words after."""
+        at = self.text.lower().find(self.words.lower()) if self.words else -1
+        if at < 0:
+            return self.text, "", ""
+        end = at + len(self.words)
+        return self.text[:at], self.text[at:end], self.text[end:]
+
 
 @dataclass(frozen=True)
 class Field:
@@ -95,9 +190,16 @@ REDIRECT = "{redirect}"
 
 @dataclass(frozen=True)
 class Step:
+    """One of the broker's steps. ``asks`` names the form fields whose values he gets at this
+    step: the guide asks for them here. ``done_when`` is what he does at this step that ticks it
+    (``OPENED``, ``REDIRECT_COPIED``), on top of filling what it asks; a step with neither ticks
+    once a later step has, and the last such step once the form is complete."""
+
     title: str
     body: str
     boxed: tuple[Boxed, ...] = ()
+    asks: tuple[str, ...] = ()
+    done_when: str = ""
 
 
 @dataclass(frozen=True)
@@ -110,7 +212,11 @@ class ConnectGuide:
     fields: tuple[Field, ...]
     steps: tuple[Step, ...]
     expiry: str
+    client_id: ClientIdRule
     redirect_path: str = ""
+    today_only: bool = False
+    """The broker gives an app only the current day's trades, so his earlier days come from his
+    tradebook: after the first sync, step 3 asks once for it (``connect_sync``)."""
 
     @property
     def name(self) -> str:
@@ -120,6 +226,11 @@ class ConnectGuide:
     def url(self) -> str:
         """The broker's page where the token or the app is made: the registry's ``connect_url``."""
         return BY_KEY[self.key].connect_url
+
+    @property
+    def token_page(self) -> str:
+        """Where a token broker's fresh token is made; an OAuth broker has none."""
+        return self.url if self.how == TOKEN else ""
 
 
 def _app_form(name: str, *, client_id: str = "") -> tuple[Boxed, ...]:
@@ -169,6 +280,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Use the button above. The console is a separate account from your Kite login: "
                 "sign up with the email on your Zerodha account, or log in if you already have "
                 "one.",
+                done_when=OPENED,
             ),
             Step(
                 "Create a free Personal app",
@@ -180,12 +292,15 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Copy each value into the matching box. Paste the redirect URL exactly: Kite "
                 "refuses even one extra slash.",
                 _app_form("Zerodha", client_id="Yours, from your Kite profile"),
+                asks=("client_id",),
+                done_when=REDIRECT_COPIED,
             ),
             Step(
                 "Copy your API key and secret",
                 "Accept the terms, tap Create and open the app. Copy the API key, then tap Show "
                 "API secret and copy that too. If the secret isn't there yet, wait a minute and "
                 "reload.",
+                asks=("api_key", "api_secret"),
             ),
             Step(
                 "Continue to Zerodha",
@@ -197,6 +312,13 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "Zerodha ends this access each morning around 6am, so you sign in on Zerodha again "
             "each day you trade."
         ),
+        client_id=ClientIdRule(
+            r"[A-Z]{1,4}[0-9]{2,6}",
+            "That isn't a Zerodha client ID. It's letters then digits, like AB1234, on your Kite "
+            "profile.",
+            upper=True,
+        ),
+        today_only=True,
     ),
     ConnectGuide(
         key="dhan",
@@ -217,6 +339,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Open Dhan's API page",
                 "Use the button above and log in to Dhan Web. Then your name (top right), My "
                 "Profile, DhanHQ Trading APIs. No developer sign-up is needed.",
+                done_when=OPENED,
             ),
             Step(
                 "Generate an access token",
@@ -232,9 +355,15 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Tap Generate Access Token. Dhan shows the token only once, so keep its page open "
                 "while you copy it, and your Client ID from the same page. Paste both here and "
                 "tap Connect Dhan.",
+                asks=("token", "client_id"),
             ),
         ),
         expiry="When your token expires, you paste a fresh one here.",
+        client_id=ClientIdRule(
+            r"[0-9]{5,20}",
+            # Dhan's own, D9-signed on its connect ticket: it already says the rule.
+            "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+        ),
     ),
     ConnectGuide(
         key="upstox",
@@ -261,6 +390,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Sign in to Upstox developer apps",
                 "Use the button above and log in with your usual Upstox account. Developer apps "
                 "are free; there is no plan to choose.",
+                done_when=OPENED,
             ),
             Step("Create a new app", "Tap Create New App."),
             Step(
@@ -268,22 +398,31 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Copy each value into the matching box. Paste the redirect URL exactly: Upstox "
                 "refuses even one extra slash.",
                 _app_form("Upstox"),
+                done_when=REDIRECT_COPIED,
             ),
             Step(
                 "Copy your API key and secret",
                 "Accept the terms, tap Done and open the app. Copy the API key, then reveal the "
                 "API secret and copy it.",
+                asks=("api_key", "api_secret"),
             ),
             Step(
                 "Continue to Upstox",
                 "Paste the key and the secret here with your Upstox user ID (UCC, on your Upstox "
                 "profile). Tap Continue to Upstox and sign in. Upstox then sends you back to "
                 "Scope.",
+                asks=("user_id",),
             ),
         ),
         expiry=(
             "Upstox ends this access each night around 3:30am, so you sign in on Upstox again "
             "each day you trade."
+        ),
+        client_id=ClientIdRule(
+            r"[A-Z0-9]{4,12}",
+            "That isn't an Upstox user ID. It's your UCC, the letters and digits on your Upstox "
+            "profile.",
+            upper=True,
         ),
     ),
     ConnectGuide(
@@ -309,23 +448,81 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "Open Groww's API keys page",
                 "Use the button above and log in. If Groww asks you to turn on the Trade API "
                 "first, accept it and come back to API keys.",
+                done_when=OPENED,
             ),
             Step(
                 "Generate an access token",
                 "Tap Generate access token, name it as below, and copy the token.",
                 (Boxed("Token name", APP_NAME),),
+                asks=("token",),
             ),
             Step(
                 "Find your account ID and connect",
                 "Your Groww account ID is under Profile, then Trading preferences. Paste it here "
                 "with the token, then tap Connect Groww.",
+                asks=("client_id",),
             ),
         ),
         expiry="When your Groww token ends, you make a fresh one and paste it here.",
+        client_id=ClientIdRule(
+            r"[A-Za-z0-9]{4,20}",
+            "That isn't a Groww account ID. It's the letters and digits under Profile, then "
+            "Trading preferences, on Groww.",
+        ),
+        today_only=True,
     ),
 )
 
 BY_BROKER: dict[str, ConnectGuide] = {g.key: g for g in GUIDES}
+
+
+def check_client_id(key: str, value: str) -> str:
+    """His client ID as the broker writes it, or ``ClientIdRefused`` saying what one looks like.
+
+    Every broker's connect route calls this first, before anything is sent to the broker, so a
+    mistyped ID is caught on the page with the broker's own example. The value is trimmed, and
+    put in capitals where the broker's IDs are."""
+    rule = BY_BROKER[key].client_id
+    typed = value.strip()
+    if rule.upper:
+        typed = typed.upper()
+    if not re.fullmatch(rule.pattern, typed):
+        raise ClientIdRefused(rule.refusal)
+    return typed
+
+
+def failed(key: str) -> str:
+    """A connect the broker refused, naming the boxes he should check again."""
+    g = BY_BROKER[key]
+    return FAILED[g.how].format(name=g.name)
+
+
+def reconnect_failed(key: str) -> str:
+    """An OAuth broker's connect again that failed: the key and secret on his own app."""
+    return RECONNECT_FAILED.format(name=BY_BROKER[key].name)
+
+
+def fresh_token(key: str) -> str:
+    """A token broker's answer that the token must be made again."""
+    return FRESH_TOKEN.format(name=BY_BROKER[key].name)
+
+
+def already_connected(key: str, account: str) -> str:
+    """The same account is connected already, said by its last four only."""
+    return ALREADY.format(name=BY_BROKER[key].name, account=mask(account))
+
+
+def refusal(key: str, sentence: str) -> Refusal:
+    """A route's refusal ready for the frame: "generate a fresh token" links to a token broker's
+    token page, and "Your accounts" to the list of his connections. Any other sentence is
+    printed as it is."""
+    g = BY_BROKER[key]
+    low = sentence.lower()
+    if g.token_page and FRESH_TOKEN_WORDS in low:
+        return Refusal(sentence, FRESH_TOKEN_WORDS, g.token_page, external=True)
+    if ACCOUNTS_WORDS.lower() in low:
+        return Refusal(sentence, ACCOUNTS_WORDS, ACCOUNTS_HREF)
+    return Refusal(sentence)
 
 
 def frame_for(key: str, base_url: str) -> dict:
@@ -362,9 +559,26 @@ def frame_for(key: str, base_url: str) -> dict:
         "time": GUIDE_TIME,
         "open_label": g.open_label,
         "blocked": BLOCKED.format(name=name),
-        "steps": tuple(Step(s.title, s.body, tuple(boxed(b) for b in s.boxed)) for s in g.steps),
+        "steps": tuple(
+            Step(s.title, s.body, tuple(boxed(b) for b in s.boxed), s.asks, s.done_when)
+            for s in g.steps
+        ),
+        "field_by_name": {x.name: x for x in g.fields},
         "expiry": g.expiry,
         "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,
+        "guide": {
+            "open": GUIDE_ME,
+            "shown": GUIDE_SHOWN,
+            "step_of": STEP_OF,
+            "back": BACK,
+            "next": NEXT,
+            "close": CLOSE,
+            "close_label": CLOSE_LABEL,
+            "paste": PASTE,
+            "paste_blocked": PASTE_BLOCKED,
+            "note": GUIDE_NOTE.format(name=name),
+            "done": DONE,
+        },
     }
