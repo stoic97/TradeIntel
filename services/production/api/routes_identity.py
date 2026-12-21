@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import object_session
 
-from services.production.accounts import auth
+from services.production.accounts import api_keys, auth
 from services.production.api import door, limits
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
@@ -515,26 +515,35 @@ def _upload_changes(sess, trader: m.Trader) -> dict[int, dv.UploadChange]:
 
 @router.get("/account", response_class=HTMLResponse)
 def account(request: Request):
-    from services.production.api import your_accounts
-
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
             return RedirectResponse("/login", status_code=303)
-        imports = sess.scalars(
-            select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
-        ).all()
-        current = loader.current_import(sess, trader)
-        return page(
-            request,
-            "account.html",
-            title="Your account",
-            display_name=trader.display_name,
-            login_id=trader.login_id,
-            imports=imports,
-            changes=_upload_changes(sess, trader),
-            read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
-            reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
-            your_accounts=your_accounts.for_trader(sess, trader),
-            accounts_words=your_accounts,
-        )
+        return account_page(request, sess, trader)
+
+
+def account_page(request: Request, sess, trader: m.Trader, new_key: str | None = None):
+    """Your account; ``new_key`` is an API key just made, shown on this one page and never
+    again."""
+    from services.production.api import your_accounts
+
+    imports = sess.scalars(
+        select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
+    ).all()
+    current = loader.current_import(sess, trader)
+    return page(
+        request,
+        "account.html",
+        title="Your account",
+        display_name=trader.display_name,
+        login_id=trader.login_id,
+        imports=imports,
+        changes=_upload_changes(sess, trader),
+        read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
+        reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
+        api_keys=api_keys.live(sess, trader),
+        new_key=new_key,
+        developers=api_keys.DEVELOPERS,
+        your_accounts=your_accounts.for_trader(sess, trader),
+        accounts_words=your_accounts,
+    )
