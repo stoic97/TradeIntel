@@ -156,6 +156,23 @@ def expiry_day_or_not(t: mx.Trip, expiries: dict) -> Choice | None:
     return EXPIRY_DAYS[0] if days == 0 else EXPIRY_DAYS[1]
 
 
+def expiry_of(t: mx.Trip, expiries: dict) -> date | None:
+    """His contract's expiry, read by the first leg as every expiry filter here reads it; None for
+    shares, or a contract whose expiry the record can't tell (TICKET-822)."""
+    if not t.lines:
+        return None
+    return expiries.get(loader.expiry_key(t.lines[0]))
+
+
+def expired_on(t: mx.Trip, expiries: dict) -> Choice | None:
+    """The date his contract expired: Your calendar's expiry days open their trades with it."""
+    expiry = expiry_of(t, expiries)
+    if expiry is None:
+        return None
+    iso = expiry.isoformat()
+    return iso, iso, formatting.day(iso)
+
+
 def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     """The date he closed it, in the instrument's zone: the calendar's day (TICKET-993)."""
     iso = t.exit_ts.date().isoformat()
@@ -527,6 +544,22 @@ def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     ]
 
 
+def big_loss(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A loser past the wins-and-losses page's line (mx.is_big_loss): the biggest-losers block
+    of the wins-and-losses screen opens exactly the trades its line counts."""
+    if not mx.is_big_loss(t):
+        return None
+    return 0, "yes", f"Lost more than ₹{mx.BIG_LOSS_RUPEES:,.0f}"
+
+
+def quick_close(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A winner or a loser closed within five minutes (mx.is_quick_close): the quick-closes block
+    opens exactly the trades its line reads."""
+    if not mx.is_quick_close(t):
+        return None
+    return 0, "yes", "Won or lost, closed within 5 minutes"
+
+
 BOOK_GROUP_OF = "the book each trade is in, as the verdict splits them"
 """The lookup's key for each trade's book as ``mx.book_groups`` names it, "Other options" too."""
 
@@ -567,6 +600,7 @@ FILTERS = (
     Filter("days", "Expiry day or not", expiry_day_or_not, only=frozenset({"risk"})),
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
+    Filter("expired_on", "Contract expired on", expired_on, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
@@ -576,6 +610,9 @@ FILTERS = (
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
     Filter("counted", "Counted in", counted, only=frozenset({"risk"}), many=True, quiet=True),
+    # The wins-and-losses screen's blocks each open their own trades of a book (TICKET-1245).
+    Filter("big_loss", "Biggest losers", big_loss, only=frozenset({"math"}), quiet=True),
+    Filter("quick", "Closed within 5 minutes", quick_close, only=frozenset({"math"}), quiet=True),
     Filter("half", "Half of the book's days", _half, only=frozenset({"hidden"})),
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.

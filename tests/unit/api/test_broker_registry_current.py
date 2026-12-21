@@ -228,7 +228,10 @@ def test_each_new_broker_shows_its_guide_on_step_2(client, key):
 
 def test_step_1_lists_every_other_broker_in_the_registry_order(client):
     html = client.get("/connect").text
-    fold = re.search(r'<details class="broker-others".*?</details>', html, re.DOTALL).group(0)
+    # Changed by hand for 1334: Other's field is a div under the cards, no longer a <details>.
+    fold = re.search(
+        r'<div class="broker-others".*?<!-- /broker-others -->', html, re.DOTALL
+    ).group(0)
     names = [
         unescape(n) for n in re.findall(r'<span class="broker-chip__name">([^<]+)</span>', fold)
     ]

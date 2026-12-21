@@ -127,9 +127,11 @@
 {#- A labelled input. error=true marks the field (the page states the sentence once,
     above the form); error="..." marks it and says why under the input. A password is
     never written back into the page. as_typed=true asks a phone keyboard not to
-    capitalise, correct or check what goes in, as a login id needs. -#}
-{% macro field(label, name, type="text", value="", error=none, hint=none, autocomplete=none, required=false, as_typed=false) -%}
-<label class="field{% if error %} field--error{% endif %}"><span class="field__label">{{ label }}</span><input class="field__input" name="{{ name }}" type="{{ type }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if as_typed %} autocapitalize="none" autocorrect="off" spellcheck="false"{% endif %}{% if required %} required{% endif %}{% if value and type != "password" %} value="{{ value }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}>{% if error is string %}<span class="field__error">{{ error }}</span>{% endif %}{% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}</label>
+    capitalise, correct or check what goes in, as a login id needs. placeholder is the
+    example shown in an empty box. no_autofill=true asks password managers to leave the box
+    alone, as a broker's key or token needs: his broker password must never land in it. -#}
+{% macro field(label, name, type="text", value="", error=none, hint=none, autocomplete=none, required=false, as_typed=false, placeholder=none, no_autofill=false) -%}
+<label class="field{% if error %} field--error{% endif %}"><span class="field__label">{{ label }}</span><input class="field__input" name="{{ name }}" type="{{ type }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if no_autofill %} data-1p-ignore data-lpignore="true" data-form-type="other"{% endif %}{% if as_typed %} autocapitalize="none" autocorrect="off" spellcheck="false"{% endif %}{% if required %} required{% endif %}{% if value and type != "password" %} value="{{ value }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}>{% if error is string %}<span class="field__error">{{ error }}</span>{% endif %}{% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}</label>
 {%- endmacro %}
 
 {#- The Scope dial, drawn on the server with the page's own figures (handoff section 8,
