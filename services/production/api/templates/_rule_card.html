@@ -1,0 +1,82 @@
+{#- One rule's card on Your rules: its if-then line, when Scope started counting it and where he
+    set it, the days kept, the trades after its line (only the governed trades that broke it, at
+    the net every page prints), and the day strip. On an earlier rule, the period it counted.
+    Keep, change or pause is asked from his own days only, and never suggests a value. -#}
+{% from "_day_strip.html" import day_strip %}
+{% from "_components.html" import money %}
+{% from "_rule_words.html" import kept %}
+
+{% macro kept_days(card) -%}
+{%- if card.traded_days -%}
+Kept on <span class="num">{{ Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept" if card.kept_days else none)|count }}</span> of <span class="num">{{ Figure(card.traded_days, "days")|count }}</span> trading {{ "day" if card.traded_days == 1 else "days" }} since {{ card.since|day }}
+{%- else -%}
+<span class="num">{{ Figure(card.marks|length, "days")|count }}</span> trading {{ "day" if card.marks|length == 1 else "days" }} since {{ card.since|day }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro after_line(card) -%}
+{%- set a = card.after -%}
+{%- if a.n -%}
+{%- set href = "/rules/trades?rule=" ~ card.rule.id ~ "&which=after" -%}
+After the line: <span class="num">{{ Figure(a.n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(a.n) }} · net <span class="num num--{{ a.net|tone }}">{{ Figure(a.net, "rupees", opens=href)|rupees }}</span> · <span class="num">{{ Figure(a.made_money, unit_noun(), opens=href)|count }}</span> of <span class="num">{{ Figure(a.n, unit_noun())|count }}</span> made money
+{%- else -%}
+No trades after the line since {{ card.since|day }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro choices(rule_id, kind) -%}
+<form method="post" action="/rules/choice" class="rule-card__choices">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="rule" value="{{ rule_id }}">
+  <button class="btn btn--pill-small" type="submit" name="choice" value="keep">Keep it</button>
+  <a class="btn btn--pill-small" href="/rules/set?factor={{ kind }}">Change it</a>
+  <button class="btn btn--pill-small" type="submit" name="choice" value="pause">Pause it</button>
+</form>
+{%- endmacro %}
+
+{#- Trade by trade, as the rules page has counted each rule since it was first built: the trades
+    counted, their charges where known, and kept on k of n trades once the stated number is
+    reached. -#}
+{% macro trade_by_trade(v) -%}
+{%- set c = v.card.count -%}
+<details class="rule-card__trades"><summary class="link">Trade by trade</summary>
+  <p class="body-small">{{ c.rule.text }}</p>
+  <p class="body-small"><span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> {{ unit_noun(c.trades|length) }} counted.
+  {%- if c.fees is not none %} Charges on them: {{ money(c.fees, signed=false) }}.{% elif not v.fees_known %} Your file has no charges, so their cost isn't known.{% endif %}</p>
+  <p class="body-small">{{ kept(c, v.verdict_at) }}</p>
+  {%- if c.trades %}
+  <table class="table"><thead><tr><th class="table__day">Day</th><th>Opened</th><th></th></tr></thead><tbody>
+  {%- for t in c.trades %}
+    <tr><td>{{ t.trading_day|day }}</td><td>{{ t.opened }}</td><td class="table__text">{{ "Kept" if t.kept else "Broken" }}</td></tr>
+  {%- endfor %}
+  </tbody></table>
+  {%- endif %}
+</details>
+{%- endmacro %}
+
+{% macro rule_card(v) -%}
+{%- set card = v.card -%}
+<section class="card rule-card" data-section="rule" data-rule="{{ card.rule.id }}">
+  <h2 class="card-title">{{ v.if_then }}</h2>
+  <p class="body-small">Counting since {{ card.since|day }}{% if v.from %} · <a class="link" href="{{ v.from.href }}">From: {{ v.from.title }} ›</a>{% endif %}</p>
+  <p class="body">{{ kept_days(card) }}</p>
+  <p class="body">{{ after_line(card) }}</p>
+  {{ day_strip(card) }}
+  {%- if v.ask %}
+  <p class="body rule-card__ask">Broken on <span class="num">{{ Figure(v.ask.broken, "days")|count }}</span> of <span class="num">{{ Figure(v.ask.of, "days")|count }}</span> trading days since {{ v.ask.since|day }}. Keep it, change it, or pause it?</p>
+  {{ choices(card.rule.id, v.kind) }}
+  {%- endif %}
+  {{ trade_by_trade(v) }}
+</section>
+{%- endmacro %}
+
+{% macro earlier_rule(v) -%}
+{%- set card = v.card -%}
+<div class="rule-card rule-card--earlier" data-rule="{{ card.rule.id }}">
+  <h3 class="body">{{ v.if_then }}</h3>
+  <p class="body-small">{% if v.until == card.since %}For {{ card.since|day }}{% else %}Counted from {{ card.since|day }} to {{ v.until|day }}{% endif %}</p>
+  <p class="body-small">{{ kept_days(card) }}</p>
+  <p class="body-small">{{ after_line(card) }}</p>
+  {{ trade_by_trade(v) }}
+</div>
+{%- endmacro %}

@@ -1,8 +1,9 @@
 {#- Screen A, before the session (TICKET-922): three rows of chips, each a tap. A
     commitment for today, dated when he taps. Nothing is chosen in advance. -#}
 {% extends "layout.html" %}
+{% set nav = "rules" %}
 {% block content %}
-  <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
+  <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
   <h1 class="title">Before the session</h1>
   <p class="body">Tap one in each row, for today. Each is dated when you tap it. Tapping again sets a new one from that moment; the earlier one still counts for the trades before it.</p>
   {%- if carry %}

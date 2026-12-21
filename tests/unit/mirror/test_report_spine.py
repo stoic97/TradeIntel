@@ -49,7 +49,13 @@ TAG = re.compile(r"<[^>]+>")
 ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.DOTALL)
 ATTR = re.compile(r'([\w-]+)(?:="([^"]*)")?')
 MAIN_NAV = re.compile(r'<nav class="bottom-nav[^"]*" aria-label="Main">(.*?)</nav>', re.DOTALL)
-TABS = [("/", "Home"), ("/mirror", "Scope"), ("/journals", "Journal"), ("/account", "Account")]
+TABS = [
+    ("/", "Home"),
+    ("/mirror", "Scope"),
+    ("/journals", "Journal"),
+    ("/rules", "Rules"),  # TICKET-1350: Rules between Journal and Account
+    ("/account", "Account"),
+]
 
 SIGNED_IN = [
     "/",
