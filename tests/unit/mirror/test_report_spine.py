@@ -289,18 +289,19 @@ def test_the_handoff_says_what_903_changed():
 
 
 def test_continue_names_the_first_page_before_anything_is_read(client):
-    for url in ("/", "/mirror"):
-        assert continues(client.get(url).text) == [
-            (f"/mirror/fact/{ORDER[0]}", f"Continue: {TITLE[ORDER[0]]}")
-        ], url
+    # TICKET-1362: Continue left Home (its top row's Open Scope opens the report); the report
+    # keeps it.
+    assert continues(client.get("/mirror").text) == [
+        (f"/mirror/fact/{ORDER[0]}", f"Continue: {TITLE[ORDER[0]]}")
+    ]
+    assert continues(client.get("/").text) == []
 
 
 def test_continue_moves_to_the_first_page_not_yet_read(client, engine):
     read(engine, "fx", ORDER[0], ORDER[1], ORDER[3])
-    for url in ("/", "/mirror"):
-        assert continues(client.get(url).text) == [
-            (f"/mirror/fact/{ORDER[2]}", f"Continue: {TITLE[ORDER[2]]}")
-        ], url
+    assert continues(client.get("/mirror").text) == [
+        (f"/mirror/fact/{ORDER[2]}", f"Continue: {TITLE[ORDER[2]]}")
+    ]
 
 
 def test_a_view_kept_under_an_old_key_counts(client, engine):

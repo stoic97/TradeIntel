@@ -63,12 +63,10 @@ def client(engine):
 
 
 def _card(client) -> str:
-    """TICKET-1242 (ruling 3 of comment 18828): "/" leads with Scope home's "Start here" card in
-    place of the verdict card, and still says which upload it read and opens the report."""
+    """TICKET-1362 (was 1242's Start here card on "/"): Home carries the Start here finding as
+    the "Your edge" chip on Account progress; the report is Open Scope in the top row."""
     body = client.get("/").text
-    at = body.index("data-start-here=")
-    start = body.rindex("<section", 0, at)
-    return body[start : body.index("</section>", at) + len("</section>")]
+    return re.search(r'<a class="hs-find".*?</a>', body, flags=re.DOTALL).group(0)
 
 
 def _rows(client) -> list[str]:
@@ -78,10 +76,10 @@ def _rows(client) -> list[str]:
 # ---------- The card ----------
 
 
-def test_the_card_is_start_here_in_place_of_the_verdict_card(client):
+def test_the_card_is_your_edge_in_place_of_the_verdict_card(client):
     body = client.get("/").text
-    assert 'class="scope-card' not in body
-    assert _readable(_card(client)).startswith("Start here ")
+    assert 'class="scope-card' not in body and "data-start-here=" not in body
+    assert _readable(_card(client)).startswith("Your edge")
 
 
 def test_the_card_no_longer_leads_with_the_share(client):
@@ -90,32 +88,29 @@ def test_the_card_no_longer_leads_with_the_share(client):
     assert "%" not in card
 
 
-def test_the_two_screens_lead_with_the_same_card(client):
+def test_your_edge_opens_the_screen_the_scopes_start_here_opens(client):
     scope = client.get("/mirror").text
     at = scope.index("data-start-here=")
-    card = scope[
-        scope.rindex("<section", 0, at) : scope.index("</section>", at) + len("</section>")
-    ]
-    assert _readable(card) == _readable(_card(client))
+    card = scope[scope.rindex("<section", 0, at) : scope.index("</section>", at)]
+    hero = re.search(r'href="(/scope/hero/[^"]+)"', card).group(1)
+    assert f'href="{hero}"' in _card(client)
     # The report still leads with the verdict.
     lead = re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1)
     assert _readable(lead) == "Your option trades lost ₹2,379."
 
 
-def test_home_still_goes_to_the_report_and_says_so(client):
+def test_home_still_goes_to_the_report(client):
     body = client.get("/").text
-    assert '<a class="link" href="/mirror">Open your report ›</a>' in body
-    assert "Open the Scope" not in body
+    assert '<a class="btn btn--primary hs-btn" href="/mirror">Open Scope</a>' in body
+    assert "Open your report" not in body and "Open the Scope" not in body
 
 
-def test_home_says_which_upload_it_read(client):
-    assert re.search(
-        r"Your report · Upload \d+ · \d\d \w{3} \d{4}", _readable(client.get("/").text)
-    )
+def test_home_says_which_file_it_read(client):
+    assert "From your file of" in _readable(client.get("/").text)
 
 
 def test_the_card_splits_options_from_the_rest_only_when_both_exist(client):
-    assert "Stocks, ETFs and futures" not in _card(client)
+    assert "Stocks, ETFs and futures" not in client.get("/").text
 
 
 # ---------- Days worth a look ----------
@@ -169,10 +164,11 @@ def test_home_and_the_journal_list_agree_on_the_days(client):
 # ---------- What stays, and the empty states ----------
 
 
-def test_the_upload_card_stays_word_for_word(client):
-    text = _readable(client.get("/").text)
-    assert "Upload new trades" in text
-    assert "A new file replaces the days it covers." in text
+def test_the_upload_is_the_top_rows_button(client):
+    """TICKET-1362: the big upload card left Home; Upload new trades is in the top row."""
+    body = client.get("/").text
+    assert '<a class="btn btn--secondary hs-btn" href="/connect">Upload new trades</a>' in body
+    assert "A new file replaces the days it covers." not in _readable(body)
 
 
 def test_no_upload_yet_still_goes_where_the_trader_belongs(engine):
@@ -180,8 +176,9 @@ def test_no_upload_yet_still_goes_where_the_trader_belongs(engine):
     assert fresh.get("/", follow_redirects=False).status_code == 303
 
 
-def test_a_record_with_no_journal_yet_has_the_verdict_and_no_empty_list(engine):
-    """One day, the file's last: it has a result but no Journal, so no list and no heading."""
+def test_a_record_with_no_journal_yet_has_its_net_and_no_empty_list(engine):
+    """One day, the file's last: it has a result but no Journal, so no list and no heading. Its
+    result is Account progress's Net P&L (TICKET-1362: the verdict sentence left Home)."""
     one_day = (
         "\n".join(
             FILE.split("\n")[:1]
@@ -192,7 +189,7 @@ def test_a_record_with_no_journal_yet_has_the_verdict_and_no_empty_list(engine):
     signed_in = sign_up(TestClient(create_app()), engine, "HOME-3", "home-3")
     _upload(signed_in, one_day)
     body = signed_in.get("/").text
-    assert "Your option trades lost ₹9." in _readable(body)
+    assert re.search(r'hs-kpi__fig num num--loss">−₹9<', body)
     assert "Days worth a look" not in body
     assert "Latest Journals" not in body
 

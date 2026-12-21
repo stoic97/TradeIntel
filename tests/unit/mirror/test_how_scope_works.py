@@ -29,12 +29,14 @@ TOUR_JS = ROOT / "services/production/api/static/js/tour.js"
 # --- the words, typed from the gate (D9 on the ticket) -------------------------------------
 TITLE = "How Scope works"
 TEXT = "Four steps. Tap one to see where it is on Home."
+# TICKET-1362: Home's new top row carries the upload and Account progress (#how) carries the
+# finding (Your edge), so the first two steps light those; the words are unchanged.
 STEPS = (
     (
-        ".upload-card",
+        '.hs-actions a[href="/connect"]',
         "After each session, your trades come in: sync your broker, or upload a file.",
     ),
-    (".start-here", "Read your finding in Start here."),
+    ("#how", "Read your finding in Start here."),
     ('main a[href="/rules"]', "Check your rules: tap Your rules."),
     (".week-card", "On Sunday, see your week in Your week."),
 )
@@ -135,13 +137,16 @@ def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch
     html = _home(client, engine, monkeypatch)
     for target, _ in STEPS:
         if target.startswith("."):
-            name = target.lstrip(".")
+            name = target.lstrip(".").split(" ")[0]
             assert re.search(rf'class="[^"]*\b{re.escape(name)}\b', html), target
+        elif target.startswith("#"):
+            assert f'id="{target[1:]}"' in html, target
     body = html[html.index("<main") :]
     assert 'href="/rules"' in body[: body.index("data-tour=")]
-    # Trades come in at the upload card: it opens the page that syncs a broker or takes a file.
-    card = re.search(r'<section class="card upload-card">(.*?)</section>', html, re.S)
-    assert card is not None and 'href="/connect"' in card.group(1)
+    # Trades come in at the top row's Upload new trades: it opens the page that syncs a broker or
+    # takes a file.
+    row = re.search(r'<div class="hs-actions">(.*?)</div>\s*</div>', html, re.S)
+    assert row is not None and 'href="/connect">Upload new trades' in row.group(1)
 
 
 def test_on_sunday_the_week_card_is_on_home(client, engine, monkeypatch):

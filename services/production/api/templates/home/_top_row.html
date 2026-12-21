@@ -1,0 +1,15 @@
+{#- Home's top row: the mark (phone), the broker he reads from, his initial (opens /account) and
+    Guide me; then the two ways on: Open Scope (primary) and Upload new trades (outline). -#}
+{% from "_components.html" import home_lockup, broker_logo %}
+<div class="hs-actions">
+  <div class="hs-actions__who">
+    <span class="hs-mark">{{ home_lockup() }}</span>
+    {%- if chip %}<p class="hs-chipline">{{ broker_logo(chip.broker, 20) }}<span class="hs-chipline__name">{{ chip.broker.name }}</span><span class="hs-chipline__dot" aria-hidden="true">·</span><span class="hs-chipline__state">{{ chip.state }}</span><span class="hs-chipline__short">{{ imported_short }}</span></p>{% endif %}
+    <a class="hs-avatar" href="/account" title="{{ trader_name }}" aria-label="Your account: {{ trader_name }}">{{ (trader_name or "?")[0]|upper }}</a>
+    {%- if tour is defined %}<button class="tour-open hs-actions__guide" type="button" data-tour-open hidden>Guide me</button>{% endif %}
+  </div>
+  <div class="hs-actions__btns">
+    <a class="btn btn--primary hs-btn" href="/mirror">Open Scope</a>
+    <a class="btn btn--secondary hs-btn" href="/connect">Upload new trades</a>
+  </div>
+</div>
