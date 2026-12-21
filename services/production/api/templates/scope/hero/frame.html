@@ -10,7 +10,7 @@
     on the sample): the screen ends on "Set this as my rule". -#}
 {% extends "layout.html" %}
 {% from "_components.html" import before_charges, button, gross_line, notes_button, sample_charges_line, uncounted_line %}
-{% from "scope/hero/_forms.html" import pair, side_line, split_bar %}
+{% from "scope/hero/_forms.html" import each, pair, side_line, split_bar %}
 {% set nav = "rules" %}
 {% block content %}
   {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endset %}
@@ -30,8 +30,8 @@
   <section class="hero-aha" data-hero-part="aha" aria-labelledby="hero-aha-title">
     <p class="label" id="hero-aha-title"><a class="link" href="#hero-{{ a.key }}">{{ a.title }}</a></p>
     {%- if a.sides %}
-    {{ pair(a.sides) }}
-    {{ split_bar(a.sides, a.split) }}
+    {{ pair(a.shown) }}
+    {{ split_bar(a.shown, a.shown_split) }}
     {%- elif a.aha_partial %}
     {% with b=a %}{% include a.aha_partial %}{% endwith %}
     {%- endif %}
@@ -56,7 +56,7 @@
         {%- if screen.once %}
         <p class="body-small">{% if r.figure.label != r.label %}{{ r.figure.label }}, {% endif %}<span class="num">{{ Figure(r.figure.trades, unit_noun())|count }}</span> {{ unit_noun(r.figure.trades) }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.</p>
         {%- else %}
-        <p class="body-small">{{ r.figure.label }}, across <span class="num">{{ Figure(r.figure.trades, unit_noun())|count }}</span> {{ unit_noun(r.figure.trades) }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.{% if r.reference %} {{ side_line(r.reference) }}{% endif %}</p>
+        <p class="body-small">{{ r.figure.label }}, across <span class="num">{{ Figure(r.figure.trades, unit_noun())|count }}</span> {{ unit_noun(r.figure.trades) }}{{ each(r.figure) }}{% if not r.figure.enough %} (too few {{ r.figure.few }}){% endif %}.{% if r.reference %} {{ side_line(r.reference) }}{% endif %}</p>
         {%- endif %}
         {%- endif %}
       </li>
@@ -69,7 +69,7 @@
   {%- endif %}
   <section class="hero-rule" data-hero-part="rule">
     {%- if a.sides and not screen.once %}
-    <p class="body">{{ side_line(a.sides[0]) }}</p>
+    <p class="body">{{ side_line(a.shown[0]) }}</p>
     {%- endif %}
     {% include "scope/hero/_rule.html" %}
   </section>

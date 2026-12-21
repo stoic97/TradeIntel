@@ -3,9 +3,16 @@
     form's figures are always in words beside it, so the bars themselves are hidden from screen
     readers. -#}
 
-{#- One side as a sentence: its name, what it came to (opening its trades), across how many. -#}
+{#- One side as a sentence: its name, what it came to (opening its trades), across how many, and,
+    for a group its screen compares like for like (Side.each), what that came to a trade. -#}
 {% macro side_line(s) -%}
-{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, unit_noun())|count }}</span> {{ unit_noun(s.trades) }}{% if not s.enough %} (too few {{ s.few }}){% endif %}.
+{{ s.label }}: <span class="num num--{{ s.net|tone }}">{{ Figure(s.net, "rupees", opens=s.href)|rupees }}</span> across <span class="num">{{ Figure(s.trades, unit_noun())|count }}</span> {{ unit_noun(s.trades) }}{{ each(s) }}{% if not s.enough %} (too few {{ s.few }}){% endif %}.
+{%- endmacro %}
+
+{#- ", ₹X a trade" after a side's count, when its screen compares it per trade (rikk's D9 of 22
+    Dec 2026: "₹X a trade"); nothing otherwise. -#}
+{% macro each(s) -%}
+{%- if s.each and s.per_trade is not none %}, <span class="num num--{{ s.per_trade|tone }}">{{ Figure(s.per_trade, "rupees")|rupees }}</span> a {{ unit_noun(1) }}{% endif %}
 {%- endmacro %}
 
 {#- A part against the rest, as one sentence. -#}

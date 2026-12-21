@@ -184,12 +184,10 @@ def test_the_helper_says_what_the_clock_aha_prints():
     ]
 
 
-def test_every_two_group_block_on_the_clock_screen_says_per_trade(client):
-    html = client.get("/scope/hero/clock").text
-    for key in ("by-hour", "grid", "first-30"):
-        said = text(section(html, f'data-hero-block="{key}"'))
-        assert f" {SIGNED_EACH}." in said or f" {SIGNED_EACH} (" in said, key
-    first = text(section(html, 'data-hero-block="first-30"'))
+def test_the_first_30_minutes_block_says_each_side_per_trade(client):
+    """The block that sets two groups side by side in words (the by-hour and grid blocks draw
+    every hour or cell, and the aha says their two ends per trade)."""
+    first = text(section(client.get("/scope/hero/clock").text, 'data-hero-block="first-30"'))
     assert "−₹2,000 across 2 trades, −₹1,000 a trade" in first
     assert "−₹23,000 across 38 trades, −₹605 a trade" in first
 
