@@ -27,6 +27,9 @@
   <p class="label label--plain">Your account</p>
   <h1 class="title fact__title">{{ display_name }}</h1>
   <p class="body">Signed in as {{ login_id }}.</p>
+  {%- if your_accounts is defined %}
+  {% include "_your_accounts.html" %}
+  {%- endif %}
   <section class="import__section">
     <h2 class="card-title">Your uploads</h2>
     {%- if imports %}
