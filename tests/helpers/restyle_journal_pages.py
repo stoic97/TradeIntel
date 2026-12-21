@@ -54,6 +54,8 @@ CONTEXT = {
         "rejected": [row(12, "no price")],
         "groups": {"g1": [row(30), row(31)]},
         "excluded": [],
+        # 1,240 rows in, 1,236 read: 4 set aside, 1 not read and 3 the broker's own lines.
+        "set_aside": NS(total=4, unread=1, own_lines=3, repeats=0),
         "first_upload": True,
         "changed_days": [],
         "shrunk_days": [],
@@ -64,6 +66,8 @@ CONTEXT = {
         "rejected": [],
         "groups": {},
         "excluded": [],
+        # 1,240 rows in, 1,236 read: 4 set aside, all of them the broker's own lines.
+        "set_aside": NS(total=4, unread=0, own_lines=4, repeats=0),
         "first_upload": False,
         "changed_days": ["2026-09-08"],
         "shrunk_days": ["2026-09-08"],
@@ -77,6 +81,7 @@ CONTEXT = {
         "rejected": [],
         "groups": {},
         "excluded": [],
+        "set_aside": NS(total=0, unread=0, own_lines=0, repeats=0),
         "days": [],
         "first_upload": True,
     },

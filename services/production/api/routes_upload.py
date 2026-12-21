@@ -706,15 +706,23 @@ def import_review(request: Request, import_id: int):
             if row.flag is s.RowFlag.SUSPECTED_DUPLICATE and row.dup_group:
                 groups.setdefault(row.dup_group, []).append(row)
         excluded = [r for r in rows if r.status == "EXCLUDED"]
-        # The broker's own lines (a note, a charges line, an offsetting entry): set aside and
-        # counted with the rows set aside, and said, so a reader's test that caught a trade
-        # would show here rather than vanish.
-        not_trades = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
         rejected = [
             SimpleNamespace(row_no=r.row_no, reason=row_words.plain(r.reason))
             for r in rows
             if r.status == "REJECTED"
         ]
+        # "Rows set aside" is every row not read as a trade, counted by kind: the rows we
+        # could not read, the broker's own lines (a note, a charges line, an offsetting
+        # entry: said, so a reader's test that caught a trade would show here rather than
+        # vanish), and the repeats of a trade already in the file. Every set-aside row is
+        # exactly one of the three, so the kinds add up to the total.
+        own_lines = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
+        set_aside = SimpleNamespace(
+            total=len(rejected) + len(excluded),
+            unread=len(rejected),
+            own_lines=own_lines,
+            repeats=len(excluded) - own_lines,
+        )
 
         # A first upload has nothing to compare against: every day is new, so the page
         # lists them plainly. Decided here rather than summed in the template (T7).
@@ -735,7 +743,7 @@ def import_review(request: Request, import_id: int):
             imp=imp,
             groups=groups,
             excluded=excluded,
-            not_trades=not_trades,
+            set_aside=set_aside,
             rejected=rejected,
             files=persist.files_read(sess, imp),
             days=days,
