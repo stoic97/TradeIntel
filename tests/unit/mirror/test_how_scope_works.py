@@ -35,7 +35,8 @@ STEPS = (
         "After each session, your trades come in: sync your broker, or upload a file.",
     ),
     (".start-here", "Read your finding in Start here."),
-    ('main a[href="/rules"]', "Check your rules: tap Your rules."),
+    # TICKET-1364 moved this step to Your focus's "Your rules ›" on the new Home
+    ('.hm-focus a[href="/rules"]', "Check your rules: tap Your rules."),
     (".week-card", "On Sunday, see your week in Your week."),
 )
 
