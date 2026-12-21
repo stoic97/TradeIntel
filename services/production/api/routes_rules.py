@@ -560,14 +560,31 @@ def before_session_set(
     return RedirectResponse("/rules/today", status_code=303)
 
 
+def _filled(chosen: chips.RuleFactor | None, value: str | None) -> int | None:
+    """The value a link fills in on the kind it opens, when it is one of that kind's chips;
+    anything else (no kind, a value the lists don't hold, not plain digits) is ignored."""
+    if chosen is None or not value or not (value.isascii() and value.isdigit()):
+        return None
+    return int(value) if int(value) in chosen.values else None
+
+
 @router.get("/rules/set", response_class=HTMLResponse)
 def standing(
-    request: Request, factor: str | None = None, back: str | None = None, fact: str | None = None
+    request: Request,
+    factor: str | None = None,
+    back: str | None = None,
+    fact: str | None = None,
+    kind: str | None = None,
+    value: str | None = None,
 ):
+    """Set a rule. A link may name the kind (``factor``, or ``kind`` as Home's focus writes it)
+    and a value: the kind opens with that value's chip filled in and the cursor on it, and he
+    saves it, or another, with one tap. Saving is the same as without the value."""
     with make_session(request.app.state.engine) as sess:
         _trader, away = _signed_in(request, sess)
         if away:
             return away
+    factor = factor or kind
     chosen = chips.FACTORS.get(factor) if factor else None
     back = _back(back)
     fact = None if back else _fact(fact)
@@ -582,6 +599,7 @@ def standing(
         own=own,
         others=[f for f in chips.FACTORS.values() if f not in own],
         chosen=chosen,
+        filled=_filled(chosen, value),
         back=back,
         fact=fact,
     )

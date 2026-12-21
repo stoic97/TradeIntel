@@ -540,6 +540,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__book-years { display: block; }
 .replay__chart { width: 100%; height: auto; margin: var(--space-4) 0; color: var(--color-navy); }
 .rules__chips { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+/* The chip a link filled in (Set a rule from Home's focus): marked as the one in hand, the cursor on it. */
+.rules__chips [data-prefilled] { box-shadow: inset 0 0 0 2px var(--color-action-blue); font-weight: 600; }
 
 /* The Journal calendar (TICKET-906). The kit draws 18c as a list; the ticket makes it a month.
    Seven columns fit a 390 px phone: 44 px cells, the touch-target floor, with 6 px gaps. A day
