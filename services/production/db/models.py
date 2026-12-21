@@ -18,12 +18,13 @@ profile's timezone, computed once at import and never recomputed from a timestam
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Boolean,
+    Date,
     ForeignKey,
     Index,
     Integer,
@@ -805,6 +806,20 @@ class ColumnMap(Base):
     pending: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
     confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
+class VisitCount(Base):
+    """How many times the door, the sample's home or the login screen was served to someone
+    signed out, a day at a time (TICKET-1256). One row a day and step, and a number: no address,
+    no cookie, no user agent, no id and no trader. A count with nothing about a person beside it
+    is not a record of a person, so there is nothing here for deletion to reach. Pages served, so
+    a visitor who opens the door twice counts twice, and the team's own visits are in it. The
+    day is the India day the page was served."""
+
+    __tablename__ = "visit_count"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    step: Mapped[str] = mapped_column(String(16), primary_key=True)
+    n: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class MarketToken(Base):
