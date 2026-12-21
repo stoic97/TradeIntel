@@ -33,6 +33,7 @@ TOO_FEW = "Fewer than 4 earlier weeks, so no usual week yet."
 NONE_THIS_WEEK = "No trades this week."
 HIDE = "Hide until next week"
 KEPT_ROW = "Kept your rules"
+CARD = 'id="week-card-title"'  # the card's heading on Home
 DETRACTOR_ROW = "Largest detractor"
 
 # --- a hand-worked history: weeks start on Monday, a trade counts in the week it closed ---
@@ -231,12 +232,13 @@ def test_hiding_it_lasts_for_that_week_only(client, engine, monkeypatch):
         follow_redirects=False,
     )
     assert response.status_code == 303 and response.headers["location"] == "/"
-    assert TITLE not in _said(client.get("/").text)
+    # The card itself, by its heading: Home's guide names "Your week" in its hidden steps.
+    assert CARD not in client.get("/").text
     # Another week's card is not hidden by an earlier week's tap.
     for cookie in [c for c in client.cookies.jar if c.name == W.COOKIE]:
         client.cookies.jar.clear(cookie.domain, cookie.path, cookie.name)
     client.cookies.set(W.COOKIE, (monday - timedelta(days=7)).isoformat())
-    assert TITLE in _said(client.get("/").text)
+    assert CARD in client.get("/").text
 
 
 def test_the_card_names_no_cause_gives_no_advice_and_no_other_trader(client, engine, monkeypatch):
