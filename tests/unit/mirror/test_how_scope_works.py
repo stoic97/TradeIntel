@@ -1,0 +1,200 @@
+"""TICKET-1357: Home's "Guide me" opens with one card, "How Scope works": four short steps, each
+pointing at the place on Home it names.
+
+The words are typed here from the ticket's gate and the PR's D9 list, not read back from
+scope_map.py. Home gets no new card, banner or page: the guide is the hidden tour of 1296 (#431),
+and on Home it opens only when he taps Guide me, never by itself.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+from html import unescape
+from html.parser import HTMLParser
+from pathlib import Path
+
+from sqlalchemy import select
+
+from services.production.api import scope_map as S
+from services.production.api import week_card as W
+from services.production.db import models as m
+from services.production.db.session import make_session
+from services.production.mirror import loader
+from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED, verdict_words_in
+
+ROOT = Path(__file__).resolve().parents[3]
+TOUR_JS = ROOT / "services/production/api/static/js/tour.js"
+
+# --- the words, typed from the gate (D9 on the ticket) -------------------------------------
+TITLE = "How Scope works"
+TEXT = "Four steps. Tap one to see where it is on Home."
+STEPS = (
+    (
+        ".upload-card",
+        "After each session, your trades come in: sync your broker, or upload a file.",
+    ),
+    (".start-here", "Read your finding in Start here."),
+    ('main a[href="/rules"]', "Check your rules: tap Rules you set."),
+    (".week-card", "On Sunday, see your week in Your week."),
+)
+
+
+class _Tour(HTMLParser):
+    """The Guide me button, the tour's root and its cards, as the page has them."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.button: dict | None = None
+        self.root: dict | None = None
+        self.cards: list[dict] = []
+        self._in: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "data-tour-open" in a:
+            self.button = a
+        if "data-tour" in a:
+            self.root = a
+        if "data-tour-card" in a:
+            self.cards.append({**a, "text": ""})
+            self._in.append("card")
+        elif self._in:
+            self._in.append(tag)
+
+    def handle_endtag(self, tag):
+        if self._in:
+            self._in.pop()
+
+    def handle_data(self, data):
+        if self._in and self.cards:
+            self.cards[-1]["text"] += data
+
+
+STEP = re.compile(r'<button[^>]*\bdata-tour-step="([^"]*)"[^>]*>(.*?)</button>', re.S)
+
+
+def steps_of(html: str) -> list[tuple[str, str]]:
+    """Each step of the guide's first card: the place it points at, and its words."""
+    first = html[html.index("data-tour-card") :]
+    first = first[: first.index("data-tour-action")]
+    return [(unescape(t), words(w)) for t, w in STEP.findall(first)]
+
+
+def tour_of(html: str) -> _Tour:
+    parsed = _Tour()
+    parsed.feed(html)
+    return parsed
+
+
+def words(text: str) -> str:
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def _trips(engine):
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
+        trips, _ = loader.load_for(sess, trader)
+        return trips
+
+
+def _a_sunday_after_his_last_week(trips) -> date:
+    last = max(t.exit_ts.date() for t in trips)
+    return last - timedelta(days=last.weekday()) + timedelta(days=6)
+
+
+def _home(client, engine, monkeypatch) -> str:
+    """Home on the Sunday after his last week, so the Your week card is on it."""
+    sunday = _a_sunday_after_his_last_week(_trips(engine))
+    monkeypatch.setattr(W, "today", lambda: sunday)
+    return client.get("/").text
+
+
+# ---------- gate 1: the first card is "How Scope works", four steps, each at its place ----------
+
+
+def test_homes_guide_is_declared_once_in_scope_map_and_opens_with_how_scope_works():
+    tour = S.home_tour()
+    first = tour[0]
+    assert (first.title, first.text) == (TITLE, TEXT)
+    assert [(s.target, s.text) for s in first.steps] == list(STEPS)
+
+
+def test_home_carries_the_button_and_the_card_with_its_four_steps(client, engine, monkeypatch):
+    html = _home(client, engine, monkeypatch)
+    tour = tour_of(html)
+    assert tour.button is not None and "Guide me" in words(html)
+    assert tour.root is not None and tour.root.get("data-tour") == "home"
+    first = tour.cards[0]
+    said = words(first["text"])
+    assert TITLE in said and TEXT in said
+    assert steps_of(html) == list(STEPS)
+
+
+def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch):
+    html = _home(client, engine, monkeypatch)
+    for target, _ in STEPS:
+        if target.startswith("."):
+            name = target.lstrip(".")
+            assert re.search(rf'class="[^"]*\b{re.escape(name)}\b', html), target
+    body = html[html.index("<main") :]
+    assert 'href="/rules"' in body[: body.index("data-tour=")]
+    # Trades come in at the upload card: it opens the page that syncs a broker or takes a file.
+    card = re.search(r'<section class="card upload-card">(.*?)</section>', html, re.S)
+    assert card is not None and 'href="/connect"' in card.group(1)
+
+
+def test_on_sunday_the_week_card_is_on_home(client, engine, monkeypatch):
+    """The fourth step's words claim a behaviour: walk the route on a Sunday and see it."""
+    html = _home(client, engine, monkeypatch)
+    assert 'id="week-card-title"' in html
+
+
+def test_the_script_lets_a_step_light_its_place():
+    js = TOUR_JS.read_text(encoding="utf-8")
+    assert "data-tour-step" in js
+    assert "data-tour-auto" in js
+
+
+# ---------- gate 2: no new card, banner or page; it opens only when he taps Guide me ----------
+
+
+def test_the_guide_is_hidden_and_never_opens_by_itself_on_home(client, engine, monkeypatch):
+    html = _home(client, engine, monkeypatch)
+    tour = tour_of(html)
+    assert "hidden" in tour.button
+    assert "hidden" in tour.root
+    assert all("hidden" in card for card in tour.cards)
+    assert tour.root.get("data-tour-auto") == "off"
+
+
+def test_the_words_are_only_inside_the_hidden_guide(client, engine, monkeypatch):
+    html = _home(client, engine, monkeypatch)
+    assert html.count(TITLE) == 1
+    assert html.index(TITLE) > html.index("data-tour=")
+
+
+def test_the_script_is_loaded_on_home(client, engine, monkeypatch):
+    html = _home(client, engine, monkeypatch)
+    assert re.search(r'<script src="/static/js/tour\.js\?v=[0-9a-f]{10}" defer></script>', html)
+
+
+def test_report_pages_still_open_their_own_guide_by_themselves(client):
+    html = client.get(S.fact_href("worst-days", lens=False)).text
+    tour = tour_of(html)
+    assert tour.root is not None and tour.root.get("data-tour-auto") is None
+
+
+# ---------- gate 3: no score, advice or claim; the steps only say where things are ----------
+
+
+def test_no_step_holds_a_figure_a_never_used_word_a_verdict_or_a_claim():
+    first = S.home_tour()[0]
+    for said in (first.title, first.text, *(s.text for s in first.steps)):
+        assert not re.search(r"\d", said), said
+        low = said.lower()
+        for word in NEVER_USED:
+            assert not re.search(rf"\b{re.escape(word)}\b", low), (word, said)
+        for pattern, why in CLAIM_PATTERNS:
+            assert not re.search(pattern, low), (why, said)
+        assert verdict_words_in(said) == [], said
