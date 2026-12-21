@@ -182,12 +182,22 @@ def _recently_and_numbers(request: Request, sess, trader, trips, imp) -> dict:
     """Home's Recently row and Know your numbers, on every trade as printed."""
     from services.production.charges import waterfall
 
+    week = _week(request, sess, trader, trips)
+    if not outcomes.unit_of(imp).single_trades:
+        # A record counted in contract-days has no single trades to say a session, a batting
+        # average or a best trade of: both sections wait for words of their own.
+        return {
+            "session": None,
+            "lately": None,
+            "nums": None,
+            "week_href": home_recent.week_href(week),
+        }
     nets = SM.trade_nets(trips)
     entries = waterfall.load(sess, trader, imp)
     gross_only = not (imp.fees_available or charge_record.known(sess, imp))
-    return home_recent.context(
-        sess, trader, trips, nets, _week(request, sess, trader, trips)
-    ) | home_numbers.context(trips, nets, waterfall.build(entries, trips), entries, gross_only)
+    return home_recent.context(sess, trader, trips, nets, week) | home_numbers.context(
+        trips, nets, waterfall.build(entries, trips), entries, gross_only
+    )
 
 
 @router.post("/home/week/hide")

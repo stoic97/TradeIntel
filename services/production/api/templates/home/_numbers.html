@@ -25,6 +25,7 @@
   {%- endfor %}
 </div>
 {%- endmacro %}
+{%- if nums %}
 <section class="card hs-sec hs-numbers hn" aria-labelledby="hs-numbers">
   <div class="hs-head"><h2 class="card-title" id="hs-numbers">Know your numbers{% if nums.same_day_basis %} <span class="hs-i" title="Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only">ⓘ</span>{% endif %}</h2><a class="link link--back" href="/numbers">All your numbers</a></div>
   <div class="hs-panels">
@@ -49,3 +50,4 @@
   {%- endif %}
   <details class="hs-more"><summary class="hs-more__sum"><span class="hs-more__show">Show all numbers</span><span class="hs-more__hide">Show fewer</span></summary></details>
 </section>
+{%- endif %}
