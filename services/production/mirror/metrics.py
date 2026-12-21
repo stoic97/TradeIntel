@@ -606,12 +606,13 @@ def has_times(trip: Trip) -> bool:
     no time").
 
     A day-level file (Dhan's Global Transactions) gives each trade only its day, written at
-    midnight in India. No exchange trades at midnight, so a trade that opened and closed at
-    exactly 00:00:00 IST has no time, and no figure that needs a time of day reads it."""
+    midnight in India. No exchange trades at midnight, so a side at exactly 00:00:00 IST has
+    no time. A trade opened in Dhan's trade-level file and closed in its Global file (the two
+    read as one record) has one side with no time: its span and its order in the day aren't
+    known either, so it too has no times, and no figure that needs a time of day reads it."""
     entry = trip.entry_ts.astimezone(_INDIA)
     exit_ = trip.exit_ts.astimezone(_INDIA)
-    midnight = (entry.hour, entry.minute, entry.second, exit_.hour, exit_.minute, exit_.second)
-    return midnight != (0, 0, 0, 0, 0, 0)
+    return not (timeless(entry) or timeless(exit_))
 
 
 def timed_trips(trips: list[Trip]) -> list[Trip]:

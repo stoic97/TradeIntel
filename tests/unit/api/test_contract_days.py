@@ -28,14 +28,16 @@ from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import outcomes
+from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import fields as fl
 from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s_v1
+from tests.helpers import dhan_joined_files as joined
 from tests.helpers.form_token import token_for
-from tests.helpers.upload import upload
+from tests.helpers.upload import upload, upload_client, upload_engine
 
 # The ruling's words, D9-signed on the ticket.
 LINE = (
@@ -284,3 +286,90 @@ def test_a_trade_history_record_is_unchanged(trade_history):
         assert 'data-state="single-trades"' not in html, path
     assert TRADE_WORD.search(_text(trade_history["/mirror"]))
     assert "When you trade" in _text(trade_history["/numbers"])  # time of day, as before
+
+
+# Both Dhan files read as one record (dhan_joined). The founder's ruling on TICKET-1317: it
+# counts trades only when every day came from the Trade History file; one day only in Global
+# Transactions and the whole record counts contract-days, with Global's line.
+
+
+def _upload_both(client, trade_text: str, global_text: str):
+    return client.post(
+        "/upload",
+        data={"csrf_token": token_for(client), "broker": "dhan"},
+        files=[
+            ("file", ("TRADE_HISTORY_CSV_made_up.csv", trade_text.encode(), "text/csv")),
+            ("file", ("global-transactions.csv", global_text.encode(), "text/csv")),
+        ],
+        follow_redirects=False,
+    )
+
+
+def _current_unit(client) -> units.Unit:
+    with units.counting(units.TRADE), make_session(client.app.state.engine) as sess:
+        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id.desc())).first()
+        assert trader is not None
+        _trips, imp = loader.load_for(sess, trader)
+        assert imp is not None and imp.adapter_id == "dhan_joined_v1"
+        return outcomes.unit_of(imp)
+
+
+def test_a_joined_record_with_a_global_only_day_counts_contract_days_everywhere(client):
+    response = _upload_both(client, joined.TRADE_TEXT, joined.GLOBAL_TEXT)
+    assert response.status_code == 303, response.text[:400]
+    assert _current_unit(client) is units.CONTRACT_DAY
+    pages = _pages(client)
+    for path in OTHER_COUNTING_PAGES:
+        page = client.get(path)
+        assert page.status_code == 200, path
+        pages[path] = page.text
+    for path, html in pages.items():
+        assert not _counts_in_trades(html), (path, _counts_in_trades(html))
+        lines = UNIT_LINE.findall(html)
+        assert len(lines) == 1, path  # the line, once on every page that counts
+        assert LINE in lines[0], path
+    said = [h for h in pages.values() if "contract-day" in _text(UNIT_LINE.sub("", h))]
+    assert len(said) >= len(SM.FACTS)
+
+
+def _covering_global() -> str:
+    """Global Transactions rows for the Trade History file's own two days, made up: every one
+    is set aside, because the Trade History file has that day."""
+    rows = [
+        (f"{day} Apr 2026 00:00:00", "OPT NIFTY 30 Apr 2026 24000 CE", "NSE", bill, "195",
+         "19500.00", "195", "20085.00", "15.00", "2.70", "6.00", "0.03", "0.27", "6.00", "0.00",
+         "555.00")
+        for day, bill in (("06", "800011"), ("08", "800012"))
+    ]  # fmt: skip
+    return pl.text_of(joined.global_file(rows).encode())
+
+
+CSRF_VALUE = re.compile(r'((?:name="csrf_token"\s+value|name="csrf-token"\s+content)=")[^"]+"')
+
+
+def _same_but_token(html: str) -> str:
+    """The page with its form token blanked: a per-session secret, not anything it says."""
+    return CSRF_VALUE.sub(r'\1"', html)
+
+
+def test_a_joined_record_whose_global_days_are_all_covered_renders_like_trade_history(
+    trade_history, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("SCOPE_DB", f"sqlite:///{tmp_path / 'joined.db'}")
+    monkeypatch.setenv("SCOPE_FILES", str(tmp_path / "joined-files"))
+    other = upload_client(upload_engine())
+    response = _upload_both(other, _trade_history().decode(), _covering_global())
+    assert response.status_code == 303, response.text[:400]
+    assert _current_unit(other) is units.TRADE
+    for path, html in trade_history.items():
+        page = other.get(path)
+        assert page.status_code == 200, path
+        if path == "/mirror/fact/unread":
+            # What we read lists the file's own rows, and the joined file has three more, each
+            # set aside with its reason: the two covered days and Dhan's line under its table.
+            assert "<dt>Rows set aside</dt><dd>3 rows</dd>" in page.text
+            continue
+        # Byte for byte, but for how many rows the joined file has (its stamp says 15, not 12).
+        joined_page = _same_but_token(page.text).replace("12 of 15 rows", "12 of 12 rows")
+        joined_page = joined_page.replace("reading 15 rows", "reading 12 rows")
+        assert joined_page == _same_but_token(html), path
