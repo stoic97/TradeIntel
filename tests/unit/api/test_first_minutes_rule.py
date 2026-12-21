@@ -7,7 +7,9 @@ Sources, each independent of the code under test:
   window keeps it, a day with no trades isn't counted; "after the line" counts the trades
   opened inside the window);
 - the words, as signed in the founder's D9 comment 18926 on the Home ticket:
-  "No trades in the first N minutes";
+  "No trades in the first N minutes", where N is the rule's value, as every N on that list (the
+  founder's ruling on this PR): a set rule reads with its value, the kind before a value is chosen
+  reads "No trades in the first … minutes", and a literal "first N minutes" never reaches a page;
 - every figure below is worked by hand on a made-up record and typed before the code ran; the
   arithmetic is in the comment beside it.
 """
@@ -34,7 +36,9 @@ from tests.helpers.upload import CSRF
 
 IST = ZoneInfo("Asia/Kolkata")
 KIND = "first_minutes"
-SIGNED = "No trades in the first N minutes"  # comment 18926, as signed
+SIGNED = "No trades in the first N minutes"  # comment 18926, as signed; N is the value
+UNCHOSEN = "No trades in the first … minutes"  # the founder's ruling on this PR: no value yet
+LITERAL_N = "first N minutes"  # must never reach a page
 
 D1, D2, D3, D4, D5 = "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"
 DAYS = [D1, D2, D3, D4, D5]  # Mon..Fri; D3 has no trades
@@ -123,7 +127,12 @@ def test_the_words_are_the_signed_words_token_for_token():
     f = chips.FACTORS[KIND]
     for v in f.values:
         assert f.words(v) == SIGNED.replace(" N ", f" {v} ")
-    assert f.label == SIGNED
+    assert f.label == UNCHOSEN
+    # a set rule is named with its value wherever its kind is named
+    assert f.named(30) == "No trades in the first 30 minutes"
+    assert chips.FACTORS["last_hour"].named(14) == "Hour"  # the other kinds as they were
+    for v in f.values:
+        assert LITERAL_N not in f.words(v) and LITERAL_N not in f.chip(v)
     # no if-then line was signed: the card reads the rule's own words
     assert f.if_then == ""
 
@@ -261,7 +270,7 @@ def test_set_a_rule_offers_the_kind_and_saves_only_its_own_values(client, engine
     send(client)
     plain = _main(client.get("/rules/set").text)
     assert f'href="/rules/set?factor={KIND}"' in plain
-    assert SIGNED in _words(plain)
+    assert UNCHOSEN in _words(plain)
     chosen = _main(client.get(f"/rules/set?factor={KIND}").text)
     for v in chips.FACTORS[KIND].values:
         assert f"No trades in the first {v} minutes" in _words(chosen)
@@ -299,3 +308,41 @@ def test_no_banned_word_on_the_pages_that_carry_the_kind(client, engine):
         said = _words(_main(client.get(url).text)).lower()
         for word in banned:
             assert word not in said, (url, word)
+
+
+def test_homes_rule_line_names_the_rule_with_its_value(client, engine):
+    send(client)  # no export date: 04 Jan may still be open, so 03 Jan is the latest complete
+    _first_thirty(engine)
+    home = client.get("/").text
+    line = re.search(r'<p class="[^"]*rules-line[^"]*".*?</p>', home, re.S)
+    # 03 Jan: its 09:30 trade is its first, inside 09:15-09:45: broken at trade 1
+    assert (
+        _words(line.group(0)) == "03 Jan 2024: No trades in the first 30 minutes broken at trade 1"
+    )
+
+
+def test_no_page_ever_prints_a_literal_first_n_minutes(client, engine, monkeypatch):
+    from datetime import date
+
+    from services.production.api import routes_rules
+
+    send(client)
+    rid = _first_thirty(engine, screen="clock")
+    monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 3))
+    urls = [
+        "/",
+        "/rules",
+        "/rules?day=2024-01-02",
+        "/rules/today",
+        "/rules/kept",
+        f"/rules/trades?rule={rid}&which=after",
+        "/rules/set",
+        f"/rules/set?factor={KIND}",
+        "/rules/set?back=/scope/hero/clock",
+        "/scope/hero/clock",
+    ]
+    for url in urls:
+        r = client.get(url)
+        assert r.status_code == 200, url
+        assert LITERAL_N not in _words(r.text), url
+        assert LITERAL_N not in r.text, url

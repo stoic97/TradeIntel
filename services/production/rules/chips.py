@@ -26,6 +26,7 @@ class RuleFactor:
     noun: str = ""  # what a chip's number counts, said on the chip
     one: str = ""  # the noun for 1
     if_then: str = ""  # the rule as an if-then line, for Your rules; {v} and {n} as in phrase
+    named_by_value: bool = False  # a set rule is named by its words, value and all, not its label
 
     def shown(self, value: int) -> str:
         if self.key == "day_down":
@@ -47,6 +48,12 @@ class RuleFactor:
     def words(self, value: int) -> str:
         """The rule in words; {n}, where the phrase has it, is the noun said for the value."""
         return self.phrase.format(v=self.shown(value), n=self.counts(value))
+
+    def named(self, value: int) -> str:
+        """What a set rule is called where its kind is named (Home's rule line): the row's label,
+        or, for a kind whose label leaves its value out ("No trades in the first … minutes"), the
+        rule's own words with its value ("No trades in the first 30 minutes")."""
+        return self.words(value) if self.named_by_value else self.label
 
     def if_then_words(self, value: int) -> str:
         """The rule as an if-then line ("If I'm down ₹5,000 → stop for the day"): the same rule
@@ -100,11 +107,12 @@ FACTORS: dict[str, RuleFactor] = {
         ),
         RuleFactor(
             "first_minutes",
-            "No trades in the first N minutes",
+            "No trades in the first … minutes",
             "No trades in the first {v} {n}",
             (5, 10, 15, 20, 30, 45, 60, 90, 120),
             noun="minutes",
             one="minute",
+            named_by_value=True,
         ),
     )
 }

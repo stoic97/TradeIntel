@@ -62,9 +62,10 @@ from tests.helpers.upload import CSRF
 
 # Gate line 1, typed from the ticket: each hero screen's own kinds, by their names on the chips.
 # 1366 adds "No trades in the first N minutes" to the clock's own kinds: the hero's rule place
-# where the clock's finding (the first 30 minutes) is shown, as its build line says.
+# where the clock's finding (the first 30 minutes) is shown, as its build line says; before a value
+# is chosen it reads "…" for the value (the founder's ruling on that PR).
 KINDS = {
-    "clock": ["Hour", "No trades in the first N minutes"],
+    "clock": ["Hour", "No trades in the first … minutes"],
     "after-loss": ["What would make me stop", "Today's limit"],
     "behaviour": ["Most trades", "Size"],
     "money": ["Today's limit", "Most trades"],
