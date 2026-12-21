@@ -455,6 +455,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .rail__group:has(.rail__seg:nth-of-type(3)) { flex: 3; }
 .rail__group:has(.rail__seg:nth-of-type(4)) { flex: 4; }
 .rail__seg { flex: 1; min-width: 12px; height: 8px; border-radius: 3px; background: var(--color-hairline); }
+/* On a phone the dashes may narrow, so the rail fits inside the gutters at 320 wide. */
+@media (max-width: 420px) { .rail__seg { min-width: 8px; } }
 .rail__seg--read { background: var(--color-faint); }
 .rail__seg[aria-current="page"] { background: var(--color-ink); box-shadow: 0 0 0 2px var(--color-page), 0 0 0 3.5px var(--color-ink); }
 .rail__all { font-size: 14px; font-weight: 600; color: var(--color-action-blue); white-space: nowrap; }

@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 CSS = ROOT / "services/production/api/static/css"
-HOME_BAR = CSS / "pages/home-bar.css"
+HOME_BAR = CSS / "pages/home-record-bar.css"
 HELD = CSS / "pages/held.css"
 APP = CSS / "app.css"
 
