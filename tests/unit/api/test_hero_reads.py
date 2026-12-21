@@ -18,34 +18,36 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from services.production import demo
 from services.production.api import scope_map as SM
 from services.production.db import models as m
 from services.production.db.session import make_session
-from tests.unit.api import figure_pages as P
+from tests.helpers import worlds
+from tests.helpers.upload import upload
 
 ROOT = Path(__file__).resolve().parents[3]
 HERO = "clock"
 FILE = demo.FILE
+HIS_FILE = "demo_file_as_his_own"
 
 
-def _app():
-    from services.production.api.app import create_app
+def _his_file(client, engine) -> None:
+    """The default trader with the demo tradebook uploaded as an ordinary file: his reading,
+    not the demo, with hero screens that have a finding."""
+    worlds.RECORDS[worlds.TRADER](client, engine)
+    upload(client, FILE, name=FILE.name)
 
-    app = create_app()
-    return app, TestClient(app)
+
+worlds.RECORDS.setdefault(HIS_FILE, _his_file)
 
 
 @pytest.fixture()
-def signed_in():
+def signed_in(engine):
     """A trader with one made-up upload, as an ordinary file (not the demo button)."""
-    app, client = _app()
-    P._sign_up(client, app.state.engine, "hero-reader")
-    P._consent(client)
-    P._upload(client, FILE)
+    client = worlds.client_of(HIS_FILE, engine)
+    app = client.app
     with make_session(app.state.engine) as sess:
         imp = sess.scalars(select(m.Import)).one()
         assert not demo.is_demo(imp)
@@ -172,12 +174,7 @@ def test_a_new_upload_starts_at_none_opened(signed_in):
     app, client = signed_in
     client.get(SM.hero_href(HERO))
     again = FILE.read_bytes() + b"\n"  # the same trades, a new file: a new upload
-    client.post(
-        "/upload",
-        files={"file": (FILE.name, again, "text/csv")},
-        data={"csrf_token": P._token(client, "/upload")},
-        follow_redirects=False,
-    )
+    upload(client, content=again, name=FILE.name)
     with make_session(app.state.engine) as sess:
         assert len(sess.scalars(select(m.Import.id)).all()) == 2
         trader, record = _record(app, sess)
@@ -198,26 +195,24 @@ def test_no_trader_has_opened_nothing(signed_in):
 
 
 def test_the_sample_records_nothing():
-    app, client = _app()
+    client = worlds.signed_out()
+    app = client.app
     for hero in SM.HEROES:
         client.get(f"/sample/hero/{hero.key}")
     with make_session(app.state.engine) as sess:
         assert sess.scalars(select(m.FactRead.id)).first() is None
 
 
-def test_the_demo_records_nothing():
-    app, client = _app()
-    P._sign_up(client, app.state.engine, "demo-visitor")
-    P._consent(client)
-    client.post(
-        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
-    )
+def test_the_demo_records_nothing(engine):
+    client = worlds.client_of(worlds.demo(), engine)
+    app = client.app
     assert client.get(SM.hero_href(HERO)).status_code == 200
     assert _hero_rows(app) == []
 
 
 def test_a_signed_out_visit_records_nothing():
-    app, client = _app()
+    client = worlds.signed_out()
+    app = client.app
     client.get(SM.hero_href(HERO), follow_redirects=False)
     with make_session(app.state.engine) as sess:
         assert sess.scalars(select(m.FactRead.id)).first() is None
