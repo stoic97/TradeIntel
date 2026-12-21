@@ -16,20 +16,24 @@ def said(html: str) -> str:
 
 
 def test_the_groww_connect_tab_has_guide_me_with_the_blocked_line(client):
+    """Changed by hand for 1351: the tab is the one Connect frame, whose docked guide opens the
+    same page in a new tab (as Dhan's does, test_guide_me_connect.py). It keeps the hidden
+    button, the blocked-window line and its plain link; the side window's button is gone."""
     html = client.get("/connect/groww").text
-    button = re.search(r"<button\b[^>]*data-guide-me[^>]*>(.*?)</button>", html, re.DOTALL)
-    assert button, "the connect tab has a Guide me button"
-    assert said(button.group(1)) == "Guide me"
+    button = re.search(r"<button\b[^>]*data-guide-open[^>]*>(.*?)</button>", html, re.DOTALL)
+    assert button, "the connect tab has a guide button"
     assert " hidden" in button.group(0), "without a script there is only the plain link"
-    assert f'data-url="{URL}"' in button.group(0)
+    main = html.split("<main", 1)[1].split("</main>", 1)[0]
+    assert "data-guide-me" not in main, "the side window's button is gone from it"
+    guide = re.search(r"<section\b[^>]*data-connect-guide[^>]*>", html)
+    assert guide and f'data-url="{URL}"' in guide.group(0)
     blocked = re.search(
         r'<p\b[^>]*class="[^"]*guide__blocked[^"]*"[^>]*>(.*?)</p>', html, re.DOTALL
     )
     assert blocked and " hidden" in blocked.group(0)
     assert "Your browser kept Groww from opening." in said(blocked.group(1))
     assert f'href="{URL}"' in blocked.group(1)
-    script = "".join(re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.DOTALL))
-    assert "window.open(" in script and "opener = null" in script and "matchMedia" in script
+    assert re.search(r'<script src="/static/js/connect-guide\.js', html)
 
 
 # Review of 19 Dec: Groww's connect page existed, but its upload tab had no connect tab beside it

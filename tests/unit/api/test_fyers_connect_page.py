@@ -26,13 +26,14 @@ from sqlalchemy import select, update
 
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
-from services.production.api import broker_chip, brokers
+from services.production.api import broker_chip, brokers, connect_guides
 from services.production.api import fyers_fetch as ff
 from services.production.api import routes_connect_fyers as rf
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
 from tests.helpers import worlds
+from tests.helpers.connect_frame import through_authorize
 from tests.helpers.form_token import token_for
 from tests.helpers.fyers_fake import (
     ACCESS_TOKEN,
@@ -73,7 +74,9 @@ def _start(him, *, client_id=CLIENT_ID, app_id=APP_ID, secret_id=SECRET_ID, agre
     }
     if agree:
         data["agree"] = "yes"
-    return him.post("/connect/fyers", data=data, follow_redirects=False)
+    # Changed by hand for 1351: the press goes to step 2's Authorize card, which sends him on to
+    # the broker's sign-in page; the helper reads that page off the card.
+    return through_authorize(him, him.post("/connect/fyers", data=data, follow_redirects=False))
 
 
 def _back(him, location: str, *, auth_code=AUTH_CODE, s="ok", state=None):
@@ -135,22 +138,21 @@ def test_the_tab_shows_the_redirect_box_three_fields_the_steps_and_the_consent(c
     page = client.get("/connect/fyers")
     assert page.status_code == 200
     text = _text(page.text)
-    assert "Connect Fyers" in text and rf.INTRO in text and rf.STEPS_TITLE in text
-    assert 'value="http://testserver/connect/fyers/callback"' in page.text
-    assert 'data-copy="fyers-redirect"' in page.text
+    # Changed by hand for 1351: the tab is the one Connect frame, from Fyers' registry entry
+    # (its steps are the signed ones below, set out as titled steps), and there is no tick.
+    assert "Connect Fyers" in text and "How to connect Fyers" in text
+    redirect = re.search(r'<div class="connect-frame__redirect">(.*?)</div>', page.text, re.S)
+    assert redirect and "http://testserver/connect/fyers/callback" in redirect.group(1)
     for name in ("app_id", "secret_id", "client_id"):
         assert f'name="{name}"' in page.text, name
     assert re.search(
         r'type="password"[^>]*name="secret_id"|name="secret_id"[^>]*type="password"', page.text
     )
-    assert (
-        '<a class="btn btn--secondary" href="https://fyers.in/web/api-dashboard/user-apps" '
-        'target="_blank" rel="noopener noreferrer">Open Fyers API dashboard</a>'
-    ) in page.text
-    for step in rf.STEPS:
-        assert step in text
-    assert cs.BROKER_PULL.what_we_fetch in text and rf._terms().key_life in text
-    assert 'name="agree"' in page.text and rf.FOOTER in text
+    assert 'href="https://fyers.in/web/api-dashboard/user-apps"' in page.text
+    assert "Open Fyers API dashboard" in text
+    fyers_terms = next(b for b in cs.BROKER_PULL.brokers if b.key == "fyers")
+    assert cs.BROKER_PULL.what_we_fetch in text and fyers_terms.key_life in text
+    assert 'name="agree"' not in page.text
 
 
 def test_the_tab_says_before_he_connects_that_his_trade_book_fills_the_past(client):
@@ -160,10 +162,13 @@ def test_the_tab_says_before_he_connects_that_his_trade_book_fills_the_past(clie
 
 def test_the_steps_carry_the_app_name_description_and_redirect_url(client):
     """D9's boxed values (the epic's 19 Dec ruling: app name "PlusEV Scope", description "Trade
-    review with PlusEV Scope"), and the redirect URL is this server's /connect/fyers/callback."""
-    steps = " ".join(rf.STEPS)
-    assert "App name: PlusEV Scope." in steps
-    assert "Trade review with PlusEV Scope." in steps
+    review with PlusEV Scope"), and the redirect URL is this server's /connect/fyers/callback.
+
+    Changed by hand for 1351: the values are boxed in the frame's steps, each with Copy."""
+    page = client.get("/connect/fyers").text
+    copies = set(re.findall(r'data-copy="([^"]*)"', page))
+    assert {"PlusEV Scope", "Trade review with PlusEV Scope"} <= copies
+    assert "http://testserver/connect/fyers/callback" in copies
     assert rf.CALLBACK == "/connect/fyers/callback"
 
 
@@ -186,16 +191,14 @@ def test_continue_grants_keeps_the_app_encrypted_and_sends_him_to_fyers_login(cl
     assert _row(engine) is None, "no day's key until he signs in"
 
 
-def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
-    answer = _start(client, agree=False)
-    assert answer.status_code == 400 and rf.NEED_AGREE in _text(answer.text)
-    assert _app(engine) is None and _grants(engine) == []
+# Changed by hand for 1351: there is no tick; pressing Continue is his agreement
+# (test_brokers_on_frame.py), and the client-ID check is the registry's, in these same words.
 
 
 def test_a_client_id_that_is_not_one_is_refused(client, engine):
     answer = _start(client, client_id="not an id!")
-    assert answer.status_code == 400 and rf.BAD_CLIENT_ID in _text(answer.text)
-    assert _app(engine) is None
+    assert answer.status_code == 400 and SIGNED["BAD_CLIENT_ID"] in _text(answer.text)
+    assert _app(engine) is None and _grants(engine) == []
 
 
 def test_a_missing_or_misshapen_app_id_or_secret_is_refused(client, engine):
@@ -208,7 +211,7 @@ def test_a_missing_or_misshapen_app_id_or_secret_is_refused(client, engine):
 def test_a_real_account_connects_under_the_reviewed_version(client, engine):
     """Version 3.1 is reviewed (the 20 Dec switch-on ruling), so a real account connects."""
     _real(engine)
-    assert _connect(client).headers["location"] == "/"
+    assert _connect(client).headers["location"] == "/connect/fyers/sync"
     assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
     assert _row(engine) is not None
 
@@ -231,7 +234,8 @@ def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engi
 def test_the_round_trip_keeps_the_days_key_with_its_expiry_and_lands_home(client, engine):
     before = datetime.now(UTC)
     back = _connect(client)
-    assert back.status_code == 303 and back.headers["location"] == "/"
+    # Changed by hand for 1351: the kept key goes on to step 3's Syncing page.
+    assert back.status_code == 303 and back.headers["location"] == "/connect/fyers/sync"
     row = _row(engine)
     assert row is not None and ACCESS_TOKEN not in row.token_ciphertext
     # Worked by hand: the next 06:30 in India after the sign-in (the made-up token has no exp).
@@ -261,7 +265,7 @@ def test_a_state_his_session_did_not_make_is_refused_and_fyers_is_not_called(cli
     client.app.state.fyers_transport = fake = FakeFyers()
     started = _start(client)
     answer = _back(client, started.headers["location"], state="0" * 32)
-    assert answer.status_code == 400 and rf.STALE_LINK in _text(answer.text)
+    assert answer.status_code == 400 and "This sign-in was lost" in _text(answer.text)
     assert fake.calls == [] and _row(engine) is None
 
 
@@ -278,7 +282,7 @@ def test_another_sessions_state_is_refused(engine):
     started = _start(site)
     _start(other)
     answer = _back(other, started.headers["location"])
-    assert answer.status_code == 400 and rf.STALE_LINK in _text(answer.text)
+    assert answer.status_code == 400 and "This sign-in was lost" in _text(answer.text)
     assert fake.calls == []
 
 
@@ -286,7 +290,8 @@ def test_a_sign_in_fyers_did_not_finish_keeps_nothing(client, engine):
     client.app.state.fyers_transport = fake = FakeFyers()
     started = _start(client)
     answer = _back(client, started.headers["location"], s="error")
-    assert answer.status_code == 400 and rf.NOT_FINISHED in _text(answer.text)
+    # Changed by hand for 1351: step 3's card for a broker that said no (connect_sync).
+    assert answer.status_code == 400 and "Fyers said no" in _text(answer.text)
     answer = _back(client, started.headers["location"], auth_code="")
     assert answer.status_code == 400 and rf.NOT_FINISHED in _text(answer.text)
     assert fake.calls == [] and _row(engine) is None
@@ -324,8 +329,10 @@ def test_fyers_unreachable_keeps_nothing(client, engine):
 
 def test_no_secret_reaches_a_page_or_the_log_on_any_answer(client, engine, caplog):
     with caplog.at_level(logging.DEBUG):
-        pages = [_connect(client).text, client.get("/connect/fyers").text]
-        pages.append(_connect(client, FakeFyers(fy_id="YY12345")).text)
+        # Changed by hand for 1351: the wrong account first, since a second Continue for the
+        # account already connected is refused as already connected.
+        pages = [_connect(client, FakeFyers(fy_id="YY12345")).text]
+        pages += [_connect(client).text, client.get("/connect/fyers").text]
     for secret in (APP_ID, SECRET_ID, ACCESS_TOKEN, AUTH_CODE, CLIENT_ID):
         for text in pages:
             assert secret not in text, secret
@@ -361,9 +368,10 @@ def test_an_ended_key_lands_on_sign_in_again_with_one_button_and_keeps_the_app(c
     again = client.post(
         "/connect/fyers/sign-in", data={"csrf_token": token_for(client)}, follow_redirects=False
     )
+    again = through_authorize(client, again)
     assert again.status_code == 303 and again.headers["location"].startswith(FYERS_LOGIN)
     back = _back(client, again.headers["location"])
-    assert back.headers["location"] == "/" and _row(engine) is not None
+    assert back.headers["location"] == "/connect/fyers/sync" and _row(engine) is not None
 
 
 def test_disconnect_forgets_fyers_alone(client, engine):
@@ -386,7 +394,13 @@ def test_disconnect_forgets_fyers_alone(client, engine):
     assert page.status_code == 200 and rf.DISCONNECTED in _text(page.text)
     assert _row(engine) is None and _app(engine) is None
     assert _row(engine, broker="zerodha") is not None and _app(engine, broker="zerodha") is not None
-    assert _grants(engine) == [(True, cs.BROKER_PULL.version)], "his agreement stays"
+    # Changed by hand for 1351: Disconnect writes the withdrawal for Fyers alone, as Zerodha's
+    # does, so his agreement for Zerodha stays in force.
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version), (False, cs.BROKER_PULL.version)]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        assert bc.has_grant_in_force(sess, trader, "zerodha")
+        assert not bc.has_grant_in_force(sess, trader, "fyers")
 
 
 # ---------- the shared lists and the consent ----------
@@ -433,11 +447,8 @@ def _file_key() -> str:
 # ---------- the words, typed from the D9 request on this ticket ----------
 
 SIGNED = {
-    "INTRO": "Connect your own free Fyers API app. Scope reads your trades with it and nothing "
-    "else.",
     "TODAY_ONLY": "Fyers lets an app read only today's trades. So connecting fills your record "
     "from today on, and your Fyers Trade Book fills the days before: upload it once.",
-    "STEPS_TITLE": "Make your app on Fyers · 5 steps, about two minutes",
     "FOOTER": "Fyers ends this access each morning around 6:30am. Fyers gives Scope only the "
     "trades of the day you sign in. Sign in on each day you trade, or upload your Fyers Trade "
     "Book for the days you missed.",
@@ -445,7 +456,6 @@ SIGNED = {
     "AGAIN": "Sign in on Fyers again to fetch your latest trades.",
     "CONNECTED_LINE": "Scope fetches today's trades each time you open it.",
     "NOT_OPEN": "Connecting Fyers isn't open yet. Upload your tradebook in the meantime.",
-    "NEED_AGREE": "Tick the box to agree before you connect.",
     "BAD_CLIENT_ID": "That isn't a Fyers client ID. It's the code on your Fyers profile, letters "
     "then digits.",
     "NO_KEYS": "Paste your app's App ID and Secret ID.",
@@ -455,36 +465,25 @@ SIGNED = {
     "again.",
     "UNREACHABLE": "We couldn't reach Fyers just now, so nothing was kept. Try again in a minute.",
     "NOT_FINISHED": "Fyers didn't finish the sign-in, so nothing was kept. Try again.",
-    "STALE_LINK": "That sign-in has expired. Tap Continue to Fyers again.",
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Fyers key and your app's ID and "
     "secret, and will fetch nothing more. Your record and reports stay as they are.",
 }
-SIGNED_STEPS = (
-    "Sign in to the Fyers API dashboard with your Fyers login, then open My apps.",
-    "Create a non-trading app. It's free and needs no static IP. Scope never places an order, so "
-    "you don't need a trading app.",
-    "Fill in the form. App name: PlusEV Scope. Redirect URL: tap Copy above and paste it exactly. "
-    "Description, if it asks: Trade review with PlusEV Scope. Webhook: leave it empty. "
-    "Permissions: Transactions Info, which reads your trades and has no order placement.",
-    "Copy your App ID and Secret ID. Accept the terms, tap Create and open the app. Copy the App "
-    "ID, then the Secret ID.",
-    "Connect. Paste both here with your Fyers client ID, tap Continue to Fyers, and sign in on "
-    "Fyers. You come back here and your trades start loading.",
-)
 SIGNED_LABELS = (
     "App ID",
     "Secret ID",
     "Fyers client ID",
     "Continue to Fyers",
     "Open Fyers API dashboard",
-    "Your redirect URL",
+    "Redirect URL for your Fyers app",
 )
 
 
 def test_the_page_words_are_the_requested_ones():
     for name, words in SIGNED.items():
+        if name == "BAD_CLIENT_ID":  # the registry's check says it now (1351)
+            assert connect_guides.BY_BROKER["fyers"].client_id.refusal == words
+            continue
         assert getattr(rf, name) == words, name
-    assert rf.STEPS == SIGNED_STEPS
 
 
 def test_the_labels_on_the_page_are_the_requested_ones(client):

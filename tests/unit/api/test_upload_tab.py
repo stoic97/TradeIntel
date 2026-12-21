@@ -17,7 +17,6 @@ repo's synthetic Dhan sample, split and shifted.
 
 from __future__ import annotations
 
-import dataclasses
 import re
 from html import unescape
 
@@ -145,10 +144,11 @@ OTHER_STEPS = [
 ]
 NOTES = {
     # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
+    # Changed by hand: both Dhan files can be dropped together (D9, comment 18648).
     "dhan": (
         "This file gives each trade its day and Dhan's own charges, but not its time. If "
-        "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
-        "instead: it has the times."
+        "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
+        "together: for the days it covers, its times are used."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }
@@ -160,7 +160,6 @@ KEEP = "Keep these files. Once Scope reads files from {name}, you can add them a
 ASK = "Ask Scope to read {name}"
 ASKED = "Asked. Every ask is counted when we choose the next broker to read."
 BLOCKED = "Your browser kept {name} from opening."
-POINTER = "This file is a one-off. Connect {name} and Scope keeps your trades current."
 
 
 def said(html: str) -> str:
@@ -373,15 +372,18 @@ def test_on_a_phone_the_link_leaves_scope_open_with_the_broker_kept(client):
 
 
 def test_no_pointer_while_no_connection_is_live(client):
-    assert "is a one-off" not in said(main_of(tab(client, "zerodha")))
+    # Changed by hand for 1335: Zerodha's Connect is open on main, so its card has the one-off
+    # box; Angel One connects to nothing, so its card never says an upload is a one-off.
+    assert "is a one-off" not in said(main_of(tab(client, "angelone")))
 
 
-def test_a_live_connection_gets_one_pointer_line(client, monkeypatch):
-    live = dataclasses.replace(brokers.BY_KEY["zerodha"], connect=True)
-    monkeypatch.setitem(brokers.BY_KEY, "zerodha", live)
-    html = tab(client, "zerodha")
-    assert said(main_of(html)).count(POINTER.format(name="Zerodha")) == 1
-    assert 'href="/connect?broker=zerodha"' in html
+def test_a_live_connection_gets_one_pointer_line(client):
+    # Changed by hand for 1335: the pointer keyed on ``Broker.connect`` (which nothing set) is
+    # the upload card's one-off box now, keyed on where Connect is open to him; Dhan's is, for
+    # this development account. Its words are pinned in test_upload_card.py.
+    html = tab(client, "dhan")
+    assert said(main_of(html)).count("An upload is a one-off") == 1
+    assert 'href="/connect/dhan">Go to Connect broker</a>' in html
 
 
 # ---------- gate 2: several files, one record, nothing twice, nothing overwritten ----------

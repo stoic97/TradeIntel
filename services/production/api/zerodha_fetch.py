@@ -138,14 +138,27 @@ def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
         bc.release_fetch(sess, trader, BROKER)
 
 
-def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
-    """Sync now: the same fetch as opening Scope, once ``broker_fetch.SYNC_COOLDOWN`` has passed
-    since the last one, and only while no other run is going."""
+def _claimed(request: Request, sess: Session, trader: m.Trader, gap: timedelta) -> str:
+    """One run, only while no other run is going."""
     if not bc.kept(sess, trader, BROKER):
         return bf.NONE
     if not bc.claim_fetch(sess, trader, BROKER, datetime.now(UTC)):
         return bf.BUSY
     try:
-        return _run(request, sess, trader, bf.SYNC_COOLDOWN)
+        return _run(request, sess, trader, gap)
     finally:
         bc.release_fetch(sess, trader, BROKER)
+
+
+def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
+    """Sync now: the same fetch as opening Scope, once ``broker_fetch.SYNC_COOLDOWN`` has passed
+    since the last one, and only while no other run is going."""
+    return _claimed(request, sess, trader, bf.SYNC_COOLDOWN)
+
+
+def sync(
+    request: Request, sess: Session, trader: m.Trader, progress: bf.Progress
+) -> tuple[str, bf.Came | None]:
+    """The Syncing page's run (``connect_sync``): Sync now's run, with no wait since the last
+    one. It does not count what came, so step 3 reads his record for that."""
+    return _claimed(request, sess, trader, timedelta(0)), None
