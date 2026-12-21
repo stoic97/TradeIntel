@@ -76,6 +76,8 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("math", "Your wins and losses", "strike"),
             Fact("run", "Longest losing run", "run"),
             Fact("clock", "The clock", "clock"),
+            # Every trade by how long it was held: rows and a table, so off the phone dial.
+            Fact("held", "How long you held", "held", on_phone_dial=False),
             # Every single option by strike against the market and by days to expiry: two
             # tables, so off the phone dial.
             Fact("strikes", "Your strikes and expiries", "strikes", on_phone_dial=False),
@@ -315,6 +317,7 @@ PAGE_LINES: dict[str, str] = {
     "math": "How often you won, and by how much",
     "run": "Your longest string of losing trades",
     "clock": "Your results by the hour you traded",
+    "held": "Your trades by how long you held them",
     "strikes": "Your single options by strike and expiry",
     "before": "The market in the minute before you bought",
     "after": "What the price did after your entry",
@@ -500,6 +503,8 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
 
         back = set(after_closed.view(ctx)["came_back_ids"])
         return [t for t in trips if t.trip_id in back]
+    if key == "held":  # every trade sits in one holding-time row
+        return list(trips)
     if key == "strikes":  # every single option: a spread has no one strike
         from services.production.mirror import option_chain
 
@@ -579,6 +584,10 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
         parts = [
             (title, [t for t in shown if t.risk_unit_source in sources])
             for title, sources in RISK_SOURCES
+        ]
+    elif key == "held":  # by the holding-time rows the page draws, in their order
+        parts = [
+            (label, [t for t in shown if mx.held_bucket(t) == k]) for k, label in mx.HELD_BUCKETS
         ]
     elif key == "strikes":  # by the strike cells the page draws, in its order
         from services.production.mirror import option_chain
