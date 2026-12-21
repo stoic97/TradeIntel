@@ -218,3 +218,11 @@ body:has(.hs), .screen:has(.hs) { background: #F4F6FA; }
 @media (max-width: 599px) {
   .hs-mark .lockup-link::after { inset: -8px; }
 }
+@media (max-width: 380px) {
+  /* The narrowest phones: the file's day (with its year) goes under the broker's name, so
+     neither is cut. */
+  .hs-actions__who .hs-chipline { display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center; line-height: 16px; }
+  .hs-chipline .broker-logo { grid-row: 1 / span 2; }
+  .hs-chipline__dot { display: none; }
+  .hs-chipline__short { grid-column: 2; font-size: 12px; }
+}
