@@ -76,19 +76,42 @@ def _rows(client) -> list[str]:
 # ---------- The card ----------
 
 
-def test_the_card_is_your_edge_in_place_of_the_verdict_card(client):
+def _made_money(monkeypatch) -> None:
+    """Ruled on 1364 (comment 18928): Your edge shows only when its better side made money. Every
+    day of this record lost but one (+0.30), so both sides of its finding lost and Home has no
+    chip; here the sides are turned to money made, the same finding and its hero otherwise."""
+    from types import SimpleNamespace
+
+    from services.production.api import home_progress as HP
+
+    real = HP.finding
+
+    def made(card):
+        if not card or not card.get("sides"):
+            return real(card)
+        sides = [SimpleNamespace(label=x.label, net=abs(x.net) + 1) for x in card["sides"]]
+        return real(card | {"sides": sides})
+
+    monkeypatch.setattr(HP, "finding", made)
+
+
+def test_the_card_is_your_edge_in_place_of_the_verdict_card(client, monkeypatch):
     body = client.get("/").text
     assert 'class="scope-card' not in body and "data-start-here=" not in body
+    assert 'class="hs-find"' not in body  # both sides lost: no edge (ruled on 1364)
+    _made_money(monkeypatch)
     assert _readable(_card(client)).startswith("Your edge")
 
 
-def test_the_card_no_longer_leads_with_the_share(client):
+def test_the_card_no_longer_leads_with_the_share(client, monkeypatch):
+    _made_money(monkeypatch)
     card = _readable(_card(client))
     assert "of your losses" not in card
     assert "%" not in card
 
 
-def test_your_edge_opens_the_screen_the_scopes_start_here_opens(client):
+def test_your_edge_opens_the_screen_the_scopes_start_here_opens(client, monkeypatch):
+    _made_money(monkeypatch)
     scope = client.get("/mirror").text
     at = scope.index("data-start-here=")
     card = scope[scope.rindex("<section", 0, at) : scope.index("</section>", at)]
