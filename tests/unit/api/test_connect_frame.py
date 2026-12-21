@@ -436,7 +436,9 @@ def test_each_broker_shows_its_heading_intro_link_and_expiry(key):
     link_words, url = LINK[key]
     links = re.findall(r'<a\b[^>]*href="' + re.escape(url) + r'"[^>]*>(.*?)</a>', html)
     # The intro's link, the panel's Open button, and the blocked-window line's plain link.
-    assert [cf.said(w) for w in links] == [link_words, OPEN[key], "Open it here"]
+    # Changed by hand for TICKET-1339: the docked guide repeats the Open button in its header,
+    # and the blocked-window line moved into the guide, which is what opens the broker's tab.
+    assert [cf.said(w) for w in links] == [link_words, OPEN[key], OPEN[key], "Open it here"]
     assert html.count('target="_blank" rel="noopener noreferrer"') >= 2
     expiry = re.search(r'<p class="[^"]*connect-frame__expiry[^"]*">(.*?)</p>', html, re.DOTALL)
     assert expiry and cf.said(expiry.group(1)) == EXPIRY[key]
@@ -559,7 +561,9 @@ def test_the_consent_text_is_folded_and_the_statement_sits_above_the_button(clie
     assert " open" not in fold.group(0).split(">", 1)[0], "folded until he opens it"
     summary = re.search(r"<summary\b[^>]*>(.*?)</summary>", fold.group(1), re.DOTALL)
     assert summary and cf.said(summary.group(1)) == CONSENT_SUMMARY
-    inside = cf.said(fold.group(1))
+    # Changed by hand on merging 1337: "your settings" is a link to his accounts list, so the
+    # full stop after it follows a tag; the words read the same.
+    inside = re.sub(r" ([.,])", r"\1", cf.said(fold.group(1)))
     for words in (
         cs.BROKER_PULL.what_we_fetch,
         cs.BROKER_PULL.promise,
@@ -597,12 +601,16 @@ def test_once_agreed_the_fold_and_statement_stay_and_there_is_still_no_tick(clie
 
 def test_guide_me_stays_hidden_while_its_hidden_attribute_is_set(client):
     """At phone width, and with no script, "Guide me" showed on the frame: the kit's .btn sets a
-    display, which beats the hidden attribute. The frame's own stylesheet hides it."""
+    display, which beats the hidden attribute. The frame's own stylesheet hides it.
+
+    Changed by hand for TICKET-1339: the frame's button is now the docked guide's, shown by its
+    script at every width (a phone gets the guide as a full-width sheet), and the rule covers
+    every hidden element in the frame, the guide's own buttons included."""
     css = CSS.read_text(encoding="utf-8")
-    rule = re.search(r"\.connect-frame \[data-guide-me\]\[hidden\] \{([^}]*)\}", css)
+    rule = re.search(r"\.connect-frame \[hidden\] \{([^}]*)\}", css)
     assert rule and "display: none" in rule.group(1)
     html = cf.main_of(client.get("/connect/dhan").text)
     frame = html.split('class="connect-frame"', 1)[1]
-    button = re.search(r"<button\b[^>]*data-guide-me[^>]*>", frame)
-    assert button, "Guide me sits inside the frame, where the rule reaches it"
-    assert " hidden" in button.group(0), "hidden until the script shows it on a wide screen"
+    button = re.search(r"<button\b[^>]*data-guide-open[^>]*>", frame)
+    assert button, "the guide's button sits inside the frame, where the rule reaches it"
+    assert " hidden" in button.group(0), "hidden until the script shows it"

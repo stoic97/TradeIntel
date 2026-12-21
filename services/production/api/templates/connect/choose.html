@@ -1,32 +1,34 @@
-{#- Step 1 of adding his trades: which broker. A tap on a card goes on to step 2
-    with that broker; "Other broker" opens the nine named brokers as taps and a field for any
-    other name. Plain forms: every tap posts, no script. Its words await D9 (the PR lists them). -#}
+{#- Step 1 of adding his trades: which broker. A card is a choice (a radio) and Next goes on to
+    step 2 with it; each card's line says the broker's mode. "Other broker" opens the named
+    brokers as taps and a field for any other name. Plain forms work without a script; the one
+    script only keeps Next off until a card is picked, and shows Other's field when it is.
+    Its new words are D9-signed on the ticket (19 Dec 2026); the four connect lines and
+    "Upload its tradebook" keep their own D9 on #408. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import broker_logo, steps_bar %}
 {% block content %}
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
   {{ steps_bar(1) }}
   <h1 class="title">Which broker do you trade with?</h1>
-  <p class="body">Pick yours to see how to bring its trades in.</p>
-  {%- if trust %}
-  <ul class="broker-trust body-small">
-    {%- for line in trust %}<li>{{ line }}</li>{% endfor %}
-  </ul>
-  {%- endif %}
+  <p class="body">{{ sub_line }}</p>
   {%- if error %}
   <p class="field__error field__error--block" role="alert">{{ error }}</p>
   {%- endif %}
-  <form class="broker-pick" method="post" action="/connect">
+  {%- set other_picked = chosen == 'other' or chosen in others|map(attribute='key')|list %}
+  <form class="broker-pick" id="broker-pick" method="post" action="/connect">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="broker-cards">
-      {%- for b in cards %}
-      <button class="broker-card" type="submit" name="broker" value="{{ b.key }}" aria-pressed="{{ 'true' if chosen == b.key else 'false' }}">{{ broker_logo(b) }}<span class="broker-card__text"><span class="broker-card__name">{{ b.name }}</span><span class="broker-card__line">{{ b.line }}</span></span></button>
+    <div class="broker-cards" role="radiogroup" aria-label="Broker">
+      {%- for b, line in cards %}
+      <label class="broker-card"><input class="broker-card__pick" type="radio" name="broker" value="{{ b.key }}" required{% if chosen == b.key %} checked{% endif %}>{{ broker_logo(b) }}<span class="broker-card__text"><span class="broker-card__name">{{ b.name }}</span><span class="broker-card__line">{{ line }}</span></span></label>
       {%- endfor %}
-      <button class="broker-card" type="submit" name="broker" value="other" aria-pressed="{{ 'true' if chosen == 'other' or chosen in others|map(attribute='key')|list else 'false' }}"><span class="broker-logo broker-logo--mark" style="--logo-size: 32px" aria-hidden="true">+</span><span class="broker-card__text"><span class="broker-card__name">Other broker</span><span class="broker-card__line">Find yours by name</span></span></button>
+      <label class="broker-card"><input class="broker-card__pick" type="radio" name="broker" value="other" required{% if other_picked %} checked{% endif %}><span class="broker-logo broker-logo--mark" style="--logo-size: 32px" aria-hidden="true">+</span><span class="broker-card__text"><span class="broker-card__name">Other broker</span><span class="broker-card__line">{{ other_line }}</span></span></label>
     </div>
   </form>
-  <details class="broker-others" id="other-broker"{% if chosen == 'other' or chosen in others|map(attribute='key')|list %} open{% endif %}>
-    <summary class="broker-others__summary">Other broker</summary>
+  {#- Other broker's field sits right under the cards, shown once the Other card is picked: the
+      named brokers as taps and a field for any other name. Without a script, Other and Next come
+      back here with it shown. Its own forms, so it can't sit inside the cards' form; Next
+      belongs to that form by its form attribute. #}
+  <div class="broker-others" id="other-broker"{% if not other_picked %} hidden{% endif %}>
     <form class="broker-pick" method="post" action="/connect">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="broker-chips">
@@ -37,9 +39,35 @@
     </form>
     <form class="broker-name" method="post" action="/connect">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="field"><span class="field__label">Not in the list? Type your broker's name</span><input class="field__input" type="text" name="broker_name" minlength="3" maxlength="40" autocomplete="off" autocapitalize="words" required></label>
+      <label class="field"><span class="field__label">Not in the list? Type your broker's name</span><input class="field__input" type="text" name="broker_name" minlength="3" maxlength="40" autocomplete="off" autocapitalize="words" required{% if typed %} value="{{ typed }}"{% endif %}></label>
       <button class="btn btn--secondary btn--block" type="submit">Next</button>
     </form>
-  </details>
+  </div><!-- /broker-others -->
+  <button class="btn btn--primary broker-next" id="broker-next" type="submit" form="broker-pick">Next</button>
+  {%- if trust %}
+  <ul class="broker-trust body-small" aria-label="What Scope does with your broker account">
+    {%- for line in trust %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  {%- endif %}
+  {% include "_public_count.html" %}
   <p class="body-small broker-demo"><a class="link" href="/sample">See a demo instead</a></p>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById("broker-pick");
+  var next = document.getElementById("broker-next");
+  var fold = document.getElementById("other-broker");
+  if (!form || !next) return;
+  function sync() {
+    var on = form.querySelector('input[name="broker"]:checked');
+    var other = !!on && on.value === "other";
+    next.disabled = !on;
+    next.hidden = other; // Other goes on by a named tap or a typed name, in its own field
+    if (fold) fold.hidden = !other;
+  }
+  form.addEventListener("change", sync);
+  sync();
+})();
+</script>
 {% endblock %}

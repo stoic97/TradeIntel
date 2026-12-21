@@ -67,8 +67,10 @@ ON_MAIN = {
     # The reading line counts pages: one more page (TICKET-899), so "of 18" is "of 19" on Home.
     "/mirror": [
         # TICKET-1224: Home's reading line counts the pages the rail counts, 20: "of 19" is "of 20".
-        "97ab475fad1b13ca289189bfd999426c13b835df79e51ce5b53c3ef4fe7b48e8",
-        "19acb2688c83ee30c6f8d20b264134f5491a268de2491f261dfe05a6884f9824",
+        # TICKET-1242: Home's dial is by group (home_groups), its figures and mark pinned by hand
+        # in tests/unit/mirror/test_heroes_on_home.py; the chapter dials below are unchanged.
+        "8c810fa14f7c42e1a89f94b355a5bff1de5bd3347fb2a03bc2e03c83b38fecac",
+        "41d6be5627785ca73614a38d7dac93182f76abfed5452ab67ad9e279f15a9974",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade

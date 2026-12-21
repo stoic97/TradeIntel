@@ -187,7 +187,9 @@ def steps_of(html: str) -> list[str]:
 
 
 def tab(client, key: str, name: str | None = None) -> str:
-    query = f"broker={key}" + (f"&name={name}" if name else "")
+    # Changed by hand for 1334: mode=upload is how step 1 opens the Upload tab; a link with the
+    # broker alone opens Connect where Connect is open to him (Dhan, for this account).
+    query = f"broker={key}" + (f"&name={name}" if name else "") + "&mode=upload"
     page = client.get(f"/upload?{query}")
     assert page.status_code == 200
     return page.text
@@ -292,7 +294,8 @@ def _ask(client, **data):
 def test_one_tap_records_the_ask_for_the_admin_page_and_says_so(client, engine):
     response = _ask(client, broker="kotak")
     assert response.status_code == 303
-    assert response.headers["location"] == "/upload?broker=kotak&asked=1"
+    # Changed by hand for 1334: the ask comes back to the Upload tab.
+    assert response.headers["location"] == "/upload?broker=kotak&mode=upload&asked=1"
     with make_session(engine) as sess:
         rows = sess.scalars(select(m.BrokerAsked).where(m.BrokerAsked.tapped.is_(True))).all()
         assert [(r.broker_key, r.name) for r in rows] == [("kotak", None)]

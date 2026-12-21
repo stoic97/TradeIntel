@@ -87,6 +87,10 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
+    # The one public line, "{N} tradebooks read so far": worked out only where a page says it.
+    from services.production.api import public_count
+
+    context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
     # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
     # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
@@ -511,6 +515,8 @@ def _upload_changes(sess, trader: m.Trader) -> dict[int, dv.UploadChange]:
 
 @router.get("/account", response_class=HTMLResponse)
 def account(request: Request):
+    from services.production.api import your_accounts
+
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
@@ -529,4 +535,6 @@ def account(request: Request):
             changes=_upload_changes(sess, trader),
             read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
             reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
+            your_accounts=your_accounts.for_trader(sess, trader),
+            accounts_words=your_accounts,
         )
