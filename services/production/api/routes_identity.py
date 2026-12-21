@@ -499,6 +499,8 @@ def _upload_changes(sess, trader: m.Trader) -> dict[int, dv.UploadChange]:
 
 @router.get("/account", response_class=HTMLResponse)
 def account(request: Request):
+    from services.production.api import your_accounts
+
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
@@ -517,4 +519,6 @@ def account(request: Request):
             changes=_upload_changes(sess, trader),
             read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
             reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
+            your_accounts=your_accounts.for_trader(sess, trader),
+            accounts_words=your_accounts,
         )

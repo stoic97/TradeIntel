@@ -39,7 +39,7 @@ RATE_PROSE_OUTSIDE_TABLES = re.compile(
 """A rate in a sentence, written as a percent."""
 SHARES = (
     "of your losses",
-    "of all you lost",
+    # "of all you lost" was the chapter hub's wedge only; home's dial is by group (TICKET-1242).
     "of this book's losses",
     "of what your winners made",
     "of premium",
@@ -49,7 +49,8 @@ SHARES = (
 """Shares a page may still write as a percent: each ends a "N% <share>" phrase."""
 ALLOWED = {
     "the five days as a share of the days traded": r"trading days \(about N%\)",
-    "the dial's five days, as a share of what he lost": r"days[\s|]+lost N%",
+    # "the dial's five days, as a share of what he lost" left with the chapter hub's wedges: home's
+    # dial is by group (TICKET-1242). The share is still said in full by chapter 1's answer.
     "the reveal's centre figure, said in full under it": r"worst days[\s|]+N%",
     "a number he set in per cent of his capital": r"N% of ₹\d",
 }

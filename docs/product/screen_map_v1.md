@@ -9,13 +9,13 @@ The rule that fills home is in `docs/product/home_standard_v1.md`. This file say
 ## The screens, and how he moves
 
 - **Home: the dial and the 8 cards under it.**
-  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), as TICKET-1242 builds them.
-  - Until then, the dial's wedges are the four report chapters (`scope_facts.hub_answers`).
+  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), built by TICKET-1242 (`services/production/api/home_groups.py`). Wins and losses opens the wins-and-losses page and the centre opens chapter 1 until their own screens are on main.
+  - Under the dial, "Start here" opens the marked group's screen; the signed-in "/" carries the same card. The four chapters stay on home, below it.
 - **Hero screens, one tap from their wedge:**
   - Scope into your clock (`/scope/hero/clock`)
   - Scope into your behaviour (`/scope/hero/behaviour`)
   - Scope into your decisions (`/scope/hero/after-loss`)
-  - Where your money went (TICKET-1243, planned)
+  - Where your money went (`/scope/hero/money`), one tap from home under "Your books" and from chapter 1 (TICKET-1243)
   - Your numbers to hit (TICKET-1245, planned)
 - **Behind a tap:** the report's chapter and fact pages (`/mirror/chapter/<n>`, `/mirror/fact/<key>`, `services/production/api/scope_map.py`), Your numbers (`/numbers`), Your process (`/process`), the Journals, rules, challenge, budget, the factor map, the day page and the charges page.
 
@@ -38,7 +38,7 @@ Cards 2 to 7 are Your numbers' six tiles (`services/production/api/numbers.py`).
 |---|---|---|---|
 | 1 | His result for the period | `scope_facts.home_view` (centre) | Centre (Basics) |
 | 2 | Result by book (options, others): the verdict sentence | `mirror.metrics.verdict` | Centre (Basics), the line under it |
-| 3 | Each book on one scale | `books_chart.py` | Hero: Where your money went, block 1 (TICKET-1243). On home until then |
+| 3 | Each book on one scale | `books_chart.py` | Hero: Where your money went, block "books" (TICKET-1243). Also on home until TICKET-1242 rebuilds it |
 | 4 | Trades that made money, of a hundred, against break-even | `scope_facts._answer_two` | Wins and losses wedge; card 1 |
 | 5 | Average winner | `numbers.build` | Card 2 |
 | 6 | Average loser | `numbers.build` | Card 3 |
@@ -48,7 +48,7 @@ Cards 2 to 7 are Your numbers' six tiles (`services/production/api/numbers.py`).
 | 10 | Trades a day, and the busiest | `numbers.build` | Card 7 |
 | 11 | Charges paid, and where they went | `charges_view.py` | Card 8; the waterfall behind a tap (Where the money went page) |
 | 12 | What your tradebook has been hiding (first half against second) | `scope_facts._hidden_view` | Behind a tap (chapter 1) |
-| 13 | Your five worst trading days | `scope_facts._answer_one` | Hero: Where your money went, block 2 (TICKET-1243). Chapter 1 until then |
+| 13 | Your five worst trading days | `scope_facts._answer_one` | Hero: Where your money went, block "days", beside the five best (TICKET-1243). Also chapter 1 |
 | 14 | Share of your losses on those days | `mirror.metrics` (the share) | With 13: the line on the worst-days page |
 | 15 | Best five and worst five trades | `scope_map._money_parts` | Behind a tap (Where the money came from) |
 | 16 | Break-even: more per winner, or more winners | `scope_facts._break_even_lines`, `wins_gap.py` | Hero: Your numbers to hit (TICKET-1245). The wins-and-losses page until then |
@@ -127,7 +127,7 @@ When a page here is renamed, moved or retired, each addition moves with its page
 | Route | What happens | Open tickets that change only this page |
 |---|---|---|
 | `/` (the signed-in home, `templates/home_signed_in.html`) | **Home becomes the dial and the 8 cards.** This page's blocks stay one tap away on their own pages: Your process (`/process`), Your challenge (`/challenge`), How you got here (`/process`) and the latest Journal days (`/journals`). | TICKET-1236 (the daily check), TICKET-1201 |
-| `/mirror` | Becomes the same home as `/` (one home, TICKET-1242). An old link still arrives. | TICKET-1216 (PR #389) |
+| `/mirror` | Becomes the same home as `/` (one home). TICKET-1242 gives both the same "Start here" card; merging the two pages stays with TICKET-1201 and TICKET-1216. An old link still arrives. | TICKET-1216 (PR #389) |
 
 **No report page retires.** The chapter and fact pages stay behind a tap, and the hero screens draw from them.
 

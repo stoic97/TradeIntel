@@ -1,0 +1,12 @@
+/* "Where the money came from": his deepest fall from a peak. The line is ink; the
+   fall is shaded in the loss colour, the one place colour means rupees here. components.css stays
+   the kit's. */
+.peak-fall { margin-top: var(--space-5); }
+.peak-fall__fact { margin: var(--space-1) 0 0; }
+.peak-fall__figure { margin: var(--space-3) 0 0; }
+.peak-fall__chart { display: block; width: 100%; max-width: 100%; height: 96px; }
+.peak-fall__line { fill: none; stroke: var(--color-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.peak-fall__zero { stroke: var(--color-hairline); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.peak-fall__band { fill: var(--color-loss); fill-opacity: .15; }
+.peak-fall__link { margin: var(--space-2) 0 0; }
+.peak-fall__link .figure-link { display: inline-block; min-height: var(--tap-min); padding: 12px 0; box-sizing: border-box; }

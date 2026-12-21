@@ -80,15 +80,21 @@ def test_the_walk_reads_both_sizes_of_every_dial(pages):
     assert len(every_wedge(pages)) >= 2 * (4 + 2 + 3 + 2 + 2)
 
 
+HOME_BY_GROUP = "/mirror"
+"""TICKET-1242, gate line 2: home's wedges show the group's name and one figure, and the few words
+for each sit in the list under the dial (tests/unit/mirror/test_heroes_on_home.py). The two rules
+below hold on every chapter dial."""
+
+
 def test_every_wedge_says_a_noun_from_the_glossary(pages):
     nouns = GL.nouns()
-    for path, said in every_wedge(pages):
+    for path, said in every_wedge({p: h for p, h in pages.items() if p != HOME_BY_GROUP}):
         words = set(re.findall(r"[a-z]+", said.lower()))
         assert words & nouns, (path, said)
 
 
 def test_no_wedge_is_a_bare_adjective_or_a_bare_number(pages):
-    for path, said in every_wedge(pages):
+    for path, said in every_wedge({p: h for p, h in pages.items() if p != HOME_BY_GROUP}):
         assert len(said.split()) >= 3, (path, said)
 
 
