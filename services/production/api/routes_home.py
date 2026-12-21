@@ -25,6 +25,7 @@ from services.production.api import (
     process,
     routes_challenge,
     upstox_fetch,
+    visits,
     week_card,
     zerodha_fetch,
 )
@@ -64,6 +65,7 @@ def home(request: Request):
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
+            visits.count(request, visits.DOOR, signed_out=True)
             # Any ?said= an old link carries lands here as the door (TICKET-914's answers).
             return page(
                 request,

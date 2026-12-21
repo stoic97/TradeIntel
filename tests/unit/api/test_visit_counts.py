@@ -14,11 +14,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select
 
 from services.production.api import routes_events
-from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.admin_page import add_trader, admin_client, admin_page_app, signed_in
@@ -57,8 +55,8 @@ def counts(engine) -> dict[str, int]:
     return totals
 
 
-def visitor(app) -> TestClient:
-    return TestClient(app)
+def visitor(app):
+    return signed_in(app)  # no trader id: a visitor with no session
 
 
 # ---------- Gate 1: one is added each time ----------
@@ -154,7 +152,7 @@ def test_what_the_visitor_sent_is_nowhere_in_the_database(app, engine):
 def test_counting_sets_no_cookie_and_adds_no_third_party_script(app):
     page = visitor(app).get("/", headers=BROWSER)
     assert "set-cookie" not in page.headers
-    assert "<script" not in page.text or "src=\"http" not in page.text
+    assert "<script" not in page.text or 'src="http' not in page.text
     for path in STEPS.values():
         response = visitor(app).get(path, headers=BROWSER)
         assert 'src="http' not in response.text and "set-cookie" not in response.headers
@@ -184,9 +182,9 @@ def test_the_admin_page_starts_who_came_with_the_three_counts_above_todays_steps
     sample = section.index("Opened the sample")
     login = section.index("Opened the login screen")
     assert door < sample < login < section.index("Signed up")
-    assert "<td>Opened the door</td><td class=\"table__num\">2</td>" in section
-    assert "<td>Opened the sample</td><td class=\"table__num\">1</td>" in section
-    assert "<td>Opened the login screen</td><td class=\"table__num\">3</td>" in section
+    assert '<td>Opened the door</td><td class="table__num">2</td>' in section
+    assert '<td>Opened the sample</td><td class="table__num">1</td>' in section
+    assert '<td>Opened the login screen</td><td class="table__num">3</td>' in section
 
 
 def test_the_admin_page_says_pages_served_and_that_the_teams_visits_are_in(app, engine):
@@ -239,14 +237,11 @@ def test_events_does_not_take_the_three_steps(app, engine):
     trader_id = add_trader(engine, "someone")
     client = signed_in(app, trader_id)
     for surface in ("door", "sample", "login", "visit"):
-        client.post(
-            "/events", json={"events": [{"surface": surface, "key": "x", "event": "view"}]}
-        )
+        client.post("/events", json={"events": [{"surface": surface, "key": "x", "event": "view"}]})
     with make_session(engine) as sess:
         assert sess.scalars(select(m.DwellEvent)).all() == []
 
 
-def test_the_app_still_builds_without_a_visit_table_being_a_trader_table():
+def test_the_table_has_no_column_that_could_name_a_person():
     columns = {c.name for c in m.VisitCount.__table__.columns}
     assert not {"trader_id", "ip", "address", "user_agent", "cookie", "session"} & columns
-    assert create_app() is not None
