@@ -6,7 +6,7 @@
   <div class="hs-row hs-row--recent">
     {%- if session %}{% set S = session %}
     <section class="card hs-sec hs-sess{% if S.thin %} hs-sess--thin{% endif %}" aria-labelledby="hs-sess">
-      <div class="hs-head"><h2 class="card-title" id="hs-sess">Your last session <span class="hs-sess__day"><span class="hs-sess__sep">· </span>{{ S.words }}</span></h2><a class="link link--back" href="{{ S.href }}">Open the day ›</a></div>
+      <div class="hs-head"><h2 class="card-title" id="hs-sess"><span class="hs-sess__title">Your last session</span> <span class="hs-sess__day"><span class="hs-sess__sep">· </span>{{ S.words }}</span></h2><a class="link link--back" href="{{ S.href }}">Open the day ›</a></div>
       <div class="hs-sess__body{% if S.thin %} hs-sess__body--thin{% endif %}">
         <div class="hs-sess__said">
           {%- for line in S.lines %}<p class="hs-sess__line{% if loop.first %} hs-sess__line--lead{% endif %}">{{ line }}</p>{% endfor %}

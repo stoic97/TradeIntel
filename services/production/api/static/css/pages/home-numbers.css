@@ -221,3 +221,13 @@ a.hs-cell:hover, a.hs-spot:hover {box-shadow: 0 0 0 1px var(--color-action-blue)
 @media (max-width: 599px) {
   .hs-sess__sep {display: none;}
 }
+
+/* Home's column is narrower than the preview's until the new top row widens it: a figure never
+   cuts short; its sparkline drops under it instead. Every link here is a 44px tap at any width. */
+.hs-cell__row { flex-wrap: wrap; row-gap: 2px; }
+.hs-cell__fig { flex: 0 0 auto; max-width: 100%; overflow: visible; text-overflow: clip; }
+.hs-sess__title { white-space: nowrap; }
+.hs-sess .card-title { flex-wrap: wrap; }
+.hn .hs-head > .link--back { min-height: 44px; }
+.hn .hs-sess__add .link { display: inline-flex; align-items: center; min-height: 44px; }
+.hs-tl__dot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }

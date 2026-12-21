@@ -643,3 +643,18 @@ def test_the_week_card_leaves_home_and_your_week_opens_that_weeks_trades(
 def test_no_your_week_link_when_his_record_does_not_reach_the_week(client, engine, monkeypatch):
     monkeypatch.setattr(W, "today", lambda: date(2099, 1, 5))
     assert "Your week ›" not in client.get("/").text
+
+
+def test_on_any_width_a_figure_is_never_cut_and_every_link_is_a_44px_tap():
+    """The page read at 1280 on Home's own column: a tile with a sparkline cut its figure short,
+    and the heads' links were 32px. A figure keeps its width and its sparkline drops under it."""
+    from pathlib import Path
+
+    css = Path("services/production/api/static/css/pages/home-numbers.css").read_text("utf-8")
+    assert ".hs-cell__row { flex-wrap: wrap;" in css
+    assert ".hs-cell__fig { flex: 0 0 auto; max-width: 100%; overflow: visible;" in css
+    assert ".hn .hs-head > .link--back { min-height: 44px; }" in css
+    assert (
+        ".hn .hs-sess__add .link { display: inline-flex; align-items: center; min-height: 44px; }"
+        in css
+    )
