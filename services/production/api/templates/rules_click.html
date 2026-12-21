@@ -2,9 +2,10 @@
     exists. Matched to a fill on the next upload. Then his own record in that book, as
     counts, and what a round trip has cost him when his file says. -#}
 {% extends "layout.html" %}
+{% set nav = "rules" %}
 {% from "_components.html" import money %}
 {% block content %}
-  <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
+  <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
   <h1 class="title">Before a trade</h1>
   {%- if noted %}
   <p class="lead">Noted: {{ noted.book }}, {{ noted.reason }}.</p>
