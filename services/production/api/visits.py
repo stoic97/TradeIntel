@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, date, datetime
+from typing import cast
 from zoneinfo import ZoneInfo
 
 from fastapi import Request
-from sqlalchemy import update
+from sqlalchemy import CursorResult, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -57,7 +58,7 @@ def _add_one(sess: Session, day: date, step: str) -> None:
     """One more for this day and step: add to its row, or make the row with one in it."""
     row = m.VisitCount
     bump = update(row).where(row.day == day, row.step == step).values(n=row.n + 1)
-    if sess.execute(bump).rowcount:
+    if cast(CursorResult, sess.execute(bump)).rowcount:
         return
     try:
         with sess.begin_nested():

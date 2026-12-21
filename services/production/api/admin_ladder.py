@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
+from typing import cast
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import case, func, select
@@ -48,7 +49,7 @@ def visit_lines(sess: Session, *, now: datetime) -> list[dict]:
     first_day = (now.astimezone(INDIA_ZONE) - WINDOW).date() + timedelta(days=1)
     row = m.VisitCount
     found = {
-        step: (int(total or 0), int(recent or 0))
+        step: (cast(int, total or 0), cast(int, recent or 0))
         for step, total, recent in sess.execute(
             select(
                 row.step, func.sum(row.n), func.sum(case((row.day >= first_day, row.n), else_=0))
