@@ -2,7 +2,10 @@
    It opens by itself on his first visit to a page only. That mark is kept in this browser's
    local storage ("scope-tour-seen:<page>") and never sent anywhere. After that it opens only
    from the Guide me button. Close, Next and Esc always work. Without this script, the button
-   and the tour stay hidden and the page reads as it always did. */
+   and the tour stay hidden and the page reads as it always did.
+   Home's guide (data-tour-auto="off") never opens by itself, only from the button. A card's
+   steps (data-tour-step) each light their own part of the page when tapped; a step whose part
+   isn't on the page stays as words, not a button to nothing. */
 (function () {
   "use strict";
   var root = document.querySelector("[data-tour]");
@@ -47,6 +50,9 @@
         part.classList.add("tour-lit");
         lit = part;
         part.scrollIntoView({ block: "start", behavior: "smooth" });
+        Array.prototype.forEach.call(cards[i].querySelectorAll("[data-tour-step]"), function (s) {
+          s.disabled = !document.querySelector(s.getAttribute("data-tour-step"));
+        });
         var go = cards[i].querySelector("[data-tour-action]:last-child");
         if (go) {
           go.focus({ preventScroll: true });
@@ -66,7 +72,23 @@
     markSeen();
   }
 
+  function point(step) {
+    var part = document.querySelector(step.getAttribute("data-tour-step"));
+    if (!part) {
+      return;
+    }
+    unlight();
+    part.classList.add("tour-lit");
+    lit = part;
+    part.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
   root.addEventListener("click", function (event) {
+    var step = event.target.closest("[data-tour-step]");
+    if (step) {
+      point(step);
+      return;
+    }
     var action = event.target.closest("[data-tour-action]");
     if (!action) {
       return;
@@ -92,6 +114,9 @@
     show(0);
   });
 
+  if (root.getAttribute("data-tour-auto") === "off") {
+    return;
+  }
   var seen = false;
   try {
     seen = window.localStorage.getItem(key) === "1";

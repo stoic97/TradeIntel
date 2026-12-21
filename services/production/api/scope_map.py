@@ -119,13 +119,24 @@ FACTS: dict[str, Fact] = {f.key: f for c in CHAPTERS for f in c.facts}
 
 
 @dataclass(frozen=True)
+class TourStep:
+    """One step on a tour card: the part of the page it points at (a selector) and its words.
+    Tapping it lights that part, as a card lights its own."""
+
+    target: str
+    text: str
+
+
+@dataclass(frozen=True)
 class TourCard:
     """One card of a page's "Guide me" tour: the part of the page it points at (a class on the
-    fact page) and what it says. Never a figure, a verdict or a cause (D9-signed words)."""
+    fact page) and what it says. Never a figure, a verdict or a cause (D9-signed words). A card
+    may carry steps, each pointing at its own part of the page."""
 
     target: str
     title: str
     text: str
+    steps: tuple[TourStep, ...] = ()
 
 
 def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
@@ -155,6 +166,28 @@ def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
             ".evidence",
             "The trades behind this",
             "Every trade behind these figures is listed here.",
+        ),
+    )
+
+
+def home_tour() -> tuple[TourCard, ...]:
+    """Home's "Guide me": it opens with how Scope works, four steps, each pointing at the place
+    on Home it names. Home opens it only from the button, never by itself. The steps say where
+    things are; never a figure, a score or advice."""
+    return (
+        TourCard(
+            ".stage__bar",
+            "How Scope works",
+            "Four steps. Tap one to see where it is on Home.",
+            steps=(
+                TourStep(
+                    ".upload-card",
+                    "After each session, your trades come in: sync your broker, or upload a file.",
+                ),
+                TourStep(".start-here", "Read your finding in Start here."),
+                TourStep('main a[href="/rules"]', "Check your rules: tap Your rules."),
+                TourStep(".week-card", "On Sunday, see your week in Your week."),
+            ),
         ),
     )
 
