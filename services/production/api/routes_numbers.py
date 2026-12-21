@@ -44,6 +44,13 @@ def your_numbers(request: Request):
     view["when"] = N.when(
         trips, expiries, days=request.query_params.get("days", "all"), has_expiry=view["has_expiry"]
     )
+    # The last 20 trading days beside the days before, read from the whole file (the sample is
+    # never filtered and has no history set): the card is the same whatever period is chosen.
+    chosen_report = getattr(request.state, "report_chosen", None)
+    view["window_card"] = N.window_card(
+        getattr(request.state, "history", None) or [],
+        chosen_report.book if chosen_report is not None else None,
+    )
     view["worst_books"] = N.worst_books(trips)
     view["day_trades"] = N.day_trades(trips)
     view["first_half_hour"] = N.first_half_hour(trips)

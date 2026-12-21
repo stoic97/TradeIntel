@@ -199,6 +199,98 @@ def build(
     }
 
 
+# ---------- The last 20 trading days beside the days before them ----------
+
+SIDES = (("recent", "Last 20 trading days"), ("before", "Days before"))
+"""The two sides of the card, in the order they are drawn, with the words each is called."""
+
+
+def _side_figures(side: list[mx.Trip]) -> dict[str, Decimal | None]:
+    """One side's five figures, the ones the page's tiles print, read by the same code on the
+    same trades (the same-day trades when some were held past the day). A figure under its
+    minimum is None, and the page says too few: made money needs ``mx.rate_has_enough``'s
+    wins plus losses; the others need MINIMUM trades on the side."""
+    same = same_day_or_every(side)
+    enough = len(same) >= MINIMUM
+    strike, even = mx.strike_rate(same), mx.break_even(same)
+    days = {t.exit_ts.date().isoformat() for t in same}
+    return {
+        "per_day": (Decimal(len(same)) / len(days)).quantize(TENTH, ROUND_HALF_UP)
+        if enough
+        else None,
+        "rate": strike.rate_percent if mx.rate_has_enough(same) else None,
+        "winner": even.average_winner if enough else None,
+        "loser": -even.average_loser if enough and even.average_loser is not None else None,
+        "net": sum((t.net for t in same), Decimal(0)) / len(same) if enough else None,
+    }
+
+
+def _window_href(side: str, book: str | None, **filters: str) -> str:
+    """The trades a figure on the card adds up. The list reads the record the filter chose, so
+    the link sets every period and keeps the book, then opens the list narrowed to the side."""
+    from urllib.parse import urlencode
+
+    target = _trades(window=side, **filters)
+    return "/mirror/filter?" + urlencode({"period": "all", "book": book or "", "next": target})
+
+
+CARD_ROWS = (
+    ("per_day", "Trades a day", "count", {}),
+    ("rate", "Made money", "rate", {}),
+    ("winner", "Average winner", "rupees", {"result": "winners"}),
+    ("loser", "Average loser", "rupees", {"result": "losers"}),
+    ("net", "Net per trade", "rupees", {}),
+)
+
+
+def window_card(history: list[mx.Trip], book: str | None) -> dict | None:
+    """The card: his last 20 trading days beside the days before them, in his book (or every
+    book). None when his file holds 20 trading days or fewer. Counts only, no verdict, and no row
+    is called better or worse. Each row is two bars on a scale of its own, from zero to the
+    larger of its two figures; a side under the minimum has no bar."""
+    from services.production.api import report_filter as RF
+
+    if not RF.has_window(history):
+        return None
+    recent_days = RF.recent_days(history)
+    mine = [t for t in history if book is None or mx.trade_book(t) == book]
+    ordered = sorted(mine, key=lambda t: (t.exit_ts, t.trip_id))
+    sides = {
+        "recent": [t for t in ordered if t.trading_day in recent_days],
+        "before": [t for t in ordered if t.trading_day not in recent_days],
+    }
+    figures = {name: _side_figures(trips) for name, trips in sides.items()}
+    only = {
+        name: ({"same_day": "yes"} if same_day_or_every(t) is not t else {})
+        for name, t in sides.items()
+    }
+    rows = []
+    for key, label, kind, filters in CARD_ROWS:
+        shown = [figures[n][key] for n, _ in SIDES if figures[n][key] is not None]
+        scale = max((abs(v) for v in shown), default=Decimal(0))
+        cells = []
+        for name, side_label in SIDES:
+            value = figures[name][key]
+            width = Decimal(0)
+            if value is not None and scale:
+                width = (abs(value) / scale * 100).quantize(TENTH, ROUND_HALF_UP)
+            href = None
+            if value is not None:
+                href = _window_href(name, book, **filters, **only[name])
+            cells.append(
+                {
+                    "side": side_label,
+                    "value": value,
+                    "width": width,
+                    "href": href,
+                    # colour is for rupees alone: counts and rates are ink
+                    "tone": _side(value) if kind == "rupees" and value is not None else "ink",
+                }
+            )
+        rows.append({"label": label, "kind": kind, "cells": cells})
+    return {"rows": rows, "minimum": MINIMUM, "span": RF.span_words(history)}
+
+
 # ---------- Your calendar (TICKET-993) ----------
 
 MONTHS_SHOWN = 12

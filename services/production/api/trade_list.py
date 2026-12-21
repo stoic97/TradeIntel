@@ -181,6 +181,19 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     return iso, iso, formatting.day(iso)
 
 
+WINDOW_OF = "window_of"
+"""The lookup's key for the days of his last 20 trading days: Your numbers' card
+opens the trades of either side of it."""
+
+
+def _window(t: mx.Trip, lookup: dict) -> Choice | None:
+    days = lookup.get(WINDOW_OF)
+    if days is None:
+        return None
+    side = "recent" if t.trading_day in days else "before"
+    return side, side, "Last 20 trading days" if side == "recent" else "Days before"
+
+
 def closed_week(t: mx.Trip, _expiries: dict) -> Choice:
     """The Monday of the week he closed it, in the instrument's zone: home's "Your week"."""
     day = t.exit_ts.date()
@@ -649,6 +662,7 @@ FILTERS = (
     # His year in review opens a month's trades (the best and worst month).
     Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
     Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
+    Filter("window", "Last 20 trading days", _window, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
@@ -712,6 +726,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         AFTER_OF: after_groups(key, ctx),
         NEXT_DAY_OF: ctx["day_after"].group_of if "day_after" in ctx else {},
         CHAIN_OF: ctx.get("option_marks") or {},
+        WINDOW_OF: ctx.get("window_days"),
         **_previous_lookup(ctx),
     }
     if key == "risk" and query.get("line"):
