@@ -795,21 +795,3 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 @media (max-width: 359px) {
   .trades-scroll { max-width: 100%; overflow-x: auto; }
 }
-
-/* Your rules: today's rows, a card per rule with its day strip, home's one line. A day strip square
-   is filled (kept), outlined with a mark (broken) or grey (no trades); never a P&L colour. */
-.your-rules__rows, .your-rules__notes, .your-rules__told { list-style: none; margin: 0; padding: 0; }
-.your-rules__row { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-hairline); color: inherit; text-decoration: none; }
-a.your-rules__row { min-height: 44px; }
-.your-rules__row .body-small { display: block; }
-.your-rules__notes li, .your-rules__told li { padding: var(--space-2) 0; }
-.rule-card { margin: var(--space-6) 0; }
-.rule-card--earlier { margin: var(--space-4) 0; padding-top: var(--space-3); border-top: 1px solid var(--color-hairline); }
-.rule-card__choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.day-strip { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: var(--space-4) 0 0; padding: 0; }
-.day-strip li { display: block; }
-.day-strip__day { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 4px; box-sizing: border-box; font-size: 13px; line-height: 1; color: var(--color-ink); text-decoration: none; }
-.day-strip__day--kept { background: var(--color-ink); }
-.day-strip__day--broken { background: var(--color-page); border: 2px solid var(--color-ink); }
-.day-strip__day--no-trades { background: var(--color-hairline); }
-.rules-line { margin: var(--space-3) 0; }

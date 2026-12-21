@@ -40,6 +40,7 @@ No trades after the line since {{ card.since|day }}
 {% macro trade_by_trade(v) -%}
 {%- set c = v.card.count -%}
 <details class="rule-card__trades"><summary class="link">Trade by trade</summary>
+  <p class="body-small">{{ c.rule.text }}</p>
   <p class="body-small"><span class="num">{{ Figure(c.trades|length, unit_noun())|count }}</span> {{ unit_noun(c.trades|length) }} counted.
   {%- if c.fees is not none %} Charges on them: {{ money(c.fees, signed=false) }}.{% elif not v.fees_known %} Your file has no charges, so their cost isn't known.{% endif %}</p>
   <p class="body-small">{{ kept(c, v.verdict_at) }}</p>

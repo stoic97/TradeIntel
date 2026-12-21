@@ -43,7 +43,7 @@
     {%- if d.trades %}
     <table class="table" id="day-trades"><thead><tr><th>Trade</th><th>Opened</th><th></th><th>Result</th><th>Rule broken</th></tr></thead><tbody>
     {%- for t in d.trades %}
-      <tr><td><span class="num">{{ Figure(t.n, "trade")|count }}</span></td><td>{{ t.trade.entry_ts.strftime("%H:%M") }}</td><td class="table__text">{{ t.trade.instrument }}</td><td><span class="num">{{ Figure(t.net, "rupees")|rupees }}</span></td><td class="table__text">{{ t.broke|join("; ") }}</td></tr>
+      <tr><td><span class="num">{{ Figure(t.n, "trade")|count }}</span></td><td>{{ t.opened }}</td><td class="table__text">{{ t.trade.instrument }}</td><td><span class="num">{{ Figure(t.net, "rupees")|rupees }}</span></td><td class="table__text">{{ t.broke|join("; ") }}</td></tr>
     {%- endfor %}
     </tbody></table>
     {%- endif %}
@@ -86,8 +86,8 @@
     {%- else %}
     <p class="body">P&amp;L on rule breaches: no trade broke a rule</p>
     {%- endif %}
-    <p class="body-small"><a class="link" href="/rules/kept">Rule adherence and P&amp;L on rule breaches ›</a></p>
     {%- endif %}
+    <p class="body-small"><a class="link" href="/rules/kept">Rule adherence and P&amp;L on rule breaches ›</a></p>
   </section>
 
   <section class="import__section" data-section="challenge">

@@ -15,11 +15,12 @@ then reason, matched to a fill on the next upload).
 
 "Your rules" (``/rules``) is the one place for what he chose, in the gate's order: today (or one
 day, ``?day=``), a card per standing rule with its day strip and the trades after its line, his
-earlier rules, across his rules (1298's two figures), his challenge, his notes before a click,
-and what he told us on each hero screen. Every count is read from the module that counts it for
-its own page (``rules.your_rules`` over ``rules.adherence``, ``rule_adherence``, the challenge),
-never worked out twice. A break is said once, on its day; nothing counts days since one. Keep or
-pause is a row of its own (``rule_choice``): a rule row is never updated.
+earlier rules, across his rules (the adherence page's two figures), his challenge, his notes
+before a click, and what he told us on each hero screen. Every count is read from the module
+that counts it for its own page (``rules.your_rules`` over ``rules.adherence``,
+``rule_adherence``, the challenge), never worked out twice. A break is said once, on its day;
+nothing counts days since one. Keep or pause is a row of its own (``rule_choice``): a rule row
+is never updated.
 """
 
 from __future__ import annotations
@@ -321,7 +322,13 @@ def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) 
         "is_today": day == today,
         "rows": [{"row": r, "if_then": if_then(r.rule)} for r in rows],
         "trades": [
-            {"n": i, "trade": t, "net": nets[t.trip_id], "broke": broke.get(t.trip_id, ())}
+            {
+                "n": i,
+                "trade": t,
+                "opened": t.entry_ts.strftime("%H:%M"),  # as adherence's Checked.opened says it
+                "net": nets[t.trip_id],
+                "broke": broke.get(t.trip_id, ()),
+            }
             for i, t in enumerate(trades, start=1)
         ],
         "journal_href": f"/journals/{journal}" if journal else "/journals",
@@ -476,7 +483,10 @@ def rule_trades(request: Request, rule: str = "", which: str = ""):
         rule=chosen.rule,
         if_then=if_then(chosen.rule),
         which=which,
-        trades=[{"trade": t, "net": nets[t.trip_id]} for t in shown],
+        trades=[
+            {"trade": t, "opened": t.entry_ts.strftime("%H:%M"), "net": nets[t.trip_id]}
+            for t in shown
+        ],
         total=sum((nets[t.trip_id] for t in shown), Decimal(0)),
     )
 

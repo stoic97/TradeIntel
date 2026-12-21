@@ -9,7 +9,7 @@
   {%- if trades %}
   <table class="table"><thead><tr><th class="table__day">Day</th><th>Opened</th><th>Trade</th><th>Result</th></tr></thead><tbody>
   {%- for row in trades %}
-    <tr><td>{{ row.trade.trading_day|day }}</td><td>{{ row.trade.entry_ts.strftime("%H:%M") }}</td><td class="table__text">{{ row.trade.instrument }}</td><td><span class="num num--{{ row.net|tone }}">{{ Figure(row.net, "rupees")|rupees }}</span></td></tr>
+    <tr><td>{{ row.trade.trading_day|day }}</td><td>{{ row.opened }}</td><td class="table__text">{{ row.trade.instrument }}</td><td><span class="num num--{{ row.net|tone }}">{{ Figure(row.net, "rupees")|rupees }}</span></td></tr>
   {%- endfor %}
   </tbody></table>
   {%- endif %}
