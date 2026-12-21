@@ -128,7 +128,8 @@ def record_context(
         "lots": mx.average_lots(trips),
         "holding": mx.holding_time(timed if timed else same_day),
         "hours": mx.result_by_hour(timed),
-        "clocks": mx.clocks_by_book(timed),
+        # An hour is the total of the trades it opens, each as printed (S.printed_sum's rule).
+        "clocks": mx.clocks_by_book(timed, printed),
         "no_times": bool(same_day) and not timed,
         "untimed": len(same_day) - len(timed),
         "run": mx.longest_losing_run(singles),

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -1072,14 +1073,23 @@ def result_by_hour(trips: list[Trip]) -> list[HourResult]:
     ]
 
 
-def clock_hour_of(hour: int, trips: list[Trip]) -> ClockHour:
+def clock_hour_of(
+    hour: int, trips: list[Trip], nets: Mapping[str, Decimal] | None = None
+) -> ClockHour:
     """One hour on one book's clock. ₹ per trade is arithmetic and shows at any count.
 
-    The total is back to the paise a broker reports in: a fill split across parcels sums to
-    -99.99...9, and the whole-rupee cut would then print a rupee less than the file has.
+    With ``nets``, each trade's figure as every page prints it (by trip id), the hour is those
+    added up: the total its trades page prints, so the row and the trades it opens agree to the
+    rupee. Without, the total is back to the paise a broker reports in: a fill split across
+    parcels sums to -99.99...9, and the whole-rupee cut would then print a rupee less than the
+    file has.
     """
     rate = strike_rate(trips) if rate_has_enough(trips) else None
-    net = _round(sum((t.net for t in trips), Decimal(0)))
+    net = (
+        sum((nets[t.trip_id] for t in trips), Decimal(0))
+        if nets is not None
+        else _round(sum((t.net for t in trips), Decimal(0)))
+    )
     return ClockHour(
         hour=hour,
         net=net,
@@ -1104,8 +1114,9 @@ def _larger_per_trade(hours: list[ClockHour], largest: ClockHour) -> ClockHour |
     return other if int(abs(other.per_trade)) > int(abs(largest.per_trade)) else None
 
 
-def clocks_by_book(trips: list[Trip]) -> list[BookClock]:
+def clocks_by_book(trips: list[Trip], nets: Mapping[str, Decimal] | None = None) -> list[BookClock]:
     """One clock per book, most trades first. Hours are the instrument's own, as result_by_hour's.
+    ``nets`` is each trade's printed figure, as ``clock_hour_of`` reads it.
 
     The largest hour is the largest result either way, in rupees; two the same size read
     the one with more trades, then the earlier. It says what happened and calls no hour good.
@@ -1115,7 +1126,7 @@ def clocks_by_book(trips: list[Trip]) -> list[BookClock]:
         books.setdefault(trade_book(trip), {}).setdefault(trip.entry_ts.hour, []).append(trip)
     clocks = []
     for book, by_hour in books.items():
-        hours = [clock_hour_of(hour, by_hour[hour]) for hour in sorted(by_hour)]
+        hours = [clock_hour_of(hour, by_hour[hour], nets) for hour in sorted(by_hour)]
         largest = max(hours, key=lambda h: (abs(h.net), h.trips, -h.hour))
         clocks.append(
             BookClock(
