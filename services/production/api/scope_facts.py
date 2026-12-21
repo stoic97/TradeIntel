@@ -31,6 +31,7 @@ from services.production.api import (
     charges_view,
     charts,
     day_chart,
+    days_by_result,
     dial,
     findings,
     formatting,
@@ -1678,7 +1679,8 @@ def _day_span(block: mx.DayBlock) -> str:
     start = f"{block.first_in:%H:%M}"
     if block.last_out.date().isoformat() == block.trading_day:
         return f"{start} to {block.last_out:%H:%M}"
-    return f"{start}, last trade closed {formatting.day(block.last_out.date().isoformat())}"
+    closed = formatting.day(block.last_out.date().isoformat())
+    return f"{start}, last {units.noun(1)} closed {closed}"  # the record's unit, as its count
 
 
 def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
@@ -1852,6 +1854,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         blocks=[_day_block(b, ctx) for b in ctx["day_blocks"]],
         counted_on=_counted_on(out["worst-days"]["state"], trips),
         all_trades_href=S.see_all_href("worst-days"),
+        days_by_result=days_by_result.view(mx.daily_series(trips)),
     )
     out["best-days"].update(best_days_page(ctx, out["best-days"]["state"]))
     for key, fig in out.items():  # the chapter's dial: a wedge says what it says with no label
@@ -1923,7 +1926,7 @@ def after_close_page(ctx: dict, pick: str | None = None) -> dict:
     """The after-you-closed page for one underlying: its view and its chart at the page's size.
     The route passes the chip the trader picked."""
     v = ACL.view(ctx, pick)
-    return {"view": v, "page_chart": ACL.geometry(v)}
+    return {"view": v, "page_chart": ACL.geometry(v), "left": ACL.left_view(ctx)}
 
 
 def _zone_words(trip: mx.Trip) -> str:

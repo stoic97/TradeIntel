@@ -48,7 +48,7 @@ from services.production.api.routes_identity import (
     require_csrf,
 )
 from services.production.charges import statement as charge_statement
-from services.production.ctr.adapters import filemap, table
+from services.production.ctr.adapters import dhan_joined, filemap, table
 from services.production.ctr.intake import confirmed as cols
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import persist, unknown_headers
@@ -424,7 +424,8 @@ async def upload_file(
                     sess.commit()
                     return again(400, _not_a_tradebook(name))
                 formats.add(adapter.adapter_id)
-            if len(formats) > 1:
+            # Dhan's two files make one record (dhan_joined); any other mix is two brokers.
+            if len(formats) > 1 and not formats <= set(dhan_joined.FORMATS):
                 return again(400, DIFFERENT_BROKERS)
         return _ingest(
             request,
