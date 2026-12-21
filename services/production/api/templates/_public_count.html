@@ -1,0 +1,4 @@
+{#- The one public line: how many tradebooks have been read (TICKET-1307's rule, public_count.py).
+    Nothing of any trader's beside it; at 0 there is no line. Words D9-signed on the ticket. -#}
+{%- set read = tradebooks_read() if tradebooks_read is defined else none %}
+{%- if read %}<p class="body-small public-count">{{ Figure(read, "tradebooks")|count }} tradebooks read so far</p>{% endif %}
