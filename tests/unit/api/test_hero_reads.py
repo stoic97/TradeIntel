@@ -8,8 +8,9 @@ hero never stands for a fact page of the same name. Nothing on the sample or the
 Home reads one function, ``found_pages.for_home``: the pages with a finding for this upload
 (fact pages and hero screens together, each once) and which of them he opened.
 
-Every record here is made up: the duplicates fixture (data/fixtures/duplicates/clean.csv) and
-the generated demo tradebook.
+Every record here is made up: the generated demo tradebook (data/fixtures/demo/), uploaded once
+as an ordinary file (so it is his reading, with heroes that have a finding) and once through
+the demo button (so it is the demo).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from services.production import demo
 from services.production.api import scope_map as SM
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -27,6 +29,7 @@ from tests.unit.api import figure_pages as P
 
 ROOT = Path(__file__).resolve().parents[3]
 HERO = "clock"
+FILE = demo.FILE
 
 
 def _app():
@@ -38,11 +41,14 @@ def _app():
 
 @pytest.fixture()
 def signed_in():
-    """A trader with one made-up upload (not the demo)."""
+    """A trader with one made-up upload, as an ordinary file (not the demo button)."""
     app, client = _app()
     P._sign_up(client, app.state.engine, "hero-reader")
     P._consent(client)
-    P._upload(client, P.CLEAN)
+    P._upload(client, FILE)
+    with make_session(app.state.engine) as sess:
+        imp = sess.scalars(select(m.Import)).one()
+        assert not demo.is_demo(imp)
     return app, client
 
 
@@ -165,10 +171,10 @@ def test_a_new_upload_starts_at_none_opened(signed_in):
 
     app, client = signed_in
     client.get(SM.hero_href(HERO))
-    again = P.CLEAN.read_bytes() + b"\n"  # the same trades, a new file: a new upload
+    again = FILE.read_bytes() + b"\n"  # the same trades, a new file: a new upload
     client.post(
         "/upload",
-        files={"file": (P.CLEAN.name, again, "text/csv")},
+        files={"file": (FILE.name, again, "text/csv")},
         data={"csrf_token": P._token(client, "/upload")},
         follow_redirects=False,
     )
