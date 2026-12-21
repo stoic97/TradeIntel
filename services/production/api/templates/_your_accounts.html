@@ -1,0 +1,55 @@
+{#- Your accounts (your_accounts.for_trader): every connection and every uploaded tradebook, its
+    state in words, and what he can do with each one alone. Every action is a link or a form, and
+    the token reconnect is a details element, so all of it works with no script. Nothing here says
+    anything about the trades. The words are D9-signed on the ticket. -#}
+{%- from "_components.html" import broker_logo, button, field -%}
+{%- set w = accounts_words -%}
+<section class="your-accounts" id="accounts" aria-labelledby="your-accounts-title">
+<h2 class="card-title" id="your-accounts-title">{{ w.HEADING }}</h2>
+<p class="body-small your-accounts__intro">{{ w.INTRO }}</p>
+{%- for banner in your_accounts.banners %}
+<div class="your-accounts__banner" role="note"><p class="subhead your-accounts__banner-title">{{ banner.title }}</p><p class="body-small">{{ banner.body }}</p><p class="your-accounts__banner-act"><a class="btn btn--secondary" href="{{ banner.upload_href }}">{{ banner.upload_label }}</a></p></div>
+{%- endfor %}
+{%- if your_accounts.rows %}
+<ul class="your-accounts__rows">
+{%- for row in your_accounts.rows %}
+<li class="your-accounts__row card card--white" data-broker="{{ row.broker.key }}" data-kind="{{ row.kind }}">
+<p class="your-accounts__who">{{ broker_logo(row.broker, 28) }} <span class="your-accounts__name">{{ row.broker.name }}</span>{% if row.account %} <span class="your-accounts__account">{{ row.account }}</span>{% endif %} <span class="your-accounts__kind">{{ row.kind_label }}</span></p>
+<p class="your-accounts__status"><span class="chip your-accounts__state your-accounts__state--{{ row.tone }}">{{ row.state }}</span></p>
+<div class="your-accounts__actions">
+{%- if row.sync %}
+<form class="your-accounts__form" method="post" action="{{ row.where }}/fetch"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="/account">{{ button(w.SYNC_NOW, kind="secondary") }}</form>
+{%- elif row.sync_again_at %}
+<span class="your-accounts__again" role="status">{{ row.sync_again_at }}</span>
+{%- endif %}
+{%- if row.renew == "sign_in" %}
+<form class="your-accounts__form" method="post" action="{{ row.where }}/sign-in"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ button(row.renew_label, kind="primary") }}</form>
+{%- elif row.renew == "token" %}
+<details class="your-accounts__renew">
+<summary class="your-accounts__summary">{{ row.renew_label }}</summary>
+<form class="your-accounts__token" method="post" action="{{ row.where }}" autocomplete="off">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="again" value="1">
+<label class="field"><span class="field__label">{{ w.CLIENT_ID_LABEL.format(broker=row.broker.name) }}</span><input class="field__input" type="text" value="{{ row.account }}" readonly aria-readonly="true"><span class="field__hint">{{ w.LOCKED_NOTE }}</span></label>
+{{ field(w.TOKEN_LABEL, "token", type="password", autocomplete="off", required=true, as_typed=true) }}
+{{ button(w.RECONNECT_WITH_TOKEN.format(broker=row.broker.name), block=true) }}
+</form>
+</details>
+{%- endif %}
+{%- if row.connect_href %}
+<a class="link your-accounts__link" href="{{ row.connect_href }}">{{ w.CONNECT.format(broker=row.broker.name) }}</a>
+{%- endif %}
+{%- if row.kind == "uploaded" %}
+<a class="link your-accounts__link" href="{{ row.add_missing_href }}">{{ w.ADD_MISSING }}</a>
+{%- endif %}
+{%- if row.disconnect_href %}
+<a class="link your-accounts__link" href="{{ row.disconnect_href }}">{{ chip.DISCONNECT.format(broker=row.broker.name) }}</a>
+{%- endif %}
+</div>
+</li>
+{%- endfor %}
+</ul>
+{%- else %}
+<p class="body">{{ w.NOTHING }}</p>
+{%- endif %}
+<p class="your-accounts__foot"><a class="link your-accounts__link" href="/connect">{{ w.CONNECT_ANOTHER }}</a> <a class="link your-accounts__link" href="/upload?mode=upload">{{ w.UPLOAD_A_TRADEBOOK }}</a></p>
+</section>

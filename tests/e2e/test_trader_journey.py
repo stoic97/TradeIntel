@@ -195,7 +195,8 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     assert trades > 0, "no trade was rebuilt from the tradebook"
 
     # On to his record: the first page home continues with.
-    shown = trader.follow(home, r"^/mirror/fact/")
+    # (A figure on the Start here card opens its trades at /mirror/fact/<key>/trades: not a page.)
+    shown = trader.follow(home, r"^/mirror/fact/[^/?]+(\?.*)?$")
     assert shown.status == 200 and shown.dwell, f"{shown.at} is not a page of the report"
 
     # Home again, and from Home the Scope. It counts the file he sent.

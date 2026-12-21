@@ -21,10 +21,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import Request
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import broker_connection as bc
@@ -40,9 +40,11 @@ RECONNECT = "/connect/zerodha?again=1"
 FILE_NAME = "zerodha-connection.csv"
 
 
-def _fetcher(request: Request, sess: Session, trader: m.Trader, now: datetime):
+def _fetcher(
+    request: Request, sess: Session, trader: m.Trader, now: datetime, gap: timedelta = bf.FETCH_GAP
+):
     def fetch(token: str, since: datetime | None) -> None:
-        if since is not None and now - since < bf.FETCH_GAP:
+        if since is not None and now - since < gap:
             raise bf._TooSoon
         app = bc.app_for(sess, trader, BROKER, request.app.state.settings.file_key)
         if app is None:
@@ -83,43 +85,59 @@ def _fetched_days(text: str) -> list[date]:
 
 
 def _forget_days_key(sess: Session, trader: m.Trader) -> None:
-    sess.execute(
-        delete(m.BrokerConnection).where(
-            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
-        )
-    )
+    bc.lapse(sess, trader, BROKER)
 
 
-def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
-    """Fetch on opening Scope. Returns where to send him (to sign in again), or None."""
-    kept = sess.scalars(
-        select(m.BrokerConnection.id).where(
-            m.BrokerConnection.trader_id == trader.id, m.BrokerConnection.broker == BROKER
-        )
-    ).first()
-    if kept is None:
-        return None
+def _run(request: Request, sess: Session, trader: m.Trader, gap: timedelta) -> str:
+    """One fetch with the day's key, answered in ``broker_fetch``'s words: NONE, DONE, AGAIN,
+    FAILED or SOON. A run that does not finish is kept by its kind for the accounts list."""
+    if not bc.kept(sess, trader, BROKER):
+        return bf.NONE
     now = datetime.now(UTC)
     file_key = request.app.state.settings.file_key
     try:
         visit = bc.fetch_on_open(
-            sess, trader, BROKER, file_key, _fetcher(request, sess, trader, now), now=now
+            sess, trader, BROKER, file_key, _fetcher(request, sess, trader, now, gap), now=now
         )
     except bf._TooSoon:
         sess.rollback()
-        return None
+        return bf.SOON
     except kc.TokenRejected:
         sess.rollback()
         _forget_days_key(sess, trader)
         sess.commit()
-        return RECONNECT
+        return bf.AGAIN
+    except bf._RecordNotCarried:
+        sess.rollback()
+        logger.warning("trader %s: the Zerodha fetch stopped before writing", trader.id)
+        bf._failed(sess, trader, BROKER, "not_carried", now)
+        return bf.FAILED
     except Exception as failed:  # noqa: BLE001 - a fetch that fails never stops the page opening
         sess.rollback()
         logger.warning(
             "trader %s: the Zerodha fetch did not finish (%s)", trader.id, type(failed).__name__
         )
-        return None
+        bf._failed(sess, trader, BROKER, "no_answer", now)
+        return bf.FAILED
     sess.commit()
     if visit is not None and visit.reconnect:
-        return RECONNECT
-    return None
+        return bf.AGAIN
+    return bf.DONE
+
+
+def on_visit(request: Request, sess: Session, trader: m.Trader) -> str | None:
+    """Fetch on opening Scope. Returns where to send him (to sign in again), or None."""
+    return RECONNECT if _run(request, sess, trader, bf.FETCH_GAP) == bf.AGAIN else None
+
+
+def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
+    """Sync now: the same fetch as opening Scope, once ``broker_fetch.SYNC_COOLDOWN`` has passed
+    since the last one, and only while no other run is going."""
+    if not bc.kept(sess, trader, BROKER):
+        return bf.NONE
+    if not bc.claim_fetch(sess, trader, BROKER, datetime.now(UTC)):
+        return bf.BUSY
+    try:
+        return _run(request, sess, trader, bf.SYNC_COOLDOWN)
+    finally:
+        bc.release_fetch(sess, trader, BROKER)
