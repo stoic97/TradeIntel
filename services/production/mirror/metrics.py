@@ -1537,6 +1537,17 @@ BIG_LOSS_RUPEES = Decimal(1000)
 figure from anyone's record."""
 
 
+def is_quick_close(t: Trip) -> bool:
+    """A winner or a loser closed within five minutes: the trades the quick-closes line reads.
+    One definition, so the line and the list it opens can never count two ways."""
+    return (t.is_win or t.is_loss) and t.holding_seconds <= QUICK_CLOSE_SECONDS
+
+
+def is_big_loss(t: Trip) -> bool:
+    """A loser past the line: the trades the biggest-losers line counts."""
+    return t.is_loss and -t.net > BIG_LOSS_RUPEES
+
+
 @dataclass(frozen=True)
 class MathRow:
     """One book, or one year of a book: the sizes, and the two ways to break even.
@@ -1571,6 +1582,8 @@ class QuickCloses:
 
     losers_percent: int
     winners_percent: int
+    closed: int = 0
+    """How many winners and losers were closed within five minutes (is_quick_close)."""
 
     @property
     def has_a_comparison(self) -> bool:
@@ -1670,12 +1683,13 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
 
 def _quick_closes(trips: list[Trip]) -> QuickCloses:
     def quick(side: list[Trip]) -> int:
-        closed = sum(1 for t in side if t.holding_seconds <= QUICK_CLOSE_SECONDS)
+        closed = sum(1 for t in side if is_quick_close(t))
         return _share(closed, len(side)) if side else 0
 
     return QuickCloses(
         losers_percent=quick([t for t in trips if t.is_loss]),
         winners_percent=quick([t for t in trips if t.is_win]),
+        closed=sum(1 for t in trips if is_quick_close(t)),
     )
 
 
@@ -1689,10 +1703,10 @@ def _top_winners(trips: list[Trip]) -> TopWinners | None:
 
 def _biggest_losers(trips: list[Trip]) -> BiggestLosers | None:
     losers = [t for t in trips if t.is_loss]
-    big = [t for t in losers if -t.net > BIG_LOSS_RUPEES]
+    big = [t for t in losers if is_big_loss(t)]
     if not big:
         return None
-    others = [t for t in losers if -t.net <= BIG_LOSS_RUPEES]
+    others = [t for t in losers if not is_big_loss(t)]
 
     def lots(side: list[Trip]) -> int | None:
         sized = [t.lots for t in side if in_lots(t)]
@@ -2448,6 +2462,65 @@ def deepest_fall(trips: list[Trip]) -> Fall | None:
     if not drop.value or drop.to_day is None:
         return None
     return Fall(amount=drop.value, from_day=drop.from_day, to_day=drop.to_day)
+
+
+@dataclass(frozen=True)
+class PeakFall:
+    """His deepest fall from a peak, as definitions_v1.md defines it (the founder, 18 Dec 2026).
+
+    ``amount``, ``from_day`` and ``to_day`` are ``biggest_drop``'s: one definition, so Home's card,
+    What you risk and "Where the money came from" never print two falls. ``from_day`` is None when
+    the peak is the start of his file. ``amount`` is 0 and ``to_day`` None when there is no fall.
+    """
+
+    amount: Decimal
+    from_day: str | None
+    to_day: str | None
+    days_below: int  # the days he closed a trade on, from the day after the peak to the day back
+    back_day: str | None  # the exit day of the first trade at or above the peak; None: not back
+    trip_ids: tuple[str, ...]  # the trades closed in the fall: after the peak's, to the bottom's
+    points: tuple[tuple[str, Decimal], ...]  # his running net after each trade, in exit order
+    first: int  # the position in ``points`` of the first trade in the fall; -1 when none
+    last: int  # the position of the bottom trade; -1 when none
+
+
+def fall_from_peak(trips: list[Trip]) -> PeakFall:
+    """The deepest fall of his running net from a peak, with the days below it and the day back.
+
+    The same walk as ``biggest_drop``, trade by trade in exit order (ties by trip id): the peak is
+    the highest running net so far, 0 before the first trade; a deeper fall replaces the deepest
+    only when strictly deeper, so the earlier one stands on a tie.
+    """
+    ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
+    points = _running_points(ordered)
+    top, top_at = Decimal(0), -1
+    deepest, peak_at, bottom_at = Decimal(0), -1, -1
+    for i, (_day, value) in enumerate(points):
+        if value > top:
+            top, top_at = value, i
+        if top - value > deepest:
+            deepest, peak_at, bottom_at = top - value, top_at, i
+    flat = tuple((day.isoformat(), value) for day, value in points)
+    if not deepest:
+        return PeakFall(Decimal(0), None, None, 0, None, (), flat, -1, -1)
+    peak = points[peak_at][1] if peak_at >= 0 else Decimal(0)
+    back_at = next((i for i in range(bottom_at + 1, len(points)) if points[i][1] >= peak), None)
+    peak_day = points[peak_at][0] if peak_at >= 0 else None
+    end_day = points[back_at][0] if back_at is not None else points[-1][0]
+    days_below = len(
+        {day for day, _value in points if (peak_day is None or day > peak_day) and day <= end_day}
+    )
+    return PeakFall(
+        amount=deepest,
+        from_day=peak_day.isoformat() if peak_day else None,
+        to_day=points[bottom_at][0].isoformat(),
+        days_below=days_below,
+        back_day=points[back_at][0].isoformat() if back_at is not None else None,
+        trip_ids=tuple(t.trip_id for t in ordered[peak_at + 1 : bottom_at + 1]),
+        points=flat,
+        first=peak_at + 1,
+        last=bottom_at,
+    )
 
 
 @dataclass(frozen=True)

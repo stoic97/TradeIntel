@@ -1,0 +1,15 @@
+{#- No book reaches the wins-and-losses page's minimum of same-day trades, so the page writes up
+    none: the screen says so, with the page's own words for its smaller books. -#}
+{% from "scope/hero/_forms.html" import behind %}
+{% from "scope/_books_fold.html" import books_fold_words %}
+{%- if screen is defined and b is sameas screen.aha %}
+<h2 class="visually-hidden">{{ b.title }}</h2>
+{%- else %}
+<h2 class="card-title numbers__heading">{{ b.title }}</h2>
+{%- if b.data.books %}
+<p class="body">{{ books_fold_words(b.data.books, b.data.minimum) }}.</p>
+{%- endif %}
+{%- endif %}
+{%- if b.data.books %}
+{{ behind(b.trades, b.href, b.which) }}
+{%- endif %}

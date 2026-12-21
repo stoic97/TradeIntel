@@ -843,9 +843,10 @@ The caps are in `services/production/journal/constants.py`, each with its argume
 
 ## Broker sync (TICKET-1338)
 
-After each trading day Scope fetches every live broker connection, with nobody signed in, as
-opening Scope does. `scope-broker-sync.timer` starts `scope-broker-sync.service` at 16:00 and at
-23:30 IST; each run is `cli broker-sync`, one connection at a time, then it exits, at nice 10,
+After each trading day Scope fetches every live broker connection, with nobody signed in, with
+the same run as Sync now (`routes_broker_account.SYNC`, else the Syncing page's
+`connect_sync.FLOWS`). `scope-broker-sync.timer` starts `scope-broker-sync.service` at 16:00 and at
+23:30 IST, Monday to Friday; each run is `cli broker-sync`, one connection at a time, then it exits, at nice 10,
 half a CPU and 300 MB at most.
 
 **What a run does.** It runs on every weekday (Monday to Friday, India time). It reads the
@@ -857,13 +858,17 @@ runs out never stops the sync; only the missed-day record (below) waits for the 
 test (`tests/unit/repo/test_exchange_calendar_ahead.py`) fails from 1 November if the next year's
 NSE, BSE or MCX holidays are not in the yaml. On each day it runs, for each connection:
 
-- a key that has ended is never sent to the broker: the connection is marked to reconnect, and
-  for a broker that gives only the day's trades (Zerodha) the day is recorded as missed, on a day
-  the calendar knows NSE traded (never on a day it has no data for);
-- a trader whose broker consent is not on the version in force (v4, which says Scope fetches
-  after each trading day) is skipped;
-- otherwise the same fetch as a visit runs; a failure is recorded on the connection with a short
-  reason and tried again only at the next run.
+- a trader whose broker consent is not a grant on the version in force that says Scope fetches
+  after each trading day (v4, `after_close`) is skipped, and nothing of his is touched. **Until v4
+  is switched on (made the text in force, reviewed), that is every trader: the job runs and
+  fetches for nobody;**
+- a key that has ended is never sent to the broker: Scope's copy is deleted
+  (`broker_connection.lapse`, as a visit does) and he is asked to reconnect, and for a broker that
+  gives only the day's trades (Zerodha) the day is recorded as missed (`broker_app.missed_days`,
+  migration 0046), on a day the calendar knows NSE traded (never on a day it has no data for);
+- otherwise Sync now's run goes; a failure is kept on the connection by its kind
+  (`note_sync_failed`, so his accounts list says "Sync failed") and tried again only at the next
+  run.
 
 `journalctl -u scope-broker-sync` shows one line per connection (trader id, broker, outcome,
 reason) and a count. Never a key, a token, a secret or an account number.
@@ -905,7 +910,8 @@ the founder's own staging login id, and `AT=` to a time a few minutes ahead, in 
     ) || echo "STOPPED: fix the line above before going on"
 
 Sign out everywhere before `AT=`. After it fires, `journalctl -u scope-broker-sync-check --no-pager`
-shows `dhan done` for that one connection, and his header chip on staging shows the new
+shows `dhan done` for that one connection (once v4 is switched on; before that, `dhan skipped
+(consent)`), and his header chip on staging shows the new
 "Fetched" time. The transient timer removes itself once it has run.
 
 ## What this does not cover

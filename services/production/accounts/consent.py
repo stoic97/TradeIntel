@@ -168,16 +168,33 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # key could place an order. How each broker connects is the founder's ruling of 18 Dec on the
 # epic: for Zerodha and Upstox Scope also keeps the key and secret of
 # the app he makes there, so each morning he only signs in. Version 2 stays below, as it was shown,
-# because a grant on it is answered from its own words. Still a draft: a real account cannot
-# grant it until each broker's check has passed (Dhan's order-rejection test; for Zerodha,
-# Upstox and Groww, a test that their connections only ever ask for his trades).
+# because a grant on it is answered from its own words.
 #
-# Version 4 (the after-close sync): a server job fetches each live connection after each trading
-# day, with nobody signed in, so "How often" says so, and so does the purpose's sentence on what he
-# lets us do. Those are the two sentences changed; every other sentence is version 3's, word for
-# word, and version 3 stays below as it was shown. Reviewed by rikk, as founder, 20 Dec 2026
-# (the founder's ruling of that day on the broker-connect epic, which reviews version 4 as it
-# merges). Written so it does not depend on version 3's own flag.
+# Reviewed: rikk, as founder, 20 Dec 2026 (the founders' amended switch-on ruling on the epic).
+# A real account may grant it now. A broker's Connect opens to every trader once its connect
+# page is on main, and each connect page lands with its GET-only client allow-list and its
+# order-rejection test in CI; the live check on staging is a UAT line after merge. The version
+# keeps its name: the words did not change, and grants already given are stored against it.
+#
+# Version 3.1 (Connect Fyers): version 3's words with Fyers named in them, the way version 3 names
+# its brokers. Three places change, and nothing else: Fyers in the list of brokers he can connect;
+# Fyers beside Zerodha and Upstox where Scope keeps the app's key and secret (he makes a free app
+# on Fyers' API dashboard and signs in each morning, as for Zerodha); and Fyers' own line on how
+# long its key lasts and on what its key could do, in version 3's form. Every other sentence is
+# version 3's, word for word, and version 3 stays below as it was shown, because a grant on it is
+# answered from its own words. A new version, not an amendment, because version 3 is reviewed
+# for real accounts on the broker-connect epic and grants on it are stored against its words.
+# Reviewed with version 3 under the founders' switch-on ruling of 20 Dec 2026 on the epic: a
+# broker's connect is open to every trader once its page is on main with its GET-only client
+# and its order-rejection test in CI; the live check on staging is a UAT line after merge.
+#
+# Version 4 (TICKET-1338, the after-close sync): version 3.1's words with two sentences changed,
+# because a server job fetches each live connection after each trading day, with nobody signed
+# in: "How often", and the purpose's sentence on what he lets us do. Every other sentence is
+# version 3.1's, word for word, the Fyers line included, and version 3.1 stays in force until
+# switch-on. Its D9 is signed on the ticket (comment 18789). Not reviewed: it is a draft and not
+# in force, so no grant is asked on it and the after-close sync fetches for nobody until the
+# switch-on makes it the text in force, reviewed.
 
 READ_ONLY_HEAD = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
@@ -319,7 +336,7 @@ _BROKERS_V3 = (
 
 BROKER_PULL_V3 = BrokerPullText(
     version="broker-3-draft",
-    reviewed=False,
+    reviewed=True,  # rikk, as founder, 20 Dec 2026
     purpose=_BROKER_PULL_PURPOSE,
     what_we_fetch=(
         "Your trades from the broker you connect, Dhan, Zerodha, Upstox or Groww, the good "
@@ -339,9 +356,40 @@ BROKER_PULL_V3 = BrokerPullText(
     promise=" ".join([READ_ONLY_HEAD, *(b.read_only for b in _BROKERS_V3)]),
 )
 
+FYERS_TERMS = BrokerTerms(
+    key="fyers",
+    name="Fyers",
+    key_life=(
+        "Fyers: your key lasts until 6:30am the next morning. "
+        "When it ends, you sign in at Fyers again."
+    ),
+    read_only=(
+        "Fyers' key could place an order; Scope's connection to Fyers only ever asks "
+        "for your trades."
+    ),
+)
+_BROKERS_V3_1 = (*_BROKERS_V3, FYERS_TERMS)
+
 BROKER_PULL = BrokerPullText(
-    version="broker-4",
+    version="broker-3.1",
     reviewed=True,
+    purpose=_BROKER_PULL_PURPOSE,
+    what_we_fetch=BROKER_PULL_V3.what_we_fetch.replace(
+        "Dhan, Zerodha, Upstox or Groww", "Dhan, Zerodha, Upstox, Groww or Fyers"
+    ).replace("For Zerodha and Upstox we", "For Zerodha, Upstox and Fyers we"),
+    how_often=BROKER_PULL_V3.how_often,
+    how_long=BROKER_PULL_V3.how_long,
+    how_to_stop=BROKER_PULL_V3.how_to_stop,
+    what_stopping_keeps=BROKER_PULL_V3.what_stopping_keeps,
+    brokers=_BROKERS_V3_1,
+    promise=" ".join([READ_ONLY_HEAD, *(b.read_only for b in _BROKERS_V3_1)]),
+)
+"""Version 3.1, in force: version 3 with Fyers named. Reviewed (see the note above version 3)."""
+
+BROKER_PULL_V4 = dataclasses.replace(
+    BROKER_PULL,
+    version="broker-4",
+    reviewed=False,
     purpose=dataclasses.replace(
         _BROKER_PULL_PURPOSE,
         body=(
@@ -350,18 +398,15 @@ BROKER_PULL = BrokerPullText(
             "it you can still upload files by hand, exactly as before."
         ),
     ),
-    what_we_fetch=BROKER_PULL_V3.what_we_fetch,
     how_often=_HOW_OFTEN_V4,
-    how_long=BROKER_PULL_V3.how_long,
-    how_to_stop=BROKER_PULL_V3.how_to_stop,
-    what_stopping_keeps=BROKER_PULL_V3.what_stopping_keeps,
-    brokers=BROKER_PULL_V3.brokers,
-    promise=BROKER_PULL_V3.promise,
     after_close=True,
 )
-"""Version 4, in force. Reviewed by rikk, as founder, 20 Dec 2026."""
+"""Version 4: version 3.1 with the after-close sync in its two changed sentences. A draft, not in
+force, until switch-on (see the note above version 4)."""
 
-_BROKER_TEXTS = {t.version: t for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL)}
+_BROKER_TEXTS = {
+    t.version: t for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL, BROKER_PULL_V4)
+}
 
 
 def broker_text(version: str) -> BrokerPullText | None:

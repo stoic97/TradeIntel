@@ -1,9 +1,11 @@
 # /etc/systemd/system/scope-broker-sync.service
 #
 # The broker sync: one run of `cli broker-sync`, started by scope-broker-sync.timer. For each live
-# broker connection of every trader it runs the same fetch as opening Scope, one connection at a
-# time, then exits. An ended key is never called: the connection is marked to reconnect. A failure
-# is recorded on the connection with a short reason and not retried until the next run. Not a
+# broker connection of every trader it runs the same run as Sync now (routes_broker_account.SYNC,
+# else connect_sync.FLOWS), one connection at a time, then exits. An ended key is never called:
+# Scope's copy is deleted (broker_connection.lapse) and he is asked to reconnect, as on a visit. A
+# failure is kept on the connection by its kind (note_sync_failed) and not retried until the next
+# run. Not a
 # second app process: ADR-007's one process still serves every request.
 #
 # Production only. Staging restores production's database and shares its file key, so this unit

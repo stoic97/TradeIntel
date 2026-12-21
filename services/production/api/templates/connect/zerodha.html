@@ -5,6 +5,7 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, field %}
 {% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
+{% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
 <div class="connect-zerodha">
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
@@ -49,7 +50,7 @@
   {%- else %}
   <h1 class="title">Connect Zerodha</h1>
   {%- if open_to_him %}
-  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="{{ upload_href }}">Upload a file</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect Zerodha</span></nav>
+  {{ broker_tabs("zerodha", "/connect/zerodha", "connect") }}
   {%- endif %}
   {%- if not open_to_him %}
   <p class="body">{{ not_open }}</p>
@@ -81,10 +82,9 @@
     <div class="connect-zerodha__consent">
       <p class="subhead">Before you connect</p>
       <p class="body-small">{{ consent.what_we_fetch }}</p>
-      <p class="body-small">{{ consent.how_often }}</p>
       <p class="body-small">{{ terms.key_life }}</p>
       <p class="body-small">{{ consent.promise }}</p>
-      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+      <p class="body-small">{{ consent.how_to_stop|to_your_accounts }} {{ consent.what_stopping_keeps }}</p>
       <label class="connect-zerodha__agree body-small"><input type="checkbox" name="agree" value="yes" required> {{ consent.purpose.title }}</label>
     </div>
     {%- endif %}

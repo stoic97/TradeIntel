@@ -94,8 +94,10 @@ class BrokerConnection(Base):
     Kept between visits (ruling B): ``key_expires_at`` is the broker's own expiry, and
     ``last_fetched_at`` is when the last fetch began (None before the first).
 
-    Not insert-only: disconnecting deletes the row, so does /delete, and so does the broker's
-    key expiring (``broker_connection.key_for_visit``). The key is held
+    Not insert-only: disconnecting deletes the row, and so does /delete. When the broker's key
+    ends or is refused, the key is deleted (``broker_connection.lapse``): the row itself goes too
+    when a kept app remembers the account, and otherwise stays with no key, so the accounts list
+    can say which account needs reconnecting. The key is held
     encrypted (the same Fernet key as uploaded files) and never logged: only
     ``accounts.broker_connection.store_key`` writes the column and only ``key_for_fetch`` opens it.
     The consent for it
@@ -118,11 +120,10 @@ class BrokerConnection(Base):
     # the fetch now running began (one run at a time).
     account: Mapped[str | None] = mapped_column(String(32))
     fetch_started_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
-    # What the after-close sync last found, when it was not a fetch that worked: "reconnect" (the
-    # key had ended) or "failed", with a short reason word. None once a fetch works or a new key
-    # is kept.
-    sync_state: Mapped[str | None] = mapped_column(String(16))
-    sync_reason: Mapped[str | None] = mapped_column(String(16))
+    # The accounts list: when the last sync that did not finish began, and its kind in one word
+    # (``broker_connection.SYNC_FAILED``); both empty once a sync finishes.
+    fetch_failed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    fetch_failed: Mapped[str | None] = mapped_column(String(16))
 
 
 class BrokerApp(Base):
@@ -152,7 +153,7 @@ class BrokerApp(Base):
     saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
     fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
     # The trading days the after-close sync found his day's key ended, in the same form: a day
-    # missed unless a later fetch or his tradebook fills it (fetch_gaps).
+    # missed unless a later fetch or his tradebook fills it (fetch_gaps). 0046.
     missed_days: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
@@ -446,6 +447,32 @@ class ChapterFeedbackReason(Base, _InsertOnly):
     __tablename__ = "chapter_feedback_reason"
     id: Mapped[int] = mapped_column(primary_key=True)
     feedback_id: Mapped[int] = mapped_column(ForeignKey("chapter_feedback.id"), unique=True)
+    reason: Mapped[str] = mapped_column(String(32))
+    given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedback(Base, _InsertOnly):
+    """The question "Does this match your trading?" on a hero screen, as a chapter asks it (B4).
+
+    One answer per screen per trader, kept against the screen's key (scope_map.HEROES), never
+    changed. The import is the record he was looking at when he answered."""
+
+    __tablename__ = "hero_feedback"
+    __table_args__ = (UniqueConstraint("trader_id", "screen"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    screen: Mapped[str] = mapped_column(String(32))
+    answer: Mapped[str] = mapped_column(String(16))
+    import_id: Mapped[int] = mapped_column(ForeignKey("import.id"))
+    answered_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedbackReason(Base, _InsertOnly):
+    """The optional reason after "Wrong" on a hero screen: its own row, at most one."""
+
+    __tablename__ = "hero_feedback_reason"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), unique=True)
     reason: Mapped[str] = mapped_column(String(32))
     given_at: Mapped[datetime] = mapped_column(AwareDateTime)
 

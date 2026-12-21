@@ -70,3 +70,31 @@ def sentence(template: str, days: list[date]) -> str:
     else:
         listed = names[0]
     return template.format(days=listed, them="that day" if len(days) == 1 else "those days")
+
+
+def before_first_fetch(
+    sess: Session, trader: m.Trader, broker: str
+) -> tuple[date, date, list[date]]:
+    """The trading days between his uploaded tradebook's last day and his first fetch.
+
+    Answers (the tradebook's last day, the first fetch's day, the trading days between with
+    nothing in his record), or empty days when there is no fetch, no day in his record before the
+    first fetch, or no open trading day between. Same rules as ``missed``: only days NSE's
+    calendar says were open, and never a day his record has trades on."""
+    fetched = bc.fetched_days(sess, trader, broker)
+    imp = loader.current_import(sess, trader)
+    if not fetched or imp is None:
+        return (date.min, date.min, [])
+    first = fetched[0]
+    in_record = record.trading_days(sess, imp)
+    earlier = [d for d in in_record if d < first.isoformat()]
+    if not earlier:
+        return (date.min, first, [])
+    last = date.fromisoformat(max(earlier))
+    gap = []
+    day = last + timedelta(days=1)
+    while day < first:
+        if day.isoformat() not in in_record and _open(day):
+            gap.append(day)
+        day += timedelta(days=1)
+    return (last, first, gap)

@@ -26,7 +26,7 @@ to the market data and fetches the stock days traders need, then exits. It print
 and reasons only. With no usable Fyers login it says "needs login", touches nothing, and exits 0.
 
 ``broker-sync`` is a timer's job too (``deploy/scope-broker-sync.timer``): after each trading day
-it fetches every live broker connection, as opening Scope would (``broker_sync``). On a weekend or
+it fetches every live broker connection with Sync now's run (``broker_sync``). On a weekend or
 a holiday NSE's calendar knows, it says so and fetches nothing; on a weekday the calendar has no
 data for, it says so and syncs anyway.
 """

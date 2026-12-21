@@ -14,6 +14,7 @@ is made up; a fake transport stands in for Kite.
 
 from __future__ import annotations
 
+import dataclasses
 import html as html_lib
 import logging
 import re
@@ -236,9 +237,9 @@ def test_a_missing_key_or_secret_is_refused(client, engine):
 
 
 def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
-    """Changed by hand for TICKET-1338: version 4 is reviewed (TICKET-1269 comment 18773), so a
-    real account may connect; the refusal is pinned on a draft text in force."""
-    monkeypatch.setattr(cs, "BROKER_PULL", cs.BROKER_PULL_V3)
+    # Changed by hand for 1342: the consent in force (3.1) is reviewed (18773), so the refusal
+    # is checked on a draft copy of it.
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     _real(engine)
     client.app.state.kite_transport = fake = FakeKite()
     page = client.get("/connect/zerodha")
@@ -326,7 +327,13 @@ def test_disconnecting_zerodha_leaves_his_dhan_connection_and_his_agreement(clie
         brokers_kept = sess.scalars(select(m.BrokerConnection.broker)).all()
     assert brokers_kept == ["dhan"]
     assert _app(engine) is None
-    assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
+    # Changed by hand for TICKET-1337: Disconnect now writes the withdrawal for the broker it
+    # disconnects. Here that is Zerodha alone, so his agreement for Dhan stays in force.
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version), (False, cs.BROKER_PULL.version)]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        assert bc.has_grant_in_force(sess, trader, "dhan")
+        assert not bc.has_grant_in_force(sess, trader, "zerodha")
 
 
 # ---------- negative space ----------
@@ -399,17 +406,22 @@ def test_the_page_offers_no_other_brokers_connection(client):
 TABS = 'aria-label="How to add your trades"'
 
 
+# Changed by hand on merging 1334: the tabs are the shared strip ("Upload tradebook" /
+# "Connect broker"), and the Upload tab says mode=upload, since the broker alone opens Connect.
+
+
 def test_zerodhas_upload_tab_has_a_connect_tab_beside_it(client):
-    page = client.get("/upload?broker=zerodha")
+    page = client.get("/upload?broker=zerodha&mode=upload")
     assert TABS in page.text
-    assert '<a class="broker-tabs__tab" href="/connect/zerodha">Connect Zerodha</a>' in page.text
+    assert '<a class="broker-tabs__tab" href="/connect/zerodha">Connect broker</a>' in page.text
 
 
 def test_the_connect_page_has_the_upload_tab(client):
     page = client.get("/connect/zerodha")
-    assert '<a class="broker-tabs__tab" href="/upload?broker=zerodha">Upload a file</a>' in (
-        page.text
-    )
+    assert (
+        '<a class="broker-tabs__tab" href="/upload?broker=zerodha&amp;mode=upload">'
+        "Upload tradebook</a>"
+    ) in page.text
 
 
 def test_the_registry_says_scope_reads_zerodhas_file():

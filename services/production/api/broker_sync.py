@@ -1,9 +1,12 @@
-"""After the close: fetch every live broker connection, with nobody signed in, as a visit would.
+"""After the close: fetch every live broker connection, with nobody signed in, as Sync now would.
 
 A broker whose API gives only the day's trades (Zerodha's Kite) loses every day he does not open
 Scope. So after each trading day the timer (``deploy/scope-broker-sync.timer``) runs ``cli
 broker-sync``, which calls ``run`` here: for each live connection of every trader, one at a time,
-the same fetch as opening Scope, through that broker's own fetcher (``FETCHERS``).
+the run his Sync now tap starts. The job adds a caller, never a second way to fetch: each broker's
+run is the one the shared routes hold, ``routes_broker_account.SYNC`` (Sync now), else the
+Syncing page's ``connect_sync.FLOWS``. A broker in neither is reported as not fetched
+(``no_fetcher``), never guessed at; it joins when its pull request puts it on those routes.
 
 What a run does, in order:
 
@@ -13,26 +16,23 @@ What a run does, in order:
   that runs out must never stop the sync (the founder's change of 20 Dec). A repo test reminds us
   from 1 November to add the next year's holidays.
 - **His consent says so.** A connection is fetched only when his latest broker decision is a grant
-  on the text in force and that text says Scope fetches after each trading day (``after_close``).
-  A grant on an older text is asked again on his next visit, as every new version is.
-- **An ended key is never sent.** The connection is marked to reconnect (``RECONNECT``) and, for a
-  broker that gives only the day's trades, the day is recorded as missed
-  (``broker_connection.note_missed_day``; ``fetch_gaps`` names it), but only on a day the
-  calendar knows was a trading day, so a holiday is never named as missed. A broker app kept with no
-  day's key left (a visit deleted the ended one) is the same: the day is recorded as missed.
-- **One fetch at a time for a trader.** Each fetcher takes the run with ``claim_fetch``, as a visit
-  does; a run already going (a visit, "Fetch now") is left to finish (``busy``). The job itself
-  runs one connection after another, never two at once.
-- **A failure is recorded, never looped.** The connection carries ``FAILED`` and a short reason;
-  the next run (late evening after the close) is the one retry. One failure never stops the next
-  connection.
+  on the text in force and that text says Scope fetches after each trading day (``after_close``,
+  consent version 4). Until version 4 is switched on, nobody's is, and the job touches nothing.
+- **An ended key is never sent.** It is lapsed by #486's rule (``broker_connection.lapse``: Scope's
+  copy deleted at once), as a visit would, and for a broker that gives only the day's trades the
+  day is recorded as missed (``broker_connection.note_missed_day``; ``fetch_gaps`` names it), but
+  only on a day the calendar knows was a trading day, so a holiday is never named as missed. A
+  broker app kept with no day's key left is the same: the day is recorded as missed.
+- **One fetch at a time for a trader.** Each run takes the connection with ``claim_fetch``, as
+  Sync now does; a run already going (a visit, Sync now) is left to finish (``busy``). The job
+  itself runs one connection after another, never two at once.
+- **A failure is recorded, never looped.** The run keeps it on #486's model
+  (``broker_connection.note_sync_failed``, by its kind), so his accounts list says "Sync failed"
+  in its own words; the next run (late evening after the close) is the one retry. One failure
+  never stops the next connection.
 
-Each run logs one line per connection: the trader's id, the broker, the outcome and the reason
-word. Never a key, a token, a secret or an account number. A visit and "Fetch now" are as they
-were: this module adds a caller, not a second way to fetch.
-
-``label`` gives the words a page shows for a connection's state ("Needs reconnect", "Sync failed:
-{reason}"). They are new words, D9-signed on this ticket.
+Each run logs one line per connection: the trader's id, the broker, the outcome and a reason
+word. Never a key, a token, a secret or an account number.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -50,7 +50,8 @@ from sqlalchemy.orm import Session
 from services.production.accounts import broker_connection as bc
 from services.production.accounts import consent as cs
 from services.production.api import broker_fetch as bf
-from services.production.api import zerodha_fetch as zf
+from services.production.api import brokers, connect_sync
+from services.production.api import routes_broker_account as rba
 from services.production.db import models as m
 from services.shared.market import closures
 
@@ -60,27 +61,15 @@ TRADING, CLOSED, UNKNOWN = "trading", "closed", "unknown"
 EXCHANGE = "NSE"
 """Whose holidays the job skips: the equity and F&O session it runs after."""
 
-# A connection's state as the sync leaves it (broker_connection.sync_state). None is the usual
-# state: the last fetch worked, and last_fetched_at says when.
-RECONNECT, FAILED = "reconnect", "failed"
-# Why a fetch failed, in a word (broker_connection.sync_reason).
-NO_ANSWER, RECORD = "no_answer", "record"
+# What a run did with one connection, in a word: the log's, and the tests'. The rest are
+# broker_fetch's own (DONE, BUSY, FAILED, SOON, NONE).
+RECONNECT, SKIPPED = "reconnect", "skipped"
 # Why a connection was not fetched, in a word (the log only).
 CONSENT, NO_FETCHER = "consent", "no_fetcher"
 
-# What a run did with one connection, in a word: the log's, and the tests'.
-DONE, BUSY, SKIPPED = "done", "busy", "skipped"
-
-NEEDS_RECONNECT = "Needs reconnect"
-SYNC_FAILED = "Sync failed: {reason}"
-REASONS = {
-    NO_ANSWER: "{broker} didn't answer",
-    RECORD: "a file in your record is in another broker's shape",
-}
-
-Fetcher = Callable[[Any, Session, m.Trader], tuple[str, str | None]]
-"""One broker's fetch, as a visit runs it: (request, session, trader) -> (word, reason). The word
-is one of broker_fetch's (DONE, BUSY, AGAIN, FAILED, NONE, SOON); the reason, for FAILED only."""
+Fetcher = Callable[[Any, Session, m.Trader], str]
+"""One broker's run, as Sync now starts it: (request, session, trader) -> one of broker_fetch's
+words (DONE, BUSY, AGAIN, FAILED, NONE, SOON)."""
 
 
 @dataclass(frozen=True)
@@ -91,25 +80,29 @@ class Outcome:
     reason: str | None = None
 
 
-def _dhan(request: Any, sess: Session, trader: m.Trader) -> tuple[str, str | None]:
-    told: dict = {}
-    word = bf._run(request, sess, trader, gap=timedelta(0), told=told)
-    return word, told.get("failed")
+def _quiet(part: str) -> None:
+    """Nobody watches the job's run part by part."""
 
 
-def _zerodha(request: Any, sess: Session, trader: m.Trader) -> tuple[str, str | None]:
-    told: dict = {}
-    word = zf.run(request, sess, trader, gap=timedelta(0), told=told)
-    return word, told.get("failed")
+def _flow(flow: connect_sync.Flow) -> Fetcher:
+    def fetch(request: Any, sess: Session, trader: m.Trader) -> str:
+        return flow.run(request, sess, trader, _quiet)[0]
+
+    return fetch
 
 
-FETCHERS: dict[str, Fetcher] = {"dhan": _dhan, "zerodha": _zerodha}
-"""Each connected broker's fetch. A broker with a connect page and no fetcher here is reported as
-not fetched (``no_fetcher``), never guessed at."""
+def fetchers() -> dict[str, Fetcher]:
+    """Each broker's run, from the shared routes: Sync now's (``routes_broker_account.SYNC``),
+    else the Syncing page's (``connect_sync.FLOWS``)."""
+    found: dict[str, Fetcher] = {key: _flow(flow) for key, flow in connect_sync.FLOWS.items()}
+    found.update({key: run for key, (run, _) in rba.SYNC.items()})
+    return found
 
-DAY_ONLY = frozenset({"zerodha"})
-"""Brokers whose API gives the day's trades only: a day with no fetch is a day missed. Dhan reads
-from the last fetch on, so an ended Dhan key loses no day."""
+
+def _day_only(broker: str) -> bool:
+    """A broker whose API gives the day's trades only: a day with no fetch is a day missed."""
+    b = brokers.BY_KEY.get(broker)
+    return b is not None and b.today_only
 
 
 def trading_day(day: date, calendars: Mapping[str, closures.Calendar] | None = None) -> str:
@@ -125,33 +118,23 @@ def trading_day(day: date, calendars: Mapping[str, closures.Calendar] | None = N
     return TRADING if said else CLOSED
 
 
-def label(state: str | None, reason: str | None, broker_name: str) -> str:
-    """The words for a connection's sync state; empty for the usual state."""
-    if state == RECONNECT:
-        return NEEDS_RECONNECT
-    if state == FAILED:
-        why = REASONS.get(reason or "", REASONS[NO_ANSWER]).format(broker=broker_name)
-        return SYNC_FAILED.format(reason=why)
-    return ""
-
-
-def _after_close_granted(sess: Session, trader: m.Trader) -> bool:
-    """His latest broker decision is a grant on the text in force, and that text says Scope
-    fetches after each trading day."""
-    return cs.BROKER_PULL.after_close and bc.has_grant_in_force(sess, trader)
+def _after_close_granted(sess: Session, trader: m.Trader, broker: str) -> bool:
+    """His latest decision for this broker is a grant on the text in force, and that text says
+    Scope fetches after each trading day."""
+    return cs.BROKER_PULL.after_close and bc.has_grant_in_force(sess, trader, broker)
 
 
 def _connections(sess: Session, login_ids: frozenset[str] | None) -> list[tuple[int, str]]:
-    """Every (trader, broker) with a kept day's key, or a kept app for a day-only broker; in
+    """Every (trader, broker) with a connection row, or a kept app for a day-only broker; in
     trader then broker order, so one trader's connections run one after another."""
     pairs: set[tuple[int, str]] = {
         (int(t), str(b))
         for t, b in sess.execute(select(m.BrokerConnection.trader_id, m.BrokerConnection.broker))
     }
     pairs |= {
-        (t, b)
+        (int(t), str(b))
         for t, b in sess.execute(select(m.BrokerApp.trader_id, m.BrokerApp.broker))
-        if b in DAY_ONLY
+        if _day_only(str(b))
     }
     out = sorted(pairs)
     if login_ids is None:
@@ -168,17 +151,9 @@ def _row(sess: Session, trader_id: int, broker: str) -> m.BrokerConnection | Non
     ).first()
 
 
-def _mark(sess: Session, trader_id: int, broker: str, state: str, reason: str | None) -> None:
-    row = _row(sess, trader_id, broker)
-    if row is not None:
-        row.sync_state, row.sync_reason = state, reason
-    sess.commit()
-
-
 def _ended(sess: Session, trader: m.Trader, broker: str, today: date, known: bool) -> Outcome:
-    """Mark it to reconnect; record the day as missed only when the calendar knows it traded."""
-    _mark(sess, trader.id, broker, RECONNECT, None)
-    if broker in DAY_ONLY and known:
+    """The key ended: never sent. The day is missed only where the calendar knows it traded."""
+    if _day_only(broker) and known:
         bc.note_missed_day(sess, trader, broker, today)
         sess.commit()
     return Outcome(trader.id, broker, RECONNECT)
@@ -193,18 +168,22 @@ def _one(
     today: date,
     known: bool,
     now: datetime,
-    fetchers: Mapping[str, Fetcher],
+    chosen: Mapping[str, Fetcher],
 ) -> Outcome:
-    fetch = fetchers.get(broker)
+    fetch = chosen.get(broker)
     if fetch is None:
         return Outcome(trader.id, broker, SKIPPED, NO_FETCHER)
-    row = _row(sess, trader.id, broker)
-    if row is None or now >= row.key_expires_at:
-        return _ended(sess, trader, broker, today, known)
-    if not _after_close_granted(sess, trader):
+    if not _after_close_granted(sess, trader, broker):
         return Outcome(trader.id, broker, SKIPPED, CONSENT)
+    row = _row(sess, trader.id, broker)
+    if row is None or bc.lapsed(row):
+        return _ended(sess, trader, broker, today, known)
+    if now >= row.key_expires_at:
+        bc.lapse(sess, trader, broker, now)  # #486's rule for an ended key, as a visit applies it
+        sess.commit()
+        return _ended(sess, trader, broker, today, known)
     try:
-        word, reason = fetch(request, sess, trader)
+        word = fetch(request, sess, trader)
     except Exception as failed:  # noqa: BLE001 - one connection's failure never stops the next
         sess.rollback()
         logger.warning(
@@ -213,16 +192,16 @@ def _one(
             broker,
             type(failed).__name__,
         )
-        word, reason = bf.FAILED, NO_ANSWER
-    if word == bf.AGAIN:  # the broker refused the key: the fetcher deleted Scope's copy
+        bc.note_sync_failed(sess, trader, broker, "no_answer", now)
+        sess.commit()
+        return Outcome(trader.id, broker, bf.FAILED, "no_answer")
+    if word == bf.AGAIN:  # the broker refused the key: the run lapsed Scope's copy
         return _ended(sess, trader, broker, today, known)
     if word == bf.FAILED:
-        reason = reason if reason in REASONS else NO_ANSWER
-        _mark(sess, trader.id, broker, FAILED, reason)
-        return Outcome(trader.id, broker, FAILED, reason)
-    if word == bf.BUSY:
-        return Outcome(trader.id, broker, BUSY)
-    return Outcome(trader.id, broker, DONE)
+        sess.expire_all()
+        kept = _row(sess, trader.id, broker)
+        return Outcome(trader.id, broker, bf.FAILED, kept.fetch_failed if kept else None)
+    return Outcome(trader.id, broker, word)
 
 
 def run(
@@ -231,7 +210,7 @@ def run(
     *,
     today: date,
     now: datetime | None = None,
-    fetchers: Mapping[str, Fetcher] | None = None,
+    fetchers_by_broker: Mapping[str, Fetcher] | None = None,
     calendars: Mapping[str, closures.Calendar] | None = None,
     login_ids: frozenset[str] | None = None,
 ) -> list[Outcome]:
@@ -249,7 +228,7 @@ def run(
         logger.info("broker-sync: %s is not a trading day; nothing fetched", today.isoformat())
         return []
     now = now or datetime.now(UTC)
-    chosen = FETCHERS if fetchers is None else fetchers
+    chosen = fetchers() if fetchers_by_broker is None else fetchers_by_broker
     outcomes = []
     for trader_id, broker in _connections(sess, login_ids):
         trader = sess.get(m.Trader, trader_id)
@@ -263,7 +242,7 @@ def run(
             today=today,
             known=day == TRADING,
             now=now,
-            fetchers=chosen,
+            chosen=chosen,
         )
         logger.info(
             "broker-sync: trader %s %s %s%s",
