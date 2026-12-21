@@ -6,26 +6,28 @@ sign-in, sends noindex like every signed-in page, and has no share button, no im
 no public address: SEBI's circular of January 2025 bars claims about returns, so his year is his
 alone.
 
-Two lines come from figures other tickets add: the max drawdown (``metrics.fall_from_peak``)
-and rule adherence (``rules.rule_adherence``). Each shows only once its code exists, so this
-page needs neither to be merged first.
+Two lines read figures that are on main, imported plainly: the max drawdown
+(``metrics.fall_from_peak``) and rule adherence (``rules.rule_adherence``).
+
+**Months that made money** counts his same-day trades only (``metrics.same_day_trips``), by the
+day each was opened: a position held past its day is never in a month's figure, as on Your
+numbers, so a held position's mark never turns a month to money made or lost.
 
 Words here are new copy, D9-signed on the ticket.
 """
 
 from __future__ import annotations
 
-import importlib
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any
 
 from services.production.api import formatting
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.mirror import metrics as mx
+from services.production.rules import rule_adherence
 
 LINK_DAYS = 14
 """For the first fourteen days of a year, home links to the year just ended."""
@@ -112,8 +114,8 @@ class YearReview:
     low_label: str | None
     only: Month | None  # set, and no pair, when he traded in one month only
     busiest: Hour | None
-    drawdown: Any | None  # metrics.PeakFall, once that figure exists
-    adherence: Any | None  # rule_adherence.Adherence, once that figure exists and he set rules
+    drawdown: mx.PeakFall
+    adherence: rule_adherence.Adherence | None  # None when he set no rules
 
 
 def _months(trips: list[mx.Trip]) -> list[Month]:
@@ -170,37 +172,31 @@ def _busiest(trips: list[mx.Trip]) -> Hour | None:
     A trade from a day-level file (Dhan's Global Transactions) has its day and no time
     (``metrics.has_times``): it has no hour, so it is left out, and with no trade left there is no
     busiest hour."""
-    timed = getattr(mx, "has_times", None)
-    counts = Counter(t.entry_ts.hour for t in trips if timed is None or timed(t))
+    counts = Counter(t.entry_ts.hour for t in trips if mx.has_times(t))
     if not counts:
         return None
     hour = min(counts, key=lambda h: (-counts[h], h))
     return Hour(hour, counts[hour])
 
 
-def drawdown_of(trips: list[mx.Trip]) -> Any | None:
-    """The year's deepest fall from a peak, where ``fall_from_peak`` exists; else None."""
-    walk = getattr(mx, "fall_from_peak", None)
-    return walk(trips) if walk is not None else None
+def drawdown_of(trips: list[mx.Trip]) -> mx.PeakFall:
+    """The year's deepest fall from a peak (``metrics.fall_from_peak``)."""
+    return mx.fall_from_peak(trips)
 
 
-def fall_printed(fall: Any) -> Decimal:
+def fall_printed(fall: mx.PeakFall) -> Decimal:
     """The fall as Home's "Biggest drop" card prints the same drop: its peak and its bottom each cut
     as every rupee figure is, the fall their difference (``formatting.printed_parts``)."""
     peak = fall.points[fall.first - 1][1] if fall.first >= 1 else Decimal(0)
     return -formatting.printed_parts([-fall.amount], start=peak)[0]
 
 
-def adherence_of(rules: list | None, trips: list[mx.Trip]) -> Any | None:
-    """Rule adherence over the year, where its module exists and he set rules; else None."""
+def adherence_of(rules: list | None, trips: list[mx.Trip]) -> rule_adherence.Adherence | None:
+    """Rule adherence over the year (``rules.rule_adherence``); None when he set no rules."""
     if not rules:
         return None
-    try:
-        module = importlib.import_module("services.production.rules.rule_adherence")
-    except ImportError:
-        return None
     # Each trade at the net every page prints for it (whole days, so the year's own suffice).
-    return module.reckon(rules, trips, SM.trade_nets(trips))
+    return rule_adherence.reckon(rules, trips, SM.trade_nets(trips))
 
 
 def build(
@@ -214,13 +210,15 @@ def build(
     mine = of_year(trips, year)
     months = _months(mine)
     high, high_label, low, low_label = month_pair(months)
+    # Same-day trades only: a held position is never in the count (as on Your numbers).
+    counted = _months(mx.same_day_trips(mine))
     return YearReview(
         year=year,
         trades=len(mine),
         net=sum((t.net for t in mine), Decimal(0)),
         charges=charges,
-        months_made=sum(1 for m in months if m.net > 0),
-        months_traded=len(months),
+        months_made=sum(1 for m in counted if m.net > 0),
+        months_traded=len(counted),
         high=high,
         high_label=high_label,
         low=low,

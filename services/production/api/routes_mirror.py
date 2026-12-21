@@ -762,14 +762,8 @@ DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 YEAR = re.compile(r"\d{4}")
 
 
-def _his_rules(sess, trader) -> list | None:
-    """The rules he set, for rule adherence, where the adherence module exists."""
-    import importlib
-
-    try:
-        importlib.import_module("services.production.rules.rule_adherence")
-    except ImportError:
-        return None
+def _his_rules(sess, trader) -> list:
+    """The rules he set, for rule adherence (``rules.rule_adherence``)."""
     from services.production.api.routes_rules import _rules
 
     return _rules(sess, trader)
@@ -798,6 +792,8 @@ def year_in_review(request: Request, year: str):
     review = YV.build(trips, chosen, charges=charges, rules=rules)
     hrefs = {
         "all": YV.list_href(chosen),
+        # The months line counts same-day trades only, so it opens those.
+        "months": YV.list_href(chosen, same_day="yes"),
         "charges": YV.charges_href(chosen),
         "high": YV.list_href(chosen, month=review.high.key) if review.high else None,
         "low": YV.list_href(chosen, month=review.low.key) if review.low else None,

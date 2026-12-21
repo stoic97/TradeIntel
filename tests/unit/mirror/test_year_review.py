@@ -90,15 +90,58 @@ def test_a_tie_for_busiest_goes_to_the_earlier_hour():
     assert YV.build(tied, 2026).busiest == YV.Hour(9, 1)
 
 
-def test_the_max_drawdown_line_appears_only_once_its_figure_exists():
+def test_the_max_drawdown_line_reads_fall_from_peak():
     """By hand, in exit order: running net 10, 6, 0, 3, 5. The peak is 10; the deepest fall is
-    10, to 0; never back at 10."""
+    10, to 0; never back at 10. The figure is ``metrics.fall_from_peak``, on main, read plainly."""
     fall = YV.build(YEAR, 2026).drawdown
-    if not hasattr(mx, "fall_from_peak"):
-        assert fall is None
-    else:
-        assert fall.amount == Decimal("10")
-        assert fall.back_day is None
+    assert fall == mx.fall_from_peak(YV.of_year(YEAR, 2026))
+    assert fall.amount == Decimal("10")
+    assert fall.back_day is None
+
+
+def test_rule_adherence_and_max_drawdown_are_plain_imports():
+    """Both are on main (review of 21 Dec): no optional import, no "if the code exists"."""
+    from pathlib import Path
+
+    from services.production.api import routes_mirror
+    from services.production.rules import rule_adherence
+
+    assert YV.rule_adherence is rule_adherence
+    for module in (YV, routes_mirror):
+        source = Path(module.__file__).read_text(encoding="utf-8")
+        assert "importlib" not in source and "ImportError" not in source, module.__name__
+    assert "getattr(mx" not in Path(YV.__file__).read_text(encoding="utf-8")
+
+
+def held(i: int, opened: str, closed: str, net: str) -> dict:
+    """A position opened on one day and closed on a later one."""
+    out = row(i, opened, "11:00", net)
+    out["exit_ts"] = f"{closed}T11:30:00+05:30"
+    return out
+
+
+def test_months_that_made_money_count_same_day_trades_only():
+    """Review of 21 Dec: a held position is never in the months line (the 1262 bug). By hand:
+    March's same-day trades are -6 + 3 = -3; a held +100 opened in March would make it +97,
+    and a held +50 opened in July would add a month. Same-day only: still 2 of 3."""
+    with_held = mx.load_trips(
+        [
+            *[
+                row(i, d, a, n, g)
+                for i, d, a, n, g in (
+                    (2, "2026-01-05", "09:20", "10", "12"),
+                    (3, "2026-01-06", "10:05", "-4", "-3"),
+                    (4, "2026-03-02", "10:30", "-6", "-5"),
+                    (5, "2026-03-03", "10:40", "3", None),
+                    (6, "2026-05-04", "14:10", "2", None),
+                )
+            ],
+            held(7, "2026-03-04", "2026-03-06", "100"),
+            held(8, "2026-07-01", "2026-07-03", "50"),
+        ]
+    )
+    review = YV.build(with_held, 2026)
+    assert (review.months_made, review.months_traded) == (2, 3)
 
 
 def test_rule_adherence_needs_rules_he_set():
@@ -197,6 +240,35 @@ def test_his_year_shows_every_line_and_no_way_to_share_it(client, engine):
     assert not re.search(r"<a [^>]*\bdownload\b", html)
 
 
+def test_the_drawdown_and_rule_adherence_lines_render_from_the_real_code(client, engine):
+    """Through the route: the drawdown line always shows, and a rule he set brings the rule
+    adherence line, both from the code on main. The months line opens his same-day trades."""
+    from datetime import UTC, datetime
+
+    year = _first_year(engine)
+    html = client.get(f"/year/{year}").text
+    assert YV.LABELS["drawdown"] in html
+    assert YV.LABELS["adherence"] not in html  # no rules set yet
+    assert f'href="{YV.list_href(year, same_day="yes")}"' in html.replace("&amp;", "&")
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
+        sess.add(
+            m.RuleDeclaration(
+                trader_id=trader.id,
+                text="At most 1 trade in a day",
+                declared_at=datetime(2000, 1, 1, tzinfo=UTC),
+                factor="most_trades",
+                value=1,
+                applies_from="2000-01-01",
+                applies_to=None,
+                screen="standing",
+            )
+        )
+        sess.commit()
+    html = client.get(f"/year/{year}").text
+    assert YV.LABELS["adherence"] in html
+
+
 def test_a_year_he_did_not_trade_in_is_not_found(client):
     assert client.get("/year/1990").status_code == 404
     assert client.get("/year/twenty").status_code == 404
@@ -233,9 +305,9 @@ def test_the_words_are_the_signed_ones():
 
 def test_a_trade_with_no_time_is_not_counted_in_the_busiest_hour(monkeypatch):
     """A day-level file (Dhan's Global Transactions) gives a trade its day at midnight and no time:
-    the year page printed "Busiest hour 00:00". Where ``metrics.has_times`` exists (TICKET-1304),
-    a trade without times is left out; with none left there is no busiest hour."""
-    monkeypatch.setattr(mx, "has_times", lambda t: t.entry_ts.hour != 0, raising=False)
+    the year page printed "Busiest hour 00:00". ``metrics.has_times`` (TICKET-1304) leaves a
+    trade without times out; with none left there is no busiest hour."""
+    monkeypatch.setattr(mx, "has_times", lambda t: t.entry_ts.hour != 0)
     mixed = mx.load_trips(
         [
             row(1, "2026-04-06", "00:00", "1"),
