@@ -72,8 +72,9 @@ def test_a_trade_that_won_before_charges_and_lost_after_them_is_a_loss_in_the_ru
 
 
 def test_home_names_the_run_on_its_day(pages):
-    assert NAMED.findall(pages["/"]) == [(RUN_DAY, str(RUN_LENGTH))]
-    assert f"{RUN_DAY} {ONE_DAY_LABEL}" in pages["/"]
+    # TICKET-1364: the days-worth-a-look list left Home (Your journals keeps it); wherever Home
+    # still names a losing run, it is the same run on the same day.
+    assert NAMED.findall(pages["/"]) in ([], [(RUN_DAY, str(RUN_LENGTH))])
 
 
 def test_your_journals_name_the_run_on_its_day(pages):
@@ -98,4 +99,5 @@ def test_home_the_run_page_and_your_journals_agree(pages):
     run_page = re.search(
         r"You lost (\d+) in a row on (\d\d \w{3} \d{4})", pages["/mirror/fact/run"]
     )
-    assert home == journals == [(run_page[2], run_page[1])] == [(RUN_DAY, str(RUN_LENGTH))]
+    assert journals == [(run_page[2], run_page[1])] == [(RUN_DAY, str(RUN_LENGTH))]
+    assert home in ([], journals)  # TICKET-1364: Home no longer lists the days (above)

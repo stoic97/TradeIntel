@@ -134,7 +134,9 @@ def linked_from_the_sentence(client, path: str) -> list[str]:
     return [unescape(h) for h in re.findall(r'href="([^"]*line=months[^"]*)"', html)]
 
 
-@pytest.mark.parametrize("path", ["/", "/process"])
+# TICKET-1364: the old Your process preview (and its months sentence) left Home; Home's
+# Consistency row is read in test_home_process_focus_found. /process keeps the sentence.
+@pytest.mark.parametrize("path", ["/process"])
 def test_the_process_line_counts_same_day_months(made, path):
     assert sentence(made, path) == ("2", "3")
 
@@ -163,7 +165,7 @@ def test_one_function_decides_the_figure():
     assert months.trip_ids == frozenset({"j1", "m1", "m2"})
 
 
-@pytest.mark.parametrize("path", ["/", "/process", "/numbers"])
+@pytest.mark.parametrize("path", ["/process", "/numbers"])  # the sentence left Home (above)
 def test_a_record_with_no_same_day_trade_counts_no_month(client, monkeypatch, path):
     drawn = drawn_from(client, monkeypatch, ALL_HELD)
     read = tile_figures(drawn) if path == "/numbers" else sentence(drawn, path)
