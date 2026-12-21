@@ -86,6 +86,10 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context.setdefault("report_filter", getattr(request.state, "report_filter", None))
     # The pasted link's card (door.card): set by the signed-out routes that carry it.
     context.setdefault("link_card", getattr(request.state, "link_card", None))
+    # The one public line, "{N} tradebooks read so far": worked out only where a page says it.
+    from services.production.api import public_count
+
+    context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
     # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
     # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
