@@ -810,7 +810,7 @@ class ColumnMap(Base):
 
 class VisitCount(Base):
     """How many times the door, the sample's home or the login screen was served to someone
-    signed out, a day at a time (TICKET-1256). One row a day and step, and a number: no address,
+    signed out, a day at a time. One row a day and step, and a number: no address,
     no cookie, no user agent, no id and no trader. A count with nothing about a person beside it
     is not a record of a person, so there is nothing here for deletion to reach. Pages served, so
     a visitor who opens the door twice counts twice, and the team's own visits are in it. The
