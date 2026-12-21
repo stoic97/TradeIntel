@@ -167,6 +167,8 @@ def load_record(request: Request):
             # prints for it: the dial, the headline, the row and every "whole period" line read it.
             context["share"] = replace(context["share"], total=total)
         context["record_books"] = RF.printed_rows(trips, chosen)
+        if RF.has_window(trips):
+            context["window_days"] = RF.recent_days(trips)  # the trade list's "window" filter
         return None, (shown, imp, context)
 
 

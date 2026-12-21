@@ -57,6 +57,38 @@
     </div>
   </div>
 
+  {%- if window_card %}
+  {#- The last 20 trading days beside the days before them (TICKET-1225). A bare split: counts and
+      the report's own figures, no row called better or worse. Each row is two bars on a scale of
+      its own; a side under its minimum says too few and draws none. Colour is for rupees alone. -#}
+  <h2 class="card-title numbers__heading" id="window-title">Your last 20 trading days, and the days before</h2>
+  <p class="body-small numbers__thin">The last 20 trading days are {{ window_card.span }}. Each row has its own scale.</p>
+  <div class="numbers__vs" role="group" aria-labelledby="window-title">
+    {%- for row in window_card.rows %}
+    <div class="numbers__vs-row">
+      <p class="label label--plain">{{ row.label }}</p>
+      {%- for c in row.cells %}
+      <div class="numbers__vs-side">
+        <span class="body-small numbers__vs-name">{{ c.side }}</span>
+        {%- if c.value is not none %}
+        <span class="numbers__vs-bar" aria-hidden="true"><span class="numbers__vs-fill numbers__vs-fill--{{ c.tone }}" style="width:{{ c.width }}%"></span></span>
+        <span class="num numbers__vs-figure">
+          {%- if row.kind == "rupees" %}{{ Figure(c.value, "rupees", opens=c.href)|rupees }}
+          {%- elif row.kind == "rate" %}{{ Figure(c.value, "percent", opens=c.href)|out_of_a_hundred }}
+          {%- else %}{{ Figure(c.value, "trades a day", opens=c.href) }}{% endif -%}
+        </span>
+        {%- else %}
+        <span class="numbers__vs-bar" aria-hidden="true"></span>
+        <span class="numbers__thin numbers__vs-figure">Too few</span>
+        {%- endif %}
+      </div>
+      {%- endfor %}
+    </div>
+    {%- endfor %}
+  </div>
+  <p class="body-small numbers__thin">A side needs <span class="num">{{ Figure(window_card.minimum, unit_noun())|count }}</span> {{ unit_noun() }}; below that it says too few.</p>
+  {%- endif %}
+
   {% include "_calendar.html" %}
 
   {% if record_unit is not defined or record_unit.single_trades %}{% include "_when.html" %}{% endif %}

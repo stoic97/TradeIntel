@@ -38,6 +38,10 @@ COOKIE = "scope_filter"
 ALL = "all"
 SINCE = "since-upload"
 SINCE_WORDS = "Since your last upload"
+LAST20 = "last-20"
+LAST20_WORDS = "Last 20 trading days"
+WINDOW = 20
+"""The recent window: this many days on which he traded."""
 
 
 @dataclass(frozen=True)
@@ -68,10 +72,26 @@ def books(trips: list[mx.Trip]) -> list[str]:
     return sorted({mx.trade_book(t) for t in trips})
 
 
+def recent_days(trips: list[mx.Trip]) -> set[str]:
+    """The last WINDOW days on which he traded, counted back from his latest trade: the days
+    trades opened (``trading_day``, as a year is told), over every book of the file."""
+    return set(sorted({t.trading_day for t in trips})[-WINDOW:])
+
+
+def has_window(trips: list[mx.Trip]) -> bool:
+    """Offered only when his file holds more than WINDOW trading days: with 20 or fewer the
+    window is the whole file and there are no days before it to set beside."""
+    return len({t.trading_day for t in trips}) > WINDOW
+
+
 def valid(f: ReportFilter, trips: list[mx.Trip], new_days: set[str] | None) -> ReportFilter:
     """The filter, with anything his file doesn't hold dropped back to All."""
     period = f.period
-    if period not in (ALL, SINCE, *years(trips)) or (period == SINCE and not new_days):
+    if (
+        period not in (ALL, SINCE, LAST20, *years(trips))
+        or (period == SINCE and not new_days)
+        or (period == LAST20 and not has_window(trips))
+    ):
         period = ALL
     book = f.book if f.book in books(trips) else None
     return ReportFilter(period, book)
@@ -82,6 +102,9 @@ def apply(trips: list[mx.Trip], f: ReportFilter, new_days: set[str] | None) -> l
     out = trips
     if f.period == SINCE:
         out = [t for t in out if t.trading_day in (new_days or set())]
+    elif f.period == LAST20:
+        days = recent_days(trips)  # over every book, so a book's window is the file's days
+        out = [t for t in out if t.trading_day in days]
     elif f.period != ALL:
         out = [t for t in out if t.trading_day.startswith(f.period)]
     if f.book is not None:
@@ -89,13 +112,21 @@ def apply(trips: list[mx.Trip], f: ReportFilter, new_days: set[str] | None) -> l
     return out
 
 
-def words(f: ReportFilter) -> str | None:
+def span_words(trips: list[mx.Trip]) -> str:
+    """The dates the recent window covers, as the page says them."""
+    days = sorted(recent_days(trips))
+    return f"{formatting.day(days[0])} to {formatting.day(days[-1])}"
+
+
+def words(f: ReportFilter, span: str | None = None) -> str | None:
     """What a filtered page says it is filtered to, so no figure reads as the whole record."""
     if not f.active:
         return None
-    period = {ALL: None, SINCE: "your trades since your last upload"}.get(
-        f.period, f"{f.period} only"
-    )
+    period = {
+        ALL: None,
+        SINCE: "your trades since your last upload",
+        LAST20: f"your last 20 trading days, {span}" if span else "your last 20 trading days",
+    }.get(f.period, f"{f.period} only")
     if f.book and period:
         return (
             f"Showing {period}, in {f.book}."  # the book as the report names it: NIFTY, not nifty
@@ -117,7 +148,11 @@ def dropped(asked: ReportFilter, f: ReportFilter, earlier: bool = True) -> str |
         if f.book:  # the book stays chosen, so the page is that book's every day, not everything
             return f"Your last upload added no new days, so this shows every day in {f.book}."
         return "Your last upload added no new days, so this shows everything."
-    if asked.period not in (ALL, SINCE) and f.period == ALL:
+    if asked.period == LAST20 and f.period != LAST20:
+        if f.book:
+            return f"Your file holds 20 trading days or fewer, so this shows every day in {f.book}."
+        return "Your file holds 20 trading days or fewer, so this shows everything."
+    if asked.period not in (ALL, SINCE, LAST20) and f.period == ALL:
         return "That year isn't in this file, so this shows every year."
     if asked.book and f.book is None:
         return "That book isn't in this file, so this shows every book."
@@ -148,6 +183,8 @@ def bar(
         return "/mirror/filter?" + urlencode({"period": period, "book": book or "", "next": here})
 
     periods = [(ALL, "All"), *((y, y) for y in years(trips))]
+    if has_window(trips):
+        periods.append((LAST20, LAST20_WORDS))
     if new_days is not None:
         periods.append((SINCE, SINCE_WORDS))
     return {
@@ -172,7 +209,7 @@ def bar(
                 for b in books(trips)
             ),
         ],
-        "words": words(f),
+        "words": words(f, span_words(trips) if f.period == LAST20 else None),
         "dropped": dropped(asked, f, earlier) if asked is not None else None,
         "current": " · ".join(
             [next(label for p, label in periods if p == f.period), f.book or "All books"]
@@ -212,9 +249,9 @@ def printed_total(trips: list[mx.Trip], f: ReportFilter):
     """What the report prints as its result under this filter, when that is not the filtered
     trades' own cut. It is decided once, in ``formatting.printed_record``: one book over every
     year is that book's figure; a year with a book is that book's by-year line; a year with no
-    book is its books' years added up. Since your last upload is not a year and is rounded as
-    the trades it holds: None."""
-    if f.period == SINCE or (f.period == ALL and f.book is None):
+    book is its books' years added up. Since your last upload and the last 20 trading days are not a
+    year and are rounded as the trades they hold: None."""
+    if f.period in (SINCE, LAST20) or (f.period == ALL and f.book is None):
         return None
     if f.period == ALL:
         return formatting.printed_record(trips)["books"][f.book]
@@ -224,6 +261,6 @@ def printed_total(trips: list[mx.Trip], f: ReportFilter):
 def printed_rows(trips: list[mx.Trip], f: ReportFilter):
     """The rows of a year's page as ``printed_record`` decides them, or None for any other
     filter, whose rows are allocated on the total above."""
-    if f.period in (ALL, SINCE):
+    if f.period in (ALL, SINCE, LAST20):
         return None
     return formatting.printed_year(trips, f.period, f.book)[1]
