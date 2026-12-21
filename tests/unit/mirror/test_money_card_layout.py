@@ -51,9 +51,7 @@ def rules(sheet: Path, selector: str) -> str:
 
 def test_no_signed_figure_on_the_card_can_wrap_after_its_sign():
     lines = [
-        line
-        for line in money_card(MIXED).splitlines()
-        if 'class="mirror mirror--card"' in line
+        line for line in money_card(MIXED).splitlines() if 'class="mirror mirror--card"' in line
     ]
     assert any("Everything you closed the same day: " in x and "−₹" in x for x in lines)
     bare = [line.strip() for line in lines if SIGNED.search(KEPT_WHOLE.sub("", line))]
