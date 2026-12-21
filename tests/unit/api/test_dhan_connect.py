@@ -364,7 +364,9 @@ def test_an_expired_key_sends_him_to_connect_again_and_scopes_copy_is_gone(clien
     answer = trader.get("/", follow_redirects=False)
     assert answer.status_code == 303
     assert answer.headers["location"] == bf.RECONNECT
-    assert _row(engine, RIKK) is None
+    # Changed by hand for TICKET-1337: Scope's copy of the key is gone; the row stays with no key
+    # and the account it was for, so the accounts list can offer to reconnect that account.
+    assert _row(engine, RIKK).token_ciphertext == ""
     assert fake.calls == []
 
 
@@ -378,7 +380,7 @@ def test_a_token_dhan_rejects_is_treated_as_expired(client, engine):
     }
     answer = trader.get("/", follow_redirects=False)
     assert answer.headers.get("location") == bf.RECONNECT
-    assert _row(engine, RIKK) is None
+    assert _row(engine, RIKK).token_ciphertext == ""  # the key is gone (changed for TICKET-1337)
 
 
 # ---------- negative space: the token is never on a page or in a log ----------

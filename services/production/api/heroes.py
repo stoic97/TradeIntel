@@ -84,6 +84,9 @@ class Block:
     href: str | None = None  # where they open; None when no one list holds them
     in_aha: bool = True
     """False for a block that tells rather than compares (a story): never the aha, even first."""
+    aha_partial: str | None = None
+    """For a block with no two sides: what the aha draws when it picks it, a figure and a
+    sentence from the block's own data."""
     which: str = ""
     """Which trades those are, after the count: "40 trades <which>" (the founder's note 46 on
     "The trades behind this": "Behind what?? unclear."). Words, never a figure."""
@@ -1387,3 +1390,124 @@ def _behaviour_remember(r: Record) -> list[Remember]:
 
 
 register("behaviour", blocks=_behaviour_blocks, remember=_behaviour_remember)
+
+
+# ---------- Scope into your wins and losses ----------
+# Each book the wins-and-losses page counts (30 or more same-day trades), in the page's own order
+# (metrics.math_by_book), never by its figures: its win rate against break-even, as the page's
+# bar prints it (wins_gap.view) with its "more per winner" from the page's Numbers to carry card;
+# its biggest losers; its quick closes (the page's two lines, scope/_math_lines.html). Then the
+# card itself. Nothing is worked out here, and break-even has one definition (metrics.break_even).
+# No block prints two rupee sides, so the aha is the first block that compares (home standard B3).
+
+
+def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | None) -> list[Block]:
+    w = book.whole
+    href = SM.see_all_href("math", book=w.label)
+    # Each block opens its own trades, and its count is the page's own count of them: the bar
+    # reads every same-day trade of the book; the losers line its losers past the line
+    # (mx.is_big_loss); the quick-closes line its winners and losers closed within five minutes
+    # (mx.is_quick_close). The trade list's filters of the same names hold exactly those.
+    losers = book.biggest_losers.count if book.biggest_losers else 0
+    quick = book.quick_closes.closed if book.quick_closes else 0
+    out = []
+    if bar is not None:
+        out.append(
+            Block(
+                f"even-{i}",
+                f"{w.label}: your win rate against break-even",
+                "scope/hero/wins-and-losses/_even.html",
+                {
+                    "bar": bar,
+                    "carried": carried,
+                    "table": charts.text_table(
+                        [
+                            ("You won", f"{bar['win']} of 100"),
+                            ("Break-even needs", f"{bar['need']} of 100"),
+                        ],
+                        ("", "Winners in every 100"),
+                        caption=f"{w.label}: your win rate against break-even",
+                    ),
+                },
+                None,
+                w.trades,
+                href,
+                aha_partial="scope/hero/wins-and-losses/_even_aha.html",
+                which=f"in {w.label} you opened and closed the same day",
+            )
+        )
+    out.append(
+        Block(
+            f"losers-{i}",
+            f"{w.label}: your biggest losers",
+            "scope/hero/wins-and-losses/_losers.html",
+            {"losers": book.biggest_losers, "above": mx.BIG_LOSS_RUPEES},
+            None,
+            losers,
+            SM.see_all_href("math", book=w.label, big_loss="yes") if losers else None,
+            which=f"in {w.label} that lost more than ₹{mx.BIG_LOSS_RUPEES:,.0f}",
+        )
+    )
+    out.append(
+        Block(
+            f"quick-{i}",
+            f"{w.label}: closed within 5 minutes",
+            "scope/hero/wins-and-losses/_quick.html",
+            {"quick": book.quick_closes},
+            None,
+            quick,
+            SM.see_all_href("math", book=w.label, quick="yes") if quick else None,
+            which=f"in {w.label} won or lost and closed within 5 minutes",
+        )
+    )
+    return out
+
+
+def _wins_blocks(r: Record) -> list[Block]:
+    book_math = r.context["book_math"]
+    bars = {b["book"]: b for b in wins_gap.view(book_math)["bars"]}
+    card = SF.carry_card(book_math)
+    carried = {b["book"]: b for b in card["books"]} if card else {}
+    counted = [b for b in book_math if b.years]  # the books the page writes up, as it picks them
+    out = [
+        block
+        for i, book in enumerate(counted, start=1)
+        for block in _book_blocks(
+            i, book, bars.get(book.whole.label), carried.get(book.whole.label)
+        )
+    ]
+    if not out:
+        # No book reaches the page's minimum: one block says so, in the words the home standard
+        # gives a group with too few trades, and the page's own count of its smaller books.
+        out.append(
+            Block(
+                "too-few",
+                NOT_ENOUGH_CHIP,
+                "scope/hero/wins-and-losses/_too_few.html",
+                {"books": len(book_math), "minimum": mx.BOOK_ROW_MINIMUM},
+                None,
+                sum(b.whole.trades for b in book_math),
+                SM.see_all_href("math"),
+                aha_partial="scope/hero/wins-and-losses/_too_few_aha.html",
+                which="you opened and closed the same day, in all your books",
+            )
+        )
+    if card:
+        out.append(
+            Block(
+                "carry",
+                card["title"],
+                "scope/hero/wins-and-losses/_carry.html",
+                {"card": card},
+                in_aha=False,
+            )
+        )
+    return out
+
+
+def _wins_remember(r: Record) -> list[Remember]:
+    """None: this screen's numbers to carry are the page's own card, its last block."""
+    return []
+
+
+register("wins-and-losses", blocks=_wins_blocks, remember=_wins_remember)

@@ -99,10 +99,10 @@ def test_retention_is_the_existing_wording_not_a_new_period():
     assert cs.CURRENT.what_deletion_covers in words
 
 
-# Changed by hand for the founder's ruling of 20 Dec 2026 (epic 1269, comment 18773): consent
-# version 3 is reviewed, so a real account may grant it. The rule for a draft
-# still holds, so it is checked on a draft copy of the same text.
-def test_a_draft_is_refused_to_a_real_account_and_version_3_is_reviewed():
+# Changed by hand for 1342: the version in force (3.1) is reviewed under the founders' switch-on
+# ruling of 20 Dec 2026 (epic 1269, comment 18773). The rule for a draft still holds, so it is
+# checked on a draft copy of the same text.
+def test_a_draft_is_refused_to_a_real_account_and_the_version_in_force_is_reviewed():
     draft = dataclasses.replace(cs.BROKER_PULL, reviewed=False)
     with pytest.raises(cs.UnreviewedConsentText):
         cs.require_reviewed(draft, development_data=False)
@@ -119,6 +119,7 @@ def test_the_words_make_no_claim(never):
 
 
 def test_a_real_account_cannot_grant_on_a_draft(engine, store, monkeypatch):
+    # Changed by hand for 1342 (18773): the version in force is reviewed; a draft is still refused.
     monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     with make_session(engine) as sess:
         trader = a_trader(sess, "real", store, b"his own file\n")
@@ -158,7 +159,7 @@ def test_disconnect_is_one_action_and_his_reports_stay(engine, store):
         imports = sess.scalar(select(func.count()).select_from(m.Import))
         journals = sess.scalar(select(func.count()).select_from(m.Journal))
 
-        bc.disconnect(sess, trader)
+        bc.disconnect(sess, trader, "dhan")
         sess.commit()
 
         assert not bc.is_connected(sess, trader)

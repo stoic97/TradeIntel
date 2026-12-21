@@ -237,7 +237,8 @@ def test_a_missing_key_or_secret_is_refused(client, engine):
 
 
 def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
-    # Changed by hand on merging 1334: consent version 3 is reviewed, so the refusal needs a draft.
+    # Changed by hand for 1342: the consent in force (3.1) is reviewed (18773), so the refusal
+    # is checked on a draft copy of it.
     monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     _real(engine)
     client.app.state.kite_transport = fake = FakeKite()
@@ -326,7 +327,13 @@ def test_disconnecting_zerodha_leaves_his_dhan_connection_and_his_agreement(clie
         brokers_kept = sess.scalars(select(m.BrokerConnection.broker)).all()
     assert brokers_kept == ["dhan"]
     assert _app(engine) is None
-    assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
+    # Changed by hand for TICKET-1337: Disconnect now writes the withdrawal for the broker it
+    # disconnects. Here that is Zerodha alone, so his agreement for Dhan stays in force.
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version), (False, cs.BROKER_PULL.version)]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        assert bc.has_grant_in_force(sess, trader, "dhan")
+        assert not bc.has_grant_in_force(sess, trader, "zerodha")
 
 
 # ---------- negative space ----------

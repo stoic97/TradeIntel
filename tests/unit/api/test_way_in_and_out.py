@@ -89,7 +89,12 @@ def test_rows_we_could_not_read_say_how_many_rows():
 
 def test_home_names_an_upload_and_retires_import_from_its_card(client):
     html = client.get("/").text
-    card = re.search(r'<a class="scope-card on-navy".*?</a>', html, re.DOTALL)[0]
+    # TICKET-1242: with a "Start here" card, the upload line sits under it, above the report link.
+    card = re.search(
+        r'<a class="scope-card on-navy".*?</a>|<p class="label start-here__report">.*?</p>',
+        html,
+        re.DOTALL,
+    )[0]
     assert re.search(r"Your report · Upload \d+ · ", words(card))
     assert GL.HOME_CARD in {e.where for e in GL.GLOSSARY if e.word == "Import"}
 

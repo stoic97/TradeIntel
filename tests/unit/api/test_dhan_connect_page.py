@@ -114,9 +114,9 @@ def test_a_connect_keeps_the_key_with_the_tokens_own_expiry_and_records_the_gran
     him = _trader(client, engine)
     exp = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=20)
     answer = _connect(him, token=made_up_token("1000000001", exp))
-    # Changed by hand for TICKET-1279: the connect lands on home with ?connected=dhan, so the
-    # page says what the first fetch brought (step 3); it is still home, his report.
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand for TICKET-1336: the connect goes to step 3, the Syncing page, which runs
+    # the first fetch and then goes home with ?connected=dhan (test_connect_sync.py).
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     row = _row(engine, RIKK)
     assert row is not None and row.key_expires_at == exp
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
@@ -154,7 +154,8 @@ def test_a_real_account_connects_and_a_grant_is_recorded(client, engine):
     page = him.get("/connect/dhan")
     assert 'action="/connect/dhan"' in page.text and rc.NOT_OPEN not in _text(page.text)
     answer = _connect(him)
-    assert answer.status_code == 303 and answer.headers["location"] == "/?connected=dhan"
+    # Changed by hand on merging 1336: a connect goes on to step 3's Syncing page.
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/dhan/sync"
     assert _row(engine, RIKK) is not None
     assert _broker_grants(engine, RIKK) == [(True, cs.BROKER_PULL.version)]
     assert all(call[0] == "GET" for call in fake.calls), "every call to Dhan only reads"
@@ -234,7 +235,7 @@ def test_an_expired_key_lands_on_connect_again_in_the_signed_words(client, engin
     assert SIGNED_AGAIN in text
     assert rc.AGAIN_HOW in text
     assert rc.AGAIN == SIGNED_AGAIN
-    assert _row(engine, RIKK) is None
+    assert _row(engine, RIKK).token_ciphertext == ""  # the key is gone (changed for TICKET-1337)
 
 
 # ---------- gate 4: Disconnect is a button, and it says what it did ----------
@@ -319,12 +320,13 @@ SIGNED = {
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Dhan key and will fetch nothing "
     "more. Your record and reports stay as they are.",
     "NOT_OPEN": "Connecting Dhan isn't open yet. Upload your tradebook in the meantime.",
-    "BAD_CLIENT_ID": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+    # Changed by hand for TICKET-1340: BAD_CLIENT_ID moved, word for word, into the Connect
+    # registry's client-ID rule for Dhan; REJECTED and EXPIRED_ALREADY now name what to check
+    # and link "generate a fresh token". All three are pinned in test_connect_checks.py, typed
+    # from the D9 request on 1340.
     "NO_TOKEN": "Paste your Dhan access token.",
     "OTHER_ACCOUNT": "That token belongs to a different Dhan account from this Client ID.",
-    "REJECTED": "Dhan did not accept that token. Make a new one on Dhan and paste it here.",
     "UNREACHABLE": "We couldn't reach Dhan just now, so nothing was kept. Try again in a minute.",
-    "EXPIRED_ALREADY": "That token has already ended. Make a new one on Dhan and paste it here.",
 }
 
 
@@ -381,12 +383,13 @@ def test_the_connect_page_has_the_upload_tab_and_opens_dhan_in_a_new_tab(client,
 
 def test_no_connect_tab_for_a_real_account_or_another_broker(client, engine, monkeypatch):
     """Changed by hand for TICKET-1276: Zerodha now has its connect tab too, so the broker with
-    none is Upstox."""
+    none is Upstox. Changed by hand for TICKET-1277: Upstox has its connect tab now too, so the
+    broker with none is Kotak Securities."""
     # Changed by hand for 18773: a real account has the tab under the reviewed version 3; under a
     # draft it still has none.
     monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     him = _trader(client, engine)
-    assert TABS not in him.get("/upload?broker=upstox").text
+    assert TABS not in him.get("/upload?broker=kotak").text
     _trader(client, engine, real=True)
     assert TABS not in him.get("/upload?broker=dhan").text
     assert TABS not in him.get("/connect/dhan").text

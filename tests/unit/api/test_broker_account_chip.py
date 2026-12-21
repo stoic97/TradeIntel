@@ -216,10 +216,13 @@ def test_fetch_now_is_a_form_beside_the_chip_while_the_key_is_live(client, engin
     assert FETCH_NOW in _text(chip)
 
 
-def test_fetch_now_runs_the_fetch_even_just_after_the_last_one(client, engine):
+# Changed by hand for TICKET-1337: Fetch now (Sync now) waits 5 minutes after the last fetch; the
+# visit's 15-minute gap is unchanged. Inside the 5 minutes, test_your_accounts pins that it waits.
+def test_fetch_now_runs_the_fetch_once_five_minutes_have_passed(client, engine):
     him = _connected(client)
     fake = FakeDhan(CLEAN_AS_API)
     him.app.state.dhan_transport = fake
+    _set(engine, last_fetched_at=datetime.now(UTC) - timedelta(minutes=5, seconds=1))
     before = _row(engine).last_fetched_at
     answer = _fetch_now(him)
     assert answer.status_code == 303
@@ -246,7 +249,11 @@ def test_a_run_left_behind_by_a_crash_does_not_block_fetching_for_ever(client, e
     him = _connected(client)
     fake = FakeDhan(CLEAN_AS_API)
     him.app.state.dhan_transport = fake
-    _set(engine, fetch_started_at=datetime.now(UTC) - timedelta(hours=1))
+    _set(
+        engine,
+        fetch_started_at=datetime.now(UTC) - timedelta(hours=1),
+        last_fetched_at=datetime.now(UTC) - timedelta(hours=1),  # past the 5 minutes (1337)
+    )
     _fetch_now(him)
     assert any("/v2/trades/" in url for _, url, _ in fake.calls)
 
@@ -320,6 +327,9 @@ def test_the_question_page_is_for_a_signed_in_trader_only(client):
 def test_after_a_connect_the_page_says_what_was_fetched(client, engine):
     answer = _connect(client)
     assert answer.status_code == 303
+    # Changed by hand for TICKET-1336: the connect goes to step 3, the Syncing page, which runs
+    # the fetch; once it is over the page goes home, and home says what the fetch brought.
+    client.get(answer.headers["location"], follow_redirects=False)
     landed = client.get(answer.headers["location"])
     assert landed.status_code == 200
     assert LANDED_FOUR_ON_ONE_DAY in _text(landed.text)
