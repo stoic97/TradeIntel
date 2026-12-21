@@ -552,6 +552,22 @@ def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     ]
 
 
+def big_loss(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A loser past the wins-and-losses page's line (mx.is_big_loss): the biggest-losers block
+    of the wins-and-losses screen opens exactly the trades its line counts."""
+    if not mx.is_big_loss(t):
+        return None
+    return 0, "yes", f"Lost more than ₹{mx.BIG_LOSS_RUPEES:,.0f}"
+
+
+def quick_close(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A winner or a loser closed within five minutes (mx.is_quick_close): the quick-closes block
+    opens exactly the trades its line reads."""
+    if not mx.is_quick_close(t):
+        return None
+    return 0, "yes", "Won or lost, closed within 5 minutes"
+
+
 BOOK_GROUP_OF = "the book each trade is in, as the verdict splits them"
 """The lookup's key for each trade's book as ``mx.book_groups`` names it, "Other options" too."""
 
@@ -603,6 +619,9 @@ FILTERS = (
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
     Filter("counted", "Counted in", counted, only=frozenset({"risk"}), many=True, quiet=True),
+    # The wins-and-losses screen's blocks each open their own trades of a book (TICKET-1245).
+    Filter("big_loss", "Biggest losers", big_loss, only=frozenset({"math"}), quiet=True),
+    Filter("quick", "Closed within 5 minutes", quick_close, only=frozenset({"math"}), quiet=True),
     Filter("half", "Half of the book's days", _half, only=frozenset({"hidden"})),
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.

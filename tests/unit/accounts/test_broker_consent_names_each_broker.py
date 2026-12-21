@@ -125,37 +125,39 @@ def _tokens(text: str) -> list[str]:
 # ---------- gate 1: version 3 names each broker, with its key's life ----------
 
 
-def test_version_3_is_in_force_and_still_a_draft():
-    assert cs.BROKER_PULL.version == "broker-3-draft"
-    assert cs.version_in_force(s.ConsentPurpose.BROKER_PULL) == "broker-3-draft"
-    assert cs.BROKER_PULL.reviewed is False
-    with pytest.raises(cs.UnreviewedConsentText):
-        cs.require_reviewed(cs.BROKER_PULL, development_data=False)
+# Changed by hand for 1342: consent version 3.1 (version 3 with Fyers named) is in force and
+# reviewed under the founders' switch-on ruling of 20 Dec 2026 (epic 1269, comment 18773). Version 3
+# is kept as it was shown, as cs.BROKER_PULL_V3, and these lines pin its words there.
+def test_version_3_is_kept_as_it_was_shown_and_version_3_1_is_in_force():
+    assert cs.BROKER_PULL_V3.version == "broker-3-draft"
+    assert cs.broker_text("broker-3-draft") is cs.BROKER_PULL_V3
+    assert cs.version_in_force(s.ConsentPurpose.BROKER_PULL) == "broker-3.1"
+    assert cs.BROKER_PULL_V3.reviewed is True and cs.BROKER_PULL.reviewed is True
 
 
 def test_version_3_names_dhan_zerodha_upstox_and_groww_and_no_other():
-    assert [b.key for b in cs.BROKER_PULL.brokers] == ALL
-    assert [b.name for b in cs.BROKER_PULL.brokers] == ["Dhan", "Zerodha", "Upstox", "Groww"]
-    words = cs.broker_pull_wording()
+    assert [b.key for b in cs.BROKER_PULL_V3.brokers] == ALL
+    assert [b.name for b in cs.BROKER_PULL_V3.brokers] == ["Dhan", "Zerodha", "Upstox", "Groww"]
+    words = cs.broker_pull_wording(cs.BROKER_PULL_V3)
     for other in ("Angel", "Fyers", "ICICI", "Kotak", "5paisa", "Sahi"):
         assert other not in words, other
 
 
 @pytest.mark.parametrize("broker", ALL)
 def test_each_broker_says_how_long_its_key_lasts_and_how_he_renews_it(broker):
-    terms = next(b for b in cs.BROKER_PULL.brokers if b.key == broker)
+    terms = next(b for b in cs.BROKER_PULL_V3.brokers if b.key == broker)
     assert _tokens(terms.key_life) == _tokens(KEY_LIFE[broker])
     assert RENEW[broker] in terms.key_life
-    words = cs.broker_pull_wording()
+    words = cs.broker_pull_wording(cs.BROKER_PULL_V3)
     assert KEY_LIFE[broker] in words
 
 
 def test_what_we_fetch_matches_the_d9_words_token_by_token():
-    assert _tokens(cs.BROKER_PULL.what_we_fetch) == _tokens(WHAT_WE_FETCH_V3)
+    assert _tokens(cs.BROKER_PULL_V3.what_we_fetch) == _tokens(WHAT_WE_FETCH_V3)
 
 
 def test_every_version_2_sentence_that_still_holds_is_kept():
-    text = cs.BROKER_PULL
+    text = cs.BROKER_PULL_V3
     assert text.purpose.title == TITLE
     assert text.purpose.body == BODY
     assert text.how_often == HOW_OFTEN
@@ -164,11 +166,11 @@ def test_every_version_2_sentence_that_still_holds_is_kept():
     assert text.how_long == cs.CURRENT.how_long
     assert text.promise.startswith(PROMISE_HEAD + " " + ORDER_SENTENCE["dhan"])
     # The one v2 sentence that no longer holds for every broker is replaced, not kept.
-    assert "Dhan's key expires" not in cs.broker_pull_wording()
+    assert "Dhan's key expires" not in cs.broker_pull_wording(cs.BROKER_PULL_V3)
 
 
 def test_the_wording_a_trader_reads_is_in_this_order():
-    words = cs.broker_pull_wording()
+    words = cs.broker_pull_wording(cs.BROKER_PULL_V3)
     order = [
         "[broker-3-draft] " + TITLE,
         "What we fetch: " + WHAT_WE_FETCH_V3,
@@ -211,15 +213,15 @@ def test_the_diagnosis_consent_is_untouched():
 
 @pytest.mark.parametrize("broker", ALL)
 def test_each_brokers_order_sentence_is_in_the_promise(broker):
-    terms = next(b for b in cs.BROKER_PULL.brokers if b.key == broker)
+    terms = next(b for b in cs.BROKER_PULL_V3.brokers if b.key == broker)
     assert _tokens(terms.read_only) == _tokens(ORDER_SENTENCE[broker])
-    assert terms.read_only in cs.BROKER_PULL.promise
+    assert terms.read_only in cs.BROKER_PULL_V3.promise
 
 
 @pytest.mark.parametrize("broker", ["zerodha", "upstox", "groww"])
 def test_a_key_that_can_place_orders_is_never_called_read_only(broker):
     """Zerodha's, Upstox's and Groww's daily keys can place orders, so the sentence says so."""
-    terms = next(b for b in cs.BROKER_PULL.brokers if b.key == broker)
+    terms = next(b for b in cs.BROKER_PULL_V3.brokers if b.key == broker)
     assert "could place an order" in terms.read_only
     for overclaim in ("cannot place", "can't place", "read-only key", "no orders"):
         assert overclaim not in terms.read_only.lower()
@@ -229,7 +231,7 @@ def test_a_key_that_can_place_orders_is_never_called_read_only(broker):
     "never", ["guaranteed", "platform", "signal", "you should", "we recommend", "profitable"]
 )
 def test_version_3_makes_no_claim(never):
-    assert never not in cs.broker_pull_wording().lower()
+    assert never not in cs.broker_pull_wording(cs.BROKER_PULL_V3).lower()
 
 
 # ---------- gate 3: store_key keeps a key only for a broker the grant in force names ----------
@@ -297,7 +299,9 @@ def test_version_2_names_dhan_alone():
     assert cs.broker_text("no-such-version") is None
 
 
-def test_a_version_3_grant_stores_a_key_for_each_broker_it_names(engine, store):
+# Changed by hand for 1342: a key is kept only under a grant on the version in force, now 3.1,
+# which names every broker version 3 named (and Fyers, pinned in test_broker_consent_names_fyers.py).
+def test_a_grant_in_force_stores_a_key_for_each_broker_version_3_names(engine, store):
     with make_session(engine) as sess:
         trader = _dev_trader(sess, store, "on-v3")
         bc.grant(sess, trader)
@@ -306,7 +310,9 @@ def test_a_version_3_grant_stores_a_key_for_each_broker_it_names(engine, store):
         assert _kept(sess, trader) == sorted(ALL)
 
 
-@pytest.mark.parametrize("broker", ["angelone", "fyers", "sahi", "", "Zerodha"])
+# Changed by hand for 1342: the version in force (3.1) names Fyers, so Fyers leaves this list;
+# a grant on version 3 itself no longer keeps any key (test_broker_consent_names_fyers.py).
+@pytest.mark.parametrize("broker", ["angelone", "sahi", "", "Zerodha"])
 def test_a_version_3_grant_refuses_a_broker_it_does_not_name(engine, store, broker):
     with make_session(engine) as sess:
         trader = _dev_trader(sess, store, f"unnamed-{broker or 'blank'}")

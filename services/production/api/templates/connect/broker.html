@@ -8,8 +8,8 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
-{% from "_guide_me.html" import guide_me_script %}
-{% from "connect/_frame.html" import connect_frame with context %}
+{% from "connect/_frame.html" import connect_error, connect_frame with context %}
+{% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
 <div class="connect-broker">
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
@@ -19,6 +19,7 @@
   {%- if connected %}
   <p class="label label--plain">Your broker</p>
   <h1 class="title">Connected to {{ f.name }}</h1>
+  {{- connect_error(error) }}
   <p class="body">{{ connected_line }}</p>
   <dl class="connect-broker__facts body-small">
     <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
@@ -35,14 +36,14 @@
   <p>{{ button("Upload your tradebook", href="/upload", kind="secondary") }}</p>
   {%- else %}
   {{ steps_bar(2) }}
-  <nav class="broker-tabs" aria-label="How to add your trades"><a class="broker-tabs__tab" href="/upload?broker={{ f.key }}&amp;mode=upload">Upload tradebook</a><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Connect broker</span></nav>
+  {{ broker_tabs(f.key, f.action, "connect") }}
   {%- call connect_frame(f, heading=heading, lead=lead, error=error) %}
     <details class="connect-broker__consent">
       <summary class="body-small connect-broker__consent-summary">{{ f.consent_summary }}</summary>
       <p class="body-small">{{ consent.what_we_fetch }}</p>
       <p class="body-small">{{ terms.key_life }}</p>
       <p class="body-small">{{ consent.promise }}</p>
-      <p class="body-small">{{ consent.how_to_stop }} {{ consent.what_stopping_keeps }}</p>
+      <p class="body-small">{{ consent.how_to_stop|to_your_accounts }} {{ consent.what_stopping_keeps }}</p>
     </details>
     <p class="body-small connect-broker__agreement">{{ f.agreement }}</p>
   {%- endcall %}
@@ -52,5 +53,5 @@
 {% block scripts %}
 {{ copy_script() }}
 <script src="{{ asset('js/form-ready.js') }}"></script>
-{{ guide_me_script() }}
+<script src="{{ asset('js/connect-guide.js') }}"></script>
 {% endblock %}
