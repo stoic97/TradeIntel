@@ -1,0 +1,33 @@
+{% extends "scope/fact.html" %}
+{#- How long you held: every trade in its holding-time row (metrics.held_by_time), the two
+    median holds above the rows, each row's result as a bar from one zero line, and the same
+    rows as a table whose trade counts open each row's trades. Counts and facts only. -#}
+{% macro hold_of(seconds) -%}
+{%- if seconds is not none %}held <span class="num">{{ Figure(seconds, "seconds")|hold }}</span>, the median{% else %}—{% endif -%}
+{%- endmacro %}
+{% block head %}
+<section class="held" aria-label="How long you held">
+  <dl class="held__holds">
+    <div class="held__hold"><dt>Your winners</dt><dd>{{ hold_of(f.winners_seconds) }}</dd></div>
+    <div class="held__hold"><dt>Your losers</dt><dd>{{ hold_of(f.losers_seconds) }}</dd></div>
+  </dl>
+  <figure class="figure held__figure">
+    <figcaption class="figure__caption">Your result by how long you held, after charges</figcaption>
+    <div class="held__bars" aria-hidden="true">
+      {%- for r in f.held_rows %}
+      <div class="held__row"><span class="held__name">{{ r.label }}</span><span class="held__track held__track--loss">{% if r.side == "loss" %}<span class="held__bar held__bar--loss{% if not r.enough %} held__bar--few{% endif %}" style="width:{{ r.width }}%"></span>{% endif %}</span><span class="held__track held__track--gain">{% if r.side == "gain" %}<span class="held__bar held__bar--gain{% if not r.enough %} held__bar--few{% endif %}" style="width:{{ r.width }}%"></span>{% endif %}</span><span class="held__value num num--{{ r.net|tone }}">{{ Figure(r.net, "rupees")|rupees }}</span></div>
+      {%- endfor %}
+    </div>
+  </figure>
+  <table class="table held__table">
+    <thead><tr><th>Held</th><th>Trades</th><th>Result</th><th>Made money (of 100)</th></tr></thead>
+    <tbody>
+    {%- for r in f.held_rows %}
+    <tr><td>{{ r.label }}</td><td class="table__num">{% if r.href %}<a class="link" href="{{ r.href }}">{{ Figure(r.trades, unit_noun())|count }}</a>{% else %}{{ Figure(r.trades, unit_noun())|count }}{% endif %}</td><td class="table__num">{{ Figure(r.net, "rupees")|rupees }}</td><td class="table__num">{% if r.rate is not none %}{{ Figure(r.rate, "percent")|out_of_a_hundred }}{% else %}—{% endif %}</td></tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  <p class="body-small held__note">A row with fewer than <span class="num">{{ Figure(f.minimum, unit_noun())|count }}</span> {{ unit_noun(f.minimum) }} shows its trades and result, not how many of 100 made money.</p>
+</section>
+{% endblock %}
+{% block caption %}Every trade, by how long it was held:{% endblock %}

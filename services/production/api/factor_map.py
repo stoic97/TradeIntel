@@ -176,7 +176,8 @@ FACTORS: tuple[Factor, ...] = (
         K.ONLY_AFTER,
         S.WORKED_OUT,
         checks=("E5",),
-        filters=("quick",),
+        filters=("quick", "held"),
+        facts=("held",),
     ),
     F(
         "Holding and exits",

@@ -159,6 +159,7 @@ def pages(tmp_path_factory):
                 S.fact_href("math"),
                 S.fact_href("run"),
                 S.fact_href("clock"),
+                S.fact_href("held"),
                 S.fact_href("strikes"),
                 S.fact_href("before"),
                 S.fact_href("after"),
@@ -221,16 +222,20 @@ def test_the_run_page_goes_to_the_next_fact(pages):
 def test_the_last_fact_goes_on_into_chapter_three(pages):
     """TICKET-903: Next says so when it crosses into a new chapter. Since TICKET-1001 the
     chapter's last fact is After you clicked; the minute before you bought sits between it and the
-    clock, so the clock goes on to that, and that to After you clicked. Changed by hand: Your
-    strikes and expiries now sits right after the clock, so the clock goes on to it and it to the
-    minute before you bought."""
+    clock, so the clock goes on to that, and that to After you clicked. Changed by hand: How long
+    you held and then Your strikes and expiries now sit right after the clock, so the clock goes
+    on to the first, it to the second, and that to the minute before you bought."""
     assert (
-        f'href="{S.fact_href("strikes")}" aria-label="Next: Your strikes and expiries"'
+        f'href="{S.fact_href("held")}" aria-label="Next: How long you held"'
         in pages[S.fact_href("clock")]
     )
     assert (
         f'href="{S.fact_href("before")}" aria-label="Next: The minute before you bought"'
         in pages[S.fact_href("strikes")]
+    )
+    assert (
+        f'href="{S.fact_href("strikes")}" aria-label="Next: Your strikes and expiries"'
+        in pages[S.fact_href("held")]
     )
     assert (
         f'href="{S.fact_href("after")}" aria-label="Next: After you clicked"'

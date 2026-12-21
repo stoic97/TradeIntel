@@ -120,28 +120,42 @@ def held(i: int, opened: str, closed: str, net: str) -> dict:
     return out
 
 
+# The same-day year of YEAR, with two positions held past the day mixed in.
+WITH_HELD = mx.load_trips(
+    [
+        *[
+            row(i, d, a, n, g)
+            for i, d, a, n, g in (
+                (2, "2026-01-05", "09:20", "10", "12"),
+                (3, "2026-01-06", "10:05", "-4", "-3"),
+                (4, "2026-03-02", "10:30", "-6", "-5"),
+                (5, "2026-03-03", "10:40", "3", None),
+                (6, "2026-05-04", "14:10", "2", None),
+            )
+        ],
+        held(7, "2026-03-04", "2026-03-06", "100"),
+        held(8, "2026-07-01", "2026-07-03", "50"),
+    ]
+)
+
+
 def test_months_that_made_money_count_same_day_trades_only():
     """Review of 21 Dec: a held position is never in the months line (the 1262 bug). By hand:
     March's same-day trades are -6 + 3 = -3; a held +100 opened in March would make it +97,
     and a held +50 opened in July would add a month. Same-day only: still 2 of 3."""
-    with_held = mx.load_trips(
-        [
-            *[
-                row(i, d, a, n, g)
-                for i, d, a, n, g in (
-                    (2, "2026-01-05", "09:20", "10", "12"),
-                    (3, "2026-01-06", "10:05", "-4", "-3"),
-                    (4, "2026-03-02", "10:30", "-6", "-5"),
-                    (5, "2026-03-03", "10:40", "3", None),
-                    (6, "2026-05-04", "14:10", "2", None),
-                )
-            ],
-            held(7, "2026-03-04", "2026-03-06", "100"),
-            held(8, "2026-07-01", "2026-07-03", "50"),
-        ]
-    )
-    review = YV.build(with_held, 2026)
+    review = YV.build(WITH_HELD, 2026)
     assert (review.months_made, review.months_traded) == (2, 3)
+
+
+def test_the_years_months_that_made_money_are_your_numbers_figure():
+    """One figure on every page (1262): on a record that is all one year, the year's months line
+    prints the N and M of Your numbers' "Months that made money" tile. By hand, as above: 2 of 3,
+    the held +100 in March and the held +50 in July in neither page's count."""
+    from services.production.api import numbers as N
+
+    review = YV.build(WITH_HELD, 2026)
+    tile = N.build(WITH_HELD, {}, gross=True)["tiles"]["months"]
+    assert (review.months_made, review.months_traded) == (tile["made"], tile["of"]) == (2, 3)
 
 
 def test_rule_adherence_needs_rules_he_set():

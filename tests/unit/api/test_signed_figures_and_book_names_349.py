@@ -362,11 +362,11 @@ def _hidden_lines(row: dict) -> str:
     )
 
 
-def test_there_are_twenty_one_fact_pages():
+def test_there_are_twenty_two_fact_pages():
     # 17 when the ticket was raised; the size-after-a-loss fact (996) made it 18 and the minute
     # before you bought (899) made it 19; best days beside worst (1224, gate line 6) made it 20.
-    # Changed by hand: Your strikes and expiries makes it 21.
-    assert len(KEYS) == 21
+    # How long you held made it 21 and Your strikes and expiries makes it 22 (changed by hand).
+    assert len(KEYS) == 22
 
 
 def test_the_hiding_pages_figures_at_a_made_up_loss_are_each_one_non_breaking_figure():
