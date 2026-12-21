@@ -14,14 +14,14 @@ written; 0044 and 0045 are open on 0042 too, so whichever of the three lands lat
 ``down_revision``.
 
 Revision ID: 0046
-Revises: 0042
+Revises: 0044
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0046"
-down_revision = "0042"
+down_revision = "0044"
 branch_labels = None
 depends_on = None
 
