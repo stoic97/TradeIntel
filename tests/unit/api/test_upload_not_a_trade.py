@@ -79,9 +79,14 @@ def trips_of(engine, imp: m.Import) -> list[tuple]:
 
 
 def facts(html: str) -> dict[str, str]:
-    """The import check's facts list, label to figure, tags taken out."""
+    """The import check's facts list, label to figure, tags taken out (a line under a figure,
+    such as a kind of row set aside, follows it after a space)."""
     pairs = re.findall(r"<dt>(.*?)</dt><dd[^>]*>(.*?)</dd>", html, re.DOTALL)
-    return {re.sub(r"<[^>]+>", "", k).strip(): re.sub(r"<[^>]+>", "", v).strip() for k, v in pairs}
+
+    def plain(s: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s)).strip()
+
+    return {plain(k): plain(v) for k, v in pairs}
 
 
 # ---------- change 2: counted, set aside with its reason, said ----------
@@ -110,17 +115,15 @@ def test_the_import_check_counts_it_and_says_it_is_not_a_trade(client, engine):
     said = facts(client.get(f"/imports/{latest(engine).id}").text)
     assert said["Rows in the file"] == "5 rows"
     assert said["Rows we could read"] == "4 rows"
-    assert said["Rows set aside"] == "1 row"
-    assert (
-        said["Of these, not trades"] == "1 line: the broker's own, such as a note under the table"
-    )
+    # 1327: the kind is said under the count, in the ruling's words on that ticket.
+    assert said["Rows set aside"] == "1 row 1 is the broker's own line"
 
 
 def test_a_file_with_no_such_line_says_nothing_of_it(client, engine):
     upload(client, content=fixture.build([*F2, *F1]))
     said = facts(client.get(f"/imports/{latest(engine).id}").text)
     assert said["Rows set aside"] == "0 rows"
-    assert "Of these, not trades" not in said
+    assert "broker's own" not in client.get(f"/imports/{latest(engine).id}").text
 
 
 def test_a_test_too_wide_shows_the_trades_it_caught_rather_than_losing_them(
@@ -136,8 +139,7 @@ def test_a_test_too_wide_shows_the_trades_it_caught_rather_than_losing_them(
     assert (imp.rows_in, imp.rows_parsed, imp.rows_excluded) == (5, 2, 3)
     assert all(reason == table.NOT_A_TRADE for _, reason in set_aside(engine, imp))
     said = facts(client.get(f"/imports/{imp.id}").text)
-    assert said["Rows set aside"] == "3 rows"
-    assert said["Of these, not trades"].startswith("3 lines")
+    assert said["Rows set aside"] == "3 rows 3 are the broker's own lines"
 
 
 # ---------- Vishal's note 4, and 1272's note 1, through the page ----------

@@ -78,6 +78,7 @@ LABELS: dict[str, Finding] = {
         Finding("run", K.ONLY_AFTER, R.SEEN),  # a losing run, known once it has run
         Finding("clock", K.AT_CLICK, R.SEEN),  # the hour he opens in
         Finding("held", K.ONLY_AFTER, R.SEEN),  # how long a trade was held: known once it closed
+        Finding("strikes", K.AT_CLICK, R.SEEN),  # the strike and days left when he opened
         Finding("before", K.AT_CLICK, R.SEEN),  # the minute before the click, known at it, counted
         Finding("after", K.ONLY_AFTER, R.SEEN),  # the half hour after the click, counted
         Finding("down", K.AT_CLICK, R.SEEN),  # the last two trades' results

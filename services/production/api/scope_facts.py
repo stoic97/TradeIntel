@@ -31,6 +31,7 @@ from services.production.api import (
     charges_view,
     charts,
     day_chart,
+    days_by_result,
     dial,
     findings,
     formatting,
@@ -40,6 +41,7 @@ from services.production.api import (
 from services.production.api import held as HLD
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
+from services.production.api import strikes as STK
 from services.production.api.figures import Figure
 from services.production.charges import waterfall as W
 from services.production.ctr.adapters import units
@@ -410,6 +412,8 @@ def _state(key: str, ctx: dict) -> str:
     if key == "after-close" and not ACL.view(ctx)["enough"]:
         # Under 30 measured losing trades; "unworked" when no trade's figures are worked out.
         return "unworked" if ACL.view(ctx)["unworked"] else "not-enough"
+    if key == "strikes" and not STK.options(ctx):
+        return "not-enough"  # no single option to place
     if key == "clock" and not ctx["hours"]:
         return "not-enough"  # every trade was held past its day
     if key == "held" and not ctx["trips"]:
@@ -776,6 +780,8 @@ def _figure(key: str, ctx: dict, imp) -> Figure:
         return Figure(f"{_hour_words(lead.largest.hour)} hour", "hour")
     if key == "held":  # the row most of his trades sit in, in the row's own words
         return Figure(HLD.view(ctx)["busiest"]["label"], "holding time")
+    if key == "strikes":  # the single options the page places, as its card counts them
+        return Figure(STK.options(ctx), units.noun())
     if key == "down":  # the trades right after two losses: the fact, as its wedge counts it
         return Figure(_trades_said(ctx["two_losses"].condition), units.noun())
     if key == "back-in":
@@ -1683,7 +1689,8 @@ def _day_span(block: mx.DayBlock) -> str:
     start = f"{block.first_in:%H:%M}"
     if block.last_out.date().isoformat() == block.trading_day:
         return f"{start} to {block.last_out:%H:%M}"
-    return f"{start}, last trade closed {formatting.day(block.last_out.date().isoformat())}"
+    closed = formatting.day(block.last_out.date().isoformat())
+    return f"{start}, last {units.noun(1)} closed {closed}"  # the record's unit, as its count
 
 
 def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
@@ -1857,6 +1864,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         blocks=[_day_block(b, ctx) for b in ctx["day_blocks"]],
         counted_on=_counted_on(out["worst-days"]["state"], trips),
         all_trades_href=S.see_all_href("worst-days"),
+        days_by_result=days_by_result.view(mx.daily_series(trips)),
     )
     out["best-days"].update(best_days_page(ctx, out["best-days"]["state"]))
     for key, fig in out.items():  # the chapter's dial: a wedge says what it says with no label
@@ -1896,6 +1904,8 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
     out["before"].update(before_page(ctx))
     if not out["held"]["state"]:
         out["held"].update(HLD.view(ctx))
+    if not out["strikes"]["state"]:
+        out["strikes"].update(STK.view(ctx))
     return out
 
 
@@ -1930,7 +1940,7 @@ def after_close_page(ctx: dict, pick: str | None = None) -> dict:
     """The after-you-closed page for one underlying: its view and its chart at the page's size.
     The route passes the chip the trader picked."""
     v = ACL.view(ctx, pick)
-    return {"view": v, "page_chart": ACL.geometry(v)}
+    return {"view": v, "page_chart": ACL.geometry(v), "left": ACL.left_view(ctx)}
 
 
 def _zone_words(trip: mx.Trip) -> str:
@@ -2328,6 +2338,15 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
             Figure(label, "holding time", of="where most of your trades sit"),
             phone="held",
             shown=label,
+        )
+    if key == "strikes":
+        n = STK.options(ctx)
+        return _wedge(
+            Figure(
+                n, units.noun(), of="single options, in or out of the money and by days to expiry"
+            ),
+            phone="strikes",
+            shown=formatting.count(n),
         )
     if key == "not-told":
         return _wedge(

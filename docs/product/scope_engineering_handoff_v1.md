@@ -65,11 +65,11 @@ The backend already computes every figure. This is mostly a **frontend rebuild i
 | # | Chapter | Facts, in slice order | Fact key |
 |---|---|---|---|
 | 1 | Where your results came from | What your tradebook has been hiding · Your worst trading days · Your best trading days · Where the money came from · Where the money went | `hidden` · `worst-days` · `best-days` · `money` · `charges` |
-| 2 | Your patterns | Your wins and losses · Longest losing run · The clock · How long you held · The minute before you bought · After you clicked | `math` · `run` · `clock` · `held` · `before` · `after` |
+| 2 | Your patterns | Your wins and losses · Longest losing run · The clock · How long you held · Your strikes and expiries · The minute before you bought · After you clicked | `math` · `run` · `clock` · `held` · `strikes` · `before` · `after` |
 | 3 | Your behaviour | After two straight losses · Your size after a loss · How fast you went back in · Same way again · The day after a big day · Your busiest day · After you closed | `down` · `size` · `back-in` · `same-way` · `next-day` · `busiest` · `after-close` |
 | 4 | What we read | What we read · Trades with a risk figure · What we have not told you | `unread` · `risk` · `not-told` |
 
-Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Ten facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Your best trading days (TICKET-1224), the worst days' page with the sign turned and the ten days drawn together (it has no wedge on the desktop dial either, `on_desktop_dial=False`: it sits right after Your worst trading days in the chapter's list and is reached from that page and the list), Where the money went (TICKET-995), How long you held (TICKET-1294), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
+Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Eleven facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Your best trading days (TICKET-1224), the worst days' page with the sign turned and the ten days drawn together (it has no wedge on the desktop dial either, `on_desktop_dial=False`: it sits right after Your worst trading days in the chapter's list and is reached from that page and the list), Where the money went (TICKET-995), How long you held (TICKET-1294), Your strikes and expiries (TICKET-1310), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
 
 ### Hero screens
 
@@ -122,7 +122,7 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | 13 | One number | `/budget` | Restyle; moved | Now straight after the reveal (TR-008) |
 | 14 | Scope home | `/mirror` | New | Replaces the long Mirror page |
 | 15 | Chapter 1–4 | `/mirror/chapter/{n}` | New | |
-| 16 | Fact (21) | `/mirror/fact/{key}` | New | Keys in §4 |
+| 16 | Fact (22) | `/mirror/fact/{key}` | New | Keys in §4 |
 | 17 | Accurate / Not sure / Wrong | `POST /mirror/chapter/{n}/feedback` | New | B4 |
 | 18, 18b, 18c | Journals, one Journal, earlier Journals | `/journals`, `/journals/{id}`, `/journals/catch-up` | Restyle | WTP question stays inside the Journal |
 | 19 | Leaving card | top of `/journals`, once, after the first Journal | New | B7; D2 |

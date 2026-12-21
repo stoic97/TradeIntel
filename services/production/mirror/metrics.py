@@ -606,12 +606,13 @@ def has_times(trip: Trip) -> bool:
     no time").
 
     A day-level file (Dhan's Global Transactions) gives each trade only its day, written at
-    midnight in India. No exchange trades at midnight, so a trade that opened and closed at
-    exactly 00:00:00 IST has no time, and no figure that needs a time of day reads it."""
+    midnight in India. No exchange trades at midnight, so a side at exactly 00:00:00 IST has
+    no time. A trade opened in Dhan's trade-level file and closed in its Global file (the two
+    read as one record) has one side with no time: its span and its order in the day aren't
+    known either, so it too has no times, and no figure that needs a time of day reads it."""
     entry = trip.entry_ts.astimezone(_INDIA)
     exit_ = trip.exit_ts.astimezone(_INDIA)
-    midnight = (entry.hour, entry.minute, entry.second, exit_.hour, exit_.minute, exit_.second)
-    return midnight != (0, 0, 0, 0, 0, 0)
+    return not (timeless(entry) or timeless(exit_))
 
 
 def timed_trips(trips: list[Trip]) -> list[Trip]:
@@ -2284,6 +2285,26 @@ def running_result(trips: list[Trip], book: str = "All") -> RunningResult:
         strike=strike_rate(trips),
         even=break_even(trips),
     )
+
+
+@dataclass(frozen=True)
+class MonthsMadeMoney:
+    """N of M, and the trades N opens: those of the months that made money."""
+
+    made: int
+    of: int
+    trip_ids: frozenset[str]
+
+
+def months_made_money(trips: list[Trip]) -> MonthsMadeMoney:
+    """The one "made money in N of M months", for every page that says it. Same-day trades
+    only: a position held past the day is in no month of it, so a month where only such a
+    position closed is not counted in M. A month made money when its own result is above zero."""
+    same = same_day_trips(trips)
+    months = _candles(_running_points(same), "month")
+    made = {c.period for c in months if c.net > 0}
+    ids = frozenset(t.trip_id for t in same if _period(t.exit_ts.date(), "month") in made)
+    return MonthsMadeMoney(len(made), len(months), ids)
 
 
 def running_results(trips: list[Trip]) -> list[RunningResult]:

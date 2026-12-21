@@ -78,6 +78,9 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("clock", "The clock", "clock"),
             # Every trade by how long it was held: rows and a table, so off the phone dial.
             Fact("held", "How long you held", "held", on_phone_dial=False),
+            # Every single option by strike against the market and by days to expiry: two
+            # tables, so off the phone dial.
+            Fact("strikes", "Your strikes and expiries", "strikes", on_phone_dial=False),
             # The market in the minute before he bought, then after (TICKET-899): counts and
             # words, so no chart; off the phone dial like "after", which it sits beside.
             Fact("before", "The minute before you bought", "before", on_phone_dial=False),
@@ -315,6 +318,7 @@ PAGE_LINES: dict[str, str] = {
     "run": "Your longest string of losing trades",
     "clock": "Your results by the hour you traded",
     "held": "Your trades by how long you held them",
+    "strikes": "Your single options by strike and expiry",
     "before": "The market in the minute before you bought",
     "after": "What the price did after your entry",
     "down": "What you did after two straight losses",
@@ -501,6 +505,10 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
         return [t for t in trips if t.trip_id in back]
     if key == "held":  # every trade sits in one holding-time row
         return list(trips)
+    if key == "strikes":  # every single option: a spread has no one strike
+        from services.production.mirror import option_chain
+
+        return [t for t in trips if option_chain.single_option(t) is not None]
     raise KeyError(key)
 
 
@@ -581,6 +589,15 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
         parts = [
             (label, [t for t in shown if mx.held_bucket(t) == k]) for k, label in mx.HELD_BUCKETS
         ]
+    elif key == "strikes":  # by the strike cells the page draws, in its order
+        from services.production.mirror import option_chain
+
+        marks = ctx.get("option_marks") or {}
+        got = option_chain.chain(shown, marks)
+        cells = [c for r in got.grid for c in r]
+        parts = [(c.label, [t for t in shown if t.trip_id in c.trip_ids]) for c in cells]
+        placed = {i for c in cells for i in c.trip_ids}
+        parts.append(("Not placed by strike", [t for t in shown if t.trip_id not in placed]))
     elif key == "run":  # a run's days are named by their dates: "Day 1" says nothing (TICKET-820)
         parts = [
             (formatting.day(d), [t for t in shown if t.trading_day == d])
