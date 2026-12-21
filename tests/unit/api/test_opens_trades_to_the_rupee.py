@@ -28,7 +28,7 @@ So the trades lists total, and every figure that opens them must print:
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
 
@@ -64,9 +64,9 @@ def _line(net: str, strike: int, kind: str, side: str, at: datetime) -> mx.Trade
 
 
 def _trip(tid: str, day: datetime, start: str, end: str, net: str, held: bool = False, legs=()):
-    entry = datetime.combine(day.date(), datetime.strptime(start, "%H:%M").time(), day.tzinfo)
+    entry = datetime.combine(day.date(), time.fromisoformat(start), day.tzinfo)
     close_day = day + timedelta(days=1) if held else day
-    exit_ = datetime.combine(close_day.date(), datetime.strptime(end, "%H:%M").time(), day.tzinfo)
+    exit_ = datetime.combine(close_day.date(), time.fromisoformat(end), day.tzinfo)
     lines = tuple(_line(n, k, kind, side, entry) for n, k, kind, side in legs) or (
         _line(net, 20000, "CE", "Buy", entry),
     )
@@ -152,7 +152,12 @@ def _hero_sides():
             yield b.key, side
         for book in b.data.get("books", []):
             if book.get("costliest"):
-                yield b.key, H.Side("costliest", book["costliest"]["net"], 0, book["costliest"]["href"], True)
+                yield (
+                    b.key,
+                    H.Side(
+                        "costliest", book["costliest"]["net"], 0, book["costliest"]["href"], True
+                    ),
+                )
     for r in H._clock_remember(RECORD):
         for side in (r.figure, r.reference):
             if side is not None:
