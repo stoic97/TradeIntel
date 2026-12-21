@@ -320,7 +320,15 @@ def test_the_registry_marks_zerodha_and_groww_as_today_only():
     """Zerodha's Kite and Groww's Trade API give an app the current day's trades only (the
     epic's research, 18 Dec); Dhan's Trade History and Upstox's apps give history."""
     flags = {key: getattr(g, "today_only", None) for key, g in connect_guides.BY_BROKER.items()}
-    assert flags == {"zerodha": True, "dhan": False, "upstox": False, "groww": True}
+    # Changed by hand for 1351: Fyers joins the registry; its app reads only the day's trades
+    # (1342's connect page: "Fyers lets an app read only today's trades").
+    assert flags == {
+        "zerodha": True,
+        "dhan": False,
+        "upstox": False,
+        "groww": True,
+        "fyers": True,
+    }
 
 
 def test_authorize_is_only_for_a_broker_he_signs_in_to(client):
