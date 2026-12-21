@@ -427,8 +427,8 @@ def when(
     cells: dict[tuple[int, int], list[mx.Trip]] = {}
     for t in shown:
         cells.setdefault((t.entry_ts.weekday(), t.entry_ts.hour), []).append(t)
-    nets = {k: SM.printed_sum(ts, printed) for k, ts in cells.items()}
-    scale = _percentile([abs(n) for n in nets.values()], SCALE_AT)
+    results = {k: SM.printed_sum(ts, printed) for k, ts in cells.items()}
+    scale = _percentile([abs(n) for n in results.values()], SCALE_AT)
     weekdays = [*range(5), *sorted({d for d, _ in cells if d >= 5})]
     hours = sorted({h for _, h in cells})
     if len(hours) > MAX_COLUMNS:
@@ -438,7 +438,7 @@ def when(
 
     def cell(day: int, hour: int, column: int, row: int) -> dict:
         ts = cells.get((day, hour), [])
-        net = nets.get((day, hour))
+        net = results.get((day, hour))
         x, y = LABEL_W + CELL_W * column + 1, HEAD_H + CELL_H * row + 1
         hatched = 0 < len(ts) < mx.SMALL_SAMPLE_TRIPS
         chip = {"days": days} if days != "all" else {}
@@ -491,7 +491,7 @@ def when(
                     TL.WEEKDAYS[d],
                     f"{h:02d}:00",
                     Figure(len(ts), units.noun()),
-                    Figure(nets[(d, h)], "rupees"),
+                    Figure(results[(d, h)], "rupees"),
                     Figure(rate, "percent") if rate is not None else "too few",
                 ]
             )
