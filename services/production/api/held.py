@@ -14,6 +14,18 @@ from typing import Any
 from services.production.api import scope_map as S
 from services.production.mirror import metrics as mx
 
+ON_THE_DIAL = {
+    "under-5-min": "Under 5 min",
+    "5-to-30-min": "5 to 30 min",
+    "30-min-to-2-hours": "30 min–2 hrs",
+    "2-hours-to-close": "To the close",
+    "overnight": "Overnight",
+    "week-or-more": "Week or more",
+}
+"""Each row's words as chapter 2's desktop dial draws them. With seven wedges a slice is too
+narrow for a row's full words beside its line ("5 to 30 minutes" overruns the ring), so the
+wedge says the same row in fewer; the fact page and the list under the dial keep the full words."""
+
 
 def view(ctx: dict) -> dict:
     """The page's rows, in the buckets' order, and the two median holds beside them."""

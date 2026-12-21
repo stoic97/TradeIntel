@@ -162,6 +162,14 @@ def _text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
 
+def test_every_row_has_a_short_form_for_the_dial():
+    """Chapter 2's seven wedges leave each slice too narrow for a row's full words."""
+    from services.production.api import held as HLD
+
+    assert set(HLD.ON_THE_DIAL) == {k for k, _ in mx.HELD_BUCKETS}
+    assert all(len(w) <= len("Week or more") for w in HLD.ON_THE_DIAL.values())
+
+
 def test_the_page_is_in_chapter_two():
     chapter, _ = S.chapter_of("held")
     assert chapter.number == 2

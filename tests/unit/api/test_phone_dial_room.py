@@ -36,7 +36,7 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # TICKET-1242: Home's dial is by group (home_groups); test_heroes_on_home pins it by hand.
     "/mirror": "41d6be5627785ca73614a38d7dac93182f76abfed5452ab67ad9e279f15a9974",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
-    "/mirror/chapter/2": "9daf527d9902e3638bf50185916e4f487c5f11dab1ad683c19afb827ebd11fd1",  # held's and strikes' wedges
+    "/mirror/chapter/2": "b344d08ff06245f91635284ba3e5ca2a0ccd7002670e8477e4d2ca7673294f37",  # held's and strikes' wedges
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
     "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
 }

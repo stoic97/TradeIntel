@@ -83,7 +83,7 @@ ON_MAIN = {
     # expiries ("of 7"), and the desktop dial gains their wedges.
     "/mirror/chapter/2": [
         "8bfceb0d796431ab0c914752338f05a6ef03fd0b601a8aa6efe4fa8e13b89eb4",
-        "9daf527d9902e3638bf50185916e4f487c5f11dab1ad683c19afb827ebd11fd1",
+        "b344d08ff06245f91635284ba3e5ca2a0ccd7002670e8477e4d2ca7673294f37",
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
@@ -105,7 +105,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "ce4aa3b1ffa1e0bebf1f298bbe52823d7e86340ee742cdf7956068b9ada00c55",  # 1001's, 899's, held's, strikes' wedges
+    ): "f709d3ec4b45ce4cfbc165428c159390675518b9f9334ccef16a0b3cab48df2a",  # 1001's, 899's, held's, strikes' wedges
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,

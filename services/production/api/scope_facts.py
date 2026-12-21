@@ -2333,11 +2333,11 @@ def _chapter_wedge(key: str, ctx: dict, fig: dict) -> dict:
             shown=formatting.count(v["came_back"]),
         )
     if key == "held":
-        label = HLD.view(ctx)["busiest"]["label"]
+        busiest = HLD.view(ctx)["busiest"]
         return _wedge(
-            Figure(label, "holding time", of="where most of your trades sit"),
+            Figure(busiest["label"], "holding time", of="where most of your trades sit"),
             phone="held",
-            shown=label,
+            shown=HLD.ON_THE_DIAL[busiest["key"]],
         )
     if key == "strikes":
         n = STK.options(ctx)
