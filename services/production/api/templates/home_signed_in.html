@@ -37,7 +37,8 @@
   <p class="body home__year">Your {{ Figure(year_link, "year") }} in review is ready. <a class="link" href="/year/{{ year_link }}">Open your {{ Figure(year_link, "year") }}</a></p>
   {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
-  {%- if week %}{% include "_week_card.html" %}{% endif %}
+  {% include "home/_recently.html" %}
+  {% include "home/_numbers.html" %}
   {% include "_how_you_got_here.html" %}
   {%- if process_preview %}{% include "_process_home.html" %}{% endif %}
   {%- if challenge %}{% include "_challenge_home.html" %}{% endif %}

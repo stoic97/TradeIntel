@@ -22,6 +22,8 @@ from services.production.api import (
     formatting,
     fyers_fetch,
     groww_fetch,
+    home_numbers,
+    home_recent,
     process,
     routes_challenge,
     routes_rules,
@@ -156,7 +158,8 @@ def home(request: Request):
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
             # His year in review, the first fourteen days of January.
             year_link=YV.home_link_year(trips, YV.today()),
-            week=_week(request, sess, trader, trips),
+            # Recently (with "Your week ›", the week card's way in) and Know your numbers.
+            **_recently_and_numbers(request, sess, trader, trips, imp),
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
             tour=SM.home_tour(),
             tour_key="home",
@@ -173,6 +176,18 @@ def _week(request: Request, sess, trader, trips):
     if card is None or request.cookies.get(week_card.COOKIE) == card.monday.isoformat():
         return None
     return card
+
+
+def _recently_and_numbers(request: Request, sess, trader, trips, imp) -> dict:
+    """Home's Recently row and Know your numbers, on every trade as printed."""
+    from services.production.charges import waterfall
+
+    nets = SM.trade_nets(trips)
+    entries = waterfall.load(sess, trader, imp)
+    gross_only = not (imp.fees_available or charge_record.known(sess, imp))
+    return home_recent.context(
+        sess, trader, trips, nets, _week(request, sess, trader, trips)
+    ) | home_numbers.context(trips, nets, waterfall.build(entries, trips), entries, gross_only)
 
 
 @router.post("/home/week/hide")

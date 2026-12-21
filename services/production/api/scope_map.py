@@ -186,7 +186,7 @@ def home_tour() -> tuple[TourCard, ...]:
                 ),
                 TourStep(".start-here", "Read your finding in Start here."),
                 TourStep('main a[href="/rules"]', "Check your rules: tap Your rules."),
-                TourStep(".week-card", "On Sunday, see your week in Your week."),
+                TourStep(".hn-week", "On Sunday, see your week in Your week."),
             ),
         ),
     )
