@@ -9,9 +9,9 @@ alone.
 Two lines read figures that are on main, imported plainly: the max drawdown
 (``metrics.fall_from_peak``) and rule adherence (``rules.rule_adherence``).
 
-**Months that made money** counts his same-day trades only (``metrics.same_day_trips``), by the
-day each was opened: a position held past its day is never in a month's figure, as on Your
-numbers, so a held position's mark never turns a month to money made or lost.
+**Months that made money** is ``metrics.months_made_money`` on the year's trades, the one
+figure Home's process card, /process and Your numbers read: same-day trades only, so a held
+position's mark never turns a month to money made or lost.
 
 Words here are new copy, D9-signed on the ticket.
 """
@@ -210,15 +210,15 @@ def build(
     mine = of_year(trips, year)
     months = _months(mine)
     high, high_label, low, low_label = month_pair(months)
-    # Same-day trades only: a held position is never in the count (as on Your numbers).
-    counted = _months(mx.same_day_trips(mine))
+    # The one shared figure: same-day trades only, as on Your numbers.
+    counted = mx.months_made_money(mine)
     return YearReview(
         year=year,
         trades=len(mine),
         net=sum((t.net for t in mine), Decimal(0)),
         charges=charges,
-        months_made=sum(1 for m in counted if m.net > 0),
-        months_traded=len(counted),
+        months_made=counted.made,
+        months_traded=counted.of,
         high=high,
         high_label=high_label,
         low=low,
