@@ -22,14 +22,14 @@ The timestamp columns are written as sa.DateTime(), the frozen snapshot of Aware
 whichever lands later re-points its ``down_revision``.
 
 Revision ID: 0047
-Revises: 0042
+Revises: 0046
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0047"
-down_revision = "0042"
+down_revision = "0046"
 branch_labels = None
 depends_on = None
 
