@@ -49,6 +49,7 @@
     {%- for line in trust %}<li>{{ line }}</li>{% endfor %}
   </ul>
   {%- endif %}
+  {% include "_public_count.html" %}
   <p class="body-small broker-demo"><a class="link" href="/sample">See a demo instead</a></p>
 {% endblock %}
 {% block scripts %}

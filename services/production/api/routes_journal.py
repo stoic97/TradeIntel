@@ -175,7 +175,7 @@ def _record(sess, trader: m.Trader, imp: m.Import | None = None) -> list[mx.Trip
 def _unit(sess, trader: m.Trader) -> units.Unit:
     """What his record's lines count (ctr.adapters.units), decided by the reader that read it."""
     imp = demo.current_import(sess, trader)
-    return outcomes.unit_of(imp.adapter_id if imp is not None else None)
+    return outcomes.unit_of(imp)
 
 
 def _flags_on(journal: m.Journal, flags: dict) -> list[worth.Flag]:

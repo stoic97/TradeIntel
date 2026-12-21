@@ -18,8 +18,11 @@ from services.production.api import (
     connect_sync,
     door,
     formatting,
+    fyers_fetch,
+    groww_fetch,
     process,
     routes_challenge,
+    upstox_fetch,
     zerodha_fetch,
 )
 from services.production.api import days_worth_a_look as worth
@@ -71,7 +74,12 @@ def home(request: Request):
         again = broker_fetch.on_visit(request, sess, trader, told=told)
         # Each broker connected with his own app fetches next, one per line, until one asks
         # him to sign in again.
-        for app_fetch in (zerodha_fetch.on_visit,):
+        for app_fetch in (
+            zerodha_fetch.on_visit,
+            fyers_fetch.on_visit,
+            groww_fetch.on_visit,
+            upstox_fetch.on_visit,
+        ):
             again = again or app_fetch(request, sess, trader)
         if again is not None:
             return RedirectResponse(again, status_code=303)
@@ -93,7 +101,7 @@ def home(request: Request):
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.
-        flags = worth.flags_by_day(trips, outcomes.unit_of(imp.adapter_id))
+        flags = worth.flags_by_day(trips, outcomes.unit_of(imp))
         named = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)[:DAYS_ON_HOME]
         shown = named or gen.surface(sess, trader=trader).latest[:DAYS_ON_HOME]
         latest = []

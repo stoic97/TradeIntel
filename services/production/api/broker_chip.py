@@ -64,6 +64,7 @@ FETCHING_FOR = 10 * 60
 ADAPTER_BROKER = {
     "dhan_tradebook_v1": "dhan",
     "dhan_global_v1": "dhan",
+    "dhan_joined_v1": "dhan",
     "groww_orders_v1": "groww",
     "zerodha_tradebook_v1": "zerodha",
     "upstox_trades_v1": "upstox",
@@ -76,6 +77,9 @@ in ``outcomes.ADAPTERS`` is here (a test holds it to that), so no record goes wi
 WHERE = {
     "dhan": "/connect/dhan",
     "zerodha": "/connect/zerodha",
+    "upstox": "/connect/upstox",
+    "groww": "/connect/groww",
+    "fyers": "/connect/fyers",
 }
 """Each broker's connect page. A broker with none yet links nowhere from the chip."""
 

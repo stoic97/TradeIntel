@@ -34,6 +34,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
 from tests.helpers.upload import token_for
+from tests.helpers.upstox_fake import as_if_read
 
 # ---------- the words, typed from the ticket and the D9 request ----------
 
@@ -42,6 +43,7 @@ CONNECT_LINES = {
     "dhan": "Connect · paste a Dhan token each day",
     "upstox": "Connect · sign in on Upstox each day",
     "groww": "Connect · paste a Groww token each day",
+    "fyers": "Connect · sign in on Fyers each day",
 }
 NOT_OPEN_LINE = "Upload its tradebook"
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"
@@ -96,8 +98,10 @@ def real(client, engine):
 
 
 def every_page_built(monkeypatch):
-    """The four connect pages as if their tickets had landed: the registry says where each is."""
+    """The four connect pages as if their tickets had landed: the registry says where each is,
+    and Scope reads Upstox's file, which its Connect waits for (``brokers.READ_FIRST``)."""
     monkeypatch.setattr(brokers, "CONNECT_PAGES", dict(PAGES), raising=False)
+    as_if_read(monkeypatch)
 
 
 def draft(monkeypatch):
@@ -139,16 +143,16 @@ def pick(client, **data):
 
 
 def test_each_card_says_its_mode_for_a_development_account(client):
-    """Dhan's and Zerodha's connect pages are on main, so each says how he connects; the other
-    two that will connect say "Upload its tradebook" until their pages land."""
+    """Dhan's, Zerodha's and Groww's connect pages are on main, so each says how he connects;
+    Upstox says "Upload its tradebook" until Scope reads its file."""
     lines = card_lines(client.get("/connect").text)
     assert lines == {
         "zerodha": CONNECT_LINES["zerodha"],
         "dhan": CONNECT_LINES["dhan"],
         "upstox": NOT_OPEN_LINE,
-        "groww": NOT_OPEN_LINE,
+        "groww": CONNECT_LINES["groww"],
         "angelone": UPLOAD_ONLY_LINE,
-        "fyers": UPLOAD_ONLY_LINE,
+        "fyers": CONNECT_LINES["fyers"],
         "other": OTHER_LINE,
     }
 
@@ -158,7 +162,7 @@ def test_once_each_page_is_built_the_four_say_how_they_connect(client, monkeypat
     lines = card_lines(client.get("/connect").text)
     for key in FOUR:
         assert lines[key] == CONNECT_LINES[key], key
-    assert lines["angelone"] == lines["fyers"] == UPLOAD_ONLY_LINE
+    assert lines["angelone"] == UPLOAD_ONLY_LINE
 
 
 # Changed by hand for 18773: a real account sees Dhan's connect line now (consent version 3
@@ -169,8 +173,8 @@ def test_a_real_trader_sees_dhans_mode_line(client, engine):
     lines = card_lines(real(client, engine).get("/connect").text)
     assert lines["dhan"] == CONNECT_LINES["dhan"]
     assert lines["zerodha"] == CONNECT_LINES["zerodha"]
-    for key in ("upstox", "groww"):
-        assert lines[key] == NOT_OPEN_LINE, key
+    assert lines["groww"] == CONNECT_LINES["groww"]
+    assert lines["upstox"] == NOT_OPEN_LINE
     assert "Auto-sync" not in said(main_of(client.get("/connect").text))
 
 
@@ -279,10 +283,13 @@ def test_step_two_says_connect_or_upload_where_connect_is_open(client):
     assert FILE_ONLY.format(name="Dhan") not in text
 
 
+# Changed by hand on merging 1342: Fyers connects now, so every broker Scope reads has a Connect;
+# where it is not open to him (a real account under a draft consent), step 2 says upload only.
 @pytest.mark.parametrize("key", ["fyers", "groww"])
-def test_step_two_says_upload_only_where_connect_is_not_open(client, key):
+def test_step_two_says_upload_only_where_connect_is_not_open(client, engine, monkeypatch, key):
+    draft(monkeypatch)
     name = brokers.BY_KEY[key].name
-    text = said(main_of(client.get(f"/upload?broker={key}").text))
+    text = said(main_of(real(client, engine).get(f"/upload?broker={key}").text))
     assert FILE_ONLY.format(name=name) in text
     assert CONNECT_SUB.format(name=name) not in text
 
@@ -329,7 +336,7 @@ def test_each_of_the_four_has_the_tabs_once_its_page_is_built(client, monkeypatc
     ]
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers", "kotak", "sahi"])
+@pytest.mark.parametrize("key", ["angelone", "kotak", "sahi"])
 def test_an_upload_only_broker_has_no_tabs(client, monkeypatch, key):
     every_page_built(monkeypatch)
     html = client.get(f"/upload?broker={key}").text
@@ -340,7 +347,7 @@ def test_a_typed_broker_has_no_tabs(client):
     assert tabs(client.get("/upload?broker=other&name=Zebu Trade").text) == []
 
 
-@pytest.mark.parametrize("key", ["upstox", "groww"])
+@pytest.mark.parametrize("key", ["upstox"])
 def test_a_broker_whose_page_is_not_built_shows_the_upload_card_alone(client, key):
     html = client.get(f"/upload?broker={key}").text
     assert tabs(html) == []
@@ -374,7 +381,7 @@ def test_a_link_naming_only_the_broker_opens_connect(client):
     assert (r.status_code, r.headers["location"]) == (303, "/connect/dhan")
 
 
-@pytest.mark.parametrize("key", ["dhan", "zerodha"])
+@pytest.mark.parametrize("key", ["dhan", "zerodha", "groww", "fyers"])
 def test_the_upload_tab_on_a_connect_page_does_not_loop_back_to_connect(client, key):
     """The Upload tab on each connect page is the shared strip's, which says mode=upload: a link
     naming the broker alone would send him straight back to Connect."""
@@ -389,13 +396,37 @@ def test_the_upload_tab_on_a_connect_page_does_not_loop_back_to_connect(client, 
     assert [t for t in tabs(r.text) if t[2]] == [(UPLOAD_TAB, upload_href, True)]
 
 
+# ---------- Upstox: Connect opens only once Scope reads its file ----------
+
+
+def test_upstox_connect_stays_closed_while_its_file_map_is_unverified(client):
+    """Upstox's page says Connect is closed until Scope reads Upstox's trades, so step 1 and
+    step 2 say the same: its card says upload, it has no tabs, and its link opens the upload."""
+    assert not brokers.BY_KEY["upstox"].reader
+    assert brokers.connect_page("upstox", development_data=True) == ""
+    assert card_lines(client.get("/connect").text)["upstox"] == NOT_OPEN_LINE
+    r = client.get("/upload?broker=upstox", follow_redirects=False)
+    assert r.status_code == 200 and tabs(r.text) == []
+    assert "Connect Upstox" not in said(main_of(r.text))
+
+
+def test_upstox_connect_opens_once_scope_reads_its_file(client, monkeypatch):
+    as_if_read(monkeypatch)
+    assert card_lines(client.get("/connect").text)["upstox"] == CONNECT_LINES["upstox"]
+    r = client.get("/upload?broker=upstox", follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == (303, "/connect/upstox")
+    upload_tab = tabs(client.get("/connect/upstox").text)[0]
+    assert upload_tab == (UPLOAD_TAB, "/upload?broker=upstox&mode=upload", False)
+    assert client.get(upload_tab[1], follow_redirects=False).status_code == 200
+
+
 def test_mode_upload_forces_the_upload_tab(client):
     r = client.get("/upload?broker=dhan&mode=upload", follow_redirects=False)
     assert r.status_code == 200
     assert '<form class="upload"' in r.text
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers", "upstox"])
+@pytest.mark.parametrize("key", ["angelone", "kotak", "upstox"])
 def test_a_link_to_a_broker_with_no_connect_opens_its_upload(client, key):
     r = client.get(f"/upload?broker={key}", follow_redirects=False)
     assert r.status_code == 200
@@ -498,9 +529,13 @@ def test_a_broker_turns_on_by_its_entry_alone(client, monkeypatch):
     ]
 
 
-def test_fyers_stays_upload_only_today(client):
-    assert card_lines(client.get("/connect").text)["fyers"] == UPLOAD_ONLY_LINE
-    assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == []
+def test_fyers_connects_now_its_page_is_on_main(client):
+    """Changed by hand on merging 1342: Fyers' page is on main and consent 3.1 names it."""
+    assert card_lines(client.get("/connect").text)["fyers"] == CONNECT_LINES["fyers"]
+    assert tabs(client.get("/upload?broker=fyers&mode=upload").text) == [
+        (UPLOAD_TAB, "/upload?broker=fyers&mode=upload", True),
+        (CONNECT_TAB, "/connect/fyers", False),
+    ]
 
 
 # ---------- Other broker: its field opens in place, under the cards ----------

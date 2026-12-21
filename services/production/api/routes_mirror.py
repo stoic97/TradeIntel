@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import distinct, func, select
 
 from services.production.accounts import risk_budget as rb
+from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import (
@@ -43,7 +44,9 @@ from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import declared as charge_declared
 from services.production.charges import record as charge_record
+from services.production.charges import tie_out as TO
 from services.production.charges import waterfall
 from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
@@ -131,7 +134,7 @@ def load_record(request: Request):
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
-        unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+        unit = outcomes.unit_of(imp)  # what a line counts
         if is_sample(request):
             return None, (
                 trips,
@@ -562,6 +565,7 @@ def scope_fact(request: Request, key: str):
     flagged: dict[str, Any] = (
         {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     )
+    tied: dict[str, Any] = _tie_out(request, imp) if key == "charges" else {}
     journals = _journal_links(request, key, figs[key], context)
     counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
     fact = SM.named(key, counted_days)
@@ -577,6 +581,7 @@ def scope_fact(request: Request, key: str):
         fact=fact,
         back_href=SM.chapter_href(chapter.number, fact=index + 1),
         spine=SM.spine(key, _read_pages(request), counted_days),
+        tour=SM.tour(key, counted_days),
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,
@@ -588,9 +593,44 @@ def scope_fact(request: Request, key: str):
         **unread,
         **ending,
         **flagged,
+        **tied,
         **journals,
         **context,
     )
+
+
+def _tie_out(request: Request, imp) -> dict[str, Any]:
+    """The charges page's tie-out: his broker's file's own charges beside the rate table's,
+    where his record was read from a file that states them; else whether Scope's charges came
+    from the rate table. Nothing for the sample."""
+    if is_sample(request) or imp is None:
+        return {"tie_out": None, "from_rates": False}
+    reader = TO.reader_for(imp.adapter_id)
+    with make_session(request.app.state.engine) as sess:
+        record = sess.get(m.Import, imp.id)
+        trader = sess.get(m.Trader, imp.trader_id)
+        if record is None or trader is None:
+            return {"tie_out": None, "from_rates": False}
+        if reader is None:
+            return {"tie_out": None, "from_rates": charge_record.calculated(sess, record)}
+        settings = request.app.state.settings
+        store = FileStore(root=settings.file_store, key=settings.file_key)
+        stated: dict[str, Decimal] = {}
+        for raw in persist.files_read(sess, record):
+            try:
+                content = store.get(raw.sha256)
+            except (NoSuchFile, CannotDecrypt):
+                return {"tie_out": None, "from_rates": False}
+            got = TO.stated(imp.adapter_id, content, raw_hash=raw.sha256) or {}
+            for k, v in got.items():
+                stated[k] = stated.get(k, Decimal(0)) + v
+        trips = list(sess.scalars(select(m.Trip).where(m.Trip.import_id == record.id)))
+        declared = charge_declared.figures(sess, trader).get(reader.broker)
+        ours = TO.ours(trips, reader.broker, declared.per_order if declared else None)
+    return {
+        "tie_out": {"broker": reader.broker_name, "rows": TO.tie_out(stated, ours)},
+        "from_rates": False,
+    }
 
 
 def _flagged_days(request: Request, imp) -> set[str]:
