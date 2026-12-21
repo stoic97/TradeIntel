@@ -172,17 +172,17 @@ def test_opening_a_fact_page_marks_its_segment(reader):
     assert f"1 of {len(keys)} read" in after
 
 
-def test_the_hub_marks_a_chapter_once_every_fact_in_it_is_open(reader):
+def test_the_home_dial_by_group_draws_no_reading_ring(reader):
+    """TICKET-1242: home's wedges are the four groups, not the chapters, so the ring that counted
+    a chapter's pages read is drawn on the chapter dials only. Home's chapter list still says which
+    chapters were opened (test_scope_home_read)."""
     _app, client = reader
-    hub = _first_dial(client.get("/mirror").text)
-    assert "scope__tick" not in hub
-    assert segments(hub) and "opened" not in segments(hub)
     chapter = S.chapter(3)
     for f in chapter.facts:
         client.get(f"/mirror/fact/{f.key}")
-    states = segments(_first_dial(client.get("/mirror").text))
-    order = [c.number for c in S.CHAPTERS]
-    assert states[order.index(3)] == "opened"
+    hub = _first_dial(client.get("/mirror").text)
+    assert not segments(hub)
+    assert segments(_first_dial(client.get("/mirror/chapter/3").text))
     assert "scope__opened" not in client.get("/mirror").text  # the dots are gone
 
 

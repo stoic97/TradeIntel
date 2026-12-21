@@ -28,6 +28,7 @@ from typing import Any, cast
 from urllib.parse import urlencode
 
 from services.production.api import formatting
+from services.production.api import leg_groups as LG
 from services.production.api import scope_map as S
 from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
@@ -544,6 +545,22 @@ def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     ]
 
 
+def big_loss(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A loser past the wins-and-losses page's line (mx.is_big_loss): the biggest-losers block
+    of the wins-and-losses screen opens exactly the trades its line counts."""
+    if not mx.is_big_loss(t):
+        return None
+    return 0, "yes", f"Lost more than ₹{mx.BIG_LOSS_RUPEES:,.0f}"
+
+
+def quick_close(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A winner or a loser closed within five minutes (mx.is_quick_close): the quick-closes block
+    opens exactly the trades its line reads."""
+    if not mx.is_quick_close(t):
+        return None
+    return 0, "yes", "Won or lost, closed within 5 minutes"
+
+
 BOOK_GROUP_OF = "the book each trade is in, as the verdict splits them"
 """The lookup's key for each trade's book as ``mx.book_groups`` names it, "Other options" too."""
 
@@ -594,6 +611,9 @@ FILTERS = (
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
     Filter("counted", "Counted in", counted, only=frozenset({"risk"}), many=True, quiet=True),
+    # The wins-and-losses screen's blocks each open their own trades of a book (TICKET-1245).
+    Filter("big_loss", "Biggest losers", big_loss, only=frozenset({"math"}), quiet=True),
+    Filter("quick", "Closed within 5 minutes", quick_close, only=frozenset({"math"}), quiet=True),
     Filter("half", "Half of the book's days", _half, only=frozenset({"hidden"})),
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.
@@ -708,10 +728,12 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         else 1
     )
     start = (page - 1) * PAGE_SIZE
+    as_positions = query.get("as") == POSITIONS
 
     def href(**changes) -> str:
         params = {name: c["value"] for name, c in chosen.items()}
         params.update({"sort": sort or None, "page": page if page > 1 else None})
+        params.update({"as": POSITIONS if as_positions else None})
         params.update(changes)
         kept = {k: v for k, v in params.items() if v not in (None, "")}
         return "?" + urlencode(kept) if kept else "?"
@@ -722,7 +744,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     # come one after another, each newest first; a chosen sort orders the whole list across them.
     numbers = {t.trip_id: i for i, t in enumerate(ctx["trips"], start=1)}
     ordered = SORT_KEYS[sort or "newest"](shown)
-    if key == "risk" and chosen:
+    if as_positions:
+        groups = _page_of(positions_groups(ordered, expiries, numbers, S.printed(ctx)), start)
+    elif key == "risk" and chosen:
         words = [c["label"] for c in chosen.values()]
         if sort:
             words.append(SORT_WORDS[sort])
@@ -764,7 +788,37 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         "last": min(start + PAGE_SIZE, len(shown)),
         "next_href": href(page=page + 1) if page < pages else None,
         "prev_href": href(page=page - 1 if page > 2 else None) if page > 1 else None,
+        # The positions view (TICKET-1316's ruling: a view, not a change): offered on any list
+        # with an option trade, as a plain link, so it works without a script.
+        "positions": as_positions,
+        "positions_offered": any(t.is_option for t in behind),
+        "positions_href": href(**{"as": None if as_positions else POSITIONS, "page": None}),
     }
+
+
+POSITIONS = "positions"
+"""The trade list's ``as`` value for the positions view."""
+
+
+def positions_groups(
+    ordered: list[mx.Trip], expiries: dict, numbers: dict[str, int], nets: dict[str, Decimal]
+) -> list[dict]:
+    """The trades as the positions he built (leg_groups): each group of two or more legs, or an
+    adjusted or rolled one, under its underlying, expiry and shape, then every other trade under
+    one heading. Groups and trades keep the list's order; the figures are the list's own."""
+    place = {t.trip_id: i for i, t in enumerate(ordered)}
+    shown = [g for g in LG.group_legs(ordered, expiries) if g.is_group]
+    shown.sort(key=lambda g: min(place[t.trip_id] for t in g.trips))
+    grouped = {t.trip_id for g in shown for t in g.trips}
+    out = []
+    for g in shown:
+        trips = sorted(g.trips, key=lambda t: (t.entry_ts, t.trip_id))
+        title = f"{g.underlying} · expiry {formatting.day(g.expiry.isoformat())} · {LG.shape(g)}"
+        out.append(S.listed(title, [S.trade(t, numbers[t.trip_id], nets) for t in trips]))
+    singles = [t for t in ordered if t.trip_id not in grouped]
+    if singles:
+        out.append(S.listed(LG.SINGLES, [S.trade(t, numbers[t.trip_id], nets) for t in singles]))
+    return out
 
 
 def none_why(key: str, f: dict) -> dict | None:

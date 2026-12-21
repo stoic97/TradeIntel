@@ -32,6 +32,8 @@
     {%- if a.sides %}
     {{ pair(a.sides) }}
     {{ split_bar(a.sides, a.split) }}
+    {%- elif a.aha_partial %}
+    {% with b=a %}{% include a.aha_partial %}{% endwith %}
     {%- endif %}
   </section>
   {%- for b in screen.blocks %}

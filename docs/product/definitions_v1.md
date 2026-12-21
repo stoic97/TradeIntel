@@ -164,6 +164,21 @@ If two falls are equally deep, the earlier one is shown.
 
 It is the same walk as the biggest drop Home's card and What you risk already show (`metrics.biggest_drop`), so the amount and its two days are one figure on every page. `metrics.fall_from_peak` adds the days below the peak and the day back. When the peak is the start of his file (his first trades lost), "from" is the start of his file and the days below are counted from his first day.
 
+## 15. Cost drag, and the charges tie-out (TICKET-1314)
+
+- **Cost drag** is the charges on the trades the charges waterfall counts, for every ₹100 of their result before charges: charges ÷ |result before charges| × 100. The result's size is used, so a loss before charges drags by its size too. There is no figure when the result before charges is 0, or when no trade's charges are known. It is printed to the paisa: ₹25.31 in charges for every ₹100.
+- **The tie-out** sets a broker file's own charges beside the ones Scope works out from the published rate table, one row per charge, where the record was read from a file that states them (Dhan's Global Transactions). The file's side is every row its reader read; Scope's is every trade the record closed, priced as at import (each side one executed order). The difference is the file's figure less Scope's; within ₹1 a row reads "matches". STT and CTT are one row, and so are the exchange's transaction charge and NSE's IPFT, because the file has one column for each pair. "Other charges" has no rate of Scope's own and no difference. A position still open at the end of the file is in the file's figures and in none of Scope's closed trades, and the page says so.
+
+## 16. Positions as he built them: a view of the trade list
+
+The trade list can show his option trades as the positions he built (`api/leg_groups.py`). It is a view: no trade, figure or record changes, and the list without it is exactly as before.
+
+- **Together:** option trades on the same underlying and expiry, opened on the same day within `GROUP_MINUTES` (5) of the group's last opening.
+- **Adjusted:** a trade on that underlying and expiry opened later, while the group is still open (before its last close).
+- **Rolled:** a trade on that underlying in a later expiry, opened within `GROUP_MINUTES` of a close of the group's current expiry; the group then carries on in the new expiry.
+- A group shows when it has two or more legs, or was adjusted or rolled. Its result is the sum of its trades as each is printed. Its shape is said in words only: how many legs, how many bought and sold, adjusted, rolled. No strategy is named.
+- Each trade is read by its first leg's underlying and expiry. A trade with no known expiry, a share, a future, and a trade whose times are not in his file (a day-level export) are never grouped.
+
 ## A trade with its day and no time (TICKET-1304)
 
 Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.

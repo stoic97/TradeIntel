@@ -41,7 +41,12 @@ def card(html: str) -> str:
 
 def test_the_card_sits_after_the_verdict_and_before_the_days(client):
     body = client.get("/").text
-    verdict = body.index('class="scope-card on-navy"')
+    # TICKET-1242: the "Start here" card leads "/" in place of the verdict card.
+    verdict = (
+        body.index("data-start-here=")
+        if "data-start-here=" in body
+        else body.index('class="scope-card on-navy"')
+    )
     how = body.index('id="how"')
     # "Days worth a look" is drawn only when he has Journals; without them the next thing on
     # home is the rules link, and the card still comes before it.
