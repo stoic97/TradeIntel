@@ -4,7 +4,9 @@ The chip names the broker his record comes from: its logo, his account (the brok
 masked but for the last 4) and the state of the connection, always as words. With a kept key the
 state is when Scope last fetched, that a fetch is running, that none has finished yet, or, once
 the broker's key has ended, what he does to renew it. With no connection and a file read, it is
-the file's date. With neither, there is no chip.
+the file's date, under the file's broker: the broker of its checked reader, or, for a file read
+from the columns he confirmed, the broker he chose on step 1, or "Other broker" (step 1's card)
+for a name he typed that is not on the list. With neither, there is no chip.
 
 How he renews follows how each broker connects (the founder's ruling of 18 Dec on the epic): a
 broker he signs in to each morning (Zerodha, Upstox) says "Sign in on {broker} again"; one he
@@ -26,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.api import brokers, formatting
+from services.production.ctr.intake import confirmed
 from services.production.db import models as m
 
 LABEL = "Your broker"
@@ -73,6 +76,20 @@ ADAPTER_BROKER = {
 }
 """The broker each file reader reads: whose file a record read from a file came from. Every reader
 in ``outcomes.ADAPTERS`` is here (a test holds it to that), so no record goes without its chip."""
+
+
+@dataclass(frozen=True)
+class _Other(brokers.Broker):
+    """Step 1's "Other broker" card as the chip draws it: its name and its "+" mark."""
+
+    @property
+    def mark(self) -> str:
+        return "+"
+
+
+OTHER_BROKER = _Other(brokers.OTHER, "Other broker", card=False)
+"""The chip's broker for a file read from columns he confirmed under a name not on the list:
+step 1's card, not the name he typed."""
 
 WHERE = {
     "dhan": "/connect/dhan",
@@ -163,7 +180,11 @@ def _file(sess: Session, trader: m.Trader) -> Account | None:
     ).first()
     if imp is None:
         return None
-    broker = brokers.BY_KEY.get(ADAPTER_BROKER.get(imp.adapter_id, ""))
+    broker: brokers.Broker | None
+    if confirmed.is_confirmed(imp.adapter_id):
+        broker = brokers.BY_KEY.get(confirmed.broker_key_of(sess, imp) or "", OTHER_BROKER)
+    else:
+        broker = brokers.BY_KEY.get(ADAPTER_BROKER.get(imp.adapter_id, ""))
     if broker is None:
         return None
     day = (

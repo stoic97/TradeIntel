@@ -5,18 +5,22 @@
     trades. Shared by Scope home (/mirror) and the signed-in home (/). -#}
 {% from "_components.html" import button %}
 {% from "scope/hero/_forms.html" import side_line %}
+{% from "_rules_line.html" import rules_line %}
 
 {% macro group_said(g) -%}
 {%- if g.state == "unworked" -%}Not worked out yet.
 {%- elif g.state -%}Not enough trades yet.
 {%- elif g.sides -%}{{ side_line(g.sides[0]) }} {{ side_line(g.sides[1]) }}
-{%- else -%}{% with c=g.answer %}{% include "scope/_hub_answer.html" %}{% endwith %}
+{%- else -%}{{ g.book }}: {{ g.line }}. {{ g.sentence }}.
 {%- endif -%}
 {%- endmacro %}
 
-{% macro start_here_card(s) -%}
+{% macro start_here_card(s, rules=none) -%}
 <section class="card start-here" data-start-here="{{ s.key }}" aria-labelledby="start-here-title">
   <p class="label" id="start-here-title">Start here</p>
+  {%- if rules %}
+  {{ rules_line(rules) }}
+  {%- endif %}
   <p class="body start-here__said">{{ group_said(s) }}{% if s.was is not none %} {{ s.low.label }} on your earlier reading: <span class="num num--{{ s.was|tone }}">{{ Figure(s.was, "rupees")|rupees }}</span>.{% endif %}</p>
   {{ button(s.button, href=s.href, block=true) }}
 </section>
@@ -25,7 +29,7 @@
 {% macro group_list(groups) -%}
 <ul class="home-groups" aria-label="The dial, group by group">
   {%- for g in groups %}
-  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ group_said(g) }}{% endif %}</span></li>
+  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span></li>
   {%- endfor %}
 </ul>
 {%- endmacro %}

@@ -137,19 +137,7 @@ def load_record(request: Request):
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
         unit = outcomes.unit_of(imp)  # what a line counts
         if is_sample(request):
-            return None, (
-                trips,
-                imp,
-                _with_close_bars(
-                    sess,
-                    imp,
-                    _with_bars(
-                        sess,
-                        imp,
-                        SF.record_context(trips, waterfall.build(entries, trips), unit),
-                    ),
-                ),
-            )
+            return None, (trips, imp, whole_record(sess, trader, trips, imp))
         asked = RF.decode(request.cookies.get(RF.COOKIE))
         chosen = RF.valid(asked, trips, new_days)
         request.state.report_chosen = chosen
@@ -180,6 +168,18 @@ def load_record(request: Request):
             context["share"] = replace(context["share"], total=total)
         context["record_books"] = RF.printed_rows(trips, chosen)
         return None, (shown, imp, context)
+
+
+def whole_record(sess, trader, trips, imp) -> dict:
+    """Every figure the Mirror and the Scope read, over his whole record with no report filter:
+    what /sample reads, and what the API's report answers."""
+    entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+    unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+    return _with_close_bars(
+        sess,
+        imp,
+        _with_bars(sess, imp, SF.record_context(trips, waterfall.build(entries, trips), unit)),
+    )
 
 
 def _with_bars(sess, imp, context: dict) -> dict:
@@ -313,7 +313,7 @@ def scope_home(request: Request):
         calculated=charges_known,
     )
     # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
-    items = hero_groups(request, trips, imp, context, home["chapters"][1]["answer"])
+    items = hero_groups(request, trips, imp, context)
     home["view"] = HG.view(
         items, context["share"].total, gross=not (imp.fees_available or charges_known)
     )
@@ -336,11 +336,24 @@ def scope_home(request: Request):
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
         start_here=HG.start_here(items),
+        rules_home=_rules_home(request, history, imp),
         **home,
     )
 
 
-def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> list[dict]:
+def _rules_home(request: Request, trips, imp) -> dict | None:
+    """The Start here card's line on his rules (routes_rules.home_line), over his whole record;
+    none on the sample, which is no one's rules."""
+    if is_sample(request):
+        return None
+    from services.production.api import routes_rules
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, imp.trader_id)
+        return routes_rules.home_line(sess, trader, trips, imp)
+
+
+def hero_groups(request: Request, trips, imp, context: dict) -> list[dict]:
     """Home's four groups on the record a hero screen reads (routes_hero: the same trades, the
     same filter, the same earlier reading), so each wedge is that screen's own aha."""
     from services.production.api import routes_hero  # it reads this module's record
@@ -348,7 +361,7 @@ def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> 
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = routes_hero._earlier(sess, request, imp)
-    return HG.groups(H.Record(trips, imp, context, expiries), earlier, patterns)
+    return HG.groups(H.Record(trips, imp, context, expiries), earlier)
 
 
 def start_here(request: Request) -> dict | None:
@@ -359,8 +372,7 @@ def start_here(request: Request) -> dict | None:
     if early is not None or record is None:
         return None
     trips, imp, context = record
-    patterns = SF.hub_answers(context, SF.facts(context, imp))[2]
-    return HG.start_here(hero_groups(request, trips, imp, context, patterns))
+    return HG.start_here(hero_groups(request, trips, imp, context))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
