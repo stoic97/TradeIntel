@@ -49,6 +49,13 @@ class Broker:
     closed: str = ""
     """Why no file of this broker's is taken at all, where its export is not a list of trades:
     the page says it, there is no drop zone, and an upload is refused with it."""
+    renew: str = ""
+    """How a connection to this broker is renewed once its key ends (the 18 Dec ruling):
+    ``sign_in`` (his kept app, one sign-in on the broker's page) or ``token`` (a fresh pasted
+    token for the same account). Empty for a broker with no connection."""
+    today_only: bool = False
+    """Its API gives only the day's trades, so a day not synced is missing and the days before
+    the first sync come from his tradebook: the accounts list says so in its banners."""
 
     @property
     def reader(self) -> bool:
@@ -84,6 +91,9 @@ BROKERS: tuple[Broker, ...] = (
         logo="zerodha.png",
         connect_line="Connect · sign in on Kite each day",
         open_url="https://console.zerodha.com/reports/tradebook",
+        connect_url="https://developers.kite.trade/apps",
+        renew="sign_in",
+        today_only=True,
         steps=(
             "Open Console, then Reports, then Tradebook.",
             "Pick a segment (Equity, then F&O, Currency or Commodity) and a date range.",
@@ -99,6 +109,7 @@ BROKERS: tuple[Broker, ...] = (
         connect_line="Connect · paste a Dhan token each day",
         open_url="https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
         connect_url="https://web.dhan.co/index/profile",
+        renew="token",
         steps=(
             "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
             "Pick a financial year and the dates, then press CSV above the table.",
@@ -117,6 +128,8 @@ BROKERS: tuple[Broker, ...] = (
         logo="upstox.png",
         connect_line="Connect · sign in on Upstox each day",
         open_url="https://account.upstox.com/reports/trade",
+        connect_url="https://account.upstox.com/developer/apps",
+        renew="sign_in",
         steps=(
             "Log in; you land on Reports, then Trade.",
             "Pick the segment and the dates, then Download XLSX. The PDF can't be read.",
@@ -130,6 +143,9 @@ BROKERS: tuple[Broker, ...] = (
         logo="groww.png",
         connect_line="Connect · paste a Groww token each day",
         open_url="https://groww.in/user/profile/report",
+        connect_url="https://groww.in/trade-api/api-keys",
+        renew="token",
+        today_only=True,
         steps=(
             "Open Profile, then Reports.",
             "Download the stocks order history, and the F&O one if you trade F&O, for each year.",
@@ -153,7 +169,9 @@ BROKERS: tuple[Broker, ...] = (
         "Fyers",
         card=True,
         logo="fyers.png",
+        connect_line="Connect · sign in on Fyers each day",
         open_url="https://fyers.in/web/reports/trade-book",
+        connect_url="https://fyers.in/web/api-dashboard/user-apps",
         steps=(
             "On Reports, then Trade Book, pick the financial year at the top right.",
             "Tap the download icon just left of the year.",
@@ -535,18 +553,27 @@ def guide_for(chosen: dict | None) -> dict | None:
 # ---------- each broker's mode, and where Connect is open to him ----------
 # The founders' rulings of 19 Dec 2026 on the broker setup rebuild. A card says how he connects
 # ("sign in daily", "paste a token"), never "Auto-sync", until an after-close sync is live; it is
-# the broker's ``connect_line`` above. A broker's Connect is open to a real trader only once its
-# read-only client has passed the order-rejection check on staging and the consent in force names
-# it; a development account sees every Connect page that exists, as the draft consent allows.
+# the broker's ``connect_line`` above. Amended 20 Dec 2026: a broker's Connect is open to every
+# trader once its connect page is on main and the consent in force names it and is reviewed (each
+# connect page lands with its GET-only allow-list and order-rejection test in CI); a development
+# account sees every Connect page that exists, even under a draft consent.
 # A broker's connect spec is its ``connect_line`` (how he connects, said on its card) and its page
 # here; nothing names the brokers that connect but this data, so another broker turns on by its
 # entry alone (a line, a page, and the consent naming it).
 
-CONNECT_PAGES: dict[str, str] = {"dhan": "/connect/dhan"}
+CONNECT_PAGES: dict[str, str] = {
+    "dhan": "/connect/dhan",
+    "zerodha": "/connect/zerodha",
+    "upstox": "/connect/upstox",
+    "groww": "/connect/groww",
+    "fyers": "/connect/fyers",
+}
 """Each broker's connect page, where one is built: the Connect tab links there."""
 
-CONNECT_CHECKED: frozenset[str] = frozenset()
-"""The brokers whose read-only client has passed the order-rejection check on staging."""
+READ_FIRST: frozenset[str] = frozenset({"upstox"})
+"""Brokers whose Connect opens only once Scope reads their file (its map verified): their fetch
+goes through the same intake as a file, and their connect page says it is closed until then
+(``upstox_fetch.open_to_traders``). Step 1 and step 2 ask the same."""
 
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"
 """The card line of a broker Scope never connects to (D9-signed on the ticket, 19 Dec 2026)."""
@@ -565,7 +592,9 @@ def connect_page(key: str, *, development_data: bool) -> str:
     path = CONNECT_PAGES.get(key, "")
     if b is None or not b.connect_line or not path or not cs.BROKER_PULL.names(key):
         return ""
-    if development_data or (cs.BROKER_PULL.reviewed and key in CONNECT_CHECKED):
+    if key in READ_FIRST and not b.reader:
+        return ""
+    if development_data or cs.BROKER_PULL.reviewed:
         return path
     return ""
 

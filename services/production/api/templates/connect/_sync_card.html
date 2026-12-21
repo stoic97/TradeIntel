@@ -1,0 +1,43 @@
+{#- The card of step 2's Authorize and of step 3 (connect_sync.py): a badge with the step, the
+    heading, a line, and then what the moment needs. Authorize: the sign-in pill and a wait
+    line while the broker's page opens. Syncing: the checklist, each part done, in progress or
+    waiting, and the line that he can leave; with a script htmx asks for the card again every
+    second and swaps it whole. A stop: what happened and the next step, as buttons. -#}
+{% from "_components.html" import button %}
+
+{% macro sync_card(s) -%}
+<section class="card card--white sync-card" id="sync-card" aria-labelledby="sync-title"{% if s.poll %} hx-get="{{ s.poll }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  <p class="label label--plain sync-card__badge">Step {{ Figure(s.step, "step") }} · {{ s.badge }}</p>
+  <h1 class="title sync-card__title" id="sync-title">{{ s.title }}</h1>
+  {%- if s.lead %}
+  <p class="body sync-card__lead">{{ s.lead }}</p>
+  {%- endif %}
+  {%- if s.pill %}
+  <p class="body-small sync-card__pill">{{ s.pill }}</p>
+  {%- endif %}
+  {%- if s.wait %}
+  <p class="body-small sync-card__wait" role="status"><span class="sync-spin" aria-hidden="true"></span>{{ s.wait }}</p>
+  {%- endif %}
+  {%- if s["items"] %}
+  <ol class="sync-list" aria-label="{{ s.title }}">
+    {%- for item in s["items"] %}
+    <li class="sync-list__item sync-list__item--{{ item.state }}"{% if item.state == "now" %} aria-current="step"{% endif %}><span class="sync-list__mark" aria-hidden="true"></span><span class="sync-list__text">{{ item.label }}<span class="visually-hidden"> · {{ item.said }}</span>{% if item.detail %}<span class="body-small sync-list__detail">{{ item.detail }}</span>{% endif %}</span></li>
+    {%- endfor %}
+  </ol>
+  {%- endif %}
+  {%- if s.note %}
+  <p class="body-small sync-card__note">{{ s.note }}</p>
+  {%- endif %}
+  {%- if s.actions %}
+  <div class="sync-card__actions">
+    {%- for a in s.actions %}
+    {%- if a.post %}
+    <form method="post" action="{{ a.href }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ button(a.label, kind=a.kind, block=true) }}</form>
+    {%- else %}
+    {{ button(a.label, href=a.href, kind=a.kind, block=true) }}
+    {%- endif %}
+    {%- endfor %}
+  </div>
+  {%- endif %}
+</section>
+{%- endmacro %}

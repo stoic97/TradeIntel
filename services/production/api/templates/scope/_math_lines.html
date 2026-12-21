@@ -1,0 +1,14 @@
+{#- Two of the wins-and-losses page's lines under each book, in one place: the page draws them
+    under each book's years, and the wins-and-losses hero screen draws the same lines, so
+    the two can never print a book's figures two ways. Each takes the book's own object from
+    metrics.math_by_book and works nothing out. -#}
+
+{#- How his losers and winners were closed: the shares closed within five minutes. -#}
+{% macro quick_closes_line(q) -%}
+<p class="body table-note"><span class="num">{{ Figure(q.losers_percent, "percent")|out_of_a_hundred }}</span> losers closed within 5 minutes, against <span class="num">{{ Figure(q.winners_percent, "percent")|out_of_a_hundred }}</span> winners. This is how trades were closed. It says nothing about the entries.</p>
+{%- endmacro %}
+
+{#- What the losers past the line came to, against the book's other losers. -#}
+{% macro biggest_losers_line(b) -%}
+{% set one = b.count == 1 %}<p class="body-small math__secondary"><span class="num">{{ Figure(b.count, unit_noun())|count }}</span> {{ unit_noun(b.count) }} (<span class="num">{{ Figure(b.trades_percent, "percent")|out_of_a_hundred }}</span>) lost more than {{ Figure(b.above, "rupees")|rupees(signed=false) }}{{ "" if one else " each" }}, <span class="num">{{ Figure(b.losses_percent, "percent") }}</span>% of this book's losses.{% if b.median_lots is not none and b.others_median_lots is not none %} {{ "It was" if one else "They were a median" }} <span class="num">{{ Figure(b.median_lots, "lots")|count }}</span> {{ "lot" if b.median_lots == 1 else "lots" }}, the other losers a median <span class="num">{{ Figure(b.others_median_lots, "lots")|count }}</span> {{ "lot" if b.others_median_lots == 1 else "lots" }}.{% endif %}{% if b.others_median_seconds is not none %} {{ "It was open" if one else "They were open a median" }} <span class="num">{{ Figure(b.median_seconds, "seconds")|minutes }}</span> min, the other losers a median <span class="num">{{ Figure(b.others_median_seconds, "seconds")|minutes }}</span> min.{% endif %}</p>
+{%- endmacro %}
