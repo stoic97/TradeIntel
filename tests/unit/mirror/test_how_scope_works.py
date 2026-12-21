@@ -35,7 +35,7 @@ STEPS = (
         "After each session, your trades come in: sync your broker, or upload a file.",
     ),
     (".start-here", "Read your finding in Start here."),
-    ('main a[href="/rules"]', "Check your rules: tap Rules you set."),
+    ('main a[href="/rules"]', "Check your rules: tap Your rules."),
     (".week-card", "On Sunday, see your week in Your week."),
 )
 
