@@ -30,12 +30,13 @@ PAGES = (
     "/mirror/chapter/4",
 )
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
+    # Changed by hand, with test_phone_dial_list's: Your strikes and expiries is one more page.
     # Home's reading line counts the report's pages as the rail does (20 since TICKET-1224): "of 19" is "of 20", nothing else.
     # TICKET-1242: Home's dial is by group (home_groups); test_heroes_on_home pins it by hand.
     # TICKET-1242 follow-up: the centre and Wins and losses open their own hero screens.
     "/mirror": "2918463b6815ede12b450ea8a5916ce405b1ea100396a9568173362440eeeb66",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
-    "/mirror/chapter/2": "f9f597407647833ab16f5feb7ea1f5aa9459b48a1acc11a3a7326375bd21a128",  # TICKET-1214: unworked wedges' words
+    "/mirror/chapter/2": "fccdd9141c9ba55fcab9368f01b7cd6783fdc87b85f3d17a27a7ecebc4d7ccc8",  # strikes' wedge
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
     "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
 }

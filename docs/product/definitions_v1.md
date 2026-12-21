@@ -164,6 +164,25 @@ If two falls are equally deep, the earlier one is shown.
 
 It is the same walk as the biggest drop Home's card and What you risk already show (`metrics.biggest_drop`), so the amount and its two days are one figure on every page. `metrics.fall_from_peak` adds the days below the peak and the day back. When the peak is the start of his file (his first trades lost), "from" is the start of his file and the days below are counted from his first day.
 
+## 14. Post-exit excursion and Exit capture
+
+How far the price went his way after he exited, to that session's close. First named "Left on table"; renamed to the desk term Post-exit excursion on 19 Dec 2026, with Exit capture added (TICKET-1309, comment 18608, signed in 18609). The definition below is unchanged. Signed by rikk, as founder, on 18 Dec 2026 (TICKET-1297, comment 18543), reversing R35 and section W for this one named figure only. Pawan can reverse it in a sentence.
+
+For one closed trade:
+
+- **Which trades:** a trade closed on a session day for which Scope holds the instrument's 1-minute bars, from the minute after his exit to that session's close (the exchange's close for that instrument; NSE and BSE 15:30 IST, MCX as in Scope's session table). Scope keeps the bars of each NSE stock and of MCX crude oil's near-month future; an option, an index future (Scope keeps the index, not the future) or another contract month has no bars of its own.
+- **Long trade:** (the highest bar high in that window − his exit price) × his quantity. If the price never went above his exit, it is 0.
+- **Short trade:** (his exit price − the lowest bar low in that window) × his quantity, with 0 as the floor.
+- **Rupees before charges,** and the page says "before charges". No extra exit's charges are estimated.
+- **The window never crosses into the next session or day.** A position carried overnight counts from its final exit only.
+- **No bars, no figure.** Such a trade shows "No minute bars for this trade, so nothing to show", and the page states how many trades had none (for example, expired option contracts that the price feed no longer serves).
+- **The page total is the sum over the trades with a figure,** with the count of trades it covers printed beside it.
+- **Words.** Label: "Post-exit excursion". Explainer: "How far the price moved in your favour after you exited, to that session's close."
+- **Exit capture,** per trade and over the trades it can be said for: realised move ÷ (realised move + post-exit excursion), both in rupees before charges, said per 100 and rounded half up ("Exit capture: 59 of every 100, over 3 trades"). The realised move is the trade's result before charges. It is shown only where the realised move is 0 or more and the sum is above 0; the total is the sum of the realised moves over the sum of both, over those trades. Explainer: "Of the move in your favour from entry to that session's close, the share you had at your exit."
+- **Still never:** calling it a loss, a mistake or a cost; putting it on the home dial; comparing it with other traders.
+
+Worked out by the bar-figure job (`services/production/market/left_on_table.py`), stored on `bar_trade_figure`, and shown in its own section on "After you closed".
+
 ## 15. Cost drag, and the charges tie-out (TICKET-1314)
 
 - **Cost drag** is the charges on the trades the charges waterfall counts, for every ₹100 of their result before charges: charges ÷ |result before charges| × 100. The result's size is used, so a loss before charges drags by its size too. There is no figure when the result before charges is 0, or when no trade's charges are known. It is printed to the paisa: ₹25.31 in charges for every ₹100.
@@ -178,6 +197,29 @@ The trade list can show his option trades as the positions he built (`api/leg_gr
 - **Rolled:** a trade on that underlying in a later expiry, opened within `GROUP_MINUTES` of a close of the group's current expiry; the group then carries on in the new expiry.
 - A group shows when it has two or more legs, or was adjusted or rolled. Its result is the sum of its trades as each is printed. Its shape is said in words only: how many legs, how many bought and sold, adjusted, rolled. No strategy is named.
 - Each trade is read by its first leg's underlying and expiry. A trade with no known expiry, a share, a future, and a trade whose times are not in his file (a day-level export) are never grouped.
+
+## 17. Where in the option chain (TICKET-1310)
+
+Only a single option is placed: one leg, a call (CE) or a put (PE), with its strike. A position of
+several legs has no one strike, and a share or a future has none, so neither is placed.
+
+- **The price at entry.** The underlying's price is the open of its one-minute bar for the minute
+  the trade was opened (the minute is the entry time in India time, seconds dropped). With no bar
+  for that minute, that day's official close of the underlying is used, and the trade is marked as
+  placed from the close. With neither, the trade is not placed by strike.
+- **The strike step.** Scope's data lists no strike step, so it is read from his own strikes: the
+  smallest gap between two different strikes he traded on that underlying. With only one strike
+  traded there, there is no step and those trades are not placed by strike.
+- **Moneyness at entry.** A strike within half a step of the price, inclusive, is at the money.
+  Otherwise a call is in the money when its strike is below the price and a put when its strike is
+  above it; every other option is out of the money.
+- **Days to expiry at entry.** Weekdays after the day he opened it, up to and including the
+  contract's expiry; 0 when he opened it on the expiry day. Exchange holidays are not taken off,
+  because Scope keeps no holiday list. Three rows: expiry day (0), 1–2 days, 3 days or more. The
+  expiry is the one his file gives for the opening fill; with none, the trade has no row.
+- **Each cell and row** gives its trades, its result after charges, and how many of 100 made money
+  (wins over wins plus losses, the strike rate's own), the rate only from 30 trades (the clock's
+  minimum). Counts and facts only: no cell is called better or worse.
 
 ## A trade with its day and no time (TICKET-1304)
 
