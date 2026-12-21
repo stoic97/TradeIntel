@@ -336,8 +336,21 @@ def scope_home(request: Request):
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
         start_here=HG.start_here(items),
+        rules_home=_rules_home(request, history, imp),
         **home,
     )
+
+
+def _rules_home(request: Request, trips, imp) -> dict | None:
+    """The Start here card's line on his rules (routes_rules.home_line), over his whole record;
+    none on the sample, which is no one's rules."""
+    if is_sample(request):
+        return None
+    from services.production.api import routes_rules
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, imp.trader_id)
+        return routes_rules.home_line(sess, trader, trips, imp)
 
 
 def hero_groups(request: Request, trips, imp, context: dict) -> list[dict]:

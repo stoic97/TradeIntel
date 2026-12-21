@@ -7,7 +7,7 @@ one entry here; the frame has no copy per broker.
 
 Two ways in, as the founder ruled on the epic (18 Dec 2026, confirmed 19 Dec):
 
-* ``oauth`` (Zerodha, Upstox): he makes his own free developer app, pastes its key and secret
+* ``oauth`` (Zerodha, Upstox, Fyers): he makes his own free developer app, pastes its key and secret
   here, then signs in on the broker's own page. The form needs the address the broker sends him
   back to, so the card shows it in a box he copies from.
 * ``token`` (Dhan, Groww): he makes an access token on the broker's site and pastes it here.
@@ -15,10 +15,11 @@ Two ways in, as the founder ruled on the epic (18 Dec 2026, confirmed 19 Dec):
 In every broker's app or token form the app is named "PlusEV Scope", its description is "Trade
 review with PlusEV Scope", and the postback address is left empty (the same ruling).
 
-Only Dhan's connect page is on main; Zerodha's, Upstox's and Groww's routes render this frame
-from their own pull requests. A broker that connects later is one more entry here (OAuth: its
-``redirect_path`` is ``/connect/{key}/callback``) and its route; nothing in the frame or its
-tests counts the brokers. New words are D9-signed on the ticket that brought the frame.
+Every broker that connects renders this frame from its own route, through ``connect/broker.html``.
+A broker that connects later is one more entry here (OAuth: its ``redirect_path`` is
+``/connect/{key}/callback``) and its route; nothing in the frame or its tests counts the brokers.
+New words are D9-signed on the ticket that brought the frame; Fyers' entry is in its connect
+page's own signed words, set out as steps.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ REDIRECT_HELP = (
 )
 HINT_EMPTY = "Fill in the details above first. The steps show where to find each one."
 HINT_READY = {
-    OAUTH: "You sign in on {name}'s own page next. Scope never sees your password.",
+    OAUTH: "You sign in on {whose} own page next. Scope never sees your password.",
     TOKEN: "Scope checks this token with {name}, then links your account, read-only.",
 }
 AGREEMENT = {
@@ -471,9 +472,85 @@ GUIDES: tuple[ConnectGuide, ...] = (
         ),
         today_only=True,
     ),
+    ConnectGuide(
+        key="fyers",
+        how=OAUTH,
+        intro=(
+            "Make your own free app on the ",
+            "Fyers API dashboard",
+            " and paste its details here, then sign in on Fyers' own page.",
+        ),
+        open_label="Open Fyers API dashboard",
+        redirect_path="/connect/fyers/callback",
+        fields=(
+            Field("app_id", "App ID", "Your Fyers app's App ID"),
+            Field("secret_id", "Secret ID", "Your app's Secret ID", secret=True),
+            Field(
+                "client_id",
+                "Fyers client ID",
+                "Like AB12345, on your Fyers profile",
+                helper=_checked_against("Fyers"),
+            ),
+        ),
+        steps=(
+            Step(
+                "Sign in to the Fyers API dashboard",
+                "Use the button above and sign in with your Fyers login, then open My apps.",
+                done_when=OPENED,
+            ),
+            Step(
+                "Create a non-trading app",
+                "It's free and needs no static IP. Scope never places an order, so you don't need "
+                "a trading app.",
+            ),
+            Step(
+                "Fill in the form",
+                "Copy each value into the matching box. Paste the redirect URL exactly. Under "
+                "Permissions, choose Transactions Info, which reads your trades and has no order "
+                "placement.",
+                (
+                    Boxed("App name", APP_NAME),
+                    Boxed("Redirect URL", REDIRECT),
+                    Boxed("Description", APP_DESCRIPTION),
+                    Boxed("Webhook", LEAVE_EMPTY, copy=False),
+                    Boxed("Permissions", "Transactions Info", copy=False),
+                ),
+                done_when=REDIRECT_COPIED,
+            ),
+            Step(
+                "Copy your App ID and Secret ID",
+                "Accept the terms, tap Create and open the app. Copy the App ID, then the Secret "
+                "ID.",
+                asks=("app_id", "secret_id"),
+            ),
+            Step(
+                "Continue to Fyers",
+                "Paste both here with your Fyers client ID, tap Continue to Fyers and sign in on "
+                "Fyers. Fyers then sends you back to Scope.",
+                asks=("client_id",),
+            ),
+        ),
+        expiry=(
+            "Fyers ends this access each morning around 6:30am, so you sign in on Fyers again "
+            "each day you trade."
+        ),
+        client_id=ClientIdRule(
+            r"[A-Z]{1,4}[0-9]{2,8}",
+            # Fyers' own, signed with its connect page: it already says the rule.
+            "That isn't a Fyers client ID. It's the code on your Fyers profile, letters then "
+            "digits.",
+            upper=True,
+        ),
+        today_only=True,
+    ),
 )
 
 BY_BROKER: dict[str, ConnectGuide] = {g.key: g for g in GUIDES}
+
+
+def possessive(name: str) -> str:
+    """A broker's name as its owner: "Zerodha's", and "Fyers'" for a name that ends in s."""
+    return f"{name}'" if name.endswith("s") else f"{name}'s"
 
 
 def check_client_id(key: str, value: str) -> str:
@@ -554,7 +631,7 @@ def frame_for(key: str, base_url: str) -> dict:
         "button": BUTTON[g.how].format(name=name),
         "agreement": AGREEMENT[g.how].format(button=BUTTON[g.how].format(name=name), name=name),
         "hint_empty": HINT_EMPTY,
-        "hint_ready": HINT_READY[g.how].format(name=name),
+        "hint_ready": HINT_READY[g.how].format(name=name, whose=possessive(name)),
         "panel_title": f"How to connect {name}",
         "time": GUIDE_TIME,
         "open_label": g.open_label,

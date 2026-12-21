@@ -87,7 +87,9 @@ def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
 
     Changed by hand for TICKET-1339: the connect tab now runs the docked guide's script, with
     its own guard; the upload tab keeps the side window."""
-    upload = scripts_of(client.get("/upload?broker=zerodha").text)
+    # Changed by hand for 1351: step 2 opens a broker that connects on its Connect tab, which
+    # Zerodha's now is on the frame; the upload tab is named by mode=upload.
+    upload = scripts_of(client.get("/upload?broker=zerodha&mode=upload").text)
     connect = client.get("/connect/dhan").text
     assert "window.scopeGuideMe" in upload
     assert "window.scopeGuideMe" not in scripts_of(connect)

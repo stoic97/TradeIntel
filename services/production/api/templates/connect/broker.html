@@ -1,10 +1,15 @@
-{#- A broker's Connect tab: the frame (connect/_frame.html), the connection he has, connect
-    again, and Disconnect. One page for every broker that connects; the broker's words come
-    from connect_guides.py and its route's own lines (``f`` is the frame for this broker).
-    Every sentence here is the app's own, D9-signed on its ticket. The broker consent's full
-    text is folded into a <details> he opens (it works without a script); under it, directly
-    above the button, one plain statement of what he agrees to. Pressing the button is his
-    agreement: there is no tick (the founder's rulings on the ticket and on the epic). -#}
+{#- A broker's Connect tab: the frame (connect/_frame.html), the connection he has, signing in
+    again, and Disconnect. One page for every broker that connects (Dhan, Zerodha, Upstox, Groww,
+    Fyers); the broker's words come from connect_guides.py and its route's own lines (``f`` is
+    the frame for this broker). Every sentence here is the app's own, D9-signed on its ticket.
+    The broker consent's full text is folded into a <details> he opens (it works without a
+    script); under it, directly above the button, one plain statement of what he agrees to.
+    Pressing the button is his agreement: there is no tick (the founder's rulings on the ticket
+    and on the epic).
+
+    The states, in order: ``closed`` (a broker whose Connect waits on Scope reading its file:
+    the route's sentence and the upload); connected; ``sign_in_again`` (a broker he signs in to
+    each day, whose app Scope keeps: one button); not open to him; else the frame. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, steps_bar %}
 {% from "_copy.html" import copy_script %}
@@ -16,16 +21,48 @@
   {%- if notice %}
   <p class="body connect-broker__notice" role="status">{{ notice }}</p>
   {%- endif %}
-  {%- if connected %}
+  {%- if closed %}
+  <p class="label label--plain">Your broker</p>
+  <h1 class="title">{{ f.heading }}</h1>
+  {{- connect_error(error) }}
+  <p class="body connect-broker__closed">{{ closed }}</p>
+  <p>{{ button("Upload a file instead", href="/upload?broker=" ~ f.key, kind="secondary") }}</p>
+  {%- elif connected %}
   <p class="label label--plain">Your broker</p>
   <h1 class="title">Connected to {{ f.name }}</h1>
   {{- connect_error(error) }}
   <p class="body">{{ connected_line }}</p>
+  {%- if missed %}
+  <p class="body connect-broker__missed" role="status">{{ missed }}</p>
+  {%- endif %}
   <dl class="connect-broker__facts body-small">
+    {%- if account_end %}<dt>Account</dt><dd>ending {{ account_end }}</dd>{% endif %}
     <dt>Last fetched</dt><dd>{{ last_fetched or "Not yet" }}</dd>
     <dt>Your key ends</dt><dd>{{ key_ends }}</dd>
   </dl>
+  {%- if note %}
+  <p class="body-small connect-broker__note">{{ note }}</p>
+  {%- endif %}
   <form method="post" action="{{ f.action }}/disconnect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Disconnect " ~ f.name, kind="secondary", block=true) }}
+  </form>
+  {%- elif sign_in_again %}
+  <p class="label label--plain">Your broker</p>
+  <h1 class="title">Sign in on {{ f.name }} again</h1>
+  <p class="lead connect-broker__again">{{ again_sentence }}</p>
+  {%- if missed %}
+  <p class="body connect-broker__missed" role="status">{{ missed }}</p>
+  {%- endif %}
+  {{- connect_error(error) }}
+  <form class="connect-broker__sign-in" method="post" action="{{ f.action }}/sign-in">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ button("Sign in on " ~ f.name, block=true) }}
+  </form>
+  {%- if note %}
+  <p class="body-small connect-broker__note">{{ note }}</p>
+  {%- endif %}
+  <form class="connect-broker__leave" method="post" action="{{ f.action }}/disconnect">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {{ button("Disconnect " ~ f.name, kind="secondary", block=true) }}
   </form>
@@ -47,6 +84,9 @@
     </details>
     <p class="body-small connect-broker__agreement">{{ f.agreement }}</p>
   {%- endcall %}
+  {%- if note %}
+  <p class="body-small connect-broker__note">{{ note }}</p>
+  {%- endif %}
   {%- endif %}
 </div>
 {% endblock %}

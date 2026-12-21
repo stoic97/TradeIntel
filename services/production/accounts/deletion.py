@@ -152,6 +152,9 @@ def delete_trader(
         _delete_where(
             sess, m.HeroFeedbackReason, m.HeroFeedbackReason.feedback_id.in_(hero_ids), removed
         )
+        _delete_where(
+            sess, m.HeroFeedbackChange, m.HeroFeedbackChange.feedback_id.in_(hero_ids), removed
+        )
     _delete_where(sess, m.HeroFeedback, m.HeroFeedback.trader_id == trader_id, removed)
     _delete_where(sess, m.GuessAnswer, m.GuessAnswer.trader_id == trader_id, removed)
     # The leaving card (B7): that it was shown, and his words.
@@ -186,6 +189,7 @@ def delete_trader(
         m.DayLimitDeclaration,
         m.BrokerageDeclaration,
         m.DwellEvent,
+        m.RuleChoice,
         m.RuleDeclaration,
         m.AdherenceEvent,
         m.PreTradeNote,
@@ -311,6 +315,9 @@ def _remove_imports(
         _delete_where(
             sess, m.HeroFeedbackReason, m.HeroFeedbackReason.feedback_id.in_(hero_ids), removed
         )
+        _delete_where(
+            sess, m.HeroFeedbackChange, m.HeroFeedbackChange.feedback_id.in_(hero_ids), removed
+        )
     for model in (
         m.ChapterFeedback,
         m.HeroFeedback,
@@ -417,6 +424,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
         m.WtpAnswer,
         m.WtpAsked,
         m.DwellEvent,
+        m.RuleChoice,
         m.RuleDeclaration,
         m.AdherenceEvent,
         m.PreTradeNote,
