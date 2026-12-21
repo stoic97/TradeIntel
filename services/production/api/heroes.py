@@ -579,7 +579,13 @@ def _grid_cells(w: dict) -> list[dict]:
 
 def _clock_grid(r: Record) -> Block:
     days = r.query.get("days", "all")
-    w = N.when(r.trips, r.expiries, days=days, has_expiry=N.has_expiry(r.trips, r.expiries))
+    w = N.when(
+        r.trips,
+        r.expiries,
+        days=days,
+        has_expiry=N.has_expiry(r.trips, r.expiries),
+        nets=SM.printed(r.context),
+    )
     cells = _grid_cells(w)
     costliest = min(cells, key=lambda c: (c["net"], c["hour"]), default=None)
     if costliest is not None and costliest["net"] < 0:
@@ -637,8 +643,9 @@ def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> 
 
 def _clock_blocks(r: Record) -> list[Block]:
     fig = SF.facts(r.context, r.imp)["clock"]
-    first = N.first_half_hour(r.trips)
-    held = N.overnight(r.trips)
+    printed = SM.printed(r.context)
+    first = N.first_half_hour(r.trips, printed)
+    held = N.overnight(r.trips, printed)
     return [
         _clock_by_hour(r, fig),
         _clock_grid(r),
@@ -660,6 +667,7 @@ def _clock_remember(r: Record) -> list[Remember]:
     same day; the costliest weekday-and-hour when one of those has no trades. Each read off the
     clock page's or Your numbers' own figures."""
     out = []
+    printed = SM.printed(r.context)
     hours = [(c, h) for c in r.context["clocks"] for h in c.hours]
     if hours:
         c, h = min(hours, key=lambda ch: (ch[1].net, ch[1].hour))
@@ -679,13 +687,13 @@ def _clock_remember(r: Record) -> list[Remember]:
                 )
             )
     for key, label, rows in (
-        ("first-30", "Your first 30 minutes", N.first_half_hour(r.trips)["rows"]),
-        ("overnight", "Held overnight", N.overnight(r.trips)["rows"]),
+        ("first-30", "Your first 30 minutes", N.first_half_hour(r.trips, printed)["rows"]),
+        ("overnight", "Held overnight", N.overnight(r.trips, printed)["rows"]),
     ):
         if rows[0]["trades"]:
             out.append(Remember(key, label, _row_side(rows[0]), _row_side(rows[1])))
     if len(out) < 2:
-        w = N.when(r.trips, r.expiries, has_expiry=N.has_expiry(r.trips, r.expiries))
+        w = N.when(r.trips, r.expiries, has_expiry=N.has_expiry(r.trips, r.expiries), nets=printed)
         cells = [c for c in _grid_cells(w) if c["net"] < 0]
         if cells:
             c = min(cells, key=lambda c: (c["net"], c["hour"]))

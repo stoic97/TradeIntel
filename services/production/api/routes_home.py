@@ -24,6 +24,7 @@ from services.production.api import (
     groww_fetch,
     process,
     routes_challenge,
+    routes_rules,
     upstox_fetch,
     week_card,
     zerodha_fetch,
@@ -150,9 +151,16 @@ def home(request: Request):
                 calculated=charge_record.known(sess, imp),
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
+            # One line after each session's trades arrive: his latest complete day against his
+            # rules, opening that day on Your rules.
+            rules_home=routes_rules.home_line(sess, trader, trips, imp),
             # His year in review, the first fourteen days of January.
             year_link=YV.home_link_year(trips, YV.today()),
             week=_week(request, sess, trader, trips),
+            # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
+            tour=SM.home_tour(),
+            tour_key="home",
+            tour_auto=False,
         )
 
 

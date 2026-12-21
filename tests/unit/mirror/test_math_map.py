@@ -15,11 +15,12 @@ from services.production.api import scope_map as S
 
 def test_the_chapter_has_three_facts_and_the_merged_one_is_first():
     # Three until the minute-before and after-you-clicked facts joined them, after the clock.
-    # Changed by hand: Your strikes and expiries joins chapter 2 right after the clock.
+    # Changed by hand: How long you held and Your strikes and expiries join right after the clock.
     assert [f.key for f in S.chapter(2).facts] == [
         "math",
         "run",
         "clock",
+        "held",
         "strikes",
         "before",
         "after",

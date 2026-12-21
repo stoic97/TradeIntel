@@ -67,11 +67,20 @@ def _side(net: Decimal) -> str:
     return "gain" if net > 0 else "loss" if net < 0 else "zero"
 
 
-def _rows(groups: Sequence[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
+def _printed(trips: list[mx.Trip], nets: dict[str, Decimal] | None) -> dict[str, Decimal]:
+    """Each trade's figure as every page prints it: the record's own when the caller has them
+    (its context's ``printed``), else worked out over the same trades (``SM.trade_nets``)."""
+    return nets if nets is not None else SM.trade_nets(trips)
+
+
+def _rows(
+    groups: Sequence[tuple[str, list[mx.Trip], str | None]], printed: dict[str, Decimal]
+) -> list[dict]:
     """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its
     bar,
-    scaled to the largest result among the rows so each fills its half of the track."""
-    nets = [sum((t.net for t in trips), Decimal(0)) for _, trips, _ in groups]
+    scaled to the largest result among the rows so each fills its half of the track. A row's
+    result is the total of the trades it opens, each as printed (``SM.printed_sum``)."""
+    nets = [SM.printed_sum(trips, printed) for _, trips, _ in groups]
     scale = max((abs(n) for n in nets), default=Decimal(0))
     rows = []
     for (name, trips, href), net in zip(groups, nets, strict=True):
@@ -98,10 +107,17 @@ def has_expiry(trips: list[mx.Trip], expiries: dict) -> bool:
 
 
 def build(
-    trips: list[mx.Trip], expiries: dict, *, gross: bool, capital: Decimal | None = None
+    trips: list[mx.Trip],
+    expiries: dict,
+    *,
+    gross: bool,
+    capital: Decimal | None = None,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict:
     """Everything the page draws; the template computes nothing. ``capital`` is the one he
-    declared last on /budget, None if he has declared none (the deposit line is then hidden)."""
+    declared last on /budget, None if he has declared none (the deposit line is then hidden).
+    ``nets`` is each trade's printed figure (``_printed``)."""
+    printed = _printed(trips, nets)
     ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
     # The tiles are trading figures: same-day trades only. A position held past the day is said
     # on its own line (``held``) and mixed into none of them (the ruling of 23 Nov 2026).
@@ -179,13 +195,13 @@ def build(
         "gross": gross,
         "minimum": MINIMUM,
         "tiles": tiles,
-        "expiry": _rows(expiry_rows),
+        "expiry": _rows(expiry_rows, printed),
         "held": {"count": held.count, "net": held.net},
         # The sentence above the figures names same-day trades only when that is what sets them
         # apart: some trades were held past the day and some closed the day they opened.
         "same_day_basis": same is not ordered,
         "no_expiry": no_expiry,
-        "books": _rows(book_rows),
+        "books": _rows(book_rows, printed),
         # The expiry section is drawn only when a trade has an expiry to count: a record of
         # shares alone would show four empty rows (TICKET-1176).
         "has_expiry": has_expiry(ordered, expiries),
@@ -375,7 +391,12 @@ CELL_W, CELL_H, LABEL_W, HEAD_H = 24, 22, 34, 14
 
 
 def when(
-    trips: list[mx.Trip], expiries: dict, *, days: str = "all", has_expiry: bool = True
+    trips: list[mx.Trip],
+    expiries: dict,
+    *,
+    days: str = "all",
+    has_expiry: bool = True,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict:
     """Weekday x hour, by when he opened the trade, as the trade list's hour filter reads it.
 
@@ -385,8 +406,10 @@ def when(
 
     ``has_expiry`` is build's own rule for the expiry section. A record with no contract expiry
     has no day to split by, so it is offered no day chips and no line about the trades left out
-    of them; every trade is in the grid.
+    of them; every trade is in the grid. A cell's result is the total of the trades it opens,
+    each as printed (``nets``, as ``_printed`` reads it).
     """
+    printed = _printed(trips, nets)
     days = days if days in dict(DAYS) and has_expiry else "all"
     side = {t.trip_id: TL.expiry_day_or_not(t, expiries) for t in trips}
     left_out = sum(1 for choice in side.values() if choice is None) if has_expiry else 0
@@ -404,8 +427,8 @@ def when(
     cells: dict[tuple[int, int], list[mx.Trip]] = {}
     for t in shown:
         cells.setdefault((t.entry_ts.weekday(), t.entry_ts.hour), []).append(t)
-    nets = {k: sum((t.net for t in ts), Decimal(0)) for k, ts in cells.items()}
-    scale = _percentile([abs(n) for n in nets.values()], SCALE_AT)
+    results = {k: SM.printed_sum(ts, printed) for k, ts in cells.items()}
+    scale = _percentile([abs(n) for n in results.values()], SCALE_AT)
     weekdays = [*range(5), *sorted({d for d, _ in cells if d >= 5})]
     hours = sorted({h for _, h in cells})
     if len(hours) > MAX_COLUMNS:
@@ -415,7 +438,7 @@ def when(
 
     def cell(day: int, hour: int, column: int, row: int) -> dict:
         ts = cells.get((day, hour), [])
-        net = nets.get((day, hour))
+        net = results.get((day, hour))
         x, y = LABEL_W + CELL_W * column + 1, HEAD_H + CELL_H * row + 1
         hatched = 0 < len(ts) < mx.SMALL_SAMPLE_TRIPS
         chip = {"days": days} if days != "all" else {}
@@ -468,7 +491,7 @@ def when(
                     TL.WEEKDAYS[d],
                     f"{h:02d}:00",
                     Figure(len(ts), units.noun()),
-                    Figure(nets[(d, h)], "rupees"),
+                    Figure(results[(d, h)], "rupees"),
                     Figure(rate, "percent") if rate is not None else "too few",
                 ]
             )
@@ -614,7 +637,7 @@ def _split(
     return [(label, groups[value], None) for _, value, label in choices], left_out
 
 
-def first_half_hour(trips: list[mx.Trip]) -> dict:
+def first_half_hour(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your first 30 minutes: trades opened within 30 minutes of their own session's open
     (NSE 09:15, MCX 09:00), against the rest. A trade no profile gives an open for is apart."""
     groups, left_out = _split(trips, TL.opening, TL.OPENINGS)
@@ -622,10 +645,14 @@ def first_half_hour(trips: list[mx.Trip]) -> dict:
         (n, ts, _trades(opening=v))
         for (n, ts, _), (_, v, _) in zip(groups, TL.OPENINGS, strict=True)
     ]
-    return {"rows": _rows(groups), "left_out": left_out, "opens": TL.session_opens(trips)}
+    return {
+        "rows": _rows(groups, _printed(trips, nets)),
+        "left_out": left_out,
+        "opens": TL.session_opens(trips),
+    }
 
 
-def overnight(trips: list[mx.Trip]) -> dict:
+def overnight(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Held overnight: options and futures closed on a later day than they were opened, against
     same-day ones; shares are counted apart. The longest hold in calendar days."""
     groups, shares = _split(trips, TL.overnight, TL.OVERNIGHTS)
@@ -638,7 +665,7 @@ def overnight(trips: list[mx.Trip]) -> dict:
         for (n, ts, _), (_, v, _) in zip(groups, TL.OVERNIGHTS, strict=True)
     ]
     return {
-        "rows": _rows(groups),
+        "rows": _rows(groups, _printed(trips, nets)),
         "shares": shares,
         "longest": (longest.exit_ts.date() - longest.entry_ts.date()).days if longest else None,
         "longest_href": _trades(held_days=(longest.exit_ts.date() - longest.entry_ts.date()).days)

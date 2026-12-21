@@ -11,7 +11,7 @@
 {% extends "layout.html" %}
 {% from "_components.html" import before_charges, button, gross_line, notes_button, sample_charges_line, uncounted_line %}
 {% from "scope/hero/_forms.html" import pair, side_line, split_bar %}
-{% set nav = "scope" %}
+{% set nav = "rules" %}
 {% block content %}
   {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endset %}
   {%- set what %}Where each figure on this screen comes from.{% if gross|trim %} Why it says before charges.{% endif %}{% endset %}
