@@ -8,7 +8,7 @@ bar on a ticket of its own.
 
 **One formula each, all of them the report's.** Win rate is ``strike_rate`` (scratches in
 neither), the averages are ``break_even``'s, the books are ``book_groups`` (the verdict's own
-split), and the months are the running result's month candles. A row's "made money" needs
+split), and the months are ``months_made_money``'s, on same-day trades. A row's "made money" needs
 ``BOOK_ROW_MINIMUM`` trades; below it the row says too few and still shows its count and result.
 
 **Days are the day he closed**, in the instrument's zone, as the running result counts them.
@@ -123,7 +123,7 @@ def build(
     worst = min(by_day.items(), key=lambda kv: kv[1])
     busiest = max(per_day.items(), key=lambda kv: kv[1])
     strike, even = mx.strike_rate(same), mx.break_even(same)
-    months = mx.running_result(same).candles["month"]
+    months = mx.months_made_money(trips)
     held = mx.held_past_day(trips)
 
     tiles = {
@@ -140,9 +140,10 @@ def build(
         "best_day": {"value": best[1], "day": best[0], "href": tile_href(best[0])},
         "worst_day": {"value": worst[1], "day": worst[0], "href": tile_href(worst[0])},
         "months": {
-            "made": sum(1 for c in months if c.net > 0),
-            "of": len(months),
-            "href": _trades(**only),
+            "made": months.made,
+            "of": months.of,
+            # No month made money: no link, as a list with no trade in it shows every trade.
+            "href": _trades(line="months") if months.made else None,
         },
         "per_day": {
             "value": (Decimal(len(same)) / len(by_day)).quantize(TENTH, ROUND_HALF_UP),

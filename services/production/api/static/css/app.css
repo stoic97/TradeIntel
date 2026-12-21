@@ -293,6 +293,9 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .import__days { margin-top: var(--space-4); }
 .import__days > summary { cursor: pointer; }
 
+/* Under "Rows set aside", one line per kind of row, each with its count. */
+.import__kind { display: block; margin-top: 4px; font-family: var(--font-sans); font-size: 13px; }
+
 /* The five days on the reveal (TICKET-816); the kit's reveal doesn't list them. */
 .reveal__title { margin-top: var(--space-4); }
 .reveal__days { list-style: none; margin: var(--space-6) 0 0; padding: 0; }

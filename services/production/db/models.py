@@ -877,6 +877,10 @@ class BarTradeFigure(Base):
     """The 30 minutes after the exit, as JSON, the exit's close as zero."""
     prior_minute: Mapped[str | None] = mapped_column(Text)
     """The minute before entry and the moves after it, as signs or reasons, as JSON (TICKET-899)."""
+    left_on_table: Mapped[str | None] = mapped_column(String(32))
+    """Post-exit excursion: rupees before charges, Decimal text, or None with ``left_reason``."""
+    left_reason: Mapped[str | None] = mapped_column(Text)
+    """Why there is no post-exit excursion figure: no minute bars of the instrument's own."""
 
 
 class BarDayRange(Base):

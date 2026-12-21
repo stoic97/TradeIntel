@@ -104,7 +104,7 @@ def home(request: Request):
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.
-        flags = worth.flags_by_day(trips, outcomes.unit_of(imp.adapter_id))
+        flags = worth.flags_by_day(trips, outcomes.unit_of(imp))
         named = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)[:DAYS_ON_HOME]
         shown = named or gen.surface(sess, trader=trader).latest[:DAYS_ON_HOME]
         latest = []

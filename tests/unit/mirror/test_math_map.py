@@ -6,6 +6,8 @@ event written before the merge all read as the merged fact.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from services.production.api import scope_map as S
@@ -13,7 +15,15 @@ from services.production.api import scope_map as S
 
 def test_the_chapter_has_three_facts_and_the_merged_one_is_first():
     # Three until the minute-before and after-you-clicked facts joined them, after the clock.
-    assert [f.key for f in S.chapter(2).facts] == ["math", "run", "clock", "before", "after"]
+    # Changed by hand: Your strikes and expiries joins chapter 2 right after the clock.
+    assert [f.key for f in S.chapter(2).facts] == [
+        "math",
+        "run",
+        "clock",
+        "strikes",
+        "before",
+        "after",
+    ]
     assert S.FACTS["math"].title == "Your wins and losses"
     assert "hold" not in S.FACTS and "strike" not in S.FACTS
 
@@ -67,4 +77,6 @@ def test_a_stored_dwell_key_reads_as_the_merged_fact(stored):
 def test_the_chapter_links_to_the_merged_fact_and_not_the_old_two(client):
     page = client.get(S.chapter_href(2)).text
     assert 'href="/mirror/fact/math?enter=lens"' in page
-    assert "/mirror/fact/hold" not in page and "/mirror/fact/strike" not in page
+    # Changed by hand: the new fact "strikes" begins with the old key, so the old link is
+    # matched as a whole key, not as a prefix.
+    assert not re.search(r"/mirror/fact/(hold|strike)[?\"]", page)

@@ -1,0 +1,21 @@
+# Dhan's two downloads read as one record: the trade-level file and Global Transactions.
+# Both are verified in their own maps (dhan_filemap.yaml and dhan_global_filemap.yaml); this
+# map only names the pair. Column names only are recorded in those maps, never a row.
+broker: Dhan
+adapter_id: dhan_joined_v1
+version: "1"
+verified: true
+verified_on: '2026-12-19'
+# Both files count quantity in units, as the exchange does.
+quantity_unit: units
+exports:
+  - broker_name: Global Transactions, with the trade-level file
+    where_it_lives: Statements & Reports, Equity & F&O
+    is_the_one_we_need: true
+    note: >
+      Dropped together or one after the other, the two Dhan files make one record. A day both
+      give is read from the trade-level file, which has the times.
+  - broker_name: Profit & Loss
+    where_it_lives: Statements & Reports, Equity & F&O
+    is_the_one_we_need: false
+    note: One row per instrument, realised and unrealised. Not the trades. Not usable.
