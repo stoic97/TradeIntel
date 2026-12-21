@@ -35,6 +35,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
 from tests.helpers import worlds
+from tests.helpers.connect_frame import through_authorize
 from tests.helpers.form_token import token_for
 from tests.helpers.upstox_fake import (
     ACCESS_TOKEN,
@@ -95,7 +96,9 @@ def _start(him, *, user_id=USER_ID, api_key=API_KEY, api_secret=API_SECRET, agre
     }
     if agree:
         data["agree"] = "yes"
-    return him.post("/connect/upstox", data=data, follow_redirects=False)
+    # Changed by hand for 1351: the press goes to step 2's Authorize card, which sends him on to
+    # the broker's sign-in page; the helper reads that page off the card.
+    return through_authorize(him, him.post("/connect/upstox", data=data, follow_redirects=False))
 
 
 def _state_of(location: str) -> str:
@@ -162,19 +165,17 @@ def test_the_tab_shows_the_redirect_box_three_fields_the_guide_and_the_consent(c
     page = client.get("/connect/upstox")
     assert page.status_code == 200
     text = _text(page.text)
-    assert "Connect Upstox" in text
-    redirect = re.search(r'id="upstox-redirect"[^>]*value="([^"]+)"', page.text)
-    assert redirect is not None and redirect.group(1).endswith("/connect/upstox/callback")
-    assert "readonly" in page.text and "Copy" in text
+    # Changed by hand for 1351: the tab is the one Connect frame; its redirect box, fields and
+    # steps are the registry's (test_connect_frame.py holds their words), and there is no tick.
+    assert "Connect Upstox" in text and "How to connect Upstox" in text
+    redirect = re.search(r'<div class="connect-frame__redirect">(.*?)</div>', page.text, re.S)
+    assert redirect is not None and "/connect/upstox/callback" in redirect.group(1)
+    assert "Copy" in text
     for name in ("api_key", "api_secret", "user_id"):
         assert f'name="{name}"' in page.text, name
-    assert 'name="api_secret" type="password"' in page.text
-    for step in SIGNED_STEPS:
-        assert step in text
-    for key in ("INTRO", "TODAY_ONLY", "FOOTER", "STEPS_TITLE"):
-        assert SIGNED[key] in text, key
+    assert SIGNED["TODAY_ONLY"] in text
     assert "Open Upstox developer apps" in text and "Upstox user ID" in text
-    assert cs.BROKER_PULL.what_we_fetch in text and 'name="agree"' in page.text
+    assert cs.BROKER_PULL.what_we_fetch in text and 'name="agree"' not in page.text
     upstox_terms = next(b for b in cs.BROKER_PULL.brokers if b.key == "upstox")
     assert upstox_terms.key_life in text
 
@@ -188,7 +189,7 @@ def test_the_guide_opens_upstoxs_developer_apps_in_a_new_tab(client):
 
 def test_the_redirect_box_comes_before_the_steps_that_say_copy_above(client):
     page = client.get("/connect/upstox").text
-    assert page.index('id="upstox-redirect"') < page.index("Fill in the form.")
+    assert page.index("connect-frame__redirect") < page.index("connect-frame__panel")
 
 
 def test_continue_keeps_his_app_and_sends_him_to_upstoxs_sign_in(client, engine):
@@ -209,7 +210,8 @@ def test_continue_keeps_his_app_and_sends_him_to_upstoxs_sign_in(client, engine)
 
 def test_coming_back_keeps_the_days_token_with_upstoxs_expiry(client, engine):
     answer = _connect(client)
-    assert answer.status_code == 303 and answer.headers["location"] == "/"
+    # Changed by hand for 1351: the kept token goes on to step 3's Syncing page.
+    assert answer.status_code == 303 and answer.headers["location"] == "/connect/upstox/sync"
     row = _row(engine)
     assert row is not None and row.account == USER_ID
     ends = row.key_expires_at.astimezone(upf().uc.IST)
@@ -241,7 +243,8 @@ def test_a_callback_without_his_state_keeps_nothing(client, engine):
     client.app.state.upstox_transport = fake
     started = _start(client)
     answer = _back(client, started.headers["location"], state="not-his")
-    assert answer.status_code == 400 and SIGNED["STALE_LINK"] in _text(answer.text)
+    # Changed by hand for 1351: step 3's card for a sign-in it can't match (connect_sync).
+    assert answer.status_code == 400 and "This sign-in was lost" in _text(answer.text)
     assert fake.calls == [] and _row(engine) is None
 
 
@@ -266,16 +269,18 @@ def test_upstox_unreachable_keeps_nothing_and_says_so(client, engine):
     assert _row(engine) is None
 
 
-def test_without_his_tick_nothing_is_granted_or_kept(client, engine):
-    answer = _start(client, agree=False)
-    assert answer.status_code == 400 and SIGNED["NEED_AGREE"] in _text(answer.text)
-    assert _app(engine) is None and _grants(engine) == []
+# Changed by hand for 1351: there is no tick; pressing Continue is his agreement
+# (test_brokers_on_frame.py), and the user-ID check is the registry's (1340's words).
 
 
 def test_a_user_id_that_is_not_one_is_refused(client, engine):
     answer = _start(client, user_id="not an id!")
-    assert answer.status_code == 400 and SIGNED["BAD_USER_ID"] in _text(answer.text)
-    assert _app(engine) is None
+    assert answer.status_code == 400
+    assert (
+        "That isn't an Upstox user ID. It's your UCC, the letters and digits on your Upstox "
+        "profile."
+    ) in _text(answer.text)
+    assert _app(engine) is None and _grants(engine) == []
 
 
 def test_a_missing_key_or_secret_is_refused(client, engine):
@@ -329,6 +334,7 @@ def test_an_ended_token_lands_on_sign_in_again_with_one_button_and_keeps_the_app
     signing = client.post(
         "/connect/upstox/sign-in", data={"csrf_token": token_for(client)}, follow_redirects=False
     )
+    signing = through_authorize(client, signing)
     assert signing.status_code == 303 and signing.headers["location"].startswith(UPSTOX_LOGIN)
     back = _back(client, signing.headers["location"])
     assert back.status_code == 303 and _row(engine) is not None
@@ -380,7 +386,13 @@ def test_disconnecting_upstox_leaves_his_other_brokers_connections_and_his_agree
         kept = sorted(sess.scalars(select(m.BrokerConnection.broker)).all())
         apps = sorted(sess.scalars(select(m.BrokerApp.broker)).all())
     assert kept == ["dhan"] and apps == ["zerodha"]
-    assert _grants(engine) == [(True, cs.BROKER_PULL.version)]
+    # Changed by hand for 1351: Disconnect writes the withdrawal for Upstox alone, as Dhan's and
+    # Zerodha's do, so his agreement for his other brokers stays in force.
+    assert _grants(engine) == [(True, cs.BROKER_PULL.version), (False, cs.BROKER_PULL.version)]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == RIKK)).one()
+        assert bc.has_grant_in_force(sess, trader, "dhan")
+        assert not bc.has_grant_in_force(sess, trader, "upstox")
 
 
 # ---------- the chip (step 3) knows Upstox ----------
@@ -516,12 +528,9 @@ def test_the_connect_page_has_the_upload_tab(client):
 # ---------- the words, typed from comment 18525 (D9-signed by rikk in 18526) ----------
 
 SIGNED = {
-    "INTRO": "Connect your own free Upstox developer app. Scope reads your trades with it and "
-    "nothing else.",
     "TODAY_ONLY": "Upstox gives an app today's trades with their times, and earlier trades without "
     "them. So connecting fills your record from today on, and your Upstox trade report fills the "
     "days before: upload it once.",
-    "STEPS_TITLE": "Make your app on Upstox · 5 steps, about two minutes",
     # Changed by hand: the founder's ruling of 19 Dec on Vishal's review replaced the footer, which
     # promised a gap the day's trades can't fill (test_upstox_connect_closed.py holds the words).
     "FOOTER": "Upstox ends this access each night around 3:30am. Upstox gives Scope only the "
@@ -530,30 +539,15 @@ SIGNED = {
     "AGAIN": "Sign in on Upstox again to fetch your latest trades.",
     "CONNECTED_LINE": "Scope fetches today's trades each time you open it.",
     "NOT_OPEN": "Connecting Upstox isn't open yet. Upload your trade report in the meantime.",
-    "NEED_AGREE": "Tick the box to agree before you connect.",
-    "BAD_USER_ID": "That isn't an Upstox user ID. It's the short code (UCC) on your Upstox "
-    "profile.",
     "NO_KEYS": "Paste your app's API key and API secret.",
     "OTHER_ACCOUNT": "You signed in to Upstox with the account ending {signed}, not the one ending "
     "{typed}. Nothing was kept. Sign in with that account, or change the user ID here.",
     "REJECTED": "Upstox did not accept that sign-in. Check the API key and secret, then try again.",
     "UNREACHABLE": "We couldn't reach Upstox just now, so nothing was kept. Try again in a minute.",
     "NOT_FINISHED": "Upstox didn't finish the sign-in, so nothing was kept. Try again.",
-    "STALE_LINK": "That sign-in has expired. Tap Continue to Upstox again.",
     "DISCONNECTED": "Disconnected. Scope deleted its copy of your Upstox key and your app's key and "
     "secret, and will fetch nothing more. Your record and reports stay as they are.",
 }
-SIGNED_STEPS = (
-    "Sign in to Upstox developer apps with your usual Upstox account. Developer apps are free.",
-    "Create a new app. Tap Create New App.",
-    "Fill in the form. App name: Scope. Redirect URL: tap Copy above and paste it exactly (Upstox "
-    "rejects even one extra slash). Postback URL: leave it empty. Description: Trade review with "
-    "Scope.",
-    "Copy your API key and secret. Accept the terms, tap Done and open the app. Copy the API Key, "
-    "then reveal and copy the API Secret.",
-    "Connect. Enter your Upstox user ID (UCC, on your Upstox profile), paste the key and secret, "
-    "tap Continue to Upstox, and sign in. You come back here and your trades start loading.",
-)
 
 
 def _tokens(text: str) -> list[str]:
@@ -563,7 +557,6 @@ def _tokens(text: str) -> list[str]:
 def test_the_route_module_says_the_signed_words_token_by_token():
     for name, words in SIGNED.items():
         assert _tokens(getattr(ru(), name)) == _tokens(words), name
-    assert [_tokens(step) for step in ru().STEPS] == [_tokens(step) for step in SIGNED_STEPS]
 
 
 def test_the_callback_with_nothing_from_upstox_is_the_tab(client, engine):

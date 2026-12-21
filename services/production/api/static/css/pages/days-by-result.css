@@ -1,0 +1,18 @@
+/* TICKET-1292: all his days by result, under the five worst days on the worst-days page.
+   Rupee colour only: a loss band red, a gain band green; counts and edges are ink. */
+.days-result { margin-top: var(--space-6, 32px); }
+.days-result__counts { margin-bottom: var(--space-2, 8px); }
+.days-result__chart { max-width: 358px; }
+.dbr-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.dbr-bar--loss { fill: var(--color-loss); }
+.dbr-bar--gain { fill: var(--color-gain); }
+.dbr-count { font: 500 11px var(--font-mono); fill: var(--color-ink); text-anchor: middle; }
+.dbr-base { stroke: var(--color-faint); stroke-width: 1; opacity: .4; }
+.dbr-chart a:focus-visible rect, .dbr-chart a:hover rect { opacity: .8; }
+.days-result__caption { margin-top: var(--space-1, 4px); }
+.days-result__lists-title { margin-top: var(--space-4, 16px); }
+.days-result__bands { list-style: none; padding: 0; margin: 0; }
+.days-result__band { padding: var(--space-2, 8px) 0; border-top: 1px solid var(--color-rule, rgba(11, 23, 51, .12)); scroll-margin-top: 72px; }
+.days-result__band:target { background: var(--color-surface-raised, rgba(11, 23, 51, .04)); }
+.days-result__days { list-style: none; padding: 0; margin: var(--space-1, 4px) 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.days-result__days li { min-height: 44px; display: flex; align-items: center; gap: 6px; }

@@ -26,13 +26,17 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import object_session
 
 from services.production.ctr.adapters import (
     columns,
     dhan_global,
+    dhan_joined,
     dhan_tradebook,
     filemap,
     groww_orders,
@@ -41,6 +45,7 @@ from services.production.ctr.adapters import (
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
 from services.production.ctr.intake import workbook
+from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
 ADAPTER_DIR = Path(__file__).resolve().parents[1] / "adapters"
@@ -79,6 +84,9 @@ class Adapter:
     for a reader written by hand, chosen by its exact header."""
     unit: units.Unit = units.TRADE
     """What one line of a record read by it counts (``units``): a trade, unless it says not."""
+    unit_of_lines: Callable[[Iterable[str]], units.Unit] | None = None
+    """For a reader whose record can hold lines of either unit (Dhan's two files read as one):
+    the record's unit from the lines it read, decided once for the whole record."""
     own_map: filemap.FileMap | None = None
     """The map itself, where it is not a file (a trader's confirmed columns)."""
     confirmed: bool = False
@@ -147,6 +155,15 @@ ADAPTERS: tuple[Adapter, ...] = (
         unit=units.CONTRACT_DAY,  # one line per contract per day, its trades added together
     ),
     Adapter(
+        # Both Dhan files read as one record: only ``pipeline.combine`` writes this heading.
+        adapter_id=dhan_joined.FORMAT_ID,
+        header=dhan_joined.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_joined_filemap.yaml",
+        parse=dhan_joined.parse,
+        row_ids=dhan_joined.row_ids,
+        unit_of_lines=dhan_joined.unit,
+    ),
+    Adapter(
         adapter_id=groww_orders.FORMAT_ID,
         header=groww_orders.HEADER,
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
@@ -162,6 +179,20 @@ PDF_REFUSAL = (
     "choose XLSX (or CSV) instead."
 )
 AMBIGUOUS = "a file two brokers' layouts both fit"
+HOLDINGS = "a holdings statement"
+CONTRACT_NOTE = "a contract note"
+REPORTS = frozenset(
+    {
+        "a profit-and-loss statement",
+        "a tax statement",
+        "a funds ledger",
+        HOLDINGS,
+        CONTRACT_NOTE,
+    }
+)
+"""A broker's report that is no list of trades: named as what it is, and refused."""
+REPORT_TAIL = "It isn't a tradebook: export the tradebook from your broker instead."
+"""Said after a report is named (D9-signed on the upload tab's ticket, 20 Dec 2026)."""
 
 
 def ambiguous_refusal(brokers: tuple[str, ...]) -> str:
@@ -198,12 +229,29 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
-def unit_of(adapter_id: str | None) -> units.Unit:
-    """What a record read by this reader counts: decided here once, for every page."""
+def unit_of(record: m.Import | str | None) -> units.Unit:
+    """What a record counts: decided here once, for every page. Given the record (its import),
+    a reader whose unit depends on the record's lines (``Adapter.unit_of_lines``) decides from
+    the rows it read; given only a reader's id, it is that reader's own unit."""
+    adapter_id = record if record is None or isinstance(record, str) else record.adapter_id
     for a in ADAPTERS:
         if a.adapter_id == adapter_id:
+            if a.unit_of_lines is not None and isinstance(record, m.Import):
+                return a.unit_of_lines(_lines_read(record))
             return a.unit
     return units.TRADE
+
+
+def _lines_read(imp: m.Import) -> Iterable[str]:
+    """The rows of a stored record read as trades, as the trader's file had them."""
+    sess = object_session(imp)
+    if sess is None:
+        return ()
+    return sess.scalars(
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
+        .order_by(m.ImportRow.row_no)
+    )
 
 
 def checked_reader_takes(header: tuple[str, ...]) -> bool:
@@ -305,6 +353,15 @@ def _is_dhan_pnl(text: str) -> bool:
 
 def _describe(header: tuple[str, ...]) -> str:
     joined = " ".join(h.lower() for h in header)
+    # A contract note's title names its tax invoice, and a holdings statement carries a P&L
+    # column, so both are asked before the P&L and the tax statement.
+    if "contract note" in joined:
+        return CONTRACT_NOTE
+    # Whole columns only, so a P&L file's "Holding period" column is not named a holdings
+    # statement (review 20 Dec).
+    columns = {h.strip().lower() for h in header}
+    if columns & {"holding", "holdings", "cur. val", "current value"}:
+        return HOLDINGS
     if "p&l" in joined or "profit" in joined:
         return "a profit-and-loss statement"
     if "capital gain" in joined or "tax" in joined:
@@ -383,6 +440,11 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
         return DHAN_PNL_REFUSAL
     if decision.looks_like == AMBIGUOUS:
         return ambiguous_refusal(decision.brokers)
+    if decision.looks_like in REPORTS:
+        return (
+            f"This looks like {decision.looks_like}, and it has no {decision.missing}. "
+            f"{REPORT_TAIL}"
+        )
     if adapter is None:
         return (
             f"This looks like {decision.looks_like}, and it has no {decision.missing}. "
