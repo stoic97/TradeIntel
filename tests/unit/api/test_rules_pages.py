@@ -92,8 +92,12 @@ def test_nothing_is_chosen_in_advance_ranked_or_praised(client):
         for mark in ("checked", "selected", 'aria-pressed="true"', "recommended", "btn--primary"):
             assert mark not in page.split("<main", 1)[1], (path, mark)
         said = words(page).lower()
-        for nudge in NUDGES + NOT_OURS:
+        for nudge in NUDGES:
             assert nudge not in said, (path, nudge)
+        # Whole words, as test_no_claims reads them: the page is "Your rules" by the founder's
+        # gate (TICKET-1350 line 1), and "your rules" is his rules, never "your rule".
+        for word in NOT_OURS:
+            assert not re.search(rf"\b{re.escape(word)}\b", said), (path, word)
 
 
 def test_the_chips_are_shown_alike_in_their_listed_order(client):
@@ -180,7 +184,8 @@ def test_count_and_cost_come_first_and_not_enough_trades_yet_renders(client, eng
     assert "6 trades counted. Your file has no charges, so their cost isn't known." in said
     assert "Not enough trades yet: 6 of 30." in said
     assert said.index("6 trades counted") < said.index("Not enough trades yet")
-    assert "Kept on" not in said
+    # no verdict on the trades before the stated number (the card's days are TICKET-1350's)
+    assert not re.search(r"Kept on \d+ of \d+ trades\.", said)
 
 
 def test_at_the_number_stated_at_the_start_it_says_how_often_it_was_kept(
@@ -308,23 +313,19 @@ def test_a_record_with_no_charges_at_all_still_says_so(client, engine):
 
 
 def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(client, engine):
+    """Your rules (TICKET-1350): today's rows hold the newer limit only; both stay readable,
+    each dated, under Earlier rules (a one-day limit is never a standing card)."""
     for value in ("1", "2"):
         client.post(
             "/rules/today",
             data={"factor": "most_trades", "value": value, "csrf_token": token(client)},
         )
-    _first, second = declarations(engine)
+    first, _second = declarations(engine)
     page = client.get("/rules").text
-    sections = re.findall(r'<section class="import__section">(.*?)</section>', page, re.DOTALL)
-    limits = [
-        words(s) for s in sections if "trade in a day" in words(s) or "trades in a day" in words(s)
-    ]
-    assert len(limits) == 2
-    current = [s for s in limits if "Replaced" not in s]
-    assert len(current) == 1 and current[0].startswith("At most 2 trades in a day")
-    (earlier,) = [s for s in limits if "Replaced" in s]
-    day = formatting.local_day(second.declared_at.replace(tzinfo=UTC))
-    assert earlier.startswith("At most 1 trade in a day")
-    assert (
-        f"Replaced {day} by the newer one above; it still counts for the trades before it."
-    ) in earlier
+    today = re.search(r'data-section="today".*?</section>', page, re.DOTALL).group(0)
+    assert "If I've taken 2 trades → stop for the day" in words(today)
+    assert "If I've taken 1 trade → stop for the day" not in words(today)
+    earlier = words(re.search(r'data-section="earlier".*?</section>', page, re.DOTALL).group(0))
+    day = formatting.local_day(first.declared_at.replace(tzinfo=UTC))
+    assert "If I've taken 1 trade → stop for the day For " + day in earlier
+    assert "If I've taken 2 trades → stop for the day For " + day in earlier
