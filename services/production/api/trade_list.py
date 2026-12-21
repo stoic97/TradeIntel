@@ -30,6 +30,7 @@ from urllib.parse import urlencode
 from services.production.api import formatting
 from services.production.api import leg_groups as LG
 from services.production.api import scope_map as S
+from services.production.api.figures import Figure
 from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
@@ -191,6 +192,12 @@ def closed_week(t: mx.Trip, _expiries: dict) -> Choice:
 def _year(t: mx.Trip, _expiries: dict) -> Choice:
     year = t.trading_day[:4]
     return year, year, year
+
+
+def _month(t: mx.Trip, _expiries: dict) -> Choice:
+    """The month he opened it, by the day the trade was opened: his year in review's months."""
+    month = t.trading_day[:7]
+    return month, month, date.fromisoformat(f"{month}-01").strftime("%B %Y")
 
 
 HALF_OF = "half of its book's days"
@@ -639,6 +646,8 @@ FILTERS = (
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
     Filter("expired_on", "Contract expired on", expired_on, only=frozenset({"risk"}), quiet=True),
+    # His year in review opens a month's trades (the best and worst month).
+    Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
     Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
@@ -796,6 +805,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         whole = S.listed(
             title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered]
         )
+        if title.isdigit():
+            # A list chosen to one year alone is headed by the year: a figure, not a bare number.
+            whole["title"] = Figure(title, "year")
         groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
         place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}

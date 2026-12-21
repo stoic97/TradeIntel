@@ -31,6 +31,7 @@ from services.production.api import (
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
+from services.production.api import year_view as YV
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
 from services.production.api.routes_journal import trades_of, trips_of
@@ -149,6 +150,8 @@ def home(request: Request):
                 calculated=charge_record.known(sess, imp),
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
+            # His year in review, the first fourteen days of January.
+            year_link=YV.home_link_year(trips, YV.today()),
             week=_week(request, sess, trader, trips),
         )
 

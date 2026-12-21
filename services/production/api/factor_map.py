@@ -118,7 +118,7 @@ FACTORS: tuple[Factor, ...] = (
         "Month and year",
         K.ONLY_AFTER,
         S.WORKED_OUT,
-        filters=("year", "closed_day", "expired_on", "week"),
+        filters=("year", "month", "closed_day", "expired_on", "week"),
     ),
     F("Clock", "Around a scheduled release", K.BEFORE, S.HELD, checks=("S10",)),
     # Sequence
