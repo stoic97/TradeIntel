@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import distinct, func, select
 
 from services.production.accounts import risk_budget as rb
+from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import (
@@ -34,6 +35,8 @@ from services.production.api import (
     record_words,
     row_words,
 )
+from services.production.api import heroes as H
+from services.production.api import home_groups as HG
 from services.production.api import market_chart as MC
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
@@ -41,9 +44,11 @@ from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import declared as charge_declared
 from services.production.charges import record as charge_record
+from services.production.charges import tie_out as TO
 from services.production.charges import waterfall
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -129,6 +134,7 @@ def load_record(request: Request):
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+        unit = outcomes.unit_of(imp)  # what a line counts
         if is_sample(request):
             return None, (
                 trips,
@@ -137,7 +143,9 @@ def load_record(request: Request):
                     sess,
                     imp,
                     _with_bars(
-                        sess, imp, SF.record_context(trips, waterfall.build(entries, trips))
+                        sess,
+                        imp,
+                        SF.record_context(trips, waterfall.build(entries, trips), unit),
                     ),
                 ),
             )
@@ -160,7 +168,7 @@ def load_record(request: Request):
         context = _with_close_bars(
             sess,
             imp,
-            _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown))),
+            _with_bars(sess, imp, SF.record_context(shown, waterfall.build(entries, shown), unit)),
         )
         context["chosen_book"] = chosen.book  # the book chosen on the filter, as its chip names it
         context["chosen_period"] = chosen.period  # the period chosen on it, as its chip names it
@@ -262,6 +270,7 @@ def scope_home(request: Request):
         trader = reader(request, sess)
         charges = charge_record.build(sess, trader, imp)
         calculated = charge_record.calculated(sess, imp)
+        charges_known = charge_record.known(sess, imp)
         calc = (
             {
                 "total": charge_record.calculated_total(sess, imp),
@@ -283,6 +292,19 @@ def scope_home(request: Request):
         if bar is None
         else {b["label"]: b["href"] for b in bar["books"] if b["label"] != "All books"}
     )
+    home = SF.home_context(
+        context,
+        imp,
+        _opened_chapters(request),
+        number=number,
+        read=_fact_reads(request, imp),
+        calculated=charges_known,
+    )
+    # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
+    items = hero_groups(request, trips, imp, context, home["chapters"][1]["answer"])
+    home["view"] = HG.view(
+        items, context["share"].total, gross=not (imp.fees_available or charges_known)
+    )
     return page(
         request,
         "scope/home.html",
@@ -290,6 +312,8 @@ def scope_home(request: Request):
         enter_class=enter_class(request),
         by_year=RF.by_year(history),
         filter_books=filter_books,
+        # "Where your money went", one tap from home under the books (gate 1 of its ticket).
+        money_hero={"href": SM.hero_href("money"), "title": SM.HERO["money"].title},
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],
@@ -297,15 +321,32 @@ def scope_home(request: Request):
         calculated=calculated,
         calc=calc,
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
-        **SF.home_context(
-            context,
-            imp,
-            _opened_chapters(request),
-            number=number,
-            read=_fact_reads(request, imp),
-            calculated=calculated,
-        ),
+        start_here=HG.start_here(items),
+        **home,
     )
+
+
+def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> list[dict]:
+    """Home's four groups on the record a hero screen reads (routes_hero: the same trades, the
+    same filter, the same earlier reading), so each wedge is that screen's own aha."""
+    from services.production.api import routes_hero  # it reads this module's record
+
+    with make_session(request.app.state.engine) as sess:
+        expiries = loader.expiries_for(sess, imp)
+        earlier = routes_hero._earlier(sess, request, imp)
+    return HG.groups(H.Record(trips, imp, context, expiries), earlier, patterns)
+
+
+def start_here(request: Request) -> dict | None:
+    """The "Start here" card for the signed-in home (/): the one Scope home shows, read on the
+    record its hero screen reads. None where Scope home would show something else instead."""
+    early, record = load_record(request)
+    request.state.report_filter = None  # "/" draws no report filter bar
+    if early is not None or record is None:
+        return None
+    trips, imp, context = record
+    patterns = SF.hub_answers(context, SF.facts(context, imp))[2]
+    return HG.start_here(hero_groups(request, trips, imp, context, patterns))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
@@ -525,6 +566,7 @@ def scope_fact(request: Request, key: str):
     flagged: dict[str, Any] = (
         {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     )
+    tied: dict[str, Any] = _tie_out(request, imp) if key == "charges" else {}
     journals = _journal_links(request, key, figs[key], context)
     counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
     fact = SM.named(key, counted_days)
@@ -540,18 +582,56 @@ def scope_fact(request: Request, key: str):
         fact=fact,
         back_href=SM.chapter_href(chapter.number, fact=index + 1),
         spine=SM.spine(key, _read_pages(request), counted_days),
+        tour=SM.tour(key, counted_days),
         answers=SF.short_answers(figs),
         f=figs[key],
         facts=figs,
+        # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
+        books_open=request.query_params.get("books") == "open",
         groups=[] if figs[key]["see_all"] else SM.groups(key, context),
         imp=imp,
         sources=s_enums.RiskUnitSourceV1,
         **unread,
         **ending,
         **flagged,
+        **tied,
         **journals,
         **context,
     )
+
+
+def _tie_out(request: Request, imp) -> dict[str, Any]:
+    """The charges page's tie-out: his broker's file's own charges beside the rate table's,
+    where his record was read from a file that states them; else whether Scope's charges came
+    from the rate table. Nothing for the sample."""
+    if is_sample(request) or imp is None:
+        return {"tie_out": None, "from_rates": False}
+    reader = TO.reader_for(imp.adapter_id)
+    with make_session(request.app.state.engine) as sess:
+        record = sess.get(m.Import, imp.id)
+        trader = sess.get(m.Trader, imp.trader_id)
+        if record is None or trader is None:
+            return {"tie_out": None, "from_rates": False}
+        if reader is None:
+            return {"tie_out": None, "from_rates": charge_record.calculated(sess, record)}
+        settings = request.app.state.settings
+        store = FileStore(root=settings.file_store, key=settings.file_key)
+        stated: dict[str, Decimal] = {}
+        for raw in persist.files_read(sess, record):
+            try:
+                content = store.get(raw.sha256)
+            except (NoSuchFile, CannotDecrypt):
+                return {"tie_out": None, "from_rates": False}
+            got = TO.stated(imp.adapter_id, content, raw_hash=raw.sha256) or {}
+            for k, v in got.items():
+                stated[k] = stated.get(k, Decimal(0)) + v
+        trips = list(sess.scalars(select(m.Trip).where(m.Trip.import_id == record.id)))
+        declared = charge_declared.figures(sess, trader).get(reader.broker)
+        ours = TO.ours(trips, reader.broker, declared.per_order if declared else None)
+    return {
+        "tie_out": {"broker": reader.broker_name, "rows": TO.tie_out(stated, ours)},
+        "from_rates": False,
+    }
 
 
 def _flagged_days(request: Request, imp) -> set[str]:
@@ -749,8 +829,20 @@ def trading_day(request: Request, iso: str):
                     select(m.BarTradeFigure).where(m.BarTradeFigure.import_id == imp.id)
                 )
             }
-    chart = MC.build(
-        MC.prices(), date.fromisoformat(iso), trips, legs, figures, request.query_params.get("u")
+    # The day's prices are drawn with each trade where it was opened and closed, so a trade
+    # with no times (a day-level file, definitions_v1.md) is left off it.
+    timed = [t for t in trips if mx.has_times(t)]
+    chart = (
+        MC.build(
+            MC.prices(),
+            date.fromisoformat(iso),
+            timed,
+            legs,
+            figures,
+            request.query_params.get("u"),
+        )
+        if day_chart.drawable(that_day)
+        else None
     )
     before, after = mx.day_neighbours(trips, iso)
     return page(
@@ -763,7 +855,8 @@ def trading_day(request: Request, iso: str):
         groups=SM.groups("busiest", context, only=that_day),
         chart=chart,
         journal_href=f"/journals/{opens[iso]}" if iso in opens else None,
-        path=day_chart.view(mx.day_path(that_day)),
+        path=day_chart.view(mx.day_path(that_day)) if day_chart.drawable(that_day) else None,
+        no_times=bool(that_day) and not day_chart.drawable(that_day),
         # What Your numbers gives this day: its same-day trades.
         same_day_net=sum((t.net for t in that_day if t.closed_same_day), Decimal(0))
         if any(t.closed_same_day for t in that_day)
@@ -787,6 +880,18 @@ def scope_fact_trades(request: Request, key: str):
     _trips, imp, context = record
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
+        if key == "risk" and request.query_params.get("rules") in TL.RULE_FIGURES:
+            from services.production.api import routes_rules
+
+            # Counted over the whole record, as the rules page counts them, never the filtered part.
+            whole = getattr(request.state, "history", context["trips"])
+            mine = sess.get(m.Trader, imp.trader_id)
+            context = {
+                **context,
+                "rule_members": {
+                    "governed": routes_rules.adherence_of(sess, mine, whole).governed_ids
+                },
+            }
         if key == "risk" and request.query_params.get("line"):
             from services.production.api import process_bars
 

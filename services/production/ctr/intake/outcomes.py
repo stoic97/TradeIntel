@@ -25,13 +25,27 @@ cannot proceed.
 from __future__ import annotations
 
 import csv
-from collections.abc import Callable
+import io
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from services.production.ctr.adapters import columns, dhan_tradebook, filemap, groww_orders
+from sqlalchemy import select
+from sqlalchemy.orm import object_session
+
+from services.production.ctr.adapters import (
+    columns,
+    dhan_global,
+    dhan_joined,
+    dhan_tradebook,
+    filemap,
+    groww_orders,
+    units,
+)
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
+from services.production.ctr.intake import workbook
+from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
 ADAPTER_DIR = Path(__file__).resolve().parents[1] / "adapters"
@@ -68,6 +82,11 @@ class Adapter:
     read_map: rmap.ReadMap | None = None
     """The broker's declared map, for a broker read by the generic reader (``columns``); None
     for a reader written by hand, chosen by its exact header."""
+    unit: units.Unit = units.TRADE
+    """What one line of a record read by it counts (``units``): a trade, unless it says not."""
+    unit_of_lines: Callable[[Iterable[str]], units.Unit] | None = None
+    """For a reader whose record can hold lines of either unit (Dhan's two files read as one):
+    the record's unit from the lines it read, decided once for the whole record."""
     own_map: filemap.FileMap | None = None
     """The map itself, where it is not a file (a trader's confirmed columns)."""
     confirmed: bool = False
@@ -127,6 +146,24 @@ ADAPTERS: tuple[Adapter, ...] = (
         parse=dhan_tradebook.parse,
     ),
     Adapter(
+        adapter_id=dhan_global.FORMAT_ID,
+        header=dhan_global.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_global_filemap.yaml",
+        parse=dhan_global.parse,
+        not_a_trade=dhan_global.not_a_trade,
+        row_ids=dhan_global.row_ids,
+        unit=units.CONTRACT_DAY,  # one line per contract per day, its trades added together
+    ),
+    Adapter(
+        # Both Dhan files read as one record: only ``pipeline.combine`` writes this heading.
+        adapter_id=dhan_joined.FORMAT_ID,
+        header=dhan_joined.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_joined_filemap.yaml",
+        parse=dhan_joined.parse,
+        row_ids=dhan_joined.row_ids,
+        unit_of_lines=dhan_joined.unit,
+    ),
+    Adapter(
         adapter_id=groww_orders.FORMAT_ID,
         header=groww_orders.HEADER,
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
@@ -154,6 +191,18 @@ def ambiguous_refusal(brokers: tuple[str, ...]) -> str:
     )
 
 
+DHAN_PNL = "Dhan's profit-and-loss report"
+# D9-signed by rikk, 19 Dec 2026, on TICKET-1301 (the comment ids are in its test).
+DHAN_PNL_REFUSAL = (
+    "This is Dhan's profit-and-loss report: one row for each instrument, not a list of your "
+    "trades. Download Global Transactions instead, from Statements & Reports, then Equity & "
+    "F&O, and upload that."
+)
+DHAN_PNL_COLUMNS = frozenset({"Scrip Name", "Realised P&L", "Unrealised P&L"})
+"""Columns only Dhan's P&L report has together. Its header sits under a preamble of the
+account holder's details, so it is looked for on every line near the top."""
+
+
 def readable_brokers() -> tuple[str, ...]:
     """The brokers whose file Scope reads, by their own names, in the registry's order: one
     per verified file map. The upload page and the door say this list, so a new reader joins
@@ -166,15 +215,40 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
-def checked_reader_for(broker_key: str) -> bool:
-    """Whether a checked reader (a verified map) reads this broker's files now, by the key
-    step 1 gives the broker (``zerodha``, ``angelone``)."""
+def unit_of(record: m.Import | str | None) -> units.Unit:
+    """What a record counts: decided here once, for every page. Given the record (its import),
+    a reader whose unit depends on the record's lines (``Adapter.unit_of_lines``) decides from
+    the rows it read; given only a reader's id, it is that reader's own unit."""
+    adapter_id = record if record is None or isinstance(record, str) else record.adapter_id
     for a in ADAPTERS:
-        fm = a.file_map()
-        own = a.read_map.broker_id if a.read_map is not None else fm.broker.lower()
-        if fm.verified and broker_key in (own, fm.broker.lower().replace(" ", "")):
-            return True
-    return False
+        if a.adapter_id == adapter_id:
+            if a.unit_of_lines is not None and isinstance(record, m.Import):
+                return a.unit_of_lines(_lines_read(record))
+            return a.unit
+    return units.TRADE
+
+
+def _lines_read(imp: m.Import) -> Iterable[str]:
+    """The rows of a stored record read as trades, as the trader's file had them."""
+    sess = object_session(imp)
+    if sess is None:
+        return ()
+    return sess.scalars(
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
+        .order_by(m.ImportRow.row_no)
+    )
+
+
+def checked_reader_takes(header: tuple[str, ...]) -> bool:
+    """Whether a checked reader (a verified map) takes a file under this header: the one
+    adapter its column names choose is verified. The same choice a file's reading makes
+    (``pipeline.reader_of``), so a reader that lands for a broker but reads another of its
+    exports does not count."""
+    line = io.StringIO()
+    csv.writer(line).writerow(header)
+    found = select_adapter(line.getvalue())
+    return found is not None and not found.confirmed and found.file_map().verified
 
 
 def is_header(cells: tuple[str, ...]) -> bool:
@@ -251,6 +325,18 @@ def select_adapter(text: str) -> Adapter | None:
     return found[0] if len(found) == 1 else None
 
 
+def _is_dhan_pnl(text: str) -> bool:
+    """A Dhan P&L report: its header, on any line near the top. Never a value is read."""
+    for line in text.splitlines()[: workbook.PREAMBLE_LIMIT]:
+        try:
+            cells = next(csv.reader([line]), [])
+        except csv.Error:
+            continue
+        if DHAN_PNL_COLUMNS <= {c.strip().lstrip("\ufeff") for c in cells}:
+            return True
+    return False
+
+
 def _describe(header: tuple[str, ...]) -> str:
     joined = " ".join(h.lower() for h in header)
     if "p&l" in joined or "profit" in joined:
@@ -290,6 +376,8 @@ def check_format(text: str) -> FormatDecision:
         )
     if text.lstrip("\ufeff").startswith("%PDF-"):
         return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=PDF, missing="")
+    if _is_dhan_pnl(text):
+        return FormatDecision(outcome=s.ImportOutcome.REJECTED, looks_like=DHAN_PNL, missing="")
 
     header = _header_of(text)
     return FormatDecision(
@@ -325,6 +413,8 @@ def rejection_for(decision: FormatDecision, adapter: Adapter | None = None) -> s
     """
     if decision.looks_like == PDF:
         return PDF_REFUSAL
+    if decision.looks_like == DHAN_PNL:
+        return DHAN_PNL_REFUSAL
     if decision.looks_like == AMBIGUOUS:
         return ambiguous_refusal(decision.brokers)
     if adapter is None:

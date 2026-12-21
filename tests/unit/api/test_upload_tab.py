@@ -32,7 +32,8 @@ from tests.helpers.form_token import token_for
 
 OPEN = {
     "zerodha": "https://console.zerodha.com/reports/tradebook",
-    "dhan": "https://web.dhan.co/",
+    # Changed by hand for TICKET-1304: Dhan Web's Global Transactions page (D9 comment 18614).
+    "dhan": "https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
     "groww": "https://groww.in/user/profile/report",
     "upstox": "https://account.upstox.com/reports/trade",
     "angelone": "https://www.angelone.in/trade/reports/trades-charges",
@@ -55,7 +56,12 @@ STEPS = {
         "Download it as CSV or Excel. If Console limits the dates, download one file per year.",
         "Drop them all here.",
     ],
-    "dhan": [],
+    # Changed by hand for TICKET-1304: signed in comments 18614 and 18615.
+    "dhan": [
+        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "Pick a financial year and the dates, then press CSV above the table.",
+        "Drop the files here, one for each financial year.",
+    ],
     "groww": [
         "Open Profile, then Reports.",
         "Download the stocks order history, and the F&O one if you trade F&O, for each year.",
@@ -138,10 +144,12 @@ OTHER_STEPS = [
     "Drop the files here.",
 ]
 NOTES = {
+    # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
+    # Changed by hand: both Dhan files can be dropped together (D9, comment 18648).
     "dhan": (
-        "Dhan Web has no download of your trades today. Past Trades lists them but has no "
-        "download button, and the P&L and contract notes are not a list of trades. We are "
-        "checking the Dhan app's export."
+        "This file gives each trade its day and Dhan's own charges, but not its time. If "
+        "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
+        "together: for the days it covers, its times are used."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }
@@ -179,7 +187,9 @@ def steps_of(html: str) -> list[str]:
 
 
 def tab(client, key: str, name: str | None = None) -> str:
-    query = f"broker={key}" + (f"&name={name}" if name else "")
+    # Changed by hand for 1334: mode=upload is how step 1 opens the Upload tab; a link with the
+    # broker alone opens Connect where Connect is open to him (Dhan, for this account).
+    query = f"broker={key}" + (f"&name={name}" if name else "") + "&mode=upload"
     page = client.get(f"/upload?{query}")
     assert page.status_code == 200
     return page.text
@@ -284,7 +294,8 @@ def _ask(client, **data):
 def test_one_tap_records_the_ask_for_the_admin_page_and_says_so(client, engine):
     response = _ask(client, broker="kotak")
     assert response.status_code == 303
-    assert response.headers["location"] == "/upload?broker=kotak&asked=1"
+    # Changed by hand for 1334: the ask comes back to the Upload tab.
+    assert response.headers["location"] == "/upload?broker=kotak&mode=upload&asked=1"
     with make_session(engine) as sess:
         rows = sess.scalars(select(m.BrokerAsked).where(m.BrokerAsked.tapped.is_(True))).all()
         assert [(r.broker_key, r.name) for r in rows] == [("kotak", None)]

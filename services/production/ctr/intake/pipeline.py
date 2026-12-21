@@ -30,7 +30,7 @@ from services.production.charges import brokerage as brokerage_presets
 from services.production.charges import compute as charges
 from services.production.charges import rates
 from services.production.ctr import reconstruct as rc
-from services.production.ctr.adapters import filemap, table
+from services.production.ctr.adapters import dhan_joined, filemap, table
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.intake import confirmed as cf
 from services.production.ctr.intake import day_versions as dv
@@ -41,6 +41,12 @@ from services.production.ctr.profiles import registry as profiles
 from services.shared.positions import Position, group_positions
 from services.shared.schemas import scope_v1 as s
 from services.shared.schemas.ctr_v1 import Fill, RoundTrip, Segment
+from services.shared.schemas.ctr_v2 import RiskUnitSource as RiskUnitSourceV2
+from services.shared.schemas.ctr_v2 import RoundTrip as RoundTripV2
+
+SET_ASIDE = frozenset({table.NOT_A_TRADE, dhan_joined.COVERED})
+"""The reasons a row is set aside with, counted and kept but never read as a trade: the
+broker's own line, and a Global row on a day Dhan's trade-level file covers."""
 
 PROFILE_DIR = oc.ADAPTER_DIR.parent / "profiles"
 
@@ -171,6 +177,9 @@ def files_kept(record: list[str], new: str, reader: oc.Adapter | None = None) ->
     is what happened before. ``reader`` is the trader's confirmed columns, where the new
     file is read from them: a file of the record read from the same stays by the same rules.
     """
+    joined = _dhan_files_kept(record, new)
+    if joined is not None:
+        return joined
     adapter = reader_of(new, reader)
     new_kinds = kinds_in(new, reader)
     new_days = days_in(new, reader)
@@ -191,6 +200,45 @@ def files_kept(record: list[str], new: str, reader: oc.Adapter | None = None) ->
         if kinds and (not kinds & new_kinds or apart):
             kept.append(at)
     return kept
+
+
+def _dhan_parts(text: str) -> dict[str, str] | None:
+    """A file's text by Dhan format, where it is one of Dhan's two files or both joined;
+    None for anything else."""
+    adapter = oc.select_adapter(text)
+    if adapter is None:
+        return None
+    if adapter.adapter_id == dhan_joined.FORMAT_ID:
+        return dhan_joined.split(text)
+    if adapter.adapter_id in dhan_joined.FORMATS:
+        return {adapter.adapter_id: text}
+    return None
+
+
+def _dhan_files_kept(record: list[str], new: str) -> list[int] | None:
+    """Dhan's two files make one record (``dhan_joined``): a file of the other Dhan format
+    always stays, and among files of one format the usual rule decides. None where this is not
+    a record of Dhan files of both formats, which ``files_kept`` then decides as before."""
+    new_parts = _dhan_parts(new)
+    if new_parts is None or not record:
+        return None
+    parts = [_dhan_parts(text) for text in record]
+    if any(p is None for p in parts):
+        return None
+    formats = set(new_parts).union(*(cast(dict, p) for p in parts))
+    if len(formats) < 2:
+        return None
+    kept: list[int] = []
+    for fmt in dhan_joined.FORMATS:
+        at = [i for i, p in enumerate(parts) if fmt in cast(dict, p)]
+        if not at:
+            continue
+        if fmt in new_parts:
+            stays = files_kept([cast(dict, parts[i])[fmt] for i in at], new_parts[fmt])
+            kept.extend(at[j] for j in stays)
+        else:
+            kept.extend(at)
+    return sorted(set(kept))
 
 
 def _kept_by_trade_id(
@@ -265,6 +313,15 @@ def combine(texts: list[str]) -> str:
     """
     if len(texts) == 1:
         return texts[0]
+    dhan = [_dhan_parts(text) for text in texts]
+    if all(p is not None for p in dhan):
+        by_format: dict[str, list[str]] = {}
+        for p in dhan:
+            for fmt, part in cast(dict, p).items():
+                by_format.setdefault(fmt, []).append(part)
+        if len(by_format) > 1:
+            trade, day_level = dhan_joined.FORMATS
+            return dhan_joined.join(combine(by_format[trade]), combine(by_format[day_level]))
     bodies = [[line for line in text.splitlines()[1:] if line.strip()] for text in texts]
     lines = [texts[0].splitlines()[0]]
     adapter = oc.select_adapter(texts[0])
@@ -474,22 +531,34 @@ def _density_default(trips: list[RoundTrip], days: list[str]) -> str:
     return s.JournalUnit.DAY.value if median >= 2 else s.JournalUnit.PER_N_TRIPS.value
 
 
-def out_of_date(imp) -> bool:
+def out_of_date(imp, layout: tuple[str, ...] | None = None) -> bool:
     """Whether this code would read this stored import's file differently.
 
     Asks what reconstruction and the broker's file map say, never ``code_version``, which
     moves on every deploy. An import from before the version was stored has none, so it
     reads as out of date. Profile versions stay out of it: nothing stored comes from a
     profile's lot sizes, the pages read those live, so a new one needs no re-read.
+
+    ``layout`` is the column names a reading made from his confirmed columns was read under
+    (``confirmed.layout_of``); :func:`read_again_due` passes it.
     """
     if imp.reconstruction_version != rc.RECONSTRUCTION_VERSION:
         return True
     if cf.is_confirmed(imp.adapter_id):
-        # Read from the columns he confirmed: out of date once a checked reader reads his
-        # broker's files, so it is read again by that reader and the record stops saying so.
-        return oc.checked_reader_for(cf.broker_key_of(imp.adapter_id))
+        # Read from the columns he confirmed: out of date once a checked reader takes his
+        # file, so it is read again by that reader and the record stops saying so. A checked
+        # reader for his broker that does not take this export would read it from his columns
+        # again and change nothing, so it is no reason to offer a read.
+        return layout is not None and oc.checked_reader_takes(layout)
     adapter = oc.adapter_for(imp.adapter_id)
     return adapter is None or adapter.file_map().version != imp.adapter_version
+
+
+def read_again_due(sess, imp) -> bool:
+    """:func:`out_of_date`, asked with what the session holds about the reading: the column
+    names a reading made from his confirmed columns was read under. The one check the
+    read-again offer, the read-again route and the admin page ask."""
+    return out_of_date(imp, layout=cf.layout_of(sess, imp))
 
 
 def rebuilt_without_confirmed(imp) -> bool:
@@ -534,6 +603,37 @@ def _what_priced(broker: str, given: ChargesInput) -> dict[str, str | None] | No
     return {"plan": plan.name, "read_on": plan.read_on} if plan else None
 
 
+def _priced_by_file(
+    trips: list[RoundTrip], file_charges: dict[str, Decimal]
+) -> tuple[
+    list[RoundTrip],
+    tuple[str, ...],
+    int,
+    str | None,
+    tuple[tuple[str, str | None, str], ...],
+    tuple[tuple[tuple[str, Decimal], ...], ...],
+    tuple[str | None, ...],
+]:
+    """Each trip's charges from the broker's own figures per fill (Dhan's Global Transactions):
+    a fill's charges go to the trips it belongs to, shared equally where a fill is split
+    between trips. A record of the file, not a calculation: the source is "statement", his
+    own figures, as a charges file's are (ruled 14 Nov 2026, Q4)."""
+    trips_per_fill: dict[str, int] = {}
+    for t in trips:
+        for fid in t.fill_ids:
+            trips_per_fill[fid] = trips_per_fill.get(fid, 0) + 1
+    priced = []
+    for t in trips:
+        fees = sum(
+            (file_charges.get(fid, Decimal(0)) / trips_per_fill[fid] for fid in t.fill_ids),
+            Decimal(0),
+        )
+        priced.append(t.model_copy(update={"fees": fees}))
+    none: tuple[tuple[str, Decimal], ...] = ()
+    unsaid: tuple[str | None, ...] = (None,) * len(trips)  # every trip is priced: no reason owed
+    return priced, ("statement",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
+
+
 def _price(
     trips: list[RoundTrip],
     fills: list[Fill],
@@ -541,6 +641,7 @@ def _price(
     *,
     fees_in_file: bool,
     given: ChargesInput | None,
+    file_charges: dict[str, Decimal] | None = None,
 ) -> tuple[
     list[RoundTrip],
     tuple[str, ...],
@@ -557,6 +658,12 @@ def _price(
     unsaid: tuple[str | None, ...] = (None,) * len(trips)
     if fees_in_file:
         return trips, ("tradebook",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
+    if file_charges:
+        real = {f.fill_id for f in fills}
+        by_file = [all(fid in file_charges for fid in t.fill_ids if fid in real) for t in trips]
+        if all(by_file):
+            return _priced_by_file(trips, file_charges)
+        return _price_mixed(trips, fills, days, by_file, given=given, file_charges=file_charges)
     if given is None:
         return trips, ("none",) * len(trips), 0, None, (), (none,) * len(trips), unsaid
     fills_by_id = {f.fill_id: f for f in fills}
@@ -642,6 +749,51 @@ def _price(
     )
 
 
+def _price_mixed(
+    trips: list[RoundTrip],
+    fills: list[Fill],
+    days: list[str],
+    by_file: list[bool],
+    *,
+    given: ChargesInput | None,
+    file_charges: dict[str, Decimal],
+):
+    """A record of a file with the broker's own charges read with one without (Dhan's two
+    files, ``dhan_joined``): a trade whose every fill came with charges is priced by the file;
+    any other trade, including one opened in one file and closed in the other, is worked out
+    from the rate table as the file without charges would be."""
+    at_file = [i for i, f in enumerate(by_file) if f]
+    at_rest = [i for i, f in enumerate(by_file) if not f]
+    file_part = _priced_by_file([trips[i] for i in at_file], file_charges)
+    rest_part = _price(
+        [trips[i] for i in at_rest],
+        fills,
+        [days[i] for i in at_rest],
+        fees_in_file=False,
+        given=given,
+        file_charges=None,
+    )
+    priced: list[RoundTrip] = list(trips)
+    sources: list[str] = [""] * len(trips)
+    parts: list[tuple[tuple[str, Decimal], ...]] = [()] * len(trips)
+    why: list[str | None] = [None] * len(trips)
+    for slot, (i, trip) in enumerate(zip(at_file, file_part[0], strict=True)):
+        priced[i], sources[i], parts[i] = trip, file_part[1][slot], file_part[5][slot]
+        why[i] = file_part[6][slot]
+    for slot, (i, trip) in enumerate(zip(at_rest, rest_part[0], strict=True)):
+        priced[i], sources[i], parts[i] = trip, rest_part[1][slot], rest_part[5][slot]
+        why[i] = rest_part[6][slot]
+    return (
+        priced,
+        tuple(sources),
+        rest_part[2],
+        rest_part[3],
+        rest_part[4],
+        tuple(parts),
+        tuple(why),
+    )
+
+
 def _classify(
     raw_rows: list[str], fill_ids: list[str | None] | None, not_trades: set[int]
 ) -> dup.Classification:
@@ -662,6 +814,16 @@ def _classify(
             for i in range(1, len(raw_rows) + 1)
         )
     )
+
+
+def _v2_leg(trip: RoundTrip) -> RoundTripV2:
+    """This trip as a ``ctr_v2`` leg, which positions are built from. A v2 trip is returned
+    itself; a v1 trip carries the same fields and ids, with v2's enum for the risk source."""
+    if isinstance(trip, RoundTripV2):
+        return trip
+    fields = {name: getattr(trip, name) for name in type(trip).model_fields}
+    fields["risk_unit_source"] = RiskUnitSourceV2(trip.risk_unit_source.value)
+    return RoundTripV2(**fields)
 
 
 def plan_import(
@@ -717,7 +879,7 @@ def plan_import(
     classification = _classify(
         [line for line in lines[1:] if line.strip()],
         adapter.row_ids(lines) if adapter.row_ids is not None else None,
-        {r.row - 1 for r in parsed.rejected if r.reason == table.NOT_A_TRADE},
+        {r.row - 1 for r in parsed.rejected if r.reason in SET_ASIDE},
     )
     for group in sorted(confirmed_groups):
         classification = dup.confirm_group(classification, group)
@@ -728,7 +890,7 @@ def plan_import(
         reason = rejected_by_row.get(row.row_no + 1)
         # The broker's own line, set aside with its reason: counted with the rows set
         # aside, never a row he must act on, so the record stays clean (no REJECTED row).
-        if row.excluded or reason == table.NOT_A_TRADE:
+        if row.excluded or reason in SET_ASIDE:
             status = "EXCLUDED"
         elif reason is not None:
             status = "REJECTED"
@@ -738,11 +900,14 @@ def plan_import(
 
     # The whole file above says what each row is; only what remains is read into fills.
     fills: list[Fill] = parsed.fills
+    fill_charges = parsed.fill_charges
+    rows_built = parsed.rows_read
     if classification.excluded:
         remaining = [r.raw_text for r in classification.rows if not r.excluded]
-        fills = adapter.parse(
+        reread = adapter.parse(
             [lines[0], *remaining], trader_id=context.trader_id, raw_hash=raw_hash
-        ).fills
+        )
+        fills, fill_charges, rows_built = reread.fills, reread.fill_charges, reread.rows_read
     result = rc.reconstruct(
         fills, fees_available=parsed.fees_available, short_options=True, closes=context.closes
     )
@@ -771,6 +936,7 @@ def plan_import(
         days,
         fees_in_file=parsed.fees_available,
         given=context.charges,
+        file_charges=fill_charges,
     )
     fees_source = (
         "tradebook"
@@ -805,6 +971,8 @@ def plan_import(
         parsed_count=len(fills),
     )
 
+    # Converted once: persistence finds a trip's position by the object itself.
+    legs = [_v2_leg(t) for t in trips]
     return ImportPlan(
         outcome=outcome,
         adapter_id=adapter.adapter_id,
@@ -815,13 +983,13 @@ def plan_import(
         reconstruction_version=rc.RECONSTRUCTION_VERSION,
         rows=tuple(rows),
         rows_in=parsed.rows_in,
-        rows_parsed=len(fills),
+        rows_parsed=len(fills) if rows_built is None else rows_built,
         rows_excluded=excluded_count,
         fees_available=parsed.fees_available,
         missing_fields=tuple(missing_fields),
         instruments_without_profile=tuple(unprofiled),
-        trips=tuple(trips),
-        positions=tuple(group_positions(trips)),  # type: ignore[arg-type]  # v1 trips reach a v2 signature, see follow-up
+        trips=tuple(legs),
+        positions=tuple(group_positions(legs)),
         open_positions=len(result.open_positions),
         held_unsettled=len(result.held_unsettled),
         skipped=tuple(sk.reason for sk in result.skipped),

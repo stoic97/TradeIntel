@@ -14,19 +14,20 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, broker_logo, steps_bar %}
 {% from "_guide_me.html" import guide_me_button, guide_me_blocked, guide_me_script %}
+{% from "_broker_tabs.html" import broker_tabs %}
 {% block content %}
 <div id="upload">
   <div class="upload__idle">
     <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
     {%- if chosen_broker %}
     {{ steps_bar(2) }}
-    <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="/connect?broker={{ chosen_broker.key }}">Change broker</a></p>
+    <p class="upload__broker">{% if chosen_broker.broker %}{{ broker_logo(chosen_broker.broker) }}{% endif %}<span class="upload__broker-name">{{ chosen_broker.name }}</span> <a class="link" href="{{ change_href }}">Change broker</a></p>
     <h1 class="title">{{ guide.heading }}</h1>
-    {%- if guide.file_only %}
+    {%- if connect_href %}
+    <p class="body upload__connect-line">{{ connect_line }}</p>
+    {{ broker_tabs(chosen_broker.key, connect_href, "upload") }}
+    {%- elif guide.file_only %}
     <p class="body upload__file-only">{{ guide.file_only }}</p>
-    {%- endif %}
-    {%- if connect_dhan %}
-    <nav class="broker-tabs" aria-label="How to add your trades"><span class="broker-tabs__tab broker-tabs__tab--on" aria-current="page">Upload a file</span><a class="broker-tabs__tab" href="/connect/dhan">Connect Dhan</a></nav>
     {%- endif %}
     {%- if guide.pointer %}
     <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>
@@ -68,7 +69,7 @@
         {%- if not chosen_broker.broker %}
         <input type="hidden" name="name" value="{{ chosen_broker.name }}">
         {%- endif %}
-        <label class="field upload__field upload__drop"><span class="field__label">Your {{ chosen_broker.name }} files</span><input class="upload__input" type="file" id="file" name="file" accept=".csv,.txt,.xlsx" multiple required><span class="field__hint">CSV or Excel, as many as you have: one per year, segment or account, up to 10 MB in all.</span></label>
+        <label class="field upload__field upload__drop"><span class="field__label">Your {{ chosen_broker.name }} files</span><input class="upload__input" type="file" id="file" name="file" accept="{{ file_accept }}" multiple required><span class="field__hint">CSV or Excel, as many as you have: one per year, segment or account, up to 10 MB in all.</span></label>
         <label class="field"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
         {{ button("Upload") }}
       </form>
@@ -102,9 +103,9 @@
     <p class="body">Works with: {{ door.BROKERS }} (more coming)</p>
     <p class="subhead upload__steps-title">To download it from Dhan</p>
     <ol class="upload__steps body-small">
-      <li>Open Profile, then All Statements, then All Exchange Transactions.</li>
-      <li>Choose the dates, from your first trade to today.</li>
-      <li>Download the CSV. Its name looks like <span class="upload__file-name">TRADE_HISTORY_CSV_&lt;client&gt;_&lt;from&gt;_&lt;to&gt;</span></li>
+      <li>Open Statements &amp; Reports, then Equity &amp; F&amp;O, then Global Transactions.</li>
+      <li>Pick the financial year and the dates, then press CSV above the table.</li>
+      <li>Upload the CSV. A file named <span class="upload__file-name">TRADE_HISTORY_CSV_&lt;client&gt;_&lt;from&gt;_&lt;to&gt;</span> also works.</li>
     </ol>
     <p class="subhead upload__steps-title">To download it from Groww</p>
     <ol class="upload__steps upload__steps--groww body-small">
@@ -136,7 +137,7 @@
     {%- endif %}
     <form class="upload" method="post" action="/upload" enctype="multipart/form-data" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="body" hx-indicator="#upload">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="field upload__field"><span class="field__label">Your export file</span><input class="upload__input" type="file" id="file" name="file" accept=".csv,.txt,.xlsx" required></label>
+      <label class="field upload__field"><span class="field__label">Your export file</span><input class="upload__input" type="file" id="file" name="file" accept="{{ file_accept }}" required></label>
       <label class="field"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
       {{ button("Upload") }}
     </form>

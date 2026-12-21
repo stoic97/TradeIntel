@@ -34,7 +34,8 @@ def main_of(html: str) -> str:
 
 
 def tab(client, key: str, name: str | None = None) -> str:
-    query = f"broker={key}" + (f"&name={name}" if name else "")
+    # Changed by hand for 1334: mode=upload opens the Upload tab, as step 1 does.
+    query = f"broker={key}" + (f"&name={name}" if name else "") + "&mode=upload"
     page = client.get(f"/upload?{query}")
     assert page.status_code == 200
     return page.text

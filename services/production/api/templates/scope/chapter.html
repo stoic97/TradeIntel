@@ -10,7 +10,7 @@
 </header>
 {% endblock %}
 {% block content %}
-  {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}{% endset %}
+  {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endset %}
   {%- set what = notes_what(false, chapter.number == 4, gross|trim)|trim %}
   <div class="page-label"><p class="label">CHAPTER {{ Figure(chapter.number, "chapter") }} OF 4</p>
   <details class="page-notes">{{ notes_button(what) }}
@@ -36,18 +36,20 @@
   {%- if view.after_a_loss %}
   {% with beside=view.after_a_loss %}{% include "scope/_after_a_loss.html" %}{% endwith %}
   {%- endif %}
+  {%- if heroes %}
+  {#- The chapter's hero screens, one card each, above its story cards so they are seen (the
+      founder's note of 20 Dec 2026); on the sample too, each on the invented trader. -#}
+  <nav class="chapter__heroes" aria-label="Scope into this chapter">
+    {%- for h in heroes %}
+    <a class="hero-link" href="{{ h.href }}">{{ h.title }}</a>
+    {%- endfor %}
+  </nav>
+  {%- endif %}
   <div class="story-list">
   {%- for fact in chapter.facts %}
     {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}{% include "scope/_rung.html" %}{% endwith %}
   {%- endfor %}
   </div>
-  {%- if heroes and not sample %}
-  <nav class="chapter__heroes" aria-label="Scope into this chapter">
-    {%- for h in heroes %}
-    <p><a class="link" href="{{ h.href }}">{{ h.title }}</a></p>
-    {%- endfor %}
-  </nav>
-  {%- endif %}
   {%- if chapter.feedback and not sample %}
   {% include "scope/_feedback.html" %}
   {%- endif %}

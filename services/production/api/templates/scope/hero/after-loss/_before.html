@@ -12,9 +12,9 @@
 {%- set c = f.view.before %}
 {{ meter_head(b) }}
 {{ rest(b.data.rest) }}
-<p class="mirror">In the last full minute before you bought, the market had already moved your way on <span class="num">{{ Figure(c.rate ~ " of 100 trades", "trades", opens=f.opens)|opens }}</span>.</p>
+<p class="mirror">In the last full minute before you bought, the market had already moved your way on <span class="num">{{ Figure(c.rate ~ " of 100 trades", unit_noun(), opens=f.opens)|opens }}</span>.</p>
 {%- if c.low is not none %}
-<p class="body-small before__band">Shuffling which way each trade pointed gives <span class="num">{{ Figure(c.low, "trades")|count }}</span> to <span class="num">{{ Figure(c.high, "trades")|count }}</span> of 100.{% if c.count|inside_shuffle %} Can't be told apart from chance.{% endif %}</p>
+<p class="body-small before__band">Shuffling which way each trade pointed gives <span class="num">{{ Figure(c.low, unit_noun())|count }}</span> to <span class="num">{{ Figure(c.high, unit_noun())|count }}</span> of 100.{% if c.count|inside_shuffle %} Can't be told apart from chance.{% endif %}</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
 {%- endif %}

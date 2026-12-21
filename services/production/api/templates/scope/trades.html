@@ -10,7 +10,7 @@
   <section class="evidence evidence--page" aria-labelledby="evidence-title">
     <h1 class="heading" id="evidence-title">The trades behind this</h1>
     {% if sample %}{{ sample_charges_line() }}{% endif %}
-    {% if not imp.fees_available and not calculated %}{{ gross_line() }}{% endif %}
+    {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
     {{ uncounted_line(imp.trips_refused) }}
     {%- if listing.filters %}
     <form class="trade-filters" method="get">
@@ -18,19 +18,26 @@
       <label class="field"><span class="field__label">{{ filter.label }}</span><select class="field__input" name="{{ filter.name }}"><option value="">All</option>{% for c in filter.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></label>
       {%- endfor %}
       {%- if listing.sort %}<input type="hidden" name="sort" value="{{ listing.sort }}">{% endif %}
+      {%- if listing.positions %}<input type="hidden" name="as" value="positions">{% endif %}
       <div class="trade-filters__go">{{ button("Show trades", kind="secondary", block=true) }}</div>
     </form>
     {%- endif %}
-    <p class="evidence__caption">{% if listing.filtered %}<span class="num">{{ Figure(listing.shown, "trades")|count }}</span> of <span class="num">{{ Figure(listing.total, "trades")|count }}</span>{% else %}<span class="num">{{ Figure(listing.total, "trades")|count }}</span>{% endif %} {{ "trade" if listing.total == 1 else "trades" }}.</p>
+    <p class="evidence__caption">{% if listing.filtered %}<span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span> of <span class="num">{{ Figure(listing.total, unit_noun())|count }}</span>{% else %}<span class="num">{{ Figure(listing.total, unit_noun())|count }}</span>{% endif %} {{ unit_noun(listing.total) }}.</p>
     {%- if listing.filtered %}
     <p class="trade-filters__clear"><a href="{{ listing.clear_href }}">Clear filters</a></p>
     {%- endif %}
     {%- if listing.shown > 1 %}
     <p class="trade-sorts body-small">Sort: {% for x in listing.sorts %}{% if x.on %}<span class="trade-sorts__on" aria-current="true">{{ x.label }}</span>{% else %}<a class="link" href="{{ x.href }}">{{ x.label }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
     {%- endif %}
+    {%- if listing.positions_offered and listing.shown %}
+    <p class="trade-positions body-small"><a class="link" href="{{ listing.positions_href }}">{% if listing.positions %}Show one trade per row{% else %}Show as positions{% endif %}</a></p>
+    {%- if listing.positions %}
+    <p class="trade-positions__note body-small">Option legs on the same underlying and expiry, opened within five minutes of each other, are shown together. A leg added while they were open marks the group adjusted; a close and an open in the next expiry within five minutes marks it rolled. Every figure is the same as one trade per row.</p>
+    {%- endif %}
+    {%- endif %}
     {%- if listing.shown %}
     {%- if listing.pages > 1 %}
-    <p class="trade-pager__range body-small">Trades <span class="num">{{ Figure(listing.first, "trade") }}</span>–<span class="num">{{ Figure(listing.last, "trade") }}</span> of <span class="num">{{ Figure(listing.shown, "trades")|count }}</span>.</p>
+    <p class="trade-pager__range body-small">Trades <span class="num">{{ Figure(listing.first, unit_noun(1)) }}</span>–<span class="num">{{ Figure(listing.last, unit_noun(1)) }}</span> of <span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span>.</p>
     {%- endif %}
     {{ trades(listing.groups, dense=true) }}
     {%- if listing.pages > 1 %}

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.charges import compute
+from services.production.ctr.intake import confirmed as cols
 from services.production.db import models as m
 
 UNSAID = "unsaid"
@@ -80,6 +81,30 @@ def trading_days(sess: Session, imp: m.Import) -> set[str]:
 def gross_of(sess: Session, imp: m.Import) -> Decimal:
     """The whole result as the tradebook gives it, before any charge."""
     return sum(sess.scalars(select(m.Trip.gross).where(m.Trip.import_id == imp.id)), Decimal(0))
+
+
+def stated(sess: Session, imp: m.Import | None) -> bool:
+    """Whether any of this import's trips carry his broker's own charges: source "statement",
+    from his file (Dhan's Global Transactions) or from his statements."""
+    if imp is None or getattr(imp, "id", None) is None:
+        return False
+    return (
+        sess.scalar(
+            select(m.TripCharge.id)
+            .where(m.TripCharge.import_id == imp.id, m.TripCharge.source == "statement")
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def known(sess: Session, imp: m.Import | None) -> bool:
+    """Whether this import's charges are known: in the file, worked out by us from the rate
+    table, or his broker's own. The one question every page's gross wording follows;
+    ``calculated`` stays for the "worked out from published rates" line alone."""
+    if imp is None:
+        return False
+    return bool(getattr(imp, "fees_available", False)) or calculated(sess, imp) or stated(sess, imp)
 
 
 def calculated(sess: Session, imp: m.Import | None) -> bool:
@@ -224,6 +249,10 @@ def build(sess: Session, trader: m.Trader, imp: m.Import) -> ChargesView | None:
     """The line's figures. None when nothing applies, and then no page changes."""
     if imp.fees_available:
         return None  # the tradebook carries its own charges
+    if cols.is_confirmed(imp.adapter_id):
+        # Read from the columns he confirmed: before charges until a checked reader reads
+        # his broker's file, so a charges file kept from an earlier record is not put here.
+        return None
     stated = statement_days(sess, trader)
     days = trading_days(sess, imp)
     covered = days & stated.keys()

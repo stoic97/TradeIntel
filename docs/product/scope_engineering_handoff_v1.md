@@ -64,12 +64,24 @@ The backend already computes every figure. This is mostly a **frontend rebuild i
 
 | # | Chapter | Facts, in slice order | Fact key |
 |---|---|---|---|
-| 1 | Where your results came from | What your tradebook has been hiding · Your worst trading days · Where the money came from · Where the money went | `hidden` · `worst-days` · `money` · `charges` |
+| 1 | Where your results came from | What your tradebook has been hiding · Your worst trading days · Your best trading days · Where the money came from · Where the money went | `hidden` · `worst-days` · `best-days` · `money` · `charges` |
 | 2 | Your patterns | Your wins and losses · Longest losing run · The clock · The minute before you bought · After you clicked | `math` · `run` · `clock` · `before` · `after` |
 | 3 | Your behaviour | After two straight losses · Your size after a loss · How fast you went back in · Same way again · The day after a big day · Your busiest day · After you closed | `down` · `size` · `back-in` · `same-way` · `next-day` · `busiest` · `after-close` |
 | 4 | What we read | What we read · Trades with a risk figure · What we have not told you | `unread` · `risk` · `not-told` |
 
-Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Eight facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Where the money went (TICKET-995), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
+Opening all four chapters covers the whole Mirror. Chapter 4 is the honest close and has no feedback question. Nine facts are off the phone dial and sit in a list under it (`on_phone_dial=False`): Your best trading days (TICKET-1224), the worst days' page with the sign turned and the ten days drawn together (it has no wedge on the desktop dial either, `on_desktop_dial=False`: it sits right after Your worst trading days in the chapter's list and is reached from that page and the list), Where the money went (TICKET-995), The minute before you bought (TICKET-899), After you clicked (TICKET-1001), Your size after a loss (TICKET-996), How fast you went back in, Same way again and The day after a big day (TICKET-1006) and After you closed (TICKET-1009). History: Share of your result is a line on Your worst trading days now (TICKET-817), and How long you hold and Strike rate are one fact, Your wins and losses (TICKET-819).
+
+### Hero screens
+
+One frame draws every hero screen (`templates/scope/hero/frame.html`, route `/scope/hero/{key}`), and `scope_map.HEROES` declares them, here in its order. Each opens one tap from its chapter's page, above the story cards, and on the sample as `/sample/hero/{key}`. Every screen has the report's Period and Book line, the info button over its title, and "Does this match your trading?" once at its foot, kept against its key (TICKET-1238). A screen added to `HEROES` turns `tests/unit/repo/test_handoff_facts.py` red until its row is here.
+
+| Key | Screen | Chapter | Route |
+|---|---|---|---|
+| `money` | Scope into your tradebook | 1 | `/scope/hero/money` |
+| `clock` | Scope into your clock | 2 | `/scope/hero/clock` |
+| `wins-and-losses` | Scope into your wins and losses | 2 | `/scope/hero/wins-and-losses` |
+| `behaviour` | Scope into your behaviour | 3 | `/scope/hero/behaviour` |
+| `after-loss` | Scope into your decisions | 3 | `/scope/hero/after-loss` |
 
 ### States and edge cases
 
@@ -110,12 +122,13 @@ Screen numbers match the PNG names in `docs/design/screens/`. **Routes here over
 | 13 | One number | `/budget` | Restyle; moved | Now straight after the reveal (TR-008) |
 | 14 | Scope home | `/mirror` | New | Replaces the long Mirror page |
 | 15 | Chapter 1–4 | `/mirror/chapter/{n}` | New | |
-| 16 | Fact (19) | `/mirror/fact/{key}` | New | Keys in §4 |
+| 16 | Fact (20) | `/mirror/fact/{key}` | New | Keys in §4 |
 | 17 | Accurate / Not sure / Wrong | `POST /mirror/chapter/{n}/feedback` | New | B4 |
 | 18, 18b, 18c | Journals, one Journal, earlier Journals | `/journals`, `/journals/{id}`, `/journals/catch-up` | Restyle | WTP question stays inside the Journal |
 | 19 | Leaving card | top of `/journals`, once, after the first Journal | New | B7; D2 |
 | 20 | Home, signed in | `/` (signed in) | New | Headline card, latest Journals, upload |
 | 21, 21b, 21c | Account, delete, deleted | `/account`, `/account/delete` | Restyle | Delete is one page with a checkbox |
+| 22 | Hero screen | `/scope/hero/{key}` | New | Keys in §4, Hero screens. One frame; on the sample at `/sample/hero/{key}`; "Does this match your trading?" posts to `POST /scope/hero/{key}/feedback` |
 | Edge | Six edge-state screens | as above | New / restyle | §4 |
 | Desktop | Scope home, Chapter 1, worst-days fact at 1440 | same routes | New | Dial beside the story |
 

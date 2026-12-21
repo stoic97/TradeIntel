@@ -11,9 +11,9 @@
 {%- else %}
 {{ meter_head(b) }}
 {{ rest(b.data.rest) }}
-<p class="mirror">On <span class="num">{{ Figure(v.came_back, "trades")|count }}</span> of <span class="num">{{ Figure(v.losers, "trades")|count }}</span> losing trades, the market came back past your entry within 30 minutes of you closing.</p>
+<p class="mirror">On <span class="num">{{ Figure(v.came_back, unit_noun())|count }}</span> of <span class="num">{{ Figure(v.losers, unit_noun())|count }}</span> losing {{ unit_noun() }}, the market came back past your entry within 30 minutes of you closing.</p>
 {%- if v.chips %}
 <p class="body-small hero-note">Points the market moved in your direction after you closed, {{ v.underlying }}</p>
 {%- endif %}
-{{ behind(b.trades, b.href) }}
+{{ behind(b.trades, b.href, b.which) }}
 {%- endif %}

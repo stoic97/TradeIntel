@@ -1,0 +1,68 @@
+{#- The docked connect guide (connect_guides.py, static/js/connect-guide.js).
+
+    The card's button opens the broker's page in a new tab and docks this panel: its heading,
+    "Step k of N" with a bar, Close, then the broker's steps as an accordion, one open at a
+    time. Each step asks for the values he gets there, in boxes that mirror the main form's (the
+    form's boxes are what is sent; these carry no name), each with Paste. The values he types
+    into the broker's form carry Copy. A step ticks from what he did (data-done-when: the page
+    opened, the redirect URL copied; data-asks: its boxes filled), never from Next. On the last
+    step the right button is the form's own, disabled until every box is filled, with what
+    pressing it agrees to above it.
+
+    Everything here is drawn hidden: without a script the guide is not offered, and the card's
+    form and the steps beside it work alone. Wide screen: docked at the right. Phone: a sheet
+    the full width of the screen. -#}
+{% from "_components.html" import broker_logo %}
+{% from "_copy.html" import copy_value %}
+{% from "_guide_me.html" import guide_me_blocked %}
+
+{% macro connect_guide_button(f) -%}
+<p class="connect-frame__guide-me"><button class="btn btn--secondary" type="button" data-guide-open data-shown="{{ f.guide.shown }}" aria-controls="connect-guide" aria-expanded="false" hidden>{{ f.guide.open }}</button></p>
+{%- endmacro %}
+
+{% macro connect_guide(f, heading) -%}
+<section class="guide-dock" id="connect-guide" data-connect-guide data-broker="{{ f.key }}" data-url="{{ f.url }}" data-redirect="{{ f.redirect_url }}" data-step-of="{{ f.guide.step_of }}" aria-labelledby="connect-guide-title" tabindex="-1" hidden>
+  <header class="guide-dock__head">
+    <p class="guide-dock__logo">{{ broker_logo(f.broker, 28) }}</p>
+    <h2 class="subhead guide-dock__title" id="connect-guide-title">{{ heading }}</h2>
+    <button class="btn btn--text guide-dock__close" type="button" data-guide-close aria-label="{{ f.guide.close_label }}">{{ f.guide.close }}</button>
+    <p class="body-small guide-dock__count" data-guide-count aria-live="polite"></p>
+    <div class="guide-dock__bar" aria-hidden="true"><span class="guide-dock__fill" data-guide-bar></span></div>
+    <p class="guide-dock__open"><a class="btn btn--secondary guide__open" href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.open_label }}</a></p>
+  </header>
+  {{ guide_me_blocked(f.blocked, f.url) }}
+  <ol class="guide-dock__steps body-small">
+    {%- for s in f.steps %}
+    <li class="guide-dock__step" data-guide-step data-asks="{{ s.asks|join(' ') }}" data-done-when="{{ s.done_when }}">
+      <button class="guide-dock__step-head" type="button" data-guide-step-head aria-expanded="false"><span class="guide-dock__step-title">{{ s.title }}</span> <span class="guide-dock__tick" data-guide-tick hidden><span aria-hidden="true">✓</span><span class="visually-hidden">{{ f.guide.done }}</span></span></button>
+      <div class="guide-dock__step-body" data-guide-step-body hidden>
+        <p class="connect-steps__body">{{ s.body }}</p>
+        {%- if s.boxed %}
+        <dl class="connect-boxed">
+          {%- for b in s.boxed %}
+          <div class="connect-boxed__row"><dt class="connect-boxed__label">{{ b.label }}</dt><dd class="connect-boxed__value">{{ copy_value(b.value, b.label, f.copy_label, f.copied_label, button=b.copy) }}</dd></div>
+          {%- endfor %}
+        </dl>
+        {%- endif %}
+        {%- for name in s.asks %}
+        {%- set x = f.field_by_name[name] %}
+        <div class="field guide-dock__field">
+          <label class="field__label" for="guide-field-{{ name }}">{{ x.label }}</label>
+          <span class="guide-dock__paste-row"><input class="field__input" id="guide-field-{{ name }}" data-mirror="{{ name }}" type="{{ 'password' if x.secret else 'text' }}" autocomplete="{{ 'new-password' if x.secret else 'off' }}" placeholder="{{ x.placeholder }}" data-1p-ignore data-lpignore="true" data-form-type="other" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="btn btn--pill-small" type="button" data-paste="{{ name }}" aria-label="{{ f.guide.paste }} {{ x.label }}">{{ f.guide.paste }}</button></span>
+          <p class="field__error" data-paste-blocked="{{ name }}" role="status" hidden>{{ f.guide.paste_blocked }}</p>
+        </div>
+        {%- endfor %}
+      </div>
+    </li>
+    {%- endfor %}
+  </ol>
+  <p class="body-small guide-dock__note">{{ f.guide.note }}</p>
+  <p class="body-small guide-dock__last">{{ f.expiry }}</p>
+  <p class="body-small guide-dock__agreement" data-guide-agreement hidden>{{ f.agreement }}</p>
+  <div class="guide-dock__nav">
+    <button class="btn btn--secondary" type="button" data-guide-back>{{ f.guide.back }}</button>
+    <button class="btn btn--primary" type="button" data-guide-next>{{ f.guide.next }}</button>
+    <button class="btn btn--primary" type="button" data-guide-connect disabled hidden>{{ f.button }}</button>
+  </div>
+</section>
+{%- endmacro %}

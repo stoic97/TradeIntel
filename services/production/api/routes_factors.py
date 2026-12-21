@@ -18,6 +18,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import trade_list as TL
 from services.production.api.routes_identity import current_trader, page
 from services.production.charges import waterfall
+from services.production.ctr.intake import outcomes
 from services.production.ctr.profiles import registry as profiles
 from services.production.db.session import make_session
 from services.production.eligibility import assess as el
@@ -42,10 +43,11 @@ def _his_file(request: Request) -> dict[str, str] | None:
         assert imp is not None  # load_for gives trips only with the import they came from
         expiries = loader.expiries_for(sess, imp)
         entries = waterfall.load(sess, trader, imp)  # his trades' charges, as the report reads them
+        unit = outcomes.unit_of(imp)  # read from the record's rows, while they can be read
     eligibility = el.assess(trips)
     enough = frozenset(v.test.id for v in eligibility.enough)
     short = frozenset(v.test.id for v in eligibility.short)
-    ctx = SF.record_context(trips, waterfall.build(entries, trips))
+    ctx = SF.record_context(trips, waterfall.build(entries, trips), unit)
     figs = SF.facts(ctx, imp)
     states = {key: fig.get("state") for key, fig in figs.items()}
     # A filter is seen when some trade sits under one of its choices: a reader that answers with

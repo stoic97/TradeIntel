@@ -28,7 +28,9 @@ from typing import Any, cast
 from urllib.parse import urlencode
 
 from services.production.api import formatting
+from services.production.api import leg_groups as LG
 from services.production.api import scope_map as S
+from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
@@ -155,6 +157,23 @@ def expiry_day_or_not(t: mx.Trip, expiries: dict) -> Choice | None:
     return EXPIRY_DAYS[0] if days == 0 else EXPIRY_DAYS[1]
 
 
+def expiry_of(t: mx.Trip, expiries: dict) -> date | None:
+    """His contract's expiry, read by the first leg as every expiry filter here reads it; None for
+    shares, or a contract whose expiry the record can't tell (TICKET-822)."""
+    if not t.lines:
+        return None
+    return expiries.get(loader.expiry_key(t.lines[0]))
+
+
+def expired_on(t: mx.Trip, expiries: dict) -> Choice | None:
+    """The date his contract expired: Your calendar's expiry days open their trades with it."""
+    expiry = expiry_of(t, expiries)
+    if expiry is None:
+        return None
+    iso = expiry.isoformat()
+    return iso, iso, formatting.day(iso)
+
+
 def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     """The date he closed it, in the instrument's zone: the calendar's day (TICKET-993)."""
     iso = t.exit_ts.date().isoformat()
@@ -229,6 +248,32 @@ def limit_members(figure: str, trips: list[mx.Trip]) -> frozenset[str]:
         days = set(counts.day_ids)
         return frozenset(t.trip_id for t in trips if t.trading_day in days)
     return frozenset(counts.after_ids)
+
+
+RULES_OF = "your rules"
+"""The lookup's key for the trades behind a Rule adherence figure: the figure's name and the ids of
+the trades it counted. They are read from ``routes_rules.adherence_of`` over the whole record, the
+same reading the page counts with, so the score and the governed count open exactly their trades."""
+
+RULE_FIGURES = {"governed": "Trades your rules applied to"}
+
+
+def _rule(t: mx.Trip, lookup: dict) -> Choice | None:
+    chosen = lookup.get(RULES_OF)
+    if chosen is None or t.trip_id not in chosen[1]:
+        return None
+    return 0, chosen[0], RULE_FIGURES[chosen[0]]
+
+
+FALL_OF = "the trades in his max drawdown"
+"""The lookup's key for the trades closed in his deepest fall from a peak (``metrics.
+fall_from_peak``): the money page's shaded stretch and its row open exactly these."""
+
+
+def _fall(t: mx.Trip, lookup: dict) -> Choice | None:
+    if t.trip_id not in lookup.get(FALL_OF, frozenset()):
+        return None
+    return 0, "deepest", "In your max drawdown"
 
 
 AFTER_OF = "the last trade's result before each trade"
@@ -341,10 +386,10 @@ DAY_THIRD_OF = "the third of his days by trades"
 
 def _trades_label(lo: int, hi: int | None) -> str:
     if hi is None:
-        return f"{lo} or more trades"
+        return f"{lo} or more {units.noun()}"
     if lo == hi:
-        return f"{lo} trade" if lo == 1 else f"{lo} trades"
-    return f"{lo}–{hi} trades"
+        return f"{lo} {units.noun(lo)}"
+    return f"{lo}–{hi} {units.noun()}"
 
 
 def day_thirds(
@@ -500,6 +545,22 @@ def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     ]
 
 
+def big_loss(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A loser past the wins-and-losses page's line (mx.is_big_loss): the biggest-losers block
+    of the wins-and-losses screen opens exactly the trades its line counts."""
+    if not mx.is_big_loss(t):
+        return None
+    return 0, "yes", f"Lost more than ₹{mx.BIG_LOSS_RUPEES:,.0f}"
+
+
+def quick_close(t: mx.Trip, _lookup: dict) -> Choice | None:
+    """A winner or a loser closed within five minutes (mx.is_quick_close): the quick-closes block
+    opens exactly the trades its line reads."""
+    if not mx.is_quick_close(t):
+        return None
+    return 0, "yes", "Won or lost, closed within 5 minutes"
+
+
 BOOK_GROUP_OF = "the book each trade is in, as the verdict splits them"
 """The lookup's key for each trade's book as ``mx.book_groups`` names it, "Other options" too."""
 
@@ -540,6 +601,7 @@ FILTERS = (
     Filter("days", "Expiry day or not", expiry_day_or_not, only=frozenset({"risk"})),
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
+    Filter("expired_on", "Contract expired on", expired_on, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
@@ -549,12 +611,19 @@ FILTERS = (
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
     Filter("counted", "Counted in", counted, only=frozenset({"risk"}), many=True, quiet=True),
+    # The wins-and-losses screen's blocks each open their own trades of a book (TICKET-1245).
+    Filter("big_loss", "Biggest losers", big_loss, only=frozenset({"math"}), quiet=True),
+    Filter("quick", "Closed within 5 minutes", quick_close, only=frozenset({"math"}), quiet=True),
     Filter("half", "Half of the book's days", _half, only=frozenset({"hidden"})),
     Filter("charge", "Charge", _charge, only=frozenset({"charges"}), many=True),
     # Your process opens each figure's trades, whatever row drew it.
     Filter("line", "Your process", _line, only=frozenset({"risk"}), quiet=True),
     # Your day limit's counted figures open the trades they add up (TICKET-974).
     Filter("limit", "Your day limit", _limit, only=frozenset({"risk"}), quiet=True),
+    # Rule adherence's score and governed count open the trades they counted.
+    Filter("rules", "Your rules", _rule, only=frozenset({"risk"}), quiet=True),
+    # The money page's max drawdown opens the trades closed in it.
+    Filter("fall", "Your max drawdown", _fall, only=frozenset({"risk"}), quiet=True),
     Filter(
         "after",
         "After a loss or a win",
@@ -608,8 +677,12 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
             )
             or frozenset(),
         )
+    if key == "risk" and query.get("fall") == "deepest":
+        lookup[FALL_OF] = frozenset(mx.fall_from_peak(behind).trip_ids)
     if key == "risk" and query.get("limit") in LIMIT_FIGURES:
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
+    if key == "risk" and query.get("rules") in RULE_FIGURES:
+        lookup[RULES_OF] = (query["rules"], ctx.get("rule_members", {}).get(query["rules"], ()))
     for f in FILTERS:
         if f.only is not None and key not in f.only:
             continue
@@ -655,10 +728,12 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         else 1
     )
     start = (page - 1) * PAGE_SIZE
+    as_positions = query.get("as") == POSITIONS
 
     def href(**changes) -> str:
         params = {name: c["value"] for name, c in chosen.items()}
         params.update({"sort": sort or None, "page": page if page > 1 else None})
+        params.update({"as": POSITIONS if as_positions else None})
         params.update(changes)
         kept = {k: v for k, v in params.items() if v not in (None, "")}
         return "?" + urlencode(kept) if kept else "?"
@@ -669,7 +744,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     # come one after another, each newest first; a chosen sort orders the whole list across them.
     numbers = {t.trip_id: i for i, t in enumerate(ctx["trips"], start=1)}
     ordered = SORT_KEYS[sort or "newest"](shown)
-    if key == "risk" and chosen:
+    if as_positions:
+        groups = _page_of(positions_groups(ordered, expiries, numbers, S.printed(ctx)), start)
+    elif key == "risk" and chosen:
         words = [c["label"] for c in chosen.values()]
         if sort:
             words.append(SORT_WORDS[sort])
@@ -711,7 +788,37 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         "last": min(start + PAGE_SIZE, len(shown)),
         "next_href": href(page=page + 1) if page < pages else None,
         "prev_href": href(page=page - 1 if page > 2 else None) if page > 1 else None,
+        # The positions view (TICKET-1316's ruling: a view, not a change): offered on any list
+        # with an option trade, as a plain link, so it works without a script.
+        "positions": as_positions,
+        "positions_offered": any(t.is_option for t in behind),
+        "positions_href": href(**{"as": None if as_positions else POSITIONS, "page": None}),
     }
+
+
+POSITIONS = "positions"
+"""The trade list's ``as`` value for the positions view."""
+
+
+def positions_groups(
+    ordered: list[mx.Trip], expiries: dict, numbers: dict[str, int], nets: dict[str, Decimal]
+) -> list[dict]:
+    """The trades as the positions he built (leg_groups): each group of two or more legs, or an
+    adjusted or rolled one, under its underlying, expiry and shape, then every other trade under
+    one heading. Groups and trades keep the list's order; the figures are the list's own."""
+    place = {t.trip_id: i for i, t in enumerate(ordered)}
+    shown = [g for g in LG.group_legs(ordered, expiries) if g.is_group]
+    shown.sort(key=lambda g: min(place[t.trip_id] for t in g.trips))
+    grouped = {t.trip_id for g in shown for t in g.trips}
+    out = []
+    for g in shown:
+        trips = sorted(g.trips, key=lambda t: (t.entry_ts, t.trip_id))
+        title = f"{g.underlying} · expiry {formatting.day(g.expiry.isoformat())} · {LG.shape(g)}"
+        out.append(S.listed(title, [S.trade(t, numbers[t.trip_id], nets) for t in trips]))
+    singles = [t for t in ordered if t.trip_id not in grouped]
+    if singles:
+        out.append(S.listed(LG.SINGLES, [S.trade(t, numbers[t.trip_id], nets) for t in singles]))
+    return out
 
 
 def none_why(key: str, f: dict) -> dict | None:

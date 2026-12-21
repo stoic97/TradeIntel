@@ -15,7 +15,7 @@
   <p class="lead import__asks">
     {%- if rejected %}<span class="num">{{ Figure(rejected|length, "rows")|count }}</span> {% if rejected|length == 1 %}row{% else %}rows{% endif %} couldn't be read.{% endif %}
     {%- if rejected and groups %} {% endif %}
-    {%- if groups %}<span class="num">{{ Figure(groups|length, "trades")|count }}</span> {{ "trade may be a duplicate; confirm it." if groups|length == 1 else "trades may be duplicates; confirm them." }}{% endif -%}
+    {%- if groups %}<span class="num">{{ Figure(groups|length, unit_noun())|count }}</span> {{ unit_noun(1) ~ " may be a duplicate; confirm it." if groups|length == 1 else unit_noun() ~ " may be duplicates; confirm them." }}{% endif -%}
   </p>
   {%- endif %}
   {%- if imp.outcome.value == "rejected" %}
@@ -24,7 +24,7 @@
   {%- else %}
   {%- if read_again %}
   <p class="lead">This is the same file, read with newer code. Your figures may differ from before.</p>
-  <p class="body"><span class="num">{{ Figure(imp.trips_reconstructed, "trades")|count }}</span> {{ "trade" if imp.trips_reconstructed == 1 else "trades" }} now, <span class="num">{{ Figure(trades_before, "trades")|count }}</span> before.</p>
+  <p class="body"><span class="num">{{ Figure(imp.trips_reconstructed, unit_noun())|count }}</span> {{ unit_noun(imp.trips_reconstructed) }} now, <span class="num">{{ Figure(trades_before, unit_noun())|count }}</span> before.</p>
   {%- if moved %}
   <section class="import__section">
     <h2 class="card-title">What moved</h2>
@@ -69,7 +69,7 @@
   {%- if charges_offered is defined and charges_offered %}
   <a class="link import__next" href="/imports/{{ imp.id }}/charges">Add charges, if you have them: a file from your broker.</a>
   {%- endif %}
-  {%- if not imp.fees_available and not calculated %}
+  {%- if not imp.fees_available and not charges_known %}
   <p class="gross-line">This export has no charges column, so every rupee figure from it is gross — before brokerage and taxes. We do not estimate what is not in the file.</p>
   {%- endif %}
   {%- if rejected %}

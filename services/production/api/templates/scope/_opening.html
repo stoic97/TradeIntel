@@ -18,7 +18,7 @@ No difference we can stand behind.
     otherwise open with "No difference". Counted; no comparison word. -#}
 {% macro down_averages(f, two_losses) -%}
 {%- if not f.post_loss_sentence and two_losses.condition and two_losses.comparison and two_losses.condition_mean is not none and two_losses.comparison_mean is not none -%}
-After two straight losses you averaged <span class="opening-figure">{{ money(two_losses.condition_mean, exact=true) }}</span> a trade; on your other trades after two had closed, <span class="opening-figure">{{ money(two_losses.comparison_mean, exact=true) }}</span>.
+After two straight losses you averaged <span class="opening-figure">{{ money(two_losses.condition_mean, exact=true) }}</span> a {{ unit_noun(1) }}; on your other trades after two had closed, <span class="opening-figure">{{ money(two_losses.comparison_mean, exact=true) }}</span>.
 {%- endif -%}
 {%- endmacro %}
 
@@ -33,19 +33,19 @@ Your winners are bigger than your losers ({{ Figure(gap.winner, "rupees")|rupees
 {%- if f.post_loss_level == "worth_watching" -%}
 Something showed up here, but it didn't clear the bar a finding has to clear. Upload more months to confirm.
 {%- elif f.post_loss_needs -%}
-There aren't enough trades yet to test it: it needs {% if f.post_loss_needs.condition %}<span class="num">{{ Figure(f.post_loss_needs.condition, "trades")|count }}</span> more right after two straight losses{% if f.post_loss_needs.comparison %} and {% endif %}{% endif %}{% if f.post_loss_needs.comparison %}<span class="num">{{ Figure(f.post_loss_needs.comparison, "trades")|count }}</span> more of your other trades{% endif %}.
+There aren't enough trades yet to test it: it needs {% if f.post_loss_needs.condition %}<span class="num">{{ Figure(f.post_loss_needs.condition, unit_noun())|count }}</span> more right after two straight losses{% if f.post_loss_needs.comparison %} and {% endif %}{% endif %}{% if f.post_loss_needs.comparison %}<span class="num">{{ Figure(f.post_loss_needs.comparison, unit_noun())|count }}</span> more of your other trades{% endif %}.
 {%- endif -%}
 {%- endmacro %}
 
 {% macro busiest_sentence(days) -%}
-Your busiest day had <span class="num">{{ Figure(days.busiest_trips, "trades")|count }}</span> {{ "trade" if days.busiest_trips == 1 else "trades" }}, against <span class="num">{{ Figure(days.normal_day, "trades") }}</span> on your normal day.
+Your busiest day had <span class="num">{{ Figure(days.busiest_trips, unit_noun())|count }}</span> {{ unit_noun(days.busiest_trips) }}, against <span class="num">{{ Figure(days.normal_day, unit_noun()) }}</span> on your normal day.
 {%- endmacro %}
 
 {#- Your size after a loss (TICKET-996). The counted line states both groups side by side,
     whichever way they point; an average needs 30 in its group. -#}
 {% macro size_line(f) -%}
 {%- set loss, win = f.groups[0], f.groups[1] -%}
-After a loss {% if loss.enough %}you traded <span class="num">{{ Figure(loss.mean, "lots")|lots }}</span> lots on average (<span class="num">{{ Figure(loss.trades, "trades")|count }}</span> trades){% else %}you took <span class="num">{{ Figure(loss.trades, "trades")|count }}</span> {{ "trade" if loss.trades == 1 else "trades" }}, too few to average{% endif %}; after a win, {% if win.enough %}<span class="num">{{ Figure(win.mean, "lots")|lots }}</span> (<span class="num">{{ Figure(win.trades, "trades")|count }}</span> trades){% else %}<span class="num">{{ Figure(win.trades, "trades")|count }}</span>, too few to average{% endif %}.
+After a loss {% if loss.enough %}you traded <span class="num">{{ Figure(loss.mean, "lots")|lots }}</span> lots on average (<span class="num">{{ Figure(loss.trades, unit_noun())|count }}</span> {{ unit_noun() }}){% else %}you took <span class="num">{{ Figure(loss.trades, unit_noun())|count }}</span> {{ unit_noun(loss.trades) }}, too few to average{% endif %}; after a win, {% if win.enough %}<span class="num">{{ Figure(win.mean, "lots")|lots }}</span> (<span class="num">{{ Figure(win.trades, unit_noun())|count }}</span> {{ unit_noun() }}){% else %}<span class="num">{{ Figure(win.trades, unit_noun())|count }}</span>, too few to average{% endif %}.
 {%- endmacro %}
 
 {#- The claim, only when R12's bar passed on his own file, sizing up; otherwise nothing. -#}
@@ -59,6 +59,6 @@ You trade bigger right after a loss than right after a win, and it held in both 
 {%- if f.size_level == "worth_watching" -%}
 Something showed up here, but it didn't clear the bar a finding has to clear. Upload more months to confirm.
 {%- elif f.size_needs -%}
-There aren't enough trades yet to test it: it needs {% if f.size_needs.loss %}<span class="num">{{ Figure(f.size_needs.loss, "trades")|count }}</span> more right after a loss{% if f.size_needs.win %} and {% endif %}{% endif %}{% if f.size_needs.win %}<span class="num">{{ Figure(f.size_needs.win, "trades")|count }}</span> more right after a win{% endif %}.
+There aren't enough trades yet to test it: it needs {% if f.size_needs.loss %}<span class="num">{{ Figure(f.size_needs.loss, unit_noun())|count }}</span> more right after a loss{% if f.size_needs.win %} and {% endif %}{% endif %}{% if f.size_needs.win %}<span class="num">{{ Figure(f.size_needs.win, unit_noun())|count }}</span> more right after a win{% endif %}.
 {%- endif -%}
 {%- endmacro %}
