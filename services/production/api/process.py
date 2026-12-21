@@ -537,20 +537,19 @@ def day_control(reading: Reading) -> Row:
 
 
 def consistency(reading: Reading) -> Row:
-    months = mx.running_result(reading.trips).candles["month"]
-    made = {c.period for c in months if c.net > 0}
+    months = mx.months_made_money(reading.trips)
     lines = [
         Line(
             "months",
             (
                 "Made money in ",
-                _count(len(made), "months", "months"),
+                _count(months.made, "months", "months"),
                 " of ",
-                _count(len(months), "months"),
-                f" {_s(len(months), 'month', 'months')}.",
+                _count(months.of, "months"),
+                f" {_s(months.of, 'month', 'months')}.",
             ),
-            {"months": _ids(t for t in reading.trips if _closed(t)[:7] in made)},
-            Measure(len(made), "months", "count"),
+            {"months": months.trip_ids},
+            Measure(months.made, "months", "count"),
         ),
         Line(
             "halves",

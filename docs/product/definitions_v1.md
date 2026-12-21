@@ -198,6 +198,29 @@ The trade list can show his option trades as the positions he built (`api/leg_gr
 - A group shows when it has two or more legs, or was adjusted or rolled. Its result is the sum of its trades as each is printed. Its shape is said in words only: how many legs, how many bought and sold, adjusted, rolled. No strategy is named.
 - Each trade is read by its first leg's underlying and expiry. A trade with no known expiry, a share, a future, and a trade whose times are not in his file (a day-level export) are never grouped.
 
+## 17. Where in the option chain (TICKET-1310)
+
+Only a single option is placed: one leg, a call (CE) or a put (PE), with its strike. A position of
+several legs has no one strike, and a share or a future has none, so neither is placed.
+
+- **The price at entry.** The underlying's price is the open of its one-minute bar for the minute
+  the trade was opened (the minute is the entry time in India time, seconds dropped). With no bar
+  for that minute, that day's official close of the underlying is used, and the trade is marked as
+  placed from the close. With neither, the trade is not placed by strike.
+- **The strike step.** Scope's data lists no strike step, so it is read from his own strikes: the
+  smallest gap between two different strikes he traded on that underlying. With only one strike
+  traded there, there is no step and those trades are not placed by strike.
+- **Moneyness at entry.** A strike within half a step of the price, inclusive, is at the money.
+  Otherwise a call is in the money when its strike is below the price and a put when its strike is
+  above it; every other option is out of the money.
+- **Days to expiry at entry.** Weekdays after the day he opened it, up to and including the
+  contract's expiry; 0 when he opened it on the expiry day. Exchange holidays are not taken off,
+  because Scope keeps no holiday list. Three rows: expiry day (0), 1–2 days, 3 days or more. The
+  expiry is the one his file gives for the opening fill; with none, the trade has no row.
+- **Each cell and row** gives its trades, its result after charges, and how many of 100 made money
+  (wins over wins plus losses, the strike rate's own), the rate only from 30 trades (the clock's
+  minimum). Counts and facts only: no cell is called better or worse.
+
 ## A trade with its day and no time (TICKET-1304)
 
 Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.

@@ -2205,6 +2205,26 @@ def running_result(trips: list[Trip], book: str = "All") -> RunningResult:
     )
 
 
+@dataclass(frozen=True)
+class MonthsMadeMoney:
+    """N of M, and the trades N opens: those of the months that made money."""
+
+    made: int
+    of: int
+    trip_ids: frozenset[str]
+
+
+def months_made_money(trips: list[Trip]) -> MonthsMadeMoney:
+    """The one "made money in N of M months", for every page that says it. Same-day trades
+    only: a position held past the day is in no month of it, so a month where only such a
+    position closed is not counted in M. A month made money when its own result is above zero."""
+    same = same_day_trips(trips)
+    months = _candles(_running_points(same), "month")
+    made = {c.period for c in months if c.net > 0}
+    ids = frozenset(t.trip_id for t in same if _period(t.exit_ts.date(), "month") in made)
+    return MonthsMadeMoney(len(made), len(months), ids)
+
+
 def running_results(trips: list[Trip]) -> list[RunningResult]:
     """The whole record first, then each book in ``book_groups`` order."""
     return [running_result(trips)] + [running_result(ts, name) for name, ts in book_groups(trips)]
