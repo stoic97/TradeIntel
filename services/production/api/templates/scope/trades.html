@@ -15,7 +15,7 @@
     {%- if listing.filters %}
     <form class="trade-filters" method="get">
       {%- for filter in listing.filters %}
-      <label class="field"><span class="field__label">{{ filter.label }}</span><select class="field__input" name="{{ filter.name }}"><option value="">All</option>{% for c in filter.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="field__label">{{ filter.label }}</span><select class="field__input" name="{{ filter.name }}"><option value="">All</option>{% for c in filter.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{% if filter.name == "year" %}{{ Figure(c.label, "year") }}{% else %}{{ c.label }}{% endif %}</option>{% endfor %}</select></label>
       {%- endfor %}
       {%- if listing.sort %}<input type="hidden" name="sort" value="{{ listing.sort }}">{% endif %}
       {%- if listing.positions %}<input type="hidden" name="as" value="positions">{% endif %}

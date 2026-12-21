@@ -114,3 +114,28 @@ def dock_steps(html: str) -> list[tuple[str, str]]:
             r"(<li\b[^>]*\bdata-guide-step\b[^>]*>)(.*?)</li>", dock(html), re.DOTALL
         )
     ]
+
+
+# ---------- step 2's Authorize card (TICKET-1351) ----------
+
+
+class SignInStarted:
+    """A sign-in broker's press of Continue, followed through step 2's Authorize card: its
+    ``headers["location"]`` is the broker's sign-in page the card sends him on to, as the
+    press's own redirect was before the card. A press the route refused is returned as it is."""
+
+    def __init__(self, answer, login: str) -> None:
+        self.status_code = answer.status_code
+        self.headers = {"location": login}
+        self.text = answer.text
+
+
+def through_authorize(him, answer):
+    """Follow a press of Continue to the Authorize card, and read where the card goes next."""
+    location = answer.headers.get("location", "") if answer.status_code == 303 else ""
+    if not location.endswith("/authorize"):
+        return answer
+    card = him.get(location)
+    found = re.search(r'<meta http-equiv="refresh" content="1;url=([^"]+)">', card.text)
+    assert found, "the Authorize card moves on to the broker's sign-in page"
+    return SignInStarted(answer, unescape(found.group(1)))

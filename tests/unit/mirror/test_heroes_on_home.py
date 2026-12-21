@@ -4,7 +4,8 @@ Gate (the ticket) and the founder's rulings of 20 Dec 2026 (comment 18828):
 - the wedges are Behaviour, Decisions, Wins and losses and Clock (home standard B4), each one
   tap from its hero screen; the centre opens Basics;
 - each wedge's figure is its hero screen's aha (heroes.pick_aha), the object that screen renders;
-  Wins and losses is the patterns answer until its own screen is on main;
+  Wins and losses' aha is a book's win rate against break-even (no rupee sides), printed as its
+  bar writes it and marked by B2's strike-rate test on that book's rates;
 - exactly 0 or 1 wedge is marked (B4); a group with too few trades shows its name, no figure,
   "Not enough trades yet", and is never marked;
 - "Start here" under the dial: the marked group, else the first in B4 order with enough trades;
@@ -19,7 +20,11 @@ same-day WIDGETOIL option trades. Counted by hand from the JSON, before any run:
     833.33. Lost: 32 trades, -30,000, an average loser of 937.50. t11 and t13 closed at 0 and
     the rate leaves them out, so 6 of 38 = 15.8, written 16 of 100. Break-even at those
     averages is 937.50 / (833.33 + 937.50) = 52.9, written 53 of 100. 16 is under it: B2's
-    strike-rate test holds and Wins and losses is marked.
+    strike-rate test holds and Wins and losses is marked. One book (WIDGETOIL options, 40
+    trades, past the page's minimum of 30), so the wins-and-losses screen's aha is its first
+    block, that book's bar: "16 of 100 · needs 53 of 100", 53 - 16 = 37 more winners in every
+    100. Its "more per winner": an average winner of 937.50 x 32 / 6 = 5,000 would break even;
+    5,000 - 833.33 = 4,166.67, written ₹4,166 (test_hero_wins_and_losses.py, the same count).
     By the hour opened: 10:00 is 21 trades, -13,250 (t02 t06 t07 t12 t13 t16 t17 t18 t23 t24
     t25 t26 t28 t29 t30 t32 t33 t34 t38 t39 t40: -14,750 lost, +1,500 made); 09:00 is 14
     trades, -6,850. The clock screen's aha is that pair (test_hero_clock.py's own hand count),
@@ -130,14 +135,16 @@ def test_the_wedges_are_the_four_groups_in_b4_order_each_opening_its_page(client
         assert href(wedges["Behaviour"]) == "/scope/hero/behaviour"
         assert href(wedges["Decisions"]) == "/scope/hero/after-loss"
         assert href(wedges["Clock"]) == "/scope/hero/clock"
-        # Wins and losses: the page the screen map names until its hero screen is on main.
-        assert href(wedges["Wins and losses"]) == "/mirror/fact/math"
+        assert href(wedges["Wins and losses"]) == "/scope/hero/wins-and-losses"
 
 
 def test_the_centre_opens_basics(client):
+    """Basics is "Where your money went" (screen map), its own hero screen since 1243."""
     for svg in dials(client.get("/mirror").text):
         centre = re.search(r'<a class="scope__centre-link" href="([^"]+)"', svg)
-        assert centre and centre.group(1) == "/mirror/chapter/1"
+        assert centre and centre.group(1) == "/scope/hero/money"
+        assert "Basics: Where your money went" in svg
+    assert client.get("/scope/hero/money").status_code == 200
 
 
 def test_hovering_a_wedge_says_what_he_will_see(client):
@@ -173,7 +180,7 @@ def test_exactly_one_wedge_is_marked_and_it_is_wins_and_losses(client):
     marked = re.findall(
         r'class="home-groups__row home-groups__row--marked" data-group="(\w[\w-]*)"', html
     )
-    assert marked == ["math"]
+    assert marked == ["wins-and-losses"]
 
 
 def test_the_list_under_the_dial_says_each_wedges_words(client):
@@ -184,11 +191,14 @@ def test_the_list_under_the_dial_says_each_wedges_words(client):
             r'<li class="home-groups__row[^"]*" data-group="([\w-]+)">(.*?)</li>', html, re.S
         )
     }
-    assert list(rows) == ["behaviour", "after-loss", "math", "clock"]
+    assert list(rows) == ["behaviour", "after-loss", "wins-and-losses", "clock"]
     assert rows["behaviour"] == "Behaviour Not enough trades yet."
     assert rows["after-loss"] == "Decisions Not enough trades yet."
     assert "−₹13,250 across 21 trades" in rows["clock"]
-    assert "16 of 100" in rows["math"]
+    assert rows["wins-and-losses"] == (
+        "Wins and losses WIDGETOIL options: 16 of 100 · needs 53 of 100 · 37 more winners in"
+        " every 100."
+    )
 
 
 # ---------- gate 5: every figure equals the page it opens ----------
@@ -202,7 +212,9 @@ def test_the_clock_figure_is_what_its_hero_screen_prints(client):
 
 def test_the_wins_and_losses_figure_is_what_its_page_prints(client):
     wedge = slices(dials(client.get("/mirror").text)[1])["Wins and losses"]
-    assert "16 of 100" in text(client.get(href(wedge)).text)
+    aha = text(section(client.get(href(wedge)).text, 'data-hero-part="aha"'))
+    assert "16 of 100 · needs 53 of 100 · 37 more winners in every 100" in aha
+    assert "₹4,166 more per winner" in aha
 
 
 # ---------- the rule, on hand-made screens ----------
@@ -217,15 +229,64 @@ def screen(key: str, *sides: H.Side) -> H.Screen:
     return H.Screen(SM.HERO[key], [block], [], H.pick_aha([block]))
 
 
-def items(*screens: H.Screen, patterns: dict | None = None) -> list[dict]:
+WINS = "wins-and-losses"
+
+
+def wins_screen(bar: dict | None = None, carried: dict | None = None) -> H.Screen:
+    """Wins and losses' screen with its aha a book's bar, or (no bar) its too-few block."""
+    data = {"bar": bar, "carried": carried} if bar else {"books": 0, "minimum": 30}
+    block = H.Block(key="even-1" if bar else "too-few", title="A block", partial="", data=data)
+    return H.Screen(SM.HERO[WINS], [block], [], H.pick_aha([block]))
+
+
+class Whole:
+    def __init__(self, label: str, win: str, even: str):
+        self.label, self.win_percent, self.break_even_percent = label, D(win), D(even)
+
+
+class Book:
+    def __init__(self, label: str, win: str, even: str):
+        self.whole = Whole(label, win, even)
+
+
+def bar(book: str, win: int, need: int) -> dict:
+    return {"book": book, "win": win, "need": need, "line": f"{win} of 100", "counts": "n"}
+
+
+def items(*screens: H.Screen, wins: H.Screen | None = None, books=()) -> list[dict]:
     hero = {s.hero.key: s for s in screens}
     out = []
     for g in hg().GROUPS:
-        if g.hero:
-            out.append(hg().hero_item(g, hero[g.hero]))
+        if g.hero == WINS:
+            out.append(hg().wins_item(g, wins or wins_screen(), list(books)))
         else:
-            out.append(hg()._patterns_group(g, patterns or {"state": "not-enough"}))
+            out.append(hg().hero_item(g, hero[g.hero]))
     return SF.mark_first(out)
+
+
+def test_wins_and_losses_is_marked_on_its_books_own_rates_not_their_written_words():
+    """40.0 against 40.08 both write "40 of 100": still under break-even, so marked (B2)."""
+    got = hg().wins_item(
+        hg().GROUPS[2], wins_screen(bar("A", 40, 40)), [Book("A", "40.0", "40.08")]
+    )
+    assert got["figure"] == "40 of 100" and got["worse"] and not got["state"]
+    assert got["href"] == "/scope/hero/wins-and-losses"
+    level = hg().wins_item(
+        hg().GROUPS[2], wins_screen(bar("A", 53, 53)), [Book("A", "53.0", "52.9")]
+    )
+    assert not level["worse"]
+
+
+def test_wins_and_losses_first_in_b4_order_after_two_groups_that_made_money():
+    got = items(
+        screen("behaviour", side("a", "50"), side("b", "200")),
+        screen("after-loss", side("a", "10"), side("b", "300")),
+        screen("clock", side("a", "-700"), side("b", "100")),
+        wins=wins_screen(bar("A", 16, 53)),
+        books=[Book("A", "15.8", "52.9")],
+    )
+    assert [i["marked"] for i in got] == [False, False, True, False]
+    assert hg().start_here(got)["key"] == WINS
 
 
 def test_the_wedge_shows_the_ahas_lower_side_the_object_its_screen_renders():
@@ -281,12 +342,13 @@ def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
     stage = section(html, 'class="stage stage--home')
     card = section(stage, "data-start-here=")
     assert stage.index("scope__svg") < stage.index("data-start-here=")
-    assert 'data-start-here="math"' in card
-    said = text(card)
-    assert said.startswith("Start here 16 of 100")
-    assert "16 of 100" in said  # the patterns answer, both sides: its rate and break-even's
-    assert "Break-even at your average winner and loser: 53 of 100" in said
-    assert 'href="/mirror/fact/math"' in card
+    assert 'data-start-here="wins-and-losses"' in card
+    # The wins-and-losses screen's aha, its own two lines (by hand, the module docstring).
+    assert text(card) == (
+        "Start here WIDGETOIL options: 16 of 100 · needs 53 of 100 · 37 more winners in every"
+        " 100. ₹4,166 more per winner. Scope into your wins and losses"
+    )
+    assert 'href="/scope/hero/wins-and-losses"' in card
 
 
 def test_the_four_chapters_stay_below_the_card(client):
@@ -307,7 +369,7 @@ def test_the_first_screen_is_the_dial_and_the_card(client):
 
 def test_the_card_names_the_same_side_on_the_earlier_reading(client, engine, monkeypatch):
     # Without Wins and losses, Clock is the first marked group (its 10:00 side is a loss).
-    monkeypatch.setattr(hg(), "GROUPS", tuple(g for g in hg().GROUPS if g.hero))
+    monkeypatch.setattr(hg(), "GROUPS", tuple(g for g in hg().GROUPS if g.hero != WINS))
     read_again(engine, "c", {"t02"})
     card = text(section(client.get("/mirror").text, "data-start-here="))
     assert card.startswith("Start here WIDGETOIL options · 10:00")
@@ -319,7 +381,7 @@ def test_the_card_names_the_same_side_on_the_earlier_reading(client, engine, mon
 
 
 def test_one_reading_says_nothing_of_an_earlier_one(client, monkeypatch):
-    monkeypatch.setattr(hg(), "GROUPS", tuple(g for g in hg().GROUPS if g.hero))
+    monkeypatch.setattr(hg(), "GROUPS", tuple(g for g in hg().GROUPS if g.hero != WINS))
     assert "earlier reading" not in client.get("/mirror").text
 
 

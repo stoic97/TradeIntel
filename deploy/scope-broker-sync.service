@@ -1,0 +1,49 @@
+# /etc/systemd/system/scope-broker-sync.service
+#
+# The broker sync: one run of `cli broker-sync`, started by scope-broker-sync.timer. For each live
+# broker connection of every trader it runs the same run as Sync now (routes_broker_account.SYNC,
+# else connect_sync.FLOWS), one connection at a time, then exits. An ended key is never called:
+# Scope's copy is deleted (broker_connection.lapse) and he is asked to reconnect, as on a visit. A
+# failure is kept on the connection by its kind (note_sync_failed) and not retried until the next
+# run. Not a
+# second app process: ADR-007's one process still serves every request.
+#
+# Production only. Staging restores production's database and shares its file key, so this unit
+# on staging would fetch real traders' trades a second time. Staging's check runs one trader by
+# hand (docs/runbooks/deploy.md, "Broker sync").
+
+[Unit]
+Description=PlusEV Scope broker sync (one run)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=scope
+Group=scope
+WorkingDirectory=/srv/scope
+
+# The same keys as the app: SCOPE_DB, SCOPE_FILES, SCOPE_SECRET_KEY and SCOPE_FILE_KEY (each kept
+# key is decrypted with it, for its fetch only). Root-owned, 0600.
+EnvironmentFile=/etc/scope/scope.env
+
+ExecStart=/srv/scope/.venv/bin/python -m services.production.api.cli broker-sync
+
+# It must never starve the app on a 512 MB, one-vCPU droplet: lower priority, half a CPU at most,
+# and killed rather than allowed past 300 MB (a fetch reads one trader's record through the upload
+# pipeline, as an upload does). Each broker call is held to 10 seconds; the run's limit is a
+# ceiling for many traders, not a target.
+Nice=10
+CPUQuota=50%
+MemoryMax=300M
+TimeoutStartSec=30min
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/scope/data
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

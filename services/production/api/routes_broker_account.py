@@ -24,6 +24,7 @@ from services.production.api import (
     broker_chip,
     broker_fetch,
     brokers,
+    fyers_fetch,
     groww_fetch,
     upstox_fetch,
     zerodha_fetch,
@@ -40,6 +41,7 @@ SYNC = {
     zerodha_fetch.BROKER: (zerodha_fetch.fetch_now, zerodha_fetch.RECONNECT),
     upstox_fetch.BROKER: (upstox_fetch.fetch_now, upstox_fetch.RECONNECT),
     groww_fetch.BROKER: (groww_fetch.fetch_now, groww_fetch.RECONNECT),
+    fyers_fetch.BROKER: (fyers_fetch.fetch_now, fyers_fetch.RECONNECT),
 }
 """Each connected broker's Sync now, and where an ended key sends him."""
 

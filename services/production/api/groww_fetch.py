@@ -143,3 +143,11 @@ def fetch_now(request: Request, sess: Session, trader: m.Trader) -> str:
     """ "Fetch now": the same fetch as opening Scope, with no wait since the last one. Returns
     one of broker_fetch's NONE, DONE, BUSY, AGAIN or FAILED."""
     return _run(request, sess, trader, gap=timedelta(0))
+
+
+def sync(
+    request: Request, sess: Session, trader: m.Trader, progress: bf.Progress
+) -> tuple[str, bf.Came | None]:
+    """The Syncing page's run (``connect_sync``): Sync now's run, with no wait since the last
+    one. It does not count what came, so step 3 reads his record for that."""
+    return _run(request, sess, trader, gap=timedelta(0)), None

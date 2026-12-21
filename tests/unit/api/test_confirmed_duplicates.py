@@ -596,7 +596,7 @@ def test_the_review_says_what_happened_with_three_rows_and_counts_them(client, e
     assert SET_ASIDE_THREE in page
     assert (
         "Rows in the file 21 rows Rows we could read 18 rows Rows set aside 3 rows "
-        "Trades rebuilt 9 trades"
+        "3 repeat a trade already in the file Trades rebuilt 9 trades"
     ) in page
 
 

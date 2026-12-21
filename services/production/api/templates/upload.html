@@ -29,9 +29,6 @@
     {%- elif guide.file_only %}
     <p class="body upload__file-only">{{ guide.file_only }}</p>
     {%- endif %}
-    {%- if guide.pointer %}
-    <p class="body upload__pointer">{{ guide.pointer }} <a class="link" href="/connect?broker={{ chosen_broker.key }}">Connect {{ chosen_broker.name }}</a></p>
-    {%- endif %}
     {%- if not chosen_broker.reader %}
     {%- if chosen_broker.closed %}
     <p class="body upload__not-yet">{{ chosen_broker.closed }}</p>
@@ -63,16 +60,46 @@
     {%- endif %}
     <div class="upload-tab">
       {%- if chosen_broker.reader or chosen_broker.columns %}
-      <form class="upload" method="post" action="/upload" enctype="multipart/form-data" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="body" hx-indicator="#upload">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="broker" value="{{ chosen_broker.key }}">
-        {%- if not chosen_broker.broker %}
-        <input type="hidden" name="name" value="{{ chosen_broker.name }}">
+      <section class="card card--white upload-box" aria-labelledby="upload-box-title">
+        <div class="upload-box__head">
+          {%- if chosen_broker.broker %}
+          <p class="upload-box__logo">{{ broker_logo(chosen_broker.broker, 40) }}</p>
+          {%- endif %}
+          <div class="upload-box__heading">
+            <h2 class="subhead upload-box__title" id="upload-box-title">{{ guide.card_title }}</h2>
+            <p class="body-small upload-box__sub">{{ guide.card_sub }}</p>
+          </div>
+          {%- if guide.open_url %}
+          <p class="upload-box__guide">{{ guide_me_button(guide.open_url) }}</p>
+          {%- endif %}
+        </div>
+        {%- if guide.open_url %}
+        {{ guide_me_blocked(guide.blocked, guide.open_url) }}
         {%- endif %}
-        <label class="field upload__field upload__drop"><span class="field__label">Your {{ chosen_broker.name }} files</span><input class="upload__input" type="file" id="file" name="file" accept="{{ file_accept }}" multiple required><span class="field__hint">CSV or Excel, as many as you have: one per year, segment or account, up to 10 MB in all.</span></label>
-        <label class="field"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
-        {{ button("Upload") }}
-      </form>
+        <form class="upload" method="post" action="/upload" enctype="multipart/form-data" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="body" hx-indicator="#upload" data-upload-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="broker" value="{{ chosen_broker.key }}">
+          {%- if not chosen_broker.broker %}
+          <input type="hidden" name="name" value="{{ chosen_broker.name }}">
+          {%- endif %}
+          <label class="upload-drop" for="file" data-upload-drop>
+            <span class="upload-drop__title">{{ guide.drop_title }}</span>
+            <span class="upload-drop__chip">{{ guide.chip }}</span>
+            <span class="body-small upload-drop__together">{{ guide.together }}</span>
+            <span class="btn btn--secondary upload-drop__choose" aria-hidden="true">{{ guide.choose }}</span>
+            <input class="upload__input" type="file" id="file" name="file" accept="{{ file_accept }}" multiple required>
+            <span class="body-small upload-drop__chosen" data-upload-chosen aria-live="polite"></span>
+          </label>
+          <p class="body-small upload-box__help">{{ guide.help }}</p>
+          {%- if connect_href %}
+          <p class="body-small upload-box__one-off">{{ guide.one_off }} <a class="link" href="{{ connect_href }}">{{ guide.one_off_link }}</a></p>
+          {%- else %}
+          <p class="body-small upload-box__fresh">{{ guide.fresh }}</p>
+          {%- endif %}
+          <label class="field upload-box__date"><span class="field__label">When did you download this file?</span><input class="field__input field__input--mono" type="date" id="export_date" name="export_date" max="{{ today }}" value="{{ today }}" required><span class="field__hint">Your last trading day gets its Journal only if you downloaded the file after that day.</span></label>
+          <button class="btn btn--primary btn--block upload-box__button" type="submit" data-upload-button data-one="{{ guide.button_one }}" data-many="{{ guide.button_many }}">{{ guide.button_one }}</button>
+        </form>
+      </section>
       {%- endif %}
       <section class="guide" aria-labelledby="guide-title">
         <h2 class="subhead guide__title" id="guide-title">{{ guide.title }}</h2>
@@ -83,8 +110,11 @@
         <p class="body-small guide__note">{{ guide.note }}</p>
         {%- endif %}
         {%- if guide.open_url %}
-        <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ guide.open_url }}" target="_blank" rel="noopener noreferrer">{{ guide.open_label }}</a> {{ guide_me_button(guide.open_url) }}</p>
+        <p class="guide__actions"><a class="btn btn--secondary guide__open" href="{{ guide.open_url }}" target="_blank" rel="noopener noreferrer">{{ guide.open_label }}</a>
+        {%- if not (chosen_broker.reader or chosen_broker.columns) %} {{ guide_me_button(guide.open_url) }}{% endif %}</p>
+        {%- if not (chosen_broker.reader or chosen_broker.columns) %}
         {{ guide_me_blocked(guide.blocked, guide.open_url) }}
+        {%- endif %}
         {%- endif %}
         {%- if guide.steps %}
         <ol class="guide__steps body-small">
@@ -92,7 +122,7 @@
           <li>{{ step }}</li>
           {%- endfor %}
         </ol>
-        <p class="body-small guide__last">{{ guide.last_line }}</p>
+        <p class="body-small guide__last{% if chosen_broker.reader or chosen_broker.columns %} guide__foot{% endif %}">{{ guide.last_line }}</p>
         {%- endif %}
       </section>
     </div><!-- /upload-tab -->
@@ -171,6 +201,54 @@ if (!window.scopeUploadRefusals) {
       e.detail.shouldSwap = true;
       e.detail.isError = false;
     }
+  });
+}
+</script>
+<script>
+if (!window.scopeUploadDrop) {
+  window.scopeUploadDrop = true;
+  /* The drop box: the file input is the box itself, so without a script it is a plain file
+     input and the button is live (the server refuses a form with no file). With one, the
+     native input hides behind "Choose files", a drop on the box fills the input, the chosen
+     files' names show, and the button waits for a file and names how many. */
+  document.querySelectorAll("[data-upload-form]").forEach(function (form) {
+    var drop = form.querySelector("[data-upload-drop]");
+    var input = form.querySelector("input[type=file]");
+    var button = form.querySelector("[data-upload-button]");
+    var chosen = form.querySelector("[data-upload-chosen]");
+    if (!drop || !input || !button) return;
+    drop.classList.add("upload-drop--live");
+    function show() {
+      var n = input.files ? input.files.length : 0;
+      button.disabled = n === 0;
+      button.textContent = 1 < n
+        ? button.getAttribute("data-many").replace("{n}", String(n))
+        : button.getAttribute("data-one");
+      if (chosen) {
+        chosen.textContent = Array.prototype.map.call(input.files || [], function (f) {
+          return f.name;
+        }).join(", ");
+      }
+    }
+    ["dragenter", "dragover"].forEach(function (type) {
+      drop.addEventListener(type, function (e) {
+        e.preventDefault();
+        drop.classList.add("upload-drop--over");
+      });
+    });
+    ["dragleave", "dragend"].forEach(function (type) {
+      drop.addEventListener(type, function () { drop.classList.remove("upload-drop--over"); });
+    });
+    drop.addEventListener("drop", function (e) {
+      e.preventDefault();
+      drop.classList.remove("upload-drop--over");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        input.files = e.dataTransfer.files;
+        show();
+      }
+    });
+    input.addEventListener("change", show);
+    show();
   });
 }
 </script>

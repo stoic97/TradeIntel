@@ -197,6 +197,7 @@ def delete_trader(
         m.BrokerConnection,
         m.BrokerApp,
         m.ColumnMap,
+        m.ApiKey,
         m.RawFile,
     ):
         _delete_where(sess, model, model.trader_id == trader_id, removed)
@@ -250,15 +251,41 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
     """
     from services.production import demo  # one name for the demo account, kept with it
 
+    return _remove_imports(sess, store, trader=trader, source_account=demo.ACCOUNT)
+
+
+def remove_records(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed:
+    """Remove every file he sent and everything built from them, and keep his account: his
+    sign-in, his consent, his settings and his API keys. Caller commits.
+
+    What the API's delete does, after the figures or at any time. Each upload is read together
+    with the files before it, so one file can't be taken out of a record on its own: a delete
+    takes the record, exactly as ``remove_demo`` takes the demo's, and the stored bytes go when
+    no other account points at them.
+    """
+    return _remove_imports(sess, store, trader=trader, source_account=None)
+
+
+def _remove_imports(
+    sess: Session, store: FileStore, *, trader: m.Trader, source_account: str | None
+) -> Removed:
+    """His imports of one account (the demo's), or of every account (None), and everything
+    derived from them, children before parents, as ``delete_trader`` orders them."""
     removed = Removed()
-    import_ids = _ids(
-        sess,
-        m.Import.id,
-        (m.Import.trader_id == trader.id) & (m.Import.source_account == demo.ACCOUNT),
-    )
+    which = m.Import.trader_id == trader.id
+    if source_account is not None:
+        which = which & (m.Import.source_account == source_account)
+    import_ids = _ids(sess, m.Import.id, which)
     if not import_ids:
         return removed
     raw_ids = _ids(sess, m.Import.raw_file_id, m.Import.id.in_(import_ids))
+    if source_account is None:
+        # Every file he sent: the files read together with an upload too, not only each
+        # import's own; a charges statement keeps the file it was read from.
+        kept = select(m.ChargeStatement.raw_file_id).where(m.ChargeStatement.trader_id == trader.id)
+        raw_ids = _ids(
+            sess, m.RawFile.id, (m.RawFile.trader_id == trader.id) & m.RawFile.id.not_in(kept)
+        )
     digests = list(sess.scalars(select(m.RawFile.sha256).where(m.RawFile.id.in_(raw_ids))))
 
     journal_ids = _ids(sess, m.Journal.id, m.Journal.import_id.in_(import_ids))
@@ -307,18 +334,15 @@ def remove_demo(sess: Session, store: FileStore, *, trader: m.Trader) -> Removed
         m.ImportRow,
     ):
         _delete_where(sess, model, model.import_id.in_(import_ids), removed)
-    _delete_where(
-        sess,
-        m.TradingDayVersion,
-        (m.TradingDayVersion.trader_id == trader.id)
-        & (m.TradingDayVersion.source_account == demo.ACCOUNT),
-        removed,
-    )
-    # Newest first: a demo version supersedes only an earlier demo version.
+    days = m.TradingDayVersion.trader_id == trader.id
+    if source_account is not None:
+        days = days & (m.TradingDayVersion.source_account == source_account)
+    _delete_where(sess, m.TradingDayVersion, days, removed)
+    # Newest first: a version supersedes only an earlier version.
     for import_id in sorted(import_ids, reverse=True):
         _delete_where(sess, m.Import, m.Import.id == import_id, removed)
     _delete_where(sess, m.RawFile, m.RawFile.id.in_(raw_ids), removed)
-    # A challenge counted on the demo's days counts nothing once they are gone.
+    # A challenge counted on the removed days counts nothing once they are gone.
     _delete_where(sess, m.Challenge, m.Challenge.trader_id == trader.id, removed)
 
     sess.flush()
@@ -391,6 +415,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
         m.BrokerConnection,
         m.BrokerApp,
         m.ColumnMap,
+        m.ApiKey,
         m.RawFile,
         m.Import,
         m.TradingDayVersion,
