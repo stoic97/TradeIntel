@@ -21,6 +21,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from services.production.api import (
     chance,
+    connect_sync,
     dial,
     door,
     file_accept,
@@ -38,6 +39,10 @@ from services.production.api import (
     routes_columns,
     routes_connect,
     routes_connect_dhan,
+    routes_connect_fyers,
+    routes_connect_groww,
+    routes_connect_upstox,
+    routes_connect_zerodha,
     routes_consent,
     routes_deletion,
     routes_eligibility,
@@ -58,6 +63,7 @@ from services.production.api import (
     static_assets,
     version,
     wins_gap,
+    your_accounts,
 )
 from services.production.api.settings import Settings
 from services.production.ctr.profiles.registry import UnknownInstrument
@@ -75,6 +81,7 @@ findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Fin
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
 file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
+your_accounts.register(TEMPLATES.env)  # the consent's "your settings" links to Your accounts
 
 
 def code_version() -> str:
@@ -114,6 +121,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_columns.router)
     app.include_router(routes_broker_account.router)
     app.include_router(routes_connect_dhan.router)
+    app.include_router(routes_connect_zerodha.router)
+    app.include_router(routes_connect_upstox.router)
+    app.include_router(routes_connect_groww.router)
+    app.include_router(routes_connect_fyers.router)
+    app.include_router(connect_sync.router)
     app.include_router(routes_charges.router)
     app.include_router(routes_mirror.router)
     app.include_router(routes_numbers.router)

@@ -5,11 +5,12 @@ and never kept), the first characters that name it in the account's list, when i
 used and revoked. A new table only: no existing row or column changes. His own record: account
 deletion removes it with him.
 
-0043 is main's head; 0040 to 0042 are taken by open pull requests. This one follows main's head;
-whichever lands later re-points its ``down_revision``.
+Main's chain is 0039 -> 0043 -> 0041 -> 0042, so main's head is 0042 and this follows it. 0045
+(TICKET-1297's branch) also follows 0042: whichever of the two lands second re-points its
+``down_revision`` onto the other's revision.
 
 Revision ID: 0044
-Revises: 0043
+Revises: 0042
 """
 
 import sqlalchemy as sa
@@ -18,7 +19,7 @@ from alembic import op
 from services.production.db import types as dbtypes
 
 revision = "0044"
-down_revision = "0043"
+down_revision = "0042"
 branch_labels = None
 depends_on = None
 

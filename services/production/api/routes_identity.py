@@ -509,6 +509,8 @@ def account(request: Request):
 def account_page(request: Request, sess, trader: m.Trader, new_key: str | None = None):
     """Your account; ``new_key`` is an API key just made, shown on this one page and never
     again."""
+    from services.production.api import your_accounts
+
     imports = sess.scalars(
         select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
     ).all()
@@ -526,4 +528,6 @@ def account_page(request: Request, sess, trader: m.Trader, new_key: str | None =
         api_keys=api_keys.live(sess, trader),
         new_key=new_key,
         developers=api_keys.DEVELOPERS,
+        your_accounts=your_accounts.for_trader(sess, trader),
+        accounts_words=your_accounts,
     )

@@ -15,10 +15,15 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from services.production.api import (
     broker_chip,
     broker_fetch,
+    connect_sync,
     door,
     formatting,
+    fyers_fetch,
+    groww_fetch,
     process,
     routes_challenge,
+    upstox_fetch,
+    zerodha_fetch,
 )
 from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
@@ -26,7 +31,8 @@ from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page
 from services.production.api.routes_journal import trades_of, trips_of
-from services.production.api.routes_mirror import read_pages
+from services.production.api.routes_mirror import read_pages, start_here
+from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
 from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
@@ -66,15 +72,32 @@ def home(request: Request):
         # connect again when the broker's key has expired.
         told: dict = {}
         again = broker_fetch.on_visit(request, sess, trader, told=told)
+        # Each broker connected with his own app fetches next, one per line, until one asks
+        # him to sign in again.
+        for app_fetch in (
+            zerodha_fetch.on_visit,
+            fyers_fetch.on_visit,
+            groww_fetch.on_visit,
+            upstox_fetch.on_visit,
+        ):
+            again = again or app_fetch(request, sess, trader)
         if again is not None:
             return RedirectResponse(again, status_code=303)
-        if request.query_params.get("connected") == broker_fetch.BROKER:
-            # Step 3: the page he lands on after a connect says what that first fetch brought.
-            request.state.connected_note = broker_chip.landed(broker_fetch.BROKER, told)
+        connected = request.query_params.get("connected")
+        if connected in connect_sync.FLOWS:
+            # Step 3 ends here: home says what the sync he watched brought (this visit's own
+            # fetch is too soon after it to call the broker again).
+            if "fetched" not in told or connected != broker_fetch.BROKER:
+                told = connect_sync.told(request, trader, connected)
+            request.state.connected_note = broker_chip.landed(connected, told)
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
         assert imp is not None  # load_for gives trips only with the import they came from
+        # Sent a file again: the note under the chip names the file his record now reads.
+        note = sent_again_note(sess, trader, imp, request.query_params.get("again"))
+        if note is not None:
+            request.state.connected_note = note
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         # The first of the same list the Journal tab leads with, so the two can't disagree.
@@ -95,9 +118,12 @@ def home(request: Request):
                     else None,
                 }
             )
+        # The card Scope home leads with, so he lands one tap from his aha (home_groups).
+        card = start_here(request)
         return page(
             request,
             "home_signed_in.html",
+            start_here=card,
             upload_number=loader.upload_number(sess, trader, imp),
             title="Home",
             trader_name=trader.display_name,

@@ -1,0 +1,85 @@
+/* A broker's Connect tab (connect/broker.html, connect/_frame.html): the form in a card on the
+   left and the broker's steps on the right on a wide screen, one under the other on a phone.
+   components.css stays the kit's. */
+.connect-broker__notice { margin-top: var(--space-3); }
+.connect-broker__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 var(--space-5); }
+.connect-broker__facts dt { color: var(--color-faint); }
+.connect-broker__facts dd { margin: 0; }
+/* The broker consent, folded: its summary opens the full text; under it, what he agrees to. */
+.connect-broker__consent { margin: var(--space-4) 0 0; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); }
+.connect-broker__consent-summary { display: list-item; padding: 12px 0; cursor: pointer; color: var(--color-action-blue); }
+.connect-broker__consent[open] { padding-bottom: var(--space-4); }
+.connect-broker__consent p + p { margin-top: var(--space-2); }
+.connect-broker__agreement { margin: var(--space-3) 0; }
+
+.connect-frame { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
+.connect-frame > * { min-width: 0; }
+@media (min-width: 900px) { .connect-frame { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.connect-frame__logo { margin: 0; }
+.connect-frame__title { margin-top: var(--space-2); }
+.connect-frame__read-only { margin-top: var(--space-1); color: var(--color-faint); }
+.connect-frame__lead { margin-top: var(--space-3); }
+.connect-frame__intro { margin-top: var(--space-3); }
+.connect-frame__redirect { margin-top: var(--space-4); }
+.connect-frame__redirect .copy-row { margin-top: var(--space-1); }
+.connect-frame__redirect .field__hint { display: block; margin-top: var(--space-1); }
+.connect-frame__form { margin-top: var(--space-4); }
+.connect-frame__form .field { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
+.connect-frame__form .field__input { width: 100%; box-sizing: border-box; }
+.connect-frame__hint { margin-top: var(--space-2); color: var(--color-faint); }
+.connect-frame__expiry { color: var(--color-faint); }
+/* The kit's .btn sets a display, which beats the hidden attribute: the guide's button, and every
+   button in the guide, stays hidden until its script shows it, so without a script it is not
+   there. */
+.connect-frame [hidden] { display: none; }
+.connect-frame__guide-me { margin: var(--space-3) 0 0; }
+
+/* The docked guide (connect/_guide.html): a sheet the full width of a phone, from the bottom;
+   on a wide screen, docked at the right, the full height. One step open at a time. */
+.guide-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; flex-direction: column; gap: var(--space-3); max-height: 88vh; overflow-y: auto; box-sizing: border-box; padding: var(--space-4); background: var(--color-page); border-top: 1px solid var(--color-hairline); border-radius: var(--radius-card) var(--radius-card) 0 0; box-shadow: 0 -8px 32px rgba(11, 23, 51, 0.16); }
+@media (min-width: 900px) { .guide-dock { top: 0; left: auto; width: 420px; max-height: none; border-top: 0; border-left: 1px solid var(--color-hairline); border-radius: 0; box-shadow: -8px 0 32px rgba(11, 23, 51, 0.12); } }
+.guide-dock:focus { outline: none; }
+.guide-dock__head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-1) var(--space-2); }
+.guide-dock__logo, .guide-dock__title { margin: 0; }
+.guide-dock__count { grid-column: 1 / -1; margin: 0; color: var(--color-faint); }
+.guide-dock__bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--color-hairline); overflow: hidden; }
+.guide-dock__fill { display: block; height: 100%; width: 0; background: var(--color-action-blue); transition: width 0.2s ease; }
+.guide-dock__open { grid-column: 1 / -1; margin: var(--space-1) 0 0; }
+.guide-dock__steps { margin: 0; padding-left: var(--space-5); }
+.guide-dock__step { padding: var(--space-1) 0; border-bottom: 1px solid var(--color-hairline); }
+.guide-dock__step-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--tap-min); padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--color-ink); text-align: left; cursor: pointer; }
+.guide-dock__step.is-current .guide-dock__step-head { color: var(--color-action-blue); }
+.guide-dock__tick { color: var(--color-action-blue); }
+.guide-dock__step-body { padding-bottom: var(--space-3); }
+.guide-dock__field { display: flex; flex-direction: column; margin-top: var(--space-3); }
+.guide-dock__paste-row { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.guide-dock__paste-row .field__input { flex: 1; min-width: 0; }
+.guide-dock__note, .guide-dock__last { margin: 0; color: var(--color-faint); }
+.guide-dock__agreement { margin: 0; }
+.guide-dock__nav { display: flex; justify-content: space-between; gap: var(--space-2); position: sticky; bottom: calc(-1 * var(--space-4)); padding: var(--space-3) 0 var(--space-4); background: var(--color-page); }
+.guide-dock [hidden] { display: none; }
+/* Coming back to this tab: the button that connects is lit for a moment. */
+.is-calling { outline: 3px solid var(--color-action-blue); outline-offset: 3px; animation: guide-call 0.8s ease-in-out 3; }
+@keyframes guide-call { 50% { outline-offset: 7px; } }
+@media (prefers-reduced-motion: reduce) { .is-calling { animation: none; } .guide-dock__fill { transition: none; } }
+
+/* The broker's steps: a bold title, then the body, then the values for its form, boxed. */
+.connect-steps__title { display: block; font-weight: 600; }
+.connect-steps__body { margin: var(--space-1) 0 0; font-weight: 400; }
+.connect-boxed { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-hairline); border-radius: 10px; }
+.connect-boxed__row { padding: var(--space-2) 0; }
+.connect-boxed__row + .connect-boxed__row { border-top: 1px solid var(--color-hairline); }
+.connect-boxed__label { color: var(--color-faint); }
+.connect-boxed__value { margin: 0; }
+.connect-boxed__value .copy-row { justify-content: space-between; }
+
+/* A value he copies, and its Copy button (_copy.html). The value is text he can select whole,
+   so it copies by hand where there is no script. */
+.copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.copy-row__value { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px; -webkit-user-select: all; user-select: all; }
+.copy-button { padding: 0 var(--space-3); }
+
+/* The two ways in for a broker that can connect: upload a file, or connect. */
+.broker-tabs { display: flex; gap: var(--space-2); margin-top: var(--space-4); border-bottom: 1px solid var(--color-hairline); }
+.broker-tabs__tab { display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-3); color: var(--color-faint); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.broker-tabs__tab--on { color: var(--color-ink); border-bottom-color: var(--color-ink); font-weight: 600; }
