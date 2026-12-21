@@ -18,6 +18,7 @@
       <label class="field"><span class="field__label">{{ filter.label }}</span><select class="field__input" name="{{ filter.name }}"><option value="">All</option>{% for c in filter.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></label>
       {%- endfor %}
       {%- if listing.sort %}<input type="hidden" name="sort" value="{{ listing.sort }}">{% endif %}
+      {%- if listing.positions %}<input type="hidden" name="as" value="positions">{% endif %}
       <div class="trade-filters__go">{{ button("Show trades", kind="secondary", block=true) }}</div>
     </form>
     {%- endif %}
@@ -27,6 +28,12 @@
     {%- endif %}
     {%- if listing.shown > 1 %}
     <p class="trade-sorts body-small">Sort: {% for x in listing.sorts %}{% if x.on %}<span class="trade-sorts__on" aria-current="true">{{ x.label }}</span>{% else %}<a class="link" href="{{ x.href }}">{{ x.label }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {%- endif %}
+    {%- if listing.positions_offered and listing.shown %}
+    <p class="trade-positions body-small"><a class="link" href="{{ listing.positions_href }}">{% if listing.positions %}Show one trade per row{% else %}Show as positions{% endif %}</a></p>
+    {%- if listing.positions %}
+    <p class="trade-positions__note body-small">Option legs on the same underlying and expiry, opened within five minutes of each other, are shown together. A leg added while they were open marks the group adjusted; a close and an open in the next expiry within five minutes marks it rolled. Every figure is the same as one trade per row.</p>
+    {%- endif %}
     {%- endif %}
     {%- if listing.shown %}
     {%- if listing.pages > 1 %}

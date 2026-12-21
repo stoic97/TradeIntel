@@ -43,12 +43,11 @@ def _his_file(request: Request) -> dict[str, str] | None:
         assert imp is not None  # load_for gives trips only with the import they came from
         expiries = loader.expiries_for(sess, imp)
         entries = waterfall.load(sess, trader, imp)  # his trades' charges, as the report reads them
+        unit = outcomes.unit_of(imp)  # read from the record's rows, while they can be read
     eligibility = el.assess(trips)
     enough = frozenset(v.test.id for v in eligibility.enough)
     short = frozenset(v.test.id for v in eligibility.short)
-    ctx = SF.record_context(
-        trips, waterfall.build(entries, trips), outcomes.unit_of(imp.adapter_id)
-    )
+    ctx = SF.record_context(trips, waterfall.build(entries, trips), unit)
     figs = SF.facts(ctx, imp)
     states = {key: fig.get("state") for key, fig in figs.items()}
     # A filter is seen when some trade sits under one of its choices: a reader that answers with

@@ -237,7 +237,8 @@ def test_a_missing_key_or_secret_is_refused(client, engine):
 
 
 def test_a_real_account_cannot_connect_while_the_consent_is_a_draft(client, engine, monkeypatch):
-    # Changed by hand on merging 1334: consent version 3 is reviewed, so the refusal needs a draft.
+    # Changed by hand for 1342: the consent in force (3.1) is reviewed (18773), so the refusal
+    # is checked on a draft copy of it.
     monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
     _real(engine)
     client.app.state.kite_transport = fake = FakeKite()

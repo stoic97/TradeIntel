@@ -97,14 +97,15 @@ def test_the_upload_tab_and_the_connect_tab_share_one_mechanism(client):
 # ---------- gate 2: a broker with no connect says a file is how his trades come in ----------
 
 
+# Changed by hand for 1342: Fyers, the one readable broker that had no connect, now has its
+# connect tab (as Zerodha), so its upload tab carries the tab and not the file-only line.
 @pytest.mark.parametrize("key", ["fyers"])
-def test_a_broker_with_no_connect_says_his_trades_come_from_its_tradebook(client, key):
+def test_a_broker_with_a_connect_has_its_tab_and_no_file_only_line(client, key):
     html = client.get(f"/upload?broker={key}").text
     name = brokers.BY_KEY[key].name
     text = said(main_of(html))
-    assert FILE_ONLY.format(name=name) in text
-    assert "broker-tabs" not in html, "no connect tab"
-    assert f"Connect {name}" not in text, "no line about connecting"
+    assert FILE_ONLY.format(name=name) not in text
+    assert "broker-tabs" in html and f'href="/connect/{key}"' in html
 
 
 # Review of 19 Dec: a broker Scope cannot read yet printed "Scope reads your X trades from the

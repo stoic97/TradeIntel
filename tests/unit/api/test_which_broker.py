@@ -213,7 +213,8 @@ def test_see_a_demo_instead_opens_the_sample(client):
 
 
 def test_change_broker_comes_back_with_it_chosen(client):
-    step2 = client.get("/upload?broker=fyers").text
+    # Changed by hand on merging 1342: Fyers connects now, so its upload tab is named by mode.
+    step2 = client.get("/upload?broker=fyers&mode=upload").text
     assert re.search(r'<a [^>]*href="/connect\?broker=fyers"[^>]*>Change broker</a>', step2)
     back = client.get("/connect?broker=fyers").text
     chosen = re.search(r'<input class="broker-card__pick"[^>]*value="fyers"[^>]*>', back).group(0)

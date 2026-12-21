@@ -33,7 +33,7 @@
       {% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}
       {% block came_from %}{% endblock %}
     </div>
-    </details></div>
+    </details>{% if tour is defined %}<button class="tour-open" type="button" data-tour-open hidden>Guide me</button>{% endif %}</div>
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
     <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}</div>
@@ -58,7 +58,8 @@
   {{ all_pages(spine, answers) }}
   {{ report_bar(spine) }}
   {%- endif %}
+  {%- if tour is defined %}{% include "scope/_tour.html" %}{% endif %}
 {% endblock %}
 {#- Dwell (PRD decision 12): how long a fact was read, keyed by the fact
     (scope_map.OLD_DWELL_LINES maps the long page's keys onto these). -#}
-{% block scripts %}{% if not sample %}<script src="{{ asset('js/dwell.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if not sample %}<script src="{{ asset('js/dwell.js') }}" defer></script>{% endif %}{% if tour is defined %}<script src="{{ asset('js/tour.js') }}" defer></script>{% endif %}{% endblock %}

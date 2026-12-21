@@ -26,13 +26,17 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import object_session
 
 from services.production.ctr.adapters import (
     columns,
     dhan_global,
+    dhan_joined,
     dhan_tradebook,
     filemap,
     groww_orders,
@@ -41,6 +45,7 @@ from services.production.ctr.adapters import (
 from services.production.ctr.adapters import read_map as rmap
 from services.production.ctr.adapters.base import ParseResult
 from services.production.ctr.intake import workbook
+from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
 ADAPTER_DIR = Path(__file__).resolve().parents[1] / "adapters"
@@ -79,6 +84,9 @@ class Adapter:
     for a reader written by hand, chosen by its exact header."""
     unit: units.Unit = units.TRADE
     """What one line of a record read by it counts (``units``): a trade, unless it says not."""
+    unit_of_lines: Callable[[Iterable[str]], units.Unit] | None = None
+    """For a reader whose record can hold lines of either unit (Dhan's two files read as one):
+    the record's unit from the lines it read, decided once for the whole record."""
     own_map: filemap.FileMap | None = None
     """The map itself, where it is not a file (a trader's confirmed columns)."""
     confirmed: bool = False
@@ -147,6 +155,15 @@ ADAPTERS: tuple[Adapter, ...] = (
         unit=units.CONTRACT_DAY,  # one line per contract per day, its trades added together
     ),
     Adapter(
+        # Both Dhan files read as one record: only ``pipeline.combine`` writes this heading.
+        adapter_id=dhan_joined.FORMAT_ID,
+        header=dhan_joined.HEADER,
+        filemap_path=ADAPTER_DIR / "dhan_joined_filemap.yaml",
+        parse=dhan_joined.parse,
+        row_ids=dhan_joined.row_ids,
+        unit_of_lines=dhan_joined.unit,
+    ),
+    Adapter(
         adapter_id=groww_orders.FORMAT_ID,
         header=groww_orders.HEADER,
         filemap_path=ADAPTER_DIR / "groww_filemap.yaml",
@@ -198,12 +215,29 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
-def unit_of(adapter_id: str | None) -> units.Unit:
-    """What a record read by this reader counts: decided here once, for every page."""
+def unit_of(record: m.Import | str | None) -> units.Unit:
+    """What a record counts: decided here once, for every page. Given the record (its import),
+    a reader whose unit depends on the record's lines (``Adapter.unit_of_lines``) decides from
+    the rows it read; given only a reader's id, it is that reader's own unit."""
+    adapter_id = record if record is None or isinstance(record, str) else record.adapter_id
     for a in ADAPTERS:
         if a.adapter_id == adapter_id:
+            if a.unit_of_lines is not None and isinstance(record, m.Import):
+                return a.unit_of_lines(_lines_read(record))
             return a.unit
     return units.TRADE
+
+
+def _lines_read(imp: m.Import) -> Iterable[str]:
+    """The rows of a stored record read as trades, as the trader's file had them."""
+    sess = object_session(imp)
+    if sess is None:
+        return ()
+    return sess.scalars(
+        select(m.ImportRow.raw_text)
+        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
+        .order_by(m.ImportRow.row_no)
+    )
 
 
 def checked_reader_takes(header: tuple[str, ...]) -> bool:

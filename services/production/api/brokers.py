@@ -116,8 +116,8 @@ BROKERS: tuple[Broker, ...] = (
         ),
         note=(
             "This file gives each trade its day and Dhan's own charges, but not its time. If "
-            "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
-            "instead: it has the times."
+            "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
+            "together: for the days it covers, its times are used."
         ),
     ),
     Broker(
@@ -168,7 +168,9 @@ BROKERS: tuple[Broker, ...] = (
         "Fyers",
         card=True,
         logo="fyers.png",
+        connect_line="Connect · sign in on Fyers each day",
         open_url="https://fyers.in/web/reports/trade-book",
+        connect_url="https://fyers.in/web/api-dashboard/user-apps",
         steps=(
             "On Reports, then Trade Book, pick the financial year at the top right.",
             "Tap the download icon just left of the year.",
@@ -522,8 +524,19 @@ def guide_for(chosen: dict | None) -> dict | None:
 # here; nothing names the brokers that connect but this data, so another broker turns on by its
 # entry alone (a line, a page, and the consent naming it).
 
-CONNECT_PAGES: dict[str, str] = {"dhan": "/connect/dhan", "zerodha": "/connect/zerodha"}
+CONNECT_PAGES: dict[str, str] = {
+    "dhan": "/connect/dhan",
+    "zerodha": "/connect/zerodha",
+    "upstox": "/connect/upstox",
+    "groww": "/connect/groww",
+    "fyers": "/connect/fyers",
+}
 """Each broker's connect page, where one is built: the Connect tab links there."""
+
+READ_FIRST: frozenset[str] = frozenset({"upstox"})
+"""Brokers whose Connect opens only once Scope reads their file (its map verified): their fetch
+goes through the same intake as a file, and their connect page says it is closed until then
+(``upstox_fetch.open_to_traders``). Step 1 and step 2 ask the same."""
 
 UPLOAD_ONLY_LINE = "Upload only · its tradebook file"
 """The card line of a broker Scope never connects to (D9-signed on the ticket, 19 Dec 2026)."""
@@ -541,6 +554,8 @@ def connect_page(key: str, *, development_data: bool) -> str:
     b = BY_KEY.get(key)
     path = CONNECT_PAGES.get(key, "")
     if b is None or not b.connect_line or not path or not cs.BROKER_PULL.names(key):
+        return ""
+    if key in READ_FIRST and not b.reader:
         return ""
     if development_data or cs.BROKER_PULL.reviewed:
         return path
