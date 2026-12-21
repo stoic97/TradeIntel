@@ -82,8 +82,8 @@ ON_MAIN = {
     # Changed by hand: chapter 2 reads two more pages, How long you held and Your strikes and
     # expiries ("of 7"), and the desktop dial gains their wedges.
     "/mirror/chapter/2": [
-        "e2b6c8b90d88d75e8bd31e3043e432826ecdfbb502a8889e1d26d67f916436a9",
-        "fccdd9141c9ba55fcab9368f01b7cd6783fdc87b85f3d17a27a7ecebc4d7ccc8",
+        "8bfceb0d796431ab0c914752338f05a6ef03fd0b601a8aa6efe4fa8e13b89eb4",
+        "9daf527d9902e3638bf50185916e4f487c5f11dab1ad683c19afb827ebd11fd1",
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
@@ -105,7 +105,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "321396fcc3b3076f86038f6edcdc552a83ddd79ada51a3bc6f56d14672c54819",  # 1001's, 899's, held's, strikes' wedges
+    ): "ce4aa3b1ffa1e0bebf1f298bbe52823d7e86340ee742cdf7956068b9ada00c55",  # 1001's, 899's, held's, strikes' wedges
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,
