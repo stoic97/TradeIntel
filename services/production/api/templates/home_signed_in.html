@@ -1,45 +1,22 @@
-{#- Home, signed in (handoff 5, screen 20): the "Start here" card Scope home leads with (one tap
-    from his aha), or the verdict that opens the report where there is none; the days worth a
-    look, and the upload. The sentence is Scope home's own (_verdict.html); the days are the first
-    of the Journal tab's list. No tab is current: home is none of the three. -#}
+{#- Home, signed in: one story. It opens with the top row (the broker he reads from, Guide me,
+    Open Scope, Upload new trades) and Account progress (home/_account_progress.html), then
+    Recently (home/_recently.html) and Know your numbers (home/_numbers.html). The sections under
+    them follow. No tab is current: home is none of the three. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button, home_lockup, money, uncounted_line %}
-{% from "_verdict.html" import verdict_sentence %}
-{% from "scope/_start_here.html" import start_here_card %}
+{% from "_components.html" import uncounted_line %}
 {% from "_rules_line.html" import rules_line %}
 {% set nav = "home" %}
 {% block content %}
-  <div class="stage__bar stage__bar--record">{{ home_lockup() }}<span class="num num--label">{{ trader_name }}</span>{% if tour is defined %}<button class="tour-open" type="button" data-tour-open hidden>Guide me</button>{% endif %}</div>
-  {%- if start_here %}
-  {{ start_here_card(start_here, rules=rules_home) }}
-  <p class="label start-here__report">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</p>
-  <p class="body"><a class="link" href="/mirror">Open your report ›</a></p>
-  {%- else %}
-  <a class="scope-card on-navy" href="/mirror">
-    <span class="label label--soft">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</span>
-    <span class="scope-card__verdict">{{ verdict_sentence(verdict) }}</span>
-    {%- if verdict.options_trades and verdict.others_trades %}
-    {%- set books = printed_books(verdict) %}
-    {%- set split = [books.options, books.others] %}
-    <span class="scope-card__split">
-      <span class="body-small">Option trades {{ money(split[0]) }} · <span class="num">{{ Figure(verdict.options_trades, unit_noun())|count }}</span> {{ unit_noun(verdict.options_trades) }}</span>
-      <span class="body-small">Stocks, ETFs and futures {{ money(split[1]) }} · <span class="num">{{ Figure(verdict.others_trades, unit_noun())|count }}</span> {{ unit_noun(verdict.others_trades) }}</span>
-    </span>
-    {%- endif %}
-    <span class="scope-card__foot"><span>Open your report</span><span aria-hidden="true">›</span></span>
-  </a>
+<div class="hs">
+  {% include "home/_top_row.html" %}
+  {% include "home/_account_progress.html" %}
+  {% include "home/_recently.html" %}
+  {% include "home/_numbers.html" %}
   {%- if rules_home %}{{ rules_line(rules_home) }}{% endif %}
-  {%- endif %}
-  {%- if continue_step is defined and continue_step %}
-  <p class="home__continue">{{ button(continue_step.label, href=continue_step.href, block=true) }}</p>
-  {%- endif %}
   {%- if year_link %}
   <p class="body home__year">Your {{ Figure(year_link, "year") }} in review is ready. <a class="link" href="/year/{{ year_link }}">Open your {{ Figure(year_link, "year") }}</a></p>
   {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
-  {% include "home/_recently.html" %}
-  {% include "home/_numbers.html" %}
-  {% include "_how_you_got_here.html" %}
   {%- if process_preview %}{% include "_process_home.html" %}{% endif %}
   {%- if challenge %}{% include "_challenge_home.html" %}{% endif %}
   {%- if latest %}
@@ -51,10 +28,7 @@
   </section>
   {%- endif %}
   <p class="body"><a class="link" href="/rules">Your rules</a></p>
-  <section class="card upload-card">
-    <a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>
-    <p class="body-small upload-card__note">A new file replaces the days it covers.</p>
-  </section>
   {%- if tour is defined %}{% include "scope/_tour.html" %}{% endif %}
+</div>
 {% endblock %}
-{% block scripts %}{% if tour is defined %}<script src="{{ asset('js/tour.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if tour is defined %}<script src="{{ asset('js/tour.js') }}" defer></script>{% endif %}<script src="{{ asset('js/home.js') }}" defer></script>{% endblock %}

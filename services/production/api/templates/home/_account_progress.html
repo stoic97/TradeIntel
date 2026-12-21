@@ -1,0 +1,67 @@
+{#- Account progress: the dark chart card at the top of Home. Who he trades as (the ID strip),
+    the three KPIs, his finding from Start here ("Your edge"), and the P&L candles with their book
+    and Day / Week / Month chips. Every figure is decided in home_progress; the chips are links
+    the server answers, so nothing here needs a script. -#}
+{%- set k = kpis %}
+<section class="hs-ap on-navy" data-hs-ap id="{{ how.anchor }}" aria-labelledby="hs-ap">
+  <div class="hs-ap__head">
+    <h2 class="hs-ap__title" id="hs-ap">Account progress{% if how.enough %} <span class="hs-ap__span">{{ how.first_day|day }} – {{ how.last_day|day }}</span>{% endif %}</h2>
+    {%- if how.enough %}
+    <div class="hs-ap__chips">
+      <nav class="hs-ap__books" aria-label="Book">
+        {%- for b in how.books %}<a class="hs-chip{% if b.on %} hs-chip--on{% endif %}" href="{{ b.href }}"{% if b.on %} aria-current="true"{% endif %}>{{ b.name }}</a>{% endfor -%}
+      </nav>
+      <nav class="hs-ap__frames" aria-label="Timeframe">
+        {%- for f in how.frames %}<a class="hs-chip hs-chip--seg{% if f.on %} hs-chip--on{% endif %}" href="{{ f.href }}"{% if f.on %} aria-current="true"{% endif %}>{{ f.name }}</a>{% endfor -%}
+      </nav>
+    </div>
+    {%- endif %}
+  </div>
+  {%- if tid %}
+  {%- set icons = {
+    "book": '<path d="M3 3.5h4.5a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0-1.5-1.5H3z"/><path d="M13 3.5H8.5a2 2 0 0 0-2 2"/><path d="M9.5 13a1.5 1.5 0 0 1 1.5-1.5h2v-8"/>',
+    "lots": '<rect x="3" y="9" width="10" height="3" rx="1"/><rect x="4" y="5.5" width="8" height="3" rx="1"/><path d="M5 4h6"/>',
+    "hold": '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2.5h3M12 4.5l1-1"/>',
+    "count": '<path d="M3 13V9M6.3 13V6M9.7 13V8M13 13V4"/>',
+    "clock": '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
+  } %}
+  <div class="hs-id">
+    <span class="hs-id__style" title="{{ tid.why }}">{{ tid.style }}</span>
+    {%- for c in tid.chips %}
+    <{{ 'a' if c.href else 'span' }} class="hs-id__chip"{% if c.href %} href="{{ c.href }}"{% endif %} style="--i: {{ loop.index }}">
+      <svg class="hs-id__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">{{ icons[c.icon]|safe }}</svg>
+      <span class="hs-id__text"><span class="hs-id__value">{% if not c.fig %}{{ c.value }}{% elif c.fig[2] == "hold" %}{{ Figure(c.fig[0], c.fig[1])|hold }}{% elif c.fig[2] == "count" %}{{ Figure(c.fig[0], unit_noun())|count }}{% else %}{{ Figure(c.fig[0], c.fig[1]) }}{{ c.after }}{% endif %}</span><span class="hs-id__label">{{ c.label }}</span></span>
+    </{{ 'a' if c.href else 'span' }}>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  <div class="hs-kpis">
+    <a class="hs-kpi hs-kpi--net" href="{{ k.net_href }}">
+      <span class="hs-kpi__label">Net P&amp;L{% if gross_only %} <span class="hs-i" title="Before charges: your file has no charges column">ⓘ</span>{% endif %}</span>
+      <span class="hs-kpi__fig num num--{{ k.net|tone }}">{{ Figure(k.net, "rupees")|rupees }}</span>
+    </a>
+    <a class="hs-kpi" href="{{ k.rate_href }}">
+      <span class="hs-kpi__label">Batting average{% if k.same_day_basis %} <span class="hs-i" title="Same-day trades: positions held past the day are left out">ⓘ</span>{% endif %}</span>
+      <span class="hs-kpi__fig num">{% if k.strike is none %}—{% else %}{{ Figure(k.strike, "percent")|out_of_a_hundred_beside(k.even) }}{% endif %}</span>
+      {%- if k.strike is not none and k.even is not none %}
+      <span class="hs-gap" aria-hidden="true"><span class="hs-gap__fill" style="width: {{ k.strike }}%"></span><span class="hs-gap__need" style="left: {{ k.even }}%"></span></span>
+      <span class="hs-kpi__sub">needed {{ Figure(k.even, "percent")|out_of_a_hundred_beside(k.strike) }}</span>{% endif %}
+    </a>
+    <a class="hs-kpi" href="{{ k.ratio_href }}">
+      <span class="hs-kpi__label">Win/loss ratio</span>
+      <span class="hs-kpi__fig num">{% if k.ratio is none %}—{% else %}{{ Figure(k.ratio, "times") }}×{% endif %}</span>
+      {%- if k.ratio is not none %}<span class="hs-kpi__sub" title="Average win · average loss"><span class="hs-long">avg win </span>{{ Figure(k.winner, "rupees")|rupees(signed=false) }} · <span class="hs-long">avg loss </span>{{ Figure(k.loser, "rupees")|rupees(signed=false) }}</span>{% endif %}
+    </a>
+  </div>
+  {%- if finding %}
+  <a class="hs-find" href="{{ finding.href }}"><span class="hs-find__label">Your edge</span>{% for s in finding.sides %}{% if not loop.first %}<span class="hs-find__dot" aria-hidden="true">·</span>{% endif %}<span class="hs-find__side">{{ s.label }}: <span class="num hs-ap__tone--{{ s.net|tone }}">{{ Figure(s.net, "rupees")|rupees }}</span></span>{% endfor %}<span class="hs-find__why">Why? ›</span></a>
+  {%- endif %}
+  {%- if how.enough %}
+  <div class="hs-chartwrap" data-hs-candles>
+    {{ how.chart_wide }}{{ how.chart }}
+    <div class="hs-readout" role="status" aria-live="polite" hidden></div>
+  </div>
+  {%- else %}
+  <p class="body">Not enough trades yet.</p>
+  {%- endif %}
+</section>

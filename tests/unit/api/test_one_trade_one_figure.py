@@ -339,10 +339,19 @@ def home(engine, monkeypatch):
 
 
 def _whole(html: str) -> Decimal:
-    """The How card's first figure: the chip's whole record."""
-    fig = re.search(r'<span class="hy-kpi__fig[^"]*">(.*?)</span>', html, re.DOTALL)
-    assert fig, "the How card has its figures"
+    """Account progress's Net P&L: the whole record (TICKET-1362; it was the How card's first
+    figure)."""
+    fig = re.search(r'<span class="hs-kpi__fig[^"]*">(.*?)</span>', html, re.DOTALL)
+    assert fig, "Account progress has its figures"
     return rupee(text(fig.group(1)))
+
+
+def _book(html: str) -> Decimal:
+    """The chart's last value under a book chip: that book's own result, as its tag prints it."""
+    svg = re.search(r'<svg class="hy-chart hs-candles hs-candles--phone.*?</svg>', html, re.S)
+    tag = re.findall(r'class="hy-last-text[^"]*"[^>]*>([^<]+)<', svg.group(0))
+    assert tag, "the chart has its last value"
+    return rupee(text(tag[-1]))
 
 
 def _after(body: str, words: str) -> Decimal:
@@ -352,12 +361,14 @@ def _after(body: str, words: str) -> Decimal:
 
 
 def test_homes_group_lines_are_their_books_as_printed(home):
-    """TICKET-1242: "/" leads with the "Start here" card in place of the card that split options
-    from the rest; where that card still shows (no Start here), its lines are the books' sums."""
+    """TICKET-1242, then TICKET-1362: "/" opens with Account progress; its Net P&L is the record
+    and each book chip's chart ends at that book's own figure, and the books add up to it."""
     page = home.get("/").text
     body = text(page)
+    # TICKET-1362: Net P&L reads the whole record under every chip; a chip moves the chart, so
+    # each book's figure is its chart's last value.
     books = {
-        b: _whole(home.get(f"/?book={b}&tf=m").text)
+        b: _book(home.get(f"/?book={b}&tf=m").text)
         for b in ("nifty-options", "banknifty-options", "stocks-and-etfs")
     }
     assert _whole(page) == D(36)
@@ -365,11 +376,7 @@ def test_homes_group_lines_are_their_books_as_printed(home):
         books
     )
     assert sum(books.values()) == _whole(page)  # the books still add up to the record (1140)
-    if "data-start-here=" not in page:
-        options = _after(body, "Option trades")
-        others = _after(body, "Stocks, ETFs and futures")
-        assert options == books["nifty-options"] + books["banknifty-options"], (options, books)
-        assert others == books["stocks-and-etfs"], (others, books)
+    assert "Option trades" not in body  # the split card left Home with the verdict card
 
 
 def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):

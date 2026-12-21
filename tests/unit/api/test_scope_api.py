@@ -169,7 +169,8 @@ def test_the_report_answers_the_figures_worked_by_hand(engine, client):
     assert r["trades"] == 2
     assert r["options"] == {"net": r["result"], "trades": 2}
     assert r["stocks_etfs_futures"] == {"net": 0, "trades": 0}
-    home = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", trader.get("/").text))
+    # TICKET-1362: the verdict sentence left Home; Scope home (/mirror) says it.
+    home = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", trader.get("/mirror").text))
     assert r["sentence"].startswith("Your option trades ") and r["sentence"] in home
     assert r["facts"], "every fact of the report, each with its figure and link"
     for fact in r["facts"]:
