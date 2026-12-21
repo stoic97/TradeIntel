@@ -6,6 +6,7 @@
     none chosen; every other kind follows under one "Other kinds" line, all alike. From the Rules
     page the first step is as it was: every kind alike. The screen says and chooses nothing more. -#}
 {% extends "layout.html" %}
+{% set nav = "rules" %}
 {% block content %}
   {%- set carry = "back=" ~ (back|urlencode) if back else ("fact=" ~ (fact|urlencode) if fact else "") %}
   {%- set and_carry = "&" ~ carry if carry else "" %}
@@ -23,7 +24,7 @@
     {%- endfor %}
   </form>
   {%- endmacro %}
-  <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
+  <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
   <h1 class="title">Set a rule</h1>
   {%- if chosen is none and own %}
   <p class="body">It counts from the moment you tap, on every day after.</p>

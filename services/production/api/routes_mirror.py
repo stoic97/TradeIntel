@@ -322,8 +322,21 @@ def scope_home(request: Request):
         calc=calc,
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
         start_here=HG.start_here(items),
+        rules_home=_rules_home(request, history, imp),
         **home,
     )
+
+
+def _rules_home(request: Request, trips, imp) -> dict | None:
+    """The Start here card's line on his rules (routes_rules.home_line), over his whole record;
+    none on the sample, which is no one's rules."""
+    if is_sample(request):
+        return None
+    from services.production.api import routes_rules
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, imp.trader_id)
+        return routes_rules.home_line(sess, trader, trips, imp)
 
 
 def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> list[dict]:

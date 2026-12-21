@@ -380,7 +380,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
    leads with a Home tab; a page with no nav (a fact, the upload, consent...) gets a slim bar with
    the lockup and "Home". Ink on white, like the path bar below it. */
 .lockup-link { display: inline-flex; color: inherit; text-decoration: none; }
-.bottom-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.bottom-nav__item { padding: 0 2px; white-space: nowrap; } /* five tabs on one line at 390px */
 .bottom-nav__mark { display: none; }
 .home-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 56px; padding: 0 var(--gutter-phone); background: var(--color-page); color: var(--color-ink); border-bottom: 1px solid var(--color-hairline); }
 .home-bar__home { padding: var(--space-3) 0; font-size: 15px; color: var(--color-ink); text-decoration: none; }
@@ -794,3 +795,21 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 @media (max-width: 359px) {
   .trades-scroll { max-width: 100%; overflow-x: auto; }
 }
+
+/* Your rules: today's rows, a card per rule with its day strip, home's one line. A day strip square
+   is filled (kept), outlined with a mark (broken) or grey (no trades); never a P&L colour. */
+.your-rules__rows, .your-rules__notes, .your-rules__told { list-style: none; margin: 0; padding: 0; }
+.your-rules__row { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-hairline); color: inherit; text-decoration: none; }
+a.your-rules__row { min-height: 44px; }
+.your-rules__row .body-small { display: block; }
+.your-rules__notes li, .your-rules__told li { padding: var(--space-2) 0; }
+.rule-card { margin: var(--space-6) 0; }
+.rule-card--earlier { margin: var(--space-4) 0; padding-top: var(--space-3); border-top: 1px solid var(--color-hairline); }
+.rule-card__choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.day-strip { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: var(--space-4) 0 0; padding: 0; }
+.day-strip li { display: block; }
+.day-strip__day { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 4px; box-sizing: border-box; font-size: 13px; line-height: 1; color: var(--color-ink); text-decoration: none; }
+.day-strip__day--kept { background: var(--color-ink); }
+.day-strip__day--broken { background: var(--color-page); border: 2px solid var(--color-ink); }
+.day-strip__day--no-trades { background: var(--color-hairline); }
+.rules-line { margin: var(--space-3) 0; }

@@ -1,11 +1,11 @@
 {#- The design kit's components as Jinja macros (docs/design/scope-kit/components.html).
     Class names are the kit's; routes are the handoff's (section 5). -#}
 
-{#- The in-app nav: Scope · Journal · Account, the current tab marked for the eye and
+{#- The in-app nav: Home · Scope · Journal · Rules · Account, the current tab marked for the eye and
     for a screen reader. No sign out here (D6: it is on the Account page). -#}
 {% macro bottom_nav(active) -%}
 <nav class="bottom-nav" aria-label="Main">{{ home_lockup("bottom-nav__mark") }}
-{%- for key, label, href in [("home", "Home", "/"), ("scope", "Scope", "/mirror"), ("journal", "Journal", "/journals"), ("account", "Account", "/account")] %}<a class="bottom-nav__item" href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor -%}
+{%- for key, label, href in [("home", "Home", "/"), ("scope", "Scope", "/mirror"), ("journal", "Journal", "/journals"), ("rules", "Rules", "/rules"), ("account", "Account", "/account")] %}<a class="bottom-nav__item" href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor -%}
 </nav>
 {%- endmacro %}
 

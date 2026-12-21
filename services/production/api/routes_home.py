@@ -22,6 +22,7 @@ from services.production.api import (
     groww_fetch,
     process,
     routes_challenge,
+    routes_rules,
     upstox_fetch,
     zerodha_fetch,
 )
@@ -146,4 +147,7 @@ def home(request: Request):
                 calculated=charge_record.known(sess, imp),
             ),
             challenge=routes_challenge.home_card(sess, trader, trips),
+            # One line after each session's trades arrive: his latest complete day against his
+            # rules, opening that day on Your rules.
+            rules_home=routes_rules.home_line(sess, trader, trips, imp),
         )

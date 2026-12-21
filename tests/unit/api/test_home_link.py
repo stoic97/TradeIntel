@@ -119,7 +119,7 @@ def test_a_trader_before_consent_has_a_way_home_too(engine):
         assert_a_way_home(c.get(url).text, url)
 
 
-def test_the_bottom_nav_leads_with_home_and_keeps_its_three_tabs(client):
+def test_the_bottom_nav_leads_with_home_and_keeps_its_tabs(client):
     tabs = re.findall(
         r'<a class="bottom-nav__item" href="([^"]+)"[^>]*>([^<]+)</a>', client.get("/journals").text
     )
@@ -127,6 +127,7 @@ def test_the_bottom_nav_leads_with_home_and_keeps_its_three_tabs(client):
         ("/", "Home"),
         ("/mirror", "Scope"),
         ("/journals", "Journal"),
+        ("/rules", "Rules"),  # TICKET-1350
         ("/account", "Account"),
     ]
 

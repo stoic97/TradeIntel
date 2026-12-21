@@ -11,21 +11,29 @@ opened after it (``rules.adherence``), so a rule a trade was matched to can't ch
 
 Three screens, cheapest first: before the session (today's limit, most trades, what
 would make me stop), a standing rule (a factor, then a value), and before a trade (book,
-then reason, matched to a fill on the next upload). The overview counts each rule, cost
-and trade count first, and says "Not enough trades yet" until the number stated at the
-start.
+then reason, matched to a fill on the next upload).
+
+"Your rules" (``/rules``) is the one place for what he chose, in the gate's order: today (or one
+day, ``?day=``), a card per standing rule with its day strip and the trades after its line, his
+earlier rules, across his rules (1298's two figures), his challenge, his notes before a click,
+and what he told us on each hero screen. Every count is read from the module that counts it for
+its own page (``rules.your_rules`` over ``rules.adherence``, ``rule_adherence``, the challenge),
+never worked out twice. A break is said once, on its day; nothing counts days since one. Keep or
+pause is a row of its own (``rule_choice``): a rule row is never updated.
 """
 
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
+from services.production.api import formatting
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
@@ -33,10 +41,15 @@ from services.production.api.routes_identity import current_trader, page, requir
 from services.production.charges import record as charge_record
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.journal import generate as gen
+from services.production.journal import periods as journal_periods
+from services.production.mirror import feedback as FB
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
 from services.production.rules import chips, rule_adherence
+from services.production.rules import your_rules as YR
+from services.shared.schemas import scope_v1 as schema
 
 router = APIRouter()
 
@@ -68,16 +81,53 @@ def _signed_in(request: Request, sess):
     return trader, None
 
 
-def _rules(sess, trader) -> list[A.Rule]:
+def _rules(sess, trader, *, paused: bool = True) -> list[A.Rule]:
+    """His rules as they count. A rule he paused is read with the day he paused it as its
+    ``applies_to`` (its row is never updated, so the pause is its own row); ``paused=False``
+    reads the rows as they were saved."""
     rows = sess.scalars(
         select(m.RuleDeclaration).where(
             m.RuleDeclaration.trader_id == trader.id, m.RuleDeclaration.factor.is_not(None)
         )
     ).all()
-    return [
-        A.Rule(r.id, r.factor, r.value, r.declared_at, r.applies_from, r.applies_to, rule_words(r))
-        for r in rows
-    ]
+    ends = _paused_on(sess, trader) if paused else {}
+    out = []
+    for r in rows:
+        to = r.applies_to
+        if r.id in ends:
+            to = ends[r.id] if to is None else min(to, ends[r.id])
+        out.append(
+            A.Rule(r.id, r.factor, r.value, r.declared_at, r.applies_from, to, rule_words(r))
+        )
+    return out
+
+
+PAUSE, KEEP = "pause", "keep"
+CHOICES = (KEEP, PAUSE)
+
+
+def _paused_on(sess, trader) -> dict[int, str]:
+    """The first day he paused each rule he paused: that day ends it."""
+    out: dict[int, str] = {}
+    for rule_id, day in sess.execute(
+        select(m.RuleChoice.rule_id, m.RuleChoice.on_day).where(
+            m.RuleChoice.trader_id == trader.id, m.RuleChoice.choice == PAUSE
+        )
+    ):
+        out[rule_id] = min(out.get(rule_id, day), day)
+    return out
+
+
+def _kept_on(sess, trader) -> dict[int, str]:
+    """The last day he chose to keep each rule: the card asks again only from the days after."""
+    out: dict[int, str] = {}
+    for rule_id, day in sess.execute(
+        select(m.RuleChoice.rule_id, m.RuleChoice.on_day).where(
+            m.RuleChoice.trader_id == trader.id, m.RuleChoice.choice == KEEP
+        )
+    ):
+        out[rule_id] = max(out.get(rule_id, day), day)
+    return out
 
 
 def rule_words(r) -> str:
@@ -175,28 +225,287 @@ def _chip(factor: str, value: str) -> int | None:
 
 
 @router.get("/rules", response_class=HTMLResponse)
-def rules(request: Request):
+def rules(request: Request, day: str | None = None):
+    """Your rules: today (or the day asked for), a card per standing rule, his earlier rules,
+    across his rules, his challenge, his notes before a click, and what he told us."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        counts, trips, imp, fees = counted(sess, trader)
-        # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
-        fees_known = fees is not None or charge_record.known(sess, imp)
-        notes = sess.scalars(
-            select(m.PreTradeNote).where(m.PreTradeNote.trader_id == trader.id)
-        ).all()
-    matched = A.match_notes(list(notes), trips, book_of=mx.trade_book)
+        hub = _hub(sess, trader, _day(day))
+    return page(request, "rules.html", title="Your rules", **hub)
+
+
+def _day(day: str | None) -> str | None:
+    """The day asked for, when it is a date; anything else is today."""
+    try:
+        return date.fromisoformat(day).isoformat() if day else None
+    except ValueError:
+        return None
+
+
+def _calendar(sess, trader):
+    """His exchange's trading days, as the challenge reads them (routes_challenge._Calendar)."""
+    from services.production.api.routes_challenge import _Calendar
+
+    return _Calendar.at_start(sess, trader)
+
+
+def _last_day(rule: A.Rule, replaced: datetime | None, last_file_day: str | None) -> str | None:
+    """The last day a rule's card counts: his latest file's last day, or the day it ended."""
+    ends = [d for d in (last_file_day, rule.applies_to) if d is not None]
+    if replaced is not None:
+        ends.append(replaced.astimezone(formatting.TRADER_ZONE).date().isoformat())
+    return min(ends) if ends else None
+
+
+def _cards(sess, trader, counts, trips, nets, fees_known: bool) -> tuple[list[dict], list[dict]]:
+    """A card per standing rule in force, and each earlier rule (replaced, paused or for one day)
+    with the period it counted: the same parts, so an old period stays readable."""
+    cal = _calendar(sess, trader)
+    last_file = max((t.trading_day for t in trips), default=None)
+    kept_on = _kept_on(sess, trader)
+    current, earlier = [], []
+    for c in sorted(counts, key=lambda c: YR.order(c.rule)):
+        end = _last_day(c.rule, c.replaced_at, last_file)
+        days = YR.trading_days(c.rule.applies_from, end, cal.is_open) if end else []
+        card = YR.card(c, days, nets)
+        view = {
+            "card": card,
+            "if_then": if_then(c.rule),
+            "kind": c.rule.factor,
+            "from": _from_screen(sess, c.rule.id),
+            "fees_known": fees_known,
+            "verdict_at": A.VERDICT_AT,
+        }
+        if c.rule.applies_to is None and c.replaced_at is None:
+            view["ask"] = YR.ask(card, kept_on.get(c.rule.id))
+            current.append(view)
+        else:
+            view["until"] = end or c.rule.applies_from
+            earlier.append(view)
+    return current, earlier
+
+
+def if_then(rule: A.Rule) -> str:
+    """The rule as an if-then line; a kind the chips no longer hold reads as its words."""
+    f = chips.FACTORS.get(rule.factor)
+    return f.if_then_words(rule.value) if f is not None and f.if_then else rule.text
+
+
+def _from_screen(sess, rule_id: int) -> dict | None:
+    """The hero screen a rule was set from, for its card's "From:"; None for any other."""
+    screen = sess.scalar(select(m.RuleDeclaration.screen).where(m.RuleDeclaration.id == rule_id))
+    hero = SM.HERO.get(screen or "")
+    return {"href": SM.hero_href(hero.key), "title": hero.title} if hero else None
+
+
+def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) -> dict:
+    """Today, or one day: each rule kept or broken (where, and by which trade), and the day's
+    trades in time order with the rules each broke."""
+    rules = [c.rule for c in counts]
+    in_force = YR.in_force(rules, day) if day == today else None
+    rows = YR.day_rows(counts, day, trips, in_force=in_force)
+    broke = {g.trip_id: g.broke for g in governed}
+    trades = YR.day_trades(trips, day)
+    journal = next(
+        (
+            j.id
+            for j in gen.newest_first(sess, trader=trader)
+            if j.period_start <= day <= j.period_end
+        ),
+        None,
+    )
+    return {
+        "day": day,
+        "is_today": day == today,
+        "rows": [{"row": r, "if_then": if_then(r.rule)} for r in rows],
+        "trades": [
+            {"n": i, "trade": t, "net": nets[t.trip_id], "broke": broke.get(t.trip_id, ())}
+            for i, t in enumerate(trades, start=1)
+        ],
+        "journal_href": f"/journals/{journal}" if journal else "/journals",
+    }
+
+
+def _month(sess, trader, current: list[dict], today: date) -> dict | None:
+    """On the month's first trading day: his rules for the month, unchanged, with the three
+    choices on each he has not answered today."""
+    if not current or not YR.first_trading_day_of_month(today, _calendar(sess, trader).is_open):
+        return None
+    answered = set(
+        sess.scalars(
+            select(m.RuleChoice.rule_id).where(
+                m.RuleChoice.trader_id == trader.id, m.RuleChoice.on_day == today.isoformat()
+            )
+        )
+    )
+    return {
+        "name": calendar.month_name[today.month],
+        "cards": [v for v in current if v["card"].rule.id not in answered],
+    }
+
+
+def _told(sess, trader) -> list[dict]:
+    """His latest answer on each hero screen, with the date of the upload it was given on."""
+    out = []
+    for hero in SM.HEROES:
+        row = sess.scalars(
+            select(m.HeroFeedback)
+            .where(m.HeroFeedback.trader_id == trader.id, m.HeroFeedback.screen == hero.key)
+            .order_by(m.HeroFeedback.import_id.desc())
+            .limit(1)
+        ).first()
+        if row is None:
+            continue
+        state = FB.hero_state(sess, trader, hero.key, [row.import_id])
+        imp = sess.get(m.Import, row.import_id)
+        out.append(
+            {
+                "title": hero.title,
+                "answer": FB.ANSWERS.get(state.answer or "", state.answer),
+                "uploaded": imp.created_at if imp is not None else None,
+                "change": f"{SM.hero_href(hero.key)}?feedback=change#feedback",
+            }
+        )
+    return out
+
+
+NOTES_SHOWN = 3
+"""His latest notes before a click on Your rules; Before a trade has the rest."""
+
+
+def _hub(sess, trader, day: str | None) -> dict:
+    from services.production.api import routes_challenge
+
+    counts, trips, imp, fees = counted(sess, trader)
+    # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
+    fees_known = fees is not None or charge_record.known(sess, imp)
+    nets = SM.trade_nets(trips)
+    whole = adherence_of(sess, trader, trips)
+    today_d = trader_today()
+    today = today_d.isoformat()
+    current, earlier = _cards(sess, trader, counts, trips, nets, fees_known)
+    row = routes_challenge._latest(sess, trader)
+    challenge = None
+    if row is not None and row.ended_at is None:
+        view = routes_challenge._view(sess, trader, row, trips)
+        challenge = view if view["running"] else None
+    notes = sess.scalars(
+        select(m.PreTradeNote)
+        .where(m.PreTradeNote.trader_id == trader.id)
+        .order_by(m.PreTradeNote.entered_at.desc(), m.PreTradeNote.id.desc())
+        .limit(NOTES_SHOWN)
+    ).all()
+    return {
+        "month": _month(sess, trader, current, today_d),
+        "the_day": _the_day(sess, trader, counts, trips, nets, day or today, today, whole.trades),
+        "cards": current,
+        "earlier": earlier,
+        "whole": whole,
+        "minimum": rule_adherence.MINIMUM,
+        "governed_href": SM.see_all_href("risk", rules="governed") if whole.governed else None,
+        "challenge": challenge,
+        "notes": list(notes),
+        "told": _told(sess, trader),
+        "kinds": chips.FACTORS,
+    }
+
+
+@router.post("/rules/choice")
+def rule_choice(
+    request: Request, rule: str = Form(""), choice: str = Form(""), csrf_token: str = Form(None)
+):
+    """Keep or pause one of his rules, from its card or the month's list. Pause ends it today."""
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse(EXPIRED, status_code=403)
+    with make_session(request.app.state.engine) as sess:
+        trader, away = _signed_in(request, sess)
+        if away:
+            return away
+        mine = sess.scalar(
+            select(m.RuleDeclaration.id).where(
+                m.RuleDeclaration.trader_id == trader.id,
+                m.RuleDeclaration.id == (int(rule) if rule.isdigit() else -1),
+            )
+        )
+        if mine is None:
+            raise HTTPException(status_code=404)
+        if choice not in CHOICES:
+            return HTMLResponse("That is not one of the choices.", status_code=400)
+        sess.add(
+            m.RuleChoice(
+                trader_id=trader.id,
+                rule_id=mine,
+                choice=choice,
+                on_day=trader_today().isoformat(),
+                chosen_at=datetime.now(UTC),
+            )
+        )
+        sess.commit()
+    return RedirectResponse("/rules", status_code=303)
+
+
+TRADES_TITLE = "Your rules: the trades"
+WHICH = ("after", "kept")
+
+
+@router.get("/rules/trades", response_class=HTMLResponse)
+def rule_trades(request: Request, rule: str = "", which: str = ""):
+    """The trades behind a rule card's figure: the trades after its line (``which=after``), or the
+    trades on the days it was kept (``which=kept``). Each at the net every page prints."""
+    with make_session(request.app.state.engine) as sess:
+        trader, away = _signed_in(request, sess)
+        if away:
+            return away
+        counts, trips, _imp, _fees_by_trade = counted(sess, trader)
+        chosen = next((c for c in counts if str(c.rule.id) == rule), None)
+        if chosen is None or which not in WHICH:
+            raise HTTPException(status_code=404)
+        nets = SM.trade_nets(trips)
+        if which == "after":
+            ids = set(YR.after_the_line(chosen, nets).trip_ids)
+        else:
+            on = YR.card(chosen, [], nets).days_of(YR.KEPT)
+            ids = {c.trip_id for c in chosen.trades if c.trading_day in on}
+    shown = sorted((t for t in trips if t.trip_id in ids), key=lambda t: (t.entry_ts, t.trip_id))
     return page(
         request,
-        "rules.html",
-        title="Rules you set",
-        counts=counts,
-        verdict_at=A.VERDICT_AT,
-        notes=len(notes),
-        notes_matched=len(matched),
-        fees_known=fees_known,
+        "rules_trades.html",
+        title=TRADES_TITLE,
+        rule=chosen.rule,
+        if_then=if_then(chosen.rule),
+        which=which,
+        trades=[{"trade": t, "net": nets[t.trip_id]} for t in shown],
+        total=sum((nets[t.trip_id] for t in shown), Decimal(0)),
     )
+
+
+def home_line(sess, trader, trips, imp) -> dict | None:
+    """Home's one line after a session: his latest complete trading day (the Journal's own test,
+    so a day whose session may still be open waits), each rule kept or broken. None before he has
+    set a rule or before a day is complete."""
+    rules = _rules(sess, trader)
+    if not rules or not trips or imp is None:
+        return None
+    done = [
+        p.period_start
+        for p in journal_periods.periods_for(
+            trips, unit=schema.JournalUnit.DAY, export_date=imp.export_date
+        )
+        if p.complete
+    ]
+    if not done:
+        return None
+    day = done[-1]
+    counts = A.count(rules, trips)
+    rows = YR.day_rows(counts, day, trips)
+    line = YR.home_line(day, rows, len(YR.day_trades(trips, day)))
+    return {
+        "line": line,
+        "href": f"/rules?day={day}#day",
+        "labels": {k: f.label for k, f in chips.FACTORS.items()},
+    }
 
 
 @router.get("/rules/today", response_class=HTMLResponse)
@@ -207,7 +516,7 @@ def before_session(request: Request):
             return away
         today = trader_today().isoformat()
         set_today = {}
-        for r in sorted(_rules(sess, trader), key=lambda r: (r.declared_at, r.id)):
+        for r in sorted(_rules(sess, trader, paused=False), key=lambda r: (r.declared_at, r.id)):
             if r.applies_from == today and r.applies_to == today:
                 set_today[r.factor] = r
         trips, _imp = loader.load_for(sess, trader)

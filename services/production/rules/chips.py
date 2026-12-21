@@ -25,6 +25,7 @@ class RuleFactor:
 
     noun: str = ""  # what a chip's number counts, said on the chip
     one: str = ""  # the noun for 1
+    if_then: str = ""  # the rule as an if-then line, for Your rules; {v} and {n} as in phrase
 
     def shown(self, value: int) -> str:
         if self.key == "day_down":
@@ -47,6 +48,11 @@ class RuleFactor:
         """The rule in words; {n}, where the phrase has it, is the noun said for the value."""
         return self.phrase.format(v=self.shown(value), n=self.counts(value))
 
+    def if_then_words(self, value: int) -> str:
+        """The rule as an if-then line ("If I'm down ₹5,000 → stop for the day"): the same rule
+        as ``words``, said as what he does when it comes up."""
+        return self.if_then.format(v=self.shown(value), n=self.counts(value))
+
 
 FACTORS: dict[str, RuleFactor] = {
     f.key: f
@@ -56,6 +62,7 @@ FACTORS: dict[str, RuleFactor] = {
             "Today's limit",
             "Stop for the day once it is down {v}",
             (1, 2, 3, 5, 10, 20),
+            if_then="If I'm down {v} → stop for the day",
         ),
         RuleFactor(
             "most_trades",
@@ -64,18 +71,32 @@ FACTORS: dict[str, RuleFactor] = {
             (1, 2, 3, 4, 5, 6, 8, 10),
             noun="trades",
             one="trade",
+            if_then="If I've taken {v} {n} → stop for the day",
         ),
         RuleFactor(
             "losses_in_a_row",
             "What would make me stop",
-            "Stop for the day after {v} losses in a row",
+            "Stop for the day after {v} {n}",
             (1, 2, 3),
             noun="losses in a row",
-            one="loss",
+            one="loss in a row",
+            if_then="If I've had {v} {n} → stop for the day",
         ),
-        RuleFactor("last_hour", "Hour", "No new trade from {v}", tuple(range(10, 24))),
         RuleFactor(
-            "most_lots", "Size", "At most {v} lots a trade", (1, 2, 3, 4, 5), noun="lots", one="lot"
+            "last_hour",
+            "Hour",
+            "No new trade from {v}",
+            tuple(range(10, 24)),
+            if_then="If it's {v} → no new trade",
+        ),
+        RuleFactor(
+            "most_lots",
+            "Size",
+            "At most {v} lots a trade",
+            (1, 2, 3, 4, 5),
+            noun="lots",
+            one="lot",
+            if_then="If I'm sizing a trade → at most {v} {n}",
         ),
     )
 }

@@ -15,7 +15,7 @@
   {{ dials(view) }}
   </div>
   {%- if start_here is defined and start_here %}
-  {{ start_here_card(start_here) }}
+  {{ start_here_card(start_here, rules=rules_home if rules_home is defined else none) }}
   {%- endif %}
 </header>
 {% endblock %}

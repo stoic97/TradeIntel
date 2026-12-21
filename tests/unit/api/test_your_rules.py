@@ -418,7 +418,8 @@ def test_today_says_no_trades_yet_and_a_day_says_where_it_broke(client, engine, 
     assert day.startswith("02 Jan 2024")
     assert "Broken at 10:00 · trade 2 · kept on 1 of 2 trades" in day
     # the trades in time order, and the ways on: that day's Journal, Before the session
-    assert day.index("09:30") < day.index("10:00")
+    table = day[day.index("Rule broken") :]
+    assert table.index("09:30") < table.index("10:00")
     day_page = client.get("/rules?day=2024-01-02").text
     assert 'href="/rules/today"' in _section(day_page, "today")
     assert re.search(r'href="/journals(/\d+)?"', _section(day_page, "today"))
