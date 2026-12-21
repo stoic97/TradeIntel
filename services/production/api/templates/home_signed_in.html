@@ -1,6 +1,6 @@
 {#- Home, signed in (handoff 5, screen 20): the "Start here" card Scope home leads with (one tap
-    from his aha), or the verdict that opens the report where there is none; the days worth a
-    look, and the upload. The sentence is Scope home's own (_verdict.html); the days are the first
+    from his aha), or the verdict that opens the report where there is none; Your process, What's
+    working, Net P&L by day of week, Your focus, the upload, and What Scope found. The sentence is Scope home's own (_verdict.html); the days are the first
     of the Journal tab's list. No tab is current: home is none of the three. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import button, home_lockup, money, uncounted_line %}
@@ -33,27 +33,23 @@
   {%- if continue_step is defined and continue_step %}
   <p class="home__continue">{{ button(continue_step.label, href=continue_step.href, block=true) }}</p>
   {%- endif %}
-  {%- if year_link %}
-  <p class="body home__year">Your {{ Figure(year_link, "year") }} in review is ready. <a class="link" href="/year/{{ year_link }}">Open your {{ Figure(year_link, "year") }}</a></p>
-  {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
   {%- if week %}{% include "_week_card.html" %}{% endif %}
   {% include "_how_you_got_here.html" %}
-  {%- if process_preview %}{% include "_process_home.html" %}{% endif %}
-  {%- if challenge %}{% include "_challenge_home.html" %}{% endif %}
-  {%- if latest %}
-  <section class="latest">
-    <div class="latest__head"><h2 class="card-title">{{ days_heading }}</h2><a class="link link--back" href="/journals">All days</a></div>
-    {%- for day in latest %}
-    <a class="latest__row" href="/journals/{{ day.id }}"><span class="latest__when"><span class="body">{{ day.period }}</span>{% if day.why %}<span class="body-small">{{ day.why }}</span>{% endif %}</span><span class="num table__num">{{ Figure(day.trades, unit_noun())|count }} {{ unit_noun(day.trades) }}</span><span class="num table__num num--{{ day.net|tone }}">{{ Figure(day.net, "rupees")|rupees }}</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-    {%- endfor %}
-  </section>
-  {%- endif %}
-  <p class="body"><a class="link" href="/rules">Your rules</a></p>
+  {#- Your focus, when set, sits under the Recently row; until that row is on main, after
+      Account progress, which is the chart card above. -#}
+  {%- if hm.focus %}{% include "home/_focus.html" %}{% endif %}
+  {% include "home/_process.html" %}
+  <div class="hm-row">
+    {% include "home/_working.html" %}
+    {% include "home/_weekday.html" %}
+  </div>
+  {%- if not hm.focus %}{% include "home/_focus.html" %}{% endif %}
   <section class="card upload-card">
     <a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>
     <p class="body-small upload-card__note">A new file replaces the days it covers.</p>
   </section>
+  {% include "home/_found.html" %}
   {%- if tour is defined %}{% include "scope/_tour.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}{% if tour is defined %}<script src="{{ asset('js/tour.js') }}" defer></script>{% endif %}{% endblock %}

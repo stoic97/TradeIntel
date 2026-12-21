@@ -1,10 +1,10 @@
 """The front door and the signed-in home (handoff 5: screens 0 and 20).
 
 Signed out, "/" is the navy door: one sentence, a button to sign up and one to the
-sample, and the way back in. Signed in
-with a record, it is home - the verdict that opens the report, the days worth a look,
-and the upload. Signed in without a record yet, it sends the trader where
-landing_for says he belongs, because a home with nothing on it is not a destination.
+sample, and the way back in. Signed in with a record, it is home - the verdict that opens the
+report, the chart, Your process, What's working, Your focus, What Scope found, and the upload.
+Signed in without a record yet, it sends the trader where landing_for says he belongs, because a
+home with nothing on it is not a destination.
 """
 
 from __future__ import annotations
@@ -22,26 +22,20 @@ from services.production.api import (
     formatting,
     fyers_fetch,
     groww_fetch,
-    process,
-    routes_challenge,
+    home_habits,
     routes_rules,
     upstox_fetch,
     week_card,
     zerodha_fetch,
 )
-from services.production.api import days_worth_a_look as worth
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
-from services.production.api import year_view as YV
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
-from services.production.api.routes_journal import trades_of, trips_of
-from services.production.api.routes_mirror import read_pages, start_here
+from services.production.api.routes_mirror import read_pages
 from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
-from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
-from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 
@@ -50,14 +44,6 @@ router = APIRouter()
 # The landing page's browser tab says what the product does, as trading products' landing tabs
 # do; every other page keeps "<page> · PlusEV Scope" (layout.html).
 DOOR_TAB_TITLE = "PlusEV Scope · See what your tradebook has been hiding"
-
-DAYS_ON_HOME = 3
-"""Journal rows on home; the Journal tab has the rest."""
-
-
-def _period(journal) -> str:
-    start, end = formatting.day(journal.period_start), formatting.day(journal.period_end)
-    return start if start == end else f"{start} – {end}"
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -105,26 +91,11 @@ def home(request: Request):
             request.state.connected_note = note
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
-        # The first of the same list the Journal tab leads with, so the two can't disagree.
-        flags = worth.flags_by_day(trips, outcomes.unit_of(imp))
-        named = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)[:DAYS_ON_HOME]
-        shown = named or gen.surface(sess, trader=trader).latest[:DAYS_ON_HOME]
-        latest = []
-        for journal in shown:
-            covered = trips_of(sess, trader, journal)
-            latest.append(
-                {
-                    "id": journal.id,
-                    "period": _period(journal),
-                    "trades": len(trades_of(covered)),
-                    "net": sum(t.net for t in covered),
-                    "why": " · ".join(f.label for f in flags[journal.period_start])
-                    if named
-                    else None,
-                }
-            )
-        # The card Scope home leads with, so he lands one tap from his aha (home_groups).
-        card = start_here(request)
+        # Your process, What's working, day of week, Your focus, What Scope found; and the card
+        # Scope home leads with, so he lands one tap from his aha (home_groups), read off the
+        # same hero groups so the record is built once.
+        hm = home_habits.home_context(request, sess, trader, trips, imp)
+        card = hm.pop("card")
         return page(
             request,
             "home_signed_in.html",
@@ -135,12 +106,9 @@ def home(request: Request):
             imp=imp,
             imported=formatting.local_day(imp.created_at),
             verdict=mx.verdict(trips),
-            latest=latest,
-            days_heading="Days worth a look" if named else "Latest Journals",
             continue_step=SM.continue_step(
                 read_pages(sess, trader), len(mx.five_worst_days(trips).days)
             ),
-            process_preview=process.home_preview(trips),
             # Home is the whole record (TICKET-904): the card reads every trade, not the
             # report's filter, and its own chips choose a book and a timeframe.
             how=how.build(
@@ -150,13 +118,11 @@ def home(request: Request):
                 request.query_params.get("tf"),
                 calculated=charge_record.known(sess, imp),
             ),
-            challenge=routes_challenge.home_card(sess, trader, trips),
             # One line after each session's trades arrive: his latest complete day against his
             # rules, opening that day on Your rules.
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
-            # His year in review, the first fourteen days of January.
-            year_link=YV.home_link_year(trips, YV.today()),
             week=_week(request, sess, trader, trips),
+            hm=hm,
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
             tour=SM.home_tour(),
             tour_key="home",

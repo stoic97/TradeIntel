@@ -1,0 +1,39 @@
+{#- Your focus. Set: his newest standing rule in force, its last four weeks Monday to Friday from
+    Your rules' own card (kept, broken, no trades) and that card's after-the-line figures. Not
+    set: the card is always there, so Guide me's "Your rules" step has its place; under it up to
+    three rules of kinds rules/ can check, each from his own finding, each opening Set a
+    rule on its kind (home_habits.focus_options). -#}
+{%- if hm.focus %}
+{%- set focus = hm.focus %}
+<section class="card hm-sec hm-focus" aria-labelledby="hm-focus" data-focus="set">
+  <div class="hm-head"><h2 class="card-title" id="hm-focus">Your focus: {{ focus.words }}</h2><a class="link link--back" href="/rules">Change focus ›</a></div>
+  <div class="hm-fw" aria-label="The last 4 weeks">
+    {%- for l in ["M", "T", "W", "T", "F"] %}<span class="hm-fw__h" aria-hidden="true">{{ l }}</span>{% endfor %}
+    {%- for wk in focus.weeks %}{% for d in wk %}
+    <span class="hm-fw__d hm-fw__d--{{ d.state }}" data-day="{{ d.iso }}" title="{{ d.label }}{% if d.state != 'after' %}: {{ {'kept': 'kept', 'broken': 'broken', 'no-trades': 'no trades'}[d.state] }}{% endif %}">{% if d.state == "broken" %}✕{% endif %}</span>
+    {%- endfor %}{% endfor %}
+  </div>
+  <p class="hm-fw__key body-small"><span class="hm-fw__d hm-fw__d--kept"></span> kept <span class="hm-fw__d hm-fw__d--broken">✕</span> broken <span class="hm-fw__d hm-fw__d--no-trades"></span> no trades</p>
+  <p class="body hm-focus__line">Kept on <span class="num">{{ Figure(focus.kept, "days")|count }}</span> of <span class="num">{{ Figure(focus.of, "days")|count }}</span> trading days in the last 4 weeks · after the line: <span class="num">{{ Figure(focus.after_n, unit_noun())|count }}</span> {{ unit_noun(focus.after_n) }} · <span class="num num--{{ focus.after_net|tone }}">{{ Figure(focus.after_net, "rupees")|rupees }}</span></p>
+  <p class="body-small hm-focus__note">Checked from your file of {{ focus.imported }}. Next file, next check.</p>
+</section>
+{%- else %}
+<section class="card hm-sec hm-focus" aria-labelledby="hm-focus" data-focus="pick">
+  <div class="hm-head"><h2 class="card-title" id="hm-focus">Your focus</h2><a class="link link--back" href="/rules">Your rules ›</a></div>
+  <p class="body hm-focus__lead">Pick one thing from your process and what's working, above. Scope checks it in every file you upload.</p>
+  {%- if hm.focus_opts %}
+  <ol class="hm-fo">
+    {%- for o in hm.focus_opts %}
+    <li class="hm-fo__row" data-kind="{{ o.kind }}">
+      <div class="hm-fo__what">
+        <span class="hm-fo__from">{{ o["from"] }}</span>
+        <span class="hm-fo__rule">{{ o.words }}</span>
+        <span class="hm-fo__why">{% if o.why == "trades_a_day" %}{{ o.label }} made <span class="num num--{{ o.value|tone }}">{{ Figure(o.value, "rupees")|rupees }}</span>{% else %}Usual {{ o.usual }} made money <span class="num">{{ Figure(o.usual_rate, "percent")|out_of_a_hundred }}</span>; <span class="num">{{ Figure(o.top, "lots")|count }}</span> lots or more, <span class="num">{{ Figure(o.top_rate, "percent")|out_of_a_hundred }}</span>{% endif %}</span>
+      </div>
+      <a class="btn btn--secondary hm-fo__btn" href="{{ o.href }}">Make this my focus</a>
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- endif %}
+</section>
+{%- endif %}

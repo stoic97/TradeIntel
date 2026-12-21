@@ -136,8 +136,13 @@ def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch
     html = _home(client, engine, monkeypatch)
     for target, _ in STEPS:
         if target.startswith("."):
-            name = target.lstrip(".")
+            name, _, inside = target.lstrip(".").partition(" ")
             assert re.search(rf'class="[^"]*\b{re.escape(name)}\b', html), target
+            if inside:  # a link inside that place: Your focus's "Your rules ›"
+                place = re.search(
+                    rf'<section class="[^"]*\b{re.escape(name)}\b.*?</section>', html, re.S
+                )
+                assert place is not None and 'href="/rules"' in place.group(0), target
     body = html[html.index("<main") :]
     assert 'href="/rules"' in body[: body.index("data-tour=")]
     # Trades come in at the upload card: it opens the page that syncs a broker or takes a file.

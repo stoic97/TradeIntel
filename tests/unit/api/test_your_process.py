@@ -399,14 +399,6 @@ def test_the_page_its_rows_and_the_links_to_it(client):
     assert 'href="/process"' in client.get("/mirror").text
 
 
-def test_home_previews_three_rows(client):
-    home = client.get("/").text
-    preview = re.search(r'<section class="card process-preview".*?</section>', home, re.DOTALL)
-    assert preview, "no preview on Home"
-    names = re.findall(r'class="process-preview__name">([^<]+)<', preview.group(0))
-    assert names == ["Risk", "Sizing", "Consistency"]
-
-
 def test_it_follows_the_report_filter(client):
     whole = client.get("/process").text
     client.get(

@@ -165,26 +165,12 @@ def test_the_demo_trader_is_counted_on_mcx_days_and_christmas_is_skipped(engine,
     assert formatting.day("2026-12-25") not in page
 
 
-def test_past_the_last_announced_day_the_page_and_home_say_the_calendar_is_not_updated(
-    engine, monkeypatch
-):
+def test_past_the_last_announced_day_the_page_says_the_calendar_is_not_updated(engine, monkeypatch):
+    """The challenge lives on /rules and its own page; the new Home (TICKET-1364) has no card."""
     client = signed_in(engine)
     start_on(client, engine, monkeypatch, date(2026, 12, 22))
     line = NOT_UPDATED.format(formatting.day("2026-12-31"))
     assert line in html.unescape(main_of(client.get("/challenge").text))
-    home = html.unescape(main_of(client.get("/").text))
-    assert line in home
-    assert "Upload today's file" not in home
-
-
-def test_home_never_pulls_him_back_on_a_day_his_exchange_is_shut(engine, monkeypatch):
-    client = signed_in(engine)
-    start_on(client, engine, monkeypatch, date(2026, 12, 22))  # first day Wed 23 Dec
-    rc = importlib.import_module("services.production.api.routes_challenge")
-    monkeypatch.setattr(rc, "trader_today", lambda: date(2026, 12, 25))  # MCX shut all day
-    assert "Upload today's file" not in client.get("/").text
-    monkeypatch.setattr(rc, "trader_today", lambda: date(2026, 12, 28))
-    assert "Upload today's file. Day 1 of your challenge is waiting." in client.get("/").text
 
 
 # A challenge running across the end of the demo file: ten MCX days from Mon 24 Aug 2026, the
@@ -273,8 +259,6 @@ def test_every_count_opens_exactly_its_trades(engine):
     for d in AUG:
         assert formatting.day(d.isoformat()) in listing, d
     assert formatting.day("2026-08-21") not in listing  # the Friday before it: not a challenge day
-    # Home's count opens the same trades.
-    assert "/challenge/trades" in hrefs(main_of(client.get("/").text))
     assert client.get("/challenge/trades?rule=0&days=kept").status_code == 404
     assert client.get("/challenge/trades?days=sideways").status_code == 404
 

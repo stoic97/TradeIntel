@@ -15,19 +15,14 @@ The history is the synthetic one in test_journals_worth_writing, worked by hand 
 
 from __future__ import annotations
 
-import json
 import os
 import re
-from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from services.production.api.app import create_app
-from services.production.db import models as m
-from services.production.db.session import make_engine, make_session, run_migrations
-from services.shared.schemas import scope_v1 as s
+from services.production.db.session import make_engine, run_migrations
 from tests.helpers.form_token import token_for
 from tests.helpers.journals_worth_writing import FILE
 from tests.helpers.upload import sign_up
@@ -69,10 +64,6 @@ def _card(client) -> str:
     at = body.index("data-start-here=")
     start = body.rindex("<section", 0, at)
     return body[start : body.index("</section>", at) + len("</section>")]
-
-
-def _rows(client) -> list[str]:
-    return re.findall(r'<a class="latest__row".*?</a>', client.get("/").text, flags=re.DOTALL)
 
 
 # ---------- The card ----------
@@ -121,49 +112,10 @@ def test_the_card_splits_options_from_the_rest_only_when_both_exist(client):
 # ---------- Days worth a look ----------
 
 
-def test_days_worth_a_look_replaces_latest_journals(client):
+def test_the_days_list_left_home(client):
+    """TICKET-1364: the new Home has no days list; the Journal tab keeps every day."""
     body = client.get("/").text
-    assert '<h2 class="card-title">Days worth a look</h2>' in body
-    assert "Latest Journals" not in body
-
-
-def test_the_three_days_are_the_ones_the_report_named_in_its_order(client):
-    days = [re.search(r"\d\d \w{3} \d{4}", _readable(r)).group(0) for r in _rows(client)]
-    assert days == ["11 Feb 2025", "12 Feb 2025", "10 Feb 2025"]
-
-
-@pytest.mark.parametrize(
-    ("index", "words"),
-    [
-        (0, ("Your longest losing run: 4 losses in a row", "5 trades", "−₹285")),
-        (1, ("Your busiest day: 6 trades", "6 trades", "−₹258")),
-        (2, ("This was one of your five worst days", "2 trades", "−₹539")),
-    ],
-)
-def test_each_day_says_why_and_its_trades_and_rupees(client, index, words):
-    row = _readable(_rows(client)[index])
-    for word in words:
-        assert word in row
-
-
-def test_a_day_links_its_journal(client, engine):
-    with make_session(engine) as sess:
-        journal = sess.scalars(
-            select(m.Journal).where(m.Journal.period_start == "2025-02-11")
-        ).one()
-        wanted = journal.id
-    assert f'href="/journals/{wanted}"' in _rows(client)[0]
-
-
-def test_all_days_stays_a_way_to_the_rest(client):
-    assert 'href="/journals">All days</a>' in client.get("/").text
-
-
-def test_home_and_the_journal_list_agree_on_the_days(client):
-    """Home shows the first three of the same list, so the two can't disagree."""
-    on_home = re.findall(r'href="/journals/(\d+)"', "".join(_rows(client)))
-    on_list = re.findall(r'href="/journals/(\d+)"', client.get("/journals").text)
-    assert on_home == on_list[:3]
+    assert "Days worth a look" not in body and "Latest Journals" not in body
 
 
 # ---------- What stays, and the empty states ----------
@@ -195,31 +147,3 @@ def test_a_record_with_no_journal_yet_has_the_verdict_and_no_empty_list(engine):
     assert "Your option trades lost ₹9." in _readable(body)
     assert "Days worth a look" not in body
     assert "Latest Journals" not in body
-
-
-def test_journals_that_cover_more_than_a_day_keep_the_latest_under_their_own_name(client, engine):
-    """A flag is about a day. With no single-day Journal, nothing can be named: latest it is."""
-    with make_session(engine) as sess:
-        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "home-1")).one()
-        imp = sess.scalars(select(m.Import)).one()
-        for journal in sess.scalars(select(m.Journal)).all():
-            sess.delete(journal)
-        sess.add(
-            m.Journal(
-                trader_id=trader.id,
-                import_id=imp.id,
-                unit=s.JournalUnit.WEEK,
-                period_start="2025-02-10",
-                period_end="2025-02-14",
-                version_no=1,
-                generated_at=datetime.now(UTC),
-                opened_at=None,
-                trip_ids=json.dumps([]),
-                sections="{}",
-            )
-        )
-        sess.commit()
-    body = client.get("/").text
-    assert '<h2 class="card-title">Latest Journals</h2>' in body
-    assert "Days worth a look" not in body
-    assert "This was one of your five worst days" not in body

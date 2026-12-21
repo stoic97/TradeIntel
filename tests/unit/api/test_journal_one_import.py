@@ -101,11 +101,6 @@ def _readable(page: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", page).split())
 
 
-def _home_row(client) -> str:
-    text = _readable(client.get("/").text)
-    return text[text.index("Days worth a look") : text.index("Upload new trades")]
-
-
 def test_one_upload_shows_each_trade_once(engine, client):
     _upload(client, FILE)
     page = client.get(f"/journals/{_first_day_journal(engine).id}").text
@@ -125,18 +120,6 @@ def test_a_third_upload_does_not_list_them_a_third_time(engine, client):
     _upload(client, FILE + "\n\n")
     page = client.get(f"/journals/{_first_day_journal(engine).id}").text
     assert _trade_blocks(page) == ["09:30", "10:00"]
-
-
-def test_home_counts_a_days_trades_once_after_a_second_upload(engine, client):
-    _upload(client, FILE)
-    _upload(client, FILE + "\n")
-    assert "2 trades" in _home_row(client)
-
-
-def test_home_adds_a_days_money_once_after_a_second_upload(engine, client):
-    _upload(client, FILE)
-    _upload(client, FILE + "\n")
-    assert "−₹800" in _home_row(client)
 
 
 def test_a_trade_keeps_one_answer_after_a_second_upload(engine, client):

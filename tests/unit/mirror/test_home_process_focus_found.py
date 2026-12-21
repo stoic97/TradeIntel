@@ -246,6 +246,42 @@ def test_on_a_made_up_record_home_says_first_30_minutes_a_trade_not_in_totals(cl
     assert counts == [25, 75]
 
 
+def test_per_trade_sides_round_half_up_and_put_the_worse_first():
+    """The shape and rounding of the hero screens' helper (1369): PerTrade entries, worse per
+    trade first, per trade = total / trades rounded half up to the rupee."""
+    HH = _mod("home_habits")
+    sides = (
+        H.Side("10:00", Decimal("-13250"), 21, None, True),
+        H.Side("09:00", Decimal("-6850"), 14, None, True),
+    )
+    got = HH.per_trade_sides(sides)
+    # -13,250 / 21 = -630.95 -> -631; -6,850 / 14 = -489.29 -> -489
+    assert [(s.label, s.per_trade, s.trades, s.total) for s in got] == [
+        ("10:00", Decimal(-631), 21, Decimal(-13250)),
+        ("09:00", Decimal(-489), 14, Decimal(-6850)),
+    ]
+    # half up: +5 / 2 = 2.5 -> 3; +9 / 2 = 4.5 -> 5
+    half = HH.per_trade_sides(
+        (H.Side("a", Decimal(5), 2, None, True), H.Side("b", Decimal(9), 2, None, True))
+    )
+    assert [s.per_trade for s in half] == [Decimal(3), Decimal(5)]
+
+
+def test_homes_first_30_minutes_says_the_clock_heroes_per_trade_figures(client):
+    """1369's gate 2 on the same record (the contract fixture): its first-30 block says
+    "-2,000 across 2 trades, -1,000 a trade" and "-23,000 across 38 trades, -605 a trade"
+    (pinned in 1369's own test). Home's Your process prints the same two figures:
+    -2,000 / 2 = -1,000; -23,000 / 38 = -605.26, to the rupee -605."""
+    html = client.get("/").text
+    row = re.search(r'<li class="hm-hab__row" data-habit="First 30 minutes">.*?</li>', html, re.S)
+    assert row is not None
+    said = words(row.group(0))
+    assert "The rest −₹605 a trade 38 trades" in said
+    assert "First 30 minutes −₹1,000 a trade 2 trades" in said
+    # the better side first: -605 a trade is better than -1,000 a trade
+    assert said.index("The rest") < said.index("First 30 minutes −₹1,000")
+
+
 def test_a_losing_better_side_is_red_and_faded_never_green():
     HH = _mod("home_habits")
     sides = (
@@ -410,6 +446,15 @@ def test_focus_options_are_only_kinds_rules_can_check(monkeypatch):
     assert [o["kind"] for o in HH.focus_options(clock, [])] == ["most_lots"]
 
 
+def test_the_focus_link_carries_the_value_only_once_the_route_takes_it(monkeypatch):
+    HH = _mod("home_habits")
+    assert HH.LINK_CARRIES_VALUE is False
+    assert HH.set_href("most_lots", None, 1) == "/rules/set?factor=most_lots"
+    monkeypatch.setattr(HH, "LINK_CARRIES_VALUE", True)
+    assert HH.set_href("most_lots", None, 1) == "/rules/set?factor=most_lots&value=1"
+    assert HH.set_href("most_lots", None, 9) == "/rules/set?factor=most_lots"  # not a chip
+
+
 def _rule(engine, factor: str, value: int, applies_from: str, at: datetime) -> None:
     f = chips.FACTORS[factor]
     with make_session(engine) as sess:
@@ -500,7 +545,9 @@ def test_n_counts_pages_with_a_finding_and_m_the_ones_he_opened(client, engine):
         assert client.get(SM.fact_href(key, lens=False)).status_code == 200
     head = words(section(client.get("/").text, "hm-found"))
     assert re.search(rf"\b2 of {n} opened", head), head
-    assert HF.opened_pages.__doc__  # the one place "opened" is read from
+    # N and M come through the one seam, shaped as the hero-reads work's for_home
+    found = HF.Found((HF.Page(HF.FACT, "down"),), frozenset())
+    assert (found.n, found.m, found.pages[0].href) == (1, 0, SM.fact_href("down", lens=False))
 
 
 def test_question_cards_are_one_per_chapter_and_the_teaser_only_under_60_of_100():
@@ -513,17 +560,22 @@ def test_question_cards_are_one_per_chapter_and_the_teaser_only_under_60_of_100(
     found = {k for keys in by_chapter.values() for k in keys}
     # 100 trades: a page seen in 59 is a minority, one seen in 60 is not
     facts = {k: {"state": "", "trade_count": 59 if i % 2 else 60} for i, k in enumerate(found)}
-    cards = HF.questions(facts, found, frozenset(), 100)
+
+    def seen(keys, opened=frozenset()):
+        pages = tuple(HF.Page(HF.FACT, k) for k in sorted(keys))
+        return HF.Found(pages, frozenset(p for p in pages if p.key in opened))
+
+    cards = HF.questions(facts, seen(found), 100)
     assert len(cards) == 3
     assert len({c["group"] for c in cards}) == 3
     for c in cards:
         assert c["count"] == (59 if facts[c["key"]]["trade_count"] == 59 else None)
     # opened pages never come back as cards
     opened = frozenset(c["key"] for c in cards)
-    assert not {c["key"] for c in HF.questions(facts, found, opened, 100)} & opened
+    assert not {c["key"] for c in HF.questions(facts, seen(found, opened), 100)} & opened
     # only one chapter has unopened findings: one card, never a second from the same chapter
     one = set(two[0])
-    assert len(HF.questions(facts, one, frozenset(), 100)) == 1
+    assert len(HF.questions(facts, seen(one), 100)) == 1
 
 
 def test_every_question_is_a_signed_one():

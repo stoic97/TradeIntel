@@ -79,16 +79,3 @@ def test_no_page_writes_a_date_a_second_way(client):
         page = text(client.get(path).text)
         for pattern in OTHER_FORMATS:
             assert not re.search(pattern, page), (path, re.search(pattern, page))
-
-
-def test_a_days_total_is_the_same_on_home_and_its_journal(client):
-    home = client.get("/").text
-    rows = re.findall(r'href="(/journals/\d+)".*?</a>', home, flags=re.DOTALL)
-    assert rows
-    for match in re.finditer(r'<a [^>]*href="(/journals/\d+)"[^>]*>.*?</a>', home, flags=re.DOTALL):
-        figures = re.findall(r"[−+]₹[\d,]+", text(match.group(0)))
-        if figures:
-            # TICKET-1152: a day's Journal says its total in the day page's sentence, "finished
-            # X.", once the day's questions are answered or skipped.
-            shown = text(client.get(f"{match.group(1)}?then=day").text)
-            assert f"finished {figures[-1]}" in shown, match.group(1)

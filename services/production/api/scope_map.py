@@ -185,7 +185,7 @@ def home_tour() -> tuple[TourCard, ...]:
                     "After each session, your trades come in: sync your broker, or upload a file.",
                 ),
                 TourStep(".start-here", "Read your finding in Start here."),
-                TourStep('main a[href="/rules"]', "Check your rules: tap Your rules."),
+                TourStep('.hm-focus a[href="/rules"]', "Check your rules: tap Your rules."),
                 TourStep(".week-card", "On Sunday, see your week in Your week."),
             ),
         ),
