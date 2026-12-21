@@ -1,0 +1,75 @@
+/* "Guide me" on a fact page (scope/_tour.html, js/tour.js). The card is a sheet fixed to the
+   foot of the screen, so it never sits on the part it points at: tour.js scrolls that part to the
+   top of the screen, and the page keeps room below its end for the sheet. */
+.tour-open {
+  margin-left: var(--space-2, 8px);
+  min-height: 44px;
+  padding: 0 var(--space-3, 12px);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tour {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3, 12px);
+  pointer-events: none;
+}
+
+.tour[hidden],
+.tour__card[hidden],
+.tour-open[hidden] {
+  display: none;
+}
+
+.tour__card {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-4, 16px);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 6px 24px rgba(11, 24, 51, 0.22);
+  pointer-events: auto;
+}
+
+.tour__count {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tour__count,
+.tour__title,
+.tour__text {
+  margin: 0 0 var(--space-2, 8px);
+}
+
+.tour__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2, 8px);
+  margin: var(--space-3, 12px) 0 0;
+}
+
+.tour__button {
+  min-height: 44px;
+}
+
+.tour-lit {
+  outline: 2px solid #3b6fe0;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.tour-open-page .screen__body {
+  padding-bottom: 240px;
+}
