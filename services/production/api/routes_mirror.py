@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import distinct, func, select
 
 from services.production.accounts import risk_budget as rb
+from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import (
@@ -41,9 +42,12 @@ from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
+from services.production.api import year_view as YV
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
+from services.production.charges import declared as charge_declared
 from services.production.charges import record as charge_record
+from services.production.charges import tie_out as TO
 from services.production.charges import waterfall
 from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
@@ -131,21 +135,9 @@ def load_record(request: Request):
         if not trips:
             return page(request, "mirror_empty.html", title="Your record"), None
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
-        unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+        unit = outcomes.unit_of(imp)  # what a line counts
         if is_sample(request):
-            return None, (
-                trips,
-                imp,
-                _with_close_bars(
-                    sess,
-                    imp,
-                    _with_bars(
-                        sess,
-                        imp,
-                        SF.record_context(trips, waterfall.build(entries, trips), unit),
-                    ),
-                ),
-            )
+            return None, (trips, imp, whole_record(sess, trader, trips, imp))
         asked = RF.decode(request.cookies.get(RF.COOKIE))
         chosen = RF.valid(asked, trips, new_days)
         request.state.report_chosen = chosen
@@ -178,11 +170,34 @@ def load_record(request: Request):
         return None, (shown, imp, context)
 
 
+def whole_record(sess, trader, trips, imp) -> dict:
+    """Every figure the Mirror and the Scope read, over his whole record with no report filter:
+    what /sample reads, and what the API's report answers."""
+    entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+    unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+    return _with_close_bars(
+        sess,
+        imp,
+        _with_bars(sess, imp, SF.record_context(trips, waterfall.build(entries, trips), unit)),
+    )
+
+
 def _with_bars(sess, imp, context: dict) -> dict:
     """The import's stored bar figures beside the record's: read, never worked out
     here, and never a bar."""
     context["bars"] = AC.load(sess, imp)
     return context
+
+
+def _with_option_marks(request: Request, imp, context: dict) -> dict:
+    """Each single option's place in the chain, read for "Your strikes and expiries" and its trade
+    list only: it reads the import's rows and the price layer, so no other page pays
+    for it."""
+    from services.production.api import option_marks
+
+    with make_session(request.app.state.engine) as sess:
+        marks = option_marks.load(sess, imp, context["trips"])
+    return {**context, "option_marks": marks}
 
 
 def _with_close_bars(sess, imp, context: dict) -> dict:
@@ -318,6 +333,8 @@ def scope_home(request: Request):
         calculated=calculated,
         calc=calc,
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
+        # His year in review, from the facts index; never on the sample.
+        year_link=None if is_sample(request) else max(YV.years(history), default=None),
         start_here=HG.start_here(items),
         **home,
     )
@@ -547,6 +564,8 @@ def scope_fact(request: Request, key: str):
     if early is not None:
         return early
     _trips, imp, context = record
+    if key == "strikes":
+        context = _with_option_marks(request, imp, context)
     chapter, index = SM.chapter_of(key)
     _note_fact_read(request, imp, key)
     unread = _unread(request, imp) if key == "unread" else {}
@@ -563,6 +582,7 @@ def scope_fact(request: Request, key: str):
     flagged: dict[str, Any] = (
         {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     )
+    tied: dict[str, Any] = _tie_out(request, imp) if key == "charges" else {}
     journals = _journal_links(request, key, figs[key], context)
     counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
     fact = SM.named(key, counted_days)
@@ -590,9 +610,44 @@ def scope_fact(request: Request, key: str):
         **unread,
         **ending,
         **flagged,
+        **tied,
         **journals,
         **context,
     )
+
+
+def _tie_out(request: Request, imp) -> dict[str, Any]:
+    """The charges page's tie-out: his broker's file's own charges beside the rate table's,
+    where his record was read from a file that states them; else whether Scope's charges came
+    from the rate table. Nothing for the sample."""
+    if is_sample(request) or imp is None:
+        return {"tie_out": None, "from_rates": False}
+    reader = TO.reader_for(imp.adapter_id)
+    with make_session(request.app.state.engine) as sess:
+        record = sess.get(m.Import, imp.id)
+        trader = sess.get(m.Trader, imp.trader_id)
+        if record is None or trader is None:
+            return {"tie_out": None, "from_rates": False}
+        if reader is None:
+            return {"tie_out": None, "from_rates": charge_record.calculated(sess, record)}
+        settings = request.app.state.settings
+        store = FileStore(root=settings.file_store, key=settings.file_key)
+        stated: dict[str, Decimal] = {}
+        for raw in persist.files_read(sess, record):
+            try:
+                content = store.get(raw.sha256)
+            except (NoSuchFile, CannotDecrypt):
+                return {"tie_out": None, "from_rates": False}
+            got = TO.stated(imp.adapter_id, content, raw_hash=raw.sha256) or {}
+            for k, v in got.items():
+                stated[k] = stated.get(k, Decimal(0)) + v
+        trips = list(sess.scalars(select(m.Trip).where(m.Trip.import_id == record.id)))
+        declared = charge_declared.figures(sess, trader).get(reader.broker)
+        ours = TO.ours(trips, reader.broker, declared.per_order if declared else None)
+    return {
+        "tie_out": {"broker": reader.broker_name, "rows": TO.tie_out(stated, ours)},
+        "from_rates": False,
+    }
 
 
 def _flagged_days(request: Request, imp) -> set[str]:
@@ -756,6 +811,64 @@ def day_feedback(
 
 
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+YEAR = re.compile(r"\d{4}")
+
+
+def _his_rules(sess, trader) -> list:
+    """The rules he set, for rule adherence (``rules.rule_adherence``)."""
+    from services.production.api.routes_rules import _rules
+
+    return _rules(sess, trader)
+
+
+@router.get("/year/{year}", response_class=HTMLResponse)
+def year_in_review(request: Request, year: str):
+    """His year in review: his own trades in one calendar year, every line opening
+    them. Behind sign-in; no share button, no image export, no public address."""
+    if not YEAR.fullmatch(year):
+        raise HTTPException(status_code=404)
+    chosen = int(year)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return RedirectResponse("/login", status_code=303)
+        if not has_diagnosis_consent(sess, trader):
+            return RedirectResponse("/consent", status_code=303)
+        trips, imp = loader.load_for(sess, trader)
+        mine = YV.of_year(trips, chosen)
+        if not mine:
+            raise HTTPException(status_code=404)
+        wf = waterfall.build(waterfall.load(sess, trader, imp), mine)
+        charges = wf.before - wf.after if wf.steps else None
+        rules = _his_rules(sess, trader)
+    review = YV.build(trips, chosen, charges=charges, rules=rules)
+    hrefs = {
+        "all": YV.list_href(chosen),
+        # The months line counts same-day trades only, so it opens those.
+        "months": YV.list_href(chosen, same_day="yes"),
+        "charges": YV.charges_href(chosen),
+        "high": YV.list_href(chosen, month=review.high.key) if review.high else None,
+        "low": YV.list_href(chosen, month=review.low.key) if review.low else None,
+        "only": YV.list_href(chosen, month=review.only.key) if review.only else None,
+        "hour": YV.list_href(chosen, hour=review.busiest.hour) if review.busiest else None,
+    }
+    return page(
+        request,
+        "year.html",
+        title=YV.TITLE.format(year=chosen),
+        imp=imp,
+        review=review,
+        labels=YV.LABELS,
+        hrefs=hrefs,
+        high_month=YV.month_label(review.high.key) if review.high else None,
+        low_month=YV.month_label(review.low.key) if review.low else None,
+        only_month=YV.month_label(review.only.key) if review.only else None,
+        busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
+        not_back=YV.NOT_BACK,
+        fall_printed=YV.fall_printed,
+        no_fall=YV.NO_FALL,
+        not_enough=YV.NOT_ENOUGH,
+    )
 
 
 @router.get("/mirror/day/{iso}", response_class=HTMLResponse)
@@ -839,6 +952,8 @@ def scope_fact_trades(request: Request, key: str):
     if early is not None:
         return early
     _trips, imp, context = record
+    if key == "strikes":
+        context = _with_option_marks(request, imp, context)
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         if key == "risk" and request.query_params.get("rules") in TL.RULE_FIGURES:
