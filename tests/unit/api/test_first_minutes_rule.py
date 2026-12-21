@@ -122,7 +122,7 @@ def test_the_kind_is_checkable_with_n_from_5_to_120():
 def test_the_words_are_the_signed_words_token_for_token():
     f = chips.FACTORS[KIND]
     for v in f.values:
-        assert f.words(v) == SIGNED.replace("N", str(v))
+        assert f.words(v) == SIGNED.replace(" N ", f" {v} ")
     assert f.label == SIGNED
     # no if-then line was signed: the card reads the rule's own words
     assert f.if_then == ""

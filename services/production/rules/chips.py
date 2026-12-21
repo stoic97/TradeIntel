@@ -98,8 +98,21 @@ FACTORS: dict[str, RuleFactor] = {
             one="lot",
             if_then="If I'm sizing a trade → at most {v} {n}",
         ),
+        RuleFactor(
+            "first_minutes",
+            "No trades in the first N minutes",
+            "No trades in the first {v} {n}",
+            (5, 10, 15, 20, 30, 45, 60, 90, 120),
+            noun="minutes",
+            one="minute",
+        ),
     )
 }
+
+FIRST_MINUTES_DEFAULT = 30
+"""The value "No trades in the first N minutes" is offered at where a screen offers it (Your focus,
+from his own first 30 minutes): the clock's own split, so the offer reads the figure it came from.
+Set a rule still chooses nothing for him."""
 
 BEFORE_SESSION: tuple[str, ...] = ("day_down", "most_trades", "losses_in_a_row")
 """Screen A, in this order: today's limit, most trades, what would make me stop."""
@@ -110,7 +123,7 @@ REASONS: tuple[str, ...] = ("My setup", "Following a move", "Against a move", "N
 OTHER_BOOK = "Other"
 
 HERO_KINDS: dict[str, tuple[str, ...]] = {
-    "clock": ("last_hour",),
+    "clock": ("last_hour", "first_minutes"),
     "after-loss": ("losses_in_a_row", "day_down"),
     "behaviour": ("most_trades", "most_lots"),
     "money": ("day_down", "most_trades"),
