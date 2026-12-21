@@ -189,6 +189,7 @@ def state_of(location: str) -> str:
 def connect(him, fake: FakeFyers | None = None):
     """Connect Fyers end to end through the fake: the tab's form, then Fyers' way back with the
     state the tab made. Returns the callback's answer."""
+    from tests.helpers.connect_frame import through_authorize
     from tests.helpers.form_token import token_for
 
     him.app.state.fyers_transport = fake or FakeFyers(SAME_DAY_AS_FYERS)
@@ -199,10 +200,10 @@ def connect(him, fake: FakeFyers | None = None):
             "client_id": CLIENT_ID,
             "app_id": APP_ID,
             "secret_id": SECRET_ID,
-            "agree": "yes",
         },
         follow_redirects=False,
     )
+    started = through_authorize(him, started)
     assert started.status_code == 303, started.text[:300]
     params = {
         "s": "ok",

@@ -120,6 +120,7 @@ def connect(him):
     state the tab made. Returns the callback's answer."""
     from urllib.parse import urlparse
 
+    from tests.helpers.connect_frame import through_authorize
     from tests.helpers.form_token import token_for
 
     him.app.state.kite_transport = FakeKite(SAME_DAY_AS_KITE)
@@ -130,10 +131,10 @@ def connect(him):
             "client_id": CLIENT_ID,
             "api_key": API_KEY,
             "api_secret": API_SECRET,
-            "agree": "yes",
         },
         follow_redirects=False,
     )
+    started = through_authorize(him, started)
     assert started.status_code == 303, started.text[:300]
     query = parse_qs(urlparse(started.headers["location"]).query)
     state = parse_qs(query["redirect_params"][0])["state"][0]
