@@ -1679,7 +1679,8 @@ def _day_span(block: mx.DayBlock) -> str:
     start = f"{block.first_in:%H:%M}"
     if block.last_out.date().isoformat() == block.trading_day:
         return f"{start} to {block.last_out:%H:%M}"
-    return f"{start}, last trade closed {formatting.day(block.last_out.date().isoformat())}"
+    closed = formatting.day(block.last_out.date().isoformat())
+    return f"{start}, last {units.noun(1)} closed {closed}"  # the record's unit, as its count
 
 
 def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
