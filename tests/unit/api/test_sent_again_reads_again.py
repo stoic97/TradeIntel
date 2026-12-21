@@ -131,7 +131,8 @@ def test_the_chip_names_the_broker_whose_record_home_shows(client, engine):
     whose record the page showed."""
     upload(client, UPSTOX, name=U_NAME)
     upload(client, FYERS, name=F_NAME)
-    assert 'class="account-chip' in client.get("/").text and ">Fyers<" in client.get("/").text
+    # TICKET-1362: on Home the broker is the top row's line (hs-chipline), not the chip.
+    assert 'class="hs-chipline' in client.get("/").text and ">Fyers<" in client.get("/").text
     again = upload(client, UPSTOX, name=U_NAME)
     assert ">Upstox<" in client.get(again.headers["location"]).text
 
@@ -154,7 +155,11 @@ def test_sending_a_file_again_is_not_another_upload_on_the_card(client, engine):
     upload(client, FYERS, name=F_NAME)
     upload(client, UPSTOX, name=U_NAME)
     upload(client, FYERS, name=F_NAME)
-    assert "Your report · Upload 2 ·" in client.get("/").text
+    # TICKET-1362: the "Your report · Upload N" line left Home with the Start here card; the
+    # count it printed is read where it is kept.
+    with make_session(engine) as sess:
+        trader = _trader(sess)
+        assert loader.upload_number(sess, trader, loader.current_import(sess, trader)) == 2
 
 
 def test_a_record_home_cannot_show_still_becomes_the_record_as_its_first_sending_did(

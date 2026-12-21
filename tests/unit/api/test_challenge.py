@@ -26,7 +26,7 @@ from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
-from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
+from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED, without_signed_phrases
 from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -285,6 +285,8 @@ def test_its_words_make_no_claim_and_use_no_never_used_word(engine):
     for path in ("/challenge", "/"):
         main = re.search(r"<main.*?</main>", client.get(path).text, re.DOTALL).group(0)
         text = re.sub(r"<[^>]+>", " ", main).lower()
+        # Home's Account progress says "Your edge", signed by name there (TICKET-1362's D9).
+        text = without_signed_phrases("home/_account_progress.html", text)
         assert not [w for w in NEVER_USED if re.search(rf"\b{re.escape(w.lower())}\b", text)], path
         assert not [p for p, _why in CLAIM_PATTERNS if re.search(p, text, re.IGNORECASE)], path
     main = re.search(r"<main.*?</main>", client.get("/challenge").text, re.DOTALL).group(0)

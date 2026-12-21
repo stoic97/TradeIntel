@@ -512,9 +512,12 @@ def test_focus_set_is_his_newest_rule_and_its_counts_are_your_rules_own(client, 
         f"the line: {after.group(1)} trades · {after.group(2)}"
     ) in said
     assert "Checked from your file of " in said and "Next file, next check." in said
-    # under the chart card (Account progress until the Recently row is on main), before Your process
+    # under the Recently row, before Know your numbers and Your process
     assert (
-        html.index('class="card hy-card"') < html.index('id="hm-focus"') < html.index('id="hm-hab"')
+        html.index('class="hn hn-recent"')
+        < html.index('id="hm-focus"')
+        < html.index('id="hs-numbers"')
+        < html.index('id="hm-hab"')
     )
     strip = re.findall(r'class="hm-fw__d hm-fw__d--([\w-]+)" data-day', focus)
     assert len(strip) == 20 and strip.count("broken") == 11

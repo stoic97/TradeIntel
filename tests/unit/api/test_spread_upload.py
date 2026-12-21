@@ -250,8 +250,9 @@ def test_home_counts_the_spread_in_the_verdict_and_its_day_as_two_trades(uploade
     """14 Oct made +1,352 net from the spread and one trade (was +1,500 gross); 15 Oct -498 (was
     -400); 16 Oct +4 (was +100). Home lists only days the report names, and a winning day isn't
     one, so the day's count is on its own Journal."""
-    # 859.597424 net, cut toward zero (was 1,200): the header's per-trip table
-    assert "Your option trades made ₹859" in text(uploaded.get("/").text)
+    # 859.597424 net, cut toward zero (was 1,200): the header's per-trip table. TICKET-1362: the
+    # verdict sentence left Home; Scope home (/mirror) says it.
+    assert "Your option trades made ₹859" in text(uploaded.get("/mirror").text)
     day = journal_for(engine, "2026-10-14")
     _say_yes(uploaded, day)
     assert uploaded.get(f"/journals/{day}").text.count('class="card journal-trade"') == 2

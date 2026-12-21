@@ -29,15 +29,17 @@ TOUR_JS = ROOT / "services/production/api/static/js/tour.js"
 # --- the words, typed from the gate (D9 on the ticket) -------------------------------------
 TITLE = "How Scope works"
 TEXT = "Four steps. Tap one to see where it is on Home."
+# TICKET-1364 (gate 5, the ticket's four places on the new Home), the words unchanged: trades
+# come in on the chart card (Account progress, #how); the finding is Start here, which Open Scope
+# opens; the rules are Your focus's "Your rules ›"; the fourth step lights Know your numbers.
 STEPS = (
     (
-        ".upload-card",
+        "#how",
         "After each session, your trades come in: sync your broker, or upload a file.",
     ),
-    (".start-here", "Read your finding in Start here."),
-    # TICKET-1364 moved this step to Your focus's "Your rules ›" on the new Home
+    ('.hs-actions a[href="/mirror"]', "Read your finding in Start here."),
     ('.hm-focus a[href="/rules"]', "Check your rules: tap Your rules."),
-    (".week-card", "On Sunday, see your week in Your week."),
+    (".hs-numbers", "On Sunday, see your week in Your week."),
 )
 
 
@@ -132,28 +134,44 @@ def test_home_carries_the_button_and_the_card_with_its_four_steps(client, engine
     assert steps_of(html) == list(STEPS)
 
 
+def _element(html: str, name: str) -> str:
+    """The first element whose class names ``name``, to its own closing tag (nesting counted)."""
+    start = re.search(rf'<(\w+) class="[^"]*\b{re.escape(name)}\b', html)
+    assert start is not None, name
+    tag, depth = start.group(1), 0
+    for found in re.finditer(rf"<(/?){tag}\b", html[start.start() :]):
+        depth += -1 if found.group(1) else 1
+        if depth == 0:
+            return html[start.start() : start.start() + found.end()]
+    return html[start.start() :]
+
+
 def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch):
     html = _home(client, engine, monkeypatch)
     for target, _ in STEPS:
         if target.startswith("."):
             name, _, inside = target.lstrip(".").partition(" ")
             assert re.search(rf'class="[^"]*\b{re.escape(name)}\b', html), target
-            if inside:  # a link inside that place: Your focus's "Your rules ›"
-                place = re.search(
-                    rf'<section class="[^"]*\b{re.escape(name)}\b.*?</section>', html, re.S
-                )
-                assert place is not None and 'href="/rules"' in place.group(0), target
+            if inside:  # a link inside that place: Open Scope, Your focus's "Your rules ›"
+                href = re.search(r'href="([^"]+)"', inside).group(1)
+                assert f'href="{href}"' in _element(html, name), target
+        elif target.startswith("#"):
+            assert f'id="{target[1:]}"' in html, target
     body = html[html.index("<main") :]
     assert 'href="/rules"' in body[: body.index("data-tour=")]
-    # Trades come in at the upload card: it opens the page that syncs a broker or takes a file.
-    card = re.search(r'<section class="card upload-card">(.*?)</section>', html, re.S)
-    assert card is not None and 'href="/connect"' in card.group(1)
+    # Trades come in at the top row's Upload new trades: it opens the page that syncs a broker or
+    # takes a file.
+    row = re.search(r'<div class="hs-actions">(.*?)</div>\s*</div>', html, re.S)
+    assert row is not None and 'href="/connect">Upload new trades' in row.group(1)
 
 
-def test_on_sunday_the_week_card_is_on_home(client, engine, monkeypatch):
-    """The fourth step's words claim a behaviour: walk the route on a Sunday and see it."""
+def test_on_sunday_your_week_is_on_home(client, engine, monkeypatch):
+    """The fourth step's words claim a behaviour: walk the route on a Sunday and see it. The
+    week card left Home; "Your week ›" opens the week just closed."""
     html = _home(client, engine, monkeypatch)
-    assert 'id="week-card-title"' in html
+    assert re.search(
+        r'<p class="hn-week"><a class="link hn-week__link" href="[^"]+">Your week ›</a>', html
+    )
 
 
 def test_the_script_lets_a_step_light_its_place():

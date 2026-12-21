@@ -1,10 +1,12 @@
 """The front door and the signed-in home (handoff 5: screens 0 and 20).
 
 Signed out, "/" is the navy door: one sentence, a button to sign up and one to the
-sample, and the way back in. Signed in with a record, it is home - the verdict that opens the
-report, the chart, Your process, What's working, Your focus, What Scope found, and the upload.
-Signed in without a record yet, it sends the trader where landing_for says he belongs, because a
-home with nothing on it is not a destination.
+sample, and the way back in. Signed in with a record, it is home: one story, starting with
+Account progress (who he is, his three KPIs, his edge and his P&L candles), with Open Scope
+and Upload new trades in its top row; then Recently, Know your numbers, Your process, What's
+working, Net P&L by day of week, Your focus and What Scope found. Signed in without a record
+yet, it sends the trader where landing_for says he belongs, because a home with nothing on it is
+not a destination.
 """
 
 from __future__ import annotations
@@ -23,21 +25,22 @@ from services.production.api import (
     fyers_fetch,
     groww_fetch,
     home_habits,
+    home_numbers,
+    home_recent,
     routes_rules,
     upstox_fetch,
     week_card,
     zerodha_fetch,
 )
-from services.production.api import how_you_got_here as how
+from services.production.api import home_progress as HP
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
-from services.production.api.routes_mirror import read_pages
 from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
+from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
 from services.production.mirror import loader
-from services.production.mirror import metrics as mx
 
 router = APIRouter()
 
@@ -91,37 +94,45 @@ def home(request: Request):
             request.state.connected_note = note
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
-        # Your process, What's working, day of week, Your focus, What Scope found; and the card
-        # Scope home leads with, so he lands one tap from his aha (home_groups), read off the
-        # same hero groups so the record is built once.
+        # Your process, What's working, day of week, Your focus, What Scope found; and the Start
+        # here group Your edge reads, off the same hero groups so the record is built once.
         hm = home_habits.home_context(request, sess, trader, trips, imp)
         card = hm.pop("card")
+        # Account progress (the new Home's top): his ID strip, the three KPIs, Your edge (the
+        # Start here finding) and the P&L candles. Home is the whole record: the card reads every
+        # trade, not the report's filter, and its own chips choose a book and a timeframe.
+        nets = SM.trade_nets(trips)
+        chip = broker_chip.chip_for(sess, trader)
+        imported = formatting.local_day(imp.created_at)
+        calculated = charge_record.known(sess, imp)
         return page(
             request,
             "home_signed_in.html",
-            start_here=card,
-            upload_number=loader.upload_number(sess, trader, imp),
             title="Home",
+            body_class="hs-body",
+            account_chip=None,  # the broker is one line in Home's own top row
             trader_name=trader.display_name,
             imp=imp,
-            imported=formatting.local_day(imp.created_at),
-            verdict=mx.verdict(trips),
-            continue_step=SM.continue_step(
-                read_pages(sess, trader), len(mx.five_worst_days(trips).days)
-            ),
-            # Home is the whole record (TICKET-904): the card reads every trade, not the
-            # report's filter, and its own chips choose a book and a timeframe.
-            how=how.build(
+            imported=imported,
+            chip=chip.shown if chip else None,
+            tid=HP.trader_id(trips),
+            kpis=HP.kpis(trips, nets),
+            finding=HP.finding(card),
+            how=HP.candles(
                 trips,
                 imp,
                 request.query_params.get("book"),
                 request.query_params.get("tf"),
-                calculated=charge_record.known(sess, imp),
+                calculated=calculated,
             ),
+            gross_only=not (imp.fees_available or calculated),
             # One line after each session's trades arrive: his latest complete day against his
             # rules, opening that day on Your rules.
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
-            week=_week(request, sess, trader, trips),
+            # Recently (with "Your week ›", the week card's way in) and Know your numbers.
+            **_recently_and_numbers(
+                request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
+            ),
             hm=hm,
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
             tour=SM.home_tour(),
@@ -139,6 +150,27 @@ def _week(request: Request, sess, trader, trips):
     if card is None or request.cookies.get(week_card.COOKIE) == card.monday.isoformat():
         return None
     return card
+
+
+def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gross_only) -> dict:
+    """Home's Recently row and Know your numbers, on every trade as printed (``nets``, the same
+    printed nets Account progress reads)."""
+    from services.production.charges import waterfall
+
+    week = _week(request, sess, trader, trips)
+    if not outcomes.unit_of(imp).single_trades:
+        # A record counted in contract-days has no single trades to say a session, a batting
+        # average or a best trade of: both sections wait for words of their own.
+        return {
+            "session": None,
+            "lately": None,
+            "nums": None,
+            "week_href": home_recent.week_href(week),
+        }
+    entries = waterfall.load(sess, trader, imp)
+    return home_recent.context(sess, trader, trips, nets, week) | home_numbers.context(
+        trips, nets, waterfall.build(entries, trips), entries, gross_only
+    )
 
 
 @router.post("/home/week/hide")

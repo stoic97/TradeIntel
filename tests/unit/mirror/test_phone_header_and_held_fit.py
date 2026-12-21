@@ -65,19 +65,18 @@ def _has(decls: str, prop: str, value: str) -> bool:
 # --- Home's bar ---------------------------------------------------------------------------
 
 
-def _bar(html: str) -> str:
-    m = re.search(r'<div class="stage__bar stage__bar--record">(.*?)</div>', html, re.S)
-    assert m, "Home's signed-in bar"
-    return m.group(1)
-
-
-def test_the_bar_holds_the_mark_the_email_and_guide_me_in_that_order(client):
-    bar = _bar(client.get("/").text)
-    mark = bar.index('class="lockup-link"')
-    email = bar.index('class="num num--label"')
-    guide = bar.index('class="tour-open"')
-    assert mark < email < guide
-    assert ">Guide me</button>" in bar
+def test_the_bar_holds_the_mark_the_broker_his_initial_and_guide_me_in_that_order(client):
+    """TICKET-1362: Home's bar is its new top row (home/_top_row.html): the mark, the broker
+    line, his initial (which opens his account, his name for a screen reader) and Guide me. The
+    rules below are this file's own and stay for any page that draws the record bar."""
+    html = client.get("/").text
+    row = re.search(r'<div class="hs-actions__who">(.*?)</div>', html, re.S).group(1)
+    mark = row.index('class="lockup-link"')
+    you = row.index('class="hs-avatar"')
+    guide = row.index('class="tour-open')
+    assert mark < you < guide
+    assert ">Guide me</button>" in row
+    assert 'class="stage__bar stage__bar--record"' not in html
 
 
 def test_on_a_phone_the_email_gives_way_with_an_ellipsis():
