@@ -2,8 +2,9 @@
 shows his review. And step 2's Authorize card, for a broker he signs in to on its own site.
 
 **The registry.** ``FLOWS`` holds, per broker that connects, the run that syncs it and, for a
-broker he signs in to on its own site (OAuth), where that sign-in starts. Dhan is here now; an
-OAuth broker's pull request adds its entry and calls three helpers from its own routes:
+broker he signs in to on its own site (OAuth), where that sign-in starts (``connect_sign_in``).
+Every broker that connects is here: Dhan and Groww by token; Zerodha, Upstox and Fyers by their
+sign-in, each of whose routes calls three helpers:
 
 * its connect button (and "sign in again") sends him to ``authorize_url(key)``: the Authorize
   card, which takes him on to the broker's sign-in page (``Flow.login_url``);
@@ -43,7 +44,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.api import broker_fetch as bf
-from services.production.api import connect_guides
+from services.production.api import (
+    connect_guides,
+    connect_sign_in,
+    fyers_fetch,
+    groww_fetch,
+    upstox_fetch,
+    zerodha_fetch,
+)
 from services.production.api.brokers import BY_KEY
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import (
@@ -77,6 +85,13 @@ class Flow:
 
 FLOWS: dict[str, Flow] = {
     bf.BROKER: Flow(bf.BROKER, bf.sync, reconnect=bf.RECONNECT),
+    groww_fetch.BROKER: Flow(groww_fetch.BROKER, groww_fetch.sync, reconnect=groww_fetch.RECONNECT),
+    **{
+        f.BROKER: Flow(
+            f.BROKER, f.sync, reconnect=f.RECONNECT, login_url=connect_sign_in.login_url(f.BROKER)
+        )
+        for f in (zerodha_fetch, upstox_fetch, fyers_fetch)
+    },
 }
 
 STEP_AUTHORIZE, STEP_SYNC = 2, 3
@@ -95,9 +110,9 @@ BADGE_STOPPED = "Stopped"
 
 AUTH_TITLE = "Sending you to {name}"
 AUTH_LEAD = (
-    "On {name}'s own site you give Scope read-only access, and {name} sends you straight back here."
+    "On {whose} own site you give Scope read-only access, and {name} sends you straight back here."
 )
-AUTH_PILL = "You sign in on {name}'s own site. Scope never sees your password."
+AUTH_PILL = "You sign in on {whose} own site. Scope never sees your password."
 AUTH_WAIT = "Waiting for {name}…"
 AUTH_RETRY = "Taking a while? Open {name} again"
 OTHER_BROKER = "Use another broker"
@@ -452,8 +467,8 @@ def authorize(request: Request, key: str):
             step=STEP_AUTHORIZE,
             badge=BADGE_AUTHORIZE,
             title=AUTH_TITLE.format(name=name),
-            lead=AUTH_LEAD.format(name=name),
-            pill=AUTH_PILL.format(name=name),
+            lead=AUTH_LEAD.format(name=name, whose=connect_guides.possessive(name)),
+            pill=AUTH_PILL.format(whose=connect_guides.possessive(name)),
             wait=AUTH_WAIT.format(name=name),
             actions=[
                 _action(AUTH_RETRY.format(name=name), login, kind="secondary"),

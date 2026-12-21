@@ -70,24 +70,8 @@ BASE = "https://api.groww.in"
 
 # --- the words, typed from comment 18538 (D9-signed by rikk, comment 18539); step 3 and the
 # wrong-code line amended in comment 18612, signed there -----------------------------------------
-INTRO = (
-    "Paste a Groww access token and your Groww client code. Scope reads your trades with it and "
-    "nothing else."
-)
 PAID = (
     "Groww's trading API needs Groww's paid Trading API plan. Without it, Groww won't make a token."
-)
-FROM_TODAY = (
-    "Connecting fills your record from today on. Groww's API gives the day's orders only, so your "
-    "earlier trades come from your Groww order history file, on the Upload a file tab."
-)
-STEPS_TITLE = "Make a token on Groww · 3 steps, about two minutes"
-STEPS = (
-    "Open Groww's API keys page and log in. If Groww asks you to turn on the Trade API first, "
-    "accept it and come back to API keys.",
-    "Generate an access token and name it Scope. Copy the token.",
-    "Paste the token here with your Groww client code (your UCC, under Profile, then Trading "
-    "preferences), then tap Connect Groww.",
 )
 FOOTER = (
     "Scope only reads your trades. It never places, changes or cancels an order. Groww's token "
@@ -95,8 +79,9 @@ FOOTER = (
 )
 AGAIN_HOW = "Make a new token on Groww and paste it here."
 BAD_CLIENT = (
-    "That isn't a Groww client code. It's your UCC under Profile, then Trading preferences, "
-    "letters and digits only."
+    # Changed by hand for 1351: the registry's check, in 1340's signed words.
+    "That isn't a Groww account ID. It's the letters and digits under Profile, then Trading "
+    "preferences, on Groww."
 )
 NO_TOKEN = "Paste your Groww access token."
 OTHER_ACCOUNT = "That token belongs to a different Groww account from this client code."
@@ -426,20 +411,25 @@ def test_the_tab_shows_the_paid_plan_the_day_only_line_the_steps_and_the_consent
     page = client.get("/connect/groww")
     assert page.status_code == 200
     text = _text(page.text)
-    for words in (INTRO, PAID, FROM_TODAY, STEPS_TITLE, *STEPS, FOOTER, KEY_LIFE):
+    # Changed by hand for 1351: the tab is the one Connect frame, from Groww's registry entry
+    # (test_connect_frame.py holds its steps and labels); the paid-plan line leads it, step 3
+    # asks once for the earlier days' file, and there is no tick.
+    for words in (PAID, KEY_LIFE):
         assert words in text, words
+    assert "How to connect Groww" in text and 'name="agree"' not in page.text
     assert 'name="client_id"' in page.text and 'name="token"' in page.text
     assert 'type="password"' in page.text
     assert 'href="https://groww.in/trade-api/api-keys"' in page.text
     assert 'rel="noopener noreferrer"' in page.text
-    assert "Groww client code" in text and "Connect Groww" in text
+    assert "Groww account ID" in text and "Connect Groww" in text
 
 
 def test_a_connect_keeps_the_key_until_six_and_records_the_grant(client, engine):
     client.app.state.groww_transport = FakeGroww(RELIANCE_ORDERS, RELIANCE_TRADES)
     answer = _connect(client)
     assert answer.status_code == 303
-    assert answer.headers["location"] == "/?connected=groww"
+    # Changed by hand for 1351: a kept token goes on to step 3's Syncing page, as Dhan's does.
+    assert answer.headers["location"] == "/connect/groww/sync"
     row = _row(engine, RIKK)
     assert row is not None and row.account == UCC
     ends = row.key_expires_at.replace(tzinfo=UTC).astimezone(IST)
@@ -549,17 +539,11 @@ def test_the_registry_has_growws_connect_line():
 
 
 def test_the_page_words_are_the_signed_ones():
-    assert rg.INTRO == INTRO
+    # Changed by hand for 1351: the intro, steps and client-code check are the registry's now.
     assert rg.PAID == PAID
-    assert rg.FROM_TODAY == FROM_TODAY
-    assert rg.STEPS == STEPS
     assert rg.FOOTER == FOOTER
     assert rg.AGAIN_HOW == AGAIN_HOW
-    assert (rg.BAD_CLIENT_ID, rg.NO_TOKEN, rg.OTHER_ACCOUNT) == (
-        BAD_CLIENT,
-        NO_TOKEN,
-        OTHER_ACCOUNT,
-    )
+    assert (rg.NO_TOKEN, rg.OTHER_ACCOUNT) == (NO_TOKEN, OTHER_ACCOUNT)
     assert (rg.REJECTED, rg.UNREACHABLE, rg.NOT_OPEN, rg.DISCONNECTED) == (
         REJECTED,
         UNREACHABLE,

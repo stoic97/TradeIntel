@@ -157,13 +157,16 @@ def test_money_is_declared_for_chapter_one():
 def test_home_links_to_the_screen_in_one_tap(client):
     html = client.get("/mirror").text
     links = re.findall(r'<a [^>]*href="/scope/hero/money"[^>]*>(.*?)</a>', html, re.DOTALL)
-    assert len(links) == 1, links
-    assert text(links[0]).rstrip(" ›") == LINK_WORDS
+    # The dial's centre (Basics) opens it too, on both dials (1242); one link in words.
+    centre = [a for a in links if "scope__centre-hit" in a]
+    words = [a for a in links if "scope__centre-hit" not in a]
+    assert len(centre) == 2 and len(words) == 1, links
+    assert text(words[0]).rstrip(" ›") == LINK_WORDS
 
 
 def test_the_link_sits_under_the_books(client):
     html = client.get("/mirror").text
-    at = html.index('href="/scope/hero/money"')
+    at = html.index('class="body-small home__hero"')
     assert html.index("Your books") < at < html.index("Four chapters")
 
 
@@ -171,8 +174,9 @@ def test_the_samples_home_links_to_the_samples_screen(engine):
     """1238's gate 3: the sample reaches every hero screen, this one from its home too."""
     html = worlds.signed_out().get("/sample").text
     links = re.findall(r'<a [^>]*href="/sample/hero/money"[^>]*>(.*?)</a>', html, re.DOTALL)
-    assert len(links) == 1, links
-    assert text(links[0]).rstrip(" ›") == LINK_WORDS
+    words = [a for a in links if "scope__centre-hit" not in a]  # the centre opens it too
+    assert len(words) == 1, links
+    assert text(words[0]).rstrip(" ›") == LINK_WORDS
 
 
 def test_chapter_one_links_to_the_screen(client):

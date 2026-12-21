@@ -1,0 +1,48 @@
+{#- His year in review: his own trades in one year, each line opening them. Private:
+    no share button, no image, no public address. Words D9-signed on the ticket. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import money %}
+{% set r = review %}
+{% block content %}
+<div class="year-review">
+  <p class="body-small"><a class="link link--back" href="/mirror">‹ Scope</a></p>
+  <h1 class="title">Your <span class="num">{{ Figure(r.year, "year") }}</span></h1>
+  <p class="body">Your own trades in {{ Figure(r.year, "year") }}, every one your record holds. Each line opens its trades.</p>
+  <dl class="year-review__lines">
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.trades }}</dt>
+      <dd><span class="num">{{ Figure(r.trades, unit_noun(), opens=hrefs.all)|count }}</span> {{ unit_noun(r.trades) }}</dd></div>
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.net if r.charges is not none else labels.net_before }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.all }}">{{ money(r.net) }}</a></dd></div>
+    {%- if r.charges is not none %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.charges }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.charges }}">{{ money(r.charges, signed=false) }}</a></dd></div>
+    {%- endif %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.months }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.months }}"><span class="num">{{ Figure(r.months_made, "months")|count }}</span> of the <span class="num">{{ Figure(r.months_traded, "months")|count }}</span> {{ "month" if r.months_traded == 1 else "months" }} you traded</a></dd></div>
+    {%- if r.only %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.only }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.only }}">{{ only_month }}</a>, {{ money(r.only.net) }}</dd></div>
+    {%- endif %}
+    {%- if r.high %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels[r.high_label] }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.high }}">{{ high_month }}</a>: {{ money(r.high.net) }}</dd></div>
+    {%- endif %}
+    {%- if r.low %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels[r.low_label] }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.low }}">{{ low_month }}</a>: {{ money(r.low.net) }}</dd></div>
+    {%- endif %}
+    {%- if r.busiest %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.hour }}</dt>
+      <dd><a class="figure-link" href="{{ hrefs.hour }}"><span class="num">{{ busiest_hour }}</span></a>, when you opened <span class="num">{{ Figure(r.busiest.trades, unit_noun())|count }}</span> {{ unit_noun(r.busiest.trades) }}</dd></div>
+    {%- endif %}
+    {%- if r.drawdown is not none %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.drawdown }}</dt>
+      <dd>{%- if r.drawdown.amount %}<a class="figure-link" href="/mirror/fact/money">{{ money(-fall_printed(r.drawdown)) }}</a>. {% if r.drawdown.back_day %}Time to recover: <span class="num">{{ Figure(r.drawdown.days_below, "trading days")|count }}</span> trading {{ "day" if r.drawdown.days_below == 1 else "days" }}{% else %}{{ not_back }}{% endif %}{% else %}{{ no_fall }}{% endif %}</dd></div>
+    {%- endif %}
+    {%- if r.adherence is not none %}
+    <div class="year-review__line"><dt class="label label--plain">{{ labels.adherence }}</dt>
+      <dd>{%- if r.adherence.adherence is not none %}<a class="figure-link" href="/rules/kept">Kept your rules on <span class="num">{{ Figure(r.adherence.adherence, "of every 100 trades") }}</span> of every 100 trades</a>{% else %}{{ not_enough }}{% endif %}</dd></div>
+    {%- endif %}
+  </dl>
+</div>
+{% endblock %}

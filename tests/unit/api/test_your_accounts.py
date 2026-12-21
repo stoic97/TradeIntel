@@ -30,6 +30,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
 from tests.helpers import worlds
+from tests.helpers.connect_frame import through_authorize
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.form_token import token_for
 from tests.helpers.kite_fake import API_KEY, SAME_DAY_AS_CONSOLE
@@ -579,6 +580,9 @@ def test_oauth_reconnect_is_one_button_that_reuses_his_app(client, engine):
     went = client.post(
         "/connect/zerodha/sign-in", data={"csrf_token": token_for(client)}, follow_redirects=False
     )
+    # Changed by hand for 1351: sign in again goes through step 2's Authorize card, which sends
+    # him on to Kite's sign-in with his kept app's key.
+    went = through_authorize(client, went)
     assert went.status_code == 303 and f"api_key={API_KEY}" in went.headers["location"]
 
 

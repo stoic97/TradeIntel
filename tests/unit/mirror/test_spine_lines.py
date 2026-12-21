@@ -27,6 +27,7 @@ SIGNED = {
     "math": "How often you won, and by how much",
     "run": "Your longest string of losing trades",
     "clock": "Your results by the hour you traded",
+    "strikes": "Your single options by strike and expiry",
     "before": "The market in the minute before you bought",
     "after": "What the price did after your entry",
     "down": "What you did after two straight losses",

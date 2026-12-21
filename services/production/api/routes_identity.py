@@ -19,8 +19,9 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import object_session
 
-from services.production.accounts import auth
+from services.production.accounts import api_keys, auth
 from services.production.api import door, limits
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
@@ -126,6 +127,17 @@ pages, and the screens where a rule or a number is set, describe files and setti
 counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
 
 
+def _unit_of(request: Request, imp) -> units.Unit:
+    """The unit of the upload a page is about. A record's unit can depend on its rows
+    (``outcomes.unit_of``), so an import whose session has closed is read again to decide it."""
+    if not isinstance(imp, m.Import):
+        return outcomes.unit_of(getattr(imp, "adapter_id", None))
+    if object_session(imp) is not None:
+        return outcomes.unit_of(imp)
+    with make_session(request.app.state.engine) as sess:
+        return outcomes.unit_of(sess.get(m.Import, imp.id))
+
+
 def _record_unit(request: Request, session, name: str, context: dict) -> units.Unit:
     """The unit of the record a counting page is drawn from: the upload it is about, else the
     signed-in trader's record, else the record the request loaded (``loader.load_for``). Any
@@ -133,7 +145,7 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
     if not name.startswith(COUNTING_PAGES) or context.get("sample"):
         return units.TRADE
     if context.get("imp") is not None:
-        return outcomes.unit_of(getattr(context["imp"], "adapter_id", None))
+        return _unit_of(request, context["imp"])
     if session is None:  # a page signed out (a shared challenge): the record it loaded
         return units.current()
     from services.production import demo
@@ -141,7 +153,7 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
     with make_session(request.app.state.engine) as sess:
         trader = sess.get(m.Trader, session.trader_id)
         imp = demo.current_import(sess, trader) if trader is not None else None
-        return outcomes.unit_of(imp.adapter_id if imp is not None else None)
+        return outcomes.unit_of(imp)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:
@@ -503,26 +515,35 @@ def _upload_changes(sess, trader: m.Trader) -> dict[int, dv.UploadChange]:
 
 @router.get("/account", response_class=HTMLResponse)
 def account(request: Request):
-    from services.production.api import your_accounts
-
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None:
             return RedirectResponse("/login", status_code=303)
-        imports = sess.scalars(
-            select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
-        ).all()
-        current = loader.current_import(sess, trader)
-        return page(
-            request,
-            "account.html",
-            title="Your account",
-            display_name=trader.display_name,
-            login_id=trader.login_id,
-            imports=imports,
-            changes=_upload_changes(sess, trader),
-            read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
-            reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
-            your_accounts=your_accounts.for_trader(sess, trader),
-            accounts_words=your_accounts,
-        )
+        return account_page(request, sess, trader)
+
+
+def account_page(request: Request, sess, trader: m.Trader, new_key: str | None = None):
+    """Your account; ``new_key`` is an API key just made, shown on this one page and never
+    again."""
+    from services.production.api import your_accounts
+
+    imports = sess.scalars(
+        select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
+    ).all()
+    current = loader.current_import(sess, trader)
+    return page(
+        request,
+        "account.html",
+        title="Your account",
+        display_name=trader.display_name,
+        login_id=trader.login_id,
+        imports=imports,
+        changes=_upload_changes(sess, trader),
+        read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
+        reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
+        api_keys=api_keys.live(sess, trader),
+        new_key=new_key,
+        developers=api_keys.DEVELOPERS,
+        your_accounts=your_accounts.for_trader(sess, trader),
+        accounts_words=your_accounts,
+    )

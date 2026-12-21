@@ -117,8 +117,8 @@ BROKERS: tuple[Broker, ...] = (
         ),
         note=(
             "This file gives each trade its day and Dhan's own charges, but not its time. If "
-            "you already have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, upload that "
-            "instead: it has the times."
+            "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
+            "together: for the days it covers, its times are used."
         ),
     ),
     Broker(
