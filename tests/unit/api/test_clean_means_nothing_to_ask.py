@@ -4,8 +4,9 @@ The founder's ruling on the earlier ticket's UAT (Jira comment 18694, 19 Dec 202
 Scope's own rate table cannot price is Scope's gap, not his, so it does not stop a first
 upload going straight home; the pages keep saying "before charges" for it. Clean is no row
 set aside and no suspected duplicate to confirm. When the import check does show first, its
-first line says what it needs from him ("N rows were set aside", "N trades may be
-duplicates; confirm them"), and it never shows with nothing to ask.
+first line says what it needs from him ("N rows couldn't be read", in the words ruled on
+1327, and "N trades may be duplicates; confirm them"), and it never shows with nothing to
+ask.
 
 Every file here is made up. The expected counts are worked by hand from the files, in the
 comments beside them, not read back from the code.
@@ -121,12 +122,12 @@ def test_a_row_set_aside_sends_him_to_the_check_whose_first_line_says_so(client,
     assert (
         upload(client, content=UNREADABLE).headers["location"] == f"/imports/{the_import(engine)}"
     )
-    assert first_line(client, engine) == "1 row was set aside: we could not read it."
+    assert first_line(client, engine) == "1 row couldn't be read."
 
 
 def test_rows_set_aside_are_counted_in_the_first_line(client, engine):
     upload(client, content=TWO_UNREADABLE)
-    assert first_line(client, engine) == "2 rows were set aside: we could not read them."
+    assert first_line(client, engine) == "2 rows couldn't be read."
 
 
 def test_suspected_duplicates_send_him_to_the_check_whose_first_line_asks_him_to_confirm(
@@ -141,7 +142,7 @@ def test_suspected_duplicates_send_him_to_the_check_whose_first_line_asks_him_to
 def test_both_asks_share_the_first_line(client, engine):
     upload(client, content=BOTH)
     assert first_line(client, engine) == (
-        "1 row was set aside: we could not read it. 3 trades may be duplicates; confirm them."
+        "1 row couldn't be read. 3 trades may be duplicates; confirm them."
     )
 
 
@@ -150,5 +151,5 @@ def test_the_check_of_a_clean_record_asks_nothing(client, engine):
     upload(client, content=UNPRICED_CONTRACT)
     page = client.get(f"/imports/{the_import(engine)}").text
     assert "import__asks" not in page
-    assert "set aside:" not in page
+    assert "set aside:" not in page and "couldn't be read" not in page
     assert "may be duplicates" not in page and "may be a duplicate" not in page

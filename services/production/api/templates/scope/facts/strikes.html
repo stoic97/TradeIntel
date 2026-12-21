@@ -1,0 +1,32 @@
+{% extends "scope/fact.html" %}
+{#- Your strikes and expiries: every single option by strike against the market when it was opened
+    (option_chain.chain's six cells) and by the weekdays its contract had left (its three rows).
+    Two tables; each count opens its trades. Counts and facts only. -#}
+{% macro rows(items, first) -%}
+<thead><tr><th>{{ first }}</th><th>{{ unit_noun()|capitalize }}</th><th>Result</th><th>Made money (of 100)</th></tr></thead>
+<tbody>
+{%- for r in items %}
+<tr><td>{{ r.label }}</td><td class="table__num">{% if r.href %}<a class="link" href="{{ r.href }}">{{ Figure(r.trades, unit_noun())|count }}</a>{% else %}{{ Figure(r.trades, unit_noun())|count }}{% endif %}</td><td class="table__num">{{ Figure(r.net, "rupees")|rupees }}</td><td class="table__num">{% if r.rate is not none %}{{ Figure(r.rate, "percent")|out_of_a_hundred }}{% else %}—{% endif %}</td></tr>
+{%- endfor %}
+</tbody>
+{%- endmacro %}
+{% block head %}
+<section class="strikes" aria-label="Your strikes and expiries">
+  <table class="table strikes__table">
+    <caption class="figure__caption">Your single options by strike against the market when you opened them, after charges</caption>
+    {{ rows(f.strike_rows, "Strike against the market") }}
+  </table>
+  <table class="table strikes__table">
+    <caption class="figure__caption">Your single options by the trading days their contract had left when you opened them, after charges</caption>
+    {{ rows(f.left_rows, "Days to expiry") }}
+  </table>
+  <p class="body-small">A row with fewer than <span class="num">{{ Figure(f.minimum, unit_noun())|count }}</span> {{ unit_noun(f.minimum) }} shows its {{ unit_noun() }} and result, not how many of 100 made money.</p>
+  <p class="body-small"><span class="num">{{ Figure(f.placed, unit_noun())|count }}</span> of your <span class="num">{{ Figure(f.options, unit_noun())|count }}</span> single options are placed by strike. The rest had no price for the minute or the day they were opened, or only one strike was traded on their underlying.</p>
+  {%- if f.from_close %}
+  <p class="body-small"><span class="num">{{ Figure(f.from_close, unit_noun())|count }}</span> of them are placed from that day's close, because the minute had no bar.</p>
+  {%- endif %}
+  <p class="body-small">Days to expiry count weekdays. Exchange holidays are not taken off.</p>
+  <p class="body-small">Spreads and other positions of several legs are not placed: they have no one strike.</p>
+</section>
+{% endblock %}
+{% block caption %}Every single option, by strike against the market:{% endblock %}

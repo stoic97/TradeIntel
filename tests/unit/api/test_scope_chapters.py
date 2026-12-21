@@ -64,6 +64,9 @@ def test_on_the_fixture_every_fact_is_counted():
         "same-way": "not-enough",
         "after-close": "unworked",
         "before": "unworked",
+        # Changed by hand: the fixture's legs carry no strike, so Your strikes and expiries has no
+        # single option to place.
+        "strikes": "not-enough",
     }
 
 
@@ -133,8 +136,9 @@ def test_a_slice_in_a_state_is_marked_and_draws_no_mini_chart():
         dial.scope_dial(SF.chapter_view(2, figs), "desktop")
     )  # after you clicked has its wedge there
     assert (
-        svg.count("scope__slice--not-enough") == 4
-    )  # the math, the run, the minute before you bought and after you clicked (no bars)
+        svg.count("scope__slice--not-enough") == 5
+    )  # the math, the run, the minute before you bought and after you clicked (no bars); changed
+    # by hand: and Your strikes and expiries, whose fixture legs carry no strike
     assert svg.count('class="scope__mini') == 1  # the clock
 
 
