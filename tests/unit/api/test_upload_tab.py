@@ -371,7 +371,9 @@ def test_on_a_phone_the_link_leaves_scope_open_with_the_broker_kept(client):
 
 
 def test_no_pointer_while_no_connection_is_live(client):
-    assert "is a one-off" not in said(main_of(tab(client, "zerodha")))
+    # Changed by hand for 1335: Zerodha's Connect is open on main, so its card has the one-off
+    # box; Angel One connects to nothing, so its card never says an upload is a one-off.
+    assert "is a one-off" not in said(main_of(tab(client, "angelone")))
 
 
 def test_a_live_connection_gets_one_pointer_line(client):

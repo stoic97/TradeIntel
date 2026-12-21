@@ -1,14 +1,14 @@
 """TICKET-1335: the Upload tradebook tab is one card with a drop box, and the export steps beside it.
 
-Gate 1 (tests): the card, the chip, the one-off box only where Connect is open to him (the four
+Gate 1 (tests): the card, the chip, the one-off box only where Connect is open to him (the brokers
 that connect), the fresh-export line for the rest, the button's count words, the panel's
 footnote. Gate 2: at phone width the panel stacks under the card. Gate 3: D9 for every new
 sentence, signed on the ticket.
 
-The founders' rulings of 19 Dec 2026 on the epic (comment 18758) say a broker's Connect is open
-to a real trader only once its read-only check has passed and the consent in force names it; so
-the one-off box follows the same switch as the Connect tab (#482's ``connect_page``), never the
-broker's name alone.
+The one-off box follows the same switch as the Connect tab (``brokers.connect_page``), never the
+broker's name alone. Since the ruling of 20 Dec 2026 (comment 18773) Connect is open to every
+trader for a broker the reviewed consent in force names, so a real trader sees the box for Dhan;
+a broker that consent does not name, or a consent still in draft, leaves the fresh-export line.
 
 Every sentence below is typed from the D9 request on this ticket, never read back from
 brokers.py, the route modules or the template. The panel's footnote is the guide's last line,
@@ -66,8 +66,10 @@ FOOTNOTE = (
 DATE_LABEL = "When did you download this file?"
 DATE_HINT = "Your last trading day gets its Journal only if you downloaded the file after that day."
 
-FOUR = ["zerodha", "dhan", "upstox", "groww"]
-PAGES = {key: f"/connect/{key}" for key in FOUR}
+# The cards whose Connect is open on main: the consent in force (3.1) names them and their
+# connect pages are built. Upstox is read-first: its Connect opens once Scope reads its file.
+OPEN = ["zerodha", "dhan", "groww", "fyers"]
+PAGES = {key: f"/connect/{key}" for key in [*OPEN, "upstox"]}
 NAMES = {
     "zerodha": "Zerodha",
     "dhan": "Dhan",
@@ -128,15 +130,14 @@ def submit_of(html: str) -> str:
     return found.group(0)
 
 
-def every_page_built(monkeypatch):
-    """The four connect pages as if their tickets had landed."""
-    monkeypatch.setattr(brokers, "CONNECT_PAGES", dict(PAGES), raising=False)
+def in_draft(monkeypatch):
+    """The consent in force as a draft: not yet reviewed, so Connect is open to no real trader."""
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
 
 
-def switched_on(monkeypatch, *keys):
-    """The consent in force reviewed, and these brokers' read-only checks passed."""
-    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=True))
-    monkeypatch.setattr(brokers, "CONNECT_CHECKED", frozenset(keys), raising=False)
+def upstox_unread(monkeypatch):
+    """Upstox is read-first: its Connect opens only once Scope reads its file, so here it does not."""
+    monkeypatch.setattr(brokers, "READABLE", brokers.READABLE - {"Upstox"})
 
 
 def real(client, engine):
@@ -228,9 +229,8 @@ def test_the_download_date_stays_in_the_card_with_its_hint(client):
 # ---------- the one-off box and the fresh-export line ----------
 
 
-@pytest.mark.parametrize("key", FOUR)
-def test_where_connect_is_open_the_card_says_an_upload_is_a_one_off(client, monkeypatch, key):
-    every_page_built(monkeypatch)
+@pytest.mark.parametrize("key", OPEN)
+def test_where_connect_is_open_the_card_says_an_upload_is_a_one_off(client, key):
     html = tab(client, key)
     box = one_off_of(card_of(html))
     assert box is not None, key
@@ -240,9 +240,8 @@ def test_where_connect_is_open_the_card_says_an_upload_is_a_one_off(client, monk
     assert FRESH.format(name=NAMES[key]) not in said(main_of(html))
 
 
-@pytest.mark.parametrize("key", ["angelone", "fyers"])
-def test_an_upload_only_broker_gets_the_fresh_export_line_and_no_box(client, monkeypatch, key):
-    every_page_built(monkeypatch)
+@pytest.mark.parametrize("key", ["angelone"])
+def test_an_upload_only_broker_gets_the_fresh_export_line_and_no_box(client, key):
     html = tab(client, key)
     assert one_off_of(html) is None
     assert said(main_of(html)).count(FRESH.format(name=NAMES[key])) == 1
@@ -255,28 +254,52 @@ def test_a_typed_broker_gets_the_fresh_export_line(client):
     assert FRESH.format(name="Hill Securities") in said(card_of(html))
 
 
-def test_a_real_trader_sees_no_one_off_box_until_connect_is_open_to_him(
+def test_a_read_first_broker_gets_the_box_only_once_scope_reads_its_file(client, monkeypatch):
+    upstox_unread(monkeypatch)
+    html = tab(client, "upstox")
+    assert one_off_of(html) is None
+    assert FRESH.format(name="Upstox") in said(card_of(html))
+
+
+def test_a_real_trader_sees_the_one_off_box_where_connect_is_open_to_him(client, engine):
+    """Ruling of 20 Dec 2026 (comment 18773): Connect is open to every trader for a broker the
+    reviewed consent in force names, so a real trader sees Dhan's box."""
+    real(client, engine)
+    html = tab(client, "dhan")
+    box = one_off_of(card_of(html))
+    assert box is not None
+    assert said(box) == ONE_OFF.format(name="Dhan") + " " + ONE_OFF_LINK
+    assert FRESH.format(name="Dhan") not in said(main_of(html))
+    for key in OPEN:
+        assert one_off_of(tab(client, key)) is not None, key
+
+
+def test_a_real_trader_sees_the_fresh_line_for_a_broker_the_consent_does_not_name(client, engine):
+    real(client, engine)
+    html = tab(client, "angelone")
+    assert one_off_of(html) is None
+    assert FRESH.format(name="Angel One") in said(card_of(html))
+
+
+def test_a_real_trader_sees_the_fresh_line_while_the_consent_is_a_draft(
     client, engine, monkeypatch
 ):
-    every_page_built(monkeypatch)
+    in_draft(monkeypatch)
     real(client, engine)
-    for key in FOUR:
+    for key in OPEN:
         html = tab(client, key)
         assert one_off_of(html) is None, key
         assert FRESH.format(name=NAMES[key]) in said(card_of(html)), key
-    switched_on(monkeypatch, "zerodha")
-    assert one_off_of(tab(client, "zerodha")) is not None
-    assert one_off_of(tab(client, "groww")) is None
 
 
 def test_the_dormant_pointer_is_gone(client, monkeypatch):
     """The 1272 pointer keyed on ``Broker.connect``, which nothing sets; the one-off box takes
     its place, keyed on where Connect is open to him."""
-    live = dataclasses.replace(brokers.BY_KEY["fyers"], connect=True)
-    monkeypatch.setitem(brokers.BY_KEY, "fyers", live)
-    text = said(main_of(tab(client, "fyers")))
+    live = dataclasses.replace(brokers.BY_KEY["angelone"], connect=True)
+    monkeypatch.setitem(brokers.BY_KEY, "angelone", live)
+    text = said(main_of(tab(client, "angelone")))
     assert "This file is a one-off." not in text
-    assert one_off_of(tab(client, "fyers")) is None
+    assert one_off_of(tab(client, "angelone")) is None
 
 
 # ---------- the button ----------
@@ -386,6 +409,19 @@ def test_a_report_that_is_no_tradebook_is_named_and_sends_him_for_the_tradebook(
     text = said(main_of(response.text))
     assert f"This looks like {looks}, and it has no " in text
     assert REPORT_TAIL in text
+
+
+def test_a_pnl_file_with_a_holding_period_column_is_not_named_a_holdings_statement(client):
+    body = b"Symbol,Holding period,Buy Qty,Sell Qty,Realised P&L\nWIDGETOIL,3,1,1,5\n"
+    response = client.post(
+        "/upload",
+        data={"csrf_token": token_for(client), "broker": "zerodha"},
+        files=[("file", ("report.csv", body, "text/csv"))],
+        follow_redirects=True,
+    )
+    text = said(main_of(response.text))
+    assert "This looks like a profit-and-loss statement, and it has no " in text
+    assert "holdings statement" not in text
 
 
 # A contract note's title sits above its table, so where he confirms columns the table is what

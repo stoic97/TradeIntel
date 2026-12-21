@@ -323,7 +323,10 @@ def _describe(header: tuple[str, ...]) -> str:
     # column, so both are asked before the P&L and the tax statement.
     if "contract note" in joined:
         return CONTRACT_NOTE
-    if "holding" in joined or "cur. val" in joined or "current value" in joined:
+    # Whole columns only, so a P&L file's "Holding period" column is not named a holdings
+    # statement (review 20 Dec).
+    columns = {h.strip().lower() for h in header}
+    if columns & {"holding", "holdings", "cur. val", "current value"}:
         return HOLDINGS
     if "p&l" in joined or "profit" in joined:
         return "a profit-and-loss statement"
