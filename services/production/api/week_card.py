@@ -19,14 +19,13 @@ Decided here:
   ones when the count is even), in rupees. Fewer than 4 earlier weeks give no usual week.
 * **Made money** is a count, "{w} of {n} trades": a week is too few trades for a rate.
 
-Two rows come from their own modules: "Kept your rules" (rule adherence,
-``rules.rule_adherence``) and the hour labelled the largest detractor (``mirror.hour_labels``,
-which holds the label's words).
+Two rows come from their own modules, both on main and imported plainly: "Kept your rules" (rule
+adherence, ``rules.rule_adherence``) and the hour labelled the largest detractor
+(``mirror.hour_labels``, which holds the label's words).
 """
 
 from __future__ import annotations
 
-import importlib
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass
@@ -36,6 +35,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from services.production.api import formatting
 from services.production.api import scope_map as SM
 from services.production.mirror import hour_labels
+from services.production.mirror import metrics as mx
+from services.production.rules import rule_adherence
 
 EVERY_TRADE = "risk"
 WEEKS_BACK = 8
@@ -158,20 +159,11 @@ def build(trips, on: date, rules=None) -> Card | None:
     )
 
 
-def _optional(module: str):
-    """A module that joins the card once it is on main; None until then."""
-    try:
-        return importlib.import_module(module)
-    except ImportError:
-        return None
-
-
 def _extras(week: list, monday: date, rules) -> list[Extra]:
     rows: list[Extra] = []
-    adherence = _optional("services.production.rules.rule_adherence")
-    if adherence is not None and rules and week:
+    if rules and week:
         # The net each trade prints everywhere (whole days, so the week's own days suffice).
-        reckoned = adherence.reckon(rules, week, SM.trade_nets(week))
+        reckoned = rule_adherence.reckon(rules, week, SM.trade_nets(week))
         if reckoned.governed:
             rows.append(
                 Extra(
@@ -180,14 +172,11 @@ def _extras(week: list, monday: date, rules) -> list[Extra]:
                     "/rules/kept",
                 )
             )
-    labels = _optional("services.production.mirror.hour_labels")
-    if labels is not None and week:
-        from services.production.mirror import metrics as mx
-
+    if week:
         worst = None
         for clock in mx.clocks_by_book(week):
-            for hour, label in labels.hour_labels(clock.hours).items():
-                if label != labels.LARGEST_DETRACTOR:
+            for hour, label in hour_labels.hour_labels(clock.hours).items():
+                if label != hour_labels.LARGEST_DETRACTOR:
                     continue
                 h = next(x for x in clock.hours if x.hour == hour)
                 if worst is None or h.net < worst[1].net:

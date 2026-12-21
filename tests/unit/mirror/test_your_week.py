@@ -119,7 +119,15 @@ def test_the_week_filter_picks_the_trades_closed_in_that_week_only():
     assert picked == ["w13", "w14", "w15"]
 
 
-def test_the_optional_rows_stay_away_until_their_code_is_on_main():
+def test_the_kept_row_reads_the_real_rule_adherence_code_plainly_imported():
+    """Rule adherence is on main, so the card imports it plainly: no guard, no optional row."""
+    from pathlib import Path
+
+    from services.production.rules import rule_adherence
+
+    assert W.rule_adherence is rule_adherence
+    source = Path(W.__file__).read_text(encoding="utf-8")
+    assert "importlib" not in source and "ImportError" not in source
     card = _card(date(2026, 3, 23))
     for row in card.extras:
         assert row.label in (KEPT_ROW, DETRACTOR_ROW)
@@ -176,6 +184,42 @@ def test_home_carries_the_card_in_the_signed_words(client, engine, monkeypatch):
     assert HIDE in said
     assert f"/mirror/fact/risk/trades?week={monday.isoformat()}" in html
     assert "week-card" in html
+
+
+def test_home_renders_the_kept_row_from_his_own_rule(client, engine, monkeypatch):
+    """Through the route: a standing rule he set makes the real ``rule_adherence.reckon`` row."""
+    from datetime import UTC, datetime
+
+    from services.production.api.routes_rules import _rules
+    from services.production.rules import rule_adherence
+
+    trips = _fixture_trips(engine)
+    monday, today = _a_monday_after_his_last_week(trips)
+    monkeypatch.setattr(W, "today", lambda: today)
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
+        sess.add(
+            m.RuleDeclaration(
+                trader_id=trader.id,
+                text="At most 1 trade in a day",
+                declared_at=datetime(2000, 1, 1, tzinfo=UTC),
+                factor="most_trades",
+                value=1,
+                applies_from="2000-01-01",
+                applies_to=None,
+                screen="standing",
+            )
+        )
+        sess.commit()
+        rules = _rules(sess, trader)
+    week = [t for t in trips if t.exit_ts.date() >= monday and t.exit_ts.date() < today]
+    from services.production.api import scope_map as SM
+
+    reckoned = rule_adherence.reckon(rules, week, SM.trade_nets(week))
+    assert reckoned.governed
+    said = _said(client.get("/").text)
+    assert KEPT_ROW in said
+    assert W.KEPT_VALUE.format(kept=reckoned.kept, governed=reckoned.governed) in said
 
 
 def test_hiding_it_lasts_for_that_week_only(client, engine, monkeypatch):
