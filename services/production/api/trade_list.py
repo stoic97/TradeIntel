@@ -30,6 +30,7 @@ from urllib.parse import urlencode
 from services.production.api import formatting
 from services.production.api import leg_groups as LG
 from services.production.api import scope_map as S
+from services.production.api.figures import Figure
 from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
@@ -180,9 +181,23 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     return iso, iso, formatting.day(iso)
 
 
+def closed_week(t: mx.Trip, _expiries: dict) -> Choice:
+    """The Monday of the week he closed it, in the instrument's zone: home's "Your week"."""
+    day = t.exit_ts.date()
+    monday = day - timedelta(days=day.weekday())
+    iso = monday.isoformat()
+    return iso, iso, f"Week of {formatting.day(iso)}"
+
+
 def _year(t: mx.Trip, _expiries: dict) -> Choice:
     year = t.trading_day[:4]
     return year, year, year
+
+
+def _month(t: mx.Trip, _expiries: dict) -> Choice:
+    """The month he opened it, by the day the trade was opened: his year in review's months."""
+    month = t.trading_day[:7]
+    return month, month, date.fromisoformat(f"{month}-01").strftime("%B %Y")
 
 
 HALF_OF = "half of its book's days"
@@ -314,6 +329,35 @@ def after_groups(key: str, ctx: dict) -> dict:
 
 
 NEXT_DAY_OF = "the day each trade's day came after"
+
+CHAIN_OF = "each single option's place in the chain"
+"""The lookup's key for each single option's mark: its strike cell and expiry row."""
+
+
+def _chain(t: mx.Trip, lookup: dict) -> Choice | None:
+    """The strike cell a single option sits in, in the page's order and words."""
+    from services.production.mirror import option_chain as oc
+
+    mark = lookup.get(CHAIN_OF, {}).get(t.trip_id)
+    if mark is None or mark.cell is None:
+        return None
+    keys = [f"{k}-{m}" for k, _, _ in oc.KINDS for m, _ in oc.MONEY]
+    labels = [f"{kl}, {ml.lower()}" for _, kl, _ in oc.KINDS for _, ml in oc.MONEY]
+    place = keys.index(mark.cell)
+    return place, mark.cell, labels[place]
+
+
+def _tte(t: mx.Trip, lookup: dict) -> Choice | None:
+    """The expiry row a single option sits in: weekdays left when he opened it."""
+    from services.production.mirror import option_chain as oc
+
+    mark = lookup.get(CHAIN_OF, {}).get(t.trip_id)
+    if mark is None or mark.left is None:
+        return None
+    keys = [k for k, _ in oc.LEFT]
+    return keys.index(mark.left), mark.left, dict(oc.LEFT)[mark.left]
+
+
 NEXT_DAYS = (("best", "After a best day"), ("worst", "After a worst day"), ("other", "Other days"))
 
 
@@ -602,6 +646,9 @@ FILTERS = (
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
     Filter("expired_on", "Contract expired on", expired_on, only=frozenset({"risk"}), quiet=True),
+    # His year in review opens a month's trades (the best and worst month).
+    Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
+    Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
     # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
@@ -631,6 +678,8 @@ FILTERS = (
         only=frozenset({"size", "back-in", "same-way", "hidden"}),
     ),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
+    Filter("chain", "Strike against the market", _chain, only=frozenset({"strikes"})),
+    Filter("tte", "Weekdays to expiry", _tte, only=frozenset({"strikes"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
 
@@ -662,6 +711,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         BOOK_GROUP_OF: {t.trip_id: name for name, ts in mx.book_groups(behind) for t in ts},
         AFTER_OF: after_groups(key, ctx),
         NEXT_DAY_OF: ctx["day_after"].group_of if "day_after" in ctx else {},
+        CHAIN_OF: ctx.get("option_marks") or {},
         **_previous_lookup(ctx),
     }
     if key == "risk" and query.get("line"):
@@ -755,6 +805,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         whole = S.listed(
             title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered]
         )
+        if title.isdigit():
+            # A list chosen to one year alone is headed by the year: a figure, not a bare number.
+            whole["title"] = Figure(title, "year")
         groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
         place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}

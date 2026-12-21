@@ -6,11 +6,12 @@
 {% from "_components.html" import button, home_lockup, money, uncounted_line %}
 {% from "_verdict.html" import verdict_sentence %}
 {% from "scope/_start_here.html" import start_here_card %}
+{% from "_rules_line.html" import rules_line %}
 {% set nav = "home" %}
 {% block content %}
   <div class="stage__bar stage__bar--record">{{ home_lockup() }}<span class="num num--label">{{ trader_name }}</span></div>
   {%- if start_here %}
-  {{ start_here_card(start_here) }}
+  {{ start_here_card(start_here, rules=rules_home) }}
   <p class="label start-here__report">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</p>
   <p class="body"><a class="link" href="/mirror">Open your report ›</a></p>
   {%- else %}
@@ -27,11 +28,16 @@
     {%- endif %}
     <span class="scope-card__foot"><span>Open your report</span><span aria-hidden="true">›</span></span>
   </a>
+  {%- if rules_home %}{{ rules_line(rules_home) }}{% endif %}
   {%- endif %}
   {%- if continue_step is defined and continue_step %}
   <p class="home__continue">{{ button(continue_step.label, href=continue_step.href, block=true) }}</p>
   {%- endif %}
+  {%- if year_link %}
+  <p class="body home__year">Your {{ Figure(year_link, "year") }} in review is ready. <a class="link" href="/year/{{ year_link }}">Open your {{ Figure(year_link, "year") }}</a></p>
+  {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
+  {%- if week %}{% include "_week_card.html" %}{% endif %}
   {% include "_how_you_got_here.html" %}
   {%- if process_preview %}{% include "_process_home.html" %}{% endif %}
   {%- if challenge %}{% include "_challenge_home.html" %}{% endif %}
@@ -43,7 +49,7 @@
     {%- endfor %}
   </section>
   {%- endif %}
-  <p class="body"><a class="link" href="/rules">Rules you set, and whether they were kept</a></p>
+  <p class="body"><a class="link" href="/rules">Your rules</a></p>
   <section class="card upload-card">
     <a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>
     <p class="body-small upload-card__note">A new file replaces the days it covers.</p>

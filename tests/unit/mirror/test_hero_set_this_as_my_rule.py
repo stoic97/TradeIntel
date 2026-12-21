@@ -14,6 +14,12 @@ The gate (accepted as written by the founder, comment 18810, 20 Dec 2026):
 
 Comment 18810: the button never opens at a kind of rule (ruling 1 of 15 Dec).
 
+TICKET-1349 narrows gates 1, 3 and 4 (its ruling (b), founder, 20 Dec 2026: "the kind follows the
+screen"; "every kind alike and none chosen" now holds for the values only). The button opens Set
+a rule on the screen's own kinds, each with its chips and none chosen, the rest alike under
+"Other kinds"; the rule keeps the screen's key in place of "standing"; and the screen lists first
+the rules set from it, with the others as one line. The tests below say where they follow 1349.
+
 The record is the contract fixture (tests/fixtures/mirror_contract/main.json, made up): 40
 WIDGETOIL option trades, 1 to 10 Sep 2026, each opened before today. Trades a day, counted by
 hand from the JSON's trading_day:
@@ -32,6 +38,7 @@ from datetime import UTC, datetime
 from html import unescape
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from sqlalchemy import select
 
 from services.production.api import scope_map as SM
@@ -91,11 +98,16 @@ def rules(engine) -> list[m.RuleDeclaration]:
 
 
 def save_from(client, hero: str, factor: str, value: str):
-    """The walk: the hero screen's button, the kind of rule, then the value."""
+    """The walk: the hero screen's button, the kind of rule (one of the screen's own opens with
+    its chips, 1349; any other is one tap under "Other kinds"), then the value."""
     _c, href, _l = the_button(rule_place(client, hero))
     first = client.get(href).text
-    kind = re.search(rf'href="([^"]*factor={factor}[^"]*)"', first).group(1)
-    form_page = client.get(unescape(kind)).text
+    own = f'name="factor" value="{factor}"'
+    if own in first:
+        form_page = first[first.rindex("<form", 0, first.index(own)) :]
+    else:
+        kind = re.search(rf'href="([^"]*factor={factor}[^"]*)"', first).group(1)
+        form_page = client.get(unescape(kind)).text
     form = form_page[form_page.index('<form method="post" action="/rules/set"') :]
     form = form[: form.index("</form>")]
     hidden = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">', form))
@@ -104,7 +116,7 @@ def save_from(client, hero: str, factor: str, value: str):
     return client.post("/rules/set", data={**hidden, "value": value}, follow_redirects=False)
 
 
-def add_rule(engine, factor: str, value: int, declared: datetime) -> None:
+def add_rule(engine, factor: str, value: int, declared: datetime, screen: str = "standing") -> None:
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).one()
         sess.add(
@@ -116,7 +128,7 @@ def add_rule(engine, factor: str, value: int, declared: datetime) -> None:
                 value=value,
                 applies_from=declared.date().isoformat(),
                 applies_to=None,
-                screen="standing",
+                screen=screen,
             )
         )
         sess.commit()
@@ -154,18 +166,22 @@ def test_the_button_never_opens_at_a_kind_of_rule_or_a_value(client):
             assert f.label not in part.replace(BUTTON, ""), (hero, f.label)
 
 
-def test_it_opens_set_a_rule_on_its_first_step_as_it_is_today(client):
+def test_it_opens_set_a_rule_with_every_kind_there_and_no_value_chosen(client):
+    # 1349 narrows "as it is today": the screen's own kinds open first with their chips (its own
+    # test pins which); every kind is still there, once, and no value is chosen for him.
     plain = main(client.get("/rules/set").text)
+    kinds = re.findall(r'<a class="([^"]+)" href="/rules/set\?factor=([\w_]+)[^"]*">', plain)
+    assert [k for _c, k in kinds] == list(chips.FACTORS), "the Rules page's way in, as it was"
     for hero in HEROES:
         _c, href, _l = the_button(rule_place(client, hero))
         r = client.get(href)
         assert r.status_code == 200, href
         opened = main(r.text)
-        assert text(opened) == text(plain), "the same screen, word for word"
-        kinds = re.findall(r'<a class="([^"]+)" href="/rules/set\?factor=([\w_]+)[^"]*">', opened)
-        assert [k for _c, k in kinds] == list(chips.FACTORS), "every kind, in the listed order"
-        assert len({c for c, _k in kinds}) == 1, "every kind shown alike"
-        for mark in ('name="value"', "checked", "selected", 'aria-pressed="true"'):
+        own = re.findall(r'<input type="hidden" name="factor" value="([\w_]+)">', opened)
+        rest = re.findall(r'<a class="([^"]+)" href="/rules/set\?factor=([\w_]+)[^"]*">', opened)
+        assert sorted(own + [k for _c, k in rest]) == sorted(chips.FACTORS), hero
+        assert len({c for c, _k in rest}) == 1, "every other kind shown alike"
+        for mark in ("checked", "selected", 'aria-pressed="true"'):
             assert mark not in opened, mark
 
 
@@ -199,14 +215,15 @@ def test_the_line_is_said_only_after_a_save(client, engine):
 # ---------- gate 3: his rules and their counts, in the Rules page's words ----------
 
 
-def test_the_hero_screen_lists_his_rules_in_the_rules_pages_own_words(client, engine):
-    add_rule(engine, "most_trades", 5, datetime(2026, 8, 31, tzinfo=UTC))
+@pytest.mark.parametrize("key", [h.key for h in SM.HEROES])
+def test_the_hero_screen_lists_his_rules_in_the_rules_pages_own_words(client, engine, key):
+    # 1349: the screen lists the rules set from it (the rule keeps the screen's key)
+    add_rule(engine, "most_trades", 5, datetime(2026, 8, 31, tzinfo=UTC), key)
     said_rules = text(main(client.get("/rules").text))
     assert "Kept on 35 of 40 trades." in said_rules  # by hand, in the docstring
-    for hero in HEROES:
+    for hero in [SM.hero_href(key)]:
         page = client.get(hero).text
         part = text(section(page, 'data-hero-part="rule"'))
-        assert "Rules you set" in part
         assert "At most 5 trades in a day" in part
         assert "Kept on 35 of 40 trades." in part
         # After the numbers to remember, or after the last block on a screen with none
@@ -258,8 +275,10 @@ def test_a_rule_set_this_way_is_the_same_record_as_one_set_from_the_rules_page(c
             row.screen,
         )
 
-    assert record(hero_row) == record(rules_row)
-    assert hero_row.screen == "standing" and hero_row.applies_to is None
+    # the same record but for where it was set (1349): the screen's key, or "standing"
+    assert record(hero_row)[:-1] == record(rules_row)[:-1]
+    assert (hero_row.screen, rules_row.screen) == ("clock", "standing")
+    assert hero_row.applies_to is None
 
 
 def test_it_governs_only_later_trades_and_says_nothing_of_earlier_ones(client, engine):

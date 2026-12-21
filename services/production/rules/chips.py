@@ -25,6 +25,7 @@ class RuleFactor:
 
     noun: str = ""  # what a chip's number counts, said on the chip
     one: str = ""  # the noun for 1
+    if_then: str = ""  # the rule as an if-then line, for Your rules; {v} and {n} as in phrase
 
     def shown(self, value: int) -> str:
         if self.key == "day_down":
@@ -47,6 +48,11 @@ class RuleFactor:
         """The rule in words; {n}, where the phrase has it, is the noun said for the value."""
         return self.phrase.format(v=self.shown(value), n=self.counts(value))
 
+    def if_then_words(self, value: int) -> str:
+        """The rule as an if-then line ("If I'm down ₹5,000 → stop for the day"): the same rule
+        as ``words``, said as what he does when it comes up."""
+        return self.if_then.format(v=self.shown(value), n=self.counts(value))
+
 
 FACTORS: dict[str, RuleFactor] = {
     f.key: f
@@ -56,6 +62,7 @@ FACTORS: dict[str, RuleFactor] = {
             "Today's limit",
             "Stop for the day once it is down {v}",
             (1, 2, 3, 5, 10, 20),
+            if_then="If I'm down {v} → stop for the day",
         ),
         RuleFactor(
             "most_trades",
@@ -64,18 +71,32 @@ FACTORS: dict[str, RuleFactor] = {
             (1, 2, 3, 4, 5, 6, 8, 10),
             noun="trades",
             one="trade",
+            if_then="If I've taken {v} {n} → stop for the day",
         ),
         RuleFactor(
             "losses_in_a_row",
             "What would make me stop",
-            "Stop for the day after {v} losses in a row",
+            "Stop for the day after {v} {n}",
             (1, 2, 3),
             noun="losses in a row",
-            one="loss",
+            one="loss in a row",
+            if_then="If I've had {v} {n} → stop for the day",
         ),
-        RuleFactor("last_hour", "Hour", "No new trade from {v}", tuple(range(10, 24))),
         RuleFactor(
-            "most_lots", "Size", "At most {v} lots a trade", (1, 2, 3, 4, 5), noun="lots", one="lot"
+            "last_hour",
+            "Hour",
+            "No new trade from {v}",
+            tuple(range(10, 24)),
+            if_then="If it's {v} → no new trade",
+        ),
+        RuleFactor(
+            "most_lots",
+            "Size",
+            "At most {v} lots a trade",
+            (1, 2, 3, 4, 5),
+            noun="lots",
+            one="lot",
+            if_then="If I'm sizing a trade → at most {v} {n}",
         ),
     )
 }
@@ -87,3 +108,25 @@ REASONS: tuple[str, ...] = ("My setup", "Following a move", "Against a move", "N
 """Screen B's reasons, as chips. Neutral words: none is a better reason than another."""
 
 OTHER_BOOK = "Other"
+
+HERO_KINDS: dict[str, tuple[str, ...]] = {
+    "clock": ("last_hour",),
+    "after-loss": ("losses_in_a_row", "day_down"),
+    "behaviour": ("most_trades", "most_lots"),
+    "money": ("day_down", "most_trades"),
+    "wins-and-losses": ("day_down", "most_trades"),
+}
+"""Each hero screen's own kinds of rule, in the order Set a rule shows them first when he comes
+from that screen's "Set this as my rule" (the founder's ruling (b) of 20 Dec 2026: the kind
+follows the screen). Every other kind follows under one line, all alike. Only the kinds: no
+value is ever chosen, ranked or suggested for him."""
+
+FACT_KINDS: dict[str, tuple[str, ...]] = {
+    "busiest": ("most_trades",),
+    "clock": ("last_hour",),
+    "down": ("losses_in_a_row",),
+    "size": ("most_lots",),
+    "worst-days": ("day_down",),
+}
+"""The same for the fact pages whose "Set as a rule" step is a button (findings.SETS_A_RULE):
+each page's own kind, the subject it is about."""

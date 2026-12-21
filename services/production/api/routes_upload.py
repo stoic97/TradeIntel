@@ -222,6 +222,10 @@ DIFFERENT_BROKERS = (
 )
 
 
+NO_FILE = "Choose a file first. Nothing was added."
+"""An upload with no file in it (D9-signed on the upload tab's ticket, 20 Dec 2026)."""
+
+
 def _not_a_tradebook(name: str) -> str:
     return f"We could not read {name} as a tradebook. Nothing was added."
 
@@ -331,7 +335,9 @@ def _await_columns(
 @router.post("/upload")
 async def upload_file(
     request: Request,
-    file: list[UploadFile] = File(...),  # noqa: B008 - FastAPI declares uploads this way
+    # A form sent with no file chosen (the button is live without a script) arrives with no
+    # part, or with an empty one, which comes as a string: both are refused in words below.
+    file: list[UploadFile | str] | None = File(None),  # noqa: B008 - FastAPI declares uploads this way
     csrf_token: str = Form(None),
     export_date: str = Form(None),
     broker: str = Form(None),
@@ -358,9 +364,12 @@ async def upload_file(
         refused = _closed(broker)
         if refused is not None:
             return again(400, refused)
+        chosen = [one for one in file or [] if not isinstance(one, str) and one.filename]
+        if not chosen:
+            return again(400, NO_FILE)
         by_columns = _by_columns(broker, name)
 
-        refusal = limits.upload_refusal(request, sess, trader, adding=len(file))
+        refusal = limits.upload_refusal(request, sess, trader, adding=len(chosen))
         if refusal is not None:
             return limits.with_retry_after(
                 again(refusal.status_code, refusal.sentence), refusal.retry_after
@@ -379,7 +388,7 @@ async def upload_file(
         dropped: list[tuple[bytes, str]] = []
         digests: set[str] = set()
         total = 0
-        for one in file:
+        for one in chosen:
             content = await one.read(k.MAX_UPLOAD_BYTES + 1)
             if len(content) > k.MAX_UPLOAD_BYTES:
                 limits.count_refusal(request, limits.FILE_TOO_LARGE)
@@ -706,15 +715,23 @@ def import_review(request: Request, import_id: int):
             if row.flag is s.RowFlag.SUSPECTED_DUPLICATE and row.dup_group:
                 groups.setdefault(row.dup_group, []).append(row)
         excluded = [r for r in rows if r.status == "EXCLUDED"]
-        # The broker's own lines (a note, a charges line, an offsetting entry): set aside and
-        # counted with the rows set aside, and said, so a reader's test that caught a trade
-        # would show here rather than vanish.
-        not_trades = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
         rejected = [
             SimpleNamespace(row_no=r.row_no, reason=row_words.plain(r.reason))
             for r in rows
             if r.status == "REJECTED"
         ]
+        # "Rows set aside" is every row not read as a trade, counted by kind: the rows we
+        # could not read, the broker's own lines (a note, a charges line, an offsetting
+        # entry: said, so a reader's test that caught a trade would show here rather than
+        # vanish), and the repeats of a trade already in the file. Every set-aside row is
+        # exactly one of the three, so the kinds add up to the total.
+        own_lines = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
+        set_aside = SimpleNamespace(
+            total=len(rejected) + len(excluded),
+            unread=len(rejected),
+            own_lines=own_lines,
+            repeats=len(excluded) - own_lines,
+        )
 
         # A first upload has nothing to compare against: every day is new, so the page
         # lists them plainly. Decided here rather than summed in the template (T7).
@@ -735,7 +752,7 @@ def import_review(request: Request, import_id: int):
             imp=imp,
             groups=groups,
             excluded=excluded,
-            not_trades=not_trades,
+            set_aside=set_aside,
             rejected=rejected,
             files=persist.files_read(sess, imp),
             days=days,

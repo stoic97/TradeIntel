@@ -38,7 +38,7 @@ def broker_of(imp: m.Import) -> brokers.Broker | None:
     """The broker whose reader read this reading: his confirmed columns name it, a checked reader
     names it in its file map. None where neither names a broker Scope lists."""
     if cf.is_confirmed(imp.adapter_id):
-        return brokers.BY_KEY.get(cf.broker_key_of(imp.adapter_id))
+        return brokers.BY_KEY.get(cf.broker_key_from_adapter(imp.adapter_id))
     adapter = oc.adapter_for(imp.adapter_id)
     if adapter is None:
         return None

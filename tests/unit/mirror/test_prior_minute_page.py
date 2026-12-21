@@ -192,7 +192,8 @@ def page(client, path="/mirror/fact/before") -> str:
 
 def test_the_map_has_the_fact_in_chapter_two_just_before_after_you_clicked():
     keys = [f.key for f in S.CHAPTERS[1].facts]
-    assert keys == ["math", "run", "clock", "before", "after"]
+    # Changed by hand: Your strikes and expiries joins chapter 2 right after the clock.
+    assert keys == ["math", "run", "clock", "strikes", "before", "after"]
     fact = S.FACTS["before"]
     assert fact.title == TITLE and fact.on_phone_dial is False
 

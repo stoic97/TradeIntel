@@ -6,8 +6,9 @@
     report prints for that trade. Never a comparison with anyone, a cause, or a rule Scope
     chose. -#}
 {% extends "layout.html" %}
+{% set nav = "rules" %}
 {% block content %}
-  <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
+  <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
   <h1 class="title">Rule adherence and P&amp;L on rule breaches</h1>
   <p class="body">Counted from the rules you set, trade by trade. A rule counts only for trades opened after you set it.</p>
   {%- if not d.rules_set %}

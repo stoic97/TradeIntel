@@ -1,8 +1,8 @@
 {#- The challenge: counts only, never a grade. Every day opens its trades. -#}
 {% extends "layout.html" %}
-{% set nav = "home" %}
+{% set nav = "rules" %}
 {% block content %}
-  <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
+  <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
   <h1 class="title">Your challenge</h1>
   {%- if view and view.running %}
   {%- set p = view.progress %}

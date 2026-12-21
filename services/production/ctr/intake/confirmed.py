@@ -338,7 +338,7 @@ def is_confirmed(adapter_id: str | None) -> bool:
     return bool(adapter_id) and str(adapter_id).startswith(f"{CONFIRMED}:")
 
 
-def broker_key_of(adapter_id: str) -> str:
+def broker_key_from_adapter(adapter_id: str) -> str:
     """The broker's key a confirmed reading names (``kotak``, ``other``)."""
     return adapter_id.split(":")[1]
 
@@ -405,6 +405,16 @@ def broker_name_of(sess: Session, imp: Any) -> str | None:
         return None
     row = _row_of(sess, adapter_id, imp.trader_id)
     return row.broker_name if row is not None else None
+
+
+def broker_key_of(sess: Session, imp: Any) -> str | None:
+    """The registry key of the broker a reading made from his confirmed columns was dropped
+    under ("other" for a name he typed that is not on the list); None for every other."""
+    adapter_id = getattr(imp, "adapter_id", None)
+    if not isinstance(adapter_id, str) or not is_confirmed(adapter_id):
+        return None
+    row = _row_of(sess, adapter_id, imp.trader_id)
+    return row.broker_key if row is not None else None
 
 
 def line_for(sess: Session, imp: Any) -> str | None:

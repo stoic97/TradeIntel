@@ -20,6 +20,7 @@ from the row rather than from whatever the template says today.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
@@ -186,6 +187,14 @@ def wording_for(purpose: Purpose, text: ConsentText = CURRENT) -> str:
 # Reviewed with version 3 under the founders' switch-on ruling of 20 Dec 2026 on the epic: a
 # broker's connect is open to every trader once its page is on main with its GET-only client
 # and its order-rejection test in CI; the live check on staging is a UAT line after merge.
+#
+# Version 4 (TICKET-1338, the after-close sync): version 3.1's words with two sentences changed,
+# because a server job fetches each live connection after each trading day, with nobody signed
+# in: "How often", and the purpose's sentence on what he lets us do. Every other sentence is
+# version 3.1's, word for word, the Fyers line included, and version 3.1 stays in force until
+# switch-on. Its D9 is signed on the ticket. Not reviewed: it is a draft and not
+# in force, so no grant is asked on it and the after-close sync fetches for nobody until the
+# switch-on makes it the text in force, reviewed.
 
 READ_ONLY_HEAD = (
     "Read-only: we fetch your trades and nothing else. Scope never places, changes or "
@@ -224,6 +233,9 @@ class BrokerPullText:
     what_stopping_keeps: str
     brokers: tuple[BrokerTerms, ...]
     promise: str
+    after_close: bool = False
+    """Whether these words tell him Scope also fetches after each trading day, with nobody signed
+    in. The after-close sync fetches only for a grant on a text that says so."""
 
     def names(self, broker: str) -> bool:
         """Whether this text names the broker, so a grant on it may keep that broker's key."""
@@ -242,6 +254,10 @@ _BROKER_PULL_PURPOSE = Purpose(
     required=False,
 )
 _HOW_OFTEN = "When you open Scope, we fetch the trades you've made since the last time."
+_HOW_OFTEN_V4 = (
+    "After each trading day, and when you open Scope, we fetch the trades you've made since the "
+    "last time."
+)
 _HOW_TO_STOP = (
     "Press Disconnect in your settings. Anything held is deleted at once and nothing more "
     "is fetched."
@@ -370,7 +386,27 @@ BROKER_PULL = BrokerPullText(
 )
 """Version 3.1, in force: version 3 with Fyers named. Reviewed (see the note above version 3)."""
 
-_BROKER_TEXTS = {t.version: t for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL)}
+BROKER_PULL_V4 = dataclasses.replace(
+    BROKER_PULL,
+    version="broker-4",
+    reviewed=False,
+    purpose=dataclasses.replace(
+        _BROKER_PULL_PURPOSE,
+        body=(
+            "This is separate from the file you uploaded. You let us fetch your trades from your "
+            "broker after each trading day, and when you open Scope, until you disconnect. Without "
+            "it you can still upload files by hand, exactly as before."
+        ),
+    ),
+    how_often=_HOW_OFTEN_V4,
+    after_close=True,
+)
+"""Version 4: version 3.1 with the after-close sync in its two changed sentences. A draft, not in
+force, until switch-on (see the note above version 4)."""
+
+_BROKER_TEXTS = {
+    t.version: t for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL, BROKER_PULL_V4)
+}
 
 
 def broker_text(version: str) -> BrokerPullText | None:
