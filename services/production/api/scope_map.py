@@ -176,14 +176,14 @@ HOME_TOUR_STEPS = (
     "Check your rules: tap Your rules.",
     "On Sunday, see your week: tap Your week.",
 )
-"""Guide me's four steps on Home, as signed (1364, comment 18928)."""
+"""Guide me's four steps on Home, as signed by the founder."""
 
 
 def home_tour(edge: bool = True, focus: bool = True, week: bool = True) -> tuple[TourCard, ...]:
     """Home's "Guide me": it opens with how Scope works, four steps, each pointing at the place
     on Home it names. Home opens it only from the button, never by itself. The steps say where
     things are; never a figure, a score or advice. A step whose place is not on this Home lights
-    the place that holds it instead (ruled on 1364): Your edge's chip or Account progress; Your
+    the place that holds it instead (a founder ruling): Your edge's chip or Account progress; Your
     focus's "Your rules ›" or the nav's Rules; "Your week ›" or the Recently row."""
     one, two, three, four = HOME_TOUR_STEPS
     return (
