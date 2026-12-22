@@ -89,13 +89,11 @@ def test_rows_we_could_not_read_say_how_many_rows():
 
 def test_home_names_an_upload_and_retires_import_from_its_card(client):
     html = client.get("/").text
-    # TICKET-1242: with a "Start here" card, the upload line sits under it, above the report link.
-    card = re.search(
-        r'<a class="scope-card on-navy".*?</a>|<p class="label start-here__report">.*?</p>',
-        html,
-        re.DOTALL,
-    )[0]
-    assert re.search(r"Your report · Upload \d+ · ", words(card))
+    # TICKET-1362: the Start here card and its "Your report · Upload N" line left Home. Its top
+    # row offers the upload by name and dates the file; "Import" is said nowhere on it.
+    row = words(re.search(r'<div class="hs-actions">.*?</div>\s*</div>', html, re.DOTALL)[0])
+    assert "Upload new trades" in row, row
+    assert "Import" not in words(html), "Home says Import"
     assert GL.HOME_CARD in {e.where for e in GL.GLOSSARY if e.word == "Import"}
 
 

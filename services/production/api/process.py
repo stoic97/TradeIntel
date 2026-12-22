@@ -496,7 +496,9 @@ def under_drawdown(reading: Reading) -> Row:
         )
     start = drop.from_day or min(_closed(t) for t in reading.every)
     inside = [t for t in trips if start <= _closed(t) <= drop.to_day]
-    rest = [t for t in trips if t not in inside]
+    # The complement by the same test, not by list membership: comparing whole trades one by one
+    # took most of Home's time on a record of a few thousand trades.
+    rest = [t for t in trips if not start <= _closed(t) <= drop.to_day]
     parts = [
         "In your biggest drop, ",
         formatting.day(start),

@@ -18,6 +18,7 @@ marked out. Premium is not used as R here or anywhere (section 12).
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -694,6 +695,47 @@ FILTERS = (
 )
 
 
+RANGE_FROM, RANGE_TO = "from", "to"
+"""The list's range of trading days, both ends kept: ``?from=2026-06-03&to=2026-07-24``. Home's
+last-30-trading-days figures open their trades with it (``range_href``)."""
+
+RANGE_LABEL = "Period"
+"""The range's label in the filter form: the word the report's filter bar already uses."""
+
+_ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _iso_day(raw: object) -> str | None:
+    """A trading day written as YYYY-MM-DD, or None. Anything else is a bad date, ignored."""
+    if not isinstance(raw, str) or not raw.isascii() or not _ISO_DAY.fullmatch(raw):
+        return None
+    try:
+        return date.fromisoformat(raw).isoformat()
+    except ValueError:
+        return None
+
+
+def chosen_range(query: Mapping[str, str]) -> tuple[str, str] | None:
+    """The range a link chose, first and last trading day, or None. Both ends must be good days
+    and in order; otherwise the range is ignored as a stale filter is, never refused."""
+    first, last = _iso_day(query.get(RANGE_FROM)), _iso_day(query.get(RANGE_TO))
+    if first is None or last is None or first > last:
+        return None
+    return first, last
+
+
+def range_words(first: str, last: str) -> str:
+    """The range in the house date format, as the Journal heads a period: one day reads alone."""
+    start, end = formatting.day(first), formatting.day(last)
+    return start if start == end else f"{start} – {end}"
+
+
+def range_href(first: str, last: str, **filters) -> str:
+    """Every trade opened on a trading day from ``first`` to ``last``, both kept, with any other
+    filter (``same_day="yes"`` for the trades a same-day figure counts)."""
+    return S.see_all_href("risk", **{RANGE_FROM: first, RANGE_TO: last}, **filters)
+
+
 def _charged_on(ctx: dict) -> dict[str, list[Choice]]:
     wf = ctx.get("charges")
     out: dict[str, list[Choice]] = {}
@@ -743,6 +785,20 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
     if key == "risk" and query.get("rules") in RULE_FIGURES:
         lookup[RULES_OF] = (query["rules"], ctx.get("rule_members", {}).get(query["rules"], ()))
+    span = chosen_range(query)
+    if span is not None:
+        # A range is chosen by a link and removed in the form: its first day is the select's
+        # one choice, its last rides along hidden, so "All" drops the range whole.
+        first, last = span
+        drawn.append(
+            {
+                "name": RANGE_FROM,
+                "label": RANGE_LABEL,
+                "choices": [{"value": first, "label": range_words(first, last), "selected": True}],
+                "hidden": {RANGE_TO: last},
+            }
+        )
+        shown = [t for t in shown if first <= t.trading_day <= last]
     for f in FILTERS:
         if f.only is not None and key not in f.only:
             continue
@@ -792,6 +848,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
 
     def href(**changes) -> str:
         params = {name: c["value"] for name, c in chosen.items()}
+        for f in drawn:
+            if f["name"] in chosen:
+                params.update(f.get("hidden", {}))
         params.update({"sort": sort or None, "page": page if page > 1 else None})
         params.update({"as": POSITIONS if as_positions else None})
         params.update(changes)

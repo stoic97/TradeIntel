@@ -176,17 +176,17 @@ def home_tour() -> tuple[TourCard, ...]:
     things are; never a figure, a score or advice."""
     return (
         TourCard(
-            ".stage__bar",
+            ".hs-actions",
             "How Scope works",
             "Four steps. Tap one to see where it is on Home.",
             steps=(
                 TourStep(
-                    ".upload-card",
+                    '.hs-actions a[href="/connect"]',
                     "After each session, your trades come in: sync your broker, or upload a file.",
                 ),
-                TourStep(".start-here", "Read your finding in Start here."),
+                TourStep("#how", "Read your finding in Start here."),
                 TourStep('main a[href="/rules"]', "Check your rules: tap Your rules."),
-                TourStep(".week-card", "On Sunday, see your week in Your week."),
+                TourStep(".hn-week", "On Sunday, see your week in Your week."),
             ),
         ),
     )
@@ -690,6 +690,17 @@ def trade_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
             out[p.trip.trip_id] = formatting.printed_parts([p.running - before], start=before)[0]
             before = p.running
     return out
+
+
+def printed_sum(trips: list[mx.Trip], nets: dict[str, Decimal]) -> Decimal:
+    """A figure made of these trades, as the trades page it opens totals them: each trade's one
+    figure (``trade_nets``, passed as ``nets``) added up, the sum ``listed`` heads a list with.
+
+    Every figure that opens a list of trades is read here, so the figure and the list it opens
+    agree to the rupee. Cutting the exact sum once instead lands a few rupees off over many
+    trades with paise, with the same count of trades on both pages.
+    """
+    return sum((nets[t.trip_id] for t in trips), Decimal(0))
 
 
 def printed(ctx: dict) -> dict[str, Decimal]:

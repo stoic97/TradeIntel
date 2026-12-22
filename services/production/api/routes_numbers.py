@@ -24,7 +24,8 @@ def your_numbers(request: Request):
     early, record = load_record(request)
     if early is not None:
         return early
-    trips, imp, _context = record
+    trips, imp, context = record
+    nets = context["printed"]  # each trade's figure, as the trades lists these rows open print it
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         known = charge_record.known(sess, imp)
@@ -32,7 +33,7 @@ def your_numbers(request: Request):
         # reads it: the latest declaration with a capital amount (TICKET-1159).
         owner = sess.get(m.Trader, imp.trader_id)
         capital = _latest_capital(_history(sess, owner)) if owner is not None else None
-    view = N.build(trips, expiries, gross=not known, capital=capital)
+    view = N.build(trips, expiries, gross=not known, capital=capital, nets=nets)
     chosen = getattr(request.state, "report_filter", None) or {}
     year_chosen = any(p["current"] and p["label"].isdigit() for p in chosen.get("periods", []))
     view["calendar"] = N.calendar(
@@ -42,10 +43,14 @@ def your_numbers(request: Request):
         expiries=expiries,
     )
     view["when"] = N.when(
-        trips, expiries, days=request.query_params.get("days", "all"), has_expiry=view["has_expiry"]
+        trips,
+        expiries,
+        days=request.query_params.get("days", "all"),
+        has_expiry=view["has_expiry"],
+        nets=nets,
     )
     view["worst_books"] = N.worst_books(trips)
     view["day_trades"] = N.day_trades(trips)
-    view["first_half_hour"] = N.first_half_hour(trips)
-    view["overnight"] = N.overnight(trips)
+    view["first_half_hour"] = N.first_half_hour(trips, nets)
+    view["overnight"] = N.overnight(trips, nets)
     return page(request, "numbers.html", title="Your numbers", imp=imp, **view)
