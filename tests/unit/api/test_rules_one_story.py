@@ -300,3 +300,42 @@ def test_homes_link_to_a_day_still_opens_that_day(client, engine):
     assert day, "the asked-for day is not drawn"
     assert "At most 1 trade in a day" in words(day.group(0))
     assert 'id="day"' not in client.get("/rules").text
+
+
+# ---------- a card head's link is a 44 px tap on a phone ----------
+
+
+def _rules_css() -> str:
+    from pathlib import Path
+
+    css = Path("services/production/api/static/css/pages/rules.css").read_text(encoding="utf-8")
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+
+
+def test_a_card_heads_link_is_a_44px_tap_below_desktop_and_keeps_its_size():
+    """A card head's link ("Set a rule ›", "In full ›", "Add one ›") is a tap of the repo's
+    44 px (--tap-min, app.css) up to 1023px, as .figure-link--tap does it: the padding that
+    makes the tap is taken back by a margin of the same size, so the head, and the cards' shared
+    top and bottom from 1024px, do not move. From 1024px the rule does not apply at all."""
+    css = _rules_css()
+    block = re.search(r"@media \(max-width: 1023px\) \{(.*?)\n\}", css, re.DOTALL)
+    assert block, "no rules for below desktop"
+    rule = re.search(r"\.rx-head \.link \{([^}]*)\}", block.group(1))
+    assert rule, "the card head's link has no tap rule below desktop"
+    body = rule.group(1)
+    assert re.search(r"min-height:\s*var\(--tap-min\)", body)
+    pad = re.search(r"padding:\s*(\d+)px 0", body)
+    margin = re.search(r"margin:\s*-(\d+)px 0", body)
+    assert pad and margin and pad.group(1) == margin.group(1), body
+    outside = css.replace(block.group(0), "")
+    assert not re.search(r"\.rx-head \.link\s*\{[^}]*min-height", outside)
+
+
+def test_every_card_head_link_on_the_tab_carries_the_link_class():
+    """The tap rule reaches each card head's link only through class "link"."""
+    from pathlib import Path
+
+    for path in sorted(Path("services/production/api/templates/rules").glob("*.html")):
+        for head in re.findall(r'<div class="rx-head">.*?</div>', path.read_text(), re.DOTALL):
+            for a in re.findall(r"<a\b[^>]*>", head):
+                assert 'class="link"' in a, (path.name, a)
