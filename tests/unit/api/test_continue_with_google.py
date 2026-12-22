@@ -96,9 +96,7 @@ def come_back(client, *, sub: str = SUB, email: str = EMAIL, verified: bool = Tr
     claims.update(changed.pop("claims", {}))
     client.app.state.google_transport.claims = claims
     state = changed.pop("state", asked["state"])
-    return client.get(
-        f"/auth/google/callback?code=a-code&state={state}", follow_redirects=False
-    )
+    return client.get(f"/auth/google/callback?code=a-code&state={state}", follow_redirects=False)
 
 
 def choose_login_id(client, login_id: str):
@@ -318,9 +316,7 @@ def test_a_trader_with_a_password_connects_google_and_disconnects_it(engine):
     page = trader.get("/account").text
     assert f"You can also sign in with Google as {EMAIL}." in page
 
-    gone = trader.post(
-        "/account/google/disconnect", data={"csrf_token": token_for(trader)}
-    )
+    gone = trader.post("/account/google/disconnect", data={"csrf_token": token_for(trader)})
     assert gone.status_code == 200
     assert links(engine) == []
     assert "Connect Google" in gone.text
@@ -346,9 +342,7 @@ def test_an_account_with_no_password_cannot_disconnect_its_only_way_in(engine):
     page = visitor.get("/account").text
     assert "You sign in with Google as" in page
     assert "/account/google/disconnect" not in page
-    tried = visitor.post(
-        "/account/google/disconnect", data={"csrf_token": token_for(visitor)}
-    )
+    tried = visitor.post("/account/google/disconnect", data={"csrf_token": token_for(visitor)})
     assert tried.status_code == 400
     assert len(links(engine)) == 1
 
@@ -390,4 +384,3 @@ def test_the_secret_is_read_from_the_environment_only(monkeypatch):
     on = Settings.from_env()
     assert on.google_on and on.google_client_secret == CLIENT_SECRET
     assert CLIENT_SECRET not in repr(on)
-

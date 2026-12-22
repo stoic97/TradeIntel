@@ -3,6 +3,7 @@
     Sign out lives here (D6): the bottom nav has none, and the kit's screen draws
     none, so it is the app's own button under the settings. -#}
 {% extends "layout.html" %}
+{% from "_components.html" import button %}
 {% set nav = "account" %}
 {#- What an upload changed since the last one (TICKET-829): row counts and days, decided
     in day_versions.upload_change. Same counts do not make a day the same (TICKET-801),
@@ -54,6 +55,28 @@
       <button class="btn btn--text" type="submit">Sign out</button>
     </form>
   </section>
+  {#- Google, only when the server has Google's client. An account with a password
+      may connect Google and disconnect it; one whose only way in is Google keeps it. -#}
+  {%- if google_on %}
+  <section class="import__section" id="google">
+    <h2 class="card-title">Google</h2>
+    {%- if google_error %}
+    <p class="field__error field__error--block" role="alert">{{ google_error }}</p>
+    {%- endif %}
+    {%- if google and has_password %}
+    <p class="body">You can also sign in with Google as {{ google.email }}.</p>
+    <form method="post" action="/account/google/disconnect">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--text" type="submit">Disconnect Google</button>
+    </form>
+    {%- elif google %}
+    <p class="body">You sign in with Google as {{ google.email }}. Your account has no password, so Google stays connected.</p>
+    {%- else %}
+    <p class="body">Sign in with one tap, with no password to remember. Scope keeps your Google email and nothing else from Google.</p>
+    {{ button("Connect Google", href="/auth/google/start?intent=connect", kind="secondary", block=true) }}
+    {%- endif %}
+  </section>
+  {%- endif %}
   {#- API keys: a key lets his own system send this account's files and read its
       figures back. Made and revoked with a tap; a new key is shown on this page once, and Scope
       keeps only its hash. The API's own page is on the website. -#}

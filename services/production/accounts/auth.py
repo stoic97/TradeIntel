@@ -24,7 +24,7 @@ import secrets
 from dataclasses import dataclass
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerificationError, VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from itsdangerous import BadSignature, URLSafeSerializer
 
 MIN_PASSWORD_LENGTH = 12
@@ -62,10 +62,27 @@ def hash_password(password: str) -> str:
     return _hasher.hash(password)
 
 
+NO_PASSWORD = "!no-password:"
+"""How a stored hash says the account has no password (it signs in with Google).
+No argon2 hash starts with "!", so no password can ever verify against it."""
+
+
+def no_password() -> str:
+    """The stored hash of an account that has no password: unusable, and unique to the account,
+    because account_mark is made from it and two accounts must never share a mark."""
+    return NO_PASSWORD + secrets.token_urlsafe(32)
+
+
+def has_password(stored_hash: str) -> bool:
+    return not stored_hash.startswith(NO_PASSWORD)
+
+
 def verify_password(stored_hash: str, password: str) -> bool:
+    if not has_password(stored_hash):
+        return False
     try:
         return _hasher.verify(stored_hash, password)
-    except (VerifyMismatchError, VerificationError):
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
 
 
