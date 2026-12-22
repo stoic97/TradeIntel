@@ -45,6 +45,7 @@ from services.production.api import (
     routes_connect_upstox,
     routes_connect_zerodha,
     routes_consent,
+    routes_day_in,
     routes_deletion,
     routes_eligibility,
     routes_events,
@@ -123,6 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_identity.router)
     app.include_router(routes_google.router)
     app.include_router(routes_password.router)
+    app.include_router(routes_day_in.router)
     app.include_router(routes_api.router)  # Scope API v1 and its keys
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)

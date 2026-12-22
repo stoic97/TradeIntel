@@ -1,4 +1,5 @@
-"""Email Scope sends: two kinds only, a recovery email's confirming link and a password reset link.
+"""Email Scope sends: a recovery email's confirming link, a password reset link, and the opt-in
+"Your day is in" email (notify/day_in.py).
 
 Sent through Resend's API from no-reply@plusev.in, with replies going to team@plusev.in, whose
 mailbox stays on Zoho. Zoho Mail's free plan can't send from an app (its admin console shows SMTP,
