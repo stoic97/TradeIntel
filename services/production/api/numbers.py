@@ -39,6 +39,7 @@ from services.production.api.figures import Figure
 from services.production.ctr.adapters import units
 from services.production.journal import constants as k
 from services.production.mirror import metrics as mx
+from services.production.rules import chips
 from services.shared.market import closures
 
 MINIMUM = mx.BOOK_ROW_MINIMUM
@@ -650,6 +651,22 @@ def first_half_hour(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None
         "left_out": left_out,
         "opens": TL.session_opens(trips),
     }
+
+
+def first_minutes_offer(
+    trips: list[mx.Trip], nets: dict[str, Decimal] | None = None
+) -> tuple[str, int] | None:
+    """The rule Your focus may offer from his first 30 minutes: "No trades in the first N
+    minutes" at the clock's own 30, when those trades made less a trade than the rest. Read off
+    ``first_half_hour``'s two rows, so the offer and the figure it came from are one count. None
+    when either side has no trades, or the first 30 minutes is not worse a trade."""
+    first, rest = first_half_hour(trips, nets)["rows"]
+    if not first["trades"] or not rest["trades"]:
+        return None
+    # Cross-multiplied, so no division rounds: first / n_first < rest / n_rest.
+    if first["net"] * rest["trades"] >= rest["net"] * first["trades"]:
+        return None
+    return "first_minutes", chips.FIRST_MINUTES_DEFAULT
 
 
 def overnight(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:

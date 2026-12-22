@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
+from services.production.api import trade_list as TL
 from services.production.rules import chips
 
 VERDICT_AT = 30
@@ -91,7 +92,22 @@ def _kept(rule: Rule, trip, same_day_before: list) -> bool:
         return trip.entry_ts.hour < rule.value
     if rule.factor == "most_lots":
         return trip.lots <= rule.value
+    if rule.factor == "first_minutes":
+        ends = _window_ends(trip, rule.value)
+        return ends is None or trip.entry_ts >= ends
     raise KeyError(rule.factor)
+
+
+def _window_ends(trip, minutes: int) -> datetime | None:
+    """When the first ``minutes`` of the trade's own session end: its exchange's open as the
+    clock reads it (NSE 09:15, MCX 09:00), on the day it opened. One open a day: an MCX evening is
+    the same session going on, so it is never a second window. None when no profile gives an
+    open: ``count`` leaves such a trade ungoverned, so this never judges one."""
+    start = TL.session_open(trip)
+    if start is None:
+        return None
+    entry = trip.entry_ts
+    return datetime.combine(entry.date(), start, entry.tzinfo) + timedelta(minutes=minutes)
 
 
 def _covers(newer: Rule, older: Rule) -> bool:
@@ -135,6 +151,8 @@ def count(rules: list[Rule], trips: list, fees: dict[str, Decimal] | None = None
                     continue
                 if factor == "most_lots" and getattr(trip, "lot_read", None) == "units":
                     continue  # no lot is known for its contract, so a lots rule cannot judge it
+                if factor == "first_minutes" and TL.session_open(trip) is None:
+                    continue  # no profile gives its session's open, so the window is unknown
                 rule = max(live, key=lambda r: (r.declared_at, r.id))
                 governed[rule.id].append(
                     Checked(trip.trip_id, day, trip.entry_ts, _kept(rule, trip, day_trips[:i]))
