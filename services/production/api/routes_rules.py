@@ -141,6 +141,13 @@ def rule_words(r) -> str:
     return f.words(r.value)
 
 
+def rule_label(rule: A.Rule) -> str:
+    """A set rule as a line names it: its kind's label, or its own words where the label leaves
+    the value out; a kind the chips no longer hold reads as its words."""
+    f = chips.FACTORS.get(rule.factor)
+    return f.named(rule.value) if f is not None else rule.text
+
+
 def _back(back: str | None) -> str | None:
     """The screen to return to, when it is one RETURNS_TO lists; anything else is ignored."""
     return back if back in RETURNS_TO else None
@@ -514,7 +521,7 @@ def home_line(sess, trader, trips, imp) -> dict | None:
     return {
         "line": line,
         "href": f"/rules?day={day}#day",
-        "labels": {k: f.label for k, f in chips.FACTORS.items()},
+        "labels": {r.rule.id: rule_label(r.rule) for r in line.rows},
     }
 
 
