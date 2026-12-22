@@ -1,10 +1,33 @@
-{#- Your Journals (kit screen 18), in the app's words. A period keeps the app's
-    dates; the kit's price-question card is new copy and waits for D9. -#}
+{#- The Journal tab (routes_journal_tab.py; rikk's preview rounds of 22 Dec 2026). Traders journal
+    after the trade, by tap; the tab turns those taps into what only they can show, and never
+    repeats Home or Scope.
+      1. The hero, in Home's blue: his tracker (journal/tracker.py), and the next day he hasn't
+         looked back at, its first question right here. A chip is a submit button on the day
+         page's own route, so a tap works with JavaScript off.
+      2. How your trades ended | Your days (his last five day Journals; the days worth a look).
+    Desktop is Home's wide page (hs-body, Home's cards); a phone stacks the same in order.
+    His reason is never set beside a result (fields.COUNTED; ask, never score, 12 Nov 2026).
+    New words wait for D9 on the ticket. -#}
 {% extends "layout.html" %}
 {% set nav = "journal" %}
+{%- macro said(sentence, n, noun) -%}
+{%- set p = TW.parts(sentence, n) -%}{{ p[0] }}<span class="num">{{ Figure(n, noun)|count }}</span>{{ p[1] }}
+{%- endmacro %}
+{%- macro trend(number) -%}
+{%- if number.trend == "up" %}<span class="jx-up2">{{ said(TW.UP, number.before, "per 100") }}</span>
+{%- elif number.trend == "down" %}<span class="jx-down2">{{ said(TW.DOWN, number.before, "per 100") }}</span>
+{%- elif number.trend == "same" %}{{ TW.SAME }}
+{%- elif T.trend_need %}<span class="jx-kpi__soon">{{ said(TW.TREND_SOON, T.trend_need, "days") }}</span>
+{%- endif %}
+{%- endmacro %}
 {% block content %}
-  <p class="label label--plain">Journals</p>
-  <h1 class="title fact__title">Your Journals</h1>
+{%- from "_components.html" import broker_logo %}
+<div class="jx jx--wide hs">
+  <header class="jx-title">
+    {%- if chip %}<p class="hs-chipline jx-chipline">{{ broker_logo(chip.broker, 20) }}<span class="hs-chipline__name">{{ chip.broker.name }}</span><span class="hs-chipline__dot" aria-hidden="true">·</span><span class="hs-chipline__state">{{ chip.state }}</span><a class="jx-chipline__up" href="/connect">Upload new trades</a></p>{% endif %}
+    <h1 class="title">Your Journal</h1>
+    <p class="body jx-faint">Your file shows what you did. Your look-backs show why, and Scope keeps count.</p>
+  </header>
   {%- if leaving_card %}
   {#- The leaving card (kit screen 19; B7): once, ever. Its words and its link wait
       for D9 and D2 (journal/leaving.py), and in production it is not shown until
@@ -20,17 +43,140 @@
     </div>
   </form>
   {%- endif %}
-  {%- if latest %}
-  <p class="body">One for every complete trading day in what you have uploaded — <span class="num">{{ Figure(total, "journals")|count }}</span> {{ "Journal" if total == 1 else "Journals" }} so far.</p>
-  {%- if started %}
-  <h2 class="card-title">{% if started == 1 %}Start with this day{% else %}Start with these {{ Figure(started, "days")|count }} days{% endif %}</h2>
-  {%- endif %}
-  {% include "_journal_index.html" with context %}
-  {% include "_said_after.html" %}
-  {%- if catch_up_count %}
-  <p class="body journal__earlier">You have <span class="num">{{ Figure(catch_up_count, "journals")|count }}</span> earlier Journals. <a class="link" href="/journals/catch-up">Read them one at a time</a>, or <a class="link" href="/mirror">go to your record</a>.</p>
-  {%- endif %}
-  {%- else %}
+  {%- if not has_days %}
   <p class="body">Your Journals start with your first upload. <a class="link" href="/connect">Send us a tradebook</a> and one is written for every complete trading day in it.</p>
+  {%- else %}
+
+  <section class="jx-hero2 on-navy" aria-labelledby="jx-hero-title" data-jx="hero">
+    <div class="jx-hero2__left" data-jx="tracker">
+      <p class="jx-today__top"><span id="jx-hero-title">Your tracker</span></p>
+      {%- if not T.plan.shown %}
+      <h2 class="jx-today__q">{{ TW.PLAN_LOCKED_TITLE }}</h2>
+      <div class="jx-unlock jx-unlock--navy jx-only-phone"><div class="jx-progress"><span style="width: {{ (TW.SHOWS_FROM - T.plan.need) * 100 // TW.SHOWS_FROM }}%"></span></div><span><span class="num">{{ Figure(TW.SHOWS_FROM - T.plan.need, "answers")|count }}</span> of <span class="num">{{ Figure(TW.SHOWS_FROM, "answers")|count }}</span></span></div>
+      <p class="jx-today__sub jx-only-phone">{{ said(TW.PLAN_LOCKED, T.plan.need, "answers") }}</p>
+      <div class="jx-kpis jx-kpis--ghost jx-not-phone" aria-hidden="true">
+        <div class="jx-kpi"><p class="jx-kpi__k">{{ TW.PLAN_TITLE }}</p><p class="jx-kpi__n">?<span class="jx-kpi__of"> of 100</span></p></div>
+        <div class="jx-kpi"><p class="jx-kpi__k">{{ TW.REMEMBERED_TITLE }}</p><p class="jx-kpi__n">?<span class="jx-kpi__of"> of 100</span></p></div>
+      </div>
+      <p class="jx-today__sub jx-not-phone">{{ said(TW.PLAN_LOCKED_WIDE, T.plan.need, "trades") }}</p>
+      <div class="jx-unlock jx-unlock--navy jx-not-phone"><div class="jx-progress"><span style="width: {{ (TW.SHOWS_FROM - T.plan.need) * 100 // TW.SHOWS_FROM }}%"></span></div><span><span class="num">{{ Figure(TW.SHOWS_FROM - T.plan.need, "answers")|count }}</span> of <span class="num">{{ Figure(TW.SHOWS_FROM, "answers")|count }}</span></span></div>
+      {%- else %}
+      <div class="jx-kpis">
+        <div class="jx-kpi" data-jx="plan">
+          <p class="jx-kpi__k">{{ TW.PLAN_TITLE }}</p>
+          <p class="jx-kpi__n"><span class="num">{{ Figure(T.plan.now, "per 100")|count }}</span><span class="jx-kpi__of"> of 100</span></p>
+          <p class="jx-kpi__was">{{ trend(T.plan) }}</p>
+          <p class="jx-kpi__what">{{ TW.PLAN_WHAT }}</p>
+        </div>
+        {%- if not T.remembered.shown %}
+        <div class="jx-kpi jx-kpi--soon" data-jx="remembered">
+          <p class="jx-kpi__k">{{ TW.REMEMBERED_TITLE }}</p>
+          <p class="jx-kpi__n">?<span class="jx-kpi__of"> of 100</span></p>
+          <p class="jx-kpi__what">{{ said(TW.REMEMBERED_LOCKED, T.remembered.need, "trades") }}</p>
+        </div>
+        {%- else %}
+        <div class="jx-kpi" data-jx="remembered">
+          <p class="jx-kpi__k">{{ TW.REMEMBERED_TITLE }}</p>
+          <p class="jx-kpi__n"><span class="num">{{ Figure(T.remembered.now, "per 100")|count }}</span><span class="jx-kpi__of"> of 100</span></p>
+          <p class="jx-kpi__was">{{ trend(T.remembered) }}</p>
+          <p class="jx-kpi__what">{{ TW.REMEMBERED_WHAT }}</p>
+        </div>
+        {%- endif %}
+      </div>
+      <p class="jx-kpi__basis">{{ TW.BASIS }}</p>
+      {%- endif %}
+    </div>
+
+    <div class="jx-hero2__right" data-jx="ask">
+      {%- if tonight %}
+      {%- set st = tonight.step %}
+      <div class="jx-ask">
+        <p class="jx-ask__top"><span>Look back · {{ tonight.j.period_start|day }}</span><span><span class="num">{{ Figure(tonight.at + 1, "questions")|count }}</span> of <span class="num">{{ Figure(tonight.of, "questions")|count }}</span></span></p>
+        {%- if st.kind == "card" %}{% set t = st.trade %}<p class="jx-ask__trade">{% if t.get("time_in") %}<span class="num">{{ t.time_in }}</span> · {% endif %}{{ t.instrument }}{% if t.get("side") %} · {{ t.side }}{% endif %}{% if t.get("held_seconds") is not none %} · Held {{ Figure(t.held_seconds, "seconds")|hold }}{% endif %}</p>{% endif %}
+        <h2 class="jx-ask__q">{{ st.text }}</h2>
+        {%- if st.kind == "card" %}
+        <form class="jx-chips jx-chips--navy jx-chips--grid" method="post" action="/journals/{{ tonight.j.id }}/field">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="trip_id" value="{{ st.trip_id }}">
+          {%- for value, label in st.choices %}<button class="jx-chip" type="submit" name="{{ st.name }}" value="{{ value }}">{{ label }}</button>{% endfor %}
+        </form>
+        {%- elif st.kind == "day" %}
+        <form class="jx-chips jx-chips--navy jx-chips--grid" method="post" action="/journals/{{ tonight.j.id }}/day-answer">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="key" value="{{ st.key }}">
+          <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip" type="submit" name="answer" value="wrong">This looks wrong</button>
+        </form>
+        {%- else %}
+        <form class="jx-chips jx-chips--navy jx-chips--grid" method="post" action="/journals/{{ tonight.j.id }}/wtp">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip" type="submit" name="answer" value="maybe">Maybe</button>
+        </form>
+        {%- endif %}
+        <p class="jx-ask__foot">Answer before you see how it ended. <a class="jx-today__change" href="/journals/{{ tonight.j.id }}">Skip ›</a></p>
+      </div>
+      {%- else %}
+      <div class="jx-ask jx-ask--done"><p class="jx-ask__q">You've looked back at every day.</p><p class="jx-ask__foot">Your next upload brings new ones, 3 taps each.</p></div>
+      {%- endif %}
+    </div>
+  </section>
+
+  <div class="jx-row2">
+    <section class="card jx-track" aria-labelledby="jx-track-title" data-jx="ended">
+      <div class="jx-head"><h2 class="card-title" id="jx-track-title">How your trades ended</h2><a class="link" href="/journals/answers">All you've said ›</a></div>
+      <p class="body-small jx-under">{{ TW.ENDED_UNDER }}</p>
+      {%- if not T.plan.shown %}
+      <p class="body jx-faint">{{ said(TW.ENDED_LOCKED, T.plan.need, "trades") }}</p>
+      {%- else %}
+      <div class="jx-track__split">
+        {%- for side in T.sides %}
+        <div class="jx-track__side"><p class="jx-track__k">{{ side.label }}</p><p class="jx-track__big2"><span class="num">{{ Figure(side.trades, "trades")|count }}</span> <span class="jx-track__unit">trades</span></p><p class="jx-track__v">{% if side.made_money is not none %}{{ said(TW.MADE_MONEY, side.made_money, "trades") }}{% endif %}</p></div>
+        {%- endfor %}
+      </div>
+      {%- if not T.made_money_shows %}<p class="body-small jx-faint">{{ TW.MADE_MONEY_SOON }}</p>{% endif %}
+      <h3 class="jx-sub">{{ TW.MIX_TITLE }}</h3>
+      {%- if T.reasons_need %}
+      <p class="body-small jx-faint" data-jx="mix-locked">{{ said(TW.MIX_LOCKED, T.reasons_need, "trades") }}</p>
+      {%- else %}
+      <ul class="jx-mix" data-jx="mix">
+        {%- for r in T.reasons %}
+        <li class="jx-mix__row"><span class="jx-mix__label">{{ r.label }}</span><span class="jx-mix__n"><span class="num">{{ Figure(r.share, "percent")|count }}</span>%{% if T.reasons_compare and r.before != r.lately %} <span class="jx-faint">· <span class="num">{{ Figure(r.before, "percent")|count }}</span>% → <strong><span class="num">{{ Figure(r.lately, "percent")|count }}</span>%</strong> lately</span>{% endif %}</span><span class="jx-mix__bar"><span style="width: {{ r.share }}%"></span></span></li>
+        {%- endfor %}
+      </ul>
+      <p class="body-small jx-faint">{{ TW.MIX_BASIS }} {% if T.reasons_compare %}{{ TW.MIX_BASIS_LATELY }}{% else %}{{ TW.MIX_SOON }}{% endif %} {{ TW.MIX_NEVER_BESIDE }}</p>
+      {%- endif %}
+      {%- endif %}
+    </section>
+
+    <section class="card jx-week" aria-labelledby="jx-week-title" data-jx="days">
+      <div class="jx-head"><h2 class="card-title" id="jx-week-title">Your days</h2><a class="link" href="/journals/catch-up">Every day ›</a></div>
+      <ol class="jx-week__days">
+        {%- for d in week %}
+        <li><a class="jx-week__day{% if d.due %} jx-week__day--due{% endif %}" href="/journals/{{ d.j.id }}">
+          <span class="jx-week__wd">{{ d.wd }}</span>
+          <span class="jx-week__date">{{ Figure(d.j.period_start[8:10]|int, "day of the month")|count }}</span>
+          <span class="jx-week__net num num--{{ d.net|tone if d.net is not none else 'plain' }}">{% if d.net is not none %}{{ Figure(d.net, "rupees")|rupees }}{% endif %}</span>
+          <span class="jx-week__seen{% if d.looked %} jx-week__seen--on{% endif %}">{{ "✓" if d.looked else "" }}</span>
+        </a></li>
+        {%- endfor %}
+      </ol>
+      <p class="body-small jx-faint jx-week__key">✓ looked back · outlined: next to look back at</p>
+      {%- if worth_rows %}
+      {%- if looked_worth == worth_rows|length %}
+      <p class="jx-sub jx-sub--done" data-jx="worth-done">Days worth a look · all <span class="num">{{ Figure(looked_worth, "days")|count }}</span> looked back at ✓</p>
+      {%- else %}
+      <h3 class="jx-sub">Days worth a look <span class="body-small jx-faint">· <span class="num">{{ Figure(looked_worth, "days")|count }}</span> of <span class="num">{{ Figure(worth_rows|length, "days")|count }}</span></span></h3>
+      <ul class="jx-worth__rows" data-jx="worth">
+        {%- for r in worth_rows %}
+        <li><a class="jx-worth__row" href="/journals/{{ r.j.id }}">
+          <span class="jx-worth__date num">{{ r.j.period_start|day }}</span>
+          <span class="jx-worth__why">{{ r.why }}</span>
+          {%- if r.net is not none %}<span class="num num--{{ r.net|tone }} jx-worth__net">{{ Figure(r.net, "rupees")|rupees }}</span>{% endif %}
+          <span class="jx-worth__mark{% if r.looked %} jx-worth__mark--done{% endif %}">{% if r.looked %}✓{% else %}›{% endif %}</span>
+        </a></li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+      {%- endif %}
+    </section>
+  </div>
   {%- endif %}
+</div>
 {% endblock %}
