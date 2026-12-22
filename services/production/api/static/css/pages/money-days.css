@@ -1,0 +1,13 @@
+/* "Where the money came from", chapter 1's card: the best and worst five's days, each on its bar's
+   row. The chart draws ten rows, the best list's five over the worst list's, and every bar leaves
+   the other half of its row empty: the date goes there, against the axis. */
+.money-bars { display: block; position: relative; width: 302px; max-width: 100%; }
+.money-bars .chart { width: 100%; }
+.money-days { display: block; position: absolute; inset: 0; }
+.money-days__group { display: grid; grid-template-rows: repeat(5, 1fr); height: 50%; }
+.money-days__day { width: 50%; align-self: center; line-height: 1; white-space: nowrap; }
+.money-days__day--left { padding-right: 6px; text-align: right; }
+.money-days__day--right { margin-left: 50%; padding-left: 6px; text-align: left; }
+@media (min-width: 1024px) {
+  .money-bars { width: 100%; }
+}
