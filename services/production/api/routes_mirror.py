@@ -169,10 +169,11 @@ def load_record(request: Request):
         return None, (shown, imp, context)
 
 
-def _report_bar(request: Request, listed: dict | None = None) -> dict:
+def _report_bar(request: Request, listed: dict | None = None, list_book: str | None = None) -> dict:
     """The report filter bar for this page, from what load_record chose. On a trades list,
-    ``listed`` is the list's own choices as it applied them (trade_list.listing's
-    ``chosen_params``): the bar names its book and comes back to them (report_filter.bar)."""
+    ``listed`` is the list's choices and the link's (trade_list.listing's ``chosen_params``) and
+    ``list_book`` the book it applied: the bar names that book and comes back to the choices
+    (report_filter.bar)."""
     chosen, trips, new_days, asked, earlier = request.state.report_inputs
     return RF.bar(
         chosen,
@@ -182,7 +183,7 @@ def _report_bar(request: Request, listed: dict | None = None) -> dict:
         asked,
         earlier,
         listed=listed,
-        list_book=None if listed is None else listed.get("book"),
+        list_book=list_book,
     )
 
 
@@ -1010,10 +1011,18 @@ def scope_fact_trades(request: Request, key: str):
             }
     chapter, index = SM.chapter_of(key)
     fact = SM.named(key, len(context["worst_days"].days))
-    listing = TL.listing(key, context, request.query_params, expiries)
+    listing = TL.listing(
+        key,
+        context,
+        request.query_params,
+        expiries,
+        history=getattr(request.state, "history", None),
+    )
     # The bar above names the book the list's own Book dropdown shows, so the two never differ.
     if not is_sample(request):  # the sample is never filtered and draws no bar
-        request.state.report_filter = _report_bar(request, listing["chosen_params"])
+        request.state.report_filter = _report_bar(
+            request, listing["chosen_params"], listing["book"]
+        )
     # No filter and no trade: the page says why, in the fact's own state words.
     why = (
         None
