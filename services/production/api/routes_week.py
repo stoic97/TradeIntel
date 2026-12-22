@@ -7,12 +7,15 @@ the module that counts it for its own page; nothing is worked out a second way:
   day he closed each trade, the last such week that has ended, beside his usual week (the middle
   of his own last 8). A week still in progress is never shown.
 - **His rules this week** are the Rules page's cards (``rules.your_rules`` over
-  ``rules.adherence``), narrowed to the week's trading days: the days each rule was kept, broken or
+  ``rules.adherence``), each by its one name, narrowed to the week's trading days, Monday to
+  Sunday: the days each rule was kept, broken or
   had no trades, and its trades after the line, each opening those trades on ``/rules/trades``.
 - **The days he wrote in his Journal** that week (``journal.remember.written_days``), each opening
   its day.
-- **Next week** is one choice: keep his rules (the same row a rule card's "Keep it" writes), change
-  one (Set a rule on that rule's kind), or set another. Nothing is suggested or filled in.
+- **Next week**: beside each rule in force, the rule card's own "Keep it" (the same form and
+  row) and "Change it" (Set a rule on that rule's kind), and "Set a rule" once. One choice
+  per rule, never one for all (founder's ruling on the review of 22 Dec). Nothing is
+  suggested or filled in.
 
 No score, grade or streak, no comparison with any other trader, no "would have", and nothing is
 sent to him: the page is there when he opens it.
@@ -22,18 +25,17 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
 
 from services.production.api import routes_rules as RR
 from services.production.api import scope_map as SM
 from services.production.api import week_card
 from services.production.api.routes_consent import trader_today
-from services.production.api.routes_identity import page, require_csrf
-from services.production.db import models as m
+from services.production.api.routes_identity import page
 from services.production.db.session import make_session
 from services.production.journal import generate as gen
 from services.production.journal import remember
@@ -47,8 +49,8 @@ TITLE = "Your week"
 
 
 def week_days(monday: date) -> tuple[str, str]:
-    """The week's first and last trading day as the Rules page keys them: Monday to Friday."""
-    return monday.isoformat(), (monday + timedelta(days=4)).isoformat()
+    """The week's first and last day as the Rules page keys them: Monday to Sunday."""
+    return RR.week_of(monday.isoformat())
 
 
 def week_cards(
@@ -59,7 +61,7 @@ def week_cards(
     nets: Mapping[str, Decimal],
 ) -> list[YR.Card]:
     """Each rule that applied on a day of the week, as its Rules page card counts it, narrowed to
-    the week: its days from Monday (or the day it was set) to Friday (or the day it ended, or his
+    the week: its days from Monday (or the day it was set) to Sunday (or the day it ended, or his
     file's last day), and only the trades it governed on those days."""
     first, last = week_days(monday)
     out = []
@@ -108,6 +110,7 @@ def your_week(request: Request):
             "week": card,
             "monday": monday.isoformat(),
             "friday": (monday + timedelta(days=4)).isoformat(),
+            "sunday": week_days(monday)[1],
         }
         if card is not None:
             nets = SM.trade_nets(trips)
@@ -119,29 +122,5 @@ def your_week(request: Request):
             ]
             view["journal_days"] = _journal_days(sess, trader, monday)
         current = _current(sess, trader)
-        view["current"] = [{"name": r.text, "kind": r.factor} for r in current]
+        view["current"] = [{"id": r.id, "name": r.text, "kind": r.factor} for r in current]
     return page(request, "week.html", title=TITLE, **view)
-
-
-@router.post(ROUTE + "/keep")
-def keep_rules(request: Request, csrf_token: str = Form(None)):
-    """Keep my rules: each rule in force keeps, as its card's "Keep it" does, on today's date."""
-    if not require_csrf(request, csrf_token):
-        return HTMLResponse(RR.EXPIRED, status_code=403)
-    with make_session(request.app.state.engine) as sess:
-        trader, away = RR._signed_in(request, sess)
-        if away:
-            return away
-        on_day = trader_today().isoformat()
-        for rule in _current(sess, trader):
-            sess.add(
-                m.RuleChoice(
-                    trader_id=trader.id,
-                    rule_id=rule.id,
-                    choice=RR.KEEP,
-                    on_day=on_day,
-                    chosen_at=datetime.now(UTC),
-                )
-            )
-        sess.commit()
-    return RedirectResponse("/rules", status_code=303)

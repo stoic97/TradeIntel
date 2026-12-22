@@ -4,6 +4,7 @@
     no score, grade, streak, cause or other trader, and nothing is suggested. -#}
 {% extends "layout.html" %}
 {% from "_day_strip.html" import day_strip %}
+{% from "_rule_card.html" import choices %}
 {% set nav = "home" %}
 {% block content %}
   {%- if week %}
@@ -31,11 +32,11 @@
         No trades after the line this week
         {%- endif -%}
       </p>
-      {{ day_strip(card, label=(monday|day) ~ " to " ~ (friday|day)) }}
+      {{ day_strip(card, label=(monday|day) ~ " to " ~ (sunday|day)) }}
     </div>
     {%- else %}
     {%- if not current %}
-    <p class="body">You haven't set a rule yet</p>
+    <p class="body">You haven't set a rule yet.</p>
     {%- else %}
     <p class="body">No rule applied this week.</p>
     {%- endif %}
@@ -64,13 +65,9 @@
     <h2 class="card-title">Next week</h2>
     {%- if current %}
     <p class="body">Keep your rules, change one, or add one.</p>
-    <form method="post" action="/week/keep">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn--pill-small" type="submit">Keep my rules</button>
-    </form>
     <ul class="your-rules__rows">
       {%- for r in current %}
-      <li><span class="body">{{ r.name }}</span> <a class="btn btn--pill-small" href="/rules/set?factor={{ r.kind }}">Change it</a></li>
+      <li><span class="body">{{ r.name }}</span> {{ choices(r.id, r.kind, pause=false) }}</li>
       {%- endfor %}
     </ul>
     {%- endif %}

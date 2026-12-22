@@ -145,7 +145,10 @@ def test_a_saturday_session_counts_in_its_week():
     # 21 Mar is a Saturday the calendar says is open (a special session): s1 +5, s2 +6 -> broken.
     # The week's days: 16 kept, 18 broken, 20 broken, 21 broken -> kept on 1 of 4.
     # After the line: b2 -50, c2 +40, c3 -10, s2 +6 -> 4 trades, net -14, 2 made money.
-    sat = [trip("s1", "2026-03-21", "09:20", "09:40", 5), trip("s2", "2026-03-21", "10:00", "10:20", 6)]
+    sat = [
+        trip("s1", "2026-03-21", "09:20", "09:40", 5),
+        trip("s2", "2026-03-21", "10:00", "10:20", 6),
+    ]
     trips = TRIPS + sat
     nets = {t.trip_id: t.net for t in trips}
 
@@ -316,7 +319,9 @@ def test_the_trades_pages_count_line_has_its_space_after_the_colon(client, engin
     rule_id = _rule(engine, tid)
     for which in ("after", "kept"):
         for extra in ("", f"&week={monday.isoformat()}"):
-            line = _count_line(client.get(f"/rules/trades?rule={rule_id}&which={which}{extra}").text)
+            line = _count_line(
+                client.get(f"/rules/trades?rule={rule_id}&which={which}{extra}").text
+            )
             assert re.search(r"\d{4}: \d+ trades?\b", line), line
             assert not re.search(r":\S", line), line
 
@@ -402,7 +407,9 @@ def test_each_rule_shows_by_its_one_name_in_both_sections(client, engine, monkey
     _on(monkeypatch, _closed_week(trips)[1])
     _rule(engine, tid)
     html = client.get(ROUTE).text
-    rules_part = html[html.index('data-section="week-rules"') : html.index('data-section="week-journal"')]
+    rules_part = html[
+        html.index('data-section="week-rules"') : html.index('data-section="week-journal"')
+    ]
     next_part = html[html.index('data-section="next-week"') :]
     assert "At most 1 trade in a day" in words(rules_part)
     assert "At most 1 trade in a day" in words(next_part)

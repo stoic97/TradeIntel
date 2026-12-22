@@ -24,13 +24,15 @@ No trades after the line since {{ card.since|day }}
 {%- endif -%}
 {%- endmacro %}
 
-{% macro choices(rule_id, kind) -%}
+{% macro choices(rule_id, kind, pause=true) -%}
 <form method="post" action="/rules/choice" class="rule-card__choices">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="rule" value="{{ rule_id }}">
   <button class="btn btn--pill-small" type="submit" name="choice" value="keep">Keep it</button>
   <a class="btn btn--pill-small" href="/rules/set?factor={{ kind }}">Change it</a>
+  {%- if pause %}
   <button class="btn btn--pill-small" type="submit" name="choice" value="pause">Pause it</button>
+  {%- endif %}
 </form>
 {%- endmacro %}
 

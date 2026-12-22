@@ -447,12 +447,19 @@ TRADES_TITLE = "Your rules: the trades"
 WHICH = ("after", "kept")
 
 
+def week_of(monday: str) -> tuple[str, str]:
+    """A week of a rule's trading days, as Your week keys it: Monday to Sunday, so a trading
+    day on a Saturday (a special session) sits in its week. Only days the exchange is open
+    have trades, and the day strip reads the calendar."""
+    return monday, (date.fromisoformat(monday) + timedelta(days=6)).isoformat()
+
+
 @router.get("/rules/trades", response_class=HTMLResponse)
 def rule_trades(request: Request, rule: str = "", which: str = "", week: str = ""):
     """The trades behind a rule card's figure: the trades after its line (``which=after``), or the
     trades on the days it was kept (``which=kept``). Each at the net every page prints. ``week``
-    (a Monday, from Your week) keeps only that week's trading days, Monday to Friday; anything
-    that is not a date is ignored."""
+    (a Monday, from Your week) keeps only that week's trading days, Monday to Sunday
+    (``week_of``); anything that is not a date is ignored."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
@@ -470,7 +477,7 @@ def rule_trades(request: Request, rule: str = "", which: str = "", week: str = "
         monday = _day(week)
         days = None
         if monday is not None:
-            days = (monday, (date.fromisoformat(monday) + timedelta(days=4)).isoformat())
+            days = week_of(monday)
             ids = {c.trip_id for c in chosen.trades if days[0] <= c.trading_day <= days[1]} & ids
     shown = sorted((t for t in trips if t.trip_id in ids), key=lambda t: (t.entry_ts, t.trip_id))
     return page(
