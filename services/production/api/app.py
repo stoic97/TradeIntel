@@ -109,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_ids = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_ID_PER_HOUR)
     app.state.login_connections = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_IP_PER_HOUR)
     app.state.reset_requests = limits.HourlyCount(cap=k.RESET_REQUESTS_PER_IP_PER_HOUR)
+    app.state.reset_emails = limits.HourlyCount(cap=k.RESET_EMAILS_PER_ACCOUNT_PER_HOUR)
     app.add_middleware(head_requests.HeadAsGet)  # innermost: added first
     app.add_middleware(limits.BodyCap, refuse=_body_too_large)
     app.state.since_restart = limits.SinceRestart()

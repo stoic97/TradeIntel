@@ -49,7 +49,8 @@ def _on(request: Request):
 
 
 def _base(request: Request) -> str:
-    return str(request.base_url).rstrip("/")
+    """The configured public address, never the request's Host (see Settings.public_url)."""
+    return _settings(request).public_url
 
 
 def _send(request: Request, to: str, subject: str, text: str) -> bool:
@@ -129,6 +130,7 @@ def forgot(request: Request, who: str = Form(""), csrf_token: str = Form(None)):
             and row is not None
             and row.confirmed_at is not None
             and auth.has_password(trader.password_hash)
+            and _may_mail(request, trader.id)
         ):
             token = recovery.reset_token(trader.id, trader.password_hash, settings.secret_key)
             link = f"{_base(request)}{recovery.RESET_PATH}?token={token}"
@@ -139,6 +141,18 @@ def forgot(request: Request, who: str = Form(""), csrf_token: str = Form(None)):
                 recovery.reset_text(trader.login_id, link),
             )
     return _forgot_page(request, said=SENT)
+
+
+def _may_mail(request: Request, trader_id: int) -> bool:
+    """At most RESET_EMAILS_PER_ACCOUNT_PER_HOUR reset emails to one account, whoever asks.
+    Past it the page answers as always and nothing is sent, so the cap names no account."""
+    mailed = request.app.state.reset_emails
+    key = str(trader_id)
+    if mailed.wait_seconds(key):
+        log.info("reset email held: the account's hourly cap is reached")
+        return False
+    mailed.add(key)
+    return True
 
 
 # ---------- the reset link
