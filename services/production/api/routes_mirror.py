@@ -780,7 +780,11 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
                 hrefs[day] = f"/journals/{jid}?from={key}"
                 continue
             journal = sess.get(m.Journal, jid)
-            left = None if journal is None else _taps_left(request, sess, trader, journal)
+            left = (
+                None
+                if journal is None or trader is None
+                else _taps_left(request, sess, trader, journal)
+            )
             hrefs[day] = (
                 f"/journals/{jid}?from={key}#the-moment" if left == 0 else f"/mirror/day/{day}"
             )
