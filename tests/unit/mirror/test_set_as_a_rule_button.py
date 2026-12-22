@@ -15,8 +15,8 @@ TICKET-1349 narrows gate 2 (its comment 18839, founder, 20 Dec 2026): the button
 on the page's own matching kind first (the pairs below, by_hand), still with no value chosen, and
 every other kind alike after it; a rule saved from it keeps the fact it was set from.
 
-Sources independent of the code: the five page titles and the words "Set as a rule" are typed
-from the ticket's description ("Proposed list of facts that carry the button") and its gate.
+Sources independent of the code: the five page titles are typed from the ticket's description
+("Proposed list of facts that carry the button"); the button's words from 1250's signed D9 text.
 """
 
 from __future__ import annotations
@@ -42,7 +42,9 @@ TICKET_TITLES = {
     "Your size after a loss",
     "Your worst trading days",
 }
-LABEL = "Set as a rule"  # the gate's own words for the step
+# The button's words: comment 18346 asks for one set of words for this button and the hero
+# screens' (1250); those were signed for D9 on 1250 (comment 18823) as "Set this as my rule".
+LABEL = "Set this as my rule"
 SET_A_RULE = "/rules/set"
 
 PANEL = re.compile(r'<details class="page-notes">.*?</details>', re.DOTALL)
