@@ -400,6 +400,109 @@ def test_keep_it_keeps_only_that_rule_and_week_keep_is_gone(client, engine, monk
     assert second not in {k[0] for k in kept}
 
 
+KEPT_NEXT = "Kept for next week."  # rikk's review of 22 Dec 11:01, D9 signed there as written
+BAD_NEXT = ("https://evil.example", "//x", "/admin", "/week?x=1", "/rules/../admin", "")
+
+
+def _keep(client, rule_id, **extra):
+    data = {"csrf_token": token_for(client), "rule": str(rule_id), "choice": "keep", **extra}
+    return client.post("/rules/choice", data=data, follow_redirects=False)
+
+
+def _next_week_row(html: str, rule_id: int) -> str:
+    """The Next week section's form for one rule."""
+    next_week = html[html.index('data-section="next-week"') :]
+    form = re.search(
+        rf'<form method="post" action="/rules/choice"[^>]*>(?:(?!</form>).)*?'
+        rf'name="rule" value="{rule_id}"(?:(?!</form>).)*</form>',
+        next_week,
+        re.DOTALL,
+    )
+    assert form is not None, rule_id
+    return form.group(0)
+
+
+def test_keep_it_on_your_week_comes_back_to_your_week(client, engine, monkeypatch):
+    """rikk's review of 22 Dec 11:01, point 1: Keep it on /week returns to /week, not /rules."""
+    tid, trips, _ = _trader_and_trips(engine)
+    _on(monkeypatch, _closed_week(trips)[1])
+    first = _rule(engine, tid)
+    row = _next_week_row(client.get(ROUTE).text, first)
+    assert '<input type="hidden" name="next" value="/week">' in row
+    response = _keep(client, first, next="/week")
+    assert response.status_code == 303
+    assert response.headers["location"] == "/week"
+
+
+def test_back_on_your_week_a_kept_rule_says_so_and_offers_no_second_keep(
+    client, engine, monkeypatch
+):
+    """Review 11:01, point 2: the rule he kept reads "Kept for next week." in place of Keep it,
+    with Change it still beside it; the rule he did not keep still offers Keep it."""
+    tid, trips, _ = _trader_and_trips(engine)
+    _on(monkeypatch, _closed_week(trips)[1])
+    first = _rule(engine, tid)
+    second = _rule(engine, tid, factor="last_hour", value=14)
+    assert KEPT_NEXT not in words(client.get(ROUTE).text)
+    assert _keep(client, first, next="/week").status_code == 303
+    html = client.get(ROUTE).text
+    kept_row, other_row = _next_week_row(html, first), _next_week_row(html, second)
+    assert KEPT_NEXT in words(kept_row)
+    assert ">Keep it</button>" not in kept_row
+    assert 'href="/rules/set?factor=most_trades">Change it</a>' in kept_row
+    assert ">Keep it</button>" in other_row and KEPT_NEXT not in words(other_row)
+    assert words(html).count(KEPT_NEXT) == 1
+
+
+def test_a_keep_made_before_the_week_closed_is_not_a_keep_for_next_week(
+    client, engine, monkeypatch
+):
+    """Only a keep chosen on a day after the closed week's Sunday counts; one on that Sunday or
+    before was a choice about an earlier week, so Keep it is still offered."""
+    tid, trips, _ = _trader_and_trips(engine)
+    monday, wednesday = _closed_week(trips)
+    _on(monkeypatch, wednesday)
+    first = _rule(engine, tid)
+    sunday = (monday + timedelta(days=6)).isoformat()
+    with make_session(engine) as sess:
+        sess.add(
+            m.RuleChoice(
+                trader_id=tid,
+                rule_id=first,
+                choice="keep",
+                on_day=sunday,
+                chosen_at=datetime(2000, 1, 1, tzinfo=UTC),
+            )
+        )
+        sess.commit()
+    row = _next_week_row(client.get(ROUTE).text, first)
+    assert ">Keep it</button>" in row and KEPT_NEXT not in words(row)
+
+
+def test_a_next_that_is_not_rules_or_week_goes_to_rules(client, engine, monkeypatch):
+    """Review 11:01: redirect only to exactly /rules or /week; anything else goes to /rules, so
+    the form is never an open redirect."""
+    tid, trips, _ = _trader_and_trips(engine)
+    _on(monkeypatch, _closed_week(trips)[1])
+    first = _rule(engine, tid)
+    for bad in BAD_NEXT:
+        response = _keep(client, first, next=bad)
+        assert response.status_code == 303, bad
+        assert response.headers["location"] == "/rules", bad
+
+
+def test_the_cards_own_keep_it_on_rules_still_comes_back_to_rules(client, engine, monkeypatch):
+    tid, trips, _ = _trader_and_trips(engine)
+    _on(monkeypatch, _closed_week(trips)[1])
+    first = _rule(engine, tid)
+    html = client.get("/rules").text
+    assert '<input type="hidden" name="next" value="/rules">' in html
+    assert 'name="next" value="/week"' not in html
+    assert KEPT_NEXT not in words(html)
+    assert _keep(client, first, next="/rules").headers["location"] == "/rules"
+    assert _keep(client, first).headers["location"] == "/rules"  # no next at all
+
+
 def test_each_rule_shows_by_its_one_name_in_both_sections(client, engine, monkeypatch):
     """Review point 1 (1375 on main): the rule's own name, as the Rules page shows it, in "Your
     rules this week" and in "Next week"; never its old if-then name."""
