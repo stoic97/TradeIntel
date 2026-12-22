@@ -455,6 +455,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .rail__group:has(.rail__seg:nth-of-type(3)) { flex: 3; }
 .rail__group:has(.rail__seg:nth-of-type(4)) { flex: 4; }
 .rail__seg { flex: 1; min-width: 12px; height: 8px; border-radius: 3px; background: var(--color-hairline); }
+/* On a phone the dashes may narrow, so the rail fits inside the gutters at 320 wide. */
+@media (max-width: 420px) { .rail__seg { min-width: 8px; } }
 .rail__seg--read { background: var(--color-faint); }
 .rail__seg[aria-current="page"] { background: var(--color-ink); box-shadow: 0 0 0 2px var(--color-page), 0 0 0 3.5px var(--color-ink); }
 .rail__all { font-size: 14px; font-weight: 600; color: var(--color-action-blue); white-space: nowrap; }
@@ -538,6 +540,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__book-years { display: block; }
 .replay__chart { width: 100%; height: auto; margin: var(--space-4) 0; color: var(--color-navy); }
 .rules__chips { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+/* The chip a link filled in (Set a rule from Home's focus): marked as the one in hand, the cursor on it. */
+.rules__chips [data-prefilled] { box-shadow: inset 0 0 0 2px var(--color-action-blue); font-weight: 600; }
 
 /* The Journal calendar (TICKET-906). The kit draws 18c as a list; the ticket makes it a month.
    Seven columns fit a 390 px phone: 44 px cells, the touch-target floor, with 6 px gaps. A day

@@ -114,12 +114,11 @@ def test_the_walk_counts_a_link_it_never_fetched_as_one_that_does_not_open(rende
 def test_the_report_card_says_one_trade(demo):
     home = text(demo.get("/").text)
     assert not re.search(r"\b1 trades", home)
-    if "Start here" in home:  # TICKET-1242: the books are on Scope home, under "Your books"
-        home = text(demo.get("/mirror").text)
-        assert not re.search(r"\b1 trades", home)
-        assert re.search(r"\+₹[\d,]+ 1 trade\b", home), home
-    else:
-        assert re.search(r"Stocks, ETFs and futures \+₹[\d,]+ · 1 trade\b", home)
+    # TICKET-1364: the books' split left Home (it was there only without a Start here card); it
+    # is on Scope home, under "Your books".
+    scope = text(demo.get("/mirror").text)
+    assert not re.search(r"\b1 trades", scope)
+    assert re.search(r"\+₹[\d,]+ 1 trade\b", scope), scope
 
 
 # ---------- 4, 5, 6. Home's card ----------

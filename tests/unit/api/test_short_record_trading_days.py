@@ -224,9 +224,11 @@ def test_every_rendered_page_names_the_worst_days_page_by_his_count(
     }
     html = {name: client.get(url).text for name, url in urls.items()}
 
-    assert {name: set(NAMED.findall(page)) for name, page in html.items()} == {
-        name: {title} for name in urls
-    }
+    # TICKET-1362: Home's Continue left with the Start here card, so "/" may name the page or
+    # not at all; wherever it names it, by the same count.
+    named = {name: set(NAMED.findall(page)) for name, page in html.items()}
+    assert named.pop("home") <= {title}
+    assert named == {name: {title} for name in urls if name != "home"}
     tab = re.search(r"<title>(.*?)</title>", html["the page"], re.DOTALL).group(1)
     heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", html["the page"], re.DOTALL).group(1)
     assert title in tab

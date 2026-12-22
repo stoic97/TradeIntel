@@ -170,23 +170,35 @@ def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
     )
 
 
-def home_tour() -> tuple[TourCard, ...]:
+HOME_TOUR_STEPS = (
+    "After each session, your trades come in: sync your broker, or upload a file.",
+    "Read your edge, then tap Why?",
+    "Check your rules: tap Your rules.",
+    "On Sunday, see your week: tap Your week.",
+)
+"""Guide me's four steps on Home, as signed by the founder."""
+
+
+def home_tour(edge: bool = True, focus: bool = True, week: bool = True) -> tuple[TourCard, ...]:
     """Home's "Guide me": it opens with how Scope works, four steps, each pointing at the place
     on Home it names. Home opens it only from the button, never by itself. The steps say where
-    things are; never a figure, a score or advice."""
+    things are; never a figure, a score or advice. A step whose place is not on this Home lights
+    the place that holds it instead (a founder ruling): Your edge's chip or Account progress; Your
+    focus's "Your rules ›" or the nav's Rules; "Your week ›" or the Recently row."""
+    one, two, three, four = HOME_TOUR_STEPS
     return (
         TourCard(
-            ".stage__bar",
+            ".hs-actions",
             "How Scope works",
             "Four steps. Tap one to see where it is on Home.",
             steps=(
+                TourStep("#how", one),
+                TourStep(".hs-find" if edge else "#how", two),
                 TourStep(
-                    ".upload-card",
-                    "After each session, your trades come in: sync your broker, or upload a file.",
+                    '.hm-focus a[href="/rules"]' if focus else '.bottom-nav a[href="/rules"]',
+                    three,
                 ),
-                TourStep(".start-here", "Read your finding in Start here."),
-                TourStep('main a[href="/rules"]', "Check your rules: tap Your rules."),
-                TourStep(".week-card", "On Sunday, see your week in Your week."),
+                TourStep(".hn-week__link" if week else ".hn-recent", four),
             ),
         ),
     )
@@ -690,6 +702,17 @@ def trade_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
             out[p.trip.trip_id] = formatting.printed_parts([p.running - before], start=before)[0]
             before = p.running
     return out
+
+
+def printed_sum(trips: list[mx.Trip], nets: dict[str, Decimal]) -> Decimal:
+    """A figure made of these trades, as the trades page it opens totals them: each trade's one
+    figure (``trade_nets``, passed as ``nets``) added up, the sum ``listed`` heads a list with.
+
+    Every figure that opens a list of trades is read here, so the figure and the list it opens
+    agree to the rupee. Cutting the exact sum once instead lands a few rupees off over many
+    trades with paise, with the same count of trades on both pages.
+    """
+    return sum((nets[t.trip_id] for t in trips), Decimal(0))
 
 
 def printed(ctx: dict) -> dict[str, Decimal]:

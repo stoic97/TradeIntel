@@ -72,7 +72,9 @@ ON_MAIN = {
         # TICKET-1242 follow-up: the centre opens Where your money went and Wins and losses its
         # own hero screen (links, hover titles, and that wedge's figure is the screen's aha).
         "d8bc3604bee12a58c2c47ced3b468c0f63f42e7ffd01163e65c4e10d9ee9e5a9",
-        "2918463b6815ede12b450ea8a5916ce405b1ea100396a9568173362440eeeb66",
+        # Changed by hand: the Clock wedge prints its hour as the trades list it opens totals it
+        # (each trade's printed figure added up), not the exact sum cut once.
+        "d0e4bb77bb92f12dcc98e5961e8316331ce68e84b1fa8759b4b5ec738d7263fa",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
@@ -84,8 +86,9 @@ ON_MAIN = {
     # Changed by hand: chapter 2 reads two more pages, How long you held and Your strikes and
     # expiries ("of 7"), and the desktop dial gains their wedges.
     "/mirror/chapter/2": [
-        "8bfceb0d796431ab0c914752338f05a6ef03fd0b601a8aa6efe4fa8e13b89eb4",
-        "b344d08ff06245f91635284ba3e5ca2a0ccd7002670e8477e4d2ca7673294f37",
+        # Changed by hand, both: the clock's costliest hour prints the total of the trades it opens.
+        "4263a6fddaa5f2b196c02590dc38e222a2f0640661f53d28b5177c9c55a74de6",
+        "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",

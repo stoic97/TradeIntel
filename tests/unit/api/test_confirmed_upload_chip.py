@@ -124,7 +124,14 @@ def _read_by_columns(client, broker: str, name: str | None = None) -> None:
 
 def test_a_typed_broker_not_on_the_list_shows_other_broker_from_your_file(fresh):
     _read_by_columns(fresh, "other", name="Hill Securities")
-    for path in ("/", "/journals", "/account", "/upload"):
+    # TICKET-1362: on Home the broker is one line in the top row, with the same name and mark.
+    line = re.search(r'<p class="hs-chipline">.*?</p>', fresh.get("/").text, flags=re.S)
+    assert line, "no broker line on /"
+    said = _text(line.group(0))
+    assert said.startswith(f"{OTHER_BROKER} · {_from_today()}"), said
+    assert "Hill Securities" not in said
+    assert re.search(r'broker-logo--mark"[^>]*aria-hidden="true">\+</span>', line.group(0))
+    for path in ("/journals", "/account", "/upload"):
         page = fresh.get(path)
         assert page.status_code == 200, path
         chip = _chip(page.text)

@@ -80,37 +80,40 @@ def plain(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
-def readout_when(card: str) -> str:
-    return plain(
-        re.search(r'<span class="hy-readout__when">(.*?)</span>', card, re.DOTALL).group(1)
-    )
+def last_candle(card: str) -> str:
+    """The newest candle's own readout (data-ohlc), its period first. TICKET-1362: Home's chart
+    card has no readout line; each candle carries its own."""
+    return re.findall(r'data-ohlc="([^"|]*)\|', card)[-1]
 
 
 # ---------- 3. the period the card lands on, on the rendered card ----------
-# Months Jan-Apr with 6, 6, 6, 5: April's 5 is a little under his usual 6 (5 x 4 = 20 >= 6), so
-# the card stays on April, his latest month.
+# Months Jan-Apr with 6, 6, 6, 5: April's 5 is a little under his usual 6, and April is his
+# latest month: the card's last candle is April. (TICKET-1362: the line that named a passed-over
+# month was the old card's readout, which left Home with it.)
 
 
 def test_a_latest_month_a_little_under_his_usual_stays(home):
     card = home(months([6, 6, 6, 5]))
-    assert readout_when(card) == "Apr 2026 · the last month"
+    assert last_candle(card) == "Apr 2026"
 
 
 # ---------- 6. what the card says on the month view ----------
-# Jan 2, Feb 4, Mar 3 trades of +100: closes 200, 600, 900. The busiest month holds 4 trades;
-# the last close is ₹900, the chart's tag; the month labels are January's year, then Feb, Mar.
+# Jan 2, Feb 4, Mar 3 trades of +100: closes 200, 600, 900. The last close is ₹900, the chart's
+# tag; the month labels are January's year, then Feb, Mar. (TICKET-1362: Home's chart has no
+# volume bars, so no trade-count axis.)
 
 
-def test_the_month_view_names_its_months_its_count_and_its_last_value(home):
+def test_the_month_view_names_its_months_and_its_last_value(home):
     card = home(months([2, 4, 3]))
-    svg = re.search(r"<svg.*?</svg>", card, re.DOTALL).group(0)
+    svg = re.search(r'<svg class="hy-chart hs-candles hs-candles--phone.*?</svg>', card, re.DOTALL)
+    svg = svg.group(0)
     labels = [
         plain(t) for t in re.findall(r'<text[^>]*class="hy-axis hy-axis--x"[^>]*>(.*?)</text>', svg)
     ]
     assert labels == ["2026", "Feb", "Mar"]
-    assert re.search(r'class="hy-axis"[^>]*>4 trades</text>', svg)
+    assert "trades</text>" not in svg
     assert re.search(r'class="hy-last-text"[^>]*>₹900</text>', svg)
-    assert readout_when(card) == "Mar 2026 · the last month"
+    assert last_candle(card) == "Mar 2026"
 
 
 # ---------- 5. held past the day keeps its sign with its figure ----------

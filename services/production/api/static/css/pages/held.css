@@ -16,4 +16,7 @@
 @media (max-width: 420px) {
   .held__row { grid-template-columns: 1fr 1fr; }
   .held__name { grid-column: 1 / -1; }
+  /* The table fits a phone: the held label wraps, the columns close up. */
+  .held__table td:first-child { white-space: normal; }
+  .held__table th + th, .held__table td + td { padding-left: var(--space-1); }
 }

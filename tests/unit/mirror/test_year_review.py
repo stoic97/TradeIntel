@@ -292,10 +292,10 @@ def test_home_links_to_it_in_january_and_not_after(client, engine, monkeypatch):
     year = _first_year(engine)
     monkeypatch.setattr(YV, "today", lambda: date(year + 1, 1, 5))
     html = client.get("/").text
-    assert YV.HOME_LINE.format(year=year) in html
-    assert f'href="/year/{year}"' in html
+    # TICKET-1364: the link sits at the end of What Scope found, in its signed words
+    assert f'<a class="hm-year link" href="/year/{year}">Your {year} in review ›</a>' in html
     monkeypatch.setattr(YV, "today", lambda: date(year + 1, 2, 1))
-    assert YV.HOME_LINE.format(year=year) not in client.get("/").text
+    assert f'href="/year/{year}"' not in client.get("/").text
 
 
 def test_scope_home_links_to_his_latest_year(client, engine):

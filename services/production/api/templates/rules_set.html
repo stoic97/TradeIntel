@@ -4,7 +4,10 @@
     unseen, so saving keeps where the rule was set (and returns him to a hero screen). Coming from
     one, the screen's own kinds (`own`) open first, each with its chips as the lists hold them and
     none chosen; every other kind follows under one "Other kinds" line, all alike. From the Rules
-    page the first step is as it was: every kind alike. The screen says and chooses nothing more. -#}
+    page the first step is as it was: every kind alike. The screen says and chooses nothing more.
+    `filled` is the value a link named for the kind it opens (Home's "Make this my focus" writes
+    his own number into it), when the kind's chips hold it: that chip opens filled in, with the
+    cursor on it, and one tap saves it; he can tap another. Without one, nothing is filled in. -#}
 {% extends "layout.html" %}
 {% set nav = "rules" %}
 {% block content %}
@@ -20,7 +23,7 @@
     <input type="hidden" name="fact" value="{{ fact }}">
     {%- endif %}
     {%- for v in f.values %}
-    <button class="btn btn--pill-small" type="submit" name="value" value="{{ v }}">{{ Figure(f.words(v), f.noun or "chip") }}</button>
+    <button class="btn btn--pill-small" type="submit"{% if v == filled and f == chosen %} autofocus data-prefilled{% endif %} name="value" value="{{ v }}">{{ Figure(f.words(v), f.noun or "chip") }}</button>
     {%- endfor %}
   </form>
   {%- endmacro %}

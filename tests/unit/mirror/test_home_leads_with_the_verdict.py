@@ -63,87 +63,119 @@ def client(engine):
 
 
 def _card(client) -> str:
-    """TICKET-1242 (ruling 3 of comment 18828): "/" leads with Scope home's "Start here" card in
-    place of the verdict card, and still says which upload it read and opens the report."""
+    """TICKET-1362 (was 1242's Start here card on "/"): Home carries the Start here finding as
+    the "Your edge" chip on Account progress; the report is Open Scope in the top row."""
     body = client.get("/").text
-    at = body.index("data-start-here=")
-    start = body.rindex("<section", 0, at)
-    return body[start : body.index("</section>", at) + len("</section>")]
-
-
-def _rows(client) -> list[str]:
-    return re.findall(r'<a class="latest__row".*?</a>', client.get("/").text, flags=re.DOTALL)
+    return re.search(r'<a class="hs-find".*?</a>', body, flags=re.DOTALL).group(0)
 
 
 # ---------- The card ----------
 
 
-def test_the_card_is_start_here_in_place_of_the_verdict_card(client):
+def _made_money(monkeypatch) -> None:
+    """Ruled on 1364 (comment 18928): Your edge shows only when its better side made money. Every
+    day of this record lost but one (+0.30), so both sides of its finding lost and Home has no
+    chip; here the sides are turned to money made, the same finding and its hero otherwise."""
+    from types import SimpleNamespace
+
+    from services.production.api import home_progress as HP
+
+    real = HP.finding
+
+    def made(card):
+        if not card or not card.get("sides"):
+            return real(card)
+        sides = [SimpleNamespace(label=x.label, net=abs(x.net) + 1) for x in card["sides"]]
+        return real(card | {"sides": sides})
+
+    monkeypatch.setattr(HP, "finding", made)
+
+
+def test_the_card_is_your_edge_in_place_of_the_verdict_card(client, monkeypatch):
     body = client.get("/").text
-    assert 'class="scope-card' not in body
-    assert _readable(_card(client)).startswith("Start here ")
+    assert 'class="scope-card' not in body and "data-start-here=" not in body
+    assert 'class="hs-find"' not in body  # both sides lost: no edge (ruled on 1364)
+    _made_money(monkeypatch)
+    assert _readable(_card(client)).startswith("Your edge")
 
 
-def test_the_card_no_longer_leads_with_the_share(client):
+def test_the_card_no_longer_leads_with_the_share(client, monkeypatch):
+    _made_money(monkeypatch)
     card = _readable(_card(client))
     assert "of your losses" not in card
     assert "%" not in card
 
 
-def test_the_two_screens_lead_with_the_same_card(client):
+def test_your_edge_opens_the_screen_the_scopes_start_here_opens(client, monkeypatch):
+    _made_money(monkeypatch)
     scope = client.get("/mirror").text
     at = scope.index("data-start-here=")
-    card = scope[
-        scope.rindex("<section", 0, at) : scope.index("</section>", at) + len("</section>")
-    ]
-    assert _readable(card) == _readable(_card(client))
+    card = scope[scope.rindex("<section", 0, at) : scope.index("</section>", at)]
+    hero = re.search(r'href="(/scope/hero/[^"]+)"', card).group(1)
+    assert f'href="{hero}"' in _card(client)
     # The report still leads with the verdict.
     lead = re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1)
     assert _readable(lead) == "Your option trades lost ₹2,379."
 
 
-def test_home_still_goes_to_the_report_and_says_so(client):
+def test_home_still_goes_to_the_report(client):
     body = client.get("/").text
-    assert '<a class="link" href="/mirror">Open your report ›</a>' in body
-    assert "Open the Scope" not in body
+    assert '<a class="btn btn--primary hs-btn" href="/mirror">Open Scope</a>' in body
+    assert "Open your report" not in body and "Open the Scope" not in body
 
 
-def test_home_says_which_upload_it_read(client):
-    assert re.search(
-        r"Your report · Upload \d+ · \d\d \w{3} \d{4}", _readable(client.get("/").text)
-    )
+def test_home_says_which_file_it_read(client):
+    assert "From your file of" in _readable(client.get("/").text)
 
 
 def test_the_card_splits_options_from_the_rest_only_when_both_exist(client):
-    assert "Stocks, ETFs and futures" not in _card(client)
+    assert "Stocks, ETFs and futures" not in client.get("/").text
 
 
 # ---------- Days worth a look ----------
 
 
-def test_days_worth_a_look_replaces_latest_journals(client):
+# TICKET-1364: the days list left Home (ruled: no repeating on Home what is inside Scope); the
+# same list, from the same function (days_worth_a_look.to_start_with), leads Your Journals. The
+# tests below read it there, and a day's trades and rupees on that day's own Journal.
+
+
+def _rows(client) -> list[str]:
+    return re.findall(
+        r'<a class="journal-index__row".*?</a>', client.get("/journals").text, flags=re.DOTALL
+    )
+
+
+def _day_page(client, row: str) -> str:
+    href = re.search(r'href="(/journals/\d+)"', row).group(1)
+    return client.get(f"{href}?then=day").text
+
+
+def test_the_days_list_left_home_for_your_journals(client):
     body = client.get("/").text
-    assert '<h2 class="card-title">Days worth a look</h2>' in body
-    assert "Latest Journals" not in body
+    assert "Days worth a look" not in body and "Latest Journals" not in body
+    assert _rows(client), "Your Journals lists no day"
 
 
 def test_the_three_days_are_the_ones_the_report_named_in_its_order(client):
-    days = [re.search(r"\d\d \w{3} \d{4}", _readable(r)).group(0) for r in _rows(client)]
+    days = [re.search(r"\d\d \w{3} \d{4}", _readable(r)).group(0) for r in _rows(client)[:3]]
     assert days == ["11 Feb 2025", "12 Feb 2025", "10 Feb 2025"]
 
 
 @pytest.mark.parametrize(
-    ("index", "words"),
+    ("index", "why", "trades", "rupees"),
     [
-        (0, ("Your longest losing run: 4 losses in a row", "5 trades", "−₹285")),
-        (1, ("Your busiest day: 6 trades", "6 trades", "−₹258")),
-        (2, ("This was one of your five worst days", "2 trades", "−₹539")),
+        (0, "Your longest losing run: 4 losses in a row", 5, "−₹285"),
+        (1, "Your busiest day: 6 trades", 6, "−₹258"),
+        (2, "This was one of your five worst days", 2, "−₹539"),
     ],
 )
-def test_each_day_says_why_and_its_trades_and_rupees(client, index, words):
-    row = _readable(_rows(client)[index])
-    for word in words:
-        assert word in row
+def test_each_day_says_why_and_its_trades_and_rupees(client, index, why, trades, rupees):
+    row = _rows(client)[index]
+    assert why in _readable(row)
+    day = _day_page(client, row)
+    assert len(re.findall(r'<p class="journal-trade__head">', day)) == trades
+    assert f"finished {rupees}." in _readable(day)
 
 
 def test_a_day_links_its_journal(client, engine):
@@ -155,46 +187,10 @@ def test_a_day_links_its_journal(client, engine):
     assert f'href="/journals/{wanted}"' in _rows(client)[0]
 
 
-def test_all_days_stays_a_way_to_the_rest(client):
-    assert 'href="/journals">All days</a>' in client.get("/").text
-
-
-def test_home_and_the_journal_list_agree_on_the_days(client):
-    """Home shows the first three of the same list, so the two can't disagree."""
-    on_home = re.findall(r'href="/journals/(\d+)"', "".join(_rows(client)))
-    on_list = re.findall(r'href="/journals/(\d+)"', client.get("/journals").text)
-    assert on_home == on_list[:3]
-
-
-# ---------- What stays, and the empty states ----------
-
-
-def test_the_upload_card_stays_word_for_word(client):
-    text = _readable(client.get("/").text)
-    assert "Upload new trades" in text
-    assert "A new file replaces the days it covers." in text
-
-
-def test_no_upload_yet_still_goes_where_the_trader_belongs(engine):
-    fresh = sign_up(TestClient(create_app()), engine, "HOME-2", "home-2")
-    assert fresh.get("/", follow_redirects=False).status_code == 303
-
-
-def test_a_record_with_no_journal_yet_has_the_verdict_and_no_empty_list(engine):
-    """One day, the file's last: it has a result but no Journal, so no list and no heading."""
-    one_day = (
-        "\n".join(
-            FILE.split("\n")[:1]
-            + [row for row in FILE.split("\n")[1:] if row.startswith("2025-02-14")]
-        )
-        + "\n"
-    )
-    signed_in = sign_up(TestClient(create_app()), engine, "HOME-3", "home-3")
-    _upload(signed_in, one_day)
-    body = signed_in.get("/").text
-    assert "Your option trades lost ₹9." in _readable(body)
-    assert "Days worth a look" not in body
-    assert "Latest Journals" not in body
+def test_your_journals_stays_a_way_to_every_day_from_home(client):
+    """Home's nav carries the Journal tab, where every day is."""
+    nav = re.search(r'<nav class="bottom-nav".*?</nav>', client.get("/").text, re.DOTALL)
+    assert nav is not None and 'href="/journals"' in nav.group(0)
 
 
 def test_journals_that_cover_more_than_a_day_keep_the_latest_under_their_own_name(client, engine):
@@ -219,7 +215,39 @@ def test_journals_that_cover_more_than_a_day_keep_the_latest_under_their_own_nam
             )
         )
         sess.commit()
+    rows = [_readable(r) for r in _rows(client)]
+    assert rows == ["10 Feb 2025 – 14 Feb 2025›"]
+    assert "This was one of your five worst days" not in client.get("/journals").text
+
+
+# ---------- What stays, and the empty states ----------
+
+
+def test_the_upload_is_the_top_rows_button(client):
+    """TICKET-1362: the big upload card left Home; Upload new trades is in the top row."""
     body = client.get("/").text
-    assert '<h2 class="card-title">Latest Journals</h2>' in body
+    assert '<a class="btn btn--secondary hs-btn" href="/connect">Upload new trades</a>' in body
+    assert "A new file replaces the days it covers." not in _readable(body)
+
+
+def test_no_upload_yet_still_goes_where_the_trader_belongs(engine):
+    fresh = sign_up(TestClient(create_app()), engine, "HOME-2", "home-2")
+    assert fresh.get("/", follow_redirects=False).status_code == 303
+
+
+def test_a_record_with_no_journal_yet_has_its_net_and_no_empty_list(engine):
+    """One day, the file's last: it has a result but no Journal, so no list and no heading. Its
+    result is Account progress's Net P&L (TICKET-1362: the verdict sentence left Home)."""
+    one_day = (
+        "\n".join(
+            FILE.split("\n")[:1]
+            + [row for row in FILE.split("\n")[1:] if row.startswith("2025-02-14")]
+        )
+        + "\n"
+    )
+    signed_in = sign_up(TestClient(create_app()), engine, "HOME-3", "home-3")
+    _upload(signed_in, one_day)
+    body = signed_in.get("/").text
+    assert re.search(r'hs-kpi__fig num num--loss">−₹9<', body)
     assert "Days worth a look" not in body
-    assert "This was one of your five worst days" not in body
+    assert "Latest Journals" not in body

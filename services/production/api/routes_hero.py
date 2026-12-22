@@ -13,14 +13,19 @@ others: rules are his, not a book's or an account's (ruling (a), 20 Dec 2026).
 Every screen asks "Does this match your trading?" once per upload, and the answer is kept against
 the screen's key and the upload (``POST /scope/hero/<key>/feedback``); "Change" changes the latest
 answer on this upload. The sample draws the same screen through its own wrapper (routes_sample),
-read-only, and asks nothing."""
+read-only, and asks nothing.
+
+Serving a screen to a signed-in trader notes that he opened it (``fact_reads.record_hero``), once
+per upload, period and book, as a fact page is noted, so Home's "M of N opened" counts it
+(``found_pages.for_home``). Nothing is noted on the sample or the demo."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from services.production.api import formatting
+from services.production import demo
+from services.production.api import fact_reads, formatting
 from services.production.api import heroes as H
 from services.production.api import report_filter as RF
 from services.production.api import routes_rules as RR
@@ -71,6 +76,7 @@ def hero_screen(request: Request, key: str):
     if early is not None:
         return early
     trips, imp, context = record
+    _note_read(request, imp, key)
     # Every book as printed across his history, as home reads it, so a screen's books chart is
     # home's to the rupee under any period (books_chart.build).
     history = getattr(request.state, "history", None) or trips
@@ -98,6 +104,27 @@ def hero_screen(request: Request, key: str):
         rules=_rules_place(request, key, his, mine or set()),
         **_feedback_context(request, key, request.query_params.get("feedback") == CHANGE),
     )
+
+
+def _note_read(request: Request, imp, key: str) -> None:
+    """Noted when the screen is served, as a fact page is (routes_mirror._note_fact_read), under
+    the period and book he is reading through. Never for the sample or the demo: neither is a
+    reading of his own trades."""
+    if is_sample(request) or demo.is_demo(imp):
+        return
+    chosen = getattr(request.state, "report_chosen", None)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return
+        fact_reads.record_hero(
+            sess,
+            trader,
+            imp,
+            key,
+            chosen.period if chosen else RF.ALL,
+            chosen.book if chosen else None,
+        )
 
 
 def _rules_place(
