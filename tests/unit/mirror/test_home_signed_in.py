@@ -20,21 +20,24 @@ from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
 
 
-def test_home_opens_the_scope_from_its_headline(client):
-    """TICKET-1242: the "Start here" card leads in place of the verdict card; the report is a
-    link under it, with the upload it read."""
+def test_home_opens_the_scope_from_its_top_row(client):
+    """TICKET-1362 (was TICKET-1242's Start here card): Home opens with its top row, and the
+    report is its primary button, Open Scope; the Start here card and the bare "Open your report"
+    link left Home (Your edge, on Account progress, carries the finding)."""
     body = client.get("/").text
-    assert "data-start-here=" in body and 'class="scope-card' not in body
+    assert 'class="scope-card' not in body and "data-start-here=" not in body
     assert "of your losses in five days" not in body
-    assert re.search(r"Your report · Upload \d+ · \d\d \w{3} \d{4}</p>", body)
-    assert '<a class="link" href="/mirror">Open your report ›</a>' in body
+    assert '<a class="btn btn--primary hs-btn" href="/mirror">Open Scope</a>' in body
+    assert "Open your report" not in body
 
 
 def test_home_names_the_trader_and_offers_the_upload(client):
+    """TICKET-1362: his initial opens his account, named in full for a screen reader; the upload
+    is the top row's outline button (the big upload card left Home)."""
     body = client.get("/").text
-    assert '<span class="num num--label">Fixture</span>' in body
-    assert '<a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>' in body
-    assert "A new file replaces the days it covers." in body
+    assert 'aria-label="Your account: Fixture">F</a>' in body
+    assert '<a class="btn btn--secondary hs-btn" href="/connect">Upload new trades</a>' in body
+    assert "upload-card" not in body
 
 
 def test_home_is_the_home_tab(client):

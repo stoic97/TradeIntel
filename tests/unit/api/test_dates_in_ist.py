@@ -102,7 +102,7 @@ def test_the_budget_page_dates_a_declaration_by_the_day_in_india():
 def test_home_dates_its_import_by_the_day_in_india():
     """The signed-in home names the day its record was read."""
     source = Path("services/production/api/routes_home.py").read_text(encoding="utf-8")
-    assert "imported=formatting.local_day(imp.created_at)" in source
+    assert re.search(r"imported\s*=\s*formatting\.local_day\(imp\.created_at\)", source)
 
 
 # ---------- the whole product, for the same mistake ----------

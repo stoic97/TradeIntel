@@ -20,6 +20,7 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers import how_card
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import sign_up
 
@@ -58,12 +59,14 @@ def months(counts: list[int], net: int = 100) -> list[mx.Trip]:
 
 @pytest.fixture()
 def home(engine, monkeypatch):
+    # TICKET-1362: Account progress replaced the How card on "/"; the card (its readout line
+    # and the period it lands on) is read where it is still drawn, its own template.
     def make(trips: list[mx.Trip], query: str = "?book=all&tf=m") -> str:
         client = sign_up(TestClient(create_app()), engine, "H-8", "homereader")
         client.post("/upload/demo", data={"csrf_token": token_for(client)})
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
-        page = client.get("/" + query).text
+        page = how_card.of(engine, "homereader", query)
         return re.search(r'<section[^>]*id="how".*?</section>', page, re.DOTALL).group(0)
 
     return make

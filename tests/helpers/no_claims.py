@@ -60,6 +60,22 @@ ALLOWED_VERDICT_LABELS = {
 }
 
 
+# Signed phrases that hold a never-use word, each by name and only in the templates named here:
+# "Your edge" is the Start here finding on Home's Account progress card (D9 signed on
+# TICKET-1362, comment 18926). Elsewhere "edge" stays refused.
+SIGNED_PHRASES = {
+    "your edge": {"home/_account_progress.html"},
+}
+
+
+def without_signed_phrases(template: str, body: str) -> str:
+    """The template's lowercased text with the phrases signed for it taken out."""
+    for phrase, where in SIGNED_PHRASES.items():
+        if template in where:
+            body = body.replace(phrase, " ")
+    return body
+
+
 def verdict_words_in(text: str, allowed: bool = False) -> list[str]:
     """The verdict words in ``text``, whole words, case ignored. With ``allowed``, a text that is
     exactly one of the allowed labels is passed; the words inside a longer sentence are not."""

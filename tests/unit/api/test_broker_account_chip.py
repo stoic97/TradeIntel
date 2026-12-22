@@ -108,7 +108,13 @@ def test_a_connected_trader_sees_the_chip_on_every_signed_in_page(client, engine
     him = _connected(client)
     row = _row(engine)
     assert row is not None and row.last_fetched_at is not None
-    for path in ("/", "/journals", "/account", "/upload"):
+    # TICKET-1362: Home says the broker as one line in its own top row (below); the chip and its
+    # menu are on every other signed-in page.
+    home = him.get("/").text
+    assert '<section class="account-chip"' not in home
+    line = re.search(r'<p class="hs-chipline">.*?</p>', home, flags=re.S).group(0)
+    assert "img/brokers/dhan.png" in line and _fetched_words(row.last_fetched_at) in _text(line)
+    for path in ("/journals", "/account", "/upload"):
         page = him.get(path)
         assert page.status_code == 200, path
         chip = _chip(page.text)

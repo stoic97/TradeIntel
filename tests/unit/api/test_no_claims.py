@@ -19,7 +19,12 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED, verdict_words_in
+from tests.helpers.no_claims import (
+    CLAIM_PATTERNS,
+    NEVER_USED,
+    verdict_words_in,
+    without_signed_phrases,
+)
 
 TEMPLATE_ROOT = Path("services/production/api/templates")
 
@@ -81,7 +86,7 @@ def test_no_template_uses_a_never_use_word(path):
     contain gets switched off by the third person who hits it, and then it guards
     nothing.
     """
-    body = body_of(path)
+    body = without_signed_phrases(template_id(path), body_of(path))
     for word in NEVER_USED:
         found = re.search(rf"\b{re.escape(word)}\b", body)
         assert found is None, f"{template_id(path)} says {word!r}"
@@ -195,3 +200,10 @@ def test_no_template_promises_an_email(path):
     for pattern in EMAIL_PROMISES:
         found = re.search(pattern, body)
         assert found is None, f"{template_id(path)} promises an email: {found.group(0)!r}"
+
+
+def test_a_signed_phrase_is_allowed_only_where_it_was_signed():
+    """ "Your edge" is Home's Account progress chip; the same words anywhere else still fail."""
+    body = "<span>your edge</span>"
+    assert "edge" not in without_signed_phrases("home/_account_progress.html", body)
+    assert "edge" in without_signed_phrases("home/_top_row.html", body)

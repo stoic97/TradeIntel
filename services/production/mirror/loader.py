@@ -9,6 +9,7 @@ is history, not his record, and showing both would double-count a re-upload.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -256,6 +257,11 @@ def expiry_key(line: TradeLine) -> tuple:
     return (line.symbol, line.strike, line.option_type, line.entry_ts)
 
 
+_EXPIRIES: dict[tuple[str, str, str], dict[tuple, date | None]] = {}
+"""The last few parses ``expiries_for`` made, by reader and the rows' own text."""
+_EXPIRIES_KEPT = 16
+
+
 def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
     """Each opening fill's expiry, read from the rows the import kept (TICKET-822).
 
@@ -276,15 +282,24 @@ def expiries_for(sess: Session, imp: m.Import) -> dict[tuple, date | None]:
         .order_by(m.ImportRow.row_no)
     ).all()
     header = ",".join(adapter.header)
+    # The same rows under the same reader always give the same expiries, so a page that asks
+    # again (Home does, on every visit) reads them from the last parse of those very rows.
+    key = (type(adapter).__name__, header, hashlib.sha256("\n".join(raw).encode()).hexdigest())
+    hit = _EXPIRIES.get(key)
+    if hit is not None:
+        return dict(hit)
     parsed = adapter.parse([header, *raw], trader_id="expiry", raw_hash="0" * 64)  # read, not kept
     expiries: dict[tuple, date | None] = {}
     for fill in parsed.fills:
         if fill.expiry is None:
             continue
         kind = fill.option_type.value if fill.option_type else None
-        key = (fill.symbol, fill.strike, kind, fill.ts)
-        expiries[key] = fill.expiry if expiries.get(key, fill.expiry) == fill.expiry else None
-    return expiries
+        at = (fill.symbol, fill.strike, kind, fill.ts)
+        expiries[at] = fill.expiry if expiries.get(at, fill.expiry) == fill.expiry else None
+    if len(_EXPIRIES) >= _EXPIRIES_KEPT:
+        _EXPIRIES.pop(next(iter(_EXPIRIES)))
+    _EXPIRIES[key] = expiries
+    return dict(expiries)
 
 
 def open_entries_for(sess: Session, imp: m.Import) -> list[tuple[str, datetime]]:

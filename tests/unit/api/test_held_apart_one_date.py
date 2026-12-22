@@ -179,10 +179,13 @@ def test_no_sentence_when_nothing_was_held(demo, monkeypatch):
 
 def test_homes_needed_line_names_same_day_trades_only_when_held_positions_exist(demo, monkeypatch):
     # Ten copies: 30 same-day decided trades, so Home's rate and its "needed" line are shown.
-    held = text(drawn_from(demo, monkeypatch, scaled(RECORD, 10)).get("/").text)
-    assert "same-day trades" in held
-    none = text(drawn_from(demo, monkeypatch, scaled(NONE_HELD, 10)).get("/").text)
-    assert "same-day trades" not in none
+    # TICKET-1362: on Account progress the Batting average says its basis in its ⓘ.
+    def notes(record) -> str:
+        html = drawn_from(demo, monkeypatch, record).get("/").text
+        return " ".join(unescape(n) for n in re.findall(r'class="hs-i" title="([^"]*)"', html))
+
+    assert "Same-day trades" in notes(scaled(RECORD, 10))
+    assert "Same-day trades" not in notes(scaled(NONE_HELD, 10))
 
 
 # ---------- 3. average winner, average loser and months open exactly what they count ----------
@@ -203,11 +206,10 @@ def test_each_tile_opens_exactly_the_trades_it_counts(made, label, count):
 
 
 def test_homes_whole_record_figure_is_labelled_as_the_whole_record(made):
+    # TICKET-1362: Account progress's Net P&L is the whole record, held positions in it:
+    # +50 + 500 + 100 - 300 - 50 = +300 (worked by hand above), never the same-day +100.
     html = made.get("/").text
-    kpi = re.search(
-        r'<a class="hy-kpi"[^>]*><span class="hy-kpi__label">([^<]+)</span>'
-        r'<span class="hy-kpi__fig[^"]*">[^<]*</span><span class="hy-kpi__note">[^"]*?Held past the day',
-        html,
-    )
-    assert kpi, "no KPI carries the held line"
-    assert kpi.group(1) == "Whole record"
+    kpi = re.search(r'<a class="hs-kpi hs-kpi--net"[^>]*>(.*?)</a>', html, re.DOTALL)
+    assert kpi, "no Net P&L KPI"
+    said = [w for w in text(kpi.group(1)).split() if w != "ⓘ"]  # the demo file's before-charges ⓘ
+    assert said == ["Net", "P&L", "+₹300"], said
