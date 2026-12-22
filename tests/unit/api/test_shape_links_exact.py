@@ -98,8 +98,8 @@ RECORD = [
 # first 30 minutes, two trades on each of two days.
 #   Mon 2 Feb  h1 NIFTY opt 11:00 +40   h2 share 12:00 -20
 #   Tue 3 Feb  h3 NIFTY opt 11:00 -30   h4 share 12:00 +10
-# Held overnight: no row has an overnight trade; "Closed the same day" counts h1 and h3 (the
-# shares apart). First 30 minutes: none; "The rest" counts all four. One day size: 2 trades a day.
+# Held past the day: none; "Closed the same day" counts all four, shares included (the one held
+# set of 1376 reads every book). First 30 minutes: none; "The rest" counts all four. One day size: 2 trades a day.
 ONE_GROUP = [
     trip("h1", "2026-02-02T11:00", "40"),
     trip("h2", "2026-02-02T12:00", "-20", segment="EQ", symbol="TATASTEEL"),
@@ -177,7 +177,7 @@ def test_every_row_opens_exactly_its_trades(block):
 
 def test_with_one_group_each_link_still_opens_only_its_trades():
     same = next(r for r in N.overnight(ONE_GROUP)["rows"] if r["name"] == "Closed the same day")
-    assert same["trades"] == 2 and kept(same["href"], ONE_GROUP) == ["h1", "h3"]  # not the shares
+    assert same["trades"] == 4 and kept(same["href"], ONE_GROUP) == ["h1", "h2", "h3", "h4"]
     rest = next(r for r in N.first_half_hour(ONE_GROUP)["rows"] if r["name"] == "The rest")
     assert rest["trades"] == 4 and kept(rest["href"], ONE_GROUP) == ["h1", "h2", "h3", "h4"]
     (third,) = N.day_trades(ONE_GROUP)["thirds"]
@@ -187,7 +187,7 @@ def test_with_one_group_each_link_still_opens_only_its_trades():
 def test_a_filter_a_link_chose_shows_on_the_list_even_with_one_choice():
     same = next(r for r in N.overnight(ONE_GROUP)["rows"] if r["name"] == "Closed the same day")
     view = TL.listing("risk", SF.record_context(ONE_GROUP), query_of(same["href"]), {})
-    assert view["filtered"] and view["shown"] == 2 and view["total"] == 4
+    assert view["filtered"] and view["shown"] == 4 and view["total"] == 4
 
 
 # ---------- 3. the lines are decided from his file ----------
@@ -315,7 +315,8 @@ def test_the_overnight_block_on_the_page(page_of):
     client = page_of(RECORD)
     block = section(client.get("/numbers").text, "overnight")
     text = plain(block)
-    assert "The longest was held 3 days" in text and "2 trades in shares are counted apart." in text
+    assert "The longest was held 3 days" in text and "shares included" in text
+    assert "counted apart" not in text
     links = hrefs(block)
     longest = next(h for h in links if "held_days=" in h)
     assert listed_on_page(client, longest) == 1

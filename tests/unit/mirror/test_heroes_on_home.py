@@ -151,7 +151,7 @@ def test_hovering_a_wedge_says_what_he_will_see(client):
     wedge = slices(dials(client.get("/mirror").text)[0])["Clock"]
     title = text(re.search(r"<title>(.*?)</title>", wedge).group(1))
     assert title.startswith("Scope into your clock: ")
-    assert "Your first 30 minutes" in title and "Held overnight" in title
+    assert "Your first 30 minutes" in title and "Held past the day" in title
 
 
 def test_no_chapter_names_on_the_home_dial(client):

@@ -1,7 +1,10 @@
-{#- Held overnight against closed the same day, as Your numbers counts them. -#}
+{#- Held past the day against closed the same day, as Your numbers counts them. -#}
 {% from "scope/hero/_forms.html" import behind, pair, split_bar %}
 <h2 class="card-title numbers__heading" id="overnight-title">{{ b.title }}</h2>
 {{ pair(b.sides) }}
+{%- if b.data.whole %}
+<p class="body-small hero-part" data-held-part><span class="num">{{ Figure(b.data.held, "positions")|count }}</span> of your <span class="num">{{ Figure(b.data.whole, "positions")|count }}</span> positions held past the day {{ "is" if b.data.held == 1 else "are" }} in the trades shown here.</p>
+{%- endif %}
 {{ split_bar(b.sides, b.split) }}
 {{ behind(b.trades, b.href, b.which) }}
 <details class="hero-numbers" id="overnight"><summary class="link">As numbers</summary>

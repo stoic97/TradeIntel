@@ -38,6 +38,7 @@ from services.production.ctr.intake import outcomes, persist
 from services.production.db.session import make_session
 from services.production.mirror import feedback as FB
 from services.production.mirror import loader
+from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
 
 router = APIRouter()
@@ -81,6 +82,8 @@ def hero_screen(request: Request, key: str):
     # home's to the rupee under any period (books_chart.build).
     history = getattr(request.state, "history", None) or trips
     context["printed_history"] = formatting.printed_record(history)
+    # The held block says a part of the one held set against the whole record's.
+    context[H.HELD_WHOLE] = mx.held_past_day(history).count
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = _earlier(sess, request, imp)
