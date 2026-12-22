@@ -126,7 +126,7 @@ def test_the_script_is_loaded_on_the_fact_page(client):
     assert re.search(r'<script src="/static/js/tour\.js\?v=[0-9a-f]{10}" defer></script>', html)
 
 
-def test_the_script_opens_by_itself_once_per_page_and_answers_close_next_and_esc():
+def test_the_script_opens_by_itself_once_and_answers_close_next_and_esc():
     js = TOUR_JS.read_text(encoding="utf-8")
     assert "localStorage" in js and "scope-tour-seen:" in js
     assert '"Escape"' in js

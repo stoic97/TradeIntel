@@ -63,7 +63,9 @@ def test_the_same_trades_have_one_name_on_the_two_screens_after_an_upload(client
 
 
 def test_the_screen_a_file_lands_on_counts_its_rows_and_trades(signed_up):
-    path = P.CLEAN
+    # A file that needs him (a suspected duplicate), so the read screen shows: a clean first
+    # file goes straight home (1373).
+    path = Path("data/fixtures/duplicates/duplicated_block.csv")
     response = signed_up.post(
         "/upload",
         files={"file": (path.name, path.read_bytes(), "text/csv")},

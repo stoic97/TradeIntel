@@ -57,7 +57,7 @@ No trades after the line since {{ card.since|day }}
 {% macro rule_card(v) -%}
 {%- set card = v.card -%}
 <section class="card rule-card" data-section="rule" data-rule="{{ card.rule.id }}">
-  <h2 class="card-title">{{ v.if_then }}</h2>
+  <h2 class="card-title">{{ v.card.rule.text }}</h2>
   <p class="body-small">Counting since {{ card.since|day }}{% if v.from %} · <a class="link" href="{{ v.from.href }}">From: {{ v.from.title }} ›</a>{% endif %}</p>
   <p class="body">{{ kept_days(card) }}</p>
   <p class="body">{{ after_line(card) }}</p>
@@ -73,7 +73,7 @@ No trades after the line since {{ card.since|day }}
 {% macro earlier_rule(v) -%}
 {%- set card = v.card -%}
 <div class="rule-card rule-card--earlier" data-rule="{{ card.rule.id }}">
-  <h3 class="body">{{ v.if_then }}</h3>
+  <h3 class="body">{{ v.card.rule.text }}</h3>
   <p class="body-small">{% if v.until == card.since %}For {{ card.since|day }}{% else %}Counted from {{ card.since|day }} to {{ v.until|day }}{% endif %}</p>
   <p class="body-small">{{ kept_days(card) }}</p>
   <p class="body-small">{{ after_line(card) }}</p>

@@ -1,7 +1,7 @@
 """TICKET-1007: the shape of your days, four sections on Your numbers.
 
 Your books on your worst days, your days by how many trades you took, your first 30 minutes,
-and trades held overnight. Counts only: no section says which group is better. Every count
+and positions held past the day. Counts only: no section says which group is better. Every count
 opens exactly its trades in the trade list. Every trade here is made up and the expected values
 are worked by hand in the comments.
 """
@@ -247,19 +247,19 @@ def test_the_opening_rows_open_exactly_their_trades():
     assert [_listed(r["href"]) for r in rows] == [4, 9]
 
 
-# ---------- 5. held overnight ----------
-# Options and futures only; the two shares (a3, e2) are counted apart.
-#   Overnight: e1 +80 (Fri to Mon, 3 days), g1 -60 (1 day)       -> 2 trades, +20
-#   Same day: a1 a2 b1 b2 c1 d1 f1 f2 f3                         -> 9 trades, -20
+# ---------- 5. held past the day ----------
+# The one held set (1376): every book, shares included; the two shares (a3, e2) closed the same day.
+#   Held past the day: e1 +80 (Fri to Mon, 3 days), g1 -60 (1 day)   -> 2 trades, +20
+#   Same day: a1 a2 a3 b1 b2 c1 d1 e2 f1 f2 f3                        -> 11 trades, +20
 
 
-def test_overnight_against_same_day_with_shares_apart():
+def test_held_past_the_day_against_same_day_shares_included():
     view = fn("overnight")(RECORD)
     assert [(r["name"], r["trades"], r["net"]) for r in view["rows"]] == [
-        ("Held overnight", 2, D(20)),
-        ("Closed the same day", 9, D(-20)),
+        ("Held past the day", 2, D(20)),
+        ("Closed the same day", 11, D(20)),
     ]
-    assert view["shares"] == 2
+    assert view["held"] == mx.held_past_day(RECORD).count
 
 
 def test_the_longest_hold_is_named_in_days_across_a_weekend():
@@ -279,7 +279,7 @@ def test_the_longest_hold_opens_the_trades_held_that_long_not_a_day_page():
 def test_the_overnight_rows_open_exactly_their_trades():
     rows = fn("overnight")(RECORD)["rows"]
     assert _query(rows[0]["href"]) == {"overnight": "overnight"}
-    assert [_listed(r["href"]) for r in rows] == [2, 9]
+    assert [_listed(r["href"]) for r in rows] == [2, 11]
 
 
 # ---------- 6. the filters: on the risk list only, and on the map ----------
@@ -320,7 +320,7 @@ def test_four_sections_after_when_you_trade(demo):
         "Your books on your worst days",
         "Your days by how many trades you took",
         "Your first 30 minutes",
-        "Held overnight",
+        "Held past the day",
     ):
         assert heading in html
 
