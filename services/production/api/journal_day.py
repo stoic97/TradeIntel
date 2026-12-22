@@ -1,5 +1,4 @@
-"""A Journal day as one story (the Journal redesign): its taps one at a time before the result, then the
-day.
+"""A Journal day as one story: its taps one at a time before the result, then the day.
 
 The day's figures, questions and taps are the ones ``routes_journal.journal_context`` decides for
 every Journal; this module only arranges them, in the order the page reads:
