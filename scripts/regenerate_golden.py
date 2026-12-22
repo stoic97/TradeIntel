@@ -114,14 +114,18 @@ def across_records(fixture: Path = ACROSS_FIXTURE) -> list[ab.BrokerRecord]:
         trips = []
         for t in broker["trips"]:
             entry = datetime.fromisoformat(f"{t['day']}T{t['entry']}:00").replace(tzinfo=ist)
+            # Twenty minutes after its entry; on its exit_day, where it gives one (held overnight).
+            exit_ts = entry + timedelta(minutes=20)
+            if "exit_day" in t:
+                exit_ts = datetime.fromisoformat(f"{t['exit_day']}T09:30:00").replace(tzinfo=ist)
             trips.append(
                 mx.Trip(
                     trip_id=t["id"],
                     symbol=t["symbol"],
                     trading_day=t["day"],
                     entry_ts=entry,
-                    exit_ts=entry + timedelta(minutes=20),
-                    holding_seconds=1200,
+                    exit_ts=exit_ts,
+                    holding_seconds=int((exit_ts - entry).total_seconds()),
                     net=Decimal(t["net"]),
                     lots=1,
                     risk_unit_source=s1.RiskUnitSourceV1.DECLARED_BUDGET,
@@ -154,20 +158,23 @@ def build_across_brokers() -> str:
     alone = {}
     for r in records:
         trips = list(r.trips)
+        counted = ab.counted_of(trips)  # its own review's same-day trades
         books: dict[str, list[mx.Trip]] = {}
-        for t in trips:
+        for t in counted:
             books.setdefault(mx.trade_book(t), []).append(t)
         alone[r.key] = {
-            "days": _days(mx.daily_series(trips)),
-            "whole": _whole(trips),
-            "charges": _charges(trips),
+            "days": _days(mx.daily_series(counted)),
+            "whole": _whole(counted),
+            "charges": _charges(trips),  # every trip's, as its own review's charges are
             "books": {name: _whole(ts) for name, ts in books.items()},
+            "held": len(trips) - len(counted),
         }
     combined = ab.combine(records)
     charges = combined.charges_by_broker()
     together = {
         "days": _days(combined.days()),
-        "whole": _whole(combined.trips),
+        "whole": str(combined.whole()),
+        "held": len(combined.held),
         "charges": {k: None if v is None else str(v) for k, v in charges.items()},
         "books": {name: _whole(ts) for name, ts in combined.books().items()},
         "trips": [
@@ -179,6 +186,7 @@ def build_across_brokers() -> str:
                 "book": combined.book(t),
                 "gross": str(t.gross),
                 "net": str(t.net),
+                "held": t in combined.held,
             }
             for t in combined.trips
         ],

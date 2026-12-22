@@ -20,6 +20,14 @@ The fixture below is worked by hand from those sentences, before any code ran:
   books:      "Zerodha · NIFTY options" 960.00 - 220.00 = 740.00
               "Dhan · NIFTY options"    -525.00
               "Dhan · Crude options"     288.00
+
+With Zerodha holding one overnight (Z3, BANKNIFTY, opened 2 Nov 15:00, closed 3 Nov; gross 500.00,
+charges 30.00, net 470.00), its own review counts its same-day trades and says Z3 apart:
+
+  2026-11-02: still 723.00 over 3 trades (not 723.00 + 470.00 = 1193.00 over 4)
+  all of it:  still 503.00;  held: 1
+  books:      no "Zerodha · BANKNIFTY options" (its one trip is held)
+  charges:    Zerodha 60.00 + 30.00 = 90.00 (its own review's charges are every trip's); Dhan 37.00
 """
 
 from __future__ import annotations
@@ -106,6 +114,60 @@ def test_the_whole_is_the_sum_worked_by_hand():
     assert sum((t.net for t in _both().trips), Decimal(0)) == Decimal("503.00")
 
 
+HELD = replace(
+    _trip("T3", "2026-11-02", 15, "BANKNIFTY", "500.00", "470.00"),
+    exit_ts=datetime(2026, 11, 3, 9, 30, tzinfo=IST),
+    holding_seconds=66900,
+)
+
+
+def _held_overnight():
+    assert ab is not None, "services.production.mirror.across_brokers does not exist yet"
+    return ab.combine(
+        [
+            ab.BrokerRecord(key="zerodha", name="Zerodha", trips=(*ZERODHA, HELD)),
+            ab.BrokerRecord(key="dhan", name="Dhan", trips=DHAN),
+        ]
+    )
+
+
+def test_a_position_held_past_the_day_is_in_no_day_no_whole_and_no_book():
+    combined = _held_overnight()
+    days = {d.trading_day: (d.net, d.trips) for d in combined.days()}
+    assert days == {
+        "2026-11-02": (Decimal("723.00"), 3),
+        "2026-11-03": (Decimal("-220.00"), 1),
+    }
+    assert combined.whole() == Decimal("503.00")
+    assert "Zerodha · BANKNIFTY options" not in combined.books()
+    assert [combined.source_id(t) for t in combined.held] == ["T3"]
+    assert len(combined.trips) == 5 and len(combined.counted) == 4
+
+
+def test_a_combined_day_is_each_brokers_own_same_day_day_added():
+    """Each broker's own day is its same-day trades' (``mx.same_day_trips``); the page's is those
+    added, a broker holding overnight or not."""
+    own: dict[str, Decimal] = {}
+    for trips in ((*ZERODHA, HELD), DHAN):
+        for d in mx.daily_series(mx.same_day_trips(list(trips))):
+            own[d.trading_day] = own.get(d.trading_day, Decimal(0)) + d.net
+    assert {d.trading_day: d.net for d in _held_overnight().days()} == own
+
+
+def test_a_held_positions_charges_stay_in_its_brokers_charges():
+    assert _held_overnight().charges_by_broker() == {
+        "Zerodha": Decimal("90.00"),
+        "Dhan": Decimal("37.00"),
+    }
+
+
+def test_a_broker_whose_every_trade_was_held_has_nothing_set_apart():
+    """As its own review: with every trade held past the day, every trade is counted."""
+    assert ab is not None
+    combined = ab.combine([ab.BrokerRecord(key="zerodha", name="Zerodha", trips=(HELD,))])
+    assert combined.held == () and combined.whole() == Decimal("470.00")
+
+
 def test_each_brokers_charges_stay_its_own():
     assert _both().charges_by_broker() == {"Zerodha": Decimal("60.00"), "Dhan": Decimal("37.00")}
 
@@ -166,9 +228,9 @@ def test_a_broker_given_twice_is_refused():
 
 
 def test_the_combined_days_match_the_existing_day_rule():
-    """One day rule: the combined days are mx.daily_series over the combined trips."""
-    combined = _both()
-    assert combined.days() == mx.daily_series(list(combined.trips))
+    """One day rule: the combined days are mx.daily_series over the counted trips."""
+    combined = _held_overnight()
+    assert combined.days() == mx.daily_series(list(combined.counted))
 
 
 # ---------- gate 1 and the words ----------

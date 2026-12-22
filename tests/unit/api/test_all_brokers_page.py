@@ -116,29 +116,84 @@ def test_the_review_is_both_brokers_records_and_every_book_names_its_broker(clie
     books = re.search(r'id="all-brokers-books".*?</table>', page.text, flags=re.S)
     assert books
     rows = re.findall(r'<th scope="row">([^<]+)</th>', books.group(0))
-    expected = {f"{name} · {mx.trade_book(t)}" for name, trips in records.items() for t in trips}
+    # Each broker's same-day trades' books: Zerodha's BANKNIFTY option, held overnight, is on the
+    # held line, not in a book.
+    expected = {
+        f"{name} · {mx.trade_book(t)}"
+        for name, trips in records.items()
+        for t in all_brokers.ab.counted_of(trips)
+    }
+    assert "Zerodha · BANKNIFTY options" not in expected
     assert set(html_lib.unescape(r) for r in rows) == expected
     assert all(re.match(r"^(Dhan|Zerodha) · ", html_lib.unescape(r)) for r in rows)
 
 
-def test_a_day_on_the_page_is_the_sum_of_each_brokers_own_day(client, engine):
-    """Gate 2 against gate 3: each broker's own figures, added, are what the page is built from."""
+def _rupees(text: str) -> Decimal:
+    return Decimal(text.replace("₹", "").replace(",", "").replace("−", "-"))
+
+
+def _own_days(page: str) -> dict[str, Decimal]:
+    """Each day's result as his own review prints it: Your numbers' calendar, "as numbers"."""
+    table = re.search(
+        r"<caption>Every day you closed a trade[^<]*</caption>.*?</table>", page, re.S
+    )
+    assert table, "his own review prints each day"
+    rows = re.findall(r"<tr>(.*?)</tr>", table.group(0), flags=re.S)[1:]
+    cells = [[_text(c) for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)] for r in rows]
+    return {day: _rupees(result) for day, _, result in cells}
+
+
+def _combined_days(page: str) -> dict[str, Decimal]:
+    table = re.search(r'id="all-brokers-days".*?</table>', page, flags=re.S)
+    assert table
+    rows = re.findall(r"<tr><th scope=\"row\">(.*?)</th>.*?</tr>", table.group(0), flags=re.S)
+    results = re.findall(r"<tr><th.*?<td[^>]*>.*?</td><td[^>]*>(.*?)</td></tr>", table.group(0))
+    return {_text(d): _rupees(_text(r)) for d, r in zip(rows, results, strict=True)}
+
+
+def test_a_day_on_the_page_is_the_sum_of_each_brokers_own_day_with_one_held_overnight(
+    client, engine
+):
+    """Gate 2 against gate 3: each broker's own day, as its own review prints it, added, is the
+    page's day, while Zerodha holds a BANKNIFTY option overnight (10 to 11 Nov). Its own review
+    counts its same-day trades and says the held one apart; so does the page."""
+    own: list[dict[str, Decimal]] = []
+    _dhan(client)
+    own.append(_own_days(client.get("/numbers").text))  # Dhan's record is his review's now
+    assert upload(client, content=ZERODHA_FILE, name="zerodha.csv").status_code in (200, 303)
+    zerodha = client.get("/numbers").text  # and now Zerodha's
+    own.append(_own_days(zerodha))
+    assert "Held past the day: 1 position" in _text(zerodha), "Zerodha's own review holds one"
+    added: dict[str, Decimal] = {}
+    for days in own:
+        for day, net in days.items():
+            added[day] = added.get(day, Decimal(0)) + net
+    assert "14 Oct 2026" in set(own[0]) & set(own[1]), "one day has both brokers' trades"
+    page = client.get(PAGE).text
+    assert _combined_days(page) == added
+    assert not any("Nov" in day for day in added), "the held option is on no day"
+    text = _text(page)
+    assert "1 position held past the day is not counted here." in text
+
+
+def test_the_held_count_is_each_brokers_own_added_and_none_when_nothing_is_held(client, engine):
+    """The held line counts each broker's own held positions; with none held there is no line."""
     _two_brokers(client)
     records = _own_records(engine)
-    days_of = [{t.trading_day for t in trips} for trips in records.values()]
-    assert "2026-10-14" in set.intersection(*days_of), "one day has both brokers' trades"
-    per_day: dict[str, Decimal] = {}
-    for trips in records.values():
-        for d in mx.daily_series(list(trips)):
-            per_day[d.trading_day] = per_day.get(d.trading_day, Decimal(0)) + d.net
+    same_day_only = {
+        name: tuple(t for t in trips if t.closed_same_day) for name, trips in records.items()
+    }
     review = all_brokers.build(
+        [all_brokers.ab.BrokerRecord(key=n.lower(), name=n, trips=t) for n, t in records.items()]
+    )
+    assert review.held == sum(len(mx.held_past_day(list(t)).trips) for t in records.values()) == 1
+    none_held = all_brokers.build(
         [
-            all_brokers.ab.BrokerRecord(key=name.lower(), name=name, trips=trips)
-            for name, trips in records.items()
+            all_brokers.ab.BrokerRecord(key=n.lower(), name=n, trips=t)
+            for n, t in same_day_only.items()
         ]
     )
-    assert {d.trading_day: d.net for d in review.days} == per_day
-    assert review.whole == sum(per_day.values(), Decimal(0))
+    assert none_held.held == 0
 
 
 def test_each_brokers_own_review_stays_as_it_was(client, engine):

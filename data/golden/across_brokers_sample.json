@@ -18,6 +18,7 @@
           "trades": 1
         }
       ],
+      "held": 0,
       "whole": "-103.75"
     },
     "zerodha": {
@@ -25,7 +26,7 @@
         "BANKNIFTY options": "-318.50",
         "NIFTY options": "740.00"
       },
-      "charges": "78.50",
+      "charges": "106.10",
       "days": [
         {
           "day": "2026-11-02",
@@ -38,6 +39,7 @@
           "trades": 1
         }
       ],
+      "held": 1,
       "whole": "421.50"
     }
   },
@@ -50,7 +52,7 @@
     },
     "charges": {
       "Dhan": "53.75",
-      "Zerodha": "78.50"
+      "Zerodha": "106.10"
     },
     "days": [
       {
@@ -69,12 +71,14 @@
         "trades": 1
       }
     ],
+    "held": 1,
     "trips": [
       {
         "book": "Zerodha · NIFTY options",
         "broker": "Zerodha",
         "day": "2026-11-02",
         "gross": "1000.00",
+        "held": false,
         "id": "zerodha:T1",
         "net": "960.00",
         "own_id": "T1"
@@ -84,6 +88,7 @@
         "broker": "Dhan",
         "day": "2026-11-02",
         "gross": "-500.00",
+        "held": false,
         "id": "dhan:T1",
         "net": "-525.00",
         "own_id": "T1"
@@ -93,6 +98,7 @@
         "broker": "Dhan",
         "day": "2026-11-02",
         "gross": "300.00",
+        "held": false,
         "id": "dhan:T2",
         "net": "288.00",
         "own_id": "T2"
@@ -102,6 +108,7 @@
         "broker": "Zerodha",
         "day": "2026-11-02",
         "gross": "-300.00",
+        "held": false,
         "id": "zerodha:T2",
         "net": "-318.50",
         "own_id": "T2"
@@ -111,15 +118,27 @@
         "broker": "Zerodha",
         "day": "2026-11-03",
         "gross": "-200.00",
+        "held": false,
         "id": "zerodha:T3",
         "net": "-220.00",
         "own_id": "T3"
+      },
+      {
+        "book": "Zerodha · BANKNIFTY options",
+        "broker": "Zerodha",
+        "day": "2026-11-03",
+        "gross": "400.00",
+        "held": true,
+        "id": "zerodha:T4",
+        "net": "372.40",
+        "own_id": "T4"
       },
       {
         "book": "Dhan · NIFTY options",
         "broker": "Dhan",
         "day": "2026-11-04",
         "gross": "150.00",
+        "held": false,
         "id": "dhan:T3",
         "net": "133.25",
         "own_id": "T3"

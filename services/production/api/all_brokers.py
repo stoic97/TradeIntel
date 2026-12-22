@@ -5,7 +5,8 @@ reader, a connection's fetch and his own files alike. The sample tradebook is no
 and is never counted. Each record is loaded the way its own review loads it
 (``loader.load_for``), so every trip keeps the net and the charges its own broker's rate table
 gave it; ``mirror.across_brokers`` puts them together and works out the day, the books and each
-broker's charges by the rules in definitions section 18.
+broker's charges by the rules in definitions section 18: the day, the whole and the books read
+each broker's same-day trades, and the positions held past the day are one line of their own.
 
 The menu entry is offered only once two brokers have a record: with one, his own review is the
 whole of it.
@@ -102,6 +103,7 @@ class Review:
     days: tuple[mx.DayNet, ...]
     books: tuple[BookRow, ...]
     charges: tuple[tuple[str, Decimal | None], ...]
+    held: int  # positions held past the day that each broker's own review sets apart
 
 
 def build(records: list[ab.BrokerRecord]) -> Review:
@@ -123,11 +125,12 @@ def build(records: list[ab.BrokerRecord]) -> Review:
     )
     return Review(
         sources=sources,
-        whole=sum((t.net for t in combined.trips), Decimal(0)),
-        trades=len(combined.trips),
+        whole=combined.whole(),
+        trades=len(combined.counted),
         days=tuple(combined.days()),
         books=books,
         charges=tuple(combined.charges_by_broker().items()),
+        held=len(combined.held),
     )
 
 
