@@ -1,6 +1,7 @@
 {#- Home, signed in: one story. It opens with the top row (the broker he reads from, Guide me,
-    Open Scope, Upload new trades) and Account progress (home/_account_progress.html). The
-    sections under it follow. No tab is current: home is none of the three. -#}
+    Open Scope, Upload new trades) and Account progress (home/_account_progress.html), then
+    Recently (home/_recently.html) and Know your numbers (home/_numbers.html). The sections under
+    them follow. No tab is current: home is none of the three. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import uncounted_line %}
 {% from "_rules_line.html" import rules_line %}
@@ -9,12 +10,13 @@
 <div class="hs">
   {% include "home/_top_row.html" %}
   {% include "home/_account_progress.html" %}
+  {% include "home/_recently.html" %}
+  {% include "home/_numbers.html" %}
   {%- if rules_home %}{{ rules_line(rules_home) }}{% endif %}
   {%- if year_link %}
   <p class="body home__year">Your {{ Figure(year_link, "year") }} in review is ready. <a class="link" href="/year/{{ year_link }}">Open your {{ Figure(year_link, "year") }}</a></p>
   {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
-  {%- if week %}{% include "_week_card.html" %}{% endif %}
   {%- if process_preview %}{% include "_process_home.html" %}{% endif %}
   {%- if challenge %}{% include "_challenge_home.html" %}{% endif %}
   {%- if latest %}

@@ -1,0 +1,53 @@
+{#- Home's Know your numbers: General | Performance, nine tiles each, label above the figure,
+    each tile the link to the trades it counts or the page that counts them; the charges strip
+    under both. A phone shows 8 tiles and "Show all numbers" (details/summary, no script).
+    Every figure is decided in home_numbers. -#}
+{%- macro fig(f) -%}
+{%- if f is none -%}<span class="num hs-cell__fig">—</span>
+{%- elif f.how == "rupees" -%}<span class="num num--{{ f.value|tone }} hs-cell__fig">{{ Figure(f.value, "rupees")|rupees }}</span>
+{%- elif f.how == "count" -%}<span class="num hs-cell__fig">{{ Figure(f.value, f.noun or unit_noun())|count }}{% if f.unit %} <small>{{ f.unit }}</small>{% endif %}</span>
+{%- elif f.how == "times" -%}<span class="num hs-cell__fig">{{ Figure(f.value, "times") }}</span>
+{%- elif f.how == "hold" -%}<span class="num hs-cell__fig">{{ Figure(f.value, "seconds")|hold }}</span>
+{%- elif f.how == "run" -%}<span class="num hs-cell__fig">{{ Figure(f.value, "losses")|count }} <small>in a row</small></span>
+{%- elif f.how == "rate" -%}<span class="num hs-cell__fig">{{ Figure(f.value, "percent")|out_of_a_hundred_beside(f.beside) }}</span>
+{%- elif f.how == "ratio" -%}<span class="num hs-cell__fig">{{ Figure(f.value, "times") }}×</span>
+{%- endif -%}
+{%- endmacro %}
+{%- macro tiles(list) %}
+<div class="hs-grid">
+  {%- for t in list %}
+  {%- set cls = "hs-cell" ~ (" hs-cell--total hs-cell--total-" ~ t.strong if t.strong else "") ~ ("" if t.core else " hs-cell--extra") ~ (" hs-cell--wide" if t.wide else "") %}
+  {%- if t.href %}<a class="{{ cls }}" href="{{ t.href }}">{% else %}<div class="{{ cls }}">{% endif %}
+    <span class="hs-cell__label">{{ t.label }}{% if t.info %} <span class="hs-i" title="{{ t.info }}">ⓘ</span>{% endif %}</span>
+    <span class="hs-cell__row">{{ fig(t.fig) }}{% if t.spark %}<span class="hs-cell__spark">{{ t.spark }}</span>{% endif %}</span>
+    {%- if t.sub %}<span class="hs-cell__sub">{{ t.sub }}</span>{% endif %}
+  {%- if t.href %}</a>{% else %}</div>{% endif %}
+  {%- endfor %}
+</div>
+{%- endmacro %}
+{%- if nums %}
+<section class="card hs-sec hs-numbers hn" aria-labelledby="hs-numbers">
+  <div class="hs-head"><h2 class="card-title" id="hs-numbers">Know your numbers{% if nums.same_day_basis %} <span class="hs-i" title="Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only">ⓘ</span>{% endif %}</h2><a class="link link--back" href="/numbers">All your numbers</a></div>
+  <div class="hs-panels">
+    <div class="hs-panel">
+      <h3 class="label hs-panel__title">General</h3>
+      {{ tiles(nums.general) }}
+    </div>
+    <div class="hs-panel">
+      <h3 class="label hs-panel__title">Performance</h3>
+      {{ tiles(nums.performance) }}
+    </div>
+  </div>
+  {%- if nums.strip %}{% set spot = nums.strip %}
+  <a class="hs-spot hs-spot--wide" href="{{ spot.href }}"><span class="hs-spot__words"><span class="hs-cell__label">Charges vs trading P&amp;L</span><span class="hs-spot__said"><span class="num">{{ Figure(spot.charges, "rupees")|rupees(signed=false) }}</span> in charges{% if spot.share is not none %}, <span class="num">{{ Figure(spot.share, "of every 100 rupees") }}</span> of every 100 rupees you lost{% elif spot.words %}, {{ spot.words }}{% endif %}</span></span>
+    {%- if spot.gw is not none %}<span class="hs-spot__wf">
+    <span class="hs-wf" aria-hidden="true">
+      <span class="hs-wf__seg hs-wf__seg--gross" style="width: {{ spot.gw }}%"><span class="hs-wf__lab">Gross P&amp;L <b class="num">{{ Figure(spot.gross, "rupees")|rupees }}</b></span></span>
+      <span class="hs-wf__seg hs-wf__seg--charges" style="width: {{ 100 - spot.gw }}%"><span class="hs-wf__lab">Charges <b class="num">{{ Figure(0 - spot.charges, "rupees")|rupees }}</b></span></span>
+    </span>
+    <span class="hs-wf__net">= Net P&amp;L <b class="num num--{{ spot.net|tone }}">{{ Figure(spot.net, "rupees")|rupees }}</b></span>
+    </span>{%- endif %}</a>
+  {%- endif %}
+  <details class="hs-more"><summary class="hs-more__sum"><span class="hs-more__show">Show all numbers</span><span class="hs-more__hide">Show fewer</span></summary></details>
+</section>
+{%- endif %}

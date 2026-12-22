@@ -22,6 +22,8 @@ from services.production.api import (
     formatting,
     fyers_fetch,
     groww_fetch,
+    home_numbers,
+    home_recent,
     process,
     routes_challenge,
     routes_rules,
@@ -160,7 +162,10 @@ def home(request: Request):
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
             # His year in review, the first fourteen days of January.
             year_link=YV.home_link_year(trips, YV.today()),
-            week=_week(request, sess, trader, trips),
+            # Recently (with "Your week ›", the week card's way in) and Know your numbers.
+            **_recently_and_numbers(
+                request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
+            ),
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
             tour=SM.home_tour(),
             tour_key="home",
@@ -177,6 +182,27 @@ def _week(request: Request, sess, trader, trips):
     if card is None or request.cookies.get(week_card.COOKIE) == card.monday.isoformat():
         return None
     return card
+
+
+def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gross_only) -> dict:
+    """Home's Recently row and Know your numbers, on every trade as printed (``nets``, the same
+    printed nets Account progress reads)."""
+    from services.production.charges import waterfall
+
+    week = _week(request, sess, trader, trips)
+    if not outcomes.unit_of(imp).single_trades:
+        # A record counted in contract-days has no single trades to say a session, a batting
+        # average or a best trade of: both sections wait for words of their own.
+        return {
+            "session": None,
+            "lately": None,
+            "nums": None,
+            "week_href": home_recent.week_href(week),
+        }
+    entries = waterfall.load(sess, trader, imp)
+    return home_recent.context(sess, trader, trips, nets, week) | home_numbers.context(
+        trips, nets, waterfall.build(entries, trips), entries, gross_only
+    )
 
 
 @router.post("/home/week/hide")
