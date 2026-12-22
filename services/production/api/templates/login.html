@@ -24,6 +24,10 @@
   {{ field("Password", "password", type="password", autocomplete="current-password", required=true, error=true if error else none) }}
   <div class="screen__actions">{{ button("Sign in", block=true) }}</div>
 </form>
+{%- if mail_on %}
+<p class="body"><a class="link" href="/password/forgot">Forgot your password?</a></p>
+{%- else %}
 <p class="body">Forgot your password? Your account has no email, so a reset goes through us: <a class="link" href="mailto:{{ door.CONTACT }}">{{ door.CONTACT }}</a></p>
+{%- endif %}
 <p class="body"><a class="link" href="/">Create an account if you don't have one.</a></p>
 {% endblock %}

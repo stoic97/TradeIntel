@@ -87,6 +87,13 @@ def logins_refused(wait_seconds: int) -> str:
     return f"Too many failed sign-ins. Try again in {minutes} {unit}."
 
 
+def resets_refused(wait_seconds: int) -> str:
+    """The same words whatever was typed: a cap that named the account would say it exists."""
+    minutes = math.ceil(wait_seconds / 60)
+    unit = "minute" if minutes == 1 else "minutes"
+    return f"Too many reset requests from this connection. Try again in {minutes} {unit}."
+
+
 def uploads_refused() -> str:
     return (
         f"You have sent {k.UPLOADS_PER_ACCOUNT_PER_DAY} files today, the most one account "

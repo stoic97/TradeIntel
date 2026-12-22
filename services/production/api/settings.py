@@ -28,9 +28,18 @@ class Settings:
     The secret lives in /etc/scope/scope.env on the server and in the password manager, never in
     git, and is left out of this object's repr so a logged settings line can't carry it."""
 
+    resend_api_key: str = field(default="", repr=False)
+    """Password reset by email: Resend's API key, sending only and for plusev.in only. Unset
+    means mail is off: no recovery email, no reset link, and /password/* is a 404. It lives in
+    /etc/scope/scope.env on the server, never in git, and is left out of this object's repr."""
+
     @property
     def google_on(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def mail_on(self) -> bool:
+        return bool(self.resend_api_key)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -64,4 +73,5 @@ class Settings:
             ),
             google_client_id=os.environ.get("SCOPE_GOOGLE_CLIENT_ID", "").strip(),
             google_client_secret=os.environ.get("SCOPE_GOOGLE_CLIENT_SECRET", "").strip(),
+            resend_api_key=os.environ.get("SCOPE_RESEND_API_KEY", "").strip(),
         )

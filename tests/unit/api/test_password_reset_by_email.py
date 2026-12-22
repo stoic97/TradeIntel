@@ -17,6 +17,7 @@ Rules from the ticket's gate (rikk, 22 Dec 2026):
 from __future__ import annotations
 
 import dataclasses
+import html
 import json
 import re
 import urllib.parse
@@ -125,7 +126,9 @@ def test_a_recovery_email_counts_only_once_its_link_is_opened(engine):
     assert "Password reset" in page and 'action="/account/recovery-email"' in page
 
     added = post(trader, "/account/recovery-email", email=EMAIL)
-    assert f"We've sent a link to {EMAIL}. Open it to confirm this email." in added.text
+    assert f"We've sent a link to {EMAIL}. Open it to confirm this email." in html.unescape(
+        added.text
+    )
     resend = trader.app.state.mail_transport
     assert resend.sent[-1]["to"] == [EMAIL]
     assert resend.sent[-1]["from"] == "Scope by PlusEV <no-reply@plusev.in>"
@@ -150,7 +153,7 @@ def test_an_email_that_isnt_one_is_refused(engine):
     trader = mail_on(worlds.client_of(worlds.TRADER, engine))
     refused = post(trader, "/account/recovery-email", email="not an email")
     assert refused.status_code == 400
-    assert "That doesn't look like an email address." in refused.text
+    assert "That doesn't look like an email address." in html.unescape(refused.text)
     assert trader.app.state.mail_transport.sent == []
 
 
@@ -162,7 +165,7 @@ def test_forgot_with_the_login_id_sends_a_link_to_the_confirmed_email(engine):
     resend = trader.app.state.mail_transport
     before = len(resend.sent)
     answer = forgot(visitor_on(trader), worlds.LOGIN_ID)
-    assert answer.status_code == 200 and SAME_ANSWER in answer.text
+    assert answer.status_code == 200 and SAME_ANSWER in html.unescape(answer.text)
     assert len(resend.sent) == before + 1
     assert resend.sent[-1]["to"] == [EMAIL]
     assert "/password/reset?token=" in resend.sent[-1]["text"]
@@ -193,7 +196,7 @@ def test_an_unconfirmed_email_gets_no_reset_link(engine):
     resend = trader.app.state.mail_transport
     before = len(resend.sent)
     answer = forgot(visitor_on(trader), worlds.LOGIN_ID)
-    assert SAME_ANSWER in answer.text
+    assert SAME_ANSWER in html.unescape(answer.text)
     assert len(resend.sent) == before
 
 

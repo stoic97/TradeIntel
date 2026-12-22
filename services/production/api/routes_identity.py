@@ -69,6 +69,7 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context["csrf_token"] = auth.csrf_token(session, _settings(request).secret_key)
     context["signed_in"] = session is not None
     context.setdefault("google_on", _settings(request).google_on)  # Continue with Google
+    context.setdefault("mail_on", _settings(request).mail_on)  # password reset by email
     if getattr(request.state, "sample_trader_id", None) is not None:
         # /sample (routes_sample): the invented trader's page says so itself, and carries
         # nothing of the visitor's: no demo line, no offer to read a file again.
@@ -542,6 +543,7 @@ def account_page(
     new_key: str | None = None,
     google_error: str | None = None,
     status_code: int = 200,
+    recovery_note: str | None = None,
 ):
     """Your account; ``new_key`` is an API key just made, shown on this one page and never
     again. ``google_error`` is the one line a Google connect or disconnect was refused with."""
@@ -572,4 +574,8 @@ def account_page(
         ).first(),
         has_password=auth.has_password(trader.password_hash),
         google_error=google_error,
+        recovery=sess.scalars(
+            select(m.RecoveryEmail).where(m.RecoveryEmail.trader_id == trader.id)
+        ).first(),
+        recovery_note=recovery_note,
     )
