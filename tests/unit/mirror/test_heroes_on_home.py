@@ -388,13 +388,16 @@ def test_one_reading_says_nothing_of_an_earlier_one(client, monkeypatch):
 # ---------- the signed-in "/" ----------
 
 
-def test_the_signed_in_home_carries_the_same_card(client):
-    home = section(client.get("/").text, "data-start-here=")
-    scope = section(client.get("/mirror").text, "data-start-here=")
-    assert text(home) == text(scope)
+def test_the_signed_in_home_carries_the_same_finding(client):
+    """TICKET-1362: Home carries Scope's Start here finding as "Your edge" on Account progress,
+    opening the same hero screen; the report is the top row's Open Scope."""
     body = client.get("/").text
-    assert 'class="scope-card' not in body
-    assert '<a class="link" href="/mirror">Open your report ›</a>' in body
+    scope = section(client.get("/mirror").text, "data-start-here=")
+    hero = re.search(r'href="(/scope/hero/[^"]+)"', scope).group(1)
+    edge = re.search(r'<a class="hs-find" href="([^"]+)"', body)
+    assert edge is None or edge.group(1) == hero
+    assert "data-start-here=" not in body and 'class="scope-card' not in body
+    assert '<a class="btn btn--primary hs-btn" href="/mirror">Open Scope</a>' in body
     assert "report-filter" not in body  # "/" draws no report filter bar
 
 

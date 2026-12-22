@@ -76,6 +76,8 @@ CHAPTERS: tuple[Chapter, ...] = (
             Fact("math", "Your wins and losses", "strike"),
             Fact("run", "Longest losing run", "run"),
             Fact("clock", "The clock", "clock"),
+            # Every trade by how long it was held: rows and a table, so off the phone dial.
+            Fact("held", "How long you held", "held", on_phone_dial=False),
             # Every single option by strike against the market and by days to expiry: two
             # tables, so off the phone dial.
             Fact("strikes", "Your strikes and expiries", "strikes", on_phone_dial=False),
@@ -117,13 +119,24 @@ FACTS: dict[str, Fact] = {f.key: f for c in CHAPTERS for f in c.facts}
 
 
 @dataclass(frozen=True)
+class TourStep:
+    """One step on a tour card: the part of the page it points at (a selector) and its words.
+    Tapping it lights that part, as a card lights its own."""
+
+    target: str
+    text: str
+
+
+@dataclass(frozen=True)
 class TourCard:
     """One card of a page's "Guide me" tour: the part of the page it points at (a class on the
-    fact page) and what it says. Never a figure, a verdict or a cause (D9-signed words)."""
+    fact page) and what it says. Never a figure, a verdict or a cause (D9-signed words). A card
+    may carry steps, each pointing at its own part of the page."""
 
     target: str
     title: str
     text: str
+    steps: tuple[TourStep, ...] = ()
 
 
 def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
@@ -153,6 +166,40 @@ def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
             ".evidence",
             "The trades behind this",
             "Every trade behind these figures is listed here.",
+        ),
+    )
+
+
+HOME_TOUR_STEPS = (
+    "After each session, your trades come in: sync your broker, or upload a file.",
+    "Read your edge, then tap Why?",
+    "Check your rules: tap Your rules.",
+    "On Sunday, see your week: tap Your week.",
+)
+"""Guide me's four steps on Home, as signed by the founder."""
+
+
+def home_tour(edge: bool = True, focus: bool = True, week: bool = True) -> tuple[TourCard, ...]:
+    """Home's "Guide me": it opens with how Scope works, four steps, each pointing at the place
+    on Home it names. Home opens it only from the button, never by itself. The steps say where
+    things are; never a figure, a score or advice. A step whose place is not on this Home lights
+    the place that holds it instead (a founder ruling): Your edge's chip or Account progress; Your
+    focus's "Your rules ›" or the nav's Rules; "Your week ›" or the Recently row."""
+    one, two, three, four = HOME_TOUR_STEPS
+    return (
+        TourCard(
+            ".hs-actions",
+            "How Scope works",
+            "Four steps. Tap one to see where it is on Home.",
+            steps=(
+                TourStep("#how", one),
+                TourStep(".hs-find" if edge else "#how", two),
+                TourStep(
+                    '.hm-focus a[href="/rules"]' if focus else '.bottom-nav a[href="/rules"]',
+                    three,
+                ),
+                TourStep(".hn-week__link" if week else ".hn-recent", four),
+            ),
         ),
     )
 
@@ -315,6 +362,7 @@ PAGE_LINES: dict[str, str] = {
     "math": "How often you won, and by how much",
     "run": "Your longest string of losing trades",
     "clock": "Your results by the hour you traded",
+    "held": "Your trades by how long you held them",
     "strikes": "Your single options by strike and expiry",
     "before": "The market in the minute before you bought",
     "after": "What the price did after your entry",
@@ -500,6 +548,8 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
 
         back = set(after_closed.view(ctx)["came_back_ids"])
         return [t for t in trips if t.trip_id in back]
+    if key == "held":  # every trade sits in one holding-time row
+        return list(trips)
     if key == "strikes":  # every single option: a spread has no one strike
         from services.production.mirror import option_chain
 
@@ -580,6 +630,10 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
             (title, [t for t in shown if t.risk_unit_source in sources])
             for title, sources in RISK_SOURCES
         ]
+    elif key == "held":  # by the holding-time rows the page draws, in their order
+        parts = [
+            (label, [t for t in shown if mx.held_bucket(t) == k]) for k, label in mx.HELD_BUCKETS
+        ]
     elif key == "strikes":  # by the strike cells the page draws, in its order
         from services.production.mirror import option_chain
 
@@ -648,6 +702,17 @@ def trade_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
             out[p.trip.trip_id] = formatting.printed_parts([p.running - before], start=before)[0]
             before = p.running
     return out
+
+
+def printed_sum(trips: list[mx.Trip], nets: dict[str, Decimal]) -> Decimal:
+    """A figure made of these trades, as the trades page it opens totals them: each trade's one
+    figure (``trade_nets``, passed as ``nets``) added up, the sum ``listed`` heads a list with.
+
+    Every figure that opens a list of trades is read here, so the figure and the list it opens
+    agree to the rupee. Cutting the exact sum once instead lands a few rupees off over many
+    trades with paise, with the same count of trades on both pages.
+    """
+    return sum((nets[t.trip_id] for t in trips), Decimal(0))
 
 
 def printed(ctx: dict) -> dict[str, Decimal]:

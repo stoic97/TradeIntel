@@ -15,6 +15,10 @@ split), and the months are ``months_made_money``'s, on same-day trades. A row's 
 Days left to expiry are calendar days from that day to the contract's expiry, read the way
 the trade list reads it (``trade_list.left_bucket``), so a row and the list it opens agree.
 
+**A figure that opens trades is their total, each as printed** (``SM.printed_sum``), so it and
+the list it opens agree to the rupee. Which day is best or worst, and which days made money, are
+still counted on the exact sums.
+
 **Every row opens its trades.** Rows open the list of every trade with the matching filter
 (``/mirror/fact/risk/trades``). A day opens the trades he closed that day (``closed_day``), the
 ones its figure adds up: the day page lists the trades opened that day, which can be others.
@@ -39,6 +43,7 @@ from services.production.api.figures import Figure
 from services.production.ctr.adapters import units
 from services.production.journal import constants as k
 from services.production.mirror import metrics as mx
+from services.production.rules import chips
 from services.shared.market import closures
 
 MINIMUM = mx.BOOK_ROW_MINIMUM
@@ -67,11 +72,20 @@ def _side(net: Decimal) -> str:
     return "gain" if net > 0 else "loss" if net < 0 else "zero"
 
 
-def _rows(groups: Sequence[tuple[str, list[mx.Trip], str | None]]) -> list[dict]:
+def _printed(trips: list[mx.Trip], nets: dict[str, Decimal] | None) -> dict[str, Decimal]:
+    """Each trade's figure as every page prints it: the record's own when the caller has them
+    (its context's ``printed``), else worked out over the same trades (``SM.trade_nets``)."""
+    return nets if nets is not None else SM.trade_nets(trips)
+
+
+def _rows(
+    groups: Sequence[tuple[str, list[mx.Trip], str | None]], printed: dict[str, Decimal]
+) -> list[dict]:
     """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its
     bar,
-    scaled to the largest result among the rows so each fills its half of the track."""
-    nets = [sum((t.net for t in trips), Decimal(0)) for _, trips, _ in groups]
+    scaled to the largest result among the rows so each fills its half of the track. A row's
+    result is the total of the trades it opens, each as printed (``SM.printed_sum``)."""
+    nets = [SM.printed_sum(trips, printed) for _, trips, _ in groups]
     scale = max((abs(n) for n in nets), default=Decimal(0))
     rows = []
     for (name, trips, href), net in zip(groups, nets, strict=True):
@@ -98,10 +112,17 @@ def has_expiry(trips: list[mx.Trip], expiries: dict) -> bool:
 
 
 def build(
-    trips: list[mx.Trip], expiries: dict, *, gross: bool, capital: Decimal | None = None
+    trips: list[mx.Trip],
+    expiries: dict,
+    *,
+    gross: bool,
+    capital: Decimal | None = None,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict:
     """Everything the page draws; the template computes nothing. ``capital`` is the one he
-    declared last on /budget, None if he has declared none (the deposit line is then hidden)."""
+    declared last on /budget, None if he has declared none (the deposit line is then hidden).
+    ``nets`` is each trade's printed figure (``_printed``)."""
+    printed = _printed(trips, nets)
     ordered = sorted(trips, key=lambda t: (t.exit_ts, t.trip_id))
     # The tiles are trading figures: same-day trades only. A position held past the day is said
     # on its own line (``held``) and mixed into none of them (the ruling of 23 Nov 2026).
@@ -113,12 +134,9 @@ def build(
         closed the day they opened too, so a tile opens exactly the trades it counts."""
         return _trades(closed_day=iso, **only)
 
-    by_day: dict[str, Decimal] = {}
-    per_day: Counter[str] = Counter()
-    for t in same:  # in date order, so a tie goes to the earlier day
-        day = t.exit_ts.date().isoformat()
-        by_day[day] = by_day.get(day, Decimal(0)) + t.net
-        per_day[day] += 1
+    closed = _closed_days(same)  # in date order, so a tie goes to the earlier day
+    by_day = {d: _exact_sum(ts) for d, ts in closed.items()}
+    per_day = Counter({d: len(ts) for d, ts in closed.items()})
     best = max(by_day.items(), key=lambda kv: kv[1])
     worst = min(by_day.items(), key=lambda kv: kv[1])
     busiest = max(per_day.items(), key=lambda kv: kv[1])
@@ -137,8 +155,16 @@ def build(
             "count": strike.losses,
             "href": _trades(result="losers", **only),
         },
-        "best_day": {"value": best[1], "day": best[0], "href": tile_href(best[0])},
-        "worst_day": {"value": worst[1], "day": worst[0], "href": tile_href(worst[0])},
+        "best_day": {
+            "value": SM.printed_sum(closed[best[0]], printed),
+            "day": best[0],
+            "href": tile_href(best[0]),
+        },
+        "worst_day": {
+            "value": SM.printed_sum(closed[worst[0]], printed),
+            "day": worst[0],
+            "href": tile_href(worst[0]),
+        },
         "months": {
             "made": months.made,
             "of": months.of,
@@ -179,13 +205,13 @@ def build(
         "gross": gross,
         "minimum": MINIMUM,
         "tiles": tiles,
-        "expiry": _rows(expiry_rows),
+        "expiry": _rows(expiry_rows, printed),
         "held": {"count": held.count, "net": held.net},
         # The sentence above the figures names same-day trades only when that is what sets them
         # apart: some trades were held past the day and some closed the day they opened.
         "same_day_basis": same is not ordered,
         "no_expiry": no_expiry,
-        "books": _rows(book_rows),
+        "books": _rows(book_rows, printed),
         # The expiry section is drawn only when a trade has an expiry to count: a record of
         # shares alone would show four empty rows (TICKET-1176).
         "has_expiry": has_expiry(ordered, expiries),
@@ -266,11 +292,13 @@ def calendar(
     show_all: bool = False,
     year_chosen: bool = False,
     expiries: dict | None = None,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict:
     """His calendar: a block a month, newest first, a cell a day he closed trades on.
 
-    Each day's result and each month's are the running result's own candles (986), so a cell
-    and a candle can't disagree; nothing is added up a second way. A day is the day he closed.
+    A day's result is the total of the trades its cell opens, each as printed (``nets``, as
+    ``_printed`` reads it); the days traded, their counts and each month's result are the running
+    result's own candles (986). A day is the day he closed.
     A day one of his contracts expired carries its underlying's name as a word,
     read from every trade he holds, not only the cells' same-day trades.
     """
@@ -279,6 +307,8 @@ def calendar(
     only = {"same_day": "yes"} if len(same) < len(trips) else {}
     run = mx.running_result(same)  # the same trades as the tiles, so a cell and its tile agree
     days = {c.period: c for c in run.candles["day"]}
+    printed = _printed(trips, nets)
+    results = {d: SM.printed_sum(ts, printed) for d, ts in _closed_days(same).items()}
     months = list(reversed(run.candles["month"]))
     cut = None
     if not show_all and not year_chosen and len(months) > MONTHS_SHOWN:
@@ -286,7 +316,7 @@ def calendar(
         months = months[:MONTHS_SHOWN]
     shown = {m.period for m in months}
     in_view = [c for p, c in days.items() if p[:7] in shown]
-    scale = _percentile([abs(c.net) for c in in_view], SCALE_AT)
+    scale = _percentile([abs(results[c.period]) for c in in_view], SCALE_AT)
     shut = _shut()
 
     blocks = []
@@ -310,12 +340,12 @@ def calendar(
                     {
                         "day": d.day,
                         "iso": iso,
-                        "net": day_c.net if traded else None,
+                        "net": results[iso] if traded else None,
                         "trades": day_c.trades if traded else 0,
-                        "tone": charts.cell_tone(day_c.net if traded else None, scale),
+                        "tone": charts.cell_tone(results[iso] if traded else None, scale),
                         "href": href,
                         "closed": not traded and d.weekday() < 5 and d in shut,
-                        "short": _cell_short(day_c.net) if traded else None,
+                        "short": _cell_short(results[iso]) if traded else None,
                         "expiry": tuple(sorted(expired[iso]["names"])) if iso in expired else (),
                     }
                 )
@@ -331,7 +361,11 @@ def calendar(
         )
 
     rows = [
-        [formatting.day(c.period), Figure(c.trades, units.noun()), Figure(c.net, "rupees")]
+        [
+            formatting.day(c.period),
+            Figure(c.trades, units.noun()),
+            Figure(results[c.period], "rupees"),
+        ]
         for c in sorted(in_view, key=lambda c: c.period, reverse=True)
         if c.trades
     ]
@@ -375,7 +409,12 @@ CELL_W, CELL_H, LABEL_W, HEAD_H = 24, 22, 34, 14
 
 
 def when(
-    trips: list[mx.Trip], expiries: dict, *, days: str = "all", has_expiry: bool = True
+    trips: list[mx.Trip],
+    expiries: dict,
+    *,
+    days: str = "all",
+    has_expiry: bool = True,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict:
     """Weekday x hour, by when he opened the trade, as the trade list's hour filter reads it.
 
@@ -385,8 +424,10 @@ def when(
 
     ``has_expiry`` is build's own rule for the expiry section. A record with no contract expiry
     has no day to split by, so it is offered no day chips and no line about the trades left out
-    of them; every trade is in the grid.
+    of them; every trade is in the grid. A cell's result is the total of the trades it opens,
+    each as printed (``nets``, as ``_printed`` reads it).
     """
+    printed = _printed(trips, nets)
     days = days if days in dict(DAYS) and has_expiry else "all"
     side = {t.trip_id: TL.expiry_day_or_not(t, expiries) for t in trips}
     left_out = sum(1 for choice in side.values() if choice is None) if has_expiry else 0
@@ -404,8 +445,8 @@ def when(
     cells: dict[tuple[int, int], list[mx.Trip]] = {}
     for t in shown:
         cells.setdefault((t.entry_ts.weekday(), t.entry_ts.hour), []).append(t)
-    nets = {k: sum((t.net for t in ts), Decimal(0)) for k, ts in cells.items()}
-    scale = _percentile([abs(n) for n in nets.values()], SCALE_AT)
+    results = {k: SM.printed_sum(ts, printed) for k, ts in cells.items()}
+    scale = _percentile([abs(n) for n in results.values()], SCALE_AT)
     weekdays = [*range(5), *sorted({d for d, _ in cells if d >= 5})]
     hours = sorted({h for _, h in cells})
     if len(hours) > MAX_COLUMNS:
@@ -415,7 +456,7 @@ def when(
 
     def cell(day: int, hour: int, column: int, row: int) -> dict:
         ts = cells.get((day, hour), [])
-        net = nets.get((day, hour))
+        net = results.get((day, hour))
         x, y = LABEL_W + CELL_W * column + 1, HEAD_H + CELL_H * row + 1
         hatched = 0 < len(ts) < mx.SMALL_SAMPLE_TRIPS
         chip = {"days": days} if days != "all" else {}
@@ -468,7 +509,7 @@ def when(
                     TL.WEEKDAYS[d],
                     f"{h:02d}:00",
                     Figure(len(ts), units.noun()),
-                    Figure(nets[(d, h)], "rupees"),
+                    Figure(results[(d, h)], "rupees"),
                     Figure(rate, "percent") if rate is not None else "too few",
                 ]
             )
@@ -508,13 +549,20 @@ def _closed_days(trips: list[mx.Trip]) -> dict[str, list[mx.Trip]]:
     return days
 
 
+def _exact_sum(trips: list[mx.Trip]) -> Decimal:
+    """What these trades came to before any rounding: ranks days, never printed."""
+    return sum((t.net for t in trips), Decimal(0))
+
+
 def _state(net: Decimal) -> str:
     return "made" if net > 0 else "lost" if net < 0 else "level"
 
 
-def worst_books(trips: list[mx.Trip]) -> dict:
+def worst_books(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your books on your worst days: each worst day, which of his books lost, made money or
-    didn't trade. The books are the verdict's split (``book_groups``); shown from two books."""
+    didn't trade. The books are the verdict's split (``book_groups``); shown from two books. A
+    day's result, and a book's on it, is the total of the trades it opens, each as printed
+    (``nets``, as ``_printed`` reads it)."""
     books = mx.book_groups(trips)
     if len(books) < 2:
         return {"shown": False}
@@ -523,15 +571,15 @@ def worst_books(trips: list[mx.Trip]) -> dict:
     # the day, so a date's row here equals its tile and its calendar cell.
     same = same_day_or_every(trips)
     only = {"same_day": "yes"} if len(same) < len(trips) else {}
+    printed = _printed(trips, nets)
     days = _closed_days(same)
-    nets = {d: sum((t.net for t in ts), Decimal(0)) for d, ts in days.items()}
-    losing = [
-        d for d in days if nets[d] < 0
-    ]  # a day he made money or finished level is never worst
+    exact = {d: _exact_sum(ts) for d, ts in days.items()}
+    # a day he made money or finished level is never worst
+    losing = [d for d in days if exact[d] < 0]
     n = min(len(losing), max(WORST_AT_LEAST, math.ceil(len(days) * WORST_SHARE)))
     if not n:
         return {"shown": False}
-    worst = sorted(losing, key=lambda d: (nets[d], d))[:n]
+    worst = sorted(losing, key=lambda d: (exact[d], d))[:n]
     rows, all_lost = [], 0
     for d in worst:
         cells: list[dict[str, Any]] = []
@@ -549,7 +597,7 @@ def worst_books(trips: list[mx.Trip]) -> dict:
                     }
                 )
                 continue
-            net = sum((t.net for t in ts), Decimal(0))
+            net = SM.printed_sum(ts, printed)
             cells.append(
                 {
                     "book": name,
@@ -563,7 +611,12 @@ def worst_books(trips: list[mx.Trip]) -> dict:
         traded = [c for c in cells if c["state"] != "none"]
         all_lost += all(c["state"] == "lost" for c in traded)
         rows.append(
-            {"day": d, "net": nets[d], "href": _trades(closed_day=d, **only), "cells": cells}
+            {
+                "day": d,
+                "net": SM.printed_sum(days[d], printed),
+                "href": _trades(closed_day=d, **only),
+                "cells": cells,
+            }
         )
     return {
         "shown": True,
@@ -574,23 +627,24 @@ def worst_books(trips: list[mx.Trip]) -> dict:
     }
 
 
-def day_trades(trips: list[mx.Trip]) -> dict:
+def day_trades(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your days by how many trades you took: his days in thirds at his own cut points, and for
-    each third its days, trades, result and how many of a hundred days made money."""
+    each third its days, trades, result and how many of a hundred days made money. A result is
+    the total of the trades the row opens, each as printed (``nets``, as ``_printed`` reads it)."""
+    printed = _printed(trips, nets)
     thirds, choice = TL.day_thirds(trips)
     days = _closed_days(trips)
     out = []
     for place, (value, label, _lo, _hi) in enumerate(thirds):
         mine = {d: ts for d, ts in days.items() if choice[ts[0].trip_id][0] == place}
-        nets = [sum((t.net for t in ts), Decimal(0)) for ts in mine.values()]
-        made = sum(1 for n in nets if n > 0)
+        made = sum(1 for ts in mine.values() if _exact_sum(ts) > 0)
         out.append(
             {
                 "label": label,
                 "value": value,
                 "days": len(mine),
                 "trades": sum(len(ts) for ts in mine.values()),
-                "net": sum(nets, Decimal(0)),
+                "net": SM.printed_sum([t for ts in mine.values() for t in ts], printed),
                 "rate": (Decimal(made * 100) / len(mine)).quantize(TENTH, ROUND_HALF_UP)
                 if len(mine) >= MINIMUM
                 else None,
@@ -614,7 +668,7 @@ def _split(
     return [(label, groups[value], None) for _, value, label in choices], left_out
 
 
-def first_half_hour(trips: list[mx.Trip]) -> dict:
+def first_half_hour(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your first 30 minutes: trades opened within 30 minutes of their own session's open
     (NSE 09:15, MCX 09:00), against the rest. A trade no profile gives an open for is apart."""
     groups, left_out = _split(trips, TL.opening, TL.OPENINGS)
@@ -622,10 +676,30 @@ def first_half_hour(trips: list[mx.Trip]) -> dict:
         (n, ts, _trades(opening=v))
         for (n, ts, _), (_, v, _) in zip(groups, TL.OPENINGS, strict=True)
     ]
-    return {"rows": _rows(groups), "left_out": left_out, "opens": TL.session_opens(trips)}
+    return {
+        "rows": _rows(groups, _printed(trips, nets)),
+        "left_out": left_out,
+        "opens": TL.session_opens(trips),
+    }
 
 
-def overnight(trips: list[mx.Trip]) -> dict:
+def first_minutes_offer(
+    trips: list[mx.Trip], nets: dict[str, Decimal] | None = None
+) -> tuple[str, int] | None:
+    """The rule Your focus may offer from his first 30 minutes: "No trades in the first N
+    minutes" at the clock's own 30, when those trades made less a trade than the rest. Read off
+    ``first_half_hour``'s two rows, so the offer and the figure it came from are one count. None
+    when either side has no trades, or the first 30 minutes is not worse a trade."""
+    first, rest = first_half_hour(trips, nets)["rows"]
+    if not first["trades"] or not rest["trades"]:
+        return None
+    # Cross-multiplied, so no division rounds: first / n_first < rest / n_rest.
+    if first["net"] * rest["trades"] >= rest["net"] * first["trades"]:
+        return None
+    return "first_minutes", chips.FIRST_MINUTES_DEFAULT
+
+
+def overnight(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Held overnight: options and futures closed on a later day than they were opened, against
     same-day ones; shares are counted apart. The longest hold in calendar days."""
     groups, shares = _split(trips, TL.overnight, TL.OVERNIGHTS)
@@ -638,7 +712,7 @@ def overnight(trips: list[mx.Trip]) -> dict:
         for (n, ts, _), (_, v, _) in zip(groups, TL.OVERNIGHTS, strict=True)
     ]
     return {
-        "rows": _rows(groups),
+        "rows": _rows(groups, _printed(trips, nets)),
         "shares": shares,
         "longest": (longest.exit_ts.date() - longest.entry_ts.date()).days if longest else None,
         "longest_href": _trades(held_days=(longest.exit_ts.date() - longest.entry_ts.date()).days)

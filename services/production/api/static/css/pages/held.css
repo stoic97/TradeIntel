@@ -1,0 +1,22 @@
+/* How long you held: the two median holds side by side, and each row's result as a bar from
+   one zero line, the losses to its left and the gains to its right. */
+.held__holds { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-3); }
+.held__hold { flex: 1 1 10rem; }
+.held__hold dt { font-weight: 600; }
+.held__hold dd { margin: 0; }
+.held__bars { display: grid; gap: var(--space-1); }
+.held__row { display: grid; grid-template-columns: minmax(7rem, 2fr) 1fr 1fr minmax(4.5rem, auto); align-items: center; gap: var(--space-1); }
+.held__track { display: flex; height: 12px; }
+.held__track--loss { justify-content: flex-end; border-right: 1px solid var(--color-ink); }
+.held__bar { display: block; height: 100%; }
+.held__bar--gain { background: var(--color-gain); }
+.held__bar--loss { background: var(--color-loss); }
+.held__bar--few { opacity: .45; }
+.held__value { text-align: right; white-space: nowrap; }
+@media (max-width: 420px) {
+  .held__row { grid-template-columns: 1fr 1fr; }
+  .held__name { grid-column: 1 / -1; }
+  /* The table fits a phone: the held label wraps, the columns close up. */
+  .held__table td:first-child { white-space: normal; }
+  .held__table th + th, .held__table td + td { padding-left: var(--space-1); }
+}

@@ -72,7 +72,9 @@ ON_MAIN = {
         # TICKET-1242 follow-up: the centre opens Where your money went and Wins and losses its
         # own hero screen (links, hover titles, and that wedge's figure is the screen's aha).
         "d8bc3604bee12a58c2c47ced3b468c0f63f42e7ffd01163e65c4e10d9ee9e5a9",
-        "2918463b6815ede12b450ea8a5916ce405b1ea100396a9568173362440eeeb66",
+        # Changed by hand: the Clock wedge prints its hour as the trades list it opens totals it
+        # (each trade's printed figure added up), not the exact sum cut once.
+        "d0e4bb77bb92f12dcc98e5961e8316331ce68e84b1fa8759b4b5ec738d7263fa",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
@@ -81,11 +83,12 @@ ON_MAIN = {
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
     # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
-    # Changed by hand: chapter 2 reads one more page, Your strikes and expiries ("of 6"), and the
-    # desktop dial gains its wedge.
+    # Changed by hand: chapter 2 reads two more pages, How long you held and Your strikes and
+    # expiries ("of 7"), and the desktop dial gains their wedges.
     "/mirror/chapter/2": [
-        "e2b6c8b90d88d75e8bd31e3043e432826ecdfbb502a8889e1d26d67f916436a9",
-        "fccdd9141c9ba55fcab9368f01b7cd6783fdc87b85f3d17a27a7ecebc4d7ccc8",
+        # Changed by hand, both: the clock's costliest hour prints the total of the trades it opens.
+        "4263a6fddaa5f2b196c02590dc38e222a2f0640661f53d28b5177c9c55a74de6",
+        "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",
     ],
     "/mirror/chapter/3": [
         "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
@@ -107,7 +110,7 @@ CHAPTERS_ON_MAIN = {
     (
         2,
         "desktop",
-    ): "321396fcc3b3076f86038f6edcdc552a83ddd79ada51a3bc6f56d14672c54819",  # 1001's, 899's, strikes' wedges
+    ): "f709d3ec4b45ce4cfbc165428c159390675518b9f9334ccef16a0b3cab48df2a",  # 1001's, 899's, held's, strikes' wedges
     (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
     (
         3,
@@ -142,6 +145,7 @@ OFF_THE_PHONE_DIAL = {
     "after-close",  # After you closed: added after the phone dial was sized
     "after",  # After you clicked (1001), in chapter 2's list
     "before",
+    "held",  # How long you held: rows and a table, in chapter 2's list
     "strikes",  # Your strikes and expiries: two tables, in chapter 2's list
 }  # The minute before you bought (899), in chapter 2's list
 

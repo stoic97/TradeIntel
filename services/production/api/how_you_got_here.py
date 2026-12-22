@@ -1,13 +1,12 @@
-"""Home's "How you got here" card (TICKET-987).
-
-The verdict above it says how much. This card says how: three numbers, then his running
-result drawn as candles, the way he reads a price chart, with the trades he took under them.
-Chips choose the book and Day / Week / Month; they are links the server answers, so the card
-works with no script and a tap keeps him on the card (#how).
+"""His running result as candles, the way he reads a price chart: the builder Home's Account
+progress draws from (``home_progress.candles``), with its book and Day / Week / Month chips.
+The chips are links the server answers, so the chart works with no script and a tap keeps him
+on it (#how).
 
 It reads ``metrics.running_results`` and decides nothing a second way. The chart is drawn
-here as SVG, like the dial, and handed to the template as safe markup; every figure a trader
-reads as text goes through ``Figure`` in the template.
+here as SVG, like the dial, and handed to the page as safe markup. ``build`` still decides the
+figures the old Home card printed beside the chart (the drop, the held line, the readout and
+the rows); the card itself is retired, and those figures are pinned on the view it returns.
 
 Decided here:
 

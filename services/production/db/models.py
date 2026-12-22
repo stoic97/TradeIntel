@@ -679,6 +679,22 @@ class RuleDeclaration(Base, _InsertOnly):
     screen: Mapped[str | None] = mapped_column(String(32))
 
 
+class RuleChoice(Base, _InsertOnly):
+    """Keep or pause, tapped on a rule's card or on the month's list of his rules.
+
+    ``on_day`` is the India date he tapped. "pause" ends the rule that day: the rule row is never
+    updated, so the rules are read with this day as their ``applies_to`` (routes_rules._rules).
+    "keep" changes nothing in the counting; the card asks again only from the days after it."""
+
+    __tablename__ = "rule_choice"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    rule_id: Mapped[int] = mapped_column(ForeignKey("rule_declaration.id"))
+    choice: Mapped[str] = mapped_column(String(16))
+    on_day: Mapped[str] = mapped_column(String(10))
+    chosen_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
 class Challenge(Base):
     """A challenge he set himself: 10 or 20 exchange trading days and one to three
     of the rules he set. Written once when he starts it; only how it ended (with its card) and his

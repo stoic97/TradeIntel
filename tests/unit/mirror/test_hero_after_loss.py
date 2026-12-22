@@ -384,7 +384,11 @@ def test_with_no_block_having_enough_the_aha_is_the_first_decision(client):
     part = section(client.get(HERO).text, 'data-hero-part="aha"')
     assert 'href="#hero-back-in"' in part
     said = text(part)
-    assert "After a loss: −₹19,150 across 25 trades (too few trades)." in said
+    # Per trade (1369), by hand: 19,150 / 25 = 766; 2,600 / 4 = 650. After a loss is worse per
+    # trade too, so it still leads.
+    assert "After a loss: −₹19,150 across 25 trades, −₹766 a trade (too few trades)." in said
+    assert "After a win or a flat trade: −₹2,600 across 4 trades, −₹650 a trade" in said
+    assert said.index("After a loss:") < said.index("After a win or a flat trade:")
     assert 'class="hero-split"' in part
 
 

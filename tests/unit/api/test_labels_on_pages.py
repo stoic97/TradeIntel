@@ -33,6 +33,7 @@ from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers import how_card
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import sign_up
 
@@ -115,16 +116,14 @@ def test_after_two_straight_losses_is_one_count_on_every_page(reader, seed):
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_biggest_drop_on_home_is_the_running_results(reader, seed):
+def test_biggest_drop_on_the_how_card_is_the_running_results(seed):
     trips = record(seed)
     drop = mx.running_result(trips).drop.value
-    card = reader(trips).get("/?book=all&tf=d").text
-    fig = re.search(
-        r'<span class="hy-kpi__label">Biggest drop</span><span class="hy-kpi__fig[^"]*">(.*?)</span>',
-        card,
-    )
-    assert fig, "Home's card has no biggest drop"
-    assert plain(fig.group(1)) == formatting.rupees(-drop), (seed, plain(fig.group(1)), drop)
+    # The How card's template is retired (1321, comment 18938); its Biggest drop is decided in
+    # the candle builder, read here on the view it returns, printed as a rupee figure prints.
+    view = how_card.view(trips, query="?book=all&tf=d")
+    said = formatting.rupees(-view["drop"])
+    assert said == formatting.rupees(-drop), (seed, said, drop)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

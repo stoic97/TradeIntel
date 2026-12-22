@@ -8,7 +8,6 @@ Every trade here is made up; each month's trades and results are worked by hand 
 
 from __future__ import annotations
 
-import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -20,6 +19,7 @@ from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
+from tests.helpers import how_card
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import sign_up
 
@@ -58,24 +58,27 @@ def months(counts: list[int], net: int = 100) -> list[mx.Trip]:
 
 @pytest.fixture()
 def home(engine, monkeypatch):
-    def make(trips: list[mx.Trip], query: str = "?book=all&tf=m") -> str:
+    # The How card's template is retired (1321, comment 18938). The period the card landed on is
+    # decided in the candle builder (``latest_usual``), read here on the view it returns for the
+    # record the loader gives.
+    def make(trips: list[mx.Trip], query: str = "?book=all&tf=m") -> dict:
         client = sign_up(TestClient(create_app()), engine, "H-8", "homereader")
         client.post("/upload/demo", data={"csrf_token": token_for(client)})
         real = loader.load_for
         monkeypatch.setattr(loader, "load_for", lambda sess, trader: (trips, real(sess, trader)[1]))
-        page = client.get("/" + query).text
-        return re.search(r'<section[^>]*id="how".*?</section>', page, re.DOTALL).group(0)
+        return how_card.of(engine, "homereader", query)
 
     return make
 
 
-def plain(html: str) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
-
-
-def readout_when(card: str) -> str:
-    return plain(
-        re.search(r'<span class="hy-readout__when">(.*?)</span>', card, re.DOTALL).group(1)
+def landed(view: dict) -> tuple[str, str | None, tuple[str, int] | None]:
+    """The period the builder describes, its words when it is the newest, and the newest period
+    it passed over as almost nothing (its name and its trades)."""
+    passed = view["passed"]
+    return (
+        view["last_label"],
+        view["last_words"],
+        (passed["label"], passed["trades"]) if passed else None,
     )
 
 
@@ -85,8 +88,7 @@ def readout_when(card: str) -> str:
 
 
 def test_the_card_lands_on_the_latest_month_that_is_not_almost_nothing(home):
-    card = home(months([10, 10, 10, 9, 1]))
-    assert readout_when(card) == "Apr 2026 · May 2026 had only 1 trade"
+    assert landed(home(months([10, 10, 10, 9, 1]))) == ("Apr 2026", None, ("May 2026", 1))
 
 
 # Months Jan-Apr with 6, 6, 6, 1: median 6; April's 1 is almost nothing (4 < 6); March's 6 is
@@ -94,22 +96,20 @@ def test_the_card_lands_on_the_latest_month_that_is_not_almost_nothing(home):
 
 
 def test_a_thin_latest_month_is_named_when_the_card_passes_it(home):
-    card = home(months([6, 6, 6, 1]))
-    assert readout_when(card) == "Mar 2026 · Apr 2026 had only 1 trade"
-    assert "usual" not in readout_when(card)
+    view = home(months([6, 6, 6, 1]))
+    assert landed(view) == ("Mar 2026", None, ("Apr 2026", 1))
+    assert not any("usual" in str(v) for v in landed(view))
 
 
 # Months Jan-Apr with 6, 6, 6, 5: April's 5 is not almost nothing (20 >= 6), so the card stays.
 
 
 def test_a_latest_month_a_little_under_his_usual_stays(home):
-    card = home(months([6, 6, 6, 5]))
-    assert readout_when(card) == "Apr 2026 · the last month"
+    assert landed(home(months([6, 6, 6, 5]))) == ("Apr 2026", "the last month", None)
 
 
 # One month only, Jan with 3 trades: it is its own median, never almost nothing, so it is described.
 
 
 def test_a_record_of_one_month_lands_on_it(home):
-    card = home(months([3]))
-    assert readout_when(card) == "Jan 2026 · the last month"
+    assert landed(home(months([3]))) == ("Jan 2026", "the last month", None)

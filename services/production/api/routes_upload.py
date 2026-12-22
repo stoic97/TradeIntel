@@ -48,7 +48,7 @@ from services.production.api.routes_identity import (
     require_csrf,
 )
 from services.production.charges import statement as charge_statement
-from services.production.ctr.adapters import dhan_joined, filemap, table
+from services.production.ctr.adapters import dhan_joined, filemap
 from services.production.ctr.intake import confirmed as cols
 from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import persist, unknown_headers
@@ -672,8 +672,12 @@ def _read(request: Request, sess, imp: m.Import, onward: str):
 
     The final counts, once, and the latest rebuilt trade. A file that rebuilt no
     trade has nothing to show here; htmx is sent straight to its review, which says
-    what happened to every row.
+    what happened to every row. A clean first record is sent straight home as well:
+    the browser posts through htmx, so a read screen here would be the stop before
+    home that the plain post already skips.
     """
+    if onward == "/":
+        return Response(status_code=200, headers={"HX-Redirect": onward})
     latest = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts.desc())
     ).first()
@@ -723,15 +727,9 @@ def import_review(request: Request, import_id: int):
         # "Rows set aside" is every row not read as a trade, counted by kind: the rows we
         # could not read, the broker's own lines (a note, a charges line, an offsetting
         # entry: said, so a reader's test that caught a trade would show here rather than
-        # vanish), and the repeats of a trade already in the file. Every set-aside row is
-        # exactly one of the three, so the kinds add up to the total.
-        own_lines = sum(1 for r in excluded if r.reason == table.NOT_A_TRADE)
-        set_aside = SimpleNamespace(
-            total=len(rejected) + len(excluded),
-            unread=len(rejected),
-            own_lines=own_lines,
-            repeats=len(excluded) - own_lines,
-        )
+        # vanish), and the repeats of a trade already in the file. Counted in one place for
+        # the import check, the "What we could not read" page and its card.
+        set_aside = persist.count_set_aside(rows)
 
         # A first upload has nothing to compare against: every day is new, so the page
         # lists them plainly. Decided here rather than summed in the template (T7).

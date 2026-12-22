@@ -26,7 +26,7 @@ from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
-from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
+from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED, without_signed_phrases
 from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -240,24 +240,6 @@ def test_four_rules_or_none_are_refused(engine):
     )
 
 
-def test_the_home_card_pulls_him_back_only_when_a_day_is_waiting(engine, monkeypatch):
-    assert importlib.util.find_spec("services.production.api.routes_challenge"), (
-        "no routes_challenge"
-    )
-    routes_challenge = importlib.import_module("services.production.api.routes_challenge")
-    client = signed_in(engine)
-    set_rule(client)
-    # A day the exchange calendar covers: past its last announced day no day is waiting.
-    monkeypatch.setattr(routes_challenge, "trader_today", lambda: date(2026, 12, 1))
-    start(client, engine)
-    with make_session(engine) as sess:
-        first = date.fromisoformat(sess.scalars(select(m.Challenge.start_day)).one())
-    monkeypatch.setattr(routes_challenge, "trader_today", lambda: first - timedelta(days=1))
-    assert "is waiting" not in client.get("/").text
-    monkeypatch.setattr(routes_challenge, "trader_today", lambda: first + timedelta(days=1))
-    assert "Upload today's file. Day 1 of your challenge is waiting." in client.get("/").text
-
-
 def test_stop_share_and_remove_the_link(engine):
     client = signed_in(engine)
     set_rule(client)
@@ -303,6 +285,8 @@ def test_its_words_make_no_claim_and_use_no_never_used_word(engine):
     for path in ("/challenge", "/"):
         main = re.search(r"<main.*?</main>", client.get(path).text, re.DOTALL).group(0)
         text = re.sub(r"<[^>]+>", " ", main).lower()
+        # Home's Account progress says "Your edge", signed by name there (TICKET-1362's D9).
+        text = without_signed_phrases("home/_account_progress.html", text)
         assert not [w for w in NEVER_USED if re.search(rf"\b{re.escape(w.lower())}\b", text)], path
         assert not [p for p, _why in CLAIM_PATTERNS if re.search(p, text, re.IGNORECASE)], path
     main = re.search(r"<main.*?</main>", client.get("/challenge").text, re.DOTALL).group(0)

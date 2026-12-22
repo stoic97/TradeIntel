@@ -1,0 +1,8 @@
+{#- How long you held, as a card: the row most of his trades sit in, and the two median holds,
+    in the page's own words. -#}
+{% from "_components.html" import story_card, trades_behind %}
+{% call story_card(number, f.title, f.href, Figure(f.figure, f.noun), trades_behind(f.trade_count)) %}
+  {%- if not f.state %}
+  <span class="mirror mirror--card">Your winners: {% if f.winners_seconds is not none %}held <span class="num">{{ Figure(f.winners_seconds, "seconds")|hold }}</span>, the median{% else %}—{% endif %}. Your losers: {% if f.losers_seconds is not none %}held <span class="num">{{ Figure(f.losers_seconds, "seconds")|hold }}</span>, the median{% else %}—{% endif %}.</span>
+  {%- endif %}
+{% endcall %}

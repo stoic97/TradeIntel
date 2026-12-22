@@ -44,7 +44,8 @@ class RuleFactor:
         return f"{value} {self.counts(value)}"
 
     def words(self, value: int) -> str:
-        """The rule in words; {n}, where the phrase has it, is the noun said for the value."""
+        """The rule's own name ("At most 3 trades in a day"); {n}, where the phrase has it, is the
+        noun said for the value. The one name a rule has: see ``name``."""
         return self.phrase.format(v=self.shown(value), n=self.counts(value))
 
 
@@ -68,17 +69,52 @@ FACTORS: dict[str, RuleFactor] = {
         RuleFactor(
             "losses_in_a_row",
             "What would make me stop",
-            "Stop for the day after {v} losses in a row",
+            "Stop for the day after {v} {n}",
             (1, 2, 3),
             noun="losses in a row",
-            one="loss",
+            one="loss in a row",
         ),
-        RuleFactor("last_hour", "Hour", "No new trade from {v}", tuple(range(10, 24))),
         RuleFactor(
-            "most_lots", "Size", "At most {v} lots a trade", (1, 2, 3, 4, 5), noun="lots", one="lot"
+            "last_hour",
+            "Hour",
+            "No new trade from {v}",
+            tuple(range(10, 24)),
+        ),
+        RuleFactor(
+            "most_lots",
+            "Size",
+            "At most {v} lots a trade",
+            (1, 2, 3, 4, 5),
+            noun="lots",
+            one="lot",
+        ),
+        RuleFactor(
+            "first_minutes",
+            "No trades in the first … minutes",
+            "No trades in the first {v} {n}",
+            (5, 10, 15, 20, 30, 45, 60, 90, 120),
+            noun="minutes",
+            one="minute",
         ),
     )
 }
+
+
+def name(kind: str | None, value: int | None, saved: str) -> str:
+    """A rule's one name, wherever it is shown (Set a rule, a hero screen, Rules, its card,
+    Before the session, Home's line): its kind's words with its value, worked out each time, so
+    a rule saved before a fix to the words reads as the rule says now. A kind the chips no longer
+    hold, or a rule with no value, reads as ``saved``, the words it was saved with."""
+    f = FACTORS.get(kind) if kind else None
+    if f is None or value is None:
+        return saved
+    return f.words(value)
+
+
+FIRST_MINUTES_DEFAULT = 30
+"""The value "No trades in the first N minutes" is offered at where a screen offers it (Your focus,
+from his own first 30 minutes): the clock's own split, so the offer reads the figure it came from.
+Set a rule still chooses nothing for him."""
 
 BEFORE_SESSION: tuple[str, ...] = ("day_down", "most_trades", "losses_in_a_row")
 """Screen A, in this order: today's limit, most trades, what would make me stop."""
@@ -89,7 +125,7 @@ REASONS: tuple[str, ...] = ("My setup", "Following a move", "Against a move", "N
 OTHER_BOOK = "Other"
 
 HERO_KINDS: dict[str, tuple[str, ...]] = {
-    "clock": ("last_hour",),
+    "clock": ("last_hour", "first_minutes"),
     "after-loss": ("losses_in_a_row", "day_down"),
     "behaviour": ("most_trades", "most_lots"),
     "money": ("day_down", "most_trades"),

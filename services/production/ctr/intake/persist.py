@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import cast
@@ -34,6 +35,7 @@ from sqlalchemy.orm import Session
 
 from services.production.accounts import risk_budget as rb
 from services.production.charges import declared
+from services.production.ctr.adapters import table
 from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
 from services.production.ctr.intake.row_reason import which
 from services.production.ctr.reconstruct import HELD_UNSETTLED
@@ -183,6 +185,48 @@ def still_suspected(sess: Session, imp: m.Import) -> set[str]:
             select(m.ImportRow.dup_group).where(
                 m.ImportRow.import_id == imp.id,
                 m.ImportRow.flag == s.RowFlag.SUSPECTED_DUPLICATE,
+            )
+        )
+    )
+
+
+@dataclass(frozen=True)
+class SetAside:
+    """Every row of an import not read as a trade, counted by kind. Every set-aside row is
+    exactly one of the three, so the kinds add up to the total."""
+
+    unread: int = 0
+    """Rows we could not read."""
+    own_lines: int = 0
+    """The broker's own lines: a note, a charges line, an offsetting entry."""
+    repeats: int = 0
+    """Rows that repeat a trade already in the file: confirmed duplicates, fill-id repeats."""
+
+    @property
+    def total(self) -> int:
+        return self.unread + self.own_lines + self.repeats
+
+
+def count_set_aside(rows: Iterable[m.ImportRow]) -> SetAside:
+    """The one count said as "Rows set aside", wherever it is said: the import check, the
+    "What we could not read" page and its card."""
+    unread = own_lines = excluded = 0
+    for r in rows:
+        if r.status == "REJECTED":
+            unread += 1
+        elif r.status == "EXCLUDED":
+            excluded += 1
+            own_lines += r.reason == table.NOT_A_TRADE
+    return SetAside(unread=unread, own_lines=own_lines, repeats=excluded - own_lines)
+
+
+def set_aside(sess: Session, imp: m.Import) -> SetAside:
+    """``count_set_aside`` over this import's stored rows."""
+    return count_set_aside(
+        sess.scalars(
+            select(m.ImportRow).where(
+                m.ImportRow.import_id == imp.id,
+                m.ImportRow.status.in_(("EXCLUDED", "REJECTED")),
             )
         )
     )

@@ -2,7 +2,7 @@
 
 Found in train-3 UAT (1 Dec 2026): each figure was cut to whole rupees on its own, so the parts
 printed beside a total could miss it by a rupee. Home's split (option trades, and stocks, ETFs
-and futures) beside the card's result; the card's biggest drop beside the high it fell from and
+and futures) beside the card's result; Home's biggest drop beside the high it fell from and
 the lowest it reached; a day's trades beside that day's total.
 
 The rule is ``formatting.printed_parts``: the total is rounded once and prints as it does
@@ -134,39 +134,34 @@ def drawn_from(demo, monkeypatch, record):
     return demo
 
 
-# ---------- Home's split beside the card's result ----------
+# ---------- Home's Net P&L, its trades as printed ----------
+# TICKET-1362: Home's split card and its verdict sentence left Home (the report keeps the
+# sentence and its split: test_one_trade_one_figure reads them on /mirror). Account progress's
+# Net P&L is the sum of each trade as printed (scope_map.printed_sum), the total of the trades
+# page it opens. Worked by hand (each running value cut toward zero, day by day):
+#   2 Mar  +0.50, running 0.50 -> 0, the trade prints 0; +2.00, running 2.50 -> 2, prints 2
+#   3 Mar  +1.50, running 1.50 -> 1, the trade prints 1
+#   Net P&L 0 + 2 + 1 = 3 (the old card's exact total, cut once, read 4).
 
 
-def test_homes_split_adds_up_to_the_result_printed_on_home(demo, monkeypatch):
+def test_homes_net_pnl_is_its_trades_as_printed(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
-    options = figure_after(body, "Option trades")
-    others = figure_after(body, "Stocks, ETFs and futures")
-    total = figure_after(body, "Whole record")  # the tile's label under All (a chip names its book)
-    assert total == D(4), body
-    assert options + others == total, (options, others, total)
+    net = re.search(r"Net P&L\s*(?:ⓘ\s*)?(" + MONEY.pattern + ")", body)
+    assert net and rupee(net.group(1)) == D(3), body[:600]
 
 
-def test_the_verdict_sentence_says_the_split_as_printed(demo, monkeypatch):
-    body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
-    said = re.search(
-        r"Your option trades made (\S+) \. Your stock, ETF and futures trades made (\S+) \.", body
-    )
-    assert said, body[:600]
-    assert (rupee(said.group(1)), rupee(said.group(2))) == (
-        figure_after(body, "Option trades"),
-        figure_after(body, "Stocks, ETFs and futures"),
-    )
-
-
-# ---------- the card's biggest drop, beside its high and its lowest ----------
+# ---------- Home's biggest drop, beside its high and its lowest ----------
+# The How card that first printed these three is retired (1321, comment 18938). Home prints them
+# now: Know your numbers' Biggest drop "from" its high, and Account progress's chart says the
+# lowest its candle reached (", low …" in the candle's own line). Read here on "/" as rendered.
 
 
 def test_the_biggest_drop_is_the_high_less_the_lowest_as_printed(demo, monkeypatch):
-    html = drawn_from(demo, monkeypatch, DROP).get("/").text
-    body = text(html)
-    drop = figure_after(body, "Biggest drop")
-    high = figure_after(body, "from")
-    lowest = figure_after(body, "Lowest")
+    body = text(drawn_from(demo, monkeypatch, DROP).get("/").text)
+    tile = body.split("Biggest drop", 1)[1]
+    drop = figure_after("Biggest drop" + tile, "Biggest drop")
+    high = figure_after(tile, "from")
+    lowest = figure_after(body, ", low")
     assert (high, lowest) == (D(100), D(-100)), body
     assert high - lowest == -drop, (high, lowest, drop)
 

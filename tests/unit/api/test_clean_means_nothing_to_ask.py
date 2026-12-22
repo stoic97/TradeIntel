@@ -64,16 +64,6 @@ def first_line(client, engine) -> str | None:
     return text(found.group(1)) if found else None
 
 
-def htmx(client, content: bytes) -> str:
-    return client.post(
-        "/upload",
-        data={"csrf_token": token_for(client)},
-        files={"file": ("tradebook.csv", content, "text/csv")},
-        headers={"HX-Request": "true"},
-        follow_redirects=False,
-    ).text
-
-
 def landing(engine) -> str:
     with make_session(engine) as sess:
         return landing_for(sess, sess.scalars(select(m.Trader)).one())
@@ -94,10 +84,16 @@ def test_a_first_upload_with_an_unpriced_contract_goes_straight_home(client):
     assert upload(client, content=UNPRICED_CONTRACT).headers["location"] == "/"
 
 
-def test_through_htmx_its_read_screen_continues_to_home(client):
-    page = htmx(client, UNPRICED_CONTRACT)
-    assert 'href="/">Continue</a>' in page
-    assert "Every row is accounted for on the next screen." not in page
+def test_through_htmx_it_goes_straight_home_without_the_read_screen(client):
+    r = client.post(
+        "/upload",
+        data={"csrf_token": token_for(client)},
+        files={"file": ("tradebook.csv", UNPRICED_CONTRACT, "text/csv")},
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+    assert r.headers.get("HX-Redirect") == "/"  # 1373: no read screen before home
+    assert "Your file is read." not in r.text and "Continue" not in r.text
 
 
 def test_a_trader_whose_only_gap_is_scopes_rate_table_lands_on_home(client, engine):

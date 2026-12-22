@@ -1,0 +1,33 @@
+{#- Your process: five habits, each split two ways, the better side first, one split bar between
+    them (home_habits.habits). Where the sides hold different numbers of trades each is said a
+    trade. A money side takes its own sign's colour, so a better side that lost is red (its bar
+    faded), never green. Each row ends "Why? ›" to its most specific page. -#}
+{%- if hm.habits %}
+<section class="card hm-sec hm-hab" aria-labelledby="hm-hab">
+  <div class="hm-head"><h2 class="card-title" id="hm-hab">Your process</h2><a class="link link--back" href="/process">Your process ›</a></div>
+  <ol class="hm-hab__list">
+    {%- for h in hm.habits %}
+    <li class="hm-hab__row" data-habit="{{ h.name }}">
+      <span class="hm-hab__name">{{ h.name }}</span>
+      <div class="hm-hab__sides">
+        {%- for side, place in ((h.better, "a"), (h.worse, "b")) %}
+        <{{ 'a' if side.href else 'span' }} class="hm-hab__side hm-hab__side--{{ place }}"{% if side.href %} href="{{ side.href }}"{% endif %} data-side="{{ place }}"><span class="hm-hab__label">{{ side.label }}</span>
+          {%- if h.kind == "per_trade" %}<span class="hm-hab__fig num num--{{ side.tone }}">{{ Figure(side.value, "rupees")|rupees }} <small>a trade</small></span><span class="hm-hab__n num">{{ Figure(side.trades, unit_noun())|count }} {{ unit_noun(side.trades) }}</span>
+          {%- elif h.kind == "rupees" %}<span class="hm-hab__fig num num--{{ side.tone }}">{{ Figure(side.value, "rupees")|rupees }}</span>
+          {%- elif h.kind == "rate" %}<span class="hm-hab__fig num">{{ Figure(side.value, "percent")|out_of_a_hundred }}</span>
+          {%- else %}<span class="hm-hab__fig num">{{ Figure(side.value, "months")|count }}</span>{% endif %}</{{ 'a' if side.href else 'span' }}>
+        {%- endfor %}
+        {%- if h.dots %}
+        <div class="hm-hab__dots" aria-hidden="true">{% for d in h.dots %}<span class="hm-dot hm-dot--{{ d.tone }}" title="{{ d.label }}"></span>{% endfor %}</div>
+        {%- elif h.kind == "rate" %}
+        <span class="hm-hab__rates" aria-hidden="true"><span class="hm-hab__rate"><span style="width: {{ h.better.value }}%"></span></span><span class="hm-hab__rate"><span style="width: {{ h.worse.value }}%"></span></span></span>
+        {%- else %}
+        <span class="hm-hab__bar" aria-hidden="true"><span class="hm-hab__bar-a hm-hab__bar--{{ h.bar_a }}" style="width: {{ h.bw }}%"></span><span class="hm-hab__bar-b hm-hab__bar--{{ h.bar_b }}"></span></span>
+        {%- endif %}
+      </div>
+      <a class="hm-hab__why link" href="{{ h.href }}">Why? ›</a>
+    </li>
+    {%- endfor %}
+  </ol>
+</section>
+{%- endif %}

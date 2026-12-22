@@ -1,0 +1,41 @@
+{#- Home's Recently row: Your last session (his latest trading day, 2-3 facts that hold, a
+    timeline of its trades, his own note) beside Your last 30 trading days against all time, and
+    "Your week ›" when the week just closed is in his record. Decided in home_recent; no advice,
+    and the arrows say direction only, never better or worse. -#}
+<div class="hn hn-recent">
+  <div class="hs-row hs-row--recent">
+    {%- if session %}{% set S = session %}
+    <section class="card hs-sec hs-sess{% if S.thin %} hs-sess--thin{% endif %}" aria-labelledby="hs-sess">
+      <div class="hs-head"><h2 class="card-title" id="hs-sess"><span class="hs-sess__title">Your last session</span> <span class="hs-sess__day"><span class="hs-sess__sep">· </span>{{ S.words }}</span></h2><a class="link link--back" href="{{ S.href }}">Open the day ›</a></div>
+      <div class="hs-sess__body{% if S.thin %} hs-sess__body--thin{% endif %}">
+        <div class="hs-sess__said">
+          {%- for line in S.lines %}<p class="hs-sess__line{% if loop.first %} hs-sess__line--lead{% endif %}">{{ line }}</p>{% endfor %}
+          {%- if session_note %}<p class="hs-sess__note">You wrote: “{{ session_note }}”</p>
+          {%- else %}<p class="hs-sess__add"><a class="link" href="{{ session_journal }}">Add a line about this day ›</a></p>{% endif %}
+        </div>
+        <div class="hs-tl" aria-label="Your trades that session, by the time you opened them">
+          <span class="hs-tl__line"></span>
+          {%- for d in S.dots %}<a class="hs-tl__dot hs-tl__dot--{{ d.tone }}" href="{{ S.href }}" title="{{ d.title }}" aria-label="{{ d.title }}" style="left: {{ d.x }}%; width: {{ d.r * 2 }}px; height: {{ d.r * 2 }}px"></a>{% if d.label %}<span class="hs-tl__lab num hs-tl__lab--{{ d.tone }}" style="left: {{ d.x }}%">{{ d.label }}</span>{% endif %}{% endfor %}
+          <span class="hs-tl__t hs-tl__t--a num">{{ S.from }}</span>{% if S.to %}<span class="hs-tl__t hs-tl__t--b num">{{ S.to }}</span>{% endif %}
+        </div>
+      </div>
+    </section>
+    {%- endif %}
+    {%- if lately %}{% set L = lately %}
+    {%- macro arrow(w) %}{% if w %}<span class="hs-lt__arrow" role="img" aria-label="{{ 'higher' if w == 'up' else 'lower' }} than all time">{{ "▲" if w == "up" else "▼" }}</span>{% endif %}{% endmacro %}
+    <section class="hs-sec hs-lately" aria-labelledby="hs-lately">
+      <div class="hs-head"><h2 class="card-title" id="hs-lately">Your last 30 trading days <span class="hs-i" title="Your last 30 days with trades in your file.{% if file_end != L.to %} Trades kept open closed later, up to {{ file_end|day }}.{% endif %}">ⓘ</span></h2></div>
+      <p class="hs-lately__span">{{ L.from|day }} – {{ L.to|day }} · against all time</p>
+      <div class="hs-lt">
+        <{{ "a" if L.rate_href else "div" }} class="hs-lt__cell"{% if L.rate_href %} href="{{ L.rate_href }}"{% endif %}><span class="hs-lt__label">Batting average</span><span class="hs-lt__fig num">{% if L.rate[0] is none %}—{% else %}{{ Figure(L.rate[0], "percent")|out_of_a_hundred }}{% endif %}{{ arrow(L.rate[2]) }}</span>{% if L.rate_bars %}<span class="hs-pb" aria-hidden="true"><span class="hs-pb__a" style="width: {{ L.rate_bars[0] }}%"></span><span class="hs-pb__b" style="width: {{ L.rate_bars[1] }}%"></span></span>{% endif %}<span class="hs-lt__all">{% if L.rate[0] is not none and L.rate[0] == L.rate[1] %}same as all time{% else %}all time: {% if L.rate[1] is none %}—{% else %}{{ Figure(L.rate[1], "percent")|out_of_a_hundred }}{% endif %}{% endif %}</span></{{ "a" if L.rate_href else "div" }}>
+        <{{ "a" if L.href else "div" }} class="hs-lt__cell"{% if L.href %} href="{{ L.href }}"{% endif %}><span class="hs-lt__label">Per trade</span><span class="hs-lt__fig num num--{{ L.per[0]|tone }}">{{ Figure(L.per[0], "rupees")|rupees }}{{ arrow(L.per[2]) }}</span>{% if L.per_bars %}<span class="hs-pb hs-pb--{{ L.per[0]|tone }}" aria-hidden="true"><span class="hs-pb__a" style="width: {{ L.per_bars[0] }}%"></span><span class="hs-pb__b" style="width: {{ L.per_bars[1] }}%"></span></span>{% endif %}<span class="hs-lt__all">{% if L.per[0] == L.per[1] %}same as all time{% else %}all time: <span class="num num--{{ L.per[1]|tone }}">{{ Figure(L.per[1], "rupees")|rupees }}</span>{% endif %}</span></{{ "a" if L.href else "div" }}>
+        <{{ "a" if L.href else "div" }} class="hs-lt__cell"{% if L.href %} href="{{ L.href }}"{% endif %}><span class="hs-lt__label">Trades a day</span><span class="hs-lt__fig num">{{ Figure(L.day[0], unit_noun())|count }}{{ arrow(L.day[2]) }}</span><span class="hs-lt__all">{% if L.day[0] == L.day[1] %}same as all time{% else %}all time: {{ Figure(L.day[1], unit_noun())|count }}{% endif %}</span></{{ "a" if L.href else "div" }}>
+        <{{ "a" if L.href else "div" }} class="hs-lt__cell"{% if L.href %} href="{{ L.href }}"{% endif %}><span class="hs-lt__label">Net P&amp;L</span><span class="hs-lt__fig num num--{{ L.net|tone }}">{{ Figure(L.net, "rupees")|rupees }}</span><span class="hs-lt__all">{{ Figure(L.trades, unit_noun())|count }} {{ unit_noun(L.trades) }}</span></{{ "a" if L.href else "div" }}>
+      </div>
+    </section>
+    {%- endif %}
+  </div>
+  {%- if week_href %}
+  <p class="hn-week"><a class="link hn-week__link" href="{{ week_href }}">Your week ›</a></p>
+  {%- endif %}
+</div>
