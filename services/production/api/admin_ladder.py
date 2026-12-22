@@ -10,13 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
+from typing import cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from services.production import demo
 from services.production.api import scope_map as SM
+from services.production.api import visits
 from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
@@ -31,6 +33,37 @@ def _line(label: str, times: Mapping[int, Iterable[datetime]], since: datetime) 
         "all_time": len(times),
         "last_7_days": sum(1 for at in times.values() if any(t >= since for t in at)),
     }
+
+
+VISIT_LINES = (
+    (visits.DOOR, "Opened the door"),
+    (visits.SAMPLE, "Opened the sample"),
+    (visits.LOGIN, "Opened the login screen"),
+)
+
+
+def visit_lines(sess: Session, *, now: datetime) -> list[dict]:
+    """The first three lines of "Who came and how far": pages served to someone signed out, in
+    the order a visitor meets them, for all time and for the last seven India days (today and
+    the six before it). Pages, not people: the table holds a day, a step and a number."""
+    first_day = (now.astimezone(INDIA_ZONE) - WINDOW).date() + timedelta(days=1)
+    row = m.VisitCount
+    found = {
+        step: (cast(int, total or 0), cast(int, recent or 0))
+        for step, total, recent in sess.execute(
+            select(
+                row.step, func.sum(row.n), func.sum(case((row.day >= first_day, row.n), else_=0))
+            ).group_by(row.step)
+        )
+    }
+    return [
+        {
+            "label": label,
+            "all_time": found.get(step, (0, 0))[0],
+            "last_7_days": found.get(step, (0, 0))[1],
+        }
+        for step, label in VISIT_LINES
+    ]
 
 
 def _by_trader(rows, real: dict) -> dict[int, list[datetime]]:
