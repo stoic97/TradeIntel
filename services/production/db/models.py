@@ -182,8 +182,8 @@ class ApiKey(Base):
 
 
 class GoogleSignIn(Base):
-    """Continue with Google: the Google account an account signs in with, when he chose Continue with
-    Google. One per account and one account per Google account.
+    """Continue with Google: the Google account an account signs in with, when he chose it.
+    One per account, and one account per Google account.
 
     Found by ``google_sub``, Google's own id for the account, which never changes; never by
     ``email``, which a Google account can change and another account can later hold. The email
