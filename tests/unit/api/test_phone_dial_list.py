@@ -71,10 +71,12 @@ ON_MAIN = {
         # in tests/unit/mirror/test_heroes_on_home.py; the chapter dials below are unchanged.
         # TICKET-1242 follow-up: the centre opens Where your money went and Wins and losses its
         # own hero screen (links, hover titles, and that wedge's figure is the screen's aha).
-        "d8bc3604bee12a58c2c47ced3b468c0f63f42e7ffd01163e65c4e10d9ee9e5a9",
+        # Changed by hand, phone and desktop: the Clock wedge's hover title names its last page
+        # "Held past the day", not "Held overnight" (one held set); nothing else.
+        "f6db9c2a8a9e5c51056320b57157be6021f4de33b1fe20f1e9eb7d454a8230bc",
         # Changed by hand: the Clock wedge prints its hour as the trades list it opens totals it
         # (each trade's printed figure added up), not the exact sum cut once.
-        "d0e4bb77bb92f12dcc98e5961e8316331ce68e84b1fa8759b4b5ec738d7263fa",
+        "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
     ],
     "/mirror/chapter/1": [
         "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade

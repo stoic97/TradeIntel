@@ -37,7 +37,9 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # TICKET-1242 follow-up: the centre and Wins and losses open their own hero screens.
     # Changed by hand, with test_phone_dial_list's: the Clock wedge prints its hour as the trades
     # list it opens totals it (each trade's printed figure added up), not the exact sum cut once.
-    "/mirror": "d0e4bb77bb92f12dcc98e5961e8316331ce68e84b1fa8759b4b5ec738d7263fa",
+    # Changed by hand, with test_phone_dial_list's: the Clock wedge's hover title names its last
+    # page "Held past the day", not "Held overnight" (one held set); nothing else.
+    "/mirror": "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
     "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
     # Changed by hand: the clock's costliest hour prints the total of the trades it opens.
     "/mirror/chapter/2": "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",  # held's and strikes' wedges
