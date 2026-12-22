@@ -120,3 +120,22 @@ def test_no_svg_carries_a_script_or_reaches_outside_itself():
 def test_png_logos_are_real_png_images():
     for p in LOGOS.glob("*.png"):
         assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", p.name
+
+
+def test_the_three_letter_marks_were_looked_at_again_and_motilal_oswal_has_its_own():
+    """TICKET-1381: of the three brokers that showed a letter mark in the Other broker list,
+    Motilal Oswal now has its own square mark, taken from its own site's icon. 5paisa and HDFC
+    Securities still publish no square mark Scope can use, so they keep the letter mark, and
+    their rows carry the date they were looked at again."""
+    table = rows()
+    motilal = next(b for b in brokers.BROKERS if b.key == "motilal")
+    assert motilal.logo == "motilal.png"
+    assert (LOGOS / "motilal.png").is_file()
+    assert table["Motilal Oswal"][1] == "motilal.png"
+    assert table["Motilal Oswal"][2] == "https://www.motilaloswal.com/favicon.ico"
+    for key, name in (("5paisa", "5paisa"), ("hdfc", "HDFC Securities")):
+        broker = next(b for b in brokers.BROKERS if b.key == key)
+        assert broker.logo is None, key
+        assert table[name][1] == "letter mark", name
+    for name in ("5paisa", "Motilal Oswal", "HDFC Securities"):
+        assert table[name][3] == "22 Dec 2026", name
