@@ -357,8 +357,21 @@ def test_nothing_about_intent_and_no_result_in_what_is_listed(engine, client):
     html = client.get(f"/journals/{_journal(engine, DAY).id}").text
     listed = " ".join(words for _, words in _decision_links(html)).lower()
     assert listed
-    for word in ("why", "revenge", "tilt", "chase", "discipline", "plan", "fear", "greed",
-                 "impuls", "panic", "should", "mistake", "settlement"):
+    for word in (
+        "why",
+        "revenge",
+        "tilt",
+        "chase",
+        "discipline",
+        "plan",
+        "fear",
+        "greed",
+        "impuls",
+        "panic",
+        "should",
+        "mistake",
+        "settlement",
+    ):
         assert word not in listed, word
     assert "₹" not in listed and "rupee" not in listed
     assert "You said" not in " ".join(words for _, words in _decision_links(html))

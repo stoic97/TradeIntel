@@ -53,15 +53,32 @@
   {%- else %}
   {#- No typed box anywhere on a day. Three taps at most, each saved as it is
       tapped; a note he typed before shows read-only, after the trades. -#}
-  {%- if day_questions %}
+  {%- if day_questions or decision_lines %}
   {#- TICKET-915: one question written from this day's own trades, as amended 7 Dec 2026.
       It describes and never leads, and never asks what a card already shows. It is one of
       the day's three taps (journal/taps.py): the pay question first, then this, then the
       trade cards. The day's shape and its sentence wait for it like the cards' taps; "Skip
       the questions and see the day" below skips it too. Its words wait for D9. A form, so a
-      link can't store an answer. -#}
+      link can't store an answer.
+      The pre-filled day (the founder's ruling of 21 Dec 2026): before it, the decisions his fills prove (journal/decisions.py), one line
+      for each moment, in time order, each opening its trade's card. No result and no reason:
+      what the file shows he did. Their words wait for D9. -#}
   <section class="journal__section">
     <h2 class="card-title">From your file</h2>
+    {%- for line in decision_lines %}
+    <p class="body-small"><a class="link" href="{{ line.href }}">{% if line.when %}{{ line.when }} · {% endif %}{% for d in line.decisions %}{% if not loop.first %} · {% endif %}
+      {%- if d.label == "same_way" %}The same way as the trade before
+      {%- elif d.label == "other_way" %}The other way from the trade before
+      {%- elif d.label == "wait" %}{% if d.seconds < 60 %}Opened within a minute of the trade before closing{% else %}Opened {{ Figure(d.seconds, "seconds")|hold }} after the trade before closed{% endif %}
+      {%- elif d.label == "same_size" %}The same size as the trade before
+      {%- elif d.label in ("larger", "smaller") %}{{ "Larger" if d.label == "larger" else "Smaller" }} than the trade before: {{ Figure(d.lots, "lots")|count }} {{ "lot" if d.lots == 1 else "lots" }} after {{ Figure(d.before, "lots")|count }}
+      {%- elif d.label == "same_day" %}Closed the same day
+      {%- elif d.label == "past_day" %}Held past the day
+      {%- elif d.label == "expiry" %}Held to expiry
+      {%- elif d.label == "quick" %}Closed within five minutes
+      {%- elif d.label == "longer" %}Held longer than five minutes
+      {%- endif %}{% endfor %}</a></p>
+    {%- endfor %}
     {%- for q in day_questions %}
     <form class="card" method="post" action="/journals/{{ journal.id }}/day-answer">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -78,7 +95,9 @@
       {%- endif %}
     </form>
     {%- endfor %}
+    {%- if day_questions %}
     <p class="body-small"><a class="link" href="/journals/answers">What you have said</a></p>
+    {%- endif %}
   </section>
   {%- endif %}
   {%- if rows %}

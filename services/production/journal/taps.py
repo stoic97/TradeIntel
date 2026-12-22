@@ -13,7 +13,7 @@ second question on the first trade is worth less than the first question on the 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 MAX_A_DAY = 3
 
@@ -29,8 +29,19 @@ and
 never on the Journal day, so it never takes one of the day's three."""
 
 
-def pick(trip_ids: Sequence[str], day_questions: int = 0) -> list[tuple[str, str]]:
-    """(trip_id, field) for each per-trade question the day asks, in the order shown."""
+def pick(
+    trip_ids: Sequence[str],
+    day_questions: int = 0,
+    stated: Collection[tuple[str, str]] = (),
+) -> list[tuple[str, str]]:
+    """(trip_id, field) for each per-trade question the day asks, in the order shown. ``stated``:
+    the questions a decision listed on the page already answers (journal/decisions.py), never
+    asked; their tap goes to the next question."""
     room = max(MAX_A_DAY - day_questions, 0)
-    out = [(trip_id, field) for field in ORDER for trip_id in trip_ids]
+    out = [
+        (trip_id, field)
+        for field in ORDER
+        for trip_id in trip_ids
+        if (trip_id, field) not in stated
+    ]
     return out[:room]
