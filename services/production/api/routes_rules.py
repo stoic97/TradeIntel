@@ -331,8 +331,69 @@ def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) 
     }
 
 
-NOTES_SHOWN = 3
-"""His latest notes before a trade on Your rules; Before a trade has the rest."""
+NOTES_SHOWN = 4
+"""His newest notes before a trade on Your rules' Before a trade card."""
+
+
+def _record_met(sess, trader, met: dict) -> None:
+    """Each note his card pairs with a trade, stored once (adherence.NOTE_MET), so /admin can
+    count notes that met a trade without reading a trade. Insert-only: a pairing once shown
+    stays counted."""
+    if not met:
+        return
+    stored = set(
+        sess.scalars(
+            select(m.AdherenceEvent.detail).where(
+                m.AdherenceEvent.trader_id == trader.id,
+                m.AdherenceEvent.detail.startswith(A.NOTE_MET),
+            )
+        )
+    )
+    fresh = [f"{A.NOTE_MET}{note_id}" for note_id in sorted(met)]
+    fresh = [detail for detail in fresh if detail not in stored]
+    if not fresh:
+        return
+    now = datetime.now(UTC)
+    sess.add_all(
+        m.AdherenceEvent(trader_id=trader.id, rule_declaration_id=None, observed_at=now, detail=d)
+        for d in fresh
+    )
+    sess.commit()
+
+
+def _notes(sess, trader, trips) -> dict | None:
+    """Before a trade, once he has a note: how many he noted and how many met a trade, then his
+    newest few, each its time, book and reason and the trade it met (adherence.met_trades: his
+    next trade in that book within 30 minutes), opening that trade's day. Never a result beside
+    his reason (ask, never score, 12 Nov): no net, no win and no rupee figure is read here."""
+    notes = sess.scalars(
+        select(m.PreTradeNote)
+        .where(m.PreTradeNote.trader_id == trader.id)
+        .order_by(m.PreTradeNote.entered_at.desc(), m.PreTradeNote.id.desc())
+    ).all()
+    if not notes:
+        return None
+    met = A.met_trades(list(notes), trips)
+    _record_met(sess, trader, met)
+    rows = []
+    for note in notes[:NOTES_SHOWN]:
+        at = note.entered_at.astimezone(formatting.TRADER_ZONE)  # his clock, as broker_chip
+        trade = met.get(note.id)
+        rows.append(
+            {
+                "when": f"{formatting.local_day(note.entered_at)}, {at:%H:%M}",
+                "book": note.book,
+                "reason": note.reason,
+                "trade": {
+                    "time": f"{trade.entry_ts:%H:%M}",  # as the day page lists it
+                    "instrument": trade.instrument,
+                    "href": f"/mirror/day/{trade.trading_day}",
+                }
+                if trade is not None
+                else None,
+            }
+        )
+    return {"noted": len(notes), "met": len(met), "rows": rows}
 
 
 def _running(view: dict) -> dict:
@@ -416,12 +477,7 @@ def _hub(request, sess, trader, day: str | None) -> dict:
         "offers": _offers(request, sess, trader, trips, imp),
         "has_rule": bool(current),
     }
-    notes = sess.scalars(
-        select(m.PreTradeNote)
-        .where(m.PreTradeNote.trader_id == trader.id)
-        .order_by(m.PreTradeNote.entered_at.desc(), m.PreTradeNote.id.desc())
-        .limit(NOTES_SHOWN)
-    ).all()
+    notes = _notes(sess, trader, trips)
     chip = broker_chip.chip_for(sess, trader)
     return {
         "chip": chip.shown if chip else None,
@@ -433,7 +489,7 @@ def _hub(request, sess, trader, day: str | None) -> dict:
         "whole": whole,
         "minimum": rule_adherence.MINIMUM,
         "governed_href": SM.see_all_href("risk", rules="governed") if whole.governed else None,
-        "notes": list(notes),
+        "notes": notes,
     }
 
 

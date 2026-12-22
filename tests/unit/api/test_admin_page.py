@@ -167,6 +167,17 @@ def seed_everything(engine, trader_id: int) -> None:
             )
         )
         sess.add(m.LeavingCardShown(trader_id=trader_id, copy_version="x", shown_at=THEN))
+        note = m.PreTradeNote(trader_id=trader_id, book="Other", reason="News", entered_at=THEN)
+        sess.add(note)
+        sess.flush()
+        sess.add(
+            m.AdherenceEvent(
+                trader_id=trader_id,
+                rule_declaration_id=None,
+                observed_at=THEN,
+                detail=f"note_met:{note.id}",
+            )
+        )
         sess.add(
             m.LeavingCardAnswer(
                 trader_id=trader_id,
@@ -1822,7 +1833,9 @@ def test_a_load_runs_the_same_queries_for_three_traders_as_for_thirty(app, engin
     # whatever the number of traders.
     # 54 -> 55 on 21 Dec: the three page counts above "Who came and how far" are one read of
     # their own small table (a row a day and step), the same whatever the number of traders.
-    assert few < 55
+    # 55 -> 56 on 23 Dec: "Before a trade, by week" is one read of the notes joined to the
+    # stored record of the ones that met a trade, the same whatever the number of traders.
+    assert few < 56
 
 
 def test_a_load_reads_no_trade_and_no_stored_file_row(app, engine):

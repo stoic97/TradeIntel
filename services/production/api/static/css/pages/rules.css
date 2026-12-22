@@ -75,6 +75,15 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-notes__rows { list-style: none; margin: 0; padding: 0; }
 .rx-notes__rows li { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }
 .rx-notes__rows li:first-child { border-top: 0; padding-top: 0; }
+/* Before a trade: the count under the title, then each note (its time faint, book and reason in
+   ink) with the trade it met, or "no trade within 30 min", on the line under it */
+.rx-notes__under { margin: 0 0 var(--space-3); color: var(--color-muted); }
+.rx-notes__under .num { color: var(--color-ink); font-weight: 600; }
+.rx-notes__row { font: 400 14px/20px var(--font-sans); overflow-wrap: anywhere; }
+.rx-notes__when { color: var(--color-faint); }
+.rx-notes__what { font-weight: 600; color: var(--color-ink); }
+.rx-notes__met { display: flex; align-items: center; min-height: 44px; color: var(--color-muted); }
+.rx-notes__met .link { display: inline-flex; align-items: center; min-height: 44px; }
 .rx-day .table { display: block; overflow-x: auto; }
 
 /* the quiet links */

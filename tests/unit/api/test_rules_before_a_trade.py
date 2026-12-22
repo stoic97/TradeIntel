@@ -31,7 +31,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from services.production.api import admin_view
 from services.production.db import models as m
@@ -52,12 +52,13 @@ NOTES = (
     ("2024-01-04", "11:00", "NIFTY options", "Other"),
 )
 
-# The trade's name as the day page /mirror/day/2024-01-04 lists it (checked below, not assumed).
-TRADE = "NIFTY 25 JAN 20000 CALL"
+# The trade's name and clock as the day page /mirror/day/2024-01-04 lists them ("NIFTY 20000 CE ·
+# 09:30 to 09:40"): the card names a trade as that page does (checked below, not assumed).
+TRADE = "NIFTY 20000 CE"
 
 
 def words(page: str) -> str:
-    return re.sub(r"\s+", " ", _words(page).replace(" .", ".")).strip()
+    return re.sub(r"\s+", " ", _words(page).replace(" .", ".").replace(" ;", ";")).strip()
 
 
 def _at(day: str, clock: str) -> datetime:
@@ -129,10 +130,10 @@ def test_the_card_lists_his_newest_four_each_with_the_trade_it_met(client, engin
     _notes(engine)
     rows = _rows(_block(client.get("/rules").text, "notes"))
     assert rows == [
-        "04 Jan 2024, 11:00 am · NIFTY options · Other no trade within 30 min",
-        f"04 Jan 2024, 9:50 am · Other · Against a move → 10:00 am {TRADE}",
-        f"03 Jan 2024, 9:45 am · NIFTY options · News → 10:00 am {TRADE}",
-        "02 Jan 2024, 9:25 am · NIFTY options · Following a move no trade within 30 min",
+        "04 Jan 2024, 11:00 · NIFTY options · Other no trade within 30 min",
+        f"04 Jan 2024, 09:50 · Other · Against a move → 10:00 {TRADE}",
+        f"03 Jan 2024, 09:45 · NIFTY options · News → 10:00 {TRADE}",
+        "02 Jan 2024, 09:25 · NIFTY options · Following a move no trade within 30 min",
     ]
 
 
@@ -141,9 +142,9 @@ def test_the_trade_a_note_met_opens_its_day(client, engine):
     send(client)
     _notes(engine)
     card = _block(client.get("/rules").text, "notes")
-    met = re.findall(r'<a[^>]*href="([^"]*)"[^>]*>\s*→\s*10:00 am ([^<]*)</a>', card)
+    met = re.findall(r'<a[^>]*href="([^"]*)"[^>]*>\s*→\s*10:00 ([^<]*)</a>', card)
     assert met == [("/mirror/day/2024-01-04", TRADE), ("/mirror/day/2024-01-03", TRADE)]
-    assert TRADE in words(client.get("/mirror/day/2024-01-04").text)
+    assert f"{TRADE} · 10:00 to 10:10" in words(client.get("/mirror/day/2024-01-04").text)
 
 
 def test_one_note_with_no_trade_yet(client, engine):
@@ -181,8 +182,24 @@ def test_admin_counts_the_week_traders_notes_and_notes_that_met_a_trade(client, 
     send(client)
     _notes(engine)
     with make_session(engine) as sess:
-        view = admin_view.build(sess, running_version="x", production=False, now=NOW)
-    weeks = view["before_a_trade"]
+        # The signed-in test trader is a development account, which /admin leaves out: made a
+        # real one here, as a trader's own sign-up is.
+        sess.execute(update(m.Trader).values(development_data=False))
+        sess.commit()
+
+    def week() -> dict:
+        with make_session(engine) as sess:
+            view = admin_view.build(sess, running_version="x", production=False, now=NOW)
+        return view["before_a_trade"]
+
+    # /admin reads no trade: until his Rules card has paired a note, none is counted as met.
+    assert week()[0]["notes"] == 5 and week()[0]["met"] == 0
+    client.get("/rules")
+    client.get("/rules")  # a second look stores nothing more
+    with make_session(engine) as sess:
+        stored = sess.scalars(select(m.AdherenceEvent.detail)).all()
+    assert len(stored) == 3
+    weeks = week()
     # The week of Mon 01 Jan 2024 holds all five notes, one trader, three met (worked above).
     assert weeks[0] == {
         "week": "01 Jan 2024",
