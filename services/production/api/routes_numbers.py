@@ -41,6 +41,7 @@ def your_numbers(request: Request):
         show_all=request.query_params.get("months") == "all",
         year_chosen=year_chosen,
         expiries=expiries,
+        nets=nets,
     )
     view["when"] = N.when(
         trips,
@@ -49,8 +50,8 @@ def your_numbers(request: Request):
         has_expiry=view["has_expiry"],
         nets=nets,
     )
-    view["worst_books"] = N.worst_books(trips)
-    view["day_trades"] = N.day_trades(trips)
+    view["worst_books"] = N.worst_books(trips, nets)
+    view["day_trades"] = N.day_trades(trips, nets)
     view["first_half_hour"] = N.first_half_hour(trips, nets)
     view["overnight"] = N.overnight(trips, nets)
     return page(request, "numbers.html", title="Your numbers", imp=imp, **view)
