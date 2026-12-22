@@ -3,8 +3,9 @@
 Traders journal after the trade, by tap. The tab turns those taps into what only they can show,
 and never repeats Home or Scope:
 
-1. The hero, in Home's blue: his tracker (journal/tracker.py: "Ended by your plan", "Remembered
-   why"), and beside it the next day he hasn't looked back at, its first question right here.
+1. The hero, in Home's blue: his tracker (journal/tracker.py: "Ended at your stop or target",
+   "Remembered why"), and beside it the next day he hasn't looked back at, its first question
+   right here.
    A tap posts to the day page's own routes (/field, /day-answer, /wtp), which land on that day
    with its next question; it is a plain form, so it works with JavaScript off.
 2. "How your trades ended" (the tracker's split and what he called his trades) beside "Your

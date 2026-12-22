@@ -38,9 +38,9 @@ SAID = {
     # mark or apostrophe inside a sentence the tracker writes reads as its HTML entity here.
     "journals.html": (
         "Your Journal Your file shows what you did. Your look-backs show why, and Scope keeps count. "
-        "Your tracker How many of your trades end by your plan? 0 of 10 "
+        "Your tracker How many of your trades end at your stop or target? 0 of 10 "
         "Only your answers can tell. 10 more to &#34;How did it end?&#34; and Scope starts counting. "
-        "Ended by your plan ? of 100 Remembered why ? of 100 "
+        "Ended at your stop or target ? of 100 Remembered why ? of 100 "
         "Your file can&#39;t tell these; only your answers can. Answer &#34;How did it end?&#34; on "
         "10 more trades and Scope fills them in. Then, week by week, you see them move. 0 of 10 "
         "You've looked back at every day. Your next upload brings new ones, 3 taps each. "

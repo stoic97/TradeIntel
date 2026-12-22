@@ -125,7 +125,7 @@ def test_the_two_cards_share_a_row(client):
 
 def test_with_no_answers_the_tracker_says_what_unlocks_it(client):
     text = _text(_block(_main(client.get("/journals").text), "tracker"))
-    assert "How many of your trades end by your plan?" in text
+    assert "How many of your trades end at your stop or target?" in text
     assert (
         'Only your answers can tell. 10 more to "How did it end?" and Scope starts counting.'
         in (text)
@@ -136,7 +136,7 @@ def test_with_no_answers_the_tracker_says_what_unlocks_it(client):
     ) in text
 
 
-def test_ten_answers_draw_ended_by_your_plan(engine, client):
+def test_ten_answers_draw_ended_at_your_stop_or_target(engine, client):
     # 1 Sep: stop, stop, closed. 2 Sep: target, then five closed. 3 Sep: closed.
     # Counted: 10. At stop or target: 3 -> 30 of 100. Days looked back at: 3, so up or down
     # needs 11 - 3 = 8 more. Sides: 3 at stop or target, 7 closed; under 10 a side, so the
@@ -146,9 +146,9 @@ def test_ten_answers_draw_ended_by_your_plan(engine, client):
     _answer(engine, "2026-09-03", ["closed"])
     main = _main(client.get("/journals").text)
     plan = _text(_block(main, "plan").split("</div>", 1)[0])
-    assert plan.startswith("Ended by your plan 30 of 100"), plan
+    assert plan.startswith("Ended at your stop or target 30 of 100"), plan
     assert "Up or down shows after 8 more days looked back at" in plan
-    assert "At your stop or target, not closed by hand" in plan
+    assert "Not closed by hand" in plan
     remembered = _text(_block(main, "remembered").split("</div>", 1)[0])
     assert (
         'Answer "What was the trade?" on 10 more trades to see how often you can say why you '
