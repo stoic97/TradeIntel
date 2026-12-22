@@ -69,10 +69,10 @@ def _a_card(name: str) -> brokers.Broker:
 
 
 def test_a_card_removed_on_connect_leaves_the_doors_line(monkeypatch):
-    kept = brokers.CARDS[:-1]
-    monkeypatch.setattr(brokers, "CARDS", kept)
+    *kept, gone = brokers.CARDS
+    monkeypatch.setattr(brokers, "CARDS", tuple(kept))
     assert door.broker_line() == as_sentence([b.name for b in kept])
-    assert brokers.CARDS[-1].name not in door.broker_line()
+    assert gone.name not in door.broker_line()
 
 
 def test_a_card_added_on_connect_joins_the_doors_line(monkeypatch):
