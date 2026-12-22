@@ -1,8 +1,7 @@
-"""TICKET-1321: "Where the money came from" at phone width, and Home's day table.
+"""TICKET-1321: "Where the money came from" at phone width.
 
 Gate 1: no signed figure on chapter 1's card can wrap between its minus sign and the rupee sign.
 Gate 2: the best and worst five's dates sit beside their bars, not in two lines above the chart.
-Gate 3: "Every day as numbers" says in one line which months it covers, with "All your numbers".
 
 Every history here is made up for the test; no trader's figures.
 """
@@ -90,25 +89,3 @@ def test_the_stylesheet_lays_the_dates_on_the_bars_rows():
     # The chart draws ten rows, five for each list.
     assert "repeat(5, 1fr)" in rules(sheet, ".money-days__group")
     assert not rules(CSS / "app.css", ".money-days"), "app.css still stacks two lines"
-
-
-def day_table(html: str) -> str:
-    found = re.search(r'<details class="hy-details">.*?</details>', html, re.DOTALL)
-    assert found, "no table on the card"
-    return found.group(0)
-
-
-def test_the_day_table_says_which_months_it_covers_with_the_way_to_every_day(client):
-    table = day_table(client.get("/?tf=d").text)
-    assert "Every day as numbers" in table
-    assert (
-        "This table covers the months the chart shows. "
-        '<a class="link" href="/numbers">All your numbers ›</a></p>'
-    ) in table
-    assert table.index("All your numbers") < table.index("<table")
-
-
-def test_the_week_table_gains_no_line(client):
-    table = day_table(client.get("/?tf=w").text)
-    assert "Every week as numbers" in table
-    assert "the chart shows" not in table

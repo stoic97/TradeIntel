@@ -1,7 +1,6 @@
 {#- Home's "How you got here" card (TICKET-987): the verdict above says how much; this says how.
     Every figure is decided in how_you_got_here.build; the chart is its SVG. Chips are links
     the server answers (#how keeps him on the card), so nothing here needs a script. -#}
-{%- set every_number %}<a class="link" href="/numbers">All your numbers ›</a>{% endset %}
 <section class="card hy-card" id="{{ how.anchor }}">
   <h2 class="card-title">How you got here</h2>
   {%- if how.enough %}
@@ -21,9 +20,6 @@
     {{ how.chart }}
     <details class="hy-details">
       <summary class="link">Every {{ how.frame }} as numbers</summary>
-      {%- if how.frame == "day" %}
-      <p class="body-small">This table covers the months the chart shows. {{ every_number }}</p>
-      {%- endif %}
       <table class="table hy-table"><thead><tr><th>{{ how.frame|capitalize }}</th><th class="table__num">{{ unit_noun()|capitalize }}</th><th class="table__num">In the {{ how.frame }}</th><th class="table__num">Ended at</th></tr></thead><tbody>
       {%- for r in how.rows %}<tr class="hy-row"><td><a class="link" href="{{ r.opens }}">{{ r.label }}</a></td><td class="table__num num">{{ Figure(r.candle.trades, unit_noun())|count }}</td><td class="table__num num num--{{ r.net_shown|tone }}">{{ Figure(r.net_shown, "rupees")|rupees }}</td><td class="table__num num num--{{ r.candle.close|tone }}">{{ Figure(r.candle.close, "rupees")|rupees }}</td></tr>{% endfor -%}
       </tbody></table>
@@ -33,7 +29,7 @@
     {%- for f in how.frames %}<a class="hy-chip{% if f.on %} hy-chip--on{% endif %}" href="{{ f.href }}"{% if f.on %} aria-current="true"{% endif %}>{{ f.name }}</a>{% endfor -%}
   </nav>
   <p class="body-small hy-lead">Each candle is your running result over that stretch: the wick is the best and worst it reached. Bars underneath are trades taken. Tap a candle for its trades.</p>
-  <p class="hy-more">{{ every_number }}</p>
+  <p class="hy-more"><a class="link" href="/numbers">All your numbers ›</a></p>
   {%- else %}
   <p class="body">Not enough trades yet.</p>
   {%- endif %}

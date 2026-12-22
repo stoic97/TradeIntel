@@ -67,9 +67,7 @@ def test_the_card_reads_top_down_in_its_order(client):
         "Win/loss ratio",
         '<svg class="hy-chart',
     ]
-    # The day table now opens with a line that links "All your numbers" too (TICKET-1321),
-    # so the closing link is the last one on the card, not the first.
-    at = [html.index(m) for m in markers[:-1]] + [html.rindex(markers[-1])]
+    at = [html.index(m) for m in markers]
     assert at == sorted(at), markers
 
 

@@ -338,16 +338,14 @@ def test_every_class_the_toolkit_draws_is_styled_in_one_app_css_block():
 # Re-taken for TICKET-1201: a book "Your books" gives its own row now has a chip (the demo's
 # Stocks and ETFs), and a book's chip names it on the result tile. The demo's rate is unchanged: it
 # has more than 30 decided trades.
-# Re-taken for TICKET-1321: the day table says which months it covers. Only the three day views
-# move, and each hashes to its old digest with that one paragraph taken out.
 BEFORE = {
-    "all/d": "28df986fd690027bb47e7eb68de81b12839bee06776f0fa3b1dbf477c230a194",
+    "all/d": "a428e61b2b8f419208a5dbdcb9613b7c74da46b30da469ac8d6d8649b4e7cb7e",
     "all/w": "1ef99371e25fc3c68bafd99b31c0309f533945a0f5f5336a20135307346965ce",
     "all/m": "769e138e2e629b9d29863be57440e118f8365517a4fbf0aa20a94be342cb1f84",
-    "crude-options/d": "982c9c2b134024d9e9f452562d49cfc586d6031c3826e47563aafb9cd91cd467",
+    "crude-options/d": "b637c7d332ad6425d674f451e03c50b0d5974832795d3457031e3cdaacfd4a65",
     "crude-options/w": "aaab7dd6726bc57a59b2b81a1584c4bd48ba77f91867b12ff2930d6bb01104f4",
     "crude-options/m": "26113a3a4119da6a45bec2a52968a4dfbaac9f336a64bd8482185710c411a830",
-    "nifty-options/d": "d4429c293c35de96fcd0b5665ecc32b5a185c7397b010bb08fea2a463f17cbd6",
+    "nifty-options/d": "67a7311e38a3e347db90d3e6ac45117d6ee733bc12c2706014d9c09254204415",
     "nifty-options/w": "682a3d5d7a418a281a65baa435238c8a6422633ff74fa5eda5c1d478b2344e8b",
     "nifty-options/m": "a9610fa670b43d41b6e7fba1ec26e2934c1f4d15100c39cfed8cebce175f3815",
     "default": "1ef99371e25fc3c68bafd99b31c0309f533945a0f5f5336a20135307346965ce",
