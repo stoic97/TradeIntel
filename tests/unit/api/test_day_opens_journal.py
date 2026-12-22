@@ -158,3 +158,27 @@ def test_signed_out_behaves_as_before(client, engine):
     page = client.get(f"/mirror/day/{WRITTEN}", follow_redirects=False)
     assert page.status_code == 303
     assert page.headers["location"] == "/login"
+
+
+# ---------- one way to the day Journal: the button, or else the plain link, never both
+
+JOURNAL_LINK = "Your journal for this day"
+
+
+def test_with_the_button_the_plain_journal_link_is_not_repeated(client, engine):
+    journal_id, _ = _with_a_journal(client, engine)
+    page = client.get(f"/mirror/day/{WRITTEN}").text
+    assert page.count(BUTTON) == 1
+    assert JOURNAL_LINK not in page
+    assert page.count(f'href="/journals/{journal_id}"') == 1
+
+
+def test_without_the_button_the_plain_journal_link_stays(client, engine):
+    """A day he has looked back at, read through a filter (no redirect): no taps left, so no
+    button, and the page keeps its one link to the day Journal."""
+    journal_id, _ = _with_a_journal(client, engine)
+    answer(client, journal_id)
+    page = client.get(f"/mirror/day/{WRITTEN}?u=WIDGETOIL").text
+    assert BUTTON not in page
+    assert JOURNAL_LINK in page
+    assert page.count(f'href="/journals/{journal_id}"') == 1
