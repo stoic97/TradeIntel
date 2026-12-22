@@ -46,7 +46,7 @@ class Decision:
     kind: str  # one of KINDS
     label: str
     trip_id: str
-    at: datetime  # the moment it was made: the entry (T3, T4, T7) or the exit (T10, T11)
+    ts: datetime  # when it was made, in the instrument's zone (the loader's): entry or exit
     seconds: int | None = None  # T4: from the prior trip's close to this entry
     lots: int | None = None  # T7: this trade's lots
     before: int | None = None  # T7: the prior trip's lots
@@ -112,7 +112,7 @@ def of_the_day(day: list[mx.Trip], listed: Collection[str] | None = None) -> lis
         if end != "expiry" and timed_one:  # closed by the exchange: T11 does not apply
             quick = t.holding_seconds <= mx.QUICK_CLOSE_SECONDS
             out.append(Decision("T11", "quick" if quick else "longer", t.trip_id, t.exit_ts))
-    return sorted(out, key=lambda d: (d.at, d.trip_id, KINDS.index(d.kind)))
+    return sorted(out, key=lambda d: (d.ts, d.trip_id, KINDS.index(d.kind)))
 
 
 def lines(decisions: Iterable[Decision], day: str) -> list[dict]:
@@ -120,16 +120,16 @@ def lines(decisions: Iterable[Decision], day: str) -> list[dict]:
     on another date says its date; a trade with no times (a day-level file) says none."""
     out: list[dict] = []
     for d in decisions:
-        if out and (out[-1]["trip_id"], out[-1]["at"]) == (d.trip_id, d.at):
+        if out and (out[-1]["trip_id"], out[-1]["ts"]) == (d.trip_id, d.ts):
             out[-1]["decisions"].append(d)
             continue
-        if mx.timeless(d.at):
+        if mx.timeless(d.ts):
             when = None
-        elif d.at.date().isoformat() == day:
-            when = d.at.strftime("%H:%M")
+        elif d.ts.date().isoformat() == day:
+            when = d.ts.strftime("%H:%M")
         else:
-            when = f"{formatting.day(d.at.date().isoformat())} {d.at:%H:%M}"
-        out.append({"trip_id": d.trip_id, "at": d.at, "when": when, "decisions": [d]})
+            when = f"{formatting.day(d.ts.date().isoformat())} {d.ts:%H:%M}"
+        out.append({"trip_id": d.trip_id, "ts": d.ts, "when": when, "decisions": [d]})
     return out
 
 
