@@ -198,3 +198,18 @@ def test_only_the_days_with_taps_left_move(client, engine, monkeypatch):
             assert not JOURNAL.search(block) and f'href="/mirror/day/{iso}"' in block
         else:
             assert len(JOURNAL.findall(block)) == 1, iso
+
+
+@pytest.mark.parametrize("left", [0, 2])
+def test_the_link_reads_open_the_day_whichever_page_it_opens(client, engine, monkeypatch, left):
+    """TICKET-1405: one text for both targets, "Open {day} ›" (the Journal at its moment once
+    he has looked back at the day, Scope's day page before); never "Your journal for"."""
+    _journals(engine)
+    monkeypatch.setattr(journal_day, "taps_left", lambda *args, **kwargs: left)
+    worst = client.get(WORST).text
+    for iso, block in blocks(worst).items():
+        assert f"Open {formatting.day(iso)} ›" in text_of(block), iso
+    run = client.get(RUN).text
+    assert re.search(r"Open \d{2} \w{3} \d{4} ›", text_of(run))
+    for page in (worst, run):
+        assert "Your journal for" not in page
