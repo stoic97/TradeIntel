@@ -44,6 +44,7 @@ HIDE = "Hide until next week"
 AFTER = "After the line: {n} {noun} · net {net} · {made} of {n} made money"
 NO_RULE = "You haven't set a rule yet"
 CHANGE = "Change it"
+KEEP_IT = "Keep it"  # the rule card's own button (_rule_card.html)
 SET_A_RULE = "Set a rule"
 SEND = "Send us a tradebook"
 
@@ -56,7 +57,9 @@ JOURNAL_HEAD = "Your Journal this week"
 NO_JOURNAL = "Nothing written in your Journal this week."
 NEXT_HEAD = "Next week"
 NEXT_LINE = "Keep your rules, change one, or add one."
-KEEP = "Keep my rules"
+NO_RULE_HERE = NO_RULE + "."  # rikk's review of 22 Dec, point 5: a full stop, as the page's others
+GONE = "Keep my rules"  # rikk's review of 22 Dec, point 3: one choice per rule, never one for all
+SECOND_NAME = re.compile(r"If I've|→ stop for the day|→ no new trade")  # 1375's guard
 NOT_REACHED = "Your tradebook ends before the week of {monday} to {friday}."
 
 
@@ -130,6 +133,29 @@ def test_a_rule_set_in_the_middle_of_the_week_counts_from_its_own_day():
 def test_a_week_his_file_ends_inside_counts_only_the_days_his_file_covers():
     (card,) = mod().week_cards(A.count([RULE], TRIPS), MONDAY, "2026-03-18", _weekdays, NETS)
     assert [d.day for d in card.marks] == ["2026-03-16", "2026-03-17", "2026-03-18"]
+
+
+def test_the_rules_week_runs_monday_to_sunday():
+    """rikk's review of 22 Dec, point 4: a trading day on a Saturday (a special session) sits in
+    its week; Monday to Friday left it in none."""
+    assert mod().week_days(MONDAY) == ("2026-03-16", "2026-03-22")
+
+
+def test_a_saturday_session_counts_in_its_week():
+    # 21 Mar is a Saturday the calendar says is open (a special session): s1 +5, s2 +6 -> broken.
+    # The week's days: 16 kept, 18 broken, 20 broken, 21 broken -> kept on 1 of 4.
+    # After the line: b2 -50, c2 +40, c3 -10, s2 +6 -> 4 trades, net -14, 2 made money.
+    sat = [trip("s1", "2026-03-21", "09:20", "09:40", 5), trip("s2", "2026-03-21", "10:00", "10:20", 6)]
+    trips = TRIPS + sat
+    nets = {t.trip_id: t.net for t in trips}
+
+    def is_open(d: date) -> bool:
+        return d.weekday() < 5 or d == date(2026, 3, 21)
+
+    (card,) = mod().week_cards(A.count([RULE], trips), MONDAY, "2026-03-23", is_open, nets)
+    assert [d.day for d in card.marks][-1] == "2026-03-21"
+    assert (card.kept_days, card.traded_days) == (1, 4)
+    assert (card.after.n, card.after.net, card.after.made_money) == (4, D(-14), 2)
 
 
 # ---------- the page, through the route ----------
@@ -262,13 +288,37 @@ def test_the_rules_trades_page_narrows_to_one_week_by_trading_day(client, engine
     in_week = {
         t.trading_day
         for t in trips
-        if monday.isoformat() <= t.trading_day <= (monday + timedelta(days=4)).isoformat()
+        if monday.isoformat() <= t.trading_day <= (monday + timedelta(days=6)).isoformat()
     }
     shown_days = set(re.findall(r"<tr><td>([^<]+)</td>", week))
     assert shown_days <= {date.fromisoformat(d).strftime("%d %b %Y") for d in in_week}
     assert week.count("<tr><td>") <= whole.count("<tr><td>")
     # a week that is not a date is ignored, never an error
     assert client.get(f"/rules/trades?rule={rule_id}&which=after&week=soon").status_code == 200
+    # the week it narrows to is the whole week, Monday to Sunday (review point 4)
+    sunday = monday + timedelta(days=6)
+    assert f"{monday:%d %b %Y} to {sunday:%d %b %Y}:" in words(week)
+
+
+def _count_line(html: str) -> str:
+    """The trades page's count line as he reads it: tags dropped with nothing put in their place,
+    so a space missing between two tags shows (words() puts one in, which hid it)."""
+    line = re.search(r'<h1 class="title">.*?</h1>\s*<p class="body">(.*?)</p>', html, re.DOTALL)
+    assert line is not None
+    return re.sub(r"<[^>]+>", "", line.group(1))
+
+
+def test_the_trades_pages_count_line_has_its_space_after_the_colon(client, engine, monkeypatch):
+    """rikk's review of 22 Dec, point 2: every rule's trades page read "since 01 Sep 2026:18
+    trades". With and without week=, the colon is followed by a space and the count."""
+    tid, trips, _ = _trader_and_trips(engine)
+    monday, _ = _closed_week(trips)
+    rule_id = _rule(engine, tid)
+    for which in ("after", "kept"):
+        for extra in ("", f"&week={monday.isoformat()}"):
+            line = _count_line(client.get(f"/rules/trades?rule={rule_id}&which={which}{extra}").text)
+            assert re.search(r"\d{4}: \d+ trades?\b", line), line
+            assert not re.search(r":\S", line), line
 
 
 def test_without_a_rule_the_page_says_so_and_offers_only_to_set_one(client, engine, monkeypatch):
@@ -277,10 +327,10 @@ def test_without_a_rule_the_page_says_so_and_offers_only_to_set_one(client, engi
     _on(monkeypatch, wednesday)
     html = client.get(ROUTE).text
     said = words(html)
-    assert NO_RULE in said
+    assert NO_RULE_HERE in said
     assert NEXT_HEAD in said
     assert 'href="/rules/set"' in html
-    assert KEEP not in said and CHANGE not in said
+    assert GONE not in said and KEEP_IT not in said and CHANGE not in said
 
 
 def test_next_week_is_one_choice_keep_change_or_add_naming_nothing_for_him(
@@ -289,41 +339,74 @@ def test_next_week_is_one_choice_keep_change_or_add_naming_nothing_for_him(
     tid, trips, _ = _trader_and_trips(engine)
     _monday, wednesday = _closed_week(trips)
     _on(monkeypatch, wednesday)
-    _rule(engine, tid)
+    first = _rule(engine, tid)
+    second = _rule(engine, tid, factor="last_hour", value=14)
     html = client.get(ROUTE).text
     said = words(html)
     assert NEXT_HEAD in said and NEXT_LINE in said
-    assert KEEP in said
-    assert 'action="/week/keep"' in html  # a plain form: works with no script
-    assert CHANGE in said and 'href="/rules/set?factor=most_trades"' in html  # the matching kind
-    assert SET_A_RULE in said and 'href="/rules/set"' in html
+    next_week = html[html.index('data-section="next-week"') :]
+    # review point 3: no one tap for all; each rule in force has the card's own Keep it (the same
+    # form the card posts, a plain form that works with no script) beside its Change it
+    assert GONE not in said and "/week/keep" not in html
+    for rule_id, kind in ((first, "most_trades"), (second, "last_hour")):
+        form = re.search(
+            rf'<form method="post" action="/rules/choice"[^>]*>(?:(?!</form>).)*?'
+            rf'name="rule" value="{rule_id}"(?:(?!</form>).)*</form>',
+            next_week,
+            re.DOTALL,
+        )
+        assert form is not None, rule_id
+        assert 'name="choice" value="keep">Keep it</button>' in form.group(0)
+        assert f'href="/rules/set?factor={kind}">Change it</a>' in form.group(0)
+        assert 'value="pause"' not in form.group(0)  # keep or change; pausing stays on its card
+    assert next_week.count(">Keep it</button>") == 2
+    assert next_week.count('href="/rules/set"') == 1  # Set a rule, once
+    assert SET_A_RULE in said
     # no value is filled in for him on any way out
     assert "value=" not in "".join(re.findall(r'href="/rules/set[^"]*"', html))
 
 
-def test_keep_my_rules_keeps_each_rule_in_force_as_its_cards_keep_it_does(
-    client, engine, monkeypatch
-):
+def test_keep_it_keeps_only_that_rule_and_week_keep_is_gone(client, engine, monkeypatch):
+    """Review point 3: Keep it beside a rule writes the one keep row the card's Keep it writes, for
+    that rule only; POST /week/keep (one keep for every rule) no longer exists."""
     from services.production.api.routes_consent import trader_today
 
     tid, trips, _ = _trader_and_trips(engine)
     _on(monkeypatch, _closed_week(trips)[1])
     first = _rule(engine, tid)
     second = _rule(engine, tid, factor="last_hour", value=14)
-    refused = client.post("/week/keep", data={"csrf_token": "nope"}, follow_redirects=False)
-    assert refused.status_code == 403
+    gone = client.post("/week/keep", data={"csrf_token": token_for(client)}, follow_redirects=False)
+    assert gone.status_code in (404, 405)
+    html = client.get(ROUTE).text
+    assert f'name="rule" value="{first}"' in html  # the form posted below is on the page
     response = client.post(
-        "/week/keep", data={"csrf_token": token_for(client)}, follow_redirects=False
+        "/rules/choice",
+        data={"csrf_token": token_for(client), "rule": str(first), "choice": "keep"},
+        follow_redirects=False,
     )
-    assert response.status_code == 303 and response.headers["location"] == "/rules"
+    assert response.status_code == 303
     with make_session(engine) as sess:
         kept = sess.execute(
             select(m.RuleChoice.rule_id, m.RuleChoice.choice, m.RuleChoice.on_day).where(
                 m.RuleChoice.trader_id == tid
             )
         ).all()
-    today = trader_today().isoformat()
-    assert sorted(kept) == sorted([(first, "keep", today), (second, "keep", today)])
+    assert kept == [(first, "keep", trader_today().isoformat())]
+    assert second not in {k[0] for k in kept}
+
+
+def test_each_rule_shows_by_its_one_name_in_both_sections(client, engine, monkeypatch):
+    """Review point 1 (1375 on main): the rule's own name, as the Rules page shows it, in "Your
+    rules this week" and in "Next week"; never its old if-then name."""
+    tid, trips, _ = _trader_and_trips(engine)
+    _on(monkeypatch, _closed_week(trips)[1])
+    _rule(engine, tid)
+    html = client.get(ROUTE).text
+    rules_part = html[html.index('data-section="week-rules"') : html.index('data-section="week-journal"')]
+    next_part = html[html.index('data-section="next-week"') :]
+    assert "At most 1 trade in a day" in words(rules_part)
+    assert "At most 1 trade in a day" in words(next_part)
+    assert not SECOND_NAME.search(words(html))
 
 
 def test_the_days_he_wrote_in_his_journal_that_week_each_open_their_day(
