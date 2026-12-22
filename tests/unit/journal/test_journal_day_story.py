@@ -60,7 +60,7 @@ from services.production.journal import recency
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.contracts import give_trips_their_contracts
-from tests.helpers.journals import CSRF, PASSWORD, _sign_in, journals_engine
+from tests.helpers.journals import PASSWORD, _sign_in, journals_engine
 
 IST = timezone(timedelta(hours=5, minutes=30))
 DAY = date(2026, 3, 2)
@@ -78,8 +78,15 @@ TRADES = (  # trip id, day, opened, closed, option, lots, net
 )
 
 BUSY = tuple(  # 8 trades, each 2 min, 10 min apart, 1 lot CE: every one closed within 5 min
-    (f"b{i}", DAY, time(9 + (20 + 10 * i) // 60, (20 + 10 * i) % 60),
-     time(9 + (22 + 10 * i) // 60, (22 + 10 * i) % 60), "CE", 1, 50 if i % 2 else -50)
+    (
+        f"b{i}",
+        DAY,
+        time(9 + (20 + 10 * i) // 60, (20 + 10 * i) % 60),
+        time(9 + (22 + 10 * i) // 60, (22 + 10 * i) % 60),
+        "CE",
+        1,
+        50 if i % 2 else -50,
+    )
     for i in range(8)
 )
 """b0 09:20-09:22, b1 09:30-09:32, ... b7 10:30-10:32. Eight trades: six show, two fold."""
@@ -280,9 +287,7 @@ def test_the_result_shape_and_trades_stay_hidden_until_answered(engine, client):
 def test_skip_and_see_the_day_opens_it(engine, client):
     journal_id = _journal(engine, DAY).id
     html = client.get(f"/journals/{journal_id}").text
-    href = htmllib.unescape(
-        re.search(r'href="([^"]+)">Skip and see the day', _main(html)).group(1)
-    )
+    href = htmllib.unescape(re.search(r'href="([^"]+)">Skip and see the day', _main(html)).group(1))
     opened = client.get(href).text
     assert "How the day went" in opened and "jx-step" not in _main(opened)
 
@@ -355,7 +360,9 @@ def test_the_turn_after_the_second_loss_in_a_row(engine, client):
 def test_the_chips_count_the_day(engine, client):
     journal_id = _journal(engine, DAY).id
     _answer_all(client, journal_id)
-    chips = re.search(r'<p class="jx-pchips">(.*?)</p>', client.get(f"/journals/{journal_id}").text, re.S)
+    chips = re.search(
+        r'<p class="jx-pchips">(.*?)</p>', client.get(f"/journals/{journal_id}").text, re.S
+    )
     assert _text(chips.group(1)) == (
         "2× switched side 1× back in within 2 min 2× went bigger 2× closed within 5 min"
     )
@@ -390,13 +397,29 @@ def test_the_second_loss_marker_sits_before_the_first_trade_after_it(engine, cli
 def test_his_answers_show_as_you_and_never_his_reason_beside_a_result(engine, client):
     journal_id = _journal(engine, DAY).id
     posted = _answer_all(client, journal_id)
-    rows = dict(zip(["a1", "a2", "a3", "a4"], _timeline(client.get(f"/journals/{journal_id}").text), strict=True))
-    labels = {"stop": "At my stop", "price": "A price I set", "yes": "Yes"}  # first chips, fields.py
+    rows = dict(
+        zip(
+            ["a1", "a2", "a3", "a4"],
+            _timeline(client.get(f"/journals/{journal_id}").text),
+            strict=True,
+        )
+    )
+    labels = {
+        "stop": "At my stop",
+        "price": "A price I set",
+        "yes": "Yes",
+    }  # first chips, fields.py
     for data in posted:
         trip = data.get("trip_id")
         if "exit_how" in data:
             assert f"You: {labels[data['exit_how']]}" in rows[trip]
-    reasons = ("My setup", "Saw it moving", "Win back", "Someone's call", "Just wanted")  # fields.py
+    reasons = (
+        "My setup",
+        "Saw it moving",
+        "Win back",
+        "Someone's call",
+        "Just wanted",
+    )  # fields.py
     for row in rows.values():
         for said in re.findall(r"You: ([^·]+?)(?= You:|$)", row):
             assert not said.startswith(reasons), f"a reason beside a result: {said}"
@@ -410,6 +433,16 @@ def test_six_trades_show_and_the_rest_fold_under_all_n_trades(busy):
     assert shown.count('class="jx-tl__trade"') == 6
     assert re.search(r"<summary[^>]*>All 8 trades</summary>", fold)
     assert fold.count('class="jx-tl__trade"') == 2
+
+
+def test_a_link_to_a_folded_trade_opens_the_fold(busy):
+    """A link to a trade past the sixth (?trade=, as the old page's) opens "All 8 trades"."""
+    engine, client = busy
+    journal_id = _journal(engine, DAY).id
+    fold = r'<details class="jx-more"( open)?>'
+    shut = re.search(fold, client.get(f"/journals/{journal_id}?then=day").text)
+    opened = re.search(fold, client.get(f"/journals/{journal_id}?then=day&trade=b7").text)
+    assert shut.group(1) is None and opened.group(1) == " open"
 
 
 def test_closed_within_5_min_is_said_once_when_it_is_most_of_the_day(busy):
@@ -438,7 +471,9 @@ def test_one_primary_button_to_the_newest_day_he_has_not_answered(engine, client
     _answer_all(client, journal_id)
     main = _main(client.get(f"/journals/{journal_id}").text)
     buttons = re.findall(r'<a class="btn btn--primary[^"]*" href="([^"]+)">([^<]+)</a>', main)
-    assert buttons == [(f"/journals/{_journal(engine, EARLIER[-1]).id}", "Next day to look back at ›")]
+    assert buttons == [
+        (f"/journals/{_journal(engine, EARLIER[-1]).id}", "Next day to look back at ›")
+    ]
 
 
 # ---------- gate 5: desktop in two columns, no sideways scroll ----------
@@ -451,9 +486,14 @@ def test_desktop_story_left_timeline_right_sticky(engine, client):
     assert "How the day went" in right
     css = PAGE_CSS.read_text(encoding="utf-8")
     desktop = css.split("@media (min-width: 900px)", 1)[1]
-    assert re.search(r"\.jx-daygrid \{ grid-template-columns: minmax\(0, [\d.]+fr\) minmax\(0, 1fr\)", desktop)
+    assert re.search(
+        r"\.jx-daygrid \{ grid-template-columns: minmax\(0, [\d.]+fr\) minmax\(0, 1fr\)", desktop
+    )
     assert re.search(r"\.jx-daygrid__side \{ position: sticky;", desktop)
-    assert re.search(r"\.jx--day \.jx-step, \.jx--day \.jx-locked \{ max-width: 640px;[^}]*margin-inline: auto", css)
+    assert re.search(
+        r"\.jx--day \.jx-step, \.jx--day \.jx-locked \{ max-width: 640px;[^}]*margin-inline: auto",
+        css,
+    )
 
 
 # ---------- what must never be on the day ----------

@@ -28,6 +28,7 @@ from services.production.journal import fields as fl
 from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.form_token import token_for
 from tests.helpers.journals import CSRF, journals_client, journals_engine
 
 DAY = "2026-09-01"  # t01 +500, t02 -400, t03 -400
@@ -75,19 +76,15 @@ def _cards(client, journal_id: int) -> str:
     if "Do you remember this day?" in page:
         token = CSRF.search(page).group(1)
         client.post(f"/journals/{journal_id}/remember", data={"answer": "yes", "csrf_token": token})
-        page = client.get(f"/journals/{journal_id}").text
-    return page
+    # TICKET-1390: a day's trades show once its taps are answered or skipped (skipped here).
+    return client.get(f"/journals/{journal_id}?then=day").text
 
 
 def _card(page: str, trip_id: str) -> str:
-    """The one trade card on the page that is about this trade."""
-    found = [
-        form
-        for form in page.split('<form class="card journal-trade"')[1:]
-        if f'name="trip_id" value="{trip_id}"' in form
-    ]
+    """This trade's row on the day's timeline (TICKET-1390)."""
+    found = page.split(f'<li class="jx-tl__trade" id="trade-{trip_id}">')[1:]
     assert len(found) == 1, (trip_id, len(found))
-    return found[0].split("</form>")[0]
+    return found[0].split("</li>")[0]
 
 
 def _post(client, journal_id: int, token: str, trip_id: str, **answer):
@@ -137,7 +134,8 @@ def test_a_stop_given_on_the_day_counts_on_its_week(engine, client):
 def test_the_card_shows_the_answer_given_on_another_journal(engine, client):
     day = _day(engine)
     week = _week(engine)
-    token = CSRF.search(_cards(client, day.id)).group(1)
+    _cards(client, day.id)
+    token = token_for(client)
     assert _post(client, week, token, "t02", exit_how="closed").status_code == 303
     with make_session(engine) as sess:  # typed before TICKET-1151, on the week
         fl.record(
@@ -146,14 +144,15 @@ def test_the_card_shows_the_answer_given_on_another_journal(engine, client):
         sess.commit()
 
     card = _text(_card(_cards(client, day.id), "t02"))
-    assert "How did it end? I closed it" in card, card
+    assert "You: I closed it" in card, card
     assert "Written before Where was your stop? 95" in card, card
 
 
 def test_a_trade_on_two_journals_is_counted_once(engine, client):
     day = _day(engine)
     week = _week(engine)
-    token = CSRF.search(_cards(client, day.id)).group(1)
+    _cards(client, day.id)
+    token = token_for(client)
     assert _post(client, day.id, token, "t02", exit_how="closed").status_code == 303
     assert _post(client, week, token, "t02", exit_how="stop").status_code == 303
 
@@ -190,7 +189,8 @@ PLANNED = [*(f"t{i:02d}" for i in range(4, 11)), "t11"]
 def test_a_level_trade_is_in_neither_count_and_the_line_says_so(engine, client):
     assert len(NOT_PLANNED) == 31 and len(PLANNED) == 8
     day = _day(engine)
-    token = CSRF.search(_cards(client, day.id)).group(1)
+    _cards(client, day.id)
+    token = token_for(client)
     for tid in NOT_PLANNED:
         assert _post(client, day.id, token, tid, planned="no").status_code == 303
     for tid in PLANNED:
