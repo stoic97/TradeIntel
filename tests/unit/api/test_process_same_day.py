@@ -213,11 +213,22 @@ def test_a_record_with_no_same_day_trade_has_no_trading_figure():
     assert all(not ids for r in rows for ln in r.lines for ids in ln.sets.values())
 
 
-@pytest.mark.parametrize("path", ["/", "/process"])
-def test_the_pages_read_same_day_trades(client, monkeypatch, path):
-    page = drawn_from(client, monkeypatch, RECORD).get(path)
+def test_the_page_reads_same_day_trades(client, monkeypatch):
+    page = drawn_from(client, monkeypatch, RECORD).get("/process")
     assert page.status_code == 200
     assert "Your 3 worst trades lost ₹600" in plain(page.text)
+
+
+def test_homes_card_is_built_from_same_day_trades():
+    # The rows Home draws its Your process card from (process.home_preview), not its markup.
+    preview = P.home_preview(RECORD)
+    assert plain(preview[0].lines[0].text) == (
+        "Your 3 worst trades lost ₹600, as much as your best 1 win made."
+    )
+    assert plain(preview[1].lines[0].text) == (
+        "At your usual size, 1 lot, 8 trades: too few for a rate."
+    )
+    assert plain(preview[2].lines[0].text) == "Made money in 1 of 1 month."
 
 
 def test_the_page_says_what_it_left_out_and_opens_it(client, monkeypatch):
