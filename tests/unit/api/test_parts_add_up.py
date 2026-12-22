@@ -2,7 +2,7 @@
 
 Found in train-3 UAT (1 Dec 2026): each figure was cut to whole rupees on its own, so the parts
 printed beside a total could miss it by a rupee. Home's split (option trades, and stocks, ETFs
-and futures) beside the card's result; the card's biggest drop beside the high it fell from and
+and futures) beside the card's result; Home's biggest drop beside the high it fell from and
 the lowest it reached; a day's trades beside that day's total.
 
 The rule is ``formatting.printed_parts``: the total is rounded once and prints as it does
@@ -150,24 +150,18 @@ def test_homes_net_pnl_is_its_trades_as_printed(demo, monkeypatch):
     assert net and rupee(net.group(1)) == D(3), body[:600]
 
 
-# ---------- the How card's biggest drop, beside its high and its lowest ----------
-# TICKET-1362: the How card left Home (Know your numbers brings Biggest drop back to Home); its
-# template still prints the drop beside its high and its lowest, read here as rendered.
+# ---------- Home's biggest drop, beside its high and its lowest ----------
+# The How card that first printed these three is retired (1321, comment 18938). Home prints them
+# now: Know your numbers' Biggest drop "from" its high, and Account progress's chart says the
+# lowest its candle reached (", low …" in the candle's own line). Read here on "/" as rendered.
 
 
-def test_the_biggest_drop_is_the_high_less_the_lowest_as_printed():
-    from services.production.api import how_you_got_here as H
-    from services.production.api.app import TEMPLATES
-
-    class Imp:
-        fees_available = False
-        export_date = None
-
-    html = TEMPLATES.env.get_template("_how_you_got_here.html").render(how=H.build(DROP, Imp()))
-    body = text(html)
-    drop = figure_after(body, "Biggest drop")
-    high = figure_after(body, "from")
-    lowest = figure_after(body, "Lowest")
+def test_the_biggest_drop_is_the_high_less_the_lowest_as_printed(demo, monkeypatch):
+    body = text(drawn_from(demo, monkeypatch, DROP).get("/").text)
+    tile = body.split("Biggest drop", 1)[1]
+    drop = figure_after("Biggest drop" + tile, "Biggest drop")
+    high = figure_after(tile, "from")
+    lowest = figure_after(body, ", low")
     assert (high, lowest) == (D(100), D(-100)), body
     assert high - lowest == -drop, (high, lowest, drop)
 

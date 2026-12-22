@@ -17,12 +17,14 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from services.production.api import home_habits as H
 from services.production.api import process as P
 from services.production.api import scope_facts as SF
 from services.production.api import trade_list as TL
 from services.production.journal import periods as pd
 from services.production.journal import prose
 from services.production.journal import sections as sec
+from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.drawn_record import drawn_from, trip
 
@@ -220,15 +222,17 @@ def test_the_page_reads_same_day_trades(client, monkeypatch):
 
 
 def test_homes_card_is_built_from_same_day_trades():
-    # The rows Home draws its Your process card from (process.home_preview), not its markup.
-    preview = P.home_preview(RECORD)
-    assert plain(preview[0].lines[0].text) == (
+    # The rows Home's Your process draws from (home_habits.process_rows), not its markup, and
+    # its Consistency row's one months figure.
+    rows = H.process_rows(RECORD)
+    assert plain(rows["risk"].lines[0].text) == (
         "Your 3 worst trades lost ₹600, as much as your best 1 win made."
     )
-    assert plain(preview[1].lines[0].text) == (
+    assert plain(rows["sizing"].lines[0].text) == (
         "At your usual size, 1 lot, 8 trades: too few for a rate."
     )
-    assert plain(preview[2].lines[0].text) == "Made money in 1 of 1 month."
+    months = mx.months_made_money(RECORD)
+    assert (months.made, months.of) == (1, 1)
 
 
 def test_the_page_says_what_it_left_out_and_opens_it(client, monkeypatch):
