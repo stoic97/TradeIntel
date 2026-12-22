@@ -358,8 +358,8 @@ def days_that_show_trades(sess, trader: m.Trader, days: list[str]) -> dict[str, 
     """Of these days, each whose one-day Journal opens on its trades, by its Journal's id. A day
     with no Journal of its own, or whose page asks a question before its trades (the remember
     door, 906), is left out, so a link to it goes where its trades are shown instead: "a figure
-    opens its evidence" (TICKET-1405, option (a)). One place for the question, so a later change
-    to what a day page hides changes every link that reads it."""
+    opens its evidence" (the day-page ruling, option (a)). One place for the question, so a
+    later change to what a day page hides changes every link that reads it."""
     wanted = set(days)
     journals = [
         j

@@ -276,7 +276,7 @@ def challenge_begin(
     already in force) and start a challenge on it as the challenge page starts one, in one
     request and one commit. Then the Rules tab, whose hero shows it running.
 
-    From a finished challenge (TICKET-1398) the tap names its rules instead (``rule``, his own
+    From a finished challenge the tap names its rules instead (``rule``, his own
     rule ids, one to three, as the challenge page takes them) and 10 or 20 days: nothing is
     saved but the new challenge."""
     if not require_csrf(request, csrf_token):
