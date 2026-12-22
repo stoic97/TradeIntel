@@ -43,7 +43,7 @@ FIRST_DAY = "2024-01-05"
 
 
 def words(page: str) -> str:
-    return re.sub(r"\s+", " ", _words(page).replace(" .", ".")).strip()
+    return re.sub(r"\s+", " ", _words(page)).replace(" .", ".").replace(" ;", ";").strip()
 
 
 @pytest.fixture()
@@ -144,7 +144,11 @@ def test_one_tap_saves_the_rule_as_set_a_rule_would_and_starts_ten_days(client, 
     # What Set a rule saves, from the Rules page: the source the tap must match.
     client.post(
         "/rules/set",
-        data={"factor": "most_lots", "value": "1", "csrf_token": token(client, "/rules/set")},
+        data={
+            "factor": "most_lots",
+            "value": "1",
+            "csrf_token": token(client, "/rules/set?factor=most_lots"),
+        },
     )
     (by_set,) = _rows(engine, m.RuleDeclaration)
     expected = _rule(by_set)
@@ -193,14 +197,19 @@ def test_the_page_after_the_tap_shows_the_running_challenge(client, engine, size
     hero = _hero(after)
     assert 'data-state="running"' in hero
     assert "Take a 10-day challenge." not in words(hero)
-    assert "Stay at 1 lot" in words(hero)
+    # the rule it set, by its one name: "At most 1 lot a trade" once 1394 (#551) is on main
+    assert "At most 1 lot" in words(hero)
 
 
 def test_a_rule_already_in_force_is_reused_not_saved_twice(client, engine, sized):
     send(client)
     client.post(
         "/rules/set",
-        data={"factor": "most_lots", "value": "1", "csrf_token": token(client, "/rules/set")},
+        data={
+            "factor": "most_lots",
+            "value": "1",
+            "csrf_token": token(client, "/rules/set?factor=most_lots"),
+        },
     )
     (mine,) = _rows(engine, m.RuleDeclaration)
     _tap(client)
@@ -213,7 +222,11 @@ def test_a_paused_rule_is_not_reused(client, engine, sized):
     send(client)
     client.post(
         "/rules/set",
-        data={"factor": "most_lots", "value": "1", "csrf_token": token(client, "/rules/set")},
+        data={
+            "factor": "most_lots",
+            "value": "1",
+            "csrf_token": token(client, "/rules/set?factor=most_lots"),
+        },
     )
     (mine,) = _rows(engine, m.RuleDeclaration)
     client.post(

@@ -1,8 +1,9 @@
 {#- Your focus. Set: his newest standing rule in force, its last four weeks Monday to Friday from
     Your rules' own card (kept, broken, no trades) and that card's after-the-line figures. Not
     set: shown only with an option to pick (a founder ruling; Guide me's "Your rules" step then
-    lights the nav's Rules); up to three rules of kinds rules/ can check, each from his own finding, each opening Set a
-    rule on its kind (home_habits.focus_options). -#}
+    lights the nav's Rules); up to three rules of kinds rules/ can check, each from his own finding
+    (home_habits.focus_options), each opening the Rules tab's one-tap challenge start with that
+    option chosen (one path, rikk's ruling of 22 Dec 2026). -#}
 {%- if hm.focus %}
 {%- set focus = hm.focus %}
 <section class="card hm-sec hm-focus" aria-labelledby="hm-focus" data-focus="set">
@@ -30,7 +31,7 @@
         <span class="hm-fo__rule">{{ o.words }}</span>
         <span class="hm-fo__why">{% if o.why == "trades_a_day" %}{{ o.label }} made <span class="num num--{{ o.value|tone }}">{{ Figure(o.value, "rupees")|rupees }}</span>{% else %}Usual {{ o.usual }} made money <span class="num">{{ Figure(o.usual_rate, "percent")|out_of_a_hundred }}</span>; <span class="num">{{ Figure(o.top, "lots")|count }}</span> lots or more, <span class="num">{{ Figure(o.top_rate, "percent")|out_of_a_hundred }}</span>{% endif %}</span>
       </div>
-      <a class="btn btn--secondary hm-fo__btn" href="{{ o.href }}">Make this my focus</a>
+      <a class="btn btn--secondary hm-fo__btn" href="/rules?focus={{ o.kind }}#rx-hero">Make this my focus</a>
     </li>
     {%- endfor %}
   </ol>

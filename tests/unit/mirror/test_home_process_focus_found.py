@@ -548,7 +548,8 @@ def test_with_no_focus_the_card_sits_after_whats_working_and_offers_set_a_rule(
     )
     assert 'href="/rules"' in focus and 'data-focus="pick"' in focus
     for href in re.findall(r'class="btn btn--secondary hm-fo__btn" href="([^"]+)"', focus):
-        kind = re.search(r"factor=(\w+)", unescape(href)).group(1)
+        # 1397: "Make this my focus" opens the Rules tab's one-tap start with that kind chosen
+        kind = re.search(r"^/rules\?focus=(\w+)#rx-hero$", unescape(href)).group(1)
         assert kind in chips.FACTORS
     assert html.index('id="hm-works"') < html.index('id="hm-focus"')
 
