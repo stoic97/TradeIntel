@@ -3,24 +3,23 @@
 ``formatting.held_not_counted`` is the one source of "position(s) held past the day is/are not
 counted here." A template prints them by calling it, never by typing them, whole or in pieces
 (``position{{ " held past the day is" if n == 1 else ... }} not counted here.``). So no template
-under services/production/api/templates may hold the full phrase or its tail "not counted
-here"; and the pages that call the helper keep calling it, so this guard has something real to
-protect.
+under services/production/api/templates may hold "held past the day is" or "are" followed,
+within the same line, by "not counted here"; and the pages that call the helper keep calling
+it, so this guard has something real to protect. Other words that end "not counted here"
+(a share's lot, on the after-a-loss card) are their own and are not this guard's.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
 API = Path("services/production/api")
 TEMPLATES = API / "templates"
-TYPED = (
-    "held past the day is not counted here",
-    "held past the day are not counted here",
-    "not counted here",
-)
+# The whole phrase, or its pieces joined by a Jinja choice on the same line.
+TYPED = re.compile(r"held past the day (?:is|are)\b[^\n]*?not counted here", re.IGNORECASE)
 CALLERS = (
     TEMPLATES / "_against.html",
     TEMPLATES / "scope" / "_past_number.html",
@@ -31,10 +30,9 @@ CALLERS = (
 
 def test_no_template_types_the_held_not_counted_words():
     typed = sorted(
-        f"{path.as_posix()}: {words!r}"
+        f"{path.as_posix()}: {found.group(0)!r}"
         for path in TEMPLATES.rglob("*.html")
-        for words in TYPED
-        if words in path.read_text(encoding="utf-8").lower()
+        for found in TYPED.finditer(path.read_text(encoding="utf-8"))
     )
     assert typed == [], "print these words with held_not_counted(n), formatting.py's"
 
