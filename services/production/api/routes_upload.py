@@ -672,8 +672,12 @@ def _read(request: Request, sess, imp: m.Import, onward: str):
 
     The final counts, once, and the latest rebuilt trade. A file that rebuilt no
     trade has nothing to show here; htmx is sent straight to its review, which says
-    what happened to every row.
+    what happened to every row. A clean first record is sent straight home as well:
+    the browser posts through htmx, so a read screen here would be the stop before
+    home that the plain post already skips.
     """
+    if onward == "/":
+        return Response(status_code=200, headers={"HX-Redirect": onward})
     latest = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts.desc())
     ).first()
