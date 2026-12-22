@@ -115,16 +115,22 @@ jobs:
       # run on one worker, so the site is rendered once a shard; any other test stays with its
       # file's worker, as under loadfile, so what a file builds once per process is built once
       # (tests/helpers/worker_groups.py). The slowest files go out first (tests/helpers/shards.py).
+      # Coverage of production and shared code, reported, not gated (TICKET-1231): each xdist
+      # worker measures its own tests and pytest-cov combines the workers into this shard's one
+      # data file (COVERAGE_FILE). No report here and no --cov-fail-under: the checks job reads
+      # the shards' files and prints the figures.
       - name: Tests
-        run: uv run pytest tests -m "not research_fit" --dist loadgroup --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: uv run pytest tests -m "not research_fit" --dist loadgroup --shard ${{ matrix.shard }}/${{ strategy.job-total }} --cov=services/production --cov=services/shared --cov-report=
         # Each test's temp folder and database on memory, not the runner's disk (TICKET-1123).
         env:
           TMPDIR: /dev/shm
           # The runner has 4 logical CPUs on 2 cores, and -n auto counts cores: one worker per CPU.
           PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
+          # Not a dot-file: upload-artifact leaves hidden files out.
+          COVERAGE_FILE: out/coverage-shard-${{ matrix.shard }}
 
-      # A red run's totals and timings are kept too (TICKET-1120).
-      - name: Upload this shard's totals and timing ledger
+      # A red run's totals and timings are kept too (TICKET-1120), and its coverage data.
+      - name: Upload this shard's totals, timing ledger and coverage data
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -132,6 +138,7 @@ jobs:
           path: |
             out/shard_totals.json
             out/timing_ledger.json
+            out/coverage-shard-${{ matrix.shard }}
 
       - name: Timing table in the job summary
         if: always() && hashFiles('out/timing_ledger.json') != ''
@@ -144,11 +151,12 @@ jobs:
     needs: [lint, tests]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # 10, not 5: the coverage steps install coverage (each step stops itself at 3 minutes).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download every shard's totals and timing ledger
+      - name: Download every shard's totals, timing ledger and coverage data
         uses: actions/download-artifact@v4
         with:
           pattern: shard-*
@@ -157,6 +165,57 @@ jobs:
       # One line for the whole suite; fails unless every shard reported once and none was red.
       - name: Totals
         run: python3 tests/helpers/shards.py totals out/shards/*/shard_totals.json
+
+      # Coverage, reported, not gated (TICKET-1231, the ruling of 17 Dec on 937): each shard's
+      # figure and the shards combined, in the job summary and as a notice. No threshold. These
+      # steps never fail the job: continue-on-error, a time limit of their own, and a missing
+      # data file is a line saying so. coverage comes from uv.lock (the dev group only).
+      - name: Set up uv for the coverage figures
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Coverage in the job summary
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          set +e
+          cov() { uv run --frozen --no-sync coverage "$@"; }
+          echo "### Coverage of services/production and services/shared (reported, not gated)" >> "$GITHUB_STEP_SUMMARY"
+          if ! uv sync --frozen --only-group dev; then
+            echo "Coverage: coverage could not be installed, so no figure in this run." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          files=()
+          shards=0
+          for dir in out/shards/shard-*/; do
+            [ -d "$dir" ] || continue
+            shards=$((shards + 1))
+            n=$(basename "$dir"); n=${n#shard-}
+            file="${dir}coverage-shard-$n"
+            if [ -f "$file" ] && figure=$(cov report --data-file="$file" --format=total --precision=1); then
+              echo "- shard $n: ${figure}%" >> "$GITHUB_STEP_SUMMARY"
+              files+=("$file")
+            else
+              echo "- shard $n: no coverage data file" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if [ ${#files[@]} -eq 0 ]; then
+            line="no shard uploaded a coverage data file, so no combined figure"
+          elif cov combine --keep --data-file=out/coverage-combined "${files[@]}" \
+            && total=$(cov report --data-file=out/coverage-combined --format=total --precision=1); then
+            line="${total}% combined, from ${#files[@]} of ${shards} shards"
+          else
+            line="the shards' data files did not combine, so no combined figure"
+          fi
+          echo "**Coverage: ${line}**" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Coverage::${line}"
+          exit 0
 
       - name: Lint and every shard passed
         if: always()
