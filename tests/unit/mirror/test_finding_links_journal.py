@@ -10,9 +10,10 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
+import pytest
 from sqlalchemy import select
 
-from services.production.api import formatting
+from services.production.api import formatting, journal_day
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.shared.schemas import scope_v1 as s
@@ -36,6 +37,14 @@ ASKS = re.compile(
 
 def text_of(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).replace("&#39;", "'").split())
+
+
+@pytest.fixture(autouse=True)
+def looked_back(monkeypatch):
+    """TICKET-1405: these pages link a day's Journal at its moment once he has looked back at
+    it (no taps left); a day with taps left opens Scope's day page instead, tested below. The
+    Journals here are written by hand, so every day is read as looked back at."""
+    monkeypatch.setattr(journal_day, "taps_left", lambda *args, **kwargs: 0)
 
 
 def _journals(engine, *, top: int = 1, skip: set[str] = frozenset()) -> None:
@@ -157,3 +166,35 @@ def test_the_new_words_ask_and_do_not_explain(client, engine):
         for pattern, why in CLAIM_PATTERNS:
             found = re.search(pattern, said)
             assert found is None, f"{url}: {why}: {found.group(0)!r}"
+
+
+# ---------- TICKET-1405: a day with taps left opens Scope's day page, every trade on it ----------
+
+
+def test_a_day_with_taps_left_links_scopes_day_page_not_the_journal(client, engine, monkeypatch):
+    """A figure opens its evidence: before he has looked back at a day its Journal day asks its
+    taps first and hides the trades, so the worst-days and run pages open Scope's day page."""
+    _journals(engine)
+    monkeypatch.setattr(journal_day, "taps_left", lambda *args, **kwargs: 2)
+    worst = client.get(WORST).text
+    assert not JOURNAL.search(worst)
+    for iso, block in blocks(worst).items():
+        assert f'href="/mirror/day/{iso}"' in block, iso
+    run = client.get(RUN).text
+    assert not JOURNAL.search(run)
+    assert re.search(r'href="/mirror/day/\d{4}-\d{2}-\d{2}"', run)
+
+
+def test_only_the_days_with_taps_left_move(client, engine, monkeypatch):
+    _journals(engine)
+    first = next(iter(blocks(client.get(WORST).text)))
+    with make_session(engine) as sess:
+        first_id = sess.scalars(select(m.Journal.id).where(m.Journal.period_start == first)).one()
+    monkeypatch.setattr(
+        journal_day, "taps_left", lambda request, sess, trader, journal: int(journal.id == first_id)
+    )
+    for iso, block in blocks(client.get(WORST).text).items():
+        if iso == first:
+            assert not JOURNAL.search(block) and f'href="/mirror/day/{iso}"' in block
+        else:
+            assert len(JOURNAL.findall(block)) == 1, iso
