@@ -59,11 +59,13 @@ def test_different_trades_say_so_on_the_page(engine, client):
     assert LABEL in client.get(f"/journals/{_add_version(engine, ['t99'])}").text
 
 
-def test_different_trades_say_so_in_the_list(engine, client):
-    _add_version(engine, ["t99"])
-    assert (
-        'num--label">updated<' in client.get("/journals").text
-    )  # the list says it changed, never a version number
+def test_different_trades_say_so_on_the_day_the_tab_opens(engine, client):
+    """TICKET-1387: the Journal tab has no list to tag; its day opens the newest version, and
+    that page says the upload changed it (never a version number on the tab)."""
+    version = _add_version(engine, ["t99"])
+    tab = client.get("/journals").text
+    assert f'href="/journals/{version}"' in tab and "Version 2" not in tab
+    assert LABEL in client.get(f"/journals/{version}").text
 
 
 def test_a_first_version_says_nothing(engine, client):

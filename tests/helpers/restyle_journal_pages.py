@@ -5,7 +5,7 @@ from __future__ import annotations
 import types
 from decimal import Decimal
 
-from services.production.journal import month_view
+from services.production.journal import month_view, tracker
 from services.shared.schemas import scope_v1 as s
 
 NS = types.SimpleNamespace
@@ -85,15 +85,25 @@ CONTEXT = {
         "days": [],
         "first_upload": True,
     },
+    # TICKET-1387: the Journal tab. No answers yet, every day looked back at, one day of his.
     "journals.html": {
-        "latest": [
-            journal(3, "2026-09-08", "2026-09-08", version=2, opened=False),
-            journal(2, "2026-09-07", "2026-09-07"),
+        "T": tracker.count([], {}),
+        "TW": tracker,
+        "tonight": None,
+        "week": [
+            {
+                "j": journal(3, "2026-09-08", "2026-09-08"),
+                "wd": "Tue",
+                "net": Decimal(-1200),
+                "looked": True,
+                "due": False,
+            }
         ],
-        "total": 8,
-        "catch_up_count": 3,
+        "worth_rows": [],
+        "looked_worth": 0,
+        "has_journals": True,
     },
-    "journals.html#none": {"latest": [], "total": 0, "catch_up_count": 0},
+    "journals.html#none": {"T": tracker.count([], {}), "TW": tracker, "has_journals": False},
     # TICKET-906: the catch-up list is a month calendar. One day worth a look and answered,
     # and a two-day Journal in the strip under the grid.
     "journals_catch_up.html": {

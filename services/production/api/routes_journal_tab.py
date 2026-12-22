@@ -99,7 +99,6 @@ def journal_tab(request: Request):
             sess.commit()
 
     day_journals = [j for j in newest if j.period_start == j.period_end]
-    by_day = {j.period_start: j for j in day_journals}
     # A day looked back at: one with an answered trade on it (as tracker.count reads it).
     looked = {t.trading_day for t in record if t.trip_id in given}
     due = [j for j in day_journals if j.period_start not in looked]
@@ -139,6 +138,6 @@ def journal_tab(request: Request):
         week=week,
         worth_rows=worth_rows,
         looked_worth=sum(1 for r in worth_rows if r["looked"]),
-        has_days=bool(by_day),
+        has_journals=bool(newest),
         leaving_card=leaving if card else None,
     )

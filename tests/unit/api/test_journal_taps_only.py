@@ -349,6 +349,9 @@ def test_reasons_and_stops_are_never_counted_against_results(engine, client):
             "csrf_token": CSRF.search(html).group(1),
         },
     )
-    listing = _readable(client.get("/journals").text)
+    # TICKET-1387: the Journal tab asks the next question in its hero (its chips name the
+    # reasons); what it counts is everything else on the page.
+    tab = client.get("/journals").text
+    listing = _readable(tab[: tab.index('data-jx="ask"')] + tab[tab.index('data-jx="ended"') :])
     assert "My setup" not in listing and "What was the trade?" not in listing
     assert "Did it have a stop?" not in listing
