@@ -64,7 +64,6 @@ def _trades(sess, imp: m.Import, n: int) -> m.Import:
                 risk_unit_source=s.RiskUnitSourceV1.UNAVAILABLE,
             )
         )
-    imp.trips_reconstructed = n
     return imp
 
 
