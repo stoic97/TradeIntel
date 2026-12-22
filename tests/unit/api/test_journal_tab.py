@@ -353,12 +353,9 @@ def test_the_reason_tally_beside_results_is_gone(engine, client):
     assert "said after the trade" not in _text(main)
 
 
-def test_signed_out_the_tab_shows_nothing_of_anyone(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    response = TestClient(create_app()).get("/journals", follow_redirects=False)
+def test_signed_out_the_tab_shows_nothing_of_anyone(client):
+    client.cookies.clear()
+    response = client.get("/journals", follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/login"
 
 
