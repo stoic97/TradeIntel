@@ -161,26 +161,6 @@ def _view(sess, trader, row: m.Challenge, trips) -> dict:
     }
 
 
-def home_card(sess, trader, trips) -> dict | None:
-    """Home's card while a challenge runs: how far it has got, and the pull back when a day of
-    it has passed beyond his latest file (ADR-007 has no email, so this is the only one)."""
-    row = _latest(sess, trader)
-    if row is None or row.ended_at is not None:
-        return None
-    view = _view(sess, trader, row, trips)
-    if not view["running"]:
-        return None
-    waiting, today = view["progress"].next_day, trader_today()
-    # Never on a day his exchange is shut, or one its calendar can't speak for.
-    open_today = view["calendar"].is_open(today)
-    view["waiting"] = (
-        (view["progress"].so_far + 1)
-        if waiting is not None and waiting < today and open_today
-        else None
-    )
-    return view
-
-
 @router.get("/challenge", response_class=HTMLResponse)
 def challenge_page(request: Request):
     with make_session(request.app.state.engine) as sess:

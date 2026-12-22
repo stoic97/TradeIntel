@@ -886,8 +886,6 @@ ROWS: list[Callable[[Reading], Row]] = [
 ]
 """The page's rows, in order. A later row is one more builder here."""
 
-HOME_ROWS = ("risk", "sizing", "consistency")
-
 
 def _was(today: Line, earlier: Line | None) -> Line:
     if (
@@ -940,9 +938,3 @@ def members(
             if key in ln.sets:
                 return ln.sets[key]
     return None
-
-
-def home_preview(trips) -> list[Row]:
-    """Home's three rows, each with its first line, over his whole record (Home has no filter)."""
-    rows = [row for row in build(Reading(list(trips))) if row.key in HOME_ROWS]
-    return [dataclasses.replace(row, lines=row.lines[:1]) for row in rows]

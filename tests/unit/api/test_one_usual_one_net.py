@@ -20,7 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from services.production.api import asking
+from services.production.api import asking, formatting
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -92,8 +92,13 @@ def test_every_journal_page_prints_the_usual_one_way(demo, monkeypatch):
 # read on the card's own template, drawn from the same record as "/" drew it.
 
 
-def card(html: str) -> str:
-    return re.search(r'<section[^>]*id="how".*?</section>', html, re.DOTALL).group(0)
+# The How card's template is retired (1321, comment 18938). The readout's figure and the rows
+# beside it are decided in the candle builder, read here on the view it returns.
+
+
+def readout_row(view: dict) -> dict:
+    """The row of the period the readout describes (not always the newest: latest_usual)."""
+    return next(r for r in view["rows"] if r["candle"] is view["last"])
 
 
 @pytest.mark.parametrize(
@@ -109,23 +114,9 @@ def card(html: str) -> str:
     ],
 )
 def test_the_readout_and_the_row_beside_it_print_one_net(demo, query):
-    html = card(how_card.of(demo.engine, "usualreader", query))
-    readout = plain(
-        re.search(r'<span class="hy-readout__net">.*?</span> in the', html, re.DOTALL).group(0)
-    )
-    # The readout's period is not always the newest row (TICKET-1027's latest_usual): its own row.
-    when = plain(
-        re.search(r'<span class="hy-readout__when">(.*?)</span>', html, re.DOTALL).group(1)
-    ).split(" · ")[0]
-    rows = {
-        cells[0]: cells
-        for cells in (
-            [plain(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.DOTALL)]
-            for r in re.findall(r'<tr class="hy-row">(.*?)</tr>', html, re.DOTALL)
-        )
-    }
-    in_the_period = rows[when][2]
-    assert in_the_period in readout, (query, when, readout, in_the_period)
+    view = how_card.of(demo.engine, "usualreader", query)
+    assert view["enough"], query
+    assert view["last_net"] == readout_row(view)["net_shown"], query
 
 
 def paise_trip(tid: str, day: str, net: str) -> mx.Trip:
@@ -164,19 +155,16 @@ def test_with_paise_the_readout_prints_the_rows_figure(demo, monkeypatch):
 
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (PAISE, real(sess, trader)[1]))
-    html = card(how_card.of(demo.engine, "usualreader", "?tf=d"))
-    readout = plain(
-        re.search(r'<span class="hy-readout__net">.*?</span> in the', html, re.DOTALL).group(0)
-    )
-    first_row = re.search(r'<tr class="hy-row">(.*?)</tr>', html, re.DOTALL).group(1)
-    in_the_period = [plain(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", first_row, re.DOTALL)][2]
-    assert in_the_period == "+₹1"
-    assert readout == "1 trade · +₹1 in the"
+    view = how_card.of(demo.engine, "usualreader", "?tf=d")
+    first_row = view["rows"][0]
+    assert formatting.rupees(first_row["net_shown"]) == "+₹1"
+    assert view["last"].trades == 1
+    assert formatting.rupees(view["last_net"]) == "+₹1"
 
 
 # ---------- 7. the card's rows against a hand-worked case ----------
-# The home-card digests in test_charts_toolkit were re-taken from program output when the "In the
-# day" column became the difference of the closes as written. The rule they pin, worked by hand:
+# Each row's "In the day" figure is the difference of the closes as written (the card's rendered
+# digests that once pinned it left with the card). The rule, worked by hand:
 #   2 Mar +100.40, ending at 100.40;  3 Mar -50.70, ending at 49.70;  4 Mar +20.90, ending at 70.60.
 #   Rows, newest first: 4 Mar 70 - 49 = +₹21, ended ₹70; 3 Mar 49 - 100 = −₹51, ended ₹49;
 #   2 Mar 100 - 0 = +₹100, ended ₹100. The column adds up to its last "Ended at": 21 - 51 + 100 = 70.
@@ -192,9 +180,9 @@ def test_the_cards_rows_match_a_hand_worked_record(demo, monkeypatch):
 
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (WORKED, real(sess, trader)[1]))
-    html = card(how_card.of(demo.engine, "usualreader", "?tf=d"))
+    view = how_card.of(demo.engine, "usualreader", "?tf=d")
     rows = [
-        [plain(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.DOTALL)][2:]
-        for r in re.findall(r'<tr class="hy-row">(.*?)</tr>', html, re.DOTALL)
+        [formatting.rupees(r["net_shown"]), formatting.rupees(r["candle"].close)]
+        for r in view["rows"]
     ]
     assert rows == [["+₹21", "+₹70"], ["−₹51", "+₹49"], ["+₹100", "+₹100"]]

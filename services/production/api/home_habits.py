@@ -61,48 +61,6 @@ def _rate(group) -> Decimal:
     )
 
 
-def per_trade(net: Decimal, trades: int) -> Decimal:
-    """A side's total over its trades, to the nearest rupee (half up): the like-for-like figure."""
-    return formatting.nearest_rupee(net / trades)
-
-
-@dataclass(frozen=True)
-class PerTrade:
-    """One side as Home prints it: per trade, its trades, its total. The same shape as the
-    hero screens' own helper the per-trade heroes work adds (``heroes.per_trade_sides``), so
-    Home moves to that one by changing one import."""
-
-    label: str
-    per_trade: Decimal | None
-    trades: int
-    total: Decimal
-    href: str | None
-    enough: bool
-
-
-def per_trade_sides(sides) -> tuple[PerTrade, PerTrade]:
-    """Each side's per trade, trade count and total, the worse per trade first (exact, before
-    rounding; a tie keeps their order); by total when a side has no trades."""
-    a, b = sides
-    if a.trades and b.trades:
-        flip = b.net / b.trades < a.net / a.trades
-    else:
-        flip = b.net < a.net
-    low, high = (b, a) if flip else (a, b)
-    first, second = (
-        PerTrade(
-            s.label,
-            per_trade(s.net, s.trades) if s.trades else None,
-            s.trades,
-            s.net,
-            s.href,
-            s.enough,
-        )
-        for s in (low, high)
-    )
-    return first, second
-
-
 def _split(better, worse) -> Decimal:
     a, b = abs(Decimal(better)), abs(Decimal(worse))
     return (a / (a + b or Decimal(1)) * 100).quantize(TENTH)
@@ -170,7 +128,7 @@ def pairs(record, facts: dict) -> list[tuple[str, tuple, str]]:
     out.append(
         (
             "First 30 minutes",
-            tuple(H._row_side(r) for r in rows),
+            tuple(H._row_side(r, each=True) for r in rows),
             SM.hero_href("clock") + "#hero-first-30",
         )
     )
@@ -182,14 +140,20 @@ def habits(
 ) -> list[dict]:
     """Your process: five habits, each split two ways, the better side first. After a win or loss
     and the first 30 minutes are ``pairs`` (the hero screens' own sides), said a trade; size, risk
-    and months read Your process's lines."""
+    and months read Your process's lines. The per-trade figures are the hero screens' own
+    (``heroes.per_trade_sides``), so Home and the screen print the same; each pair is two groups
+    of trades, so it is always ordered per trade, never by totals."""
+    from dataclasses import replace
+
+    from services.production.api import heroes as H
+
     out = []
     for name, two, href in pairs_:
         if len(two) != 2 or not all(x.trades for x in two):
             continue
         worse, better = (
             {"label": x.label, "value": x.per_trade, "trades": x.trades, "href": x.href}
-            for x in per_trade_sides(two)
+            for x in H.per_trade_sides(tuple(replace(x, each=True) for x in two))
         )
         out.append(_row(name, "per_trade", better, worse, href))
     rows = rows if rows is not None else process_rows(trips)
@@ -470,20 +434,14 @@ def _edge_value(card: dict, factor) -> int | None:
     return max(fits) if fits else None
 
 
-LINK_CARRIES_VALUE = False
-"""Whether "Make this my focus" also carries the rule's value. Off: Set a rule on main takes only
-``factor=`` (and ``back=``), so he picks the value there. Turned on once the set-rule route
-accepts ``value=``."""
-
-
 def set_href(kind: str, back: str | None = None, value: int | None = None) -> str:
-    """Set a rule, opened on this kind (``factor=``), the screen to return to, and the value only
-    while ``LINK_CARRIES_VALUE`` is on."""
-    q = f"/rules/set?factor={kind}"
+    """Set a rule, opened on this kind (``kind=``) with his own value's chip filled in
+    (``value=``, only when it is one of the kind's chips), and the screen to return to."""
+    q = f"/rules/set?kind={kind}"
+    if value is not None and value in chips.FACTORS[kind].values:
+        q += f"&value={value}"
     if back:
         q += f"&back={back}"
-    if LINK_CARRIES_VALUE and value is not None and value in chips.FACTORS[kind].values:
-        q += f"&value={value}"
     return q
 
 
@@ -572,6 +530,7 @@ def home_context(request, sess, trader, trips, imp) -> dict:
     """Everything the middle and the end band of Home read, built once, with the Start here
     group (``card``, the Your edge finding) read off the same hero groups, so the record and
     its groups are built once for the whole page."""
+    from services.production.api import found_pages as FP
     from services.production.api import heroes as H
     from services.production.api import home_found as HF
     from services.production.api import home_groups as HG
@@ -596,9 +555,9 @@ def home_context(request, sess, trader, trips, imp) -> dict:
     card = HG.start_here(groups)
     facts = SF.facts(ctx, imp)
     record = (trips, imp, ctx)
-    # N and M through the one seam (home_found.for_home), on the record the hero screens read
+    # N and M through the one seam (found_pages.for_home), on the record the hero screens read
     hero_record = H.Record(trips, imp, ctx, loader.expiries_for(sess, imp))
-    found = HF.for_home(sess, trader, hero_record, facts)
+    found = FP.for_home(sess, trader, hero_record, facts)
     week = weekdays(same, nets, only)
     worst = week["worst"] if week else None
     fees = routes_rules._fees(sess, imp)

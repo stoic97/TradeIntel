@@ -5,15 +5,15 @@ Found in train-3 UAT (staging, 1 Dec 2026): "How you got here" said "showing you
 noun. D9 signed (rikk, in Pawan's absence, 1 Dec): "showing your last 60 of 361 days", and
 "… of N weeks" / "… of N months", the noun following the timeframe.
 
-Pinned on made-up records long enough to cut at each timeframe, read off the rendered card.
+Pinned on made-up records long enough to cut at each timeframe. The card and its caption are
+retired (1321, comment 18938: Account progress replaced it on Home); the cut the caption counted
+is decided in the candle builder and read here on the view it returns.
 """
 
 from __future__ import annotations
 
-import re
 from datetime import datetime, timedelta
 from decimal import Decimal
-from html import unescape
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -54,26 +54,9 @@ class Imp:
     export_date = None
 
 
-def caption(days: int, tf: str) -> tuple[str, tuple[int, int]]:
-    from services.production.api.app import TEMPLATES
-
+@pytest.mark.parametrize(("days", "tf"), [(100, "d"), (450, "w"), (1900, "m")])
+def test_a_long_record_is_cut_to_its_last_60_candles(days, tf):
     view = H.build(record(days), Imp(), tf=tf)
-    html = TEMPLATES.env.get_template("_how_you_got_here.html").render(how=view)
-    text = " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
-    return text, view["cut"]
-
-
-@pytest.mark.parametrize(
-    ("days", "tf", "unit"), [(100, "d", "days"), (450, "w", "weeks"), (1900, "m", "months")]
-)
-def test_the_caption_names_its_unit(days, tf, unit):
-    text, cut = caption(days, tf)
+    cut = view["cut"]
     assert cut and cut[0] == 60 and cut[1] > 60
-    assert f"showing your last 60 of {cut[1]:,} {unit}" in text, text
-
-
-def test_no_caption_ends_on_a_bare_count():
-    text, _ = caption(100, "d")
-    assert not re.search(
-        r"showing your last 60 of [\d,]+(?![\d,])(?! (days|weeks|months))", text
-    ), text
+    assert cut == (60, len(view["run"].candles[view["frame"]]))
