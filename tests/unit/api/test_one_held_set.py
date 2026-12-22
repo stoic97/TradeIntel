@@ -19,18 +19,15 @@ from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.production.api import numbers as N
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
-from services.production.api.app import create_app
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.form_token import token_for
-from tests.helpers.upload import sign_up
+from tests.helpers import worlds
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -138,8 +135,8 @@ def test_the_longest_hold_counts_a_share_too():
 
 @pytest.fixture()
 def reader(engine, monkeypatch):
-    client = sign_up(TestClient(create_app()), engine, "H-1", "heldreader")
-    client.post("/upload/demo", data={"csrf_token": token_for(client)})
+    client = worlds.client_from(worlds.demo(), engine)
+    assert client is not None, "the shared demo record could not be copied"
     real = loader.load_for
     monkeypatch.setattr(
         loader, "load_for", lambda sess, trader, imp=None: (RECORD, real(sess, trader)[1])
