@@ -374,15 +374,33 @@ def test_the_home_card_draws_through_the_toolkit():
 
 
 def test_the_home_card_renders_byte_for_byte_as_before(engine):
+    """TICKET-1362: Home's chart is now Account progress, so the How card is no longer on "/";
+    its template still draws from this module, and these digests pin it, rendered from the demo
+    record exactly as "/" drew it (the same build, the same charges flag)."""
+    from services.production.api import how_you_got_here as H
+    from services.production.api.app import TEMPLATES
+    from services.production.charges import record as charge_record
+    from services.production.db import models as m
+    from services.production.db.session import make_session
+    from services.production.mirror import loader
+
     client = sign_up(TestClient(create_app()), engine, "D-1", "visitor")
     token = token_for(client)
     client.post("/upload/demo", data={"csrf_token": token})
-    now = {"default": hashlib.sha256(_card(client.get("/").text).encode()).hexdigest()}
+    with make_session(engine) as sess:
+        trader = sess.query(m.Trader).filter_by(login_id="visitor").one()
+        trips, imp = loader.load_for(sess, trader)
+        calculated = charge_record.known(sess, imp)
+
+    def drawn(book=None, tf=None) -> str:
+        view = H.build(trips, imp, book, tf, calculated=calculated)
+        html = TEMPLATES.env.get_template("_how_you_got_here.html").render(how=view)
+        return hashlib.sha256(_card(html).encode()).hexdigest()
+
+    now = {"default": drawn()}
     for key in BEFORE:
         if key == "default":
             continue
         book, tf = key.split("/")
-        now[key] = hashlib.sha256(
-            _card(client.get(f"/?book={book}&tf={tf}").text).encode()
-        ).hexdigest()
+        now[key] = drawn(book, tf)
     assert now == BEFORE

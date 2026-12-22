@@ -71,6 +71,47 @@ class Side:
     """Past its page's own too-few mark (the clock's hatch, Your numbers' "Too few")."""
     few: str = "trades"
     """What there are too few of when it isn't (a day group counts days)."""
+    each: bool = False
+    """One of two groups of trades its screen compares like for like: it says "₹X a trade"
+    beside its total, and per trade decides which of the two is worse (``Block.worse``)."""
+
+    @property
+    def per_trade(self) -> Decimal | None:
+        """Its total over its trades, to the nearest rupee (half up); None with no trades."""
+        return formatting.nearest_rupee(self.net / self.trades) if self.trades else None
+
+
+@dataclass(frozen=True)
+class PerTrade:
+    """One side as Home and the hero screens both print it: per trade, its trades, its total."""
+
+    label: str
+    per_trade: Decimal | None
+    trades: int
+    total: Decimal
+    href: str | None
+    enough: bool
+
+
+def _worse_first(sides: tuple[Side, Side]) -> tuple[Side, Side]:
+    """The two sides with the worse first: per trade when both are groups compared like for
+    like and both have trades (exact, before rounding), else by total. A tie keeps their order."""
+    a, b = sides
+    if a.each and b.each and a.trades and b.trades:
+        flip = b.net / b.trades < a.net / a.trades
+    else:
+        flip = b.net < a.net
+    return (b, a) if flip else (a, b)
+
+
+def per_trade_sides(sides: tuple[Side, Side]) -> tuple[PerTrade, PerTrade]:
+    """Each side's per trade, trade count and total, the worse per trade first: the one place
+    the hero screens and Home's Your process read these figures from, so they print the same."""
+    low, high = _worse_first(sides)
+    first, second = (
+        PerTrade(s.label, s.per_trade, s.trades, s.net, s.href, s.enough) for s in (low, high)
+    )
+    return first, second
 
 
 @dataclass(frozen=True)
@@ -99,9 +140,38 @@ class Block:
         return abs(self.sides[0].net - self.sides[1].net)
 
     @property
+    def per_trade(self) -> bool:
+        """Its two sides are groups of trades compared like for like (each says per trade)."""
+        return self.sides is not None and all(s.each and s.trades for s in self.sides)
+
+    @property
+    def worse(self) -> Side | None:
+        """The side it calls worse: the lower per trade when it compares per trade, else the
+        lower figure (the first on a tie). Never the lower total against per trade."""
+        return _worse_first(self.sides)[0] if self.sides else None
+
+    @property
+    def shown(self) -> tuple[Side, Side] | None:
+        """Its two sides as the aha says them: the worse per trade first when it compares per
+        trade; else in its page's order."""
+        if not self.sides or not self.per_trade:
+            return self.sides
+        return _worse_first(self.sides)
+
+    def _bar(self, sides) -> list[dict]:
+        if not sides:
+            return []
+        return charts.split_bar([s.net / s.trades if self.per_trade else s.net for s in sides])
+
+    @property
     def split(self) -> list[dict]:
-        """Its two sides as the split bar draws them."""
-        return charts.split_bar([s.net for s in self.sides]) if self.sides else []
+        """Its two sides as the split bar draws them: per trade when it compares per trade."""
+        return self._bar(self.sides)
+
+    @property
+    def shown_split(self) -> list[dict]:
+        """The split bar of its sides in the aha's order."""
+        return self._bar(self.shown)
 
 
 @dataclass(frozen=True)
@@ -183,7 +253,9 @@ def register(key: str, *, blocks, remember, once: bool = False) -> None:
 def pick_aha(blocks: list[Block]) -> Block:
     """The block with the largest gap in rupees between the two sides its page prints, among
     those with enough trades on both; with none, the first block that compares (a story block
-    tells, so it is never the aha). A tie goes to the earlier."""
+    tells, so it is never the aha). A tie goes to the earlier. Which of its sides is worse is the
+    block's own reading (``Block.worse``): per trade where it compares groups of unequal size, so
+    the aha never calls a side worse by total when per trade says otherwise."""
     eligible = [b for b in blocks if b.in_aha] or blocks
     best = None
     for b in eligible:
@@ -229,10 +301,12 @@ def build(key: str, record: Record, earlier: Record | None = None) -> Screen:
 # ---------- reading two sides off a page's rows ----------
 
 
-def _row_side(row: dict) -> Side:
+def _row_side(row: dict, each: bool = False) -> Side:
     """A Your numbers row as a side: its figure, its trades, its link, and whether it reached
     the "made money" minimum (below it the page says "Too few")."""
-    return Side(row["name"], row["net"], row["trades"], row["href"], row["rate"] is not None)
+    return Side(
+        row["name"], row["net"], row["trades"], row["href"], row["rate"] is not None, each=each
+    )
 
 
 def _ends(sides: list[Side]) -> tuple[Side, Side] | None:
@@ -533,6 +607,7 @@ def _hour_sides(ctx: dict) -> tuple[Side, Side] | None:
                 h.trips,
                 SM.see_all_href("clock", book=c.book, hour=h.hour),
                 not h.small_sample,
+                each=True,
             )
             for h in c.hours
             if not (only_enough and h.small_sample)
@@ -601,7 +676,14 @@ def _clock_grid(r: Record) -> Block:
         {"when": w, "costliest": costliest},
         _ends(
             [
-                Side(f"{c['weekday']} {_hour(c['hour'])}", c["net"], c["trades"], c["href"], True)
+                Side(
+                    f"{c['weekday']} {_hour(c['hour'])}",
+                    c["net"],
+                    c["trades"],
+                    c["href"],
+                    True,
+                    each=True,
+                )
                 for c in cells
                 if not c["hatched"]
             ]
@@ -632,7 +714,7 @@ def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> 
         title,
         partial,
         data,
-        (_row_side(rows[0]), _row_side(rows[1])),
+        (_row_side(rows[0], each=True), _row_side(rows[1], each=True)),
         sum(row["trades"] for row in rows),
         SM.see_all_href(N.EVERY_TRADE, counted=_COUNTED_AS[key])
         if left_out
@@ -641,8 +723,23 @@ def _two_rows(key: str, title: str, partial: str, data: dict, left_out: int) -> 
     )
 
 
+_FACTS = "_hero_facts"
+"""Where a record's context keeps its facts once a hero screen has worked them out."""
+
+
+def _facts(r: Record) -> dict[str, dict]:
+    """``scope_facts.facts`` for this record, worked out once per context: Home builds every
+    hero screen's group on one context, and each used to work all the facts out again. Hero
+    screens only read them."""
+    memo = r.context.get(_FACTS)
+    if memo is None or memo[0] is not r.imp:
+        memo = (r.imp, SF.facts(r.context, r.imp))
+        r.context[_FACTS] = memo
+    return memo[1]
+
+
 def _clock_blocks(r: Record) -> list[Block]:
-    fig = SF.facts(r.context, r.imp)["clock"]
+    fig = _facts(r)["clock"]
     printed = SM.printed(r.context)
     first = N.first_half_hour(r.trips, printed)
     held = N.overnight(r.trips, printed)
@@ -691,7 +788,9 @@ def _clock_remember(r: Record) -> list[Remember]:
         ("overnight", "Held overnight", N.overnight(r.trips, printed)["rows"]),
     ):
         if rows[0]["trades"]:
-            out.append(Remember(key, label, _row_side(rows[0]), _row_side(rows[1])))
+            out.append(
+                Remember(key, label, _row_side(rows[0], each=True), _row_side(rows[1], each=True))
+            )
     if len(out) < 2:
         w = N.when(r.trips, r.expiries, has_expiry=N.has_expiry(r.trips, r.expiries), nets=printed)
         cells = [c for c in _grid_cells(w) if c["net"] < 0]
@@ -751,6 +850,7 @@ def _list_side(key: str, ctx: dict, side: str, label: str, enough: bool) -> Side
         len(trades),
         SM.see_all_href(key, after=side) if trades else None,
         enough,
+        each=True,
     )
 
 
@@ -920,6 +1020,7 @@ def _down(ctx: dict, f: dict) -> Block:
             tl.condition,
             down_href,
             tested or needs.get("condition") == 0,
+            each=True,
         ),
         Side(
             "Your other trades after two had closed",
@@ -927,6 +1028,7 @@ def _down(ctx: dict, f: dict) -> Block:
             tl.comparison,
             None,  # no list opens them on their own: the page's list is the first group's
             tested or needs.get("comparison") == 0,
+            each=True,
         ),
     )
     count = Count(
@@ -1127,7 +1229,7 @@ def _bar_blocks(ctx: dict, figs: dict) -> list[Block]:
 
 def _after_loss_blocks(r: Record) -> list[Block]:
     ctx = r.context
-    figs = SF.facts(ctx, r.imp)
+    figs = _facts(r)
     return [
         _story(ctx),
         _back_in(ctx, figs["back-in"]),
@@ -1176,7 +1278,7 @@ def _third_side(t: dict) -> Side:
 def _day_groups(r: Record) -> tuple[dict, tuple[Side, Side] | None]:
     """Your numbers' groups of days by how many trades he took, and its two ends: the days with
     the most trades and the quietest, as the page orders its rows."""
-    dt = N.day_trades(r.trips)
+    dt = N.day_trades(r.trips, SM.printed(r.context))
     thirds = dt["thirds"]
     ends = (_third_side(thirds[-1]), _third_side(thirds[0])) if len(thirds) > 1 else None
     return dt, ends
@@ -1334,7 +1436,7 @@ def _behaviour_run(r: Record, f: dict) -> Block:
 
 
 def _behaviour_blocks(r: Record) -> list[Block]:
-    fig = SF.facts(r.context, r.imp)
+    fig = _facts(r)
     return [
         _behaviour_days(r),
         _behaviour_busiest(r, fig["busiest"]),

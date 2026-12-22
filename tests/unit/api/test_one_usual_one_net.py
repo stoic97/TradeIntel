@@ -26,6 +26,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import prose
 from services.production.mirror import metrics as mx
+from tests.helpers import how_card
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import sign_up
 
@@ -87,6 +88,8 @@ def test_every_journal_page_prints_the_usual_one_way(demo, monkeypatch):
 
 
 # ---------- 5. Home's card: one net figure for the last period ----------
+# TICKET-1362: Account progress replaced the How card on "/"; the card's readout and rows are
+# read on the card's own template, drawn from the same record as "/" drew it.
 
 
 def card(html: str) -> str:
@@ -106,7 +109,7 @@ def card(html: str) -> str:
     ],
 )
 def test_the_readout_and_the_row_beside_it_print_one_net(demo, query):
-    html = card(demo.get(f"/{query}").text)
+    html = card(how_card.of(demo.engine, "usualreader", query))
     readout = plain(
         re.search(r'<span class="hy-readout__net">.*?</span> in the', html, re.DOTALL).group(0)
     )
@@ -161,7 +164,7 @@ def test_with_paise_the_readout_prints_the_rows_figure(demo, monkeypatch):
 
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (PAISE, real(sess, trader)[1]))
-    html = card(demo.get("/?tf=d").text)
+    html = card(how_card.of(demo.engine, "usualreader", "?tf=d"))
     readout = plain(
         re.search(r'<span class="hy-readout__net">.*?</span> in the', html, re.DOTALL).group(0)
     )
@@ -189,7 +192,7 @@ def test_the_cards_rows_match_a_hand_worked_record(demo, monkeypatch):
 
     real = loader.load_for
     monkeypatch.setattr(loader, "load_for", lambda sess, trader: (WORKED, real(sess, trader)[1]))
-    html = card(demo.get("/?tf=d").text)
+    html = card(how_card.of(demo.engine, "usualreader", "?tf=d"))
     rows = [
         [plain(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.DOTALL)][2:]
         for r in re.findall(r'<tr class="hy-row">(.*?)</tr>', html, re.DOTALL)

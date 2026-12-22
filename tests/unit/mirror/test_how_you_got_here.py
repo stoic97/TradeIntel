@@ -32,42 +32,40 @@ def card_module():
 
 def card(html: str) -> str:
     match = re.search(r'<section[^>]*id="how".*?</section>', html, re.DOTALL)
-    assert match, "no How you got here card on home"
+    assert match, "no Account progress card on home"
     return match.group(0)
 
 
 # ---------- On home, through the app (the 40-trade fixture trader) ----------
+# TICKET-1362: Home's chart card is now Account progress (home/_account_progress.html, built by
+# home_progress from this module's build). These read the same promises on it: its chips are
+# server links that keep him on the card, each candle opens its day, a rate is ink, and the
+# chart's numbers are there as text. The card's old readout, its three tiles and its numbers
+# table left Home with it.
 
 
-def test_the_card_sits_after_the_verdict_and_before_the_days(client):
+def test_the_card_sits_after_the_top_row_and_before_the_days(client):
     body = client.get("/").text
-    # TICKET-1242: the "Start here" card leads "/" in place of the verdict card.
-    verdict = (
-        body.index("data-start-here=")
-        if "data-start-here=" in body
-        else body.index('class="scope-card on-navy"')
-    )
+    top = body.index('class="hs-actions"')
     how = body.index('id="how"')
     # "Days worth a look" is drawn only when he has Journals; without them the next thing on
     # home is the rules link, and the card still comes before it.
     days = body.find('<section class="latest">')
     after = days if days != -1 else body.index('href="/rules"')
-    assert verdict < how < after
+    assert top < how < after
 
 
 def test_the_card_reads_top_down_in_its_order(client):
     html = card(client.get("/").text)
     markers = [
-        "How you got here",
-        'class="hy-books',
-        ">Whole record<",
-        ">Made money<",
-        ">Biggest drop<",
-        'class="hy-readout',
-        "<svg",
-        'class="hy-frames',
-        "Each candle is your running result",
-        "All your numbers",
+        "Account progress",
+        'class="hs-ap__books',
+        'class="hs-ap__frames',
+        'class="hs-id"',
+        'class="hs-kpis"',
+        "Batting average",
+        "Win/loss ratio",
+        '<svg class="hy-chart',
     ]
     # The day table now opens with a line that links "All your numbers" too (TICKET-1321),
     # so the closing link is the last one on the card, not the first.
@@ -77,8 +75,9 @@ def test_the_card_reads_top_down_in_its_order(client):
 
 def test_the_card_says_its_span_and_that_the_result_is_before_charges(client):
     html = card(client.get("/").text)
-    assert "result before charges" in html  # the fixture's import has no charges
-    assert "closed trades only" in html
+    assert re.search(r'class="hs-ap__span">\d\d \w{3} \d{4} – \d\d \w{3} \d{4}<', html)
+    # the fixture's import has no charges
+    assert 'title="Before charges: your file has no charges column"' in html
 
 
 def test_no_script_in_the_card(client):
@@ -87,23 +86,24 @@ def test_no_script_in_the_card(client):
 
 def test_book_chips_are_all_then_each_book_with_twenty_trades(client):
     html = card(client.get("/").text)
-    chips = re.findall(r'<a class="hy-chip[^"]*" href="[^"]*"[^>]*>([^<]+)</a>', html)
+    books = re.search(r'<nav class="hs-ap__books".*?</nav>', html, re.DOTALL).group(0)
+    chips = re.findall(r'<a class="hs-chip[^"]*" href="[^"]*"[^>]*>([^<]+)</a>', books)
     assert chips[0] == "All"
     assert "WIDGETOIL options" in chips  # the fixture's 40 option trades are one book
 
 
 def test_every_chip_is_a_server_link_that_keeps_the_reader_on_the_card(client):
     html = card(client.get("/").text)
-    hrefs = re.findall(r'class="hy-chip[^"]*" href="([^"]+)"', html)
+    hrefs = re.findall(r'class="hs-chip[^"]*" href="([^"]+)"', html)
     assert hrefs and all(h.startswith("/?") and h.endswith("#how") for h in hrefs)
     for href in hrefs:
-        assert client.get(href.split("#")[0]).status_code == 200
+        assert client.get(href.split("#")[0].replace("&amp;", "&")).status_code == 200
 
 
 def test_choosing_a_timeframe_and_a_book_is_honoured(client):
     html = card(client.get("/?book=widgetoil-options&tf=m").text)
-    assert re.search(r'class="hy-chip hy-chip--on"[^>]*>WIDGETOIL options<', html)
-    assert re.search(r'class="hy-chip hy-chip--on"[^>]*>Month<', html)
+    assert re.search(r'class="hs-chip hs-chip--on"[^>]*>WIDGETOIL options<', html)
+    assert re.search(r'class="hs-chip hs-chip--seg hs-chip--on"[^>]*>Month<', html)
 
 
 def test_every_candle_opens_its_trades(client):
@@ -112,24 +112,23 @@ def test_every_candle_opens_its_trades(client):
     assert targets
     for href in targets:
         assert client.get(href).status_code == 200
-    # "All your numbers" goes to /numbers, which the Your numbers page's own PR adds; it is not
-    # resolved here.
-    assert 'href="/numbers"' in html
 
 
 def test_a_rate_is_ink_and_rupees_carry_their_sign(client):
     html = card(client.get("/").text)
-    made = re.search(r">Made money<.*?</a>", html, re.DOTALL).group(0)
+    made = re.search(r">Batting average<.*?</a>", html, re.DOTALL).group(0)
     assert "num--loss" not in made and "num--gain" not in made
     assert " of 100" in made
 
 
 def test_the_chart_has_its_numbers_as_text_too(client):
+    """Each candle carries its open, high, low and close as its title, read without a script."""
     html = card(client.get("/").text)
-    assert re.search(r"<details[^>]*>\s*<summary[^>]*>Every \w+ as numbers</summary>", html)
-    drawn = len(re.findall(r'class="hy-candle', html))
-    rows = len(re.findall(r'<tr class="hy-row"', html))
-    assert drawn == rows > 0
+    phone = re.search(r'<svg class="hy-chart hs-candles hs-candles--phone.*?</svg>', html, re.S)
+    drawn = len(re.findall(r'class="hy-candle', phone.group(0)))
+    titles = re.findall(r"<title>([^<]+)</title>", phone.group(0))
+    assert drawn == len(titles) > 0
+    assert all(re.search(r": opened .*, high .*, low .*, closed .*;", t) for t in titles)
 
 
 def test_the_demo_opens_on_weeks(engine):
@@ -138,7 +137,7 @@ def test_the_demo_opens_on_weeks(engine):
     client.post("/upload/demo", data={"csrf_token": token})
     html = card(client.get("/").text)
     # 63 trading days is over the 60 a phone reads; 14 weeks is not.
-    assert re.search(r'class="hy-chip hy-chip--on"[^>]*>Week<', html)
+    assert re.search(r'class="hs-chip hs-chip--seg hs-chip--on"[^>]*>Week<', html)
 
 
 # ---------- The view, on made-up records ----------
