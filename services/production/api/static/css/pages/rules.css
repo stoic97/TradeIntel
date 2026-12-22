@@ -54,6 +54,7 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-track__day--broken { background: rgba(255, 138, 128, .18); border: 2px solid #FF8A80; }
 .rx-track__day--broken .rx-track__mark { color: #FF8A80; }
 .rx-track__day--no-trades { background: rgba(255, 255, 255, .14); border: 0; }
+.rx-big + .rx-tally { margin-top: var(--space-1) !important; }
 .rx-tally__dot { color: rgba(255, 255, 255, .6); }
 .rx-rule__note { margin: 0 0 var(--space-2) !important; font: 400 13px/18px var(--font-sans); color: rgba(255, 255, 255, .86); }
 .rx-done__line { margin-top: var(--space-3) !important; font-size: 16px; line-height: 22px; color: #FFFFFF; }
