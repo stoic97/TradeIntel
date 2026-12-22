@@ -52,7 +52,8 @@ def history_facts(history: list[Trip]) -> dict[str, dict[str, Any]]:
 
     The days the behaviour happened are counted on same-day trades, the trades chapter 3 and
     the finding bar read (a position held past the day has not closed when the next trade
-    opens), over the days he closed a same-day trade, the days chapter 3 counts (855).
+    opens), over the days he closed a same-day trade, the days chapter 3 counts (855). His usual
+    size is read on same-day trades too, as Your process reads it: one usual on every page.
     """
     day_counts = mx.day_counts(history)
     condition = mx.two_straight_losses(mx.same_day_trips(history))
@@ -60,7 +61,7 @@ def history_facts(history: list[Trip]) -> dict[str, dict[str, Any]]:
     return {
         "against_your_normal": {
             "your_normal_day": str(day_counts.normal_day),
-            "lots_usually": str(mx.usual_lots(history) or 0),
+            "lots_usually": str(mx.usual_lots(mx.same_day_trips(history)) or 0),
         },
         "after_two_straight_losses": {
             "days_it_happened": len({t.trading_day for t in history if t.trip_id in condition_ids}),

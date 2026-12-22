@@ -71,8 +71,7 @@ def trader_id(trips) -> dict[str, object] | None:
                 "href": None if name == mx.OTHER_OPTIONS else trades_href(book=name),
             }
         )
-    opts = [t for t in trips if mx.in_lots(t)]
-    usual = mx.usual_lots(opts) if opts else None
+    usual = mx.usual_lots(mx.same_day_trips(trips))  # the usual Your process and the Journal print
     if usual is not None:
         out.append(
             {

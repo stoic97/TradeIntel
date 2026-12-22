@@ -288,6 +288,13 @@ def worst_days(n: int) -> str:
     return f"{'only' if n == 1 else worst_count(n)} {worst_days_noun(n)}"
 
 
+def held_not_counted(n: int) -> str:
+    """What follows the number of positions held past the day, where a figure leaves them out."""
+    if n == 1:
+        return "position held past the day is not counted here."
+    return "positions held past the day are not counted here."
+
+
 def minutes(seconds) -> str:
     """Whole minutes from seconds, cut as the templates' (seconds / 60)|int cut them."""
     return count(_whole(Decimal(str(seconds)) / 60))
@@ -491,5 +498,6 @@ def register(env) -> None:
     env.globals["charges_words"] = charges_words
     env.globals["worst_count_text"] = worst_count
     env.globals["worst_days_noun"] = worst_days_noun
+    env.globals["held_not_counted"] = held_not_counted
     env.globals["printed_parts"] = printed_parts
     env.globals["printed_books"] = printed_books
