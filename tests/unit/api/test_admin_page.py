@@ -1820,7 +1820,9 @@ def test_a_load_runs_the_same_queries_for_three_traders_as_for_thirty(app, engin
     # read once whatever the number of traders, so the N+1 guard above is untouched.
     # 53 -> 54 on 18 Dec: "Files no map reads" is one read of its own small table, the same
     # whatever the number of traders.
-    assert few < 54
+    # 54 -> 55 on 21 Dec: the three page counts above "Who came and how far" are one read of
+    # their own small table (a row a day and step), the same whatever the number of traders.
+    assert few < 55
 
 
 def test_a_load_reads_no_trade_and_no_stored_file_row(app, engine):

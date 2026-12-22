@@ -10,6 +10,10 @@ Made-up file, two books over two years:
 
     NIFTY options      January 2024 and January 2025
     WIDGETOIL options  November 2025
+
+By trade: 2 Jan 2024 NIFTY a loser, opened 09:30 (in its first 30 minutes); 7 Jan 2025 NIFTY a
+winner, 09:30; 3 Nov 2025 WIDGETOIL a winner, opened 11:00 (MCX opens 09:00: the rest). So 2024
+holds no winner and nothing opened after the first 30 minutes.
 """
 
 from __future__ import annotations
@@ -179,3 +183,63 @@ def test_a_list_book_is_not_remembered_on_other_pages(reader):
     reader.get(LIST, params={"book": NIFTY})
     assert bar_book(reader.get("/mirror").text) is None
     assert bar_book(reader.get(LIST).text) is None
+
+
+# A list opened by another page's link carries that link's filters. Under a report period that
+# leaves no trade of one (2024: no winner), the list can't apply it here, but Show everything
+# clears the period and must come back with it, so the list then opens what the link asked for.
+CARRIED = {
+    "result": "winners",
+    "opening": "rest",
+    "line": "worst",  # a Your process line
+    "fall": "deepest",
+    "limit": "after",
+    "rules": "governed",
+}
+NOT_READ = {
+    "result": "sideways",
+    "opening": "lunch",
+    "line": "not-a-line",
+    "fall": "shallow",
+    "limit": "weeks",
+    "rules": "kept",
+    "year": "1999",
+    "half": "first",  # a filter of another fact's list
+}
+
+
+def under_2024(client) -> None:
+    client.get(
+        "/mirror/filter?period=2024&book=&next=%2Fmirror",
+        follow_redirects=False,
+    )
+
+
+def show_everything(page: str) -> str:
+    found = {html.unescape(h) for h in SHOW_EVERYTHING.findall(page)}
+    assert len(found) == 1, "a filtered page links Show everything once"
+    (href,) = found
+    return href
+
+
+@pytest.mark.parametrize(("name", "value"), CARRIED.items(), ids=list(CARRIED))
+def test_show_everything_keeps_a_filter_the_opening_link_chose(reader, name, value):
+    under_2024(reader)
+    page = reader.get(LIST, params={name: value, "page": "1"}).text
+    assert back_to(show_everything(page)) == (LIST, {name: [value]})
+
+
+@pytest.mark.parametrize(("name", "value"), CARRIED.items(), ids=list(CARRIED))
+def test_a_period_keeps_a_filter_the_opening_link_chose(reader, name, value):
+    under_2024(reader)
+    page = reader.get(LIST, params={name: value}).text
+    href, _on = chips(page)["2025"]
+    assert back_to(href) == (LIST, {name: [value]})
+
+
+def test_a_filter_the_list_never_reads_is_not_carried(reader):
+    under_2024(reader)
+    page = reader.get(LIST, params={**NOT_READ, "sort": "oldest"}).text
+    assert back_to(show_everything(page)) == (LIST, {"sort": ["oldest"]})
+    for label, (href, _on) in chips(page).items():
+        assert back_to(href) == (LIST, {"sort": ["oldest"]}), label

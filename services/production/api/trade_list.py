@@ -541,7 +541,9 @@ def same_day(t: mx.Trip, _lookup: dict) -> Choice:
     return SAME_DAYS[0] if t.closed_same_day else SAME_DAYS[1]
 
 
-OVERNIGHTS = ((0, "overnight", "Held overnight"), (1, "same-day", "Closed the same day"))
+OVERNIGHTS = ((0, "overnight", "Held past the day"), (1, "same-day", "Closed the same day"))
+"""Held past the day against closed the same day: the one held set (``mx.held_past_day``), every
+book, shares included. The value "overnight" stays so a link already made still opens it."""
 
 
 def session_opens(trips: list[mx.Trip]) -> list[dict]:
@@ -566,17 +568,16 @@ def session_opens(trips: list[mx.Trip]) -> list[dict]:
     ]
 
 
-def overnight(t: mx.Trip, _lookup: dict) -> Choice | None:
-    """Options and futures closed on a later day than they were opened; shares are apart."""
-    if is_share(t):
-        return None
+def overnight(t: mx.Trip, _lookup: dict) -> Choice:
+    """Held past the day (closed on a later day than it opened) or closed the same day: every
+    trade, shares included, so the held row is ``mx.held_past_day`` on the same trades."""
     return OVERNIGHTS[1] if t.closed_same_day else OVERNIGHTS[0]
 
 
 def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
-    """How many calendar days an option or a future held overnight was held, as the longest hold
-    on Your numbers counts them; a share and a same-day trade have none."""
-    if is_share(t) or t.closed_same_day:
+    """How many calendar days a position held past the day was held, as the longest hold on Your
+    numbers counts them, shares included; a same-day trade has none."""
+    if t.closed_same_day:
         return None
     days = (t.exit_ts.date() - t.entry_ts.date()).days
     return days, str(days), f"{days} day" if days == 1 else f"{days} days"
@@ -584,14 +585,14 @@ def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
 
 COUNTED = (
     (0, "opening", "Counted in your first 30 minutes"),
-    (1, "overnight", "Counted in held overnight"),
+    (1, "overnight", "Counted in held past the day"),
 )
 
 
 def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     """The blocks that count this trade, when a block sets some trades apart: the first 30
-    minutes reads only trades a profile gives an open for, held overnight only options and
-    futures. "N trades behind this" opens exactly the trades the block counted."""
+    minutes reads only trades a profile gives an open for; held past the day reads every trade.
+    "N trades behind this" opens exactly the trades the block counted."""
     return [
         c
         for c, read in zip(COUNTED, (opening, overnight), strict=True)
@@ -660,10 +661,10 @@ FILTERS = (
     Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
     Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
-    # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
+    # The shape of your days: his days by how many trades, his first 30 minutes, held past the day.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
     Filter("opening", "First 30 minutes", opening, only=frozenset({"risk"})),
-    Filter("overnight", "Held overnight", overnight, only=frozenset({"risk"})),
+    Filter("overnight", "Held past the day", overnight, only=frozenset({"risk"})),
     # A worst day's book cell, "Other options" too, and the longest hold open exactly their trades.
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
@@ -693,6 +694,61 @@ FILTERS = (
     Filter("tte", "Weekdays to expiry", _tte, only=frozenset({"strikes"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
+
+
+FIXED_VALUES: dict[str, frozenset[str]] = {
+    "half": frozenset(v for v, _ in HALVES),
+    "after": frozenset(v for v, _ in AFTERS),
+    "next_day": frozenset(v for v, _ in NEXT_DAYS),
+    "then": frozenset(v for v, _ in THENS),
+    "fall": frozenset({"deepest"}),
+    "limit": frozenset(LIMIT_FIGURES),
+    "rules": frozenset(RULE_FIGURES),
+}
+"""The values a filter reads when it reads a figure's own trades, not the trade alone: the list
+reads no other value of it."""
+
+DAY_TRADES = re.compile(r"[0-9]{1,4}(-[0-9]{1,4}|-plus)?")
+"""A third of his days by trades, as ``day_thirds`` writes it: 3, 2-4 or 5-plus."""
+
+
+def _reads(f: Filter, value: str, ctx: dict, whole: list[mx.Trip], expiries: dict) -> bool:
+    """Whether ``value`` is one this filter can read on his whole record."""
+    if f.name in FIXED_VALUES:
+        return value in FIXED_VALUES[f.name]
+    if f.name == "line":
+        from services.production.api import process
+
+        return process.label(value) != process.label("")  # a line Your process names
+    if f.name == "day_trades":
+        return DAY_TRADES.fullmatch(value) is not None
+    if f.name == "book_group":
+        return value in {name for name, _ in mx.book_groups(whole)}
+    if f.name == "charge":
+        return value in {k for chs in _charged_on(ctx).values() for _, k, _ in chs}
+    if f.name in ("chain", "tte"):
+        from services.production.mirror import option_chain as oc
+
+        cells = {f"{k}-{m}" for k, _, _ in oc.KINDS for m, _ in oc.MONEY}
+        return value in (cells if f.name == "chain" else {k for k, _ in oc.LEFT})
+    return any(c[1] == value for t in whole for c in f.choices(t, expiries))
+
+
+def linked(
+    key: str, ctx: dict, query: Mapping[str, str], whole: list[mx.Trip], expiries: dict
+) -> dict[str, str]:
+    """Each filter the link that opened this list chose, with a value that filter reads on his
+    whole record. The report filter bar comes back with them even when the report's own choice
+    leaves no trade of one here (a period with no winners), so clearing that choice opens what
+    the link asked for. A filter of another list, or a value it never reads, is left out, so
+    nothing is echoed."""
+    return {
+        f.name: query[f.name]
+        for f in FILTERS
+        if (f.only is None or key in f.only)
+        and query.get(f.name)
+        and _reads(f, query[f.name], ctx, whole, expiries)
+    }
 
 
 RANGE_FROM, RANGE_TO = "from", "to"
@@ -745,12 +801,19 @@ def _charged_on(ctx: dict) -> dict[str, list[Choice]]:
     return out
 
 
-def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> dict:
+def listing(
+    key: str,
+    ctx: dict,
+    query: Mapping[str, str],
+    expiries: dict,
+    history: list[mx.Trip] | None = None,
+) -> dict:
     """What the trade list draws: the filters as offered, the trades they leave, the counts.
 
     Each filter offers what the whole list has, not what the other filters left, so a
     choice never disappears from under the trader and any two can be combined. A pair
-    with nothing in common says so on the page.
+    with nothing in common says so on the page. ``history``: his record before the report
+    filter's choice, for the link's filters the way back keeps (``linked``).
     """
     behind = S.trades_behind(key, ctx)
     drawn: list[dict[str, Any]]
@@ -918,9 +981,15 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         "positions": as_positions,
         "positions_offered": any(t.is_option for t in behind),
         "positions_href": href(**{"as": None if as_positions else POSITIONS, "page": None}),
-        # The list's own choices as it applied them, page left out: the report filter bar's links
-        # come back to them. A value the list ignored is not among them, so none is echoed.
-        "chosen_params": kept_params(page=None),
+        # The list's choices, page left out, with each filter the link that opened it chose: the
+        # report filter bar's links come back to them (``linked``). A choice made on the list
+        # wins over the link's.
+        "chosen_params": {
+            **linked(key, ctx, query, ctx["trips"] if history is None else history, expiries),
+            **kept_params(page=None),
+        },
+        # The book the list applied, for the bar to name: a link's book with no trade here is not.
+        "book": chosen["book"]["value"] if "book" in chosen else None,
     }
 
 

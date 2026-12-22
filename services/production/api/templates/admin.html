@@ -22,6 +22,17 @@
   <h2 class="heading admin__head">Who came and how far</h2>
   <div class="admin__scroll">
     <table class="table admin__table">
+      <thead><tr><th>Pages served to someone signed out</th><th class="table__num">All time</th><th class="table__num">Last 7 days</th></tr></thead>
+      <tbody>
+      {%- for line in visits %}
+        <tr><td>{{ line.label }}</td><td class="table__num">{{ line.all_time|count }}</td><td class="table__num">{{ line.last_7_days|count }}</td></tr>
+      {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="body-small admin__note">Pages served, not people: a trader who opens it twice counts twice, and our own visits are in the count. Link-preview fetchers and known crawlers are left out. Nothing about a visitor is stored with a count: a day, a step and a number.</p>
+  <div class="admin__scroll">
+    <table class="table admin__table">
       <thead><tr><th>Traders who</th><th class="table__num">All time</th><th class="table__num">Last 7 days</th></tr></thead>
       <tbody>
       {%- for line in ladder %}

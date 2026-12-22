@@ -699,21 +699,26 @@ def first_minutes_offer(
     return "first_minutes", chips.FIRST_MINUTES_DEFAULT
 
 
-def overnight(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
-    """Held overnight: options and futures closed on a later day than they were opened, against
-    same-day ones; shares are counted apart. The longest hold in calendar days."""
-    groups, shares = _split(trips, TL.overnight, TL.OVERNIGHTS)
-    held = groups[0][1]
+def overnight(
+    trips: list[mx.Trip], nets: dict[str, Decimal] | None = None, whole: int | None = None
+) -> dict:
+    """Held past the day against closed the same day: the one held set (``mx.held_past_day``)
+    and ``mx.same_day_trips``, every book, shares included. The longest hold in calendar days.
+
+    ``whole`` is how many positions his whole record held past the day, when these trades are a
+    part of it (a report filter): the held line then says how many of his whole it shows."""
+    held = mx.held_past_day(trips).trips
     longest = max(
         held, key=lambda t: ((t.exit_ts.date() - t.entry_ts.date()).days, t.trip_id), default=None
     )
     groups = [
-        (n, ts, _trades(overnight=v))
-        for (n, ts, _), (_, v, _) in zip(groups, TL.OVERNIGHTS, strict=True)
+        (label, ts, _trades(overnight=v))
+        for (_, v, label), ts in zip(TL.OVERNIGHTS, (held, mx.same_day_trips(trips)), strict=True)
     ]
     return {
         "rows": _rows(groups, _printed(trips, nets)),
-        "shares": shares,
+        "held": len(held),
+        "whole": whole if whole is not None and whole > len(held) else None,
         "longest": (longest.exit_ts.date() - longest.entry_ts.date()).days if longest else None,
         "longest_href": _trades(held_days=(longest.exit_ts.date() - longest.entry_ts.date()).days)
         if longest

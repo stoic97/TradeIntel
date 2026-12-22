@@ -18,12 +18,13 @@ profile's timezone, computed once at import and never recomputed from a timestam
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Boolean,
+    Date,
     ForeignKey,
     Index,
     Integer,
@@ -178,6 +179,29 @@ class ApiKey(Base):
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
+class GoogleSignIn(Base):
+    """Continue with Google: the Google account an account signs in with, when he chose it.
+    One per account, and one account per Google account.
+
+    Found by ``google_sub``, Google's own id for the account, which never changes; never by
+    ``email``, which a Google account can change and another account can later hold. The email
+    is kept only to show him which Google account it is. Nothing else of Google's is kept: no
+    token, no name, no picture. Not insert-only: Disconnect on /account deletes the row, and so
+    does /delete.
+    """
+
+    __tablename__ = "google_sign_in"
+    __table_args__ = (
+        UniqueConstraint("google_sub", name="uq_google_sign_in_sub"),
+        UniqueConstraint("trader_id", name="uq_google_sign_in_trader"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    google_sub: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):
@@ -836,6 +860,20 @@ class ColumnMap(Base):
     pending: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
     confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
+class VisitCount(Base):
+    """How many times the door, the sample's home or the login screen was served to someone
+    signed out, a day at a time. One row a day and step, and a number: no address,
+    no cookie, no user agent, no id and no trader. A count with nothing about a person beside it
+    is not a record of a person, so there is nothing here for deletion to reach. Pages served, so
+    a visitor who opens the door twice counts twice, and the team's own visits are in it. The
+    day is the India day the page was served."""
+
+    __tablename__ = "visit_count"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    step: Mapped[str] = mapped_column(String(16), primary_key=True)
+    n: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class MarketToken(Base):

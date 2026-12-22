@@ -1,0 +1,21 @@
+{#- Continue with Google, a new account: the one step between Google and Scope,
+    choosing the login id Scope calls him by. Sign-up's own rules decide it; the account it makes
+    has no password. The bar is the door's, as on sign-up. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, field, lockup %}
+{% block stage %}
+<header class="stage stage--door on-navy signup__stage">
+  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a><a class="link link--on-navy door__sign-in" href="/login">Sign in</a></div>
+</header>
+{% endblock %}
+{% block content %}
+<h1 class="title">Choose a login id</h1>
+<p class="body">You're signing up with Google as {{ email }}. Scope keeps that email and nothing else from Google.</p>
+{% if error %}<p class="field__error field__error--block" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/auth/google/login-id">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ field("Choose a login id", "login_id", autocomplete="username", required=true, as_typed=true, hint="Any name you like.", error=true if error else none) }}
+  <div class="screen__actions">{{ button("Create account", block=true) }}</div>
+  <p class="body-small">Next: a page on what we keep and why, then your file.</p>
+</form>
+{% endblock %}

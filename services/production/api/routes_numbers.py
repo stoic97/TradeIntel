@@ -15,6 +15,7 @@ from services.production.charges import record as charge_record
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from services.production.mirror import metrics as mx
 
 router = APIRouter()
 
@@ -53,5 +54,6 @@ def your_numbers(request: Request):
     view["worst_books"] = N.worst_books(trips, nets)
     view["day_trades"] = N.day_trades(trips, nets)
     view["first_half_hour"] = N.first_half_hour(trips, nets)
-    view["overnight"] = N.overnight(trips, nets)
+    history = getattr(request.state, "history", None) or trips
+    view["overnight"] = N.overnight(trips, nets, mx.held_past_day(history).count)
     return page(request, "numbers.html", title="Your numbers", imp=imp, **view)

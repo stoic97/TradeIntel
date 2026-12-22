@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import object_session
 
 from services.production.accounts import api_keys, auth
-from services.production.api import door, limits
+from services.production.api import door, limits, visits
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import outcomes, persist
@@ -68,6 +68,7 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     context.setdefault("title", "Scope")
     context["csrf_token"] = auth.csrf_token(session, _settings(request).secret_key)
     context["signed_in"] = session is not None
+    context.setdefault("google_on", _settings(request).google_on)  # Continue with Google
     if getattr(request.state, "sample_trader_id", None) is not None:
         # /sample (routes_sample): the invented trader's page says so itself, and carries
         # nothing of the visitor's: no demo line, no offer to read a file again.
@@ -336,6 +337,24 @@ SAMPLE_LOGIN_ID = "scope-sample"
 DISPLAY_NAME_MAX = 200
 
 
+TAKEN = "That login id is taken."
+
+
+def login_id_held(request: Request, sess, login_id: str) -> bool:
+    """Whether a login id can't be had: someone holds it, or it is an admin's or the sample's.
+
+    A listed id nobody holds, or one whose owner deleted himself, is still an admin's:
+    registering it would make a stranger an admin. Sign-up and Google's login id step
+    (routes_google) both ask this, so the two keep one rule.
+    """
+    taken = sess.scalars(select(m.Trader).where(m.Trader.login_id == login_id)).first()
+    return (
+        taken is not None
+        or login_id in _settings(request).admin_login_ids
+        or login_id == SAMPLE_LOGIN_ID
+    )
+
+
 def _signup_refused(request: Request, error: str):
     return page(
         request,
@@ -398,15 +417,8 @@ def signup(
         signed_in = current_trader(request, sess)
         if signed_in is not None:
             return RedirectResponse(landing_for(sess, signed_in), status_code=303)
-        taken = sess.scalars(select(m.Trader).where(m.Trader.login_id == login_id)).first()
-        # A listed id nobody holds, or one whose owner deleted himself, is still an admin's:
-        # registering it would make a stranger an admin.
-        if (
-            taken is not None
-            or login_id in _settings(request).admin_login_ids
-            or login_id == SAMPLE_LOGIN_ID
-        ):
-            return _signup_refused(request, "That login id is taken.")
+        if login_id_held(request, sess, login_id):
+            return _signup_refused(request, TAKEN)
 
         trader = m.Trader(
             display_name=display_name,
@@ -419,7 +431,7 @@ def signup(
             sess.flush()
         except IntegrityError:  # two people asked for one login id at once: the first has it
             sess.rollback()
-            return _signup_refused(request, "That login id is taken.")
+            return _signup_refused(request, TAKEN)
         # No target: an admin action outlives a deletion, and a login id is his.
         sess.add(
             m.AdminAction(
@@ -436,6 +448,7 @@ def signup(
 
 @router.get("/login", response_class=HTMLResponse)
 def login_form(request: Request) -> HTMLResponse:
+    visits.count(request, visits.LOGIN, signed_out=current_session(request) is None)
     return page(request, "login.html", title="Sign in", link_card=door.card(request))
 
 
@@ -522,9 +535,16 @@ def account(request: Request):
         return account_page(request, sess, trader)
 
 
-def account_page(request: Request, sess, trader: m.Trader, new_key: str | None = None):
+def account_page(
+    request: Request,
+    sess,
+    trader: m.Trader,
+    new_key: str | None = None,
+    google_error: str | None = None,
+    status_code: int = 200,
+):
     """Your account; ``new_key`` is an API key just made, shown on this one page and never
-    again."""
+    again. ``google_error`` is the one line a Google connect or disconnect was refused with."""
     from services.production.api import your_accounts
 
     imports = sess.scalars(
@@ -534,6 +554,7 @@ def account_page(request: Request, sess, trader: m.Trader, new_key: str | None =
     return page(
         request,
         "account.html",
+        status_code=status_code,
         title="Your account",
         display_name=trader.display_name,
         login_id=trader.login_id,
@@ -546,4 +567,9 @@ def account_page(request: Request, sess, trader: m.Trader, new_key: str | None =
         developers=api_keys.DEVELOPERS,
         your_accounts=your_accounts.for_trader(sess, trader),
         accounts_words=your_accounts,
+        google=sess.scalars(
+            select(m.GoogleSignIn).where(m.GoogleSignIn.trader_id == trader.id)
+        ).first(),
+        has_password=auth.has_password(trader.password_hash),
+        google_error=google_error,
     )

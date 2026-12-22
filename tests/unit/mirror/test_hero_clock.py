@@ -9,7 +9,7 @@ are declared in one HEROES tuple in scope_map.py. Entry is one tap from chapter 
 the two sides its own page prints, among blocks with enough trades; else the first (ruling 3).
 
 The clock screen's blocks, in the ticket's order: his result by hour of entry for each book,
-the weekday-by-hour grid, his first 30 minutes, trades held overnight. Every figure is the
+the weekday-by-hour grid, his first 30 minutes, positions held past the day. Every figure is the
 clock page's or Your numbers' for the same period and book: no new calculation (gate 4).
 
 The record is the contract fixture (tests/fixtures/mirror_contract/main.json, made up): 40
@@ -22,7 +22,7 @@ hour each was opened (IST):
   Weekday x hour cells of five or more trades (the grid hatches under five):
     Wednesday 10:00  5 trades  -3,000
     Thursday 10:00   5 trades    -850
-  Held overnight: none. First 30 minutes: under the "made money" minimum of 30, so too few.
+  Held past the day: none. First 30 minutes: under the "made money" minimum of 30, so too few.
 So the blocks with enough trades on both sides are the clock (10:00 against 09:00, a gap of
 13,250 - 6,850 = 6,400) and the grid (Wednesday 10:00 against Thursday 10:00, a gap of
 3,000 - 850 = 2,150). The clock's gap is larger: the aha is the clock block, its costlier side
@@ -186,7 +186,7 @@ def _same_figures(client, query: str = ""):
     # The weekday-by-hour grid's figures, its table: Your numbers' own.
     grid = section(hero, 'data-hero-block="grid"')
     assert _grid_table(grid) == _grid_table(section(numbers, 'id="when"'))
-    # The first 30 minutes and held overnight: Your numbers' own lines and rows.
+    # The first 30 minutes and held past the day: Your numbers' own lines and rows.
     for block, marker in (("first-30", 'id="opening"'), ("overnight", 'id="overnight"')):
         mine = _numbers_part(section(hero, f'data-hero-block="{block}"'))
         assert mine and mine == _numbers_part(section(numbers, marker)), block
@@ -250,7 +250,7 @@ def test_each_block_says_how_many_trades_it_opens_and_which(client):
         ("by-hour", "40 trades you opened and closed the same day"),
         ("grid", "40 trades in the grid, by the weekday and hour you opened them"),
         ("first-30", "40 trades in your first 30 minutes and the rest"),
-        ("overnight", "40 trades held overnight or closed the same day"),
+        ("overnight", "40 trades held past the day or closed the same day"),
     ):
         said = text(section(html, f'data-hero-block="{key}"'))
         assert line in said, key
@@ -299,10 +299,10 @@ def test_the_rule_place_names_the_ahas_part(client):
 def test_numbers_to_remember_read_the_pages_figures(client):
     said = text(section(client.get(HERO).text, 'data-hero-part="remember"'))
     # By hand: the costliest hour, 10:00, -13,250 over 21; the first 30 minutes, -2,000 over 2,
-    # against the rest, -23,000 over 38. Nothing was held overnight, so it is not a number here.
+    # against the rest, -23,000 over 38. Nothing was held past the day, so it is not a number here.
     assert "Your costliest hour" in said and "13,250" in said
     assert "Your first 30 minutes" in said and "2,000" in said and "23,000" in said
-    assert "Held overnight" not in said
+    assert "Held past the day" not in said and "overnight" not in said.lower()
     assert "was" not in said.split()  # one reading only: nothing to say it was
 
 
@@ -422,7 +422,7 @@ def test_it_never_says_when_to_trade_or_what_he_missed(client):
 
 def test_a_block_with_trades_set_apart_opens_exactly_the_ones_it_counted():
     rows = [
-        {"name": "Held overnight", "net": D(-500), "trades": 2, "href": "/x", "rate": None},
+        {"name": "Held past the day", "net": D(-500), "trades": 2, "href": "/x", "rate": None},
         {"name": "Closed the same day", "net": D(300), "trades": 5, "href": "/y", "rate": None},
     ]
     for key, value in (("overnight", "overnight"), ("first-30", "opening")):

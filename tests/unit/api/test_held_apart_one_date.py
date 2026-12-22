@@ -174,7 +174,9 @@ def test_no_same_day_sentence_when_no_trade_closed_the_day_it_opened(demo, monke
 
 def test_no_sentence_when_nothing_was_held(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, NONE_HELD).get("/numbers").text)
-    assert "same-day trades" not in body and "Held past the day" not in body
+    # The sentence ("Held past the day: N positions, ...") is not said. The held block below
+    # still names its rows, as the clock hero's does, so the sentence is matched with its colon.
+    assert "same-day trades" not in body and "Held past the day:" not in body
 
 
 def test_homes_needed_line_names_same_day_trades_only_when_held_positions_exist(demo, monkeypatch):

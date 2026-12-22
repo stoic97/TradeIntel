@@ -199,6 +199,7 @@ def delete_trader(
         m.BrokerApp,
         m.ColumnMap,
         m.ApiKey,
+        m.GoogleSignIn,
         m.RawFile,
     ):
         _delete_where(sess, model, model.trader_id == trader_id, removed)
@@ -417,6 +418,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
         m.BrokerApp,
         m.ColumnMap,
         m.ApiKey,
+        m.GoogleSignIn,
         m.RawFile,
         m.Import,
         m.TradingDayVersion,

@@ -8,7 +8,7 @@ no default: a missing SCOPE_SECRET_KEY stops the app from starting, loudly.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -21,6 +21,16 @@ class Settings:
     production: bool
     admin_login_ids: frozenset[str] = frozenset()
     """Who may see /admin. Empty or unset means nobody: it fails closed, and the app starts."""
+    google_client_id: str = ""
+    google_client_secret: str = field(default="", repr=False)
+    """Continue with Google: the OAuth client made on the company's Google account.
+    Both unset, or either, means Google sign-in is off: no button, and /auth/google/* is a 404.
+    The secret lives in /etc/scope/scope.env on the server and in the password manager, never in
+    git, and is left out of this object's repr so a logged settings line can't carry it."""
+
+    @property
+    def google_on(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -52,4 +62,6 @@ class Settings:
                 for login_id in os.environ.get("ADMIN_LOGIN_IDS", "").split(",")
                 if login_id.strip()
             ),
+            google_client_id=os.environ.get("SCOPE_GOOGLE_CLIENT_ID", "").strip(),
+            google_client_secret=os.environ.get("SCOPE_GOOGLE_CLIENT_SECRET", "").strip(),
         )
