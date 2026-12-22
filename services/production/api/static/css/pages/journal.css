@@ -36,6 +36,7 @@
 .jx-chip:active { background: var(--color-navy); border-color: var(--color-navy); color: #fff; }
 .jx-chip:focus-visible, .jx a:focus-visible { outline: 3px solid var(--color-action-blue); outline-offset: 2px; }
 .jx-chip--quiet { border-style: dashed; color: var(--color-muted); }
+.jx-chips--pay .jx-step__q, .jx-chips--pay .jx-step__sub { margin-bottom: var(--space-1); }
 .jx-step__skip { margin: var(--space-3) 0 0; text-align: center; font: 400 14px/20px var(--font-sans); }
 .jx-locked { text-align: center; color: var(--color-faint); }
 .jx-locked__n { margin: 0; font: 700 20px/28px var(--font-sans); color: var(--color-ink); }

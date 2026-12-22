@@ -62,9 +62,11 @@
       <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip jx-chip--quiet" type="submit" name="answer" value="wrong">This looks wrong</button>
     </form>
     {%- else %}
-    <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
-    <p class="body-small jx-step__sub">One question, and it changes nothing about your account</p>
-    <form class="jx-chips" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
+    {#- The pay question's words sit inside its own form (one-question), so nothing else on the
+        page states a price (1185). -#}
+    <form class="jx-chips jx-chips--pay" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
+      <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
+      <p class="body-small jx-step__sub">One question, and it changes nothing about your account</p>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip" type="submit" name="answer" value="maybe">Maybe</button>
     </form>
