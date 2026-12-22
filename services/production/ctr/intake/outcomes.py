@@ -219,7 +219,7 @@ account holder's details, so it is looked for on every line near the top."""
 
 def readable_brokers() -> tuple[str, ...]:
     """The brokers whose file Scope reads, by their own names, in the registry's order: one
-    per verified file map. The upload page and the door say this list, so a new reader joins
+    per verified file map. The upload page's "Works with" says this list, so a new reader joins
     it by being added here and verified, with no page to edit."""
     names: list[str] = []
     for a in ADAPTERS:

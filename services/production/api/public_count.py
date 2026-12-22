@@ -15,6 +15,13 @@ accounts included. Left out are only:
 A file read again with newer code, or read together with others (a Groww trader's stocks and
 F&O files), counts once per file. The number is shown as it is, from 1; at 0 there is no line.
 It is worked out at most once an hour, so a refresh never moves it.
+
+Beside it, for plusev.in's line "{N} tradebooks · {M} trades read so far", the trades read
+(``trades_read``): each trade counted once. Every reading of a trader's upload holds his earlier
+files too, with duplicates removed, so his current record (his latest reading that has trades,
+the one his report reads: ``mirror.loader.current_import``) already counts each of his trades
+once. The sum of those, over traders, is the count. Left out as above: the sample's invented
+trader, and a trader whose current record is the demo.
 """
 
 from __future__ import annotations
@@ -23,7 +30,7 @@ import json
 import threading
 import time
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from services.production import demo
@@ -43,7 +50,7 @@ SAMPLE_LOGIN = "scope-sample"
 code, not uploaded. Pinned equal to the live name by a test."""
 
 _lock = threading.Lock()
-_kept: dict[int, tuple[float, int]] = {}
+_kept: dict[int, tuple[float, int, int]] = {}
 
 
 def _now() -> float:
@@ -84,24 +91,50 @@ def tradebooks_read(sess: Session) -> int:
     )
 
 
+def trades_read(sess: Session) -> int:
+    """The trades in every trader's current record, each counted once; the sample and demo out."""
+    current = (
+        select(m.Import.trader_id, func.max(m.Import.id).label("import_id"))
+        .join(m.Trip, m.Trip.import_id == m.Import.id)
+        .group_by(m.Import.trader_id)
+        .subquery()
+    )
+    return (
+        sess.scalar(
+            select(func.count(m.Trip.id))
+            .join(current, current.c.import_id == m.Trip.import_id)
+            .join(m.Import, m.Import.id == m.Trip.import_id)
+            .join(m.Trader, m.Trader.id == m.Import.trader_id)
+            .where(m.Import.source_account != demo.ACCOUNT, m.Trader.login_id != SAMPLE_LOGIN)
+        )
+        or 0
+    )
+
+
 def shown(n: int) -> int | None:
     """What the page says: the number as it is, or nothing at 0."""
     return n if n > 0 else None
 
 
-def cached(engine) -> int:
-    """The count, worked out at most once every ``KEEP_SECONDS`` for this database."""
+def both(engine) -> tuple[int, int]:
+    """The tradebooks and the trades read, worked out at most once every ``KEEP_SECONDS`` for
+    this database, together, so the two never come from different hours."""
     key = id(engine)
     now = _now()
     with _lock:
         kept = _kept.get(key)
         if kept is not None and now - kept[0] < KEEP_SECONDS:
-            return kept[1]
+            return kept[1], kept[2]
     with make_session(engine) as sess:
-        n = tradebooks_read(sess)
+        tradebooks, trades = tradebooks_read(sess), trades_read(sess)
     with _lock:
-        _kept[key] = (now, n)
-    return n
+        _kept[key] = (now, tradebooks, trades)
+    return tradebooks, trades
+
+
+def cached(engine) -> int:
+    """The tradebook count, as ``both`` keeps it."""
+    return both(engine)[0]
 
 
 def for_request(request) -> int | None:

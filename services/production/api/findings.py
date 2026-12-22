@@ -204,13 +204,10 @@ kind alike after it. The rule is his; Scope counts it."""
 SET_A_RULE_HREF = "/rules/set"
 
 
-def set_as_a_rule(key: str) -> tuple[str, str] | None:
-    """The button's words and where it goes, on a page ``SETS_A_RULE`` lists; else nothing.
-    Its words are the ladder's own name for the step."""
-    if key not in SETS_A_RULE:
-        return None
-    (name,) = [name for k, _label, name, _says in LADDER if k == "SET_AS_YOUR_RULE"]
-    return name, f"{SET_A_RULE_HREF}?fact={key}"
+def set_as_a_rule(key: str) -> str | None:
+    """Where the step's button goes, on a page ``SETS_A_RULE`` lists; else nothing. Its words
+    are the hero screens' button's (``_rule_words.html``): one set of words for both."""
+    return f"{SET_A_RULE_HREF}?fact={key}" if key in SETS_A_RULE else None
 
 
 def register(env) -> None:
