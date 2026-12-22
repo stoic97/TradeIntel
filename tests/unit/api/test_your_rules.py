@@ -515,10 +515,10 @@ def test_pause_ends_the_rule_today_and_keeps_its_period(client, engine, monkeypa
         assert rule.applies_to == "2024-01-03"
     page = client.get("/rules").text
     assert 'class="rx-card"' not in page  # no standing card for it now
-    # Since 1396 the tab lists only the rules in force; the paused rule's days still count
-    # on the day it governed.
-    day = words(_section(client.get("/rules?day=2024-01-02").text, "today"))
-    assert "At most 1 trade in a day" in day
+    # Since 1396 Earlier rules is folded at the tab's foot
+    earlier = words(_section(page, "earlier"))
+    assert "At most 1 trade in a day" in earlier
+    assert "Counted from 01 Jan 2024 to 03 Jan 2024" in earlier
 
 
 def test_a_choice_on_someone_elses_or_no_rule_is_refused(client, engine):

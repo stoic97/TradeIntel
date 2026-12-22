@@ -121,3 +121,6 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-big__link { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .rx-card .rule-card__trades { margin-top: var(--space-1); }
 .rx-card .rule-card__trades summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); }
+/* Earlier rules: folded at the foot, quiet */
+.rx-earlier summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.rx-earlier .rule-card--earlier { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }
