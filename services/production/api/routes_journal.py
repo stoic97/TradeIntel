@@ -27,6 +27,7 @@ import json
 from datetime import timedelta, timezone
 from decimal import Decimal
 from typing import cast
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -52,6 +53,7 @@ from services.production.journal import (
     day_answers,
     day_questions,
     day_timing,
+    decisions,
     fields,
     leaving,
     moment,
@@ -383,19 +385,46 @@ def _candidates(
     return day_questions.questions_for(timed, context=day_timing.medians(record))
 
 
+def _its_own(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip]) -> list[mx.Trip]:
+    """His trades as the upload that wrote this Journal read them: the current record, unless the
+    Journal was written from an earlier upload."""
+    current = loader.current_import(sess, trader)
+    if current and journal.import_id == current.id:
+        return record
+    return _record(sess, trader, sess.get(m.Import, journal.import_id))
+
+
+def _day_decisions(
+    journal: m.Journal, its_own: list[mx.Trip], listed: set[str]
+) -> list[decisions.Decision]:
+    """The decisions a day lists under "From your file" (journal/decisions.py), read now from the
+    day's trades in every book; nothing is stored. A week or ten-trade Journal lists none."""
+    if journal.period_start != journal.period_end:
+        return []
+    day = [t for t in its_own if t.trading_day == journal.period_start]
+    return decisions.of_the_day(day, listed)
+
+
 def _capped(
-    questions: list[day_questions.DayQuestion], *, ask_wtp: bool, ask_first: bool, size_said: bool
+    questions: list[day_questions.DayQuestion],
+    *,
+    ask_wtp: bool,
+    ask_first: bool,
+    size_said: bool,
+    stated: frozenset[str] = frozenset(),
 ) -> list[day_questions.DayQuestion]:
     """The day question a page shows, decided here for the page and the answer route alike, so
     only a question the page showed is answered (TICKET-915, as amended 7 Dec 2026):
     - none behind the "Do you remember this day?" door;
     - none that a line already on the page states: the size question when the size line is on
-      (and none at all beside the second-loss line, which questions_for decides);
+      (and none at all beside the second-loss line, which questions_for decides), and none a
+      listed decision states (``stated``, journal/decisions.py);
     - then one at most, inside what the pay question leaves of the day's three taps."""
     if ask_first:
         return []
     if size_said:
         questions = [q for q in questions if q.key != "size_up"]
+    questions = [q for q in questions if q.key not in stated]
     room = max(taps.MAX_A_DAY - int(ask_wtp), 0)
     return questions[: min(taps.DAY_QUESTIONS, room)]
 
@@ -410,11 +439,15 @@ def _questions_of(sess, trader: m.Trader, journal: m.Journal) -> list[day_questi
     stored = json.loads(journal.sections)
     facts = sec.with_history(stored, record) if record else stored
     run_said = moment.of_the_day(record, journal.period_start) is not None
+    listed = _day_decisions(
+        journal, _its_own(sess, trader, journal, record), {t["trip_id"] for t in trades}
+    )
     return _capped(
         _candidates(sess, trader, journal, trades, record, run_said=run_said),
         ask_wtp=wtp.asked_here(sess, trader=trader, journal=journal),
         ask_first=_asks_first(sess, trader, journal, record),
         size_said=_size_line(journal, trades, facts) is not None,
+        stated=decisions.stated_questions(listed),
     )
 
 
@@ -525,7 +558,7 @@ def journal_page(request: Request, journal_id: int):
         trades = trades_of(trips)
         # A card is headed by the view the trade lists draw from (scope_map.trade), so a card
         # and that trade's row on a list never describe it differently (TICKET-1149).
-        its_own = record if current and imp.id == current.id else _record(sess, trader, imp)
+        its_own = _its_own(sess, trader, journal, record)
         read = {t.trip_id: t for t in its_own}
         # A card prints its trade's one figure, the day page's (SM.trade_nets over his record,
         # TICKET-1167), so a card and every list that names the trade never stand a rupee apart.
@@ -568,12 +601,17 @@ def journal_page(request: Request, journal_id: int):
         # TICKET-1150: only a day, and only where chapter 3's condition held on it. Beside it
         # the day asks no question and the cards keep the taps (rikk, 7 Dec 2026).
         the_moment = moment.of_the_day(record, journal.period_start) if one_day else None
+        # The founder's ruling of 21 Dec 2026 (TICKET-1240): the day's decisions his fills prove,
+        # read now and never stored, so the Journal's version, answers and read mark stay as they
+        # are. A question one of them already states is not asked.
+        listed = _day_decisions(journal, its_own, {t["trip_id"] for t in trades})
         questions = (
             _capped(
                 _candidates(sess, trader, journal, trades, record, run_said=the_moment is not None),
                 ask_wtp=ask_wtp,
                 ask_first=ask_first,
                 size_said=size_line is not None,
+                stated=decisions.stated_questions(listed),
             )
             if one_day
             else []
@@ -581,9 +619,35 @@ def journal_page(request: Request, journal_id: int):
         day_latest = day_answers.latest_by_key(sess, trader, journal.period_start)
         picked: dict[str, list[str]] = {}
         for trip_id, name in taps.pick(
-            [row["trip_id"] for row in asked], day_questions=int(ask_wtp) + len(questions)
+            [row["trip_id"] for row in asked],
+            day_questions=int(ask_wtp) + len(questions),
+            stated=decisions.stated_taps(listed),
         ):
             picked.setdefault(trip_id, []).append(name)
+        # Each line opens its trade's card. A card folded under "The other trades" is reached by
+        # a link that opens the fold (?trade=), so it works with JavaScript off. Each line names
+        # its trade in its card head's own words (rikk's review of 22 Dec 2026).
+        folded = {row["trip_id"] for row in rest}
+        named = {row["trip_id"]: row["trade"]["instrument"] for row in rows}
+        decision_lines = [
+            {
+                **line,
+                "instrument": named.get(line["trip_id"], ""),
+                "href": (
+                    f"/journals/{journal.id}?{urlencode({'trade': line['trip_id']})}"
+                    if line["trip_id"] in folded
+                    else ""
+                )
+                + f"#trade-{line['trip_id']}",
+            }
+            for line in decisions.lines(listed, journal.period_start)
+        ]
+        opened_trade = request.query_params.get("trade")
+        # The day shows the first moments and folds the rest; a link to a trade with a moment
+        # in the fold opens it, as it opens "The other trades" (works with JavaScript off).
+        moments_open = opened_trade in {
+            line["trip_id"] for line in decision_lines[decisions.SHOWN :]
+        }
         cards = {
             t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]]) for t in trades
         }
@@ -661,9 +725,8 @@ def journal_page(request: Request, journal_id: int):
             cards=cards,
             moment=the_moment,
             rest_rows=rest,
-            rest_answered=any(
-                answers[row["trip_id"]][name] for row in rest for name in ANSWERED_ON_A_CARD
-            ),
+            rest_answered=opened_trade in folded
+            or any(answers[row["trip_id"]][name] for row in rest for name in ANSWERED_ON_A_CARD),
             trades_heading=(
                 {1: "One trade worth a minute", 2: "Two trades worth a minute"}[len(asked)]
                 if rest
@@ -693,6 +756,9 @@ def journal_page(request: Request, journal_id: int):
             skip_to_day=bool(day_trips) and path is None,
             day_questions=questions,
             day_latest=day_latest,
+            decision_lines=decision_lines,
+            moments_shown=decisions.SHOWN,
+            moments_open=moments_open,
         )
 
 
