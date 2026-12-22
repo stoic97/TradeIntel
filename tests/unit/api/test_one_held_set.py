@@ -164,11 +164,15 @@ def section(html: str, marker: str) -> str:
     return html[start:]
 
 
-HELD_SAID = re.compile(r"(\d+) positions? held past the day")
+HELD_SAID = (
+    re.compile(r"(\d+) positions? held past the day"),
+    re.compile(r"Held past the day: (\d+) positions?"),
+    re.compile(r"(\d+) positions? you held past the day"),
+)
 
 
 def _counts(said: str) -> set[int]:
-    return {int(n) for n in HELD_SAID.findall(said)}
+    return {int(n) for pattern in HELD_SAID for n in pattern.findall(said)}
 
 
 def test_home_the_clock_hero_and_every_held_page_give_one_count(reader):
@@ -179,7 +183,13 @@ def test_home_the_clock_hero_and_every_held_page_give_one_count(reader):
         assert _counts(home) <= {HELD}, path
         assert "overnight" not in home.lower(), path
     assert "Held past the day" in plain(reader.get("/mirror").text)
-    for path in ("/mirror/fact/clock", "/mirror/chapter/2", "/process"):
+    for path in (
+        "/mirror/chapter/1",  # the money card: "Held past the day: N positions, net ..."
+        "/mirror/fact/money",
+        "/mirror/chapter/2",
+        "/mirror/fact/clock",
+        "/process",
+    ):
         assert _counts(plain(reader.get(path).text)) == {HELD}, path
     numbers = reader.get("/numbers").text
     basis = plain(re.search(r'<p class="body-small numbers__basis">These.*?</p>', numbers).group(0))
