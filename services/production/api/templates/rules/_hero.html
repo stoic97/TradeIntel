@@ -1,0 +1,52 @@
+{#- The challenge, in Home's blue (Home's .hs-ap). Start: up to three rules from his own findings
+    (home_habits.focus_options, Home's "Your focus" source), each opening Set a rule with it
+    chosen; his own rule otherwise. Running: day N of its length, the tally (a day with no trades
+    said as such), its rules by their one name, the next trading day's rules, and its days.
+    Counts only: never a grade, a score or a streak. The one-tap start and the running
+    and done states in full, each its own ticket, replace their halves of this partial. -#}
+{%- set h = hero %}
+<section class="hs-ap on-navy rx-hero" aria-labelledby="rx-hero-title" data-state="{{ h.state }}">
+  {%- if h.state == "start" %}
+  <div class="rx-hero__left">
+    <p class="rx-hero__top" id="rx-hero-title">Your challenge</p>
+    <h2 class="rx-hero__q">Take a 10-day challenge.</h2>
+    <p class="rx-hero__sub">Start with one rule from your own trades; you can add up to three. Scope checks them in every file you upload, day by day: kept, broken, or no trades.</p>
+    <ol class="rx-howto"><li>Pick a rule</li><li>Trade as you do</li><li>Upload; see each day filled</li></ol>
+  </div>
+  <div class="rx-hero__right">
+    <div class="rx-opts">
+      {%- for o in h.offers %}
+      <a class="rx-opt" href="{{ o.href }}" data-kind="{{ o.kind }}">
+        <span class="rx-opt__from">From {{ o["from"] }}</span>
+        <span class="rx-opt__words">{{ o.words }}</span>
+        <span class="rx-opt__why">{% if o.why == "trades_a_day" %}{{ o.label }} made <span class="num">{{ Figure(o.value, "rupees")|rupees }}</span>{% else %}Usual {{ o.usual }} made money <span class="num">{{ Figure(o.usual_rate, "percent")|out_of_a_hundred }}</span>; <span class="num">{{ Figure(o.top, "lots")|count }}</span> lots or more, <span class="num">{{ Figure(o.top_rate, "percent")|out_of_a_hundred }}</span>{% endif %}</span>
+        <span class="rx-opt__go">Start 10 days with this ›</span>
+      </a>
+      {%- else %}
+      <a class="rx-opt" href="/rules/set"><span class="rx-opt__words">Choose your own rule</span><span class="rx-opt__go">Set a rule ›</span></a>
+      {%- endfor %}
+      {%- if h.offers %}<a class="rx-own" href="/rules/set">Or choose your own rule ›</a>{% endif %}
+      {%- if h.has_rule %}<a class="rx-own" href="/challenge">Start a challenge</a>{% endif %}
+    </div>
+  </div>
+  {%- else %}
+  <div class="rx-hero__left">
+    <p class="rx-hero__top" id="rx-hero-title">Your challenge · from {{ h.start|day }}</p>
+    <p class="rx-big">Day <a class="rx-big__link" href="/challenge/trades"><span class="num">{{ Figure(h.so_far, "days") }}</span></a><span class="rx-big__of"> of <span class="num">{{ Figure(h.length, "days") }}</span></span></p>
+    <ul class="rx-rule">{% for r in h.rules %}<li>{{ r }}</li>{% endfor %}</ul>
+    <p class="rx-tally">{% if h.in_a_file %}<span><b class="num">{{ Figure(h.kept, "days") }}</b> kept</span><span><b class="num">{{ Figure(h.broken, "days") }}</b> broken</span><span><b class="num">{{ Figure(h.no_trades, "days") }}</b> no trades</span>{% else %}No day of it in a file yet.{% endif %}</p>
+    {%- if h.next_day %}
+    <p class="rx-tomorrow"><span class="rx-tomorrow__k">Next trading day</span>{% for r in h.rules %}{{ r }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+    {%- endif %}
+  </div>
+  <div class="rx-hero__right">
+    <ol class="rx-track" aria-label="The days of your challenge">
+      {%- for d in h.days %}
+      <li class="rx-track__day rx-track__day--{{ d.state }}" aria-label="{{ d.day|day }}: {{ {'kept': 'kept', 'broken': 'broken', 'no-trades': 'no trades', 'not-yet': 'not in a file yet'}[d.state] }}"><span class="rx-track__mark" aria-hidden="true">{% if d.state == "kept" %}✓{% elif d.state == "broken" %}×{% elif d.state == "no-trades" %}–{% else %}{{ Figure(d.n, "days") }}{% endif %}</span><span class="rx-track__date" aria-hidden="true">{{ d.short }}</span></li>
+      {%- endfor %}
+    </ol>
+    <p class="rx-track__key">✓ kept · × broken · – no trades</p>
+    <p class="rx-track__more"><a class="link" href="/challenge">Your challenge ›</a></p>
+  </div>
+  {%- endif %}
+</section>

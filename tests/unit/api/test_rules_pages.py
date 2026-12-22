@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 
-from services.production.api import formatting
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.rules import adherence as A
@@ -313,19 +312,20 @@ def test_a_record_with_no_charges_at_all_still_says_so(client, engine):
 
 
 def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(client, engine):
-    """Your rules (TICKET-1350): today's rows hold the newer limit only; both stay readable,
-    each dated, under Earlier rules (a one-day limit is never a standing card)."""
+    """Your rules (TICKET-1350): today's rows hold the newer limit only (a one-day limit is never a
+    standing card). Since 1396 the tab draws today when it is asked for, and Before the session
+    says the limit set for today; the tab's Earlier rules list is gone."""
     for value in ("1", "2"):
         client.post(
             "/rules/today",
             data={"factor": "most_trades", "value": value, "csrf_token": token(client)},
         )
     first, _second = declarations(engine)
-    page = client.get("/rules").text
+    day = first.applies_from
+    page = client.get(f"/rules?day={day}").text
     today = re.search(r'data-section="today".*?</section>', page, re.DOTALL).group(0)
     assert "At most 2 trades in a day" in words(today)
     assert "At most 1 trade in a day" not in words(today)
-    earlier = words(re.search(r'data-section="earlier".*?</section>', page, re.DOTALL).group(0))
-    day = formatting.local_day(first.declared_at.replace(tzinfo=UTC))
-    assert "At most 1 trade in a day For " + day in earlier
-    assert "At most 2 trades in a day For " + day in earlier
+    before = words(client.get("/rules/today").text)
+    assert "Set for today: At most 2 trades in a day." in before
+    assert 'data-section="earlier"' not in page and 'data-block="rules"' not in page

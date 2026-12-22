@@ -310,7 +310,22 @@ def _section(page: str, heading: str) -> str:
     return found.group(1)
 
 
-ORDER = ["today", "rule", "across", "challenge", "click", "told"]
+def _card(page: str) -> str:
+    """The first rule's row on "Your rules" (1396), up to its folded Trade by trade."""
+    found = re.search(r'<div class="rx-card"[^>]*>(.*?)<details', page, re.DOTALL)
+    assert found, "no rule card"
+    return found.group(1)
+
+
+def _block(page: str, name: str) -> str:
+    found = re.search(rf'<section[^>]*data-block="{name}"[^>]*>(.*?)</section>', page, re.DOTALL)
+    assert found, name
+    return found.group(1)
+
+
+# Since 1396 the tab is one story: the broker line, the title, the challenge hero, "Does keeping
+# it pay?" beside "Your rules", his notes before a trade, the quiet links.
+ORDER = ["rx-line", "Your rules</h1>", "rx-hero", 'data-block="pay"', 'data-block="rules"', "rx-more"]
 
 
 def test_the_page_is_your_rules_in_the_gates_order(client, engine):
@@ -318,34 +333,31 @@ def test_the_page_is_your_rules_in_the_gates_order(client, engine):
     _most_one(engine)
     page = client.get("/rules").text
     assert "<h1" in page and "Your rules</h1>" in page
-    places = [page.index(f'data-section="{k}"') for k in ORDER]
+    places = [page.index(k) for k in ORDER]
     assert places == sorted(places)
 
 
 def test_the_card_has_its_parts(client, engine):
+    """Since 1396 the card is its name, the days he traded and kept it, the choices and since
+    when: no day strip and no after-the-line figure (the trades page still prints them)."""
     send(client)
     rid = _most_one(engine)
-    said = words(_section(client.get("/rules").text, "rule"))
+    card = _card(client.get("/rules").text)
+    said = words(card)
     assert said.startswith("At most 1 trade in a day")
-    assert "Counting since 01 Jan 2024" in said
-    assert "Kept on 0 of 3 trading days since 01 Jan 2024" in said
-    assert "After the line: 3 trades · net +₹260 · 2 of 3 made money" in said
-    page = client.get("/rules").text
-    card = _section(page, "rule")
-    squares = re.findall(r'class="day-strip__day day-strip__day--([a-z-]+)"', card)
-    assert squares == ["no-trades", "broken", "broken", "broken"]
-    assert f'href="/rules/trades?rule={rid}&amp;which=after"' in card
-    assert 'href="/rules?day=2024-01-02#day"' in card
-    # never a P&L colour in the strip
-    strip = re.search(r'<ol class="day-strip".*?</ol>', card, re.DOTALL).group(0)
-    assert "num--" not in strip and "tone" not in strip
+    assert "0 of 3 days you traded, kept" in said  # broken on 02, 03 and 04 Jan
+    assert "since 01 Jan 2024" in said
+    assert "day-strip" not in card and "After the line" not in said
+    assert f'name="rule" value="{rid}"' in card
 
 
 def test_from_a_hero_screen_the_card_says_so(client, engine):
     send(client)
     _most_one(engine, screen="behaviour")
-    said = words(_section(client.get("/rules").text, "rule"))
-    assert "From: Scope into your behaviour ›" in said
+    # Since 1396 the card no longer says where he set it: one name, its days, since when.
+    said = words(_card(client.get("/rules").text))
+    assert said.startswith("At most 1 trade in a day")
+    assert "From:" not in said
 
 
 def test_no_trade_after_the_line_says_so(client, engine):
@@ -365,9 +377,9 @@ def test_no_trade_after_the_line_says_so(client, engine):
             )
         )
         sess.commit()
-    said = words(_section(client.get("/rules").text, "rule"))
-    assert "No trades after the line since 01 Jan 2024" in said
-    assert "Kept on 3 of 3 trading days since 01 Jan 2024" in said
+    said = words(_card(client.get("/rules").text))
+    assert "3 of 3 days you traded, kept" in said and "since 01 Jan 2024" in said
+    assert "after the line" not in said.lower()  # 1396: no after-the-line figure on the card
 
 
 def test_the_after_the_line_trades_page_prints_what_the_card_counted(client, engine):
@@ -383,7 +395,7 @@ def test_the_after_the_line_trades_page_prints_what_the_card_counted(client, eng
 def test_across_your_rules_counts_as_the_kept_page(client, engine):
     send(client)
     _most_one(engine)
-    across = words(_section(client.get("/rules").text, "across"))
+    across = words(_block(client.get("/rules").text, "pay"))  # 1396: "Does keeping it pay?"
     kept = words(client.get("/rules/kept").text)
     assert "Rule adherence appears after 30 governed trades: 6 so far" in across
     assert "Not enough trades yet: 6 of 30 trades" in kept  # the same 6
@@ -396,10 +408,11 @@ def test_today_says_no_trades_yet_and_a_day_says_where_it_broke(client, engine, 
     send(client)
     _most_one(engine)
     monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 5))
-    today = words(_section(client.get("/rules").text, "today"))
+    # Since 1396 the tab draws a day, today included, only when it is asked for
+    today = words(_section(client.get("/rules?day=2024-01-05").text, "today"))
     assert "At most 1 trade in a day No trades yet" in today
     monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 3))
-    page = client.get("/rules").text
+    page = client.get("/rules?day=2024-01-03").text
     today = words(_section(page, "today"))
     assert "Broken at 10:00 · trade 2" in today
     day = words(_section(client.get("/rules?day=2024-01-02").text, "today"))
@@ -494,10 +507,11 @@ def test_pause_ends_the_rule_today_and_keeps_its_period(client, engine, monkeypa
         (rule,) = routes_rules._rules(sess, trader)
         assert rule.applies_to == "2024-01-03"
     page = client.get("/rules").text
-    assert 'data-section="rule"' not in page  # no standing card for it now
-    earlier = words(_section(page, "earlier"))
-    assert "At most 1 trade in a day" in earlier
-    assert "Counted from 01 Jan 2024 to 03 Jan 2024" in earlier
+    assert 'class="rx-card"' not in page  # no standing card for it now
+    # Since 1396 the tab lists only the rules in force; the paused rule's days still count
+    # on the day it governed.
+    day = words(_section(client.get("/rules?day=2024-01-02").text, "today"))
+    assert "At most 1 trade in a day" in day
 
 
 def test_a_choice_on_someone_elses_or_no_rule_is_refused(client, engine):
@@ -554,12 +568,15 @@ def test_the_words_guard(client, engine, monkeypatch):
 
 
 def test_empty_sections_are_one_line_with_their_way_in(client, engine):
+    """Since 1396 there is no empty card: with no rule, the hero (its own way in: Set a rule)
+    and the quiet links."""
     send(client)
     page = client.get("/rules").text
-    assert "No challenge running · Start a challenge" in words(_section(page, "challenge"))
-    assert 'href="/challenge"' in _section(page, "challenge")
-    assert 'href="/rules/click"' in _section(page, "click")
-    assert 'href="/rules/set"' in _section(page, "today")
+    hero = re.search(r'<section[^>]*rx-hero.*?</section>', page, re.DOTALL).group(0)
+    assert 'href="/rules/set"' in hero
+    more = re.search(r'<nav[^>]*rx-more.*?</nav>', page, re.DOTALL).group(0)
+    assert 'href="/rules/click"' in more and 'href="/rules/today"' in more
+    assert 'data-block="pay"' not in page and 'data-block="rules"' not in page
 
 
 def test_before_a_click_and_what_you_told_us_show_his_latest(client, engine):
@@ -571,7 +588,8 @@ def test_before_a_click_and_what_you_told_us_show_his_latest(client, engine):
         "/scope/hero/clock/feedback", data={"answer": "accurate", "csrf_token": token(client)}
     )
     page = client.get("/rules").text
-    assert "Other · News" in words(_section(page, "click"))
-    told = _section(page, "told")
-    assert "Scope into your clock" in words(told) and "Accurate" in words(told)
-    assert 'href="/scope/hero/clock?feedback=change#feedback"' in told
+    assert "Other · News" in words(_block(page, "notes"))
+    # Since 1396 "What you told us" left the tab (it has no page of its own); his answer is kept.
+    assert "What you told us" not in words(page)
+    with make_session(engine) as sess:
+        assert sess.scalars(select(m.HeroFeedback.screen)).all() == ["clock"]

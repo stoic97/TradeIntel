@@ -1,0 +1,34 @@
+{#- One day Home's rules line asked for (/rules?day=<day>#day): each rule kept or broken (where,
+    and by which trade), and the day's trades in time order with the rules each broke. Drawn only
+    when a day is asked for; the tab itself no longer opens on today. -#}
+{%- set d = the_day %}
+<section class="card rx-day your-rules__day" id="day" data-section="today">
+  <h2 class="card-title">{% if d.is_today %}Today{% else %}{{ d.day|day }}{% endif %}</h2>
+  {%- if d.rows %}
+  <ul class="your-rules__rows">
+    {%- for r in d.rows %}
+    {%- set row = r.row %}
+    <li>{% if d.trades %}<a class="your-rules__row" href="#day-trades">{% else %}<span class="your-rules__row">{% endif %}<span class="body">{{ r.row.rule.text }}</span> <span class="body-small">
+      {%- if row.state == "no-trades" %}No trades yet
+      {%- elif row.state == "broken" %}Broken at {{ row.at }} · trade <span class="num">{{ Figure(row.trade_no, "trade")|count }}</span>
+      {%- elif d.is_today %}Kept
+      {%- else %}Kept on <span class="num">{{ Figure(row.kept, unit_noun())|count }}</span> of <span class="num">{{ Figure(row.governed, unit_noun())|count }}</span> {{ unit_noun(row.governed) }}{% endif %}
+      {%- if row.state == "broken" and not d.is_today %} · kept on <span class="num">{{ Figure(row.kept, unit_noun())|count }}</span> of <span class="num">{{ Figure(row.governed, unit_noun())|count }}</span> {{ unit_noun(row.governed) }}{% endif %}</span>{% if d.trades %}</a>{% else %}</span>{% endif %}</li>
+    {%- endfor %}
+  </ul>
+  {%- elif d.is_today %}
+  <p class="body">No rule in force today · <a class="link" href="/rules/set">Set a rule</a></p>
+  {%- elif not d.trades %}
+  <p class="body">No trades on {{ d.day|day }}.</p>
+  {%- else %}
+  <p class="body">No rule applied on {{ d.day|day }}.</p>
+  {%- endif %}
+  {%- if d.trades %}
+  <table class="table" id="day-trades"><thead><tr><th>Trade</th><th>Opened</th><th></th><th>Result</th><th>Rule broken</th></tr></thead><tbody>
+  {%- for t in d.trades %}
+    <tr><td><span class="num">{{ Figure(t.n, "trade")|count }}</span></td><td>{{ t.opened }}</td><td class="table__text">{{ t.trade.instrument }}</td><td><span class="num">{{ Figure(t.net, "rupees")|rupees }}</span></td><td class="table__text">{{ t.broke|join("; ") }}</td></tr>
+  {%- endfor %}
+  </tbody></table>
+  {%- endif %}
+  <p class="body-small">{% if not d.is_today %}<a class="link" href="{{ d.journal_href }}">That day's Journal ›</a> · {% endif %}<a class="link" href="/rules/today">Before the session ›</a></p>
+</section>

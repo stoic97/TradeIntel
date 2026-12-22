@@ -1,0 +1,17 @@
+{#- Does keeping it pay? Until its own ticket draws the trades that kept his rules against
+    those that broke one, the card says what the tab already counted across his rules: rule
+    adherence and P&L on rule breaches, in the words the adherence page signed. In full opens
+    /rules/kept. Shown only with a rule. -#}
+<section class="card rx-pay" aria-labelledby="rx-pay-title" data-block="pay">
+  <div class="rx-head"><h2 class="card-title" id="rx-pay-title">Does keeping it pay?</h2><a class="link" href="/rules/kept">In full ›</a></div>
+  {%- if whole.adherence is not none %}
+  <p class="body">Rule adherence: kept your rules on <span class="num">{{ Figure(whole.adherence, unit_noun(), opens=governed_href)|count }}</span> of every <span class="num">{{ Figure(100, unit_noun())|count }}</span> {{ unit_noun(100) }}</p>
+  {%- else %}
+  <p class="body">Rule adherence appears after <span class="num">{{ Figure(minimum, unit_noun())|count }}</span> governed {{ unit_noun(minimum) }}: <span class="num">{{ Figure(whole.governed, unit_noun(), opens=governed_href)|count }}</span> so far</p>
+  {%- endif %}
+  {%- if whole.broke %}
+  <p class="body">P&amp;L on rule breaches: <span class="num num--{{ whole.breach_pnl|tone }}">{{ Figure(whole.breach_pnl, "rupees", opens="/rules/kept#broke")|rupees }}</span> on <span class="num">{{ Figure(whole.broke, unit_noun())|count }}</span> {{ unit_noun(whole.broke) }}</p>
+  {%- else %}
+  <p class="body">P&amp;L on rule breaches: no trade broke a rule</p>
+  {%- endif %}
+</section>

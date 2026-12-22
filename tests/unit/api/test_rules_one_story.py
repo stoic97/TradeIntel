@@ -241,7 +241,7 @@ def test_the_replaced_sections_are_gone_from_the_tab(client, engine):
         'data-section="told"',
     ):
         assert gone not in page, gone
-    for gone in ("Across your rules", "What you told us", "Before a click", "Trade by trade"):
+    for gone in ("Across your rules", "What you told us", "Before a click"):
         assert gone not in said, gone
 
 

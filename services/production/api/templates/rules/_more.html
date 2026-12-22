@@ -1,0 +1,7 @@
+{#- The quiet links at the foot: the pages the tab once held. "Before a trade" only while he has
+    no note; once he has one, its card above opens it. -#}
+<nav class="rx-more" aria-label="More on your rules">
+  <a href="/rules/today">Before the session: today's limits ›</a>
+  {%- if not notes %}<a href="/rules/click">Before a trade ›</a>{% endif %}
+  <a href="/rules/kept">Rule adherence in full ›</a>
+</nav>
