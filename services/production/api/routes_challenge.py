@@ -260,7 +260,7 @@ def _start(sess, trader, rule_ids: list[int], length: int) -> None:
 
 
 ONE_TAP_LENGTH = 10
-"""The one-tap start's length: "Take a 10-day challenge." (TICKET-1397)."""
+"""The one-tap start's length: "Take a 10-day challenge."."""
 
 
 @router.post("/challenge/begin")
