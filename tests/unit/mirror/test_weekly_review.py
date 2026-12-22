@@ -400,10 +400,7 @@ def test_the_page_names_no_score_grade_streak_cause_or_other_trader(client, engi
         assert word not in main, word
 
 
-def test_signed_out_the_page_sends_him_to_sign_in(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    response = TestClient(create_app()).get(ROUTE, follow_redirects=False)
+def test_signed_out_the_page_sends_him_to_sign_in(client):
+    client.cookies.clear()
+    response = client.get(ROUTE, follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/login"
