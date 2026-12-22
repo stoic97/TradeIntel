@@ -17,7 +17,7 @@ import html
 import re
 from datetime import date
 from decimal import Decimal
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
 import pytest
 
@@ -110,6 +110,25 @@ def cleared(path: str) -> str:
     return "/mirror/filter?" + urlencode({"period": RF.ALL, "book": "", "next": path})
 
 
+def kept(path: str) -> str:
+    """The page Show everything comes back to: the page alone, or on a trades list the list with
+    its own filters kept and its book and page number dropped (TICKET-1377)."""
+    base, _, query = path.partition("?")
+    if not base.endswith("/trades"):
+        return base
+    rest = [(k, v) for k, v in parse_qsl(query) if k not in ("book", "page")]
+    return base + ("?" + urlencode(rest) if rest else "")
+
+
+def aimed(href: str) -> tuple:
+    """What a /mirror/filter link chooses and the page it comes back to, its query in any order:
+    a list writes its filters in its own order, a link that opened it in the link's."""
+    query = parse_qs(urlsplit(href).query)
+    (back,) = query["next"]
+    nxt = urlsplit(back)
+    return query.get("period"), query.get("book"), nxt.path, sorted(parse_qsl(nxt.query))
+
+
 def hrefs(page: str) -> list[str]:
     return [html.unescape(h) for h in SHOW_EVERYTHING.findall(page)]
 
@@ -137,7 +156,7 @@ def test_every_filtered_page_links_show_everything_to_itself_cleared(reader, nam
         assert any(p.startswith(kind) for p in with_bar), f"no {kind} page was read"
     assert any(p.endswith("/trades") for p in with_bar), "no fact's trades page was read"
     for path, body in with_bar.items():
-        assert hrefs(body) == [cleared(path.split("?")[0])], path
+        assert [aimed(h) for h in hrefs(body)] == [aimed(cleared(kept(path)))], path
     assert {p: python_text(body) for p, (_s, body) in pages.items() if python_text(body)} == {}
 
 
