@@ -700,7 +700,7 @@ _COUNTED_AS = {"first-30": "opening", "overnight": "overnight"}
 
 _WHICH_ROWS = {
     "first-30": "in your first 30 minutes and the rest",
-    "overnight": "held overnight or closed the same day",
+    "overnight": "held past the day or closed the same day",
 }
 """Which trades each two-row block's line opens: its two rows' trades, named."""
 
@@ -738,11 +738,19 @@ def _facts(r: Record) -> dict[str, dict]:
     return memo[1]
 
 
+HELD_TITLE = "Held past the day"
+"""The held block's words, as Home and every page name the one held set (``mx.held_past_day``)."""
+
+HELD_WHOLE = "held_whole"
+"""Where a record's context keeps how many positions his whole record held past the day, when
+the screen reads a part of it (routes_hero), so the held block says the part against the whole."""
+
+
 def _clock_blocks(r: Record) -> list[Block]:
     fig = _facts(r)["clock"]
     printed = SM.printed(r.context)
     first = N.first_half_hour(r.trips, printed)
-    held = N.overnight(r.trips, printed)
+    held = N.overnight(r.trips, printed, r.context.get(HELD_WHOLE))
     return [
         _clock_by_hour(r, fig),
         _clock_grid(r),
@@ -753,14 +761,12 @@ def _clock_blocks(r: Record) -> list[Block]:
             first,
             first["left_out"],
         ),
-        _two_rows(
-            "overnight", "Held overnight", "scope/hero/clock/_overnight.html", held, held["shares"]
-        ),
+        _two_rows("overnight", HELD_TITLE, "scope/hero/clock/_overnight.html", held, 0),
     ]
 
 
 def _clock_remember(r: Record) -> list[Remember]:
-    """The costliest hour, the first 30 minutes against the rest, held overnight against the
+    """The costliest hour, the first 30 minutes against the rest, held past the day against the
     same day; the costliest weekday-and-hour when one of those has no trades. Each read off the
     clock page's or Your numbers' own figures."""
     out = []
@@ -785,7 +791,7 @@ def _clock_remember(r: Record) -> list[Remember]:
             )
     for key, label, rows in (
         ("first-30", "Your first 30 minutes", N.first_half_hour(r.trips, printed)["rows"]),
-        ("overnight", "Held overnight", N.overnight(r.trips, printed)["rows"]),
+        ("overnight", HELD_TITLE, N.overnight(r.trips, printed)["rows"]),
     ):
         if rows[0]["trades"]:
             out.append(
