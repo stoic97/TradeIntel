@@ -169,15 +169,11 @@ def load_record(request: Request):
         return None, (shown, imp, context)
 
 
-TRADE_LIST = re.compile(r"/mirror/fact/[^/]+/trades")
-"""A fact's trades list: the report filter bar there comes back to the list with its filters."""
-
-
-def _report_bar(request: Request, list_book: str | None = None) -> dict:
-    """The report filter bar for this page, from what load_record chose. On a trades list it
-    reads the list's own query and the book its dropdown shows (report_filter.bar)."""
+def _report_bar(request: Request, listed: dict | None = None) -> dict:
+    """The report filter bar for this page, from what load_record chose. On a trades list,
+    ``listed`` is the list's own choices as it applied them (trade_list.listing's
+    ``chosen_params``): the bar names its book and comes back to them (report_filter.bar)."""
     chosen, trips, new_days, asked, earlier = request.state.report_inputs
-    listed = request.query_params if TRADE_LIST.fullmatch(request.url.path) else None
     return RF.bar(
         chosen,
         trips,
@@ -186,7 +182,7 @@ def _report_bar(request: Request, list_book: str | None = None) -> dict:
         asked,
         earlier,
         listed=listed,
-        list_book=list_book,
+        list_book=None if listed is None else listed.get("book"),
     )
 
 
@@ -1016,18 +1012,8 @@ def scope_fact_trades(request: Request, key: str):
     fact = SM.named(key, len(context["worst_days"].days))
     listing = TL.listing(key, context, request.query_params, expiries)
     # The bar above names the book the list's own Book dropdown shows, so the two never differ.
-    list_book = next(
-        (
-            c["value"]
-            for f in listing["filters"]
-            if f["name"] == "book"
-            for c in f["choices"]
-            if c["selected"]
-        ),
-        None,
-    )
     if not is_sample(request):  # the sample is never filtered and draws no bar
-        request.state.report_filter = _report_bar(request, list_book)
+        request.state.report_filter = _report_bar(request, listing["chosen_params"])
     # No filter and no trade: the page says why, in the fact's own state words.
     why = (
         None

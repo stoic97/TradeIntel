@@ -846,7 +846,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     start = (page - 1) * PAGE_SIZE
     as_positions = query.get("as") == POSITIONS
 
-    def href(**changes) -> str:
+    def kept_params(**changes) -> dict:
         params = {name: c["value"] for name, c in chosen.items()}
         for f in drawn:
             if f["name"] in chosen:
@@ -854,7 +854,10 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         params.update({"sort": sort or None, "page": page if page > 1 else None})
         params.update({"as": POSITIONS if as_positions else None})
         params.update(changes)
-        kept = {k: v for k, v in params.items() if v not in (None, "")}
+        return {k: v for k, v in params.items() if v not in (None, "")}
+
+    def href(**changes) -> str:
+        kept = kept_params(**changes)
         return "?" + urlencode(kept) if kept else "?"
 
     # A filtered risk list was opened from another page (Your numbers, the calendar, a process
@@ -915,6 +918,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         "positions": as_positions,
         "positions_offered": any(t.is_option for t in behind),
         "positions_href": href(**{"as": None if as_positions else POSITIONS, "page": None}),
+        # The list's own choices as it applied them, page left out: the report filter bar's links
+        # come back to them. A value the list ignored is not among them, so none is echoed.
+        "chosen_params": kept_params(page=None),
     }
 
 
