@@ -384,3 +384,30 @@ def test_the_secret_is_read_from_the_environment_only(monkeypatch):
     on = Settings.from_env()
     assert on.google_on and on.google_client_secret == CLIENT_SECRET
     assert CLIENT_SECRET not in repr(on)
+
+
+# ---------- 5. consent version 2 names Google and the recovery email, in the words rikk signed
+
+
+SIGNED_STORE = (
+    "If you sign in with Google, we keep your Google account's id and email, to know it's you, "
+    "and nothing else from Google. If you add a recovery email, we keep it to send you a "
+    "password reset link and use it for nothing else. Nothing else about you."
+)
+SIGNED_ACCESS = (
+    "there is no analytics and no error reporting. Two services see a little of you, and only "
+    "if you choose them: Google, when you sign in with it, and Resend, which sends the "
+    "confirming and reset emails to the email you add. Neither receives anything of your "
+    "trades. If that ever changes, this page names the service before it does."
+)
+
+
+def test_consent_version_2_carries_the_words_signed_on_the_ticket():
+    """Typed from the ticket's comment of 22 Dec 2026 (rikk's signed wording), not read back
+    from the module, so a change to either shows here."""
+    from services.production.accounts import consent as cs
+
+    assert cs.CURRENT.version == "2" and cs.CURRENT.reviewed
+    assert cs.CURRENT.what_we_store.endswith(SIGNED_STORE)
+    assert cs.CURRENT.who_can_access.endswith(SIGNED_ACCESS)
+    assert "no email in this product" not in cs.CURRENT.who_can_access
