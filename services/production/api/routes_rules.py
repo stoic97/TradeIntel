@@ -15,8 +15,9 @@ then reason, matched to a fill on the next upload).
 
 "Your rules" (``/rules``) is one story: the broker he reads from as one line, the
 challenge in Home's blue hero (an offer to start one, or the one running), then "Does keeping it
-pay?" beside a card of his rules, his notes before a trade once he has one, and quiet links to
-the pages the tab once held (before the session, rule adherence in full, before a trade). One day
+pay?" beside a card of his rules, his notes before a trade once he has one, quiet links to
+the pages the tab once held (before the session, rule adherence in full, before a trade), and his
+earlier rules, folded at the foot. One day
 (``?day=``, Home's rules line) is drawn when it is asked for. Every count is read from the module
 that counts it for its own page (``rules.your_rules`` over ``rules.adherence``,
 ``rule_adherence``, the challenge), never worked out twice. A break is said once, on its day;
@@ -471,7 +472,7 @@ def _hub(request, sess, trader, day: str | None) -> dict:
     nets = SM.trade_nets(trips)
     whole = adherence_of(sess, trader, trips)
     today = trader_today().isoformat()
-    current, _earlier = _cards(sess, trader, counts, trips, nets, fees_known)
+    current, earlier = _cards(sess, trader, counts, trips, nets, fees_known)
     row = routes_challenge._latest(sess, trader)
     running = None
     if row is not None and row.ended_at is None:
@@ -500,6 +501,8 @@ def _hub(request, sess, trader, day: str | None) -> dict:
         "minimum": rule_adherence.MINIMUM,
         "governed_href": SM.see_all_href("risk", rules="governed") if whole.governed else None,
         "notes": list(notes),
+        # his rules no longer in force (replaced, paused or for one day), folded at the foot
+        "earlier": earlier,
         "pay": pay_card(whole, [v["card"].rule for v in current], after_charges(sess, imp, fees)),
     }
 

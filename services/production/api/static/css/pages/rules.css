@@ -114,3 +114,7 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-how ul { margin: var(--space-1) 0 0; padding-left: 18px; font: 400 14px/20px var(--font-sans); color: var(--color-muted); }
 .rx-how li + li { margin-top: 6px; }
 .rx-how b { color: var(--color-ink); font-weight: 600; }
+
+/* Earlier rules: folded at the foot, quiet */
+.rx-earlier summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.rx-earlier .rule-card--earlier { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }
