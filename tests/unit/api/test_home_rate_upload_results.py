@@ -19,7 +19,10 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import select
 
+from services.production.db import models as m
+from services.production.db.session import make_session
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
@@ -81,8 +84,11 @@ def home(client, monkeypatch):
 
 
 def made_money(page: str) -> str:
+    """TICKET-1362: Home's rate is Account progress's Batting average KPI (it opens his wins)."""
     return plain(
-        re.search(r'<a class="hy-kpi" href="/mirror/fact/math">.*?</a>', page, re.DOTALL).group(0)
+        re.search(
+            r'<a class="hs-kpi" href="[^"]*result=winners[^"]*">.*?</a>', page, re.DOTALL
+        ).group(0)
     )
 
 
@@ -96,15 +102,18 @@ def test_29_decided_and_a_level_trade_shows_no_rate_on_home(home):
 def test_30_decided_shows_a_rate_on_home(home):
     """TICKET-1201 line 1: 30 decided trades is the minimum, and Home shows the rate."""
     kpi = made_money(home(decided(wins=15, losses=15, level=0)))
-    assert "Made money 50 of 100" in kpi
+    assert "Batting average 50 of 100" in kpi
 
 
 def test_upload_number_is_the_traders_own_not_the_site_import_id(client, engine):
-    """TICKET-1201 line 2: a second trader's home reads Upload 1 though the site's import id is 2."""
+    """TICKET-1201 line 2: a second trader's upload is his Upload 1 though the site's import id is
+    2. (TICKET-1362: the "Your report · Upload N" line left Home; the count is read where kept.)"""
     upload(client, DUPES / "clean.csv")
-    other = another_trader(client, engine, "secondtrader")
-    page = plain(other.get("/").text)
-    assert "Your report · Upload 1 ·" in page
+    another_trader(client, engine, "secondtrader")
+    with make_session(engine) as sess:
+        him = sess.scalars(select(m.Trader).where(m.Trader.login_id == "secondtrader")).one()
+        imp = loader.current_import(sess, him)
+        assert imp.id == 2 and loader.upload_number(sess, him, imp) == 1
 
 
 def mixed() -> list[mx.Trip]:
@@ -118,8 +127,8 @@ def mixed() -> list[mx.Trip]:
 
 
 def chips(page: str) -> list[str]:
-    nav = re.search(r'<nav class="hy-books".*?</nav>', page, re.DOTALL).group(0)
-    return re.findall(r'class="hy-chip[^"]*"[^>]*>([^<]+)<', nav)
+    nav = re.search(r'<nav class="hs-ap__books".*?</nav>', page, re.DOTALL).group(0)
+    return re.findall(r'class="hs-chip[^"]*"[^>]*>([^<]+)<', nav)
 
 
 def test_books_toggle_gives_a_chip_to_every_book_that_has_a_row_in_your_books(home):
@@ -146,17 +155,11 @@ def test_the_pool_has_a_chip_from_20_trades_and_never_holds_a_book_with_its_own_
     assert {t.symbol for t in pooled} == {"BANKNIFTY", "SENSEX"}
 
 
-def test_result_tile_says_whole_record_under_all_and_the_books_name_under_a_chip(home):
-    """TICKET-1201 line 3: the tile never reads "Result" for a part of the record."""
-    whole = plain(
-        re.search(r'<a class="hy-kpi" href="/mirror">.*?</a>', home(mixed()), re.DOTALL).group(0)
-    )
-    assert whole.startswith("Whole record")
-    part = plain(
-        re.search(
-            r'<a class="hy-kpi" href="/mirror">.*?</a>',
-            home(mixed(), "?book=nifty-options"),
-            re.DOTALL,
-        ).group(0)
-    )
-    assert part.startswith("NIFTY options")
+def test_net_pnl_is_the_whole_record_under_all_and_under_a_book_chip(home):
+    """TICKET-1201 line 3 said the tile never reads "Result" for a part of the record. TICKET-1362:
+    Account progress's Net P&L is always the whole record; a book chip moves the chart only."""
+
+    def net(page: str) -> str:
+        return re.search(r'class="hs-kpi__fig num num--\w+">([^<]+)<', page).group(1)
+
+    assert net(home(mixed())) == net(home(mixed(), "?book=nifty-options"))

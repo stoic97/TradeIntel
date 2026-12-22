@@ -97,7 +97,7 @@ def hero_item(g: Group, screen: H.Screen, earlier=None) -> dict:
     }
     if aha.gap is None or aha.sides is None:
         return {**base, "figure": "—", "state": NOT_ENOUGH, "worse": False, "sides": None}
-    low = lower(aha.sides)
+    low = cast(H.Side, aha.worse)  # per trade where the block compares groups (Block.worse)
     was = _same_side(aha, low, earlier()) if earlier is not None else None
     return {
         **base,

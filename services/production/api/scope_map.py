@@ -176,17 +176,17 @@ def home_tour() -> tuple[TourCard, ...]:
     things are; never a figure, a score or advice."""
     return (
         TourCard(
-            ".stage__bar",
+            ".hs-actions",
             "How Scope works",
             "Four steps. Tap one to see where it is on Home.",
             steps=(
                 TourStep(
-                    ".upload-card",
+                    '.hs-actions a[href="/connect"]',
                     "After each session, your trades come in: sync your broker, or upload a file.",
                 ),
-                TourStep(".start-here", "Read your finding in Start here."),
+                TourStep("#how", "Read your finding in Start here."),
                 TourStep('main a[href="/rules"]', "Check your rules: tap Your rules."),
-                TourStep(".week-card", "On Sunday, see your week in Your week."),
+                TourStep(".hn-week", "On Sunday, see your week in Your week."),
             ),
         ),
     )
