@@ -421,23 +421,19 @@ def pay_card(d: rule_adherence.Adherence, in_force: list[A.Rule], after_charges:
     and total; "Each" and the answer only once both sides have EACH_AT trades. The answer is the
     difference of the two "Each" figures as printed, so he can check it from the card. Never a
     cause: it says which side did better on average, nothing about why."""
-    sides = {}
-    for name, rows in (
-        ("kept", [g for g in d.trades if g.kept]),
-        ("broke", [g for g in d.trades if not g.kept]),
-    ):
-        total = sum((g.net for g in rows), Decimal(0))
-        sides[name] = {
-            "trades": len(rows),
-            "total": total,
-            "each": _each(total, len(rows)) if rows else None,
-            "href": f"/rules/kept#{name}" if rows else None,
-        }
-    ready = min(s["trades"] for s in sides.values()) >= EACH_AT
-    gap = sides["kept"]["each"] - sides["broke"]["each"] if ready else None
+    kept = [g for g in d.trades if g.kept]
+    broke = [g for g in d.trades if not g.kept]
+    ready = min(len(kept), len(broke)) >= EACH_AT
+    gap = (
+        _each(sum((g.net for g in kept), Decimal(0)), len(kept))
+        - _each(sum((g.net for g in broke), Decimal(0)), len(broke))
+        if ready
+        else None
+    )
     most = next((r for r in in_force if r.factor == "most_trades"), None)
     return {
-        **sides,
+        "kept": _side("kept", kept),
+        "broke": _side("broke", broke),
         "ready": ready,
         "each_at": EACH_AT,
         "answer": None if gap is None else "better" if gap > 0 else "worse" if gap < 0 else "same",
@@ -445,6 +441,17 @@ def pay_card(d: rule_adherence.Adherence, in_force: list[A.Rule], after_charges:
         "one": len(in_force) < 2,
         "example": {"nth": _ordinal(most.value + 1), "rule": most.text} if most else None,
         "after_charges": after_charges,
+    }
+
+
+def _side(name: str, rows: list[rule_adherence.Governed]) -> dict:
+    """One side of the pay card: its trades, their total, each, and the list they open."""
+    total = sum((g.net for g in rows), Decimal(0))
+    return {
+        "trades": len(rows),
+        "total": total,
+        "each": _each(total, len(rows)) if rows else None,
+        "href": f"/rules/kept#{name}" if rows else None,
     }
 
 
