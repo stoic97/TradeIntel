@@ -716,8 +716,6 @@ def _journal_ids(sess, trader, days: set[str]) -> dict[str, int]:
 def _look_back(request: Request, iso: str) -> dict | None:
     """His current day Journal for `iso` and how many of its taps are still to answer, or None
     when there is none (signed out, no consent, or no day Journal for the date)."""
-    from services.production.api import journal_day
-
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         if trader is None or not has_diagnosis_consent(sess, trader):
@@ -732,14 +730,24 @@ def _look_back(request: Request, iso: str) -> dict | None:
         )
         if journal is None:
             return None
-        try:
-            left = journal_day.taps_left(request, sess, trader, journal)
-        except Exception as failed:  # noqa: BLE001 - the day page never fails for its button
-            LOG.warning("day %s: its taps could not be read (%s)", iso, type(failed).__name__)
-            return None
-        finally:
-            sess.rollback()  # read only: nothing it read may be written
-        return {"href": f"/journals/{journal.id}", "taps": left}
+        left = _taps_left(request, sess, trader, journal)
+        return None if left is None else {"href": f"/journals/{journal.id}", "taps": left}
+
+
+def _taps_left(request: Request, sess, trader: m.Trader, journal: m.Journal) -> int | None:
+    """How many of a day Journal's taps are still to answer (0: he has looked back at it), read
+    without writing; None when they can't be read, and the caller shows what it showed before."""
+    from services.production.api import journal_day
+
+    try:
+        return journal_day.taps_left(request, sess, trader, journal)
+    except Exception as failed:  # noqa: BLE001 - a page never fails for this count
+        LOG.warning(
+            "journal %s: its taps could not be read (%s)", journal.id, type(failed).__name__
+        )
+        return None
+    finally:
+        sess.rollback()  # read only: nothing it read may be written
 
 
 def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dict:
@@ -759,11 +767,23 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
     else:
         return {}
     with make_session(request.app.state.engine) as sess:
-        opens = _journal_ids(sess, current_trader(request, sess), days)
-    # The losing-run and worst-days pages open the day at its moment (TICKET-1150); the
-    # busiest day's link is about that day's questions and stays at the top.
-    at = "#the-moment" if key in ("worst-days", "run") else ""
-    hrefs = {day: f"/journals/{jid}?from={key}{at}" for day, jid in opens.items()}
+        trader = current_trader(request, sess)
+        opens = _journal_ids(sess, trader, days)
+        # The losing-run and worst-days pages open the day at its moment (TICKET-1150), once
+        # he has looked back at it: before that the Journal day asks its taps first and hides
+        # the day's trades, so the link opens Scope's day page, every trade on it and a button
+        # to the taps (a figure opens its evidence). The busiest day's link is about that
+        # day's questions and stays as it is.
+        hrefs = {}
+        for day, jid in opens.items():
+            if key == "busiest":
+                hrefs[day] = f"/journals/{jid}?from={key}"
+                continue
+            journal = sess.get(m.Journal, jid)
+            left = None if journal is None else _taps_left(request, sess, trader, journal)
+            hrefs[day] = (
+                f"/journals/{jid}?from={key}#the-moment" if left == 0 else f"/mirror/day/{day}"
+            )
     if key == "worst-days":
         return {"journal_hrefs": hrefs}
     if key == "busiest":
