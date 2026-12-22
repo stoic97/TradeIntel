@@ -61,8 +61,30 @@ def _trip(tid: str, day: str, net: int, k: int = 0) -> Trip:
 # D[2]..D[11]: one trade each (w2..w11), the last 10 days looked back at:
 #   exit:   stop, target, closed, stop, closed, target, closed, expiry, stop, dont_remember
 #   reason: setup, setup, dont_remember, tip, saw_moving, setup, dont_remember, win_back, setup, be_in
-WINDOW_EXITS = ("stop", "target", "closed", "stop", "closed", "target", "closed", "expiry", "stop", "dont_remember")
-WINDOW_REASONS = ("setup", "setup", "dont_remember", "tip", "saw_moving", "setup", "dont_remember", "win_back", "setup", "be_in")
+WINDOW_EXITS = (
+    "stop",
+    "target",
+    "closed",
+    "stop",
+    "closed",
+    "target",
+    "closed",
+    "expiry",
+    "stop",
+    "dont_remember",
+)
+WINDOW_REASONS = (
+    "setup",
+    "setup",
+    "dont_remember",
+    "tip",
+    "saw_moving",
+    "setup",
+    "dont_remember",
+    "win_back",
+    "setup",
+    "be_in",
+)
 
 
 def _window_scenario():
@@ -157,7 +179,19 @@ def test_up_or_down_waits_for_eleven_days_looked_back_at():
 
 def test_ended_by_your_plan_is_locked_below_ten_counted_answers():
     record = [_trip(f"t{i}", D[i], 100, 0) for i in range(11)]
-    exits = ("stop", "closed", "target", "closed", "closed", "stop", "closed", "closed", "stop", "expiry", "dont_remember")
+    exits = (
+        "stop",
+        "closed",
+        "target",
+        "closed",
+        "closed",
+        "stop",
+        "closed",
+        "closed",
+        "stop",
+        "expiry",
+        "dont_remember",
+    )
     given = {f"t{i}": {"exit_how": e} for i, e in enumerate(exits)}
     t = tr.count(record, given)
     # Counted answers: 11 - expiry - dont_remember = 9 -> 1 more.
@@ -256,7 +290,10 @@ def test_each_reason_is_a_share_of_named_trades_and_lately_compares_ten_and_ten(
     t = tr.count(record, given)
     # Named in all: 20 (dont_remember left out). setup 5 + 8 = 13 -> 65; tip 5 + 2 = 7 -> 35.
     assert t.named == 20 and t.reasons_need == 0
-    assert [(r.label, r.share) for r in t.reasons] == [("My setup", 65), ("Someone's call or tip", 35)]
+    assert [(r.label, r.share) for r in t.reasons] == [
+        ("My setup", 65),
+        ("Someone's call or tip", 35),
+    ]
     # Before: setup 5/10 = 50, tip 50. Lately: setup 8/10 = 80, tip 2/10 = 20.
     assert t.reasons_compare
     assert [(r.before, r.lately) for r in t.reasons] == [(50, 80), (50, 20)]
@@ -276,7 +313,10 @@ def test_lately_waits_for_ten_named_in_the_window_and_ten_before():
     assert not t.reasons_compare
     assert all(r.before is None and r.lately is None for r in t.reasons)
     # Shares still show: 19 named, setup 10/19 = 52.6 -> 53, tip 9/19 = 47.4 -> 47.
-    assert [(r.label, r.share) for r in t.reasons] == [("My setup", 53), ("Someone's call or tip", 47)]
+    assert [(r.label, r.share) for r in t.reasons] == [
+        ("My setup", 53),
+        ("Someone's call or tip", 47),
+    ]
 
 
 def test_below_ten_named_trades_it_says_how_many_more():
@@ -304,7 +344,7 @@ def test_every_locked_number_names_its_question_how_many_more_and_what_it_shows(
         'Only your answers can tell. 6 more to "How did it end?" and Scope starts counting.'
     )
     assert tr.say(tr.PLAN_LOCKED_WIDE, 6) == (
-        "Your file can't tell these; only your answers can. Answer \"How did it end?\" on 6 more "
+        'Your file can\'t tell these; only your answers can. Answer "How did it end?" on 6 more '
         "trades and Scope fills them in. Then, week by week, you see them move."
     )
     assert tr.say(tr.PLAN_LOCKED_WIDE, 1).count("on 1 more trade and") == 1
@@ -313,7 +353,10 @@ def test_every_locked_number_names_its_question_how_many_more_and_what_it_shows(
     )
     assert tr.PLAN_LOCKED_TITLE == "How many of your trades end by your plan?"
     assert tr.BASIS == "Your last 10 days looked back at, against the days before them."
-    assert tr.MIX_SOON == "Name 10 trades in your last 10 days and 10 before them, and you'll see how this changes."
+    assert (
+        tr.MIX_SOON
+        == "Name 10 trades in your last 10 days and 10 before them, and you'll see how this changes."
+    )
     assert tr.MIX_NEVER_BESIDE == "Your own words, never set beside a result."
     assert tr.say(tr.UP, 25) == "▲ from 25" and tr.say(tr.DOWN, 25) == "▼ from 25"
     assert tr.SAME == "same as before"
@@ -335,3 +378,17 @@ def test_no_answers_at_all():
     t = tr.count([_trip("t0", D[0], 10)], {})
     assert t.days == 0 and t.plan.need == 10 and t.remembered.need == 10
     assert t.named == 0 and t.reasons == () and t.trend_need == 11
+
+
+def test_enough_answers_but_none_in_the_window_waits_for_one_there():
+    # D[0]: 10 trades answered "At my stop". D[1]..D[10]: one trade each, a reason only. His last
+    # 10 days looked back at are D[1]..D[10], with no answer to "How did it end?": nothing to
+    # show over the window, so one more answer there shows it.
+    record = [_trip(f"e{i}", D[0], 10, i) for i in range(10)]
+    given = {f"e{i}": {"exit_how": "stop"} for i in range(10)}
+    for i in range(10):
+        record.append(_trip(f"l{i}", D[i + 1], 10))
+        given[f"l{i}"] = {"reason": "setup"}
+    t = tr.count(record, given)
+    assert t.days == 11
+    assert not t.plan.shown and t.plan.now is None and t.plan.need == 1
