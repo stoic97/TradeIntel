@@ -367,7 +367,7 @@ def test_yes_is_kept_with_the_days_age_and_opens_the_questions(engine, client):
     assert _remembered(engine) == [(OLD_PLAIN, "yes", 17, journal_id)]
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="reason"' in html
+    assert 'name="exit_how"' in html  # the first card question (TICKET-1389)
 
 
 def test_no_is_kept_goes_back_to_the_month_and_the_day_stays_writable(engine, client):
@@ -378,7 +378,7 @@ def test_no_is_kept_goes_back_to_the_month_and_the_day_stays_writable(engine, cl
     assert _remembered(engine) == [(OLD_PLAIN, "no", 17, journal_id)]
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html), "it stops asking"
-    assert 'name="reason"' in html, "and can still be written"
+    assert 'name="exit_how"' in html, "and can still be written"
 
 
 def test_the_first_answer_stands(engine, client):
@@ -412,7 +412,8 @@ def test_a_day_he_has_written_on_does_not_ask_again(engine, client):
     journal_id = _write_note(engine, client, OLD_PLAIN)
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html)
-    assert re.search(r'value="setup" aria-pressed="true">My setup<', html)
+    # "How did it end?" is asked first (TICKET-1389), so his reason shows as said, not re-asked.
+    assert "What was the trade? My setup" in w._readable(html)
 
 
 # ---------- Previous and next trading day (gate 1) ----------

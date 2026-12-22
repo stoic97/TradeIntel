@@ -331,7 +331,9 @@ def test_the_trade_card_says_held_to_expiry(client, engine):
     # other. TICKET-1240 also lists it once under "From your file" (the catalogue's T10 label),
     # as a line that opens that same card.
     cards = re.split(r'(?=<(?:form|div) class="card journal-trade")', html)[1:]
-    held = [c for c in cards if "Held to expiry" in _readable(c.split("</form>")[0])]
+    # Read on the card's head line: "How did it end?" (asked first since TICKET-1389) offers
+    # "Held to expiry" as one of its chips on any card that asks it.
+    held = [c for c in cards if "Held to expiry" in _readable(c.split("</p>")[0])]
     assert len(held) == 1, "on the held trade's card, and only there"
     held_id = re.search(r'id="(trade-[^"]+)"', held[0]).group(1)
     listed = re.findall(r'href="[^"]*#([^"]+)"[^>]*>[^<]*Held to expiry', html)

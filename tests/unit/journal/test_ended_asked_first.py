@@ -105,7 +105,9 @@ def _main(html: str) -> str:
 def _card_questions(html: str) -> list[str]:
     """The card questions asked, in page order: each chip row's buttons carry its field name."""
     out: list[str] = []
-    for name in re.findall(r'<button class="journal-chip[^"]*" type="submit" name="([a-z_]+)"', _main(html)):
+    for name in re.findall(
+        r'<button class="journal-chip[^"]*" type="submit" name="([a-z_]+)"', _main(html)
+    ):
         if name in CARD_FIELDS and (not out or out[-1] != name):
             out.append(name)
     return out
