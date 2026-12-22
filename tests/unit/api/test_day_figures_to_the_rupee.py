@@ -41,7 +41,7 @@ from services.production.api import trade_list as TL
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.scope_chapters import IMP
-from tests.helpers.upload import sign_up, upload
+from tests.helpers.upload import upload, upload_client
 
 D = Decimal
 MONDAY = datetime.fromisoformat("2026-09-07T00:00:00+05:30")
@@ -235,8 +235,8 @@ def _words(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", "", unescape(html)).split())
 
 
-def test_a_day_prints_the_same_figure_on_numbers_the_day_page_the_journal_and_home(client, engine):
-    sign_up(client, engine, "U-1", "rikk")
+def test_a_day_prints_the_same_figure_on_numbers_the_day_page_the_journal_and_home(engine):
+    client = upload_client(engine)
     upload(client, content=_export())
     numbers = unescape(client.get("/numbers").text)
     cells = dict(re.findall(r"<title>(\d+ \w+ \d{4}): \d+ trades?, ([^<]+?)</title>", numbers))
