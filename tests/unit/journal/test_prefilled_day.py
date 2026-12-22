@@ -366,9 +366,10 @@ def test_each_line_names_its_trade_as_its_card_head_does(engine, client):
 
 def test_the_questions_come_before_the_list(engine, client, monkeypatch):
     """Review point 3: 915's day question and the pay question sit above the listed moments."""
-    from services.production.journal import wtp
+    from services.production.api import routes_journal
 
-    monkeypatch.setattr(wtp, "should_ask", lambda sess, trader: True)
+    # This page is the one that asks (DAY is his worst day to date, which is passed over).
+    monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
     html = _main(client.get(f"/journals/{_journal(engine, DAY).id}").text)
     first_line = html.find("#trade-")
     assert first_line > 0
