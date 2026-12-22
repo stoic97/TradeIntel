@@ -382,7 +382,7 @@ def test_the_timeline_is_oldest_first_with_every_action(app, engine):
     seed(engine, trader_id)
     assert lines(app, engine, trader_id) == [
         "Signed up",
-        "Consent given: diagnosis, terms version 1",
+        "Consent given: diagnosis, terms version 2",  # the version in force
         (
             "Uploaded a real file: 10 rows in, 7 read, 2 set aside, 1 refused, 1 duplicate flagged, "
             "reconstruction version not recorded"
@@ -480,7 +480,7 @@ def test_a_withdrawn_consent_is_shown_as_withdrawn(app, engine):
     with make_session(engine) as sess:
         add_consent(sess, trader_id, granted=False)
         sess.commit()
-    assert "Consent withdrawn: diagnosis, terms version 1" in lines(app, engine, trader_id)
+    assert "Consent withdrawn: diagnosis, terms version 2" in lines(app, engine, trader_id)
 
 
 def test_a_day_said_to_look_wrong_names_the_day_only(app, engine):
