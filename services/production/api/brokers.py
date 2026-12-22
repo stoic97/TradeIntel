@@ -60,7 +60,7 @@ class Broker:
     @property
     def reader(self) -> bool:
         """Whether Scope reads this broker's file: its file map is verified (the registry's
-        ``readable_brokers``, the same list the door and the upload page say)."""
+        ``readable_brokers``, the list the upload page's "Works with" says)."""
         return self.name in READABLE
 
     @property
