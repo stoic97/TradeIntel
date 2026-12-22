@@ -16,6 +16,7 @@ back from door.py, so a change to it turns this red until the signed text is put
 
 from __future__ import annotations
 
+import dataclasses
 import re
 
 import pytest
@@ -23,6 +24,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from services.production.accounts import consent as cs
+from services.production.api import brokers, door
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -166,14 +168,48 @@ def test_the_brokers_line_names_every_broker_scope_reads(engine):
     assert "Brokers: Zerodha, Dhan, Upstox, Groww, Angel One and Fyers." in text
 
 
-def test_the_whole_door_is_sixty_words_or_fewer(engine, _a_count):
-    """The door's own words stay within 60. The count of tradebooks read (TICKET-1307) is
-    measured apart: rikk asked for it on the landing page, and it is one line of five words."""
-    page = visitor().get("/").text
+def _counted(page: str) -> list[str]:
+    """The door's words as the 60-word cap counts them. Changed by hand for TICKET-1374 (rikk's
+    ruling, comment 18957): the broker names on the broker line (each name of brokers.CARDS, the
+    list Connect draws, as many words as the name has: "Angel One" is two) are counted outside
+    the cap, so a broker added on Connect never forces another line to be rewritten. Left out:
+    each name word, with the comma or full stop written onto it. Counted: every other word on
+    the door, the line's "Brokers:" and the "and" before its last name included."""
     said = words(body(_without_count(page))).split()
+    line = door.broker_line().split()
+    at = next(i for i in range(len(said)) if said[i : i + len(line)] == line)
+    names = [w for b in brokers.CARDS for w in b.name.split()]
+    named = [w for w in line if w.rstrip(",.") in names]
+    assert [w.rstrip(",.") for w in named] == names, (named, names)
+    kept = [w for w in line if w not in named]
+    assert kept == ["Brokers:", "and"], kept
+    return said[:at] + kept + said[at + len(line) :]
+
+
+def test_the_whole_door_is_sixty_words_or_fewer(engine, _a_count):
+    """The door's own words stay within 60, the broker names apart (``_counted``). The count of
+    tradebooks read (TICKET-1307) is measured apart: rikk asked for it on the landing page, and
+    it is one line of five words."""
+    page = visitor().get("/").text
+    said = _counted(page)
     assert len(said) <= 60, (len(said), " ".join(said))
     counted = re.findall(r'<p class="[^"]*public-count[^"]*"[^>]*>(.*?)</p>', page, re.DOTALL)
     assert len(counted) == 1 and len(words(counted[0]).split()) == 5
+
+
+def test_a_seventh_card_on_connect_leaves_the_counted_words_unchanged(
+    engine, _a_count, monkeypatch
+):
+    """TICKET-1374 (rikk, 18957): a made-up seventh card on Connect joins the broker line, and
+    the words the cap counts stay the same, word for word."""
+    before = _counted(visitor().get("/").text)
+    seventh = dataclasses.replace(brokers.CARDS[0], key="madeup", name="Madeup Broking")
+    monkeypatch.setattr(brokers, "CARDS", (*brokers.CARDS, seventh))
+    # The door builds its lines when the app starts; this is that start with seven cards.
+    monkeypatch.setattr(door, "LINES", (door.broker_line(), *door.LINES[1:]))
+    page = visitor().get("/").text
+    assert "and Madeup Broking." in words(page)
+    assert _counted(page) == before
 
 
 def test_the_door_carries_no_figure_and_no_promise(engine, _a_count):
