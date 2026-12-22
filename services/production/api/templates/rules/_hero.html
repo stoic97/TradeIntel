@@ -53,6 +53,8 @@
     <p class="rx-hero__top" id="rx-hero-title">Your challenge · {% if done %}done{% else %}from {{ h.start|day }}{% endif %}</p>
     {%- if done %}
     <p class="rx-big"><a class="rx-big__link" href="/challenge/trades?days=kept"><span class="num">{{ Figure(h.kept, "days") }}</span></a><span class="rx-big__of"> of <span class="num">{{ Figure(h.traded, "days") }}</span> trading days kept</span></p>
+    {%- elif h.starts %}
+    <p class="rx-big rx-big--starts">Starts {{ h.starts|day }}</p>
     {%- else %}
     <p class="rx-big">Day <a class="rx-big__link" href="/challenge/trades"><span class="num">{{ Figure(h.so_far, "days") }}</span></a><span class="rx-big__of"> of <span class="num">{{ Figure(h.length, "days") }}</span></span></p>
     {%- endif %}

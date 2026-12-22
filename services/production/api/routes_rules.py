@@ -389,6 +389,10 @@ def _challenge_hero(sess, trader, view: dict) -> dict:
         "rule_ids": [r.id for r in rules],
         "next_day": p.next_day.isoformat() if p.next_day else None,
         "next_n": p.so_far + 1,
+        # Until a day of it is in a file, the count line says when it starts, never "Day 0".
+        "starts": (p.days[0].day.isoformat() if p.days else view["row"].start_day)
+        if not p.so_far
+        else None,
         "days": [
             {
                 "day": d.day.isoformat(),
