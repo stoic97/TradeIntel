@@ -91,6 +91,11 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-action-blue); text-decoration: none; }
 .rx-more a:hover { text-decoration: underline; }
 
+/* a card head's link ("Set a rule ›", "In full ›", "Add one ›") is a 44px tap below desktop, as
+   .figure-link--tap does it: the padding is taken back by its margin, so nothing moves */
+@media (max-width: 1023px) {
+  .rx-head .link { display: inline-block; box-sizing: border-box; min-height: var(--tap-min); padding: 12px 0; margin: -12px 0; }
+}
 @media (max-width: 599px) {
   .rx-title__sub { display: none; } /* the hero says it on a phone; its offer stays on screen one */
   .rx-line .hs-chipline__dot { display: none; }
