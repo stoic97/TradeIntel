@@ -15,8 +15,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from services.production.api import trade_list as TL
+
+if TYPE_CHECKING:
+    from services.production.mirror import metrics as mx
 from services.production.rules import chips
 
 VERDICT_AT = 30
@@ -192,7 +196,7 @@ Written once a note, when his Rules card first pairs it (routes_rules._notes), s
 notes that met a trade from what is stored and never reads a trade."""
 
 
-def met_trades(notes: list, trips: list) -> dict[int, object]:
+def met_trades(notes: list, trips: list[mx.Trip]) -> dict[int, mx.Trip]:
     """Each note before a trade to the trade it met, by match_notes over the books every page
     names (metrics.trade_book). Rules' Before a trade card and /admin's weekly count both read
     this, so the two never pair a note differently."""
