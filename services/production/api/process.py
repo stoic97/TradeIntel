@@ -25,7 +25,8 @@ Decided here, and each threshold is his own:
   included, so one drop has one pair of dates on every page. By the day he closed, inside from
   its high's day to its low's day; the trades counted inside and outside it are same-day.
 * **His usual losing day** is the median result of his losing days, a trading day's running
-  result read in order of exit time.
+  result read in order of exit time: ``mx.losing_days`` and ``mx.usual_of``, which the Journal
+  reads too.
 * **A rate needs 30 trades** in its group (``mx.CLOCK_MINIMUM_TRADES``); a thinner group shows
   its count and "too few for a rate".
 * **What moved:** each line's figure beside the earlier reading's, only when both meet the line's
@@ -551,10 +552,10 @@ def day_control(reading: Reading) -> Row:
             running += t.net
             lowest = min(lowest, running)
         low[day], final[day] = lowest, running
-    losing = [v for v in final.values() if v < 0]
+    losing = mx.losing_days(reading.trips)  # the Journal's losing days (definitions section 10)
     if not losing:
         return Row("day-control", "Day control", (), empty="No losing days.")
-    usual = statistics.median(losing)
+    usual = mx.usual_of(losing)
     dipped = [d for d in by_day if low[d] < usual]
     fell = [d for d in dipped if final[d] < usual]
     sets = {

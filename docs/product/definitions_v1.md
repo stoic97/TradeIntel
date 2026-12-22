@@ -107,11 +107,12 @@ Two figures for each book on the hiding page, on same-day trades only (section 1
 
 ## 10. His usual losing day
 
-A Journal day that lost sets its result beside his usual losing day. Settled by rikk, 3 Dec 2026.
+A Journal day that lost sets its result beside his usual losing day. Settled by rikk, 3 Dec 2026. Amended by rikk as founder, 21 Dec 2026 (TICKET-1360): a day's losing result for "usual losing day" counts the trades opened and closed that day. A position held past the day isn't in the usual.
 
-- **A day's result** is the one `mirror/metrics.py` already decides, `daily_series`: the sum of net over every trade opened that day (`WORST_DAYS_COUNT_ON = "opened"`). It is the figure the worst days, the sorted days and the day's shape ("finished …") already print, so the three never disagree. A trade held past the day counts on the day it was opened.
+- **A day's result** is the one `mirror/metrics.py` already decides, `daily_series`: the sum of net over every trade opened that day (`WORST_DAYS_COUNT_ON = "opened"`). It is the figure the worst days, the sorted days and the day's shape ("finished …") already print, so the three never disagree. A trade held past the day counts on the day it was opened. The Journal sets this result, as it is, beside the usual.
+- **The days the usual is taken over** are each day's result over the trades opened and closed that day (`metrics.losing_days`, over `same_day_trips`). A position held past the day isn't in the usual. Held positions stay visible: still on the Journal's day and in the held-overnight figures, just not in this one median. The Journal and Your process take the usual from the one function (`metrics.usual_of`), so where both print it, it is the same figure.
 - **A losing day** is a day whose result is below zero. A level day (exactly zero) is neither; a winning day is not counted.
-- **His usual losing day** is the median of his losing days' results across his record as it stands, the day being read included. An even count takes the mean of the middle two. It is printed in rupees through `Figure`, with the count of losing days beside it.
+- **His usual losing day** is the median of his losing days' results (same-day trades, above) across his record as it stands, the day being read included. An even count takes the mean of the middle two. It is printed in rupees through `Figure`, with the count of losing days beside it.
 - **Minimum: 10 losing days** (`USUAL_LOSING_DAY_MINIMUM`, in `mirror/metrics.py` with its argument). Below it nothing is printed. A product constant, fitted to no record.
 - **The five worst days are not the baseline.** They are picked by size, so a baseline drawn from them would make every other losing day look small.
 - Gross where his file has no charges, as the day already says. Never set against anyone else, and never a rate or a score.

@@ -466,21 +466,41 @@ class UsualLosingDay:
     this_day: Decimal  # the day being read
 
 
-def usual_losing_day(days: list[DayNet], day: str) -> UsualLosingDay | None:
+def losing_days(trips: list[Trip]) -> list[Decimal]:
+    """His losing days' results, the days his usual losing day is the median of (definitions
+    section 10): each day's result over the trades opened and closed that day
+    (``same_day_trips``), below zero. A position held past the day is not in them; it stays on
+    the day it was opened (``daily_series``) and in the held figures."""
+    return [d.net for d in daily_series(same_day_trips(trips)) if d.net < 0]
+
+
+def usual_of(losing: list[Decimal]) -> Decimal:
+    """His usual losing day: the median of ``losing_days``, an even count the mean of the middle
+    two. The one place the Journal and Your process take it from."""
+    return Decimal(median(losing))
+
+
+def usual_losing_day(
+    days: list[DayNet], day: str, losing: list[Decimal] | None = None
+) -> UsualLosingDay | None:
     """The median of his losing days, set beside one losing day (definitions section 10).
 
-    ``days`` is ``daily_series``, so a day's result is the one the worst days and the day's
-    shape print. Every losing day counts, the one being read included, and the five worst are
-    not the baseline. Nothing for a winning or level day, a day not in the record, or fewer
-    than USUAL_LOSING_DAY_MINIMUM losing days.
+    ``days`` is ``daily_series`` over his record, so the day being read is the result the worst
+    days and the day's shape print, a position held past the day included. ``losing`` is
+    ``losing_days`` over the same record: the usual counts same-day trades only. Without it, the
+    losing days of ``days`` are taken, for days that are same-day already. Every losing day
+    counts, the one being read included, and the five worst are not the baseline. Nothing for a
+    winning or level day, a day not in the record, or fewer than USUAL_LOSING_DAY_MINIMUM
+    losing days.
     """
     this = next((d.net for d in days if d.trading_day == day), None)
     if this is None or this >= 0:
         return None
-    losing = [d.net for d in days if d.net < 0]
+    if losing is None:
+        losing = [d.net for d in days if d.net < 0]
     if len(losing) < USUAL_LOSING_DAY_MINIMUM:
         return None
-    return UsualLosingDay(median=Decimal(median(losing)), days=len(losing), this_day=this)
+    return UsualLosingDay(median=usual_of(losing), days=len(losing), this_day=this)
 
 
 def closes_on_a_later_day(trips: list[Trip]) -> bool:
