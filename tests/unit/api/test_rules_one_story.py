@@ -234,7 +234,6 @@ def test_the_replaced_sections_are_gone_from_the_tab(client, engine):
     for gone in (
         'data-section="month"',
         'data-section="today"',
-        'data-section="earlier"',
         'data-section="across"',
         'data-section="challenge"',
         'data-section="click"',
@@ -243,6 +242,35 @@ def test_the_replaced_sections_are_gone_from_the_tab(client, engine):
         assert gone not in page, gone
     for gone in ("Across your rules", "What you told us", "Before a click"):
         assert gone not in said, gone
+
+
+def test_a_paused_rule_is_listed_under_the_folded_earlier_rules(client, engine, monkeypatch):
+    """Decided 23 Dec on #552: a rule he paused or changed never drops out of sight. "Earlier
+    rules" stays, folded, at the foot of the tab, after the quiet links."""
+    send(client)
+    rid = _add(engine, "most_trades", 1)
+    _add(engine, "most_lots", 2)  # a rule of another kind, still in force
+    monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 3))
+    token = re.search(r'name="csrf_token" value="([^"]+)"', client.get("/rules").text).group(1)
+    client.post("/rules/choice", data={"rule": str(rid), "choice": "pause", "csrf_token": token})
+    page = client.get("/rules").text
+    earlier = _block(page, "earlier")
+    assert earlier, "no folded Earlier rules"
+    assert re.search(r"<details>\s*<summary[^>]*>Earlier rules</summary>", earlier)
+    said = words(earlier)
+    # set 01 Jan 2024, paused on 03 Jan: it counted from the one to the other
+    assert "At most 1 trade in a day" in said
+    assert "Counted from 01 Jan 2024 to 03 Jan 2024" in said
+    assert page.index("rx-more") < page.index('data-block="earlier"')
+    # the rule still in force is a row of "Your rules", not an earlier one
+    assert "At most 2 lots a trade" in words(_block(page, "rules"))
+    assert "At most 2 lots a trade" not in said
+
+
+def test_with_no_earlier_rule_nothing_is_folded(client, engine):
+    send(client)
+    _add(engine, "most_trades", 1)
+    assert _block(client.get("/rules").text, "earlier") is None
 
 
 def test_every_route_still_answers(client, engine, monkeypatch):
