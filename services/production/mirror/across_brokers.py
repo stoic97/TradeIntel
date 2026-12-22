@@ -109,6 +109,11 @@ class AcrossBrokers:
         return out
 
 
+def combined_id(key: str, trip_id: str) -> str:
+    """A trip's id across his brokers: its broker's key, then its own id."""
+    return f"{key}:{trip_id}"
+
+
 def counted_of(trips: Sequence[mx.Trip]) -> list[mx.Trip]:
     """The trips a broker's own review counts: its same-day trades when some were held past the
     day; when every trade was, every trade, as there is nothing to set apart (the rule its own
@@ -128,11 +133,11 @@ def combine(records: Sequence[BrokerRecord]) -> AcrossBrokers:
     for record in records:
         counted = {id(t) for t in counted_of(record.trips)}
         for trip in record.trips:
-            combined_id = f"{record.key}:{trip.trip_id}"
-            trips.append(replace(trip, trip_id=combined_id))
-            broker[combined_id] = record.name
-            source[combined_id] = trip.trip_id
+            one = combined_id(record.key, trip.trip_id)
+            trips.append(replace(trip, trip_id=one))
+            broker[one] = record.name
+            source[one] = trip.trip_id
             if id(trip) not in counted:
-                held.add(combined_id)
+                held.add(one)
     trips.sort(key=lambda t: (t.entry_ts, t.trip_id))
     return AcrossBrokers(trips=tuple(trips), _broker=broker, _source=source, _held=frozenset(held))

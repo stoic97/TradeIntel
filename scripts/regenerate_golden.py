@@ -191,7 +191,40 @@ def build_across_brokers() -> str:
             for t in combined.trips
         ],
     }
-    return canonical_json({"alone": alone, "combined": together})
+    return canonical_json({"alone": alone, "combined": together, "printed": _printed(records)})
+
+
+def _printed(records: list[ab.BrokerRecord]) -> dict:
+    """The figures as the pages print them, in whole rupees. Each broker alone, as its own
+    review prints them: a day and a book are its same-day trades' own printed figures added
+    (``trade_nets`` over its record, ``printed_sum``, as its Your numbers); its same-day whole is
+    the exact sum cut once. Then the combined page's (``all_brokers.build``)."""
+    from services.production.api import all_brokers, formatting
+    from services.production.api import scope_map as SM
+
+    alone = {}
+    for r in records:
+        nets = SM.trade_nets(list(r.trips))
+        counted = ab.counted_of(r.trips)
+        days: dict[str, list[mx.Trip]] = {}
+        books: dict[str, list[mx.Trip]] = {}
+        for t in counted:
+            days.setdefault(t.exit_ts.date().isoformat(), []).append(t)
+            books.setdefault(mx.trade_book(t), []).append(t)
+        alone[r.key] = {
+            "days": {d: str(SM.printed_sum(ts, nets)) for d, ts in sorted(days.items())},
+            "books": {b: str(SM.printed_sum(ts, nets)) for b, ts in books.items()},
+            "whole": str(formatting.whole(sum((t.net for t in counted), Decimal(0)))),
+        }
+    review = all_brokers.build(records)
+    return {
+        "alone": alone,
+        "combined": {
+            "days": {d.trading_day: str(d.net) for d in review.days},
+            "books": {b.name: str(b.net) for b in review.books},
+            "whole": str(review.whole),
+        },
+    }
 
 
 def main() -> int:

@@ -24,9 +24,9 @@
     "zerodha": {
       "books": {
         "BANKNIFTY options": "-318.50",
-        "NIFTY options": "740.00"
+        "NIFTY options": "760.80"
       },
-      "charges": "106.10",
+      "charges": "125.30",
       "days": [
         {
           "day": "2026-11-02",
@@ -37,10 +37,15 @@
           "day": "2026-11-03",
           "net": "-220.00",
           "trades": 1
+        },
+        {
+          "day": "2026-11-04",
+          "net": "20.80",
+          "trades": 1
         }
       ],
       "held": 1,
-      "whole": "421.50"
+      "whole": "442.30"
     }
   },
   "combined": {
@@ -48,11 +53,11 @@
       "Dhan · Crude options": "288.00",
       "Dhan · NIFTY options": "-391.75",
       "Zerodha · BANKNIFTY options": "-318.50",
-      "Zerodha · NIFTY options": "740.00"
+      "Zerodha · NIFTY options": "760.80"
     },
     "charges": {
       "Dhan": "53.75",
-      "Zerodha": "106.10"
+      "Zerodha": "125.30"
     },
     "days": [
       {
@@ -67,8 +72,8 @@
       },
       {
         "day": "2026-11-04",
-        "net": "133.25",
-        "trades": 1
+        "net": "154.05",
+        "trades": 2
       }
     ],
     "held": 1,
@@ -142,8 +147,59 @@
         "id": "dhan:T3",
         "net": "133.25",
         "own_id": "T3"
+      },
+      {
+        "book": "Zerodha · NIFTY options",
+        "broker": "Zerodha",
+        "day": "2026-11-04",
+        "gross": "40.00",
+        "held": false,
+        "id": "zerodha:T5",
+        "net": "20.80",
+        "own_id": "T5"
       }
     ],
-    "whole": "317.75"
+    "whole": "338.55"
+  },
+  "printed": {
+    "alone": {
+      "dhan": {
+        "books": {
+          "Crude options": "288",
+          "NIFTY options": "-392"
+        },
+        "days": {
+          "2026-11-02": "-237",
+          "2026-11-04": "133"
+        },
+        "whole": "-103"
+      },
+      "zerodha": {
+        "books": {
+          "BANKNIFTY options": "-319",
+          "NIFTY options": "760"
+        },
+        "days": {
+          "2026-11-02": "641",
+          "2026-11-03": "-220",
+          "2026-11-04": "20"
+        },
+        "whole": "442"
+      }
+    },
+    "combined": {
+      "books": {
+        "Dhan · Crude options": "288",
+        "Dhan · NIFTY options": "-392",
+        "Zerodha · BANKNIFTY options": "-319",
+        "Zerodha · NIFTY options": "760"
+      },
+      "days": {
+        "2026-11-02": "404",
+        "2026-11-03": "-220",
+        "2026-11-04": "153"
+      },
+      "whole": "339"
+    }
   }
 }
