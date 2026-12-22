@@ -20,7 +20,7 @@
     <dt>{{ unit_noun()|capitalize }}</dt><dd>{{ Figure(review.trades, unit_noun())|count }}</dd>
   </dl>
   {%- if review.held %}
-  <p class="gross-line">{{ Figure(review.held, unit_noun())|count }} position{{ " held past the day is" if review.held == 1 else "s held past the day are" }} not counted here.</p>
+  <p class="gross-line">{{ Figure(review.held, unit_noun())|count }} {{ held_not_counted(review.held) }}</p>
   {%- endif %}
 
   <h2 class="subtitle" id="all-brokers-days">Each day, across your brokers</h2>
