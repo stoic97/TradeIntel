@@ -26,12 +26,14 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("trader") as batch:
-        batch.add_column(
-            sa.Column("day_in_email_on", sa.Boolean(), nullable=False, server_default=sa.false())
-        )
-        batch.add_column(sa.Column("day_in_email_wording", sa.String(32), nullable=True))
-        batch.add_column(sa.Column("day_in_email_on_at", sa.DateTime(), nullable=True))
+    # Plain ADD COLUMN, not a batch: a batch rebuilds ``trader``, which every other table points
+    # at, and SQLite refuses to drop it while its rows are referenced.
+    op.add_column(
+        "trader",
+        sa.Column("day_in_email_on", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
+    op.add_column("trader", sa.Column("day_in_email_wording", sa.String(32), nullable=True))
+    op.add_column("trader", sa.Column("day_in_email_on_at", sa.DateTime(), nullable=True))
     op.create_table(
         "day_in_email_sent",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -45,7 +47,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("day_in_email_sent")
-    with op.batch_alter_table("trader") as batch:
-        batch.drop_column("day_in_email_on_at")
-        batch.drop_column("day_in_email_wording")
-        batch.drop_column("day_in_email_on")
+    op.drop_column("trader", "day_in_email_on_at")
+    op.drop_column("trader", "day_in_email_wording")
+    op.drop_column("trader", "day_in_email_on")
