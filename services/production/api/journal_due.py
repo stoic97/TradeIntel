@@ -2,7 +2,8 @@
 
 Of his five newest day Journals, those with no answer on them yet, newest first. An answer is a
 tap on the day (a JournalFieldEntry on any version of that day's Journal) or an answer to one of
-the day's questions (JournalDayAnswer). Week Journals are never counted.
+the day's questions (journal.day_answers.answered_on, the one module that reads those
+answers). Week Journals are never counted.
 
 Read once per request, with one query: the nav's own context (routes_identity.page) holds a
 callable that reads it the first time a template asks and keeps it on the request. The sign-in
@@ -19,6 +20,7 @@ from sqlalchemy.orm import aliased
 
 from services.production.accounts import auth
 from services.production.db import models as m
+from services.production.journal import day_answers
 from services.shared.schemas import scope_v1 as s
 
 NEWEST_DAYS = 5
@@ -54,12 +56,7 @@ def _statement(trader_id: int):
             any_version.period_start == newest.c.day,
         )
     )
-    answered = exists(
-        select(literal(1)).where(
-            m.JournalDayAnswer.trader_id == trader_id,
-            m.JournalDayAnswer.trading_day == newest.c.day,
-        )
-    )
+    answered = day_answers.answered_on(trader_id, newest.c.day)
     current = aliased(J)
     days = (
         select(current.id.label("journal_id"), newest.c.day)

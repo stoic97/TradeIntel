@@ -88,10 +88,9 @@ def _day_answer(engine, day: str) -> None:
 
 
 NAV = re.compile(r'<nav class="bottom-nav"[^>]*>(.*?)</nav>', re.S)
-TAB = re.compile(r'<a class="bottom-nav__item" href="/journals"[^>]*>(.*?)</a>', re.S)
-BADGE = re.compile(r'<span class="nav-due">(.*)', re.S)
-SEEN = re.compile(r'<span aria-hidden="true">([^<]*)</span>')
-HEARD = re.compile(r'<span class="visually-hidden">([^<]*)</span>')
+TAB = re.compile(r'<a class="bottom-nav__item" href="/journals"([^>]*)>(.*?)</a>', re.S)
+SEEN = re.compile(r'<span class="nav-due" data-due="([^"]*)" aria-hidden="true"></span>')
+HEARD = re.compile(r'aria-label="([^"]*)"')
 
 
 def _text(fragment: str) -> str:
@@ -99,25 +98,25 @@ def _text(fragment: str) -> str:
 
 
 def _journal_tab(page: str) -> str:
-    """The Journal tab's inner HTML; there is one, to /journals."""
+    """The Journal tab, its attributes and its inside; there is one, to /journals."""
     navs = NAV.findall(page)
     assert len(navs) == 1
     tabs = TAB.findall(navs[0])
     assert len(tabs) == 1, "one Journal tab, to /journals"
-    return tabs[0]
+    attrs, inner = tabs[0]
+    return f"<a{attrs}>{inner}</a>"
 
 
 def _seen(tab: str) -> str | None:
-    badge = BADGE.search(tab)
-    if badge is None:
-        return None
-    m_ = SEEN.search(badge.group(1))
+    """The count the eye reads (nav-due.css draws data-due)."""
+    m_ = SEEN.search(tab)
     return m_.group(1) if m_ else None
 
 
 def _heard(tab: str) -> str | None:
+    """The tab's accessible name, when it has one beyond its text."""
     m_ = HEARD.search(tab)
-    return m_.group(1).strip() if m_ else None
+    return html.unescape(m_.group(1)) if m_ else None
 
 
 def _import_id(engine) -> int:
@@ -135,7 +134,15 @@ def test_every_signed_in_page_counts_the_five_newest_days_with_no_answer(client,
     tab = _journal_tab(r.text)
     # The number the eye reads, and the words a screen reader reads.
     assert _seen(tab) == "5", path
-    assert _heard(tab) == "5 days to look back at", path
+    assert _heard(tab) == "Journal, 5 days to look back at", path
+
+
+def test_the_count_is_not_a_figure_in_the_pages_text(client):
+    """The count is drawn from the tab's attributes, so a page's own figures (its text) are the
+    same with or without it."""
+    tab = _journal_tab(client.get("/rules").text)
+    assert _seen(tab) == "5"
+    assert not re.search(r"\d", _text(tab))
 
 
 def test_answered_days_leave_the_count(client, engine):
@@ -143,7 +150,7 @@ def test_answered_days_leave_the_count(client, engine):
     _day_answer(engine, "2026-09-08")
     page = client.get("/rules").text
     # 09-07, 09-04 and 09-03 are still waiting: 3.
-    assert _heard(_journal_tab(page)) == "3 days to look back at"
+    assert _heard(_journal_tab(page)) == "Journal, 3 days to look back at"
     assert _seen(_journal_tab(page)) == "3"
 
 
@@ -151,7 +158,7 @@ def test_one_day_reads_one_day(client, engine):
     for day in ("2026-09-09", "2026-09-08", "2026-09-07", "2026-09-04"):
         _tap(engine, day)
     tab = _journal_tab(client.get("/rules").text)
-    assert _heard(tab) == "1 day to look back at"
+    assert _heard(tab) == "Journal, 1 day to look back at"
 
 
 def test_no_count_at_zero_and_older_days_are_not_counted(client, engine):
@@ -161,6 +168,7 @@ def test_no_count_at_zero_and_older_days_are_not_counted(client, engine):
     page = client.get("/rules").text
     tab = _journal_tab(page)
     assert "nav-due" not in tab
+    assert _heard(tab) is None
     assert _text(tab) == "Journal"
 
 
@@ -184,7 +192,7 @@ def test_a_later_version_of_an_answered_day_stays_answered(client, engine):
             )
         )
         sess.commit()
-    assert _heard(_journal_tab(client.get("/rules").text)) == "4 days to look back at"
+    assert _heard(_journal_tab(client.get("/rules").text)) == "Journal, 4 days to look back at"
 
 
 def test_week_journals_are_not_counted(client, engine):
@@ -207,16 +215,14 @@ def test_week_journals_are_not_counted(client, engine):
             )
         )
         sess.commit()
-    assert _heard(_journal_tab(client.get("/rules").text)) == "5 days to look back at"
+    assert _heard(_journal_tab(client.get("/rules").text)) == "Journal, 5 days to look back at"
 
 
 def test_signed_out_and_sample_pages_carry_no_count(engine):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
+    from tests.helpers import worlds
 
     journals_client(engine)  # his record exists; this visitor is not him
-    anon = TestClient(create_app())
+    anon = worlds.signed_out()
     for path in ("/", "/sample/mirror"):
         r = anon.get(path)
         assert 'class="nav-due"' not in r.text, path
@@ -350,3 +356,13 @@ def test_the_count_adds_one_statement_to_a_page(client, monkeypatch, path):
     monkeypatch.setattr(journal_due, "read", lambda *a, **k: [])
     without = len(_statements_for(client, path))
     assert with_count - without == 1
+
+
+def test_the_count_is_drawn_calm_beside_journal():
+    """nav-due.css draws the number from data-due; never red (the ticket: no red alarm)."""
+    from pathlib import Path
+
+    css = Path("services/production/api/static/css/pages/nav-due.css").read_text(encoding="utf-8")
+    assert ".nav-due::before { content: attr(data-due); }" in css
+    rules = re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
+    assert not re.search(r"#d9443a|\bred\b|--color-loss|--color-danger", rules, re.I)

@@ -457,7 +457,7 @@ def test_the_bottom_bar_has_rules_between_journal_and_account(client, engine):
     send(client)
     tabs = re.findall(
         r'<a class="bottom-nav__item" href="([^"]+)"[^>]*>([^<]+)'
-        r'(?:<span class="nav-due">.*?</span></span>)?</a>',  # the Journal tab's count
+        r'(?:<span class="nav-due"[^>]*></span>)?</a>',  # the Journal tab's count
         client.get("/journals").text,
     )
     assert tabs == [
