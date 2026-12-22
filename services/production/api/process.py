@@ -484,7 +484,7 @@ def _counted(group, key: str) -> tuple:
 def under_drawdown(reading: Reading) -> Row:
     trips = reading.trips
     drop = mx.running_result(reading.every).drop
-    notes = (SAME_DAY_COUNTS,) if len(trips) < len(reading.every) else ()
+    notes: tuple[str, ...] = (SAME_DAY_COUNTS,) if len(trips) < len(reading.every) else ()
     notes += () if reading.capital else ("No capital told.",)
     if not drop.value or drop.to_day is None:
         return Row(
