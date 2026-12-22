@@ -536,12 +536,16 @@ def journal_page(request: Request, journal_id: int):
         return page(request, "journal.html", **ctx)
 
 
-def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal) -> dict:
+def journal_context(
+    request: Request, sess, trader: m.Trader, journal: m.Journal, *, read_only: bool = False
+) -> dict:
     """Everything a Journal's page reads, decided once: journal.html draws it for a week, and
     journal_day arranges it as a day's story. Commits (it marks the Journal
-    opened and lets the pay question settle where it asks)."""
-    gen.mark_opened(sess, journal)
-    sess.commit()
+    opened and lets the pay question settle where it asks), unless ``read_only``: then nothing
+    is written, for a page that asks how far he is through a day without opening it."""
+    if not read_only:
+        gen.mark_opened(sess, journal)
+        sess.commit()
 
     # Its whole-history facts read from his record now, so the paragraph and the size
     # sentence below state one usual size and one count of days (sections.with_history).
@@ -606,7 +610,11 @@ def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal
     # it, is one of the three; the "do you remember" door comes before the page and is not.
     # Never on his worst day to date (the founder's ruling): read against the record this page
     # reads.
-    ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal, trades=record)
+    ask_wtp = (
+        wtp.would_ask_here(sess, trader=trader, journal=journal, trades=record)
+        if read_only
+        else wtp.ask_here(sess, trader=trader, journal=journal, trades=record)
+    )
     # TICKET-915's day questions are taps too, after the pay question and before the cards
     # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
     ask_first = _asks_first(sess, trader, journal, record)
@@ -719,7 +727,8 @@ def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal
         )
     prev_day = day_list[at - 1] if at else None
     next_day = day_list[at + 1] if at is not None and at + 1 < len(day_list) else None
-    sess.commit()
+    if not read_only:
+        sess.commit()
     return dict(
         title=f"Your Journal, {formatting.day(journal.period_start)}",
         back=SM.back_from(request.query_params.get("from"), len(mx.five_worst_days(record).days)),

@@ -53,6 +53,7 @@ from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.journal import generate as gen
 from services.production.mirror import feedback as FB
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
@@ -712,6 +713,35 @@ def _journal_ids(sess, trader, days: set[str]) -> dict[str, int]:
     )
 
 
+def _look_back(request: Request, iso: str) -> dict | None:
+    """His current day Journal for `iso` and how many of its taps are still to answer, or None
+    when there is none (signed out, no consent, or no day Journal for the date)."""
+    from services.production.api import journal_day
+
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None or not has_diagnosis_consent(sess, trader):
+            return None
+        journal = next(
+            (
+                j
+                for j in gen.newest_first(sess, trader=trader)
+                if j.unit == s_enums.JournalUnit.DAY and j.period_start == iso
+            ),
+            None,
+        )
+        if journal is None:
+            return None
+        try:
+            left = journal_day.taps_left(request, sess, trader, journal)
+        except Exception as failed:  # noqa: BLE001 - the day page never fails for its button
+            LOG.warning("day %s: its taps could not be read (%s)", iso, type(failed).__name__)
+            return None
+        finally:
+            sess.rollback()  # read only: nothing it read may be written
+        return {"href": f"/journals/{journal.id}", "taps": left}
+
+
 def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dict:
     """A finding links the journal of the day it is about, or shows no link (TICKET-839), and
     the link says which page opened it, so the Journal offers the way back (TICKET-903).
@@ -910,6 +940,13 @@ def trading_day(request: Request, iso: str):
     report writes opens here. A day his record doesn't hold is not found."""
     if not DAY.fullmatch(iso):
         raise HTTPException(status_code=404)
+    # One page for a day: a day he has looked back at (every tap answered) opens its Journal
+    # day, which then reads straight as its story. Any other day stays here, every trade and
+    # figure shown (a figure opens its evidence), with a button to the taps still to answer.
+    # A filtered view (any query string) never moves, and the sample never looks.
+    look_back = None if is_sample(request) else _look_back(request, iso)
+    if look_back is not None and look_back["taps"] == 0 and not request.url.query:
+        return RedirectResponse(look_back["href"], status_code=303)
     early, record = load_record(request)
     if early is not None:
         return early
@@ -962,6 +999,7 @@ def trading_day(request: Request, iso: str):
         groups=SM.groups("busiest", context, only=that_day),
         chart=chart,
         journal_href=f"/journals/{opens[iso]}" if iso in opens else None,
+        look_back=look_back if look_back and look_back["taps"] else None,
         path=day_chart.view(mx.day_path(that_day)) if day_chart.drawable(that_day) else None,
         no_times=bool(that_day) and not day_chart.drawable(that_day),
         # What Your numbers gives this day: its same-day trades.
