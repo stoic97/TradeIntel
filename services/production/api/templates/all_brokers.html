@@ -1,0 +1,58 @@
+{#- One review across every broker he has, reached from the broker chip's Manage menu. Each
+    broker's own record, as its own review reads it, put side by side: a day is one IST trading
+    day across his brokers; the day, the whole and the books read each broker's same-day trades,
+    and the positions held past the day are one line of their own, in _against.html's words; each
+    trade keeps its own broker's charges, and every book is named by its broker (definitions
+    section 18). Each broker's own review is unchanged. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import money %}
+{% block content %}
+<section class="all-brokers">
+  <p class="label label--plain">One review across your brokers</p>
+  <h1 class="title">{{ title }}</h1>
+  <ul class="all-brokers__sources">
+    {%- for one in review.sources %}
+    <li>{{ one.name }}: {{ Figure(one.trades, unit_noun())|count }} {{ unit_noun(one.trades) }}, {{ one.first|day }} to {{ one.last|day }}</li>
+    {%- endfor %}
+  </ul>
+  <dl class="facts-list">
+    <dt>Your result, all your brokers</dt><dd>{{ money(review.whole) }}</dd>
+    <dt>{{ unit_noun()|capitalize }}</dt><dd>{{ Figure(review.trades, unit_noun())|count }}</dd>
+  </dl>
+  {%- if review.held %}
+  <p class="gross-line">{{ Figure(review.held, unit_noun())|count }} position{{ " held past the day is" if review.held == 1 else "s held past the day are" }} not counted here.</p>
+  {%- endif %}
+
+  <h2 class="subtitle" id="all-brokers-days">Each day, across your brokers</h2>
+  <div class="table-scroll" role="region" aria-labelledby="all-brokers-days" tabindex="0">
+  <table class="table">
+    <thead><tr><th scope="col">Day</th><th scope="col" class="table__num">{{ unit_noun()|capitalize }}</th><th scope="col" class="table__num">Result</th></tr></thead>
+    <tbody>
+      {%- for d in review.days %}
+      <tr><th scope="row">{{ d.trading_day|day }}</th><td class="table__num">{{ Figure(d.trips, unit_noun())|count }}</td><td class="table__num">{{ money(d.net) }}</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h2 class="subtitle" id="all-brokers-books">Each book</h2>
+  <div class="table-scroll" role="region" aria-labelledby="all-brokers-books" tabindex="0">
+  <table class="table">
+    <thead><tr><th scope="col">Book</th><th scope="col" class="table__num">{{ unit_noun()|capitalize }}</th><th scope="col" class="table__num">Result</th></tr></thead>
+    <tbody>
+      {%- for b in review.books %}
+      <tr><th scope="row">{{ b.name }}</th><td class="table__num">{{ Figure(b.trades, unit_noun())|count }}</td><td class="table__num">{{ money(b.net) }}</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h2 class="subtitle" id="all-brokers-charges">Charges, each broker's own</h2>
+  <dl class="facts-list">
+    {%- for name, charges in review.charges %}
+    <dt>{{ name }}</dt><dd>{% if charges is none %}Not in its record{% else %}{{ money(charges, signed=false) }}{% endif %}</dd>
+    {%- endfor %}
+  </dl>
+  <p class="body-small">Each broker's own review stays as it was.</p>
+</section>
+{% endblock %}

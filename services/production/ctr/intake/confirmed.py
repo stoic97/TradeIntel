@@ -338,6 +338,11 @@ def is_confirmed(adapter_id: str | None) -> bool:
     return bool(adapter_id) and str(adapter_id).startswith(f"{CONFIRMED}:")
 
 
+def broker_key_from_adapter(adapter_id: str) -> str:
+    """The broker's key a confirmed reading names (``kotak``, ``other``)."""
+    return adapter_id.split(":")[1]
+
+
 def reader(row: m.ColumnMap) -> oc.Adapter:
     """The adapter that reads his files from the columns he confirmed. Raises
     ``filemap.InvalidFileMap`` where they are not every field's."""

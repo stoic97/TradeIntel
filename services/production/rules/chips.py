@@ -25,8 +25,6 @@ class RuleFactor:
 
     noun: str = ""  # what a chip's number counts, said on the chip
     one: str = ""  # the noun for 1
-    if_then: str = ""  # the rule as an if-then line, for Your rules; {v} and {n} as in phrase
-    named_by_value: bool = False  # a set rule is named by its words, value and all, not its label
 
     def shown(self, value: int) -> str:
         if self.key == "day_down":
@@ -46,19 +44,9 @@ class RuleFactor:
         return f"{value} {self.counts(value)}"
 
     def words(self, value: int) -> str:
-        """The rule in words; {n}, where the phrase has it, is the noun said for the value."""
+        """The rule's own name ("At most 3 trades in a day"); {n}, where the phrase has it, is the
+        noun said for the value. The one name a rule has: see ``name``."""
         return self.phrase.format(v=self.shown(value), n=self.counts(value))
-
-    def named(self, value: int) -> str:
-        """What a set rule is called where its kind is named (Home's rule line): the row's label,
-        or, for a kind whose label leaves its value out ("No trades in the first … minutes"), the
-        rule's own words with its value ("No trades in the first 30 minutes")."""
-        return self.words(value) if self.named_by_value else self.label
-
-    def if_then_words(self, value: int) -> str:
-        """The rule as an if-then line ("If I'm down ₹5,000 → stop for the day"): the same rule
-        as ``words``, said as what he does when it comes up."""
-        return self.if_then.format(v=self.shown(value), n=self.counts(value))
 
 
 FACTORS: dict[str, RuleFactor] = {
@@ -69,7 +57,6 @@ FACTORS: dict[str, RuleFactor] = {
             "Today's limit",
             "Stop for the day once it is down {v}",
             (1, 2, 3, 5, 10, 20),
-            if_then="If I'm down {v} → stop for the day",
         ),
         RuleFactor(
             "most_trades",
@@ -78,7 +65,6 @@ FACTORS: dict[str, RuleFactor] = {
             (1, 2, 3, 4, 5, 6, 8, 10),
             noun="trades",
             one="trade",
-            if_then="If I've taken {v} {n} → stop for the day",
         ),
         RuleFactor(
             "losses_in_a_row",
@@ -87,14 +73,12 @@ FACTORS: dict[str, RuleFactor] = {
             (1, 2, 3),
             noun="losses in a row",
             one="loss in a row",
-            if_then="If I've had {v} {n} → stop for the day",
         ),
         RuleFactor(
             "last_hour",
             "Hour",
             "No new trade from {v}",
             tuple(range(10, 24)),
-            if_then="If it's {v} → no new trade",
         ),
         RuleFactor(
             "most_lots",
@@ -103,7 +87,6 @@ FACTORS: dict[str, RuleFactor] = {
             (1, 2, 3, 4, 5),
             noun="lots",
             one="lot",
-            if_then="If I'm sizing a trade → at most {v} {n}",
         ),
         RuleFactor(
             "first_minutes",
@@ -112,10 +95,21 @@ FACTORS: dict[str, RuleFactor] = {
             (5, 10, 15, 20, 30, 45, 60, 90, 120),
             noun="minutes",
             one="minute",
-            named_by_value=True,
         ),
     )
 }
+
+
+def name(kind: str | None, value: int | None, saved: str) -> str:
+    """A rule's one name, wherever it is shown (Set a rule, a hero screen, Rules, its card,
+    Before the session, Home's line): its kind's words with its value, worked out each time, so
+    a rule saved before a fix to the words reads as the rule says now. A kind the chips no longer
+    hold, or a rule with no value, reads as ``saved``, the words it was saved with."""
+    f = FACTORS.get(kind) if kind else None
+    if f is None or value is None:
+        return saved
+    return f.words(value)
+
 
 FIRST_MINUTES_DEFAULT = 30
 """The value "No trades in the first N minutes" is offered at where a screen offers it (Your focus,

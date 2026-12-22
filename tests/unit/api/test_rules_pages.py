@@ -323,9 +323,9 @@ def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(cli
     first, _second = declarations(engine)
     page = client.get("/rules").text
     today = re.search(r'data-section="today".*?</section>', page, re.DOTALL).group(0)
-    assert "If I've taken 2 trades → stop for the day" in words(today)
-    assert "If I've taken 1 trade → stop for the day" not in words(today)
+    assert "At most 2 trades in a day" in words(today)
+    assert "At most 1 trade in a day" not in words(today)
     earlier = words(re.search(r'data-section="earlier".*?</section>', page, re.DOTALL).group(0))
     day = formatting.local_day(first.declared_at.replace(tzinfo=UTC))
-    assert "If I've taken 1 trade → stop for the day For " + day in earlier
-    assert "If I've taken 2 trades → stop for the day For " + day in earlier
+    assert "At most 1 trade in a day For " + day in earlier
+    assert "At most 2 trades in a day For " + day in earlier

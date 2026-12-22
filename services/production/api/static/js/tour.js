@@ -1,11 +1,14 @@
 /* "Guide me" on a fact page: a short tour of cards, each pointing at one part of the page.
-   It opens by itself on his first visit to a page only. That mark is kept in this browser's
-   local storage ("scope-tour-seen:<page>") and never sent anywhere. After that it opens only
-   from the Guide me button. Close, Next and Esc always work. Without this script, the button
-   and the tour stay hidden and the page reads as it always did.
-   Home's guide (data-tour-auto="off") never opens by itself, only from the button. A card's
-   steps (data-tour-step) each light their own part of the page when tapped; a step whose part
-   isn't on the page stays as words, not a button to nothing. */
+   It opens by itself once per trader, on the first fact page he visits, not once per page.
+   One mark for every fact page is kept in this browser's local storage (scope-tour-seen:facts)
+   and never sent anywhere; it is set when the tour opens by itself, when he closes it, presses
+   Esc or reaches its end. After that it opens only from the Guide me button, on any fact page.
+   Close, Next and Esc always work. Without this script, the button and the tour stay hidden and
+   the page reads as it always did.
+   Home's guide (data-tour-auto="off") never opens by itself, only from the button, and never
+   sets the fact pages' mark. A card's steps (data-tour-step) each light their own part of the
+   page when tapped; a step whose part isn't on the page stays as words, not a button to
+   nothing. */
 (function () {
   "use strict";
   var root = document.querySelector("[data-tour]");
@@ -14,7 +17,8 @@
     return;
   }
   var cards = Array.prototype.slice.call(root.querySelectorAll("[data-tour-card]"));
-  var key = "scope-tour-seen:" + root.getAttribute("data-tour");
+  var auto = root.getAttribute("data-tour-auto") !== "off";
+  var key = "scope-tour-seen:facts";
   var at = -1;
   var lit = null;
 
@@ -30,6 +34,9 @@
   }
 
   function markSeen() {
+    if (!auto) {
+      return;
+    }
     try {
       window.localStorage.setItem(key, "1");
     } catch (e) {
@@ -114,7 +121,7 @@
     show(0);
   });
 
-  if (root.getAttribute("data-tour-auto") === "off") {
+  if (!auto) {
     return;
   }
   var seen = false;

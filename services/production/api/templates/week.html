@@ -15,7 +15,7 @@
     {%- set card = r.card %}
     {%- set a = card.after %}
     <div class="rule-card" data-rule="{{ card.rule.id }}">
-      <h3 class="body">{{ r.if_then }}</h3>
+      <h3 class="body">{{ r.name }}</h3>
       <p class="body-small">
         {%- if card.traded_days -%}
         Kept on <span class="num">{{ Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept&week=" ~ monday if card.kept_days else none)|count }}</span> of <span class="num">{{ Figure(card.traded_days, "days")|count }}</span> trading {{ "day" if card.traded_days == 1 else "days" }}
@@ -70,7 +70,7 @@
     </form>
     <ul class="your-rules__rows">
       {%- for r in current %}
-      <li><span class="body">{{ r.if_then }}</span> <a class="btn btn--pill-small" href="/rules/set?factor={{ r.kind }}">Change it</a></li>
+      <li><span class="body">{{ r.name }}</span> <a class="btn btn--pill-small" href="/rules/set?factor={{ r.kind }}">Change it</a></li>
       {%- endfor %}
     </ul>
     {%- endif %}

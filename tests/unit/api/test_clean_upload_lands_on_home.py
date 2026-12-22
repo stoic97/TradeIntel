@@ -61,19 +61,6 @@ def test_a_clean_first_upload_reaches_home_through_neither_the_guess_nor_the_rev
     assert client.get("/").status_code == 200
 
 
-def test_a_clean_first_upload_through_htmx_continues_to_home(client):
-    csrf = token_for(client)
-    r = client.post(
-        "/upload",
-        data={"csrf_token": csrf},
-        files={"file": ("tradebook.csv", CLEAN, "text/csv")},
-        headers={"HX-Request": "true"},
-        follow_redirects=False,
-    )
-    assert r.status_code == 200
-    assert 'href="/">Continue</a>' in r.text
-
-
 def test_a_row_that_could_not_be_read_sends_him_to_the_import_check(client, engine):
     assert sent_to(client, UNREADABLE) == f"/imports/{the_import(engine)}"
 
@@ -125,10 +112,15 @@ def test_the_charges_page_reached_from_an_import_check_that_needs_him_goes_home(
     assert re.search(r'<a class="btn[^"]*" href="/">(See your record|Skip this step)</a>', page)
 
 
+# The browser posts the upload through htmx (upload.html), so this is the path he takes. 1255
+# sent the plain post home but left the htmx answer on the read screen with a Continue
+# button pointing home: a stop with nothing to read on it. 1373 sends htmx home too.
+
+READ = "Your file is read."
 ACCOUNTED = "Every row is accounted for on the next screen."
 
 
-def htmx_read(client, content: bytes) -> str:
+def htmx_upload(client, content: bytes):
     csrf = token_for(client)
     return client.post(
         "/upload",
@@ -136,16 +128,46 @@ def htmx_read(client, content: bytes) -> str:
         files={"file": ("tradebook.csv", content, "text/csv")},
         headers={"HX-Request": "true"},
         follow_redirects=False,
-    ).text
+    )
 
 
-def test_the_read_screen_does_not_promise_a_next_screen_of_rows_when_the_next_is_home(client):
-    page = htmx_read(client, CLEAN)
-    assert 'href="/">Continue</a>' in page
-    assert ACCOUNTED not in page
+def test_a_clean_first_upload_through_htmx_goes_straight_to_home(client, engine):
+    r = htmx_upload(client, CLEAN)
+    assert r.status_code == 200
+    assert r.headers.get("HX-Redirect") == "/"
+    assert READ not in r.text and "Continue" not in r.text
+    with make_session(engine) as sess:
+        imp = sess.get(m.Import, the_import(engine))
+        assert imp.rows_parsed == imp.rows_in, "the fixture is clean: every row read"
 
 
-def test_the_read_screen_keeps_its_line_word_for_word_when_the_next_is_the_import_check(client):
-    page = htmx_read(client, UNREADABLE)
-    assert re.search(r'href="/imports/\d+">Continue</a>', page)
-    assert ACCOUNTED in page
+def test_an_htmx_upload_with_a_row_set_aside_still_shows_the_read_screen_then_the_check(
+    client, engine
+):
+    r = htmx_upload(client, UNREADABLE)
+    assert "HX-Redirect" not in r.headers
+    assert READ in r.text
+    assert f'href="/imports/{the_import(engine)}">Continue</a>' in r.text
+    assert ACCOUNTED in r.text
+
+
+def test_an_htmx_upload_with_a_suspected_duplicate_still_shows_the_read_screen(client, engine):
+    r = htmx_upload(client, DUPLICATED)
+    assert "HX-Redirect" not in r.headers
+    assert READ in r.text
+    assert f'href="/imports/{the_import(engine)}">Continue</a>' in r.text
+
+
+def test_an_htmx_second_upload_still_shows_the_read_screen(client, engine):
+    upload(client, content=CLEAN)
+    r = htmx_upload(client, _two_days())
+    assert "HX-Redirect" not in r.headers
+    assert READ in r.text
+    assert f'href="/imports/{the_import(engine)}">Continue</a>' in r.text
+
+
+def test_an_htmx_upload_of_a_file_with_columns_scope_does_not_know_goes_to_its_check(
+    client, engine
+):
+    r = htmx_upload(client, b"Symbol,Realised P&L\nWIDGETOIL,1500.00\n")
+    assert r.headers.get("HX-Redirect") == f"/imports/{the_import(engine)}"

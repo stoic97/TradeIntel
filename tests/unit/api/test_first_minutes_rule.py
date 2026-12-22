@@ -128,13 +128,12 @@ def test_the_words_are_the_signed_words_token_for_token():
     for v in f.values:
         assert f.words(v) == SIGNED.replace(" N ", f" {v} ")
     assert f.label == UNCHOSEN
-    # a set rule is named with its value wherever its kind is named
-    assert f.named(30) == "No trades in the first 30 minutes"
-    assert chips.FACTORS["last_hour"].named(14) == "Hour"  # the other kinds as they were
+    # a set rule is named by its one name, value and all, wherever it is shown (1375)
+    assert chips.name(KIND, 30, "x") == "No trades in the first 30 minutes"
     for v in f.values:
         assert LITERAL_N not in f.words(v) and LITERAL_N not in f.chip(v)
-    # no if-then line was signed: the card reads the rule's own words
-    assert f.if_then == ""
+    # no second name: the card reads the rule's own words
+    assert not hasattr(f, "if_then")
 
 
 # ---------- gate 1: kept/broken per day and after the line, exact ----------

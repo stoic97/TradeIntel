@@ -114,12 +114,12 @@ def your_week(request: Request):
             last_file = max((t.trading_day for t in trips), default=None)
             cal = RR._calendar(sess, trader)
             view["rules"] = [
-                {"card": c, "if_then": RR.if_then(c.rule)}
+                {"card": c, "name": c.rule.text}
                 for c in week_cards(counts, monday, last_file, cal.is_open, nets)
             ]
             view["journal_days"] = _journal_days(sess, trader, monday)
         current = _current(sess, trader)
-        view["current"] = [{"if_then": RR.if_then(r), "kind": r.factor} for r in current]
+        view["current"] = [{"name": r.text, "kind": r.factor} for r in current]
     return page(request, "week.html", title=TITLE, **view)
 
 

@@ -12,7 +12,7 @@
   <section class="card your-rules__month" data-section="month">
     <h2 class="card-title">Your rules for {{ month.name }}</h2>
     {%- for v in month.cards %}
-    <p class="body">{{ v.if_then }}</p>
+    <p class="body">{{ v.card.rule.text }}</p>
     {{ choices(v.card.rule.id, v.kind) }}
     {%- endfor %}
   </section>
@@ -25,7 +25,7 @@
     <ul class="your-rules__rows">
       {%- for r in d.rows %}
       {%- set row = r.row %}
-      <li>{% if d.trades %}<a class="your-rules__row" href="#day-trades">{% else %}<span class="your-rules__row">{% endif %}<span class="body">{{ r.if_then }}</span> <span class="body-small">
+      <li>{% if d.trades %}<a class="your-rules__row" href="#day-trades">{% else %}<span class="your-rules__row">{% endif %}<span class="body">{{ r.row.rule.text }}</span> <span class="body-small">
         {%- if row.state == "no-trades" %}No trades yet
         {%- elif row.state == "broken" %}Broken at {{ row.at }} · trade <span class="num">{{ Figure(row.trade_no, "trade")|count }}</span>
         {%- elif d.is_today %}Kept

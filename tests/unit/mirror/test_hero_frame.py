@@ -252,7 +252,7 @@ CLOCK_LINES = {
     "by-hour": "40 trades you opened and closed the same day",
     "grid": "40 trades in the grid, by the weekday and hour you opened them",
     "first-30": "40 trades in your first 30 minutes and the rest",
-    "overnight": "40 trades held overnight or closed the same day",
+    "overnight": "40 trades held past the day or closed the same day",
 }
 
 

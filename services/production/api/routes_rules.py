@@ -132,20 +132,10 @@ def _kept_on(sess, trader) -> dict[int, str]:
 
 
 def rule_words(r) -> str:
-    """The rule's words, worked out from its kind and value each time it is shown, so a rule saved
-    before a fix to the words reads as the rule says now ("At most 1 trade in a day").
-    The row keeps the words it was saved with; a kind the chips no longer hold reads as stored."""
-    f = chips.FACTORS.get(r.factor)
-    if f is None or r.value is None:
-        return r.text
-    return f.words(r.value)
-
-
-def rule_label(rule: A.Rule) -> str:
-    """A set rule as a line names it: its kind's label, or its own words where the label leaves
-    the value out; a kind the chips no longer hold reads as its words."""
-    f = chips.FACTORS.get(rule.factor)
-    return f.named(rule.value) if f is not None else rule.text
+    """A saved rule's one name (``chips.name``), worked out from its kind and value each time it is
+    shown; the row keeps the words it was saved with, read only for a kind the chips no longer
+    hold."""
+    return chips.name(r.factor, r.value, r.text)
 
 
 def _back(back: str | None) -> str | None:
@@ -280,7 +270,6 @@ def _cards(sess, trader, counts, trips, nets, fees_known: bool) -> tuple[list[di
         card = YR.card(c, days, nets)
         view = {
             "card": card,
-            "if_then": if_then(c.rule),
             "kind": c.rule.factor,
             "from": _from_screen(sess, c.rule.id),
             "fees_known": fees_known,
@@ -293,12 +282,6 @@ def _cards(sess, trader, counts, trips, nets, fees_known: bool) -> tuple[list[di
             view["until"] = end or c.rule.applies_from
             earlier.append(view)
     return current, earlier
-
-
-def if_then(rule: A.Rule) -> str:
-    """The rule as an if-then line; a kind the chips no longer hold reads as its words."""
-    f = chips.FACTORS.get(rule.factor)
-    return f.if_then_words(rule.value) if f is not None and f.if_then else rule.text
 
 
 def _from_screen(sess, rule_id: int) -> dict | None:
@@ -327,7 +310,7 @@ def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) 
     return {
         "day": day,
         "is_today": day == today,
-        "rows": [{"row": r, "if_then": if_then(r.rule)} for r in rows],
+        "rows": [{"row": r} for r in rows],
         "trades": [
             {
                 "n": i,
@@ -495,7 +478,6 @@ def rule_trades(request: Request, rule: str = "", which: str = "", week: str = "
         "rules_trades.html",
         title=TRADES_TITLE,
         rule=chosen.rule,
-        if_then=if_then(chosen.rule),
         which=which,
         week=days,
         trades=[
@@ -529,7 +511,6 @@ def home_line(sess, trader, trips, imp) -> dict | None:
     return {
         "line": line,
         "href": f"/rules?day={day}#day",
-        "labels": {r.rule.id: rule_label(r.rule) for r in line.rows},
     }
 
 
