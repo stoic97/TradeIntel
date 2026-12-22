@@ -20,7 +20,7 @@
   {%- if sample %}
   {{ sample_charges_line() }}
   {%- endif %}
-  {%- if journal_href %}
+  {%- if journal_href and not look_back %}
   <p class="body"><a class="link" href="{{ journal_href }}">Your journal for this day</a></p>
   {%- endif %}
   {%- if chart %}{% include "scope/_market_chart.html" %}{% endif %}
