@@ -8,11 +8,14 @@ fills alone settle:
 - T3, the same way or the other way as the prior trip (the shared direction rule);
 - T4, the wait from the prior trip's close to the first entry after it (``next_trades``);
 - T7, larger, the same or smaller than the prior trip, in lots (``sized_in_lots``);
-- T10, where the trade ended: the same day, held past the day, or held to expiry. "Settlement not
-  known" is left out by the ruling: such a position is never a trip, so it is never here;
-- T11, closed within five minutes or held longer (``QUICK_CLOSE_SECONDS``).
+- T10, where the trade ended: held past the day, or held to expiry. "Settlement not known" is
+  left out by the ruling: such a position is never a trip, so it is never here;
+- T11, closed within five minutes (``QUICK_CLOSE_SECONDS``).
 
-A type's "does not apply" is never listed: it is not a decision. They are read when the page is
+A type's "does not apply" is never listed: it is not a decision. Nor is the default (rikk's review
+of 22 Dec 2026, as founder, revising that ruling): a Journal day is a day, so "Closed the same
+day" and "Held longer than five minutes" say nothing he doesn't know, and a moment with nothing
+else to list has no line. They are read when the page is
 drawn and nothing is stored, so a Journal's version, answers and read mark are untouched.
 
 Nothing here states a reason, a result or an intent: each line is what the file shows he did.
@@ -31,6 +34,9 @@ from services.shared.conditions import previous_result
 
 KINDS = ("T3", "T4", "T7", "T10", "T11")
 """The catalogue's types the ruling lists, in the order a moment's line names them."""
+
+SHOWN = 6
+"""The moments a day shows before the rest fold under "All N moments" (the same review)."""
 
 STATES_QUESTION = {"T3": "switching", "T4": "back_in", "T7": "size_up"}
 """The day question (journal/day_questions.py) a listed type already states, so it is not asked:
@@ -76,10 +82,10 @@ def _size(trip: mx.Trip, prior: mx.Trip) -> str | None:
     return "larger" if trip.lots > prior.lots else "smaller"
 
 
-def _end(trip: mx.Trip) -> str:
+def _end(trip: mx.Trip) -> str | None:
     if trip.held_to_expiry:
         return "expiry"
-    return "same_day" if trip.closed_same_day else "past_day"
+    return None if trip.closed_same_day else "past_day"  # the same day is the default
 
 
 def of_the_day(day: list[mx.Trip], listed: Collection[str] | None = None) -> list[Decision]:
@@ -108,10 +114,11 @@ def of_the_day(day: list[mx.Trip], listed: Collection[str] | None = None) -> lis
                     Decision("T7", size, t.trip_id, t.entry_ts, lots=t.lots, before=before.lots)
                 )
         end = _end(t)
-        out.append(Decision("T10", end, t.trip_id, t.exit_ts))
-        if end != "expiry" and timed_one:  # closed by the exchange: T11 does not apply
-            quick = t.holding_seconds <= mx.QUICK_CLOSE_SECONDS
-            out.append(Decision("T11", "quick" if quick else "longer", t.trip_id, t.exit_ts))
+        if end:
+            out.append(Decision("T10", end, t.trip_id, t.exit_ts))
+        # Closed by the exchange: T11 does not apply. Held longer is the default: not listed.
+        if end != "expiry" and timed_one and t.holding_seconds <= mx.QUICK_CLOSE_SECONDS:
+            out.append(Decision("T11", "quick", t.trip_id, t.exit_ts))
     return sorted(out, key=lambda d: (d.ts, d.trip_id, KINDS.index(d.kind)))
 
 

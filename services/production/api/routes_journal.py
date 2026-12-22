@@ -625,11 +625,14 @@ def journal_page(request: Request, journal_id: int):
         ):
             picked.setdefault(trip_id, []).append(name)
         # Each line opens its trade's card. A card folded under "The other trades" is reached by
-        # a link that opens the fold (?trade=), so it works with JavaScript off.
+        # a link that opens the fold (?trade=), so it works with JavaScript off. Each line names
+        # its trade in its card head's own words (rikk's review of 22 Dec 2026).
         folded = {row["trip_id"] for row in rest}
+        named = {row["trip_id"]: row["trade"]["instrument"] for row in rows}
         decision_lines = [
             {
                 **line,
+                "instrument": named.get(line["trip_id"], ""),
                 "href": (
                     f"/journals/{journal.id}?{urlencode({'trade': line['trip_id']})}"
                     if line["trip_id"] in folded
@@ -640,6 +643,11 @@ def journal_page(request: Request, journal_id: int):
             for line in decisions.lines(listed, journal.period_start)
         ]
         opened_trade = request.query_params.get("trade")
+        # The day shows the first moments and folds the rest; a link to a trade with a moment
+        # in the fold opens it, as it opens "The other trades" (works with JavaScript off).
+        moments_open = opened_trade in {
+            line["trip_id"] for line in decision_lines[decisions.SHOWN :]
+        }
         cards = {
             t["trip_id"]: _card(picked.get(t["trip_id"], []), answers[t["trip_id"]]) for t in trades
         }
@@ -749,6 +757,8 @@ def journal_page(request: Request, journal_id: int):
             day_questions=questions,
             day_latest=day_latest,
             decision_lines=decision_lines,
+            moments_shown=decisions.SHOWN,
+            moments_open=moments_open,
         )
 
 
