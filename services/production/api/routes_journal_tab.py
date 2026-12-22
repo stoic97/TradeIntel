@@ -18,6 +18,7 @@ Every figure is read through the module that already decides it: the tracker fro
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 
 from fastapi import APIRouter, Request
@@ -33,6 +34,7 @@ from services.production.journal import generate as gen
 from services.production.mirror import metrics as mx
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 DAYS_SHOWN = 5
 """His last day Journals under "Your days"."""
@@ -71,13 +73,17 @@ def steps(context: dict) -> list[dict]:
 def _next_question(request: Request, due: list) -> dict | None:
     """The first open question on the newest day he hasn't looked back at that has one."""
     for journal in due[:LOOKED_AT_FOR_A_QUESTION]:
-        context = RJ.day_context(request, journal.id)
+        try:
+            context = RJ.day_context(request, journal.id)
+        except Exception:  # one day his page can't read must not take the tab down
+            log.exception("journal tab: day %s could not be read for its question", journal.id)
+            continue
         if context.get("template") != "journal.html":
             continue
         day_steps = steps(context)
         at = next((i for i, step in enumerate(day_steps) if not step["done"]), None)
         if at is not None:
-            return {"step": day_steps[at], "at": at, "of": len(day_steps), "j": journal}
+            return {"step": day_steps[at], "n": at + 1, "of": len(day_steps), "j": journal}
     return None
 
 
@@ -110,6 +116,7 @@ def journal_tab(request: Request):
         {
             "j": j,
             "wd": date.fromisoformat(j.period_start).strftime("%a"),
+            "date": date.fromisoformat(j.period_start).day,
             "net": nets.get(j.period_start),
             "looked": j.period_start in looked,
             "due": next_day is not None and j.id == next_day.id,
@@ -125,6 +132,7 @@ def journal_tab(request: Request):
         }
         for j in worth.to_start_with(newest, flags)
     ]
+    counted = tracker.count(record, given)
     return page(
         request,
         "journals.html",
@@ -132,7 +140,12 @@ def journal_tab(request: Request):
         body_class="hs-body",
         account_chip=None,  # the broker is one line at the top, as Home's top row draws it
         chip=chip.shown if chip else None,
-        T=tracker.count(record, given),
+        T=counted,
+        unlock={
+            "answered": tracker.SHOWS_FROM - counted.plan.need,
+            "of": tracker.SHOWS_FROM,
+            "width": (tracker.SHOWS_FROM - counted.plan.need) * 100 // tracker.SHOWS_FROM,
+        },
         TW=tracker,
         tonight=tonight,
         week=week,

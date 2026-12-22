@@ -52,14 +52,14 @@
       <p class="jx-today__top"><span id="jx-hero-title">Your tracker</span></p>
       {%- if not T.plan.shown %}
       <h2 class="jx-today__q">{{ TW.PLAN_LOCKED_TITLE }}</h2>
-      <div class="jx-unlock jx-unlock--navy jx-only-phone"><div class="jx-progress"><span style="width: {{ (TW.SHOWS_FROM - T.plan.need) * 100 // TW.SHOWS_FROM }}%"></span></div><span><span class="num">{{ Figure(TW.SHOWS_FROM - T.plan.need, "answers")|count }}</span> of <span class="num">{{ Figure(TW.SHOWS_FROM, "answers")|count }}</span></span></div>
+      <div class="jx-unlock jx-unlock--navy jx-only-phone"><div class="jx-progress"><span style="width: {{ unlock.width }}%"></span></div><span><span class="num">{{ Figure(unlock.answered, "answers")|count }}</span> of <span class="num">{{ Figure(unlock.of, "answers")|count }}</span></span></div>
       <p class="jx-today__sub jx-only-phone">{{ said(TW.PLAN_LOCKED, T.plan.need, "answers") }}</p>
       <div class="jx-kpis jx-kpis--ghost jx-not-phone" aria-hidden="true">
         <div class="jx-kpi"><p class="jx-kpi__k">{{ TW.PLAN_TITLE }}</p><p class="jx-kpi__n">?<span class="jx-kpi__of"> of 100</span></p></div>
         <div class="jx-kpi"><p class="jx-kpi__k">{{ TW.REMEMBERED_TITLE }}</p><p class="jx-kpi__n">?<span class="jx-kpi__of"> of 100</span></p></div>
       </div>
       <p class="jx-today__sub jx-not-phone">{{ said(TW.PLAN_LOCKED_WIDE, T.plan.need, "trades") }}</p>
-      <div class="jx-unlock jx-unlock--navy jx-not-phone"><div class="jx-progress"><span style="width: {{ (TW.SHOWS_FROM - T.plan.need) * 100 // TW.SHOWS_FROM }}%"></span></div><span><span class="num">{{ Figure(TW.SHOWS_FROM - T.plan.need, "answers")|count }}</span> of <span class="num">{{ Figure(TW.SHOWS_FROM, "answers")|count }}</span></span></div>
+      <div class="jx-unlock jx-unlock--navy jx-not-phone"><div class="jx-progress"><span style="width: {{ unlock.width }}%"></span></div><span><span class="num">{{ Figure(unlock.answered, "answers")|count }}</span> of <span class="num">{{ Figure(unlock.of, "answers")|count }}</span></span></div>
       {%- else %}
       <div class="jx-kpis">
         <div class="jx-kpi" data-jx="plan">
@@ -91,7 +91,7 @@
       {%- if tonight %}
       {%- set st = tonight.step %}
       <div class="jx-ask">
-        <p class="jx-ask__top"><span>Look back · {{ tonight.j.period_start|day }}</span><span><span class="num">{{ Figure(tonight.at + 1, "questions")|count }}</span> of <span class="num">{{ Figure(tonight.of, "questions")|count }}</span></span></p>
+        <p class="jx-ask__top"><span>Look back · {{ tonight.j.period_start|day }}</span><span><span class="num">{{ Figure(tonight.n, "questions")|count }}</span> of <span class="num">{{ Figure(tonight.of, "questions")|count }}</span></span></p>
         {%- if st.kind == "card" %}{% set t = st.trade %}<p class="jx-ask__trade">{% if t.get("time_in") %}<span class="num">{{ t.time_in }}</span> · {% endif %}{{ t.instrument }}{% if t.get("side") %} · {{ t.side }}{% endif %}{% if t.get("held_seconds") is not none %} · Held {{ Figure(t.held_seconds, "seconds")|hold }}{% endif %}</p>{% endif %}
         <h2 class="jx-ask__q">{{ st.text }}</h2>
         {%- if st.kind == "card" %}
@@ -127,7 +127,7 @@
       {%- else %}
       <div class="jx-track__split">
         {%- for side in T.sides %}
-        <div class="jx-track__side"><p class="jx-track__k">{{ side.label }}</p><p class="jx-track__big2"><span class="num">{{ Figure(side.trades, "trades")|count }}</span> <span class="jx-track__unit">trades</span></p><p class="jx-track__v">{% if side.made_money is not none %}{{ said(TW.MADE_MONEY, side.made_money, "trades") }}{% endif %}</p></div>
+        <div class="jx-track__side"><p class="jx-track__k">{{ side.label }}</p><p class="jx-track__big2"><span class="num">{{ Figure(side.trades, unit_noun())|count }}</span> <span class="jx-track__unit">{{ unit_noun(side.trades) }}</span></p><p class="jx-track__v">{% if side.made_money is not none %}{{ said(TW.MADE_MONEY, side.made_money, "trades") }}{% endif %}</p></div>
         {%- endfor %}
       </div>
       {%- if not T.made_money_shows %}<p class="body-small jx-faint">{{ TW.MADE_MONEY_SOON }}</p>{% endif %}
@@ -151,7 +151,7 @@
         {%- for d in week %}
         <li><a class="jx-week__day{% if d.due %} jx-week__day--due{% endif %}" href="/journals/{{ d.j.id }}">
           <span class="jx-week__wd">{{ d.wd }}</span>
-          <span class="jx-week__date">{{ Figure(d.j.period_start[8:10]|int, "day of the month")|count }}</span>
+          <span class="jx-week__date">{{ Figure(d.date, "day of the month")|count }}</span>
           <span class="jx-week__net num num--{{ d.net|tone if d.net is not none else 'plain' }}">{% if d.net is not none %}{{ Figure(d.net, "rupees")|rupees }}{% endif %}</span>
           <span class="jx-week__seen{% if d.looked %} jx-week__seen--on{% endif %}">{{ "✓" if d.looked else "" }}</span>
         </a></li>

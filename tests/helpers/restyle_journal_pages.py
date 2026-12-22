@@ -89,11 +89,13 @@ CONTEXT = {
     "journals.html": {
         "T": tracker.count([], {}),
         "TW": tracker,
+        "unlock": {"answered": 0, "of": 10, "width": 0},
         "tonight": None,
         "week": [
             {
                 "j": journal(3, "2026-09-08", "2026-09-08"),
                 "wd": "Tue",
+                "date": 8,
                 "net": Decimal(-1200),
                 "looked": True,
                 "due": False,
