@@ -28,9 +28,25 @@ class Settings:
     The secret lives in /etc/scope/scope.env on the server and in the password manager, never in
     git, and is left out of this object's repr so a logged settings line can't carry it."""
 
+    resend_api_key: str = field(default="", repr=False)
+    """Password reset by email: Resend's API key, sending only and for plusev.in only. Unset
+    means mail is off: no recovery email, no reset link, and /password/* is a 404. It lives in
+    /etc/scope/scope.env on the server, never in git, and is left out of this object's repr."""
+
+    public_url: str = ""
+    """This Scope's own address as a trader types it, https://scope.plusev.in on production and
+    https://staging.scope.plusev.in on staging, with no trailing slash. Every link in an email is
+    built on it, never on the Host a request named: a link built from the Host would let anyone
+    who reaches the app with a Host of their own have a trader mailed a genuine reset link that
+    points at them. Required whenever mail is on, so from_env refuses the key without it."""
+
     @property
     def google_on(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def mail_on(self) -> bool:
+        return bool(self.resend_api_key and self.public_url)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -51,6 +67,14 @@ class Settings:
                 "generate_key; print(generate_key())'`, keep it in /etc/scope/ and "
                 "in a password manager, and exclude it from backups."
             )
+        resend_api_key = os.environ.get("SCOPE_RESEND_API_KEY", "").strip()
+        public_url = os.environ.get("SCOPE_PUBLIC_URL", "").strip().rstrip("/")
+        if resend_api_key and not public_url.startswith(("https://", "http://")):
+            raise RuntimeError(
+                "SCOPE_RESEND_API_KEY is set but SCOPE_PUBLIC_URL is not a full address "
+                "(https://scope.plusev.in on production). Every link in a reset or confirming "
+                "email is built on it, never on the request's Host, so mail can't run without it."
+            )
         return cls(
             database_url=os.environ.get("SCOPE_DB", "sqlite:///scope.db"),
             file_store=Path(os.environ.get("SCOPE_FILES", "./_files")),
@@ -64,4 +88,6 @@ class Settings:
             ),
             google_client_id=os.environ.get("SCOPE_GOOGLE_CLIENT_ID", "").strip(),
             google_client_secret=os.environ.get("SCOPE_GOOGLE_CLIENT_SECRET", "").strip(),
+            resend_api_key=resend_api_key,
+            public_url=public_url,
         )

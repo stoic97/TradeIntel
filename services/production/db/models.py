@@ -204,6 +204,22 @@ class GoogleSignIn(Base):
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
+class RecoveryEmail(Base):
+    """Password reset by email: the email an account with a password has given for its reset
+    links. One per account. It counts only from ``confirmed_at``, set when he opens the link
+    sent to it, so a link never goes to an address he didn't prove is his. Used for the reset
+    link and nothing else. Not insert-only: Remove on /account deletes it, and so does /delete.
+    """
+
+    __tablename__ = "recovery_email"
+    __table_args__ = (UniqueConstraint("trader_id", name="uq_recovery_email_trader"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    email: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
 class RiskBudgetDeclaration(Base, _InsertOnly):
     """PRD 5.5. A percentage requires the capital, or no trip has a denominator."""
 
