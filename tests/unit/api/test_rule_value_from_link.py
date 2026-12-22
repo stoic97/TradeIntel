@@ -27,6 +27,7 @@ VALUE = {
     "losses_in_a_row": 3,  # chips (1, 2, 3)
     "last_hour": 15,  # chips 10..23
     "most_lots": 4,  # chips (1, 2, 3, 4, 5)
+    "first_minutes": 30,  # chips (5, 10, 15, 20, 30, 45, 60, 90, 120)
 }
 
 AUTOFOCUS = re.compile(r'<button[^>]*\bautofocus\b[^>]*name="value" value="(\d+)"')

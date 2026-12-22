@@ -1278,7 +1278,7 @@ def _third_side(t: dict) -> Side:
 def _day_groups(r: Record) -> tuple[dict, tuple[Side, Side] | None]:
     """Your numbers' groups of days by how many trades he took, and its two ends: the days with
     the most trades and the quietest, as the page orders its rows."""
-    dt = N.day_trades(r.trips)
+    dt = N.day_trades(r.trips, SM.printed(r.context))
     thirds = dt["thirds"]
     ends = (_third_side(thirds[-1]), _third_side(thirds[0])) if len(thirds) > 1 else None
     return dt, ends
