@@ -1,12 +1,12 @@
 """The Journal's tracker: numbers only his look-back taps can make.
 
-His file knows every exit; it cannot know whether the exit was his plan, or whether he could say
-why he took the trade. Only his answers can. So these are counted from his answers
+His file knows every exit; it cannot know whether the exit was at his stop or target, or whether
+he could say why he took the trade. Only his answers can. So these are counted from his answers
 (``fields.answers_by_trip``) on the trades of his record, every time the page is read, and never
 stored.
 
-- "Ended by your plan": of his trades answered "How did it end?" with At my stop, At my target or
-  I closed it, the share at his stop or target, per 100.
+- "Ended at your stop or target": of his trades answered "How did it end?" with At my stop, At my
+  target or I closed it, the share at his stop or target, per 100.
 - "Remembered why": of his trades answered "What was the trade?", the share not "Don't remember",
   per 100.
 
@@ -55,15 +55,15 @@ ENDED = PLAN | {CLOSED}
 
 # ---------- The words (D9, awaiting rikk's sign-off on the ticket) ----------
 
-PLAN_TITLE = "Ended by your plan"
-PLAN_WHAT = "At your stop or target, not closed by hand"
+PLAN_TITLE = "Ended at your stop or target"
+PLAN_WHAT = "Not closed by hand"
 REMEMBERED_TITLE = "Remembered why"
 REMEMBERED_WHAT = "Trades you could say why you took"
 UP = "▲ from {n}"
 DOWN = "▼ from {n}"
 SAME = "same as before"
 BASIS = "Your last 10 days looked back at, against the days before them."
-PLAN_LOCKED_TITLE = "How many of your trades end by your plan?"
+PLAN_LOCKED_TITLE = "How many of your trades end at your stop or target?"
 PLAN_LOCKED = 'Only your answers can tell. {n} more to "How did it end?" and Scope starts counting.'
 PLAN_LOCKED_WIDE = (
     'Your file can\'t tell these; only your answers can. Answer "How did it end?" on {n} more '

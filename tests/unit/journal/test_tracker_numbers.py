@@ -1,7 +1,7 @@
 """The Journal's tracker: numbers only his look-back taps can make [TICKET-1388].
 
 Gate (approved by rikk, 22 Dec 2026):
-1. "Ended by your plan" = of his trades answered "How did it end?" with At my stop / At my
+1. "Ended at your stop or target" = of his trades answered "How did it end?" with At my stop / At my
    target / I closed it, the share at stop or target, per 100, over his last 10 days looked back
    at. "Remembered why" = of his trades answered "What was the trade?", the share not "Don't
    remember", per 100, same window. Each shows only from 10 answers of its question.
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -34,6 +35,7 @@ from services.production.journal import fields
 from services.production.journal import tracker as tr
 from services.production.mirror.metrics import Trip
 from services.shared.schemas import scope_v1 as s
+from tests.helpers.no_claims import NEVER_USED
 
 # Made-up trading days, oldest first: D[0] .. D[11].
 D = [f"2026-03-{d:02d}" for d in (2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17)]
@@ -351,7 +353,7 @@ def test_every_locked_number_names_its_question_how_many_more_and_what_it_shows(
     assert tr.say(tr.REMEMBERED_LOCKED, 6) == (
         'Answer "What was the trade?" on 6 more trades to see how often you can say why you took one.'
     )
-    assert tr.PLAN_LOCKED_TITLE == "How many of your trades end by your plan?"
+    assert tr.PLAN_LOCKED_TITLE == "How many of your trades end at your stop or target?"
     assert tr.BASIS == "Your last 10 days looked back at, against the days before them."
     assert (
         tr.MIX_SOON
@@ -399,3 +401,16 @@ def test_a_sentence_splits_at_its_count_so_a_page_can_mark_it():
     assert tr.parts(tr.UP, 25) == ("▲ from ", "")
     # A sentence with another number in it still splits at its own count.
     assert tr.parts("Name 10 of {n} more trades", 10) == ("Name 10 of ", " more trades")
+
+
+def test_every_tracker_sentence_passes_the_never_use_check():
+    """TR-006 (tests/helpers/no_claims.py): the engine never attributes a behaviour to his
+    intention, so "your plan" and the rest of the never-use list are refused in the words this
+    module holds, as test_no_claims refuses them in a template. Whole words, case ignored."""
+    held = {
+        name: value for name, value in vars(tr).items() if name.isupper() and isinstance(value, str)
+    }
+    assert "PLAN_TITLE" in held and "PLAN_LOCKED_TITLE" in held, "control: the sentences are read"
+    for name, value in held.items():
+        for word in NEVER_USED:
+            assert not re.search(rf"\b{re.escape(word)}\b", value.lower()), (name, word)
