@@ -174,23 +174,28 @@ def test_the_track_has_a_box_per_day_each_said_in_words_not_only_colour(running_
 
 
 def test_a_kept_or_broken_day_opens_its_journal_day_and_no_other_day_links(
-    client, engine, running_one
+    client, engine, monkeypatch
 ):
+    """02 and 03 Jan have their own Journal day (made on upload); with none asking before its
+    trades, each of those boxes opens its Journal day. 04 Jan, his file's last day, has no
+    Journal of its own on this record: its box opens the day page, which shows its trades."""
+    send(client)
+    _challenge(engine, [_add(engine, "most_trades", 1)], "2024-01-01")
+    monkeypatch.setattr(routes_journal, "_at_the_door", lambda *a: False)
     with make_session(engine) as sess:
         days = {
             j.period_start: j.id
             for j in sess.scalars(select(m.Journal))
             if j.period_start == j.period_end
         }
-    boxes = _boxes(running_one)
+    assert {"2024-01-02", "2024-01-03"} <= set(days)
+    boxes = _boxes(_hero(client.get("/rules").text))
     hrefs = [re.search(r'<a[^>]*href="([^"]*)"', b) for b in boxes]
     assert hrefs[0] is None and all(h is None for h in hrefs[4:])
     for day, h in zip(("2024-01-02", "2024-01-03", "2024-01-04"), hrefs[1:4], strict=True):
-        assert h is not None
         want = f"/journals/{days[day]}" if day in days else f"/mirror/day/{day}"
-        assert h.group(1) == want, day
-        page = client.get(h.group(1))
-        assert page.status_code == 200, h.group(1)
+        assert h is not None and h.group(1) == want, day
+        assert client.get(h.group(1)).status_code == 200, day
 
 
 def test_a_day_whose_journal_asks_first_opens_the_day_page(client, engine, monkeypatch):
@@ -350,7 +355,8 @@ def test_again_with_someone_elses_or_no_rule_is_refused(client, engine):
     _challenge(engine, [rid], "2023-12-21")
     client.get("/rules")  # finishes it
     csrf = token(client, "/rules")
-    for rules in (["999"], [str(rid), str(rid)], ["1", "2", "3", "4"]):
+    # (a rule named twice counts once, as on the challenge page)
+    for rules in (["999"], ["x"], ["1", "2", "3", "4"]):
         r = client.post(
             "/challenge/begin", data={"rule": rules, "length": "10", "csrf_token": csrf}
         )

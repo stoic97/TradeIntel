@@ -355,34 +355,62 @@ NOTES_SHOWN = 3
 """His latest notes before a trade on Your rules; Before a trade has the rest."""
 
 
-def _running(view: dict) -> dict:
-    """The running challenge as the hero says it: its day, the tally (a day with no trades is
-    said as such, never folded into kept), its rules by their one name, and its days."""
+def _challenge_hero(sess, trader, view: dict) -> dict:
+    """The challenge as the hero says it, running or done: its day, the tally (a day with no
+    trades is said as such, never folded into kept), its rules by their one name, the day the
+    next upload fills, and its days, each kept or broken day opening a page that shows that
+    day's trades. Done: kept of the days he traded, and the next step in one tap (20 days after
+    a run with no broken day, else 10 days and the number to beat). Counts only: never a grade,
+    a score, a streak or a rupee figure. Every number the page prints is worked out here."""
+    from services.production.api.routes_journal import days_that_show_trades
     from services.production.rules import challenge as C
 
     p = view["progress"]
     states = [d.state for d in p.days]
+    kept, broken = states.count(C.KEPT), states.count(C.BROKEN)
+    opened = days_that_show_trades(
+        sess, trader, [d.day.isoformat() for d in p.days if d.state in (C.KEPT, C.BROKEN)]
+    )
+    running = view["running"]
+    rules = [rp.rule for rp in p.rules]
+    clean = not broken and kept > 0  # not broken once, on at least one day he traded
     return {
-        "state": "running",
+        "state": "running" if running else "done",
         "start": view["row"].start_day,
         "so_far": p.so_far,
         "length": p.length,
-        "kept": states.count(C.KEPT),
-        "broken": states.count(C.BROKEN),
+        "kept": kept,
+        "broken": broken,
         "no_trades": states.count(C.NO_TRADES),
+        "traded": kept + broken,
         "in_a_file": bool(p.so_far),
-        "rules": [rp.rule.text for rp in p.rules],
+        "rules": [r.text for r in rules],
+        "rule_ids": [r.id for r in rules],
         "next_day": p.next_day.isoformat() if p.next_day else None,
+        "next_n": p.so_far + 1,
         "days": [
             {
                 "day": d.day.isoformat(),
                 "short": formatting.day(d.day.isoformat()).rsplit(" ", 1)[0],  # 02 Jan
                 "state": d.state,
                 "n": i,
+                "href": _day_href(d.day.isoformat(), opened)
+                if d.state in (C.KEPT, C.BROKEN)
+                else None,
             }
             for i, d in enumerate(p.days, start=1)
         ],
+        "not_broken": clean,
+        "again_length": max(C.LENGTHS) if clean else min(C.LENGTHS),
+        "add": ("second", "third")[len(rules) - 1] if len(rules) < C.MAX_RULES else None,
+        "change_href": f"/rules/set?factor={rules[0].factor}" if rules else "/rules/set",
     }
+
+
+def _day_href(day: str, opened: dict[str, int]) -> str:
+    """A challenge day's page: its Journal day where that page opens on the day's trades, else
+    the day page, which always shows them ("a figure opens its evidence")."""
+    return f"/journals/{opened[day]}" if day in opened else f"/mirror/day/{day}"
 
 
 def _offers(request, sess, trader, trips, imp) -> list[dict]:
@@ -427,11 +455,14 @@ def _hub(request, sess, trader, day: str | None, focus: str | None = None) -> di
     today = trader_today().isoformat()
     current, _earlier = _cards(sess, trader, counts, trips, nets, fees_known)
     row = routes_challenge._latest(sess, trader)
-    running = None
-    if row is not None and row.ended_at is None:
+    shown = None
+    # A running challenge, or one that ran its days (finished): a stopped one leaves the hero
+    # to the start, as he chose to end it; the challenge page keeps its card.
+    if row is not None and (row.ended_at is None or row.ended_how == "finished"):
         view = routes_challenge._view(sess, trader, row, trips)
-        running = _running(view) if view["running"] else None
-    hero = running or {
+        if view["running"] or view["row"].ended_how == "finished":
+            shown = _challenge_hero(sess, trader, view)
+    hero = shown or {
         "state": "start",
         "offers": _offers(request, sess, trader, trips, imp),
         "has_rule": bool(current),

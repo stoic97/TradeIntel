@@ -269,26 +269,41 @@ def challenge_begin(
     factor: str = Form(""),
     value: str = Form(""),
     length: str = Form(str(ONE_TAP_LENGTH)),
+    rule: Annotated[list[str] | None, Form()] = None,
     csrf_token: str = Form(None),
 ):
     """One tap from the Rules hero: save the rule as Set a rule saves it (or reuse the same rule
     already in force) and start a challenge on it as the challenge page starts one, in one
-    request and one commit. Then the Rules tab, whose hero shows it running."""
+    request and one commit. Then the Rules tab, whose hero shows it running.
+
+    From a finished challenge (TICKET-1398) the tap names its rules instead (``rule``, his own
+    rule ids, one to three, as the challenge page takes them) and 10 or 20 days: nothing is
+    saved but the new challenge."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse(EXPIRED, status_code=403)
-    chip = _chip(factor, value)
-    if chip is None or not length.isdigit() or int(length) not in C.LENGTHS:
+    if not length.isdigit() or int(length) not in C.LENGTHS:
+        return HTMLResponse("That is not one of the choices.", status_code=400)
+    chip = None if rule else _chip(factor, value)
+    if not rule and chip is None:
         return HTMLResponse("That is not one of the choices.", status_code=400)
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
             return away
+        if rule:
+            mine = {r.id for r in _rules(sess, trader)}
+            ids = [int(r) for r in dict.fromkeys(rule) if r.isdigit() and int(r) in mine]
+            if not 1 <= len(ids) <= C.MAX_RULES or len(ids) != len(set(rule)):
+                return HTMLResponse("That is not one of the choices.", status_code=400)
         if _running(sess, trader):
             return HTMLResponse(RUNNING, status_code=409)
-        rule_id = in_force(sess, trader, factor, chip)
-        if rule_id is None:
-            rule_id = _declare(sess, trader, factor, chip, STANDING, commit=False).id
-        _start(sess, trader, [rule_id], int(length))
+        if not rule:
+            assert chip is not None  # refused above when neither is given
+            found = in_force(sess, trader, factor, chip)
+            if found is None:
+                found = _declare(sess, trader, factor, chip, STANDING, commit=False).id
+            ids = [found]
+        _start(sess, trader, ids, int(length))
     return RedirectResponse("/rules", status_code=303)
 
 
