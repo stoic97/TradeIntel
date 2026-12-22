@@ -29,7 +29,9 @@ server. The sample (``/sample``) is never filtered.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from services.production.api import formatting
 from services.production.mirror import metrics as mx
@@ -124,6 +126,14 @@ def dropped(asked: ReportFilter, f: ReportFilter, earlier: bool = True) -> str |
     return None
 
 
+def list_address(path: str, query: Mapping[str, str], keep_book: bool) -> str:
+    """A trades list's own address with its filters, to come back to from the bar: its page
+    number dropped, as any change of filter starts the list again, and its book dropped unless
+    ``keep_book``."""
+    kept = [(k, v) for k, v in query.items() if k != "page" and (keep_book or k != "book")]
+    return path + ("?" + urlencode(kept) if kept else "")
+
+
 def bar(
     f: ReportFilter,
     trips: list[mx.Trip],
@@ -131,54 +141,62 @@ def bar(
     here: str,
     asked: ReportFilter | None = None,
     earlier: bool = True,
+    listed: Mapping[str, str] | None = None,
+    list_book: str | None = None,
 ) -> dict:
     """What the filter bar draws: each period and book with the address that chooses it.
 
     Each book choice carries ``trades``: how many trades the report reads for that book under
     the period chosen, counted from ``apply`` itself so the chip and the report can never read
     different trades. A thin book shows its count too, so he sees why its pages say "not
-    enough" before he taps."""
+    enough" before he taps.
+
+    On a trades list, ``listed`` is the list's own query and ``list_book`` the book its Book
+    dropdown shows. With no book chosen here the bar names the list's book, so the page never
+    shows two books; which trades are read is unchanged. Each link comes back to the list with
+    its other filters: a book, All books or Show everything drops the list's book, since the
+    bar's choice is then the book; a period keeps it."""
+    shown = ReportFilter(f.period, f.book or list_book)
 
     def counted(book: str | None) -> int:
         return len(apply(trips, ReportFilter(f.period, book), new_days))
 
-    def href(period: str, book: str | None) -> str:
-        from urllib.parse import urlencode
-
-        return "/mirror/filter?" + urlencode({"period": period, "book": book or "", "next": here})
+    def href(period: str, book: str | None, keep_list_book: bool = False) -> str:
+        back = here if listed is None else list_address(here, listed, keep_list_book)
+        return "/mirror/filter?" + urlencode({"period": period, "book": book or "", "next": back})
 
     periods = [(ALL, "All"), *((y, y) for y in years(trips))]
     if new_days is not None:
         periods.append((SINCE, SINCE_WORDS))
     return {
         "periods": [
-            {"label": label, "href": href(p, f.book), "current": p == f.period}
+            {"label": label, "href": href(p, f.book, keep_list_book=True), "current": p == f.period}
             for p, label in periods
         ],
         "books": [
             {
                 "label": "All books",
                 "href": href(f.period, None),
-                "current": f.book is None,
+                "current": shown.book is None,
                 "trades": counted(None),
             },
             *(
                 {
                     "label": b,
                     "href": href(f.period, b),
-                    "current": b == f.book,
+                    "current": b == shown.book,
                     "trades": counted(b),
                 }
                 for b in books(trips)
             ),
         ],
-        "words": words(f),
+        "words": words(shown),
         "dropped": dropped(asked, f, earlier) if asked is not None else None,
         "current": " · ".join(
-            [next(label for p, label in periods if p == f.period), f.book or "All books"]
+            [next(label for p, label in periods if p == f.period), shown.book or "All books"]
         ),
         "clear_href": href(ALL, None)
-        if f.active
+        if shown.active
         else None,  # not "clear": Jinja would read the dict's own .clear method
     }
 

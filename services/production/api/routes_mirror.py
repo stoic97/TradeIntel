@@ -141,9 +141,8 @@ def load_record(request: Request):
         asked = RF.decode(request.cookies.get(RF.COOKIE))
         chosen = RF.valid(asked, trips, new_days)
         request.state.report_chosen = chosen
-        request.state.report_filter = RF.bar(
-            chosen, trips, new_days, request.url.path, asked, earlier
-        )
+        request.state.report_inputs = (chosen, trips, new_days, asked, earlier)
+        request.state.report_filter = _report_bar(request)
         request.state.history = trips
         shown = RF.apply(trips, chosen, new_days)
         if not shown:
@@ -168,6 +167,27 @@ def load_record(request: Request):
             context["share"] = replace(context["share"], total=total)
         context["record_books"] = RF.printed_rows(trips, chosen)
         return None, (shown, imp, context)
+
+
+TRADE_LIST = re.compile(r"/mirror/fact/[^/]+/trades")
+"""A fact's trades list: the report filter bar there comes back to the list with its filters."""
+
+
+def _report_bar(request: Request, list_book: str | None = None) -> dict:
+    """The report filter bar for this page, from what load_record chose. On a trades list it
+    reads the list's own query and the book its dropdown shows (report_filter.bar)."""
+    chosen, trips, new_days, asked, earlier = request.state.report_inputs
+    listed = request.query_params if TRADE_LIST.fullmatch(request.url.path) else None
+    return RF.bar(
+        chosen,
+        trips,
+        new_days,
+        request.url.path,
+        asked,
+        earlier,
+        listed=listed,
+        list_book=list_book,
+    )
 
 
 def whole_record(sess, trader, trips, imp) -> dict:
@@ -995,6 +1015,19 @@ def scope_fact_trades(request: Request, key: str):
     chapter, index = SM.chapter_of(key)
     fact = SM.named(key, len(context["worst_days"].days))
     listing = TL.listing(key, context, request.query_params, expiries)
+    # The bar above names the book the list's own Book dropdown shows, so the two never differ.
+    list_book = next(
+        (
+            c["value"]
+            for f in listing["filters"]
+            if f["name"] == "book"
+            for c in f["choices"]
+            if c["selected"]
+        ),
+        None,
+    )
+    if not is_sample(request):  # the sample is never filtered and draws no bar
+        request.state.report_filter = _report_bar(request, list_book)
     # No filter and no trade: the page says why, in the fact's own state words.
     why = (
         None
