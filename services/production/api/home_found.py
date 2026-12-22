@@ -1,13 +1,13 @@
-"""Home's end band, "What Scope found": how many report pages found something in his trades,
+"""Home's end band, "What Scope found": how many pages found something in his trades,
 how many of those he has opened, three questions from the ones he hasn't, and the stale-file line.
 
 Ported from the local prototype ``proto/home-story`` (round 13).
 
-- **N** counts the report pages (``scope_map.PAGES``) whose figure is worked out for him: no empty
-  or "not enough trades" state in the facts index every chapter page reads.
+- **N** counts the pages Scope found something on for him (``found_pages.for_home``): the report
+  pages whose figure is worked out for him, and the hero screens whose aha Home would print.
 - **M** counts the pages of N he has opened in this upload. N and M are read through
-  ``for_home`` and nowhere else, so what counts as found or opened (today a ``fact_read`` row)
-  changes in one place.
+  ``found_pages.for_home`` and nowhere else (fact pages and hero screens alike), so what counts
+  as found or opened changes in one place.
 - **Question cards**: unopened pages with a finding, at most one per chapter, a page whose trades
   are a clear minority of his record first; the teaser "Seen in N of your trades" only when N is
   under 60 of 100 of his trades.
@@ -16,13 +16,11 @@ Ported from the local prototype ``proto/home-story`` (round 13).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from services.production.api import fact_reads
-from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
+from services.production.api.found_pages import FACT, Found
 
 QUESTIONS = 3
 """Question cards at most."""
@@ -55,54 +53,6 @@ ASKED = {
 """Each report page's title as a question about his own trades (the signed D9 list); a page with
 none keeps its own line (``scope_map.PAGE_LINES``). Most striking first: cards are picked in this
 order."""
-
-
-FACT, HERO = "fact", "hero"
-
-
-@dataclass(frozen=True)
-class Page:
-    """A page with a finding: a fact page (``/mirror/fact/<key>``) or a hero screen."""
-
-    kind: str  # FACT or HERO
-    key: str
-
-    @property
-    def href(self) -> str:
-        return SM.hero_href(self.key) if self.kind == HERO else SM.fact_href(self.key, lens=False)
-
-
-@dataclass(frozen=True)
-class Found:
-    pages: tuple[Page, ...]
-    """Every page with a finding for this upload, each once, in the report's order."""
-    opened: frozenset[Page]
-    """The ones among them he has opened in this upload."""
-
-    @property
-    def n(self) -> int:
-        return len(self.pages)
-
-    @property
-    def m(self) -> int:
-        return len(self.opened)
-
-    def is_opened(self, page: Page) -> bool:
-        return page in self.opened
-
-
-def for_home(sess, trader, record, figs: dict | None = None) -> Found:
-    """The pages with a finding for this upload (``record.imp``) and which of them he opened:
-    the one place Home reads N and M from. A fact page has a finding when its entry in the
-    facts index every chapter page reads has no state; "opened" is its ``fact_read`` rows for
-    this upload. Same signature and shape as the seam the hero-reads work adds, so Home moves
-    to that one (which also counts hero screens) by changing one import."""
-    figs = figs if figs is not None else SF.facts(record.context, record.imp)
-    pages = tuple(
-        Page(FACT, f.key) for f in SM.PAGES if f.key in figs and not figs[f.key].get("state")
-    )
-    read = {Page(FACT, k) for k in fact_reads.opened(sess, trader, record.imp)}
-    return Found(pages, frozenset(p for p in pages if p in read))
 
 
 def questions(facts: dict, found: Found, total: int) -> list[dict]:

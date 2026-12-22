@@ -141,11 +141,14 @@ def test_home_result_says_what_is_held_in_it():
 
 
 def test_the_pages_name_same_day_trades_and_the_held_line():
+    """Your numbers names both. Home names them where its rate is read: the How card that said
+    them is retired (1321, comment 18938), and Account progress's batting average says its rate
+    is same-day trades with positions held past the day left out."""
     from pathlib import Path
 
     numbers = Path("services/production/api/templates/numbers.html").read_text(encoding="utf-8")
-    card_t = Path("services/production/api/templates/_how_you_got_here.html").read_text(
+    home = Path("services/production/api/templates/home/_account_progress.html").read_text(
         encoding="utf-8"
     )
-    assert "Held past the day" in numbers and "Held past the day" in card_t
-    assert re.search(r"same-day trades", numbers) and re.search(r"same-day trades", card_t)
+    assert "Held past the day" in numbers and "held past the day" in home
+    assert re.search(r"same-day trades", numbers) and re.search(r"Same-day trades", home)

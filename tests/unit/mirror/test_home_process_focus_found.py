@@ -247,24 +247,52 @@ def test_on_a_made_up_record_home_says_first_30_minutes_a_trade_not_in_totals(cl
 
 
 def test_per_trade_sides_round_half_up_and_put_the_worse_first():
-    """The shape and rounding of the hero screens' helper (1369): PerTrade entries, worse per
-    trade first, per trade = total / trades rounded half up to the rupee."""
-    HH = _mod("home_habits")
+    """The shape and rounding of the hero screens' helper (1369), the one Home's Your process
+    reads: PerTrade entries, worse per trade first, per trade = total / trades rounded half up
+    to the rupee."""
     sides = (
-        H.Side("10:00", Decimal("-13250"), 21, None, True),
-        H.Side("09:00", Decimal("-6850"), 14, None, True),
+        H.Side("10:00", Decimal("-13250"), 21, None, True, each=True),
+        H.Side("09:00", Decimal("-6850"), 14, None, True, each=True),
     )
-    got = HH.per_trade_sides(sides)
+    got = H.per_trade_sides(sides)
     # -13,250 / 21 = -630.95 -> -631; -6,850 / 14 = -489.29 -> -489
     assert [(s.label, s.per_trade, s.trades, s.total) for s in got] == [
         ("10:00", Decimal(-631), 21, Decimal(-13250)),
         ("09:00", Decimal(-489), 14, Decimal(-6850)),
     ]
     # half up: +5 / 2 = 2.5 -> 3; +9 / 2 = 4.5 -> 5
-    half = HH.per_trade_sides(
-        (H.Side("a", Decimal(5), 2, None, True), H.Side("b", Decimal(9), 2, None, True))
+    half = H.per_trade_sides(
+        (
+            H.Side("a", Decimal(5), 2, None, True, each=True),
+            H.Side("b", Decimal(9), 2, None, True, each=True),
+        )
     )
     assert [s.per_trade for s in half] == [Decimal(3), Decimal(5)]
+
+
+def test_homes_per_trade_sides_are_the_clock_heroes_own(client, engine):
+    """Home's First 30 minutes row reads ``heroes.per_trade_sides`` on the clock screen's own
+    first-30 block: the same labels, per-trade figures, trade counts, worse side and better."""
+    HH = _mod("home_habits")
+    from services.production.api.routes_mirror import whole_record
+
+    with make_session(engine) as sess:
+        trader = _trader(sess)
+        trips, imp = loader.load_for(sess, trader)
+        ctx = whole_record(sess, trader, trips, imp)
+        facts = SF.facts(ctx, imp)
+        screen = H.build("clock", H.Record(trips, imp, ctx, loader.expiries_for(sess, imp)))
+    block = next(b for b in screen.blocks if b.key == "first-30")
+    worse, better = H.per_trade_sides(block.sides)
+    pair = [p for p in HH.pairs((trips, imp, ctx), facts) if p[0] == "First 30 minutes"]
+    row = HH.habits(pair, trips, SM.trade_nets(trips))[0]
+    assert row["name"] == "First 30 minutes"
+    for side, hero in ((row["worse"], worse), (row["better"], better)):
+        assert (side["label"], side["value"], side["trades"]) == (
+            hero.label,
+            hero.per_trade,
+            hero.trades,
+        )
 
 
 def test_homes_first_30_minutes_says_the_clock_heroes_per_trade_figures(client):
@@ -430,10 +458,12 @@ def test_focus_options_are_only_kinds_rules_can_check(monkeypatch):
     ]
     assert opts[0]["label"] == "1–2 trades a day" and opts[0]["value"] == Decimal(5000)
     assert (opts[1]["usual_rate"], opts[1]["top"], opts[1]["top_rate"]) == (80, 3, 20)
+    assert [o["href"] for o in opts] == [
+        "/rules/set?kind=most_trades&value=2&back=/scope/hero/behaviour",
+        "/rules/set?kind=most_lots&value=1",
+    ]
     for o in opts:
         assert o["kind"] in chips.FACTORS
-        assert o["href"].startswith(f"/rules/set?factor={o['kind']}")
-        assert "value=" not in o["href"]  # the set-rule route on main takes no value
     # the clock's first 30 minutes has no kind rules/ can check: never offered
     clock = {
         "key": "clock",
@@ -446,13 +476,25 @@ def test_focus_options_are_only_kinds_rules_can_check(monkeypatch):
     assert [o["kind"] for o in HH.focus_options(clock, [])] == ["most_lots"]
 
 
-def test_the_focus_link_carries_the_value_only_once_the_route_takes_it(monkeypatch):
+def test_the_focus_link_carries_the_kind_and_value_and_set_a_rule_fills_it_in(client):
+    """1365's route takes ``kind=`` and ``value=``: the link names both, and the page it opens
+    has that kind's chip for the value filled in (the cursor on it). A value that is not one of
+    the kind's chips is left off, so the page opens with none filled in."""
     HH = _mod("home_habits")
-    assert HH.LINK_CARRIES_VALUE is False
-    assert HH.set_href("most_lots", None, 1) == "/rules/set?factor=most_lots"
-    monkeypatch.setattr(HH, "LINK_CARRIES_VALUE", True)
-    assert HH.set_href("most_lots", None, 1) == "/rules/set?factor=most_lots&value=1"
-    assert HH.set_href("most_lots", None, 9) == "/rules/set?factor=most_lots"  # not a chip
+    assert HH.set_href("most_lots", None, 4) == "/rules/set?kind=most_lots&value=4"
+    assert HH.set_href("most_trades", "/scope/hero/behaviour", 2) == (
+        "/rules/set?kind=most_trades&value=2&back=/scope/hero/behaviour"
+    )
+    assert HH.set_href("most_lots", None, 9) == "/rules/set?kind=most_lots"  # not a chip
+    filled = re.compile(r'<button[^>]*\bautofocus\b[^>]*name="value" value="(\d+)"')
+    for kind, value in (("most_lots", 4), ("most_trades", 2)):
+        page = client.get(unescape(HH.set_href(kind, None, value))).text
+        main = page.split("<main", 1)[1]
+        assert filled.findall(main) == [str(value)], kind
+        form = re.search(r"<form[^>]*>(?:(?!</form>).)*\bautofocus\b.*?</form>", main, re.S)
+        assert form and f'name="factor" value="{kind}"' in form.group(0), kind
+    page = client.get(HH.set_href("most_lots", None, 9)).text
+    assert not filled.findall(page.split("<main", 1)[1])
 
 
 def _rule(engine, factor: str, value: int, applies_from: str, at: datetime) -> None:
@@ -549,20 +591,30 @@ def test_focus_set_is_his_newest_rule_and_its_counts_are_your_rules_own(client, 
 
 
 def test_n_counts_pages_with_a_finding_and_m_the_ones_he_opened(client, engine):
-    HF = _mod("home_found")
+    """Home's N and M are found_pages' (1367): the fact pages with a finding (worked out in the
+    facts index every chapter page reads) and the hero screens whose aha Home would print, and
+    the ones of them he opened in this upload."""
+    FP = _mod("found_pages")
     from services.production.api.routes_mirror import whole_record
 
-    with make_session(engine) as sess:
-        trader = _trader(sess)
-        trips, imp = loader.load_for(sess, trader)
-        facts = SF.facts(whole_record(sess, trader, trips, imp), imp)
-    # read off the facts index the chapter pages read: worked out, no empty or too-few state
+    def seam():
+        with make_session(engine) as sess:
+            trader = _trader(sess)
+            trips, imp = loader.load_for(sess, trader)
+            ctx = whole_record(sess, trader, trips, imp)
+            facts = SF.facts(ctx, imp)
+            record = H.Record(trips, imp, ctx, loader.expiries_for(sess, imp))
+            return FP.for_home(sess, trader, record, facts), facts
+
+    found, facts = seam()
     pages = {p.key for p in SM.PAGES}
-    found = sorted(k for k, f in facts.items() if k in pages and not f["state"])
+    fact_pages = {k for k, f in facts.items() if k in pages and not f["state"]}
+    assert {p.key for p in found.pages if p.kind == FP.FACT} == fact_pages
+    assert any(p.kind == FP.HERO for p in found.pages), "hero screens count too"
     html = client.get("/").text
     head = words(section(html, "hm-found"))
     n = int(re.search(r"Scope found (\d+) things in your trades", head).group(1))
-    assert n == len(found) > 0
+    assert n == found.n > len(fact_pages) > 0
     assert re.search(rf"\b0 of {n} opened", head)
     keys = re.findall(r'class="hm-q" href="[^"]+" data-page="([\w-]+)"', html)
     assert keys, "question cards from unopened pages"
@@ -570,13 +622,18 @@ def test_n_counts_pages_with_a_finding_and_m_the_ones_he_opened(client, engine):
         assert client.get(SM.fact_href(key, lens=False)).status_code == 200
     head = words(section(client.get("/").text, "hm-found"))
     assert re.search(rf"\b2 of {n} opened", head), head
-    # N and M come through the one seam, shaped as the hero-reads work's for_home
-    found = HF.Found((HF.Page(HF.FACT, "down"),), frozenset())
-    assert (found.n, found.m, found.pages[0].href) == (1, 0, SM.fact_href("down", lens=False))
+    assert seam()[0].m == 2
+    # a hero screen he opens counts in M too, as found_pages counts it
+    hero = next(p for p in found.pages if p.kind == FP.HERO)
+    assert client.get(hero.href).status_code == 200
+    head = words(section(client.get("/").text, "hm-found"))
+    assert re.search(rf"\b3 of {n} opened", head), head
+    assert seam()[0].m == 3
 
 
 def test_question_cards_are_one_per_chapter_and_the_teaser_only_under_60_of_100():
     HF = _mod("home_found")
+    FP = _mod("found_pages")
     by_chapter: dict[str, list[str]] = {}
     for p in SM.PAGES:
         by_chapter.setdefault(SM.chapter_of(p.key)[0].name, []).append(p.key)
@@ -587,8 +644,8 @@ def test_question_cards_are_one_per_chapter_and_the_teaser_only_under_60_of_100(
     facts = {k: {"state": "", "trade_count": 59 if i % 2 else 60} for i, k in enumerate(found)}
 
     def seen(keys, opened=frozenset()):
-        pages = tuple(HF.Page(HF.FACT, k) for k in sorted(keys))
-        return HF.Found(pages, frozenset(p for p in pages if p.key in opened))
+        pages = tuple(FP.Page(FP.FACT, k) for k in sorted(keys))
+        return FP.Found(pages, frozenset(p for p in pages if p.key in opened))
 
     cards = HF.questions(facts, seen(found), 100)
     assert len(cards) == 3
