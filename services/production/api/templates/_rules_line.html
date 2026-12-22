@@ -6,6 +6,6 @@
 <p class="body-small rules-line"><a class="link" href="{{ h.href }}">{{ l.day|day }}:
 {%- if not l.rows %} no rule applied · <span class="num">{{ Figure(l.trades, unit_noun())|count }}</span> {{ unit_noun(l.trades) }}
 {%- elif l.all_kept %} <span class="num">{{ Figure(l.rows|length, "rules")|count }}</span> {{ "rule, kept" if l.rows|length == 1 else "rules, all kept" }} · <span class="num">{{ Figure(l.trades, unit_noun())|count }}</span> {{ unit_noun(l.trades) }}
-{%- else %}{% for r in l.rows %}{% if not loop.first %} ·{% endif %} {{ h.labels[r.rule.id] }} {% if r.state == "broken" %}broken at trade <span class="num">{{ Figure(r.trade_no, "trade")|count }}</span>{% else %}kept{% endif %}{% endfor %}
+{%- else %}{% for r in l.rows %}{% if not loop.first %} ·{% endif %} {{ r.rule.text }} {% if r.state == "broken" %}broken at trade <span class="num">{{ Figure(r.trade_no, "trade")|count }}</span>{% else %}kept{% endif %}{% endfor %}
 {%- endif %}</a></p>
 {%- endmacro %}
