@@ -36,6 +36,7 @@ from services.production.notify import day_in
 from tests.helpers import worlds
 from tests.helpers.day_in import (
     GOOGLE,
+    GOOGLE_SUB,
     PUBLIC,
     RECOVERY,
     FakeResend,
@@ -48,6 +49,7 @@ from tests.helpers.day_in import (
 )
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.form_token import token_for
+from tests.helpers.google_sign_in import come_back, google_on
 from tests.helpers.upload import DUPES, _two_days, upload
 
 SWITCH = "Email me when my day is in"
@@ -341,6 +343,21 @@ def test_signed_out_its_link_signs_in_first_then_opens_the_day(client, engine):
     client.cookies.clear()
     again = post(client, "/login", login_id=worlds.LOGIN_ID, password=worlds.PASSWORD)
     assert not again.headers["location"].startswith("/journals/")
+
+
+def test_signed_out_its_link_through_google_sign_in_opens_the_day(client, engine):
+    """The same return as the password sign-in, by Continue with Google (the account found by
+    the Google account's id, as tests.helpers.day_in.give_google stores it)."""
+    resend = turned_on(client, engine, google=True)
+    upload(client, content=_two_days())
+    link = resend.link("/email/day-in/open/")
+    client.cookies.clear()
+    assert client.get(link, follow_redirects=False).headers["location"] == "/login"
+    google_on(client)
+    signed = come_back(client, sub=GOOGLE_SUB, email=GOOGLE)
+    assert signed.status_code == 303
+    assert signed.headers["location"] == f"/journals/{journal_of(engine).id}"
+    assert client.get(signed.headers["location"]).status_code == 200
 
 
 def test_a_return_cookie_naming_anything_but_a_journal_is_ignored():

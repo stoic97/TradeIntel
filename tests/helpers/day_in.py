@@ -20,6 +20,7 @@ KEY = "re_test_key_never_shown"
 PUBLIC = "https://scope.example.test"
 RECOVERY = "recover.me@example.com"
 GOOGLE = "made.up.trader@example.com"
+GOOGLE_SUB = "made-up-google-sub"
 
 
 class FakeResend:
@@ -80,7 +81,7 @@ def give_google(engine, login_id: str = "rikk") -> None:
         sess.add(
             m.GoogleSignIn(
                 trader_id=trader.id,
-                google_sub="made-up-google-sub",
+                google_sub=GOOGLE_SUB,
                 email=GOOGLE,
                 created_at=datetime.now(UTC),
             )
