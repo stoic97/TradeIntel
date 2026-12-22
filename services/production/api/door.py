@@ -8,6 +8,7 @@ signature; every other new line here waits for D9. The question the door used to
 
 from __future__ import annotations
 
+from services.production.api import brokers
 from services.production.ctr.intake import outcomes
 
 
@@ -17,8 +18,15 @@ def listed(names: tuple[str, ...]) -> str:
 
 
 BROKERS = listed(outcomes.readable_brokers())
-"""The brokers Scope reads, from the reader registry (outcomes.readable_brokers): the door's
-line and the upload page's "Works with" say the same list."""
+"""The brokers whose file Scope reads, from the reader registry (outcomes.readable_brokers): the
+upload page's "Works with" says this list."""
+
+
+def broker_line() -> str:
+    """The door's broker line: Connect's cards (brokers.CARDS), in Connect's order, so a card
+    added to or taken off Connect is named or dropped here with no other edit."""
+    return f"Brokers: {listed(tuple(b.name for b in brokers.CARDS))}."
+
 
 SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
@@ -30,7 +38,7 @@ DEMO = ("See a demo", "/sample")
 """The two buttons, each one tap: the sign-up screen, and the sample report."""
 
 LINES: tuple[str, ...] = (
-    f"Brokers: {BROKERS}.",
+    broker_line(),
     "We never ask for your broker password.",
     "No buy or sell calls. Free today.",
     "No third party receives your file. Delete everything whenever you want.",
