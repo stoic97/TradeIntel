@@ -2,7 +2,7 @@
     title, then Home's blue hero holding the challenge in its state (rules/_hero.html). With a rule
     in force, "Does keeping it pay?" (rules/_pay.html) beside "Your rules" (rules/_your_rules.html);
     his notes before a trade once he has one (rules/_notes.html); the day Home's line asked for
-    (rules/_day.html); the quiet links (rules/_more.html). Each block is its own partial, so its
+    (rules/_day.html); the quiet links (rules/_more.html); his earlier rules, folded (rules/_earlier.html). Each block is its own partial, so its
     own ticket replaces it alone. No empty card: with no rule, only the hero and the links. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import broker_logo %}
@@ -25,5 +25,6 @@
   {%- if notes %}{% include "rules/_notes.html" %}{% endif %}
   {%- if the_day %}{% include "rules/_day.html" %}{% endif %}
   {% include "rules/_more.html" %}
+  {%- if earlier %}{% include "rules/_earlier.html" %}{% endif %}
 </div>
 {% endblock %}
