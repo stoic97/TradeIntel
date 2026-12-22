@@ -325,7 +325,14 @@ def _block(page: str, name: str) -> str:
 
 # Since 1396 the tab is one story: the broker line, the title, the challenge hero, "Does keeping
 # it pay?" beside "Your rules", his notes before a trade, the quiet links.
-ORDER = ["rx-line", "Your rules</h1>", "rx-hero", 'data-block="pay"', 'data-block="rules"', "rx-more"]
+ORDER = [
+    "rx-line",
+    "Your rules</h1>",
+    "rx-hero",
+    'data-block="pay"',
+    'data-block="rules"',
+    "rx-more",
+]
 
 
 def test_the_page_is_your_rules_in_the_gates_order(client, engine):
@@ -572,9 +579,9 @@ def test_empty_sections_are_one_line_with_their_way_in(client, engine):
     and the quiet links."""
     send(client)
     page = client.get("/rules").text
-    hero = re.search(r'<section[^>]*rx-hero.*?</section>', page, re.DOTALL).group(0)
+    hero = re.search(r"<section[^>]*rx-hero.*?</section>", page, re.DOTALL).group(0)
     assert 'href="/rules/set"' in hero
-    more = re.search(r'<nav[^>]*rx-more.*?</nav>', page, re.DOTALL).group(0)
+    more = re.search(r"<nav[^>]*rx-more.*?</nav>", page, re.DOTALL).group(0)
     assert 'href="/rules/click"' in more and 'href="/rules/today"' in more
     assert 'data-block="pay"' not in page and 'data-block="rules"' not in page
 
