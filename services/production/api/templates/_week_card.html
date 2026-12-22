@@ -1,7 +1,12 @@
 {#- Your week (TICKET-1313): the week just closed beside his usual week, the middle of his own
-    last 8. Each figure opens the trades behind it; the words are D9-signed on the ticket. -#}
+    last 8. Each figure opens the trades behind it; the words are D9-signed on the ticket.
+    On the weekly page (``on_page``) its title is the page's and there is nothing to hide. -#}
 <section class="card week-card" aria-labelledby="week-card-title">
+  {%- if on_page %}
+  <h1 class="title" id="week-card-title">Your week</h1>
+  {%- else %}
   <h2 class="card-title" id="week-card-title">Your week</h2>
+  {%- endif %}
   <p class="body-small week-card__under">{{ week.under }}</p>
   {%- if week.trades == 0 %}
   <p class="body">No trades this week.</p>
@@ -30,9 +35,11 @@
   {%- if week.usual_trades is none %}
   <p class="body-small week-card__usual">Fewer than 4 earlier weeks, so no usual week yet.</p>
   {%- endif %}
+  {%- if not on_page %}
   <form method="post" action="/home/week/hide" class="week-card__hide">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="week" value="{{ week.monday.isoformat() }}">
     <button type="submit" class="link week-card__hide-button">Hide until next week</button>
   </form>
+  {%- endif %}
 </section>

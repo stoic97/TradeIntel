@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import calendar
 from collections import defaultdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -465,9 +465,11 @@ WHICH = ("after", "kept")
 
 
 @router.get("/rules/trades", response_class=HTMLResponse)
-def rule_trades(request: Request, rule: str = "", which: str = ""):
+def rule_trades(request: Request, rule: str = "", which: str = "", week: str = ""):
     """The trades behind a rule card's figure: the trades after its line (``which=after``), or the
-    trades on the days it was kept (``which=kept``). Each at the net every page prints."""
+    trades on the days it was kept (``which=kept``). Each at the net every page prints. ``week``
+    (a Monday, from Your week) keeps only that week's trading days, Monday to Friday; anything
+    that is not a date is ignored."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
@@ -482,6 +484,11 @@ def rule_trades(request: Request, rule: str = "", which: str = ""):
         else:
             on = YR.card(chosen, [], nets).days_of(YR.KEPT)
             ids = {c.trip_id for c in chosen.trades if c.trading_day in on}
+        monday = _day(week)
+        days = None
+        if monday is not None:
+            days = (monday, (date.fromisoformat(monday) + timedelta(days=4)).isoformat())
+            ids = {c.trip_id for c in chosen.trades if days[0] <= c.trading_day <= days[1]} & ids
     shown = sorted((t for t in trips if t.trip_id in ids), key=lambda t: (t.entry_ts, t.trip_id))
     return page(
         request,
@@ -490,6 +497,7 @@ def rule_trades(request: Request, rule: str = "", which: str = ""):
         rule=chosen.rule,
         if_then=if_then(chosen.rule),
         which=which,
+        week=days,
         trades=[
             {"trade": t, "opened": t.entry_ts.strftime("%H:%M"), "net": nets[t.trip_id]}
             for t in shown

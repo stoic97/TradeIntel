@@ -202,7 +202,7 @@ def test_the_weeks_figures_are_the_week_cards_own(client, engine, monkeypatch):
     assert card.trades > 0
     assert re.search(rf"\bTrades {card.trades}\b", said)
     assert f'href="{card.trades_href}"' in html
-    assert f'href="{card.made_money_href}"' in html
+    assert f'href="{card.made_money_href}"'.replace("&", "&amp;") in html
     assert re.search(rf"\bMade money {card.made_money} of {card.trades}\b", said)
 
 
@@ -245,7 +245,7 @@ def test_his_rules_this_week_read_the_rules_pages_own_counts(client, engine, mon
     rows = listed.text.count("<tr><td>")
     if rows:
         assert after in html
-        total = re.search(r"net (−?₹[\d,]+|₹[\d,]+|[−+]?₹[\d,]+)\.", words(listed.text))
+        total = re.search(r"net ([−+]?₹[\d,]+) ?\.", words(listed.text))
         assert total is not None
         assert f"After the line: {rows} " in said
         assert f"net {total.group(1)}" in said
@@ -377,9 +377,7 @@ def test_home_your_week_opens_this_page(client, engine, monkeypatch):
     assert 'id="week-card-title"' not in html  # no new card on Home
 
 
-def test_the_page_names_no_score_grade_streak_cause_or_other_trader(
-    client, engine, monkeypatch
-):
+def test_the_page_names_no_score_grade_streak_cause_or_other_trader(client, engine, monkeypatch):
     tid, trips, _ = _trader_and_trips(engine)
     _on(monkeypatch, _closed_week(trips)[1])
     _rule(engine, tid)

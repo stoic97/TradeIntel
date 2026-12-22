@@ -1,0 +1,79 @@
+{#- Your week (routes_week): the week just closed, its figures beside his usual week (the week
+    card's), his rules on the week's days (the Rules page's cards, narrowed to the week), the days
+    he wrote in his Journal, and one choice for next week. Nothing here is worked out on the page;
+    no score, grade, streak, cause or other trader, and nothing is suggested. -#}
+{% extends "layout.html" %}
+{% from "_day_strip.html" import day_strip %}
+{% set nav = "home" %}
+{% block content %}
+  {%- if week %}
+  {%- with on_page = true %}{% include "_week_card.html" %}{% endwith %}
+
+  <section class="import__section" data-section="week-rules">
+    <h2 class="card-title">Your rules this week</h2>
+    {%- for r in rules %}
+    {%- set card = r.card %}
+    {%- set a = card.after %}
+    <div class="rule-card" data-rule="{{ card.rule.id }}">
+      <h3 class="body">{{ r.if_then }}</h3>
+      <p class="body-small">
+        {%- if card.traded_days -%}
+        Kept on <span class="num">{{ Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept&week=" ~ monday if card.kept_days else none)|count }}</span> of <span class="num">{{ Figure(card.traded_days, "days")|count }}</span> trading {{ "day" if card.traded_days == 1 else "days" }}
+        {%- else -%}
+        No trades under it this week
+        {%- endif -%}
+      </p>
+      <p class="body-small">
+        {%- if a.n -%}
+        {%- set href = "/rules/trades?rule=" ~ card.rule.id ~ "&which=after&week=" ~ monday -%}
+        After the line: <span class="num">{{ Figure(a.n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(a.n) }} · net <span class="num num--{{ a.net|tone }}">{{ Figure(a.net, "rupees", opens=href)|rupees }}</span> · <span class="num">{{ Figure(a.made_money, unit_noun(), opens=href)|count }}</span> of <span class="num">{{ Figure(a.n, unit_noun())|count }}</span> made money
+        {%- else -%}
+        No trades after the line this week
+        {%- endif -%}
+      </p>
+      {{ day_strip(card, label=(monday|day) ~ " to " ~ (friday|day)) }}
+    </div>
+    {%- else %}
+    {%- if not current %}
+    <p class="body">You haven't set a rule yet</p>
+    {%- else %}
+    <p class="body">No rule applied this week.</p>
+    {%- endif %}
+    {%- endfor %}
+  </section>
+
+  <section class="import__section" data-section="week-journal">
+    <h2 class="card-title">Your Journal this week</h2>
+    {%- if journal_days %}
+    <ul class="your-rules__rows">
+      {%- for j in journal_days %}
+      <li><a class="link" href="{{ j.href }}">{{ j.day|day }} ›</a></li>
+      {%- endfor %}
+    </ul>
+    {%- else %}
+    <p class="body">Nothing written in your Journal this week.</p>
+    {%- endif %}
+  </section>
+  {%- else %}
+  <h1 class="title">Your week</h1>
+  <p class="body">Your tradebook ends before the week of {{ monday|day }} to {{ friday|day }}.</p>
+  <p class="body"><a class="link" href="/connect">Send us a tradebook</a></p>
+  {%- endif %}
+
+  <section class="import__section" data-section="next-week">
+    <h2 class="card-title">Next week</h2>
+    {%- if current %}
+    <p class="body">Keep your rules, change one, or add one.</p>
+    <form method="post" action="/week/keep">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--pill-small" type="submit">Keep my rules</button>
+    </form>
+    <ul class="your-rules__rows">
+      {%- for r in current %}
+      <li><span class="body">{{ r.if_then }}</span> <a class="btn btn--pill-small" href="/rules/set?factor={{ r.kind }}">Change it</a></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+    <p class="body"><a class="btn btn--pill-small" href="/rules/set">Set a rule</a></p>
+  </section>
+{% endblock %}
