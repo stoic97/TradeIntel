@@ -49,6 +49,7 @@ from services.production.api import (
     routes_eligibility,
     routes_events,
     routes_factors,
+    routes_google,
     routes_hero,
     routes_home,
     routes_identity,
@@ -56,6 +57,7 @@ from services.production.api import (
     routes_mirror,
     routes_numbers,
     routes_process,
+    routes_public,
     routes_replay,
     routes_reveal,
     routes_rules,
@@ -116,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(routes_home.router)
     app.include_router(routes_identity.router)
+    app.include_router(routes_google.router)
     app.include_router(routes_api.router)  # Scope API v1 and its keys
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
@@ -133,6 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_numbers.router)
     app.include_router(routes_hero.router)
     app.include_router(routes_process.router)
+    app.include_router(routes_public.router)
     app.include_router(routes_sample.router)
     app.include_router(routes_reveal.router)
     app.include_router(routes_replay.router)

@@ -12,6 +12,12 @@ corrected to the weekly backups the server actually keeps, and the rendered page
 was read against that map by Rikk, who did not write it. Any change to the
 wording below is a new version, unreviewed until someone reads it again.
 
+Version 2, 22 Dec 2026: version 1's words with Continue with Google and the recovery email named
+in two places, what we store and who can access it; every other sentence is version 1's. Signed
+in the research seat by rikk, founder, in place of Pawan, by the founders' ruling of that day,
+recorded on the ticket with the wording he signed. A new version, so every trader is asked again
+(a grant counts only against the text in force).
+
 Each purpose is a separate decision. Only DIAGNOSIS is required for the product to
 run; refusing any other never degrades what the trader gets. The exact wording shown
 is stored on each ledger row, so a question about what someone agreed to is answered
@@ -56,7 +62,7 @@ class ConsentText:
 
 
 CURRENT = ConsentText(
-    version="1",
+    version="2",
     reviewed=True,
     what_we_store=(
         "The file you upload, exactly as your broker produced it. The reconstruction "
@@ -64,15 +70,20 @@ CURRENT = ConsentText(
         "written from those trades. We also record which lines you open and how long "
         "you read them, so that a later version can put the lines that matter to you "
         "first; that is a record of what you read, never of anything you type. "
+        "If you sign in with Google, we keep your Google account's id and email, to know "
+        "it's you, and nothing else from Google. If you add a recovery email, we keep it to "
+        "send you a password reset link and use it for nothing else. "
         "Nothing else about you."
     ),
     how_long="Until you delete it.",
     who_can_access=(
         "The two people who run the product: the founder, and the engineer who runs "
         "the server. No third party receives the file, and no external service "
-        "touches anything derived from it — there is no analytics, no error "
-        "reporting and no email in this product. If that ever changes, this page "
-        "names the service before it does."
+        "touches anything derived from it — there is no analytics and no error "
+        "reporting. Two services see a little of you, and only if you choose them: "
+        "Google, when you sign in with it, and Resend, which sends the confirming and "
+        "reset emails to the email you add. Neither receives anything of your trades. "
+        "If that ever changes, this page names the service before it does."
     ),
     what_deletion_covers=(
         "The file, every artefact derived from it, and every Journal. Backups roll "

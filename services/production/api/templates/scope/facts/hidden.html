@@ -8,7 +8,7 @@
     <p class="lead">Plain counts, not a finding.</p>
     <p class="body">Each book is split into the first and second half of the days it traded, so a book is only set beside itself. Every count opens the trades behind it.</p>
     {%- if f.held.count %}
-    <p class="mirror">These are trades you closed the day you opened them. {{ Figure(f.held.count, "positions")|count }} position{{ " held past the day is" if f.held.count == 1 else "s held past the day are" }} not counted here.</p>
+    <p class="mirror">These are trades you closed the day you opened them. {{ Figure(f.held.count, "positions")|count }} {{ held_not_counted(f.held.count) }}</p>
     {%- endif %}
 {% endblock %}
 {% block body %}

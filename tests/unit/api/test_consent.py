@@ -130,14 +130,14 @@ def test_the_text_contains_everything_prd_section_10_requires(signed_in):
     assert "cannot be undone" in body, "what deletion cannot undo"
 
 
-DRAFT = dataclasses.replace(cs.CURRENT, version="2-draft", reviewed=False)
+DRAFT = dataclasses.replace(cs.CURRENT, version="3-draft", reviewed=False)
 """The next version, before anyone has read it. The gate is tested against this,
 not against CURRENT, because CURRENT has been reviewed and is open."""
 
 
 def test_the_current_text_is_reviewed_and_versioned():
     assert cs.CURRENT.reviewed is True
-    assert cs.CURRENT.version == "1"
+    assert cs.CURRENT.version == "2"  # Google and the recovery email named, 22 Dec 2026
     assert "24 months" not in cs.CURRENT.how_long
 
 
