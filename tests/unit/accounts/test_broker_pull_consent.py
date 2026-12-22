@@ -74,7 +74,7 @@ def test_broker_pull_is_its_own_kind_and_not_in_the_diagnosis_text():
     assert s.ConsentPurpose.BROKER_PULL.value == "broker_pull"
     assert cs.BROKER_PULL.purpose.enum is s.ConsentPurpose.BROKER_PULL
     assert "broker_pull" not in {p.key for p in cs.CURRENT.purposes}
-    assert cs.CURRENT.version == "1"
+    assert cs.CURRENT.version == "2"  # Google and the recovery email named, 22 Dec 2026
     assert cs.BROKER_PULL.version != cs.CURRENT.version
 
 

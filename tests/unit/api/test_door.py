@@ -323,7 +323,8 @@ def test_create_account_then_agree_and_continue_is_the_upload_page(engine):
 
 
 def test_the_consent_text_and_its_version_are_unchanged(engine):
-    assert cs.CURRENT.version == "1" and cs.CURRENT.reviewed
+    # Version 2 (22 Dec 2026) adds Google sign-in and the recovery email; its opening is version 1's.
+    assert cs.CURRENT.version == "2" and cs.CURRENT.reviewed
     assert cs.CURRENT.what_we_store.startswith(CONSENT_OPENS)
     client = visitor()
     sign_up(client, "newcomer")
