@@ -120,6 +120,30 @@ def test_running_says_its_start_its_day_its_rule_and_the_honest_tally(running_on
     assert "A day counts as broken if any of these is broken that day." not in said
 
 
+def test_before_its_first_day_is_in_a_file_it_says_when_it_starts_never_day_0(client, engine):
+    """A new challenge never reads "Day 0 of 10": until a day of it is in a file, the count line
+    says its first trading day. The file ends Thu 04 Jan 2024; this one starts Fri 05 Jan."""
+    send(client)
+    _challenge(engine, [_add(engine, "most_trades", 2)], "2024-01-05")
+    hero = _hero(client.get("/rules").text)
+    said = words(hero)
+    assert "Starts 05 Jan 2024" in said
+    assert "Day 0" not in said and not re.search(r"Day \d+ of", said)
+    # the rest of the running state stays
+    assert "Your challenge · from 05 Jan 2024" in said
+    assert "Next trading day At most 2 trades in a day" in said
+    assert "Your next upload fills day 1 (05 Jan 2024)." in said
+    assert "Stop the challenge" in said
+
+
+def test_from_the_first_filed_day_it_counts_days(client, engine):
+    """Started Thu 04 Jan 2024, the file's last day: one day in a file, "Day 1 of 10"."""
+    send(client)
+    _challenge(engine, [_add(engine, "most_trades", 2)], "2024-01-04")
+    said = words(_hero(client.get("/rules").text))
+    assert "Day 1 of 10" in said and "Starts" not in said
+
+
 def test_a_no_trades_day_is_never_folded_into_kept(client, engine):
     send(client)
     _challenge(engine, [_add(engine, "most_trades", 2)], "2024-01-01")
