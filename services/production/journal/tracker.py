@@ -99,18 +99,23 @@ MIX_LOCKED = (
 )
 
 
-def say(sentence: str, n: int) -> str:
-    """One of the sentences above with its count in place: "1 more trade", "2 more trades"."""
+def _for(sentence: str, n: int) -> str:
+    """The sentence as it reads for ``n``: "1 more trade", "2 more trades"."""
     if n == 1:
-        sentence = sentence.replace("{n} more trades", "{n} more trade").replace(
+        return sentence.replace("{n} more trades", "{n} more trade").replace(
             "{n} more days", "{n} more day"
         )
-    return sentence.replace("{n}", str(n))
+    return sentence
+
+
+def say(sentence: str, n: int) -> str:
+    """One of the sentences above with its count in place."""
+    return _for(sentence, n).replace("{n}", str(n))
 
 
 def parts(sentence: str, n: int) -> tuple[str, str]:
     """The sentence's words before and after its count, so a page can mark the count as a figure."""
-    before, _, after = say(sentence, n).partition(str(n))
+    before, _, after = _for(sentence, n).partition("{n}")
     return before, after
 
 

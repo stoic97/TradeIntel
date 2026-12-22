@@ -392,3 +392,10 @@ def test_enough_answers_but_none_in_the_window_waits_for_one_there():
     t = tr.count(record, given)
     assert t.days == 11
     assert not t.plan.shown and t.plan.now is None and t.plan.need == 1
+
+
+def test_a_sentence_splits_at_its_count_so_a_page_can_mark_it():
+    assert tr.parts(tr.TREND_SOON, 1) == ("Up or down shows after ", " more day looked back at")
+    assert tr.parts(tr.UP, 25) == ("▲ from ", "")
+    # A sentence with another number in it still splits at its own count.
+    assert tr.parts("Name 10 of {n} more trades", 10) == ("Name 10 of ", " more trades")
