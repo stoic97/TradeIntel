@@ -34,8 +34,6 @@ LINK_DAYS = 14
 
 TITLE = "Your {year}"
 INTRO = "Your own trades in {year}, every one your record holds. Each line opens its trades."
-HOME_LINE = "Your {year} in review is ready."
-HOME_LINK = "Open your {year}"
 INDEX_LINK = "Your {year} in review"
 LABELS = {
     "trades": "Trades",

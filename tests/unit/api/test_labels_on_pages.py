@@ -119,14 +119,11 @@ def test_after_two_straight_losses_is_one_count_on_every_page(reader, seed):
 def test_biggest_drop_on_the_how_card_is_the_running_results(seed):
     trips = record(seed)
     drop = mx.running_result(trips).drop.value
-    # TICKET-1362: the How card left "/"; its Biggest drop is read on the card's own template.
-    card = how_card.render(trips, query="?book=all&tf=d")
-    fig = re.search(
-        r'<span class="hy-kpi__label">Biggest drop</span><span class="hy-kpi__fig[^"]*">(.*?)</span>',
-        card,
-    )
-    assert fig, "the How card has no biggest drop"
-    assert plain(fig.group(1)) == formatting.rupees(-drop), (seed, plain(fig.group(1)), drop)
+    # The How card's template is retired (1321, comment 18938); its Biggest drop is decided in
+    # the candle builder, read here on the view it returns, printed as a rupee figure prints.
+    view = how_card.view(trips, query="?book=all&tf=d")
+    said = formatting.rupees(-view["drop"])
+    assert said == formatting.rupees(-drop), (seed, said, drop)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

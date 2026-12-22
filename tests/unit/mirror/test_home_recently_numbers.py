@@ -658,16 +658,38 @@ def test_on_any_width_a_figure_is_never_cut_and_every_link_is_a_44px_tap():
     )
 
 
-def test_the_last_30_cells_wait_for_the_range_link():
-    """The range link is built here exactly as that
-    filter reads it, and stays off until the range filter is on main."""
+def _opened(trips, href: str) -> tuple[dict, list]:
+    """The trades list a link opens, as the route draws it from the same record."""
+    url = urlparse(unescape(href))
+    assert url.path == "/mirror/fact/risk/trades", href
+    query = {k: v[0] for k, v in parse_qs(url.query).items()}
+    ctx = SF.record_context(trips)
+    listing = TL.listing("risk", ctx, query, {})
+    shown = [ctx["trips"][r["number"] - 1] for g in listing["groups"] for r in g["trades"]]
+    return listing, shown
+
+
+def test_each_last_30_cell_opens_the_trades_list_over_its_range_and_heads_with_its_figure():
+    """1368's range on the trades list is on main: each cell opens its trades. Net P&L, per trade
+    and trades a day open every trade of the 30 days, and the list heads itself with the cell's
+    net to the rupee; the batting average opens the same-day ones it counts (one trade in the
+    range was held past its day). Worked by hand in _forty: 61 trades, +₹1,700; 60 same-day,
+    30 of them made money."""
     R = _recent()
-    assert R.range_href("2026-07-20", "2026-08-31", same_day="yes") == (
-        "/mirror/fact/risk/trades?from=2026-07-20&to=2026-08-31&same_day=yes"
-    )
-    assert R.range_href("2026-07-20", "2026-08-31", same_day="yes", book="NIFTY options") == (
-        "/mirror/fact/risk/trades?from=2026-07-20&to=2026-08-31&same_day=yes&book=NIFTY+options"
-    )
-    trips, _ = _forty()
-    assert R.LINK_LATELY is False
-    assert R.lately(trips, SM.trade_nets(trips))["href"] is None
+    trips, days = _forty()
+    L = R.lately(trips, SM.trade_nets(trips))
+    assert L["href"] == TL.range_href(days[10], days[39])
+    assert L["rate_href"] == TL.range_href(days[10], days[39], same_day="yes")
+    listing, shown = _opened(trips, L["href"])
+    assert len(shown) == L["trades"] == 61
+    assert all(L["from"] <= t.trading_day <= L["to"] for t in shown)
+    assert sum(g["net"] for g in listing["groups"]) == L["net"] == 1700
+    assert formatting.nearest_rupee(L["net"] / len(shown)) == L["per"][0]
+    _, same = _opened(trips, L["rate_href"])
+    assert len(same) == 60 and sum(t.is_win for t in same) == 30
+    assert L["rate"][0] == 50
+    # drawn: the batting average opens the same-day list, the other three every trade
+    recent, _ = _home_context()
+    html = _render("home/_recently.html", **recent)
+    cells = re.findall(r'<a class="hs-lt__cell" href="([^"]+)"', html)
+    assert [unescape(c) for c in cells] == [L["rate_href"], L["href"], L["href"], L["href"]]
