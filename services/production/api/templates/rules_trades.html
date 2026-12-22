@@ -4,7 +4,7 @@
 {% set nav = "rules" %}
 {% block content %}
   <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
-  <h1 class="title">{{ if_then }}</h1>
+  <h1 class="title">{{ rule.text }}</h1>
   <p class="body">{% if which == "after" %}After the line{% else %}On the days kept{% endif %} since {{ rule.applies_from|day }}: <span class="num">{{ Figure(trades|length, unit_noun())|count }}</span> {{ unit_noun(trades|length) }}{% if trades %}, net <span class="num num--{{ total|tone }}">{{ Figure(total, "rupees")|rupees }}</span>{% endif %}.</p>
   {%- if trades %}
   <table class="table"><thead><tr><th class="table__day">Day</th><th>Opened</th><th>Trade</th><th>Result</th></tr></thead><tbody>

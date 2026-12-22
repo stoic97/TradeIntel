@@ -269,18 +269,6 @@ def test_one_loss_in_a_row_is_said_in_the_singular():
     assert f.words(2) == "Stop for the day after 2 losses in a row"
 
 
-def test_each_kind_has_its_if_then_line():
-    assert hasattr(chips.RuleFactor, "if_then_words"), "no if-then line yet"
-    f = chips.FACTORS
-    assert f["day_down"].if_then_words(5) == "If I'm down ₹5,000 → stop for the day"
-    assert f["most_trades"].if_then_words(1) == "If I've taken 1 trade → stop for the day"
-    assert f["most_trades"].if_then_words(3) == "If I've taken 3 trades → stop for the day"
-    assert f["losses_in_a_row"].if_then_words(1) == "If I've had 1 loss in a row → stop for the day"
-    assert f["last_hour"].if_then_words(10) == "If it's 10:00 → no new trade"
-    assert f["most_lots"].if_then_words(2) == "If I'm sizing a trade → at most 2 lots"
-    assert f["most_lots"].if_then_words(1) == "If I'm sizing a trade → at most 1 lot"
-
-
 # ---------- through the routes, on the six-trade file ----------
 # tests.helpers.read_again.FILE, NIFTY options, no charges (January 2024, before the rate table):
 #   02 Jan 09:30 buy 5000 sell 4500 = -500 (trade 1)   10:00 buy 5000 sell 4700 = -300 (trade 2)
@@ -338,7 +326,7 @@ def test_the_card_has_its_parts(client, engine):
     send(client)
     rid = _most_one(engine)
     said = words(_section(client.get("/rules").text, "rule"))
-    assert said.startswith("If I've taken 1 trade → stop for the day")
+    assert said.startswith("At most 1 trade in a day")
     assert "Counting since 01 Jan 2024" in said
     assert "Kept on 0 of 3 trading days since 01 Jan 2024" in said
     assert "After the line: 3 trades · net +₹260 · 2 of 3 made money" in said
@@ -409,7 +397,7 @@ def test_today_says_no_trades_yet_and_a_day_says_where_it_broke(client, engine, 
     _most_one(engine)
     monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 5))
     today = words(_section(client.get("/rules").text, "today"))
-    assert "If I've taken 1 trade → stop for the day No trades yet" in today
+    assert "At most 1 trade in a day No trades yet" in today
     monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 3))
     page = client.get("/rules").text
     today = words(_section(page, "today"))
@@ -439,7 +427,7 @@ def test_home_says_the_latest_complete_day_once(client, engine):
     line = re.search(r'<p class="[^"]*rules-line[^"]*".*?</p>', home, re.DOTALL)
     assert line, "no home line"
     said = words(line.group(0))
-    assert said == "03 Jan 2024: Most trades broken at trade 2"
+    assert said == "03 Jan 2024: At most 1 trade in a day broken at trade 2"
     assert 'href="/rules?day=2024-01-03#day"' in line.group(0)
     assert home.count("rules-line") == 1
 
@@ -508,7 +496,7 @@ def test_pause_ends_the_rule_today_and_keeps_its_period(client, engine, monkeypa
     page = client.get("/rules").text
     assert 'data-section="rule"' not in page  # no standing card for it now
     earlier = words(_section(page, "earlier"))
-    assert "If I've taken 1 trade → stop for the day" in earlier
+    assert "At most 1 trade in a day" in earlier
     assert "Counted from 01 Jan 2024 to 03 Jan 2024" in earlier
 
 
