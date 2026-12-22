@@ -261,3 +261,12 @@ def test_the_journal_and_your_process_read_one_usual_size():
 def test_with_no_same_day_option_trade_the_journal_states_no_usual_size():
     held_only = [t for t in SIZES if t.trip_id.startswith("k")]
     assert "usual" not in prose._against_normal(journal_facts(held_only, "2026-05-07"))
+
+
+def test_homes_trader_strip_prints_the_same_usual_size():
+    from services.production.api import home_progress as HP
+
+    strip = HP.trader_id(SIZES)
+    assert strip is not None
+    chip = next(c for c in strip["chips"] if c["label"] == "usual size")
+    assert chip["value"] == "1 lot"
