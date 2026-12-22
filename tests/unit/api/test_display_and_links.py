@@ -261,7 +261,11 @@ def test_a_signed_figure_never_wraps_from_its_sign(demo):
 
 def test_the_best_and_worst_five_dates_are_grouped_by_their_bars(demo):
     html = demo.get("/mirror/chapter/1").text
-    days = re.search(r'<span class="money-days">(.*?)</span></span>', html, re.DOTALL)
+    days = re.search(
+        r'<span class="money-bars">.*?<span class="money-days">(.*?)<span class="figure__axis">',
+        html,
+        re.DOTALL,
+    )
     assert days, "no dates on the card"
     words = text(days.group(1))
     assert "Best five:" in words and "Worst five:" in words

@@ -2,12 +2,17 @@
 {% call story_card(number, f.title, f.href, Figure(f.figure, f.noun), trades_behind(f.trade_count), stacked=true) %}
   {#- The figure above is what he closed the same day (818, 882); its first line says so, the
       fact page's own words, before the lists that the headline is not. -#}
-  {% if f.found.same_day_count %}<span class="mirror mirror--card">Everything you closed the same day: {{ Figure(f.found.same_day_net, "rupees")|rupees }}.</span>{% endif %}
+  {% if f.found.same_day_count %}<span class="mirror mirror--card">Everything you closed the same day: <span class="nowrap">{{ Figure(f.found.same_day_net, "rupees")|rupees }}.</span></span>{% endif %}
   <span class="mirror mirror--card">{% include "scope/_money_headline.html" %}</span>
   {#- Under five trades the best five and the worst five are the same trades: never "five". -#}
   {%- set n = f.found.same_day_count -%}
   {%- set five = "five" if n >= 5 or not n else None %}
   {% if five %}<span class="mirror mirror--card">Your best five and worst five, by result. Ties are listed with the earlier trade first. Nothing is trimmed or capped.</span>{% elif n == 1 %}<span class="mirror mirror--card">Your only same-day trade.</span>{% else %}<span class="mirror mirror--card">Your {{ Figure(n, unit_noun())|count }} same-day {{ unit_noun() }}, by result. Ties are listed with the earlier trade first. Nothing is trimmed or capped.</span>{% endif %}
   {% if f.held.count %}<span class="mirror mirror--card">{% if f.found.same_day_count %}{% if five %}The five above are trades{% elif n == 1 %}The trade above is one{% else %}The {{ Figure(n, unit_noun())|count }} above are trades{% endif %} you closed the day you opened them. {% endif %}Held past the day: {{ Figure(f.held.count, "positions") }} position{{ "" if f.held.count == 1 else "s" }}, net <span class="nowrap">{{ Figure(f.held.net, "rupees")|rupees }}</span>.</span>{% endif %}
-  <span class="story-card__chart"><span class="money-days"><span class="num num--label">Best{{ " five" if five }}: {{ f.best_days|join(", ") }}</span><span class="num num--label">Worst{{ " five" if five }}: {{ f.worst_days|join(", ") }}</span></span>{{ chart(f.chart) }}<span class="figure__axis"><span>Worst{{ " five" if five }} trades</span><span>0</span><span>Best{{ " five" if five }} trades</span></span></span>
+  {#- Each date lies on its bar's row, across the axis from the bar (pages/money-days.css). A bar
+      runs left of the axis on the worst list, and on the best list when that day lost. #}
+  <span class="story-card__chart"><span class="money-bars">{{ chart(f.chart) }}<span class="money-days">
+    <span class="money-days__group"><span class="visually-hidden">Best{{ " five" if five }}:</span>{% for d in f.best_days %}<span class="num num--label money-days__day money-days__day--{{ "right" if f.best_rows[loop.index0].net < 0 else "left" }}">{{ d }}</span> {% endfor %}</span>
+    <span class="money-days__group"><span class="visually-hidden">Worst{{ " five" if five }}:</span>{% for d in f.worst_days %}<span class="num num--label money-days__day money-days__day--right">{{ d }}</span> {% endfor %}</span>
+  </span></span><span class="figure__axis"><span>Worst{{ " five" if five }} trades</span><span>0</span><span>Best{{ " five" if five }} trades</span></span></span>
 {% endcall %}
