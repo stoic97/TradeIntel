@@ -35,7 +35,14 @@ from sqlalchemy import select
 
 from services.production import demo
 from services.production.accounts import auth
-from services.production.api import door, routes_hero, routes_identity, routes_mirror, routes_upload
+from services.production.api import (
+    door,
+    routes_hero,
+    routes_identity,
+    routes_mirror,
+    routes_upload,
+    visits,
+)
 from services.production.db import models as m
 from services.production.db.session import make_session
 
@@ -112,7 +119,14 @@ def sample_home(request: Request):
     # The sample's home is the one sample page a pasted link shows a card for (door.card);
     # its other pages, and /mirror drawn for a trader, carry none.
     request.state.link_card = door.card(request)
-    return _as_sample(request, lambda: routes_mirror.scope_home(request))
+    response = _as_sample(request, lambda: routes_mirror.scope_home(request))
+    if response.status_code == 200:
+        visits.count(
+            request,
+            visits.SAMPLE,
+            signed_out=routes_identity.current_session(request) is None,
+        )
+    return response
 
 
 @router.get(PREFIX + "/chapter/{n}", response_class=HTMLResponse)

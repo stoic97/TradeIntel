@@ -130,7 +130,7 @@ Every ledger row carries the `trip_id`s (and `position_id` where legs link) and 
 
 - **Tier 1, certain from the fills.** Listed in v1.
 - **Tier 2, certain with market bars or a public calendar.** Named later, not built, not listed.
-- **Tier 3, a guess about intent.** Named later only as a question to refuse, never listed.
+- **Tier 3, a guess about intent.** A guess may be written down only as a question he answers with one tap ([decision_catalogue_tier3_v1.md](decision_catalogue_tier3_v1.md)), never as a type, a count or a finding; a question about a feeling or a cause is refused.
 
 *Check.* A row with no trip ids fails. A type that reads a price outside his fills, a bar, a release calendar or a regime label, is Tier 2 and is not in v1.
 
