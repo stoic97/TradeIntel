@@ -1062,14 +1062,15 @@ HELD_BUCKETS: tuple[tuple[str, str], ...] = (
     ("5-to-30-min", "5 to 30 minutes"),
     ("30-min-to-2-hours", "30 minutes to 2 hours"),
     ("2-hours-to-close", "2 hours to the close"),
-    ("overnight", "Held overnight"),
+    ("overnight", "Held past the day, under a week"),
     ("week-or-more", "Held a week or more"),
 )
 """How long a trade was held, as "How long you held" rows it: its key in a link, its words.
 
 A trade closed the day it opened falls in one of the first four by its hold (exit less entry);
-one closed on a later date is held overnight, or a week or more from seven days. Each lower
-edge belongs to its own row: exactly 5 minutes is "5 to 30 minutes"."""
+one closed on a later date is held past the day: under a week, or a week or more from seven
+days. The two held rows together are the one held set (``held_past_day``), and their labels say
+so. Each lower edge belongs to its own row: exactly 5 minutes is "5 to 30 minutes"."""
 
 FIVE_MINUTES, HALF_HOUR, TWO_HOURS = 5 * 60, 30 * 60, 2 * 60 * 60
 A_WEEK = 7 * 24 * 60 * 60

@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import object_session
 
 from services.production.accounts import api_keys, auth
-from services.production.api import door, limits
+from services.production.api import door, limits, visits
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import day_versions as dv
 from services.production.ctr.intake import outcomes, persist
@@ -436,6 +436,7 @@ def signup(
 
 @router.get("/login", response_class=HTMLResponse)
 def login_form(request: Request) -> HTMLResponse:
+    visits.count(request, visits.LOGIN, signed_out=current_session(request) is None)
     return page(request, "login.html", title="Sign in", link_card=door.card(request))
 
 

@@ -32,7 +32,7 @@ ROW_LABELS = (
     "5 to 30 minutes",
     "30 minutes to 2 hours",
     "2 hours to the close",
-    "Held overnight",
+    "Held past the day, under a week",
     "Held a week or more",
 )
 
@@ -72,7 +72,7 @@ def _many(prefix: str, n: int, held: timedelta, nets: list[int]) -> list[mx.Trip
 # 30 minutes to 2 hours: 4 trades held 45 minutes: +300, -100, -100, 0 (a scratch).
 #   net 100; 4 trades, under 30: no rate
 # 2 hours to the close: 2 trades held 3 hours: -400, -200: net -600; no rate
-# Held overnight: 1 trade held 1 day: +500; no rate
+# Held past the day, under a week: 1 trade held 1 day: +500; no rate
 # Held a week or more: 1 trade held 10 days: -700; no rate
 #
 # Edges: exactly 5 minutes is "5 to 30 minutes"; exactly 30 minutes is "30 minutes to 2 hours";
@@ -106,8 +106,8 @@ def test_the_buckets_are_the_gates_six_in_order():
         (timedelta(minutes=30), False, "30 minutes to 2 hours"),
         (timedelta(hours=2), False, "2 hours to the close"),
         (timedelta(hours=5), False, "2 hours to the close"),
-        (timedelta(hours=20), True, "Held overnight"),
-        (timedelta(days=6, hours=23), True, "Held overnight"),
+        (timedelta(hours=20), True, "Held past the day, under a week"),
+        (timedelta(days=6, hours=23), True, "Held past the day, under a week"),
         (timedelta(days=7), True, "Held a week or more"),
     ],
 )
@@ -127,7 +127,7 @@ def test_every_row_counts_trades_net_and_rate_as_worked_by_hand():
         ("5 to 30 minutes", 30, D(1500), D(50)),
         ("30 minutes to 2 hours", 4, D(100), None),
         ("2 hours to the close", 2, D(-600), None),
-        ("Held overnight", 1, D(500), None),
+        ("Held past the day, under a week", 1, D(500), None),
         ("Held a week or more", 1, D(-700), None),
     ]
     assert [r.enough for r in by.rows] == [True, True, False, False, False, False]

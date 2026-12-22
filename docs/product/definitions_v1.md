@@ -221,6 +221,16 @@ several legs has no one strike, and a share or a future has none, so neither is 
   (wins over wins plus losses, the strike rate's own), the rate only from 30 trades (the clock's
   minimum). Counts and facts only: no cell is called better or worse.
 
+## 18. One review across his brokers
+
+Settled by rikk, as founder, on 18 Dec 2026 (TICKET-1280, comment 18528); the words D9-signed on TICKET-1289 (comments 18578 and 18579). Built in `mirror/across_brokers.py`, and shown on the "All my brokers" page (`api/all_brokers.py`). **(closed here)** Signed for the research seat by rikk, as founder, on 22 Dec 2026 (TICKET-1289): the paragraph and its three bullets, as written here.
+
+A record that spans his brokers is the trips of each broker's own record, together, and nothing else. A day is one IST trading day across all his brokers: the day's result is the sum of each broker's net for that day. Each trip keeps the charges its own broker's rate table gave it when that broker's record was read; combining never works charges out again and never mixes two brokers' rates. Every book is named by its broker, "{broker} · {book}". Each broker's own review stays as it is: the combined review is an addition, not a replacement.
+
+- **The day's result** is `daily_series` over each broker's same-day trades, together: the same rule as section 10's, so a combined day is worked out like any other, and it is the sum of each broker's own day.
+- **Same-day trades, held positions on their own line.** The day, the whole and every book read same-day trades, each broker's as its own review counts them (section 1). A position held past the day is in none of them and is said on its own line, in the words his own review already uses: "N positions held past the day are not counted here." A broker whose every trade was held past the day has nothing to set apart, so its trades are counted, as its own review counts them. Each broker's charges are every trip of its own record, a held position's included, as its own review's charges are. So each combined figure is each broker's own figure, added, and added as printed: a day and a book are each broker's own trades' printed figures added (`scope_map.trade_nets` over its own record, added with `printed_sum`, as its own Your numbers adds them), and the whole is each broker's same-day result as its own review prints it, cut to the rupee once, added. A sum of two brokers' trades is never cut once, which could print a rupee no broker's own figures add to.
+- **Two brokers' trips with the same id stay two trips**: each is known by its broker's key and its own id.
+
 ## A trade with its day and no time (TICKET-1304)
 
 Some broker files give each trade only its day. Dhan Web's Global Transactions CSV (Statements & Reports, then Equity & F&O, then Global Transactions) has one row per contract per trading day: what was bought and sold that day, at their total values, with Dhan's own charges. It has no times and no single fills.

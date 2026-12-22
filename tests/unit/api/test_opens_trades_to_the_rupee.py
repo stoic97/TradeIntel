@@ -1,7 +1,7 @@
 """TICKET-1358: a figure that opens trades prints the total of the trades it opens, to the rupee.
 
 On The clock an hour row read a few rupees off the header of the trades page it opens, and Held
-overnight on the clock hero read off its trades list, with the same count of trades. The trades
+overnight (now Held past the day) on the clock hero read off its trades list, with the same count of trades. The trades
 list prints each trade's one figure (``scope_map.trade_nets``: the step between the day's running
 result before and after it, each cut toward zero) and totals those; the figures that opened it
 cut the exact sum of the same trades once. Over many trades with paise the two differ.
@@ -21,7 +21,7 @@ So the trades lists total, and every figure that opens them must print:
     09:00 (D, 20 trades)          20 x 20  = +400     (exact sum +403.00 cut: +403)
     10:00 (A, 20 trades)          50 x 20  = +1,000   (exact +1,014.00: +1,014)
     14:00 (B, 20 two-leg trades) -99 x 20  = -1,980   (exact -2,012.00: -2,012)
-    Held overnight (C, 10)       -31 x 10  = -310     (exact -304.50: -304)
+    Held past the day (C, 10)    -31 x 10  = -310     (exact -304.50: -304)
     Closed the same day (60)     (20 + 50 - 99) x 20 = -580   (exact -595.00: -595)
     Monday 14:00 (B on 4 Mondays) -99 x 4  = -396     (exact -402.40: -402)
 """
@@ -175,7 +175,7 @@ def test_every_hero_figure_prints_the_total_of_the_trades_it_opens():
 
 @pytest.mark.parametrize(
     ("label", "expected"),
-    [("Held overnight", -310), ("Closed the same day", -580)],
+    [("Held past the day", -310), ("Closed the same day", -580)],
 )
 def test_held_overnight_prints_its_trades_lists_total(label, expected):
     row = next(r for r in N.overnight(TRIPS)["rows"] if r["name"] == label)

@@ -541,7 +541,9 @@ def same_day(t: mx.Trip, _lookup: dict) -> Choice:
     return SAME_DAYS[0] if t.closed_same_day else SAME_DAYS[1]
 
 
-OVERNIGHTS = ((0, "overnight", "Held overnight"), (1, "same-day", "Closed the same day"))
+OVERNIGHTS = ((0, "overnight", "Held past the day"), (1, "same-day", "Closed the same day"))
+"""Held past the day against closed the same day: the one held set (``mx.held_past_day``), every
+book, shares included. The value "overnight" stays so a link already made still opens it."""
 
 
 def session_opens(trips: list[mx.Trip]) -> list[dict]:
@@ -566,17 +568,16 @@ def session_opens(trips: list[mx.Trip]) -> list[dict]:
     ]
 
 
-def overnight(t: mx.Trip, _lookup: dict) -> Choice | None:
-    """Options and futures closed on a later day than they were opened; shares are apart."""
-    if is_share(t):
-        return None
+def overnight(t: mx.Trip, _lookup: dict) -> Choice:
+    """Held past the day (closed on a later day than it opened) or closed the same day: every
+    trade, shares included, so the held row is ``mx.held_past_day`` on the same trades."""
     return OVERNIGHTS[1] if t.closed_same_day else OVERNIGHTS[0]
 
 
 def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
-    """How many calendar days an option or a future held overnight was held, as the longest hold
-    on Your numbers counts them; a share and a same-day trade have none."""
-    if is_share(t) or t.closed_same_day:
+    """How many calendar days a position held past the day was held, as the longest hold on Your
+    numbers counts them, shares included; a same-day trade has none."""
+    if t.closed_same_day:
         return None
     days = (t.exit_ts.date() - t.entry_ts.date()).days
     return days, str(days), f"{days} day" if days == 1 else f"{days} days"
@@ -584,14 +585,14 @@ def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
 
 COUNTED = (
     (0, "opening", "Counted in your first 30 minutes"),
-    (1, "overnight", "Counted in held overnight"),
+    (1, "overnight", "Counted in held past the day"),
 )
 
 
 def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     """The blocks that count this trade, when a block sets some trades apart: the first 30
-    minutes reads only trades a profile gives an open for, held overnight only options and
-    futures. "N trades behind this" opens exactly the trades the block counted."""
+    minutes reads only trades a profile gives an open for; held past the day reads every trade.
+    "N trades behind this" opens exactly the trades the block counted."""
     return [
         c
         for c, read in zip(COUNTED, (opening, overnight), strict=True)
@@ -660,10 +661,10 @@ FILTERS = (
     Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
     Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
-    # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
+    # The shape of your days: his days by how many trades, his first 30 minutes, held past the day.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
     Filter("opening", "First 30 minutes", opening, only=frozenset({"risk"})),
-    Filter("overnight", "Held overnight", overnight, only=frozenset({"risk"})),
+    Filter("overnight", "Held past the day", overnight, only=frozenset({"risk"})),
     # A worst day's book cell, "Other options" too, and the longest hold open exactly their trades.
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),

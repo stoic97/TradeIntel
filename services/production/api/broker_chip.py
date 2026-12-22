@@ -13,8 +13,9 @@ broker he signs in to each morning (Zerodha, Upstox) says "Sign in on {broker} a
 connects by a pasted token (Dhan, Groww) says "Paste a new {broker} token".
 
 The Manage menu lists every connection he has, then the file's broker if no connection covers it.
-Whether two brokers' records join into one review is a decision not yet ruled, so each account
-here stands alone. The chip says nothing about the trades: no figure and no verdict.
+Each account keeps its own review. Once two brokers have a record of his, the menu also offers
+"All my brokers", one review across them (``all_brokers``), beside each broker's own. The chip
+says nothing about the trades: no figure and no verdict.
 
 The words are new and D9-signed on the chip's ticket.
 """
@@ -27,9 +28,10 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from services.production.api import brokers, formatting
+from services.production.api import all_brokers, brokers, formatting
 from services.production.ctr.intake import confirmed
 from services.production.db import models as m
+from services.production.mirror import across_brokers
 
 LABEL = "Your broker"
 FETCHED = "Fetched {day}, {time}"
@@ -43,6 +45,8 @@ MANAGE = "Manage"
 YOUR_ACCOUNTS = "Your accounts"
 CONNECT_ANOTHER = "Connect another broker"
 UPLOAD_A_FILE = "Upload a file"
+ALL_BROKERS = across_brokers.ALL_BROKERS
+ALL_BROKERS_AT = all_brokers.PATH
 DISCONNECT = "Disconnect {broker}"
 ASK = "Disconnect {broker}? Your trades stay. Scope stops fetching."
 DISCONNECT_YES = "Disconnect"
@@ -127,6 +131,7 @@ class Chip:
 
     shown: Account
     accounts: tuple[Account, ...]
+    across: bool = False  # two brokers have a record of his: "All my brokers" is offered
 
 
 def mask(account: str | None) -> str:
@@ -208,7 +213,9 @@ def chip_for(sess: Session, trader: m.Trader, now: datetime | None = None) -> Ch
         accounts.append(file)
     if not accounts:
         return None
-    return Chip(shown=accounts[0], accounts=tuple(accounts))
+    return Chip(
+        shown=accounts[0], accounts=tuple(accounts), across=all_brokers.has_two(sess, trader)
+    )
 
 
 def said(answer: str | None, broker_key: str | None) -> str | None:

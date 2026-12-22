@@ -1023,6 +1023,7 @@ def build(
             "last_looked": _when(last_looked) if last_looked else None,
             "lines": admin_ladder.new_since(sess, real, imports, last_looked),
         },
+        "visits": admin_ladder.visit_lines(sess, now=now or datetime.now(UTC)),
         "ladder": admin_ladder.ladder(
             sess, real, imports, now=now or datetime.now(UTC), fact_of=fact_of
         ),

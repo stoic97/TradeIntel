@@ -1,0 +1,25 @@
+{
+  "about": "Made up. Two brokers' own records, each trip as its broker's record gives it: gross before charges, net after its own broker's charges. A trip closes the day it opened unless it gives an exit_day: Zerodha's T4 is held overnight. Paise are kept so a figure cut once differs from each broker's own printed figures added (4 Nov). No real trader's trades.",
+  "brokers": [
+    {
+      "key": "zerodha",
+      "name": "Zerodha",
+      "trips": [
+        {"id": "T1", "day": "2026-11-02", "entry": "09:20", "symbol": "NIFTY", "gross": "1000.00", "net": "960.00"},
+        {"id": "T2", "day": "2026-11-02", "entry": "14:05", "symbol": "BANKNIFTY", "gross": "-300.00", "net": "-318.50"},
+        {"id": "T3", "day": "2026-11-03", "entry": "10:10", "symbol": "NIFTY", "gross": "-200.00", "net": "-220.00"},
+        {"id": "T4", "day": "2026-11-03", "entry": "15:00", "exit_day": "2026-11-04", "symbol": "BANKNIFTY", "gross": "400.00", "net": "372.40"},
+        {"id": "T5", "day": "2026-11-04", "entry": "10:30", "symbol": "NIFTY", "gross": "40.00", "net": "20.80"}
+      ]
+    },
+    {
+      "key": "dhan",
+      "name": "Dhan",
+      "trips": [
+        {"id": "T1", "day": "2026-11-02", "entry": "11:15", "symbol": "NIFTY", "gross": "-500.00", "net": "-525.00"},
+        {"id": "T2", "day": "2026-11-02", "entry": "13:30", "symbol": "CRUDEOIL", "gross": "300.00", "net": "288.00"},
+        {"id": "T3", "day": "2026-11-04", "entry": "09:45", "symbol": "NIFTY", "gross": "150.00", "net": "133.25"}
+      ]
+    }
+  ]
+}
