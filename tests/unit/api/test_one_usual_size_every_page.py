@@ -96,9 +96,18 @@ def usual_on(client, path: str) -> set[str]:
     )
 
 
+def home_usual(client) -> set[str]:
+    """TICKET-1364: Home says the usual in its ID strip ("1 lot · usual size") and Your process's
+    Size row ("Usual 1 lot"); the old process preview's sentence left Home."""
+    page = plain(client.get("/").text)
+    return set(re.findall(r"(\d+(?:\.\d+)?) lots? usual size", page)) | set(
+        re.findall(r"Usual (\d+(?:\.\d+)?) lots?", page)
+    )
+
+
 def test_the_journal_and_home_print_one_usual_size(trader):
     journal = journal_says(trader)
-    home = usual_on(trader, "/")
+    home = home_usual(trader)
     process = usual_on(trader, "/process")
     assert home == {"1"}, home
     assert process == {"1"}, process
@@ -109,7 +118,7 @@ def test_a_usual_of_one_and_a_quarter_is_one_figure_on_every_page(trader, monkey
     # Whatever the usual comes to, the pages write it through one function: 1.25 is 1.3 on each.
     monkeypatch.setattr(mx, "usual_lots", lambda trips: Decimal("1.25"), raising=False)
     assert journal_says(trader) == "1.3"
-    assert usual_on(trader, "/") == {"1.3"}
+    assert home_usual(trader) == {"1.3"}
 
 
 def test_one_rounding_for_a_usual_size():

@@ -241,9 +241,12 @@ def test_a_day_prints_the_same_figure_on_numbers_the_day_page_the_journal_and_ho
     numbers = unescape(client.get("/numbers").text)
     cells = dict(re.findall(r"<title>(\d+ \w+ \d{4}): \d+ trades?, ([^<]+?)</title>", numbers))
     assert len(cells) == len(UPLOADED)
+    # Home totals one day, Your last session (Home's days list left it with 1364).
     home = [
         _words(row)
-        for row in re.findall(r'<a class="latest__row".*?</a>', client.get("/").text, re.S)
+        for row in re.findall(
+            r'<section class="card hs-sec hs-sess.*?</section>', client.get("/").text, re.S
+        )
     ]
     assert home
     compared = 0
@@ -263,7 +266,7 @@ def test_a_day_prints_the_same_figure_on_numbers_the_day_page_the_journal_and_ho
         else:
             assert whole == cells[day]
         for row in home:
-            if row.startswith(day):
+            if day in row:
                 assert whole in row
                 compared += 1
     assert compared
