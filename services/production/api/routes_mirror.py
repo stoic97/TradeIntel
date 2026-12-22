@@ -141,9 +141,8 @@ def load_record(request: Request):
         asked = RF.decode(request.cookies.get(RF.COOKIE))
         chosen = RF.valid(asked, trips, new_days)
         request.state.report_chosen = chosen
-        request.state.report_filter = RF.bar(
-            chosen, trips, new_days, request.url.path, asked, earlier
-        )
+        request.state.report_inputs = (chosen, trips, new_days, asked, earlier)
+        request.state.report_filter = _report_bar(request)
         request.state.history = trips
         shown = RF.apply(trips, chosen, new_days)
         if not shown:
@@ -168,6 +167,24 @@ def load_record(request: Request):
             context["share"] = replace(context["share"], total=total)
         context["record_books"] = RF.printed_rows(trips, chosen)
         return None, (shown, imp, context)
+
+
+def _report_bar(request: Request, listed: dict | None = None, list_book: str | None = None) -> dict:
+    """The report filter bar for this page, from what load_record chose. On a trades list,
+    ``listed`` is the list's choices and the link's (trade_list.listing's ``chosen_params``) and
+    ``list_book`` the book it applied: the bar names that book and comes back to the choices
+    (report_filter.bar)."""
+    chosen, trips, new_days, asked, earlier = request.state.report_inputs
+    return RF.bar(
+        chosen,
+        trips,
+        new_days,
+        request.url.path,
+        asked,
+        earlier,
+        listed=listed,
+        list_book=list_book,
+    )
 
 
 def whole_record(sess, trader, trips, imp) -> dict:
@@ -994,7 +1011,18 @@ def scope_fact_trades(request: Request, key: str):
             }
     chapter, index = SM.chapter_of(key)
     fact = SM.named(key, len(context["worst_days"].days))
-    listing = TL.listing(key, context, request.query_params, expiries)
+    listing = TL.listing(
+        key,
+        context,
+        request.query_params,
+        expiries,
+        history=getattr(request.state, "history", None),
+    )
+    # The bar above names the book the list's own Book dropdown shows, so the two never differ.
+    if not is_sample(request):  # the sample is never filtered and draws no bar
+        request.state.report_filter = _report_bar(
+            request, listing["chosen_params"], listing["book"]
+        )
     # No filter and no trade: the page says why, in the fact's own state words.
     why = (
         None
