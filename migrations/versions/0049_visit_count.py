@@ -4,18 +4,17 @@ One row a day for each of three steps: the door, the sample's home and the login
 to someone signed out (TICKET-1256). A day, a step and a number; nothing about the visitor is
 stored with it. A new table only: no existing row or column changes.
 
-Numbered 0049 on 0047, main's head: 0048 is held by an open branch, and whichever merges after
-another takes the next number.
+Numbered 0049 on 0048, main's head.
 
 Revision ID: 0049
-Revises: 0047
+Revises: 0048
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0049"
-down_revision = "0047"
+down_revision = "0048"
 branch_labels = None
 depends_on = None
 
