@@ -29,7 +29,9 @@ NIFTY, WIDGET = "NIFTY options", "WIDGETOIL options"
 LIST = "/mirror/fact/risk/trades"
 
 SUMMARY = re.compile(r'<summary class="report-filter__summary[^"]*">([^<]*)</summary>')
-CHOICE = re.compile(r'<a class="report-filter__choice" href="([^"]*)"( aria-current="true")?>(.*?)</a>')
+CHOICE = re.compile(
+    r'<a class="report-filter__choice" href="([^"]*)"( aria-current="true")?>(.*?)</a>'
+)
 COUNT = re.compile(r'\s*<span class="report-filter__count">.*$', re.S)
 TAG = re.compile(r"<[^>]+>")
 BOOK_SELECT = re.compile(r'<select class="field__input" name="book">(.*?)</select>', re.S)
