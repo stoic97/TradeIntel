@@ -521,7 +521,7 @@ def journal_day_answer(
 
 @router.get("/journals/{journal_id}", response_class=HTMLResponse)
 def journal_page(request: Request, journal_id: int):
-    """A Journal. A day reads as its story (TICKET-1390, journal_day): its taps one at a time
+    """A Journal. A day reads as its story (journal_day): its taps one at a time
     before the result, then the day; a week or ten-trade Journal keeps journal.html."""
     with make_session(request.app.state.engine) as sess:
         trader, elsewhere = _gate(request, sess)
@@ -538,7 +538,7 @@ def journal_page(request: Request, journal_id: int):
 
 def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal) -> dict:
     """Everything a Journal's page reads, decided once: journal.html draws it for a week, and
-    journal_day arranges it as a day's story (TICKET-1390). Commits (it marks the Journal
+    journal_day arranges it as a day's story. Commits (it marks the Journal
     opened and lets the pay question settle where it asks)."""
     gen.mark_opened(sess, journal)
     sess.commit()
@@ -764,7 +764,7 @@ def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal
         decision_lines=decision_lines,
         moments_shown=decisions.SHOWN,
         moments_open=moments_open,
-        # TICKET-1390: what the day's story page reads beside the context above.
+        # What the day's story page (journal_day) reads beside the context above.
         record=record,
         held_said=bool(facts.get("held")),
         revealed=bool(day_trips) and (skipped or not waiting),

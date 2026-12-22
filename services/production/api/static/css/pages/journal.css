@@ -1,9 +1,9 @@
-/* The Journal day as one story (TICKET-1390, journal_day.html). Every class is jx-, so nothing
+/* The Journal day as one story (journal_day.html). Every class is jx-, so nothing
    here reaches another page. Tokens from tokens.css; components.css is untouched.
    Phone: one column. Desktop (900px and up): the story (result, turn) left, the timeline right
    and sticky; the taps stay one centred column. */
 
-/* ---- TICKET-1390: the day page ---- */
+/* ---- the day page (journal_day.html) ---- */
 .jx { --jx-pad: var(--space-4); display: flex; flex-direction: column; gap: var(--jx-pad); }
 .jx > * { margin: 0; min-width: 0; }
 .jx .card { padding: var(--jx-pad); margin: 0; }

@@ -1,4 +1,4 @@
-"""A Journal day as one story (TICKET-1390): its taps one at a time before the result, then the
+"""A Journal day as one story (the Journal redesign): its taps one at a time before the result, then the
 day.
 
 The day's figures, questions and taps are the ones ``routes_journal.journal_context`` decides for

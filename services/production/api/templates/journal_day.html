@@ -1,4 +1,4 @@
-{#- A Journal day as one story (TICKET-1390; journal_day.story arranges it, journal_context
+{#- A Journal day as one story (journal_day.story arranges it, journal_context
     decides every figure, question and tap). Until every question the day asks is answered or
     skipped, one question at a time and never the result (hindsight; TICKET-915); then the day:
     its result, the turn, every trade in the order opened, and the next day to look back at.
@@ -42,7 +42,7 @@
     </form>
     {%- else %}
     <p class="jx-step__top"><span>Before you see how it ended</span><span><span class="num">{{ Figure(current + 1, "taps")|count }}</span> of <span class="num">{{ Figure(steps|length, "taps")|count }}</span></span></p>
-    <div class="jx-dots" role="progressbar" aria-label="Taps answered" aria-valuemin="0" aria-valuemax="{{ steps|length }}" aria-valuenow="{{ current }}">{% for x in steps %}<span class="jx-dot{% if x.done %} jx-dot--done{% elif loop.index0 == current %} jx-dot--now{% endif %}"></span>{% endfor %}</div>
+    <div class="jx-dots" role="progressbar" aria-label="Taps answered" aria-valuemin="0" aria-valuemax="{{ Figure(steps|length, "taps")|count }}" aria-valuenow="{{ Figure(current, "taps")|count }}">{% for x in steps %}<span class="jx-dot{% if x.done %} jx-dot--done{% elif loop.index0 == current %} jx-dot--now{% endif %}"></span>{% endfor %}</div>
     {%- if s.kind == "card" %}
     <p class="jx-step__trade">{{ trade_line(s.trade) }}</p>
     <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
