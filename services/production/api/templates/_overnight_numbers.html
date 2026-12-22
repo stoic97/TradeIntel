@@ -1,4 +1,6 @@
-{#- Held overnight as Your numbers counts it: what it reads, and its rows. -#}
+{#- Held past the day as Your numbers counts it: the one held set, every book, shares included;
+    what it reads, and its rows. Where these trades are a part of his record, it says how many
+    of the whole record's held positions it shows. -#}
 {% from "_numbers_table.html" import table %}
-  <p class="body-small numbers__thin">Options and futures closed on a later day than you opened them.{% if overnight.longest %} The longest was held <a class="link" href="{{ overnight.longest_href }}">{{ Figure(overnight.longest, "days")|count }} {{ "day" if overnight.longest == 1 else "days" }}</a>.{% endif %}{% if overnight.shares %} <span class="num">{{ Figure(overnight.shares, unit_noun())|count }}</span> {{ unit_noun(1) ~ " in shares is" if overnight.shares == 1 else unit_noun() ~ " in shares are" }} counted apart.{% endif %}</p>
+  <p class="body-small numbers__thin">Every position you closed on a later day than you opened it, in every book, shares included.{% if overnight.whole %} <span class="num">{{ Figure(overnight.held, "positions")|count }}</span> of your <span class="num">{{ Figure(overnight.whole, "positions")|count }}</span> positions held past the day {{ "is" if overnight.held == 1 else "are" }} in the trades shown here.{% endif %}{% if overnight.longest %} The longest was held <a class="link" href="{{ overnight.longest_href }}">{{ Figure(overnight.longest, "days")|count }} {{ "day" if overnight.longest == 1 else "days" }}</a>.{% endif %}</p>
   {{ table(overnight.rows, "overnight-title") }}

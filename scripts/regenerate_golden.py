@@ -11,14 +11,20 @@ is to read the diff. So this script prints the diff and refuses to write unless
 Each broker has its own golden; ``--groww`` regenerates Groww's (TICKET-895), ``--zerodha``
 Zerodha's (TICKET-1281), and ``--upstox``, ``--angelone`` and ``--fyers`` theirs (TICKET-1282).
 Since TICKET-1287 those four are read from their maps, through the registry, as an upload is.
+``--across-brokers`` regenerates the golden of one review across two brokers (TICKET-1289): two
+made-up brokers' own records, each read alone and then together.
 """
 
 from __future__ import annotations
 
 import difflib
 import hashlib
+import json
 import sys
+from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from services.production.ctr.adapters import groww_orders
 from services.production.ctr.adapters.dhan_tradebook import parse
@@ -26,6 +32,9 @@ from services.production.ctr.intake import outcomes as oc
 from services.production.ctr.intake import pipeline as pl
 from services.production.ctr.reconstruct import reconstruct
 from services.production.ctr.snapshot import canonical_json, snapshot
+from services.production.mirror import across_brokers as ab
+from services.production.mirror import metrics as mx
+from services.shared.schemas import scope_v1 as s1
 
 FIXTURE = Path("data/fixtures/dhan_tradebook_sample.csv")
 GOLDEN = Path("data/golden/dhan_tradebook_sample.ctr.json")
@@ -93,6 +102,131 @@ def build_zerodha() -> str:
     return build_other("zerodha_tradebook_v1", ZERODHA_FIXTURE)
 
 
+ACROSS_FIXTURE = Path("data/fixtures/across_brokers_sample.json")
+ACROSS_GOLDEN = Path("data/golden/across_brokers_sample.json")
+
+
+def across_records(fixture: Path = ACROSS_FIXTURE) -> list[ab.BrokerRecord]:
+    """The made-up brokers' own records, each trip as its own broker's record gives it."""
+    ist = ZoneInfo("Asia/Kolkata")
+    records = []
+    for broker in json.loads(fixture.read_text(encoding="utf-8"))["brokers"]:
+        trips = []
+        for t in broker["trips"]:
+            entry = datetime.fromisoformat(f"{t['day']}T{t['entry']}:00").replace(tzinfo=ist)
+            # Twenty minutes after its entry; on its exit_day, where it gives one (held overnight).
+            exit_ts = entry + timedelta(minutes=20)
+            if "exit_day" in t:
+                exit_ts = datetime.fromisoformat(f"{t['exit_day']}T09:30:00").replace(tzinfo=ist)
+            trips.append(
+                mx.Trip(
+                    trip_id=t["id"],
+                    symbol=t["symbol"],
+                    trading_day=t["day"],
+                    entry_ts=entry,
+                    exit_ts=exit_ts,
+                    holding_seconds=int((exit_ts - entry).total_seconds()),
+                    net=Decimal(t["net"]),
+                    lots=1,
+                    risk_unit_source=s1.RiskUnitSourceV1.DECLARED_BUDGET,
+                    is_option=True,
+                    gross=Decimal(t["gross"]),
+                )
+            )
+        records.append(ab.BrokerRecord(key=broker["key"], name=broker["name"], trips=tuple(trips)))
+    return records
+
+
+def _days(days: list[mx.DayNet]) -> list[dict]:
+    return [{"day": d.trading_day, "net": str(d.net), "trades": d.trips} for d in days]
+
+
+def _whole(trips) -> str:
+    return str(sum((t.net for t in trips), Decimal(0)))
+
+
+def _charges(trips) -> str | None:
+    if any(t.gross is None for t in trips):
+        return None
+    return str(sum((t.gross - t.net for t in trips), Decimal(0)))
+
+
+def build_across_brokers() -> str:
+    """Each broker's own figures read alone, then the record across both: days, books, the
+    whole, each broker's charges and every trip, as the combined review gives them."""
+    records = across_records()
+    alone = {}
+    for r in records:
+        trips = list(r.trips)
+        counted = ab.counted_of(trips)  # its own review's same-day trades
+        books: dict[str, list[mx.Trip]] = {}
+        for t in counted:
+            books.setdefault(mx.trade_book(t), []).append(t)
+        alone[r.key] = {
+            "days": _days(mx.daily_series(counted)),
+            "whole": _whole(counted),
+            "charges": _charges(trips),  # every trip's, as its own review's charges are
+            "books": {name: _whole(ts) for name, ts in books.items()},
+            "held": len(trips) - len(counted),
+        }
+    combined = ab.combine(records)
+    charges = combined.charges_by_broker()
+    together = {
+        "days": _days(combined.days()),
+        "whole": str(combined.whole()),
+        "held": len(combined.held),
+        "charges": {k: None if v is None else str(v) for k, v in charges.items()},
+        "books": {name: _whole(ts) for name, ts in combined.books().items()},
+        "trips": [
+            {
+                "id": t.trip_id,
+                "broker": combined.broker_of(t),
+                "own_id": combined.source_id(t),
+                "day": t.trading_day,
+                "book": combined.book(t),
+                "gross": str(t.gross),
+                "net": str(t.net),
+                "held": t in combined.held,
+            }
+            for t in combined.trips
+        ],
+    }
+    return canonical_json({"alone": alone, "combined": together, "printed": _printed(records)})
+
+
+def _printed(records: list[ab.BrokerRecord]) -> dict:
+    """The figures as the pages print them, in whole rupees. Each broker alone, as its own
+    review prints them: a day and a book are its same-day trades' own printed figures added
+    (``trade_nets`` over its record, ``printed_sum``, as its Your numbers); its same-day whole is
+    the exact sum cut once. Then the combined page's (``all_brokers.build``)."""
+    from services.production.api import all_brokers, formatting
+    from services.production.api import scope_map as SM
+
+    alone = {}
+    for r in records:
+        nets = SM.trade_nets(list(r.trips))
+        counted = ab.counted_of(r.trips)
+        days: dict[str, list[mx.Trip]] = {}
+        books: dict[str, list[mx.Trip]] = {}
+        for t in counted:
+            days.setdefault(t.exit_ts.date().isoformat(), []).append(t)
+            books.setdefault(mx.trade_book(t), []).append(t)
+        alone[r.key] = {
+            "days": {d: str(SM.printed_sum(ts, nets)) for d, ts in sorted(days.items())},
+            "books": {b: str(SM.printed_sum(ts, nets)) for b, ts in books.items()},
+            "whole": str(formatting.whole(sum((t.net for t in counted), Decimal(0)))),
+        }
+    review = all_brokers.build(records)
+    return {
+        "alone": alone,
+        "combined": {
+            "days": {d.trading_day: str(d.net) for d in review.days},
+            "books": {b.name: str(b.net) for b in review.books},
+            "whole": str(review.whole),
+        },
+    }
+
+
 def main() -> int:
     global GOLDEN
     other = next((OTHERS[flag] for flag in OTHERS if flag in sys.argv), None)
@@ -102,6 +236,9 @@ def main() -> int:
     elif "--groww" in sys.argv:
         GOLDEN = GROWW_GOLDEN
         fresh = build_groww()
+    elif "--across-brokers" in sys.argv:
+        GOLDEN = ACROSS_GOLDEN
+        fresh = build_across_brokers()
     elif "--zerodha" in sys.argv:
         GOLDEN = ZERODHA_GOLDEN
         fresh = build_zerodha()
