@@ -34,7 +34,8 @@ SENTENCE = (
     "Scope reads your broker's trade file and shows where your results came from, trade by trade."
 )
 LINES = (
-    "Brokers: Dhan, Groww, Zerodha and Fyers.",
+    # Changed by hand for TICKET-1374: the door names Connect's six cards, in Connect's order.
+    "Brokers: Zerodha, Dhan, Upstox, Groww, Angel One and Fyers.",
     # Changed by hand for TICKET-1320: "password" is exact; a connection takes a key, not it.
     "We never ask for your broker password.",
     "No buy or sell calls. Free today.",
@@ -162,7 +163,7 @@ def test_under_the_buttons_four_short_lines_and_one_link_to_plusev_scope(engine,
 
 def test_the_brokers_line_names_every_broker_scope_reads(engine):
     text = words(visitor().get("/").text)
-    assert "Brokers: Dhan, Groww, Zerodha and Fyers." in text
+    assert "Brokers: Zerodha, Dhan, Upstox, Groww, Angel One and Fyers." in text
 
 
 def test_the_whole_door_is_sixty_words_or_fewer(engine, _a_count):
