@@ -402,12 +402,17 @@ def test_the_page_its_rows_and_the_links_to_it(client):
     assert 'href="/process"' in client.get("/mirror").text
 
 
-def test_home_previews_three_rows(client):
+def test_home_previews_your_process(client):
+    """TICKET-1364: the three-row preview became Home's Your process (signed in 1362's D9): the
+    five habits, those the record can split, in their order, opening /process."""
     home = client.get("/").text
-    preview = re.search(r'<section class="card process-preview".*?</section>', home, re.DOTALL)
-    assert preview, "no preview on Home"
-    names = re.findall(r'class="process-preview__name">([^<]+)<', preview.group(0))
-    assert names == ["Risk", "Sizing", "Consistency"]
+    preview = re.search(r'<section class="card hm-sec hm-hab".*?</section>', home, re.DOTALL)
+    assert preview, "no Your process on Home"
+    assert 'href="/process">Your process ›</a>' in preview.group(0)
+    names = re.findall(r'class="hm-hab__name">([^<]+)<', preview.group(0))
+    order = ["After a win or loss", "First 30 minutes", "Size", "Risk", "Consistency"]
+    assert names and names == [n for n in order if n in names], names
+    assert "Consistency" in names
 
 
 def test_it_follows_the_report_filter(client):

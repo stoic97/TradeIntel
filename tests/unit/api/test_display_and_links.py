@@ -114,12 +114,11 @@ def test_the_walk_counts_a_link_it_never_fetched_as_one_that_does_not_open(rende
 def test_the_report_card_says_one_trade(demo):
     home = text(demo.get("/").text)
     assert not re.search(r"\b1 trades", home)
-    if "Start here" in home:  # TICKET-1242: the books are on Scope home, under "Your books"
-        home = text(demo.get("/mirror").text)
-        assert not re.search(r"\b1 trades", home)
-        assert re.search(r"\+₹[\d,]+ 1 trade\b", home), home
-    else:
-        assert re.search(r"Stocks, ETFs and futures \+₹[\d,]+ · 1 trade\b", home)
+    # TICKET-1364: the books' split left Home (it was there only without a Start here card); it
+    # is on Scope home, under "Your books".
+    scope = text(demo.get("/mirror").text)
+    assert not re.search(r"\b1 trades", scope)
+    assert re.search(r"\+₹[\d,]+ 1 trade\b", scope), scope
 
 
 # ---------- 4, 5, 6. Home's card ----------
@@ -262,7 +261,11 @@ def test_a_signed_figure_never_wraps_from_its_sign(demo):
 
 def test_the_best_and_worst_five_dates_are_grouped_by_their_bars(demo):
     html = demo.get("/mirror/chapter/1").text
-    days = re.search(r'<span class="money-days">(.*?)</span></span>', html, re.DOTALL)
+    days = re.search(
+        r'<span class="money-bars">.*?<span class="money-days">(.*?)<span class="figure__axis">',
+        html,
+        re.DOTALL,
+    )
     assert days, "no dates on the card"
     words = text(days.group(1))
     assert "Best five:" in words and "Worst five:" in words

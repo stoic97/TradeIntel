@@ -240,24 +240,6 @@ def test_four_rules_or_none_are_refused(engine):
     )
 
 
-def test_the_home_card_pulls_him_back_only_when_a_day_is_waiting(engine, monkeypatch):
-    assert importlib.util.find_spec("services.production.api.routes_challenge"), (
-        "no routes_challenge"
-    )
-    routes_challenge = importlib.import_module("services.production.api.routes_challenge")
-    client = signed_in(engine)
-    set_rule(client)
-    # A day the exchange calendar covers: past its last announced day no day is waiting.
-    monkeypatch.setattr(routes_challenge, "trader_today", lambda: date(2026, 12, 1))
-    start(client, engine)
-    with make_session(engine) as sess:
-        first = date.fromisoformat(sess.scalars(select(m.Challenge.start_day)).one())
-    monkeypatch.setattr(routes_challenge, "trader_today", lambda: first - timedelta(days=1))
-    assert "is waiting" not in client.get("/").text
-    monkeypatch.setattr(routes_challenge, "trader_today", lambda: first + timedelta(days=1))
-    assert "Upload today's file. Day 1 of your challenge is waiting." in client.get("/").text
-
-
 def test_stop_share_and_remove_the_link(engine):
     client = signed_in(engine)
     set_rule(client)

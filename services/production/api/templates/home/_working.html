@@ -1,0 +1,35 @@
+{#- What's working: money rows first (books and findings whose better side made money, never
+    the Start here finding), then the positive or neutral observations that hold for him, four rows
+    in all (home_habits.working, home_habits.noticed). No red row. Hidden with none. -#}
+{%- set money = hm.works[:4] %}
+{%- set notes = hm.noticed[:4 - money|length] %}
+{%- set icons = {
+  "money": '<path d="M5 3h7M5 6h7M5 3c3 0 4 1.5 4 3s-1 3-4 3l5 5"/>',
+  "calendar": '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+  "stack": '<rect x="3" y="9" width="10" height="3" rx="1"/><rect x="4" y="5.5" width="8" height="3" rx="1"/><path d="M5 4h6"/>',
+  "star": '<path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.6.7 3.8L8 11.1l-3.4 1.8.7-3.8L2.5 6.5l3.8-.5z"/>',
+} %}
+{%- if money or notes %}
+<section class="card hm-sec hm-works" aria-labelledby="hm-works">
+  <div class="hm-head"><h2 class="card-title" id="hm-works">What's working</h2><a class="link link--back" href="/mirror">All of Scope ›</a></div>
+  <ol class="hm-wl">
+    {%- for c in money %}
+    <li><{{ 'a' if c.href else 'div' }} class="hm-wl__row" data-working="money"{% if c.href %} href="{{ c.href }}"{% endif %}>
+      <span class="hm-wl__ic hm-wl__ic--money"><svg class="hm-wl__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">{{ icons.money|safe }}</svg></span>
+      <span class="hm-wl__text"><span class="hm-wl__group">{{ c.group }}</span> {{ c.label }}</span>
+      <span class="hm-wl__fig num num--{{ c.net|tone }}">{{ Figure(c.net, "rupees")|rupees }}</span>
+      <span class="hm-wl__go" aria-hidden="true">{% if c.href %}›{% endif %}</span>
+      {%- if money|length > 1 %}<span class="hm-wl__bar"><span style="width: {{ c.w }}%"></span></span>{% endif %}
+    </{{ 'a' if c.href else 'div' }}></li>
+    {%- endfor %}
+    {%- for n in notes %}
+    <li><a class="hm-wl__row" data-working="{{ n.key }}" href="{{ n.href }}">
+      <span class="hm-wl__ic"><svg class="hm-wl__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">{{ icons[n.icon or "calendar"]|safe }}</svg></span>
+      <span class="hm-wl__text">{{ n.text }}</span>
+      <span class="hm-wl__fig num{% if n.figure is defined and n.figure is not none %} num--{{ n.figure|tone }}{% endif %}">{% if n.figure is defined and n.figure is not none %}{{ Figure(n.figure, "rupees")|rupees }}{% endif %}</span>
+      <span class="hm-wl__go" aria-hidden="true">›</span>
+    </a></li>
+    {%- endfor %}
+  </ol>
+</section>
+{%- endif %}

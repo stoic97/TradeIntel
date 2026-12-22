@@ -3,8 +3,10 @@
 Signed out, "/" is the navy door: one sentence, a button to sign up and one to the
 sample, and the way back in. Signed in with a record, it is home: one story, starting with
 Account progress (who he is, his three KPIs, his edge and his P&L candles), with Open Scope
-and Upload new trades in its top row. Signed in without a record yet, it sends the trader
-where landing_for says he belongs, because a home with nothing on it is not a destination.
+and Upload new trades in its top row; then Recently, Know your numbers, Your process, What's
+working, Net P&L by day of week, Your focus and What Scope found. Signed in without a record
+yet, it sends the trader where landing_for says he belongs, because a home with nothing on it is
+not a destination.
 """
 
 from __future__ import annotations
@@ -22,28 +24,22 @@ from services.production.api import (
     formatting,
     fyers_fetch,
     groww_fetch,
+    home_habits,
     home_numbers,
     home_recent,
-    process,
-    routes_challenge,
     routes_rules,
     upstox_fetch,
     week_card,
     zerodha_fetch,
 )
-from services.production.api import days_worth_a_look as worth
 from services.production.api import home_progress as HP
 from services.production.api import scope_map as SM
-from services.production.api import year_view as YV
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
-from services.production.api.routes_journal import trades_of, trips_of
-from services.production.api.routes_mirror import start_here
 from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
 from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
-from services.production.journal import generate as gen
 from services.production.mirror import loader
 
 router = APIRouter()
@@ -51,14 +47,6 @@ router = APIRouter()
 # The landing page's browser tab says what the product does, as trading products' landing tabs
 # do; every other page keeps "<page> · PlusEV Scope" (layout.html).
 DOOR_TAB_TITLE = "PlusEV Scope · See what your tradebook has been hiding"
-
-DAYS_ON_HOME = 3
-"""Journal rows on home; the Journal tab has the rest."""
-
-
-def _period(journal) -> str:
-    start, end = formatting.day(journal.period_start), formatting.day(journal.period_end)
-    return start if start == end else f"{start} – {end}"
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -106,32 +94,21 @@ def home(request: Request):
             request.state.connected_note = note
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
-        # The first of the same list the Journal tab leads with, so the two can't disagree.
-        flags = worth.flags_by_day(trips, outcomes.unit_of(imp))
-        named = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)[:DAYS_ON_HOME]
-        shown = named or gen.surface(sess, trader=trader).latest[:DAYS_ON_HOME]
-        latest = []
-        for journal in shown:
-            covered = trips_of(sess, trader, journal)
-            latest.append(
-                {
-                    "id": journal.id,
-                    "period": _period(journal),
-                    "trades": len(trades_of(covered)),
-                    "net": sum(t.net for t in covered),
-                    "why": " · ".join(f.label for f in flags[journal.period_start])
-                    if named
-                    else None,
-                }
-            )
+        # Your process, What's working, day of week, Your focus, What Scope found; and the Start
+        # here group Your edge reads, off the same hero groups so the record is built once.
+        hm = home_habits.home_context(request, sess, trader, trips, imp)
+        card = hm.pop("card")
         # Account progress (the new Home's top): his ID strip, the three KPIs, Your edge (the
         # Start here finding) and the P&L candles. Home is the whole record: the card reads every
         # trade, not the report's filter, and its own chips choose a book and a timeframe.
-        card = start_here(request)
         nets = SM.trade_nets(trips)
         chip = broker_chip.chip_for(sess, trader)
         imported = formatting.local_day(imp.created_at)
         calculated = charge_record.known(sess, imp)
+        edge = HP.finding(card)
+        recent = _recently_and_numbers(
+            request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
+        )
         return page(
             request,
             "home_signed_in.html",
@@ -144,7 +121,7 @@ def home(request: Request):
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
             kpis=HP.kpis(trips, nets),
-            finding=HP.finding(card),
+            finding=edge,
             how=HP.candles(
                 trips,
                 imp,
@@ -153,21 +130,19 @@ def home(request: Request):
                 calculated=calculated,
             ),
             gross_only=not (imp.fees_available or calculated),
-            latest=latest,
-            days_heading="Days worth a look" if named else "Latest Journals",
-            process_preview=process.home_preview(trips),
-            challenge=routes_challenge.home_card(sess, trader, trips),
             # One line after each session's trades arrive: his latest complete day against his
             # rules, opening that day on Your rules.
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
-            # His year in review, the first fourteen days of January.
-            year_link=YV.home_link_year(trips, YV.today()),
             # Recently (with "Your week ›", the week card's way in) and Know your numbers.
-            **_recently_and_numbers(
-                request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
-            ),
+            **recent,
+            hm=hm,
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
-            tour=SM.home_tour(),
+            # Each step lights its place, or the place that holds it when that is not shown.
+            tour=SM.home_tour(
+                edge=edge is not None,
+                focus=bool(hm["focus"] or hm["focus_opts"]),
+                week=bool(recent["week_href"]),
+            ),
             tour_key="home",
             tour_auto=False,
         )

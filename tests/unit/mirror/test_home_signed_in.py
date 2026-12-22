@@ -5,7 +5,6 @@ Through the app, with the 40-trade fixture trader signed in.
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import UTC, datetime
 
@@ -16,7 +15,6 @@ from services.production.accounts import auth
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
-from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
 
 
@@ -53,37 +51,33 @@ def test_without_journals_there_is_no_empty_journal_list(client):
 
 
 def test_the_days_say_their_day_their_trades_and_their_net(client, engine):
+    """TICKET-1364: the days list left Home (Your Journals leads with it, and Home's nav opens
+    it). The day, its trades and its net are said on the day's own Journal."""
+    from services.production.journal import generate as gen
+
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
-        imp = sess.scalars(select(m.Import)).one()
-        trips = [t for t in sess.scalars(select(m.Trip)) if t.trading_day == "2026-09-01"]
-        sess.add(
-            m.Journal(
-                trader_id=trader.id,
-                import_id=imp.id,
-                unit=s.JournalUnit.DAY,
-                period_start="2026-09-01",
-                period_end="2026-09-01",
-                version_no=1,
-                generated_at=datetime.now(UTC),
-                opened_at=None,
-                trip_ids=json.dumps([t.trip_id for t in trips]),
-                sections="{}",
-            )
-        )
+        gen.for_import(sess, trader=trader)
         sess.commit()
+        wanted = sess.scalars(
+            select(m.Journal.id).where(
+                m.Journal.period_start == "2026-09-01", m.Journal.period_end == "2026-09-01"
+            )
+        ).one()
+        trips = [t for t in sess.scalars(select(m.Trip)) if t.trading_day == "2026-09-01"]
         net = sum(t.net for t in trips)
         count = len(trips)
-    body = client.get("/").text
-    assert '<h2 class="card-title">Latest Journals</h2>' in body, (
-        "this one day isn't one the report named"
-    )
-    row = re.search(r'<a class="latest__row" href="/journals/\d+">(.*?)</a>', body).group(1)
-    assert '<span class="body">01 Sep 2026</span>' in row
-    assert f">{count} trades</span>" in row
-    from services.production.api.formatting import rupees, tone
+    assert "Latest Journals" not in client.get("/").text
+    from services.production.api.formatting import rupees
 
-    assert f'num--{tone(net)}">{rupees(net)}</span>' in row
+    day = client.get(f"/journals/{wanted}?then=day").text
+    said = " ".join(re.sub(r"<[^>]+>", " ", day).split())
+    assert "Journal 01 Sep 2026" in said
+    # The day, trade by trade: a row a trade under the table's head row.
+    table = day[day.index("trade by trade") :]
+    table = table[: table.index("</table>")]
+    assert table.count("<tr") - 1 == count
+    assert f"finished {rupees(net)} ." in said
 
 
 def test_signed_in_without_a_record_goes_where_he_belongs(engine):
