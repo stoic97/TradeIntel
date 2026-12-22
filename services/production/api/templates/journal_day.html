@@ -63,7 +63,7 @@
     </form>
     {%- else %}
     {#- The pay question's words sit inside its own form (one-question), so nothing else on the
-        page states a price (1185). -#}
+        page states a price. -#}
     <form class="jx-chips jx-chips--pay" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
       <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
       <p class="body-small jx-step__sub">One question, and it changes nothing about your account</p>

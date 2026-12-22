@@ -770,6 +770,7 @@ def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal
         revealed=bool(day_trips) and (skipped or not waiting),
         skipped=skipped,
         opened_trade=opened_trade,
+        opened_order=[t["trip_id"] for t in trades],
     )
 
 

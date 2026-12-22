@@ -172,17 +172,14 @@ def story(sess, trader: m.Trader, ctx: dict) -> dict:
     journal = ctx["journal"]
     record = ctx["record"]
     rows = [*ctx["rows"], *ctx["rest_rows"]]
-    by_id = {t.trip_id: t for t in record}
 
     the_steps = steps(ctx)
     current = next((i for i, s in enumerate(the_steps) if not s["done"]), None)
     revealed = ctx["skipped"] or (not ctx["ask_first"] and current is None)
 
     # Every trade in the order he opened it, with the card's own figure (one figure per trade).
-    ordered = sorted(
-        rows,
-        key=lambda r: (by_id[r["trip_id"]].entry_ts if r["trip_id"] in by_id else 0, r["trip_id"]),
-    )
+    at = {trip_id: i for i, trip_id in enumerate(ctx["opened_order"])}
+    ordered = sorted(rows, key=lambda r: at.get(r["trip_id"], len(at)))
     counts, quiet = pattern(ctx["decision_lines"], len(rows))
     tags: dict[str, list[dict]] = {}
     for line in ctx["decision_lines"]:
