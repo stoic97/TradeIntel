@@ -219,7 +219,7 @@ def test_signed_out_and_sample_pages_carry_no_count(engine):
     anon = TestClient(create_app())
     for path in ("/", "/sample/mirror"):
         r = anon.get(path)
-        assert "nav-due" not in r.text, path
+        assert 'class="nav-due"' not in r.text, path
         assert "look back at" not in r.text, path
 
 
@@ -243,7 +243,7 @@ def test_the_count_is_his_alone(engine):
                 )
             )
         sess.commit()
-    assert "nav-due" not in _sign_in("fx2").get("/rules").text
+    assert 'class="nav-due"' not in _sign_in("fx2").get("/rules").text
 
 
 # ---------- gate 2 ----------
@@ -251,7 +251,7 @@ def test_the_count_is_his_alone(engine):
 LOOK_BACK = re.compile(r"^Look back at (.+) · 3 taps ›$")
 
 
-LINK = re.compile(r'<a ([^>]*)>(.*?)</a>', re.S)
+LINK = re.compile(r"<a ([^>]*)>(.*?)</a>", re.S)
 
 
 def _links(page: str) -> list[tuple[str, str, str]]:

@@ -94,6 +94,15 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
 
     context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
+    # The nav's own context: the days waiting on his Journal tab, read once, only when drawn.
+    # Never on /sample (the trader there is invented) or the admin pages.
+    from services.production.api import journal_due
+
+    elsewhere = context.get("sample") or request.url.path.startswith("/admin")
+    own = None if elsewhere else session
+    context.setdefault(
+        "journal_due", journal_due.for_request(request, own, _settings(request).secret_key)
+    )
     # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
     # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
     # the layout says the unit's line once. Nothing rendered is rewritten afterwards.

@@ -121,7 +121,9 @@ def test_a_trader_before_consent_has_a_way_home_too(engine):
 
 def test_the_bottom_nav_leads_with_home_and_keeps_its_tabs(client):
     tabs = re.findall(
-        r'<a class="bottom-nav__item" href="([^"]+)"[^>]*>([^<]+)</a>', client.get("/journals").text
+        r'<a class="bottom-nav__item" href="([^"]+)"[^>]*>([^<]+)'
+        r'(?:<span class="nav-due">.*?</span></span>)?</a>',  # the Journal tab's count
+        client.get("/journals").text,
     )
     assert tabs == [
         ("/", "Home"),
