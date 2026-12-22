@@ -204,8 +204,10 @@ def test_version_2_is_kept_as_it_was_shown():
 
 
 def test_the_diagnosis_consent_is_untouched():
-    assert cs.CURRENT.version == "1"
-    assert cs.version_in_force(s.ConsentPurpose.DIAGNOSIS) == "1"
+    # Version 2 (22 Dec 2026) names Google sign-in and the recovery email; no broker's
+    # connect moved it.
+    assert cs.CURRENT.version == "2"
+    assert cs.version_in_force(s.ConsentPurpose.DIAGNOSIS) == "2"
 
 
 # ---------- gate 5: each broker's read-only sentence is true of its key ----------
