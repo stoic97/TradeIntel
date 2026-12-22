@@ -1,0 +1,11 @@
+{#- Earlier rules, folded at the foot: each rule no longer in force (replaced, paused or for one
+    day) with the period it counted, as the tab listed them (_rule_card.earlier_rule). Quiet, so a
+    rule he paused or changed never drops out of sight; it has no page of its own. -#}
+{% from "_rule_card.html" import earlier_rule %}
+<section class="rx-earlier" data-block="earlier" data-section="earlier">
+  <details><summary class="link">Earlier rules</summary>
+  {%- for v in earlier %}
+  {{ earlier_rule(v) }}
+  {%- endfor %}
+  </details>
+</section>
