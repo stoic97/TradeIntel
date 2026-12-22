@@ -32,6 +32,7 @@ from tests.helpers import worlds
 from tests.helpers.form_token import token_for
 
 KEY = "re_test_key_never_shown"
+PUBLIC = "https://scope.example.test"
 EMAIL = "recover.me@example.com"
 SAME_ANSWER = "If that account has a recovery email, we've sent a link to it."
 NEW_PASSWORD = "a-brand-new-password"
@@ -61,7 +62,7 @@ class FakeResend:
 
 def mail_on(client, resend: FakeResend | None = None):
     state = client.app.state
-    state.settings = dataclasses.replace(state.settings, resend_api_key=KEY)
+    state.settings = dataclasses.replace(state.settings, resend_api_key=KEY, public_url=PUBLIC)
     state.mail_transport = resend or FakeResend()
     return client
 
@@ -207,6 +208,54 @@ def test_forgot_is_capped_per_connection(engine):
     assert answers[0] == 200
 
 
+def test_one_account_is_mailed_at_most_three_times_an_hour_and_the_page_never_says_so(engine):
+    # Review on #539: the connection cap alone lets many connections mail one person. Four asks
+    # for the same account: three emails, four identical answers (a different answer at the cap
+    # would say the account exists).
+    trader = with_recovery_email(engine)
+    resend = trader.app.state.mail_transport
+    before = len(resend.sent)
+    answers = [forgot(visitor_on(trader), worlds.LOGIN_ID) for _ in range(4)]
+    assert len(resend.sent) == before + 3
+    assert {a.status_code for a in answers} == {200}
+    assert all(SAME_ANSWER in html.unescape(a.text) for a in answers)
+
+
+# ---------- links are built on the configured address, never the Host the request named
+
+
+def test_a_forgot_request_naming_another_host_still_mails_a_link_on_the_configured_address(
+    engine,
+):
+    # Review on #539: a link built from the Host header lets anyone who can reach the app with
+    # a Host of their own get a trader a genuine email that sends his token to them.
+    trader = with_recovery_email(engine)
+    resend = trader.app.state.mail_transport
+    visitor = visitor_on(trader)
+    visitor.post(
+        "/password/forgot",
+        data={"who": worlds.LOGIN_ID, "csrf_token": token_for(visitor)},
+        headers={"host": "attacker.example"},
+        follow_redirects=False,
+    )
+    text = resend.sent[-1]["text"]
+    assert f"{PUBLIC}/password/reset?token=" in text
+    assert "attacker.example" not in text
+
+
+def test_the_confirm_link_is_on_the_configured_address_too(engine):
+    trader = mail_on(worlds.client_of(worlds.TRADER, engine))
+    trader.post(
+        "/account/recovery-email",
+        data={"email": EMAIL, "csrf_token": token_for(trader)},
+        headers={"host": "attacker.example"},
+        follow_redirects=False,
+    )
+    text = trader.app.state.mail_transport.sent[-1]["text"]
+    assert f"{PUBLIC}/account/recovery-email/confirm?token=" in text
+    assert "attacker.example" not in text
+
+
 # ---------- the reset link: once, for an hour, and it signs out every older session
 
 
@@ -320,9 +369,26 @@ def test_the_key_is_read_from_the_environment_only(monkeypatch):
     monkeypatch.delenv("SCOPE_RESEND_API_KEY", raising=False)
     assert Settings.from_env().mail_on is False
     monkeypatch.setenv("SCOPE_RESEND_API_KEY", KEY)
+    monkeypatch.setenv("SCOPE_PUBLIC_URL", PUBLIC + "/")
     on = Settings.from_env()
     assert on.mail_on and on.resend_api_key == KEY
+    assert on.public_url == PUBLIC
     assert KEY not in repr(on)
+
+
+def test_the_key_without_the_public_address_stops_the_app_from_starting(monkeypatch):
+    # Every link in an email is built on SCOPE_PUBLIC_URL, so mail without it can't run.
+    import pytest
+
+    from services.production.api.settings import Settings
+
+    monkeypatch.setenv("SCOPE_SECRET_KEY", "k")
+    monkeypatch.setenv("SCOPE_FILE_KEY", "f")
+    monkeypatch.setenv("SCOPE_RESEND_API_KEY", KEY)
+    for missing in ("", "scope.plusev.in", "ftp://scope.plusev.in"):
+        monkeypatch.setenv("SCOPE_PUBLIC_URL", missing)
+        with pytest.raises(RuntimeError, match="SCOPE_PUBLIC_URL"):
+            Settings.from_env()
 
 
 def test_no_page_or_email_carries_the_key(engine):
