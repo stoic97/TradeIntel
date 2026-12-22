@@ -841,6 +841,79 @@ The caps are in `services/production/journal/constants.py`, each with its argume
 - **Someone can't sign up behind a shared connection:** the count is in memory, so
   `systemctl restart scope` clears it.
 
+## Broker sync (TICKET-1338)
+
+After each trading day Scope fetches every live broker connection, with nobody signed in, with
+the same run as Sync now (`routes_broker_account.SYNC`, else the Syncing page's
+`connect_sync.FLOWS`). `scope-broker-sync.timer` starts `scope-broker-sync.service` at 16:00 and at
+23:30 IST, Monday to Friday; each run is `cli broker-sync`, one connection at a time, then it exits, at nice 10,
+half a CPU and 300 MB at most.
+
+**What a run does.** It runs on every weekday (Monday to Friday, India time). It reads the
+exchange calendar the repo keeps (`services/shared/market/exchange_closures.yaml`, NSE's days: the
+equity and F&O session the job runs after). On a weekend, or a weekday the calendar knows NSE was
+shut, it prints `not a trading day` and fetches nothing. On a weekday the calendar has no data for
+it prints `calendar has no data for <day>; syncing anyway` and runs as usual, so a calendar that
+runs out never stops the sync; only the missed-day record (below) waits for the calendar. A repo
+test (`tests/unit/repo/test_exchange_calendar_ahead.py`) fails from 1 November if the next year's
+NSE, BSE or MCX holidays are not in the yaml. On each day it runs, for each connection:
+
+- a trader whose broker consent is not a grant on the version in force that says Scope fetches
+  after each trading day (v4, `after_close`) is skipped, and nothing of his is touched. **Until v4
+  is switched on (made the text in force, reviewed), that is every trader: the job runs and
+  fetches for nobody;**
+- a key that has ended is never sent to the broker: Scope's copy is deleted
+  (`broker_connection.lapse`, as a visit does) and he is asked to reconnect, and for a broker that
+  gives only the day's trades (Zerodha) the day is recorded as missed (`broker_app.missed_days`,
+  migration 0046), on a day the calendar knows NSE traded (never on a day it has no data for);
+- otherwise Sync now's run goes; a failure is kept on the connection by its kind
+  (`note_sync_failed`, so his accounts list says "Sync failed") and tried again only at the next
+  run.
+
+`journalctl -u scope-broker-sync` shows one line per connection (trader id, broker, outcome,
+reason) and a count. Never a key, a token, a secret or an account number.
+
+**Production, once, after the deploy that carries it:**
+
+    cd /srv/scope || exit 1
+    ( set -eu
+      for u in scope-broker-sync.service scope-broker-sync.timer; do
+        cp "deploy/$u" "/etc/systemd/system/$u"
+      done
+      systemctl daemon-reload
+      systemctl enable --now scope-broker-sync.timer
+      systemctl is-active scope-broker-sync.timer
+      systemctl list-timers scope-broker-sync.timer --no-pager
+    ) || echo "STOPPED: fix the line above before going on"
+
+Expected: `active`, and the next run at 16:00 or 23:30 IST. After that run,
+`journalctl -u scope-broker-sync -n 50 --no-pager` ends with `broker-sync: <day>:` and the counts.
+
+**Staging: never install these units there.** A refresh restores production's database and
+staging shares production's file key, so a staging timer would fetch real traders' trades a second
+time. Gate 2's check (one Dhan connection synced at the scheduled time with nobody signed in) runs
+one named account on staging, from a transient timer that is gone after it fires. Set `WHO=` to
+the founder's own staging login id, and `AT=` to a time a few minutes ahead, in India time:
+
+    cd /srv/scope-staging || exit 1
+    WHO=
+    AT=
+    ( set -eu
+      [ -n "$WHO" ] && [ -n "$AT" ] || { echo "STOP: fill WHO= and AT="; exit 1; }
+      systemd-run --unit scope-broker-sync-check --uid scope --gid scope \
+        --on-calendar "*-*-* $AT:00 Asia/Kolkata" --timer-property=RemainAfterElapse=no \
+        --property EnvironmentFile=/etc/scope/staging.env \
+        --property WorkingDirectory=/srv/scope-staging \
+        /srv/scope-staging/.venv/bin/python -m services.production.api.cli broker-sync \
+        --login-id "$WHO"
+      systemctl list-timers scope-broker-sync-check --no-pager
+    ) || echo "STOPPED: fix the line above before going on"
+
+Sign out everywhere before `AT=`. After it fires, `journalctl -u scope-broker-sync-check --no-pager`
+shows `dhan done` for that one connection (once v4 is switched on; before that, `dhan skipped
+(consent)`), and his header chip on staging shows the new
+"Fetched" time. The transient timer removes itself once it has run.
+
 ## What this does not cover
 
 Postgres (ADR-005, Phase 1), a second app process, log shipping, uptime

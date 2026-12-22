@@ -295,20 +295,14 @@ def test_every_entry_is_a_registry_broker_with_a_shape_the_frame_draws():
         assert cf.said(cf.submit_button(html)) in (f"Continue to {g.name}", f"Connect {g.name}")
 
 
-# Connect pages built before the frame, each moving onto it in a follow-up ticket (review of
-# 20 Dec 2026): until then each keeps its own template. Dhan is not among them.
-NOT_YET_ON_THE_FRAME = frozenset({"zerodha", "upstox", "groww", "fyers"})
-
-
 def test_there_is_no_per_broker_connect_template():
-    """The frame is one file; Dhan's own one-column page is gone, and no broker has its own but
-    the pages still to move onto the frame."""
+    """The frame is one file; Dhan's own one-column page is gone, and no broker has its own.
+
+    Changed by hand for 1351 (gate 8, comment 18852): the carve-out for the four pages still to
+    move onto the frame is gone, now that they render through it."""
     assert (TEMPLATES / "connect" / "_frame.html").is_file()
     assert (TEMPLATES / "connect" / "broker.html").is_file()
-    assert "dhan" not in NOT_YET_ON_THE_FRAME
     for key in cf.registry_keys():
-        if key in NOT_YET_ON_THE_FRAME:
-            continue
         assert not (TEMPLATES / "connect" / f"{key}.html").exists(), key
 
 

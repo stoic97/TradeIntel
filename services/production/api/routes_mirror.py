@@ -42,6 +42,7 @@ from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
+from services.production.api import year_view as YV
 from services.production.api.routes_consent import has_diagnosis_consent, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import declared as charge_declared
@@ -136,19 +137,7 @@ def load_record(request: Request):
         entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
         unit = outcomes.unit_of(imp)  # what a line counts
         if is_sample(request):
-            return None, (
-                trips,
-                imp,
-                _with_close_bars(
-                    sess,
-                    imp,
-                    _with_bars(
-                        sess,
-                        imp,
-                        SF.record_context(trips, waterfall.build(entries, trips), unit),
-                    ),
-                ),
-            )
+            return None, (trips, imp, whole_record(sess, trader, trips, imp))
         asked = RF.decode(request.cookies.get(RF.COOKIE))
         chosen = RF.valid(asked, trips, new_days)
         request.state.report_chosen = chosen
@@ -179,6 +168,18 @@ def load_record(request: Request):
             context["share"] = replace(context["share"], total=total)
         context["record_books"] = RF.printed_rows(trips, chosen)
         return None, (shown, imp, context)
+
+
+def whole_record(sess, trader, trips, imp) -> dict:
+    """Every figure the Mirror and the Scope read, over his whole record with no report filter:
+    what /sample reads, and what the API's report answers."""
+    entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
+    unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+    return _with_close_bars(
+        sess,
+        imp,
+        _with_bars(sess, imp, SF.record_context(trips, waterfall.build(entries, trips), unit)),
+    )
 
 
 def _with_bars(sess, imp, context: dict) -> dict:
@@ -312,7 +313,7 @@ def scope_home(request: Request):
         calculated=charges_known,
     )
     # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
-    items = hero_groups(request, trips, imp, context, home["chapters"][1]["answer"])
+    items = hero_groups(request, trips, imp, context)
     home["view"] = HG.view(
         items, context["share"].total, gross=not (imp.fees_available or charges_known)
     )
@@ -332,12 +333,27 @@ def scope_home(request: Request):
         calculated=calculated,
         calc=calc,
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
+        # His year in review, from the facts index; never on the sample.
+        year_link=None if is_sample(request) else max(YV.years(history), default=None),
         start_here=HG.start_here(items),
+        rules_home=_rules_home(request, history, imp),
         **home,
     )
 
 
-def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> list[dict]:
+def _rules_home(request: Request, trips, imp) -> dict | None:
+    """The Start here card's line on his rules (routes_rules.home_line), over his whole record;
+    none on the sample, which is no one's rules."""
+    if is_sample(request):
+        return None
+    from services.production.api import routes_rules
+
+    with make_session(request.app.state.engine) as sess:
+        trader = sess.get(m.Trader, imp.trader_id)
+        return routes_rules.home_line(sess, trader, trips, imp)
+
+
+def hero_groups(request: Request, trips, imp, context: dict) -> list[dict]:
     """Home's four groups on the record a hero screen reads (routes_hero: the same trades, the
     same filter, the same earlier reading), so each wedge is that screen's own aha."""
     from services.production.api import routes_hero  # it reads this module's record
@@ -345,7 +361,7 @@ def hero_groups(request: Request, trips, imp, context: dict, patterns: dict) -> 
     with make_session(request.app.state.engine) as sess:
         expiries = loader.expiries_for(sess, imp)
         earlier = routes_hero._earlier(sess, request, imp)
-    return HG.groups(H.Record(trips, imp, context, expiries), earlier, patterns)
+    return HG.groups(H.Record(trips, imp, context, expiries), earlier)
 
 
 def start_here(request: Request) -> dict | None:
@@ -356,8 +372,7 @@ def start_here(request: Request) -> dict | None:
     if early is not None or record is None:
         return None
     trips, imp, context = record
-    patterns = SF.hub_answers(context, SF.facts(context, imp))[2]
-    return HG.start_here(hero_groups(request, trips, imp, context, patterns))
+    return HG.start_here(hero_groups(request, trips, imp, context))
 
 
 @router.get("/mirror/chapter/{n}", response_class=HTMLResponse)
@@ -385,6 +400,10 @@ def scope_chapter(request: Request, n: int):
         view=SF.chapter_view(n, figs, read=_fact_reads(request, imp)),
         facts=figs,
         imp=imp,
+        # the "What we could not read" card counts "Rows set aside" as its page does
+        set_aside=(
+            _set_aside(request, imp) if any(f.key == "unread" for f in chapter.facts) else None
+        ),
         next_step=SM.chapter_step(n, len(context["worst_days"].days)),
         # The hero screens this chapter opens, one tap each (the founder's ruling of 17 Dec 2026).
         heroes=[{"href": SM.hero_href(h.key), "title": h.title} for h in SM.heroes_in(n)],
@@ -808,6 +827,64 @@ def day_feedback(
 
 
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+YEAR = re.compile(r"\d{4}")
+
+
+def _his_rules(sess, trader) -> list:
+    """The rules he set, for rule adherence (``rules.rule_adherence``)."""
+    from services.production.api.routes_rules import _rules
+
+    return _rules(sess, trader)
+
+
+@router.get("/year/{year}", response_class=HTMLResponse)
+def year_in_review(request: Request, year: str):
+    """His year in review: his own trades in one calendar year, every line opening
+    them. Behind sign-in; no share button, no image export, no public address."""
+    if not YEAR.fullmatch(year):
+        raise HTTPException(status_code=404)
+    chosen = int(year)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return RedirectResponse("/login", status_code=303)
+        if not has_diagnosis_consent(sess, trader):
+            return RedirectResponse("/consent", status_code=303)
+        trips, imp = loader.load_for(sess, trader)
+        mine = YV.of_year(trips, chosen)
+        if not mine:
+            raise HTTPException(status_code=404)
+        wf = waterfall.build(waterfall.load(sess, trader, imp), mine)
+        charges = wf.before - wf.after if wf.steps else None
+        rules = _his_rules(sess, trader)
+    review = YV.build(trips, chosen, charges=charges, rules=rules)
+    hrefs = {
+        "all": YV.list_href(chosen),
+        # The months line counts same-day trades only, so it opens those.
+        "months": YV.list_href(chosen, same_day="yes"),
+        "charges": YV.charges_href(chosen),
+        "high": YV.list_href(chosen, month=review.high.key) if review.high else None,
+        "low": YV.list_href(chosen, month=review.low.key) if review.low else None,
+        "only": YV.list_href(chosen, month=review.only.key) if review.only else None,
+        "hour": YV.list_href(chosen, hour=review.busiest.hour) if review.busiest else None,
+    }
+    return page(
+        request,
+        "year.html",
+        title=YV.TITLE.format(year=chosen),
+        imp=imp,
+        review=review,
+        labels=YV.LABELS,
+        hrefs=hrefs,
+        high_month=YV.month_label(review.high.key) if review.high else None,
+        low_month=YV.month_label(review.low.key) if review.low else None,
+        only_month=YV.month_label(review.only.key) if review.only else None,
+        busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
+        not_back=YV.NOT_BACK,
+        fall_printed=YV.fall_printed,
+        no_fall=YV.NO_FALL,
+        not_enough=YV.NOT_ENOUGH,
+    )
 
 
 @router.get("/mirror/day/{iso}", response_class=HTMLResponse)
@@ -949,6 +1026,12 @@ def _plain_refusal(reason: str) -> str:
     return "Scope could not count this trade when this file was read."
 
 
+def _set_aside(request: Request, imp) -> persist.SetAside:
+    """The card's "Rows set aside", counted as the import check counts it."""
+    with make_session(request.app.state.engine) as sess:
+        return persist.set_aside(sess, imp)
+
+
 def _unread(request: Request, imp) -> dict:
     """The rows behind "What we could not read": every row set aside or not read,
     each with its reason, and every trade refused - as the import review lists them."""
@@ -973,4 +1056,6 @@ def _unread(request: Request, imp) -> dict:
                 (r.row_no, row_words.plain(r.reason)) for r in rows if r.status == "REJECTED"
             ],
             "refused": [_plain_refusal(t.reason) for t in refused],
+            # "Rows set aside" counts what the import check counts, by kind.
+            "set_aside": persist.count_set_aside(rows),
         }

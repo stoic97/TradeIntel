@@ -1,15 +1,22 @@
 {#- "Does this match your trading?" (B4; kit screen 17), under chapters 1-3. One
     <section class="feedback"> in three states - asked, why (after Wrong), recorded -
     swapped in place by htmx. Without JavaScript the form posts and the chapter page
-    comes back with the new state, so the question works either way. -#}
+    comes back with the new state, so the question works either way.
+    A hero screen (which passes `feedback_change_url`) adds one quiet "Change" link once he has
+    answered: it opens the screen with the question asked again (`feedback_changing`), and his
+    answer then is kept as a change. A chapter's question has no such link. -#}
 <section class="feedback" id="feedback" aria-label="Does this match your trading?">
   <h2 class="feedback__question">Does this match your trading?</h2>
-  {%- if feedback.stage == "recorded" %}
+  {%- set changing = feedback_changing is defined and feedback_changing %}
+  {%- if feedback.stage == "recorded" and not changing %}
   <p class="feedback__done" role="status">Recorded. Thank you.</p>
   {%- else %}
   <form method="post" action="{{ feedback_url }}" hx-post="{{ feedback_url }}" hx-target="closest .feedback" hx-swap="outerHTML">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {%- if feedback.stage == "asked" %}
+    {%- if changing %}
+    <input type="hidden" name="change" value="1">
+    {%- endif %}
+    {%- if feedback.stage == "asked" or changing %}
     <div class="feedback__options">
       {%- for value, label in feedback_answers.items() %}<button class="btn btn--pill-small" type="submit" name="answer" value="{{ value }}">{{ label }}</button>{% endfor -%}
     </div>
@@ -23,5 +30,8 @@
       </div></div>
     {%- endif %}
   </form>
+  {%- endif %}
+  {%- if feedback_change_url is defined and feedback.answer and not changing %}
+  <p class="body-small"><a class="link" href="{{ feedback_change_url }}">Change</a></p>
   {%- endif %}
 </section>

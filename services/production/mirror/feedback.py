@@ -11,6 +11,7 @@ The answers are what the kit's screen 17 shows, in its own words.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -187,42 +188,76 @@ def record_reason(sess: Session, *, trader: m.Trader, chapter: int, reason: str)
 
 
 # ---------- the same question on a hero screen, kept against the screen's key ----------
-# A hero screen asks it once, as a chapter does: one answer per screen per trader, never
-# changed, and one optional reason after "Wrong". The caller says which keys are screens
+# A hero screen asks it once per upload (ruling (c), 20 Dec 2026): each upload is a new reading,
+# so his answer belongs to that reading, and a new upload asks again. The same file read again is
+# the same reading: the caller passes `upload`, the import ids that read the bytes he is looking
+# at, newest first, and an answer on any of them stands. Earlier uploads' answers are kept.
+# "Change" lets him change the latest answer on this upload, for a mis-tap: each change is its own
+# row with its time, and the latest stands. A second tap without "Change" is a slip, as before.
+# One optional reason after "Wrong" on an upload. The caller says which keys are screens
 # (scope_map.HEROES); a key it has not declared is never asked.
 
 
-def _hero_row(sess: Session, trader: m.Trader, screen: str) -> m.HeroFeedback | None:
+def _hero_row(
+    sess: Session, trader: m.Trader, screen: str, upload: Sequence[int]
+) -> m.HeroFeedback | None:
+    if not upload:
+        return None
     return sess.scalars(
-        select(m.HeroFeedback).where(
-            m.HeroFeedback.trader_id == trader.id, m.HeroFeedback.screen == screen
+        select(m.HeroFeedback)
+        .where(
+            m.HeroFeedback.trader_id == trader.id,
+            m.HeroFeedback.screen == screen,
+            m.HeroFeedback.import_id.in_(list(upload)),
         )
+        .order_by(m.HeroFeedback.import_id.desc())
+        .limit(1)
     ).first()
 
 
-def hero_state(sess: Session, trader: m.Trader, screen: str) -> State:
-    row = _hero_row(sess, trader, screen)
+def _latest(sess: Session, row: m.HeroFeedback) -> str:
+    """The answer that stands: the latest change, or the first answer when there is none."""
+    changed = sess.scalars(
+        select(m.HeroFeedbackChange.answer)
+        .where(m.HeroFeedbackChange.feedback_id == row.id)
+        .order_by(m.HeroFeedbackChange.id.desc())
+        .limit(1)
+    ).first()
+    return changed or row.answer
+
+
+def hero_state(sess: Session, trader: m.Trader, screen: str, upload: Sequence[int]) -> State:
+    row = _hero_row(sess, trader, screen, upload)
     if row is None:
         return State(None, None)
     reason = sess.scalars(
         select(m.HeroFeedbackReason.reason).where(m.HeroFeedbackReason.feedback_id == row.id)
     ).first()
-    return State(row.answer, reason)
+    return State(_latest(sess, row), reason)
 
 
 def record_hero_answer(
-    sess: Session, *, trader: m.Trader, screen: str, answer: str, import_id: int
+    sess: Session,
+    *,
+    trader: m.Trader,
+    screen: str,
+    answer: str,
+    upload: Sequence[int],
+    change: bool = False,
 ) -> State:
-    """Keep the first answer on a screen; a later one is ignored and the state returned as it is."""
+    """Keep the first answer on a screen for this upload (``upload[0]``, the reading he is
+    looking at). Once there is one, a later answer is kept only as a change he asked for, and
+    only when it differs from the one that stands; anything else is a slip and changes nothing."""
     if answer not in ANSWERS:
         raise NotAsked(f"screen {screen!r}, answer {answer!r}")
-    if _hero_row(sess, trader, screen) is None:
+    row = _hero_row(sess, trader, screen, upload)
+    if row is None:
         sess.add(
             m.HeroFeedback(
                 trader_id=trader.id,
                 screen=screen,
                 answer=answer,
-                import_id=import_id,
+                import_id=upload[0],
                 answered_at=datetime.now(UTC),
             )
         )
@@ -230,15 +265,22 @@ def record_hero_answer(
             sess.flush()
         except IntegrityError:  # a second tap raced the first: the first stands
             sess.rollback()
-    return hero_state(sess, trader, screen)
+    elif change and answer != _latest(sess, row):
+        sess.add(
+            m.HeroFeedbackChange(feedback_id=row.id, answer=answer, changed_at=datetime.now(UTC))
+        )
+        sess.flush()
+    return hero_state(sess, trader, screen, upload)
 
 
-def record_hero_reason(sess: Session, *, trader: m.Trader, screen: str, reason: str) -> State:
+def record_hero_reason(
+    sess: Session, *, trader: m.Trader, screen: str, reason: str, upload: Sequence[int]
+) -> State:
     """Keep the reason for a Wrong on a screen that has none yet; anything else changes nothing."""
     if reason not in REASONS:
         raise NotAsked(f"screen {screen!r}, reason {reason!r}")
-    row = _hero_row(sess, trader, screen)
-    if row is not None and hero_state(sess, trader, screen).stage == "why":
+    row = _hero_row(sess, trader, screen, upload)
+    if row is not None and hero_state(sess, trader, screen, upload).stage == "why":
         sess.add(
             m.HeroFeedbackReason(feedback_id=row.id, reason=reason, given_at=datetime.now(UTC))
         )
@@ -246,4 +288,4 @@ def record_hero_reason(sess: Session, *, trader: m.Trader, screen: str, reason: 
             sess.flush()
         except IntegrityError:
             sess.rollback()
-    return hero_state(sess, trader, screen)
+    return hero_state(sess, trader, screen, upload)

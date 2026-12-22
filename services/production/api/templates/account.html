@@ -43,7 +43,6 @@
     {%- else %}
     <p class="body">Nothing yet.</p>
     {%- endif %}
-    <a class="btn btn--secondary btn--block account__upload" href="/connect">Upload a tradebook</a>
   </section>
   <section class="import__section">
     <h2 class="card-title">Your settings</h2>
@@ -53,6 +52,30 @@
     <form method="post" action="/logout" class="account__sign-out">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="btn btn--text" type="submit">Sign out</button>
+    </form>
+  </section>
+  {#- API keys: a key lets his own system send this account's files and read its
+      figures back. Made and revoked with a tap; a new key is shown on this page once, and Scope
+      keeps only its hash. The API's own page is on the website. -#}
+  <section class="import__section" id="api-keys">
+    <h2 class="card-title">API keys</h2>
+    <p class="body">A key lets your own system send this account's broker files to Scope and read its figures back. <a class="link" href="{{ developers }}">How the API works ›</a></p>
+    {%- if new_key %}
+    <div class="api-key__new" role="status">
+      <p class="body">Your new key. Copy it now: Scope keeps only a fingerprint of it and can't show it again.</p>
+      <input class="field__input" type="text" readonly value="{{ new_key }}" aria-label="Your new API key">
+    </div>
+    {%- endif %}
+    {%- for key in api_keys %}
+    <form class="settings-row" method="post" action="/account/api-keys/{{ key.id }}/revoke">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <span class="body"><code>{{ key.prefix }}…</code> made {{ key.created_at|local_day }}{% if key.last_used_at %}, last used {{ key.last_used_at|local_day }}{% endif %}</span>
+      <button class="btn btn--text" type="submit">Revoke</button>
+    </form>
+    {%- endfor %}
+    <form method="post" action="/account/api-keys">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--secondary btn--block" type="submit">Make a new key</button>
     </form>
   </section>
 {% endblock %}

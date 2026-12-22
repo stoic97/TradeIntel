@@ -9,7 +9,7 @@ The rule that fills home is in `docs/product/home_standard_v1.md`. This file say
 ## The screens, and how he moves
 
 - **Home: the dial and the 8 cards under it.**
-  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), built by TICKET-1242 (`services/production/api/home_groups.py`). Wins and losses opens the wins-and-losses page and the centre opens chapter 1 until their own screens are on main.
+  - The dial has four wedges (Behaviour, Decisions, Wins and losses, Clock) and a centre (Basics), built by TICKET-1242 (`services/production/api/home_groups.py`). The centre opens "Where your money went" (`/scope/hero/money`). Wins and losses opens its own screen (`/scope/hero/wins-and-losses`).
   - Under the dial, "Start here" opens the marked group's screen; the signed-in "/" carries the same card. The four chapters stay on home, below it.
 - **Hero screens, one tap from their wedge:**
   - Scope into your clock (`/scope/hero/clock`)
@@ -58,7 +58,7 @@ Cards 2 to 7 are Your numbers' six tiles (`services/production/api/numbers.py`).
 | 20 | Result by the hour you opened | `scope_facts._clock_view` | Clock wedge; Hero: Scope into your clock, block "by-hour" |
 | 21 | When you trade, weekday by hour | `heroes._clock_grid` | Hero: clock, block "grid" |
 | 22 | Your first 30 minutes against the rest | `numbers.first_half_hour` | Hero: clock, block "first-30" |
-| 23 | Held overnight against same-day | `numbers.overnight` | Hero: clock, block "overnight" |
+| 23 | Held past the day against same-day (every book, shares included) | `numbers.overnight` | Hero: clock, block "overnight" |
 | 24 | Your costliest hour, and costliest slot | `heroes._clock_remember` | Hero: clock, numbers to remember |
 | 25 | The minute before you bought | `before_clicked.py` | Hero: Scope into your decisions, "Against the market" |
 | 26 | After you clicked | `after_clicked.py` | Hero: decisions, "Against the market" |

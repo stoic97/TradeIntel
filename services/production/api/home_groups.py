@@ -6,21 +6,23 @@ result for the period, as the chapter dial's centre has always said it.
 
 **No new figure.** A group with a hero screen shows that screen's aha, the very object the
 screen renders (``heroes.build(...).aha``, picked by ``heroes.pick_aha``): the wedge prints its
-lower side, the side the mark is read from. Wins and losses shows the patterns answer
-(``scope_facts.hub_answers``, chapter 2) until its own hero screen is on main. Nothing here
-works a figure out.
+lower side, the side the mark is read from. Wins and losses has no block with two rupee sides,
+so its wedge prints its aha's own figure, the book's win rate as the page's bar writes it ("16
+of 100", wins_gap.view). Nothing here works a figure out.
 
 **The mark** (B4): a hero group is marked when its aha's lower side is a loss; Wins and losses
-by B2's strike-rate test (``scope_facts.worse``). The first marked group in B4 order keeps its
-mark and no other does (``scope_facts.mark_first``). A group whose aha has no block with
-enough trades on both sides shows its name and "Not enough trades yet", and is never marked.
+by B2's strike-rate test, on that book's own rates (its win rate under its break-even). The
+first marked group in B4 order keeps its mark and no other does (``scope_facts.mark_first``). A
+group whose aha has no block with enough trades on both sides (for Wins and losses, no book at
+the page's minimum) shows its name and "Not enough trades yet", and is never marked.
 
 **Start here**: the marked group; with none, the first group in B4 order with enough trades.
 Its sentence names both sides with their figures, as its own page prints them, and, where an
-earlier reading exists, the same side's figure on that reading.
+earlier reading exists, the same side's figure on that reading. For Wins and losses it is the
+aha's own two lines, after its book's name: the bar's line ("16 of 100 · needs 53 of 100 · ...")
+and its "more per winner" from the page's Numbers to carry card.
 
-Switching a group to its own hero screen, or the centre to its own page, is one line each:
-``Group.hero`` below, and ``BASICS_HREF``.
+The centre opens "Where your money went" (``BASICS_HREF``).
 """
 
 from __future__ import annotations
@@ -41,24 +43,23 @@ NOT_ENOUGH = "not-enough"
 class Group:
     name: str
     hero: str | None
-    """The hero screen it opens (scope_map.HEROES), or None for the patterns answer."""
+    """The hero screen it opens (scope_map.HEROES)."""
 
 
 GROUPS: tuple[Group, ...] = (
     Group("Behaviour", "behaviour"),
     Group("Decisions", "after-loss"),
-    Group("Wins and losses", None),  # its hero screen's key here once that screen is on main
+    Group("Wins and losses", "wins-and-losses"),
     Group("Clock", "clock"),
 )
 
-WINS_AND_LOSSES_FACT = "math"
-"""The page the screen map names for Wins and losses until its hero screen is on main."""
+WINS_AND_LOSSES = "wins-and-losses"
+"""The hero screen whose aha is a win rate against break-even, not two rupee sides."""
 
-BASICS_HREF = SM.chapter_href(1)
-"""Where the centre opens: chapter 1, which holds the basics the map names for it, until the
-"Where your money went" screen is on main; then that screen's hero_href."""
+BASICS_HREF = SM.hero_href("money")
+"""Where the centre opens: "Where your money went", the screen the map names for Basics."""
 
-BASICS_PAGE = SM.CHAPTERS[0].name
+BASICS_PAGE = SM.HERO["money"].screen_title
 
 DIAL_SAID = "The Scope: Behaviour, Decisions, Wins and losses and Clock, around your result"
 """The dial read aloud, in place of the chapter dial's "four chapters of your story"."""
@@ -96,7 +97,7 @@ def hero_item(g: Group, screen: H.Screen, earlier=None) -> dict:
     }
     if aha.gap is None or aha.sides is None:
         return {**base, "figure": "—", "state": NOT_ENOUGH, "worse": False, "sides": None}
-    low = lower(aha.sides)
+    low = cast(H.Side, aha.worse)  # per trade where the block compares groups (Block.worse)
     was = _same_side(aha, low, earlier()) if earlier is not None else None
     return {
         **base,
@@ -109,45 +110,54 @@ def hero_item(g: Group, screen: H.Screen, earlier=None) -> dict:
     }
 
 
+def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
+    """Wins and losses from the screen its hero page renders: its aha is a book's win rate
+    against break-even (the page's bar), printed as the bar writes it ("16 of 100") and marked
+    when that book's win rate is under its break-even, on the rates themselves (B2, as
+    scope_facts.worse reads them). With no book at the page's minimum the aha is the screen's
+    "not enough trades" block, and so is the wedge."""
+    aha, hero = screen.aha, screen.hero
+    base = {
+        "name": g.name,
+        "key": hero.key,
+        "href": SM.hero_href(hero.key),
+        "hint": f"{hero.title}: " + ", ".join(b.title for b in screen.blocks),
+        "label": "",
+        "phone_label": "",
+        "button": hero.title,
+        "sides": None,
+        "was": None,
+    }
+    bar = aha.data.get("bar") if isinstance(aha.data, dict) else None
+    if bar is None:
+        return {**base, "figure": "—", "state": NOT_ENOUGH, "worse": False}
+    whole = next(b.whole for b in book_math if b.whole.label == bar["book"])
+    carried = aha.data.get("carried")
+    return {
+        **base,
+        "figure": f"{bar['win']} of 100",
+        "state": "",
+        "worse": Decimal(str(whole.win_percent)) < Decimal(str(whole.break_even_percent)),
+        "book": bar["book"],  # which book's rate, as the screen's block title names it
+        "line": bar["line"],
+        "sentence": carried["rupees"] if carried else bar["counts"],
+    }
+
+
 def _hero_group(g: Group, record: H.Record, earlier: H.Record | None) -> dict:
     key = cast(str, g.hero)
+    if key == WINS_AND_LOSSES:
+        return wins_item(g, H.build(key, record, earlier), record.context["book_math"])
     then = None
     if earlier is not None and earlier.trips:
         then = lambda: H.BUILDERS[key].blocks(earlier)  # noqa: E731
     return hero_item(g, H.build(key, record, earlier), then)
 
 
-def _patterns_group(g: Group, answer: dict) -> dict:
-    fact = SM.FACTS[WINS_AND_LOSSES_FACT]
-    base = {
-        "name": g.name,
-        "key": WINS_AND_LOSSES_FACT,
-        "href": SM.fact_href(WINS_AND_LOSSES_FACT, lens=False),
-        "hint": f"{fact.title}: {SM.PAGE_LINES[WINS_AND_LOSSES_FACT]}",
-        "label": "",
-        "phone_label": "",
-        "button": fact.title,
-        "sides": None,
-        "was": None,
-    }
-    if answer.get("state"):
-        return {**base, "figure": "—", "state": answer["state"], "worse": False}
-    return {
-        **base,
-        "figure": answer["wedge"]["figure"],
-        "state": "",
-        "worse": bool(answer["wedge"].get("worse")),
-        "answer": {"number": 2, "answer": answer},
-    }
-
-
-def groups(record: H.Record, earlier: H.Record | None, patterns: dict) -> list[dict]:
-    """The four groups in B4 order, each with its figure and whether it is marked. `patterns` is
-    chapter 2's answer as home already holds it (scope_facts.hub_answers)."""
-    items = [
-        _hero_group(g, record, earlier) if g.hero else _patterns_group(g, patterns) for g in GROUPS
-    ]
-    return SF.mark_first(items)
+def groups(record: H.Record, earlier: H.Record | None) -> list[dict]:
+    """The four groups in B4 order, each with its figure and whether it is marked, each read from
+    the screen it opens."""
+    return SF.mark_first([_hero_group(g, record, earlier) for g in GROUPS])
 
 
 def start_here(items: list[dict]) -> dict | None:

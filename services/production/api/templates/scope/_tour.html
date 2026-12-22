@@ -1,13 +1,24 @@
-{#- "Guide me" (the tour of a fact page): the cards scope_map.tour declares for this page, each
-    pointing at one part of it. Hidden until tour.js runs, so with JavaScript off the page reads as
-    it always did. tour.js opens it by itself on his first visit to the page only (kept in his
-    browser's local storage, never sent), and again from the Guide me button. -#}
-<div class="tour" data-tour="{{ fact.key }}" role="dialog" aria-label="Guide me" hidden>
+{#- "Guide me" (the tour of a fact page, and of Home): the cards scope_map declares for this page,
+    each pointing at one part of it; a card's steps each point at a part of their own. Home's
+    opens only from the button (tour_auto false). Hidden until tour.js runs, so with JavaScript off the page reads as
+    it always did. tour.js opens a fact page's tour by itself once per trader, on the first fact
+    page he visits, not once per page (one mark for every fact page, kept in his browser's local
+    storage, never sent), and again from the Guide me button on any page. -#}
+<div class="tour" data-tour="{{ tour_key if tour_key is defined else fact.key }}"{% if tour_auto is defined and not tour_auto %} data-tour-auto="off"{% endif %} role="dialog" aria-label="Guide me" hidden>
 {%- for card in tour %}
   <div class="tour__card" data-tour-card data-tour-target="{{ card.target }}" hidden>
+    {%- if loop.length > 1 %}
     <p class="tour__count">{{ Figure(loop.index, "card") }} of {{ Figure(loop.length, "cards") }}</p>
+    {%- endif %}
     <p class="tour__title subhead">{{ card.title }}</p>
     <p class="tour__text body-small">{{ card.text }}</p>
+    {%- if card.steps %}
+    <ol class="tour__steps">
+      {%- for step in card.steps %}
+      <li><button class="tour__step body-small" type="button" data-tour-step="{{ step.target }}">{{ step.text }}</button></li>
+      {%- endfor %}
+    </ol>
+    {%- endif %}
     <p class="tour__actions">
       <button class="btn btn--secondary tour__button" type="button" data-tour-action="close">Close</button>
       {%- if loop.last %}

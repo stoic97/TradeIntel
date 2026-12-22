@@ -18,6 +18,7 @@ marked out. Premium is not used as R here or anywhere (section 12).
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ from urllib.parse import urlencode
 from services.production.api import formatting
 from services.production.api import leg_groups as LG
 from services.production.api import scope_map as S
+from services.production.api.figures import Figure
 from services.production.ctr.adapters import units
 from services.production.ctr.profiles import registry as profiles
 from services.production.mirror import loader
@@ -180,6 +182,15 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
     return iso, iso, formatting.day(iso)
 
 
+HELD_ORDER = {key: i for i, (key, _) in enumerate(mx.HELD_BUCKETS)}
+
+
+def _held(t: mx.Trip, _expiries: dict) -> Choice:
+    """The "How long you held" row a trade sits in, in the page's own order and words."""
+    key = mx.held_bucket(t)
+    return HELD_ORDER[key], key, dict(mx.HELD_BUCKETS)[key]
+
+
 def closed_week(t: mx.Trip, _expiries: dict) -> Choice:
     """The Monday of the week he closed it, in the instrument's zone: home's "Your week"."""
     day = t.exit_ts.date()
@@ -191,6 +202,12 @@ def closed_week(t: mx.Trip, _expiries: dict) -> Choice:
 def _year(t: mx.Trip, _expiries: dict) -> Choice:
     year = t.trading_day[:4]
     return year, year, year
+
+
+def _month(t: mx.Trip, _expiries: dict) -> Choice:
+    """The month he opened it, by the day the trade was opened: his year in review's months."""
+    month = t.trading_day[:7]
+    return month, month, date.fromisoformat(f"{month}-01").strftime("%B %Y")
 
 
 HALF_OF = "half of its book's days"
@@ -524,7 +541,9 @@ def same_day(t: mx.Trip, _lookup: dict) -> Choice:
     return SAME_DAYS[0] if t.closed_same_day else SAME_DAYS[1]
 
 
-OVERNIGHTS = ((0, "overnight", "Held overnight"), (1, "same-day", "Closed the same day"))
+OVERNIGHTS = ((0, "overnight", "Held past the day"), (1, "same-day", "Closed the same day"))
+"""Held past the day against closed the same day: the one held set (``mx.held_past_day``), every
+book, shares included. The value "overnight" stays so a link already made still opens it."""
 
 
 def session_opens(trips: list[mx.Trip]) -> list[dict]:
@@ -549,17 +568,16 @@ def session_opens(trips: list[mx.Trip]) -> list[dict]:
     ]
 
 
-def overnight(t: mx.Trip, _lookup: dict) -> Choice | None:
-    """Options and futures closed on a later day than they were opened; shares are apart."""
-    if is_share(t):
-        return None
+def overnight(t: mx.Trip, _lookup: dict) -> Choice:
+    """Held past the day (closed on a later day than it opened) or closed the same day: every
+    trade, shares included, so the held row is ``mx.held_past_day`` on the same trades."""
     return OVERNIGHTS[1] if t.closed_same_day else OVERNIGHTS[0]
 
 
 def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
-    """How many calendar days an option or a future held overnight was held, as the longest hold
-    on Your numbers counts them; a share and a same-day trade have none."""
-    if is_share(t) or t.closed_same_day:
+    """How many calendar days a position held past the day was held, as the longest hold on Your
+    numbers counts them, shares included; a same-day trade has none."""
+    if t.closed_same_day:
         return None
     days = (t.exit_ts.date() - t.entry_ts.date()).days
     return days, str(days), f"{days} day" if days == 1 else f"{days} days"
@@ -567,14 +585,14 @@ def held_days(t: mx.Trip, _lookup: dict) -> Choice | None:
 
 COUNTED = (
     (0, "opening", "Counted in your first 30 minutes"),
-    (1, "overnight", "Counted in held overnight"),
+    (1, "overnight", "Counted in held past the day"),
 )
 
 
 def counted(t: mx.Trip, lookup: dict) -> list[Choice]:
     """The blocks that count this trade, when a block sets some trades apart: the first 30
-    minutes reads only trades a profile gives an open for, held overnight only options and
-    futures. "N trades behind this" opens exactly the trades the block counted."""
+    minutes reads only trades a profile gives an open for; held past the day reads every trade.
+    "N trades behind this" opens exactly the trades the block counted."""
     return [
         c
         for c, read in zip(COUNTED, (opening, overnight), strict=True)
@@ -639,12 +657,14 @@ FILTERS = (
     Filter("left", "Days left when closed", left_bucket, only=frozenset({"risk"})),
     Filter("closed_day", "Date closed", closed_day, only=frozenset({"risk"}), quiet=True),
     Filter("expired_on", "Contract expired on", expired_on, only=frozenset({"risk"}), quiet=True),
+    # His year in review opens a month's trades (the best and worst month).
+    Filter("month", "Month", _month, only=frozenset({"risk"}), quiet=True),
     Filter("week", "Week closed", closed_week, only=frozenset({"risk"}), quiet=True),
     Filter("same_day", "Closed the day it opened", same_day, only=frozenset({"risk"}), quiet=True),
-    # The shape of your days: his days by how many trades, his first 30 minutes, overnight.
+    # The shape of your days: his days by how many trades, his first 30 minutes, held past the day.
     Filter("day_trades", "Trades that day", _day_third, only=frozenset({"risk"})),
     Filter("opening", "First 30 minutes", opening, only=frozenset({"risk"})),
-    Filter("overnight", "Held overnight", overnight, only=frozenset({"risk"})),
+    Filter("overnight", "Held past the day", overnight, only=frozenset({"risk"})),
     # A worst day's book cell, "Other options" too, and the longest hold open exactly their trades.
     Filter("book_group", "Book", _book_group, only=frozenset({"risk"}), quiet=True),
     Filter("held_days", "Days held", held_days, only=frozenset({"risk"}), quiet=True),
@@ -669,10 +689,52 @@ FILTERS = (
         only=frozenset({"size", "back-in", "same-way", "hidden"}),
     ),
     Filter("next_day", "The day after", _next_day, only=frozenset({"next-day"})),
+    Filter("held", "How long you held", _held, only=frozenset({"held"})),
     Filter("chain", "Strike against the market", _chain, only=frozenset({"strikes"})),
     Filter("tte", "Weekdays to expiry", _tte, only=frozenset({"strikes"})),
     Filter("then", "Opened while earlier ones were down", _then, only=frozenset({"hidden"})),
 )
+
+
+RANGE_FROM, RANGE_TO = "from", "to"
+"""The list's range of trading days, both ends kept: ``?from=2026-06-03&to=2026-07-24``. Home's
+last-30-trading-days figures open their trades with it (``range_href``)."""
+
+RANGE_LABEL = "Period"
+"""The range's label in the filter form: the word the report's filter bar already uses."""
+
+_ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _iso_day(raw: object) -> str | None:
+    """A trading day written as YYYY-MM-DD, or None. Anything else is a bad date, ignored."""
+    if not isinstance(raw, str) or not raw.isascii() or not _ISO_DAY.fullmatch(raw):
+        return None
+    try:
+        return date.fromisoformat(raw).isoformat()
+    except ValueError:
+        return None
+
+
+def chosen_range(query: Mapping[str, str]) -> tuple[str, str] | None:
+    """The range a link chose, first and last trading day, or None. Both ends must be good days
+    and in order; otherwise the range is ignored as a stale filter is, never refused."""
+    first, last = _iso_day(query.get(RANGE_FROM)), _iso_day(query.get(RANGE_TO))
+    if first is None or last is None or first > last:
+        return None
+    return first, last
+
+
+def range_words(first: str, last: str) -> str:
+    """The range in the house date format, as the Journal heads a period: one day reads alone."""
+    start, end = formatting.day(first), formatting.day(last)
+    return start if start == end else f"{start} – {end}"
+
+
+def range_href(first: str, last: str, **filters) -> str:
+    """Every trade opened on a trading day from ``first`` to ``last``, both kept, with any other
+    filter (``same_day="yes"`` for the trades a same-day figure counts)."""
+    return S.see_all_href("risk", **{RANGE_FROM: first, RANGE_TO: last}, **filters)
 
 
 def _charged_on(ctx: dict) -> dict[str, list[Choice]]:
@@ -724,6 +786,20 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
     if key == "risk" and query.get("rules") in RULE_FIGURES:
         lookup[RULES_OF] = (query["rules"], ctx.get("rule_members", {}).get(query["rules"], ()))
+    span = chosen_range(query)
+    if span is not None:
+        # A range is chosen by a link and removed in the form: its first day is the select's
+        # one choice, its last rides along hidden, so "All" drops the range whole.
+        first, last = span
+        drawn.append(
+            {
+                "name": RANGE_FROM,
+                "label": RANGE_LABEL,
+                "choices": [{"value": first, "label": range_words(first, last), "selected": True}],
+                "hidden": {RANGE_TO: last},
+            }
+        )
+        shown = [t for t in shown if first <= t.trading_day <= last]
     for f in FILTERS:
         if f.only is not None and key not in f.only:
             continue
@@ -773,6 +849,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
 
     def href(**changes) -> str:
         params = {name: c["value"] for name, c in chosen.items()}
+        for f in drawn:
+            if f["name"] in chosen:
+                params.update(f.get("hidden", {}))
         params.update({"sort": sort or None, "page": page if page > 1 else None})
         params.update({"as": POSITIONS if as_positions else None})
         params.update(changes)
@@ -796,6 +875,9 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         whole = S.listed(
             title[:1].upper() + title[1:], [S.trade(t, numbers[t.trip_id], nets) for t in ordered]
         )
+        if title.isdigit():
+            # A list chosen to one year alone is headed by the year: a figure, not a bare number.
+            whole["title"] = Figure(title, "year")
         groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
         place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}

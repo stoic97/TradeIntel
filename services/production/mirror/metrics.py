@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -1056,6 +1057,89 @@ def holding_time(trips: list[Trip]) -> HoldingTime:
     return HoldingTime(winners_median, losers_median, ratio, s.ResultState.COUNTED_FACT)
 
 
+HELD_BUCKETS: tuple[tuple[str, str], ...] = (
+    ("under-5-min", "Under 5 minutes"),
+    ("5-to-30-min", "5 to 30 minutes"),
+    ("30-min-to-2-hours", "30 minutes to 2 hours"),
+    ("2-hours-to-close", "2 hours to the close"),
+    ("overnight", "Held past the day, under a week"),
+    ("week-or-more", "Held a week or more"),
+)
+"""How long a trade was held, as "How long you held" rows it: its key in a link, its words.
+
+A trade closed the day it opened falls in one of the first four by its hold (exit less entry);
+one closed on a later date is held past the day: under a week, or a week or more from seven
+days. The two held rows together are the one held set (``held_past_day``), and their labels say
+so. Each lower edge belongs to its own row: exactly 5 minutes is "5 to 30 minutes"."""
+
+FIVE_MINUTES, HALF_HOUR, TWO_HOURS = 5 * 60, 30 * 60, 2 * 60 * 60
+A_WEEK = 7 * 24 * 60 * 60
+
+
+def held_bucket(t: Trip) -> str:
+    """The key of the "How long you held" row a trade sits in (``HELD_BUCKETS``)."""
+    if t.closed_same_day:
+        if t.holding_seconds < FIVE_MINUTES:
+            return "under-5-min"
+        if t.holding_seconds < HALF_HOUR:
+            return "5-to-30-min"
+        if t.holding_seconds < TWO_HOURS:
+            return "30-min-to-2-hours"
+        return "2-hours-to-close"
+    return "week-or-more" if t.holding_seconds >= A_WEEK else "overnight"
+
+
+@dataclass(frozen=True)
+class HeldRow:
+    key: str
+    label: str
+    trades: int
+    net: Decimal  # after charges, as each trade's net is
+    rate_percent: Decimal | None  # made money of 100, only with CLOCK_MINIMUM_TRADES or more
+    trip_ids: tuple[str, ...]
+
+    @property
+    def enough(self) -> bool:
+        return self.trades >= CLOCK_MINIMUM_TRADES
+
+
+@dataclass(frozen=True)
+class HeldBy:
+    rows: tuple[HeldRow, ...]
+    winners_median_seconds: int | None
+    losers_median_seconds: int | None
+    state: s.ResultState
+
+
+def held_by_time(trips: list[Trip]) -> HeldBy:
+    """Every trade in its "How long you held" row, every row kept in order even when empty.
+
+    A row's rate is the strike rate's own (wins over wins plus losses), shown only from the
+    clock's minimum of trades, as an hour under it shows its result and count but no rate. The
+    two holds are the medians ``holding_time`` gives, over every trade, held overnight too."""
+    rows = []
+    for key, label in HELD_BUCKETS:
+        mine = [t for t in trips if held_bucket(t) == key]
+        rate = strike_rate(mine).rate_percent if len(mine) >= CLOCK_MINIMUM_TRADES else None
+        rows.append(
+            HeldRow(
+                key=key,
+                label=label,
+                trades=len(mine),
+                net=sum((t.net for t in mine), Decimal(0)),
+                rate_percent=rate,
+                trip_ids=tuple(t.trip_id for t in mine),
+            )
+        )
+    held = holding_time(trips)
+    return HeldBy(
+        rows=tuple(rows),
+        winners_median_seconds=held.winners_median_seconds,
+        losers_median_seconds=held.losers_median_seconds,
+        state=s.ResultState.COUNTED_FACT if trips else s.ResultState.INSUFFICIENT_SAMPLE,
+    )
+
+
 def result_by_hour(trips: list[Trip]) -> list[HourResult]:
     """Net by entry hour in the instrument's timezone. Thin hours flagged, not hidden."""
     hours: dict[int, list[Trip]] = {}
@@ -1072,14 +1156,23 @@ def result_by_hour(trips: list[Trip]) -> list[HourResult]:
     ]
 
 
-def clock_hour_of(hour: int, trips: list[Trip]) -> ClockHour:
+def clock_hour_of(
+    hour: int, trips: list[Trip], nets: Mapping[str, Decimal] | None = None
+) -> ClockHour:
     """One hour on one book's clock. ₹ per trade is arithmetic and shows at any count.
 
-    The total is back to the paise a broker reports in: a fill split across parcels sums to
-    -99.99...9, and the whole-rupee cut would then print a rupee less than the file has.
+    With ``nets``, each trade's figure as every page prints it (by trip id), the hour is those
+    added up: the total its trades page prints, so the row and the trades it opens agree to the
+    rupee. Without, the total is back to the paise a broker reports in: a fill split across
+    parcels sums to -99.99...9, and the whole-rupee cut would then print a rupee less than the
+    file has.
     """
     rate = strike_rate(trips) if rate_has_enough(trips) else None
-    net = _round(sum((t.net for t in trips), Decimal(0)))
+    net = (
+        sum((nets[t.trip_id] for t in trips), Decimal(0))
+        if nets is not None
+        else _round(sum((t.net for t in trips), Decimal(0)))
+    )
     return ClockHour(
         hour=hour,
         net=net,
@@ -1104,8 +1197,9 @@ def _larger_per_trade(hours: list[ClockHour], largest: ClockHour) -> ClockHour |
     return other if int(abs(other.per_trade)) > int(abs(largest.per_trade)) else None
 
 
-def clocks_by_book(trips: list[Trip]) -> list[BookClock]:
+def clocks_by_book(trips: list[Trip], nets: Mapping[str, Decimal] | None = None) -> list[BookClock]:
     """One clock per book, most trades first. Hours are the instrument's own, as result_by_hour's.
+    ``nets`` is each trade's printed figure, as ``clock_hour_of`` reads it.
 
     The largest hour is the largest result either way, in rupees; two the same size read
     the one with more trades, then the earlier. It says what happened and calls no hour good.
@@ -1115,7 +1209,7 @@ def clocks_by_book(trips: list[Trip]) -> list[BookClock]:
         books.setdefault(trade_book(trip), {}).setdefault(trip.entry_ts.hour, []).append(trip)
     clocks = []
     for book, by_hour in books.items():
-        hours = [clock_hour_of(hour, by_hour[hour]) for hour in sorted(by_hour)]
+        hours = [clock_hour_of(hour, by_hour[hour], nets) for hour in sorted(by_hour)]
         largest = max(hours, key=lambda h: (abs(h.net), h.trips, -h.hour))
         clocks.append(
             BookClock(
@@ -2212,6 +2306,8 @@ class MonthsMadeMoney:
     made: int
     of: int
     trip_ids: frozenset[str]
+    # each month counted, in order, with whether it made money: the M that N is out of
+    months: tuple[tuple[str, bool], ...] = ()
 
 
 def months_made_money(trips: list[Trip]) -> MonthsMadeMoney:
@@ -2222,7 +2318,9 @@ def months_made_money(trips: list[Trip]) -> MonthsMadeMoney:
     months = _candles(_running_points(same), "month")
     made = {c.period for c in months if c.net > 0}
     ids = frozenset(t.trip_id for t in same if _period(t.exit_ts.date(), "month") in made)
-    return MonthsMadeMoney(len(made), len(months), ids)
+    return MonthsMadeMoney(
+        len(made), len(months), ids, tuple((c.period, c.period in made) for c in months)
+    )
 
 
 def running_results(trips: list[Trip]) -> list[RunningResult]:

@@ -73,7 +73,9 @@ def test_a_wrong_file_shows_the_rejection_and_nothing_else(client, engine):
     response = upload(client, content=PNL, name="pnl.csv")
     assert response.status_code in (302, 303)
     review = client.get(response.headers["location"]).text
-    assert "trade-level" in review.lower()
+    # Changed by hand for 1335: a P&L statement is named and sent for the tradebook instead
+    # (D9 on 1335); a file Scope does not recognise still asks for the trade-level export.
+    assert "export the tradebook from your broker instead" in review.lower()
     for absent in ("rows in", "trips", "journal unit"):
         assert absent not in review.lower()
 
@@ -269,18 +271,25 @@ def test_the_reading_state_shows_no_figure(client):
 
 
 def test_an_htmx_upload_answers_with_the_final_counts_once(client, engine):
+    # A second upload, so the read screen shows: a clean first one goes straight home (1373).
+    upload(client, DUPES / "clean.csv")
     r = htmx_upload(client, GOOD)
     assert r.status_code == 200
     with make_session(engine) as sess:
-        imp = sess.scalars(select(m.Import)).one()
+        imp = sess.scalars(select(m.Import).order_by(m.Import.id.desc())).first()
         rows, read, trades = imp.rows_in, imp.rows_parsed, imp.trips_reconstructed
     assert '<h1 class="title" aria-live="polite">Your file is read.</h1>' in r.text
     assert f'<dd class="ledger__value">{read} of {rows} rows</dd>' in r.text
     assert f'<dd class="ledger__value">{trades} trades</dd>' in r.text
-    # Clean, so the next screen is home, which has no rows to account for.
-    assert "Every row is accounted for on the next screen." not in r.text
-    assert 'href="/">Continue</a>' in r.text
+    assert "Every row is accounted for on the next screen." in r.text
+    assert f'href="/imports/{imp.id}">Continue</a>' in r.text
     assert "The latest trade, from its first fill to its last" in r.text
+
+
+def test_a_clean_first_htmx_upload_goes_home_without_the_read_screen(client):
+    r = htmx_upload(client, GOOD)
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == "/"
+    assert "Your file is read." not in r.text
 
 
 def test_without_javascript_the_upload_still_lands_where_htmx_continues(client):

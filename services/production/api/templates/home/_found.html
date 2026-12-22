@@ -1,0 +1,29 @@
+{#- What Scope found, the end band (home_found.band): N pages with a finding for him, M of them
+    opened, three question cards from the ones he hasn't opened (one per chapter), the stale-file
+    line, and his year in review in the first 14 days of January. -#}
+{%- set f = hm.found %}
+<section class="hm-found" aria-labelledby="hm-end">
+  <div class="hm-found__top">
+    <div class="hm-found__head">
+      <h2 class="card-title" id="hm-end">Scope found <span class="num">{{ Figure(f.n, "things")|count }}</span> things in your trades</h2>
+      <p class="hm-found__count"><span class="num">{{ Figure(f.m, "pages")|count }}</span> of <span class="num">{{ Figure(f.n, "things")|count }}</span> opened</p>
+      <span class="hm-end__bar" aria-hidden="true"><span style="width: {{ (f.m * 100 / f.n)|round(1) if f.n else 0 }}%"></span></span>
+    </div>
+    <a class="btn btn--primary hm-btn" href="/mirror">Open Scope</a>
+  </div>
+  {%- if f.questions %}
+  <div class="hm-qs">
+    {%- for q in f.questions %}
+    <a class="hm-q" href="{{ q.href }}" data-page="{{ q.key }}"><span class="hm-q__group">{{ q.group }}</span><span class="hm-q__text">{{ q.question }}</span>{% if q.count %}<span class="hm-q__tease">Seen in <span class="num">{{ Figure(q.count, unit_noun())|count }}</span> of your {{ unit_noun(q.count) }}</span>{% endif %}<span class="hm-q__go">Open ›</span></a>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if f.stale %}
+  <div class="hm-up">
+    <div><p class="hm-up__line">Scope hasn't seen your trades since {{ f.last_exit|day }}, about <span class="num">{{ Figure(f.months, "months")|count }}</span> {{ "month" if f.months == 1 else "months" }}.</p>
+    {%- if f.worst_day %}<p class="hm-up__sub body-small">See if {{ f.worst_day }} is still your worst day</p>{% endif %}</div>
+    <a class="btn btn--secondary hm-btn" href="/connect">Upload new trades</a>
+  </div>
+  {%- endif %}
+  {%- if f.year %}<a class="hm-year link" href="/year/{{ f.year }}">Your {{ Figure(f.year, "year") }} in review ›</a>{% endif %}
+</section>

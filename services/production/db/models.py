@@ -152,6 +152,32 @@ class BrokerApp(Base):
     secret_ciphertext: Mapped[str] = mapped_column(Text)
     saved_at: Mapped[datetime] = mapped_column(AwareDateTime)
     fetched_days: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # The trading days the after-close sync found his day's key ended, in the same form: a day
+    # missed unless a later fetch or his tradebook fills it (fetch_gaps). 0046.
+    missed_days: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class ApiKey(Base):
+    """A key an account's own system calls Scope's API with (/api/v1).
+
+    Made with a tap on /account and shown once: Scope keeps only its SHA-256, so a key can't be
+    read back out of Scope. ``revoked_at`` set means it is refused from the next call. Not
+    insert-only: a call sets ``last_used_at``, and /delete removes an account's keys with it. A
+    key acts as its account and reads only that account's own trades.
+    """
+
+    __tablename__ = "api_key"
+    __table_args__ = (
+        UniqueConstraint("key_hash", name="uq_api_key_hash"),
+        Index("ix_api_key_trader_id", "trader_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    key_hash: Mapped[str] = mapped_column(String(64))
+    prefix: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):
@@ -451,11 +477,12 @@ class ChapterFeedbackReason(Base, _InsertOnly):
 class HeroFeedback(Base, _InsertOnly):
     """The question "Does this match your trading?" on a hero screen, as a chapter asks it (B4).
 
-    One answer per screen per trader, kept against the screen's key (scope_map.HEROES), never
-    changed. The import is the record he was looking at when he answered."""
+    One answer per screen per trader per upload, kept against the screen's key (scope_map.HEROES)
+    and the import he was looking at when he answered: each upload is a new reading, asked again
+    (ruling (c), 20 Dec 2026). The row is never changed; a change is a HeroFeedbackChange."""
 
     __tablename__ = "hero_feedback"
-    __table_args__ = (UniqueConstraint("trader_id", "screen"),)
+    __table_args__ = (UniqueConstraint("trader_id", "screen", "import_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
     screen: Mapped[str] = mapped_column(String(32))
@@ -472,6 +499,17 @@ class HeroFeedbackReason(Base, _InsertOnly):
     feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), unique=True)
     reason: Mapped[str] = mapped_column(String(32))
     given_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class HeroFeedbackChange(Base, _InsertOnly):
+    """A change to the answer on a hero screen for one upload ("Change"), kept with its time.
+    The latest stands; the first answer and every change before it are kept."""
+
+    __tablename__ = "hero_feedback_change"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("hero_feedback.id"), index=True)
+    answer: Mapped[str] = mapped_column(String(16))
+    changed_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class ReportFeedback(Base, _InsertOnly):
@@ -638,6 +676,22 @@ class RuleDeclaration(Base, _InsertOnly):
     applies_from: Mapped[str | None] = mapped_column(String(10))
     applies_to: Mapped[str | None] = mapped_column(String(10))
     screen: Mapped[str | None] = mapped_column(String(32))
+
+
+class RuleChoice(Base, _InsertOnly):
+    """Keep or pause, tapped on a rule's card or on the month's list of his rules.
+
+    ``on_day`` is the India date he tapped. "pause" ends the rule that day: the rule row is never
+    updated, so the rules are read with this day as their ``applies_to`` (routes_rules._rules).
+    "keep" changes nothing in the counting; the card asks again only from the days after it."""
+
+    __tablename__ = "rule_choice"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    rule_id: Mapped[int] = mapped_column(ForeignKey("rule_declaration.id"))
+    choice: Mapped[str] = mapped_column(String(16))
+    on_day: Mapped[str] = mapped_column(String(10))
+    chosen_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class Challenge(Base):

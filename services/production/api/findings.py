@@ -77,6 +77,7 @@ LABELS: dict[str, Finding] = {
         Finding("math", K.ONLY_AFTER, R.SEEN),  # win rate and break-even over the record
         Finding("run", K.ONLY_AFTER, R.SEEN),  # a losing run, known once it has run
         Finding("clock", K.AT_CLICK, R.SEEN),  # the hour he opens in
+        Finding("held", K.ONLY_AFTER, R.SEEN),  # how long a trade was held: known once it closed
         Finding("strikes", K.AT_CLICK, R.SEEN),  # the strike and days left when he opened
         Finding("before", K.AT_CLICK, R.SEEN),  # the minute before the click, known at it, counted
         Finding("after", K.ONLY_AFTER, R.SEEN),  # the half hour after the click, counted
@@ -196,8 +197,9 @@ def ladder(value) -> tuple[Step, ...]:
 SETS_A_RULE: tuple[str, ...] = ("worst-days", "clock", "down", "size", "busiest")
 """The fact pages whose "Set as a rule" step is a button to Set a rule: the founder's yes of
 18 Dec 2026. Each is about something a kind of rule on that screen is about (today's limit, the
-hour, losses in a row, size, most trades), but the button never says which: it opens the
-screen's first step, every kind alike and none chosen. The rule is his; Scope counts it."""
+hour, losses in a row, size, most trades). The button opens Set a rule on that kind first
+(``rules.chips.FACT_KINDS``; the founder's addition of 20 Dec 2026), no value chosen, every other
+kind alike after it. The rule is his; Scope counts it."""
 
 SET_A_RULE_HREF = "/rules/set"
 
@@ -205,7 +207,7 @@ SET_A_RULE_HREF = "/rules/set"
 def set_as_a_rule(key: str) -> str | None:
     """Where the step's button goes, on a page ``SETS_A_RULE`` lists; else nothing. Its words
     are the hero screens' button's (``_rule_words.html``): one set of words for both."""
-    return SET_A_RULE_HREF if key in SETS_A_RULE else None
+    return f"{SET_A_RULE_HREF}?fact={key}" if key in SETS_A_RULE else None
 
 
 def register(env) -> None:

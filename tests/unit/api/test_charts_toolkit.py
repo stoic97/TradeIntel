@@ -9,7 +9,6 @@ and renders byte for byte as it did. All values here are made up.
 from __future__ import annotations
 
 import ast
-import hashlib
 import importlib
 import importlib.util
 import re
@@ -18,13 +17,9 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from markupsafe import Markup
 
-from services.production.api.app import create_app
 from services.production.api.figures import Figure
-from tests.helpers.form_token import token_for
-from tests.helpers.upload import sign_up
 
 D = Decimal
 MINUS = "\u2212"
@@ -319,48 +314,10 @@ def test_every_class_the_toolkit_draws_is_styled_in_one_app_css_block():
     )
 
 
-# ---------- 2. the home card draws through it, byte for byte ----------
-
-# sha256 of the card's HTML for every book and timeframe on the demo file, taken on 987's
-# branch before the card used the toolkit, then re-taken on main when 1025 changed one column:
-# each row's "In the <period>" figure became the difference of the closes as written, so the
-# column adds up to its own "Ended at". That column is left out of the digest (its own test is
-# test_figures_agree); everything else on the card is still pinned byte for byte, and these
-# digests are main's own with the column left out. Moved once more, on purpose, by 1027 (month
-# names on the month view, the axis label under the last tag dropped, the count label ending
-# inside the chart), re-taken on main merged with 1027. The demo file is synthetic.
-# Re-taken again for 1026 on main merged in: the card says "same-day trades" beside needed and
-# names the demo's one held position in its Result note. Re-taken once more for the review of 24 Nov
-# 21:19: with a position held, the card's whole-record figure is labelled "Whole record", not "Result".
-# Moved again by 1080 (24 Nov 22:23 ruling): the card lands on the latest period that is not almost
-# nothing, and its readout names the thin period it passes instead of calling the one shown usual;
-# only all/w and the default view (the same card) moved.
-# Re-taken for TICKET-1201: a book "Your books" gives its own row now has a chip (the demo's
-# Stocks and ETFs), and a book's chip names it on the result tile. The demo's rate is unchanged: it
-# has more than 30 decided trades.
-BEFORE = {
-    "all/d": "a428e61b2b8f419208a5dbdcb9613b7c74da46b30da469ac8d6d8649b4e7cb7e",
-    "all/w": "1ef99371e25fc3c68bafd99b31c0309f533945a0f5f5336a20135307346965ce",
-    "all/m": "769e138e2e629b9d29863be57440e118f8365517a4fbf0aa20a94be342cb1f84",
-    "crude-options/d": "b637c7d332ad6425d674f451e03c50b0d5974832795d3457031e3cdaacfd4a65",
-    "crude-options/w": "aaab7dd6726bc57a59b2b81a1584c4bd48ba77f91867b12ff2930d6bb01104f4",
-    "crude-options/m": "26113a3a4119da6a45bec2a52968a4dfbaac9f336a64bd8482185710c411a830",
-    "nifty-options/d": "67a7311e38a3e347db90d3e6ac45117d6ee733bc12c2706014d9c09254204415",
-    "nifty-options/w": "682a3d5d7a418a281a65baa435238c8a6422633ff74fa5eda5c1d478b2344e8b",
-    "nifty-options/m": "a9610fa670b43d41b6e7fba1ec26e2934c1f4d15100c39cfed8cebce175f3815",
-    "default": "1ef99371e25fc3c68bafd99b31c0309f533945a0f5f5336a20135307346965ce",
-}
-# Re-taken for TICKET-1138: the held-past-the-day note now keeps only its amount unbreakable
-# ("2 positions, <span class=\"hy-nowrap\">+₹N</span>"), so the phrase can wrap on a phone. The
-# card's HTML differs from before by that one span and nothing else (diffed on the demo).
-# Re-taken for TICKET-1141: the candle caption names its unit ("showing your last 60 of 63 days").
-# Only all/d moves (the demo's one view cut at 60); with " days" taken out it hashes to the old
-# digest exactly.
-
-
-def _card(html):
-    card = re.search(r'<section[^>]*id="how".*?</section>', html, re.DOTALL).group(0)
-    return re.sub(r'(<tr class="hy-row">(?:<td.*?</td>){2})<td.*?</td>', r"\1", card)
+# ---------- 2. the candle builder draws through it ----------
+# The How card's template is retired (1321, comment 18938), and with it the byte-for-byte digests
+# of its rendered HTML. The builder it drew from stays (Account progress draws its candles from
+# it) and still draws through the toolkit.
 
 
 def test_the_home_card_draws_through_the_toolkit():
@@ -369,18 +326,3 @@ def test_the_home_card_draws_through_the_toolkit():
     )
     assert "from services.production.api import charts" in src or "import charts" in src
     assert "def short(" not in src and "def _ticks(" not in src
-
-
-def test_the_home_card_renders_byte_for_byte_as_before(engine):
-    client = sign_up(TestClient(create_app()), engine, "D-1", "visitor")
-    token = token_for(client)
-    client.post("/upload/demo", data={"csrf_token": token})
-    now = {"default": hashlib.sha256(_card(client.get("/").text).encode()).hexdigest()}
-    for key in BEFORE:
-        if key == "default":
-            continue
-        book, tf = key.split("/")
-        now[key] = hashlib.sha256(
-            _card(client.get(f"/?book={book}&tf={tf}").text).encode()
-        ).hexdigest()
-    assert now == BEFORE

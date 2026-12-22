@@ -31,6 +31,8 @@ from services.production.api import (
     limits,
     request_log,
     routes_admin,
+    routes_all_brokers,
+    routes_api,
     routes_broker_account,
     routes_budget,
     routes_challenge,
@@ -114,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(routes_home.router)
     app.include_router(routes_identity.router)
+    app.include_router(routes_api.router)  # Scope API v1 and its keys
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
     app.include_router(routes_columns.router)
@@ -126,6 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(connect_sync.router)
     app.include_router(routes_charges.router)
     app.include_router(routes_mirror.router)
+    app.include_router(routes_all_brokers.router)
     app.include_router(routes_numbers.router)
     app.include_router(routes_hero.router)
     app.include_router(routes_process.router)

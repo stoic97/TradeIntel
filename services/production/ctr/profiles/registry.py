@@ -627,7 +627,27 @@ def _lot_switches(raw: Any, sizes: tuple[LotSize, ...], where: str) -> tuple[Lot
     return tuple(out)
 
 
+_READ: dict[Path, tuple[tuple[int, int], InstrumentProfile]] = {}
+"""Each profile file as last read, with the file's (modified time, size) when it was read."""
+
+
 def load_one(path: Path) -> InstrumentProfile:
+    """One profile file, read again only when the file has changed since it was last read.
+
+    A profile is frozen, so every caller can share the one read: pages that list every profile
+    on each request (Home reads them several times) no longer parse every file each time."""
+    path = Path(path)
+    stat = path.stat()
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    hit = _READ.get(path)
+    if hit is not None and hit[0] == stamp:
+        return hit[1]
+    profile = _read_one(path)
+    _READ[path] = (stamp, profile)
+    return profile
+
+
+def _read_one(path: Path) -> InstrumentProfile:
     """Parse one profile file, refusing anything incomplete or imprecise."""
     where = path.name
     try:

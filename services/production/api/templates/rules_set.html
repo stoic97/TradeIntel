@@ -1,31 +1,56 @@
 {#- A standing rule (TICKET-922): a factor his file can check, then a value. Two taps. -#}
-{#- `back` is the screen he came from, when it is one routes_rules.RETURNS_TO lists: carried
-    through both taps unseen, so saving returns him there. The screen says and chooses nothing
-    more. -#}
+{#- `back` is the hero screen he came from, when it is one routes_rules.RETURNS_TO lists, and
+    `fact` the fact page, when its button is one chips.FACT_KINDS lists: carried through both taps
+    unseen, so saving keeps where the rule was set (and returns him to a hero screen). Coming from
+    one, the screen's own kinds (`own`) open first, each with its chips as the lists hold them and
+    none chosen; every other kind follows under one "Other kinds" line, all alike. From the Rules
+    page the first step is as it was: every kind alike. The screen says and chooses nothing more.
+    `filled` is the value a link named for the kind it opens (Home's "Make this my focus" writes
+    his own number into it), when the kind's chips hold it: that chip opens filled in, with the
+    cursor on it, and one tap saves it; he can tap another. Without one, nothing is filled in. -#}
 {% extends "layout.html" %}
+{% set nav = "rules" %}
 {% block content %}
-  {%- set and_back = "&back=" ~ (back|urlencode) if back else "" %}
-  <p class="body-small"><a class="link link--back" href="/rules">‹ Rules you set</a></p>
+  {%- set carry = "back=" ~ (back|urlencode) if back else ("fact=" ~ (fact|urlencode) if fact else "") %}
+  {%- set and_carry = "&" ~ carry if carry else "" %}
+  {%- macro chips_form(f) %}
+  <form method="post" action="/rules/set" class="rules__chips">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="factor" value="{{ f.key }}">
+    {%- if back %}
+    <input type="hidden" name="back" value="{{ back }}">
+    {%- elif fact %}
+    <input type="hidden" name="fact" value="{{ fact }}">
+    {%- endif %}
+    {%- for v in f.values %}
+    <button class="btn btn--pill-small" type="submit"{% if v == filled and f == chosen %} autofocus data-prefilled{% endif %} name="value" value="{{ v }}">{{ Figure(f.words(v), f.noun or "chip") }}</button>
+    {%- endfor %}
+  </form>
+  {%- endmacro %}
+  <p class="body-small"><a class="link link--back" href="/rules">‹ Your rules</a></p>
   <h1 class="title">Set a rule</h1>
-  {%- if chosen is none %}
+  {%- if chosen is none and own %}
+  <p class="body">It counts from the moment you tap, on every day after.</p>
+  {%- for f in own %}
+  <h2 class="card-title">{{ f.label }}</h2>
+  {{- chips_form(f) }}
+  {%- endfor %}
+  <h2 class="card-title">Other kinds</h2>
+  <ul class="door__answers">
+    {%- for f in others %}
+    <li><a class="btn btn--pill-small" href="/rules/set?factor={{ f.key }}{{ and_carry }}">{{ f.label }}</a></li>
+    {%- endfor %}
+  </ul>
+  {%- elif chosen is none %}
   <p class="body">First, what it is about.</p>
   <ul class="door__answers">
     {%- for f in factors %}
-    <li><a class="btn btn--pill-small" href="/rules/set?factor={{ f.key }}{{ and_back }}">{{ f.label }}</a></li>
+    <li><a class="btn btn--pill-small" href="/rules/set?factor={{ f.key }}{{ and_carry }}">{{ f.label }}</a></li>
     {%- endfor %}
   </ul>
   {%- else %}
   <p class="body">{{ chosen.label }}. Then the value. It counts from the moment you tap, on every day after.</p>
-  <form method="post" action="/rules/set" class="rules__chips">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="factor" value="{{ chosen.key }}">
-    {%- if back %}
-    <input type="hidden" name="back" value="{{ back }}">
-    {%- endif %}
-    {%- for v in chosen.values %}
-    <button class="btn btn--pill-small" type="submit" name="value" value="{{ v }}">{{ Figure(chosen.words(v), chosen.noun or "chip") }}</button>
-    {%- endfor %}
-  </form>
-  <p class="body-small"><a class="link" href="/rules/set{% if back %}?back={{ back|urlencode }}{% endif %}">Something else</a></p>
+  {{- chips_form(chosen) }}
+  <p class="body-small"><a class="link" href="/rules/set{% if carry %}?{{ carry }}{% endif %}">Something else</a></p>
   {%- endif %}
 {% endblock %}

@@ -1,52 +1,29 @@
-{#- Home, signed in (handoff 5, screen 20): the "Start here" card Scope home leads with (one tap
-    from his aha), or the verdict that opens the report where there is none; the days worth a
-    look, and the upload. The sentence is Scope home's own (_verdict.html); the days are the first
-    of the Journal tab's list. No tab is current: home is none of the three. -#}
+{#- Home, signed in: one story. The top row (the broker he reads from, Guide me, Open Scope,
+    Upload new trades), Account progress (home/_account_progress.html), Recently
+    (home/_recently.html), Your focus when one is set, Know your numbers (home/_numbers.html),
+    Your process, What's working beside Net P&L by day of week, Your focus when none is set
+    (only with an option he can pick), and What Scope found. No tab is current: home is none of the three. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button, home_lockup, money, uncounted_line %}
-{% from "_verdict.html" import verdict_sentence %}
-{% from "scope/_start_here.html" import start_here_card %}
+{% from "_components.html" import uncounted_line %}
+{% from "_rules_line.html" import rules_line %}
 {% set nav = "home" %}
 {% block content %}
-  <div class="stage__bar stage__bar--record">{{ home_lockup() }}<span class="num num--label">{{ trader_name }}</span></div>
-  {%- if start_here %}
-  {{ start_here_card(start_here) }}
-  <p class="label start-here__report">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</p>
-  <p class="body"><a class="link" href="/mirror">Open your report ›</a></p>
-  {%- else %}
-  <a class="scope-card on-navy" href="/mirror">
-    <span class="label label--soft">Your report · Upload {{ Figure(upload_number, "upload") }} · {{ imported }}</span>
-    <span class="scope-card__verdict">{{ verdict_sentence(verdict) }}</span>
-    {%- if verdict.options_trades and verdict.others_trades %}
-    {%- set books = printed_books(verdict) %}
-    {%- set split = [books.options, books.others] %}
-    <span class="scope-card__split">
-      <span class="body-small">Option trades {{ money(split[0]) }} · <span class="num">{{ Figure(verdict.options_trades, unit_noun())|count }}</span> {{ unit_noun(verdict.options_trades) }}</span>
-      <span class="body-small">Stocks, ETFs and futures {{ money(split[1]) }} · <span class="num">{{ Figure(verdict.others_trades, unit_noun())|count }}</span> {{ unit_noun(verdict.others_trades) }}</span>
-    </span>
-    {%- endif %}
-    <span class="scope-card__foot"><span>Open your report</span><span aria-hidden="true">›</span></span>
-  </a>
-  {%- endif %}
-  {%- if continue_step is defined and continue_step %}
-  <p class="home__continue">{{ button(continue_step.label, href=continue_step.href, block=true) }}</p>
-  {%- endif %}
+<div class="hs">
+  {% include "home/_top_row.html" %}
+  {% include "home/_account_progress.html" %}
+  {% include "home/_recently.html" %}
+  {%- if rules_home %}{{ rules_line(rules_home) }}{% endif %}
   {{ uncounted_line(imp.trips_refused) }}
-  {%- if week %}{% include "_week_card.html" %}{% endif %}
-  {% include "_how_you_got_here.html" %}
-  {%- if process_preview %}{% include "_process_home.html" %}{% endif %}
-  {%- if challenge %}{% include "_challenge_home.html" %}{% endif %}
-  {%- if latest %}
-  <section class="latest">
-    <div class="latest__head"><h2 class="card-title">{{ days_heading }}</h2><a class="link link--back" href="/journals">All days</a></div>
-    {%- for day in latest %}
-    <a class="latest__row" href="/journals/{{ day.id }}"><span class="latest__when"><span class="body">{{ day.period }}</span>{% if day.why %}<span class="body-small">{{ day.why }}</span>{% endif %}</span><span class="num table__num">{{ Figure(day.trades, unit_noun())|count }} {{ unit_noun(day.trades) }}</span><span class="num table__num num--{{ day.net|tone }}">{{ Figure(day.net, "rupees")|rupees }}</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-    {%- endfor %}
-  </section>
-  {%- endif %}
-  <p class="body"><a class="link" href="/rules">Rules you set, and whether they were kept</a></p>
-  <section class="card upload-card">
-    <a class="btn btn--primary btn--block" href="/connect">Upload new trades</a>
-    <p class="body-small upload-card__note">A new file replaces the days it covers.</p>
-  </section>
+  {%- if hm.focus %}{% include "home/_focus.html" %}{% endif %}
+  {% include "home/_numbers.html" %}
+  {% include "home/_process.html" %}
+  <div class="hm-row">
+    {% include "home/_working.html" %}
+    {% include "home/_weekday.html" %}
+  </div>
+  {%- if not hm.focus and hm.focus_opts %}{% include "home/_focus.html" %}{% endif %}
+  {% include "home/_found.html" %}
+  {%- if tour is defined %}{% include "scope/_tour.html" %}{% endif %}
+</div>
 {% endblock %}
+{% block scripts %}{% if tour is defined %}<script src="{{ asset('js/tour.js') }}" defer></script>{% endif %}<script src="{{ asset('js/home.js') }}" defer></script>{% endblock %}

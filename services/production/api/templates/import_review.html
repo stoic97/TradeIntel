@@ -51,9 +51,7 @@
     <dt>Rows we could read</dt><dd>{{ counted(imp.rows_parsed, "row", "rows") }}</dd>
     {#- Every row not read as a trade, with one line per kind under it, each counted. -#}
     <dt>Rows set aside</dt><dd>{{ counted(set_aside.total, "row", "rows") }}
-      {%- if set_aside.unread %}<span class="import__kind">{{ Figure(set_aside.unread, "rows")|count }} couldn't be read</span>{% endif %}
-      {%- if set_aside.own_lines %}<span class="import__kind">{{ Figure(set_aside.own_lines, "rows")|count }} {% if set_aside.own_lines == 1 %}is the broker's own line{% else %}are the broker's own lines{% endif %}</span>{% endif %}
-      {%- if set_aside.repeats %}<span class="import__kind">{{ Figure(set_aside.repeats, "rows")|count }} {{ "repeats a trade already in the file" if set_aside.repeats == 1 else "repeat a trade already in the file" }}</span>{% endif -%}
+      {%- include "_set_aside_kinds.html" %}
     </dd>
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
     {%- if held_unsettled is defined and held_unsettled %}
