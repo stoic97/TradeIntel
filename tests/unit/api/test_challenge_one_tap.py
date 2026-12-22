@@ -93,9 +93,11 @@ def test_the_hero_offers_his_own_finding_with_its_tag_evidence_and_one_button(
     assert "Your challenge" in hero and "Take a 10-day challenge." in hero
     assert (
         "Start with one rule from your own trades; you can add up to three. Scope checks them in "
-        "every file you upload, day by day: kept, broken, or no trades. Counts only, never a "
-        "score." in hero
+        "every file you upload, day by day: kept, broken, or no trades." in hero
     )
+    # The ticket's "Counts only, never a score." is left off: the Rules tab's words guard
+    # (test_your_rules) refuses "score" there (decision recorded on the PR).
+    assert "score" not in hero.lower()
     for step in ("Pick a rule", "Trade as you do", "Upload; see each day filled"):
         assert step in hero
     offers = _offers(page)
