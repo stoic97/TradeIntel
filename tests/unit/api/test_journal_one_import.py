@@ -101,6 +101,14 @@ def _readable(page: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", page).split())
 
 
+def _last_session(client) -> str:
+    """TICKET-1364: the days list left Home; the day Home still counts is Your last session."""
+    home = client.get("/").text
+    found = re.search(r'<section class="card hs-sec hs-sess.*?</section>', home, re.DOTALL)
+    assert found, "no last session on Home"
+    return _readable(found.group(0))
+
+
 def test_one_upload_shows_each_trade_once(engine, client):
     _upload(client, FILE)
     page = client.get(f"/journals/{_first_day_journal(engine).id}").text
@@ -120,6 +128,21 @@ def test_a_third_upload_does_not_list_them_a_third_time(engine, client):
     _upload(client, FILE + "\n\n")
     page = client.get(f"/journals/{_first_day_journal(engine).id}").text
     assert _trade_blocks(page) == ["09:30", "10:00"]
+
+
+def test_home_counts_a_days_trades_once_after_a_second_upload(engine, client):
+    _upload(client, FILE)
+    _upload(client, FILE + "\n")
+    assert "2 trades, +₹300 ." in _last_session(client)
+
+
+def test_home_adds_a_days_money_once_after_a_second_upload(engine, client):
+    _upload(client, FILE)
+    _upload(client, FILE + "\n")
+    assert "+₹300" in _last_session(client) and "+₹600" not in _last_session(client)
+    # The first day, which Home no longer lists, adds its money once on its day page.
+    day = _readable(client.get("/mirror/day/2024-01-02").text)
+    assert "finished −₹800" in day and "−₹1,600" not in day
 
 
 def test_a_trade_keeps_one_answer_after_a_second_upload(engine, client):

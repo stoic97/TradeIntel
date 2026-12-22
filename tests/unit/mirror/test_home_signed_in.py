@@ -9,6 +9,7 @@ import re
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from services.production.accounts import auth
 from services.production.api.app import create_app
@@ -47,6 +48,36 @@ def test_home_is_the_home_tab(client):
 def test_without_journals_there_is_no_empty_journal_list(client):
     body = client.get("/").text
     assert "Latest Journals" not in body and "Days worth a look" not in body
+
+
+def test_the_days_say_their_day_their_trades_and_their_net(client, engine):
+    """TICKET-1364: the days list left Home (Your Journals leads with it, and Home's nav opens
+    it). The day, its trades and its net are said on the day's own Journal."""
+    from services.production.journal import generate as gen
+
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "fx")).one()
+        gen.for_import(sess, trader=trader)
+        sess.commit()
+        wanted = sess.scalars(
+            select(m.Journal.id).where(
+                m.Journal.period_start == "2026-09-01", m.Journal.period_end == "2026-09-01"
+            )
+        ).one()
+        trips = [t for t in sess.scalars(select(m.Trip)) if t.trading_day == "2026-09-01"]
+        net = sum(t.net for t in trips)
+        count = len(trips)
+    assert "Latest Journals" not in client.get("/").text
+    from services.production.api.formatting import rupees
+
+    day = client.get(f"/journals/{wanted}?then=day").text
+    said = " ".join(re.sub(r"<[^>]+>", " ", day).split())
+    assert "Journal 01 Sep 2026" in said
+    # The day, trade by trade: a row a trade under the table's head row.
+    table = day[day.index("trade by trade") :]
+    table = table[: table.index("</table>")]
+    assert table.count("<tr") - 1 == count
+    assert f"finished {rupees(net)} ." in said
 
 
 def test_signed_in_without_a_record_goes_where_he_belongs(engine):

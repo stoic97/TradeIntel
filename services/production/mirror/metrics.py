@@ -2305,6 +2305,8 @@ class MonthsMadeMoney:
     made: int
     of: int
     trip_ids: frozenset[str]
+    # each month counted, in order, with whether it made money: the M that N is out of
+    months: tuple[tuple[str, bool], ...] = ()
 
 
 def months_made_money(trips: list[Trip]) -> MonthsMadeMoney:
@@ -2315,7 +2317,9 @@ def months_made_money(trips: list[Trip]) -> MonthsMadeMoney:
     months = _candles(_running_points(same), "month")
     made = {c.period for c in months if c.net > 0}
     ids = frozenset(t.trip_id for t in same if _period(t.exit_ts.date(), "month") in made)
-    return MonthsMadeMoney(len(made), len(months), ids)
+    return MonthsMadeMoney(
+        len(made), len(months), ids, tuple((c.period, c.period in made) for c in months)
+    )
 
 
 def running_results(trips: list[Trip]) -> list[RunningResult]:

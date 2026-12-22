@@ -689,6 +689,52 @@ def test_every_word_in_the_new_templates_is_on_the_signed_list():
             assert frag in blob, f"{name}: {frag!r} is not on the signed list"
 
 
+# Consistency reads metrics.months_made_money, the one place the months figure is decided (1262):
+# same-day trades, a month made money when its own result is above zero. Worked by hand:
+#   same-day: Jan +200 (made), Feb -300 (lost), Mar +100 -40 = +60 (made)  -> 2 of 3
+#   held past the day: 30 Jan -> 16 Feb +5,000 and 30 Mar -> 02 Apr +500; counted in no month.
+#   Read from the running result of every trade instead it would be Feb +4,700 and Apr +500: 4 of 4.
+MONTHS = [
+    ("2026-01-12", "09:40", 20, 200, 1),
+    ("2026-01-30", "10:00", 17 * 24 * 60 + 4 * 60, 5000, 1),
+    ("2026-02-10", "09:40", 20, -300, 1),
+    ("2026-03-10", "09:40", 20, 100, 1),
+    ("2026-03-11", "09:40", 20, -40, 1),
+    ("2026-03-30", "14:00", 3 * 24 * 60 - 4 * 60, 500, 1),
+]
+
+
+def _consistency(html: str) -> tuple[list[str], int]:
+    row = re.search(r'<li class="hm-hab__row" data-habit="Consistency">.*?</li>', html, re.S)
+    assert row is not None, "no Consistency row on Home"
+    figs = re.findall(r'<span class="hm-hab__fig num">(\d+)</span>', row.group(0))
+    return figs, len(re.findall(r'class="hm-dot hm-dot--', row.group(0)))
+
+
+def test_homes_consistency_is_the_process_pages_months_figure(client, engine):
+    made_up(engine, MONTHS)
+    figs, dots = _consistency(client.get("/").text)
+    assert figs == ["2", "1"]  # Months that made money, Months that lost
+    assert dots == 3  # a dot a month counted: M
+    said = re.search(r"Made money in (\d+) of (\d+) months?\.", words(client.get("/process").text))
+    assert said is not None and (said[1], said[2]) == ("2", "3")
+    assert (int(figs[0]), int(figs[0]) + int(figs[1])) == (int(said[1]), int(said[2]))
+
+
+def test_home_and_process_take_the_months_from_one_function(client, engine, monkeypatch):
+    """Whatever months_made_money decides, Home's row and /process say it: they cannot disagree."""
+    from services.production.mirror import metrics as mx
+
+    made_up(engine, MONTHS)
+    said = (("2026-01", True), ("2026-02", False), ("2026-03", False), ("2026-04", False))
+    monkeypatch.setattr(
+        mx, "months_made_money", lambda trips: mx.MonthsMadeMoney(1, 4, frozenset(), said)
+    )
+    figs, dots = _consistency(client.get("/").text)
+    assert figs == ["1", "3"] and dots == 4
+    assert "Made money in 1 of 4 months." in words(client.get("/process").text)
+
+
 def test_habit_names_and_sides_are_signed(client, engine):
     made_up(engine, OPPOSITE)
     html = client.get("/").text

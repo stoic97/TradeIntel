@@ -230,20 +230,19 @@ def habits(
                 SM.hero_href("money"),
             )
         )
-    same = mx.same_day_trips(trips)
-    months = mx.running_result(same).candles["month"] if same else []
-    if months:
-        made = sum(1 for c in months if c.net > 0)
+    # The one place the months figure is decided, so Home, /process and Your numbers agree.
+    months = mx.months_made_money(trips)
+    if months.of:
         row = _row(
             "Consistency",
             "months",
-            {"label": "Months that made money", "value": made, "href": P.href("months")},
-            {"label": "Months that lost", "value": len(months) - made, "href": None},
+            {"label": "Months that made money", "value": months.made, "href": P.href("months")},
+            {"label": "Months that lost", "value": months.of - months.made, "href": None},
             "/process",
         )
         row["dots"] = [
-            {"tone": "gain" if c.net > 0 else "loss", "label": how.label(c.period, "month")}
-            for c in months
+            {"tone": "gain" if made else "loss", "label": how.label(period, "month")}
+            for period, made in months.months
         ]
         out.append(row)
     return out

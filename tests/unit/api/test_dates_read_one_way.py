@@ -79,3 +79,19 @@ def test_no_page_writes_a_date_a_second_way(client):
         page = text(client.get(path).text)
         for pattern in OTHER_FORMATS:
             assert not re.search(pattern, page), (path, re.search(pattern, page))
+
+
+def test_a_days_total_is_the_same_on_home_and_its_journal(client):
+    """TICKET-1364: Home's days list left it; the day Home still totals is Your last session,
+    and its "Add a line about this day ›" opens that day's Journal."""
+    home = client.get("/").text
+    session = re.search(r'<section class="card hs-sec hs-sess.*?</section>', home, re.DOTALL)
+    assert session, "no last session on Home"
+    journal = re.search(r'href="(/journals/\d+)"', session.group(0))
+    assert journal, "the last session does not open its Journal"
+    figures = re.findall(r"[−+]₹[\d,]+", text(session.group(0)))
+    assert figures
+    # TICKET-1152: a day's Journal says its total in the day page's sentence, "finished X.",
+    # once the day's questions are answered or skipped.
+    shown = text(client.get(f"{journal.group(1)}?then=day").text)
+    assert f"finished {figures[0]}" in shown, journal.group(1)

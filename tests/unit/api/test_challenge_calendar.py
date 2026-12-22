@@ -259,6 +259,8 @@ def test_every_count_opens_exactly_its_trades(engine):
     for d in AUG:
         assert formatting.day(d.isoformat()) in listing, d
     assert formatting.day("2026-08-21") not in listing  # the Friday before it: not a challenge day
+    # The count on Your rules opens the same trades (TICKET-1364: the challenge card left Home).
+    assert "/challenge/trades" in hrefs(main_of(client.get("/rules").text))
     assert client.get("/challenge/trades?rule=0&days=kept").status_code == 404
     assert client.get("/challenge/trades?days=sideways").status_code == 404
 

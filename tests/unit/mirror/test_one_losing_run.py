@@ -71,10 +71,11 @@ def test_a_trade_that_won_before_charges_and_lost_after_them_is_a_loss_in_the_ru
 # ---------- the three pages, rendered ----------
 
 
-def test_home_names_the_run_on_its_day(pages):
-    # TICKET-1364: the days-worth-a-look list left Home (Your journals keeps it); wherever Home
-    # still names a losing run, it is the same run on the same day.
-    assert NAMED.findall(pages["/"]) in ([], [(RUN_DAY, str(RUN_LENGTH))])
+def test_home_leaves_the_run_to_your_journals(pages):
+    # TICKET-1364: the days-worth-a-look list left Home; Your Journals names the run on its day
+    # (the next test), from the same list Home showed.
+    assert NAMED.findall(pages["/"]) == []
+    assert NAMED.findall(pages["/journals"]) == [(RUN_DAY, str(RUN_LENGTH))]
 
 
 def test_your_journals_name_the_run_on_its_day(pages):
@@ -94,10 +95,9 @@ def test_the_run_page_names_the_same_run(pages):
     assert "03 Mar 2026" not in run_page.split("You lost")[0].split("CHAPTER 2")[-1]
 
 
-def test_home_the_run_page_and_your_journals_agree(pages):
-    home, journals = NAMED.findall(pages["/"]), NAMED.findall(pages["/journals"])
+def test_the_run_page_and_your_journals_agree(pages):
+    journals = NAMED.findall(pages["/journals"])
     run_page = re.search(
         r"You lost (\d+) in a row on (\d\d \w{3} \d{4})", pages["/mirror/fact/run"]
     )
     assert journals == [(run_page[2], run_page[1])] == [(RUN_DAY, str(RUN_LENGTH))]
-    assert home in ([], journals)  # TICKET-1364: Home no longer lists the days (above)
