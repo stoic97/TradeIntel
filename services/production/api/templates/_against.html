@@ -13,6 +13,6 @@
 <p class="gross-line">On one lot, {{ n }} is {% for sym, pts in row.parts %}{{ Figure(pts, "points")|price }} points of {{ sym }}{% if not loop.last %} and {% endif %}{% endfor %}.</p>
 {%- endfor %}
 {%- if against.held_past_day %}
-<p class="gross-line">{{ Figure(against.held_past_day, unit_noun())|count }} position{{ " held past the day is" if against.held_past_day == 1 else "s held past the day are" }} not counted here.</p>
+<p class="gross-line">{{ Figure(against.held_past_day, unit_noun())|count }} {{ held_not_counted(against.held_past_day) }}</p>
 {%- endif %}
 {%- endif %}

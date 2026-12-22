@@ -3,6 +3,10 @@ email and "Guide me" on one line with a gap, the email cut with an ellipsis wher
 fit and "Guide me" on one line; and "How long you held" fits inside the screen with no
 page-wide sideways scroll. Desktop (1280) is unchanged, and no words change.
 
+The new Home's top row (1362) replaced that bar, and the bar's own stylesheet is retired; the
+same promises are read on the top row's rules in pages/home.css: the broker line in the email's
+place, his initial, and Guide me.
+
 Checked in headless Chromium on a local server with a made-up account; these tests pin the
 rules that make it true. The widths below are worked by hand from the tokens (a phone's gutter
 is --space-4, 16px; the rail's dashes sit 2px apart in a chapter and 6px between chapters),
@@ -16,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 CSS = ROOT / "services/production/api/static/css"
-HOME_BAR = CSS / "pages/home-record-bar.css"
+HOME = CSS / "pages/home.css"
 HELD = CSS / "pages/held.css"
 APP = CSS / "app.css"
 
@@ -67,8 +71,8 @@ def _has(decls: str, prop: str, value: str) -> bool:
 
 def test_the_bar_holds_the_mark_the_broker_his_initial_and_guide_me_in_that_order(client):
     """TICKET-1362: Home's bar is its new top row (home/_top_row.html): the mark, the broker
-    line, his initial (which opens his account, his name for a screen reader) and Guide me. The
-    rules below are this file's own and stay for any page that draws the record bar."""
+    line, his initial (which opens his account, his name for a screen reader) and Guide me. No
+    page draws the old record bar any more."""
     html = client.get("/").text
     row = re.search(r'<div class="hs-actions__who">(.*?)</div>', html, re.S).group(1)
     mark = row.index('class="lockup-link"')
@@ -79,39 +83,27 @@ def test_the_bar_holds_the_mark_the_broker_his_initial_and_guide_me_in_that_orde
     assert 'class="stage__bar stage__bar--record"' not in html
 
 
-def test_on_a_phone_the_email_gives_way_with_an_ellipsis():
-    rules = _phone_rules(_css(HOME_BAR), 1024)
-    email = rules.get(".stage__bar--record > .num--label", "")
-    for prop, value in (
-        ("min-width", "0"),
-        ("overflow", "hidden"),
-        ("text-overflow", "ellipsis"),
-        ("white-space", "nowrap"),
-    ):
-        assert _has(email, prop, value), (prop, value)
+def test_on_a_phone_the_broker_line_gives_way_with_an_ellipsis():
+    rules = _phone_rules(_css(HOME), 600)
+    line = rules.get(".hs-actions__who .hs-chipline", "")
+    for prop, value in (("overflow", "hidden"), ("white-space", "nowrap")):
+        assert _has(line, prop, value), (prop, value)
+    state = rules.get(".hs-chipline__state", "")
+    for prop, value in (("min-width", "0"), ("overflow", "hidden"), ("text-overflow", "ellipsis")):
+        assert _has(state, prop, value), (prop, value)
 
 
-def test_on_a_phone_guide_me_stays_on_one_line_and_never_shrinks():
-    rules = _phone_rules(_css(HOME_BAR), 1024)
-    guide = rules.get(".stage__bar--record .tour-open", "")
-    assert _has(guide, "white-space", "nowrap")
-    assert _has(guide, "flex", "none")
-    assert _has(rules.get(".stage__bar--record .lockup-link", ""), "flex", "none")
+def test_on_a_phone_guide_me_never_shrinks_and_the_row_stays_one_line():
+    rules = _phone_rules(_css(HOME), 600)
+    assert _has(rules.get(".hs-actions__guide", ""), "flex", "none")
+    assert _has(rules.get(".hs-actions__who", ""), "flex-wrap", "nowrap")
+    assert re.search(r"\.hs-avatar \{[^}]*\bflex: none;", _css(HOME))
 
 
 def test_on_a_phone_the_three_sit_apart():
-    rules = _phone_rules(_css(HOME_BAR), 1024)
-    assert _has(rules.get(".stage__bar--record", ""), "gap", "var(--space-2)")
-
-
-def test_desktop_is_left_as_it_was():
-    """Every rule in the bar's file is for a screen under 1024 wide, where the desktop layout
-    (app.css, min-width 1024) begins; nothing reaches 1280."""
-    assert HOME_BAR.is_file()
-    for prelude, _ in _blocks(_css(HOME_BAR)):
-        m = re.fullmatch(r"@media \(max-width: (\d+)px\)", prelude)
-        assert m and int(m.group(1)) < 1024, prelude
-    assert re.search(r"\.stage__bar--record \.lockup-link \{ display: none; \}", _css(APP))
+    assert re.search(
+        r"\.hs-actions__who \{[^}]*\bgap: var\(--space-2\) var\(--space-3\);", _css(HOME)
+    )
 
 
 # --- How long you held --------------------------------------------------------------------

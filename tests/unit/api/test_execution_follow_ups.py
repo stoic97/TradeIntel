@@ -116,7 +116,9 @@ def test_kept_and_gave_back_open_exactly_their_trades_on_the_page(client):
         W1     +       20   10
         W2     +       30   15
         W3     +       10    4
-        L1     -       40   -5
+        W4     +       40   -5
+
+    All four closed the day they opened: Your process reads no other trade (TICKET-1353).
 
     Kept counts trades the market moved his way (way > 0): all four, so kept-NIFTY opens 4.
     His usual move would be the median of four moves. Four is below the 30 trades "your usual"
@@ -130,17 +132,14 @@ def test_kept_and_gave_back_open_exactly_their_trades_on_the_page(client):
     with make_session(client.engine) as sess:
         trader = sess.query(m.Trader).filter_by(login_id="execfollowup").one()
         trips, imp = loader.load_for(sess, trader)
-        held = [t for t in trips if t.holding_seconds >= 45 * 60]
-        winners = [t for t in held if t.net > 0][:3]
-        losers = [t for t in held if t.net < 0][:1]
-        assert len(winners) == 3 and len(losers) == 1, (
-            "the demo needs 3 winners and 1 loser held 45 minutes or more"
-        )
+        held = [t for t in trips if t.holding_seconds >= 45 * 60 and t.closed_same_day]
+        winners = [t for t in held if t.net > 0][:4]
+        assert len(winners) == 4, "the demo needs 4 same-day winners held 45 minutes or more"
         figures = [
             (winners[0], "20", "10"),
             (winners[1], "30", "15"),
             (winners[2], "10", "4"),
-            (losers[0], "40", "-5"),
+            (winners[3], "40", "-5"),
         ]
         for t, way, took in figures:
             sess.add(

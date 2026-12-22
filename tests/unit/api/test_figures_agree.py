@@ -339,4 +339,6 @@ def test_every_paired_figure_reads_one_function(seed):
     assert after["your_trading_days"] == ctx["same_day_days"]
     # Eligibility's B2 count is not paired here: it counts every round trip (ruling A, 24 Nov).
     # TICKET-1139: the usual Home and Your process print (mx.usual_lots), no longer the mean.
-    assert D(facts["against_your_normal"]["lots_usually"]) == (mx.usual_lots(record) or 0)
+    # TICKET-1353: over same-day trades, the trades Your process reads.
+    same = mx.same_day_trips(record)
+    assert D(facts["against_your_normal"]["lots_usually"]) == (mx.usual_lots(same) or 0)

@@ -4,5 +4,5 @@
 {%- set p = past_number -%}
 {%- if p and p.measured %}
 <p class="mirror table-note"><span class="num">{{ Figure(p.count, unit_noun())|count }}</span> {{ unit_noun(p.count) }} lost more than your number.</p>
-<p class="gross-line">Same-day trades only: {{ Figure(p.measured, unit_noun())|count }} of them, each against the number in force the day it was opened.{% if p.before_number %} {{ Figure(p.before_number, unit_noun())|count }} same-day {{ unit_noun(p.before_number) }} before your number's date {{ "is" if p.before_number == 1 else "are" }} not measured.{% endif %}{% if p.held_past_day %} {{ Figure(p.held_past_day, unit_noun())|count }} position{{ " held past the day is" if p.held_past_day == 1 else "s held past the day are" }} not counted here.{% endif %}</p>
+<p class="gross-line">Same-day trades only: {{ Figure(p.measured, unit_noun())|count }} of them, each against the number in force the day it was opened.{% if p.before_number %} {{ Figure(p.before_number, unit_noun())|count }} same-day {{ unit_noun(p.before_number) }} before your number's date {{ "is" if p.before_number == 1 else "are" }} not measured.{% endif %}{% if p.held_past_day %} {{ Figure(p.held_past_day, unit_noun())|count }} {{ held_not_counted(p.held_past_day) }}{% endif %}</p>
 {%- endif %}

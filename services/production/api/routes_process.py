@@ -57,13 +57,15 @@ def your_process(request: Request):
                 figures=process_bars.stored(sess, before.id),
                 ranges=process_bars.ranges(sess, before.id),
             )
-    rows = P.build(P.Reading(trips, capital=capital, figures=figures, ranges=ranges), earlier)
+    reading = P.Reading(trips, capital=capital, figures=figures, ranges=ranges)
+    rows = P.build(reading, earlier)
     return page(
         request,
         "process.html",
         title="Your process",
         imp=imp,
         rows=rows,
-        trades=len(trips),
+        trades=len(reading.trips),
+        held=P.held_line(reading),
         earlier=earlier is not None,
     )

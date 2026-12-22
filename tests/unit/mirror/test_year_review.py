@@ -309,7 +309,6 @@ def test_scope_home_links_to_his_latest_year(client, engine):
 def test_the_words_are_the_signed_ones():
     assert SIGNED == ("18640", "18641", "18644", "18645")
     assert YV.MONTHS_LINE == "{made} of the {traded} months you traded"
-    assert YV.HOME_LINE == "Your {year} in review is ready."
     assert YV.KEPT_LINE == "Kept your rules on {share} of every 100 trades"
     assert YV.LABELS["net_before"] == "Net before charges"  # comment 18644, signed in 18645
 

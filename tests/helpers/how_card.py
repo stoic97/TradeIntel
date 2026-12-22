@@ -1,8 +1,9 @@
-"""The How you got here card, drawn as "/" drew it before Account progress replaced it on Home.
+"""The candle builder's view (``how_you_got_here.build``), as "/" built it for the old How card.
 
-The card's module and template stay (the report's pages and these tests read them), so the
-promises its tests pin are read on the card itself: built from the record the loader gives
-(monkeypatched or real) and rendered through the app's own template environment.
+The card's template is retired (1321, comment 18938: the new Home's Account progress replaced
+it). The builder stays, Account progress draws from it, and it still decides the figures the
+card printed (the drop, the readout, the rows), so the tests that pinned those figures read
+them on the view it returns: built from the record the loader gives (monkeypatched or real).
 """
 
 from __future__ import annotations
@@ -12,7 +13,6 @@ from urllib.parse import parse_qs
 from sqlalchemy import select
 
 from services.production.api import how_you_got_here as H
-from services.production.api.app import TEMPLATES
 from services.production.charges import record as charge_record
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -26,23 +26,22 @@ class NoCharges:
     export_date = None
 
 
-def render(trips, imp=None, query: str = "", calculated: bool = False) -> str:
-    """The card for these trades, with the book and timeframe a query would choose."""
+def view(trips, imp=None, query: str = "", calculated: bool = False) -> dict:
+    """The builder's view for these trades, with the book and timeframe a query would choose."""
     asked = parse_qs(query.lstrip("?"))
-    view = H.build(
+    return H.build(
         trips,
         imp or NoCharges(),
         asked.get("book", [None])[0],
         asked.get("tf", [None])[0],
         calculated=calculated,
     )
-    return TEMPLATES.env.get_template("_how_you_got_here.html").render(how=view)
 
 
-def of(engine, login_id: str, query: str = "") -> str:
-    """The card for a signed-up trader's record, as the loader reads it."""
+def of(engine, login_id: str, query: str = "") -> dict:
+    """The builder's view for a signed-up trader's record, as the loader reads it."""
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == login_id)).one()
         trips, imp = loader.load_for(sess, trader)
         calculated = charge_record.known(sess, imp)
-    return render(trips, imp, query, calculated)
+    return view(trips, imp, query, calculated)

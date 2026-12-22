@@ -166,7 +166,10 @@ def test_days_are_the_day_he_closed_as_the_calendar_counts_them():
         trip("y", "2026-03-02", 100),
         trip("z", "2026-03-04", 10),
     ]
-    assert line(build(late), "best-days").sets["best-days"] == frozenset({"x", "y", "z"})
+    # TICKET-1353: x was held past the day, so it is in no day here; y and z are two days.
+    ln = line(build(late), "best-days")
+    assert text(ln) == "2 days with a trade closed: too few for this line."
+    assert ln.sets == {}
 
 
 # ---------- Sizing ----------
