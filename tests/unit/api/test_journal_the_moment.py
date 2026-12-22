@@ -68,10 +68,13 @@ from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.journals import PASSWORD, _sign_in, journals_engine
 
-LINE_A = "Your second loss in a row closed at 11:20. You opened 4 more trades after it."
-LINE_C = "Your second loss in a row closed at 10:45. You opened 1 more trade after it."
-LINE_SHAPE_ONE = "Your second loss in a row closed at 10:10. You opened 3 more trades after it."
-LINE_SHAPE_TWO = "Your second loss in a row closed at 10:10. You opened 4 more trades after it."
+LINE_A = "Your second loss in a row closed at 11:20. After it: 4 trades."
+LINE_C = "Your second loss in a row closed at 10:45. After it: 1 trade."
+LINE_SHAPE_ONE = "Your second loss in a row closed at 10:10. After it: 3 trades."
+LINE_SHAPE_TWO = "Your second loss in a row closed at 10:10. After it: 4 trades."
+"""TICKET-1390 shapes the line as the gate's card: "Your second loss in a row closed at {time}",
+then "Before it" and "After it", each a net and a count of trades. The counts are the ruling's
+(comment 17755): every trade opened after the close, worked by hand in the docstring."""
 ANCHOR = "the-moment"
 
 # (day, entry, exit, net) in IST, written as the broker's file would give them.
@@ -218,9 +221,25 @@ def day_ids(engine) -> dict[str, int]:
         return {j.period_start: j.id for j in rows}
 
 
+def _words(fragment: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", fragment).split())
+
+
 def the_line(html: str) -> str | None:
-    found = re.search(rf'<p[^>]*id="{ANCHOR}"[^>]*>(.*?)</p>', html, re.DOTALL)
-    return " ".join(re.sub(r"<[^>]+>", " ", found.group(1)).split()) if found else None
+    """The day's turn as its card says it: its heading and the count after it (TICKET-1390)."""
+    found = re.search(
+        rf'<section class="card jx-split" id="{ANCHOR}"[^>]*>(.*?)</section>', html, re.DOTALL
+    )
+    if not found:
+        return None
+    head = _words(re.search(r"<h2[^>]*>(.*?)</h2>", found.group(1), re.DOTALL).group(1))
+    after = re.search(r"After it</p>.*?<p class=\"body-small\">(.*?)</p>", found.group(1), re.S)
+    return f"{head}. After it: {_words(after.group(1))}."
+
+
+def _day(client, journal_id: int) -> str:
+    """The day with its result open: the turn shows once the taps are answered or skipped."""
+    return client.get(f"/journals/{journal_id}?then=day").text
 
 
 def record_of(engine) -> list[mx.Trip]:
@@ -266,12 +285,13 @@ def test_the_record_has_the_days_the_tests_assume(engine):
 
 
 def test_a_day_with_two_losses_then_more_trades_names_the_moment(client, engine):
-    html = client.get(f"/journals/{day_ids(engine)['2026-03-02']}").text
+    html = _day(client, day_ids(engine)["2026-03-02"])
     assert the_line(html) == LINE_A
 
 
 def test_the_line_carries_no_rupees_no_advice_and_no_cause(client, engine):
-    line = the_line(client.get(f"/journals/{day_ids(engine)['2026-03-02']}").text)
+    """The heading and the count carry none; the card's two nets are the gate's (1390)."""
+    line = the_line(_day(client, day_ids(engine)["2026-03-02"]))
     assert line is not None
     assert not re.search(r"Rs|₹|\d{3,}", line), line
     assert not re.search(
@@ -280,7 +300,7 @@ def test_the_line_carries_no_rupees_no_advice_and_no_cause(client, engine):
 
 
 def test_one_trade_after_the_second_loss_is_one_trade(client, engine):
-    html = client.get(f"/journals/{day_ids(engine)['2026-03-04']}").text
+    html = _day(client, day_ids(engine)["2026-03-04"])
     assert the_line(html) == LINE_C
 
 
@@ -294,7 +314,7 @@ def test_loss_loss_win_win_win_says_three_trades_not_the_one_chapter_three_count
     """Worked by hand (see the docstring): the second loss closed at 10:10 and three trades
     were opened after it, though chapter 3 counts only the first win."""
     assert condition_per_day(engine)["2026-03-10"] == 1
-    html = client.get(f"/journals/{day_ids(engine)['2026-03-10']}").text
+    html = _day(client, day_ids(engine)["2026-03-10"])
     assert the_line(html) == LINE_SHAPE_ONE
 
 
@@ -304,13 +324,13 @@ def test_loss_loss_win_loss_loss_win_says_four_trades_not_the_two_chapter_three_
     """Worked by hand: closed at 10:10; after it he opened a win, two losses and a win, four
     trades, of which chapter 3 counts two."""
     assert condition_per_day(engine)["2026-03-11"] == 2
-    html = client.get(f"/journals/{day_ids(engine)['2026-03-11']}").text
+    html = _day(client, day_ids(engine)["2026-03-11"])
     assert the_line(html) == LINE_SHAPE_TWO
 
 
 @pytest.mark.parametrize("day", ["2026-03-03", "2026-03-05", "2026-03-06", "2026-03-09"])
 def test_a_day_without_the_condition_shows_no_line(client, engine, day):
-    html = client.get(f"/journals/{day_ids(engine)[day]}").text
+    html = client.get(f"/journals/{day_ids(engine)[day]}").text + _day(client, day_ids(engine)[day])
     assert f'id="{ANCHOR}"' not in html
     assert "second loss in a row" not in html
 
@@ -321,9 +341,7 @@ def test_a_day_without_the_condition_shows_no_line(client, engine, day):
 def test_a_day_has_the_line_exactly_when_chapter_three_counts_a_trade_on_it(client, engine):
     want = set(condition_per_day(engine))
     shown = {
-        day
-        for day, journal_id in day_ids(engine).items()
-        if the_line(client.get(f"/journals/{journal_id}").text)
+        day for day, journal_id in day_ids(engine).items() if the_line(_day(client, journal_id))
     }
     assert shown == want and shown, (shown, want)
 
@@ -385,5 +403,7 @@ def test_the_run_pages_link_lands_on_the_line_the_day_page_holds(client, engine)
     path, fragment = links[0].split("#", 1)
     assert fragment == ANCHOR
     page = client.get(path).text
-    assert page.count(f'id="{ANCHOR}"') == 1
-    assert the_line(page) and "second loss in a row" in the_line(page)
+    assert page.count(f'id="{ANCHOR}"') == 1  # on the day's first question until it opens (1390)
+    opened = client.get(path + ("&" if "?" in path else "?") + "then=day").text
+    assert opened.count(f'id="{ANCHOR}"') == 1
+    assert the_line(opened) and "second loss in a row" in the_line(opened)

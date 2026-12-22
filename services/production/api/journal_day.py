@@ -82,7 +82,8 @@ def steps(ctx: dict) -> list[dict]:
 def tag(d) -> dict:
     """One decision as its trade's mark (journal/decisions.py's labels, in the timeline's words)."""
     if d.label == "wait":
-        return {"kind": "fast" if d.seconds < FAST_SECONDS else "wait", "seconds": d.seconds}
+        kind = "fast" if d.seconds < FAST_SECONDS else "wait"
+        return {"kind": kind, "seconds": d.seconds, "minutes": d.seconds // 60}
     if d.label in ("larger", "smaller"):
         return {"kind": d.label, "lots": d.lots, "before": d.before}
     return {"kind": d.label}
@@ -103,6 +104,31 @@ def pattern(decision_lines: list[dict], n_trades: int) -> tuple[dict[str, int], 
     if counts["quick"] * 2 > max(n_trades, 1):
         quiet.add("quick")
     return counts, quiet
+
+
+def bars(usual) -> dict | None:
+    """ "This day" beside "Your usual losing day": each as a loss, and each bar's width in per
+    cent of the longer one."""
+    if usual is None:
+        return None
+    this, typical = abs(usual.this_day), abs(usual.median)
+    big = max(this, typical)
+    return {
+        "this": -this,
+        "usual": -typical,
+        "this_w": int(this * 100 / big) if big else 0,
+        "usual_w": int(typical * 100 / big) if big else 0,
+        "days": usual.days,
+    }
+
+
+def minute_before(reading: dict | None) -> dict | None:
+    """The card's minute-before reading (before_clicked) as the timeline writes it: a whole move
+    as a count ("1 point"), a part move with two decimals ("6.50 points")."""
+    if not reading:
+        return None
+    n = reading["points"]
+    return {**reading, "n": n, "whole": n == int(n), "n_int": int(n)}
 
 
 def tracker_line(record: list[mx.Trip], given: dict[str, dict[str, str]]) -> dict:
@@ -184,6 +210,7 @@ def story(sess, trader: m.Trader, ctx: dict) -> dict:
                 "tags": tags.get(r["trip_id"], []),
                 "mine": mine,
                 "card": ctx["cards"][r["trip_id"]],
+                "before": minute_before(ctx["cards"][r["trip_id"]].get("minute_before")),
             }
         )
 
@@ -216,8 +243,14 @@ def story(sess, trader: m.Trader, ctx: dict) -> dict:
     if revealed and usual is None and record:
         usual = mx.usual_losing_day(mx.daily_series(record), journal.period_start)
 
+    n_steps = len(the_steps)
     return {
         **ctx,
+        "n_steps": n_steps,
+        "step_at": current + 1 if current is not None else 0,
+        "taps_left": n_steps - current if current is not None else 0,
+        "n_all": len(timeline),
+        "bars": bars(usual) if revealed else None,
         "body_class": "jx-body",
         # The day's own lines under its result: the count is said beside the net, so its line
         # goes unless it carries the dates a trade was held across; the gross and charges lines

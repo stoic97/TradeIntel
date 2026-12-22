@@ -347,7 +347,9 @@ def test_the_day_itself_is_still_there_before_he_answers(engine, client):
     journal_id = _ids(engine)[OLD_PLAIN]
     with make_session(engine) as sess:
         written = prose.day_lines(json.loads(sess.get(m.Journal, journal_id).sections))
-    assert written[0] in client.get(f"/journals/{journal_id}").text  # its count (1152)
+    assert written[0] == "Two trades."  # its count (1152)
+    # beside the question, as the day page counts it (1390: "{n} trades")
+    assert "2 trades" in w._readable(client.get(f"/journals/{journal_id}").text)
 
 
 def test_the_question_is_a_form_with_yes_and_no(engine, client):
@@ -367,7 +369,8 @@ def test_yes_is_kept_with_the_days_age_and_opens_the_questions(engine, client):
     assert _remembered(engine) == [(OLD_PLAIN, "yes", 17, journal_id)]
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="reason"' in html
+    # TICKET-1390: the day's taps follow, one at a time
+    assert re.search(rf'action="/journals/{journal_id}/(field|day-answer|wtp)"', html)
 
 
 def test_no_is_kept_goes_back_to_the_month_and_the_day_stays_writable(engine, client):
@@ -378,7 +381,9 @@ def test_no_is_kept_goes_back_to_the_month_and_the_day_stays_writable(engine, cl
     assert _remembered(engine) == [(OLD_PLAIN, "no", 17, journal_id)]
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html), "it stops asking"
-    assert 'name="reason"' in html, "and can still be written"
+    assert re.search(rf'action="/journals/{journal_id}/(field|day-answer|wtp)"', html), (
+        "and can still be written"
+    )
 
 
 def test_the_first_answer_stands(engine, client):
@@ -412,7 +417,9 @@ def test_a_day_he_has_written_on_does_not_ask_again(engine, client):
     journal_id = _write_note(engine, client, OLD_PLAIN)
     html = client.get(f"/journals/{journal_id}").text
     assert REMEMBER not in w._readable(html)
-    assert re.search(r'value="setup" aria-pressed="true">My setup<', html)
+    # TICKET-1390: his reason is kept, and never set beside a result on the day
+    with make_session(engine) as sess:
+        assert "setup" in {e.value for e in sess.scalars(select(m.JournalFieldEntry))}
 
 
 # ---------- Previous and next trading day (gate 1) ----------

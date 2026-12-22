@@ -533,7 +533,7 @@ def journal_page(request: Request, journal_id: int):
             from services.production.api import journal_day
 
             return page(request, "journal_day.html", **journal_day.story(sess, trader, ctx))
-    return page(request, "journal.html", **ctx)
+        return page(request, "journal.html", **ctx)
 
 
 def journal_context(request: Request, sess, trader: m.Trader, journal: m.Journal) -> dict:

@@ -30,7 +30,9 @@
   {%- if not revealed %}
   {%- set s = steps[current] if current is not none else none %}
   {%- if s %}
-  <section class="card jx-step" aria-labelledby="jx-step-q">
+  {#- A report's link to the day's turn (#the-moment) lands here until the taps are answered or
+      skipped: the turn is part of the result, so it waits with it. -#}
+  <section class="card jx-step"{% if moment %} id="the-moment"{% endif %} aria-labelledby="jx-step-q">
     {%- if s.kind == "remember" %}
     {#- TICKET-906's door: an old day that is not worth a look asks this first. It is not one of
         the day's three taps, so it has no count. -#}
@@ -41,8 +43,8 @@
       <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button>
     </form>
     {%- else %}
-    <p class="jx-step__top"><span>Before you see how it ended</span><span><span class="num">{{ Figure(current + 1, "taps")|count }}</span> of <span class="num">{{ Figure(steps|length, "taps")|count }}</span></span></p>
-    <div class="jx-dots" role="progressbar" aria-label="Taps answered" aria-valuemin="0" aria-valuemax="{{ Figure(steps|length, "taps")|count }}" aria-valuenow="{{ Figure(current, "taps")|count }}">{% for x in steps %}<span class="jx-dot{% if x.done %} jx-dot--done{% elif loop.index0 == current %} jx-dot--now{% endif %}"></span>{% endfor %}</div>
+    <p class="jx-step__top"><span>Before you see how it ended</span><span><span class="num">{{ Figure(step_at, "taps")|count }}</span> of <span class="num">{{ Figure(n_steps, "taps")|count }}</span></span></p>
+    <div class="jx-dots" role="progressbar" aria-label="Taps answered" aria-valuemin="0" aria-valuemax="{{ Figure(n_steps, "taps")|count }}" aria-valuenow="{{ Figure(current, "taps")|count }}">{% for x in steps %}<span class="jx-dot{% if x.done %} jx-dot--done{% elif loop.index0 == current %} jx-dot--now{% endif %}"></span>{% endfor %}</div>
     {%- if s.kind == "card" %}
     <p class="jx-step__trade">{{ trade_line(s.trade) }}</p>
     <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
@@ -62,7 +64,7 @@
     {%- else %}
     <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
     <p class="body-small jx-step__sub">One question, and it changes nothing about your account</p>
-    <form class="jx-chips" method="post" action="/journals/{{ journal.id }}/wtp">
+    <form class="jx-chips" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip" type="submit" name="answer" value="maybe">Maybe</button>
     </form>
@@ -70,14 +72,13 @@
     {%- endif %}
     <p class="jx-step__skip"><a class="link" href="/journals/{{ journal.id }}?then=day#the-day">Skip and see the day</a></p>
   </section>
-  {%- if s.kind != "remember" %}
-  {%- set left = steps|length - current %}
   <section class="card jx-locked" aria-label="Your day">
     <p class="jx-locked__n"><span class="num">{{ Figure(n_trades, unit_noun(n_trades))|count }}</span> {{ unit_noun(n_trades) }}</p>
     <div class="jx-locked__shape" aria-hidden="true"></div>
-    <p class="body-small">Your day opens after <span class="num">{{ Figure(left, "taps")|count }}</span> {{ "tap" if left == 1 else "taps" }}. Answering first keeps the result from changing what you remember, and each answer adds to your tracker.</p>
+    {%- if s.kind != "remember" %}
+    <p class="body-small">Your day opens after <span class="num">{{ Figure(taps_left, "taps")|count }}</span> {{ "tap" if taps_left == 1 else "taps" }}. Answering first keeps the result from changing what you remember, and each answer adds to your tracker.</p>
+    {%- endif %}
   </section>
-  {%- endif %}
   {%- endif %}
   {%- else %}
   <div class="jx-daygrid" id="the-day"><div class="jx-daygrid__main">
@@ -94,13 +95,11 @@
     {%- if size_line %}
     <p class="body-small jx-under">{{ size_line }}</p>
     {%- endif %}
-    {%- if usual %}
-    {%- set this_l, usual_l = usual.this_day|abs, usual.median|abs %}
-    {%- set big = [this_l, usual_l]|max %}
+    {%- if bars %}
     <div class="jx-usual">
-      <p class="jx-usual__row"><span>This day</span><span class="jx-usual__bar"><span class="jx-usual__fill jx-usual__fill--this" style="width: {{ (this_l / big * 100)|round(0, 'floor')|int if big else 0 }}%"></span></span><span class="num num--loss">{{ Figure(-this_l, "rupees")|rupees }}</span></p>
-      <p class="jx-usual__row"><span>Your usual losing day</span><span class="jx-usual__bar"><span class="jx-usual__fill" style="width: {{ (usual_l / big * 100)|round(0, 'floor')|int if big else 0 }}%"></span></span><span class="num">{{ Figure(-usual_l, "rupees")|rupees }}</span></p>
-      <p class="body-small jx-under">Across your <span class="num">{{ Figure(usual.days, "days")|count }}</span> losing days.</p>
+      <p class="jx-usual__row"><span>This day</span><span class="jx-usual__bar"><span class="jx-usual__fill jx-usual__fill--this" style="width: {{ bars.this_w }}%"></span></span><span class="num num--loss">{{ Figure(bars.this, "rupees")|rupees }}</span></p>
+      <p class="jx-usual__row"><span>Your usual losing day</span><span class="jx-usual__bar"><span class="jx-usual__fill" style="width: {{ bars.usual_w }}%"></span></span><span class="num">{{ Figure(bars.usual, "rupees")|rupees }}</span></p>
+      <p class="body-small jx-under">Across your <span class="num">{{ Figure(bars.days, "days")|count }}</span> losing days.</p>
     </div>
     {%- endif %}
   </section>
@@ -152,7 +151,7 @@
           <p class="jx-tags">
             {%- for g in row.tags %}<span class="jx-tag jx-tag--{{ g.kind }}">
               {%- if g.kind == "other_way" %}Switched side
-              {%- elif g.kind in ("wait", "fast") %}{% if g.seconds < 60 %}Within a minute of the last close{% else %}<span class="num">{{ Figure(g.seconds // 60, "minutes")|count }}</span> min after the last close{% endif %}
+              {%- elif g.kind in ("wait", "fast") %}{% if g.seconds < 60 %}Within a minute of the last close{% else %}<span class="num">{{ Figure(g.minutes, "minutes")|count }}</span> min after the last close{% endif %}
               {%- elif g.kind == "larger" %}Bigger size: <span class="num">{{ Figure(g.lots, "lots")|count }}</span> after <span class="num">{{ Figure(g.before, "lots")|count }}</span>
               {%- elif g.kind == "smaller" %}Smaller size: <span class="num">{{ Figure(g.lots, "lots")|count }}</span> after <span class="num">{{ Figure(g.before, "lots")|count }}</span>
               {%- elif g.kind == "past_day" %}Held past the day
@@ -162,10 +161,9 @@
             {%- for said in row.mine %}<span class="jx-tag jx-tag--you">You: {{ said }}</span>{% endfor %}
           </p>
           {%- endif %}
-          {%- set before = row.card.minute_before %}
+          {%- set before = row.before %}
           {%- if before %}
-          {%- set n = before.points|abs %}
-          <p class="body-small jx-faint">The minute before this, {% if before.your_way == 0 %}the market was level.{% else %}the market moved <span class="num">{% if n == n|int %}{{ Figure(n|int, "points")|count }}{% else %}{{ Figure(n, "points")|price }}{% endif %}</span> {{ "point" if n == 1 else "points" }} {{ "your way" if before.your_way == 1 else "against you" }}.{% endif %}</p>
+          <p class="body-small jx-faint">The minute before this, {% if before.your_way == 0 %}the market was level.{% else %}the market moved <span class="num">{% if before.whole %}{{ Figure(before.n_int, "points")|count }}{% else %}{{ Figure(before.n, "points")|price }}{% endif %}</span> {{ "point" if before.n == 1 else "points" }} {{ "your way" if before.your_way == 1 else "against you" }}.{% endif %}</p>
           {%- endif %}
           {%- if row.card.before %}
           <p class="field__label">Written before</p>
@@ -179,7 +177,7 @@
     {%- endmacro %}
     <ol class="jx-tl">{% for row in timeline_top %}{{ tl_row(row) }}{% endfor %}</ol>
     {%- if timeline_more %}
-    <details class="jx-more"{% if more_open %} open{% endif %}><summary class="jx-more__sum">All {{ Figure(timeline_top|length + timeline_more|length, "trades")|count }} {{ unit_noun() }}</summary>
+    <details class="jx-more"{% if more_open %} open{% endif %}><summary class="jx-more__sum">All {{ Figure(n_all, unit_noun(n_all))|count }} {{ unit_noun(n_all) }}</summary>
       <ol class="jx-tl">{% for row in timeline_more %}{{ tl_row(row) }}{% endfor %}</ol>
     </details>
     {%- endif %}
@@ -189,7 +187,7 @@
     <span class="jx-trackline__k">Your tracker</span>
     <span class="jx-trackline__v">{% if added %}This day added <span class="num">{{ Figure(added, "answers")|count }}</span> {{ "answer" if added == 1 else "answers" }}{% if tracker.need %}. {% else %} · {% endif %}{% endif %}
       {%- if tracker.need %}<span class="num">{{ Figure(tracker.need, "answers")|count }}</span> more {{ "answer" if tracker.need == 1 else "answers" }} to "How did it end?" and your tracker starts
-      {%- else %}<span class="num">{{ Figure(tracker.share, "trades")|count }}</span> of 100 trades ended by your plan{% endif %}</span>
+      {%- else %}<span class="num">{{ Figure(tracker.share, unit_noun())|count }}</span> of 100 {{ unit_noun() }} ended at your stop or target{% endif %}</span>
     <span class="jx-trackline__go" aria-hidden="true">›</span>
   </a>
   {%- endif %}
