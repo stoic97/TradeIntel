@@ -250,9 +250,9 @@ def lately(trips, nets) -> dict | None:
 
 
 def week_href(card: week_card.Card | None) -> str | None:
-    """Where "Your week ›" opens: the week card's own trades (the week just closed), until the
-    weekly page has a route of its own. None when the card would not show."""
-    return card.trades_href if card is not None else None
+    """Where "Your week ›" opens: the weekly review page, on the week just closed. None when the
+    card would not show."""
+    return "/week" if card is not None else None
 
 
 def context(sess, trader, trips, nets, week: week_card.Card | None) -> dict:

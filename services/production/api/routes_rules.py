@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import calendar
 from collections import defaultdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -105,6 +105,7 @@ def _rules(sess, trader, *, paused: bool = True) -> list[A.Rule]:
 
 PAUSE, KEEP = "pause", "keep"
 CHOICES = (KEEP, PAUSE)
+CHOICE_PAGES = ("/rules", "/week")  # the pages a keep or pause goes back to
 
 
 def _paused_on(sess, trader) -> dict[int, str]:
@@ -411,9 +412,15 @@ def _hub(sess, trader, day: str | None) -> dict:
 
 @router.post("/rules/choice")
 def rule_choice(
-    request: Request, rule: str = Form(""), choice: str = Form(""), csrf_token: str = Form(None)
+    request: Request,
+    rule: str = Form(""),
+    choice: str = Form(""),
+    csrf_token: str = Form(None),
+    next: str = Form("/rules"),
 ):
-    """Keep or pause one of his rules, from its card or the month's list. Pause ends it today."""
+    """Keep or pause one of his rules, from its card, the month's list or Your week. Pause ends it
+    today. He goes back to the page he chose on: ``next`` only if it is exactly one of
+    ``CHOICE_PAGES``, else the Rules page, so the form never sends him anywhere else."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse(EXPIRED, status_code=403)
     with make_session(request.app.state.engine) as sess:
@@ -440,17 +447,26 @@ def rule_choice(
             )
         )
         sess.commit()
-    return RedirectResponse("/rules", status_code=303)
+    return RedirectResponse(next if next in CHOICE_PAGES else "/rules", status_code=303)
 
 
 TRADES_TITLE = "Your rules: the trades"
 WHICH = ("after", "kept")
 
 
+def week_of(monday: str) -> tuple[str, str]:
+    """A week of a rule's trading days, as Your week keys it: Monday to Sunday, so a trading
+    day on a Saturday (a special session) sits in its week. Only days the exchange is open
+    have trades, and the day strip reads the calendar."""
+    return monday, (date.fromisoformat(monday) + timedelta(days=6)).isoformat()
+
+
 @router.get("/rules/trades", response_class=HTMLResponse)
-def rule_trades(request: Request, rule: str = "", which: str = ""):
+def rule_trades(request: Request, rule: str = "", which: str = "", week: str = ""):
     """The trades behind a rule card's figure: the trades after its line (``which=after``), or the
-    trades on the days it was kept (``which=kept``). Each at the net every page prints."""
+    trades on the days it was kept (``which=kept``). Each at the net every page prints. ``week``
+    (a Monday, from Your week) keeps only that week's trading days, Monday to Sunday
+    (``week_of``); anything that is not a date is ignored."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
@@ -465,6 +481,11 @@ def rule_trades(request: Request, rule: str = "", which: str = ""):
         else:
             on = YR.card(chosen, [], nets).days_of(YR.KEPT)
             ids = {c.trip_id for c in chosen.trades if c.trading_day in on}
+        monday = _day(week)
+        days = None
+        if monday is not None:
+            days = week_of(monday)
+            ids = {c.trip_id for c in chosen.trades if days[0] <= c.trading_day <= days[1]} & ids
     shown = sorted((t for t in trips if t.trip_id in ids), key=lambda t: (t.entry_ts, t.trip_id))
     return page(
         request,
@@ -472,6 +493,7 @@ def rule_trades(request: Request, rule: str = "", which: str = ""):
         title=TRADES_TITLE,
         rule=chosen.rule,
         which=which,
+        week=days,
         trades=[
             {"trade": t, "opened": t.entry_ts.strftime("%H:%M"), "net": nets[t.trip_id]}
             for t in shown
