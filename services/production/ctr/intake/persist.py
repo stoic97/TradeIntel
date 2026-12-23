@@ -292,6 +292,16 @@ def same_file(sess: Session, one: m.Import, other: m.Import) -> bool:
     return [f.sha256 for f in files_read(sess, one)] == [f.sha256 for f in files_read(sess, other)]
 
 
+def reading_before_upload(sess: Session, imp: m.Import) -> m.Import | None:
+    """The reading before this upload: the latest earlier one, in the same source account, of
+    files other than this one's. A reading of the same files (read again, a duplicate confirmed,
+    a brokerage figure) is this upload read again, so it is passed over. None with no other."""
+    before = earlier_reading(sess, imp)
+    while before is not None and same_file(sess, imp, before):
+        before = earlier_reading(sess, before)
+    return before
+
+
 def reads_same_file_as_before(sess: Session, imp: m.Import) -> bool:
     """Whether the import before this one read the same bytes: no new file came with it."""
     earlier = earlier_reading(sess, imp)
