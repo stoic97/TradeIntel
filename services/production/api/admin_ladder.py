@@ -13,12 +13,13 @@ from datetime import datetime, timedelta
 from typing import cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import case, func, select
+from sqlalchemy import String, case, func, literal, select
+from sqlalchemy import cast as cast_
 from sqlalchemy.orm import Session
 
 from services.production import demo
+from services.production.api import formatting, visits
 from services.production.api import scope_map as SM
-from services.production.api import visits
 from services.production.db import models as m
 from services.shared.schemas import scope_v1 as s
 
@@ -204,3 +205,58 @@ def new_since(sess: Session, real: dict, imports: list, last_looked: datetime | 
         ("Answers", _answers_after(sess, real, last_looked)),
     )
     return [{"label": label, "count": count} for label, count in counts]
+
+
+BEFORE_A_TRADE_WEEKS = 8
+"""Weeks of Before a trade on /admin, this one and the seven before it."""
+
+
+def _plural(n: int, one: str) -> str:
+    return one if n == 1 else f"{one}s"
+
+
+def before_a_trade(sess: Session, real: Mapping, *, now: datetime) -> list[dict]:
+    """Before a trade, a week to a line, newest first (rikk, 22 Dec: "keep it quiet and track it;
+    if traders use it we can add it"): how many traders saved at least one note that India week
+    (Monday to Sunday), how many notes, and how many of those met a trade. A note met a trade
+    once his Rules card has paired it (adherence.NOTE_MET, stored then): this page reads that
+    record and never a trade, and no note's book or reason. One query, whatever the number of
+    traders. Counts only: no trader is named, and development accounts count for nothing."""
+    from services.production.rules import adherence as A
+
+    today = now.astimezone(INDIA_ZONE).date()
+    monday = today - timedelta(days=today.weekday())
+    starts = [monday - timedelta(weeks=i) for i in range(BEFORE_A_TRADE_WEEKS)]
+    weeks: dict = {start: [] for start in starts}
+    note = m.PreTradeNote
+    met = m.AdherenceEvent
+    for trader_id, entered_at, met_at in sess.execute(
+        select(note.trader_id, note.entered_at, func.min(met.observed_at))
+        .outerjoin(
+            met,
+            (met.trader_id == note.trader_id)
+            & (met.detail == literal(A.NOTE_MET) + cast_(note.id, String)),
+        )
+        .group_by(note.id, note.trader_id, note.entered_at)
+    ):
+        if trader_id not in real:
+            continue
+        day = entered_at.astimezone(INDIA_ZONE).date()
+        start = day - timedelta(days=day.weekday())
+        if start in weeks:
+            weeks[start].append((trader_id, met_at is not None))
+    out = []
+    for start in starts:
+        found = weeks[start]
+        traders = len({trader_id for trader_id, _met in found})
+        out.append(
+            {
+                "week": formatting.day(start.isoformat()),
+                "traders": traders,
+                "traders_noun": _plural(traders, "trader"),
+                "notes": len(found),
+                "notes_noun": _plural(len(found), "note"),
+                "met": sum(1 for _trader, was_met in found if was_met),
+            }
+        )
+    return out

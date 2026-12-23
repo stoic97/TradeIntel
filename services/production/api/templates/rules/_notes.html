@@ -1,11 +1,14 @@
-{#- Before a trade, once he has a note: his latest notes, each its day, book and reason, as the
-    tab listed them. Never a result beside his reason. Its own ticket draws the trade each
-    note met. -#}
+{#- Before a trade, once he has a note (rules._notes): how many he noted and how many met the
+    trade he opened next in that book, then his newest four, each its time, book and reason and
+    the trade it met, opening that trade's day, or "no trade within 30 min". Never a result, a
+    count of wins or a rupee figure beside his reason (ask, never score, 12 Nov). -#}
 <section class="card rx-notes" aria-labelledby="rx-notes-title" data-block="notes">
   <div class="rx-head"><h2 class="card-title" id="rx-notes-title">Before a trade</h2><a class="link" href="/rules/click">Add one ›</a></div>
+  <p class="body-small rx-notes__under">You noted <span class="num">{{ Figure(notes.noted, "notes")|count }}</span>; <span class="num">{{ Figure(notes.met, "notes")|count }}</span> met the trade you opened next in that book. Your reason is never set beside a result.</p>
   <ul class="rx-notes__rows">
-    {%- for n in notes %}
-    <li class="body-small">{{ n.entered_at|local_day }} · {{ n.book }} · {{ n.reason }}</li>
+    {%- for r in notes.rows %}
+    <li class="rx-notes__row"><span class="rx-notes__when">{{ r.when }}</span><span class="rx-notes__what"> · {{ r.book }} · {{ r.reason }}</span>
+      <span class="rx-notes__met">{% if r.trade %}<a class="link" href="{{ r.trade.href }}">→ {{ r.trade.time }} {{ r.trade.instrument }}</a>{% else %}no trade within 30 min{% endif %}</span></li>
     {%- endfor %}
   </ul>
 </section>
