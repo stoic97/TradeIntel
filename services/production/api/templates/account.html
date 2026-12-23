@@ -66,9 +66,9 @@
           <summary class="your-accounts__summary">{{ row.renew_label }}</summary>
           <form class="your-accounts__token" method="post" action="{{ row.where }}" autocomplete="off">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="again" value="1">
-            <label class="field"><span class="field__label">{{ w.CLIENT_ID_LABEL.format(broker=row.broker.name) }}</span><input class="field__input" type="text" value="{{ row.account }}" readonly aria-readonly="true"><span class="field__hint">{{ w.LOCKED_NOTE }}</span></label>
+            <label class="field"><span class="field__label">{{ row.client_id_label }}</span><input class="field__input" type="text" value="{{ row.account }}" readonly aria-readonly="true"><span class="field__hint">{{ w.LOCKED_NOTE }}</span></label>
             {{ field(w.TOKEN_LABEL, "token", type="password", autocomplete="off", required=true, as_typed=true) }}
-            {{ button(w.RECONNECT_WITH_TOKEN.format(broker=row.broker.name), block=true) }}
+            {{ button(row.reconnect_label, block=true) }}
           </form>
         </details>
         {%- endif %}
