@@ -99,7 +99,7 @@ def test_without_hover_or_script_the_list_says_what_each_wedge_opens(homes, path
     assert {key for key, _ in rows} == OPENS  # a row per wedge, keyed by the screen it opens
     titles = {t for _, t in SLICE.findall(unescape(stage_of(homes[path])))}
     for key, row in rows:
-        said = re.findall(r'<span class="visually-hidden"> ([^<]+)</span>', row)
+        said = re.findall(r'<span class="visually-hidden home-groups__opens"> ([^<]+)</span>', row)
         assert len(said) == 1 and said[0] in titles, (key, said)
 
 

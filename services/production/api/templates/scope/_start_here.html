@@ -30,7 +30,7 @@
 {% macro group_list(groups) -%}
 <ul class="home-groups" aria-label="The dial, group by group">
   {%- for g in groups %}
-  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span>{% if g.hint %}<span class="visually-hidden"> {{ g.hint }}</span>{% endif %}</li>
+  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endmacro %}
