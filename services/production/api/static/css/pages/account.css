@@ -1,0 +1,50 @@
+/* Your account as one story (account.html), on Home's wide page: hs-body widens it from 1024 px,
+   .hs gives Home's rhythm (16 phone, 24 desktop) and its cards, .hs-ap its blue hero. Every class
+   here is ax-, so nothing reaches another page. Two cards side by side from 1024 px, where the
+   page widens; each pair shares one top and one bottom (stretch). Below that the cards stack in
+   the same order. */
+.ax-faint { color: var(--color-faint); }
+.ax-title .title { margin: 0; }
+.ax-title > p.body { margin: var(--space-1) 0 0; }
+.ax-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.ax-head .card-title { margin: 0; }
+.ax-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hs-pad); }
+.ax-row > .card { margin: 0; }
+
+/* The hero's way to bring trades in. */
+.ax-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.ax-cta__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: 999px; background: #FFFFFF; color: var(--color-navy); font-weight: 600; text-decoration: none; }
+.ax-cta__alt { color: var(--color-on-navy); font-size: 14px; }
+
+/* Your brokers: one row per account, a hairline above each. */
+.ax-broker { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
+.ax-broker p { margin: 0; }
+.ax-broker__head { display: flex; align-items: center; gap: var(--space-2); font: 600 16px/22px var(--font-sans); }
+.ax-broker__kind { margin-left: auto; font: 400 13px/18px var(--font-sans); color: var(--color-faint); }
+.ax-broker__state { color: var(--color-faint); }
+.ax-broker__state--warn { color: var(--color-ink); font-weight: 600; }
+.ax-said { margin: 0 0 var(--space-2); }
+.ax-broker__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-4); margin-top: var(--space-2); font: 500 14px/20px var(--font-sans); }
+.ax-broker__form { display: contents; }
+.ax-linkbtn { padding: 0; border: 0; background: none; color: var(--color-action-blue); font: inherit; cursor: pointer; }
+.ax-broker .your-accounts__renew { margin-top: var(--space-2); }
+
+/* Your uploads: its day, what was read, Open. */
+.ax-up { list-style: none; margin: 0; padding: 0; }
+.ax-up__row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: baseline; padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); font: 400 14px/20px var(--font-sans); }
+.ax-up__row:first-child { border-top: 0; }
+.ax-up__when { color: var(--color-faint); }
+.ax-up__what .account__change { display: block; }
+
+/* For developers: API keys, folded. */
+.ax-dev { padding: var(--space-2) 0; }
+.ax-dev summary { cursor: pointer; font: 500 14px/20px var(--font-sans); color: var(--color-faint); }
+.ax-dev p { margin: var(--space-2) 0; }
+
+@media (max-width: 599px) {
+  .ax-title > p.body { display: none; }
+}
+@media (min-width: 1024px) {
+  .ax-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .ax-row > .card { height: 100%; }
+}

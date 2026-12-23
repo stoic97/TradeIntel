@@ -1,0 +1,16 @@
+{#- The Account page's hero, in Home's blue (home.css .hs-ap), under the title. For now it carries
+    what the page already offered to bring trades in: Connect {broker} for an uploaded tradebook
+    Scope can connect (your_accounts' Row.connect_href), else Connect another broker, and Upload a
+    tradebook. Your record and Keep it fresh replace this file whole. -#}
+{%- set w = accounts_words %}
+{%- set connect = your_accounts.rows|selectattr("connect_href")|first %}
+<section class="hs-ap on-navy ax-hero">
+  <div class="ax-cta">
+    {%- if connect %}
+    <a class="btn ax-cta__btn" href="{{ connect.connect_href }}">{{ w.CONNECT.format(broker=connect.broker.name) }}</a>
+    {%- else %}
+    <a class="btn ax-cta__btn" href="/connect">{{ w.CONNECT_ANOTHER }}</a>
+    {%- endif %}
+    <a class="ax-cta__alt" href="/upload?mode=upload">{{ w.UPLOAD_A_TRADEBOOK }}</a>
+  </div>
+</section>

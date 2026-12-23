@@ -1,9 +1,10 @@
-{#- Your account (kit screen 21), in the app's words. The settings link keeps the
-    app's route; an upload's date keeps its year, as the app has always shown it.
-    Sign out lives here (D6): the bottom nav has none, and the kit's screen draws
-    none, so it is the app's own button under the settings. -#}
+{#- Your account as one story, on Home's wide page (hs-body) with Home's cards: the title, then
+    Home's blue hero (account/_hero.html), then Your brokers beside Your uploads, then your data and
+    settings (account/_data_settings.html), then API keys, folded. The broker shows once, in Your
+    brokers: the account chip is not drawn here. Sign out lives here (D6): the bottom nav has none.
+    Below 1024 px the cards stack in the same order. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button, field %}
+{% from "_components.html" import broker_logo, button, field %}
 {% set nav = "account" %}
 {#- What an upload changed since the last one (TICKET-829): row counts and days, decided
     in day_versions.upload_change. Same counts do not make a day the same (TICKET-801),
@@ -25,40 +26,80 @@
 </span>
 {%- endmacro %}
 {% block content %}
-  <p class="label label--plain">Your account</p>
-  <h1 class="title fact__title">{{ display_name }}</h1>
-  <p class="body">Signed in as {{ login_id }}.</p>
+<div class="hs ax">
+  <header class="ax-title">
+    <h1 class="title">Your account</h1>
+    <p class="body ax-faint">{{ display_name }} · signed in as {{ login_id }}</p>
+  </header>
+
   {%- if your_accounts is defined %}
-  {% include "_your_accounts.html" %}
+  {% include "account/_hero.html" %}
   {%- endif %}
-  <section class="import__section">
-    <h2 class="card-title">Your uploads</h2>
-    {%- if imports %}
-    <table class="table"><thead><tr><th class="table__wide">When</th><th>What we read</th><th></th></tr></thead>
-      <tbody>
-      {%- for imp in imports %}
-        <tr><td>{{ imp.created_at|local_day }}</td><td class="table__text">{% if imp.source_account == "DEMO" %}Demo, {% endif %}{% if imp.outcome.value == "rejected" %}not a tradebook{% else %}{{ Figure(imp.rows_in, "rows")|count }} rows, {{ Figure(imp.trips_reconstructed, unit_noun())|count }} {{ unit_noun() }}{% endif %}{% if reads_again is defined and imp.id in reads_again %}<span class="account__change">Same file, read again with newer code.</span>{% endif %}{% if imp.id in changes %}{{ upload_change(changes[imp.id]) }}{% endif %}{% if read_again_id is defined and imp.id == read_again_id %}<form class="account__read-again" method="post" action="/imports/{{ imp.id }}/read-again"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><span class="account__change">Read by older code. You don't need a new file, and your figures may change.</span><button class="btn btn--pill-small" type="submit">Read this file again</button></form>{% endif %}</td><td class="table__num"><a class="link" href="/imports/{{ imp.id }}">Open</a></td></tr>
+
+  <div class="ax-row">
+    {#- Your brokers: your_accounts.for_trader's rows, each with what he can do with it alone.
+        Connect {broker} is the hero's; reconnecting, the wait before the next fetch, the
+        today-only banners and what a Fetch now came to are drawn here when there are any. -#}
+    {%- if your_accounts is defined %}
+    {%- set w = accounts_words %}
+    <section class="card ax-brokers" id="accounts" aria-labelledby="ax-brokers-title">
+      <div class="ax-head"><h2 class="card-title" id="ax-brokers-title">Your brokers</h2><a class="link" href="/connect">Add one ›</a></div>
+      {%- if fetch_said %}
+      <p class="body-small ax-said" role="status">{{ fetch_said }}</p>
+      {%- endif %}
+      {%- for banner in your_accounts.banners %}
+      <div class="your-accounts__banner" role="note"><p class="subhead your-accounts__banner-title">{{ banner.title }}</p><p class="body-small">{{ banner.body }}</p><p class="your-accounts__banner-act"><a class="btn btn--secondary" href="{{ banner.upload_href }}">{{ banner.upload_label }}</a></p></div>
       {%- endfor %}
-      </tbody>
-    </table>
-    {%- else %}
-    <p class="body">Nothing yet.</p>
+      {%- for row in your_accounts.rows %}
+      <div class="ax-broker" data-broker="{{ row.broker.key }}" data-kind="{{ row.kind }}">
+        <p class="ax-broker__head">{{ broker_logo(row.broker, 24) }}<span class="ax-broker__name">{{ row.broker.name }}</span>{% if row.account %}<span class="ax-faint"> {{ row.account }}</span>{% endif %}<span class="ax-broker__kind">{{ row.kind_label }}</span></p>
+        <p class="body-small ax-broker__state ax-broker__state--{{ row.tone }}">{{ row.state }}</p>
+        <div class="ax-broker__acts">
+          {%- if row.sync %}<form class="ax-broker__form" method="post" action="{{ row.where }}/fetch"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="/account"><button class="ax-linkbtn" type="submit">{{ chip.FETCH_NOW }}</button></form>
+          {%- elif row.sync_again_at %}<span class="ax-broker__again ax-faint" role="status">{{ row.sync_again_at }}</span>{% endif %}
+          {%- if row.renew == "sign_in" %}<form class="ax-broker__form" method="post" action="{{ row.where }}/sign-in"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ button(row.renew_label, kind="primary") }}</form>{% endif %}
+          <a class="link" href="{{ row.add_missing_href }}">{{ w.ADD_MISSING }}</a>
+          {%- if row.disconnect_href %}<a class="link" href="{{ row.disconnect_href }}">{{ chip.DISCONNECT_YES }}</a>{% endif %}
+        </div>
+        {%- if row.renew == "token" %}
+        <details class="your-accounts__renew">
+          <summary class="your-accounts__summary">{{ row.renew_label }}</summary>
+          <form class="your-accounts__token" method="post" action="{{ row.where }}" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="again" value="1">
+            <label class="field"><span class="field__label">{{ w.CLIENT_ID_LABEL.format(broker=row.broker.name) }}</span><input class="field__input" type="text" value="{{ row.account }}" readonly aria-readonly="true"><span class="field__hint">{{ w.LOCKED_NOTE }}</span></label>
+            {{ field(w.TOKEN_LABEL, "token", type="password", autocomplete="off", required=true, as_typed=true) }}
+            {{ button(w.RECONNECT_WITH_TOKEN.format(broker=row.broker.name), block=true) }}
+          </form>
+        </details>
+        {%- endif %}
+      </div>
+      {%- else %}
+      <p class="body ax-faint">{{ w.NOTHING }}</p>
+      {%- endfor %}
+    </section>
     {%- endif %}
-  </section>
-  <section class="import__section">
-    <h2 class="card-title">Your settings</h2>
-    <a class="settings-row" href="/budget"><span class="body">What you risk</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-    <a class="settings-row" href="/settings/consent"><span class="body">What you agreed to</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-    <a class="settings-row" href="/account/delete"><span class="body">Delete everything</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-    <form method="post" action="/logout" class="account__sign-out">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn--text" type="submit">Sign out</button>
-    </form>
-  </section>
+
+    {#- Your uploads: the newest five (account_page), each its day, what was read, what changed
+        since the one before, and Open. -#}
+    <section class="card ax-uploads" aria-labelledby="ax-up-title">
+      <div class="ax-head"><h2 class="card-title" id="ax-up-title">Your uploads</h2></div>
+      {%- if imports %}
+      <ul class="ax-up">
+        {%- for imp in imports %}
+        <li class="ax-up__row"><span class="ax-up__when num">{{ imp.created_at|local_day }}</span><span class="ax-up__what">{% if imp.source_account == "DEMO" %}Demo, {% endif %}{% if imp.outcome.value == "rejected" %}not a tradebook{% else %}{{ Figure(imp.rows_in, "rows")|count }} rows · {{ Figure(imp.trips_reconstructed, unit_noun())|count }} {{ unit_noun() }}{% endif %}{% if reads_again is defined and imp.id in reads_again %}<span class="account__change">Same file, read again with newer code.</span>{% endif %}{% if imp.id in changes %}{{ upload_change(changes[imp.id]) }}{% endif %}{% if read_again_id is defined and imp.id == read_again_id %}<form class="account__read-again" method="post" action="/imports/{{ imp.id }}/read-again"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><span class="account__change">Read by older code. You don't need a new file, and your figures may change.</span><button class="btn btn--pill-small" type="submit">Read this file again</button></form>{% endif %}</span><a class="link" href="/imports/{{ imp.id }}">Open</a></li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="body ax-faint">Nothing yet.</p>
+      {%- endif %}
+    </section>
+  </div>
+
+  {% include "account/_data_settings.html" %}
   {#- Google, only when the server has Google's client. An account with a password
       may connect Google and disconnect it; one whose only way in is Google keeps it. -#}
   {%- if google_on %}
-  <section class="import__section" id="google">
+  <section class="card ax-card" id="google">
     <h2 class="card-title">Google</h2>
     {%- if google_error %}
     <p class="field__error field__error--block" role="alert">{{ google_error }}</p>
@@ -80,7 +121,7 @@
   {#- Password reset links, only when the server has Resend's key and the account has a
       password. A reset link goes only to an email he has confirmed by opening its link. -#}
   {%- if mail_on and has_password %}
-  <section class="import__section" id="password-reset">
+  <section class="card ax-card" id="password-reset">
     <h2 class="card-title">Password reset</h2>
     {%- if recovery_note %}
     <p class="body" role="status">{{ recovery_note }}</p>
@@ -106,11 +147,11 @@
     {%- endif %}
   </section>
   {%- endif %}
-  {#- API keys: a key lets his own system send this account's files and read its
-      figures back. Made and revoked with a tap; a new key is shown on this page once, and Scope
-      keeps only its hash. The API's own page is on the website. -#}
-  <section class="import__section" id="api-keys">
-    <h2 class="card-title">API keys</h2>
+  {#- API keys, folded: a key lets his own system send this account's files and read its
+      figures back. Made and revoked with a tap; a new key is shown on this page once, with the
+      fold open, and Scope keeps only its hash. The API's own page is on the website. -#}
+  <details class="ax-dev" id="api-keys"{% if new_key %} open{% endif %}>
+    <summary>For developers: API keys</summary>
     <p class="body">A key lets your own system send this account's broker files to Scope and read its figures back. <a class="link" href="{{ developers }}">How the API works ›</a></p>
     {%- if new_key %}
     <div class="api-key__new" role="status">
@@ -129,5 +170,6 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="btn btn--secondary btn--block" type="submit">Make a new key</button>
     </form>
-  </section>
+  </details>
+</div>
 {% endblock %}
