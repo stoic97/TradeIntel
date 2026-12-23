@@ -38,7 +38,6 @@ from services.production.accounts import broker_connection as bc
 from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
 from services.production.db import models as m
 
-HEADING = "Your brokers"
 INTRO = (
     "Each broker you connected and each tradebook you uploaded. All of them feed your one record."
 )
