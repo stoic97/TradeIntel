@@ -76,6 +76,8 @@ CONNECT = "Connect {broker}"
 ADD_MISSING = "Add missing trades"
 CONNECT_ANOTHER = broker_chip.CONNECT_ANOTHER
 UPLOAD_A_TRADEBOOK = "Upload a tradebook"
+OR_UPLOAD = "Or upload a tradebook"  # the hero's second way in, beside Connect {broker}
+OR_CONNECT = "Or connect a broker"  # the hero's second way in, beside Upload a tradebook
 
 NO_BOOK_TITLE = "Your trades from before you connected aren't here yet"
 NO_BOOK = (

@@ -284,6 +284,9 @@ def build(
         {
             "first_day": min(t.trading_day for t in mine),
             "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
+            # The trading days between them, counted as Home's Trading days tile counts them, so
+            # a page that prints this span takes all three parts from here.
+            "days": len({t.trading_day for t in mine}),
             "trades": run.trades,
             # What the result tile covers: the whole record under All, else the book's own name.
             "total_label": run.book if run is not shown[0] else None,
