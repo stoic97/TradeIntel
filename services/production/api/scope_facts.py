@@ -105,6 +105,7 @@ def record_context(
     # Each trade's one figure, the day page's (TICKET-1167): every list, card and sentence that
     # names a trade prints it, and a figure made of named trades is made of these.
     printed = S.trade_nets(trips)
+    book_printed = S.book_nets(trips)
     best, worst = mx.best_five(same_day), mx.worst_five(same_day)
     worst_days = _printed_five(mx.five_worst_days(trips), trips, printed)
     return {
@@ -130,8 +131,10 @@ def record_context(
         "lots": mx.average_lots(trips),
         "holding": mx.holding_time(timed if timed else same_day),
         "hours": mx.result_by_hour(timed),
-        # An hour is the total of the trades it opens, each as printed (S.printed_sum's rule).
-        "clocks": mx.clocks_by_book(timed, printed),
+        # An hour is the total of the trades it opens, each as printed (S.printed_sum's rule),
+        # along its book's own day: one clock per book, as the book chosen prints it.
+        "book_printed": book_printed,
+        "clocks": mx.clocks_by_book(timed, book_printed),
         "no_times": bool(same_day) and not timed,
         "untimed": len(same_day) - len(timed),
         "run": mx.longest_losing_run(singles),
