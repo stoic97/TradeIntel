@@ -495,9 +495,16 @@ def test_the_cards_own_keep_it_on_rules_still_comes_back_to_rules(client, engine
     tid, trips, _ = _trader_and_trips(engine)
     _on(monkeypatch, _closed_week(trips)[1])
     first = _rule(engine, tid)
+    from services.production.api.app import TEMPLATES
+
+    # the card's form (rules.html and the card both call it with no back) goes back to /rules;
+    # the card shows it only when it asks, which this fixture's rule may not, so read the macro
+    card_form = str(TEMPLATES.env.get_template("_rule_card.html").module.choices(first, "x"))
+    assert '<input type="hidden" name="next" value="/rules">' in card_form
+    assert ">Keep it</button>" in card_form and KEPT_NEXT not in card_form
     html = client.get("/rules").text
-    assert '<input type="hidden" name="next" value="/rules">' in html
     assert 'name="next" value="/week"' not in html
+    assert html.count('action="/rules/choice"') == html.count('name="next" value="/rules"')
     assert KEPT_NEXT not in words(html)
     assert _keep(client, first, next="/rules").headers["location"] == "/rules"
     assert _keep(client, first).headers["location"] == "/rules"  # no next at all

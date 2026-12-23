@@ -105,6 +105,7 @@ def _rules(sess, trader, *, paused: bool = True) -> list[A.Rule]:
 
 PAUSE, KEEP = "pause", "keep"
 CHOICES = (KEEP, PAUSE)
+CHOICE_PAGES = ("/rules", "/week")  # the pages a keep or pause goes back to
 
 
 def _paused_on(sess, trader) -> dict[int, str]:
@@ -411,9 +412,15 @@ def _hub(sess, trader, day: str | None) -> dict:
 
 @router.post("/rules/choice")
 def rule_choice(
-    request: Request, rule: str = Form(""), choice: str = Form(""), csrf_token: str = Form(None)
+    request: Request,
+    rule: str = Form(""),
+    choice: str = Form(""),
+    csrf_token: str = Form(None),
+    next: str = Form("/rules"),
 ):
-    """Keep or pause one of his rules, from its card or the month's list. Pause ends it today."""
+    """Keep or pause one of his rules, from its card, the month's list or Your week. Pause ends it
+    today. He goes back to the page he chose on: ``next`` only if it is exactly one of
+    ``CHOICE_PAGES``, else the Rules page, so the form never sends him anywhere else."""
     if not require_csrf(request, csrf_token):
         return HTMLResponse(EXPIRED, status_code=403)
     with make_session(request.app.state.engine) as sess:
@@ -440,7 +447,7 @@ def rule_choice(
             )
         )
         sess.commit()
-    return RedirectResponse("/rules", status_code=303)
+    return RedirectResponse(next if next in CHOICE_PAGES else "/rules", status_code=303)
 
 
 TRADES_TITLE = "Your rules: the trades"

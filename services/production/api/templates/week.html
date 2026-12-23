@@ -67,7 +67,7 @@
     <p class="body">Keep your rules, change one, or add one.</p>
     <ul class="your-rules__rows">
       {%- for r in current %}
-      <li><span class="body">{{ r.name }}</span> {{ choices(r.id, r.kind, pause=false) }}</li>
+      <li><span class="body">{{ r.name }}</span> {{ choices(r.id, r.kind, pause=false, back="/week", kept=r.kept) }}</li>
       {%- endfor %}
     </ul>
     {%- endif %}

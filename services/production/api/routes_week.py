@@ -14,8 +14,9 @@ the module that counts it for its own page; nothing is worked out a second way:
   its day.
 - **Next week**: beside each rule in force, the rule card's own "Keep it" (the same form and
   row) and "Change it" (Set a rule on that rule's kind), and "Set a rule" once. One choice
-  per rule, never one for all (founder's ruling on the review of 22 Dec). Nothing is
-  suggested or filled in.
+  per rule, never one for all (founder's ruling on the review of 22 Dec). Keep it comes back
+  here, and a rule he kept after the week's Sunday reads "Kept for next week." in place of
+  Keep it, so it is never offered twice. Nothing is suggested or filled in.
 
 No score, grade or streak, no comparison with any other trader, no "would have", and nothing is
 sent to him: the page is there when he opens it.
@@ -89,6 +90,12 @@ def _journal_days(sess, trader, monday: date) -> list[dict]:
     ]
 
 
+def kept_after(kept_on: Mapping[int, str], rule_id: int, sunday: str) -> bool:
+    """Whether he chose to keep the rule on a day after the closed week's Sunday: a keep for next
+    week. A keep on that Sunday or before was about an earlier week."""
+    return kept_on.get(rule_id, "") > sunday
+
+
 def _current(sess, trader) -> list[A.Rule]:
     """His rules in force now, as the Rules page's cards hold them: not ended, not replaced."""
     rules = RR._rules(sess, trader)
@@ -122,5 +129,14 @@ def your_week(request: Request):
             ]
             view["journal_days"] = _journal_days(sess, trader, monday)
         current = _current(sess, trader)
-        view["current"] = [{"id": r.id, "name": r.text, "kind": r.factor} for r in current]
+        kept_on = RR._kept_on(sess, trader)
+        view["current"] = [
+            {
+                "id": r.id,
+                "name": r.text,
+                "kind": r.factor,
+                "kept": kept_after(kept_on, r.id, view["sunday"]),
+            }
+            for r in current
+        ]
     return page(request, "week.html", title=TITLE, **view)
