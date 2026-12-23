@@ -26,6 +26,12 @@ The made-up record, gross with no charges, worked by hand:
   With the held loss in (the Journal before): 11 losing days, sorted -20,000 -1,000 -900 -800
     -700 -600 ...; the 6th of 11 is -600. That is the figure this ticket takes away.
   The held position's own Journal day, 15 Oct, still ends ₹20,000 down beside the usual ₹550.
+
+Below the minimum (rikk's review of #558, 23 Dec 2026): Your process takes the same 10-losing-day
+minimum from metrics as the Journal, so both pages give one answer. The same record with its
+first nine same-day losing days only (01 Oct to 13 Oct): 9 losing days, one short. Neither page
+prints a usual losing day; Your process says "9 losing days: too few for this line." Before, it
+printed the median of the nine, -500.
 """
 
 from __future__ import annotations
@@ -70,9 +76,9 @@ def _row(tid: str, day: str, opened: str, closed: str, net: int, closed_on: str 
     }
 
 
-def record() -> list[dict]:
+def record(losing_days: tuple[str, ...] = LOSING_DAYS) -> list[dict]:
     rows = []
-    for k, day in enumerate(LOSING_DAYS, start=1):  # two trades of k x 50: day k loses k x 100
+    for k, day in enumerate(losing_days, start=1):  # two trades of k x 50: day k loses k x 100
         rows += [
             _row(f"l{k:02d}a", day, "10:10", "10:40", -50 * k),
             _row(f"l{k:02d}b", day, "11:10", "11:40", -50 * k),
@@ -93,6 +99,15 @@ def engine():
 @pytest.fixture()
 def client(engine):
     return journals_client(engine, record())
+
+
+NINE_DAYS = LOSING_DAYS[:9]  # one short of the minimum
+NINE_READ_DAY = NINE_DAYS[-1]  # a same-day losing day, -900
+
+
+@pytest.fixture()
+def nine_client(engine):
+    return journals_client(engine, record(NINE_DAYS))
 
 
 def plain(html: str) -> str:
@@ -142,3 +157,29 @@ def test_the_journal_and_your_process_print_one_usual_losing_day(client, engine)
 def test_the_held_position_stays_on_its_journal_day(client, engine):
     # 15 Oct has only the held position: its day ends 20,000 down, beside the same-day usual.
     assert journal_usual(client, engine, HELD_OPENED) == ("10", "550", "20,000")
+
+
+def day_control_text(client) -> str:
+    """The Day control row of Your process, as he reads it."""
+    page = client.get("/process").text
+    found = re.search(r'id="day-control">(.*?)</section>', page, re.S)
+    assert found, page
+    return plain(found.group(1))
+
+
+def test_nine_losing_days_is_one_short_of_the_minimum():
+    assert len(NINE_DAYS) == mx.USUAL_LOSING_DAY_MINIMUM - 1
+
+
+def test_below_the_minimum_neither_page_prints_a_usual_losing_day(nine_client, engine):
+    day = journal_day(nine_client, engine, NINE_READ_DAY)
+    assert "900" in day, "the day's own result is still printed"
+    assert not USUAL_LINE.search(day) and "the usual one ended" not in day, day
+    assert process_usual(nine_client) == set()
+    assert "usual losing day:" not in day_control_text(nine_client)
+
+
+def test_below_the_minimum_your_process_says_too_few(nine_client):
+    assert day_control_text(nine_client) == ("Day control 9 losing days: too few for this line."), (
+        "the count and the too-few line, never the median of the nine"
+    )
