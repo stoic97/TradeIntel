@@ -64,6 +64,7 @@ from services.production.api import (
     routes_rules,
     routes_sample,
     routes_upload,
+    routes_week,
     static_assets,
     version,
     wins_gap,
@@ -149,6 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_budget.router)
     app.include_router(routes_journal.router)
     app.include_router(routes_rules.router)
+    app.include_router(routes_week.router)
     app.include_router(routes_challenge.router)
     app.include_router(routes_eligibility.router)
     app.include_router(routes_factors.router)
