@@ -224,6 +224,8 @@ def test_the_hero_carries_no_script_so_a_tap_works_without_it(client):
 
 def test_the_pay_question_is_asked_first_when_the_day_would(engine, client, monkeypatch):
     monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
+    # the tab reads the day without writing, through would_ask_here
+    monkeypatch.setattr(routes_journal.wtp, "would_ask_here", lambda *a, **k: True)
     html = client.get("/journals").text
     action, data = _hero_form(html)
     assert action.endswith("/wtp") and data.get("answer") == "yes"

@@ -78,6 +78,16 @@ def steps(ctx: dict) -> list[dict]:
     return out
 
 
+def taps_left(request, sess, trader: m.Trader, journal: m.Journal) -> int:
+    """How many of the day's taps are still to answer: 0 once he has looked back at it, so its
+    page opens straight to the story. Read without writing: the Journal is not marked opened
+    and the pay question settles nowhere."""
+    from services.production.api.routes_journal import journal_context
+
+    ctx = journal_context(request, sess, trader, journal, read_only=True)
+    return sum(1 for step in steps(ctx) if not step["done"])
+
+
 def tag(d) -> dict:
     """One decision as its trade's mark (journal/decisions.py's labels, in the timeline's words)."""
     if d.label == "wait":

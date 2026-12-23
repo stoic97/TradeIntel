@@ -550,7 +550,8 @@ def journal_context(
 ) -> dict:
     """Everything a Journal's page reads, decided once: journal.html draws it for a week, and
     journal_day arranges it as a day's story. Commits (it marks the Journal
-    opened and lets the pay question settle where it asks), unless ``read_only``."""
+    opened and lets the pay question settle where it asks), unless ``read_only``: then nothing
+    is written, for a page that asks how far he is through a day without opening it."""
     if not read_only:
         gen.mark_opened(sess, journal)
         sess.commit()
@@ -618,7 +619,11 @@ def journal_context(
     # it, is one of the three; the "do you remember" door comes before the page and is not.
     # Never on his worst day to date (the founder's ruling): read against the record this page
     # reads.
-    ask_wtp = wtp.ask_here(sess, trader=trader, journal=journal, trades=record)
+    ask_wtp = (
+        wtp.would_ask_here(sess, trader=trader, journal=journal, trades=record)
+        if read_only
+        else wtp.ask_here(sess, trader=trader, journal=journal, trades=record)
+    )
     # TICKET-915's day questions are taps too, after the pay question and before the cards
     # (rikk on TICKET-1012, 3 Dec 2026). The remember door shows neither, so it asks none.
     ask_first = _asks_first(sess, trader, journal, record)

@@ -211,6 +211,8 @@ def test_a_span_over_a_year_boundary_reads_as_the_formatter_gives_it(engine):
 
 
 def test_the_journal_button_still_names_the_day_the_run_began(engine):
-    """Not the sentence: the link opens the first day's journal and says so."""
+    """Not the sentence: the link opens the day the run began and names it. TICKET-1405: it
+    reads "Open {day} ›", true whether it opens the Journal day or Scope's day page."""
     page = _page(engine, TWO_DAY)
-    assert "Your journal for 09 Jun 2026" in page
+    assert "Open 09 Jun 2026 ›" in page
+    assert "Your journal for 09 Jun 2026" not in page

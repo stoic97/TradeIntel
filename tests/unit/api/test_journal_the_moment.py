@@ -368,19 +368,29 @@ def test_chapter_threes_figure_and_the_hubs_are_the_made_up_records_eight(client
 # ---------- Gate 3: the report pages' links land on the line ----------
 
 
+@pytest.fixture()
+def looked_back(monkeypatch):
+    """TICKET-1405: the report pages link a day's Journal at its moment once he has looked back
+    at it; a day with taps left opens Scope's day page (test_finding_links_journal). The links
+    read here are the looked-back ones."""
+    from services.production.api import journal_day
+
+    monkeypatch.setattr(journal_day, "taps_left", lambda *args, **kwargs: 0)
+
+
 def journal_links(html: str) -> list[str]:
     return [h for h in re.findall(r'href="([^"]*)"', html) if re.match(r"/journals/\d+", h)]
 
 
 @pytest.mark.parametrize("path", ["/mirror/fact/worst-days", "/mirror/fact/run"])
-def test_the_report_pages_journal_links_open_at_the_line(client, engine, path):
+def test_the_report_pages_journal_links_open_at_the_line(client, engine, looked_back, path):
     links = journal_links(client.get(path).text)
     assert links, f"{path} links no Journal"
     for href in links:
         assert href.endswith(f"#{ANCHOR}"), href
 
 
-def test_the_link_lands_on_an_anchor_the_day_page_holds(client, engine):
+def test_the_link_lands_on_an_anchor_the_day_page_holds(client, engine, looked_back):
     ids = day_ids(engine)
     links = journal_links(client.get("/mirror/fact/worst-days").text)
     to_day_a = [h for h in links if h.startswith(f"/journals/{ids['2026-03-02']}")]
@@ -394,7 +404,7 @@ def test_the_link_lands_on_an_anchor_the_day_page_holds(client, engine):
 # ---------- TICKET-1206: the losing-run page's link lands on a line the day holds ----------
 
 
-def test_the_run_pages_link_lands_on_the_line_the_day_page_holds(client, engine):
+def test_the_run_pages_link_lands_on_the_line_the_day_page_holds(client, engine, looked_back):
     """UAT on gate 3 opened the run page's link with the line under the header bar. The
     stylesheet's half is in test_anchor_clears_the_header; this is the page's half: the run
     page links its day at #the-moment, and that day's page holds the id on the line itself."""

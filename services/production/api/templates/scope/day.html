@@ -9,13 +9,18 @@
   {%- if before or after %}
   <p class="body-small day-nav">{% if before %}<a class="link" href="/mirror/day/{{ before[0] }}">‹ {{ before[1] }}</a>{% endif %}{% if before and after %} · {% endif %}{% if after %}<a class="link" href="/mirror/day/{{ after[0] }}">{{ after[1] }} ›</a>{% endif %}</p>
   {%- endif %}
+  {%- if look_back %}
+  {#- The day's taps still to answer, one tap away; the day itself stays below, every trade
+      and figure, so a figure that opened this page still opens its evidence. -#}
+  <p class="day-look-back"><a class="btn btn--primary btn--block" href="{{ look_back.href }}">Look back at this day · <span class="num">{{ Figure(look_back.taps, "taps")|count }}</span> {{ "tap" if look_back.taps == 1 else "taps" }} ›</a></p>
+  {%- endif %}
   <p class="label label--plain">One trading day</p>
   <h1 class="title">{{ when }}</h1>
   <p class="body"><span class="num">{{ Figure(count, unit_noun())|count }}</span> {{ unit_noun(count) }} opened this day.</p>
   {%- if sample %}
   {{ sample_charges_line() }}
   {%- endif %}
-  {%- if journal_href %}
+  {%- if journal_href and not look_back %}
   <p class="body"><a class="link" href="{{ journal_href }}">Your journal for this day</a></p>
   {%- endif %}
   {%- if chart %}{% include "scope/_market_chart.html" %}{% endif %}
