@@ -57,8 +57,9 @@ def test_a_flagged_run_is_not_your_date(client):
     assert re.search(r"\d\d \w+ \d{4} — \d+ losses in a row", text)
 
 
-def test_the_journal_list_says_what_it_has_so_far(client):
-    assert re.search(r"[\d,]+ Journals so far", words(client.get("/journals").text))
+def test_the_journal_tab_says_where_every_day_is(client):
+    """TICKET-1387: the list's count line went with the list; every day is one link away."""
+    assert 'href="/journals/catch-up">Every day ›</a>' in client.get("/journals").text
 
 
 def test_a_losing_run_flag_says_losses(client):

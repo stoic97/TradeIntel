@@ -1,129 +1,30 @@
-{#- Your rules: one place for what he chose, in the gate's order. Today (or one day), a card per
-    standing rule, his earlier rules, across his rules, his challenge, his notes before a click,
-    and what he told us. Every count is its own page's (routes_rules._hub). A break is said once,
-    on its day; nothing counts days since one, and nothing suggests a rule or a value. An empty
-    section is one line with its way in. -#}
+{#- Your rules, one story. The broker he reads from as one line, the
+    title, then Home's blue hero holding the challenge in its state (rules/_hero.html). With a rule
+    in force, "Does keeping it pay?" (rules/_pay.html) beside "Your rules" (rules/_your_rules.html);
+    his notes before a trade once he has one (rules/_notes.html); the day Home's line asked for
+    (rules/_day.html); the quiet links (rules/_more.html); his earlier rules, folded (rules/_earlier.html). Each block is its own partial, so its
+    own ticket replaces it alone. No empty card: with no rule, only the hero and the links. -#}
 {% extends "layout.html" %}
-{% from "_rule_card.html" import rule_card, earlier_rule, choices %}
+{% from "_components.html" import broker_logo %}
 {% set nav = "rules" %}
 {% block content %}
-  <h1 class="title">Your rules</h1>
-  {%- if month %}
-  <section class="card your-rules__month" data-section="month">
-    <h2 class="card-title">Your rules for {{ month.name }}</h2>
-    {%- for v in month.cards %}
-    <p class="body">{{ v.card.rule.text }}</p>
-    {{ choices(v.card.rule.id, v.kind) }}
-    {%- endfor %}
-  </section>
-  {%- endif %}
-
-  {%- set d = the_day %}
-  <section class="import__section your-rules__day" id="day" data-section="today">
-    <h2 class="card-title">{% if d.is_today %}Today{% else %}{{ d.day|day }}{% endif %}</h2>
-    {%- if d.rows %}
-    <ul class="your-rules__rows">
-      {%- for r in d.rows %}
-      {%- set row = r.row %}
-      <li>{% if d.trades %}<a class="your-rules__row" href="#day-trades">{% else %}<span class="your-rules__row">{% endif %}<span class="body">{{ r.row.rule.text }}</span> <span class="body-small">
-        {%- if row.state == "no-trades" %}No trades yet
-        {%- elif row.state == "broken" %}Broken at {{ row.at }} · trade <span class="num">{{ Figure(row.trade_no, "trade")|count }}</span>
-        {%- elif d.is_today %}Kept
-        {%- else %}Kept on <span class="num">{{ Figure(row.kept, unit_noun())|count }}</span> of <span class="num">{{ Figure(row.governed, unit_noun())|count }}</span> {{ unit_noun(row.governed) }}{% endif %}
-        {%- if row.state == "broken" and not d.is_today %} · kept on <span class="num">{{ Figure(row.kept, unit_noun())|count }}</span> of <span class="num">{{ Figure(row.governed, unit_noun())|count }}</span> {{ unit_noun(row.governed) }}{% endif %}</span>{% if d.trades %}</a>{% else %}</span>{% endif %}</li>
-      {%- endfor %}
-    </ul>
-    {%- elif d.is_today %}
-    <p class="body">No rule in force today · <a class="link" href="/rules/set">Set a rule</a></p>
-    {%- elif not d.trades %}
-    <p class="body">No trades on {{ d.day|day }}.</p>
-    {%- else %}
-    <p class="body">No rule applied on {{ d.day|day }}.</p>
-    {%- endif %}
-    {%- if d.trades %}
-    <table class="table" id="day-trades"><thead><tr><th>Trade</th><th>Opened</th><th></th><th>Result</th><th>Rule broken</th></tr></thead><tbody>
-    {%- for t in d.trades %}
-      <tr><td><span class="num">{{ Figure(t.n, "trade")|count }}</span></td><td>{{ t.opened }}</td><td class="table__text">{{ t.trade.instrument }}</td><td><span class="num">{{ Figure(t.net, "rupees")|rupees }}</span></td><td class="table__text">{{ t.broke|join("; ") }}</td></tr>
-    {%- endfor %}
-    </tbody></table>
-    {%- endif %}
-    <p class="body-small">{% if not d.is_today %}<a class="link" href="{{ d.journal_href }}">That day's Journal ›</a> · {% endif %}<a class="link" href="/rules/today">Before the session ›</a></p>
-  </section>
-
-  {%- for v in cards %}
-  {{ rule_card(v) }}
-  {%- else %}
-  <section class="import__section" data-section="no-rule">
-    <p class="body">You haven't set a rule yet · <a class="link" href="/rules/set">Set a rule</a></p>
-  </section>
-  {%- endfor %}
+<div class="hs rx">
+  <header class="rx-title">
+    <p class="hs-chipline rx-line">
+      {%- if chip %}{{ broker_logo(chip.broker, 20) }}<span class="hs-chipline__name">{{ chip.broker.name }}</span><span class="hs-chipline__dot" aria-hidden="true">·</span><span class="hs-chipline__state">{{ chip.state }}</span>{% endif %}<a class="rx-line__up" href="/connect">Upload new trades</a></p>
+    <h1 class="title">Your rules</h1>
+    <p class="body rx-title__sub">Up to three rules, for 10 or 20 trading days. Your file checks every day.</p>
+  </header>
+  {% include "rules/_hero.html" %}
   {%- if cards %}
-  <p class="body-small"><a class="link" href="/rules/set">Set a rule</a></p>
+  <div class="rx-row" data-block="row">
+    {% include "rules/_pay.html" %}
+    {% include "rules/_your_rules.html" %}
+  </div>
   {%- endif %}
-
-  {%- if earlier %}
-  <section class="import__section" data-section="earlier">
-    <details><summary class="link">Earlier rules</summary>
-    {%- for v in earlier %}
-    {{ earlier_rule(v) }}
-    {%- endfor %}
-    </details>
-  </section>
-  {%- endif %}
-
-  <section class="import__section" data-section="across">
-    <h2 class="card-title">Across your rules</h2>
-    {%- if not whole.rules_set %}
-    <p class="body">Set your rules to see this. <a class="link" href="/rules/set">Set a rule</a></p>
-    {%- else %}
-    {%- if whole.adherence is not none %}
-    <p class="body">Rule adherence: kept your rules on <span class="num">{{ Figure(whole.adherence, unit_noun(), opens=governed_href)|count }}</span> of every <span class="num">{{ Figure(100, unit_noun())|count }}</span> {{ unit_noun(100) }}</p>
-    {%- else %}
-    <p class="body">Rule adherence appears after <span class="num">{{ Figure(minimum, unit_noun())|count }}</span> governed {{ unit_noun(minimum) }}: <span class="num">{{ Figure(whole.governed, unit_noun(), opens=governed_href)|count }}</span> so far</p>
-    {%- endif %}
-    {%- if whole.broke %}
-    <p class="body">P&amp;L on rule breaches: <span class="num num--{{ whole.breach_pnl|tone }}">{{ Figure(whole.breach_pnl, "rupees", opens="/rules/kept#broke")|rupees }}</span> on <span class="num">{{ Figure(whole.broke, unit_noun())|count }}</span> {{ unit_noun(whole.broke) }}</p>
-    {%- else %}
-    <p class="body">P&amp;L on rule breaches: no trade broke a rule</p>
-    {%- endif %}
-    {%- endif %}
-    <p class="body-small"><a class="link" href="/rules/kept">Rule adherence and P&amp;L on rule breaches ›</a></p>
-  </section>
-
-  <section class="import__section" data-section="challenge">
-    <h2 class="card-title">Your challenge</h2>
-    {%- if challenge %}
-    {%- set p = challenge.progress %}
-    <p class="body">Day <a class="link" href="/challenge/trades"><span class="num">{{ Figure(p.so_far, "days") }}</span></a> of <span class="num">{{ Figure(p.length, "days") }}</span>: {% include "_challenge_status.html" %}. <a class="link" href="/challenge">Your challenge ›</a></p>
-    {%- else %}
-    <p class="body">No challenge running · <a class="link" href="/challenge">Start a challenge</a></p>
-    {%- endif %}
-  </section>
-
-  <section class="import__section" data-section="click">
-    <h2 class="card-title">Before a click</h2>
-    {%- if notes %}
-    <ul class="your-rules__notes">
-      {%- for n in notes %}
-      <li class="body-small">{{ n.entered_at|local_day }} · {{ n.book }} · {{ n.reason }}</li>
-      {%- endfor %}
-    </ul>
-    <p class="body-small"><a class="link" href="/rules/click">Before a trade ›</a></p>
-    {%- else %}
-    <p class="body">No notes yet · <a class="link" href="/rules/click">Before a trade</a></p>
-    {%- endif %}
-  </section>
-
-  <section class="import__section" data-section="told">
-    <h2 class="card-title">What you told us</h2>
-    {%- if told %}
-    <ul class="your-rules__told">
-      {%- for t in told %}
-      <li class="body-small">{{ t.title }}: {{ t.answer }}{% if t.uploaded %} · upload of {{ t.uploaded|local_day }}{% endif %} · <a class="link" href="{{ t.change }}">Change</a></li>
-      {%- endfor %}
-    </ul>
-    {%- else %}
-    <p class="body">No answers yet · <a class="link" href="/mirror">Open Scope</a></p>
-    {%- endif %}
-  </section>
+  {%- if notes %}{% include "rules/_notes.html" %}{% endif %}
+  {%- if the_day %}{% include "rules/_day.html" %}{% endif %}
+  {% include "rules/_more.html" %}
+  {%- if earlier %}{% include "rules/_earlier.html" %}{% endif %}
+</div>
 {% endblock %}

@@ -128,7 +128,7 @@ def test_a_losing_day_says_where_it_sits(engine, client, monkeypatch):
 def test_the_line_waits_for_the_days_result(engine, client, monkeypatch):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 8)
     page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
-    assert "What was the trade?" in page, "the day asks first"
+    assert "How did it end?" in page, "the day asks first"  # first since TICKET-1389
     assert USUAL not in page
 
 

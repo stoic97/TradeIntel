@@ -15,8 +15,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from services.production.api import trade_list as TL
+
+if TYPE_CHECKING:
+    from services.production.mirror import metrics as mx
 from services.production.rules import chips
 
 VERDICT_AT = 30
@@ -184,3 +188,22 @@ def match_notes(notes: list, trips: list, book_of, within_minutes: int = 30) -> 
             taken.add(trip.trip_id)
             break
     return matched
+
+
+NOTE_MET = "note_met:"
+"""An adherence_event's detail for a note before a trade that met a trade, then the note's id.
+Written once a note, when his Rules card first pairs it (routes_rules._notes), so /admin counts
+notes that met a trade from what is stored and never reads a trade."""
+
+
+def met_trades(notes: list, trips: list[mx.Trip]) -> dict[int, mx.Trip]:
+    """Each note before a trade to the trade it met, by match_notes over the books every page
+    names (metrics.trade_book). Rules' Before a trade card and /admin's weekly count both read
+    this, so the two never pair a note differently."""
+    from services.production.mirror import metrics as mx
+
+    by_id = {t.trip_id: t for t in trips}
+    return {
+        note_id: by_id[trip_id]
+        for note_id, trip_id in match_notes(notes, trips, mx.trade_book).items()
+    }

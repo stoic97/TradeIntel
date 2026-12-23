@@ -405,7 +405,8 @@ def test_an_answered_day_keeps_its_version_answers_and_read_mark(engine, client)
     )
     client.post(
         f"/journals/{before.id}/field",
-        data={"trip_id": "d1", "reason": "setup", "csrf_token": token},
+        # "How did it end?" is the first card question (TICKET-1389).
+        data={"trip_id": "d1", "exit_how": "stop", "csrf_token": token},
     )
     client.get(f"/journals/{before.id}?then=day&trade=d4")  # a trade's link writes nothing
     again = _open(client, before.id)
@@ -415,7 +416,7 @@ def test_an_answered_day_keeps_its_version_answers_and_read_mark(engine, client)
     assert "Yes" in _text(_main(client.get("/journals/answers").text))
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "prefilled")).one()
-        assert fields.answers_by_trip(sess, trader)["d1"]["reason"] == "setup"
+        assert fields.answers_by_trip(sess, trader)["d1"]["exit_how"] == "stop"
         trips, current = loader.load_for(sess, trader)
         gen.generate(sess, trader=trader, imp=current, trips=trips, preference=s.JournalUnit.DAY)
         sess.commit()

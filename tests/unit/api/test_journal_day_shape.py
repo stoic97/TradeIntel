@@ -195,7 +195,7 @@ def test_a_week_journal_keeps_its_paragraphs(engine, client):
 def test_before_he_answers_the_shape_and_result_wait(engine, client):
     html = _open(client, _id_of(engine, SIX_TRADE_DAY))
     page = _readable(html)
-    assert "What was the trade?" in page, "the day asks"
+    assert "How did it end?" in page, "the day asks"  # first since TICKET-1389
     assert _figure(html) is None
     assert "finished −₹8,000" not in page
     assert "6 trades" in page, "the count is not the result"

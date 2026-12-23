@@ -206,7 +206,8 @@ def start(client, engine, length="10"):
 
 def test_the_rules_page_offers_a_challenge(engine):
     client = signed_in(engine)
-    assert 'href="/challenge"' in client.get("/rules").text
+    # Since 1396 the tab's hero is the challenge's offer; /challenge still starts one.
+    assert "Take a 10-day challenge." in client.get("/rules").text
     page = client.get("/challenge").text
     assert "Start a challenge" in page and "10 trading days" in page and "20 trading days" in page
 

@@ -50,7 +50,7 @@
 {% block content %}{% endblock %}
 {% if sample %}{% include "_public_count.html" %}{% endif %}
 </main>
-{% if (nav or signed_in) and not sample %}{{ bottom_nav(nav) }}{% endif %}
+{% if (nav or signed_in) and not sample %}{{ bottom_nav(nav, (journal_due() if journal_due is defined else [])|length) }}{% endif %}
 </div>
 {% block scripts %}{% endblock %}
 </body>

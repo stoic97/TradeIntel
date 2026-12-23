@@ -1,14 +1,155 @@
-/* The Journal day as one story (journal_day.html). Every class is jx-, so nothing
-   here reaches another page. Tokens from tokens.css; components.css is untouched.
+/* The Journal tab, /journals (TICKET-1387; rikk's preview rounds of 22 Dec 2026). Home's wide
+   page and Home's blue hero: his tracker beside the next day's first question, then "How your
+   trades ended" beside "Your days". Every class is jx-, so nothing here reaches another page;
+   tokens from tokens.css, Home's look from home.css (hs-). Small text on the hero is drawn in
+   an explicit colour, never faded with opacity, so it keeps 4.5:1 on the hero's lightest blue
+   (tests/unit/api/test_journal_tab.py reads these rules). */
+
+/* ---------- the Journal tab ---------- */
+.jx { --jx-pad: var(--space-4); display: flex; flex-direction: column; gap: var(--jx-pad); }
+.jx > * { margin: 0; min-width: 0; }
+.jx .card { padding: var(--jx-pad); margin: 0; }
+.jx-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.jx-head .card-title { margin: 0; }
+.jx-faint { color: var(--color-faint); }
+.jx-under { margin: 0 0 var(--space-3); color: var(--color-faint); }
+.jx-chips { display: flex; flex-direction: column; gap: var(--space-2); }
+.jx-chip { min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 12px; background: #fff; text-align: left; font: 500 16px/20px var(--font-sans); color: var(--color-ink); cursor: pointer; }
+.jx-chip:hover { border-color: var(--color-navy); }
+.jx-chip:active { background: var(--color-navy); border-color: var(--color-navy); color: #fff; }
+.jx-title .title { margin: 0; }
+.jx-title p { margin: var(--space-1) 0 0; }
+.jx-progress { height: 6px; border-radius: 3px; background: var(--color-surface); margin: 0 0 var(--space-3); overflow: hidden; }
+.jx-progress span { display: block; height: 100%; background: var(--color-navy); }
+.jx-worth__rows { list-style: none; margin: 0; padding: 0; }
+.jx-worth__row { display: grid; grid-template-columns: auto 1fr auto 20px; grid-template-areas: "date net net mark" "why why why mark"; gap: 2px var(--space-2); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); text-decoration: none; color: inherit; }
+.jx-worth__date { grid-area: date; font: 600 15px/20px var(--font-sans); }
+.jx-worth__why { grid-area: why; font: 400 13px/18px var(--font-sans); color: var(--color-muted); }
+.jx-worth__net { grid-area: net; justify-self: end; }
+.jx-worth__mark { grid-area: mark; justify-self: end; color: var(--color-faint); font-size: 18px; }
+.jx-worth__mark--done { color: var(--color-gain); font-weight: 700; }
+@media (min-width: 900px) {
+  .jx { --jx-pad: var(--space-6); max-width: 720px; margin: 0 auto; }
+  .jx-chips { flex-direction: row; flex-wrap: wrap; }
+  .jx-chip { flex: 1 1 calc(50% - var(--space-2)); }
+}
+.jx-unlock { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2); }
+.jx-unlock .jx-progress { margin: 0; }
+.jx-chips--navy .jx-chip { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); color: #fff; }
+.jx-chips--navy .jx-chip:hover { border-color: #fff; }
+.jx-today__top { display: flex; justify-content: space-between; align-items: center; margin: 0 0 var(--space-2); font: 600 13px/18px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; }
+.jx-today__q { margin: 0 0 var(--space-2); font: 700 22px/28px var(--font-sans); color: #fff; }
+.jx-today__sub { margin: 0 0 var(--space-3); font: 400 14px/20px var(--font-sans); }
+.jx-today__change { color: var(--color-on-navy); font-size: 14px; }
+.jx-week__days { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); }
+.jx-week__day { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--space-2) 0; border-radius: 12px; background: #fff; }
+.jx-week__wd { font: 600 12px/16px var(--font-sans); color: var(--color-faint); text-transform: uppercase; }
+.jx-week__seen { width: 26px; height: 26px; border-radius: 50%; border: 2px dashed var(--color-hairline); display: grid; place-items: center; font: 700 14px/1 var(--font-sans); color: #fff; }
+.jx-week__seen--on { border: 0; background: var(--color-navy); }
+.jx-week__key { margin: 0; }
+.jx-week__days a.jx-week__day { text-decoration: none; color: inherit; }
+.jx-week__day--due { box-shadow: 0 0 0 2px var(--color-action-blue); }
+.jx-sub { margin: var(--space-5) 0 var(--space-1); font: 600 16px/22px var(--font-sans); }
+.jx-week__net { font: 600 12px/16px var(--font-mono); }
+.jx-track__k { font: 600 12px/16px var(--font-sans); color: var(--color-muted); text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+.jx-track__split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); padding: var(--space-3) 0; }
+.jx-track__side p { margin: 0; }
+.jx-track__v { font: 500 15px/20px var(--font-sans); margin-top: 2px !important; }
+.jx-mix { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.jx-mix__row { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.jx-mix__label { font: 500 14px/18px var(--font-sans); }
+.jx-mix__bar { height: 8px; border-radius: 4px; background: var(--color-surface); overflow: hidden; display: block; }
+.jx-mix__bar span { display: block; height: 100%; background: var(--color-navy); border-radius: 4px; }
+.jx-mix__n { font: 400 13px/18px var(--font-sans); color: var(--color-muted); }
+.jx-unlock--navy .jx-progress { background: rgba(255,255,255,.15); }
+.jx-unlock--navy .jx-progress span { background: #5fe39a; }
+.jx-unlock--navy { color: #fff; margin-bottom: var(--space-2); font: 500 13px/18px var(--font-sans); }
+.jx-mix__row { grid-template-columns: 1fr auto; grid-template-areas: "label n" "bar bar"; gap: 4px var(--space-2); }
+.jx-mix__label { grid-area: label; }
+.jx-mix__n { grid-area: n; }
+.jx-mix__bar { grid-area: bar; height: 6px; }
+.jx-sub--done { color: var(--color-muted); font-weight: 500; }
+.jx--wide { max-width: none; }
+.jx.hs .card { padding: var(--jx-pad); }
+.jx-hero2 { margin-inline: calc(var(--gutter-phone) * -1); padding: var(--jx-pad); color: #fff; background: radial-gradient(140% 90% at 0% 0%, #2A4C86 0%, rgba(42, 76, 134, 0) 55%), linear-gradient(180deg, #21416F 0%, #1A3562 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.jx-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-2); }
+.jx-kpi p { margin: 0; }
+.jx-kpi__k { font: 600 12px/16px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; }
+.jx-kpi__n { font: 700 44px/50px var(--font-sans); color: #fff; }
+.jx-kpi__of { font: 500 16px/20px var(--font-sans); }
+.jx-kpi__was { font: 600 14px/20px var(--font-sans); min-height: 20px; }
+.jx-up2 { color: #5fe39a; }
+.jx-down2 { color: #ffb3ab; }
+.jx-kpi__what { font: 400 13px/18px var(--font-sans); margin-top: 4px !important; }
+.jx-kpi__basis { margin: var(--space-3) 0 0; font: 400 12px/16px var(--font-sans); }
+.jx-ask { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: var(--space-4); }
+.jx-ask p { margin: 0; }
+.jx-ask__top { display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; }
+.jx-ask__trade { margin-top: var(--space-2) !important; font: 400 14px/20px var(--font-sans); }
+.jx-ask__q { margin: var(--space-1) 0 var(--space-3); font: 700 20px/26px var(--font-sans); color: #fff; }
+.jx-ask__foot { margin-top: var(--space-3) !important; font: 400 13px/18px var(--font-sans); }
+.jx-chips--grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.jx-chips--grid .jx-chip { min-height: 44px; font-size: 15px; line-height: 18px; padding: 6px var(--space-3); }
+.jx-row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--jx-pad); }
+.jx-track__big2 { margin: 2px 0 0; font: 700 28px/32px var(--font-sans); }
+.jx-track__unit { font: 500 14px/18px var(--font-sans); color: var(--color-faint); }
+.jx-week__date { font: 700 18px/22px var(--font-sans); color: var(--color-ink); }
+@media (min-width: 900px) {
+  .jx { max-width: none; margin: 0; }
+  .jx-hero2 { margin-inline: 0; border-radius: 14px; padding: var(--space-6); grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: var(--space-8); }
+  .jx-kpi__n { font-size: 56px; line-height: 62px; }
+  .jx-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .jx-chips { flex-direction: column; }
+  .jx-chips--grid { flex-direction: row; }
+}
+.jx-kpis--ghost { margin-bottom: var(--space-2); }
+.jx-kpis--ghost .jx-kpi__n { color: rgba(255,255,255,.55); }
+.jx-kpi--soon .jx-kpi__n { color: rgba(255,255,255,.55); }
+.jx-kpi__soon { font: 400 12px/16px var(--font-sans); color: rgba(255,255,255,.86); }
+.jx-chipline { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--space-2); font: 400 14px/20px var(--font-sans); color: var(--color-faint); }
+.jx-chipline .hs-chipline__name { font-weight: 600; color: var(--color-ink); }
+.jx-chipline__up { margin-left: auto; font: 500 14px/20px var(--font-sans); color: var(--color-navy); white-space: nowrap; }
+.jx-title .title { margin: 0; }
+.jx-title > p.body { margin: var(--space-1) 0 0; }
+.jx-not-phone { display: none; }
+@media (max-width: 599px) {
+  .jx-title > p.body { display: none; }
+  .jx-hero2 .jx-today__q { font-size: 19px; line-height: 24px; }
+}
+@media (min-width: 600px) {
+  .jx-only-phone { display: none !important; }
+  .jx-not-phone { display: revert; }
+  .jx-kpis.jx-not-phone { display: grid; }
+  .jx-unlock.jx-not-phone { display: grid; }
+  .jx-hero2 { margin-inline: 0; border-radius: 14px; }
+}
+@media (min-width: 900px) {
+  .jx-hero2 { align-items: start; }
+  .jx-hero2__left { padding-top: var(--space-2); }
+}
+.jx-chipline a.jx-chipline__up { color: var(--color-action-blue); text-decoration: none; }
+.jx-chipline a.jx-chipline__up:hover { text-decoration: underline; }
+@media (max-width: 599px) {
+  .jx-chipline .hs-chipline__dot { display: none; }
+}
+.jx-hero2 .jx-kpi__basis, .jx-hero2 .jx-kpi__what, .jx-hero2 .jx-ask__foot, .jx-hero2 .jx-today__sub, .jx-hero2 .jx-ask__trade, .jx-hero2 .jx-kpi__was, .jx-hero2 .jx-today__change { color: rgba(255,255,255,.86); }
+.jx-hero2 .jx-kpi__k, .jx-hero2 .jx-ask__top, .jx-hero2 .jx-today__top { color: rgba(255,255,255,.9); }
+.jx-hero2 .jx-kpi__of { color: rgba(255,255,255,.8); }
+.jx .jx-chip:focus-visible, .jx a:focus-visible { outline: 3px solid #5fe39a; outline-offset: 2px; }
+@media (min-width: 900px) {
+  .jx-row2 { align-items: stretch; }
+  .jx-row2 > .card { height: 100%; margin: 0; }
+}
+
+/* ---------- end of the Journal tab ---------- */
+
+/* The Journal day as one story (journal_day.html, TICKET-1390). Every class is jx-, so nothing
+   here reaches another page; rules the day shares with the tab are written once above, and
+   where the tab's differ the day's are scoped to .jx--day. Tokens from tokens.css; components.css is untouched.
    Phone: one column. Desktop (900px and up): the story (result, turn) left, the timeline right
    and sticky; the taps stay one centred column. */
 
 /* ---- the day page (journal_day.html) ---- */
-.jx { --jx-pad: var(--space-4); display: flex; flex-direction: column; gap: var(--jx-pad); }
-.jx > * { margin: 0; min-width: 0; }
-.jx .card { padding: var(--jx-pad); margin: 0; }
-.jx-faint { color: var(--color-faint); }
-.jx-under { margin: 0 0 var(--space-3); color: var(--color-faint); }
 .jx-back { margin: 0; }
 
 /* the day switcher */
@@ -30,11 +171,7 @@
 .jx-step__trade { margin: 0 0 var(--space-2); font: 400 14px/20px var(--font-sans); color: var(--color-muted); }
 .jx-step__q { margin: 0 0 var(--space-3); font: 700 22px/28px var(--font-sans); color: var(--color-ink); }
 .jx-step__sub { margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
-.jx-chips { display: flex; flex-direction: column; gap: var(--space-2); }
-.jx-chip { min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 12px; background: #fff; text-align: left; font: 500 16px/20px var(--font-sans); color: var(--color-ink); cursor: pointer; }
-.jx-chip:hover { border-color: var(--color-navy); }
-.jx-chip:active { background: var(--color-navy); border-color: var(--color-navy); color: #fff; }
-.jx-chip:focus-visible, .jx a:focus-visible { outline: 3px solid var(--color-action-blue); outline-offset: 2px; }
+.jx--day .jx-chip:focus-visible, .jx--day a:focus-visible { outline: 3px solid var(--color-action-blue); outline-offset: 2px; }
 .jx-chip--quiet { border-style: dashed; color: var(--color-muted); }
 .jx-chips--pay .jx-step__q, .jx-chips--pay .jx-step__sub { margin-bottom: var(--space-1); }
 .jx-step__skip { margin: var(--space-3) 0 0; text-align: center; font: 400 14px/20px var(--font-sans); }
@@ -114,6 +251,9 @@
   .jx-daygrid__side { position: sticky; top: calc(var(--bottom-nav-height) + var(--space-4)); }
   .jx-days, .jx-flags { max-width: 640px; margin-inline: auto; width: 100%; }
   .jx-foot { max-width: 480px; margin-inline: auto; width: 100%; }
+  /* the tab's chips go two to a row on a desktop; the day's taps stay one per line */
+  .jx--day .jx-chips { flex-wrap: nowrap; }
+  .jx--day .jx-chip { flex: 0 1 auto; }
 }
 @media (min-width: 1024px) {
   .screen__body.jx-body { max-width: 1264px; padding-inline: var(--space-8); padding-top: var(--space-6); }

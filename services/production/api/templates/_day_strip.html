@@ -1,7 +1,7 @@
 {#- A rule's day strip: one square per trading day since it was set. Filled is kept, outlined with
     a mark is broken, grey is no trades. A tap opens that day on Your rules. Never a P&L colour. -#}
-{% macro day_strip(card) -%}
-<ol class="day-strip" aria-label="Trading days since {{ card.since|day }}">
+{% macro day_strip(card, label=none) -%}
+<ol class="day-strip" aria-label="{% if label %}{{ label }}{% else %}Trading days since {{ card.since|day }}{% endif %}">
   {%- for d in card.marks %}
   <li><a class="day-strip__day day-strip__day--{{ d.state }}" href="/rules?day={{ d.day }}#day" aria-label="{{ d.day|day }}: {{ {'kept': 'kept', 'broken': 'broken', 'no-trades': 'no trades'}[d.state] }}">{% if d.state == "broken" %}<span aria-hidden="true">×</span>{% endif %}</a></li>
   {%- endfor %}

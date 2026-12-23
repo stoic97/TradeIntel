@@ -140,8 +140,11 @@ def test_the_page_says_the_desk_names_and_signs_the_breach_pnl(client, engine):
 
 
 def test_rules_you_set_links_to_it_by_its_desk_name(client):
+    # Since 1396 the tab links it from its quiet links at the foot, "Rule adherence in full ›";
+    # the page keeps its desk name as its title.
     page = client.get("/rules").text
-    assert re.search(r'href="/rules/kept"[^>]*>\s*' + re.escape(TITLE).replace("&", "&amp;"), page)
+    assert re.search(r'href="/rules/kept"[^>]*>\s*Rule adherence in full ›', page)
+    assert TITLE.replace("&", "&amp;") in client.get("/rules/kept").text
 
 
 def test_the_word_discipline_is_back_on_the_never_use_list_everywhere():

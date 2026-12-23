@@ -43,6 +43,16 @@
   </div>
   <p class="body-small admin__note">Traders, not events: each counts once a line, whether on the demo or a real file, and "Where readers stop" keeps those apart. A real upload removes the demo, so "Tried the demo" is a floor. A refused file counts as a real file brought. Visits aren't known: opening a page writes nothing, so "Came back on a later day" counts a later day with something stored, and a trader who came back and read nothing isn't in it. The reveal writes nothing either, so it has no line. Said Wrong on any chapter: {{ cards.said_wrong|count }}, {{ cards.said_wrong_demo|count }} of them on the demo.</p>
 
+  <section data-admin="before-a-trade" aria-labelledby="admin-before-a-trade">
+  <h2 class="heading admin__head" id="admin-before-a-trade">Before a trade, by week</h2>
+  <dl class="admin__quiet body-small">
+  {%- for w in before_a_trade %}
+    <dt>Week of {{ w.week }}</dt><dd>Before a trade: {{ w.traders|count }} {{ w.traders_noun }}, {{ w.notes|count }} {{ w.notes_noun }}, {{ w.met|count }} met a trade</dd>
+  {%- endfor %}
+  </dl>
+  <p class="body-small admin__note">This week and the seven before it, India weeks from Monday. Traders who saved at least one note on Rules' Before a trade that week, the notes they saved, and how many of those met a trade: their next trade in that book within 30 minutes. This page reads no trade: a note counts as met once that trader's own Rules card has paired it with one, which is stored then, so a trader who saves notes and never reopens Rules after uploading the trade is a floor here. Counts only: no trader is named here.</p>
+  </section>
+
   <h2 class="heading admin__head">System health</h2>
   <dl class="admin__quiet body-small">
     <dt>Would an upload work right now?</dt><dd>{{ health.upload.answer }}. One account can still reach its cap of {{ health.upload.daily_cap|count }} files in a day.</dd>
