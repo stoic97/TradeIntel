@@ -1,7 +1,8 @@
 """TICKET-880: cover a wedge's rim label, read it aloud, and it still states a fact.
 
 Rendered on the demo file: every dial a trader meets, at the phone's and the desktop's size,
-read from the SVG that is drawn rather than from the values behind it.
+read from the SVG that is drawn rather than from the values behind it. Only Scope home draws
+the dial (1242); its wedges' own words are held by tests/unit/mirror/test_heroes_on_home.py.
 """
 
 from __future__ import annotations
@@ -21,13 +22,7 @@ from services.production.api.app import create_app
 from services.production.api.figures import Figure
 from tests.unit.api import figure_pages as P
 
-PAGES = (
-    "/mirror",
-    "/mirror/chapter/1",
-    "/mirror/chapter/2",
-    "/mirror/chapter/3",
-    "/mirror/chapter/4",
-)
+PAGES = ("/mirror",)  # the one page that draws the dial (1242; test_one_dial)
 SIZES = {"scope ": "phone", "scope scope--desktop": "desktop"}
 FIT_ON_A_PHONE = (
     0  # the phone dial keeps its spacing whole: nothing touches the ring, the rim or a divider
@@ -77,25 +72,7 @@ def every_wedge(pages) -> list[tuple[str, str]]:
 def test_the_walk_reads_both_sizes_of_every_dial(pages):
     for path, html in pages.items():
         assert len(dials(html)) == 2, path
-    assert len(every_wedge(pages)) >= 2 * (4 + 2 + 3 + 2 + 2)
-
-
-HOME_BY_GROUP = "/mirror"
-"""TICKET-1242, gate line 2: home's wedges show the group's name and one figure, and the few words
-for each sit in the list under the dial (tests/unit/mirror/test_heroes_on_home.py). The two rules
-below hold on every chapter dial."""
-
-
-def test_every_wedge_says_a_noun_from_the_glossary(pages):
-    nouns = GL.nouns()
-    for path, said in every_wedge({p: h for p, h in pages.items() if p != HOME_BY_GROUP}):
-        words = set(re.findall(r"[a-z]+", said.lower()))
-        assert words & nouns, (path, said)
-
-
-def test_no_wedge_is_a_bare_adjective_or_a_bare_number(pages):
-    for path, said in every_wedge({p: h for p, h in pages.items() if p != HOME_BY_GROUP}):
-        assert len(said.split()) >= 3, (path, said)
+    assert len(every_wedge(pages)) >= 2 * 3  # a wedge with too few trades says no figure
 
 
 def test_the_retired_words_are_gone_from_every_dial(pages):

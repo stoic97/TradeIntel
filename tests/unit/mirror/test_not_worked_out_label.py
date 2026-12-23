@@ -7,7 +7,7 @@ are too few trades, with its counts.
 
 Three facts can be wholly unworked: the minute before you bought, after you clicked, after you
 closed. Each is shown here in both states, on made-up stored readings (the shared record's 40
-trades, with readings laid out below), through the box, the chapter's list row, and the dial.
+trades, with readings laid out below), through the box and the chapter's card.
 
     unworked   no trade has a stored reading                       -> "Not worked out yet"
     too few    10 trades measured, the other 30 have a reason     -> "Not enough trades yet"
@@ -91,12 +91,17 @@ def _tags(page: str) -> list[str]:
 
 
 def _row(page: str, key: str) -> str:
-    """The chapter's phone-list row for a fact, as text."""
+    """The words on the tag of the chapter's card for a fact. The chapter page draws no dial
+    (1242: only Scope home does), so its card is where the chapter says the state short."""
     got = re.search(
-        rf'<li class="scope__list-row" data-fact="{key}".*?</li>', page, flags=re.DOTALL
+        rf'<a class="story-card[^"]*" href="[^"]*/fact/{key}[?"][^>]*>(.*?)</a>',
+        page,
+        flags=re.DOTALL,
     )
-    assert got, f"no list row for {key}"
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", got.group(0))).split())
+    assert got, f"no card for {key}"
+    tags = _tags(got.group(1))
+    assert len(tags) == 1, (key, tags)
+    return tags[0]
 
 
 BLOCKS = re.compile(
@@ -157,34 +162,17 @@ def test_a_mixed_fact_lists_what_isnt_worked_out_under_the_too_few_label():
     assert "its figures aren't worked out yet (30)" in page
 
 
-# ---------- the same state said short: the chapter's list rows ----------
+# ---------- the same state said short: the chapter's cards ----------
 
 
 @pytest.mark.parametrize("key", KEYS)
-def test_the_list_row_of_an_unworked_fact_says_not_worked_out_yet(key):
-    row = _row(chapter_page(CHAPTER_OF[key], stored=UNWORKED_RECORD), key)
-    assert row.endswith(UNWORKED + "."), row
-    assert TOO_FEW not in row
+def test_the_card_of_an_unworked_fact_says_not_worked_out_yet(key):
+    assert _row(chapter_page(CHAPTER_OF[key], stored=UNWORKED_RECORD), key) == UNWORKED
 
 
 @pytest.mark.parametrize("key", KEYS)
-def test_the_list_row_of_a_too_few_fact_says_not_enough_trades_yet(key):
-    row = _row(chapter_page(CHAPTER_OF[key], stored=TOO_FEW_RECORD), key)
-    assert row.endswith(TOO_FEW + "."), row
-    assert UNWORKED not in row
-
-
-# ---------- the card and the dial ----------
-
-
-@pytest.mark.parametrize("key", KEYS)
-def test_the_card_and_the_dial_say_the_same(key):
-    n = CHAPTER_OF[key]
-    unworked = chapter_page(n, stored=UNWORKED_RECORD)
-    assert UNWORKED in _tags(unworked)
-    assert "not worked" in unworked and "out yet" in unworked  # the wedge's two lines
-    few = chapter_page(n, stored=TOO_FEW_RECORD)
-    assert TOO_FEW in _tags(few)
+def test_the_card_of_a_too_few_fact_says_not_enough_trades_yet(key):
+    assert _row(chapter_page(CHAPTER_OF[key], stored=TOO_FEW_RECORD), key) == TOO_FEW
 
 
 def test_a_chapter_with_one_unworked_and_one_too_few_fact_keeps_each_its_own_words():
@@ -205,5 +193,5 @@ def test_a_chapter_with_one_unworked_and_one_too_few_fact_keeps_each_its_own_wor
         }
     }
     page = chapter_page(2, stored=stored)
-    assert _row(page, "before").endswith(UNWORKED + ".")  # no stored prior-minute reading
-    assert _row(page, "after").endswith(TOO_FEW + ".")  # ten measured paths
+    assert _row(page, "before") == UNWORKED  # no stored prior-minute reading
+    assert _row(page, "after") == TOO_FEW  # ten measured paths

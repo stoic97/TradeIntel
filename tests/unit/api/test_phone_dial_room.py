@@ -22,13 +22,7 @@ from services.production.api import dial as D
 from services.production.api import scope_geometry as G
 from tests.unit.api import figure_pages as P
 
-PAGES = (
-    "/mirror",
-    "/mirror/chapter/1",
-    "/mirror/chapter/2",
-    "/mirror/chapter/3",
-    "/mirror/chapter/4",
-)
+PAGES = ("/mirror",)  # the one page that draws the dial: a chapter page draws none
 DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test_phone_dial_list's)
     # Changed by hand, with test_phone_dial_list's: How long you held and Your strikes and
     # expiries are two more pages.
@@ -40,13 +34,6 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # Changed by hand, with test_phone_dial_list's: the Clock wedge's hover title names its last
     # page "Held past the day", not "Held overnight" (one held set); nothing else.
     "/mirror": "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
-    # Changed by hand, with test_phone_dial_list's: the worst days' wedge says the five days' sum
-    # as the five day figures printed under it add up.
-    "/mirror/chapter/1": "afb62dd70f851d0f47abc74a50726b79ccff5db36deeda4e5106e4879fa788d9",
-    # Changed by hand: the clock's costliest hour prints the total of the trades it opens.
-    "/mirror/chapter/2": "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",  # held's and strikes' wedges
-    "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
-    "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
 }
 
 
@@ -148,16 +135,6 @@ def test_phone_rupees_are_the_toolkits_short_form(text, want):
 
 def test_one_formatter_writes_them():
     assert D.phone_rupees("−₹47,780") == charts.short(Decimal(-47780))
-
-
-def test_the_phone_dial_writes_rupees_short_and_the_desktop_whole(demo):
-    pages, _ = demo
-    phone, desk = dials(pages["/mirror/chapter/1"])
-    shown = re.sub(
-        r'aria-label="[^"]*"', "", phone
-    )  # what a phone draws; its spoken names keep the whole figure
-    assert "₹11.5k" in shown and "₹11,492" not in shown
-    assert "₹11,492" in desk
 
 
 def test_the_phone_hub_centre_is_short_and_read_out_whole(demo):
