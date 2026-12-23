@@ -48,7 +48,13 @@ def send(
     headers: dict[str, str] | None = None,
 ) -> None:
     """``headers`` are the email's own (the day-in email's List-Unsubscribe), not the request's."""
-    email = {"from": FROM, "to": [to], "reply_to": REPLY_TO, "subject": subject, "text": text}
+    email: dict[str, object] = {
+        "from": FROM,
+        "to": [to],
+        "reply_to": REPLY_TO,
+        "subject": subject,
+        "text": text,
+    }
     if headers:
         email["headers"] = dict(headers)
     body = json.dumps(email).encode()
