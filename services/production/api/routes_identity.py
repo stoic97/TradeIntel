@@ -552,9 +552,8 @@ def account_page(
     so the account chip is not drawn. Your uploads lists the newest
     ``your_accounts.UPLOADS_SHOWN``.
 
-    Your data is the door's own signed lines on data, read from ``door.LINES`` so a change there
-    reaches this page; Settings shows his latest number (``routes_budget._latest``), or none."""
-    from services.production.api import routes_budget, your_accounts
+    Your data and Settings' line come from ``your_accounts`` as finished words."""
+    from services.production.api import your_accounts
 
     imports = sess.scalars(
         select(m.Import)
@@ -581,8 +580,8 @@ def account_page(
         developers=api_keys.DEVELOPERS,
         your_accounts=your_accounts.for_trader(sess, trader),
         accounts_words=your_accounts,
-        your_data=(door.LINES[1], door.LINES[3]),
-        most_you_lose=routes_budget._latest(sess, trader),
+        your_data=your_accounts.your_data(),
+        most_you_lose=your_accounts.most_you_lose(sess, trader),
         google=sess.scalars(
             select(m.GoogleSignIn).where(m.GoogleSignIn.trader_id == trader.id)
         ).first(),

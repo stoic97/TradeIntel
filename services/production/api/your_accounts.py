@@ -16,7 +16,7 @@ founder's ruling of 18 Dec on the broker-connect epic, carried in the registry's
   and a field for the fresh token, posted to that broker's own connect;
 - an uploaded tradebook: Connect {broker} where Scope has a connect for it and it is not already
   connected, and Add missing trades (the upload, for that broker). Deleting is not offered on the
-  card: the one deletion that exists removes his whole account, so it stays in Your settings.
+  card: the one deletion that exists removes his whole account, so it stays in Your data.
 
 For a broker whose API gives only the day's trades (the registry's ``today_only``), banners say
 what that leaves missing: the days before he connected, a trading day he did not sync, and a gap
@@ -97,6 +97,38 @@ UPLOAD_BROKER = "Upload your {broker} tradebook"
 UPLOADS_SHOWN = 5
 """How many uploads the Account page lists beside these rows, newest first: the page's data is
 decided here, not in the route that draws it."""
+
+NOT_SET = (
+    "Not set yet. Tell Scope your limit, and it shows how many of your trades lost more than it, "
+    "and what the part past it came to."
+)
+SET = "{amount} · see which of your trades lost more than that"
+"""Settings' most he'd lose on one trade, which opens /budget. Not set, what /budget's "Try a
+number against your own losses" read shows; set, the trades /budget counts past his number. If
+that page changes what it shows, these change with it. Signed by rikk on the ticket, 23 Dec."""
+
+
+def your_data() -> tuple[str, str]:
+    """Your data's lines: the door's own two signed lines on data, read from door.LINES, so a
+    change of the door's wording reaches the Account page with no edit here."""
+    from services.production.api import door
+
+    return door.LINES[1], door.LINES[3]
+
+
+def most_you_lose(sess: Session, trader: m.Trader) -> str:
+    """Settings' line: NOT_SET, or his latest number (routes_budget._latest) as /budget's own
+    history writes it, in rupees or as a per cent of his capital."""
+    from services.production.api import routes_budget
+
+    latest = routes_budget._latest(sess, trader)
+    if latest is None:
+        return NOT_SET
+    if latest.unit == "INR":
+        amount = formatting.rupees(latest.value, signed=False)
+    else:
+        amount = f"{latest.value}% of {formatting.rupees(latest.capital_amount, signed=False)}"
+    return SET.format(amount=amount)
 
 
 def ago(at: datetime, now: datetime) -> str:
