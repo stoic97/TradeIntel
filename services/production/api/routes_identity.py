@@ -30,6 +30,7 @@ from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from services.production.notify import day_in
 
 router = APIRouter()
 
@@ -291,6 +292,12 @@ def _set_session_cookie(response, request: Request, session: auth.Session) -> No
     )
 
 
+def after_sign_in(request: Request, sess, trader: m.Trader) -> str:
+    """Where a sign-in goes: the day Journal a "Your day is in" email was opening when it had to
+    stop at sign-in, else where landing_for says he belongs."""
+    return day_in.return_to(request.cookies.get(day_in.RETURN_COOKIE)) or landing_for(sess, trader)
+
+
 def landing_for(sess, trader: m.Trader) -> str:
     """Where a trader belongs when he arrives.
 
@@ -503,8 +510,9 @@ def login(
             )
 
         session = _session_for(request, trader)
-        response = RedirectResponse(landing_for(sess, trader), status_code=303)
+        response = RedirectResponse(after_sign_in(request, sess, trader), status_code=303)
         _set_session_cookie(response, request, session)
+        response.delete_cookie(day_in.RETURN_COOKIE, path="/")
         return response
 
 
@@ -587,4 +595,6 @@ def account_page(
             select(m.RecoveryEmail).where(m.RecoveryEmail.trader_id == trader.id)
         ).first(),
         recovery_note=recovery_note,
+        day_in_on=day_in.is_on(trader),
+        day_in_address=day_in.address(sess, trader) is not None,
     )
