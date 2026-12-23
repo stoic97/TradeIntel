@@ -25,10 +25,14 @@
 .rx-opts { display: flex; flex-direction: column; gap: var(--space-2); }
 .rx-opt { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-radius: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); color: #FFFFFF; text-decoration: none; }
 .rx-opt:hover { border-color: #FFFFFF; background: rgba(255, 255, 255, .12); }
+.rx-opt-form { margin: 0; }
+button.rx-opt { width: 100%; min-height: 44px; font: inherit; text-align: left; cursor: pointer; }
+.rx-opt--chosen { border: 2px solid #FFFFFF; background: rgba(255, 255, 255, .14); }
 .rx-opt:focus-visible, .rx-own:focus-visible, .rx-hero a:focus-visible { outline: 3px solid #5FE39A; outline-offset: 2px; }
 .rx-opt__from { font: 700 11px/14px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: #FFB366; }
 .rx-opt__words { font: 700 18px/24px var(--font-sans); overflow-wrap: anywhere; }
 .rx-opt__why { font: 400 13px/18px var(--font-sans); color: rgba(255, 255, 255, .86); }
+.rx-opt__why .num { font-family: var(--font-sans); font-weight: 600; color: #FFFFFF; }
 .rx-opt__go { margin-top: var(--space-1); font: 600 14px/20px var(--font-sans); color: #5FE39A; }
 .rx-own { display: block; min-height: 44px; padding: var(--space-2); text-align: center; color: rgba(255, 255, 255, .9); font: 500 14px/28px var(--font-sans); }
 
@@ -51,6 +55,25 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-track__day--broken { background: rgba(255, 138, 128, .18); border: 2px solid #FF8A80; }
 .rx-track__day--broken .rx-track__mark { color: #FF8A80; }
 .rx-track__day--no-trades { background: rgba(255, 255, 255, .14); border: 0; }
+.rx-big--starts { font-size: 32px !important; line-height: 40px !important; }
+.rx-big + .rx-tally { margin-top: var(--space-1) !important; }
+.rx-tally__dot { color: rgba(255, 255, 255, .6); }
+.rx-rule__note { margin: 0 0 var(--space-2) !important; font: 400 13px/18px var(--font-sans); color: rgba(255, 255, 255, .86); }
+.rx-done__line { margin-top: var(--space-3) !important; font-size: 16px; line-height: 22px; color: #FFFFFF; }
+/* a kept or broken day opens its trades: the whole box is the link, 44px and more */
+.rx-track__link, .rx-track__box { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 44px; color: inherit; text-decoration: none; }
+.rx-track__day:has(.rx-track__link):hover { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+.rx-track__link:focus-visible { outline: 3px solid #5FE39A; outline-offset: 2px; border-radius: 10px; }
+.rx-next { margin-top: var(--space-3) !important; font: 400 14px/20px var(--font-sans); color: rgba(255, 255, 255, .9); }
+.rx-stop { margin: var(--space-1) 0 0; }
+.rx-stop__btn { min-height: 44px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, .86); font: 500 14px/20px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rx-next-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
+.rx-next-steps form { margin: 0; }
+.rx-again__btn { min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: 999px; background: #FFFFFF; color: var(--color-navy, #0B1F44); font: 600 15px/20px var(--font-sans); cursor: pointer; }
+.rx-again__btn .num { font-family: var(--font-sans); }
+.rx-step { display: inline-flex; align-items: center; min-height: 44px; color: #FFFFFF; font: 500 14px/20px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; }
+.rx-step--btn { padding: 0; border: 0; background: none; cursor: pointer; }
+.rx-again__btn:focus-visible, .rx-step:focus-visible, .rx-stop__btn:focus-visible { outline: 3px solid #5FE39A; outline-offset: 2px; }
 .rx-track__key { margin-top: var(--space-2) !important; font: 400 12px/16px var(--font-sans); color: rgba(255, 255, 255, .86); }
 .rx-track__more { margin-top: var(--space-2) !important; }
 .rx-hero .rx-track__more .link { color: #FFFFFF; display: inline-flex; align-items: center; min-height: 44px; }
@@ -75,6 +98,15 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-notes__rows { list-style: none; margin: 0; padding: 0; }
 .rx-notes__rows li { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }
 .rx-notes__rows li:first-child { border-top: 0; padding-top: 0; }
+/* Before a trade: the count under the title, then each note (its time faint, book and reason in
+   ink) with the trade it met, or "no trade within 30 min", on the line under it */
+.rx-notes__under { margin: 0 0 var(--space-3); color: var(--color-muted); }
+.rx-notes__under .num { color: var(--color-ink); font-weight: 600; }
+.rx-notes__row { font: 400 14px/20px var(--font-sans); overflow-wrap: anywhere; }
+.rx-notes__when { color: var(--color-faint); }
+.rx-notes__what { font-weight: 600; color: var(--color-ink); }
+.rx-notes__met { display: flex; align-items: center; min-height: 44px; color: var(--color-muted); }
+.rx-notes__met .link { display: inline-flex; align-items: center; min-height: 44px; }
 .rx-day .table { display: block; overflow-x: auto; }
 
 /* the quiet links */
@@ -82,6 +114,11 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-action-blue); text-decoration: none; }
 .rx-more a:hover { text-decoration: underline; }
 
+/* a card head's link ("Set a rule ›", "In full ›", "Add one ›") is a 44px tap below desktop, as
+   .figure-link--tap does it: the padding is taken back by its margin, so nothing moves */
+@media (max-width: 1023px) {
+  .rx-head .link { display: inline-block; box-sizing: border-box; min-height: var(--tap-min); padding: 12px 0; margin: -12px 0; }
+}
 @media (max-width: 599px) {
   .rx-title__sub { display: none; } /* the hero says it on a phone; its offer stays on screen one */
   .rx-line .hs-chipline__dot { display: none; }

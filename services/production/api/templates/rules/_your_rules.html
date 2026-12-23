@@ -13,6 +13,7 @@
     <form method="post" action="/rules/choice" class="rx-card__acts">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="rule" value="{{ c.id }}">
+      <input type="hidden" name="next" value="/rules">
       <button class="rx-card__act" type="submit" name="choice" value="keep">Keep it</button>
       <a class="rx-card__act" href="/rules/set?factor={{ c.kind }}">Change it</a>
       <button class="rx-card__act" type="submit" name="choice" value="pause">Pause it</button>

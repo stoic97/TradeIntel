@@ -341,14 +341,36 @@ def _day_trades(sess, trader: m.Trader, journal: m.Journal) -> list[dict]:
 def _asks_first(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip]) -> bool:
     """TICKET-906: a day neither worth a look nor new asks "Do you remember this day?" first -
     unless he has answered it, or written on it, already."""
-    how = worth.offer(
+    return _at_the_door(
         journal,
         worth.flags_by_day(record, _unit(sess, trader)),
-        recency.new_days([journal.period_start], recency.today()),
+        remember.answered_days(sess, trader),
     )
-    return how == worth.REMEMBER and journal.period_start not in remember.answered_days(
-        sess, trader
-    )
+
+
+def _at_the_door(journal: m.Journal, flags: dict, answered) -> bool:
+    """The day page opens on "Do you remember this day?", its trades behind the answer."""
+    how = worth.offer(journal, flags, recency.new_days([journal.period_start], recency.today()))
+    return how == worth.REMEMBER and journal.period_start not in answered
+
+
+def days_that_show_trades(sess, trader: m.Trader, days: list[str]) -> dict[str, int]:
+    """Of these days, each whose one-day Journal opens on its trades, by its Journal's id. A day
+    with no Journal of its own, or whose page asks a question before its trades (the remember
+    door, 906), is left out, so a link to it goes where its trades are shown instead: "a figure
+    opens its evidence" (the day-page ruling, option (a)). One place for the question, so a
+    later change to what a day page hides changes every link that reads it."""
+    wanted = set(days)
+    journals = [
+        j
+        for j in gen.newest_first(sess, trader=trader)
+        if j.period_start == j.period_end and j.period_start in wanted
+    ]
+    if not journals:
+        return {}
+    flags = worth.flags_by_day(_record(sess, trader), _unit(sess, trader))
+    answered = remember.answered_days(sess, trader)
+    return {j.period_start: j.id for j in journals if not _at_the_door(j, flags, answered)}
 
 
 def _size_line(journal: m.Journal, trades: list[dict], facts: dict) -> str | None:

@@ -226,6 +226,12 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}<
 {#- The bar at the top of a fact page: the lens (the chapter's dial at 56 px, this fact
     lit) and the path. Tapping the lens or the chapter goes up one level. On the phone
     a long chapter name is cut to fit (api/dial.py, crumb). -#}
+{#- His max drawdown in one line: how deep, from its peak's day to its bottom's. The money page
+    says it, and the list of the fall's trades is headed with it. -#}
+{% macro drawdown_line(amount, from_day, to_day) -%}
+<span class="nowrap">{{ Figure(amount, "rupees")|rupees(signed=false) }}</span>, from {% if from_day %}{{ from_day|day }}{% else %}the start of your file{% endif %} to {{ to_day|day }}
+{%- endmacro %}
+
 {% macro path(n_facts, fact_index, chapter, chapter_href, fact, scope_href="/mirror", size="phone") -%}
 {%- set lens = scope_lens(n_facts, fact_index) -%}
 {%- set name, short = scope_crumb(chapter, fact) if size == "phone" else (chapter, false) -%}

@@ -38,6 +38,8 @@ NAMES = [
     ("losses_in_a_row", 2, "Stop for the day after 2 losses in a row"),
     ("last_hour", 14, "No new trade from 14:00"),
     ("most_lots", 2, "At most 2 lots a trade"),
+    # TICKET-1394: a 1-lot rule says its singular, as "1 trade" does above
+    ("most_lots", 1, "At most 1 lot a trade"),
     ("first_minutes", 30, "No trades in the first 30 minutes"),
 ]
 

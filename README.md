@@ -28,7 +28,7 @@ You need git and [uv](https://docs.astral.sh/uv/); uv installs Python 3.11 itsel
    `uv sync` installs the server's list and the dev group: enough for the web app and its tests.
    The research tests (tests/unit/engine, evaluation, models) need the research group as well,
    so run `uv sync --group research` before them. The server itself installs
-   `uv sync --frozen --no-group research`: `[project].dependencies` only, each with its reason in
+   `uv sync --frozen --no-dev --no-group research`: `[project].dependencies` only, each with its reason in
    `pyproject.toml`. pandas and the Bayesian stack are research-only; DuckDB and pyarrow are not
    installed until the charged research runs are built (`docs/architecture/tech-stack.md`).
 
