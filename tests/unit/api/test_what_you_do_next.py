@@ -19,7 +19,6 @@ import pytest
 
 from services.production.api import dial as Dl
 from services.production.api import factor_map, findings
-from services.production.api import glossary as GL
 from services.production.api import scope_facts as SF
 from services.production.api import scope_geometry as G
 from services.production.api import scope_map as S
@@ -244,19 +243,13 @@ def test_each_page_opens_and_says_no_claim(demo):
         assert demo.get(f"/mirror/fact/{key}/trades").status_code == 200
 
 
-def test_on_a_phone_they_sit_in_the_list_and_on_desktop_each_has_its_wedge(demo):
+def test_each_has_its_card_on_chapter_three(demo):
+    """The chapter draws no dial (only Scope home does): each fact is its card, opening its page."""
     html = demo.get("/mirror/chapter/3").text
-    phone, desktop = html.split('<div class="scope scope--desktop">', 1)
-    rows = re.findall(r'<li class="scope__list-row".*?</li>', phone, flags=re.DOTALL)
-    assert len(rows) == 5  # size, the three facts above and After you closed
-    for row in rows:
-        said = " ".join(re.sub(r"<[^>]+>", " ", row).split()).lower()
-        if said.endswith(" not worked out yet."):
-            continue  # a state says what it is, with no figure to give a noun (TICKET-1214)
-        assert set(re.findall(r"[a-z]+", said)) & GL.nouns(), said
-    assert (
-        len(re.findall(r'<a class="scope__slice', desktop.split("</svg>")[0])) == 7
-    )  # with 996's size
+    assert "scope__svg" not in html
+    hrefs = re.findall(r'<a class="story-card[^"]*" href="/mirror/fact/([\w-]+)', html)
+    assert hrefs == [f.key for f in S.chapter(3).facts]
+    assert set(NEW) <= set(hrefs)
 
 
 def test_the_desktop_dial_clears_with_five_wedges():

@@ -78,30 +78,8 @@ ON_MAIN = {
         # (each trade's printed figure added up), not the exact sum cut once.
         "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
     ],
-    "/mirror/chapter/1": [
-        "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
-        "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
-    ],
-    # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
-    # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
-    # clock's long costliest-hour words break at 16 characters so they clear the narrower slice.
-    # Changed by hand: chapter 2 reads two more pages, How long you held and Your strikes and
-    # expiries ("of 7"), and the desktop dial gains their wedges.
-    "/mirror/chapter/2": [
-        # Changed by hand, both: the clock's costliest hour prints the total of the trades it opens.
-        "4263a6fddaa5f2b196c02590dc38e222a2f0640661f53d28b5177c9c55a74de6",
-        "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",
-    ],
-    "/mirror/chapter/3": [
-        "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
-        # Desktop: three more wedges since What you do next (1006), and a sixth for After
-        # you closed; the phone dial is main's.
-        "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: After you closed's words
-    ],
-    "/mirror/chapter/4": [
-        "159ca3ccb811dc84ab6e50a517d6ddc43277622f20d0ce5dca65e96e71fc65d9",
-        "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
-    ],
+    # A chapter page draws no dial, phone or desktop: only Scope home does.
+    **{f"/mirror/chapter/{n}": [] for n in (1, 2, 3, 4)},
 }
 # TICKET-1214: the two desktop pins below changed only in the words "not worked out yet" and a class on
 # the unworked wedges; put "not enough trades yet" back and the old digests come out.
@@ -198,15 +176,10 @@ def test_every_chapter_dial_is_drawn_as_on_main():
         assert sha(D.scope_dial(SF.chapter_view(n, figs), size)) == digest, (n, size)
 
 
-def test_a_chapter_with_every_fact_on_its_dial_has_no_list(pages):
+def test_no_chapter_page_carries_the_dial_or_its_list(pages):
     for path, html in pages.items():
-        off = any(
-            not f.on_phone_dial
-            for c in S.CHAPTERS
-            for f in c.facts
-            if path in (f"/mirror/chapter/{c.number}",)
-        )
-        assert ("scope__list" in html) == off, path
+        if path.startswith("/mirror/chapter/"):
+            assert "scope__list" not in html and "scope__svg" not in html, path
 
 
 # ---------- a fact off the phone dial ----------

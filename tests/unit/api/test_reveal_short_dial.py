@@ -1,8 +1,9 @@
-"""On a record of fewer than five days the reveal's dial draws no share slice and no percentage.
+"""On a record of fewer than five days the reveal prints no share and no percentage.
 
 Ruling (24 Nov 2026, under the founder's delegation): when the reveal shows every day he has, a
 share of 100% is true by construction and states no fact (the sentence test, DECISIONS 7 Nov).
-The dial keeps a centre figure, what those days came to, and its accessible label says it.
+It prints what those days came to in the share's place. The reveal draws no dial (1242: only
+Scope home does), so the figure stands alone.
 
 Made-up records, worked by hand:
   ONE   1 day:  2026-01-05 -600.                    Total -600.
@@ -46,26 +47,21 @@ TWO = [t("2026-01-05", -600), t("2026-01-06", -200)]
 SIX = [t(f"2026-01-0{i + 5}", -100 * (5 - i)) for i in range(5)] + [t("2026-02-02", -50)]
 
 
-def dial(trips) -> str:
+def share(trips) -> str | None:
+    """What the reveal prints large in place of its old dial (only Scope home draws the dial)."""
     html = reveal(trips)
-    m = re.search(r'<svg class="reveal__svg".*?</svg>', html, re.DOTALL)
-    assert m, "the reveal draws its dial"
-    return m.group(0)
+    assert "reveal__svg" not in html, "the reveal draws no dial"
+    m = re.search(r'<p class="reveal__share num">(.*?)</p>', html, re.DOTALL)
+    return m.group(1) if m else None
 
 
 @pytest.mark.parametrize("trips,total", [(ONE, "600"), (TWO, "800")], ids=["one day", "two days"])
 def test_a_short_record_draws_no_share(trips, total):
-    svg = dial(trips)
-    assert "reveal__slice" not in svg
-    assert "%" not in svg
-    label = re.search(r'aria-label="([^"]*)"', svg).group(1)
-    assert "slice" not in label and "%" not in label
-    assert "came to" in label and total in label
-    assert total in re.sub(r"<[^>]+>", "", svg), "the centre says what his days came to"
+    shown = share(trips)
+    assert shown is not None and "%" not in shown
+    assert total in re.sub(r"<[^>]+>", "", shown), "it says what his days came to"
 
 
-def test_six_days_keep_the_share_slice():
-    svg = dial(SIX)
-    assert "reveal__slice" in svg
-    assert "%" in svg
-    assert "as one slice of your whole result" in svg
+def test_six_days_keep_the_share():
+    shown = share(SIX)
+    assert shown is not None and "%" in shown

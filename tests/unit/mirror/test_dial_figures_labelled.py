@@ -8,6 +8,8 @@ Gate, as narrowed by Rikk's rulings of 5 Nov 2026:
 5.   Story-card numbers stay.
 6.   No dial slice holds a lone one-character number.
 The hub's figures are TICKET-823's (Read/Open); here the hub is held to gates 1 and 6 only.
+The chapter pages no longer draw a dial (1242: only Scope home does; test_one_dial), so gate 4's
+chapter-dial figures have no page left to be read on.
 """
 
 import re
@@ -16,7 +18,6 @@ from pathlib import Path
 import pytest
 
 HUB = "/mirror"
-CHAPTERS = [f"/mirror/chapter/{n}" for n in (1, 2, 3, 4)]
 TEXT = re.compile(r'<text class="([^"]*)"[^>]*>(.*?)</text>', re.DOTALL)
 SLICE = re.compile(r'<a class="scope__slice[^"]*"[^>]*>(.*?)</a>', re.DOTALL)
 HANDOFF = Path(__file__).resolve().parents[3] / "docs/product/scope_engineering_handoff_v1.md"
@@ -45,48 +46,20 @@ def _slices(svg: str) -> list[dict]:
     return out
 
 
-def _has_unit(fig: str) -> bool:
-    return bool(re.search("[A-Za-z%\u00d7\u20b9]", fig) or re.search(r"\d:\d\d", fig))
-
-
-@pytest.mark.parametrize("url", [HUB, *CHAPTERS])
+@pytest.mark.parametrize("url", [HUB])
 def test_no_dial_draws_a_slice_serial(client, url):
     svg = _dial(client.get(url).text)
     assert "scope__number" not in svg
     assert not re.search(r'<a class="scope__slice[^"]*"[^>]*aria-label="\d', svg)
 
 
-@pytest.mark.parametrize("url", [HUB, *CHAPTERS])
+@pytest.mark.parametrize("url", [HUB])
 def test_no_dial_slice_holds_a_lone_one_character_number(client, url):
     for s in _slices(_dial(client.get(url).text)):
         # A count under its bar in a mini (chart__label, TICKET-1036) labels the bar, beside the
         # figure that says its unit: it is the chart's, not a figure the slice states.
         lone = [w for c, w in s["texts"] if c != "chart__label" and re.fullmatch(r"\d", w)]
         assert not lone, f"{url} / {s['name']}: {lone}"
-
-
-@pytest.mark.parametrize("url", CHAPTERS)
-def test_every_chapter_dial_figure_carries_its_unit(client, url):
-    for s in _slices(_dial(client.get(url).text)):
-        if re.search(r"\d", s["figure"]):
-            assert _has_unit(s["figure"]), f"{url} / {s['name']}: {s['figure']!r}"
-
-
-RULED = {
-    3: {"After two straight losses": r"\d[\d,]* trades? right after two losses"},
-    4: {
-        "What we read": r"\d[\d,]* of \d[\d,]* rows read",
-        "Trades with a risk figure": r"\d[\d,]* of \d[\d,]* trades",
-        "What we have not told you": r"\d+ items not told",
-    },
-}
-
-
-@pytest.mark.parametrize("n", sorted(RULED))
-def test_the_ruled_dial_words(client, n):
-    got = {s["name"]: s["figure"] for s in _slices(_dial(client.get(f"/mirror/chapter/{n}").text))}
-    for name, pattern in RULED[n].items():
-        assert re.fullmatch(pattern, got[name]), f"chapter {n} / {name}: {got[name]!r}"
 
 
 def test_story_cards_keep_their_numbers(client):
