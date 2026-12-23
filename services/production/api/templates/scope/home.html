@@ -11,8 +11,11 @@
 {% block stage %}
 <header class="stage stage--home on-navy">
   <div class="stage__bar">{{ home_lockup() }}</div>
-  <div class="stage__dial">
+  <div class="stage__dial" data-dial-hold>
   {{ dials(view) }}
+  {#- What a press-and-hold on a wedge or the centre opens, in its hover title's words
+      (dial-hold.js fills it); hidden until then, and with no script. #}
+  <p class="dial-hold" role="status" aria-live="polite" hidden></p>
   </div>
   {%- if start_here is defined and start_here %}
   {{ start_here_card(start_here, rules=rules_home if rules_home is defined else none) }}
@@ -72,3 +75,4 @@
   {% include "scope/_refused.html" %}
   {% include "scope/_lineage.html" %}
 {% endblock %}
+{% block scripts %}<script src="{{ asset('js/dial-hold.js') }}" defer></script>{% endblock %}
