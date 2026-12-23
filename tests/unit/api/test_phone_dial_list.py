@@ -78,9 +78,12 @@ ON_MAIN = {
         # (each trade's printed figure added up), not the exact sum cut once.
         "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
     ],
+    # Changed by hand, both: the worst days' wedge says the five days' sum as the five day
+    # figures printed under it add up (each trade's printed figure added up), not the exact sum
+    # cut once; the other days are what is left of the whole period beside it.
     "/mirror/chapter/1": [
-        "25228d3bc65b48e35618b2be5a3d39f4aaf19978abc096513223ad6b59e5ea4f",  # phone: 1027 shortens a five-digit best trade
-        "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
+        "fbfa194fd84504db78ada5c5570887fab03aa8a4dc3536d2fd86a88ac6474b89",  # phone: 1027 shortens a five-digit best trade
+        "afb62dd70f851d0f47abc74a50726b79ccff5db36deeda4e5106e4879fa788d9",
     ],
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the

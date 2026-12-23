@@ -40,7 +40,9 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # Changed by hand, with test_phone_dial_list's: the Clock wedge's hover title names its last
     # page "Held past the day", not "Held overnight" (one held set); nothing else.
     "/mirror": "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
-    "/mirror/chapter/1": "e46f24ba3412133fc56f901c6bc7b0c91769f59e58b516ebc4c7d9dd2fa95408",
+    # Changed by hand, with test_phone_dial_list's: the worst days' wedge says the five days' sum
+    # as the five day figures printed under it add up.
+    "/mirror/chapter/1": "afb62dd70f851d0f47abc74a50726b79ccff5db36deeda4e5106e4879fa788d9",
     # Changed by hand: the clock's costliest hour prints the total of the trades it opens.
     "/mirror/chapter/2": "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",  # held's and strikes' wedges
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
