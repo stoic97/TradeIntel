@@ -11,6 +11,7 @@ page and "Or upload a tradebook"; otherwise "Bring in your newest trades." with 
 tradebook ›" and "Or connect a broker". The broker card never repeats the connect link.
 Gate 4: Home's stale-file line (home_found.band) links to this hero's "Keep it fresh".
 Gate 5: nothing here says "read-only" or that Scope cannot place orders.
+Review of 1402 round 2 (rikk, 23 Dec): the hero's links are 44 px taps, as the page's others are.
 
 Today is moved through year_view.today, the IST day Home's stale line reads. The dates are read
 off Home's own page. Every login, token and file is made up.
@@ -21,6 +22,7 @@ from __future__ import annotations
 import html as html_lib
 import re
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -253,3 +255,36 @@ def test_the_hero_makes_no_read_only_or_orders_claim(engine, monkeypatch):
 def test_the_empty_hero_makes_no_read_only_or_orders_claim(client):
     hero = _hero(client)
     assert not UNSIGNED.search(_text(hero)), _text(hero)
+
+
+# ---------- review: the hero's links are 44 px taps, as the rest of the page's ----------
+
+HERO_TAPS = (".ax-cta__btn", ".ax-cta__alt")
+
+
+def _tall_selectors(css: str) -> set[str]:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return {
+        part.strip()
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        if "min-height: var(--tap-min)" in body
+        for part in selectors.split(",")
+    }
+
+
+def test_the_heros_two_links_are_44_px_taps():
+    css = Path("services/production/api/static/css/pages/account.css").read_text(encoding="utf-8")
+    tall = _tall_selectors(css)
+    assert set(HERO_TAPS) <= tall, set(HERO_TAPS) - tall
+
+
+def test_every_link_in_the_hero_carries_a_tall_class(engine):
+    client = worlds.client_of(worlds.SMALL_FILE, engine)
+    heroes = [_hero(client)]
+    _connect_dhan(client)
+    heroes.append(_hero(client))
+    for hero in heroes:
+        links = re.findall(r"<a\b[^>]*>", hero)
+        assert len(links) == 2, links
+        for link in links:
+            assert re.search(r'class="[^"]*\bax-cta__(btn|alt)\b', link), link
