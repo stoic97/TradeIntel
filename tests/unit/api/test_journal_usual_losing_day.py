@@ -113,9 +113,10 @@ def _shown(client, journal_id: int) -> str:
     return client.get(f"/journals/{journal_id}?then=day").text
 
 
-LINE = (
-    "Across your 8 losing days, the usual one ended about ₹1,000 down. This one ended ₹8,000 down."
-)
+LINE = "This day −₹8,000 Your usual losing day −₹1,000 Across your 8 losing days."
+"""TICKET-1390: the sentence signed 3 Dec 2026 became the gate's two bars, "This day" and "Your
+usual losing day", with "Across your {n} losing days." under them (same figures, by hand)."""
+USUAL = "Your usual losing day"
 
 
 def test_a_losing_day_says_where_it_sits(engine, client, monkeypatch):
@@ -127,14 +128,14 @@ def test_a_losing_day_says_where_it_sits(engine, client, monkeypatch):
 def test_the_line_waits_for_the_days_result(engine, client, monkeypatch):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 8)
     page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
-    assert "What was the trade?" in page, "the day asks first"
-    assert "the usual one ended" not in page
+    assert "How did it end?" in page, "the day asks first"  # first since TICKET-1389
+    assert USUAL not in page
 
 
 def test_a_short_record_says_nothing(engine, client):
     page = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
     assert "Down ₹8,000 at 12:30 at worst" in page, "the day's result is open"
-    assert "the usual one ended" not in page
+    assert USUAL not in page
 
 
 def test_a_winning_day_says_nothing(engine, client, monkeypatch):
@@ -152,7 +153,7 @@ def test_a_winning_day_says_nothing(engine, client, monkeypatch):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 7)
     page = _readable(_shown(client, _id_of(engine, WINNING_DAY)))
     assert "finished" in page, "the day's result is open"
-    assert "the usual one ended" not in page
+    assert USUAL not in page
     other = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
     assert "Across your 7 losing days" in other, "the record's other days still lost"
 
@@ -161,6 +162,6 @@ def test_a_winning_day_says_nothing(engine, client, monkeypatch):
 def test_the_line_carries_no_verdict(engine, client, monkeypatch, word):
     monkeypatch.setattr(mx, "USUAL_LOSING_DAY_MINIMUM", 8)
     page = _readable(_shown(client, _id_of(engine, SIX_TRADE_DAY)))
-    assert "the usual one ended" in page
-    line = page[page.index("the usual one ended") :][:160]
+    assert USUAL in page
+    line = page[page.index("This day −") :][:160]
     assert word not in line.lower(), line

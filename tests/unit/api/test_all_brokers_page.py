@@ -91,13 +91,13 @@ def _own_records(engine):
 
 
 def test_with_two_brokers_the_menu_offers_all_my_brokers(client, engine):
-    menu = _menu(_two_brokers(client).get("/journals").text)
+    menu = _menu(_two_brokers(client).get("/journals/catch-up").text)
     assert f'<a href="{PAGE}">{ALL_MY_BROKERS}</a>' in menu
 
 
 def test_with_one_broker_there_is_no_entry_and_the_page_sends_him_to_his_review(client, engine):
     him = _dhan(client)
-    assert ALL_MY_BROKERS not in _text(_menu(him.get("/journals").text))
+    assert ALL_MY_BROKERS not in _text(_menu(him.get("/journals/catch-up").text))
     answer = him.get(PAGE, follow_redirects=False)
     assert answer.status_code == 303 and answer.headers["location"] == "/mirror"
 

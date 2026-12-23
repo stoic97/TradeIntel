@@ -72,7 +72,7 @@ def test_the_days_say_their_day_their_trades_and_their_net(client, engine):
 
     day = client.get(f"/journals/{wanted}?then=day").text
     said = " ".join(re.sub(r"<[^>]+>", " ", day).split())
-    assert "Journal 01 Sep 2026" in said
+    assert "Tuesday 01 Sep 2026" in said  # the day switcher's weekday and date (1390)
     # The day, trade by trade: a row a trade under the table's head row.
     table = day[day.index("trade by trade") :]
     table = table[: table.index("</table>")]

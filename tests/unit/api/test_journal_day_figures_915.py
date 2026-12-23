@@ -4,7 +4,9 @@ Q1 a and Q2 a; the amendment 17940).
 - The day's result - its shape and its sentence - waits until the day's question is answered,
   or he skips with "Skip the questions and see the day" (?then=day), which stores nothing.
   Main's rule still holds beside it: the cards' taps must be answered too.
-- Each trade's rupees on its card (1149) and the second-loss line (1150) show from the start.
+- Each trade's rupees on its card (1149) and the second-loss line (1150) showed from the start;
+  TICKET-1390 (gate 1) hides them with the day's result until the taps are answered or skipped,
+  and asks the taps one at a time.
 - The day asks one question at most, inside the day's three taps: the pay question when the
   page asks it, then the day question, then the cards - which always keep at least one tap.
 - Beside the second-loss line the day asks no question, and the cards keep the three taps
@@ -34,7 +36,6 @@ DAY = "2026-09-07"
 ASKS = "2026-09-01"
 RUPEE = "₹"
 KEY = re.compile(r'name="key" value="([^"]+)"')
-CHIPS = re.compile(r'<fieldset class="journal-chips">')
 SHAPE = re.compile(r'<figure class="daychart-figure">')
 SECOND_LOSS = "Your second loss in a row closed at 09:35."
 
@@ -92,65 +93,99 @@ def _answer(client, raw: str, jid: int, key: str, answer: str):
     )
 
 
+STEP = re.compile(r'<section class="card jx-step"[^>]*>(.*?)</section>', re.DOTALL)
+
+
+def _of(raw: str) -> int:
+    """TICKET-1390: the day asks one question at a time; "{i} of {n}" counts every tap it asks
+    (the pay question, the day question and the cards'). 0 when it asks none."""
+    found = re.search(r"Before you see how it ended.*?of\s*<span[^>]*>(\d+)<", raw, re.DOTALL)
+    return int(found.group(1)) if found else 0
+
+
+def _step(raw: str) -> tuple[str, dict, str] | None:
+    """The one question on the page: its form's action, what its first chip posts, its words."""
+    found = STEP.search(raw)
+    if not found:
+        return None
+    form = re.search(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>', found.group(1), re.DOTALL)
+    data = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', form.group(2)))
+    name, value = re.search(r'<button[^>]*name="([^"]+)" value="([^"]+)"', form.group(2)).groups()
+    data[name] = value
+    words = re.search(r'id="jx-step-q">(.*?)</h2>', found.group(1), re.DOTALL).group(1)
+    return form.group(1), data, html.unescape(words)
+
+
 def _answer_the_cards(client, jid: int) -> int:
-    """One tap on every question the trade cards ask: the first chip of each."""
-    raw = client.get(f"/journals/{jid}").text
-    token = CSRF.search(raw).group(1)
+    """One tap on each card question the day asks, in turn: the first chip of each. Stops at a
+    question that is not a card's (the day's own, or the pay question)."""
     tapped = 0
-    for form in re.findall(r'<form class="card journal-trade".*?</form>', raw, re.DOTALL):
-        trip = re.search(r'name="trip_id" value="([^"]+)"', form).group(1)
-        for fieldset in re.findall(
-            r'<fieldset class="journal-chips">.*?</fieldset>', form, re.DOTALL
-        ):
-            name, value = re.search(r'name="([^"]+)" value="([^"]+)"', fieldset).groups()
-            client.post(
-                f"/journals/{jid}/field", data={"trip_id": trip, name: value, "csrf_token": token}
-            )
-            tapped += 1
+    for _ in range(4):
+        step = _step(client.get(f"/journals/{jid}").text)
+        if step is None or not step[0].endswith("/field"):
+            return tapped
+        client.post(step[0], data=step[1])
+        tapped += 1
     return tapped
 
 
-def _taps(raw: str) -> int:
-    """Every tap the page asks for: the day question, the cards' questions, the pay question."""
-    return len(KEY.findall(raw)) + len(CHIPS.findall(raw)) + ('id="one-question"' in raw)
+def _walk(client, jid: int) -> list[tuple[str, str]]:
+    """Answer every question with its first chip until the day opens: (action, words)."""
+    seen = []
+    for _ in range(5):
+        step = _step(client.get(f"/journals/{jid}").text)
+        if step is None:
+            return seen
+        seen.append((step[0], step[2]))
+        client.post(step[0], data=step[1])
+    raise AssertionError("the day never opened")
 
 
 def test_before_the_day_question_is_answered_the_day_waits_and_the_cards_do_not(engine, client):
+    """TICKET-1390 gate 1: the result, shape and trades - each trade's rupees (1149) included -
+    stay hidden until every question is answered or skipped."""
     jid = _day(engine, ASKS)
     raw, page = _read(client, jid)
     assert len(KEY.findall(raw)) == 1, "the day asks its one question"
     assert not SHAPE.search(raw) and 'id="the-day"' not in raw, "the day's shape waits"
-    assert RUPEE in page, "each card's result shows from the start (1149)"
+    assert RUPEE not in page, "no trade's result shows before the taps (1390)"
     assert f'href="/journals/{jid}?then=day#the-day"' in raw
-    assert "Skip the questions and see the day" in page
+    assert "Skip and see the day" in page
 
 
 def test_before_the_cards_are_answered_the_second_loss_line_shows_and_the_day_waits(engine, client):
+    """TICKET-1390 gate 1: the turn after the second loss (1150) waits with the day's result."""
     jid = _day(engine)
     raw, page = _read(client, jid)
-    assert CHIPS.search(raw), "control: the cards ask"
+    assert _step(raw)[0].endswith("/field"), "control: the cards ask"
     assert not SHAPE.search(raw) and 'id="the-day"' not in raw, "the day's shape waits"
-    assert RUPEE in page, "each card's result shows from the start (1149)"
-    assert SECOND_LOSS in page, "the second-loss line shows from the start (1150)"
+    assert RUPEE not in page, "no trade's result shows before the taps (1390)"
+    assert "second loss in a row" not in page, "the turn waits with the result (1390)"
+    opened, _ = _read(client, jid, "?then=day")
+    assert SECOND_LOSS.rstrip(".") in html.unescape(re.sub(r"<[^>]+>", "", opened))
 
 
 def test_skip_shows_the_day_for_that_visit_only_and_stores_nothing(engine, client):
     jid = _day(engine, ASKS)
     raw, _ = _read(client, jid, "?then=day")
     assert SHAPE.search(raw), "skipped: the day's shape is drawn"
-    assert KEY.search(raw), "the question is still there after a skip"
     assert _rows(engine) == []
     with make_session(engine) as sess:
         assert sess.scalars(select(m.ReportFeedback.id)).all() == []
     again, _ = _read(client, jid)
     assert not SHAPE.search(again), "the skip was for that visit only"
+    assert KEY.search(again), "the question is still there after a skip"
 
 
 def test_the_cards_alone_do_not_open_the_day_while_its_question_waits(engine, client):
+    """TICKET-1390: one question at a time, the day's own before the cards'; its answer alone
+    does not open the day while the cards' taps wait (1152), and the cards answered through
+    their route do not open it while the day's question waits."""
     jid = _day(engine, ASKS)
-    assert _answer_the_cards(client, jid), "control: the cards asked something"
     raw, _ = _read(client, jid)
-    assert KEY.search(raw) and not SHAPE.search(raw)
+    assert _answer(client, raw, jid, KEY.findall(raw)[0], "yes").status_code == 303
+    assert _answer_the_cards(client, jid), "control: the cards asked something"
+    assert SHAPE.search(_read(client, jid)[0]), "control: all answered, the day opens"
 
 
 @pytest.mark.parametrize("answer", ["yes", "no", "wrong"])
@@ -166,7 +201,7 @@ def test_once_the_day_question_and_the_cards_are_answered_the_day_opens_and_stay
     assert _answer_the_cards(client, jid)
     now, _ = _read(client, jid)
     assert SHAPE.search(now) and 'id="the-day"' in now
-    assert "Skip the questions" not in now
+    assert "Skip and see the day" not in now
     later, _ = _read(client, jid)
     assert SHAPE.search(later)
 
@@ -176,11 +211,14 @@ def test_beside_the_second_loss_line_the_run_question_gives_way(engine, client):
     asked - the line already names that run. On 2026-09-02 (-1000 -1500 -2000 +500 -2000
     -2000) the line reads "closed at 09:50", and three losses in a row would be the question."""
     jid = _day(engine, "2026-09-02")
-    raw, page = _read(client, jid)
-    assert "Your second loss in a row closed at 09:50." in page, "control: the line shows"
-    assert "losing trades in a row" not in page
+    opened, _ = _read(client, jid, "?then=day")
+    words = html.unescape(re.sub(r"<[^>]+>", "", opened))
+    assert "Your second loss in a row closed at 09:50" in words, "control: the line shows"
+    raw, _ = _read(client, jid)
     assert "loss_run" not in KEY.findall(raw)
     assert _answer(client, raw, jid, "loss_run", "yes").status_code == 400
+    asked = " ".join(q for _, q in _walk(client, jid))
+    assert "losing trades in a row" not in asked
     assert _rows(engine) == []
 
 
@@ -190,15 +228,16 @@ def test_beside_the_second_loss_line_no_day_question_is_asked_and_the_cards_keep
     """17956 (rikk, 7 Dec 2026, "915 stop: b"): on a day that shows the second-loss line, no day
     question is asked at all - not the run question, and no other candidate in its place - and
     the cards keep all three taps. On 2026-09-02 "After the day's biggest loss you traded 3 more
-    times." would otherwise qualify; with it gone the third card tap reaches the stop question."""
+    times." would otherwise qualify; with it gone the third card tap reaches the reason question
+    ("How did it end?" is asked first across the trades, TICKET-1389)."""
     jid = _day(engine, "2026-09-02")
-    raw, page = _read(client, jid)
-    assert "Your second loss in a row closed at 09:50." in page, "control: the line shows"
-    assert KEY.findall(raw) == []
-    assert "After the day's biggest loss" not in page
-    assert len(CHIPS.findall(raw)) == 3
-    assert "Did it have a stop?" in page
+    raw, _ = _read(client, jid)
+    assert _of(raw) == 3
     assert _answer(client, raw, jid, "after_biggest_loss", "yes").status_code == 400
+    walked = _walk(client, jid)
+    assert [a.rsplit("/", 1)[1] for a, _ in walked] == ["field"] * 3
+    assert "What was the trade?" in [q for _, q in walked]
+    assert "After the day's biggest loss" not in " ".join(q for _, q in walked)
     assert _rows(engine) == []
 
 
@@ -213,7 +252,7 @@ def test_no_day_asks_more_than_three_taps_in_all(engine, client, monkeypatch, pa
         _day(engine, journal.period_start)
         raw = client.get(f"/journals/{journal.id}").text
         assert len(KEY.findall(raw)) <= 1, journal.period_start
-        counted[journal.period_start] = _taps(raw)
+        counted[journal.period_start] = _of(raw)
     assert counted and max(counted.values()) == 3, f"control: some day uses all three {counted}"
     assert {d: n for d, n in counted.items() if n > 3} == {}
 
@@ -225,9 +264,11 @@ def test_with_the_pay_question_on_the_cards_still_keep_a_tap(engine, client, mon
     monkeypatch.setattr(wtp, "shows_worst_day_to_date", lambda *a, **k: False)
     raw = client.get(f"/journals/{jid}").text
     assert 'id="one-question"' in raw, "control: the pay question is on this page"
-    assert len(KEY.findall(raw)) == 1
-    assert len(CHIPS.findall(raw)) >= 1
-    assert _taps(raw) == 3
+    assert _of(raw) == 3
+    assert _step(raw)[0].endswith("/wtp"), "the pay question is the first of the three"
+    assert re.search(
+        r'<span class="jx-dot jx-dot--now"></span>(<span class="jx-dot"></span>){2}', raw
+    )
 
 
 ALLOWED = {

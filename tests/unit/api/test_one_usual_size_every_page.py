@@ -81,7 +81,7 @@ def journal_says(client) -> str:
                 m.Journal.period_start == "2026-10-14", m.Journal.period_end == "2026-10-14"
             )
         ).one()
-    page = plain(client.get(f"/journals/{jid}").text)
+    page = plain(client.get(f"/journals/{jid}?then=day").text)  # with the day's result (1390)
     assert "went from 1 lot to 2 after 2 losses" in page, page
     return re.search(r"Your usual is about (\d+(?:\.\d+)?) lots?\.", page).group(1)
 

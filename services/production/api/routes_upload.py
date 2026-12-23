@@ -59,6 +59,7 @@ from services.production.journal import constants as k
 from services.production.journal import generate as gen
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
+from services.production.notify import day_in
 from services.shared.schemas import scope_v1 as s
 
 router = APIRouter()
@@ -187,8 +188,9 @@ def _make_current_again(request: Request, sess, trader: m.Trader, digest: str):
         return None
     # Then its Journal, as an upload does: a record Scope's lot data cannot size goes to the
     # page that says so, the same page the first sending of this file reached.
-    gen.for_import(sess, trader=trader, lot_gap_raises=True)
+    written = gen.for_import(sess, trader=trader, lot_gap_raises=True)
     sess.commit()
+    day_in.after_import(request.app, sess, trader, written)  # "Your day is in"; never raises
     # Home, where an upload with nothing to review lands, says which file his record reads.
     return RedirectResponse(f"/?again={new_import.id}", status_code=303)
 
@@ -644,8 +646,9 @@ def _ingest(
     )
     # A record Scope's own lot data cannot size raises here, to the not-ready page, as a
     # quantity that is not whole lots does: never the review, which would say neither.
-    gen.for_import(sess, trader=trader, lot_gap_raises=True)
+    written = gen.for_import(sess, trader=trader, lot_gap_raises=True)
     sess.commit()
+    day_in.after_import(request.app, sess, trader, written)  # "Your day is in"; never raises
     onward = _onward(sess, trader, imp)
     if request.headers.get("HX-Request") == "true":
         return _read(request, sess, imp, onward)

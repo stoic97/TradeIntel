@@ -32,6 +32,7 @@ from services.production.api import (
     day_chart,
     fact_reads,
     formatting,
+    peak_fall,
     record_words,
     row_words,
 )
@@ -53,6 +54,7 @@ from services.production.ctr.intake import outcomes, persist
 from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.journal import generate as gen
 from services.production.mirror import feedback as FB
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
@@ -712,6 +714,43 @@ def _journal_ids(sess, trader, days: set[str]) -> dict[str, int]:
     )
 
 
+def _look_back(request: Request, iso: str) -> dict | None:
+    """His current day Journal for `iso` and how many of its taps are still to answer, or None
+    when there is none (signed out, no consent, or no day Journal for the date)."""
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None or not has_diagnosis_consent(sess, trader):
+            return None
+        journal = next(
+            (
+                j
+                for j in gen.newest_first(sess, trader=trader)
+                if j.unit == s_enums.JournalUnit.DAY and j.period_start == iso
+            ),
+            None,
+        )
+        if journal is None:
+            return None
+        left = _taps_left(request, sess, trader, journal)
+        return None if left is None else {"href": f"/journals/{journal.id}", "taps": left}
+
+
+def _taps_left(request: Request, sess, trader: m.Trader, journal: m.Journal) -> int | None:
+    """How many of a day Journal's taps are still to answer (0: he has looked back at it), read
+    without writing; None when they can't be read, and the caller shows what it showed before."""
+    from services.production.api import journal_day
+
+    try:
+        return journal_day.taps_left(request, sess, trader, journal)
+    except Exception as failed:  # noqa: BLE001 - a page never fails for this count
+        LOG.warning(
+            "journal %s: its taps could not be read (%s)", journal.id, type(failed).__name__
+        )
+        return None
+    finally:
+        sess.rollback()  # read only: nothing it read may be written
+
+
 def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dict:
     """A finding links the journal of the day it is about, or shows no link (TICKET-839), and
     the link says which page opened it, so the Journal offers the way back (TICKET-903).
@@ -729,11 +768,27 @@ def _journal_links(request: Request, key: str, fact: dict, context: dict) -> dic
     else:
         return {}
     with make_session(request.app.state.engine) as sess:
-        opens = _journal_ids(sess, current_trader(request, sess), days)
-    # The losing-run and worst-days pages open the day at its moment (TICKET-1150); the
-    # busiest day's link is about that day's questions and stays at the top.
-    at = "#the-moment" if key in ("worst-days", "run") else ""
-    hrefs = {day: f"/journals/{jid}?from={key}{at}" for day, jid in opens.items()}
+        trader = current_trader(request, sess)
+        opens = _journal_ids(sess, trader, days)
+        # The losing-run and worst-days pages open the day at its moment (TICKET-1150), once
+        # he has looked back at it: before that the Journal day asks its taps first and hides
+        # the day's trades, so the link opens Scope's day page, every trade on it and a button
+        # to the taps (a figure opens its evidence). The busiest day's link is about that
+        # day's questions and stays as it is.
+        hrefs = {}
+        for day, jid in opens.items():
+            if key == "busiest":
+                hrefs[day] = f"/journals/{jid}?from={key}"
+                continue
+            journal = sess.get(m.Journal, jid)
+            left = (
+                None
+                if journal is None or trader is None
+                else _taps_left(request, sess, trader, journal)
+            )
+            hrefs[day] = (
+                f"/journals/{jid}?from={key}#the-moment" if left == 0 else f"/mirror/day/{day}"
+            )
     if key == "worst-days":
         return {"journal_hrefs": hrefs}
     if key == "busiest":
@@ -910,6 +965,13 @@ def trading_day(request: Request, iso: str):
     report writes opens here. A day his record doesn't hold is not found."""
     if not DAY.fullmatch(iso):
         raise HTTPException(status_code=404)
+    # One page for a day: a day he has looked back at (every tap answered) opens its Journal
+    # day, which then reads straight as its story. Any other day stays here, every trade and
+    # figure shown (a figure opens its evidence), with a button to the taps still to answer.
+    # A filtered view (any query string) never moves, and the sample never looks.
+    look_back = None if is_sample(request) else _look_back(request, iso)
+    if look_back is not None and look_back["taps"] == 0 and not request.url.query:
+        return RedirectResponse(look_back["href"], status_code=303)
     early, record = load_record(request)
     if early is not None:
         return early
@@ -962,6 +1024,7 @@ def trading_day(request: Request, iso: str):
         groups=SM.groups("busiest", context, only=that_day),
         chart=chart,
         journal_href=f"/journals/{opens[iso]}" if iso in opens else None,
+        look_back=look_back if look_back and look_back["taps"] else None,
         path=day_chart.view(mx.day_path(that_day)) if day_chart.drawable(that_day) else None,
         no_times=bool(that_day) and not day_chart.drawable(that_day),
         # What Your numbers gives this day: its same-day trades.
@@ -1029,15 +1092,24 @@ def scope_fact_trades(request: Request, key: str):
         if listing["shown"] or listing["filtered"]
         else TL.none_why(key, SF.facts(context, imp)[key])
     )
+    title, fact_href, head = f"{fact.title}: see all trades", SM.fact_href(key, lens=False), None
+    if listing["fall"] is not None:
+        # The trades in his max drawdown, opened from "Where the money came from": named for the
+        # fall, with its dates, and the path leads back to the money page, not to this list's fact.
+        head = peak_fall.list_head(listing["fall"])
+        chapter, index = SM.chapter_of(peak_fall.FACT)
+        fact = SM.named(peak_fall.FACT, len(context["worst_days"].days))
+        title, fact_href = head["title"], SM.fact_href(peak_fall.FACT, lens=False)
     return page(
         request,
         "scope/trades.html",
-        title=f"{fact.title}: see all trades",
+        title=title,
         body_class="screen__body--fact",
         chapter=chapter,
         index=index,
         fact=fact,
-        fact_href=SM.fact_href(key, lens=False),
+        fact_href=fact_href,
+        head=head,
         imp=imp,
         listing=listing,
         none_why=why,
@@ -1076,10 +1148,13 @@ def _unread(request: Request, imp) -> dict:
             .where(m.SkippedTrip.import_id == imp.id)
             .order_by(m.SkippedTrip.id)
         ).all()
+        own_rows, repeat_rows = persist.excluded_by_kind(
+            [(r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"]
+        )
         return {
-            "excluded": [
-                (r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"
-            ],
+            # Listed by kind, each under the name the table gives it.
+            "own_rows": own_rows,
+            "repeat_rows": repeat_rows,
             "rejected": [
                 (r.row_no, row_words.plain(r.reason)) for r in rows if r.status == "REJECTED"
             ],

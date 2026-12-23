@@ -1,0 +1,204 @@
+{#- A Journal day as one story (journal_day.story arranges it, journal_context
+    decides every figure, question and tap). Until every question the day asks is answered or
+    skipped, one question at a time and never the result (hindsight; TICKET-915); then the day:
+    its result, the turn, every trade in the order opened, and the next day to look back at.
+    Every tap is a form whose chip is its submit button, so it works with JavaScript off. Ask,
+    never score: beside a result stands only an answer fields.COUNTED names. New words wait for
+    D9 on the ticket. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import uncounted_line %}
+{% set nav = "journal" %}
+{% macro trade_line(t) -%}
+{%- if t.get("time_in") %}<span class="num">{{ t.time_in }}</span> · {% endif %}{{ t.instrument }}{% if t.get("side") %} · {{ t.side }}{% endif %}{% if t.get("lots") %} · {{ Figure(t.lots, "lots")|count }} {{ "lot" if t.lots == 1 else "lots" }}{% elif t.get("units") %} · {{ Figure(t.units, "units")|count }} {{ "unit" if t.units == 1 else "units" }}{% elif t.get("qty") %} · Qty {{ Figure(t.qty, "units")|count }}{% endif %}{% if t.get("held_seconds") is not none %} · held {{ Figure(t.held_seconds, "seconds")|hold }}{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="jx jx--day">
+  <p class="body-small jx-back">{% if back is defined %}<a class="link link--back" href="{{ back.href }}">&lsaquo; Back to {{ back.title }}</a> &middot; {% endif %}<a class="link" href="/journals">Your Journals</a></p>
+  <nav class="jx-days" aria-label="Days">
+    {%- if prev_day %}<a class="jx-days__step" rel="prev" href="/journals/{{ prev_day.id }}" aria-label="Previous day">‹</a>{% else %}<span class="jx-days__step"></span>{% endif %}
+    <h1 class="jx-days__now"><span class="jx-days__wd">{{ weekday }}</span><span class="jx-days__date num-title">{{ journal.period_start|day }}</span></h1>
+    {%- if next_day %}<a class="jx-days__step" rel="next" href="/journals/{{ next_day.id }}" aria-label="Next day">›</a>{% else %}<span class="jx-days__step"></span>{% endif %}
+  </nav>
+  {%- if flags %}
+  <p class="jx-flags">{% for f in flags %}<a class="jx-flag" href="{{ f.href }}">{{ f.label }}</a>{% endfor %}</p>
+  {%- endif %}
+  {{ uncounted_line(uncounted) }}
+  {%- if journal.id in changed_ids %}
+  <p class="body-small jx-version">Version <span class="num">{{ journal.version_no }}</span>. {% if read_again %}Scope read your file again with newer code, which changed this period.{% elif set_aside is defined and set_aside %}Rows you confirmed as duplicates were set aside, which changed this period.{% else %}A later upload changed this period.{% endif %} The <a class="link" href="/journals/{{ earlier_id }}">earlier version</a> is kept.</p>
+  {%- endif %}
+
+  {%- if not revealed %}
+  {%- set s = steps[current] if current is not none else none %}
+  {%- if s %}
+  {#- A report's link to the day's turn (#the-moment) lands here until the taps are answered or
+      skipped: the turn is part of the result, so it waits with it. -#}
+  <section class="card jx-step"{% if moment %} id="the-moment"{% endif %} aria-labelledby="jx-step-q">
+    {%- if s.kind == "remember" %}
+    {#- TICKET-906's door: an old day that is not worth a look asks this first. It is not one of
+        the day's three taps, so it has no count. -#}
+    <p class="jx-step__top"><span>Before you see how it ended</span></p>
+    <h2 class="jx-step__q" id="jx-step-q">Do you remember this day?</h2>
+    <form class="jx-chips" method="post" action="/journals/{{ journal.id }}/remember">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button>
+    </form>
+    {%- else %}
+    <p class="jx-step__top"><span>Before you see how it ended</span><span><span class="num">{{ Figure(step_at, "taps")|count }}</span> of <span class="num">{{ Figure(n_steps, "taps")|count }}</span></span></p>
+    <div class="jx-dots" role="progressbar" aria-label="Taps answered" aria-valuemin="0" aria-valuemax="{{ Figure(n_steps, "taps")|count }}" aria-valuenow="{{ Figure(current, "taps")|count }}">{% for x in steps %}<span class="jx-dot{% if x.done %} jx-dot--done{% elif loop.index0 == current %} jx-dot--now{% endif %}"></span>{% endfor %}</div>
+    {%- if s.kind == "card" %}
+    <p class="jx-step__trade">{{ trade_line(s.trade) }}</p>
+    <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
+    <form class="jx-chips" method="post" action="/journals/{{ journal.id }}/field">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="trip_id" value="{{ s.trip_id }}">
+      {%- for value, label in s.choices %}<button class="jx-chip" type="submit" name="{{ s.name }}" value="{{ value }}">{{ label }}</button>{% endfor %}
+    </form>
+    {%- elif s.kind == "day" %}
+    <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
+    <p class="body-small jx-step__sub">Did you know this?</p>
+    <form class="jx-chips" method="post" action="/journals/{{ journal.id }}/day-answer">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="key" value="{{ s.key }}">
+      <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip jx-chip--quiet" type="submit" name="answer" value="wrong">This looks wrong</button>
+    </form>
+    {%- else %}
+    {#- The pay question's words sit inside its own form (one-question), so nothing else on the
+        page states a price. -#}
+    <form class="jx-chips jx-chips--pay" id="one-question" method="post" action="/journals/{{ journal.id }}/wtp">
+      <h2 class="jx-step__q" id="jx-step-q">{{ s.text }}</h2>
+      <p class="body-small jx-step__sub">One question, and it changes nothing about your account</p>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="jx-chip" type="submit" name="answer" value="yes">Yes</button><button class="jx-chip" type="submit" name="answer" value="no">No</button><button class="jx-chip" type="submit" name="answer" value="maybe">Maybe</button>
+    </form>
+    {%- endif %}
+    {%- endif %}
+    <p class="jx-step__skip"><a class="link" href="/journals/{{ journal.id }}?then=day#the-day">Skip and see the day</a></p>
+  </section>
+  <section class="card jx-locked" aria-label="Your day">
+    <p class="jx-locked__n"><span class="num">{{ Figure(n_trades, unit_noun(n_trades))|count }}</span> {{ unit_noun(n_trades) }}</p>
+    <div class="jx-locked__shape" aria-hidden="true"></div>
+    {%- if s.kind != "remember" %}
+    <p class="body-small">Your day opens after <span class="num">{{ Figure(taps_left, "taps")|count }}</span> {{ "tap" if taps_left == 1 else "taps" }}. Answering first keeps the result from changing what you remember, and each answer adds to your tracker.</p>
+    {%- endif %}
+  </section>
+  {%- endif %}
+  {%- else %}
+  <div class="jx-daygrid" id="the-day"><div class="jx-daygrid__main">
+  <section class="card jx-result" aria-labelledby="jx-result-title">
+    <h2 class="label label--plain" id="jx-result-title">The day</h2>
+    <p class="num num--hero num--{{ day_net|tone }} jx-result__net">{{ Figure(day_net, "rupees")|rupees }}</p>
+    <p class="body jx-result__sub"><span class="num">{{ Figure(n_trades, unit_noun(n_trades))|count }}</span> {{ unit_noun(n_trades) }} · <span class="num">{{ Figure(won, unit_noun(won))|count }}</span> made money{% if all_net %} · after charges{% endif %}</p>
+    {%- for line in notes %}
+    <p class="body-small jx-under">{{ line }}</p>
+    {%- endfor %}
+    {%- if path %}
+    {% include "scope/_daychart.html" %}
+    {%- endif %}
+    {%- if size_line %}
+    <p class="body-small jx-under">{{ size_line }}</p>
+    {%- endif %}
+    {%- if bars %}
+    <div class="jx-usual">
+      <p class="jx-usual__row"><span>This day</span><span class="jx-usual__bar"><span class="jx-usual__fill jx-usual__fill--this" style="width: {{ bars.this_w }}%"></span></span><span class="num num--loss">{{ Figure(bars.this, "rupees")|rupees }}</span></p>
+      <p class="jx-usual__row"><span>Your usual losing day</span><span class="jx-usual__bar"><span class="jx-usual__fill" style="width: {{ bars.usual_w }}%"></span></span><span class="num">{{ Figure(bars.usual, "rupees")|rupees }}</span></p>
+      <p class="body-small jx-under">Across your <span class="num">{{ Figure(bars.days, "days")|count }}</span> losing days.</p>
+    </div>
+    {%- endif %}
+  </section>
+  {%- if split %}
+  <section class="card jx-split" id="the-moment" aria-labelledby="jx-split-title">
+    <h2 class="card-title" id="jx-split-title">Your second loss in a row closed at <span class="num">{{ moment.closed }}</span></h2>
+    <div class="jx-split__cols">
+      <div class="jx-split__col"><p class="label label--plain">Before it</p><p class="num num--large num--{{ split.before_net|tone }}">{{ Figure(split.before_net, "rupees")|rupees }}</p><p class="body-small"><span class="num">{{ Figure(split.before_n, unit_noun(split.before_n))|count }}</span> {{ unit_noun(split.before_n) }}</p></div>
+      <div class="jx-split__col jx-split__col--after"><p class="label label--plain">After it</p><p class="num num--large num--{{ split.after_net|tone }}">{{ Figure(split.after_net, "rupees")|rupees }}</p><p class="body-small"><span class="num">{{ Figure(split.after_n, unit_noun(split.after_n))|count }}</span> {{ unit_noun(split.after_n) }}</p></div>
+    </div>
+  </section>
+  {%- endif %}
+  {%- if note and (note.value or "").strip() %}
+  <section class="card jx-note">
+    <h2 class="card-title">Your note</h2>
+    <p class="field__label">Written before</p>
+    <p class="body">{{ note.value }}</p>
+  </section>
+  {%- endif %}
+  </div><div class="jx-daygrid__side">
+  <section class="card jx-line" aria-labelledby="jx-line-title">
+    <h2 class="card-title" id="jx-line-title">How the day went</h2>
+    {%- if counts.other_way or counts.fast or counts.larger or counts.quick %}
+    <p class="jx-pchips">
+      {%- if counts.other_way %}<span class="jx-pchip jx-pchip--flip"><span class="num">{{ Figure(counts.other_way, "times")|count }}×</span> switched side</span>{% endif %}
+      {%- if counts.fast %}<span class="jx-pchip jx-pchip--fast"><span class="num">{{ Figure(counts.fast, "times")|count }}×</span> back in within 2 min</span>{% endif %}
+      {%- if counts.larger %}<span class="jx-pchip jx-pchip--up"><span class="num">{{ Figure(counts.larger, "times")|count }}×</span> went bigger</span>{% endif %}
+      {%- if counts.quick %}<span class="jx-pchip jx-pchip--quick"><span class="num">{{ Figure(counts.quick, "times")|count }}×</span> closed within 5 min</span>{% endif %}
+    </p>
+    {%- endif %}
+    <p class="body-small jx-under">Every trade in the order you opened it, marked where it stood out.</p>
+    {%- macro tl_row(row) %}
+      {%- if row.moment_before %}
+      <li class="jx-tl__moment"><span></span><span class="jx-tl__moment-dot" aria-hidden="true"></span><span>Your second loss in a row closed at <span class="num">{{ moment.closed }}</span></span></li>
+      {%- endif %}
+      {%- set t = row.t %}
+      <li class="jx-tl__trade" id="trade-{{ row.trip_id }}">
+        <span class="jx-tl__time num">{{ t.get("time_in") or "" }}</span>
+        <span class="jx-tl__dot jx-tl__dot--{{ row.net|tone }}" aria-hidden="true"></span>
+        <div class="jx-tl__body">
+          <p class="jx-tl__head"><span class="jx-tl__name">{{ t.instrument }}</span><span class="num num--{{ row.net|tone }}">{{ Figure(row.net, "rupees")|rupees }}</span></p>
+          <p class="jx-tl__meta">{% set sep = joiner(" · ") %}
+            {%- if t.get("side") %}{{ sep() }}{{ t.side }}{% endif %}
+            {%- if t.get("lots") %}{{ sep() }}{{ Figure(t.lots, "lots")|count }} {{ "lot" if t.lots == 1 else "lots" }}{% elif t.get("units") %}{{ sep() }}{{ Figure(t.units, "units")|count }} {{ "unit" if t.units == 1 else "units" }}{% elif t.get("qty") %}{{ sep() }}Qty {{ Figure(t.qty, "units")|count }}{% endif %}
+            {%- if t.get("held_seconds") is not none %}{{ sep() }}held {{ Figure(t.held_seconds, "seconds")|hold }}{% endif %}</p>
+          {%- if t.get("units") %}<p class="body-small jx-faint">Lots for this contract aren't known yet, so its size is in units.</p>{% endif %}
+          {%- if t.get("lot_read") == "trading_day" %}<p class="body-small jx-faint">Lot size taken from the trading day, not read from the contract.</p>{% endif %}
+          {%- if row.tags or row.mine %}
+          <p class="jx-tags">
+            {%- for g in row.tags %}<span class="jx-tag jx-tag--{{ g.kind }}">
+              {%- if g.kind == "other_way" %}Switched side
+              {%- elif g.kind in ("wait", "fast") %}{% if g.seconds < 60 %}Within a minute of the last close{% else %}<span class="num">{{ Figure(g.minutes, "minutes")|count }}</span> min after the last close{% endif %}
+              {%- elif g.kind == "larger" %}Bigger size: <span class="num">{{ Figure(g.lots, "lots")|count }}</span> after <span class="num">{{ Figure(g.before, "lots")|count }}</span>
+              {%- elif g.kind == "smaller" %}Smaller size: <span class="num">{{ Figure(g.lots, "lots")|count }}</span> after <span class="num">{{ Figure(g.before, "lots")|count }}</span>
+              {%- elif g.kind == "past_day" %}Held past the day
+              {%- elif g.kind == "expiry" %}Held to expiry
+              {%- elif g.kind == "quick" %}Closed within 5 min
+              {%- endif %}</span>{% endfor %}
+            {%- for said in row.mine %}<span class="jx-tag jx-tag--you">You: {{ said }}</span>{% endfor %}
+          </p>
+          {%- endif %}
+          {%- set before = row.before %}
+          {%- if before %}
+          <p class="body-small jx-faint">The minute before this, {% if before.your_way == 0 %}the market was level.{% else %}the market moved <span class="num">{% if before.whole %}{{ Figure(before.n_int, "points")|count }}{% else %}{{ Figure(before.n, "points")|price }}{% endif %}</span> {{ "point" if before.n == 1 else "points" }} {{ "your way" if before.your_way == 1 else "against you" }}.{% endif %}</p>
+          {%- endif %}
+          {%- if row.card.before %}
+          <p class="field__label">Written before</p>
+          {%- for question, value in row.card.before %}
+          <p class="body-small">{{ question }} {{ value }}</p>
+          {%- endfor %}
+          {%- endif %}
+          {%- if row.card.relive %}<p class="jx-tl__relive"><a class="link" href="{{ row.card.relive }}">Re-live this trade ›</a></p>{% endif %}
+        </div>
+      </li>
+    {%- endmacro %}
+    <ol class="jx-tl">{% for row in timeline_top %}{{ tl_row(row) }}{% endfor %}</ol>
+    {%- if timeline_more %}
+    <details class="jx-more"{% if more_open %} open{% endif %}><summary class="jx-more__sum">All {{ Figure(n_all, unit_noun(n_all))|count }} {{ unit_noun(n_all) }}</summary>
+      <ol class="jx-tl">{% for row in timeline_more %}{{ tl_row(row) }}{% endfor %}</ol>
+    </details>
+    {%- endif %}
+  </section>
+  </div></div>
+  <a class="card jx-trackline" href="/journals">
+    <span class="jx-trackline__k">Your tracker</span>
+    <span class="jx-trackline__v">{% if added %}This day added <span class="num">{{ Figure(added, "answers")|count }}</span> {{ "answer" if added == 1 else "answers" }}{% if tracker.need %}. {% else %} · {% endif %}{% endif %}
+      {%- if tracker.need %}<span class="num">{{ Figure(tracker.need, "answers")|count }}</span> more {{ "answer" if tracker.need == 1 else "answers" }} to "How did it end?" and your tracker starts
+      {%- else %}<span class="num">{{ Figure(tracker.share, unit_noun())|count }}</span> of 100 {{ unit_noun() }} ended at your stop or target{% endif %}</span>
+    <span class="jx-trackline__go" aria-hidden="true">›</span>
+  </a>
+  {%- endif %}
+  <div class="jx-foot">
+    {%- if next_due %}
+    <a class="btn btn--primary jx-foot__btn" href="/journals/{{ next_due.id }}">Next day to look back at ›</a>
+    {%- elif revealed %}
+    <p class="jx-next body-small">Your next upload adds its days here. Each one asks 3 taps at most.</p>
+    {%- endif %}
+  </div>
+</div>
+{% endblock %}

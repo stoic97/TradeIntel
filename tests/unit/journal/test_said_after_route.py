@@ -27,6 +27,7 @@ from services.production.db.session import make_session
 from services.production.journal import fields as fl
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.journals import journals_client, journals_engine
+from tests.helpers.said_after_block import said_after_block
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -102,12 +103,14 @@ def test_each_answer_is_posted_from_the_card_and_changed(engine, client, field, 
         assert rows[1].previous_entry_id == rows[0].id
         assert {r.capture_phase for r in rows} == {s.CapturePhase.AFTER_CLOSE}
 
-    # TICKET-1151: a day asks three questions at most (journal/taps.py), and on this day t02's
-    # card asks what the trade was. The answer as it stands shows on the card, in words.
-    said = _text(client.get(f"/journals/{journal.id}").text)
+    # TICKET-1151: a day asks three questions at most (journal/taps.py). The answer as it stands
+    # shows on t02's row of the day's timeline, as "You: {answer}" (TICKET-1390: a counted
+    # answer, so it may stand beside the trade's result), once the taps are answered or skipped.
+    page = client.get(f"/journals/{journal.id}?then=day").text
+    said = _text(page.split('id="trade-t02"', 1)[1].split("</li>", 1)[0])
     labels = dict(fl.CHOICES[field])
-    assert f"{fl.QUESTIONS[field]} {labels[second]}" in said
-    assert f"{fl.QUESTIONS[field]} {labels[first]}" not in said
+    assert f"You: {labels[second]}" in said
+    assert f"You: {labels[first]}" not in said
 
 
 @pytest.mark.parametrize("field", ["exit_how", "target", "planned"])
@@ -228,7 +231,7 @@ def test_the_rate_and_too_few_to_say_are_on_the_rendered_page(engine, client):
     for tid in PLANNED:
         assert _post(client, journal.id, token, tid, planned="yes").status_code == 303
 
-    text = _text(client.get("/journals").text)
+    text = _text(said_after_block(engine))
     planned = text[text.index(fl.QUESTIONS["planned"]) :]
     assert planned.startswith(
         "Planned before the session? Answered for 37 of 40 trades, said after the trade."

@@ -1,0 +1,11 @@
+/* The days waiting to be looked back at (TICKET-1391): a small count beside "Journal" in the
+   nav, phone and desktop, and the import check's one button to the newest of them. Calm, not an
+   alarm: the action blue the nav already marks its current tab with, never red. The count sits
+   inside the tab on the tab's one line, so the five tabs still fit one line at 390px
+   (and at 360px, where each tab is 72px wide). */
+.nav-due::before { content: attr(data-due); }
+.nav-due { display: inline-block; min-width: 16px; height: 16px; margin-left: 3px; padding: 0 4px; border-radius: 8px; background: var(--color-action-blue); color: #fff; font: 600 11px/16px var(--font-sans); text-align: center; vertical-align: 1px; }
+@media (min-width: 1024px) { .nav-due { min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; line-height: 18px; } }
+.import__look-back { display: flex; justify-content: center; width: 100%; max-width: 420px; margin: var(--space-3) 0 var(--space-4); }
+/* Below 380px a tab is 62px wide: the count closes up to "Journal" so the tab keeps its line. */
+@media (max-width: 379px) { .nav-due { min-width: 15px; margin-left: 2px; padding: 0 3px; } .bottom-nav__item:has(.nav-due) { padding: 0; } }

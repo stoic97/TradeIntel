@@ -548,7 +548,8 @@ def test_with_no_focus_the_card_sits_after_whats_working_and_offers_set_a_rule(
     )
     assert 'href="/rules"' in focus and 'data-focus="pick"' in focus
     for href in re.findall(r'class="btn btn--secondary hm-fo__btn" href="([^"]+)"', focus):
-        kind = re.search(r"factor=(\w+)", unescape(href)).group(1)
+        # 1397: "Make this my focus" opens the Rules tab's one-tap start with that kind chosen
+        kind = re.search(r"^/rules\?focus=(\w+)#rx-hero$", unescape(href)).group(1)
         assert kind in chips.FACTORS
     assert html.index('id="hm-works"') < html.index('id="hm-focus"')
 
@@ -562,18 +563,21 @@ def test_focus_set_is_his_newest_rule_and_its_counts_are_your_rules_own(client, 
     focus = section(html, "hm-focus")
     said = words(focus)
     assert said.startswith("Your focus: At most 2 trades in a day Change focus ›"), said
-    # Your rules' card for the same rule, printed on /rules (1350's figures): its card comes
-    # first, the chips' own order of kinds putting most trades before size
+    # Your rules' card for the same rule, printed on /rules: its card comes first, the chips' own
+    # order of kinds putting most trades before size. Since 1396 the card says the days he traded
+    # and kept it, and the trades that broke a rule are "Does keeping it pay?"'s (size broke none;
+    # two rules in force, so 1399's side reads "Broke one").
     rules = words(client.get("/rules").text)
-    kept = re.search(r"Kept on (\d+) of (\d+) trading days since", rules)
-    after = re.search(r"After the line: (\d+) trades · net (\S+)", rules)
-    assert kept is not None and after is not None, rules
+    kept = re.search(r"(\d+) of (\d+) days? you traded, kept", rules)
+    breach = re.search(r"Broke one (\d+) trades Total (\S+)", rules)
+    assert kept is not None and breach is not None, rules
+    n, net = breach.groups()
     # worked by hand: declared 21 Sep 05:30 IST, it governs 21 Sep to 05 Oct, 11 trading days of
     # 4 trades each; the 3rd and 4th (11:00, +400 each) broke it: 22 trades, +8,800
-    assert (kept.groups(), after.groups()) == (("0", "11"), ("22", "+₹8,800"))
+    assert (kept.groups(), (n, net)) == (("0", "11"), ("22", "+₹8,800"))
     assert (
         f"Kept on {kept.group(1)} of {kept.group(2)} trading days in the last 4 weeks · after "
-        f"the line: {after.group(1)} trades · {after.group(2)}"
+        f"the line: {n} trades · {net}"
     ) in said
     assert "Checked from your file of " in said and "Next file, next check." in said
     # under the Recently row, before Know your numbers and Your process

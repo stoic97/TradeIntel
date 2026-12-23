@@ -207,13 +207,13 @@ def _journal_id(engine, day: date) -> int:
 
 
 def _day_page(client, journal_id: int) -> str:
-    """The Journal day with its cards. A day not new asks "Do you remember this day?" first (906)."""
+    """The Journal day with its trades. A day not new asks "Do you remember this day?" first (906);
+    the day's trades show once its taps are answered or skipped (TICKET-1390: skipped here)."""
     html = client.get(f"/journals/{journal_id}").text
     if "Do you remember this day?" in html:
         token = CSRF.search(html).group(1)
         client.post(f"/journals/{journal_id}/remember", data={"answer": "yes", "csrf_token": token})
-        html = client.get(f"/journals/{journal_id}").text
-    return html
+    return client.get(f"/journals/{journal_id}?then=day").text
 
 
 def _main(html: str) -> str:
@@ -225,7 +225,7 @@ def _readable(html: str) -> str:
 
 
 def _relive_href(html: str) -> str | None:
-    found = re.search(r'<a[^>]*href="([^"]+)"[^>]*>\s*Re-live this trade\s*</a>', html)
+    found = re.search(r'<a[^>]*href="([^"]+)"[^>]*>\s*Re-live this trade( ›)?\s*</a>', html)
     return htmllib.unescape(found.group(1)) if found else None
 
 

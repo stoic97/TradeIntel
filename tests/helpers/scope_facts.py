@@ -21,6 +21,18 @@ def set_aside_of(unread: dict) -> persist.SetAside:
     )
 
 
+def listed_by_kind(unread: dict) -> dict:
+    """What the route passes the page: the rows by kind, and "Rows set aside" counted from them."""
+    own_rows, repeat_rows = persist.excluded_by_kind(unread["excluded"])
+    rest = {k: v for k, v in unread.items() if k != "excluded"}
+    return {
+        "set_aside": set_aside_of(unread),
+        "own_rows": own_rows,
+        "repeat_rows": repeat_rows,
+        **rest,
+    }
+
+
 ENDING = {"journal_href": "/journals", "changed": None, "answered": False, "answers": {}}
 
 
@@ -49,7 +61,7 @@ def fact_page(key: str, trips=TRIPS, imp=IMP, unread=UNREAD, stored=None) -> str
             imp=imp,
             trading_day_count=len(ctx["days"].counts),
             sources=s.RiskUnitSourceV1,
-            **({"set_aside": set_aside_of(unread), **unread} if key == "unread" else {}),
+            **(listed_by_kind(unread) if key == "unread" else {}),
             **({"ending": ENDING} if key == "not-told" else {}),
             **ctx,
         )

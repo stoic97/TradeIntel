@@ -83,7 +83,7 @@ FACTORS: dict[str, RuleFactor] = {
         RuleFactor(
             "most_lots",
             "Size",
-            "At most {v} lots a trade",
+            "At most {v} {n} a trade",
             (1, 2, 3, 4, 5),
             noun="lots",
             one="lot",

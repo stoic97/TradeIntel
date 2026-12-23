@@ -264,7 +264,8 @@ def test_a_journal_page_states_one_usual_size(client):
         ids = [jid for jid, _ in journals]
     usuals = set()
     for jid in ids:
-        page = re.sub(r"<[^>]+>", " ", client.get(f"/journals/{jid}").text)
+        # TICKET-1390: a day's size line sits with its result, shown once the taps are skipped
+        page = re.sub(r"<[^>]+>", " ", client.get(f"/journals/{jid}?then=day").text)
         usuals |= set(re.findall(r"against your usual (\d+(?:\.\d+)?)", page))
         # TICKET-1139: a usual of 1 is "1 lot", so the noun may be singular.
         usuals |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots?", page))

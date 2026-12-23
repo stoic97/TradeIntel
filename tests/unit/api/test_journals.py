@@ -58,12 +58,16 @@ def _linked(html: str) -> set[int]:
     return {int(x) for x in re.findall(r'/journals/(\d+)"', html)}
 
 
-def test_the_list_shows_five_at_most_and_counts_the_rest(engine, client):
-    """Which five: the days the report named (test_journals_worth_writing)."""
+def test_the_tab_shows_five_days_at_most_and_links_the_rest(engine, client):
+    """TICKET-1387: "Your days" is the last five day Journals and "Days worth a look" the days
+    the report named (test_journals_worth_writing), five at most each; every day is on
+    catch-up."""
     body = client.get("/journals").text
-    shown = _linked(body)
-    assert 0 < len(shown) <= 5, f"{len(shown)} journals on the surface"
-    assert "catch-up" in body.lower() or "earlier journal" in body.lower()
+    days = re.findall(r'class="jx-week__day[^"]*" href="/journals/(\d+)"', body)
+    named = re.findall(r'class="jx-worth__row" href="/journals/(\d+)"', body)
+    assert 0 < len(days) <= 5, f"{len(days)} days under Your days"
+    assert len(named) <= 5, f"{len(named)} days worth a look"
+    assert 'href="/journals/catch-up"' in body
 
 
 def _every_month(client) -> str:
@@ -101,6 +105,13 @@ def test_a_journal_renders_the_prose_the_generator_wrote(engine, client):
             if stored.period_start == stored.period_end
             else prose.render(facts)
         )
+        count = facts["trades"]["count"]
+    if stored.period_start == stored.period_end:
+        # TICKET-1390: a day says its count beside its net ("{n} trades · {m} made money")
+        # and keeps the count's line only where it carries the dates a trade was held across.
+        body = client.get(f"/journals/{journal.id}?then=day").text
+        assert re.search(rf'<span class="num">{count}</span> trades? ·', body), count
+        return
     body = client.get(f"/journals/{journal.id}").text
     opening = expected.split(".")[0]
     assert opening in body, f"expected the generated prose, starting {opening!r}"
@@ -321,12 +332,13 @@ def test_the_page_has_one_form_for_each_trade(engine, client):
     journal = _journals(engine)[0]
     with make_session(engine) as sess:
         trades = len(json.loads(sess.get(m.Journal, journal.id).trip_ids))
-    body = client.get(f"/journals/{journal.id}").text
-    assert body.count('class="card journal-trade"') == trades  # the kit's trade card
+    # TICKET-1390: every trade is a row of the day's timeline once the day is open
+    opened = client.get(f"/journals/{journal.id}?then=day").text
+    assert opened.count('class="jx-tl__trade"') == trades
 
-    # TICKET-1151: a card is a form only where it asks, a day asks three questions at most,
-    # and nothing on it needs a Save. The note's form is gone.
-    forms = body.count('<form class="card journal-trade"')
-    assert 1 <= forms <= 3
-    assert body.count('name="trip_id"') == forms
+    # TICKET-1151: a day asks three questions at most, and nothing on it needs a Save. The
+    # note's form is gone. TICKET-1390: one question, so one form, at a time.
+    body = client.get(f"/journals/{journal.id}").text
+    assert re.search(r"of\s*<span[^>]*>[123]<", body), "three questions at most"
+    assert body.split('class="card jx-step"', 1)[1].split("</section>", 1)[0].count("<form") == 1
     assert ">Save</button>" not in body

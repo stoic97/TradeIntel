@@ -3,9 +3,13 @@
 
 {#- The in-app nav: Home · Scope · Journal · Rules · Account, the current tab marked for the eye and
     for a screen reader. No sign out here (D6: it is on the Account page). -#}
-{% macro bottom_nav(active) -%}
+{#- due: the days waiting to be looked back at (api/journal_due.py), a small count beside
+    "Journal", none at 0; a screen reader hears "Journal, {n} days to look back at". The count is
+    the tab's attributes, drawn by CSS (nav-due.css), not the page's text: it is not a figure of
+    his record, so no page's own figures change around it. -#}
+{% macro bottom_nav(active, due=0) -%}
 <nav class="bottom-nav" aria-label="Main">{{ home_lockup("bottom-nav__mark") }}
-{%- for key, label, href in [("home", "Home", "/"), ("scope", "Scope", "/mirror"), ("journal", "Journal", "/journals"), ("rules", "Rules", "/rules"), ("account", "Account", "/account")] %}<a class="bottom-nav__item" href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor -%}
+{%- for key, label, href in [("home", "Home", "/"), ("scope", "Scope", "/mirror"), ("journal", "Journal", "/journals"), ("rules", "Rules", "/rules"), ("account", "Account", "/account")] %}{%- set waiting = key == "journal" and due %}<a class="bottom-nav__item" href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}{% if waiting %} aria-label="{{ label }}, {{ due }} {{ 'day' if due == 1 else 'days' }} to look back at"{% endif %}>{{ label }}{% if waiting %}<span class="nav-due" data-due="{{ due }}" aria-hidden="true"></span>{% endif %}</a>{% endfor -%}
 </nav>
 {%- endmacro %}
 
@@ -226,6 +230,12 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}<
 {#- The bar at the top of a fact page: the lens (the chapter's dial at 56 px, this fact
     lit) and the path. Tapping the lens or the chapter goes up one level. On the phone
     a long chapter name is cut to fit (api/dial.py, crumb). -#}
+{#- His max drawdown in one line: how deep, from its peak's day to its bottom's. The money page
+    says it, and the list of the fall's trades is headed with it. -#}
+{% macro drawdown_line(amount, from_day, to_day) -%}
+<span class="nowrap">{{ Figure(amount, "rupees")|rupees(signed=false) }}</span>, from {% if from_day %}{{ from_day|day }}{% else %}the start of your file{% endif %} to {{ to_day|day }}
+{%- endmacro %}
+
 {% macro path(n_facts, fact_index, chapter, chapter_href, fact, scope_href="/mirror", size="phone") -%}
 {%- set lens = scope_lens(n_facts, fact_index) -%}
 {%- set name, short = scope_crumb(chapter, fact) if size == "phone" else (chapter, false) -%}
