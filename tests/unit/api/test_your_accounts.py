@@ -248,7 +248,7 @@ def test_the_account_page_lists_his_accounts_and_the_chip_links_to_them(client):
     assert HEADING in _text(_list(page))
     other = client.get("/upload").text  # /account draws no chip; every other page does
     chip = re.search(r'<section class="account-chip".*?</section>', other, flags=re.S).group(0)
-    assert re.search(r'<a href="/account#accounts">Your accounts</a>', chip)
+    assert re.search(r'<a href="/account#accounts">Your brokers</a>', chip)
 
 
 def test_the_foot_offers_another_broker_and_an_upload(client):

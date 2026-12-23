@@ -30,7 +30,7 @@ IST = ZoneInfo("Asia/Kolkata")
 # --- the words, typed from comment 18511 and step 1's card ------------------------------------
 LABEL = "Your broker"
 MANAGE = "Manage"
-YOUR_ACCOUNTS = "Your accounts"
+YOUR_ACCOUNTS = "Your brokers"
 CONNECT_ANOTHER = "Connect another broker"
 UPLOAD_A_FILE = "Upload a file"
 FETCH_NOW = "Fetch now"
