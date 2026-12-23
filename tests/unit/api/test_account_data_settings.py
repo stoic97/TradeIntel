@@ -159,6 +159,17 @@ def test_your_data_links_what_you_agreed_to_then_delete_everything_in_the_loss_c
     assert danger and "var(--color-loss)" in danger.group(1)
 
 
+def test_your_datas_two_links_are_44_px_taps_as_the_pages_others_are():
+    """The page's review (1402) made every link a 44 px tap; Settings' row is taller already, and
+    Sign out is the kit's text button, which is a tap's height."""
+    css = CSS.read_text(encoding="utf-8").split(CSS_BLOCK, 1)[1]
+    rule = re.search(r"\.ax-data__links \.link\s*\{([^}]*)\}", css)
+    assert rule and "min-height: var(--tap-min)" in rule.group(1)
+    kit = Path("services/production/api/static/css/components.css").read_text(encoding="utf-8")
+    text_button = re.search(r"\.btn--text\s*\{([^}]*)\}", kit)
+    assert text_button and "min-height: var(--tap-min)" in text_button.group(1)
+
+
 def test_nothing_on_the_page_says_read_only(client):
     assert "read-only" not in _text(_account(client)).lower()
     assert "read only" not in _text(_account(client)).lower()
