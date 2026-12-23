@@ -258,11 +258,15 @@ def test_your_rules_shows_the_kind_with_its_days_and_after_the_line(client, engi
     send(client)
     _first_thirty(engine)
     page = client.get("/rules").text
-    card = re.search(r'<section[^>]*data-section="rule"[^>]*>(.*?)</section>', page, re.S)
+    # Since 1396 the rule is a row of "Your rules": its name, the days he traded and kept it, and
+    # since when; the trades after its line open on its own trades page.
+    card = re.search(r'<div class="rx-card"[^>]*>(.*?)<details', page, re.S)
     said = _words(card.group(1))
     assert said.startswith("No trades in the first 30 minutes")
-    assert "Kept on 0 of 3 trading days since 01 Jan 2024" in said
-    assert "After the line: 3 trades · net −₹360 · 2 of 3 made money" in said
+    assert "0 of 3 days you traded, kept" in said and "since 01 Jan 2024" in said
+    rid = re.search(r'name="rule" value="(\d+)"', card.group(1)).group(1)
+    after = _words(client.get(f"/rules/trades?rule={rid}&which=after").text)
+    assert "3 trades" in after
 
 
 def test_set_a_rule_offers_the_kind_and_saves_only_its_own_values(client, engine):

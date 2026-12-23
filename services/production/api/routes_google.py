@@ -36,6 +36,7 @@ from services.production.api.routes_identity import (
     _set_session_cookie,
     _settings,
     account_page,
+    after_sign_in,
     current_trader,
     landing_for,
     login_id_held,
@@ -44,6 +45,7 @@ from services.production.api.routes_identity import (
 )
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.notify import day_in
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -171,9 +173,10 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
         if linked is not None:
             trader = sess.get(m.Trader, linked.trader_id)
             if trader is not None:
-                response = RedirectResponse(landing_for(sess, trader), status_code=303)
+                response = RedirectResponse(after_sign_in(request, sess, trader), status_code=303)
                 _set_session_cookie(response, request, _session_for(request, trader))
                 _forget(response, gs.STARTED_COOKIE)
+                response.delete_cookie(day_in.RETURN_COOKIE, path="/")
                 return response
 
     response = RedirectResponse(LOGIN_ID_STEP, status_code=303)

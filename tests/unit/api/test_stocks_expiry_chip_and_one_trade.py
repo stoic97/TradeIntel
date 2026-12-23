@@ -142,7 +142,10 @@ def test_a_limit_of_two_stays_plural(client):
 
 def test_the_overview_reads_one_trade_too(client):
     _rules_page(client, "1")
-    text = plain(client.get("/rules").text)
+    # Since 1396 the tab draws today's rules when the day is asked for (Home's line asks for one)
+    from services.production.api.routes_consent import trader_today
+
+    text = plain(client.get(f"/rules?day={trader_today().isoformat()}").text)
     assert "At most 1 trade in a day" in text
     assert "1 trades" not in text
 

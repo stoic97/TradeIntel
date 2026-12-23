@@ -33,11 +33,26 @@ SAID = {
     "import_review.html#refused": (
         "‹ Home Your upload What we read This looks like a profit-and-loss statement. Upload a different file"
     ),
+    # TICKET-1387: the Journal tab, typed from its D9 list and 1388's: no answers yet, so the
+    # tracker says what unlocks it; every day looked back at; one day under Your days. A quote
+    # mark or apostrophe inside a sentence the tracker writes reads as its HTML entity here.
     "journals.html": (
-        "Journals Your Journals One for every complete trading day in what you have uploaded — 8 Journals so far. 08 Sep 2026 updated 07 Sep 2026 You have 3 earlier Journals. Read them one at a time, or go to your record."
+        "Your Journal Your file shows what you did. Your look-backs show why, and Scope keeps count. "
+        "Your tracker How many of your trades end at your stop or target? 0 of 10 "
+        "Only your answers can tell. 10 more to &#34;How did it end?&#34; and Scope starts counting. "
+        "Ended at your stop or target ? of 100 Remembered why ? of 100 "
+        "Your file can&#39;t tell these; only your answers can. Answer &#34;How did it end?&#34; on "
+        "10 more trades and Scope fills them in. Then, week by week, you see them move. 0 of 10 "
+        "You've looked back at every day. Your next upload brings new ones, 3 taps each. "
+        "How your trades ended All you've said › All your answers so far. Only your look-backs can "
+        "show these. Answer &#34;How did it end?&#34; on 10 more trades to see how many ended at "
+        "your stop or target, against the ones you closed by hand, and how many of each made money. "
+        "Your days Every day › Tue 8 −₹1,200 ✓ ✓ looked back · outlined: next to look back at"
     ),
     "journals.html#none": (
-        "Journals Your Journals Your Journals start with your first upload. Send us a tradebook and one is written for every complete trading day in it."
+        "Your Journal Your file shows what you did. Your look-backs show why, and Scope keeps count. "
+        "Your Journals start with your first upload. Send us a tradebook and one is written for "
+        "every complete trading day in it."
     ),
     # TICKET-906 (gate 1): the catch-up list became a month calendar, so its sentence about
     # "every other day, newest first" went - the calendar holds every day. New words, pending

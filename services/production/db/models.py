@@ -66,6 +66,12 @@ class Trader(Base):
     journal_unit_n: Mapped[int | None] = mapped_column(Integer)
     deletion_state: Mapped[str | None] = mapped_column(String(32))
     development_data: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The opt-in "Your day is in" email: off for every trader until he turns it
+    # on. Turning it on keeps, on the switch itself, the version of the words he saw and when;
+    # nothing is sent without them (notify/day_in.py).
+    day_in_email_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    day_in_email_wording: Mapped[str | None] = mapped_column(String(32))
+    day_in_email_on_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
 class ConsentEvent(Base, _InsertOnly):
@@ -218,6 +224,22 @@ class RecoveryEmail(Base):
     email: Mapped[str] = mapped_column(String(320))
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
     confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
+class DayInEmailSent(Base):
+    """A day the "Your day is in" email went out for: one row per day, so a day is
+    never mailed twice, and the newest ``sent_at`` keeps it to one email a day. Only the day and
+    the Journal it opened; nothing of what the email said. Deleted with his account."""
+
+    __tablename__ = "day_in_email_sent"
+    __table_args__ = (
+        UniqueConstraint("trader_id", "trading_day", name="uq_day_in_email_sent_day"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    trading_day: Mapped[str] = mapped_column(String(10))
+    journal_id: Mapped[int] = mapped_column(Integer)
+    sent_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class RiskBudgetDeclaration(Base, _InsertOnly):

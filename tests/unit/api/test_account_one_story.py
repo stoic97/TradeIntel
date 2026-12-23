@@ -8,6 +8,9 @@ beside "Your uploads" (newest five: date, rows, trades, Open).
 Gate 2: then the data and settings partial (TICKET-1404), then "For developers: API keys" folded
 in a <details>, with the key list, make and revoke forms inside it.
 Gate 5: every route the old page linked to still answers.
+Review of 23 Dec (rikk): the empty states in the prototype's words, a 44 px tap for every link and
+button on the page, and the read-again offer kept when his record's upload is older than the
+newest five.
 
 The rows' words are read from your_accounts and broker_chip, the modules that say them, so a
 change of wording there does not break this page's test. Every login, key and file is made up.
@@ -18,22 +21,30 @@ from __future__ import annotations
 import html as html_lib
 import re
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import select
 
 from services.production.api import broker_chip, your_accounts
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.mirror import loader
 from tests.helpers import worlds
 from tests.helpers.account_chip import CHIP
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.form_token import token_for
+from tests.helpers.read_again import upload_older
 
 DHAN_ID = "1000000001"
 
 
 def _text(fragment: str) -> str:
     return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def _read(fragment: str) -> str:
+    """The words as read, a link's own words in its sentence (no space where its tag was)."""
+    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", "", fragment))).strip()
 
 
 def _account(client) -> str:
@@ -246,8 +257,33 @@ def test_an_upload_says_its_date_rows_and_trades(engine):
 
 def test_with_nothing_uploaded_both_cards_say_so(client):
     main = _main(_account(client))
-    assert your_accounts.NOTHING in _text(_section(main, "ax-brokers"))
-    assert "Nothing yet." in _text(_section(main, "ax-uploads"))
+    brokers = _section(main, "ax-brokers")
+    assert "None yet. Connect a broker or upload a tradebook." in _read(brokers)
+    assert re.search(
+        r'<a class="link" href="/connect">Connect a broker or upload a tradebook</a>\.', brokers
+    )
+    assert "No uploads yet." in _text(_section(main, "ax-uploads"))
+    assert "Nothing" not in _text(brokers) + _text(_section(main, "ax-uploads"))
+
+
+def test_the_read_again_offer_stays_when_his_upload_is_older_than_the_newest_five(
+    client, engine, monkeypatch
+):
+    """Six uploads, the one his record reads the oldest and read by older code: the five
+    newest are listed, then that one with its offer to read it again."""
+    assert upload_older(client, monkeypatch).status_code == 303
+    ids = _more_uploads(engine, 5)  # copies carry no trades, so his record reads the oldest
+    oldest = ids[-1]
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == worlds.LOGIN_ID)).one()
+        current = loader.current_import(sess, trader)
+        assert current is not None and current.id == oldest
+    uploads = _section(_main(_account(client)), "ax-uploads")
+    shown = [int(i) for i in re.findall(r'href="/imports/(\d+)">Open</a>', uploads)]
+    assert shown == [*ids[:5], oldest]
+    offers = re.findall(r'<form class="account__read-again" [^>]*action="([^"]+)"', uploads)
+    assert offers == [f"/imports/{oldest}/read-again"]
+    assert "Read this file again" in _text(uploads)
 
 
 # ---------- gate 2: settings, then API keys folded ----------
@@ -302,3 +338,49 @@ def test_every_route_the_old_page_linked_to_still_answers(engine):
     assert made.status_code == 200
     out = client.post("/logout", data={"csrf_token": token_for(client)}, follow_redirects=False)
     assert out.status_code == 303
+
+
+# ---------- review: every tap is 44 px ----------
+
+TAPS = (
+    ".ax-head .link",  # Add one ›
+    ".ax-broker__acts .link",  # Add missing trades, Disconnect
+    ".ax-linkbtn",  # Fetch now
+    ".ax-up__row .link",  # Open
+    ".ax-dev summary",  # For developers: API keys
+)
+
+
+def _rules(css: str) -> list[tuple[list[str], str]]:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return [
+        ([part.strip() for part in selectors.split(",")], body)
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+    ]
+
+
+def test_every_link_and_button_on_the_page_is_a_44_px_tap():
+    css = Path("services/production/api/static/css/pages/account.css").read_text(encoding="utf-8")
+    tall = {
+        selector
+        for selectors, body in _rules(css)
+        if "min-height: var(--tap-min)" in body
+        for selector in selectors
+    }
+    assert set(TAPS) <= tall, set(TAPS) - tall
+    tokens = Path("services/production/api/static/css/tokens.css").read_text(encoding="utf-8")
+    assert "--tap-min: 44px;" in tokens
+
+
+def test_each_tap_on_the_page_is_one_of_the_tall_ones(engine):
+    """The page's links and buttons in its two cards and the fold carry the classes above."""
+    client = worlds.client_of(worlds.SMALL_FILE, engine)
+    main = _main(_account(client))
+    assert re.search(r'<div class="ax-head">.*?<a class="link" href="/connect">Add one ›</a>', main)
+    brokers = _section(main, "ax-brokers")
+    acts = re.search(r'<div class="ax-broker__acts">.*?</div>', brokers, flags=re.S)
+    assert acts and f">{your_accounts.ADD_MISSING}</a>" in acts.group(0)
+    assert re.search(
+        r'<li class="ax-up__row">.*?<a class="link" href="/imports/\d+">Open</a>', main
+    )
+    assert re.search(r'<details class="ax-dev"[^>]*>\s*<summary>', main)

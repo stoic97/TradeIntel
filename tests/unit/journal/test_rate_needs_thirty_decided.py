@@ -34,6 +34,7 @@ from services.production.db.session import make_session
 from services.production.mirror import metrics as mx
 from tests.helpers.journals import CSRF, journals_client, journals_engine
 from tests.helpers.math_of_trading import make
+from tests.helpers.said_after_block import said_after_block
 from tests.helpers.scope_chapters import chapter_page, readable
 from tests.helpers.scope_facts import fact_page
 
@@ -124,7 +125,7 @@ def _planned_block(engine, client, trade_ids) -> str:
             follow_redirects=False,
         )
         assert done.status_code == 303
-    text = _text(client.get("/journals").text)
+    text = _text(said_after_block(engine))
     start = text.index("No: ")
     return text[start : text.index("said after the trade.", start) + 120]
 

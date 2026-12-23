@@ -1027,6 +1027,7 @@ def build(
         "ladder": admin_ladder.ladder(
             sess, real, imports, now=now or datetime.now(UTC), fact_of=fact_of
         ),
+        "before_a_trade": admin_ladder.before_a_trade(sess, real, now=now or datetime.now(UTC)),
         "admins": sorted(_name(_shown_id(login_id)) for login_id in admin_ids),
         "trail": trail,
         "admin_views": admin_views,

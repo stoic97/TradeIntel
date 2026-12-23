@@ -74,7 +74,7 @@
         {%- endif %}
       </div>
       {%- else %}
-      <p class="body ax-faint">{{ w.NOTHING }}</p>
+      <p class="body ax-faint">{{ w.NOTHING }} <a class="link" href="/connect">{{ w.NOTHING_LINK }}</a>.</p>
       {%- endfor %}
     </section>
     {%- endif %}
@@ -90,16 +90,34 @@
         {%- endfor %}
       </ul>
       {%- else %}
-      <p class="body ax-faint">Nothing yet.</p>
+      <p class="body ax-faint">No uploads yet.</p>
       {%- endif %}
     </section>
   </div>
 
   {% include "account/_data_settings.html" %}
+  {#- The "Your day is in" email, only when the server can send email: one switch,
+      a form so it works without JavaScript. With no recovery email or Google email it can't be
+      turned on and says where to add one. A later ticket moves it into the Settings card. -#}
+  {%- if mail_on %}
+  <section class="card" id="day-in-email">
+    <form method="post" action="/account/day-in-email" class="day-in">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="on" value="{{ 'off' if day_in_on else 'on' }}">
+      <button class="day-in__switch" type="submit" role="switch" aria-checked="{{ 'true' if day_in_on else 'false' }}"{% if not day_in_on and not day_in_address %} disabled{% endif %}>
+        <span class="body">Email me when my day is in</span><span class="day-in__track" aria-hidden="true"></span>
+      </button>
+    </form>
+    <p class="body-small">One email when your file brings a day you haven't looked back at. Nothing about your results is in it. Turn it off here or from any email.</p>
+    {%- if not day_in_address %}
+    <a class="link day-in__add" href="/account#password-reset">Add a recovery email first ›</a>
+    {%- endif %}
+  </section>
+  {%- endif %}
   {#- Google, only when the server has Google's client. An account with a password
       may connect Google and disconnect it; one whose only way in is Google keeps it. -#}
   {%- if google_on %}
-  <section class="card ax-card" id="google">
+  <section class="card" id="google">
     <h2 class="card-title">Google</h2>
     {%- if google_error %}
     <p class="field__error field__error--block" role="alert">{{ google_error }}</p>
@@ -121,7 +139,7 @@
   {#- Password reset links, only when the server has Resend's key and the account has a
       password. A reset link goes only to an email he has confirmed by opening its link. -#}
   {%- if mail_on and has_password %}
-  <section class="card ax-card" id="password-reset">
+  <section class="card" id="password-reset">
     <h2 class="card-title">Password reset</h2>
     {%- if recovery_note %}
     <p class="body" role="status">{{ recovery_note }}</p>

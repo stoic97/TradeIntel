@@ -401,7 +401,7 @@ def test_disconnecting_upstox_leaves_his_other_brokers_connections_and_his_agree
 def test_the_chip_shows_his_upstox_account_masked_with_fetch_now_and_disconnect(client, engine):
     _connect(client)
     client.app.state.upstox_transport = FakeUpstox([])
-    page = client.get("/journals")
+    page = client.get("/journals/catch-up")
     text = _text(page.text)
     assert "Upstox" in text and "••••9001" in text and USER_ID not in page.text
     assert 'action="/connect/upstox/fetch"' in page.text
@@ -414,11 +414,11 @@ def test_fetch_now_runs_upstoxs_fetch_and_says_so(client, engine):
     client.app.state.upstox_transport = fake
     answer = client.post(
         "/connect/upstox/fetch",
-        data={"csrf_token": token_for(client), "back": "/journals"},
+        data={"csrf_token": token_for(client), "back": "/journals/catch-up"},
         follow_redirects=False,
     )
     assert answer.status_code == 303
-    assert answer.headers["location"].startswith("/journals?")
+    assert answer.headers["location"].startswith("/journals/catch-up?")
     assert parse_qs(urlparse(answer.headers["location"]).query) == {
         "fetch": ["done"],
         "broker": ["upstox"],
@@ -453,7 +453,7 @@ def test_no_credential_is_ever_on_a_page_or_in_the_log(client, engine, caplog):
         pages = [
             client.get("/connect/upstox").text,
             client.get("/").text,
-            client.get("/journals").text,
+            client.get("/journals/catch-up").text,
         ]
         _end_the_days_token(engine)
         pages.append(client.get("/connect/upstox?again=1").text)
