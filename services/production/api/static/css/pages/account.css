@@ -73,6 +73,9 @@
 .ax-ask__q { margin: var(--space-1) 0 var(--space-3); font: 700 20px/26px var(--font-sans); color: #FFFFFF; }
 .ax-ask__foot { font: 400 13px/18px var(--font-sans); color: rgba(255,255,255,.86); }
 .ax-ask .ax-cta { margin-top: var(--space-3); }
+/* Both links are --tap-min tall (44 px), as every other tap on the page. */
+.ax-cta__btn, .ax-cta__alt { min-height: var(--tap-min); }
+.ax-cta__alt { display: inline-flex; align-items: center; }
 @media (max-width: 599px) {
   .ax-hero__none { font-size: 22px; line-height: 28px; }
 }
