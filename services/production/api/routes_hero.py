@@ -48,12 +48,13 @@ CHANGE = "change"
 
 
 def _earlier(sess, request: Request, imp) -> H.Record | None:
-    """The earlier reading's trades under the same filter, for each number's "was". None for
-    the sample, for a first reading, and for the same file read again."""
+    """The reading before this upload, its trades under the same filter, for each number's
+    "was": past any reading of this upload's own file again (``persist.reading_before_upload``).
+    None for the sample, for a first upload, and for one file only ever read again."""
     if is_sample(request):
         return None
-    before = persist.earlier_reading(sess, imp)
-    if before is None or persist.same_file(sess, imp, before):
+    before = persist.reading_before_upload(sess, imp)
+    if before is None:
         return None
     trader = reader(request, sess)
     trips, _imp = loader.load_for(sess, trader, before)
