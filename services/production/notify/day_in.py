@@ -15,7 +15,8 @@ account he signs in with; never any other address. With neither the switch can't
 footer's, which turns the switch off without signing in (a signed token good for that alone).
 Opening the footer's link changes nothing: a mail scanner or a link preview opens every link in
 an email. It shows one button, and the button's POST turns the switch off; a mail app's one-click
-unsubscribe (RFC 8058, the List-Unsubscribe headers every email carries) posts to the same link.
+unsubscribe (the List-Unsubscribe and List-Unsubscribe-Post headers every email carries) posts
+to the same link.
 No figure, result, instrument or advice. Sent through the password reset's sender (mail.py);
 when its key is not set nothing is sent and nothing fails.
 
@@ -133,7 +134,7 @@ def off_for(token: str, secret_key: str) -> int | None:
 
 
 def unsubscribe_headers(off_link: str) -> dict[str, str]:
-    """RFC 8058's one-click unsubscribe: a mail app posts ``List-Unsubscribe=One-Click`` to the
+    """Mail apps' one-click unsubscribe: a mail app posts ``List-Unsubscribe=One-Click`` to the
     footer's own link, which is good for turning these emails off and nothing else."""
     return {
         "List-Unsubscribe": f"<{off_link}>",

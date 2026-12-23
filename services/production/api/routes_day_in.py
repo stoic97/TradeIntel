@@ -3,7 +3,8 @@ link to the day, and the footer's link that turns it off without signing in.
 
 Opening the footer's link changes nothing (a mail scanner or a link preview opens every link in
 an email): it shows one button, and the button's POST, or a mail app's one-click unsubscribe
-(RFC 8058), turns it off. No sign-in and no form token: the link's token does this one act only.
+(List-Unsubscribe-Post), turns it off. No sign-in and no form token: the link's token does this
+one act only.
 
 Off unless the server has Resend's key (``Settings.mail_on``): then /account shows no switch and
 every route here is a 404, as the password reset's are.

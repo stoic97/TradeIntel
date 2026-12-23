@@ -3,7 +3,7 @@
 A mail scanner or a link preview opens every link in an email, so a GET of the footer's link
 changes nothing: it shows one button, and the button (a POST carrying the same token) turns the
 switch off. No sign-in and no form token: the off token is good for this one act only. A mail
-app's one-click unsubscribe (RFC 8058) posts ``List-Unsubscribe=One-Click`` to the same link.
+app's one-click unsubscribe (List-Unsubscribe-Post) posts ``List-Unsubscribe=One-Click`` to the same link.
 
 The new words below are typed from the ticket's D9 block, signed by rikk as founder: the page's
 question "Turn off “Your day is in” emails?", its button "Turn off these emails", and once done
@@ -187,7 +187,7 @@ def test_with_mail_off_the_link_is_404(client, engine, method):
     assert switch_of(engine)[0] is True
 
 
-# ---------- gate 3: List-Unsubscribe and one-click POST (RFC 8058)
+# ---------- gate 3: List-Unsubscribe and one-click POST
 
 
 def test_every_email_carries_list_unsubscribe_naming_the_footer_link(client, engine):
