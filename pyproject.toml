@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "PlusEV Scope — trade-level diagnosis app and research engine"
 requires-python = "==3.11.*"
 # Bounded ranges here; uv.lock carries the exact pins (ADR 004).
-# One line each on why; the server installs only this list (uv sync --frozen --no-group research).
+# One line each on why; the server installs only this list (uv sync --frozen --no-dev --no-group research).
 dependencies = [
   "pydantic>=2.6,<3",           # the Canonical Trade Record and every schema in services/shared (ADR 001)
   "numpy>=1.26,<3",             # the Mirror's figures and the shared condition shuffles
