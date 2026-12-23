@@ -31,8 +31,9 @@ def _offers(page: str, words: str) -> list[str]:
 
 
 def _your_accounts(page: str) -> str:
-    found = re.search(r'<section class="your-accounts".*?</section>', page, flags=re.S)
-    assert found, "no Your accounts on /account"
+    # The Account page as one story: the hero offers the upload and another broker, once.
+    found = re.search(r'<section class="hs-ap on-navy ax-hero".*?</section>', page, flags=re.S)
+    assert found, "no hero on /account"
     return found.group(0)
 
 

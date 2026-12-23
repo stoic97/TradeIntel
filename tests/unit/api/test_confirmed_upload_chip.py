@@ -131,7 +131,9 @@ def test_a_typed_broker_not_on_the_list_shows_other_broker_from_your_file(fresh)
     assert said.startswith(f"{OTHER_BROKER} · {_from_today()}"), said
     assert "Hill Securities" not in said
     assert re.search(r'broker-logo--mark"[^>]*aria-hidden="true">\+</span>', line.group(0))
-    for path in ("/journals", "/account", "/upload"):
+    # The Account page draws no chip: the broker shows once there, in Your brokers.
+    assert '<section class="account-chip"' not in fresh.get("/account").text
+    for path in ("/journals", "/upload"):
         page = fresh.get(path)
         assert page.status_code == 200, path
         chip = _chip(page.text)

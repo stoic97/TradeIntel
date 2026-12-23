@@ -43,13 +43,13 @@ RIKK = worlds.LOGIN_ID
 DHAN_ID = "1000000001"
 
 # --- the words, from the D9 request on the ticket ----------------------------------------------
-HEADING = "Your accounts"
+HEADING = "Your brokers"  # the card's heading on the Account page as one story
 CONNECTED = "Connected"
 UPLOADED_BOOK = "Uploaded tradebook"
 NOT_SYNCED = "Not synced yet"
 SYNCING = "Syncing…"
 NEEDS_RECONNECT = "Needs reconnect"
-SYNC_NOW = "Sync now"
+SYNC_NOW = "Fetch now"  # the row's fetch, in the chip's word
 SIGN_IN_AGAIN = "Sign in on Zerodha again"
 PASTE_AGAIN = "Paste a new Dhan token"
 LOCKED_NOTE = "The account being reconnected. It can't be changed here."
@@ -71,12 +71,17 @@ def _text(page: str) -> str:
 
 
 def _list(page: str) -> str:
-    found = re.search(r'<section class="your-accounts".*?</section>', page, flags=re.S)
+    found = re.search(r'<section class="card ax-brokers".*?</section>', page, flags=re.S)
+    return found.group(0) if found else ""
+
+
+def _hero(page: str) -> str:
+    found = re.search(r'<section class="hs-ap on-navy ax-hero".*?</section>', page, flags=re.S)
     return found.group(0) if found else ""
 
 
 def _rows(page: str) -> list[str]:
-    return re.findall(r'<li class="your-accounts__row.*?</li>', _list(page), flags=re.S)
+    return re.split(r'(?=<div class="ax-broker")', _list(page))[1:]
 
 
 def _row_for(page: str, broker: str, kind: str) -> str:
@@ -241,13 +246,14 @@ def test_the_account_page_lists_his_accounts_and_the_chip_links_to_them(client):
     assert _list(page), "no accounts list on /account"
     assert 'id="accounts"' in _list(page)
     assert HEADING in _text(_list(page))
-    chip = re.search(r'<section class="account-chip".*?</section>', page, flags=re.S).group(0)
+    other = client.get("/upload").text  # /account draws no chip; every other page does
+    chip = re.search(r'<section class="account-chip".*?</section>', other, flags=re.S).group(0)
     assert re.search(r'<a href="/account#accounts">Your accounts</a>', chip)
 
 
 def test_the_foot_offers_another_broker_and_an_upload(client):
     _connect_dhan(client)
-    listed = _list(_account(client))
+    listed = _hero(_account(client))  # the hero brings trades in, not the card
     assert f'href="/connect">{CONNECT_ANOTHER}</a>' in listed
     assert re.search(rf'href="/upload\?mode=upload">{UPLOAD_A_TRADEBOOK}</a>', listed)
 
@@ -425,17 +431,17 @@ def test_a_fetched_record_is_not_listed_as_an_upload(client, engine):
 
 
 def _chip_of(row: str) -> str:
-    found = re.search(r'<span class="chip your-accounts__state your-accounts__state--(\w+)">', row)
+    found = re.search(r'<p class="body-small ax-broker__state ax-broker__state--(\w+)">', row)
     return found.group(1) if found else ""
 
 
 def test_each_row_is_a_card_with_its_actions_in_the_foot(client):
     _connect_dhan(client)
     row = _row_for(_account(client), "dhan", "connected")
-    assert 'class="your-accounts__row card card--white"' in row
-    head, foot = row.split('<div class="your-accounts__actions">', 1)
+    assert row.startswith('<div class="ax-broker" ')
+    head, foot = row.split('<div class="ax-broker__acts">', 1)
     assert "Dhan" in _text(head) and "••••0001" in _text(head) and CONNECTED in _text(head)
-    assert "Disconnect Dhan" in _text(foot) and SYNC_NOW in _text(foot)
+    assert "Disconnect" in _text(foot) and SYNC_NOW in _text(foot)
 
 
 def test_the_state_chip_is_good_once_synced_warn_when_it_asks_and_neutral_otherwise(client, engine):
@@ -458,8 +464,8 @@ def test_in_the_cooldown_the_line_takes_the_buttons_place_in_the_foot(client, en
     _connect_dhan(client)
     _set(engine, "dhan", last_fetched_at=datetime.now(UTC) - timedelta(minutes=1))
     row = _row_for(_account(client), "dhan", "connected")
-    foot = row.split('<div class="your-accounts__actions">', 1)[1]
-    assert re.match(r'\s*<span class="your-accounts__again"', foot)
+    foot = row.split('<div class="ax-broker__acts">', 1)[1]
+    assert re.match(r'\s*<span class="ax-broker__again', foot)
     assert "You can sync again at" in _text(foot) and SYNC_NOW not in _text(foot)
 
 
@@ -477,8 +483,10 @@ def test_the_chip_sits_where_every_signed_in_page_has_it(client):
         return main[: main.index('<section class="account-chip"')]
 
     account, upload_page = _account(client), client.get("/upload").text
-    assert chip_place(account) == chip_place(upload_page)
-    for page in (account, upload_page):
+    assert '<section class="account-chip"' not in account  # the broker shows once, in Your brokers
+    assert chip_place(upload_page).startswith("<main")
+    assert account.count('<nav class="bottom-nav"') == 1
+    for page in (upload_page,):
         assert page.count('<nav class="bottom-nav"') == 1
         assert page.index('<section class="account-chip"') < page.index('<nav class="bottom-nav"')
     css = Path("services/production/api/static/css/app.css").read_text(encoding="utf-8")
@@ -637,7 +645,9 @@ def test_token_reconnect_refuses_another_accounts_token(client, engine):
 def test_an_uploaded_book_of_a_connectable_broker_offers_its_connect(client):
     upload(client, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook-ZZ0001.csv")
     row = _row_for(_account(client), "zerodha", "uploaded")
-    assert re.search(r'href="/connect/zerodha">Connect Zerodha</a>', row)
+    # The connect is the hero's; the card never repeats it.
+    assert re.search(r'href="/connect/zerodha">Connect Zerodha</a>', _hero(_account(client)))
+    assert "/connect/zerodha" not in row
     assert re.search(rf'href="/upload\?broker=zerodha&amp;mode=upload">{ADD_MISSING}</a>', row)
     # Deleting removes his whole account, too strong beside one tradebook: it stays in settings.
     assert "/account/delete" not in row and "Delete everything" not in _text(row)
@@ -650,6 +660,7 @@ def test_an_uploaded_book_already_connected_does_not_offer_connect_again(client)
     _connect_zerodha(client)
     row = _row_for(_account(client), "zerodha", "uploaded")
     assert row and "Connect Zerodha" not in _text(row)
+    assert "Connect Zerodha" not in _text(_hero(_account(client)))
 
 
 def test_each_connection_offers_its_own_disconnect(client):
@@ -657,10 +668,10 @@ def test_each_connection_offers_its_own_disconnect(client):
     _connect_zerodha(client)
     page = _account(client)
     assert re.search(
-        r'href="/connect/dhan/disconnect">Disconnect Dhan</a>', _row_for(page, "dhan", "connected")
+        r'href="/connect/dhan/disconnect">Disconnect</a>', _row_for(page, "dhan", "connected")
     )
     assert re.search(
-        r'href="/connect/zerodha/disconnect">Disconnect Zerodha</a>',
+        r'href="/connect/zerodha/disconnect">Disconnect</a>',
         _row_for(page, "zerodha", "connected"),
     )
 

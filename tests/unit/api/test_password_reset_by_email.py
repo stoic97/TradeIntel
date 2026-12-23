@@ -271,7 +271,7 @@ def test_the_reset_link_sets_a_new_password_signs_him_in_and_works_once(engine):
     assert form.status_code == 200 and "Choose a new password" in form.text
     done = post(visitor, "/password/reset", token=token, password=NEW_PASSWORD)
     assert done.status_code == 303
-    assert "Signed in as rikk." in visitor.get("/account").text
+    assert "signed in as rikk</p>" in visitor.get("/account").text
 
     again = visitor.get(link)
     assert "That link has expired or was already used." in again.text
