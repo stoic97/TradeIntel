@@ -1,6 +1,7 @@
 """Your process, at /process: the rows of ``process.ROWS`` over the report's own record, under the
-report's year and book filter, as /numbers reads it. Beside each line, the earlier reading's figure
-when he has one. Nothing is computed here (process.build)."""
+report's year and book filter, as /numbers reads it. Beside each line, the figure from the reading
+before this upload when he has one, past any reading of this upload's own file again
+(``persist.reading_before_upload``). Nothing is computed here (process.build)."""
 
 from __future__ import annotations
 
@@ -45,7 +46,7 @@ def your_process(request: Request):
         capital = capital_told(sess, imp.trader_id)
         figures = process_bars.stored(sess, imp.id)
         ranges = process_bars.ranges(sess, imp.id)
-        before = persist.earlier_reading(sess, imp)
+        before = persist.reading_before_upload(sess, imp)
         if before is not None:
             trader = sess.get(m.Trader, imp.trader_id)
             assert trader is not None  # import.trader_id is a non-null foreign key

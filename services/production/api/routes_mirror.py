@@ -225,21 +225,37 @@ def _with_close_bars(sess, imp, context: dict) -> dict:
 
 
 def _earlier_upload(sess, imp) -> bool:
-    """Whether an upload came before this one. With none, "since your last upload" has nothing to
-    be since, and the page must not say his last upload added no new days."""
-    return persist.earlier_reading(sess, imp) is not None
+    """Whether an upload came before this one, past any reading of its own file again
+    (``persist.reading_before_upload``). With none, "since your last upload" has nothing to be
+    since, and the page must not say his last upload added no new days."""
+    return persist.reading_before_upload(sess, imp) is not None
 
 
 def _new_days(sess, imp) -> set[str] | None:
-    """The days the latest upload added: its day versions with no rows before them. None when
-    there was no upload before it to be "since". A file read again adds no days."""
-    earlier = persist.earlier_reading(sess, imp)
-    if earlier is None or persist.same_file(sess, imp, earlier):
+    """The days the latest upload added: the day versions with no rows before them that any
+    reading of this upload's file wrote, its first reading and each time it was read again (a
+    reading again finds the days already there). None when there was no upload before it to be
+    "since" (``persist.reading_before_upload``)."""
+    before = persist.reading_before_upload(sess, imp)
+    if before is None:
         return None
+    readings = [
+        r
+        for r in sess.scalars(
+            select(m.Import).where(
+                m.Import.trader_id == imp.trader_id,
+                m.Import.source_account == imp.source_account,
+                m.Import.id > before.id,
+                m.Import.id <= imp.id,
+            )
+        )
+        if r.id == imp.id or persist.same_file(sess, imp, r)
+    ]
     return set(
         sess.scalars(
             select(m.TradingDayVersion.trading_day).where(
-                m.TradingDayVersion.import_id == imp.id, m.TradingDayVersion.rows_before == 0
+                m.TradingDayVersion.import_id.in_([r.id for r in readings]),
+                m.TradingDayVersion.rows_before == 0,
             )
         )
     )
