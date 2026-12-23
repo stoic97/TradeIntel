@@ -93,7 +93,6 @@ def hero_screen(request: Request, key: str):
             his = RR.counted(sess, trader)[0]
             mine = RR.from_screen(sess, trader, key)
     hero = SM.HERO[key]
-    chapter = SM.chapter(hero.chapter)
     screen = H.build(
         key, H.Record(trips, imp, context, expiries, dict(request.query_params)), earlier
     )
@@ -102,7 +101,9 @@ def hero_screen(request: Request, key: str):
         "scope/hero/frame.html",
         title=hero.screen_title,
         screen=screen,
-        back={"href": SM.chapter_href(chapter.number), "title": chapter.name},
+        # Its way back is Home, the page with the dial, however the screen was reached; the
+        # sample's wrapper keeps it inside /sample.
+        back={"href": SM.home_href(), "title": "Home"},
         imp=imp,
         rules=_rules_place(request, key, his, mine or set()),
         **_feedback_context(request, key, request.query_params.get("feedback") == CHANGE),
