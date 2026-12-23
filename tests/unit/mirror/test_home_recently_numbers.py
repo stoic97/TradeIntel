@@ -618,9 +618,7 @@ def test_home_carries_recently_and_know_your_numbers(client, engine, monkeypatch
     assert 'class="hs-more"' in html and "<summary" in html  # Show all numbers needs no script
 
 
-def test_the_week_card_leaves_home_and_your_week_opens_that_weeks_trades(
-    client, engine, monkeypatch
-):
+def test_the_week_card_leaves_home_and_your_week_opens_the_weekly_page(client, engine, monkeypatch):
     from sqlalchemy import select
 
     from services.production.db import models as m
@@ -634,10 +632,10 @@ def test_the_week_card_leaves_home_and_your_week_opens_that_weeks_trades(
     monkeypatch.setattr(W, "today", lambda: sunday)
     html = client.get("/").text
     assert 'id="week-card-title"' not in html and "Hide until next week" not in said(html)
-    monday = sunday - timedelta(days=6)
     link = re.search(r'<a class="link hn-week__link" href="([^"]+)">Your week ›</a>', html)
     assert link is not None
-    assert link.group(1) == f"/mirror/fact/risk/trades?week={monday.isoformat()}"
+    # 1241's weekly page has its route now; it opens on the week just closed (comment 18927).
+    assert link.group(1) == "/week"
 
 
 def test_no_your_week_link_when_his_record_does_not_reach_the_week(client, engine, monkeypatch):

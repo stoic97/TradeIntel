@@ -196,12 +196,13 @@ def test_the_card_draws_in_the_signed_words(client, engine):
     assert "week-card" in html
 
 
-def test_home_links_your_week_to_the_weeks_trades_not_the_card(client, engine, monkeypatch):
-    monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
+def test_home_links_your_week_to_the_weekly_page_not_the_card(client, engine, monkeypatch):
+    """1241's weekly page took over the link from the week's trades (comment 18927)."""
+    _monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
     monkeypatch.setattr(W, "today", lambda: today)
     html = client.get("/").text
     assert CARD not in html
-    assert f'href="/mirror/fact/risk/trades?week={monday.isoformat()}">{YOUR_WEEK}</a>' in html
+    assert f'href="/week">{YOUR_WEEK}</a>' in html
 
 
 def test_the_card_renders_the_kept_row_from_his_own_rule(client, engine, monkeypatch):

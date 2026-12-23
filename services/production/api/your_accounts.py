@@ -96,6 +96,10 @@ GAP = (
 )
 UPLOAD_BROKER = "Upload your {broker} tradebook"
 
+UPLOADS_SHOWN = 5
+"""How many uploads the Account page lists beside these rows, newest first: the page's data is
+decided here, not in the route that draws it."""
+
 
 def ago(at: datetime, now: datetime) -> str:
     """How long ago, as a sentence says it: just now, 7 minutes ago, 2 hours ago, on 18 Dec 2026."""
@@ -144,6 +148,16 @@ class Row:
     @property
     def kind_label(self) -> str:
         return CONNECTED if self.kind == "connected" else UPLOADED_BOOK
+
+    @property
+    def client_id_label(self) -> str:
+        """The locked account's label on the token reconnect form."""
+        return CLIENT_ID_LABEL.format(broker=self.broker.name)
+
+    @property
+    def reconnect_label(self) -> str:
+        """The token reconnect form's button."""
+        return RECONNECT_WITH_TOKEN.format(broker=self.broker.name)
 
     @property
     def where(self) -> str:
