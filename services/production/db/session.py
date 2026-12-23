@@ -8,6 +8,12 @@ an orphan trip would be accepted and the credit chain would have a hole.
 
 ``PRAGMA journal_mode=WAL`` -- a reader does not block the writer, which matters when
 an upload is reconstructing while the trader's other tab loads a page.
+
+WAL still lets one writer in at a time. A connection that meets another's write lock waits
+``BUSY_WAIT_SECONDS`` for it rather than sqlite3's default five, after which it fails with
+"database is locked" and the page answers 500. The bar-figure job commits after each import,
+so it holds the lock for one import's writes at a time; a request writing beside it waits
+those out instead of failing.
 """
 
 from __future__ import annotations
@@ -46,8 +52,14 @@ def dispose_all_engines() -> int:
     return count
 
 
+BUSY_WAIT_SECONDS = 30
+"""How long a connection waits for another's write lock before it gives up. Six times
+sqlite3's default; well past one import's writes, well short of a request timing out."""
+
+
 def make_engine(url: str) -> Engine:
-    engine = create_engine(url, future=True)
+    connect_args = {"timeout": BUSY_WAIT_SECONDS} if url.startswith("sqlite") else {}
+    engine = create_engine(url, future=True, connect_args=connect_args)
     _ENGINES.append(engine)
 
     @event.listens_for(engine, "connect")

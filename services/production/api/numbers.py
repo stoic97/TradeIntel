@@ -475,7 +475,8 @@ def when(
         }
 
     blocks = []
-    for part in splits:
+    # A choice with no trade in it draws no grid: the weekday labels alone are not one.
+    for part in splits if hours else []:
         rows = [
             {
                 "weekday": TL.WEEKDAYS[d],

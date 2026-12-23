@@ -932,7 +932,9 @@ def listing(
     numbers = {t.trip_id: i for i, t in enumerate(ctx["trips"], start=1)}
     ordered = SORT_KEYS[sort or "newest"](shown)
     if as_positions:
-        groups = _page_of(positions_groups(ordered, expiries, numbers, S.printed(ctx)), start)
+        groups = _page_of(
+            positions_groups(ordered, expiries, numbers, S.printed_for(key, ctx)), start
+        )
     elif key == "risk" and chosen:
         words = [c["label"] for c in chosen.values()]
         if sort:

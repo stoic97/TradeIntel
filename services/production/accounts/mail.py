@@ -40,19 +40,32 @@ def urllib_transport(method, url, headers, body, timeout):
 
 
 def send(
-    api_key: str, to: str, subject: str, text: str, transport: Transport | None = None
+    api_key: str,
+    to: str,
+    subject: str,
+    text: str,
+    transport: Transport | None = None,
+    headers: dict[str, str] | None = None,
 ) -> None:
-    body = json.dumps(
-        {"from": FROM, "to": [to], "reply_to": REPLY_TO, "subject": subject, "text": text}
-    ).encode()
-    headers = {
+    """``headers`` are the email's own (the day-in email's List-Unsubscribe), not the request's."""
+    email: dict[str, object] = {
+        "from": FROM,
+        "to": [to],
+        "reply_to": REPLY_TO,
+        "subject": subject,
+        "text": text,
+    }
+    if headers:
+        email["headers"] = dict(headers)
+    body = json.dumps(email).encode()
+    request_headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
     try:
         status, _ = (transport or urllib_transport)(
-            "POST", SEND_URL, headers, body, TIMEOUT_SECONDS
+            "POST", SEND_URL, request_headers, body, TIMEOUT_SECONDS
         )
     except Exception:  # noqa: BLE001 - any failure to reach Resend is the same answer
         raise NotSent("Resend could not be reached") from None

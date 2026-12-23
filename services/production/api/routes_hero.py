@@ -48,12 +48,13 @@ CHANGE = "change"
 
 
 def _earlier(sess, request: Request, imp) -> H.Record | None:
-    """The earlier reading's trades under the same filter, for each number's "was". None for
-    the sample, for a first reading, and for the same file read again."""
+    """The reading before this upload, its trades under the same filter, for each number's
+    "was": past any reading of this upload's own file again (``persist.reading_before_upload``).
+    None for the sample, for a first upload, and for one file only ever read again."""
     if is_sample(request):
         return None
-    before = persist.earlier_reading(sess, imp)
-    if before is None or persist.same_file(sess, imp, before):
+    before = persist.reading_before_upload(sess, imp)
+    if before is None:
         return None
     trader = reader(request, sess)
     trips, _imp = loader.load_for(sess, trader, before)
@@ -93,7 +94,6 @@ def hero_screen(request: Request, key: str):
             his = RR.counted(sess, trader)[0]
             mine = RR.from_screen(sess, trader, key)
     hero = SM.HERO[key]
-    chapter = SM.chapter(hero.chapter)
     screen = H.build(
         key, H.Record(trips, imp, context, expiries, dict(request.query_params)), earlier
     )
@@ -102,7 +102,9 @@ def hero_screen(request: Request, key: str):
         "scope/hero/frame.html",
         title=hero.screen_title,
         screen=screen,
-        back={"href": SM.chapter_href(chapter.number), "title": chapter.name},
+        # Its way back is Home, the page with the dial, however the screen was reached; the
+        # sample's wrapper keeps it inside /sample.
+        back={"href": SM.home_href(), "title": "Home"},
         imp=imp,
         rules=_rules_place(request, key, his, mine or set()),
         **_feedback_context(request, key, request.query_params.get("feedback") == CHANGE),

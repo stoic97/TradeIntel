@@ -105,12 +105,14 @@ def record_context(
     # Each trade's one figure, the day page's (TICKET-1167): every list, card and sentence that
     # names a trade prints it, and a figure made of named trades is made of these.
     printed = S.trade_nets(trips)
+    book_printed = S.book_nets(trips)
     best, worst = mx.best_five(same_day), mx.worst_five(same_day)
+    worst_days = _printed_five(mx.five_worst_days(trips), trips, printed)
     return {
         "printed": printed,
-        "worst_days": mx.five_worst_days(trips),
-        "best_days": mx.five_best_days(trips),
-        "share": mx.share_of_losses(trips),
+        "worst_days": worst_days,
+        "best_days": _printed_five(mx.five_best_days(trips), trips, printed),
+        "share": _printed_share(mx.share_of_losses(trips), worst_days),
         "day_blocks": mx.worst_day_blocks(trips),
         "best_day_blocks": mx.best_day_blocks(trips),
         "days": mx.day_counts(same_day),
@@ -129,8 +131,10 @@ def record_context(
         "lots": mx.average_lots(trips),
         "holding": mx.holding_time(timed if timed else same_day),
         "hours": mx.result_by_hour(timed),
-        # An hour is the total of the trades it opens, each as printed (S.printed_sum's rule).
-        "clocks": mx.clocks_by_book(timed, printed),
+        # An hour is the total of the trades it opens, each as printed (S.printed_sum's rule),
+        # along its book's own day: one clock per book, as the book chosen prints it.
+        "book_printed": book_printed,
+        "clocks": mx.clocks_by_book(timed, book_printed),
         "no_times": bool(same_day) and not timed,
         "untimed": len(same_day) - len(timed),
         "run": mx.longest_losing_run(singles),
@@ -171,6 +175,22 @@ def _money_found(trips, best, worst, printed) -> mx.MoneyFound:
             else None
         ),
     )
+
+
+def _printed_five(five: mx.FiveWorstDays, trips, printed) -> mx.FiveWorstDays:
+    """Five days whose sum is the total of the trades they open, each as printed
+    (``S.printed_sum``): the five day figures printed under it add up to it, to the rupee.
+    Cutting the exact sum of five days once lands a rupee or two off the days with paise."""
+    days = {d.trading_day for d in five.days}
+    return replace(five, sum=S.printed_sum([t for t in trips if t.trading_day in days], printed))
+
+
+def _printed_share(share: mx.ShareOfLosses, worst: mx.FiveWorstDays) -> mx.ShareOfLosses:
+    """The five worst days' sum as the worst-days page prints it, and the other days as what
+    is left of the whole period beside it (``other_days``' rule)."""
+    if not worst.days:
+        return share
+    return replace(share, five_day_sum=worst.sum, other_days_net=share.total - worst.sum)
 
 
 def _five_days(trips, printed) -> mx.FiveDaysRead | None:
