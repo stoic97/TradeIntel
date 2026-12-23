@@ -183,7 +183,7 @@ def test_a_broker_he_can_connect_is_the_one_tap(engine):
     )
     button = rf'<a class="[^"]*\bbtn\b[^"]*" href="{row.connect_href}">Connect {name} ›</a>'
     assert re.search(button, keep)
-    assert re.search(r'<a class="[^"]*" href="/upload">Or upload a tradebook</a>', keep)
+    assert re.search(r'<a class="[^"]*" href="/upload\?mode=upload">Or upload a tradebook</a>', keep)
     assert "Bring in your newest trades." not in said
 
 
@@ -205,7 +205,7 @@ def test_with_his_broker_connected_he_is_asked_for_his_newest_trades(engine):
     assert "Your Journal, your challenge and your numbers all read the newest trades." in said
     assert "No file to download." not in said
     assert "fetch your trades in one tap" not in said
-    button = r'<a class="[^"]*\bbtn\b[^"]*" href="/upload">Upload a tradebook ›</a>'
+    button = r'<a class="[^"]*\bbtn\b[^"]*" href="/upload\?mode=upload">Upload a tradebook ›</a>'
     assert re.search(button, keep)
     assert re.search(r'<a class="[^"]*" href="/connect">Or connect a broker</a>', keep)
 

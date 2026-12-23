@@ -254,8 +254,8 @@ def test_the_account_page_lists_his_accounts_and_the_chip_links_to_them(client):
 def test_the_foot_offers_another_broker_and_an_upload(client):
     _connect_dhan(client)
     listed = _hero(_account(client))  # the hero brings trades in, not the card
-    assert f'href="/connect">{CONNECT_ANOTHER}</a>' in listed
-    assert re.search(rf'href="/upload\?mode=upload">{UPLOAD_A_TRADEBOOK}</a>', listed)
+    assert 'href="/connect">Or connect a broker</a>' in listed
+    assert re.search(rf'href="/upload\?mode=upload">{UPLOAD_A_TRADEBOOK} ›</a>', listed)
 
 
 def test_with_nothing_connected_or_uploaded_the_list_says_so(client):
@@ -646,7 +646,7 @@ def test_an_uploaded_book_of_a_connectable_broker_offers_its_connect(client):
     upload(client, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook-ZZ0001.csv")
     row = _row_for(_account(client), "zerodha", "uploaded")
     # The connect is the hero's; the card never repeats it.
-    assert re.search(r'href="/connect/zerodha">Connect Zerodha</a>', _hero(_account(client)))
+    assert re.search(r'href="/connect/zerodha">Connect Zerodha ›</a>', _hero(_account(client)))
     assert "/connect/zerodha" not in row
     assert re.search(rf'href="/upload\?broker=zerodha&amp;mode=upload">{ADD_MISSING}</a>', row)
     # Deleting removes his whole account, too strong beside one tradebook: it stays in settings.
