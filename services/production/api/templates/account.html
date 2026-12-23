@@ -74,7 +74,7 @@
         {%- endif %}
       </div>
       {%- else %}
-      <p class="body ax-faint">{{ w.NOTHING }}</p>
+      <p class="body ax-faint">{{ w.NOTHING }} <a class="link" href="/connect">{{ w.NOTHING_LINK }}</a>.</p>
       {%- endfor %}
     </section>
     {%- endif %}
@@ -90,7 +90,7 @@
         {%- endfor %}
       </ul>
       {%- else %}
-      <p class="body ax-faint">Nothing yet.</p>
+      <p class="body ax-faint">No uploads yet.</p>
       {%- endif %}
     </section>
   </div>
@@ -99,7 +99,7 @@
   {#- Google, only when the server has Google's client. An account with a password
       may connect Google and disconnect it; one whose only way in is Google keeps it. -#}
   {%- if google_on %}
-  <section class="card ax-card" id="google">
+  <section class="card" id="google">
     <h2 class="card-title">Google</h2>
     {%- if google_error %}
     <p class="field__error field__error--block" role="alert">{{ google_error }}</p>
@@ -121,7 +121,7 @@
   {#- Password reset links, only when the server has Resend's key and the account has a
       password. A reset link goes only to an email he has confirmed by opening its link. -#}
   {%- if mail_on and has_password %}
-  <section class="card ax-card" id="password-reset">
+  <section class="card" id="password-reset">
     <h2 class="card-title">Password reset</h2>
     {%- if recovery_note %}
     <p class="body" role="status">{{ recovery_note }}</p>

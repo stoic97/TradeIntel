@@ -560,6 +560,11 @@ def account_page(
         .limit(your_accounts.UPLOADS_SHOWN)
     ).all()
     current = loader.current_import(sess, trader)
+    read_again_id = current.id if current and pl.read_again_due(sess, current) else None
+    if read_again_id is not None and all(imp.id != read_again_id for imp in imports):
+        # The upload his record reads, due a re-read, is older than the newest few: it is
+        # listed after them, so its offer to read it again is still on the page.
+        imports = [*imports, current]
     return page(
         request,
         "account.html",
@@ -571,7 +576,7 @@ def account_page(
         login_id=trader.login_id,
         imports=imports,
         changes=_upload_changes(sess, trader),
-        read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
+        read_again_id=read_again_id,
         reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
         api_keys=api_keys.live(sess, trader),
         new_key=new_key,
