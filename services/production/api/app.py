@@ -49,13 +49,16 @@ from services.production.api import (
     routes_eligibility,
     routes_events,
     routes_factors,
+    routes_google,
     routes_hero,
     routes_home,
     routes_identity,
     routes_journal,
     routes_mirror,
     routes_numbers,
+    routes_password,
     routes_process,
+    routes_public,
     routes_replay,
     routes_reveal,
     routes_rules,
@@ -107,6 +110,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.signups = limits.HourlyCount(cap=k.SIGNUPS_PER_IP_PER_HOUR)
     app.state.login_ids = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_ID_PER_HOUR)
     app.state.login_connections = limits.HourlyCount(cap=k.LOGIN_FAILURES_PER_IP_PER_HOUR)
+    app.state.reset_requests = limits.HourlyCount(cap=k.RESET_REQUESTS_PER_IP_PER_HOUR)
+    app.state.reset_emails = limits.HourlyCount(cap=k.RESET_EMAILS_PER_ACCOUNT_PER_HOUR)
     app.add_middleware(head_requests.HeadAsGet)  # innermost: added first
     app.add_middleware(limits.BodyCap, refuse=_body_too_large)
     app.state.since_restart = limits.SinceRestart()
@@ -117,6 +122,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(routes_home.router)
     app.include_router(routes_identity.router)
+    app.include_router(routes_google.router)
+    app.include_router(routes_password.router)
     app.include_router(routes_api.router)  # Scope API v1 and its keys
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
@@ -134,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_numbers.router)
     app.include_router(routes_hero.router)
     app.include_router(routes_process.router)
+    app.include_router(routes_public.router)
     app.include_router(routes_sample.router)
     app.include_router(routes_reveal.router)
     app.include_router(routes_replay.router)

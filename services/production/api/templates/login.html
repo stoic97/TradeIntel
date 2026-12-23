@@ -13,12 +13,21 @@
 {% block content %}
 <h1 class="title">Sign in</h1>
 {% if error %}<p class="field__error field__error--block" role="alert">{{ error }}</p>{% endif %}
+{%- if google_on %}
+{#- Continue with Google: shown only when the server has Google's client (Settings.google_on). #}
+<div class="screen__actions">{{ button("Continue with Google", href="/auth/google/start?intent=sign-in", kind="secondary", block=true) }}</div>
+<p class="body-small">Or with your login id:</p>
+{%- endif %}
 <form method="post" action="/login">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {{ field("Login id", "login_id", autocomplete="username", required=true, as_typed=true, error=true if error else none) }}
   {{ field("Password", "password", type="password", autocomplete="current-password", required=true, error=true if error else none) }}
   <div class="screen__actions">{{ button("Sign in", block=true) }}</div>
 </form>
+{%- if mail_on %}
+<p class="body"><a class="link" href="/password/forgot">Forgot your password?</a></p>
+{%- else %}
 <p class="body">Forgot your password? Your account has no email, so a reset goes through us: <a class="link" href="mailto:{{ door.CONTACT }}">{{ door.CONTACT }}</a></p>
+{%- endif %}
 <p class="body"><a class="link" href="/">Create an account if you don't have one.</a></p>
 {% endblock %}

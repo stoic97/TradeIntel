@@ -696,6 +696,61 @@ FILTERS = (
 )
 
 
+FIXED_VALUES: dict[str, frozenset[str]] = {
+    "half": frozenset(v for v, _ in HALVES),
+    "after": frozenset(v for v, _ in AFTERS),
+    "next_day": frozenset(v for v, _ in NEXT_DAYS),
+    "then": frozenset(v for v, _ in THENS),
+    "fall": frozenset({"deepest"}),
+    "limit": frozenset(LIMIT_FIGURES),
+    "rules": frozenset(RULE_FIGURES),
+}
+"""The values a filter reads when it reads a figure's own trades, not the trade alone: the list
+reads no other value of it."""
+
+DAY_TRADES = re.compile(r"[0-9]{1,4}(-[0-9]{1,4}|-plus)?")
+"""A third of his days by trades, as ``day_thirds`` writes it: 3, 2-4 or 5-plus."""
+
+
+def _reads(f: Filter, value: str, ctx: dict, whole: list[mx.Trip], expiries: dict) -> bool:
+    """Whether ``value`` is one this filter can read on his whole record."""
+    if f.name in FIXED_VALUES:
+        return value in FIXED_VALUES[f.name]
+    if f.name == "line":
+        from services.production.api import process
+
+        return process.label(value) != process.label("")  # a line Your process names
+    if f.name == "day_trades":
+        return DAY_TRADES.fullmatch(value) is not None
+    if f.name == "book_group":
+        return value in {name for name, _ in mx.book_groups(whole)}
+    if f.name == "charge":
+        return value in {k for chs in _charged_on(ctx).values() for _, k, _ in chs}
+    if f.name in ("chain", "tte"):
+        from services.production.mirror import option_chain as oc
+
+        cells = {f"{k}-{m}" for k, _, _ in oc.KINDS for m, _ in oc.MONEY}
+        return value in (cells if f.name == "chain" else {k for k, _ in oc.LEFT})
+    return any(c[1] == value for t in whole for c in f.choices(t, expiries))
+
+
+def linked(
+    key: str, ctx: dict, query: Mapping[str, str], whole: list[mx.Trip], expiries: dict
+) -> dict[str, str]:
+    """Each filter the link that opened this list chose, with a value that filter reads on his
+    whole record. The report filter bar comes back with them even when the report's own choice
+    leaves no trade of one here (a period with no winners), so clearing that choice opens what
+    the link asked for. A filter of another list, or a value it never reads, is left out, so
+    nothing is echoed."""
+    return {
+        f.name: query[f.name]
+        for f in FILTERS
+        if (f.only is None or key in f.only)
+        and query.get(f.name)
+        and _reads(f, query[f.name], ctx, whole, expiries)
+    }
+
+
 RANGE_FROM, RANGE_TO = "from", "to"
 """The list's range of trading days, both ends kept: ``?from=2026-06-03&to=2026-07-24``. Home's
 last-30-trading-days figures open their trades with it (``range_href``)."""
@@ -746,12 +801,19 @@ def _charged_on(ctx: dict) -> dict[str, list[Choice]]:
     return out
 
 
-def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> dict:
+def listing(
+    key: str,
+    ctx: dict,
+    query: Mapping[str, str],
+    expiries: dict,
+    history: list[mx.Trip] | None = None,
+) -> dict:
     """What the trade list draws: the filters as offered, the trades they leave, the counts.
 
     Each filter offers what the whole list has, not what the other filters left, so a
     choice never disappears from under the trader and any two can be combined. A pair
-    with nothing in common says so on the page.
+    with nothing in common says so on the page. ``history``: his record before the report
+    filter's choice, for the link's filters the way back keeps (``linked``).
     """
     behind = S.trades_behind(key, ctx)
     drawn: list[dict[str, Any]]
@@ -847,7 +909,7 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
     start = (page - 1) * PAGE_SIZE
     as_positions = query.get("as") == POSITIONS
 
-    def href(**changes) -> str:
+    def kept_params(**changes) -> dict:
         params = {name: c["value"] for name, c in chosen.items()}
         for f in drawn:
             if f["name"] in chosen:
@@ -855,7 +917,10 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         params.update({"sort": sort or None, "page": page if page > 1 else None})
         params.update({"as": POSITIONS if as_positions else None})
         params.update(changes)
-        kept = {k: v for k, v in params.items() if v not in (None, "")}
+        return {k: v for k, v in params.items() if v not in (None, "")}
+
+    def href(**changes) -> str:
+        kept = kept_params(**changes)
         return "?" + urlencode(kept) if kept else "?"
 
     # A filtered risk list was opened from another page (Your numbers, the calendar, a process
@@ -916,6 +981,15 @@ def listing(key: str, ctx: dict, query: Mapping[str, str], expiries: dict) -> di
         "positions": as_positions,
         "positions_offered": any(t.is_option for t in behind),
         "positions_href": href(**{"as": None if as_positions else POSITIONS, "page": None}),
+        # The list's choices, page left out, with each filter the link that opened it chose: the
+        # report filter bar's links come back to them (``linked``). A choice made on the list
+        # wins over the link's.
+        "chosen_params": {
+            **linked(key, ctx, query, ctx["trips"] if history is None else history, expiries),
+            **kept_params(page=None),
+        },
+        # The book the list applied, for the bar to name: a link's book with no trade here is not.
+        "book": chosen["book"]["value"] if "book" in chosen else None,
     }
 
 

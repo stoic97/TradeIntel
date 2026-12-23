@@ -27,6 +27,8 @@ MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024
 SIGNUPS_PER_IP_PER_HOUR = 10
 LOGIN_FAILURES_PER_ID_PER_HOUR = 20
 LOGIN_FAILURES_PER_IP_PER_HOUR = 100
+RESET_REQUESTS_PER_IP_PER_HOUR = 10
+RESET_EMAILS_PER_ACCOUNT_PER_HOUR = 3
 UPLOADS_PER_ACCOUNT_PER_DAY = 20
 UPLOADS_REFUSED_AT_DISK_PERCENT = 85
 
@@ -123,6 +125,19 @@ ARGUMENTS: dict[str, str] = {
         "Five times the per-id number, because Indian mobile networks put many people behind "
         "one address. It stops one connection walking through many login ids. Set high: the "
         "founder's call, 6 Nov 2026."
+    ),
+    "RESET_REQUESTS_PER_IP_PER_HOUR": (
+        "Each request may send an email, and Resend's free plan sends 100 a day. A person who "
+        "forgot a password asks once or twice; ten an hour from one connection is far past "
+        "that and keeps one connection from spending the day's sends or walking through "
+        "login ids. The same cap as sign-ups, for the same reason: a phone network shares "
+        "one address."
+    ),
+    "RESET_EMAILS_PER_ACCOUNT_PER_HOUR": (
+        "The connection cap stops one connection; many connections could still fill one "
+        "person's inbox with reset emails. Someone who forgot a password asks once, perhaps "
+        "twice if the first went to spam; three an hour covers that. Past it the page gives "
+        "the same answer and sends nothing, so the cap never says whether an account exists."
     ),
     "UPLOADS_PER_ACCOUNT_PER_DAY": (
         "A trader sends a file, gets the wrong report, sends the right one, and perhaps a "

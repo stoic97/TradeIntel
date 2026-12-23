@@ -222,6 +222,7 @@ BROKERS: tuple[Broker, ...] = (
         "motilal",
         "Motilal Oswal",
         card=False,
+        logo="motilal.png",
         open_url="https://invest.motilaloswal.com/riseapp_pilot/ReportsNew",
         steps=(
             "In Riise Web, open Reports.",

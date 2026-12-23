@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from services.production.accounts import auth
+from services.production.accounts import consent as cs
 from services.production.api.app import create_app
 from services.production.db import models as m
 from services.production.db.session import make_session
@@ -194,7 +195,7 @@ def add_consent(sess, trader_id, *, granted=True, purpose=s.ConsentPurpose.DIAGN
             trader_id=trader_id,
             purpose=purpose,
             scope="v1",
-            terms_version="1",
+            terms_version=cs.version_in_force(purpose),  # a grant counts on the text in force
             granted=granted,
             at=at,
             method="web",

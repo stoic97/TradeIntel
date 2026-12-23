@@ -3,6 +3,7 @@
     Sign out lives here (D6): the bottom nav has none, and the kit's screen draws
     none, so it is the app's own button under the settings. -#}
 {% extends "layout.html" %}
+{% from "_components.html" import button, field %}
 {% set nav = "account" %}
 {#- What an upload changed since the last one (TICKET-829): row counts and days, decided
     in day_versions.upload_change. Same counts do not make a day the same (TICKET-801),
@@ -54,6 +55,57 @@
       <button class="btn btn--text" type="submit">Sign out</button>
     </form>
   </section>
+  {#- Google, only when the server has Google's client. An account with a password
+      may connect Google and disconnect it; one whose only way in is Google keeps it. -#}
+  {%- if google_on %}
+  <section class="import__section" id="google">
+    <h2 class="card-title">Google</h2>
+    {%- if google_error %}
+    <p class="field__error field__error--block" role="alert">{{ google_error }}</p>
+    {%- endif %}
+    {%- if google and has_password %}
+    <p class="body">You can also sign in with Google as {{ google.email }}.</p>
+    <form method="post" action="/account/google/disconnect">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--text" type="submit">Disconnect Google</button>
+    </form>
+    {%- elif google %}
+    <p class="body">You sign in with Google as {{ google.email }}. Your account has no password, so Google stays connected.</p>
+    {%- else %}
+    <p class="body">Sign in with one tap, with no password to remember. Scope keeps your Google email and nothing else from Google.</p>
+    {{ button("Connect Google", href="/auth/google/start?intent=connect", kind="secondary", block=true) }}
+    {%- endif %}
+  </section>
+  {%- endif %}
+  {#- Password reset links, only when the server has Resend's key and the account has a
+      password. A reset link goes only to an email he has confirmed by opening its link. -#}
+  {%- if mail_on and has_password %}
+  <section class="import__section" id="password-reset">
+    <h2 class="card-title">Password reset</h2>
+    {%- if recovery_note %}
+    <p class="body" role="status">{{ recovery_note }}</p>
+    {%- endif %}
+    {%- if recovery and recovery.confirmed_at %}
+    <p class="body">Reset links go to {{ recovery.email }}.</p>
+    {%- else %}
+    {%- if recovery %}
+    <p class="body">Waiting for you to open the link we sent to {{ recovery.email }}.</p>
+    {%- endif %}
+    <p class="body">Add an email and you can reset your password yourself if you forget it. Scope uses it for that and nothing else.</p>
+    <form method="post" action="/account/recovery-email">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ field("Recovery email", "email", type="email", autocomplete="email", required=true, as_typed=true) }}
+      {{ button("Send a confirming link", kind="secondary", block=true) }}
+    </form>
+    {%- endif %}
+    {%- if recovery %}
+    <form method="post" action="/account/recovery-email/remove">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--text" type="submit">Remove this email</button>
+    </form>
+    {%- endif %}
+  </section>
+  {%- endif %}
   {#- API keys: a key lets his own system send this account's files and read its
       figures back. Made and revoked with a tap; a new key is shown on this page once, and Scope
       keeps only its hash. The API's own page is on the website. -#}

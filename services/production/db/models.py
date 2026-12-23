@@ -181,6 +181,45 @@ class ApiKey(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
+class GoogleSignIn(Base):
+    """Continue with Google: the Google account an account signs in with, when he chose it.
+    One per account, and one account per Google account.
+
+    Found by ``google_sub``, Google's own id for the account, which never changes; never by
+    ``email``, which a Google account can change and another account can later hold. The email
+    is kept only to show him which Google account it is. Nothing else of Google's is kept: no
+    token, no name, no picture. Not insert-only: Disconnect on /account deletes the row, and so
+    does /delete.
+    """
+
+    __tablename__ = "google_sign_in"
+    __table_args__ = (
+        UniqueConstraint("google_sub", name="uq_google_sign_in_sub"),
+        UniqueConstraint("trader_id", name="uq_google_sign_in_trader"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    google_sub: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
+
+
+class RecoveryEmail(Base):
+    """Password reset by email: the email an account with a password has given for its reset
+    links. One per account. It counts only from ``confirmed_at``, set when he opens the link
+    sent to it, so a link never goes to an address he didn't prove is his. Used for the reset
+    link and nothing else. Not insert-only: Remove on /account deletes it, and so does /delete.
+    """
+
+    __tablename__ = "recovery_email"
+    __table_args__ = (UniqueConstraint("trader_id", name="uq_recovery_email_trader"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    email: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
 class RiskBudgetDeclaration(Base, _InsertOnly):
     """PRD 5.5. A percentage requires the capital, or no trip has a denominator."""
 

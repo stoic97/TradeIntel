@@ -28,7 +28,7 @@
     <p class="mirror">Your winners were open a median of <span class="num">{{ Figure(holding.winners_median_seconds, "seconds")|minutes }}</span> minutes, your losers <span class="num">{{ Figure(holding.losers_median_seconds, "seconds")|minutes }}</span> minutes.</p>
     {%- endif %}
     {%- if f.held.count %}
-    <p class="mirror">These are trades you closed the day you opened them. {{ Figure(f.held.count, "positions")|count }} position{{ " held past the day is" if f.held.count == 1 else "s held past the day are" }} not counted here.</p>
+    <p class="mirror">These are trades you closed the day you opened them. {{ Figure(f.held.count, "positions")|count }} {{ held_not_counted(f.held.count) }}</p>
     {%- endif %}
 {% endblock %}
 {% block body %}
