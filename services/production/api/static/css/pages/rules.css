@@ -1,0 +1,109 @@
+/* Your rules as one story. rx- classes only, so nothing here reaches another page.
+   The page is Home's: .hs (Home's column and white cards), .hs-ap (Home's blue) and the hs-body
+   width; this file lays out the hero's two halves, the row of two cards and the quiet links.
+   The Journal tab draws a hero of the same build; the two can share one set once both are on
+   main. Tokens from tokens.css. */
+
+/* the top: broker line, title */
+.rx-title .title { margin: 0; }
+.rx-title__sub { margin: var(--space-1) 0 0; color: var(--color-faint); }
+.rx-line { margin: 0 0 var(--space-2); }
+.rx-line .hs-chipline__name { font-weight: 600; color: var(--color-ink); }
+.rx-line__up { margin-left: auto; font: 500 14px/20px var(--font-sans); color: var(--color-action-blue); text-decoration: none; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
+.rx-line__up:hover { text-decoration: underline; }
+
+/* the hero: Home's blue (.hs-ap); one column on a phone and tablet, two from 900px */
+.rx-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.rx-hero p { margin: 0; }
+.rx-hero__top { font: 600 13px/18px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: rgba(255, 255, 255, .9); }
+.rx-hero__q { margin: var(--space-1) 0 var(--space-2); font: 700 22px/28px var(--font-sans); color: #FFFFFF; }
+.rx-hero__sub { font: 400 14px/20px var(--font-sans); color: rgba(255, 255, 255, .86); }
+.rx-howto { list-style: none; counter-reset: rx-step; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.rx-howto li { counter-increment: rx-step; font: 500 14px/20px var(--font-sans); color: rgba(255, 255, 255, .9); }
+.rx-howto li::before { content: counter(rx-step); display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: rgba(255, 255, 255, .16); font-weight: 700; font-size: 12px; }
+
+.rx-opts { display: flex; flex-direction: column; gap: var(--space-2); }
+.rx-opt { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-radius: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); color: #FFFFFF; text-decoration: none; }
+.rx-opt:hover { border-color: #FFFFFF; background: rgba(255, 255, 255, .12); }
+.rx-opt:focus-visible, .rx-own:focus-visible, .rx-hero a:focus-visible { outline: 3px solid #5FE39A; outline-offset: 2px; }
+.rx-opt__from { font: 700 11px/14px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: #FFB366; }
+.rx-opt__words { font: 700 18px/24px var(--font-sans); overflow-wrap: anywhere; }
+.rx-opt__why { font: 400 13px/18px var(--font-sans); color: rgba(255, 255, 255, .86); }
+.rx-opt__go { margin-top: var(--space-1); font: 600 14px/20px var(--font-sans); color: #5FE39A; }
+.rx-own { display: block; min-height: 44px; padding: var(--space-2); text-align: center; color: rgba(255, 255, 255, .9); font: 500 14px/28px var(--font-sans); }
+
+.rx-big { margin-top: var(--space-1) !important; font: 700 44px/50px var(--font-sans); color: #FFFFFF; }
+.rx-big .num { font-family: var(--font-sans); }
+.rx-big__of { font: 500 20px/24px var(--font-sans); color: rgba(255, 255, 255, .8); }
+ul.rx-rule { list-style: none; margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border-left: 3px solid #E07A1F; background: rgba(255, 255, 255, .06); border-radius: 0 8px 8px 0; font: 600 17px/24px var(--font-sans); color: #FFFFFF; }
+ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.rx-tally { display: flex; flex-wrap: wrap; gap: 6px var(--space-4); font: 500 15px/22px var(--font-sans); color: rgba(255, 255, 255, .9); }
+.rx-tally b { font-weight: 700; color: #FFFFFF; font-size: 18px; }
+.rx-tomorrow { margin-top: var(--space-3) !important; padding: var(--space-3); border-radius: 12px; background: rgba(255, 255, 255, .08); font: 600 16px/22px var(--font-sans); color: #FFFFFF; }
+.rx-tomorrow__k { display: block; margin-bottom: 2px; font: 600 11px/14px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: rgba(255, 255, 255, .86); }
+
+.rx-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.rx-track__day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-2) 0; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px dashed rgba(255, 255, 255, .3); }
+.rx-track__mark { font: 700 20px/24px var(--font-sans); color: rgba(255, 255, 255, .6); }
+.rx-track__date { font: 500 11px/14px var(--font-sans); color: rgba(255, 255, 255, .8); }
+.rx-track__day--kept { background: #5FE39A; border: 0; }
+.rx-track__day--kept .rx-track__mark, .rx-track__day--kept .rx-track__date { color: #0F2A1B; }
+.rx-track__day--broken { background: rgba(255, 138, 128, .18); border: 2px solid #FF8A80; }
+.rx-track__day--broken .rx-track__mark { color: #FF8A80; }
+.rx-track__day--no-trades { background: rgba(255, 255, 255, .14); border: 0; }
+.rx-track__key { margin-top: var(--space-2) !important; font: 400 12px/16px var(--font-sans); color: rgba(255, 255, 255, .86); }
+.rx-track__more { margin-top: var(--space-2) !important; }
+.rx-hero .rx-track__more .link { color: #FFFFFF; display: inline-flex; align-items: center; min-height: 44px; }
+
+/* the two cards: one column to 1023px, side by side from 1024px sharing one top and one bottom,
+   as Home's rows do (home-habits.css .hm-row) */
+.rx-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hs-pad); }
+.rx-row > .card { margin: 0; }
+.rx-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.rx-head .card-title { margin: 0; }
+.rx-pay .body { margin: 0 0 var(--space-2); }
+.rx-card { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
+.rx-head + .rx-card { border-top: 0; padding-top: 0; }
+.rx-card p { margin: 0; }
+.rx-card__name { margin-bottom: var(--space-1) !important; font: 600 16px/22px var(--font-sans); color: var(--color-ink); overflow-wrap: anywhere; }
+.rx-card__stat { font: 400 14px/20px var(--font-sans); color: var(--color-muted); }
+.rx-card__stat .num { color: var(--color-ink); font-weight: 600; }
+.rx-card__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin: 0; }
+.rx-card__act { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font: 500 14px/20px var(--font-sans); color: var(--color-action-blue); text-decoration: none; cursor: pointer; }
+.rx-card__act:hover { text-decoration: underline; }
+.rx-card__since { font: 400 14px/20px var(--font-sans); color: var(--color-faint); }
+.rx-notes__rows { list-style: none; margin: 0; padding: 0; }
+.rx-notes__rows li { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }
+.rx-notes__rows li:first-child { border-top: 0; padding-top: 0; }
+.rx-day .table { display: block; overflow-x: auto; }
+
+/* the quiet links */
+.rx-more { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); font: 500 14px/20px var(--font-sans); }
+.rx-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-action-blue); text-decoration: none; }
+.rx-more a:hover { text-decoration: underline; }
+
+/* a card head's link ("Set a rule ›", "In full ›", "Add one ›") is a 44px tap below desktop, as
+   .figure-link--tap does it: the padding is taken back by its margin, so nothing moves */
+@media (max-width: 1023px) {
+  .rx-head .link { display: inline-block; box-sizing: border-box; min-height: var(--tap-min); padding: 12px 0; margin: -12px 0; }
+}
+@media (max-width: 599px) {
+  .rx-title__sub { display: none; } /* the hero says it on a phone; its offer stays on screen one */
+  .rx-line .hs-chipline__dot { display: none; }
+}
+@media (min-width: 900px) {
+  .rx-hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-8); align-items: start; padding: var(--space-6); }
+  .rx-hero__left { padding-top: var(--space-2); }
+  .rx-hero__q { font-size: 26px; line-height: 32px; }
+  .rx-big { font-size: 52px; line-height: 58px; }
+}
+@media (min-width: 1024px) {
+  .rx-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .rx-row > .card { height: 100%; }
+}
+.rx-big__link { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.rx-card .rule-card__trades { margin-top: var(--space-1); }
+.rx-card .rule-card__trades summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); }
+/* Earlier rules: folded at the foot, quiet */
+.rx-earlier summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.rx-earlier .rule-card--earlier { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }

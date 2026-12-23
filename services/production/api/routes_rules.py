@@ -13,10 +13,12 @@ Three screens, cheapest first: before the session (today's limit, most trades, w
 would make me stop), a standing rule (a factor, then a value), and before a trade (book,
 then reason, matched to a fill on the next upload).
 
-"Your rules" (``/rules``) is the one place for what he chose, in the gate's order: today (or one
-day, ``?day=``), a card per standing rule with its day strip and the trades after its line, his
-earlier rules, across his rules (the adherence page's two figures), his challenge, his notes
-before a click, and what he told us on each hero screen. Every count is read from the module
+"Your rules" (``/rules``) is one story: the broker he reads from as one line, the
+challenge in Home's blue hero (an offer to start one, or the one running), then "Does keeping it
+pay?" beside a card of his rules, his notes before a trade once he has one, quiet links to
+the pages the tab once held (before the session, rule adherence in full, before a trade), and his
+earlier rules, folded at the foot. One day
+(``?day=``, Home's rules line) is drawn when it is asked for. Every count is read from the module
 that counts it for its own page (``rules.your_rules`` over ``rules.adherence``,
 ``rule_adherence``, the challenge), never worked out twice. A break is said once, on its day;
 nothing counts days since one. Keep or pause is a row of its own (``rule_choice``): a rule row
@@ -25,7 +27,6 @@ is never updated.
 
 from __future__ import annotations
 
-import calendar
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -44,7 +45,6 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import generate as gen
 from services.production.journal import periods as journal_periods
-from services.production.mirror import feedback as FB
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
@@ -225,14 +225,21 @@ def _chip(factor: str, value: str) -> int | None:
 
 @router.get("/rules", response_class=HTMLResponse)
 def rules(request: Request, day: str | None = None):
-    """Your rules: today (or the day asked for), a card per standing rule, his earlier rules,
-    across his rules, his challenge, his notes before a click, and what he told us."""
+    """Your rules, one story: the broker line, the challenge hero, "Does keeping it pay?" beside
+    his rules, his notes before a trade, and the quiet links; the day asked for, when one is."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        hub = _hub(sess, trader, _day(day))
-    return page(request, "rules.html", title="Your rules", **hub)
+        hub = _hub(request, sess, trader, _day(day))
+    return page(
+        request,
+        "rules.html",
+        title="Your rules",
+        body_class="hs-body",  # Home's wide page and Home's white cards
+        account_chip=None,  # the broker is one line at the top, as on Home
+        **hub,
+    )
 
 
 def _day(day: str | None) -> str | None:
@@ -326,87 +333,111 @@ def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) 
     }
 
 
-def _month(sess, trader, current: list[dict], today: date) -> dict | None:
-    """On the month's first trading day: his rules for the month, unchanged, with the three
-    choices on each he has not answered today."""
-    if not current or not YR.first_trading_day_of_month(today, _calendar(sess, trader).is_open):
-        return None
-    answered = set(
-        sess.scalars(
-            select(m.RuleChoice.rule_id).where(
-                m.RuleChoice.trader_id == trader.id, m.RuleChoice.on_day == today.isoformat()
-            )
-        )
-    )
+NOTES_SHOWN = 3
+"""His latest notes before a trade on Your rules; Before a trade has the rest."""
+
+
+def _running(view: dict) -> dict:
+    """The running challenge as the hero says it: its day, the tally (a day with no trades is
+    said as such, never folded into kept), its rules by their one name, and its days."""
+    from services.production.rules import challenge as C
+
+    p = view["progress"]
+    states = [d.state for d in p.days]
     return {
-        "name": calendar.month_name[today.month],
-        "cards": [v for v in current if v["card"].rule.id not in answered],
+        "state": "running",
+        "start": view["row"].start_day,
+        "so_far": p.so_far,
+        "length": p.length,
+        "kept": states.count(C.KEPT),
+        "broken": states.count(C.BROKEN),
+        "no_trades": states.count(C.NO_TRADES),
+        "in_a_file": bool(p.so_far),
+        "rules": [rp.rule.text for rp in p.rules],
+        "next_day": p.next_day.isoformat() if p.next_day else None,
+        "days": [
+            {
+                "day": d.day.isoformat(),
+                "short": formatting.day(d.day.isoformat()).rsplit(" ", 1)[0],  # 02 Jan
+                "state": d.state,
+                "n": i,
+            }
+            for i, d in enumerate(p.days, start=1)
+        ],
     }
 
 
-def _told(sess, trader) -> list[dict]:
-    """His latest answer on each hero screen, with the date of the upload it was given on."""
-    out = []
-    for hero in SM.HEROES:
-        row = sess.scalars(
-            select(m.HeroFeedback)
-            .where(m.HeroFeedback.trader_id == trader.id, m.HeroFeedback.screen == hero.key)
-            .order_by(m.HeroFeedback.import_id.desc())
-            .limit(1)
-        ).first()
-        if row is None:
-            continue
-        state = FB.hero_state(sess, trader, hero.key, [row.import_id])
-        imp = sess.get(m.Import, row.import_id)
-        out.append(
-            {
-                "title": hero.title,
-                "answer": FB.ANSWERS.get(state.answer or "", state.answer),
-                "uploaded": imp.created_at if imp is not None else None,
-                "change": f"{SM.hero_href(hero.key)}?feedback=change#feedback",
-            }
-        )
-    return out
+def _offers(request, sess, trader, trips, imp) -> list[dict]:
+    """Up to three rules from his own findings: Home's focus options, one source
+    (``home_habits.focus_options``), built from the same Start here group Home reads."""
+    from services.production.api import home_groups as HG
+    from services.production.api import home_habits as HH
+    from services.production.api.routes_mirror import hero_groups, whole_record
+    from services.production.ctr.intake import outcomes
+
+    if not trips or imp is None or not outcomes.unit_of(imp).single_trades:
+        return []
+    ctx = whole_record(sess, trader, trips, imp)
+    card = HG.start_here(hero_groups(request, trips, imp, ctx))
+    return HH.focus_options(card, trips, HH.process_rows(trips))
 
 
-NOTES_SHOWN = 3
-"""His latest notes before a click on Your rules; Before a trade has the rest."""
+def _rule_card(view: dict) -> dict:
+    """A rule in force as "Your rules" lists it: its one name, the days he traded and kept it,
+    and since when. No day strip and no after-the-line figure (Home's focus and the challenge
+    draw days; "Broke it" on the pay card is that figure)."""
+    card = view["card"]
+    return {
+        "view": view,  # for Trade by trade (_rule_card.trade_by_trade), as the card had it
+        "id": card.rule.id,
+        "kind": view["kind"],
+        "name": card.rule.text,
+        "kept": card.kept_days,
+        "traded": card.traded_days,
+        "since": card.since,
+    }
 
 
-def _hub(sess, trader, day: str | None) -> dict:
-    from services.production.api import routes_challenge
+def _hub(request, sess, trader, day: str | None) -> dict:
+    from services.production.api import broker_chip, routes_challenge
 
     counts, trips, imp, fees = counted(sess, trader)
     # Charges we calculated are known too: the "no charges" line retires, as elsewhere.
     fees_known = fees is not None or charge_record.known(sess, imp)
     nets = SM.trade_nets(trips)
     whole = adherence_of(sess, trader, trips)
-    today_d = trader_today()
-    today = today_d.isoformat()
+    today = trader_today().isoformat()
     current, earlier = _cards(sess, trader, counts, trips, nets, fees_known)
     row = routes_challenge._latest(sess, trader)
-    challenge = None
+    running = None
     if row is not None and row.ended_at is None:
         view = routes_challenge._view(sess, trader, row, trips)
-        challenge = view if view["running"] else None
+        running = _running(view) if view["running"] else None
+    hero = running or {
+        "state": "start",
+        "offers": _offers(request, sess, trader, trips, imp),
+        "has_rule": bool(current),
+    }
     notes = sess.scalars(
         select(m.PreTradeNote)
         .where(m.PreTradeNote.trader_id == trader.id)
         .order_by(m.PreTradeNote.entered_at.desc(), m.PreTradeNote.id.desc())
         .limit(NOTES_SHOWN)
     ).all()
+    chip = broker_chip.chip_for(sess, trader)
     return {
-        "month": _month(sess, trader, current, today_d),
-        "the_day": _the_day(sess, trader, counts, trips, nets, day or today, today, whole.trades),
-        "cards": current,
-        "earlier": earlier,
+        "chip": chip.shown if chip else None,
+        "hero": hero,
+        "cards": [_rule_card(v) for v in current],
+        "the_day": _the_day(sess, trader, counts, trips, nets, day, today, whole.trades)
+        if day
+        else None,
         "whole": whole,
         "minimum": rule_adherence.MINIMUM,
         "governed_href": SM.see_all_href("risk", rules="governed") if whole.governed else None,
-        "challenge": challenge,
         "notes": list(notes),
-        "told": _told(sess, trader),
-        "kinds": chips.FACTORS,
+        # his rules no longer in force (replaced, paused or for one day), folded at the foot
+        "earlier": earlier,
     }
 
 

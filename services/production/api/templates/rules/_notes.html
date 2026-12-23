@@ -1,0 +1,11 @@
+{#- Before a trade, once he has a note: his latest notes, each its day, book and reason, as the
+    tab listed them. Never a result beside his reason. Its own ticket draws the trade each
+    note met. -#}
+<section class="card rx-notes" aria-labelledby="rx-notes-title" data-block="notes">
+  <div class="rx-head"><h2 class="card-title" id="rx-notes-title">Before a trade</h2><a class="link" href="/rules/click">Add one ›</a></div>
+  <ul class="rx-notes__rows">
+    {%- for n in notes %}
+    <li class="body-small">{{ n.entered_at|local_day }} · {{ n.book }} · {{ n.reason }}</li>
+    {%- endfor %}
+  </ul>
+</section>

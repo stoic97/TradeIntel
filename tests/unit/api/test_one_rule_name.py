@@ -113,9 +113,13 @@ def test_the_rules_page_names_each_kind_by_its_own_name(
     send(client)
     rid = _add(engine, kind, value)
     monkeypatch.setattr(routes_rules, "trader_today", lambda: date(2024, 1, 5))
-    page = client.get("/rules").text
+    # Since 1396 the tab draws a day only when one is asked for (Home's line asks for one), and
+    # each rule is a row of "Your rules" (rx-card).
+    page = client.get("/rules?day=2024-01-05").text
     assert name in words(_section(page, "today"))
-    assert words(_section(page, "rule")).startswith(name)
+    card = re.search(r'<div class="rx-card"[^>]*>(.*?)<details', page, re.DOTALL)
+    assert card, "no rule card"
+    assert words(card.group(1)).startswith(name)
     trades = words(client.get(f"/rules/trades?rule={rid}&which=after").text)
     assert name in trades
     for said in (words(page), trades):
@@ -136,7 +140,8 @@ def test_before_the_session_says_the_rule_set_for_today_by_its_name(client, engi
     )
     said = words(client.get("/rules/today").text)
     assert "Set for today: At most 3 trades in a day." in said
-    rules = words(client.get("/rules").text)
+    today = routes_rules.trader_today().isoformat()  # the tab draws today when asked (1396)
+    rules = words(client.get(f"/rules?day={today}").text)
     assert "At most 3 trades in a day" in rules
     assert not SECOND_NAMES.search(said) and not SECOND_NAMES.search(rules)
 
