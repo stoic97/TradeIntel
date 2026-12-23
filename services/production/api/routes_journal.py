@@ -61,7 +61,6 @@ from services.production.journal import (
     prose,
     recency,
     remember,
-    sections,
     taps,
     wtp,
 )
@@ -201,38 +200,6 @@ def _offered(
         [j.period_start for j in journals if j.period_start == j.period_end], recency.today()
     )
     return {j.id: worth.offer(j, flags, new) for j in journals}
-
-
-@router.get("/journals", response_class=HTMLResponse)
-def journal_list(request: Request):
-    with make_session(request.app.state.engine) as sess:
-        trader, elsewhere = _gate(request, sess)
-        if elsewhere is not None:
-            return elsewhere
-        flags = worth.flags_by_day(_record(sess, trader), _unit(sess, trader))
-        first = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)
-        surface = gen.surface(sess, trader=trader, first=first)
-        # The leaving card (B7): once, ever. Drawing it is what marks it shown.
-        card = leaving.due(sess, trader, production=request.app.state.settings.production)
-        if card:
-            leaving.mark_shown(sess, trader)
-            sess.commit()
-        said_after = sections.said_after(
-            _record(sess, trader), fields.answers_by_trip(sess, trader)
-        )
-        return page(
-            request,
-            "journals.html",
-            title="Your Journals",
-            said_after=said_after,
-            latest=surface.latest,
-            catch_up_count=surface.catch_up_count,
-            started=len(first),
-            reasons={j.id: " · ".join(f.label for f in _flags_on(j, flags)) for j in first},
-            changed_ids=gen.changed_by_upload(sess, trader=trader),
-            total=surface.total,
-            leaving_card=leaving if card else None,
-        )
 
 
 @router.post("/leaving-card")
@@ -543,14 +510,33 @@ def journal_day_answer(
 
 @router.get("/journals/{journal_id}", response_class=HTMLResponse)
 def journal_page(request: Request, journal_id: int):
+    return _day_page(request, journal_id)
+
+
+def day_context(request: Request, journal_id: int) -> dict:
+    """The day page's context as its route decides it, with ``template`` naming the page it would
+    draw, read without drawing it, without marking the day opened and without writing anything
+    (the session is never committed). The Journal tab asks the day's next question from it, so
+    the question there is the one the day page asks."""
+    seen: dict = {}
+
+    def keep(_request: Request, template: str, **context) -> None:
+        seen.update(context, template=template)
+
+    _day_page(request, journal_id, render=keep, read_only=True)
+    return seen
+
+
+def _day_page(request: Request, journal_id: int, render=None, read_only: bool = False):
     with make_session(request.app.state.engine) as sess:
         trader, elsewhere = _gate(request, sess)
         if elsewhere is not None:
             return elsewhere
         journal = _owned(sess, trader, journal_id)
 
-        gen.mark_opened(sess, journal)
-        sess.commit()
+        if not read_only:
+            gen.mark_opened(sess, journal)
+            sess.commit()
 
         # Its whole-history facts read from his record now, so the paragraph and the size
         # sentence below state one usual size and one count of days (sections.with_history).
@@ -732,8 +718,9 @@ def journal_page(request: Request, journal_id: int):
             )
         prev_day = day_list[at - 1] if at else None
         next_day = day_list[at + 1] if at is not None and at + 1 < len(day_list) else None
-        sess.commit()
-        return page(
+        if not read_only:
+            sess.commit()
+        return (render or page)(
             request,
             "journal.html",
             title=f"Your Journal, {formatting.day(journal.period_start)}",

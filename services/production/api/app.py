@@ -54,6 +54,7 @@ from services.production.api import (
     routes_home,
     routes_identity,
     routes_journal,
+    routes_journal_tab,
     routes_mirror,
     routes_numbers,
     routes_password,
@@ -148,6 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_connect.router)
     app.include_router(routes_events.router)
     app.include_router(routes_budget.router)
+    app.include_router(routes_journal_tab.router)  # /journals, the Journal tab
     app.include_router(routes_journal.router)
     app.include_router(routes_rules.router)
     app.include_router(routes_week.router)
