@@ -23,7 +23,10 @@ EnvironmentFile=/etc/scope/scope.env
 ExecStart=/srv/scope/.venv/bin/python -m services.production.api.cli market-sync
 # Then each import's bar figures (TICKET-999), worked out here and stored, never in a request.
 # A oneshot runs its ExecStart lines in order, under the same limits below.
-ExecStart=/srv/scope/.venv/bin/python -m services.production.api.cli bar-figures
+# Each import is committed before the next, so the app's writes wait for one import at most,
+# never the whole run (TICKET-1408). A run takes at most 20 imports and starts none after four
+# minutes; the rest wait for the next run, ten minutes on, well inside TimeoutStartSec.
+ExecStart=/srv/scope/.venv/bin/python -m services.production.api.cli bar-figures --max-imports 20 --max-seconds 240
 
 # It must never starve the app on a 512 MB, one-vCPU droplet: lower priority, half a CPU at
 # most, and killed rather than allowed past 200 MB. A run works one day at a time, so it needs
