@@ -45,7 +45,7 @@ RISK_NAME = "Trades with a risk figure"
 
 
 def plain(markup: str) -> str:
-    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", markup))).strip()
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", markup))).strip()
 
 
 def tab(html: str) -> str:
@@ -113,7 +113,11 @@ def test_the_risk_list_without_fall_keeps_its_own_name_and_way_back(client, monk
     assert tab(html) == f"{RISK_NAME}: see all trades · PlusEV Scope"
     assert h1(html) == "The trades behind this"
     bar = path_bar(html)
-    assert re.findall(r'href="([^"]*)"', bar) == ["/mirror/fact/risk", "/mirror", "/mirror/fact/risk"]
+    assert re.findall(r'href="([^"]*)"', bar) == [
+        "/mirror/fact/risk",
+        "/mirror",
+        "/mirror/fact/risk",
+    ]
     assert 'aria-current="page">See all trades</span>' in bar
     assert HEADING not in html and DATES not in html and MONEY not in bar
 
