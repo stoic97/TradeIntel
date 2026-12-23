@@ -113,15 +113,18 @@ like a problem with the venv rather than with where the interpreter went:
     mkdir -p /opt/uv/python
     UV_PYTHON_INSTALL_DIR=/opt/uv/python uv python install 3.11
     chmod -R a+rX /opt/uv
-    UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research
+    UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research
     chown -R scope:scope /srv/scope
 
 Now the file key, from the project's own environment:
 
-    uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    uv run --no-sync python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 
 The research group is not installed on the server: it is the Bayesian stack, the
-product does not import it, and leaving it out keeps the box small.
+product does not import it, and leaving it out keeps the box small. Nor is the
+dev group (pytest, pytest-cov, coverage, pytest-xdist, ruff): `uv sync` installs it unless told
+`--no-dev`, and every server `uv run` says `--no-sync` so it does not sync it back. On a box that
+already has them, the first install with `--no-dev` removes the dev packages; that is expected.
 
 ## 4. Run it
 
@@ -467,7 +470,7 @@ with `git switch main`.
       RP=/var/backups/scope/scope-$(date -u +%Y%m%dT%H%M%SZ).db
       sqlite3 /srv/scope/data/scope.db ".backup '$RP'" && chmod 600 "$RP" && echo "restore point: $RP" || stop "the backup failed"
       git checkout --quiet "$TAG" || stop "git checkout $TAG failed; the service was not restarted"
-      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research || stop "uv sync failed"
+      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research || stop "uv sync failed"
       cmp -s deploy/scope.service /etc/systemd/system/scope.service || { cp deploy/scope.service /etc/systemd/system/ && systemctl daemon-reload && echo "unit updated"; } || stop "scope.service was not installed"
       for u in scope-market.service scope-market.timer; do [ -f deploy/$u ] || { echo "$u: not in $TAG, skipped"; continue; }; cmp -s deploy/$u /etc/systemd/system/$u || { cp deploy/$u /etc/systemd/system/ && systemctl daemon-reload && echo "$u updated"; } || stop "$u was not installed"; done
       cmp -s deploy/backup.sh /etc/cron.daily/scope-backup || { cp deploy/backup.sh /etc/cron.daily/scope-backup && chmod 755 /etc/cron.daily/scope-backup && echo "backup script updated"; } || stop "the backup script was not installed"
@@ -489,7 +492,7 @@ exact restore point; rollback for this release is that snapshot, not a checkout:
       sqlite3 /srv/scope/data/scope.db ".backup '$RP'" && chmod 600 "$RP" && echo "restore point: $RP" || stop "the backup failed"
       test "$(sqlite3 "$RP" "PRAGMA integrity_check;")" = ok || stop "integrity_check on $RP was not ok, never restore from it"; echo "integrity_check: ok"
       git checkout --quiet "$TAG" || stop "git checkout $TAG failed"
-      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research || stop "uv sync failed"
+      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research || stop "uv sync failed"
       cmp -s deploy/scope.service /etc/systemd/system/scope.service || { cp deploy/scope.service /etc/systemd/system/ && systemctl daemon-reload && echo "unit updated"; } || stop "scope.service was not installed"
       for u in scope-market.service scope-market.timer; do [ -f deploy/$u ] || { echo "$u: not in $TAG, skipped"; continue; }; cmp -s deploy/$u /etc/systemd/system/$u || { cp deploy/$u /etc/systemd/system/ && systemctl daemon-reload && echo "$u updated"; } || stop "$u was not installed"; done
       cmp -s deploy/backup.sh /etc/cron.daily/scope-backup || { cp deploy/backup.sh /etc/cron.daily/scope-backup && chmod 755 /etc/cron.daily/scope-backup && echo "backup script updated"; } || stop "the backup script was not installed"
@@ -565,7 +568,7 @@ The previous tag is the second line of:
       PREV=v2026.11.07
       stop() { echo "STOP: $1"; exit 1; }
       git checkout --quiet "$PREV" || stop "git checkout $PREV failed; the service was not restarted"
-      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research || stop "uv sync failed"
+      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research || stop "uv sync failed"
       cmp -s deploy/scope.service /etc/systemd/system/scope.service || { cp deploy/scope.service /etc/systemd/system/ && systemctl daemon-reload && echo "unit updated"; } || stop "scope.service was not installed"
       cmp -s deploy/backup.sh /etc/cron.daily/scope-backup || { cp deploy/backup.sh /etc/cron.daily/scope-backup && chmod 755 /etc/cron.daily/scope-backup && echo "backup script updated"; } || stop "the backup script was not installed"
       chown -R scope:scope /srv/scope || stop "chown failed"
@@ -586,7 +589,7 @@ uploads) is lost; say so in the log.
       stop() { echo "STOP: $1; the service is DOWN, restart it or roll back"; exit 1; }
       cp "$RP" /srv/scope/data/scope.db && rm -f /srv/scope/data/scope.db-wal /srv/scope/data/scope.db-shm || stop "the restore point could not be copied back and the live database may be half written: copy $RP over it by hand first"
       git checkout --quiet "$PREV" || stop "git checkout $PREV failed"
-      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research || stop "uv sync failed"
+      UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research || stop "uv sync failed"
       cmp -s deploy/scope.service /etc/systemd/system/scope.service || { cp deploy/scope.service /etc/systemd/system/ && systemctl daemon-reload && echo "unit updated"; } || stop "scope.service was not installed"
       cmp -s deploy/backup.sh /etc/cron.daily/scope-backup || { cp deploy/backup.sh /etc/cron.daily/scope-backup && chmod 755 /etc/cron.daily/scope-backup && echo "backup script updated"; } || stop "the backup script was not installed"
       chown -R scope:scope /srv/scope || stop "chown failed"

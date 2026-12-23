@@ -45,6 +45,7 @@ from services.production.api import (
     routes_connect_upstox,
     routes_connect_zerodha,
     routes_consent,
+    routes_day_in,
     routes_deletion,
     routes_eligibility,
     routes_events,
@@ -54,6 +55,7 @@ from services.production.api import (
     routes_home,
     routes_identity,
     routes_journal,
+    routes_journal_tab,
     routes_mirror,
     routes_numbers,
     routes_password,
@@ -124,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_identity.router)
     app.include_router(routes_google.router)
     app.include_router(routes_password.router)
+    app.include_router(routes_day_in.router)
     app.include_router(routes_api.router)  # Scope API v1 and its keys
     app.include_router(routes_consent.router)
     app.include_router(routes_upload.router)
@@ -148,6 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_connect.router)
     app.include_router(routes_events.router)
     app.include_router(routes_budget.router)
+    app.include_router(routes_journal_tab.router)  # /journals, the Journal tab
     app.include_router(routes_journal.router)
     app.include_router(routes_rules.router)
     app.include_router(routes_week.router)

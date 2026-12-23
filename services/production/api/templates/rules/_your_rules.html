@@ -1,0 +1,25 @@
+{#- Your rules: each rule in force by its one name (chips.name), the days he traded and kept it,
+    Keep it / Change it / Pause it (the /rules/choice form) and since when. No day strip and no
+    after-the-line figure: Home's focus and the challenge draw days, and the trades that broke a
+    rule are the pay card's. Trade by trade stays, folded, under each rule: the trades it counted,
+    their charges where known, and kept on k of n trades once the stated number is reached. -#}
+{% from "_rule_card.html" import trade_by_trade %}
+<section class="card rx-rules" aria-labelledby="rx-rules-title" data-block="rules">
+  <div class="rx-head"><h2 class="card-title" id="rx-rules-title">Your rules</h2><a class="link" href="/rules/set">Set a rule ›</a></div>
+  {%- for c in cards %}
+  <div class="rx-card" data-rule="{{ c.id }}">
+    <p class="rx-card__name">{{ c.name }}</p>
+    <p class="rx-card__stat"><span class="num">{{ Figure(c.kept, "days")|count }}</span> of <span class="num">{{ Figure(c.traded, "days")|count }}</span> {{ "day" if c.traded == 1 else "days" }} you traded, kept</p>
+    <form method="post" action="/rules/choice" class="rx-card__acts">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="rule" value="{{ c.id }}">
+      <input type="hidden" name="next" value="/rules">
+      <button class="rx-card__act" type="submit" name="choice" value="keep">Keep it</button>
+      <a class="rx-card__act" href="/rules/set?factor={{ c.kind }}">Change it</a>
+      <button class="rx-card__act" type="submit" name="choice" value="pause">Pause it</button>
+      <span class="rx-card__since">since {{ c.since|day }}</span>
+    </form>
+    {{ trade_by_trade(c.view) }}
+  </div>
+  {%- endfor %}
+</section>

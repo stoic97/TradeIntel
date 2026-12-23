@@ -116,7 +116,12 @@ def test_a_connected_trader_sees_the_chip_on_every_signed_in_page(client, engine
     assert "img/brokers/dhan.png" in line and _fetched_words(row.last_fetched_at) in _text(line)
     # The Account page draws no chip: the broker shows once there, in Your brokers.
     assert '<section class="account-chip"' not in him.get("/account").text
-    for path in ("/journals", "/upload"):
+    # TICKET-1387: the Journal tab draws the same one line as Home, and no chip.
+    tab = him.get("/journals").text
+    assert '<section class="account-chip"' not in tab
+    line = re.search(r'<p class="hs-chipline jx-chipline">.*?</p>', tab, flags=re.S).group(0)
+    assert "img/brokers/dhan.png" in line and _fetched_words(row.last_fetched_at) in _text(line)
+    for path in ("/journals/catch-up", "/upload"):
         page = him.get(path)
         assert page.status_code == 200, path
         chip = _chip(page.text)
@@ -142,7 +147,12 @@ def test_the_full_client_id_and_the_token_never_appear(client, engine):
         },
         follow_redirects=False,
     )
-    for path in (answer.headers["location"], "/journals", "/account", "/connect/dhan/disconnect"):
+    for path in (
+        answer.headers["location"],
+        "/journals/catch-up",
+        "/account",
+        "/connect/dhan/disconnect",
+    ):
         page = client.get(path)
         assert CLIENT_ID not in page.text, path
         assert token not in page.text, path
@@ -151,11 +161,11 @@ def test_the_full_client_id_and_the_token_never_appear(client, engine):
 def test_the_states_are_words(client, engine):
     him = _connected(client)
     _set(engine, fetch_started_at=datetime.now(UTC))
-    assert FETCHING in _text(_chip(him.get("/journals").text))
+    assert FETCHING in _text(_chip(him.get("/journals/catch-up").text))
     _set(engine, fetch_started_at=None, last_fetched_at=None)
-    assert NOT_YET in _text(_chip(him.get("/journals").text))
+    assert NOT_YET in _text(_chip(him.get("/journals/catch-up").text))
     _set(engine, key_expires_at=datetime.now(UTC) - timedelta(minutes=1))
-    chip = _chip(him.get("/journals").text)
+    chip = _chip(him.get("/journals/catch-up").text)
     assert PASTE_AGAIN in _text(chip)
     assert 'href="/connect/dhan?again=1"' in chip
     assert FETCH_NOW not in _text(chip), "no Fetch now once the key has ended"
@@ -163,7 +173,7 @@ def test_the_states_are_words(client, engine):
 
 def test_with_only_a_file_the_chip_says_whose_file_and_when(client, engine):
     upload(client, DUPES / "clean.csv")
-    chip = _chip(client.get("/journals").text)
+    chip = _chip(client.get("/journals/catch-up").text)
     today = datetime.now(IST)
     assert f"From your file of {today:%d} {today:%b} {today:%Y}" in _text(chip)
     assert FETCH_NOW not in _text(chip)
@@ -193,7 +203,7 @@ def test_one_trader_never_sees_anothers_connection(client, engine):
 
     _connected(client)
     other = another_trader(client, engine, "someone-else")
-    page = other.get("/journals").text
+    page = other.get("/journals/catch-up").text
     chip = _text(_chip(page))
     # His own record is a Dhan file, so his chip is that file's; rikk's connection is not his.
     assert chip.startswith("Dhan From your file of"), chip
@@ -202,7 +212,7 @@ def test_one_trader_never_sees_anothers_connection(client, engine):
 
 
 def test_the_chip_says_nothing_about_the_trades(client, engine):
-    text = _text(_chip(_connected(client).get("/journals").text)).lower()
+    text = _text(_chip(_connected(client).get("/journals/catch-up").text)).lower()
     for word in ("₹", "profit", "loss", "win", "good", "bad", "trades fetched"):
         assert word not in text, word
 
@@ -210,7 +220,7 @@ def test_the_chip_says_nothing_about_the_trades(client, engine):
 # ---------- gate 2: Fetch now, one run at a time ----------
 
 
-def _fetch_now(client, back="/journals"):
+def _fetch_now(client, back="/journals/catch-up"):
     return client.post(
         "/connect/dhan/fetch",
         data={"csrf_token": token_for(client), "back": back},
@@ -219,7 +229,7 @@ def _fetch_now(client, back="/journals"):
 
 
 def test_fetch_now_is_a_form_beside_the_chip_while_the_key_is_live(client, engine):
-    chip = _chip(_connected(client).get("/journals").text)
+    chip = _chip(_connected(client).get("/journals/catch-up").text)
     assert 'action="/connect/dhan/fetch"' in chip and 'method="post"' in chip
     assert FETCH_NOW in _text(chip)
 
@@ -234,7 +244,7 @@ def test_fetch_now_runs_the_fetch_once_five_minutes_have_passed(client, engine):
     before = _row(engine).last_fetched_at
     answer = _fetch_now(him)
     assert answer.status_code == 303
-    assert answer.headers["location"].startswith("/journals")
+    assert answer.headers["location"].startswith("/journals/catch-up")
     assert any("/v2/trades/" in url for _, url, _ in fake.calls), "Fetch now did not ask Dhan"
     assert _row(engine).last_fetched_at > before
     assert DONE in _text(him.get(answer.headers["location"]).text)
@@ -291,7 +301,7 @@ def test_fetch_now_without_a_session_goes_to_sign_in(client):
 
 
 def test_the_menu_lists_his_account_then_the_three_actions(client, engine):
-    chip = _chip(_connected(client).get("/journals").text)
+    chip = _chip(_connected(client).get("/journals/catch-up").text)
     menu = re.search(r"<details class=\"account-chip__manage\".*?</details>", chip, flags=re.S)
     assert menu, "the menu is a details element"
     text = _text(menu.group(0))
@@ -352,7 +362,7 @@ def test_a_later_visit_does_not_repeat_it(client, engine):
 
 
 def test_every_action_in_the_chip_works_without_a_script(client, engine):
-    chip = _chip(_connected(client).get("/journals").text)
+    chip = _chip(_connected(client).get("/journals/catch-up").text)
     assert "<details" in chip and "<summary" in chip
     assert "onclick" not in chip and "<script" not in chip
     for form in re.findall(r"<form.*?</form>", chip, flags=re.S):
