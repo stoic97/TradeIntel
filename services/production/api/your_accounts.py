@@ -1,4 +1,4 @@
-"""Your accounts on the Account page: every connection and every uploaded tradebook, and its state.
+"""Your brokers on the Account page: every connection and every uploaded tradebook, and its state.
 
 One row per broker connection (``broker_connection`` and, for a broker signed in to with his own
 app, ``broker_app``) and one per broker whose tradebook he uploaded (his imports that a sync did
@@ -38,7 +38,7 @@ from services.production.accounts import broker_connection as bc
 from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
 from services.production.db import models as m
 
-HEADING = "Your accounts"
+HEADING = "Your brokers"
 INTRO = (
     "Each broker you connected and each tradebook you uploaded. All of them feed your one record."
 )
