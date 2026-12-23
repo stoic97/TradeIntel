@@ -474,9 +474,12 @@ def losing_days(trips: list[Trip]) -> list[Decimal]:
     return [d.net for d in daily_series(same_day_trips(trips)) if d.net < 0]
 
 
-def usual_of(losing: list[Decimal]) -> Decimal:
+def usual_of_or_none(losing: list[Decimal]) -> Decimal | None:
     """His usual losing day: the median of ``losing_days``, an even count the mean of the middle
-    two. The one place the Journal and Your process take it from."""
+    two; None under USUAL_LOSING_DAY_MINIMUM losing days. The one place the Journal and Your
+    process take it from, the minimum with it, so both pages give one answer."""
+    if len(losing) < USUAL_LOSING_DAY_MINIMUM:
+        return None
     return Decimal(median(losing))
 
 
@@ -498,9 +501,10 @@ def usual_losing_day(
         return None
     if losing is None:
         losing = [d.net for d in days if d.net < 0]
-    if len(losing) < USUAL_LOSING_DAY_MINIMUM:
+    usual = usual_of_or_none(losing)
+    if usual is None:
         return None
-    return UsualLosingDay(median=usual_of(losing), days=len(losing), this_day=this)
+    return UsualLosingDay(median=usual, days=len(losing), this_day=this)
 
 
 def closes_on_a_later_day(trips: list[Trip]) -> bool:
