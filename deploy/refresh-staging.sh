@@ -138,7 +138,7 @@ git -c safe.directory="$STAGING" -C "$STAGING" checkout --quiet --force --detach
 echo "at $(git -c safe.directory="$STAGING" -C "$STAGING" log -1 --format='%h %s')"
 
 step "5/9 install dependencies"
-(cd "$STAGING" && UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research)
+(cd "$STAGING" && UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research)
 
 step "6/9 re-seed the UAT test accounts, then hand the checkout to the scope user"
 # TICKET-1263. Staging is rebuilt from production's backup, so the accounts the testers made

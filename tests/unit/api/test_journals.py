@@ -58,12 +58,16 @@ def _linked(html: str) -> set[int]:
     return {int(x) for x in re.findall(r'/journals/(\d+)"', html)}
 
 
-def test_the_list_shows_five_at_most_and_counts_the_rest(engine, client):
-    """Which five: the days the report named (test_journals_worth_writing)."""
+def test_the_tab_shows_five_days_at_most_and_links_the_rest(engine, client):
+    """TICKET-1387: "Your days" is the last five day Journals and "Days worth a look" the days
+    the report named (test_journals_worth_writing), five at most each; every day is on
+    catch-up."""
     body = client.get("/journals").text
-    shown = _linked(body)
-    assert 0 < len(shown) <= 5, f"{len(shown)} journals on the surface"
-    assert "catch-up" in body.lower() or "earlier journal" in body.lower()
+    days = re.findall(r'class="jx-week__day[^"]*" href="/journals/(\d+)"', body)
+    named = re.findall(r'class="jx-worth__row" href="/journals/(\d+)"', body)
+    assert 0 < len(days) <= 5, f"{len(days)} days under Your days"
+    assert len(named) <= 5, f"{len(named)} days worth a look"
+    assert 'href="/journals/catch-up"' in body
 
 
 def _every_month(client) -> str:

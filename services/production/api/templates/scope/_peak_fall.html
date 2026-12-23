@@ -1,11 +1,11 @@
 {#- His max drawdown (peak to trough). Words D9-signed on the tickets; every number is a Figure. -#}
-{% from "_components.html" import chart_caption %}
+{% from "_components.html" import chart_caption, drawdown_line %}
 <section class="peak-fall" aria-labelledby="peak-fall-title">
   <h2 class="subhead" id="peak-fall-title">Your max drawdown (peak to trough)</h2>
   {%- if pf.none %}
   <p class="mirror mirror--card">No drawdown from a peak in this period</p>
   {%- else %}
-  <p class="mirror mirror--card peak-fall__fact"><span class="nowrap">{{ Figure(pf.amount, "rupees")|rupees(signed=false) }}</span>, from {% if pf.from_day %}{{ pf.from_day|day }}{% else %}the start of your file{% endif %} to {{ pf.to_day|day }}</p>
+  <p class="mirror mirror--card peak-fall__fact">{{ drawdown_line(pf.amount, pf.from_day, pf.to_day) }}</p>
   {%- set days_word = "day" if pf.fall.days_below == 1 else "days" %}
   {%- if pf.back_day %}
   <p class="mirror mirror--card peak-fall__fact">Time to recover: <span class="num">{{ Figure(pf.fall.days_below, "trading days")|count }}</span> trading {{ days_word }}</p>

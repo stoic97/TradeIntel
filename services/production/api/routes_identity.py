@@ -30,6 +30,7 @@ from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from services.production.notify import day_in
 
 router = APIRouter()
 
@@ -94,6 +95,15 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
 
     context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
+    # The nav's own context: the days waiting on his Journal tab, read once, only when drawn.
+    # Never on /sample (the trader there is invented) or the admin pages.
+    from services.production.api import journal_due
+
+    elsewhere = context.get("sample") or request.url.path.startswith("/admin")
+    own = None if elsewhere else session
+    context.setdefault(
+        "journal_due", journal_due.for_request(request, own, _settings(request).secret_key)
+    )
     # What the record's lines count (ctr.adapters.units), decided once by its reader. The page
     # is drawn with that unit current, so every count it prints says its noun (unit_noun), and
     # the layout says the unit's line once. Nothing rendered is rewritten afterwards.
@@ -280,6 +290,12 @@ def _set_session_cookie(response, request: Request, session: auth.Session) -> No
         max_age=60 * 60 * 24 * 30,
         path="/",
     )
+
+
+def after_sign_in(request: Request, sess, trader: m.Trader) -> str:
+    """Where a sign-in goes: the day Journal a "Your day is in" email was opening when it had to
+    stop at sign-in, else where landing_for says he belongs."""
+    return day_in.return_to(request.cookies.get(day_in.RETURN_COOKIE)) or landing_for(sess, trader)
 
 
 def landing_for(sess, trader: m.Trader) -> str:
@@ -494,8 +510,9 @@ def login(
             )
 
         session = _session_for(request, trader)
-        response = RedirectResponse(landing_for(sess, trader), status_code=303)
+        response = RedirectResponse(after_sign_in(request, sess, trader), status_code=303)
         _set_session_cookie(response, request, session)
+        response.delete_cookie(day_in.RETURN_COOKIE, path="/")
         return response
 
 
@@ -562,6 +579,11 @@ def account_page(
         .limit(your_accounts.UPLOADS_SHOWN)
     ).all()
     current = loader.current_import(sess, trader)
+    read_again_id = current.id if current and pl.read_again_due(sess, current) else None
+    if read_again_id is not None and all(imp.id != read_again_id for imp in imports):
+        # The upload his record reads, due a re-read, is older than the newest few: it is
+        # listed after them, so its offer to read it again is still on the page.
+        imports = [*imports, current]
     return page(
         request,
         "account.html",
@@ -573,7 +595,7 @@ def account_page(
         login_id=trader.login_id,
         imports=imports,
         changes=_upload_changes(sess, trader),
-        read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
+        read_again_id=read_again_id,
         reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
         api_keys=api_keys.live(sess, trader),
         new_key=new_key,
@@ -591,4 +613,6 @@ def account_page(
             select(m.RecoveryEmail).where(m.RecoveryEmail.trader_id == trader.id)
         ).first(),
         recovery_note=recovery_note,
+        day_in_on=day_in.is_on(trader),
+        day_in_address=day_in.address(sess, trader) is not None,
     )

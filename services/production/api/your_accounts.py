@@ -42,7 +42,8 @@ HEADING = "Your accounts"
 INTRO = (
     "Each broker you connected and each tradebook you uploaded. All of them feed your one record."
 )
-NOTHING = "Nothing connected or uploaded yet."
+NOTHING = "None yet."  # the Account page's own words, D9-signed by rikk in its review (23 Dec)
+NOTHING_LINK = "Connect a broker or upload a tradebook"
 CONNECTED = "Connected"
 UPLOADED_BOOK = "Uploaded tradebook"
 

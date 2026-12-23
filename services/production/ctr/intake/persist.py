@@ -220,6 +220,13 @@ def count_set_aside(rows: Iterable[m.ImportRow]) -> SetAside:
     return SetAside(unread=unread, own_lines=own_lines, repeats=excluded - own_lines)
 
 
+def excluded_by_kind(excluded):
+    """The excluded rows, each a ``(row_no, reason)``, split as ``count_set_aside`` counts them:
+    the broker's own lines, then the rows that repeat a trade already in the file."""
+    own = [row for row in excluded if row[1] == table.NOT_A_TRADE]
+    return own, [row for row in excluded if row[1] != table.NOT_A_TRADE]
+
+
 def set_aside(sess: Session, imp: m.Import) -> SetAside:
     """``count_set_aside`` over this import's stored rows."""
     return count_set_aside(

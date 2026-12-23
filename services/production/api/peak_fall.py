@@ -20,6 +20,13 @@ from services.production.mirror import metrics as mx
 FILTER = "deepest"
 """The trade list's choice for the trades in the fall (``trade_list``'s ``fall`` filter)."""
 
+FACT = "money"
+"""The fact the fall sits on: the list of its trades leads back there."""
+
+LIST_HEADING = "The trades closed in your max drawdown"
+LIST_CRUMB = "Your max drawdown"
+"""The list of the fall's trades, named for what it is: its heading, and its place in the path."""
+
 WIDTH, HEIGHT, PAD = 320.0, 96.0, 4.0
 
 
@@ -92,4 +99,18 @@ def view(trips: list[mx.Trip]) -> dict:
             ("From", "To", "Fall", "Trading days below", "Back at the peak"),
             caption="Your max drawdown, as numbers",
         ),
+    }
+
+
+def list_head(fall: mx.PeakFall) -> dict:
+    """What the list of the fall's trades is headed with: its name, the tab's title with the fall's
+    dates, and the money page's own line for the fall (the amount, from, to)."""
+    from_said = formatting.day(fall.from_day) if fall.from_day else "the start of your file"
+    return {
+        "heading": LIST_HEADING,
+        "crumb": LIST_CRUMB,
+        "title": f"{LIST_HEADING}, from {from_said} to {formatting.day(fall.to_day or '')}",
+        "amount": printed(fall),
+        "from_day": fall.from_day,
+        "to_day": fall.to_day,
     }

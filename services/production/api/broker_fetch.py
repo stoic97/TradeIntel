@@ -56,6 +56,7 @@ from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.journal import generate as gen
+from services.production.notify import day_in
 
 logger = logging.getLogger(__name__)
 
@@ -200,8 +201,9 @@ def _ingest(
         imp.rows_in,
         imp.rows_parsed,
     )
-    gen.for_import(sess, trader=trader)
+    written = gen.for_import(sess, trader=trader)
     sess.commit()
+    day_in.after_import(request.app, sess, trader, written)  # "Your day is in"; never raises
     progress(BUILT)
 
 

@@ -133,7 +133,7 @@ def test_a_typed_broker_not_on_the_list_shows_other_broker_from_your_file(fresh)
     assert re.search(r'broker-logo--mark"[^>]*aria-hidden="true">\+</span>', line.group(0))
     # The Account page draws no chip: the broker shows once there, in Your brokers.
     assert '<section class="account-chip"' not in fresh.get("/account").text
-    for path in ("/journals", "/upload"):
+    for path in ("/journals/catch-up", "/upload"):
         page = fresh.get(path)
         assert page.status_code == 200, path
         chip = _chip(page.text)
@@ -152,7 +152,7 @@ def test_a_typed_broker_not_on_the_list_shows_other_broker_from_your_file(fresh)
 
 def test_a_broker_chosen_from_the_list_shows_its_name_from_your_file(fresh):
     _read_by_columns(fresh, "kotak")
-    chip = _chip(fresh.get("/journals").text)
+    chip = _chip(fresh.get("/journals/catch-up").text)
     assert chip, "no chip for a Kotak file read from confirmed columns"
     text = _text(chip)
     assert text.startswith(f"{KOTAK} {_from_today()}"), text
@@ -168,7 +168,7 @@ def test_a_broker_chosen_from_the_list_shows_its_name_from_your_file(fresh):
 )
 def test_the_manage_menu_is_a_file_records_menu(fresh, broker, name, shown):
     _read_by_columns(fresh, broker, name)
-    chip = _chip(fresh.get("/journals").text)
+    chip = _chip(fresh.get("/journals/catch-up").text)
     menu = _menu(chip)
     assert menu, "no Manage menu"
     text = _text(menu)
@@ -188,7 +188,7 @@ def test_the_manage_menu_is_a_file_records_menu(fresh, broker, name, shown):
 
 def test_the_chip_says_nothing_about_the_trades_and_another_trader_has_none(fresh):
     _read_by_columns(fresh, "other", name="Hill Securities")
-    text = _text(_chip(fresh.get("/journals").text)).lower()
+    text = _text(_chip(fresh.get("/journals/catch-up").text)).lower()
     for word in ("₹", "profit", "loss", "trades", "reliance"):
         assert word not in text, word
     other = worlds.log_in(fresh.app, "other")

@@ -260,7 +260,8 @@ def test_the_foot_offers_another_broker_and_an_upload(client):
 
 def test_with_nothing_connected_or_uploaded_the_list_says_so(client):
     listed = _list(_account(client))
-    assert "Nothing connected or uploaded yet." in _text(listed)
+    said = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", "", listed)))
+    assert "None yet. Connect a broker or upload a tradebook." in said
     assert _rows(_account(client)) == []
 
 
