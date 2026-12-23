@@ -32,6 +32,16 @@ minimum from metrics as the Journal, so both pages give one answer. The same rec
 first nine same-day losing days only (01 Oct to 13 Oct): 9 losing days, one short. Neither page
 prints a usual losing day; Your process says "9 losing days: too few for this line." Before, it
 printed the median of the nine, -500.
+
+A day-level file (main after 1390, 23 Dec 2026): the same record with every side at midnight, the
+way a file with each trade's day and no time reads. Its day has no path to draw, so the day page
+takes the usual from its second place; it gives the same answer: across 10 losing days, ₹550.
+Before, that place took every trade, the held loss in: across 11 losing days, ₹600. On the
+nine-day record it took the same place whenever the Journal had no usual, and printed across 10
+losing days (the nine and the held loss), ₹550; now it prints none.
+
+The Journal day's usual reads 1390's block: "This day", "Your usual losing day", and "Across your
+N losing days." under them.
 """
 
 from __future__ import annotations
@@ -76,17 +86,22 @@ def _row(tid: str, day: str, opened: str, closed: str, net: int, closed_on: str 
     }
 
 
-def record(losing_days: tuple[str, ...] = LOSING_DAYS) -> list[dict]:
+def record(losing_days: tuple[str, ...] = LOSING_DAYS, timed: bool = True) -> list[dict]:
+    """``timed=False``: every side at midnight, a day-level file's trade with no time."""
+
+    def at(hhmm: str) -> str:
+        return hhmm if timed else "00:00"
+
     rows = []
     for k, day in enumerate(losing_days, start=1):  # two trades of k x 50: day k loses k x 100
         rows += [
-            _row(f"l{k:02d}a", day, "10:10", "10:40", -50 * k),
-            _row(f"l{k:02d}b", day, "11:10", "11:40", -50 * k),
+            _row(f"l{k:02d}a", day, at("10:10"), at("10:40"), -50 * k),
+            _row(f"l{k:02d}b", day, at("11:10"), at("11:40"), -50 * k),
         ]
-    rows.append(_row("held", HELD_OPENED, "10:10", "11:00", -20000, closed_on=HELD_CLOSED))
+    rows.append(_row("held", HELD_OPENED, at("10:10"), at("11:00"), -20000, closed_on=HELD_CLOSED))
     rows += [
-        _row("w1", WON_DAY, "10:10", "10:40", 50),
-        _row("w2", WON_DAY, "11:10", "11:40", 50),
+        _row("w1", WON_DAY, at("10:10"), at("10:40"), 50),
+        _row("w2", WON_DAY, at("11:10"), at("11:40"), 50),
     ]
     return rows
 
@@ -110,11 +125,16 @@ def nine_client(engine):
     return journals_client(engine, record(NINE_DAYS))
 
 
+@pytest.fixture()
+def timeless_client(engine):
+    return journals_client(engine, record(timed=False))
+
+
 def plain(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
-def journal_day(client, engine, day: str) -> str:
+def journal_day_html(client, engine, day: str) -> str:
     """The day with its result open: he skips the questions (1152's plain link)."""
     jid = next(j.id for j in _journals(engine) if j.period_start == day == j.period_end)
     page = client.get(f"/journals/{jid}").text
@@ -123,20 +143,28 @@ def journal_day(client, engine, day: str) -> str:
             f"/journals/{jid}/remember",
             data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)},
         )
-    return plain(client.get(f"/journals/{jid}?then=day").text)
+    return client.get(f"/journals/{jid}?then=day").text
 
 
+def journal_day(client, engine, day: str) -> str:
+    return plain(journal_day_html(client, engine, day))
+
+
+USUAL_BLOCK = re.compile(r'<div class="jx-usual">(.*?)</div>', re.S)
 USUAL_LINE = re.compile(
-    r"Across your (\d+) losing days, the usual one ended about ₹([\d,]+) down\. "
-    r"This one ended ₹([\d,]+) down\."
+    r"This day −₹([\d,]+) Your usual losing day −₹([\d,]+) Across your (\d+) losing days\."
 )
 
 
 def journal_usual(client, engine, day: str) -> tuple[str, ...]:
-    page = journal_day(client, engine, day)
-    found = USUAL_LINE.search(page)
-    assert found, page
-    return found.groups()
+    """(losing days, usual, this day) from the day page's own usual block."""
+    page = journal_day_html(client, engine, day)
+    block = USUAL_BLOCK.search(page)
+    assert block, plain(page)
+    found = USUAL_LINE.fullmatch(plain(block.group(1)))
+    assert found, plain(block.group(1))
+    this, usual, days = found.groups()
+    return days, usual, this
 
 
 def process_usual(client) -> set[str]:
@@ -172,9 +200,10 @@ def test_nine_losing_days_is_one_short_of_the_minimum():
 
 
 def test_below_the_minimum_neither_page_prints_a_usual_losing_day(nine_client, engine):
-    day = journal_day(nine_client, engine, NINE_READ_DAY)
+    html = journal_day_html(nine_client, engine, NINE_READ_DAY)
+    day = plain(html)
     assert "900" in day, "the day's own result is still printed"
-    assert not USUAL_LINE.search(day) and "the usual one ended" not in day, day
+    assert not USUAL_BLOCK.search(html) and "usual losing day" not in day.lower(), day
     assert process_usual(nine_client) == set()
     assert "usual losing day:" not in day_control_text(nine_client)
 
@@ -183,3 +212,22 @@ def test_below_the_minimum_your_process_says_too_few(nine_client):
     assert day_control_text(nine_client) == ("Day control 9 losing days: too few for this line."), (
         "the count and the too-few line, never the median of the nine"
     )
+
+
+DRAWN = "at worst; finished"  # the drawn path's own line under the day
+
+
+def test_a_timed_day_draws_its_path(client, engine):
+    assert DRAWN in journal_day(client, engine, READ_DAY)
+
+
+def test_a_day_level_file_has_no_path_to_draw(timeless_client, engine):
+    # With no times there is no path, so the day page takes the usual from its own second
+    # place, not journal_context's.
+    assert DRAWN not in journal_day(timeless_client, engine, READ_DAY)
+
+
+def test_a_day_level_file_gives_the_same_usual_losing_day(timeless_client, engine):
+    days, usual, this = journal_usual(timeless_client, engine, READ_DAY)
+    assert (days, usual, this) == ("10", "550", "1,000"), "the same-day median, not the held -600"
+    assert process_usual(timeless_client) == {"550"}
