@@ -170,7 +170,8 @@ def test_the_journal_page_shows_it_after_a_real_upload(scope_environment):
         journal_id = sess.scalars(
             select(m.Journal.id).where(m.Journal.period_start == "2024-01-02")
         ).one()
-    page = client.get(f"/journals/{journal_id}").text
+    # TICKET-1390: the day's lines sit with its result, shown once the taps are answered or skipped
+    page = client.get(f"/journals/{journal_id}?then=day").text
     assert (
         "One was held past the day: opened on 02 Jan 2024, closed on 05 Feb 2024, 34 days later."
     ) in page

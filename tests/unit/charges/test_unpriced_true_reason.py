@@ -325,7 +325,8 @@ def _day_journal_page(client, engine, day: str) -> str:
             f"/journals/{journal_id}/remember",
             data={"answer": "yes", "csrf_token": CSRF.search(page.text).group(1)},
         )
-        page = client.get(f"/journals/{journal_id}")
+    # TICKET-1390: the basis lines sit under the day's result, shown once the taps are skipped
+    page = client.get(f"/journals/{journal_id}?then=day")
     assert page.status_code == 200
     return _readable(page.text)
 

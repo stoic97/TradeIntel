@@ -326,18 +326,13 @@ def test_the_trade_card_says_held_to_expiry(client, engine):
         ).first()
         assert journal is not None
         journal_id = journal.id
-    html = client.get(f"/journals/{journal_id}").text
-    # The trade cards, each up to the next: "Held to expiry" on the held trade's card, and on no
-    # other. TICKET-1240 also lists it once under "From your file" (the catalogue's T10 label),
-    # as a line that opens that same card.
-    cards = re.split(r'(?=<(?:form|div) class="card journal-trade")', html)[1:]
-    # Read on the card's head line: "How did it end?" (asked first since TICKET-1389) offers
-    # "Held to expiry" as one of its chips on any card that asks it.
-    held = [c for c in cards if "Held to expiry" in _readable(c.split("</p>")[0])]
+    # TICKET-1390: each trade is a row of the day's timeline; "Held to expiry" (the catalogue's
+    # T10 label, 1240) marks the held trade's row, and no other.
+    html = client.get(f"/journals/{journal_id}?then=day").text
+    rows = [r.split("</li>", 1)[0] for r in re.split(r'(?=<li class="jx-tl__trade")', html)[1:]]
+    held = [r for r in rows if "Held to expiry" in _readable(r)]
     assert len(held) == 1, "on the held trade's card, and only there"
-    held_id = re.search(r'id="(trade-[^"]+)"', held[0]).group(1)
-    listed = re.findall(r'href="[^"]*#([^"]+)"[^>]*>[^<]*Held to expiry', html)
-    assert listed == [held_id], "listed once, opening the held trade"
+    assert _readable(html).count("Held to expiry") == 1
 
 
 def test_with_no_close_stored_the_import_check_counts_it_and_never_says_open(client, engine):

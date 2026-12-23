@@ -206,9 +206,14 @@ def test_a_tap_in_the_hero_stores_it_and_opens_that_day_at_its_next_question(eng
         stored = fl.current(sess, journal=j, field=name, trip_id=data["trip_id"])
         assert stored is not None and stored.value == data[name]
     day = client.get(sent.headers["location"]).text
-    assert f'name="{name}" value="{data[name]}" aria-pressed="true"' in day
-    # Its next question is still asked there, unanswered.
-    assert re.search(r'type="submit" name="[a-z_]+" value="[a-z_]+" aria-pressed="false"', day)
+    # The day's story page (TICKET-1390) asks one question at a time: it opens at its next
+    # question, never the one just answered.
+    step = re.search(r'<section class="card jx-step"[^>]*>(.*?)</section>', day, re.S)
+    assert step, "the day opens at its next question"
+    shown = re.search(r"<form[^>]*>(.*?)</form>", step.group(1), re.S).group(1)
+    trip = re.search(r'name="trip_id" value="([^"]*)"', shown)
+    asked = re.search(r'<button[^>]*name="([^"]+)"', shown).group(1)
+    assert (trip.group(1) if trip else None, asked) != (data["trip_id"], name)
 
 
 def test_the_hero_carries_no_script_so_a_tap_works_without_it(client):

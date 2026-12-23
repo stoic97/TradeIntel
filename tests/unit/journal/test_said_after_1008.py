@@ -90,6 +90,16 @@ def _cards(client, journal: m.Journal) -> str:
         token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
         client.post(f"/journals/{journal.id}/remember", data={"answer": "yes", "csrf_token": token})
         page = client.get(f"/journals/{journal.id}").text
+    # TICKET-1390: the day asks one question at a time, its own question before the cards';
+    # he answers it, and the card's question follows.
+    key = re.search(r'name="key" value="([^"]+)"', page)
+    if key:
+        token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
+        client.post(
+            f"/journals/{journal.id}/day-answer",
+            data={"key": key.group(1), "answer": "yes", "csrf_token": token},
+        )
+        page = client.get(f"/journals/{journal.id}").text
     return page
 
 
@@ -148,8 +158,11 @@ def test_one_tap_on_the_card_saves_the_answer(engine, client):
     with make_session(engine) as sess:
         j = sess.get(m.Journal, journal.id)
         assert fl.current(sess, journal=j, field="exit_how", trip_id="t02").value == "closed"
-    page = client.get(f"/journals/{journal.id}").text
-    assert re.search(r'name="exit_how" value="closed" aria-pressed="true"', page)
+    # TICKET-1390: the day's timeline says it on the trade, as "You: {answer}" (a counted answer,
+    # so it may stand beside the trade's result), once the day's taps are answered or skipped.
+    page = client.get(f"/journals/{journal.id}?then=day").text
+    t02 = page.split('id="trade-t02"', 1)[1].split("</li>", 1)[0]
+    assert "You: I closed it" in re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t02))
 
 
 def test_the_card_carries_no_script(engine, client):

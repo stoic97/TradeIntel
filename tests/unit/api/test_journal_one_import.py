@@ -92,9 +92,8 @@ def _first_day_journal(engine) -> m.Journal:
 
 
 def _trade_blocks(page: str) -> list[str]:
-    return re.findall(
-        r'<p class="journal-trade__head"><span>(\d{2}:\d{2}) · ', page
-    )  # each card's open time
+    """Each trade's open time on the day's timeline (TICKET-1390), read with the day open."""
+    return re.findall(r'<span class="jx-tl__time num">(\d{2}:\d{2})</span>', page)
 
 
 def _readable(page: str) -> str:
@@ -111,14 +110,14 @@ def _last_session(client) -> str:
 
 def test_one_upload_shows_each_trade_once(engine, client):
     _upload(client, FILE)
-    page = client.get(f"/journals/{_first_day_journal(engine).id}").text
+    page = client.get(f"/journals/{_first_day_journal(engine).id}?then=day").text
     assert _trade_blocks(page) == ["09:30", "10:00"]
 
 
 def test_a_second_upload_does_not_list_the_trades_again(engine, client):
     _upload(client, FILE)
     _upload(client, FILE + "\n")
-    page = client.get(f"/journals/{_first_day_journal(engine).id}").text
+    page = client.get(f"/journals/{_first_day_journal(engine).id}?then=day").text
     assert _trade_blocks(page) == ["09:30", "10:00"]
 
 
@@ -126,7 +125,7 @@ def test_a_third_upload_does_not_list_them_a_third_time(engine, client):
     _upload(client, FILE)
     _upload(client, FILE + "\n")
     _upload(client, FILE + "\n\n")
-    page = client.get(f"/journals/{_first_day_journal(engine).id}").text
+    page = client.get(f"/journals/{_first_day_journal(engine).id}?then=day").text
     assert _trade_blocks(page) == ["09:30", "10:00"]
 
 
@@ -149,8 +148,8 @@ def test_a_trade_keeps_one_answer_after_a_second_upload(engine, client):
     """Each block is a form for one trip id, so two blocks meant two forms for one trade."""
     _upload(client, FILE)
     _upload(client, FILE + "\n")
-    page = client.get(f"/journals/{_first_day_journal(engine).id}").text
-    ids = re.findall(r'name="trip_id" value="([^"]+)"', page)
+    page = client.get(f"/journals/{_first_day_journal(engine).id}?then=day").text
+    ids = re.findall(r'<li class="jx-tl__trade" id="trade-([^"]+)"', page)
     assert len(ids) == 2 and len(set(ids)) == 2
 
 
@@ -213,7 +212,7 @@ def test_two_identical_trades_in_one_upload_both_stay(engine, client):
         sess.add(journal)
         sess.commit()
         journal_id = journal.id
-    page = client.get(f"/journals/{journal_id}").text
+    page = client.get(f"/journals/{journal_id}?then=day").text
     assert _trade_blocks(page) == ["09:30", "09:30", "10:00"]
 
 
@@ -231,10 +230,10 @@ def test_a_journal_keeps_its_trades_when_a_later_upload_changes_the_day(engine, 
     newest = _first_day_journal(engine)
     assert newest.id != written.id, "the changed day should have a new version"
 
-    assert _trade_blocks(client.get(f"/journals/{written.id}").text) == ["09:30", "10:00"]
+    assert _trade_blocks(client.get(f"/journals/{written.id}?then=day").text) == ["09:30", "10:00"]
     # The day's total is in its shape's sentence, shown once its questions are skipped (1152).
     assert "−₹1,900" in _readable(client.get(f"/journals/{newest.id}?then=day").text)
-    assert _trade_blocks(client.get(f"/journals/{newest.id}").text) == ["09:30", "10:00"]
+    assert _trade_blocks(client.get(f"/journals/{newest.id}?then=day").text) == ["09:30", "10:00"]
 
 
 def test_fixture_figures_are_the_hand_worked_ones(engine, client):

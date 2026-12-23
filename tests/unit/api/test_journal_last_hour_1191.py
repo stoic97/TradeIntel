@@ -175,14 +175,13 @@ def _day(engine, day: str) -> int:
 
 
 def _asked(client, jid: int) -> list[str]:
-    """The day question's words as the page shows them."""
+    """The day question's words as the page shows them (TICKET-1390: one question at a time,
+    the day's own before the cards')."""
     raw = client.get(f"/journals/{jid}").text
-    forms = re.findall(
-        r'<form class="card" method="post" action="/journals/\d+/day-answer">.*?</form>',
-        raw,
-        re.DOTALL,
-    )
-    return [html.unescape(p) for f in forms for p in re.findall(r'<p class="body">(.*?)</p>', f)]
+    step = re.search(r'<section class="card jx-step"[^>]*>(.*?)</section>', raw, re.DOTALL)
+    if not step or "/day-answer" not in step.group(1):
+        return []
+    return [html.unescape(re.search(r'id="jx-step-q">(.*?)</h2>', step.group(1)).group(1))]
 
 
 def test_two_crude_trades_before_17_00_name_mcx_day_session(engine, client):

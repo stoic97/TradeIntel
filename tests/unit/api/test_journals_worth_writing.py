@@ -83,9 +83,34 @@ def _outside_the_rest(html: str) -> str:
 
 
 def _trade_heads(html: str) -> list[str]:
-    return re.findall(
-        r'<p class="journal-trade__head"><span>(\d{2}:\d{2}) · ', html
-    )  # open times: trade n opens at 9+n:00
+    """Every trade on the opened day's timeline, by its open time (trade n opens at 9+n:00)."""
+    return re.findall(r'<span class="jx-tl__time num">(\d{2}:\d{2})</span>', html)
+
+
+def _asked_on_the_day(client, journal_id: int) -> list[str]:
+    """TICKET-1390: the trades the day's taps ask about, one question at a time, by open time.
+    Each question is answered with its first chip so the next one shows."""
+    asked: list[str] = []
+    for _ in range(5):
+        html = client.get(f"/journals/{journal_id}").text
+        step = re.search(r'<section class="card jx-step"[^>]*>(.*?)</section>', html, re.S)
+        if not step:
+            return asked
+        at = re.search(r'<p class="jx-step__trade"><span class="num">(\d{2}:\d{2})', step.group(1))
+        if at and at.group(1) not in asked:
+            asked.append(at.group(1))
+        form = re.search(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>', step.group(1), re.S)
+        data = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', form.group(2)))
+        name, value = re.search(
+            r'<button[^>]*name="([^"]+)" value="([^"]+)"', form.group(2)
+        ).groups()
+        data[name] = value
+        client.post(form.group(1), data=data)
+    return asked
+
+
+def _day(client, journal_id: int) -> str:
+    return client.get(f"/journals/{journal_id}?then=day").text
 
 
 def _second_upload(engine) -> None:
@@ -275,7 +300,7 @@ def test_an_unflagged_day_claims_nothing(engine, client):
 
 
 def test_the_size_line_stays_on_the_day(engine, client):
-    html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
+    html = _day(client, _journal_ids(engine)["2025-02-11"])  # with the day's result (1390)
     assert (
         "On 11 Feb 2025 you went from 1 lot to 3 after 3 losses. Your usual is about 1 lot."
         in _readable(html)
@@ -283,7 +308,7 @@ def test_the_size_line_stays_on_the_day(engine, client):
 
 
 def test_a_day_whose_size_never_rose_has_no_size_line(engine, client):
-    html = client.get(f"/journals/{_journal_ids(engine)['2025-02-12']}").text
+    html = _day(client, _journal_ids(engine)["2025-02-12"])
     assert "you went from" not in _readable(html)
 
 
@@ -291,22 +316,19 @@ def test_a_day_whose_size_never_rose_has_no_size_line(engine, client):
 
 
 def test_the_first_trade_and_the_biggest_loss_are_asked(engine, client):
-    html = client.get(f"/journals/{_journal_ids(engine)['2025-02-12']}").text
-    assert _trade_heads(_outside_the_rest(html)) == ["10:00", "11:00"]
+    assert _asked_on_the_day(client, _journal_ids(engine)["2025-02-12"]) == ["10:00", "11:00"]
 
 
 def test_when_the_first_trade_is_the_biggest_loss_the_size_up_trade_is_asked(engine, client):
-    html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
-    assert _trade_heads(_outside_the_rest(html)) == ["10:00", "13:00"]
-    text = _readable(html)
-    assert "your first trade, and the biggest loss of the day" in text
-    assert "the trade where you went to 3 lots" in text
+    # TICKET-1390: the day asks one question at a time, each naming its trade by time,
+    # instrument, side, lots and hold; why the trade was picked is no longer written on it.
+    assert _asked_on_the_day(client, _journal_ids(engine)["2025-02-11"]) == ["10:00", "13:00"]
 
 
 def test_every_other_trade_can_still_be_answered(engine, client):
-    html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
-    assert sorted(_trade_heads(html)) == [f"{9 + n}:00" for n in range(1, 6)]
-    assert "The other 3 trades" in _readable(html)
+    # TICKET-1390: every trade is on the day's timeline, the asked ones and the rest alike.
+    html = _day(client, _journal_ids(engine)["2025-02-11"])
+    assert _trade_heads(html) == [f"{9 + n}:00" for n in range(1, 6)]
 
 
 def test_a_day_of_two_trades_asks_both_and_hides_nothing(engine, client):
@@ -318,23 +340,23 @@ def test_a_day_of_two_trades_asks_both_and_hides_nothing(engine, client):
         f"/journals/{journal_id}/remember",
         data={"answer": "yes", "csrf_token": CSRF.search(first).group(1)},
     )
-    html = client.get(f"/journals/{journal_id}").text
-    assert _trade_heads(_outside_the_rest(html)) == ["10:00", "11:00"]
+    assert _asked_on_the_day(client, journal_id) == ["10:00", "11:00"]
+    html = _day(client, journal_id)
+    assert _trade_heads(html) == ["10:00", "11:00"]
     # Changed by hand for TICKET-1279: every signed-in page now carries the broker chip, with
     # its own details menu and a date; this test reads the page without it.
-    assert "<details" not in without_account_chip(html)
-    assert "The trades, one at a time" in _readable(html)
+    assert "<details" not in without_account_chip(html).split("How the day went", 1)[1]
 
 
 def test_nothing_is_required_stays(engine, client):
+    # TICKET-1390: the day's questions carry "Skip and see the day" in place of the line.
     html = client.get(f"/journals/{_journal_ids(engine)['2025-02-11']}").text
-    assert "Nothing on this page is required." in _readable(html)
+    assert "Skip and see the day" in _readable(html)
 
 
 def test_an_answer_on_a_trade_not_asked_about_stays_in_view(engine, client):
     journal_id = _journal_ids(engine)["2025-02-11"]
     html = client.get(f"/journals/{journal_id}").text
-    assert not re.search(r"<details[^>]*\bopen\b", html), "nothing answered yet, so closed"
 
     with make_session(engine) as sess:
         rows = sess.scalars(select(m.Trip).order_by(m.Trip.entry_ts)).all()
@@ -343,14 +365,16 @@ def test_an_answer_on_a_trade_not_asked_about_stays_in_view(engine, client):
         f"/journals/{journal_id}/field",
         data={
             "trip_id": second_trade,
-            "reason": "saw_moving",
+            "exit_how": "closed",
             "csrf_token": CSRF.search(html).group(1),
         },
     )
 
-    html = client.get(f"/journals/{journal_id}").text
-    assert re.search(r"<details[^>]*\bopen\b", html)
-    assert "What was the trade? Saw it moving, jumped in" in _readable(html)
+    # TICKET-1390: a counted answer shows on its trade's row of the day; his reason, never
+    # set beside a result, does not (ask, never score).
+    html = _day(client, journal_id)
+    row = html.split(f'id="trade-{second_trade}"', 1)[1].split("</li>", 1)[0]
+    assert "You: I closed it" in _readable(f"<main>{row}</main>")
 
 
 # ---------- The ₹500 question ----------

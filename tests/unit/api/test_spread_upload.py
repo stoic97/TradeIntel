@@ -223,13 +223,14 @@ def _say_yes(client, jid: int) -> None:
 def test_a_journal_lists_the_spread_as_one_trade(uploaded, engine):
     jid = journal_for(engine, "2026-10-14")
     _say_yes(uploaded, jid)
-    page = text(uploaded.get(f"/journals/{jid}").text)
+    html = uploaded.get(f"/journals/{jid}?then=day").text  # the day's timeline (1390)
+    page = text(html)
     # 09:30:00 to 15:00:05 is 19,805 seconds, which the lists cut to 330 minutes
     # net 1201.11769 -> 1,201 (was 1,300); 5300 CE 151.841696 -> 151 (was 200)
-    assert "09:30 · WIDGETOIL · 2 legs · Held 330 min — +₹1,201" in page
-    assert "— +₹151" in page
+    assert "09:30 WIDGETOIL · 2 legs +₹1,201 held 330 min" in page
+    assert "+₹151" in page
     assert not re.search(r"Trade \d", page)
-    assert uploaded.get(f"/journals/{jid}").text.count("journal-trade__head") == 2
+    assert html.count('<li class="jx-tl__trade"') == 2
 
 
 def test_a_journal_answer_on_a_spread_is_saved(uploaded, engine):
@@ -255,4 +256,4 @@ def test_home_counts_the_spread_in_the_verdict_and_its_day_as_two_trades(uploade
     assert "Your option trades made ₹859" in text(uploaded.get("/mirror").text)
     day = journal_for(engine, "2026-10-14")
     _say_yes(uploaded, day)
-    assert uploaded.get(f"/journals/{day}").text.count('class="card journal-trade"') == 2
+    assert uploaded.get(f"/journals/{day}?then=day").text.count('<li class="jx-tl__trade"') == 2

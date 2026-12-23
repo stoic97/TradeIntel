@@ -336,11 +336,12 @@ def test_the_journal_page_says_it_for_a_deduced_trip_and_not_for_a_read_one(clie
         ).first()
         assert journal is not None, "the made-up day has a Journal"
         journal_id = journal.id
-    page = client.get(f"/journals/{journal_id}").text
-    cards = re.split(r'<p class="journal-trade__head">', page)[1:]
+    # TICKET-1390: each trade is a row of the day's timeline, shown once the taps are skipped
+    page = client.get(f"/journals/{journal_id}?then=day").text
+    cards = [c.split("</li>", 1)[0] for c in re.split(r'<li class="jx-tl__trade"', page)[1:]]
     assert len(cards) == 3
     said = [SENTENCE in text(card) for card in cards]
-    read_one = [card for card in cards if "22100" in text(card).split(" — ")[0]]
+    read_one = [card for card in cards if "22100" in text(card)]
     assert len(read_one) == 1 and SENTENCE not in text(read_one[0])
     assert said.count(True) == 2, said
     assert text(page).count(SENTENCE) == 2
