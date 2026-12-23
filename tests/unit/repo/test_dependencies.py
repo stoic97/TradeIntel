@@ -62,9 +62,9 @@ def test_pandas_is_in_the_research_group_and_duckdb_pyarrow_in_no_group():
 
 def test_the_research_group_is_still_left_off_the_server():
     """The move only keeps pandas off the server while the server installs --no-group research."""
-    assert "uv sync --frozen --no-group research" in (ROOT / "deploy/refresh-staging.sh").read_text(
-        encoding="utf-8"
-    )
+    assert "uv sync --frozen --no-dev --no-group research" in (
+        ROOT / "deploy/refresh-staging.sh"
+    ).read_text(encoding="utf-8")
 
 
 def test_the_lock_matches_the_ruling():

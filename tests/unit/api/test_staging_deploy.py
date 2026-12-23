@@ -78,7 +78,7 @@ def test_the_refresh_script_does_the_steps_in_order():
         '"$BACKUPS"/files-*.tar.gz',
         "fetch --quiet --tags origin",
         '--detach "$REF_SHA"',
-        "uv sync --frozen --no-group research",
+        "uv sync --frozen --no-dev --no-group research",
         'chown -R scope:scope "$STAGING"',
         'systemctl start "$SERVICE"',
         "Application startup complete",
