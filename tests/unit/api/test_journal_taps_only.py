@@ -136,11 +136,12 @@ def test_the_pay_question_is_one_of_the_three(engine, client, monkeypatch):
 
 
 def test_the_pick_takes_each_question_in_turn_across_the_asked_trades():
-    """One trade: its reason, its stop, how it ended. Two trades: both reasons, then the
-    first trade's stop. The day's own questions come out of the same three."""
-    assert taps.pick(["a"]) == [("a", "reason"), ("a", "stop"), ("a", "exit_how")]
-    assert taps.pick(["a", "b"]) == [("a", "reason"), ("b", "reason"), ("a", "stop")]
-    assert taps.pick(["a", "b"], day_questions=2) == [("a", "reason")]
+    """One trade: how it ended, its reason, its stop. Two trades: both asked how they ended,
+    then the first trade's reason (TICKET-1389 put "How did it end?" first, rikk 22 Dec 2026).
+    The day's own questions come out of the same three."""
+    assert taps.pick(["a"]) == [("a", "exit_how"), ("a", "reason"), ("a", "stop")]
+    assert taps.pick(["a", "b"]) == [("a", "exit_how"), ("b", "exit_how"), ("a", "reason")]
+    assert taps.pick(["a", "b"], day_questions=2) == [("a", "exit_how")]
     assert taps.pick(["a", "b"], day_questions=3) == []
     assert taps.pick([]) == []
 
@@ -176,7 +177,10 @@ def test_what_was_the_trade_is_the_one_reason_list(engine, client):
     assert all(label in page[at : at + 200] for label in REASONS), page[at : at + 200]
 
 
-def test_the_stop_is_one_question_with_four_answers(engine, client):
+def test_the_stop_is_one_question_with_four_answers(engine, client, monkeypatch):
+    # The day asks "How did it end?" and "What was the trade?" first (TICKET-1389), so its three
+    # taps never reach the stop on this fixture: put the stop first to read its one question.
+    monkeypatch.setattr(taps, "ORDER", ("stop", "exit_how", "reason", "target", "planned"))
     page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
     assert "Where was your stop?" not in page
     assert "Was the stop on the chart" not in page

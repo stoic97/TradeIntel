@@ -462,7 +462,8 @@ def test_an_answered_day_keeps_its_version_answers_and_read_mark(engine, client)
     )
     client.post(
         f"/journals/{before.id}/field",
-        data={"trip_id": "d1", "reason": "setup", "csrf_token": token},
+        # "How did it end?" is the first card question (TICKET-1389).
+        data={"trip_id": "d1", "exit_how": "stop", "csrf_token": token},
     )
     client.get(f"/journals/{before.id}?trade=d4")  # a fold opened by a link writes nothing
     again = client.get(f"/journals/{before.id}").text
@@ -470,7 +471,7 @@ def test_an_answered_day_keeps_its_version_answers_and_read_mark(engine, client)
     assert [words for _, words in _decision_links(again)] == EXPECTED
     assert (after.id, after.version_no, after.opened_at) == (before.id, 1, opened_at)
     assert "You said: Yes" in _text(_main(again))
-    assert 'value="setup" aria-pressed="true"' in again
+    assert 'name="exit_how" value="stop" aria-pressed="true"' in again
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "prefilled")).one()
         trips, current = loader.load_for(sess, trader)

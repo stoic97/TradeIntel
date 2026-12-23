@@ -145,8 +145,10 @@ def test_the_card_shows_the_answer_given_on_another_journal(engine, client):
         )
         sess.commit()
 
-    card = _text(_card(_cards(client, day.id), "t02"))
-    assert "How did it end? I closed it" in card, card
+    raw = _card(_cards(client, day.id), "t02")
+    card = _text(raw)
+    # "How did it end?" is asked on the card (first since TICKET-1389): his answer shows pressed.
+    assert 'name="exit_how" value="closed" aria-pressed="true"' in raw, card
     assert "Written before Where was your stop? 95" in card, card
 
 
