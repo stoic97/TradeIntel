@@ -28,7 +28,7 @@ CI            Stage 0: ruff · unit tests · hash-check. Stage 1: reproducibilit
 
 ## What is installed where
 
-- **The server** (`uv sync --frozen --no-group research`): `[project].dependencies` only — pydantic,
+- **The server** (`uv sync --frozen --no-dev --no-group research`): `[project].dependencies` only — pydantic,
   numpy, pyyaml, tzdata, FastAPI, uvicorn, Jinja2, python-multipart, SQLAlchemy, Alembic, argon2-cffi,
   itsdangerous, cryptography and fyers-apiv3. `pyproject.toml` gives each one's reason.
 - **Development** (`uv sync --frozen`): that list, plus the dev group (pytest, ruff, mypy,
