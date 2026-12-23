@@ -76,7 +76,7 @@ def _homes_span(client) -> tuple[str, str]:
 
 
 def _day(printed: str) -> date:
-    return datetime.strptime(printed, "%d %b %Y").date()
+    return datetime.strptime(f"{printed} +0530", "%d %b %Y %z").date()  # an IST day
 
 
 def _on(monkeypatch, day: date) -> None:
@@ -183,7 +183,9 @@ def test_a_broker_he_can_connect_is_the_one_tap(engine):
     )
     button = rf'<a class="[^"]*\bbtn\b[^"]*" href="{row.connect_href}">Connect {name} ›</a>'
     assert re.search(button, keep)
-    assert re.search(r'<a class="[^"]*" href="/upload\?mode=upload">Or upload a tradebook</a>', keep)
+    assert re.search(
+        r'<a class="[^"]*" href="/upload\?mode=upload">Or upload a tradebook</a>', keep
+    )
     assert "Bring in your newest trades." not in said
 
 

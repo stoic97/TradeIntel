@@ -550,8 +550,8 @@ def account_page(
 
     Drawn on Home's wide page (``hs-body``) as one story. The broker shows once, in Your brokers,
     so the account chip is not drawn. Your uploads lists the newest
-    ``your_accounts.UPLOADS_SHOWN``. The hero reads ``record`` (``your_accounts.record``) and the rows' first
-    ``connect_href``."""
+    ``your_accounts.UPLOADS_SHOWN``. The hero reads ``record`` (``your_accounts.record``) and the
+    rows' first ``connect_href``."""
     from services.production.api import your_accounts
 
     imports = sess.scalars(
