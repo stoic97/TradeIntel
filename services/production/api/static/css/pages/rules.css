@@ -25,10 +25,14 @@
 .rx-opts { display: flex; flex-direction: column; gap: var(--space-2); }
 .rx-opt { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-radius: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); color: #FFFFFF; text-decoration: none; }
 .rx-opt:hover { border-color: #FFFFFF; background: rgba(255, 255, 255, .12); }
+.rx-opt-form { margin: 0; }
+button.rx-opt { width: 100%; min-height: 44px; font: inherit; text-align: left; cursor: pointer; }
+.rx-opt--chosen { border: 2px solid #FFFFFF; background: rgba(255, 255, 255, .14); }
 .rx-opt:focus-visible, .rx-own:focus-visible, .rx-hero a:focus-visible { outline: 3px solid #5FE39A; outline-offset: 2px; }
 .rx-opt__from { font: 700 11px/14px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: #FFB366; }
 .rx-opt__words { font: 700 18px/24px var(--font-sans); overflow-wrap: anywhere; }
 .rx-opt__why { font: 400 13px/18px var(--font-sans); color: rgba(255, 255, 255, .86); }
+.rx-opt__why .num { font-family: var(--font-sans); font-weight: 600; color: #FFFFFF; }
 .rx-opt__go { margin-top: var(--space-1); font: 600 14px/20px var(--font-sans); color: #5FE39A; }
 .rx-own { display: block; min-height: 44px; padding: var(--space-2); text-align: center; color: rgba(255, 255, 255, .9); font: 500 14px/28px var(--font-sans); }
 

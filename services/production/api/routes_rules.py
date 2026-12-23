@@ -197,22 +197,42 @@ def _fees(sess, imp) -> dict[str, Decimal] | None:
     return dict(out)
 
 
-def _declare(sess, trader, factor: str, value: int, screen: str) -> None:
+def _declare(
+    sess, trader, factor: str, value: int, screen: str, *, commit: bool = True
+) -> m.RuleDeclaration:
+    """Save a rule as Set a rule saves it. ``commit=False`` leaves it in the session (its id
+    flushed), for a caller that saves more in the same request (the one-tap challenge start)."""
     today = trader_today().isoformat()
     f = chips.FACTORS[factor]
-    sess.add(
-        m.RuleDeclaration(
-            trader_id=trader.id,
-            text=f.words(value),
-            declared_at=datetime.now(UTC),
-            factor=factor,
-            value=value,
-            applies_from=today,
-            applies_to=today if screen == "before_session" else None,
-            screen=screen,
-        )
+    row = m.RuleDeclaration(
+        trader_id=trader.id,
+        text=f.words(value),
+        declared_at=datetime.now(UTC),
+        factor=factor,
+        value=value,
+        applies_from=today,
+        applies_to=today if screen == "before_session" else None,
+        screen=screen,
     )
-    sess.commit()
+    sess.add(row)
+    if commit:
+        sess.commit()
+    else:
+        sess.flush()
+    return row
+
+
+def in_force(sess, trader, factor: str, value: int) -> int | None:
+    """The id of a standing rule of his of this kind and value that is in force with no end
+    (never paused, no last day), so a one-tap start reuses it instead of saving it twice."""
+    return next(
+        (
+            r.id
+            for r in sorted(_rules(sess, trader), key=lambda r: r.id)
+            if r.factor == factor and r.value == value and r.applies_to is None
+        ),
+        None,
+    )
 
 
 def _chip(factor: str, value: str) -> int | None:
@@ -224,14 +244,14 @@ def _chip(factor: str, value: str) -> int | None:
 
 
 @router.get("/rules", response_class=HTMLResponse)
-def rules(request: Request, day: str | None = None):
+def rules(request: Request, day: str | None = None, focus: str | None = None):
     """Your rules, one story: the broker line, the challenge hero, "Does keeping it pay?" beside
     his rules, his notes before a trade, and the quiet links; the day asked for, when one is."""
     with make_session(request.app.state.engine) as sess:
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        hub = _hub(request, sess, trader, _day(day))
+        hub = _hub(request, sess, trader, _day(day), focus if focus in chips.FACTORS else None)
     return page(
         request,
         "rules.html",
@@ -398,7 +418,7 @@ def _rule_card(view: dict) -> dict:
     }
 
 
-def _hub(request, sess, trader, day: str | None) -> dict:
+def _hub(request, sess, trader, day: str | None, focus: str | None = None) -> dict:
     from services.production.api import broker_chip, routes_challenge
 
     counts, trips, imp, fees = counted(sess, trader)
@@ -417,6 +437,7 @@ def _hub(request, sess, trader, day: str | None) -> dict:
         "state": "start",
         "offers": _offers(request, sess, trader, trips, imp),
         "has_rule": bool(current),
+        "chosen": focus,  # Home's "Make this my focus" (/rules?focus=<kind>): that option chosen
     }
     notes = sess.scalars(
         select(m.PreTradeNote)

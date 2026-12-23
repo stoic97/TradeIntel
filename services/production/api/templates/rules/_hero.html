@@ -1,11 +1,12 @@
 {#- The challenge, in Home's blue (Home's .hs-ap). Start: up to three rules from his own findings
-    (home_habits.focus_options, Home's "Your focus" source), each opening Set a rule with it
-    chosen; his own rule otherwise. Running: day N of its length, the tally (a day with no trades
+    (home_habits.focus_options, Home's "Your focus" source), each one tap that sets it and starts
+    10 trading days (a form to /challenge/begin, no script needed); the one Home's "Make this my
+    focus" asked for (/rules?focus=) chosen, its button focused. His own rule otherwise. Running: day N of its length, the tally (a day with no trades
     said as such), its rules by their one name, the next trading day's rules, and its days.
     Counts only: never a grade, a score or a streak. The one-tap start and the running
     and done states in full, each its own ticket, replace their halves of this partial. -#}
 {%- set h = hero %}
-<section class="hs-ap on-navy rx-hero" aria-labelledby="rx-hero-title" data-state="{{ h.state }}">
+<section class="hs-ap on-navy rx-hero" id="rx-hero" aria-labelledby="rx-hero-title" data-state="{{ h.state }}">
   {%- if h.state == "start" %}
   <div class="rx-hero__left">
     <p class="rx-hero__top" id="rx-hero-title">Your challenge</p>
@@ -16,12 +17,27 @@
   <div class="rx-hero__right">
     <div class="rx-opts">
       {%- for o in h.offers %}
+      {%- set chosen = h.chosen == o.kind %}
+      {%- if o.chip is not none %}
+      <form class="rx-opt-form" method="post" action="/challenge/begin" data-kind="{{ o.kind }}"{% if chosen %} data-chosen="true"{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="factor" value="{{ o.kind }}">
+        <input type="hidden" name="value" value="{{ o.chip }}">
+        <input type="hidden" name="length" value="10">
+        <button class="rx-opt{% if chosen %} rx-opt--chosen{% endif %}" type="submit"{% if chosen %} autofocus{% endif %}>
+          <span class="rx-opt__from">From {{ o["from"] }}</span>
+          <span class="rx-opt__words">{{ o.words }}</span>
+          <span class="rx-opt__why">{% if o.why == "trades_a_day" %}{{ o.label }} made <span class="num">{{ Figure(o.value, "rupees")|rupees }}</span>{% else %}Usual {{ o.usual }} made money <span class="num">{{ Figure(o.usual_rate, "percent")|out_of_a_hundred }}</span>; <span class="num">{{ Figure(o.top, "lots")|count }}</span> lots or more, <span class="num">{{ Figure(o.top_rate, "percent")|out_of_a_hundred }}</span>{% endif %}</span>
+          <span class="rx-opt__go">Start 10 days with this ›</span>
+        </button>
+      </form>
+      {%- else %}
       <a class="rx-opt" href="{{ o.href }}" data-kind="{{ o.kind }}">
         <span class="rx-opt__from">From {{ o["from"] }}</span>
         <span class="rx-opt__words">{{ o.words }}</span>
-        <span class="rx-opt__why">{% if o.why == "trades_a_day" %}{{ o.label }} made <span class="num">{{ Figure(o.value, "rupees")|rupees }}</span>{% else %}Usual {{ o.usual }} made money <span class="num">{{ Figure(o.usual_rate, "percent")|out_of_a_hundred }}</span>; <span class="num">{{ Figure(o.top, "lots")|count }}</span> lots or more, <span class="num">{{ Figure(o.top_rate, "percent")|out_of_a_hundred }}</span>{% endif %}</span>
-        <span class="rx-opt__go">Start 10 days with this ›</span>
+        <span class="rx-opt__go">Set a rule ›</span>
       </a>
+      {%- endif %}
       {%- else %}
       <a class="rx-opt" href="/rules/set"><span class="rx-opt__words">Choose your own rule</span><span class="rx-opt__go">Set a rule ›</span></a>
       {%- endfor %}

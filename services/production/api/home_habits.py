@@ -445,6 +445,12 @@ def set_href(kind: str, back: str | None = None, value: int | None = None) -> st
     return q
 
 
+def _chip(kind: str, value: int) -> int | None:
+    """The value when it is one of the kind's chips, so one tap can set it; else None (the
+    option then opens Set a rule, as ``set_href`` leaves the value off)."""
+    return value if value in chips.FACTORS[kind].values else None
+
+
 def focus_options(card: dict | None, trips, rows: dict | None = None) -> list[dict]:
     """Up to three rules he could keep, each from one of his own findings, and only of a kind
     rules/ can check (``chips.FACTORS``). The first 30 minutes has no checkable kind, so it is
@@ -466,6 +472,7 @@ def focus_options(card: dict | None, trips, rows: dict | None = None) -> list[di
                         "why": "trades_a_day",
                         "label": f"{better.label} a day",
                         "value": better.net,
+                        "chip": value,  # one of the kind's chips (_edge_value): one tap sets it
                         "href": set_href(f.key, card.get("href"), value),
                     }
                 )
@@ -481,6 +488,7 @@ def focus_options(card: dict | None, trips, rows: dict | None = None) -> list[di
                 "usual_rate": _rate(s.usual),
                 "top": s.top,
                 "top_rate": _rate(s.biggest),
+                "chip": _chip("most_lots", int(s.usual_lots)),
                 "href": set_href("most_lots", None, int(s.usual_lots)),
             }
         )

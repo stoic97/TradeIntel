@@ -20,7 +20,16 @@ from services.production.api import formatting, record_words
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import page, require_csrf
-from services.production.api.routes_rules import EXPIRED, _rules, _signed_in, rule_words
+from services.production.api.routes_rules import (
+    EXPIRED,
+    STANDING,
+    _chip,
+    _declare,
+    _rules,
+    _signed_in,
+    in_force,
+    rule_words,
+)
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
@@ -212,30 +221,75 @@ def challenge_start(
                 "Choose 10 or 20 trading days and one to three of the rules you set.",
                 status_code=400,
             )
-        latest = _latest(sess, trader)
-        if latest is not None and latest.ended_at is None:
-            return HTMLResponse("A challenge is already running.", status_code=409)
-        trips, _imp = loader.load_for(sess, trader)
-        base = C.first_base(trader_today(), _last_file_day(trips))
-        # Past the calendar the day can't be dated yet: it counts from the first day it can.
-        cal = _Calendar.at_start(sess, trader)
-        first = (C.days_from(base, 1, cal.is_open) or [base + timedelta(days=1)])[0]
-        _take_links_down(
-            sess, trader
-        )  # an earlier card's link never outlives the page that removes it
-        sess.add(
-            m.Challenge(
-                trader_id=trader.id,
-                rule_ids=json.dumps(chosen),
-                length=int(length),
-                start_day=first.isoformat(),
-                started_at=datetime.now(UTC),
-                main_exchange=cal.exchange,
-                main_sessions=cal.stored_sessions,
-            )
-        )
-        sess.commit()
+        if _running(sess, trader):
+            return HTMLResponse(RUNNING, status_code=409)
+        _start(sess, trader, chosen, int(length))
     return RedirectResponse("/challenge", status_code=303)
+
+
+RUNNING = "A challenge is already running."
+
+
+def _running(sess, trader) -> bool:
+    latest = _latest(sess, trader)
+    return latest is not None and latest.ended_at is None
+
+
+def _start(sess, trader, rule_ids: list[int], length: int) -> None:
+    """Start a challenge on these rules: from the next exchange trading day after today and after
+    the last day in his file (``challenge.first_base``), on the exchange most of his trades are
+    on. The one place a challenge row is made, for the challenge page and the one-tap start."""
+    trips, _imp = loader.load_for(sess, trader)
+    base = C.first_base(trader_today(), _last_file_day(trips))
+    # Past the calendar the day can't be dated yet: it counts from the first day it can.
+    cal = _Calendar.at_start(sess, trader)
+    first = (C.days_from(base, 1, cal.is_open) or [base + timedelta(days=1)])[0]
+    _take_links_down(sess, trader)  # an earlier card's link never outlives the page that removes it
+    sess.add(
+        m.Challenge(
+            trader_id=trader.id,
+            rule_ids=json.dumps(rule_ids),
+            length=length,
+            start_day=first.isoformat(),
+            started_at=datetime.now(UTC),
+            main_exchange=cal.exchange,
+            main_sessions=cal.stored_sessions,
+        )
+    )
+    sess.commit()
+
+
+ONE_TAP_LENGTH = 10
+"""The one-tap start's length: "Take a 10-day challenge."."""
+
+
+@router.post("/challenge/begin")
+def challenge_begin(
+    request: Request,
+    factor: str = Form(""),
+    value: str = Form(""),
+    length: str = Form(str(ONE_TAP_LENGTH)),
+    csrf_token: str = Form(None),
+):
+    """One tap from the Rules hero: save the rule as Set a rule saves it (or reuse the same rule
+    already in force) and start a challenge on it as the challenge page starts one, in one
+    request and one commit. Then the Rules tab, whose hero shows it running."""
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse(EXPIRED, status_code=403)
+    chip = _chip(factor, value)
+    if chip is None or not length.isdigit() or int(length) not in C.LENGTHS:
+        return HTMLResponse("That is not one of the choices.", status_code=400)
+    with make_session(request.app.state.engine) as sess:
+        trader, away = _signed_in(request, sess)
+        if away:
+            return away
+        if _running(sess, trader):
+            return HTMLResponse(RUNNING, status_code=409)
+        rule_id = in_force(sess, trader, factor, chip)
+        if rule_id is None:
+            rule_id = _declare(sess, trader, factor, chip, STANDING, commit=False).id
+        _start(sess, trader, [rule_id], int(length))
+    return RedirectResponse("/rules", status_code=303)
 
 
 def _take_links_down(sess, trader) -> None:
