@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import exists, literal, select
 from sqlalchemy.orm import Session
 
 from services.production.db import models as m
@@ -91,6 +91,16 @@ def answered_days(sess: Session, trader: m.Trader) -> set[str]:
     return set(
         sess.scalars(
             select(m.JournalDayAnswer.trading_day).where(m.JournalDayAnswer.trader_id == trader.id)
+        )
+    )
+
+
+def answered_on(trader_id, day):
+    """Whether he has answered any question of ``day``, as a SQL condition another query can
+    carry (the Journal tab's count reads it in its one query). Whether, never how many."""
+    return exists(
+        select(literal(1)).where(
+            m.JournalDayAnswer.trader_id == trader_id, m.JournalDayAnswer.trading_day == day
         )
     )
 
