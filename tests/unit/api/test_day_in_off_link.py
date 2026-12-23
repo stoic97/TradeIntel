@@ -25,6 +25,7 @@ from services.production.db.session import make_session
 from services.production.notify import day_in
 from tests.helpers.day_in import (
     PUBLIC,
+    RECOVERY,
     FakeResend,
     give_recovery_email,
     mail_on,
@@ -117,6 +118,8 @@ def test_the_page_has_its_question_and_one_button_that_posts_the_token(client, e
     assert attr(form, "action") == off, "the button posts to the link it was opened on"
     assert 'name="csrf_token"' not in form, "no form token: the link's own token"
     assert DONE not in html
+    # nothing of his on a page anyone holding the link can open: no address, no login id
+    assert RECOVERY not in html and "rikk" not in html.lower()
 
 
 def test_a_signed_in_trader_sees_the_same_page_and_the_switch_stays_on(client, engine):

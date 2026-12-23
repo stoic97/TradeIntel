@@ -13,6 +13,9 @@ account he signs in with; never any other address. With neither the switch can't
 
 **What.** Only the signed words below and two links: the day (sign-in first if needed) and the
 footer's, which turns the switch off without signing in (a signed token good for that alone).
+Opening the footer's link changes nothing: a mail scanner or a link preview opens every link in
+an email. It shows one button, and the button's POST turns the switch off; a mail app's one-click
+unsubscribe (RFC 8058, the List-Unsubscribe headers every email carries) posts to the same link.
 No figure, result, instrument or advice. Sent through the password reset's sender (mail.py);
 when its key is not set nothing is sent and nothing fails.
 
@@ -55,6 +58,12 @@ SUBJECT = "Your day is in"
 BODY = "Your {weekday} {date} is in. 3 taps to look back at it."
 BUTTON = "Look back ›"
 FOOTER = "You get this because you turned it on in Scope. Turn these emails off ›"
+
+# D9, signed by rikk as founder on TICKET-1416, 23 Dec 2026: the footer link's page. Not the
+# switch's words, so the version above stays.
+OFF_ASK = "Turn off “Your day is in” emails?"
+OFF_BUTTON = "Turn off these emails"
+OFF_DONE = "These emails are off."
 
 SWITCH_PATH = "/account/day-in-email"
 OPEN_PATH = "/email/day-in/open"
@@ -121,6 +130,15 @@ def off_for(token: str, secret_key: str) -> int | None:
     if not isinstance(data, dict) or not isinstance(data.get("t"), int):
         return None
     return data["t"]
+
+
+def unsubscribe_headers(off_link: str) -> dict[str, str]:
+    """RFC 8058's one-click unsubscribe: a mail app posts ``List-Unsubscribe=One-Click`` to the
+    footer's own link, which is good for turning these emails off and nothing else."""
+    return {
+        "List-Unsubscribe": f"<{off_link}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
 
 
 def return_to(value: str | None) -> str | None:
@@ -195,17 +213,15 @@ def after_import(app, sess: Session, trader: m.Trader, written: list[m.Journal])
             sess.rollback()
             return
         base = settings.public_url
-        body = text(
-            journal.period_start,
-            f"{base}{OPEN_PATH}/{journal.id}",
-            f"{base}{OFF_PATH}?token={off_token(trader.id, settings.secret_key)}",
-        )
+        off_link = f"{base}{OFF_PATH}?token={off_token(trader.id, settings.secret_key)}"
+        body = text(journal.period_start, f"{base}{OPEN_PATH}/{journal.id}", off_link)
+        headers = unsubscribe_headers(off_link)
         key = settings.resend_api_key
         transport = getattr(app.state, "mail_transport", None)
 
         def send() -> None:
             try:
-                mail.send(key, to, SUBJECT, body, transport=transport)
+                mail.send(key, to, SUBJECT, body, transport=transport, headers=headers)
             except Exception as failed:  # noqa: BLE001 - an email never fails anything else
                 log.warning("day-in email not sent: %s", type(failed).__name__)
 
