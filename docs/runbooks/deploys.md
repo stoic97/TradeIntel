@@ -10,6 +10,29 @@ Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** �
 
 ---
 
+### 2026-12-23 — configuration only, no deploy (still `v2026.12.19`)
+
+- **Fyers settings for market data:** `FYERS_APP_ID`, `FYERS_SECRET_KEY` and `FYERS_REDIRECT_URI` added to production's env file, checked by name only. The Fyers app is a new one with no order permission. A dated copy of the env file was kept beside it.
+- **Droplet resized:** 512 MB / 10 GB → 1 GB / 25 GB, with a kernel update. Production was down about four minutes around 09:40 IST and came back on `v2026.12.19`, schema 0039, with no Traceback. Restore point before the resize: `scope-20261223T040632Z.db`, `integrity_check` ok.
+- **Market timer on, then off:** `scope-market.timer` was enabled at 04:20 UTC and disabled about three minutes later. `bar-figures` held the database's write lock for its whole run and `/admin` answered 500 once. The timer stays disabled until TICKET-1408 is live; the price series are not on the server yet (TICKET-1409).
+- **Run by:** founder, over SSH. No code or schema change.
+
+### 2026-12-20 — configuration only, no deploy (still `v2026.12.19`)
+
+- **`ADMIN_LOGIN_IDS`:** one id added for a reviewer, after the account had signed up, then `systemctl restart scope`. A dated copy of the env file was kept beside it. It comes off when the review ends.
+- **Run by:** founder, over SSH. No restore point (no code or schema change).
+
+### 2026-12-19 16:24 IST — `v2026.12.16` → `v2026.12.19`, train 5
+
+- **Deployed:** `v2026.12.19` (`e20155e9`) · **Previous:** `v2026.12.16` (`4aec04d6`)
+- **When:** 16:24 IST (10:54 UTC); `Application startup complete` at 10:54:02 UTC · **Run by:** founder, over SSH, with the deployer skill's blocks
+- **Restore point:** `scope-20261219T105353Z.db`, `integrity_check` ok · **Schema:** 0031 → **0039**
+- **Path B**, approved by the founder by name. `0033` adds a NOT NULL column with a default and `0039` empties `unknown_header`; `0032`, `0035`, `0036`, `0037` and `0038` are additive. The heads block read one chain, `0031 → 0032 → 0033 → 0035 → 0036 → 0037 → 0038 → 0039` (there is no 0034), with no reused revision. The service was stopped before the snapshot.
+- **Train:** 56 tickets, shipped under the founder's written exception of 19 Dec: not every ticket carried `uat-pass` at the tag. The pin was `e20155e9` (the merge of #466), rehearsed on staging from that day's production backup, migrations included. Full suite on the pin: 10,416 passed, 12 skipped, 0 failed. Smoke pass on the pin by two testers who did not build it: phone (Nothing Phone 4a, 408 px) Pass, laptop (Brave) Pass.
+- **Checked:** no Traceback; `alembic_version = 0039`; `/health` → `v2026.12.19`; `/login`, `/` and `/signup` all 200.
+- **Shipped knowingly:** `SCOPE_MARKET_DIR` is not set on production, so the code default applies. Minute bars are still not on production.
+- **Open after this deploy:** production UAT of the tickets shipped under the exception (13 still open on 21 Dec). This entry was written on 23 Dec, four days late.
+
 ### 2026-12-16 16:47 IST — `v2026.12.10` → `v2026.12.16`, train 4
 
 - **Deployed:** `v2026.12.16` (`4aec04d6`) · **Previous:** `v2026.12.10` (`5c9d4b09`)
