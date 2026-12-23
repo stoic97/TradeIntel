@@ -136,6 +136,22 @@ ul.rx-rule li + li { margin-top: 4px; padding-top: 4px; border-top: 1px solid rg
 .rx-big__link { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .rx-card .rule-card__trades { margin-top: var(--space-1); }
 .rx-card .rule-card__trades summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); }
+
+/* Does keeping it pay?: the answer, the two sides, how it is counted */
+.rx-answer { margin: 0 0 var(--space-3); font: 600 16px/22px var(--font-sans); color: var(--color-ink); }
+.rx-pay__sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); }
+.rx-pay__side p { margin: 0; }
+.rx-pay__k { font: 600 13px/18px var(--font-sans); color: var(--color-muted); }
+.rx-pay__n { margin-top: 2px !important; font: 700 20px/26px var(--font-sans); color: var(--color-ink); }
+.rx-pay__line { margin-top: 2px !important; font: 400 14px/20px var(--font-sans); color: var(--color-muted); }
+.rx-pay__line .num { font-weight: 600; }
+.rx-pay .rx-pay__wait { margin: var(--space-2) 0 0; color: var(--color-faint); }
+.rx-how { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--color-hairline); }
+.rx-how summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font: 600 14px/20px var(--font-sans); color: var(--color-action-blue); }
+.rx-how ul { margin: var(--space-1) 0 0; padding-left: 18px; font: 400 14px/20px var(--font-sans); color: var(--color-muted); }
+.rx-how li + li { margin-top: 6px; }
+.rx-how b { color: var(--color-ink); font-weight: 600; }
+
 /* Earlier rules: folded at the foot, quiet */
 .rx-earlier summary { display: inline-flex; align-items: center; min-height: 44px; font: 500 14px/20px var(--font-sans); cursor: pointer; }
 .rx-earlier .rule-card--earlier { padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); }

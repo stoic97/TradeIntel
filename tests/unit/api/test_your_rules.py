@@ -402,13 +402,14 @@ def test_the_after_the_line_trades_page_prints_what_the_card_counted(client, eng
 def test_across_your_rules_counts_as_the_kept_page(client, engine):
     send(client)
     _most_one(engine)
-    across = words(_block(client.get("/rules").text, "pay"))  # 1396: "Does keeping it pay?"
+    across = words(_block(client.get("/rules").text, "pay"))  # 1399: "Does keeping it pay?"
     kept = words(client.get("/rules/kept").text)
-    assert "Rule adherence appears after 30 governed trades: 6 so far" in across
-    assert "Not enough trades yet: 6 of 30 trades" in kept  # the same 6
+    assert "Not enough trades yet: 6 of 30 trades" in kept  # 3 kept and 3 broke on the card
     # the three breaches, -300 +500 +60, on both pages
-    assert "P&L on rule breaches: +₹260 on 3 trades" in across
+    assert "Broke it 3 trades Total +₹260" in across
     assert "+₹260 on the 3 trades that broke a rule" in kept
+    # the three that kept it, -500 +100 +40
+    assert "Kept the rule 3 trades Total \u2212₹360" in across
 
 
 def test_today_says_no_trades_yet_and_a_day_says_where_it_broke(client, engine, monkeypatch):

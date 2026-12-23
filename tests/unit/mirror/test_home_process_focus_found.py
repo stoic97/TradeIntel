@@ -565,12 +565,13 @@ def test_focus_set_is_his_newest_rule_and_its_counts_are_your_rules_own(client, 
     assert said.startswith("Your focus: At most 2 trades in a day Change focus ›"), said
     # Your rules' card for the same rule, printed on /rules: its card comes first, the chips' own
     # order of kinds putting most trades before size. Since 1396 the card says the days he traded
-    # and kept it, and the trades that broke a rule are "Does keeping it pay?"'s (size broke none).
+    # and kept it, and the trades that broke a rule are "Does keeping it pay?"'s (size broke none;
+    # two rules in force, so 1399's side reads "Broke one").
     rules = words(client.get("/rules").text)
     kept = re.search(r"(\d+) of (\d+) days? you traded, kept", rules)
-    breach = re.search(r"P&L on rule breaches: (\S+) on (\d+) trades", rules)
+    breach = re.search(r"Broke one (\d+) trades Total (\S+)", rules)
     assert kept is not None and breach is not None, rules
-    net, n = breach.groups()
+    n, net = breach.groups()
     # worked by hand: declared 21 Sep 05:30 IST, it governs 21 Sep to 05 Oct, 11 trading days of
     # 4 trades each; the 3rd and 4th (11:00, +400 each) broke it: 22 trades, +8,800
     assert (kept.groups(), (n, net)) == (("0", "11"), ("22", "+₹8,800"))

@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -511,6 +511,72 @@ def _rule_card(view: dict) -> dict:
     }
 
 
+EACH_AT = 10
+"""Trades each side needs before "Does keeping it pay?" says "Each" and its answer, so a few
+trades can't mislead him."""
+
+
+def _ordinal(n: int) -> str:
+    """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th, 21st."""
+    if 10 <= n % 100 <= 20:
+        return f"{n}th"
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _each(total: Decimal, trades: int) -> Decimal:
+    """A side's total divided by its trades, to the whole rupee, half up."""
+    return (total / trades).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+
+
+def pay_card(d: rule_adherence.Adherence, in_force: list[A.Rule], after_charges: bool) -> dict:
+    """The "Does keeping it pay?" card: the governed trades (definitions_v1.md 12) that kept
+    every rule against those that broke at least one, each at the net every page prints. Each
+    side's count
+    and total; "Each" and the answer only once both sides have EACH_AT trades. The answer is the
+    difference of the two "Each" figures as printed, so he can check it from the card. Never a
+    cause: it says which side did better on average, nothing about why."""
+    kept = [g for g in d.trades if g.kept]
+    broke = [g for g in d.trades if not g.kept]
+    ready = min(len(kept), len(broke)) >= EACH_AT
+    gap = (
+        _each(sum((g.net for g in kept), Decimal(0)), len(kept))
+        - _each(sum((g.net for g in broke), Decimal(0)), len(broke))
+        if ready
+        else None
+    )
+    most = next((r for r in in_force if r.factor == "most_trades"), None)
+    return {
+        "kept": _side("kept", kept),
+        "broke": _side("broke", broke),
+        "ready": ready,
+        "each_at": EACH_AT,
+        "answer": None if gap is None else "better" if gap > 0 else "worse" if gap < 0 else "same",
+        "gap": abs(gap) if gap is not None else None,
+        "one": len(in_force) < 2,
+        "example": {"nth": _ordinal(most.value + 1), "rule": most.text} if most else None,
+        "after_charges": after_charges,
+    }
+
+
+def _side(name: str, rows: list[rule_adherence.Governed]) -> dict:
+    """One side of the pay card: its trades, their total, each, and the list they open."""
+    total = sum((g.net for g in rows), Decimal(0))
+    return {
+        "trades": len(rows),
+        "total": total,
+        "each": _each(total, len(rows)) if rows else None,
+        "href": f"/rules/kept#{name}" if rows else None,
+    }
+
+
+def after_charges(sess, imp, fees: dict[str, Decimal] | None) -> bool:
+    """The adherence page's test for "after charges": his file carries them (``fees``, from
+    ``_fees``) or Scope worked them out; otherwise "before charges". Your rules' pay card and
+    /rules/kept both ask it here, so the two never disagree."""
+    return fees is not None or charge_record.calculated(sess, imp)
+
+
 def _hub(request, sess, trader, day: str | None, focus: str | None = None) -> dict:
     from services.production.api import broker_chip, routes_challenge
 
@@ -550,6 +616,7 @@ def _hub(request, sess, trader, day: str | None, focus: str | None = None) -> di
         "notes": notes,
         # his rules no longer in force (replaced, paused or for one day), folded at the foot
         "earlier": earlier,
+        "pay": pay_card(whole, [v["card"].rule for v in current], after_charges(sess, imp, fees)),
     }
 
 
@@ -865,13 +932,13 @@ def adherence_page(request: Request):
         d = adherence_of(sess, trader, trips)
         # The report's own test for "after charges": his file carries them or Scope worked them
         # out; otherwise the report's "before charges" wording.
-        after_charges = _fees(sess, imp) is not None or charge_record.calculated(sess, imp)
+        after = after_charges(sess, imp, _fees(sess, imp))
     return page(
         request,
         "rules_adherence.html",
         title="Rule adherence and P&L on rule breaches",
         d=d,
         minimum=rule_adherence.MINIMUM,
-        after_charges=after_charges,
+        after_charges=after,
         governed_href=SM.see_all_href("risk", rules="governed") if d.governed else None,
     )

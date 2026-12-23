@@ -1,17 +1,44 @@
-{#- Does keeping it pay? Until its own ticket draws the trades that kept his rules against
-    those that broke one, the card says what the tab already counted across his rules: rule
-    adherence and P&L on rule breaches, in the words the adherence page signed. In full opens
-    /rules/kept. Shown only with a rule. -#}
+{#- Does keeping it pay? The trades his rules governed (definitions_v1.md 12), each at the net
+    every page prints: those that kept every rule against those that broke at least one, each
+    side its count and Total. "Each" and the one-sentence answer only once each side has
+    pay.each_at trades. Every figure opens its side's trades on /rules/kept; "How is this
+    counted?" opens on tap. Every figure is worked out in the route (routes_rules.pay_card); this
+    only writes it. Never a cause, never a figure from outside his own trades. Shown only with a
+    rule. -#}
+{%- set them = "it" if pay.one else "them" %}{% set one_of = "it" if pay.one else "one" %}
 <section class="card rx-pay" aria-labelledby="rx-pay-title" data-block="pay">
   <div class="rx-head"><h2 class="card-title" id="rx-pay-title">Does keeping it pay?</h2><a class="link" href="/rules/kept">In full ›</a></div>
-  {%- if whole.adherence is not none %}
-  <p class="body">Rule adherence: kept your rules on <span class="num">{{ Figure(whole.adherence, unit_noun(), opens=governed_href)|count }}</span> of every <span class="num">{{ Figure(100, unit_noun())|count }}</span> {{ unit_noun(100) }}</p>
-  {%- else %}
-  <p class="body">Rule adherence appears after <span class="num">{{ Figure(minimum, unit_noun())|count }}</span> governed {{ unit_noun(minimum) }}: <span class="num">{{ Figure(whole.governed, unit_noun(), opens=governed_href)|count }}</span> so far</p>
+  {%- if pay.answer == "better" %}
+  <p class="rx-answer">Yes. A trade that kept {{ them }} did <span class="num">{{ Figure(pay.gap, "rupees")|rupees(signed=false) }}</span> better than one that broke {{ one_of }}, on average.</p>
+  {%- elif pay.answer == "worse" %}
+  <p class="rx-answer">Not so far. A trade that kept {{ them }} did <span class="num">{{ Figure(pay.gap, "rupees")|rupees(signed=false) }}</span> worse than one that broke {{ one_of }}, on average.</p>
+  {%- elif pay.answer == "same" %}
+  <p class="rx-answer">About the same, on average.</p>
   {%- endif %}
-  {%- if whole.broke %}
-  <p class="body">P&amp;L on rule breaches: <span class="num num--{{ whole.breach_pnl|tone }}">{{ Figure(whole.breach_pnl, "rupees", opens="/rules/kept#broke")|rupees }}</span> on <span class="num">{{ Figure(whole.broke, unit_noun())|count }}</span> {{ unit_noun(whole.broke) }}</p>
-  {%- else %}
-  <p class="body">P&amp;L on rule breaches: no trade broke a rule</p>
+  <div class="rx-pay__sides">
+    {%- for key, label in (("kept", "Kept the rule" if pay.one else "Kept your rules"), ("broke", "Broke it" if pay.one else "Broke one")) %}
+    {%- set s = pay[key] %}
+    <div class="rx-pay__side" data-side="{{ key }}"><p class="rx-pay__k">{{ label }}</p>
+      <p class="rx-pay__n"><span class="num">{{ Figure(s.trades, unit_noun(), opens=s.href)|count }}</span> {{ unit_noun(s.trades) }}</p>
+      {%- if s.trades %}
+      <p class="rx-pay__line">Total <span class="num num--{{ s.total|tone }}">{{ Figure(s.total, "rupees", opens=s.href)|rupees }}</span></p>
+      {%- if pay.ready %}
+      <p class="rx-pay__line">Each <span class="num num--{{ s.each|tone }}">{{ Figure(s.each, "rupees", opens=s.href)|rupees }}</span></p>
+      {%- endif %}
+      {%- endif %}
+    </div>
+    {%- endfor %}
+  </div>
+  {%- if not pay.ready %}
+  <p class="body-small rx-pay__wait">"Each" shows once each side has <span class="num">{{ Figure(pay.each_at, unit_noun())|count }}</span> {{ unit_noun(pay.each_at) }}, so a few can't mislead you.</p>
   {%- endif %}
+  <details class="rx-how">
+    <summary>How is this counted?</summary>
+    <ul>
+      <li><b>Which trades:</b> every trade you opened while {{ "the rule was" if pay.one else "your rules were" }} in force, from the day you set {{ "it" if pay.one else "each" }}.</li>
+      <li><b>Kept or broke:</b> a trade "broke it" when that trade went past the rule{% if pay.example %}, for example your {{ pay.example.nth }} trade on a day you'd said "{{ pay.example.rule }}"{% endif %}. Every other trade it covered "kept it".</li>
+      <li><b>Total:</b> what those trades came to together, {% if pay.after_charges %}after charges (brokerage, taxes and fees taken off){% else %}before charges: your file doesn't carry them, so brokerage, taxes and fees are not taken off{% endif %}.</li>
+      <li><b>Each:</b> the total divided by the number of trades, so two groups of different sizes can be compared.</li>
+    </ul>
+  </details>
 </section>
