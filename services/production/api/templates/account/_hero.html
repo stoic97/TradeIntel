@@ -1,6 +1,6 @@
 {#- The Account page's hero, in Home's blue (home.css .hs-ap), under the title: Your record beside
     Keep it fresh. Your record is his trades and the span Home's Account progress prints, with
-    how fresh it is (routes_identity._record, from how_you_got_here.build). Keep it fresh offers
+    how fresh it is (your_accounts.record, from how_you_got_here.build). Keep it fresh offers
     the first broker he uploaded a tradebook of and Scope can connect (your_accounts'
     Row.connect_href), else an upload. Its card is the target of Home's stale-file line. -#}
 {%- set r = record %}
@@ -27,7 +27,7 @@
       <p class="ax-ask__foot">{% if connect %}No file to download. {% endif %}Your Journal, your challenge and your numbers all read the newest trades.</p>
       <div class="ax-cta">
         {%- if connect %}
-        <a class="btn ax-cta__btn" href="{{ connect.connect_href }}">{{ w.CONNECT.format(broker=connect.broker.name) }} ›</a>
+        <a class="btn ax-cta__btn" href="{{ connect.connect_href }}">{{ connect.connect_label }} ›</a>
         <a class="ax-cta__alt" href="/upload?mode=upload">{{ w.OR_UPLOAD }}</a>
         {%- else %}
         <a class="btn ax-cta__btn" href="/upload?mode=upload">{{ w.UPLOAD_A_TRADEBOOK }} ›</a>

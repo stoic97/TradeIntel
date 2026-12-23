@@ -100,6 +100,45 @@ UPLOADS_SHOWN = 5
 """How many uploads the Account page lists beside these rows, newest first: the page's data is
 decided here, not in the route that draws it."""
 
+UP_TO_DATE_DAYS = 1
+"""His record is up to date while his last trade closed today or yesterday."""
+FRESH_DAYS = 7
+"""Within a week of his last trade the hero says how old it is; after that, where his file ends."""
+
+
+def record(sess: Session, trader: m.Trader) -> dict | None:
+    """The hero's Your record: his trades and the span Home's Account progress prints, both from
+    ``how_you_got_here.build`` (so the two pages never name different dates), and how many days
+    his last trade is behind today, the IST day Home's stale-file line reads
+    (``year_view.today``). None when he has no trades."""
+    from datetime import date
+
+    from services.production.api import how_you_got_here as how
+    from services.production.api import year_view
+    from services.production.mirror import loader
+
+    trips, imp = loader.load_for(sess, trader)
+    if not trips:
+        return None
+    view = how.build(trips, imp)
+    if not view["enough"]:
+        return None
+    behind = (year_view.today() - date.fromisoformat(view["last_day"])).days
+    if behind <= UP_TO_DATE_DAYS:
+        fresh = "up_to_date"
+    elif behind <= FRESH_DAYS:
+        fresh = "days_old"
+    else:
+        fresh = "file_ends"
+    return {
+        "trades": view["trades"],
+        "first_day": view["first_day"],
+        "last_day": view["last_day"],
+        "days": view["days"],
+        "behind": behind,
+        "fresh": fresh,
+    }
+
 
 def ago(at: datetime, now: datetime) -> str:
     """How long ago, as a sentence says it: just now, 7 minutes ago, 2 hours ago, on 18 Dec 2026."""
@@ -158,6 +197,11 @@ class Row:
     def reconnect_label(self) -> str:
         """The token reconnect form's button."""
         return RECONNECT_WITH_TOKEN.format(broker=self.broker.name)
+
+    @property
+    def connect_label(self) -> str:
+        """The hero's Connect {broker}, for an uploaded tradebook Scope can connect."""
+        return CONNECT.format(broker=self.broker.name)
 
     @property
     def where(self) -> str:

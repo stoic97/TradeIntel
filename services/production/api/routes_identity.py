@@ -536,45 +536,6 @@ def account(request: Request):
         return account_page(request, sess, trader)
 
 
-UP_TO_DATE_DAYS = 1
-"""His record is up to date while his last trade closed today or yesterday."""
-FRESH_DAYS = 7
-"""Within a week of his last trade the hero says how old it is; after that, where his file ends."""
-
-
-def _record(sess, trader: m.Trader) -> dict | None:
-    """The hero's Your record: his trades and the span Home's Account progress prints, both from
-    ``how_you_got_here.build`` (so the two pages never name different dates), and how many days
-    his last trade is behind today, the IST day Home's stale-file line reads
-    (``year_view.today``). None when he has no trades."""
-    from datetime import date
-
-    from services.production.api import how_you_got_here as how
-    from services.production.api import year_view
-
-    trips, imp = loader.load_for(sess, trader)
-    if not trips:
-        return None
-    view = how.build(trips, imp)
-    if not view["enough"]:
-        return None
-    behind = (year_view.today() - date.fromisoformat(view["last_day"])).days
-    if behind <= UP_TO_DATE_DAYS:
-        fresh = "up_to_date"
-    elif behind <= FRESH_DAYS:
-        fresh = "days_old"
-    else:
-        fresh = "file_ends"
-    return {
-        "trades": view["trades"],
-        "first_day": view["first_day"],
-        "last_day": view["last_day"],
-        "days": view["days"],
-        "behind": behind,
-        "fresh": fresh,
-    }
-
-
 def account_page(
     request: Request,
     sess,
@@ -589,7 +550,7 @@ def account_page(
 
     Drawn on Home's wide page (``hs-body``) as one story. The broker shows once, in Your brokers,
     so the account chip is not drawn. Your uploads lists the newest
-    ``your_accounts.UPLOADS_SHOWN``. The hero reads ``record`` (``_record``) and the rows' first
+    ``your_accounts.UPLOADS_SHOWN``. The hero reads ``record`` (``your_accounts.record``) and the rows' first
     ``connect_href``."""
     from services.production.api import your_accounts
 
@@ -618,7 +579,7 @@ def account_page(
         developers=api_keys.DEVELOPERS,
         your_accounts=your_accounts.for_trader(sess, trader),
         accounts_words=your_accounts,
-        record=_record(sess, trader),
+        record=your_accounts.record(sess, trader),
         google=sess.scalars(
             select(m.GoogleSignIn).where(m.GoogleSignIn.trader_id == trader.id)
         ).first(),
