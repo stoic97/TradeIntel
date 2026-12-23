@@ -122,7 +122,8 @@ def test_your_record_says_his_trades_and_homes_own_span(engine):
     record = _text(_part(_hero(client), "ax-hero__left"))
     assert record.startswith("Your record")
     assert f"{trades:,} trades" in record
-    assert f"From {first} to {last}, {days:,} trading days." in record
+    noun = "trading day" if days == 1 else "trading days"  # the made-up file has one day
+    assert f"From {first} to {last}, {days:,} {noun}." in record
 
 
 def test_the_record_comes_before_keep_it_fresh(engine):
