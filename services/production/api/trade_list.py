@@ -842,8 +842,10 @@ def listing(
             )
             or frozenset(),
         )
+    fall = None
     if key == "risk" and query.get("fall") == "deepest":
-        lookup[FALL_OF] = frozenset(mx.fall_from_peak(behind).trip_ids)
+        fall = mx.fall_from_peak(behind)
+        lookup[FALL_OF] = frozenset(fall.trip_ids)
     if key == "risk" and query.get("limit") in LIMIT_FIGURES:
         lookup[LIMIT_OF] = (query["limit"], limit_members(query["limit"], behind))
     if key == "risk" and query.get("rules") in RULE_FIGURES:
@@ -990,6 +992,8 @@ def listing(
         },
         # The book the list applied, for the bar to name: a link's book with no trade here is not.
         "book": chosen["book"]["value"] if "book" in chosen else None,
+        # His max drawdown, when the list holds its trades: the page is named for it (peak_fall).
+        "fall": fall if "fall" in chosen else None,
     }
 
 

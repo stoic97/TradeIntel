@@ -136,13 +136,14 @@ def test_the_card_splits_options_from_the_rest_only_when_both_exist(client):
 
 
 # TICKET-1364: the days list left Home (ruled: no repeating on Home what is inside Scope); the
-# same list, from the same function (days_worth_a_look.to_start_with), leads Your Journals. The
-# tests below read it there, and a day's trades and rupees on that day's own Journal.
+# same list, from the same function (days_worth_a_look.to_start_with), is "Days worth a look"
+# on the Journal tab (TICKET-1387). The tests below read it there, and a day's trades and
+# rupees on that day's own Journal.
 
 
 def _rows(client) -> list[str]:
     return re.findall(
-        r'<a class="journal-index__row".*?</a>', client.get("/journals").text, flags=re.DOTALL
+        r'<a class="jx-worth__row".*?</a>', client.get("/journals").text, flags=re.DOTALL
     )
 
 
@@ -215,9 +216,13 @@ def test_journals_that_cover_more_than_a_day_keep_the_latest_under_their_own_nam
             )
         )
         sess.commit()
-    rows = [_readable(r) for r in _rows(client)]
-    assert rows == ["10 Feb 2025 – 14 Feb 2025›"]
-    assert "This was one of your five worst days" not in client.get("/journals").text
+    # The Journal tab names no day worth a look and lists no day; every Journal, this one
+    # included, is a tap away on "Every day" (TICKET-1387).
+    tab = client.get("/journals").text
+    assert _rows(client) == []
+    assert "This was one of your five worst days" not in tab
+    assert 'href="/journals/catch-up"' in tab
+    assert "Your Journals start with your first upload" not in tab
 
 
 # ---------- What stays, and the empty states ----------

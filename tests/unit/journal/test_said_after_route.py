@@ -27,6 +27,7 @@ from services.production.db.session import make_session
 from services.production.journal import fields as fl
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.journals import journals_client, journals_engine
+from tests.helpers.said_after_block import said_after_block
 
 CSRF = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -230,7 +231,7 @@ def test_the_rate_and_too_few_to_say_are_on_the_rendered_page(engine, client):
     for tid in PLANNED:
         assert _post(client, journal.id, token, tid, planned="yes").status_code == 303
 
-    text = _text(client.get("/journals").text)
+    text = _text(said_after_block(engine))
     planned = text[text.index(fl.QUESTIONS["planned"]) :]
     assert planned.startswith(
         "Planned before the session? Answered for 37 of 40 trades, said after the trade."

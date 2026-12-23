@@ -30,6 +30,7 @@ from services.production.mirror import loader
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
 from tests.helpers.journals import CSRF, journals_client, journals_engine
+from tests.helpers.said_after_block import said_after_block
 
 DAY = "2026-09-01"  # t01 +500, t02 -400, t03 -400
 WEEK = "2026-08-31"  # 31 Aug to 6 Sep: t01..t18, 13 of them lost (t02-t06, t08-t10, t12, t14,
@@ -166,7 +167,7 @@ def test_a_trade_on_two_journals_is_counted_once(engine, client):
         assert [r.value for r in rows] == ["closed", "stop"]
         assert rows[1].previous_entry_id == rows[0].id
 
-    ended = _block(_text(client.get("/journals").text), "exit_how")
+    ended = _block(_text(said_after_block(engine)), "exit_how")
     assert ended.startswith("How did it end? Answered for 1 of 40 trades, said after the trade."), (
         ended
     )
@@ -198,7 +199,7 @@ def test_a_level_trade_is_in_neither_count_and_the_line_says_so(engine, client):
     for tid in ("t11", "t13"):
         assert _post(client, day.id, token, tid, exit_how="closed").status_code == 303
 
-    text = _text(client.get("/journals").text)
+    text = _text(said_after_block(engine))
     planned = _block(text, "planned")
     assert (
         "No: 31 trades, 25 of them losses, made money 17 of 100, said after the trade. "

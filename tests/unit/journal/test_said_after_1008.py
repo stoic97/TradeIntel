@@ -27,6 +27,7 @@ from services.production.journal import sections as sec
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.journals import journals_client, journals_engine
+from tests.helpers.said_after_block import said_after_block
 
 D = Decimal
 ROOT = Path(__file__).resolve().parents[3]
@@ -143,10 +144,10 @@ def test_an_answer_off_the_list_is_refused(engine, client):
 
 def test_one_tap_on_the_card_saves_the_answer(engine, client):
     """TICKET-1151: a day asks three questions at most, so on this three-trade day t02's card
-    asks what the trade was; an answer to how it ended, given by a tap, shows on the card."""
+    asks how it ended (asked first since TICKET-1389); a tap on it saves and shows pressed."""
     journal = _day(engine)
     page = _cards(client, journal)
-    assert re.search(r'<button[^>]*name="reason"[^>]*value="setup"', page)
+    assert re.search(r'<button[^>]*name="exit_how"[^>]*value="closed"', page)
     token = re.search(r'name="csrf_token"\s+value="([^"]+)"', page).group(1)
     r = client.post(
         f"/journals/{journal.id}/field",
@@ -166,7 +167,7 @@ def test_one_tap_on_the_card_saves_the_answer(engine, client):
 
 def test_the_card_carries_no_script(engine, client):
     page = _cards(client, _day(engine))
-    assert "What was the trade?" in page
+    assert "How did it end?" in page
     main = re.search(r"<main.*?</main>", page, re.DOTALL).group(0)
     assert "<script" not in main
 
@@ -249,7 +250,7 @@ def test_the_journals_page_says_said_after_the_trade_beside_every_count(engine, 
             f"/journals/{journal.id}/field",
             data={"csrf_token": token, "trip_id": tid, "exit_how": value},
         )
-    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", client.get("/journals").text))
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", said_after_block(engine)))
     assert "I closed it: 2 trades, 2 of them losses" in text
     assert "Answered for 3 of 40 trades" in text
     count_lines = re.findall(r"[^.]*\d+ trades?, \d+ of them loss[^.]*", text)

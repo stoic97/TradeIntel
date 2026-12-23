@@ -83,9 +83,12 @@ def test_your_journals_does_not_say_it_needs_nothing_from_you(client):
     assert "Each one is written from your trades" not in page
 
 
-def test_the_sentence_ends_after_the_count(client):
+def test_the_lead_sentence_ends_where_it_should(client):
+    """TICKET-1387: the count sentence went with the list; the tab's lead says what the Journal
+    is for and stops."""
     page = readable(client.get("/journals").text)
-    assert re.search(r"in what you have uploaded — \d+ Journals so far\. (?!Each)", page), page
+    lead = "Your file shows what you did. Your look-backs show why, and Scope keeps count."
+    assert re.search(re.escape(lead) + r" (?!Each)", page), page
 
 
 # ---------- Gate 3: no "unread" tag, on the rendered marker not just the word ----------

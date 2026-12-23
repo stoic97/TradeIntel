@@ -32,6 +32,7 @@ from services.production.api import (
     day_chart,
     fact_reads,
     formatting,
+    peak_fall,
     record_words,
     row_words,
 )
@@ -1091,15 +1092,24 @@ def scope_fact_trades(request: Request, key: str):
         if listing["shown"] or listing["filtered"]
         else TL.none_why(key, SF.facts(context, imp)[key])
     )
+    title, fact_href, head = f"{fact.title}: see all trades", SM.fact_href(key, lens=False), None
+    if listing["fall"] is not None:
+        # The trades in his max drawdown, opened from "Where the money came from": named for the
+        # fall, with its dates, and the path leads back to the money page, not to this list's fact.
+        head = peak_fall.list_head(listing["fall"])
+        chapter, index = SM.chapter_of(peak_fall.FACT)
+        fact = SM.named(peak_fall.FACT, len(context["worst_days"].days))
+        title, fact_href = head["title"], SM.fact_href(peak_fall.FACT, lens=False)
     return page(
         request,
         "scope/trades.html",
-        title=f"{fact.title}: see all trades",
+        title=title,
         body_class="screen__body--fact",
         chapter=chapter,
         index=index,
         fact=fact,
-        fact_href=SM.fact_href(key, lens=False),
+        fact_href=fact_href,
+        head=head,
         imp=imp,
         listing=listing,
         none_why=why,
@@ -1138,10 +1148,13 @@ def _unread(request: Request, imp) -> dict:
             .where(m.SkippedTrip.import_id == imp.id)
             .order_by(m.SkippedTrip.id)
         ).all()
+        own_rows, repeat_rows = persist.excluded_by_kind(
+            [(r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"]
+        )
         return {
-            "excluded": [
-                (r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"
-            ],
+            # Listed by kind, each under the name the table gives it.
+            "own_rows": own_rows,
+            "repeat_rows": repeat_rows,
             "rejected": [
                 (r.row_no, row_words.plain(r.reason)) for r in rows if r.status == "REJECTED"
             ],

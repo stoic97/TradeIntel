@@ -261,7 +261,7 @@ Deploy as `docs/runbooks/deploy.md` describes (as root on the droplet; migration
 
 ```
 cd /srv/scope && git pull
-UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-group research
+UV_PYTHON_INSTALL_DIR=/opt/uv/python uv sync --frozen --no-dev --no-group research
 chown -R scope:scope /srv/scope
 sudo -u scope env $(grep -v '^#' /etc/scope/scope.env | xargs) \
     .venv/bin/python -m services.production.api.cli init-db

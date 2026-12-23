@@ -238,7 +238,7 @@ def test_the_refresh_re_seeds_before_staging_starts_and_before_the_checkout_is_h
     body = _body()
     assert "reseed-uat" in body
     seed = body.index("reseed-uat")
-    assert body.index("uv sync --frozen --no-group research") < seed
+    assert body.index("uv sync --frozen --no-dev --no-group research") < seed
     assert seed < body.index('chown -R scope:scope "$STAGING"')  # root wrote it; scope must own it
     assert body.index('chown -R scope:scope "$STAGING"') < body.index('systemctl start "$SERVICE"')
 

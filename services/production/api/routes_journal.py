@@ -61,7 +61,6 @@ from services.production.journal import (
     prose,
     recency,
     remember,
-    sections,
     taps,
     wtp,
 )
@@ -203,38 +202,6 @@ def _offered(
     return {j.id: worth.offer(j, flags, new) for j in journals}
 
 
-@router.get("/journals", response_class=HTMLResponse)
-def journal_list(request: Request):
-    with make_session(request.app.state.engine) as sess:
-        trader, elsewhere = _gate(request, sess)
-        if elsewhere is not None:
-            return elsewhere
-        flags = worth.flags_by_day(_record(sess, trader), _unit(sess, trader))
-        first = worth.to_start_with(gen.newest_first(sess, trader=trader), flags)
-        surface = gen.surface(sess, trader=trader, first=first)
-        # The leaving card (B7): once, ever. Drawing it is what marks it shown.
-        card = leaving.due(sess, trader, production=request.app.state.settings.production)
-        if card:
-            leaving.mark_shown(sess, trader)
-            sess.commit()
-        said_after = sections.said_after(
-            _record(sess, trader), fields.answers_by_trip(sess, trader)
-        )
-        return page(
-            request,
-            "journals.html",
-            title="Your Journals",
-            said_after=said_after,
-            latest=surface.latest,
-            catch_up_count=surface.catch_up_count,
-            started=len(first),
-            reasons={j.id: " · ".join(f.label for f in _flags_on(j, flags)) for j in first},
-            changed_ids=gen.changed_by_upload(sess, trader=trader),
-            total=surface.total,
-            leaving_card=leaving if card else None,
-        )
-
-
 @router.post("/leaving-card")
 def leaving_card_answer(request: Request, answer: str = Form(None), csrf_token: str = Form(None)):
     return _leaving_card(request, answer, csrf_token)
@@ -341,14 +308,36 @@ def _day_trades(sess, trader: m.Trader, journal: m.Journal) -> list[dict]:
 def _asks_first(sess, trader: m.Trader, journal: m.Journal, record: list[mx.Trip]) -> bool:
     """TICKET-906: a day neither worth a look nor new asks "Do you remember this day?" first -
     unless he has answered it, or written on it, already."""
-    how = worth.offer(
+    return _at_the_door(
         journal,
         worth.flags_by_day(record, _unit(sess, trader)),
-        recency.new_days([journal.period_start], recency.today()),
+        remember.answered_days(sess, trader),
     )
-    return how == worth.REMEMBER and journal.period_start not in remember.answered_days(
-        sess, trader
-    )
+
+
+def _at_the_door(journal: m.Journal, flags: dict, answered) -> bool:
+    """The day page opens on "Do you remember this day?", its trades behind the answer."""
+    how = worth.offer(journal, flags, recency.new_days([journal.period_start], recency.today()))
+    return how == worth.REMEMBER and journal.period_start not in answered
+
+
+def days_that_show_trades(sess, trader: m.Trader, days: list[str]) -> dict[str, int]:
+    """Of these days, each whose one-day Journal opens on its trades, by its Journal's id. A day
+    with no Journal of its own, or whose page asks a question before its trades (the remember
+    door, 906), is left out, so a link to it goes where its trades are shown instead: "a figure
+    opens its evidence" (the day-page ruling, option (a)). One place for the question, so a
+    later change to what a day page hides changes every link that reads it."""
+    wanted = set(days)
+    journals = [
+        j
+        for j in gen.newest_first(sess, trader=trader)
+        if j.period_start == j.period_end and j.period_start in wanted
+    ]
+    if not journals:
+        return {}
+    flags = worth.flags_by_day(_record(sess, trader), _unit(sess, trader))
+    answered = remember.answered_days(sess, trader)
+    return {j.period_start: j.id for j in journals if not _at_the_door(j, flags, answered)}
 
 
 def _size_line(journal: m.Journal, trades: list[dict], facts: dict) -> str | None:
@@ -523,21 +512,41 @@ def journal_day_answer(
 def journal_page(request: Request, journal_id: int):
     """A Journal. A day reads as its story (journal_day): its taps one at a time
     before the result, then the day; a week or ten-trade Journal keeps journal.html."""
+    return _day_page(request, journal_id)
+
+
+def day_context(request: Request, journal_id: int) -> dict:
+    """The day page's context as its route decides it, with ``template`` naming the page it would
+    draw, read without drawing it, without marking the day opened and without writing anything
+    (the session is never committed). The Journal tab asks the day's next question from it, so
+    the question there is the one the day page asks."""
+    seen: dict = {}
+
+    def keep(_request: Request, template: str, **context) -> None:
+        seen.update(context, template=template)
+
+    _day_page(request, journal_id, render=keep, read_only=True)
+    return seen
+
+
+def _day_page(request: Request, journal_id: int, render=None, read_only: bool = False):
     with make_session(request.app.state.engine) as sess:
         trader, elsewhere = _gate(request, sess)
         if elsewhere is not None:
             return elsewhere
         journal = _owned(sess, trader, journal_id)
-        ctx = journal_context(request, sess, trader, journal)
+        ctx = journal_context(request, sess, trader, journal, read_only=read_only)
         if journal.period_start == journal.period_end:
             from services.production.api import journal_day
 
-            return page(request, "journal_day.html", **journal_day.story(sess, trader, ctx))
-        return page(request, "journal.html", **ctx)
+            return (render or page)(
+                request, "journal_day.html", **journal_day.story(sess, trader, ctx)
+            )
+        return (render or page)(request, "journal.html", **ctx)
 
 
 def journal_context(
-    request: Request, sess, trader: m.Trader, journal: m.Journal, *, read_only: bool = False
+    request: Request, sess, trader: m.Trader, journal: m.Journal, read_only: bool = False
 ) -> dict:
     """Everything a Journal's page reads, decided once: journal.html draws it for a week, and
     journal_day arranges it as a day's story. Commits (it marks the Journal

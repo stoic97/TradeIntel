@@ -228,14 +228,15 @@ def test_beside_the_second_loss_line_no_day_question_is_asked_and_the_cards_keep
     """17956 (rikk, 7 Dec 2026, "915 stop: b"): on a day that shows the second-loss line, no day
     question is asked at all - not the run question, and no other candidate in its place - and
     the cards keep all three taps. On 2026-09-02 "After the day's biggest loss you traded 3 more
-    times." would otherwise qualify; with it gone the third card tap reaches the stop question."""
+    times." would otherwise qualify; with it gone the third card tap reaches the reason question
+    ("How did it end?" is asked first across the trades, TICKET-1389)."""
     jid = _day(engine, "2026-09-02")
     raw, _ = _read(client, jid)
     assert _of(raw) == 3
     assert _answer(client, raw, jid, "after_biggest_loss", "yes").status_code == 400
     walked = _walk(client, jid)
     assert [a.rsplit("/", 1)[1] for a, _ in walked] == ["field"] * 3
-    assert "Did it have a stop?" in [q for _, q in walked]
+    assert "What was the trade?" in [q for _, q in walked]
     assert "After the day's biggest loss" not in " ".join(q for _, q in walked)
     assert _rows(engine) == []
 

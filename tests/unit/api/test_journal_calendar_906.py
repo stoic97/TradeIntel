@@ -327,13 +327,13 @@ def test_a_day_is_new_within_seven_calendar_days_of_today():
 def test_a_day_worth_a_look_asks_straight_away(engine, client):
     html = client.get(f"/journals/{_ids(engine)[WORTH]}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="reason"' in html
+    assert 'name="exit_how"' in html  # the first card question (TICKET-1389)
 
 
 def test_a_new_day_asks_straight_away(engine, client):
     html = client.get(f"/journals/{_ids(engine)[NEW_PLAIN]}").text
     assert REMEMBER not in w._readable(html)
-    assert 'name="reason"' in html
+    assert 'name="exit_how"' in html  # the first card question (TICKET-1389)
 
 
 def test_a_plain_old_day_asks_if_he_remembers_first(engine, client):

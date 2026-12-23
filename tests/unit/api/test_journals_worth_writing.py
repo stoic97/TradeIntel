@@ -160,8 +160,10 @@ def test_the_fixture_is_the_history_worked_above(engine, client):
 
 def test_the_list_leads_with_the_five_days(engine, client):
     html = client.get("/journals").text
-    assert "Start with these 5 days" in _readable(html)
-    assert _listed_days(engine, html) == START_WITH, (
+    # TICKET-1387: the same five, under "Days worth a look" on the Journal tab.
+    assert "Days worth a look · 0 of 5" in _readable(html)
+    worth = html[html.index('data-jx="worth"') :]
+    assert _listed_days(engine, worth) == START_WITH, (
         "run, busiest, then worst days in order, five in all"
     )
 
@@ -173,9 +175,9 @@ def test_each_day_on_the_list_says_why_it_is_there(client):
     assert "This was one of your five worst days" in text
 
 
-def test_the_rest_stays_behind_earlier(engine, client):
-    text = _readable(client.get("/journals").text)
-    assert "You have 4 earlier Journals" in text
+def test_the_rest_stays_behind_every_day(engine, client):
+    """TICKET-1387: the rest are on catch-up, "Every day" from the Journal tab."""
+    assert 'href="/journals/catch-up">Every day ›</a>' in client.get("/journals").text
 
 
 def test_the_calendar_holds_every_day_each_with_one_state(engine, client):

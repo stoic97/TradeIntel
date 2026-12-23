@@ -9,6 +9,12 @@
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
   <p class="label label--plain">Your upload</p>
   <h1 class="title">What we read</h1>
+  {#- The moment his day is freshest: one button to the newest day he has not looked back at
+      (api/journal_due.py). Not when the file was refused: that page asks for another file. -#}
+  {%- set waiting = journal_due() if journal_due is defined and imp.outcome.value != "rejected" else [] %}
+  {%- if waiting %}
+  <a class="btn btn--primary import__look-back" href="/journals/{{ waiting[0].journal_id }}">Look back at {{ waiting[0].day|day }} · 3 taps ›</a>
+  {%- endif %}
   {#- What it needs from him, first, whenever it needs anything: the same two
       things that keep a record from being clean. Never shown with nothing to ask. -#}
   {%- if imp.outcome.value != "rejected" and (rejected or groups) %}
