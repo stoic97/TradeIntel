@@ -23,15 +23,20 @@ import html as html_lib
 import re
 from pathlib import Path
 
-from services.production.api import door
+from sqlalchemy import select
+
+from services.production.api import door, your_accounts
+from services.production.db import models as m
+from services.production.db.session import make_session
 from tests.helpers import worlds
 from tests.helpers.form_token import token_for
 
 CSS = Path("services/production/api/static/css/pages/account.css")
 NOT_SET = (
     "Not set yet. Tell Scope your limit, and it shows how many of your trades lost more than it, "
-    "and what the extra cost you."
-)
+    "and what the part past it came to."
+)  # signed by rikk on the ticket, 23 Dec
+CSS_BLOCK = "/* Account data and settings */"
 SET_TAIL = " · see which of your trades lost more than that"
 SIGNED = (door.LINES[1], door.LINES[3])  # the door's two data lines, read where they are said
 
@@ -137,8 +142,8 @@ def test_your_data_reads_the_door_and_follows_it(client, monkeypatch):
 
 def test_each_line_has_a_tick():
     css = CSS.read_text(encoding="utf-8")
-    block = css.split("/* 1404 data and settings */", 1)
-    assert len(block) == 2, "the stylesheet has the 1404 block"
+    block = css.split(CSS_BLOCK, 1)
+    assert len(block) == 2, "the stylesheet has the data and settings block"
     tick = re.search(r"\.ax-promises li::before\s*\{([^}]*)\}", block[1])
     assert tick and 'content: "✓"' in tick.group(1)
 
@@ -149,7 +154,7 @@ def test_your_data_links_what_you_agreed_to_then_delete_everything_in_the_loss_c
     delete = '<a class="link ax-danger" href="/account/delete">Delete everything ›</a>'
     assert agreed in data and delete in data
     assert data.index(agreed) < data.index(delete)
-    css = CSS.read_text(encoding="utf-8").split("/* 1404 data and settings */", 1)[1]
+    css = CSS.read_text(encoding="utf-8").split(CSS_BLOCK, 1)[1]
     danger = re.search(r"\.ax-danger\s*\{([^}]*)\}", css)
     assert danger and "var(--color-loss)" in danger.group(1)
 
@@ -177,6 +182,24 @@ def test_set_in_rupees_shows_his_number_as_the_budget_page_does(engine):
     assert (href, key) == ("/budget", "Most you'd lose on one trade")
     assert value == shown + SET_TAIL
     assert "500" in shown
+
+
+def _line_from_your_accounts(engine) -> str:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == worlds.LOGIN_ID)).one()
+        return your_accounts.most_you_lose(sess, trader)
+
+
+def test_the_line_arrives_finished_from_your_accounts(engine):
+    """The template prints the line as given: no .format() or arithmetic on the page."""
+    client = worlds.client_of(worlds.SMALL_FILE, engine)
+    assert _line_from_your_accounts(engine) == NOT_SET == your_accounts.NOT_SET
+    _declare(client, "500")
+    assert _setting(_account(client))[2] == _line_from_your_accounts(engine)
+    source = Path("services/production/api/templates/account/_data_settings.html").read_text(
+        encoding="utf-8"
+    )
+    assert ".format(" not in source and "% of" not in source
 
 
 def test_set_as_a_percentage_shows_it_as_he_gave_it(engine):
@@ -242,7 +265,7 @@ def test_not_set_describes_the_try_a_number_read(engine):
     read = _budget_read(client, "1")
     assert re.search(r"\d+ of your \d+ same-day \w+ lost more than ", read), read
     assert "The part past " in read
-    assert "lost more than it" in NOT_SET and "what the extra cost you" in NOT_SET
+    assert "lost more than it" in NOT_SET and "what the part past it came to" in NOT_SET
     assert _setting(_account(client))[2] == NOT_SET
 
 
