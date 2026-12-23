@@ -4,7 +4,7 @@ The gate, as re-scoped on 18 Dec 2026 and accepted by the founder (comments 1841
 
 1. Every hero screen draws the Period and Book choice as one line (the report's own filter bar,
    folded to one line on a phone) and the info button of the report pages (one panel, beside
-   the page's label, over its title). Its way back stays the chapter page until the dial lands.
+   the page's label, over its title). Its way back reads "Home" and opens the page with the dial.
 2. Every hero screen asks "Does this match your trading?" once, as a chapter page does, and the
    answer is kept against the screen's key: one answer per screen per trader, never changed.
 3. The sample report links to every declared hero screen, drawn on the invented trader, with
@@ -115,12 +115,35 @@ def test_the_gross_wording_moves_behind_the_button_and_before_charges_opens_it(c
     assert '<a class="note-link" href="#before-charges">Before charges</a>' in rest
 
 
+BACK = re.compile(r'<a class="link link--back" href="([^"]+)">(.*?)</a>')
+REACHED_FROM = {  # however the screen was reached: by a link from these pages, or typed in
+    "typed in": None,
+    "a dial wedge": "/mirror",
+    "its chapter's card": "/mirror/chapter/{chapter}",
+}
+
+
+@pytest.mark.parametrize("came", REACHED_FROM)
 @pytest.mark.parametrize("key", HEROES)
-def test_its_way_back_is_still_its_chapter(client, key):
-    """Gate 1's "Home" waits on the dial (1242): until then the chapter page, as built."""
-    h = SM.HERO[key]
-    back = re.search(r'<a class="link link--back" href="([^"]+)">', hero(client, key))
-    assert back and back[1] == SM.chapter_href(h.chapter)
+def test_its_way_back_reads_home_and_opens_the_dial(client, key, came):
+    """Gate 1: its way back reads "Home" now the dial is live, and opens the page with the dial,
+    whichever page the screen was opened from."""
+    page = REACHED_FROM[came]
+    headers = {"Referer": page.format(chapter=SM.HERO[key].chapter)} if page else {}
+    r = client.get(SM.hero_href(key), headers=headers)
+    assert r.status_code == 200, key
+    backs = BACK.findall(r.text)
+    assert backs == [("/mirror", "‹ Home")], (key, came, backs)
+
+
+@pytest.mark.parametrize("key", HEROES)
+def test_on_the_sample_its_way_back_reads_home_and_opens_the_samples_dial(engine, key):
+    visitor = worlds.signed_out()
+    r = visitor.get(f"/sample/hero/{key}")
+    assert r.status_code == 200, key
+    assert BACK.findall(r.text) == [("/sample", "‹ Home")], key
+    home = visitor.get("/sample").text
+    assert 'class="scope__svg"' in home, "the sample's Home is the page with the dial"
 
 
 # ---------- gate 2: "Does this match your trading?", once, kept against the screen ----------
@@ -229,7 +252,7 @@ def test_the_samples_hero_screen_stays_inside_the_sample_and_posts_nothing(engin
     assert "<form" not in main_of(html), "nothing to post on /sample"
     assert "Does this match your trading?" not in html
     back = re.search(r'<a class="link link--back" href="([^"]+)">', html)
-    assert back and back[1] == f"/sample/chapter/{SM.HERO[key].chapter}"
+    assert back and back[1] == "/sample"  # the sample's Home, the page with its dial
 
 
 def test_every_link_on_the_samples_hero_screens_opens(engine):

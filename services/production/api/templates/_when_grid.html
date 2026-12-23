@@ -12,7 +12,7 @@
   {%- endif %}
   {%- for b in w.blocks %}
   {%- set opens = namespace(any=false) %}
-  <svg class="when__grid" viewBox="0 0 {{ b.width }} {{ b.height }}" role="img" aria-label="Your trades by weekday and hour opened">
+  <svg class="when__grid" viewBox="0 0 {{ b.width }} {{ b.height }}" width="{{ b.width }}" height="{{ b.height }}" role="img" aria-label="Your trades by weekday and hour opened">
     {%- for col in b.columns %}<text x="{{ col.x }}" y="10" class="when__hour">{{ Figure(col.hour, "hour") }}</text>{% endfor %}
     {%- for r in b.rows %}<text x="0" y="{{ r.y + 14 }}" class="when__day">{{ r.short }}</text>
       {%- for c in r.cells %}
@@ -26,7 +26,11 @@
   {{ chart_caption("hour") }}
   {%- endif %}
   {%- endfor %}
+  {%- if not w.blocks %}
+  <p class="body-small numbers__thin">You opened no {{ unit_noun() }} on {{ "an expiry day" if w.days == "expiry" else "other days" }}.</p>
+  {%- else %}
   <details class="when__numbers">
     <summary class="link" id="when-numbers-title">Every hour as numbers</summary>
     <div class="table-scroll" role="region" aria-labelledby="when-numbers-title" tabindex="0">{{ w.table }}</div>
   </details>
+  {%- endif %}

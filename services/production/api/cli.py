@@ -432,16 +432,27 @@ def cmd_broker_sync(args: argparse.Namespace) -> None:
 
 
 def cmd_bar_figures(args: argparse.Namespace) -> None:
-    """Work out every pending import's bar figures (TICKET-999). The timer runs it after
-    market-sync. Prints counts only."""
+    """Work out pending imports' bar figures (TICKET-999). The timer runs it after market-sync.
+    Each import is committed before the next, so the write lock is let go between them, and a
+    run stops at --max-imports or --max-seconds, leaving the rest for the next run. Prints
+    counts only."""
     from services.production.market import bar_figures
 
     engine = make_engine(args.db)
     with make_session(engine) as sess:
-        counts = bar_figures.run(sess, now=datetime.now(UTC), code_version=code_version())
-        sess.commit()
+        counts = bar_figures.run(
+            sess,
+            now=datetime.now(UTC),
+            code_version=code_version(),
+            max_imports=args.max_imports,
+            max_seconds=args.max_seconds,
+        )
     done, waiting = counts.get(bar_figures.DONE, 0), counts.get(bar_figures.WAITING, 0)
-    print(f"bar-figures: {done} imports done, {waiting} waiting for days")
+    left = counts.get(bar_figures.LEFT, 0)
+    print(
+        f"bar-figures: {done} imports done, {waiting} waiting for days, "
+        f"{left} left for the next run"
+    )
 
 
 DRAFT_NOTE = """\
@@ -521,7 +532,12 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("wrong-reports").set_defaults(func=cmd_wrong_reports)
 
     sub.add_parser("market-sync").set_defaults(func=cmd_market_sync)
-    sub.add_parser("bar-figures").set_defaults(func=cmd_bar_figures)
+    figures = sub.add_parser("bar-figures", help="work out pending imports' bar figures")
+    figures.add_argument("--max-imports", type=int, help="take at most this many imports")
+    figures.add_argument(
+        "--max-seconds", type=float, help="start no import once this many seconds have passed"
+    )
+    figures.set_defaults(func=cmd_bar_figures)
 
     syncing = sub.add_parser("broker-sync", help="fetch every live broker connection")
     syncing.add_argument("--today", help="the India date to run for (YYYY-MM-DD); default today")
