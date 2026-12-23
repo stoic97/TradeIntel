@@ -259,3 +259,12 @@ def test_a_clean_file_says_none_set_aside_and_lists_nothing(client, engine):
     assert table_total(page) == 0
     assert captions(page) == ["Every row we set aside, and why. 0 rows."]
     assert listed(page) == 0
+
+
+def test_one_trade_refused_is_one_trade():
+    """The same page's refused list: one made-up refusal is "1 trade", not "1 trades"."""
+    page = fact_page(
+        "unread", unread={"excluded": [], "rejected": [], "refused": ["A short option"]}
+    )
+    assert "Every trade refused. 1 trade." in captions(page)
+    assert "1 trades" not in text(page)

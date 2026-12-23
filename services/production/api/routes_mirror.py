@@ -1076,10 +1076,13 @@ def _unread(request: Request, imp) -> dict:
             .where(m.SkippedTrip.import_id == imp.id)
             .order_by(m.SkippedTrip.id)
         ).all()
+        own_rows, repeat_rows = persist.excluded_by_kind(
+            [(r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"]
+        )
         return {
-            "excluded": [
-                (r.row_no, r.reason or CONFIRMED_ROW) for r in rows if r.status == "EXCLUDED"
-            ],
+            # Listed by kind, each under the name the table gives it.
+            "own_rows": own_rows,
+            "repeat_rows": repeat_rows,
             "rejected": [
                 (r.row_no, row_words.plain(r.reason)) for r in rows if r.status == "REJECTED"
             ],
