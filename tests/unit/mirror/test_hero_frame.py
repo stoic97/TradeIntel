@@ -137,15 +137,12 @@ def test_its_way_back_reads_home_and_opens_the_dial(client, key, came):
 
 
 @pytest.mark.parametrize("key", HEROES)
-def test_on_the_sample_its_way_back_reads_home_and_opens_the_samples_dial(key):
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    r = TestClient(create_app()).get(f"/sample/hero/{key}")
+def test_on_the_sample_its_way_back_reads_home_and_opens_the_samples_dial(engine, key):
+    visitor = worlds.signed_out()
+    r = visitor.get(f"/sample/hero/{key}")
     assert r.status_code == 200, key
     assert BACK.findall(r.text) == [("/sample", "‹ Home")], key
-    home = TestClient(create_app()).get("/sample").text
+    home = visitor.get("/sample").text
     assert 'class="scope__svg"' in home, "the sample's Home is the page with the dial"
 
 
