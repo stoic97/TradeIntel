@@ -185,12 +185,13 @@ def test_exactly_one_wedge_is_marked_and_it_is_wins_and_losses(client):
 
 def test_the_list_under_the_dial_says_each_wedges_words(client):
     html = client.get("/mirror").text
-    rows = {
-        k: text(v)
-        for k, v in re.findall(
-            r'<li class="home-groups__row[^"]*" data-group="([\w-]+)">(.*?)</li>', html, re.S
-        )
-    }
+    found = re.findall(
+        r'<li class="home-groups__row[^"]*" data-group="([\w-]+)">(.*?)</li>', html, re.S
+    )
+    # What each wedge opens is there for a screen reader only; the row as seen is the rest.
+    hidden = re.compile(r'<span class="visually-hidden">.*?</span>', re.S)
+    assert all(len(hidden.findall(v)) == 1 for _, v in found)
+    rows = {k: text(hidden.sub("", v)) for k, v in found}
     assert list(rows) == ["behaviour", "after-loss", "wins-and-losses", "clock"]
     assert rows["behaviour"] == "Behaviour Not enough trades yet."
     assert rows["after-loss"] == "Decisions Not enough trades yet."
