@@ -348,9 +348,11 @@ def test_one_or_two_trades_label_their_dots_and_more_do_not():
 # 30: a win of +100 and a loss of -50. On the last day a third trade, +200, held to the next day.
 #   last 30, same-day: 30 wins of 60 decided            -> 50 of 100
 #   all time, same-day: 30 wins of 80 decided            -> 37.5 of 100
-#   per trade, last 30: (30 x 50 + 200) / 61 = 27.87     -> +28
-#   per trade, all time: (1,700 - 1,000) / 81 = 8.64     -> +9
-#   net, last 30: +1,700 over 61 trades. Trades a day: 2 and 2, the same as all time.
+#   Every figure reads same-day trades only, like the KPIs: h1 (+200, held past its day) is in
+#   none of them.
+#   per trade, last 30: 30 x 50 / 60 = 25                -> +25
+#   per trade, all time: (1,500 - 1,000) / 80 = 6.25     -> +6
+#   net, last 30: +1,500 over 60 trades. Trades a day: 2 and 2, the same as all time.
 
 
 def _weekdays(n, start=date(2026, 1, 5)):
@@ -386,9 +388,9 @@ def test_the_last_30_trading_days_read_same_day_trades_like_the_kpis():
     L = R.lately(trips, SM.trade_nets(trips))
     assert (L["from"], L["to"]) == (days[10], days[39])
     assert L["rate"] == (50, 37.5, "up")
-    assert L["per"] == (28, 9, "up")
+    assert L["per"] == (25, 6, "up")
     assert L["day"] == (2, 2, None)
-    assert (L["net"], L["trades"]) == (1700, 61)
+    assert (L["net"], L["trades"]) == (1500, 60)
 
 
 def test_hidden_under_30_trading_days():
@@ -670,26 +672,93 @@ def _opened(trips, href: str) -> tuple[dict, list]:
 
 
 def test_each_last_30_cell_opens_the_trades_list_over_its_range_and_heads_with_its_figure():
-    """1368's range on the trades list is on main: each cell opens its trades. Net P&L, per trade
-    and trades a day open every trade of the 30 days, and the list heads itself with the cell's
-    net to the rupee; the batting average opens the same-day ones it counts (one trade in the
-    range was held past its day). Worked by hand in _forty: 61 trades, +₹1,700; 60 same-day,
-    30 of them made money."""
+    """1368's range on the trades list is on main: each cell opens its trades. The block counts
+    same-day trades only, so every cell opens the same-day trades of its 30 days (one trade in
+    the range was held past its day), and the list heads itself with the cell's net to the
+    rupee. Worked by hand in _forty: 60 same-day trades, +₹1,500, 30 of them made money."""
     R = _recent()
     trips, days = _forty()
     L = R.lately(trips, SM.trade_nets(trips))
-    assert L["href"] == TL.range_href(days[10], days[39])
-    assert L["rate_href"] == TL.range_href(days[10], days[39], same_day="yes")
+    assert L["href"] == L["rate_href"] == TL.range_href(days[10], days[39], same_day="yes")
     listing, shown = _opened(trips, L["href"])
-    assert len(shown) == L["trades"] == 61
-    assert all(L["from"] <= t.trading_day <= L["to"] for t in shown)
-    assert sum(g["net"] for g in listing["groups"]) == L["net"] == 1700
+    assert len(shown) == L["trades"] == 60
+    assert all(L["from"] <= t.trading_day <= L["to"] and t.closed_same_day for t in shown)
+    assert sum(g["net"] for g in listing["groups"]) == L["net"] == 1500
     assert formatting.nearest_rupee(L["net"] / len(shown)) == L["per"][0]
-    _, same = _opened(trips, L["rate_href"])
-    assert len(same) == 60 and sum(t.is_win for t in same) == 30
+    assert sum(t.is_win for t in shown) == 30
     assert L["rate"][0] == 50
-    # drawn: the batting average opens the same-day list, the other three every trade
+    # drawn: all four cells open the same-day list
     recent, _ = _home_context()
     html = _render("home/_recently.html", **recent)
     cells = re.findall(r'<a class="hs-lt__cell" href="([^"]+)"', html)
     assert [unescape(c) for c in cells] == [L["rate_href"], L["href"], L["href"], L["href"]]
+
+
+# ---------- A position held past the day is in none of the last 30 trading days' figures ----------
+# 33 weekdays from Mon 05 Jan 2026, D[0]..D[32]. One trade a day, so each prints its own net cut
+# toward zero (scope_map.trade_nets):
+#   D[0]           o0 10:00-10:10  -30.40 -> -30   (all time only)
+#   D[1]..D[15],   the 30 days with a same-day trade in the window, W[0]..W[29]:
+#   D[17]..D[31]   W[even] +50.75 -> +50 (15 wins), W[odd] -20.30 -> -20 (15 losses)
+#   D[16]          h1 opened 15:00, closed D[32] 10:00, -632.55 -> -632: held past its day, and
+#                  the only trade opened on D[16]
+# Same-day trading days: D[0]..D[15], D[17]..D[31] = 31; the last 30 are D[1]..D[31] without D[16].
+#   batting average: last 30 15 of 30 = 50; all time 15 of 31 = 48.39 -> 48.4
+#   net, last 30: 15 x 50 - 15 x 20 = +450 over 30 trades (exact 456.75; each printed figure adds)
+#   per trade: last 30 450 / 30 = +15; all time (450 - 30) / 31 = 13.55 -> +14
+#   trades a day: 1 and 1
+# Counting h1 would make the range D[2]..D[31] (32 days with trades), the net -182 over 30 trades.
+
+
+def _held_inside():
+    D_ = _weekdays(33)
+    window = D_[1:16] + D_[17:32]
+    trips = [trip("o0", D_[0], "10:00", "10:10", "-30.40")]
+    for i, day in enumerate(window):
+        trips.append(trip(f"w{i}", day, "10:00", "10:10", "50.75" if i % 2 == 0 else "-20.30"))
+    trips.append(held("h1", D_[16], "15:00", D_[32], "10:00", "-632.55"))
+    return trips, D_
+
+
+def test_a_held_position_inside_the_window_is_not_in_the_count_rupees_or_rates():
+    R = _recent()
+    trips, D_ = _held_inside()
+    L = R.lately(trips, SM.trade_nets(trips))
+    assert (L["from"], L["to"]) == (D_[1], D_[31])
+    assert (L["net"], L["trades"]) == (450, 30)
+    assert L["rate"] == (50, D("48.4"), "up")
+    assert L["per"] == (15, 14, "up")
+    assert L["day"] == (1, 1, None)
+
+
+def test_the_held_positions_day_is_not_one_of_the_30_trading_days():
+    """The 30 days are days with same-day trades, as the KPIs' trading days: D[16] holds only
+    h1, so 31 same-day days make the block, and dropping D[0] leaves 30 still."""
+    R = _recent()
+    trips, D_ = _held_inside()
+    assert R.lately(trips, SM.trade_nets(trips))["from"] == D_[1]
+    short = [t for t in trips if t.trip_id != "w0"]  # 30 same-day days, h1's day not one of them
+    assert R.lately(short, SM.trade_nets(short))["from"] == D_[0]
+    shorter = [t for t in short if t.trip_id != "o0"]  # 29 same-day days and h1's
+    assert R.lately(shorter, SM.trade_nets(shorter)) is None
+
+
+def test_the_held_positions_tile_opens_exactly_the_trades_it_counts():
+    R = _recent()
+    trips, D_ = _held_inside()
+    L = R.lately(trips, SM.trade_nets(trips))
+    assert L["href"] == L["rate_href"] == TL.range_href(D_[1], D_[31], same_day="yes")
+    listing, shown = _opened(trips, L["href"])
+    assert "h1" not in {t.trip_id for t in shown}
+    assert len(shown) == L["trades"] == 30
+    assert sum(g["net"] for g in listing["groups"]) == L["net"] == 450
+    assert sum(t.is_win for t in shown) == 15
+
+
+def test_with_no_held_position_in_the_range_the_tile_opens_the_range_as_it_is():
+    R = _recent()
+    trips, D_ = _held_inside()
+    trips = [t for t in trips if t.trip_id != "h1"]
+    L = R.lately(trips, SM.trade_nets(trips))
+    assert L["href"] == L["rate_href"] == TL.range_href(D_[1], D_[31])
+    assert (L["net"], L["trades"]) == (450, 30)
