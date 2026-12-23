@@ -111,6 +111,9 @@
   .hs-actions__who .hs-chipline { flex: 1 1 auto; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 13px; }
   .hs-chipline__state { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .hs-actions__guide { flex: none; min-height: 36px; padding: 0 14px; font-size: 14px; }
+  /* A long broker name gives way with an ellipsis; the file's day keeps its width. */
+  .hs-chipline__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hs-chipline .broker-logo, .hs-chipline__short { flex: none; }
 }
 @media (max-width: 599px) {
   .hs-kpis { grid-template-columns: 1fr 1fr; row-gap: var(--space-3); }
@@ -225,4 +228,15 @@ body:has(.hs), .screen:has(.hs) { background: #F4F6FA; }
   .hs-chipline .broker-logo { grid-row: 1 / span 2; }
   .hs-chipline__dot { display: none; }
   .hs-chipline__short { grid-column: 2; font-size: 12px; }
+  .hs-actions__who .hs-chipline { container: hs-chipline / inline-size; }
+}
+/* The day is one unit and is never cut. When the line can't hold the logo beside the whole day
+   the logo goes (the name still says the broker); when it can't hold the day alone, the day goes
+   whole. Widths are in the line's 13px em, with room over the day's measured 70px at 12px. */
+@container hs-chipline (max-width: 8em) {
+  .hs-chipline .broker-logo { display: none; }
+  .hs-chipline__name, .hs-chipline__short { grid-column: 1 / -1; }
+}
+@container hs-chipline (max-width: 6em) {
+  .hs-chipline__short { display: none; }
 }
