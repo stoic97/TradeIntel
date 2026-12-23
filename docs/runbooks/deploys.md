@@ -19,7 +19,7 @@ Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** �
 
 ### 2026-12-20 — configuration only, no deploy (still `v2026.12.19`)
 
-- **`ADMIN_LOGIN_IDS`:** one id added for a reviewer, after the account had signed up, then `systemctl restart scope`. A dated copy of the env file was kept beside it. It comes off when the review ends.
+- **`ADMIN_LOGIN_IDS`:** one id added for a reviewer, after the account had signed up, then `systemctl restart scope`. A dated copy of the env file was kept beside it. On 23 Dec the founder ruled that it stays.
 - **Run by:** founder, over SSH. No restore point (no code or schema change).
 
 ### 2026-12-19 16:24 IST — `v2026.12.16` → `v2026.12.19`, train 5
