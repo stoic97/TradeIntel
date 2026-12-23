@@ -536,10 +536,6 @@ def account(request: Request):
         return account_page(request, sess, trader)
 
 
-UPLOADS_SHOWN = 5
-"""How many uploads the Account page lists, newest first (the prototype's Your uploads)."""
-
-
 def account_page(
     request: Request,
     sess,
@@ -553,14 +549,15 @@ def account_page(
     again. ``google_error`` is the one line a Google connect or disconnect was refused with.
 
     Drawn on Home's wide page (``hs-body``) as one story. The broker shows once, in Your brokers,
-    so the account chip is not drawn. Your uploads lists the newest ``UPLOADS_SHOWN``."""
+    so the account chip is not drawn. Your uploads lists the newest
+    ``your_accounts.UPLOADS_SHOWN``."""
     from services.production.api import your_accounts
 
     imports = sess.scalars(
         select(m.Import)
         .where(m.Import.trader_id == trader.id)
         .order_by(m.Import.id.desc())
-        .limit(UPLOADS_SHOWN)
+        .limit(your_accounts.UPLOADS_SHOWN)
     ).all()
     current = loader.current_import(sess, trader)
     return page(
