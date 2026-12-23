@@ -22,7 +22,6 @@ So Crude options at 20:00 (4 trades) prints -400 in every view (the whole day's 
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
 
@@ -33,59 +32,14 @@ from services.production.api import heroes as H
 from services.production.api import report_filter as RF
 from services.production.api import scope_facts as SF
 from services.production.api import trade_list as TL
-from services.production.mirror import metrics as mx
-from services.shared.schemas import scope_v1 as s
 from tests.helpers.scope_chapters import IMP
+from tests.helpers.two_book_clock import CRUDE, CRUDE_20, TRIPS
 
 D = Decimal
-FIRST_MONDAY = datetime.fromisoformat("2026-09-07T00:00:00+05:30")
-CRUDE = "Crude options"
-
-
-def _trip(tid: str, symbol: str, day: datetime, hour: int, minute: int, net: str) -> mx.Trip:
-    entry = day.replace(hour=hour, minute=minute)
-    exit_ = entry + timedelta(minutes=10)
-    line = mx.TradeLine(
-        symbol=symbol,
-        segment="OPT",
-        side="Buy",
-        quantity=75,
-        entry_price=D("100.05"),
-        exit_price=D("101.10"),
-        net=D(net),
-        strike=D(20000),
-        option_type="CE",
-        entry_ts=entry,
-    )
-    return mx.Trip(
-        trip_id=tid,
-        symbol=symbol,
-        trading_day=entry.date().isoformat(),
-        entry_ts=entry,
-        exit_ts=exit_,
-        holding_seconds=600,
-        net=D(net),
-        lots=1,
-        risk_unit_source=s.RiskUnitSourceV1.DECLARED_BUDGET,
-        lines=(line,),
-    )
-
-
-def _record() -> list[mx.Trip]:
-    out = []
-    for i in range(4):
-        day = FIRST_MONDAY + timedelta(days=i)
-        out.append(_trip(f"n{i}", "NIFTY", day, 10, 5, "0.60"))
-        out.append(_trip(f"c{i}", "CRUDEOIL", day, 20, 10, "-100.30"))
-    return out
-
-
-TRIPS = _record()
 VIEWS = {
     "all books": TRIPS,
     "crude chosen": RF.apply(TRIPS, RF.ReportFilter(RF.ALL, CRUDE), None),
 }
-CRUDE_20 = -400  # hand-worked in the module docstring
 
 
 def _record_of(view: str) -> H.Record:
