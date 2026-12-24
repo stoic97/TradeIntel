@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 
 from hypothesis import HealthCheck, given, settings
@@ -72,7 +73,10 @@ def test_each_brokers_figures_add_up_to_the_combined_page(books):
     own = [ab.counted_of(r.trips) for r in records]
     assert combined.whole() == sum((_net(c) for c in own), Decimal(0))
     for day in combined.days():
-        owned = sum((d.net for c in own for d in mx.daily_series(c) if d.trading_day == day.trading_day), Decimal(0))
+        owned = sum(
+            (d.net for c in own for d in mx.daily_series(c) if d.trading_day == day.trading_day),
+            Decimal(0),
+        )
         assert day.net == owned, day.trading_day
     assert sum((_net(ts) for ts in combined.books().values()), Decimal(0)) == combined.whole()
     assert len(combined.counted) + len(combined.held) == sum(len(r.trips) for r in records)
@@ -112,10 +116,7 @@ def test_a_zero_result_trade_changes_the_counts_and_nothing_else(trips, data):
         trip_id="LEVEL",
         net=Decimal(0),
         gross=Decimal(0),
-        entry_ts=template.entry_ts,
-        exit_ts=template.entry_ts.replace(minute=(template.entry_ts.minute + 1) % 60)
-        if template.exit_ts.date() == template.entry_ts.date()
-        else template.exit_ts,
+        exit_ts=template.entry_ts + timedelta(minutes=1),  # always closed the day it opened
     )
     before, after = _figures(trips), _figures(trips + [level])
     strike0, even0, days0, held0, fall0, drop0 = before
@@ -143,7 +144,10 @@ def test_fills_in_any_order_or_split_in_two_uploads_pair_into_the_same_trips(
     def read(batch):
         r = reconstruct(batch)
         return (
-            [(t.contract_key, t.entry_ts, t.exit_ts, t.quantity, t.gross_pnl) for t in r.round_trips],
+            [
+                (t.contract_key, t.entry_ts, t.exit_ts, t.quantity, t.gross_pnl)
+                for t in r.round_trips
+            ],
             [(o.contract_key, o.quantity) for o in r.open_positions],
         )
 
