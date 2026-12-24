@@ -145,10 +145,32 @@ def test_with_nothing_held_the_drop_has_no_note_and_no_held_line():
     assert P.held_line(P.Reading(SAME)) is None
 
 
-def test_day_control_reads_same_day_results():
-    # Same-day losing days: 100, 200, 300, 20: the middle of the four is 150. Down more than
-    # that: 03 Apr (c) and 06 Apr (d), and both finished there.
+def test_day_control_under_ten_losing_days_says_too_few():
+    # TICKET-1360: same-day losing days b, c, d, h: 4, under the Journal's minimum of 10.
     ln = line(rows_of(RECORD), "day-control")
+    assert plain(ln.text) == "4 losing days: too few for this line."
+    assert ln.sets == {}
+
+
+# Six more same-day losing days, 14 to 22 Apr, bring them to the minimum of 10 (TICKET-1360):
+# 300, 200, 150, 150, 150, 150, 140, 130, 100, 20 down; the middle two are 150 and 150.
+TEN_LOSING = RECORD + [
+    trip(tid, f"2026-04-{dd}T10:00", f"2026-04-{dd}T11:00", net)
+    for tid, dd, net in (
+        ("i", "14", "-150"),
+        ("j", "15", "-150"),
+        ("k", "16", "-150"),
+        ("m", "17", "-150"),
+        ("n", "21", "-140"),
+        ("p", "22", "-130"),
+    )
+]
+
+
+def test_day_control_reads_same_day_results():
+    # The usual losing day, 150. Down more than that: 03 Apr (c) and 06 Apr (d), and both
+    # finished there; a day at 150 is not down more. The held loser's day is in neither.
+    ln = line(rows_of(TEN_LOSING), "day-control")
     assert plain(ln.text) == (
         "Your usual losing day: −₹150. On 2 days you were down more than that at some point; "
         "on 2 of them you finished lower than that."

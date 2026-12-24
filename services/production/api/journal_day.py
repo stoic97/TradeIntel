@@ -247,7 +247,10 @@ def story(sess, trader: m.Trader, ctx: dict) -> dict:
     day_net = sum((r["net"] for r in rows), Decimal(0))
     usual = ctx["usual"]
     if revealed and usual is None and record:
-        usual = mx.usual_losing_day(mx.daily_series(record), journal.period_start)
+        # The usual counts same-day trades only, as the Journal page and Your process do.
+        usual = mx.usual_losing_day(
+            mx.daily_series(record), journal.period_start, mx.losing_days(record)
+        )
 
     n_steps = len(the_steps)
     return {
