@@ -28,7 +28,7 @@ The words are new and D9-signed by rikk, as founder, on the ticket (20 Dec 2026)
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from markupsafe import Markup, escape
 from sqlalchemy import select
@@ -101,18 +101,31 @@ UPLOADS_SHOWN = 5
 decided here, not in the route that draws it."""
 
 UP_TO_DATE_DAYS = 1
-"""His record is up to date while his last trade closed today or yesterday."""
+"""His record is up to date while his last trade is at most this many trading days behind: today's
+trades are not in yet, so nothing is missing."""
 FRESH_DAYS = 7
-"""Within a week of his last trade the hero says how old it is; after that, where his file ends."""
+"""Up to this many trading days behind the hero says how many; after that, where his file ends."""
+UP_TO_DATE = "Up to date."
+DAYS_OLD = "Your latest trades are {n} days old."
+FILE_ENDS = "Your file ends {day}. Everything Scope shows stops there."
+
+
+def trading_days_behind(last: date, today: date) -> int:
+    """The trading days after ``last``, up to and including ``today``, as the after-close sync
+    counts a trading day (``broker_sync.trading_day``, on the exchange calendar the missed days
+    read). A weekday that calendar has no data for counts, as the sync runs on it: his record is
+    never called up to date because the calendar has run out."""
+    from services.production.api import broker_sync
+
+    days = (last + timedelta(days=n) for n in range(1, (today - last).days + 1))
+    return sum(broker_sync.trading_day(d) != broker_sync.CLOSED for d in days)
 
 
 def record(sess: Session, trader: m.Trader) -> dict | None:
     """The hero's Your record: his trades and the span Home's Account progress prints, both from
-    ``how_you_got_here.build`` (so the two pages never name different dates), and how many days
-    his last trade is behind today, the IST day Home's stale-file line reads
-    (``year_view.today``). None when he has no trades."""
-    from datetime import date
-
+    ``how_you_got_here.build`` (so the two pages never name different dates), and how fresh it is
+    today, the IST day Home's stale-file line reads (``year_view.today``): the line as he reads
+    it, and its tone (``ok`` or ``old``). None only when he has no trades."""
     from services.production.api import how_you_got_here as how
     from services.production.api import year_view
     from services.production.mirror import loader
@@ -121,21 +134,21 @@ def record(sess: Session, trader: m.Trader) -> dict | None:
     if not trips:
         return None
     view = how.build(trips, imp)
-    if not view["enough"]:
-        return None
-    behind = (year_view.today() - date.fromisoformat(view["last_day"])).days
+    behind = trading_days_behind(date.fromisoformat(view["last_day"]), year_view.today())
+    tone = "ok"
     if behind <= UP_TO_DATE_DAYS:
-        fresh = "up_to_date"
+        fresh = UP_TO_DATE
     elif behind <= FRESH_DAYS:
-        fresh = "days_old"
+        fresh = DAYS_OLD.format(n=formatting.count(behind))
     else:
-        fresh = "file_ends"
+        tone = "old"
+        fresh = FILE_ENDS.format(day=formatting.day(view["last_day"]))
     return {
         "trades": view["trades"],
         "first_day": view["first_day"],
         "last_day": view["last_day"],
         "days": view["days"],
-        "behind": behind,
+        "tone": tone,
         "fresh": fresh,
     }
 

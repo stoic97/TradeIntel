@@ -12,10 +12,7 @@
     {%- if r %}
     <p class="ax-big">{{ Figure(r.trades, unit_noun())|count }}<span class="ax-big__of"> {{ unit_noun(r.trades) }}</span></p>
     <p class="ax-hero__sub">From {{ r.first_day|day }} to {{ r.last_day|day }}, <span class="num">{{ Figure(r.days, "trading days")|count }}</span> {{ "trading day" if r.days == 1 else "trading days" }}.</p>
-    <p class="ax-fresh ax-fresh--{{ 'old' if r.fresh == 'file_ends' else 'ok' }}">
-      {%- if r.fresh == "up_to_date" %}Up to date.
-      {%- elif r.fresh == "days_old" %}Your latest trades are {{ Figure(r.behind, "days")|count }} days old.
-      {%- else %}Your file ends {{ r.last_day|day }}. Everything Scope shows stops there.{% endif %}</p>
+    <p class="ax-fresh ax-fresh--{{ r.tone }}">{{ r.fresh }}</p>
     {%- else %}
     <h2 class="ax-hero__none">No trades yet.</h2>
     {%- endif %}
