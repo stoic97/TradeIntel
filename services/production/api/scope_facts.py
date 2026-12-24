@@ -107,12 +107,12 @@ def record_context(
     printed = S.trade_nets(trips)
     book_printed = S.book_nets(trips)
     best, worst = mx.best_five(same_day), mx.worst_five(same_day)
-    worst_days = _printed_five(mx.five_worst_days(trips), trips, printed)
+    worst_days = _printed_five(mx.five_worst_days(trips), same_day, printed)
     return {
         "printed": printed,
         "worst_days": worst_days,
-        "best_days": _printed_five(mx.five_best_days(trips), trips, printed),
-        "share": _printed_share(mx.share_of_losses(trips), worst_days),
+        "best_days": _printed_five(mx.five_best_days(trips), same_day, printed),
+        "share": _printed_share(mx.share_of_losses(trips), worst_days, same_day),
         "day_blocks": mx.worst_day_blocks(trips),
         "best_day_blocks": mx.best_day_blocks(trips),
         "days": mx.day_counts(same_day),
@@ -120,6 +120,7 @@ def record_context(
         "best": best,
         "worst": worst,
         "held_past_day": mx.held_past_day(trips),
+        "held_href": S.see_all_href("risk", overnight="overnight"),
         "money_found": _money_found(trips, best, worst, printed),
         "past_number": mx.trades_past_number(trips),
         "two_losses": two_losses,
@@ -185,12 +186,15 @@ def _printed_five(five: mx.FiveWorstDays, trips, printed) -> mx.FiveWorstDays:
     return replace(five, sum=S.printed_sum([t for t in trips if t.trading_day in days], printed))
 
 
-def _printed_share(share: mx.ShareOfLosses, worst: mx.FiveWorstDays) -> mx.ShareOfLosses:
+def _printed_share(
+    share: mx.ShareOfLosses, worst: mx.FiveWorstDays, same_day: list[mx.Trip]
+) -> mx.ShareOfLosses:
     """The five worst days' sum as the worst-days page prints it, and the other days as what
-    is left of the whole period beside it (``other_days``' rule)."""
+    is left of the same-day trades beside it (``other_days``' rule)."""
     if not worst.days:
         return share
-    return replace(share, five_day_sum=worst.sum, other_days_net=share.total - worst.sum)
+    whole = sum((t.net for t in same_day), Decimal(0))
+    return replace(share, five_day_sum=worst.sum, other_days_net=whole - worst.sum)
 
 
 def _five_days(trips, printed) -> mx.FiveDaysRead | None:
@@ -200,7 +204,7 @@ def _five_days(trips, printed) -> mx.FiveDaysRead | None:
         return read
     day = read.story.trading_day
     first = min(
-        (t for t in trips if t.trading_day == day), key=lambda t: t.entry_ts
+        (t for t in mx.same_day_trips(trips) if t.trading_day == day), key=lambda t: t.entry_ts
     )  # mx's own first
     return replace(read, story=replace(read.story, first_net=printed[first.trip_id]))
 
@@ -220,7 +224,7 @@ def _chart(kind: str, ctx: dict, imp, w: float, h: float, mini: bool):
         return ACL.geometry(ACL.view(ctx), w, h, mini=mini)
     if kind == "worst":
         if mini:  # the dial's mini is the kit's chart, held to it byte for byte
-            return G.chart_worst([_f(d.net) for d in mx.daily_series(trips)], w, h)
+            return G.chart_worst([_f(d.net) for d in mx.same_day_series(trips)], w, h)
         days = days_worst_to_best(trips)
         return G.chart_worst_sorted(
             [_f(d["net"]) for d in days], [_f(d["cumulative"]) for d in days], w, h
@@ -1259,22 +1263,12 @@ def _story_words(story) -> dict:
     }
 
 
-COUNTED_ON_WORDS = {"opened": "A trade counts here on the day you opened it."}
-
-
-def _counted_on(state, trips: list) -> str | None:
-    """Which day a trade counts on, said only where his file makes it matter: a trade that closed
-    on a later day. Never in a state with too few days to count."""
-    if state or not mx.closes_on_a_later_day(trips):
-        return None
-    return COUNTED_ON_WORDS[mx.WORST_DAYS_COUNT_ON]
-
-
 def days_worst_to_best(trips: list) -> list[dict]:
-    """Every trading day, worst to best (ties: earlier date first), with the running total
-    of the days so far. The last total is the record's result: the shape is the share."""
+    """Every day of same-day trades, worst to best (ties: earlier date first), with the running
+    total of the days so far. The last total is what those trades came to: the shape is the
+    share."""
     out, total = [], Decimal(0)
-    for d in sorted(mx.daily_series(trips), key=lambda d: (d.net, d.trading_day)):
+    for d in sorted(mx.same_day_series(trips), key=lambda d: (d.net, d.trading_day)):
         total += d.net
         out.append(
             {
@@ -1665,7 +1659,7 @@ def _ten_days(ctx: dict, best_page: str = "") -> Markup | None:
     if len({d.trading_day for d in (*best, *worst)}) < 10:
         return None
     by_day: dict[str, list[mx.Trip]] = {}
-    for t in ctx["trips"]:
+    for t in mx.same_day_trips(ctx["trips"]):
         by_day.setdefault(t.trading_day, []).append(t)
     worst_page = S.fact_href("worst-days", lens=False)  # the worst five's trades are on its page
     days = [
@@ -1686,14 +1680,14 @@ def _ten_days(ctx: dict, best_page: str = "") -> Markup | None:
 def best_days_page(ctx: dict, state: str) -> dict:
     """What the best-days page has beyond the figures every fact has: what the five share, each
     day's block, the ten days drawn together and what four of each five share beside each other.
-    The picture needs ten days; a record with fewer is told how many it has."""
-    have = ctx["file_trading_days"]
+    The picture needs ten days; a record with fewer is told how many it has: the days of the
+    same-day trades, which the five are picked from."""
+    have = ctx["same_day_days"]
     picture = None if state else _ten_days(ctx)
     counts = _counts_table(ctx) if picture else None
     return {
         "in_common": best_days_in_common(ctx),
         "blocks": [_day_block(b, ctx, "best-days") for b in ctx["best_day_blocks"]],
-        "counted_on": _counted_on(state, ctx["trips"]),
         "all_trades_href": S.see_all_href("best-days"),
         "picture": picture,
         "counts": counts,
@@ -1707,11 +1701,7 @@ def best_days_page(ctx: dict, state: str) -> dict:
 def _day_span(block: mx.DayBlock) -> str:
     if mx.timeless(block.first_in) and mx.timeless(block.last_out):
         return NO_TIMES_SPAN  # a day-level file: the day, and no times to span
-    start = f"{block.first_in:%H:%M}"
-    if block.last_out.date().isoformat() == block.trading_day:
-        return f"{start} to {block.last_out:%H:%M}"
-    closed = formatting.day(block.last_out.date().isoformat())
-    return f"{start}, last {units.noun(1)} closed {closed}"  # the record's unit, as its count
+    return f"{block.first_in:%H:%M} to {block.last_out:%H:%M}"  # its trades all closed that day
 
 
 def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
@@ -1735,7 +1725,7 @@ def _day_went(block: mx.DayBlock, only: list[mx.Trip], printed: dict) -> Markup:
 
 def _day_block(block: mx.DayBlock, ctx: dict, key: str = "worst-days") -> dict:
     normal = ctx["days"].normal_day
-    only = [t for t in ctx["trips"] if t.trading_day == block.trading_day]
+    only = [t for t in mx.same_day_trips(ctx["trips"]) if t.trading_day == block.trading_day]
     times = f"{block.trades / float(normal):.1f}".removesuffix(".0") if normal else None
     return {
         "iso": block.trading_day,
@@ -1755,7 +1745,7 @@ def _day_block(block: mx.DayBlock, ctx: dict, key: str = "worst-days") -> dict:
 def facts(ctx: dict, imp) -> dict[str, dict]:
     """Every fact's figure, state, card chart, mini chart and the counts its card needs."""
     trips = ctx["trips"]
-    series = mx.daily_series(trips)
+    series = mx.same_day_series(trips)
     out: dict[str, dict] = {}
     for key, fact in S.FIGURES.items():
         state = _state(key, ctx)
@@ -1883,9 +1873,10 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         ),
         in_common=worst_days_in_common(ctx),
         blocks=[_day_block(b, ctx) for b in ctx["day_blocks"]],
-        counted_on=_counted_on(out["worst-days"]["state"], trips),
         all_trades_href=S.see_all_href("worst-days"),
-        days_by_result=days_by_result.view(mx.daily_series(trips)),
+        days_by_result=days_by_result.view(
+            series, frozenset(t.trading_day for t in ctx["held_past_day"].trips)
+        ),
     )
     out["best-days"].update(best_days_page(ctx, out["best-days"]["state"]))
     for key, fig in out.items():  # the chapter's dial: a wedge says what it says with no label
@@ -2091,8 +2082,8 @@ def _other_days_words(days: int) -> str:
 
 
 def other_days(ctx: dict) -> tuple[int, Decimal]:
-    """Every trading day but the five worst, and what they came to together."""
-    trips, worst = ctx["trips"], ctx["worst_days"]
+    """Every day of same-day trades but the five worst, and what they came to together."""
+    trips, worst = mx.same_day_trips(ctx["trips"]), ctx["worst_days"]
     days = len({t.trading_day for t in trips}) - len(worst.days)
     return days, sum((t.net for t in trips), Decimal(0)) - worst.sum
 
@@ -2913,6 +2904,8 @@ def reveal_days(ctx: dict) -> dict:
     word = _number(n)
     if n >= 5:
         title = "Your five worst days"
+    elif n == 0:  # every position was held past its day: no day to name
+        title = S.title_of("worst-days", n)
     elif n == 1:
         title = "Your only trading day"
     else:

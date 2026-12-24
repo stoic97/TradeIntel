@@ -3,7 +3,7 @@
     best and five worst, on one clock and one rupee scale, and what four of each five share side
     by side as counts. No share line, no cause. Every trade stays one tap away, and on its own list. -#}
 {% extends "scope/fact.html" %}
-{% from "_components.html" import money, trades, button, worst_count, chart_caption %}
+{% from "_components.html" import money, trades, button, worst_count, chart_caption, held_left_out %}
 {%- set n = best_days.days|length %}{% set days_word = "day" if n == 1 else "days" %}
 {% from "scope/_story_lines.html" import story_lines %}
 {% block head %}
@@ -19,9 +19,14 @@
     <p class="mirror">They don't share a book, an hour or a size.</p>
     {%- endif %}
     <p class="mirror">{% if n == 1 %}That day{% else %}Those {{ worst_count(n) }} {{ days_word }}{% endif %} came to {{ money(best_days.sum) }}.</p>
-    {%- if f.counted_on %}
-    <p class="body-small">{{ f.counted_on }}</p>
+    {%- if held_past_day.count %}
+    <p class="body-small" data-held-left-out>{{ held_left_out(held_past_day, held_href) }}</p>
     {%- endif %}
+{% endblock %}
+{% block more %}
+  {%- if f.state and held_past_day.count %}
+    <p class="body-small" data-held-left-out>{{ held_left_out(held_past_day, held_href) }}</p>
+  {%- endif %}
 {% endblock %}
 {% block body %}{% endblock %}
 {% block evidence %}
@@ -66,7 +71,7 @@
     <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
     <p class="evidence__see-all">{{ button("See all trades", f.all_trades_href, "secondary") }}</p>
   </section>
-  {%- else %}
+  {%- elif f.trade_count %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
     <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
