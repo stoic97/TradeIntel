@@ -260,8 +260,12 @@ def test_with_nothing_uploaded_both_cards_say_so(client):
     brokers = _section(main, "ax-brokers")
     assert "None yet. Connect a broker or upload a tradebook." in _read(brokers)
     assert re.search(
-        r'<a class="link" href="/connect">Connect a broker or upload a tradebook</a>\.', brokers
+        r'<a class="link" href="/connect">Connect a broker</a> or '
+        r'<a class="link" href="/upload\?mode=upload">upload a tradebook</a>\.',
+        brokers,
     )
+    assert client.get("/connect").status_code == 200
+    assert client.get("/upload?mode=upload").status_code == 200
     assert "No uploads yet." in _text(_section(main, "ax-uploads"))
     assert "Nothing" not in _text(brokers) + _text(_section(main, "ax-uploads"))
 
@@ -370,6 +374,13 @@ def test_every_link_and_button_on_the_page_is_a_44_px_tap():
     assert set(TAPS) <= tall, set(TAPS) - tall
     tokens = Path("services/production/api/static/css/tokens.css").read_text(encoding="utf-8")
     assert "--tap-min: 44px;" in tokens
+
+
+def test_a_broker_rows_wrapped_links_keep_their_taps_apart():
+    """A tap is 44 px round a 20 px line, so two wrapped lines need the difference between them."""
+    css = Path("services/production/api/static/css/pages/account.css").read_text(encoding="utf-8")
+    (body,) = [body for selectors, body in _rules(css) if selectors == [".ax-broker__acts"]]
+    assert "gap: calc(var(--tap-min) - 20px) var(--space-4);" in body
 
 
 def test_each_tap_on_the_page_is_one_of_the_tall_ones(engine):
