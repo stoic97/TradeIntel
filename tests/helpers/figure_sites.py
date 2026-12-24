@@ -71,3 +71,12 @@ def sites(root: Path = ROOT) -> dict[str, str]:
 
 def expression(site: str) -> str:
     return site.split("::", 1)[1]
+
+
+if __name__ == "__main__":
+    from services.production.api import figure_register as register
+
+    every = sites()
+    left = sorted(s for s in every if not register.keys_for(s))
+    print(f"{len(every) - len(left)} of {len(every)} registered; {len(left)} left")
+    print("\n".join(left))
