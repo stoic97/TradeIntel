@@ -1614,6 +1614,9 @@ def best_days_in_common(ctx: dict) -> list[str]:
 
 COUNTS_ROWS = ("Book", "Began", "Trades in a day", "Losses in a row")
 NOT_SHARED = "fewer than 4 of 5"
+COUNTS_HEADING = {"id": "ten-days-counts-heading", "words": "What four or five of each share"}
+"""The side-by-side table's heading: the page draws it above the table's scroll box, so it never
+scrolls away, and it names the box and the table by its id."""
 
 
 def _count_cells(shared: dict | None) -> list[str]:
@@ -1646,8 +1649,8 @@ def _counts_table(ctx: dict) -> Markup | None:
     return charts.text_table(
         rows,
         ("", "Your five best days", "Your five worst days"),
-        caption="What four or five of each share",
         p="ten-days-counts",
+        labelled_by=COUNTS_HEADING["id"],
     )
 
 
@@ -1691,6 +1694,7 @@ def best_days_page(ctx: dict, state: str) -> dict:
         "all_trades_href": S.see_all_href("best-days"),
         "picture": picture,
         "counts": counts,
+        "counts_heading": COUNTS_HEADING,
         "nothing_shared": bool(picture) and counts is None,
         "days_have": have,
         "short": have < 5,
