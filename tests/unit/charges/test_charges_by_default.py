@@ -295,3 +295,24 @@ def test_the_flag_is_a_new_empty_column_on_the_migration_after_mains_head():
     text = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0052"' in text
     assert re.search(r'"charges_told_at".*nullable=True', text)
+
+
+# ---- gate 3: under the headline on a phone too
+
+
+def test_on_a_phone_the_charges_line_stays_between_the_kpis_and_your_edge():
+    """Home's card sets an order for its parts on a phone; a part with none jumps to the top."""
+    pages = Path("services/production/api/static/css/pages")
+    home = (pages / "home.css").read_text(encoding="utf-8")
+    ours = (pages / "charges-tap.css").read_text(encoding="utf-8")
+
+    def order(css: str, part: str) -> int:
+        found = re.search(rf"\.{part} \{{ order: (\d+);", css)
+        assert found, part
+        return int(found.group(1))
+
+    assert order(home, "hs-kpis") < order(ours, "hs-charges") <= order(home, "hs-find")
+    card = Path("services/production/api/templates/home/_account_progress.html").read_text(
+        encoding="utf-8"
+    )
+    assert card.index("home/_charges.html") < card.index('class="hs-find"')
