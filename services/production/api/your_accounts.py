@@ -42,8 +42,10 @@ HEADING = "Your accounts"
 INTRO = (
     "Each broker you connected and each tradebook you uploaded. All of them feed your one record."
 )
-NOTHING = "None yet."  # the Account page's own words, D9-signed by rikk in its review (23 Dec)
-NOTHING_LINK = "Connect a broker or upload a tradebook"
+NOTHING = "None yet."  # the Account page's own words, D9-signed by rikk (24 Dec): two links,
+NOTHING_CONNECT = "Connect a broker"  # so each half of the sentence opens what it names
+NOTHING_OR = "or"
+NOTHING_UPLOAD = "upload a tradebook"
 CONNECTED = "Connected"
 UPLOADED_BOOK = "Uploaded tradebook"
 

@@ -24,7 +24,7 @@
 .ax-broker__state { color: var(--color-faint); }
 .ax-broker__state--warn { color: var(--color-ink); font-weight: 600; }
 .ax-said { margin: 0 0 var(--space-2); }
-.ax-broker__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-4); margin-top: var(--space-2); font: 500 14px/20px var(--font-sans); }
+.ax-broker__acts { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--tap-min) - 20px) var(--space-4); margin-top: var(--space-2); font: 500 14px/20px var(--font-sans); }
 .ax-broker__form { display: contents; }
 .ax-linkbtn { padding: 0; border: 0; background: none; color: var(--color-action-blue); font: inherit; cursor: pointer; }
 .ax-broker .your-accounts__renew { margin-top: var(--space-2); }
@@ -42,7 +42,8 @@
 .ax-dev p { margin: var(--space-2) 0; }
 
 /* Every tap here is at least --tap-min tall (44 px), its lines drawn where they were: the 20 px
-   line is centred in the tap and the tap's extra height is taken back from the line around it. */
+   line is centred in the tap and the tap's extra height is taken back from the line around it.
+   Where .ax-broker__acts wraps, its row gap is that same extra height, so no tap covers another. */
 .ax-head .link, .ax-broker__acts .link, .ax-linkbtn, .ax-up__row .link { display: inline-flex; align-items: center; min-height: var(--tap-min); margin-block: calc((20px - var(--tap-min)) / 2); }
 .ax-dev summary { min-height: var(--tap-min); box-sizing: border-box; padding-block: calc((var(--tap-min) - 20px) / 2); margin-block: calc((20px - var(--tap-min)) / 2); }
 
