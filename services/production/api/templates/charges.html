@@ -10,7 +10,7 @@
   <dl class="facts-list">
     <dt>{{ words.STEP_BEFORE }}</dt><dd>{{ money(gross) }}</dd>
     <dt>{{ words.CALCULATED_LABEL }}</dt><dd>{{ money(calc.total, signed=false) }}</dd>
-    <dt>{{ words.STEP_AFTER }}</dt><dd>{{ money(gross - calc.total) }}</dd>
+    <dt>{{ words.STEP_AFTER }}</dt><dd>{{ money(calc.before - calc.total) }}</dd>
   </dl>
   {%- else %}
   <p class="label label--plain">Your upload · optional</p>

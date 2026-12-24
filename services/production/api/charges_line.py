@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from services.production.api import charges_words, formatting
+from services.production.api import charges_words
 from services.production.charges import brokerage, record
 from services.production.ctr.intake import outcomes
 
@@ -22,22 +22,21 @@ def preset_of(imp) -> brokerage.Preset | None:
     return brokerage.presets().get(broker) if broker else None
 
 
-def _total(sess, imp, trips) -> Decimal:
-    """What was taken off the trades shown, or off the whole import where none are given."""
-    if trips is None or any(t.gross is None for t in trips):
-        return record.calculated_total(sess, imp)
-    return sum((t.gross - t.net for t in trips), Decimal(0))
+def of(sess, imp, trips=None) -> dict | None:
+    """Over ``trips``, the trades the headline counts, or the whole import where none are given.
 
-
-def of(sess, imp, *, net: Decimal | None = None, trips=None) -> dict | None:
-    """``net`` is the headline as printed and ``trips`` the trades it counts: the figure before
-    charges is that headline with the printed charges put back, so the three add up as read."""
+    ``before`` is those trades' own result in the file, exact, so every page says one figure;
+    beside a headline cut to whole rupees the three can differ by a rupee as read."""
     if imp is None or not record.calculated(sess, imp):
         return None
-    total = _total(sess, imp, trips)
+    if trips is None or any(t.gross is None for t in trips):
+        before, total = record.gross_of(sess, imp), record.calculated_total(sess, imp)
+    else:
+        before = sum((t.gross for t in trips), Decimal(0))
+        total = before - sum((t.net for t in trips), Decimal(0))
     return {
         "total": total,
-        "before": None if net is None else formatting.whole(net) + formatting.whole(total),
+        "before": before,
         "not_priced": record.not_priced_reasons(sess, imp),
         "exercise_left_out": record.exercise_left_out(sess, imp),
         "dhan": charges_words.counts_one_order_a_side(imp.adapter_id),

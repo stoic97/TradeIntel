@@ -75,7 +75,7 @@
   <a class="link import__next" href="/">See your record — what these trades say, with the trades behind every line.</a>
   {%- if calc is defined and calc %}
   {#- No rupee figure here: his guess is asked before anything is shown. -#}
-  {% include "scope/_charges_tap.html" %}
+  {% include "scope/_change_brokerage.html" %}
   {%- elif charges_offered is defined and charges_offered %}
   <a class="link import__next" href="/imports/{{ imp.id }}/charges">Add charges, if you have them: a file from your broker.</a>
   {%- endif %}

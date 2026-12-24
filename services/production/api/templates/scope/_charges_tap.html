@@ -1,13 +1,9 @@
 {#- One tap from the headline: the result before the calculated charges, and the way to change the
     brokerage in them. A details element, so it opens with no script. ``notes_inside`` puts the
     lines about what is left out behind the same tap, where the page has no room for them. -#}
-{%- if calc.before is not none %}
 {%- set lead, tail = charges_words.BEFORE_LINE.split("{rupees}") %}
 <details class="charges-tap"><summary class="charges-tap__open">{{ charges_words.SEE_BEFORE }}</summary>
 <p class="gross-line">{{ lead }}<span class="num">{{ Figure(calc.before, "rupees")|rupees }}</span>{{ tail }}</p>
 {%- if notes_inside is defined and notes_inside %}{% include "scope/_calculated_notes.html" %}{% endif %}
 </details>
-{%- endif %}
-{%- if calc.brokerage_href %}
-<p class="body-small charges-tap__change"><a class="link" href="{{ calc.brokerage_href }}">{{ charges_words.CHANGE_BROKERAGE }}</a></p>
-{%- endif %}
+{%- include "scope/_change_brokerage.html" %}

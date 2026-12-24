@@ -112,7 +112,6 @@ def home(request: Request):
         recent = _recently_and_numbers(
             request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
         )
-        kpis = HP.kpis(trips, nets)
         # Said once: his figures were before charges and now take off calculated ones.
         tell = charge_record.changed_by_charges(sess, trader, imp)
         response = page(
@@ -126,8 +125,8 @@ def home(request: Request):
             imported=imported,
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
-            kpis=kpis,
-            calc=charges_line.of(sess, imp, net=kpis["net"], trips=trips),
+            kpis=HP.kpis(trips, nets),
+            calc=charges_line.of(sess, imp, trips),
             charges_told=tell,
             finding=edge,
             how=HP.candles(
