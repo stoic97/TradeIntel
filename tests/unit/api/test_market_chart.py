@@ -328,7 +328,7 @@ def test_both_lists_carry_the_result_after_what_he_took():
         Path(__file__).resolve().parents[3]
         / "services/production/api/templates/scope/_market_chart.html"
     ).read_text(encoding="utf-8")
-    assert src.count("pts</span> · Result") == 2
+    assert src.count("pts · Result") == 2
 
 
 def test_crude_on_another_months_contract_is_shown_unmarked_and_counted(client):
