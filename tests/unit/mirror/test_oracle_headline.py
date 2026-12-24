@@ -1,0 +1,125 @@
+"""The oracle for the headline figures: a second, plain calculation of what Scope prints first.
+
+``tests/oracle/headline.py`` works the figures out from closed trades (entry, exit, gross,
+charges) in plain Python with ``Decimal`` and ``Fraction``. It reads definitions_v1.md and
+imports nothing from ``services``. Three things are held here:
+
+1. the oracle equals the arithmetic written out by hand in ``tests/fixtures/oracle``;
+2. production equals the oracle, to the paisa (a made-money rate and the break-even rate to
+   the tenth, as printed);
+3. the oracle imports no production code, and no shared helper.
+
+A disagreement in (2) is a finding. It is raised, never made to go away by loosening a case.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+import pytest
+
+from services.production.mirror import metrics as mx
+from tests.oracle import headline
+
+CASES = json.loads(Path("tests/fixtures/oracle/headline_cases.json").read_text(encoding="utf-8"))
+NAMES = list(CASES["cases"])
+PAISA = Decimal("0.01")
+TENTH = Decimal("0.1")
+
+
+def _paisa(value) -> str | None:
+    return None if value is None else str(Decimal(value).quantize(PAISA, ROUND_HALF_UP))
+
+
+def _tenth(value) -> str | None:
+    return None if value is None else str(Decimal(value).quantize(TENTH, ROUND_HALF_UP))
+
+
+def _trips(trades: list[dict]) -> list[mx.Trip]:
+    rows = []
+    for t in trades:
+        entry, exit_ = datetime.fromisoformat(t["entry"]), datetime.fromisoformat(t["exit"])
+        gross, charges = Decimal(t["gross"]), Decimal(t["charges"])
+        rows.append(
+            {
+                "trip_id": t["id"],
+                "symbol": "TEST",
+                "trading_day": entry.date().isoformat(),
+                "entry_ts": t["entry"],
+                "exit_ts": t["exit"],
+                "holding_seconds": int((exit_ - entry).total_seconds()),
+                "net": str(gross - charges),
+                "gross": str(gross),
+                "lots": 1,
+                "risk_unit_source": "unavailable",
+            }
+        )
+    return mx.load_trips(rows)
+
+
+def _production(trades: list[dict]) -> dict:
+    """The same figures read from production, in the oracle's shape."""
+    trips = _trips(trades)
+    same = mx.same_day_trips(trips)
+    held = mx.held_past_day(trips)
+    strike, even, fall = mx.strike_rate(same), mx.break_even(same), mx.fall_from_peak(trips)
+    gross = sum((t.gross for t in trips), Decimal(0))
+    net = sum((t.net for t in trips), Decimal(0))
+    s_gross = sum((t.gross for t in same), Decimal(0))
+    s_net = sum((t.net for t in same), Decimal(0))
+    return {
+        "trades": len(trips),
+        "same_day": len(same),
+        "held": held.count,
+        "trading_days": len({t.trading_day for t in trips}),
+        "gross": _paisa(gross),
+        "charges": _paisa(gross - net),
+        "net": _paisa(net),
+        "same_day_gross": _paisa(s_gross),
+        "same_day_charges": _paisa(s_gross - s_net),
+        "same_day_net": _paisa(s_net),
+        "held_net": _paisa(held.net),
+        "winners": strike.wins,
+        "losers": strike.losses,
+        "level": strike.scratches,
+        "made_money_of_100": _tenth(strike.rate_percent),
+        "average_winner": _paisa(even.average_winner),
+        "average_loser": _paisa(even.average_loser),
+        "break_even_of_100": _tenth(even.percent),
+        "best_trade": _paisa(max(t.net for t in trips)),
+        "worst_trade": _paisa(min(t.net for t in trips)),
+        "drop": {
+            "amount": _paisa(fall.amount),
+            "from": fall.from_day,
+            "to": fall.to_day,
+            "days_below": fall.days_below,
+            "back": fall.back_day,
+        },
+    }
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_oracle_equals_the_arithmetic_worked_by_hand(name):
+    case = CASES["cases"][name]
+    assert headline.figures(case["trades"]) == case["expected"]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_production_equals_the_oracle(name):
+    trades = CASES["cases"][name]["trades"]
+    assert _production(trades) == headline.figures(trades)
+
+
+def test_the_oracle_imports_no_production_code_and_no_shared_helper():
+    tree = ast.parse(Path("tests/oracle/headline.py").read_text(encoding="utf-8"))
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            imported.add((node.module or "").split(".")[0])
+    assert imported <= {"__future__", "datetime", "decimal", "fractions"}, imported

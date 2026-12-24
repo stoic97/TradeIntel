@@ -1,0 +1,316 @@
+{
+ "about": "Made up. Each case is closed trades as a broker's record gives them (gross, charges). The figures were worked by hand from the definitions before any code ran; the worked arithmetic is written out under each case. No real trader's trades.",
+ "cases": {
+  "mixed_days_with_a_level_trade": {
+   "worked": [
+    "gross 1000.00-300.00-200.00+40.00+150.00 = 690.00; charges 40.00+18.50+20.00+40.00+16.75 = 135.25; net 690.00-135.25 = 554.75",
+    "nets 960.00, -318.50, -220.00, 0.00 (level), 133.25: 2 winners, 2 losers, 1 level; made money 2/4 = 50.0 of 100",
+    "average winner (960.00+133.25)/2 = 546.625 (546.63); average loser (318.50+220.00)/2 = 269.25; break-even 269.25/(546.625+269.25) = 0.33001 -> 33.0",
+    "running net after each close: 960.00, 641.50, 421.50, 421.50, 554.75; peak 960.00 (2 Nov), deepest fall 960.00-421.50 = 538.50 at 3 Nov (the level trade does not deepen it); never back at 960.00; days below the peak: 3 Nov, 4 Nov = 2"
+   ],
+   "trades": [
+    {
+     "id": "A1",
+     "entry": "2026-11-02T09:20:00+05:30",
+     "exit": "2026-11-02T09:50:00+05:30",
+     "gross": "1000.00",
+     "charges": "40.00"
+    },
+    {
+     "id": "A2",
+     "entry": "2026-11-02T10:10:00+05:30",
+     "exit": "2026-11-02T10:30:00+05:30",
+     "gross": "-300.00",
+     "charges": "18.50"
+    },
+    {
+     "id": "A3",
+     "entry": "2026-11-03T10:10:00+05:30",
+     "exit": "2026-11-03T11:00:00+05:30",
+     "gross": "-200.00",
+     "charges": "20.00"
+    },
+    {
+     "id": "A4",
+     "entry": "2026-11-03T13:00:00+05:30",
+     "exit": "2026-11-03T13:40:00+05:30",
+     "gross": "40.00",
+     "charges": "40.00"
+    },
+    {
+     "id": "A5",
+     "entry": "2026-11-04T09:45:00+05:30",
+     "exit": "2026-11-04T10:15:00+05:30",
+     "gross": "150.00",
+     "charges": "16.75"
+    }
+   ],
+   "expected": {
+    "trades": 5,
+    "same_day": 5,
+    "held": 0,
+    "trading_days": 3,
+    "gross": "690.00",
+    "charges": "135.25",
+    "net": "554.75",
+    "same_day_gross": "690.00",
+    "same_day_charges": "135.25",
+    "same_day_net": "554.75",
+    "held_net": "0.00",
+    "winners": 2,
+    "losers": 2,
+    "level": 1,
+    "made_money_of_100": "50.0",
+    "average_winner": "546.63",
+    "average_loser": "269.25",
+    "break_even_of_100": "33.0",
+    "best_trade": "960.00",
+    "worst_trade": "-318.50",
+    "drop": {
+     "amount": "538.50",
+     "from": "2026-11-02",
+     "to": "2026-11-03",
+     "days_below": 2,
+     "back": null
+    }
+   }
+  },
+  "held_across_a_month_end": {
+   "worked": [
+    "B2 opens Fri 31 Oct, closes Mon 2 Nov: held past the day. Same-day: B1, B3, B4",
+    "all: gross 500.00-800.00+200.00-50.00 = -150.00; charges 25.00+30.00+10.00+5.00 = 70.00; net -220.00 (475.00-830.00+190.00-55.00)",
+    "same-day: gross 500.00+200.00-50.00 = 650.00; charges 25.00+10.00+5.00 = 40.00; net 610.00. Held: gross -800.00, charges 30.00, net -830.00",
+    "same-day winners 475.00, 190.00; loser 55.00: 2/3 = 66.7 of 100; average winner 332.50; average loser 55.00; break-even 55/387.5 = 0.14194 -> 14.2",
+    "trading days by entry date: 30 Oct, 31 Oct, 2 Nov, 3 Nov = 4",
+    "close order: B1 (30 Oct), B2 (2 Nov 09:30), B3 (2 Nov 11:20), B4: running 475.00, -355.00, -165.00, -220.00; peak 475.00 (30 Oct); deepest fall 475.00+355.00 = 830.00 at B2 on 2 Nov; not back; days below: 2 Nov, 3 Nov = 2"
+   ],
+   "trades": [
+    {
+     "id": "B1",
+     "entry": "2026-10-30T10:00:00+05:30",
+     "exit": "2026-10-30T10:30:00+05:30",
+     "gross": "500.00",
+     "charges": "25.00"
+    },
+    {
+     "id": "B2",
+     "entry": "2026-10-31T14:00:00+05:30",
+     "exit": "2026-11-02T09:30:00+05:30",
+     "gross": "-800.00",
+     "charges": "30.00"
+    },
+    {
+     "id": "B3",
+     "entry": "2026-11-02T11:00:00+05:30",
+     "exit": "2026-11-02T11:20:00+05:30",
+     "gross": "200.00",
+     "charges": "10.00"
+    },
+    {
+     "id": "B4",
+     "entry": "2026-11-03T10:00:00+05:30",
+     "exit": "2026-11-03T10:10:00+05:30",
+     "gross": "-50.00",
+     "charges": "5.00"
+    }
+   ],
+   "expected": {
+    "trades": 4,
+    "same_day": 3,
+    "held": 1,
+    "trading_days": 4,
+    "gross": "-150.00",
+    "charges": "70.00",
+    "net": "-220.00",
+    "same_day_gross": "650.00",
+    "same_day_charges": "40.00",
+    "same_day_net": "610.00",
+    "held_net": "-830.00",
+    "winners": 2,
+    "losers": 1,
+    "level": 0,
+    "made_money_of_100": "66.7",
+    "average_winner": "332.50",
+    "average_loser": "55.00",
+    "break_even_of_100": "14.2",
+    "best_trade": "475.00",
+    "worst_trade": "-830.00",
+    "drop": {
+     "amount": "830.00",
+     "from": "2026-10-30",
+     "to": "2026-11-02",
+     "days_below": 2,
+     "back": null
+    }
+   }
+  },
+  "a_record_of_one_trade": {
+   "worked": [
+    "one trade: gross 100.00 - charges 10.00 = net 90.00. One winner, no loser: made money 1/1 = 100.0 of 100; no break-even (needs a winner and a loser); the running net only rises, so no fall"
+   ],
+   "trades": [
+    {
+     "id": "C1",
+     "entry": "2026-11-05T09:30:00+05:30",
+     "exit": "2026-11-05T09:45:00+05:30",
+     "gross": "100.00",
+     "charges": "10.00"
+    }
+   ],
+   "expected": {
+    "trades": 1,
+    "same_day": 1,
+    "held": 0,
+    "trading_days": 1,
+    "gross": "100.00",
+    "charges": "10.00",
+    "net": "90.00",
+    "same_day_gross": "100.00",
+    "same_day_charges": "10.00",
+    "same_day_net": "90.00",
+    "held_net": "0.00",
+    "winners": 1,
+    "losers": 0,
+    "level": 0,
+    "made_money_of_100": "100.0",
+    "average_winner": "90.00",
+    "average_loser": null,
+    "break_even_of_100": null,
+    "best_trade": "90.00",
+    "worst_trade": "90.00",
+    "drop": {
+     "amount": "0.00",
+     "from": null,
+     "to": null,
+     "days_below": 0,
+     "back": null
+    }
+   }
+  },
+  "a_day_of_only_losses_with_paise": {
+   "worked": [
+    "gross -100.10-50.55 = -150.65; charges 10.05+5.02 = 15.07; net -150.65-15.07 = -165.72 (= -110.15-55.57)",
+    "no winner: made money 0/2 = 0.0 of 100; no average winner, so no break-even",
+    "running net -110.15, -165.72; the peak is the start of the file (0); deepest fall 165.72 at 6 Nov, from the start of the file; days below, counted from the first day: 6 Nov = 1"
+   ],
+   "trades": [
+    {
+     "id": "D1",
+     "entry": "2026-11-06T09:30:00+05:30",
+     "exit": "2026-11-06T09:40:00+05:30",
+     "gross": "-100.10",
+     "charges": "10.05"
+    },
+    {
+     "id": "D2",
+     "entry": "2026-11-06T10:00:00+05:30",
+     "exit": "2026-11-06T10:20:00+05:30",
+     "gross": "-50.55",
+     "charges": "5.02"
+    }
+   ],
+   "expected": {
+    "trades": 2,
+    "same_day": 2,
+    "held": 0,
+    "trading_days": 1,
+    "gross": "-150.65",
+    "charges": "15.07",
+    "net": "-165.72",
+    "same_day_gross": "-150.65",
+    "same_day_charges": "15.07",
+    "same_day_net": "-165.72",
+    "held_net": "0.00",
+    "winners": 0,
+    "losers": 2,
+    "level": 0,
+    "made_money_of_100": "0.0",
+    "average_winner": null,
+    "average_loser": "82.86",
+    "break_even_of_100": null,
+    "best_trade": "-55.57",
+    "worst_trade": "-110.15",
+    "drop": {
+     "amount": "165.72",
+     "from": null,
+     "to": "2026-11-06",
+     "days_below": 1,
+     "back": null
+    }
+   }
+  },
+  "a_fall_that_recovers_and_a_tie": {
+   "worked": [
+    "no charges. nets 300, -100, 100, -100, 250: net 450; 3 winners, 2 losers: 3/5 = 60.0 of 100",
+    "average winner 650/3 = 216.667 (216.67); average loser 100.00; break-even 100/316.667 = 0.31579 -> 31.6",
+    "running net 300, 200, 300, 200, 450; peak 300 (9 Nov); falls of 100 twice: the earlier stands (bottom 9 Nov); first back at 300 on 10 Nov; days below: 10 Nov = 1"
+   ],
+   "trades": [
+    {
+     "id": "E1",
+     "entry": "2026-11-09T09:30:00+05:30",
+     "exit": "2026-11-09T09:40:00+05:30",
+     "gross": "300.00",
+     "charges": "0.00"
+    },
+    {
+     "id": "E2",
+     "entry": "2026-11-09T10:00:00+05:30",
+     "exit": "2026-11-09T10:10:00+05:30",
+     "gross": "-100.00",
+     "charges": "0.00"
+    },
+    {
+     "id": "E3",
+     "entry": "2026-11-10T09:30:00+05:30",
+     "exit": "2026-11-10T09:40:00+05:30",
+     "gross": "100.00",
+     "charges": "0.00"
+    },
+    {
+     "id": "E4",
+     "entry": "2026-11-10T10:00:00+05:30",
+     "exit": "2026-11-10T10:10:00+05:30",
+     "gross": "-100.00",
+     "charges": "0.00"
+    },
+    {
+     "id": "E5",
+     "entry": "2026-11-11T09:30:00+05:30",
+     "exit": "2026-11-11T09:40:00+05:30",
+     "gross": "250.00",
+     "charges": "0.00"
+    }
+   ],
+   "expected": {
+    "trades": 5,
+    "same_day": 5,
+    "held": 0,
+    "trading_days": 3,
+    "gross": "450.00",
+    "charges": "0.00",
+    "net": "450.00",
+    "same_day_gross": "450.00",
+    "same_day_charges": "0.00",
+    "same_day_net": "450.00",
+    "held_net": "0.00",
+    "winners": 3,
+    "losers": 2,
+    "level": 0,
+    "made_money_of_100": "60.0",
+    "average_winner": "216.67",
+    "average_loser": "100.00",
+    "break_even_of_100": "31.6",
+    "best_trade": "300.00",
+    "worst_trade": "-100.00",
+    "drop": {
+     "amount": "100.00",
+     "from": "2026-11-09",
+     "to": "2026-11-09",
+     "days_below": 1,
+     "back": "2026-11-10"
+    }
+   }
+  }
+ }
+}
