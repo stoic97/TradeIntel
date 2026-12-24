@@ -48,7 +48,7 @@ CONTEXT = {
 
 SAID = {
     "account.html": (
-        "Your account Ravi · signed in as ravi Your uploads 08 Sep 2026 1,240 rows · 40 trades Open 08 Sep 2026 not a tradebook Open Your settings What you risk What you agreed to Delete everything Sign out For developers: API keys A key lets your own system send this account's broker files to Scope and read its figures back. How the API works › Make a new key"
+        "Your account Ravi · signed in as ravi Your uploads 08 Sep 2026 1,240 rows · 40 trades Open 08 Sep 2026 not a tradebook Open Your data What you agreed to › Delete everything › Settings Most you'd lose on one trade Sign out For developers: API keys A key lets your own system send this account's broker files to Scope and read its figures back. How the API works › Make a new key"
     ),
     "delete_confirm.html": (
         "Your data Delete everything Tick the box to confirm. This removes the file you uploaded, every trade we rebuilt from it, every Journal written from those trades, your risk figures, and the record of which lines you opened. It removes your account with them, so you will not be able to sign in again. Backups hold yesterday's copy, and they roll off within 30 days. After that your data is gone from those too. What we keep Two rows: that this account agreed to what we do with a tradebook, and that it asked to be deleted and was. No name, no trades, no figure worked out from them. What deleting cannot undo Your file and everything built from it can be removed at any time. What cannot be undone is that looking at your data informed decisions we have already made about the engine. This is the same as any research partnership, and we say so plainly. I have read this and I want everything deleted. Delete everything Back to your account — nothing has been deleted yet."
@@ -101,7 +101,7 @@ def test_account_is_the_kits_with_the_account_tab():
     assert '<h1 class="title">Your account</h1>' in page
     assert '<a class="link" href="/imports/3">Open</a>' in page
     assert "account__upload" not in page  # offered once, in Your accounts
-    assert '<a class="settings-row" href="/settings/consent">' in page
+    assert '<a class="link" href="/settings/consent">' in page
     assert 'href="/account" aria-current="page"' in page
 
 

@@ -1,13 +1,57 @@
-{#- The Account page's data and settings, after Your brokers and Your uploads. For now it is the
-    page's settings card as it was: what you risk, what you agreed to, delete everything, and Sign
-    out (D6: the bottom nav has none). Your data beside Settings replaces this file whole. -#}
-<section class="card ax-settings" aria-labelledby="ax-set-title">
-  <div class="ax-head"><h2 class="card-title" id="ax-set-title">Your settings</h2></div>
-  <a class="settings-row" href="/budget"><span class="body">What you risk</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-  <a class="settings-row" href="/settings/consent"><span class="body">What you agreed to</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-  <a class="settings-row" href="/account/delete"><span class="body">Delete everything</span><span class="journal-index__go" aria-hidden="true">›</span></a>
-  <form method="post" action="/logout" class="account__sign-out">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="btn btn--text" type="submit">Sign out</button>
-  </form>
-</section>
+{#- Your data beside Settings, after Your brokers and Your uploads (the prototype's two cards).
+    Your data: the door's own signed lines (your_accounts.your_data reads them from door.LINES,
+    so a change there reaches this card), what you agreed to, and delete everything in the loss
+    colour. No other promise is made here.
+    Settings: the most he'd lose on one trade, which opens /budget, with its line finished in
+    your_accounts.most_you_lose (what /budget shows, not set or set). Then the password reset by
+    email, when the server can send it and he has a password, and Sign out (D6: the bottom nav
+    has none). -#}
+{% from "_components.html" import button, field %}
+<div class="ax-row">
+  <section class="card ax-data" aria-labelledby="ax-data-title">
+    <div class="ax-head"><h2 class="card-title" id="ax-data-title">Your data</h2></div>
+    <ul class="ax-promises">
+      {%- for line in your_data %}
+      <li>{{ line }}</li>
+      {%- endfor %}
+    </ul>
+    <p class="ax-data__links"><a class="link" href="/settings/consent">What you agreed to ›</a><a class="link ax-danger" href="/account/delete">Delete everything ›</a></p>
+  </section>
+
+  <section class="card ax-settings" aria-labelledby="ax-set-title">
+    <div class="ax-head"><h2 class="card-title" id="ax-set-title">Settings</h2></div>
+    <a class="ax-setting" href="/budget"><span class="ax-setting__body"><span class="ax-setting__k">Most you'd lose on one trade</span><span class="ax-setting__v">{{ most_you_lose }}</span></span><span class="ax-setting__go" aria-hidden="true">›</span></a>
+    {#- A reset link goes only to an email he has confirmed by opening its link. -#}
+    {%- if mail_on and has_password %}
+    <div class="ax-recovery" id="password-reset">
+      <h3 class="subhead ax-recovery__title">Password reset</h3>
+      {%- if recovery_note %}
+      <p class="body" role="status">{{ recovery_note }}</p>
+      {%- endif %}
+      {%- if recovery and recovery.confirmed_at %}
+      <p class="body">Reset links go to {{ recovery.email }}.</p>
+      {%- else %}
+      {%- if recovery %}
+      <p class="body">Waiting for you to open the link we sent to {{ recovery.email }}.</p>
+      {%- endif %}
+      <p class="body">Add an email and you can reset your password yourself if you forget it. Scope uses it for that and nothing else.</p>
+      <form method="post" action="/account/recovery-email">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ field("Recovery email", "email", type="email", autocomplete="email", required=true, as_typed=true) }}
+        {{ button("Send a confirming link", kind="secondary", block=true) }}
+      </form>
+      {%- endif %}
+      {%- if recovery %}
+      <form method="post" action="/account/recovery-email/remove">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn--text" type="submit">Remove this email</button>
+      </form>
+      {%- endif %}
+    </div>
+    {%- endif %}
+    <form method="post" action="/logout" class="ax-signout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--text" type="submit">Sign out</button>
+    </form>
+  </section>
+</div>
