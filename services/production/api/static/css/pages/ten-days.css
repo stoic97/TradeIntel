@@ -21,3 +21,9 @@
 .td-net--loss { fill: var(--color-loss); }
 .td-net--plain { fill: var(--color-ink); }
 .ten-days-counts-table td, .ten-days-counts-table th { font-size: 12px; text-align: left; }
+/* The counts' heading, above their scroll box, as the table's caption drew it. */
+.ten-days-counts-heading { margin: 0; font: 400 13px/18px var(--font-mono); text-align: center; }
+/* On a phone the counts wrap, so both columns fit the screen side by side. */
+@media (max-width: 599px) {
+  .ten-days-counts-table td { white-space: normal; }
+}
