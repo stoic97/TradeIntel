@@ -145,3 +145,53 @@ def test_the_oracle_imports_no_production_code_and_no_shared_helper():
         elif isinstance(node, ast.ImportFrom):
             imported.add((node.module or "").split(".")[0])
     assert imported <= {"__future__", "datetime", "decimal", "fractions"}, imported
+
+
+def _books():
+    """Made-up closed trades: paise, level trades, overnight holds, several to a day."""
+    from datetime import timedelta
+
+    from hypothesis import strategies as st
+
+    money = st.integers(-500_000, 500_000).map(lambda p: Decimal(p) / 100)
+    cost = st.integers(0, 20_000).map(lambda p: Decimal(p) / 100)
+    trade = st.tuples(
+        st.integers(0, 40),  # day offset from 1 Oct 2026
+        st.integers(9 * 60, 15 * 60),  # minute of the day it opened
+        st.integers(1, 6 * 60) | st.integers(24 * 60, 4 * 24 * 60),  # minutes held
+        money,
+        cost,
+    )
+
+    def build(rows):
+        start = datetime.fromisoformat("2026-10-01T00:00:00+05:30")
+        trades = []
+        for i, (day, minute, held, gross, charges) in enumerate(rows):
+            entry = start + timedelta(days=day, minutes=minute)
+            trades.append(
+                {
+                    "id": f"G{i:03d}",
+                    "entry": entry.isoformat(),
+                    "exit": (entry + timedelta(minutes=held)).isoformat(),
+                    "gross": str(gross),
+                    "charges": str(charges),
+                }
+            )
+        return trades
+
+    return st.lists(trade, min_size=1, max_size=14).map(build)
+
+
+def test_production_equals_the_oracle_on_generated_books():
+    from hypothesis import HealthCheck, given, settings
+
+    @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
+    @given(_books())
+    def check(trades):
+        ours, theirs = _production(trades), headline.figures(trades)
+        if not (ours["winners"] and ours["losers"]):  # F1
+            for figure in ("average_winner", "average_loser"):
+                ours.pop(figure), theirs.pop(figure)
+        assert ours == theirs
+
+    check()
