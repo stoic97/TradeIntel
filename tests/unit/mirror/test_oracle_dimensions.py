@@ -133,11 +133,43 @@ def test_production_equals_the_scalars_on_the_hand_case():
     assert mx.previous_states(trips) == CASE["scalars"]["previous"]
 
 
+# F3: a broker whose every trade was held past the day. Production counts every trade of that
+# broker (``counted_of``: its same-day trades, or all of them when it has none); the definitions
+# say same-day trades only. The founder has not ruled. Such a broker is left out of the generated
+# comparison and shown in the expected failure below.
+ONE_HELD_TRADE = [
+    {
+        "id": "H1",
+        "broker": "Zerodha",
+        "instrument": "NIFTY",
+        "segment": "OPT",
+        "lots": 1,
+        "entry": "2026-11-02T09:30:00+05:30",
+        "exit": "2026-11-03T09:30:00+05:30",
+        "gross": "100.00",
+        "charges": "10.00",
+    }
+]
+
+
+@pytest.mark.xfail(strict=True, reason="finding F3: a broker with only held trades is counted")
+def test_f3_a_broker_with_only_held_trades():
+    assert produced(ONE_HELD_TRADE, "broker") == groups.group(ONE_HELD_TRADE, "broker")
+
+
+def _without_f3(trades, dimension, cells):
+    if dimension != "broker":
+        return cells
+    same_day = {t["broker"] for t in trades if t["entry"][:10] == t["exit"][:10]}
+    return {k: v for k, v in cells.items() if k in same_day}
+
+
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck))
 @given(reading.books())
 def test_production_equals_the_oracle_on_generated_books_in_every_dimension(trades):
     for dimension in DIMENSIONS:
-        assert produced(trades, dimension) == groups.group(trades, dimension), dimension
+        ours = _without_f3(trades, dimension, produced(trades, dimension))
+        assert ours == _without_f3(trades, dimension, groups.group(trades, dimension)), dimension
     trips = reading.trips_of(trades)
     assert mx.usual_lots(_same_day(trips)) == groups.usual_size(trades)
     assert mx.previous_states(trips) == groups.previous_results(trades)
