@@ -567,7 +567,9 @@ def account_page(
 
     Drawn on Home's wide page (``hs-body``) as one story. The broker shows once, in Your brokers,
     so the account chip is not drawn. Your uploads lists the newest
-    ``your_accounts.UPLOADS_SHOWN``."""
+    ``your_accounts.UPLOADS_SHOWN``.
+
+    Your data and Settings' line come from ``your_accounts`` as finished words."""
     from services.production.api import your_accounts
 
     imports = sess.scalars(
@@ -600,6 +602,8 @@ def account_page(
         developers=api_keys.DEVELOPERS,
         your_accounts=your_accounts.for_trader(sess, trader),
         accounts_words=your_accounts,
+        your_data=your_accounts.your_data(),
+        most_you_lose=your_accounts.most_you_lose(sess, trader),
         google=sess.scalars(
             select(m.GoogleSignIn).where(m.GoogleSignIn.trader_id == trader.id)
         ).first(),

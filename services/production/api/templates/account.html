@@ -136,35 +136,7 @@
     {%- endif %}
   </section>
   {%- endif %}
-  {#- Password reset links, only when the server has Resend's key and the account has a
-      password. A reset link goes only to an email he has confirmed by opening its link. -#}
-  {%- if mail_on and has_password %}
-  <section class="card" id="password-reset">
-    <h2 class="card-title">Password reset</h2>
-    {%- if recovery_note %}
-    <p class="body" role="status">{{ recovery_note }}</p>
-    {%- endif %}
-    {%- if recovery and recovery.confirmed_at %}
-    <p class="body">Reset links go to {{ recovery.email }}.</p>
-    {%- else %}
-    {%- if recovery %}
-    <p class="body">Waiting for you to open the link we sent to {{ recovery.email }}.</p>
-    {%- endif %}
-    <p class="body">Add an email and you can reset your password yourself if you forget it. Scope uses it for that and nothing else.</p>
-    <form method="post" action="/account/recovery-email">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      {{ field("Recovery email", "email", type="email", autocomplete="email", required=true, as_typed=true) }}
-      {{ button("Send a confirming link", kind="secondary", block=true) }}
-    </form>
-    {%- endif %}
-    {%- if recovery %}
-    <form method="post" action="/account/recovery-email/remove">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn--text" type="submit">Remove this email</button>
-    </form>
-    {%- endif %}
-  </section>
-  {%- endif %}
+  {#- Password reset links live in Settings (account/_data_settings.html). -#}
   {#- API keys, folded: a key lets his own system send this account's files and read its
       figures back. Made and revoked with a tap; a new key is shown on this page once, with the
       fold open, and Scope keeps only its hash. The API's own page is on the website. -#}
