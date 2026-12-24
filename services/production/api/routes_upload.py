@@ -35,7 +35,7 @@ from sqlalchemy import select
 from services.production import demo
 from services.production.accounts import deletion
 from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
-from services.production.api import brokers, formatting, limits, row_words
+from services.production.api import brokers, charges_line, formatting, limits, row_words
 from services.production.api.routes_consent import (
     has_diagnosis_consent,
     trader_today,
@@ -766,6 +766,7 @@ def import_review(request: Request, import_id: int):
             trades_before=earlier.trips_reconstructed if earlier else None,
             moved=_what_moved(sess, trader, earlier, imp) if earlier else [],
             held_unsettled=persist.held_unsettled(sess, imp),
+            calc=charges_line.of(sess, imp),
             # A broker with no checked reader has no charges reader either: none are guessed.
             charges_offered=(
                 charges_open(request)

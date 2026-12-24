@@ -1,0 +1,14 @@
+/* The calculated charges beside a headline: the tap that shows the result before them, the way to
+   change the brokerage, and the four brokerage figures on the charges step. */
+.charges-tap { margin-top: var(--space-1); }
+.charges-tap__open { display: inline-flex; align-items: center; min-height: 44px; font: 400 13px/20px var(--font-sans); color: var(--color-action-blue); text-decoration: underline; cursor: pointer; }
+.charges-tap .gross-line { margin-top: var(--space-1); }
+.charges-tap__change { margin-top: 0; }
+.charges-tap__change .link { display: inline-flex; align-items: center; min-height: 44px; }
+.hs-charges { margin: 0 0 var(--hs-pad); }
+.hs-charges .gross-line { margin-top: 0; color: #FFFFFF; }
+.hs-charges .charges-tap__open, .hs-charges .charges-tap__change .link { color: #FFFFFF; }
+.hs-told { margin: 0; }
+.charges-picks { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.charges-picks__one { min-width: 64px; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: var(--radius-control); background: var(--color-surface); font: 500 15px/1 var(--font-mono); color: var(--color-action-blue); cursor: pointer; }
+.charges-picks__one[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-navy); }

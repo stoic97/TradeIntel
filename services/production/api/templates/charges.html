@@ -3,13 +3,26 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, money %}
 {% block content %}
+  {%- if calc %}
+  {#- The charges are calculated already: nothing to add, only the brokerage to change. -#}
+  <p class="label label--plain">Your upload</p>
+  <h1 class="title">{{ words.STEP_TITLE }}</h1>
+  <dl class="facts-list">
+    <dt>{{ words.STEP_BEFORE }}</dt><dd>{{ money(gross) }}</dd>
+    <dt>{{ words.CALCULATED_LABEL }}</dt><dd>{{ money(calc.total, signed=false) }}</dd>
+    <dt>{{ words.STEP_AFTER }}</dt><dd>{{ money(gross - calc.total) }}</dd>
+  </dl>
+  {%- else %}
   <p class="label label--plain">Your upload · optional</p>
   <h1 class="title">Add charges</h1>
   <dl class="facts-list">
     <dt>Your result, from your file</dt><dd>{{ money(gross) }}</dd>
   </dl>
+  {%- endif %}
   {%- if charges %}
   {% include "scope/_charges_line.html" %}
+  {%- elif calc %}
+  {%- if file_open %}<p class="gross-line">{{ words.STEP_FILE }}</p>{% endif %}
   {%- elif no_reader_line %}
   {#- Read from the columns he confirmed: no charges are added until a checked reader reads his
       broker's file, so no file is offered. New words, for D9 on the ticket. -#}
@@ -31,6 +44,17 @@
   {%- for plan_line in plan_lines %}
   <p class="body-small">{{ plan_line }}</p>
   {%- endfor %}
+  {#- The four figures traders pay most, each one tap; any other is typed below. -#}
+  <form method="post" action="/imports/{{ imp.id }}/brokerage">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="broker" value="{{ mine.broker }}">
+    <p class="field__label" id="brokerage-picks">{{ words.PICK }}</p>
+    <div class="charges-picks" role="group" aria-labelledby="brokerage-picks">
+      {%- for pick in picks %}
+      <button class="charges-picks__one" type="submit" name="per_order" aria-pressed="{{ "true" if mine.own == pick else "false" }}" value="{{ pick }}">{{ Figure(pick, "rupees")|rupees(signed=false) }}</button>
+      {%- endfor %}
+    </div>
+  </form>
   <form method="post" action="/imports/{{ imp.id }}/brokerage">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="broker" value="{{ mine.broker }}">
@@ -48,5 +72,5 @@
   {%- else %}
   <p class="body-small">A file from your broker is not open yet: we have not checked which one to ask for.</p>
   {%- endif %}
-  <div class="screen__actions">{{ button("See your record" if charges or no_reader_line else "Skip this step", href="/", kind="text") }}</div>
+  <div class="screen__actions">{{ button("See your record" if charges or no_reader_line or calc else "Skip this step", href="/", kind="text") }}</div>
 {% endblock %}

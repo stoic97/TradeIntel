@@ -16,7 +16,34 @@ NO_CHECKED_READER = (
 NOTHING_ADDED = "Nothing was added."
 
 # D9 signed 30 Nov (TICKET-1111)
-CALCULATED_LINE = "Charges (calculated, not from your broker): {rupees}."
+CALCULATED_LABEL = "Charges (calculated, not from your broker)"
+CALCULATED_LINE = CALCULATED_LABEL + ": {rupees}."
+
+# Calculated charges by default: the tap for the result before them, and the way to
+# change the brokerage in them. New words, for D9 on the ticket.
+SEE_BEFORE = "See before charges"
+BEFORE_LINE = "Before charges: {rupees}."
+CHANGE_BROKERAGE = "Change your brokerage"
+
+# What the gross line says in place of "We do not estimate what is not in your file", which no
+# longer holds for charges. True of every record it is on: trades the rate table can't price, a
+# broker with no plan, a reading from before charges were calculated. For D9 on the ticket.
+NOT_CALCULATED = "Scope has not calculated charges for these trades."
+
+# Said once on Home to a trader whose figures were before charges and now take off calculated
+# ones (charges.record.changed_by_charges). For D9 on the ticket.
+TOLD_ONCE = (
+    "Your figures have changed. They now take off charges Scope calculated from the published "
+    "rates and your brokerage, not charges from your broker. Your result before charges is one "
+    "tap away, under Net P&L."
+)
+
+# The charges step where the charges are already calculated. For D9 on the ticket.
+STEP_TITLE = "Your charges"
+STEP_BEFORE = "Before charges"
+STEP_AFTER = "After charges"
+STEP_FILE = "If your broker gives you a file of what you were charged, add it here."
+PICK = "Tap what you pay per executed order"
 
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"

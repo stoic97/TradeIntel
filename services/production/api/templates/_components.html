@@ -87,7 +87,7 @@
 {%- endmacro %}
 
 {% macro gross_line() -%}
-<p class="gross-line">Your export has no charges column, so every rupee figure below is gross — before brokerage and taxes. We do not estimate what is not in your file.</p>
+<p class="gross-line">Your export has no charges column, so every rupee figure below is gross — before brokerage and taxes. {{ charges_words.NOT_CALCULATED }}</p>
 {%- endmacro %}
 
 {#- Two words by a report page's figures, where the charges sentence stood: they open it, inside

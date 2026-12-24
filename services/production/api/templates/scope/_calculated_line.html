@@ -1,23 +1,5 @@
 {#- Beside the result, when we worked the charges out (TICKET-1111). D9 signed 30 Nov; the words are all in
     charges_words; every number goes through Figure. -#}
-{%- set before, after = charges_words.CALCULATED_LINE.split("{rupees}") %}
-<p class="gross-line">{{ before }}<span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>{{ after }}</p>
-{#- Each trade the rate table can't price, by the reason the pricing step stored: one line a reason. #}
-{%- for why, n in calc.not_priced %}
-{%- set one, many = charges_words.NOT_PRICED[why] %}
-{%- if n == 1 %}
-<p class="gross-line">{{ one.replace("{day}", calc.since) }}</p>
-{%- else %}
-{%- set lead, tail = many.replace("{day}", calc.since).split("{n}") %}
-<p class="gross-line">{{ lead }}<span class="num">{{ Figure(n, unit_noun())|count }}</span>{{ tail }}</p>
-{%- endif %}
-{%- endfor %}
-{%- if calc.exercise_left_out == 1 %}
-<p class="gross-line">{{ charges_words.EXERCISE_STT_ONE }}</p>
-{%- elif calc.exercise_left_out > 1 %}
-{%- set lead, tail = charges_words.EXERCISE_STT_MANY.split("{n}") %}
-<p class="gross-line">{{ lead }}<span class="num">{{ Figure(calc.exercise_left_out, "options")|count }}</span>{{ tail }}</p>
-{%- endif %}
-{%- if calc.dhan %}
-<p class="gross-line">{{ charges_words.DHAN_ORDERS }}</p>
-{%- endif %}
+{%- include "scope/_calculated_total.html" %}
+{%- include "scope/_calculated_notes.html" %}
+{%- include "scope/_charges_tap.html" %}

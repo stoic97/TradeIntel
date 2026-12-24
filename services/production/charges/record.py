@@ -123,6 +123,38 @@ def calculated(sess: Session, imp: m.Import | None) -> bool:
     )
 
 
+def changed_by_charges(sess: Session, trader: m.Trader, imp: m.Import | None) -> bool:
+    """Whether his figures went from before charges to after charges we calculated, and he has
+    not been told: this reading has calculated charges, and an earlier one of the same account
+    had trades and no charges looked for at all. A trade the rate table can't price was looked
+    for, so a record that always counted charges is never told."""
+    if imp is None or trader.charges_told_at is not None or not calculated(sess, imp):
+        return False
+    looked_for = select(m.TripCharge.import_id).where(
+        m.TripCharge.import_id == m.Import.id, m.TripCharge.source != "none"
+    )
+    return (
+        sess.scalar(
+            select(m.Import.id)
+            .where(
+                m.Import.trader_id == trader.id,
+                m.Import.source_account == imp.source_account,
+                m.Import.id < imp.id,
+                m.Import.fees_available.is_(False),
+                select(m.Trip.id).where(m.Trip.import_id == m.Import.id).exists(),
+                ~looked_for.exists(),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def told(trader: m.Trader) -> None:
+    """He has been shown the line saying his figures changed. The caller commits."""
+    trader.charges_told_at = datetime.now(UTC)
+
+
 def not_priced_count(sess: Session, imp: m.Import) -> int:
     """How many trades the rate table does not price, for any reason: no charges counted."""
     return len(
