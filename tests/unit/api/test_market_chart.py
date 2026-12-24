@@ -307,6 +307,30 @@ def test_under_each_trade_the_stored_figures_or_the_stored_reason(client, monkey
     assert "waiting for this day's data" in said
 
 
+def test_the_row_that_says_you_took_n_pts_also_says_the_trades_result(client):
+    """TICKET-1355 gate 1 (TICKET-1312 gate line 2: MAE and MFE "beside its result").
+
+    t1 is fixed above: net +500 rupees, and the worker stored 21 points taken. By hand, the row
+    reads "You took 21 pts" and then the trade's own result, +₹500: the rupees he made, which is
+    not the 21 points and is not worked out from them. t2 and t3 have a stored reason instead of
+    figures, so they say no "You took" and no result."""
+    html = client.get(f"/mirror/day/{MON}").text
+    said = text(section(html))
+    assert "You took 21 pts · Result +₹500" in said
+    assert said.count("You took 21 pts") == 1 and said.count("Result +₹") == 1
+    table = text(html.split('class="table ch-table"')[1].split("</table>")[0])
+    assert re.search(r"You took Result", table)
+    assert "21 +₹500" in table  # t1's own row: points taken, then its result
+
+
+def test_both_lists_carry_the_result_after_what_he_took():
+    src = (
+        Path(__file__).resolve().parents[3]
+        / "services/production/api/templates/scope/_market_chart.html"
+    ).read_text(encoding="utf-8")
+    assert src.count("pts</span> · Result") == 2
+
+
 def test_crude_on_another_months_contract_is_shown_unmarked_and_counted(client):
     html = client.get(f"/mirror/day/{MON}?u=CRUDEOIL").text
     said = text(html)
