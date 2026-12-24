@@ -1,7 +1,8 @@
 {#- Home's "Start here" card and the list under the dial (home_groups). The card is the marked
     group, or the first with enough trades: both sides of its figure as its own page prints them,
     the same side on the earlier reading where there is one, and one button to that page. The list
-    is each wedge's few words, tied to it. Nothing here is computed; every figure opens its
+    is each wedge's few words, tied to it, and what its wedge opens said for a screen reader (the
+    words a hover or a press-and-hold shows on the dial). Nothing here is computed; every figure opens its
     trades. Shared by Scope home (/mirror) and the signed-in home (/). -#}
 {% from "_components.html" import button %}
 {% from "scope/hero/_forms.html" import side_line %}
@@ -29,7 +30,7 @@
 {% macro group_list(groups) -%}
 <ul class="home-groups" aria-label="The dial, group by group">
   {%- for g in groups %}
-  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span></li>
+  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endmacro %}

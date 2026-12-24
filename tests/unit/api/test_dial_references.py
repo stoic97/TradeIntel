@@ -233,7 +233,5 @@ def test_the_demo_says_its_references_and_marks_one_wedge_at_most(demo):
     for path, html in demo.items():
         for svg in re.findall(r"<svg class=\"scope__svg\".*?</svg>", html, flags=re.DOTALL):
             assert svg.count('class="scope__marked"') <= 1, path
-    assert "break-even" in demo["/mirror/chapter/2"]
-    assert "the other" in demo["/mirror/chapter/1"]
-    assert "usually" in demo["/mirror/chapter/3"]
-    assert 'class="scope__marked"' in demo["/mirror/chapter/1"]
+    # A chapter page draws no dial (1242: only Scope home does), so no wedge there is marked.
+    assert "scope__svg" not in demo["/mirror/chapter/1"]

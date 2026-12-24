@@ -472,9 +472,10 @@ def test_answers_stay_with_their_day(client, engine, monkeypatch):
 
     read_again(client, imports(engine)[0].id)
 
-    same_page = words(client.get(f"/journals/{same_day}").text)
+    # TICKET-1390: what he wrote before shows with the day, once its taps are answered or skipped
+    same_page = words(client.get(f"/journals/{same_day}?then=day").text)
     assert "A note on the first day" in same_page
-    new_page = words(client.get(f"/journals/{journal_id(engine, '2024-01-03', 2)}").text)
+    new_page = words(client.get(f"/journals/{journal_id(engine, '2024-01-03', 2)}?then=day").text)
     assert "A note on the second day" in new_page
     assert "A note on the first day" not in new_page
 
@@ -491,7 +492,7 @@ def test_a_trade_answer_follows_a_trade_that_did_not_change(client, engine, monk
         trip_id=kept.trip_id,
     )
     read_again(client, old.id)
-    new_page = client.get(f"/journals/{journal_id(engine, '2024-01-03', 2)}").text
+    new_page = client.get(f"/journals/{journal_id(engine, '2024-01-03', 2)}?then=day").text
     assert "Why I took the kept trade" in new_page  # shown read-only, as written before
 
 

@@ -175,7 +175,7 @@ def test_each_day_says_why_and_its_trades_and_rupees(client, index, why, trades,
     row = _rows(client)[index]
     assert why in _readable(row)
     day = _day_page(client, row)
-    assert len(re.findall(r'<p class="journal-trade__head">', day)) == trades
+    assert day.count('<li class="jx-tl__trade"') == trades  # the day's timeline (1390)
     assert f"finished {rupees}." in _readable(day)
 
 

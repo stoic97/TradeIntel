@@ -258,12 +258,14 @@ def test_the_journal_prints_each_trade_as_the_day_page(seeded, engine):
             f"/journals/{journal_id}/remember",
             data={"answer": "yes", "csrf_token": CSRF.search(html).group(1)},
         )
-        html = seeded.get(f"/journals/{journal_id}").text
+    # TICKET-1390: each trade is a row of the day's timeline - its time, its name, its net -
+    # shown once the taps are skipped.
+    html = seeded.get(f"/journals/{journal_id}?then=day").text
     carded = {}
-    for head in re.findall(r'<p class="journal-trade__head">(.*?)</p>', html, re.DOTALL):
+    for head in re.findall(r'<li class="jx-tl__trade"[^>]*>(.*?)</li>', html, re.DOTALL):
         said = text(head)
         opened = re.match(r"(\d\d:\d\d)", said)
-        figure = re.search(r"— (" + MONEY.pattern + ")", said)
+        figure = re.search(r"(" + MONEY.pattern + ")", said)
         carded[opened.group(1)] = rupee(figure.group(1))
     assert set(OPENED.values()) <= set(carded), (carded, text(html)[:1500])
     assert {k: carded[OPENED[k]] for k in SAID} == SAID, carded
@@ -496,13 +498,13 @@ def test_one_trade_prints_one_figure_on_every_surface_that_names_it(engine):
             f"/journals/{journal_id}/remember",
             data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)},
         )
-        page = client.get(f"/journals/{journal_id}").text
+    page = client.get(f"/journals/{journal_id}?then=day").text  # the day's timeline (1390)
     cards = {
         text(h)[:5]: text(h)
-        for h in re.findall(r'<p class="journal-trade__head">(.*?)</p>', page, re.DOTALL)
+        for h in re.findall(r'<li class="jx-tl__trade"[^>]*>(.*?)</li>', page, re.DOTALL)
     }
     seen["Journal: the trade's card"] = rupee(
-        re.search(r"— (" + MONEY.pattern + ")", cards["09:15"]).group(1)
+        re.search(r"(" + MONEY.pattern + ")", cards["09:15"]).group(1)
     )
 
     reveal = text(client.get("/mirror/reveal").text)

@@ -96,8 +96,8 @@ def _journal_page(client, engine, day: str) -> str:
             f"/journals/{journal_id}/remember",
             data={"answer": "yes", "csrf_token": CSRF.search(page).group(1)},
         )
-        page = client.get(f"/journals/{journal_id}").text
-    return page
+    # TICKET-1390: each trade is a row of the day's timeline, shown once the taps are skipped
+    return client.get(f"/journals/{journal_id}?then=day").text
 
 
 @pytest.mark.parametrize(("name", "qty", "day", "next_day", "said"), CASES)
@@ -136,10 +136,11 @@ def test_the_journal_card_says_units_and_the_one_line(
 ):
     assert upload(client, content=_file(name, qty, day, next_day)).status_code == 303
     page = _journal_page(client, engine, day)
-    cards = re.split(r'<p class="journal-trade__head">', page)[1:]
+    cards = [c.split("</li>", 1)[0] for c in re.split(r'<li class="jx-tl__trade"', page)[1:]]
     assert len(cards) == 2
     for card in cards:
-        head = text(card).split(" — ")[0]
+        head = text(re.search(r'jx-tl__meta">(.*?)</p>', card, re.DOTALL).group(1))
+        head = "· " + head
         assert f"· {said}" in head, head
         assert " lot" not in head and "Qty" not in head, head
         assert LINE in text(card)

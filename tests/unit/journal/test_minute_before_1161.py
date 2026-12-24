@@ -238,13 +238,13 @@ def _journal_id(engine, day: date) -> int:
 
 
 def _day_page(client, journal_id: int) -> str:
-    """The Journal day with its cards. A day not new asks "Do you remember this day?" first (906)."""
+    """The Journal day with its trades. A day not new asks "Do you remember this day?" first (906);
+    the day's trades show once its taps are answered or skipped (TICKET-1390: skipped here)."""
     html = client.get(f"/journals/{journal_id}").text
     if "Do you remember this day?" in html:
         token = CSRF.search(html).group(1)
         client.post(f"/journals/{journal_id}/remember", data={"answer": "yes", "csrf_token": token})
-        html = client.get(f"/journals/{journal_id}").text
-    return html
+    return client.get(f"/journals/{journal_id}?then=day").text
 
 
 def _readable(fragment: str) -> str:
@@ -255,12 +255,12 @@ BY_TIME = {f"{opened:%H:%M}": trip_id for trip_id, day, _, opened, _, _ in TRADE
 
 
 def _cards(html: str) -> dict[str, str]:
-    """Each trade card's readable text, by the trip its time names."""
+    """Each trade's readable text on the day's timeline (TICKET-1390), by the trip its time names."""
     main = html.split("<main", 1)[1].split("</main>", 1)[0]
     out = {}
-    for chunk in main.split('class="card journal-trade"')[1:]:
-        text = _readable(chunk.split(">", 1)[1])
-        found = re.search(r"(\d\d:\d\d) · NIFTY", text)
+    for chunk in main.split('class="jx-tl__trade"')[1:]:
+        text = _readable(chunk.split(">", 1)[1].split("</li>", 1)[0])
+        found = re.search(r"(\d\d:\d\d) NIFTY", text)
         if found:
             out[BY_TIME[found.group(1)]] = text
     return out
@@ -314,7 +314,7 @@ def test_one_line_per_card(day_cards):
 def test_a_day_without_readings_says_nothing_and_never_no_data(engine, client):
     html = _day_page(client, _journal_id(engine, NO_READINGS_DAY))
     text = _all_text(html)
-    assert "journal-trade" in html
+    assert "jx-tl__trade" in html
     assert LEAD not in text
     assert "no data" not in text.lower()
 

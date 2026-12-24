@@ -103,12 +103,14 @@ def test_each_answer_is_posted_from_the_card_and_changed(engine, client, field, 
         assert rows[1].previous_entry_id == rows[0].id
         assert {r.capture_phase for r in rows} == {s.CapturePhase.AFTER_CLOSE}
 
-    # TICKET-1151: a day asks three questions at most (journal/taps.py), and on this day t02's
-    # card asks what the trade was. The answer as it stands shows on the card, in words.
-    said = _text(client.get(f"/journals/{journal.id}").text)
+    # TICKET-1151: a day asks three questions at most (journal/taps.py). The answer as it stands
+    # shows on t02's row of the day's timeline, as "You: {answer}" (TICKET-1390: a counted
+    # answer, so it may stand beside the trade's result), once the taps are answered or skipped.
+    page = client.get(f"/journals/{journal.id}?then=day").text
+    said = _text(page.split('id="trade-t02"', 1)[1].split("</li>", 1)[0])
     labels = dict(fl.CHOICES[field])
-    assert f"{fl.QUESTIONS[field]} {labels[second]}" in said
-    assert f"{fl.QUESTIONS[field]} {labels[first]}" not in said
+    assert f"You: {labels[second]}" in said
+    assert f"You: {labels[first]}" not in said
 
 
 @pytest.mark.parametrize("field", ["exit_how", "target", "planned"])

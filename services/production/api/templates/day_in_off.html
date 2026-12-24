@@ -1,0 +1,18 @@
+{#- The "Your day is in" email's footer link (TICKET-1416). Opening it changes nothing, as a mail
+    scanner opens every link: one button, and its POST, carrying the link's own token, turns the
+    emails off. No form token, no sign-in. Once off, one line. The words are notify/day_in.py's. -#}
+{% extends "layout.html" %}
+{% from "_components.html" import button, lockup %}
+{% block stage %}
+<header class="stage stage--door on-navy signup__stage">
+  <div class="stage__bar"><a href="https://plusev.in" aria-label="PlusEV">{{ lockup() }}</a></div>
+</header>
+{% endblock %}
+{% block content %}
+<h1 class="title">{{ title }}</h1>
+{%- if not done %}
+<form method="post" action="{{ action }}">
+  <div class="screen__actions">{{ button(button_words, block=true) }}</div>
+</form>
+{%- endif %}
+{% endblock %}

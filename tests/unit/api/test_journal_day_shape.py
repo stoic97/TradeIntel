@@ -98,27 +98,23 @@ def _open(client, journal_id: int) -> str:
 
 def _answer_every_question(client, journal_id: int) -> str:
     """One tap on every question the day asks: the first chip of each, and the day's own
-    question, which is one of the three taps (TICKET-915, ruled 7 Dec 2026)."""
-    page = _open(client, journal_id)
-    token = CSRF.search(page).group(1)
+    question, which is one of the three taps (TICKET-915, ruled 7 Dec 2026). TICKET-1390 asks
+    them one at a time, so each is answered as it shows."""
+    _open(client, journal_id)
     asked = 0
-    for key in re.findall(r'name="key" value="([^"]+)"', page):
-        client.post(
-            f"/journals/{journal_id}/day-answer",
-            data={"key": key, "answer": "yes", "csrf_token": token},
-        )
+    for _ in range(5):
+        page = client.get(f"/journals/{journal_id}").text
+        step = re.search(r'<section class="card jx-step"[^>]*>(.*?)</section>', page, re.DOTALL)
+        if not step:
+            break
+        form = re.search(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>', step.group(1), re.S)
+        data = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', form.group(2)))
+        name, value = re.search(
+            r'<button[^>]*name="([^"]+)" value="([^"]+)"', form.group(2)
+        ).groups()
+        data[name] = value
+        client.post(form.group(1), data=data)
         asked += 1
-    for form in re.findall(r'<form class="card journal-trade".*?</form>', page, re.DOTALL):
-        trip = re.search(r'name="trip_id" value="([^"]+)"', form).group(1)
-        for fieldset in re.findall(
-            r'<fieldset class="journal-chips">.*?</fieldset>', form, re.DOTALL
-        ):
-            name, value = re.search(r'name="([^"]+)" value="([^"]+)"', fieldset).groups()
-            client.post(
-                f"/journals/{journal_id}/field",
-                data={"trip_id": trip, name: value, "csrf_token": token},
-            )
-            asked += 1
     assert asked, "the day asked something"
     return client.get(f"/journals/{journal_id}").text
 
@@ -169,14 +165,14 @@ def test_the_paragraphs_are_gone_and_the_count_and_gross_line_stay(engine, clien
     page = _readable(_answer_every_question(client, _id_of(engine, SIX_TRADE_DAY)))
     for sentence in OLD_PARAGRAPHS:
         assert sentence not in page, sentence
-    assert "Six trades." in page
+    assert "6 trades ·" in page  # beside the net (1390)
     assert "Every figure here is gross: your export carries no charges." in page
 
 
 def test_the_sentence_opens_the_day(engine, client):
-    """Once shown, it comes before the trades and their questions."""
+    """Once shown, it comes before the trades (1390: "How the day went")."""
     page = _readable(_answer_every_question(client, _id_of(engine, SIX_TRADE_DAY)))
-    assert page.index(SAID[SIX_TRADE_DAY]) < page.index("What was the trade?")
+    assert page.index(SAID[SIX_TRADE_DAY]) < page.index("How the day went")
 
 
 def test_a_week_journal_keeps_its_paragraphs(engine, client):
@@ -199,16 +195,16 @@ def test_a_week_journal_keeps_its_paragraphs(engine, client):
 def test_before_he_answers_the_shape_and_result_wait(engine, client):
     html = _open(client, _id_of(engine, SIX_TRADE_DAY))
     page = _readable(html)
-    assert "What was the trade?" in page, "the day asks"
+    assert "How did it end?" in page, "the day asks"  # first since TICKET-1389
     assert _figure(html) is None
     assert "finished −₹8,000" not in page
-    assert "Six trades." in page, "the count is not the result"
+    assert "6 trades" in page, "the count is not the result"
 
 
 def test_he_can_skip_the_questions_and_see_the_day(engine, client):
     journal_id = _id_of(engine, SIX_TRADE_DAY)
     html = _open(client, journal_id)
-    skip = re.search(r'<a class="link" href="([^"]+)">Skip the questions and see the day</a>', html)
+    skip = re.search(r'<a class="link" href="([^"]+)">Skip and see the day</a>', html)
     assert skip, "a plain link: it works with JavaScript off"
     assert skip.group(1) == f"/journals/{journal_id}?then=day#the-day"
     shown = client.get(skip.group(1).split("#")[0]).text
@@ -231,7 +227,7 @@ def test_once_every_question_is_answered_the_shape_opens(engine, client):
     html = _answer_every_question(client, _id_of(engine, SIX_TRADE_DAY))
     assert _figure(html) is not None
     assert 'id="the-day"' in html
-    assert "Skip the questions" not in html
+    assert "Skip and see the day" not in html
 
 
 def test_while_he_is_asked_if_he_remembers_the_day_the_shape_waits(engine, client):

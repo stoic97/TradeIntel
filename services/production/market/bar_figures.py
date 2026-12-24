@@ -38,12 +38,22 @@ trades are left out with that reason rather than measured against a month they m
 **Stock days on request.** A stock's day the store lacks is asked for in ``market_day_request``;
 the next ``market-sync`` fetches it and the next run here fills the trade in. Indices and
 commodities are never asked for: they are kept whole.
+
+**One import at a time, and let go between them.** The database has one writer at a time, and
+a page that writes (a sign-up, an upload, the row ``/admin`` adds on a visit) waits for it. So
+``work`` works an import out before it writes anything, and ``run`` commits after each import:
+the lock is held for one import's writes, never the whole run. A run takes at most
+``max_imports`` imports and starts none once ``max_seconds`` are spent; the rest are left
+pending for the next run (``deploy/scope-market.service`` sets both). An import done while an
+underlying it trades had no series at all is set pending again once that series is in, so the
+trade is filled in with no re-upload.
 """
 
 from __future__ import annotations
 
 import json
 import random
+import time as timer
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -52,7 +62,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TypedDict, cast
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from services.production.db import models as m
@@ -81,6 +91,7 @@ FAINT = 200
 KEEP_AWAY_MINUTES_MINUS_ONE = blind.KEEP_AWAY_MINUTES - 1  # a moment 30 minutes away is allowed
 MEASURE = "bar figures v1 (TICKET-999)"
 PENDING, WAITING, DONE = "pending", "waiting", "done"
+LEFT = "left"  # not reached in this run: still pending or waiting, for the next
 
 MONTH, NO_MONTH, NO_MONTH_RULE = (r.value for r in pm.MONTH_REASONS)  # the rule is prior_minute's
 
@@ -521,9 +532,11 @@ def positions_of(sess: Session, imp: m.Import) -> list[Position]:
 
 def _ask_for_days(
     sess: Session, measured: list[Measured], now: datetime
-) -> dict[tuple[str, str], str]:
-    """Ask the sync for every stock day a trade is waiting on. Returns each day's request status."""
+) -> tuple[dict[tuple[str, str], str], list[m.MarketDayRequest]]:
+    """Every stock day a trade is waiting on: each day's request status, and the requests to add
+    for days not yet asked for. Reads only; ``work`` adds them with its other writes."""
     status: dict[tuple[str, str], str] = {}
+    new: list[m.MarketDayRequest] = []
     for x in measured:
         if x.reason != WAITING_FOR_DAY or x.underlying in sync.KEPT_WHOLE:
             continue
@@ -546,10 +559,9 @@ def _ask_for_days(
                     status=sync.WAITING,
                     tries=0,
                 )
-                sess.add(req)
+                new.append(req)
             status[k] = req.status
-    sess.flush()
-    return status
+    return status, new
 
 
 def work(
@@ -561,12 +573,15 @@ def work(
     closed: frozenset[date],
     code_version: str,
 ) -> str:
-    """Work out one import's figures and store them. Returns the job's new state."""
+    """Work out one import's figures and store them. Returns the job's new state.
+
+    Everything is worked out first and written last, so the write lock is taken only for the
+    writes; ``run`` commits them."""
     imp = sess.get(m.Import, job.import_id)
     assert imp is not None  # job.import_id is a NOT NULL foreign key to import
     positions = positions_of(sess, imp)
     measured = [measure(p, prices, closed=closed) for p in positions]
-    asked = _ask_for_days(sess, measured, now)
+    asked, requests = _ask_for_days(sess, measured, now)
     settled = []
     for x in measured:
         if (
@@ -581,10 +596,21 @@ def work(
             x = Measured(x.trip_id, x.underlying, x.direction, x.entry_minute, reason=NO_DAY)
         settled.append(x)
     randoms = random_paths(settled, prices, key=f"bars:{imp.trader_id}:{imp.id}")
+    ranges = sorted(day_ranges(positions, prices).items())
+    by_trip = {p.trip_id: p for p in positions}
+    left = {p.trip_id: lot.of_position(p, prices, closed=closed) for p in positions}
+    prior = {x.trip_id: prior_minute_json(by_trip[x.trip_id], x, prices) for x in settled}
+    # a measured trade (no reason) always has its underlying
+    summaries = [
+        summarise(underlying, settled, randoms)
+        for underlying in sorted({cast(str, x.underlying) for x in settled if x.reason is None})
+    ]
 
+    # the writes, from here to run's commit
+    sess.add_all(requests)
     for model in (m.BarTradeFigure, m.BarPathSummary, m.BarDayRange):
         sess.execute(delete(model).where(model.import_id == imp.id))
-    for (underlying, day), (points, sha) in sorted(day_ranges(positions, prices).items()):
+    for (underlying, day), (points, sha) in ranges:
         sess.add(
             m.BarDayRange(
                 import_id=imp.id,
@@ -594,8 +620,6 @@ def work(
                 sha256=sha,
             )
         )
-    by_trip = {p.trip_id: p for p in positions}
-    left = {p.trip_id: lot.of_position(p, prices, closed=closed) for p in positions}
     for x in settled:
         sess.add(
             m.BarTradeFigure(
@@ -609,18 +633,16 @@ def work(
                 path=_series_json(x.path) if x.path else None,
                 short=x.short,
                 after_exit=_series_json(x.after_exit) if x.after_exit else None,
-                prior_minute=prior_minute_json(by_trip[x.trip_id], x, prices),
+                prior_minute=prior[x.trip_id],
                 left_on_table=_text(left[x.trip_id].rupees),
                 left_reason=left[x.trip_id].reason,
             )
         )
-    # a measured trade (no reason) always has its underlying
-    for underlying in sorted({cast(str, x.underlying) for x in settled if x.reason is None}):
-        s = summarise(underlying, settled, randoms)
+    for s in summaries:
         sess.add(
             m.BarPathSummary(
                 import_id=imp.id,
-                underlying=underlying,
+                underlying=s.underlying,
                 measured=s.measured,
                 randoms=s.randoms,
                 his_median=_series_json(s.his_median),
@@ -657,6 +679,27 @@ def work(
     return job.state
 
 
+def reopen_seeded(sess: Session, prices: layer.Prices) -> int:
+    """Set pending again every done import holding a trade stored with no series, for an
+    underlying whose series is now in. Commits; returns how many."""
+    rows = sess.execute(
+        select(m.BarFigureJob.id, m.BarTradeFigure.underlying)
+        .join(m.BarTradeFigure, m.BarTradeFigure.import_id == m.BarFigureJob.import_id)
+        .where(
+            m.BarFigureJob.state == DONE,
+            m.BarTradeFigure.reason == NO_SERIES,
+            m.BarTradeFigure.underlying.is_not(None),
+        )
+        .distinct()
+    ).all()
+    seeded = {u for u in {u for _job, u in rows} if prices.series(cast(str, u)) is not None}
+    ids = sorted({job for job, u in rows if u in seeded})
+    if ids:
+        sess.execute(update(m.BarFigureJob).where(m.BarFigureJob.id.in_(ids)).values(state=PENDING))
+        sess.commit()
+    return len(ids)
+
+
 def run(
     sess: Session,
     prices: layer.Prices | None = None,
@@ -664,20 +707,39 @@ def run(
     now: datetime,
     closed: frozenset[date] | None = None,
     code_version: str | None = None,
+    max_imports: int | None = None,
+    max_seconds: float | None = None,
+    clock=timer.monotonic,
 ) -> dict[str, int]:
-    """Every pending or waiting import, one at a time. Returns how many ended in each state."""
+    """Pending imports, then waiting ones (the longest-waiting first), one at a time, each
+    committed before the next starts. Stops after ``max_imports``, or before starting one once
+    ``max_seconds`` have passed; at least one is always taken. Returns how many ended in each
+    state, and under ``LEFT`` how many were not reached."""
+    started = clock()
     prices = prices or layer.Prices()
     closed = mcx_closed() if closed is None else closed
     if code_version is None:
         from services.production.api import version
 
         code_version = version.describe(Path(__file__).resolve().parent, dirty=True)
+    reopen_seeded(sess, prices)
     jobs = sess.scalars(
         select(m.BarFigureJob)
         .where(m.BarFigureJob.state.in_((PENDING, WAITING)))
-        .order_by(m.BarFigureJob.id)
+        .order_by(
+            m.BarFigureJob.state != PENDING,
+            m.BarFigureJob.updated_at.nulls_first(),
+            m.BarFigureJob.id,
+        )
     ).all()
     counts: Counter = Counter()
-    for job in jobs:
+    for i, job in enumerate(jobs):
+        if i and (
+            (max_imports is not None and i >= max_imports)
+            or (max_seconds is not None and clock() - started >= max_seconds)
+        ):
+            counts[LEFT] = len(jobs) - i
+            break
         counts[work(sess, job, prices, now=now, closed=closed, code_version=code_version)] += 1
+        sess.commit()
     return dict(counts)

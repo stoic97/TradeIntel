@@ -255,9 +255,11 @@ def test_the_drop_against_capital_only_when_he_told_us():
 # ---------- Day control ----------
 # By day, exits in order: A (2 Mar) -200, -300, +600: running -200, -500, +100, so it dipped to -500
 # and finished +100. B (3 Mar) -100, -400: -100, -500, and finished -500. C (4 Mar) -150.
-# D (5 Mar) -50. Losing days: B -500, C -150, D -50; the median, the usual losing day, is -150.
-# Down more than 150 at some point: A and B, 2 days. Finished lower than -150: B, 1 of them.
-DAYS = [
+# D (5 Mar) -50. Seven more days, F1 to F7 (6 to 16 Mar), -150 each, bring the losing days to
+# the minimum of 10 (TICKET-1360): B -500, C and F1-F7 -150, D -50; the median, the usual losing
+# day, is -150. Down more than 150 at some point: A and B, 2 days (a day at -150 is not down
+# more). Finished lower than -150: B, 1 of them.
+THREE_LOSING_DAYS = [
     trip("a1", "2026-03-02", -200, hhmm="09:30"),
     trip("a2", "2026-03-02", -300, hhmm="10:30"),
     trip("a3", "2026-03-02", 600, hhmm="11:30"),
@@ -265,6 +267,10 @@ DAYS = [
     trip("b2", "2026-03-03", -400, hhmm="10:30"),
     trip("c1", "2026-03-04", -150),
     trip("e1", "2026-03-05", -50),
+]
+SEVEN_MORE = ("06", "09", "10", "11", "12", "13", "16")
+DAYS = THREE_LOSING_DAYS + [
+    trip(f"f{k}", f"2026-03-{dd}", -150) for k, dd in enumerate(SEVEN_MORE, start=1)
 ]
 
 
@@ -276,6 +282,13 @@ def test_day_control_a_day_that_dips_and_recovers_and_one_that_keeps_falling():
     )
     assert ln.sets["dipped"] == frozenset({"a1", "a2", "a3", "b1", "b2"})
     assert ln.sets["fell"] == frozenset({"b1", "b2"})
+
+
+def test_day_control_under_ten_losing_days_says_too_few():
+    # TICKET-1360: the Journal's minimum of 10 losing days, from metrics. Three is too few.
+    ln = line(build(THREE_LOSING_DAYS), "day-control")
+    assert text(ln) == "3 losing days: too few for this line."
+    assert ln.measure is None and not ln.meets
 
 
 def test_no_losing_days():

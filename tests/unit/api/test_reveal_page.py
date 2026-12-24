@@ -1,7 +1,8 @@
 """The guess and the reveal, rendered (handoff 5 and 7, screens 10 and 12).
 
-The reveal's dial is drawn by scope_geometry at the kit's 300 px and held here to
-the kit's own path strings; the pages are rendered through the app's templates.
+The reveal's view is worked by scope_geometry at the kit's 300 px and held here to the kit's
+own path strings; the page draws no dial (only Scope home does, test_one_dial) and prints the
+share large in its place. The pages are rendered through the app's templates.
 """
 
 from __future__ import annotations
@@ -52,11 +53,9 @@ def test_the_reveal_is_the_kits_navy_page():
     assert (
         '<p class="body-small body-small--soft">You guessed: [guess option 3, TR-009].</p>' in page
     )
-    assert (
-        '<circle class="reveal__slice" cx="150" cy="150" r="99" stroke-dasharray="597.16 622.04"'
-        in page
-    )
-    assert '<text class="reveal__figure" x="150" y="160" text-anchor="middle">96%</text>' in page
+    # The share his guess is read against, with no dial: only Scope home draws it (1242).
+    assert '<p class="reveal__share num">96%</p>' in page
+    assert "<svg" not in page.split('<main class="screen__body reveal">')[1]
     assert (
         '<a class="btn btn--on-navy btn--block" href="/mirror/fact/worst-days?enter=lens">'
         "Show me those days</a>"
@@ -76,8 +75,7 @@ def test_the_reveal_tells_the_mirrors_sentences():
 
 def test_the_second_state_has_no_slice_and_the_mirrors_other_sentence():
     page = reveal(trips_from([10, 20, 30, 40, 50, 60]))
-    assert "reveal__slice" not in page and "reveal__figure" not in page
-    assert '<circle class="reveal__disc reveal__disc--empty"' in page
+    assert "reveal__slice" not in page and "reveal__share" not in page
     text = readable(page)
     assert "Your result for the whole period was" in text and "% of your losses" not in text
 

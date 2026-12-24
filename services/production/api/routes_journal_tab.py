@@ -79,7 +79,7 @@ def _next_question(request: Request, due: list) -> dict | None:
         except Exception:  # one day his page can't read must not take the tab down
             log.exception("journal tab: day %s could not be read for its question", journal.id)
             continue
-        if context.get("template") != "journal.html":
+        if context.get("template") not in ("journal.html", "journal_day.html"):
             continue
         day_steps = steps(context)
         at = next((i for i, step in enumerate(day_steps) if not step["done"]), None)

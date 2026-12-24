@@ -664,7 +664,7 @@ def groups(key: str, ctx: dict, only: list[mx.Trip] | None = None) -> list[dict]
         if key == "run" and shown
         else {}
     )
-    nets = printed(ctx)
+    nets = printed_for(key, ctx)
     return [
         listed(title, [trade(t, numbers[t.trip_id], nets, gaps.get(t.trip_id)) for t in trips])
         for title, trips in parts
@@ -719,6 +719,31 @@ def printed(ctx: dict) -> dict[str, Decimal]:
     """The record's trade figures (``trade_nets``): computed once with the context, or here for a
     context made without them."""
     return ctx["printed"] if "printed" in ctx else trade_nets(ctx["trips"])
+
+
+def book_nets(trips: list[mx.Trip]) -> dict[str, Decimal]:
+    """Each trade's figure along its own book's day: ``trade_nets`` over each book's trades
+    alone. The figures a view with that book chosen prints, whatever other books the record
+    holds, so a book's hour is one figure under All books and with the book chosen."""
+    by_book: dict[str, list[mx.Trip]] = {}
+    for t in trips:
+        by_book.setdefault(mx.trade_book(t), []).append(t)
+    out: dict[str, Decimal] = {}
+    for book_trips in by_book.values():
+        out.update(trade_nets(book_trips))
+    return out
+
+
+BY_BOOK_KEYS = frozenset({"clock"})
+"""The facts drawn one book at a time (one clock per book): their trades read ``book_nets``."""
+
+
+def printed_for(key: str, ctx: dict) -> dict[str, Decimal]:
+    """The trade figures a fact's trades list prints: its book's own for a fact drawn one book at
+    a time, else the record's (``printed``)."""
+    if key in BY_BOOK_KEYS:
+        return ctx["book_printed"] if "book_printed" in ctx else book_nets(ctx["trips"])
+    return printed(ctx)
 
 
 def gap_words(seconds: int | None) -> str | None:

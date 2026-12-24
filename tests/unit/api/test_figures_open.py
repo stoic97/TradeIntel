@@ -96,16 +96,13 @@ def test_each_chapter_wedge_opens_its_trades_or_is_visibly_not_a_link():
 
 def test_best_days_has_no_wedge_but_still_opens_its_trades(client):
     """Ruling of 18 Dec: no wedge for Your best trading days. Its figure still opens its trades:
-    from its own page, and that page is reached from chapter 1's list of pages."""
+    from its own page, and that page is reached from its card on chapter 1."""
     send(client, BIG_FILE)
     trades = "/mirror/fact/best-days/trades"
     assert FIGS["best-days"]["opens"] == trades
     assert f'href="{trades}"' not in str(dial.scope_dial(SF.chapter_view(1, FIGS), "desktop"))
-    chapter = client.get("/mirror/chapter/1").text
-    row = re.search(
-        r'<li class="scope__list-row" data-fact="best-days".*?</li>', chapter, re.DOTALL
-    )
-    assert row and re.search(r'href="/mirror/fact/best-days[?"]', row.group(0))
+    chapter = client.get("/mirror/chapter/1").text  # its card: the chapter draws no dial
+    assert re.search(r'<a class="story-card[^"]*" href="/mirror/fact/best-days[?"]', chapter)
     page = client.get("/mirror/fact/best-days").text
     assert f'href="{trades}"' in page
     assert client.get(trades).status_code == 200

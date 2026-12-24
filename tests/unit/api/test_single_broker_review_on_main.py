@@ -66,6 +66,9 @@ FIGURE = re.compile(r"[−-]?₹?\d[\d,]*(?:\.\d+)?%?")
 
 def _figures(html: str) -> list[str]:
     html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S)
+    # What each dial wedge opens, said again for a screen reader in the list under the dial: the
+    # names of the screen's blocks ("Your first 30 minutes"), not figures of his record.
+    html = re.sub(r'<span class="visually-hidden home-groups__opens">.*?</span>', " ", html)
     text = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", html)))
     return FIGURE.findall(STAMPS.sub(" ", text))
 

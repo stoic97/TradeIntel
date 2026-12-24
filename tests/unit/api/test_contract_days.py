@@ -247,7 +247,7 @@ def test_his_own_words_print_exactly_as_he_wrote_them(client):
         follow_redirects=False,
     )
     assert set_rule.status_code == 303
-    day = client.get(f"/journals/{journal_id}").text
+    day = client.get(f"/journals/{journal_id}?then=day").text  # the day open (1390)
     assert LINE in day  # the record counts contract-days, and says so
     assert NOTE in day and ANSWER in day
     rules = client.get("/rules").text

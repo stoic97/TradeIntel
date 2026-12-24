@@ -119,9 +119,9 @@ def test_a_changed_answer_is_kept_beside_the_first(engine, client):
 
 def test_his_answers_read_back_with_their_day_and_never_a_result(engine, client):
     jid = _day(engine)
-    journal_page = html.unescape(client.get(f"/journals/{jid}").text)
-    assert "\u20b9" in journal_page, "control: the Journal itself shows money (its cards, 1149)"
-    keys = _keys(journal_page)
+    opened = html.unescape(client.get(f"/journals/{jid}?then=day").text)
+    assert "\u20b9" in opened, "control: the Journal itself shows money (its trades, 1149)"
+    keys = _keys(html.unescape(client.get(f"/journals/{jid}").text))
     assert keys, "no day question on the page"
     _answer(client, jid, keys[0], "no")
     r = client.get("/journals/answers")
@@ -170,7 +170,8 @@ def test_a_question_the_cap_hid_cannot_be_answered(engine, client, monkeypatch):
         monkeypatch.setattr(wtp, "should_ask", lambda *a, pay=pay, **k: pay)
         page = client.get(f"/journals/{jid}").text
         assert ('id="one-question"' in page) is pay, "control: the pay question as set"
-        assert _keys(page) == ["loss_run"], "control: the page shows the run question only"
+        # TICKET-1390: one question at a time; with the pay question on, it comes first
+        assert _keys(page) == ([] if pay else ["loss_run"]), "control: the run question only"
         assert _answer(client, jid, "after_biggest_loss", "yes").status_code == 400
         assert _rows(engine) == []
     assert _answer(client, jid, "loss_run", "yes").status_code == 303

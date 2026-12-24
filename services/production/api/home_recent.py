@@ -202,22 +202,23 @@ def _way(now, then) -> str | None:
 
 
 def lately(trips, nets) -> dict | None:
-    """Your last 30 trading days against all time: batting average (same-day trades, as the
-    KPIs), per trade, trades a day (the middle day) and net P&L (each trade as printed).
-    None under 30 trading days.
+    """Your last 30 trading days against all time: batting average, per trade, trades a day (the
+    middle day) and net P&L (each trade as printed), every one over same-day trades only, on the
+    KPIs' basis (``mx.same_day_trips``, every trade when none closed the day it opened). A
+    position held past its day is in none of them, and the 30 days are the last 30 with a
+    same-day trade. None under 30 such days.
 
-    Each cell opens the trades list over the same trading days (``trade_list.range_href``), so
-    the list heads itself with the cell's own trades: ``href`` every trade in the range (per
-    trade, trades a day, net P&L), ``rate_href`` the same-day ones the batting average counts
-    when some trade in the range was held past its day."""
-    days = sorted({t.trading_day for t in trips})
+    Every cell opens the trades list over the same trading days (``trade_list.range_href``),
+    filtered to the same-day trades when some trade in the range was held past its day, so the
+    list heads itself with the cell's own trades."""
+    same = mx.same_day_trips(trips) or trips
+    days = sorted({t.trading_day for t in same})
     if len(days) < LATELY_DAYS:
         return None
-    cut = days[-LATELY_DAYS]
-    recent = [t for t in trips if t.trading_day >= cut]
-    same_all = mx.same_day_trips(trips) or trips
-    same_new = mx.same_day_trips(recent) or recent
-    only = {"same_day": "yes"} if len(same_new) < len(recent) else {}
+    cut, last = days[-LATELY_DAYS], days[-1]
+    recent = [t for t in same if t.trading_day >= cut]
+    spanned = [t for t in trips if cut <= t.trading_day <= last]
+    only = {"same_day": "yes"} if len(recent) < len(spanned) else {}
 
     def rate(ts):
         return mx.strike_rate(ts).rate_percent if mx.rate_has_enough(ts) else None
@@ -225,15 +226,16 @@ def lately(trips, nets) -> dict | None:
     def per(ts):
         return formatting.nearest_rupee(SM.printed_sum(ts, nets) / len(ts))
 
-    r_now, r_all = rate(same_new), rate(same_all)
-    p_now, p_all = per(recent), per(trips)
-    d_now, d_all = usual_per_day(recent), usual_per_day(trips)
+    r_now, r_all = rate(recent), rate(same)
+    p_now, p_all = per(recent), per(same)
+    d_now, d_all = usual_per_day(recent), usual_per_day(same)
     top = max(abs(p_now), abs(p_all))
+    href = TL.range_href(cut, last, **only)
     return {
         "from": cut,
-        "to": days[-1],
-        "href": TL.range_href(cut, days[-1]),
-        "rate_href": TL.range_href(cut, days[-1], **only),
+        "to": last,
+        "href": href,
+        "rate_href": href,
         "rate": (r_now, r_all, _way(r_now, r_all)),
         "per": (p_now, p_all, _way(p_now, p_all)),
         "day": (d_now, d_all, _way(d_now, d_all)),

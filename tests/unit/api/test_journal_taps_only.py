@@ -74,10 +74,34 @@ def _chip_questions(html: str) -> list[str]:
     return re.findall(r'<fieldset class="journal-chips">', _main(html))
 
 
-def _taps_in_view(html: str) -> list[str]:
-    """The chip questions and the day's own question, which is one of the three taps
-    (TICKET-915, ruled 7 Dec 2026). The pay question is counted on its own by the test."""
-    return _chip_questions(html) + re.findall(r'name="key" value="[^"]+"', _main(html))
+def _of_n(html: str) -> int:
+    """TICKET-1390: the day asks one question at a time; "{i} of {n}" says how many it asks."""
+    found = re.search(r"Before you see how it ended.*?of\s*<span[^>]*>(\d+)<", _main(html), re.S)
+    return int(found.group(1)) if found else 0
+
+
+def _step_form(html: str) -> tuple[str, dict[str, str], str]:
+    """The one question on the page: its form's action, what its first chip posts, its words."""
+    step = re.search(r'<section class="card jx-step"[^>]*>(.*?)</section>', _main(html), re.S)
+    form = re.search(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>', step.group(1), re.S)
+    data = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', form.group(2)))
+    name, value = re.search(r'<button[^>]*name="([^"]+)" value="([^"]+)"', form.group(2)).groups()
+    data[name] = value
+    question = re.search(r'<h2[^>]*id="jx-step-q">(.*?)</h2>', step.group(1), re.S).group(1)
+    return form.group(1), data, htmllib.unescape(question)
+
+
+def _walk(client, journal_id: int) -> list[tuple[str, str, str]]:
+    """Answer each question with its first chip until the day opens: (action, question, html)."""
+    seen = []
+    for _ in range(5):
+        html = client.get(f"/journals/{journal_id}").text
+        if 'class="card jx-step"' not in html:
+            return seen
+        action, data, question = _step_form(html)
+        seen.append((action, question, html))
+        assert client.post(action, data=data, follow_redirects=False).status_code == 303
+    raise AssertionError("the day never opened")
 
 
 def _input_types(html: str) -> list[str]:
@@ -112,9 +136,9 @@ def test_the_six_trade_day_really_has_six_trades(engine, client):
 
 
 def test_the_six_trade_day_asks_three_questions_at_most(engine, client):
-    html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
-    asked = _chip_questions(html)
-    assert 1 <= len(asked) <= taps.MAX_A_DAY == 3, len(asked)
+    walked = _walk(client, _id_of(engine, SIX_TRADE_DAY))
+    asked = [q for action, q, _ in walked if action.endswith("/field")]
+    assert 1 <= len(asked) <= len(walked) <= taps.MAX_A_DAY == 3, walked
 
 
 def test_no_day_asks_more_than_three(engine, client):
@@ -128,11 +152,11 @@ def test_the_pay_question_is_one_of_the_three(engine, client, monkeypatch):
     trades get the other two (reviewer's Q1 on #296, ruled on the ticket). The "Do you
     remember this day?" door comes before the page and is not one of the three."""
     html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
-    assert len(_taps_in_view(html)) == 3, "without the pay question the day asks three"
+    assert _of_n(html) == 3, "without the pay question the day asks three"
     monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
     html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
-    assert 'id="one-question"' in html
-    assert len(_taps_in_view(html)) == 2, len(_taps_in_view(html))
+    assert _step_form(html)[0].endswith("/wtp"), "the pay question is the first of the three"
+    assert _of_n(html) == 3, _of_n(html)
 
 
 def test_the_pick_takes_each_question_in_turn_across_the_asked_trades():
@@ -166,13 +190,15 @@ def test_the_one_pay_question_takes_no_typed_words(engine, client, monkeypatch):
     """The Rs 500 question sits on a Journal day too: its answer is a tap."""
     monkeypatch.setattr(routes_journal.wtp, "ask_here", lambda *a, **k: True)
     html = client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text
-    assert 'id="one-question"' in html
+    assert _step_form(html)[0].endswith("/wtp")
     assert 'name="free_text"' not in html
     assert set(_input_types(html)) <= {"hidden", "radio"}
 
 
 def test_what_was_the_trade_is_the_one_reason_list(engine, client):
-    page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
+    # "How did it end?" is asked first (TICKET-1389): walk to the reason's own step.
+    walked = _walk(client, _id_of(engine, SIX_TRADE_DAY))
+    page = next(_readable(h) for _, q, h in walked if q == "What was the trade?")
     at = page.index("What was the trade?")
     assert all(label in page[at : at + 200] for label in REASONS), page[at : at + 200]
 
@@ -181,7 +207,8 @@ def test_the_stop_is_one_question_with_four_answers(engine, client, monkeypatch)
     # The day asks "How did it end?" and "What was the trade?" first (TICKET-1389), so its three
     # taps never reach the stop on this fixture: put the stop first to read its one question.
     monkeypatch.setattr(taps, "ORDER", ("stop", "exit_how", "reason", "target", "planned"))
-    page = _readable(client.get(f"/journals/{_id_of(engine, SIX_TRADE_DAY)}").text)
+    walked = _walk(client, _id_of(engine, SIX_TRADE_DAY))
+    page = next(_readable(h) for _, q, h in walked if q == "Did it have a stop?")
     assert "Where was your stop?" not in page
     assert "Was the stop on the chart" not in page
     at = page.index("Did it have a stop?")
@@ -207,7 +234,7 @@ def test_typed_answers_already_stored_show_read_only_as_written_before(engine, c
         )
         fl.record(sess, journal=journal, field="note", value="NOTE-TYPED-EARLIER", trip_id=None)
         sess.commit()
-    html = client.get(f"/journals/{journal_id}").text
+    html = client.get(f"/journals/{journal_id}?then=day").text  # shown with the day (1390)
     page = _readable(html)
     assert "Written before" in page
     assert "STOP-TYPED-EARLIER" in page and "NOTE-TYPED-EARLIER" in page
@@ -282,11 +309,15 @@ def test_there_is_no_save_button(engine, client):
 
 
 def test_every_chip_is_a_submit_button_in_a_plain_post_form(engine, client):
-    """No JavaScript needed: each chip posts its own form."""
+    """No JavaScript needed: each chip posts its own form (one question at a time, 1390)."""
     journal_id = _id_of(engine, SIX_TRADE_DAY)
-    html = _main(client.get(f"/journals/{journal_id}").text)
-    forms = re.findall(r'<form class="card journal-trade"[^>]*>.*?</form>', html, re.DOTALL)
-    chips = [c for f in forms for c in re.findall(r'<button class="journal-chip[^"]*"[^>]*>', f)]
+    forms = [
+        f
+        for _, _, page in _walk(client, journal_id)
+        for f in re.findall(r'<form class="jx-chips"[^>]*>.*?</form>', _main(page), re.DOTALL)
+        if "/field" in f
+    ]
+    chips = [c for f in forms for c in re.findall(r'<button class="jx-chip[^"]*"[^>]*>', f)]
     assert chips
     assert all('type="submit"' in c for c in chips)
     assert all(
@@ -306,8 +337,13 @@ def test_one_tap_saves_the_reason(engine, client):
     assert response.status_code == 303
     saved = _entries(engine, "reason")
     assert [(e.trip_id, e.value) for e in saved] == [(trip, "win_back")]
+    # TICKET-1390: the answered question is done and the next one shows; his reason is never
+    # set beside a result, so the day does not print it.
     after = client.get(f"/journals/{journal_id}").text
-    assert re.search(r'value="win_back" aria-pressed="true">Win back the last one<', after)
+    assert after.count("jx-dot jx-dot--done") == 1
+    assert "Win back the last one" not in _readable(
+        client.get(f"/journals/{journal_id}?then=day").text
+    )
 
 
 def test_one_tap_saves_the_stop(engine, client):

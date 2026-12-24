@@ -105,6 +105,13 @@ def test_a_journal_renders_the_prose_the_generator_wrote(engine, client):
             if stored.period_start == stored.period_end
             else prose.render(facts)
         )
+        count = facts["trades"]["count"]
+    if stored.period_start == stored.period_end:
+        # TICKET-1390: a day says its count beside its net ("{n} trades · {m} made money")
+        # and keeps the count's line only where it carries the dates a trade was held across.
+        body = client.get(f"/journals/{journal.id}?then=day").text
+        assert re.search(rf'<span class="num">{count}</span> trades? ·', body), count
+        return
     body = client.get(f"/journals/{journal.id}").text
     opening = expected.split(".")[0]
     assert opening in body, f"expected the generated prose, starting {opening!r}"
@@ -325,12 +332,13 @@ def test_the_page_has_one_form_for_each_trade(engine, client):
     journal = _journals(engine)[0]
     with make_session(engine) as sess:
         trades = len(json.loads(sess.get(m.Journal, journal.id).trip_ids))
-    body = client.get(f"/journals/{journal.id}").text
-    assert body.count('class="card journal-trade"') == trades  # the kit's trade card
+    # TICKET-1390: every trade is a row of the day's timeline once the day is open
+    opened = client.get(f"/journals/{journal.id}?then=day").text
+    assert opened.count('class="jx-tl__trade"') == trades
 
-    # TICKET-1151: a card is a form only where it asks, a day asks three questions at most,
-    # and nothing on it needs a Save. The note's form is gone.
-    forms = body.count('<form class="card journal-trade"')
-    assert 1 <= forms <= 3
-    assert body.count('name="trip_id"') == forms
+    # TICKET-1151: a day asks three questions at most, and nothing on it needs a Save. The
+    # note's form is gone. TICKET-1390: one question, so one form, at a time.
+    body = client.get(f"/journals/{journal.id}").text
+    assert re.search(r"of\s*<span[^>]*>[123]<", body), "three questions at most"
+    assert body.split('class="card jx-step"', 1)[1].split("</section>", 1)[0].count("<form") == 1
     assert ">Save</button>" not in body

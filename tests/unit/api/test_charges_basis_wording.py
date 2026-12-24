@@ -132,7 +132,8 @@ def _page(client, journal_id: int) -> str:
             f"/journals/{journal_id}/remember",
             data={"answer": "yes", "csrf_token": CSRF.search(page.text).group(1)},
         )
-        page = client.get(f"/journals/{journal_id}")
+    # TICKET-1390: the basis lines sit under the day's result, shown once the taps are skipped
+    page = client.get(f"/journals/{journal_id}?then=day")
     assert page.status_code == 200
     return _readable(page.text)
 
@@ -150,7 +151,7 @@ def _said_once_and_never_both(page: str) -> None:
 def test_a_day_where_every_trade_has_charges_says_net_only(client, engine):
     _uploaded(client)
     page = _page(client, _day_journal(engine, FIRST))
-    assert "In the order you opened them. Result is net." in page
+    assert "made money · after charges" in page  # beside the day's net (1390)
     assert GROSS not in page
     assert "before 01 Oct 2024" not in page
     _said_once_and_never_both(page)

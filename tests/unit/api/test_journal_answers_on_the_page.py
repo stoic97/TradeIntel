@@ -51,17 +51,18 @@ def _changed_day(engine) -> tuple[int, int]:
 
 def test_the_note_is_on_the_current_page(engine, client):
     _, v2 = _changed_day(engine)
-    assert "NOTE-ON-THE-DAY" in client.get(f"/journals/{v2}").text
+    # TICKET-1390: what he wrote before shows with the day, once its taps are answered or skipped
+    assert "NOTE-ON-THE-DAY" in client.get(f"/journals/{v2}?then=day").text
 
 
 def test_an_answer_for_a_trade_still_there_is_on_it(engine, client):
     _, v2 = _changed_day(engine)
-    assert "KEPT-TRADE" in client.get(f"/journals/{v2}").text
+    assert "KEPT-TRADE" in client.get(f"/journals/{v2}?then=day").text
 
 
 def test_an_answer_for_a_trade_no_longer_there_is_not(engine, client):
     _, v2 = _changed_day(engine)
-    assert "GONE-TRADE" not in client.get(f"/journals/{v2}").text
+    assert "GONE-TRADE" not in client.get(f"/journals/{v2}?then=day").text
 
 
 def test_the_sentence_links_to_the_earlier_version(engine, client):
@@ -74,7 +75,7 @@ def test_the_sentence_links_to_the_earlier_version(engine, client):
 
 def test_that_answer_is_on_the_page_it_links_to(engine, client):
     v1, _ = _changed_day(engine)
-    assert "GONE-TRADE" in client.get(f"/journals/{v1}").text
+    assert "GONE-TRADE" in client.get(f"/journals/{v1}?then=day").text
 
 
 def test_saving_an_unchanged_answer_writes_nothing(engine, client):

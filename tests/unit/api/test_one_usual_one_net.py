@@ -79,7 +79,7 @@ def test_every_journal_page_prints_the_usual_one_way(demo, monkeypatch):
         ).all()
     said = {"against": set(), "about": set()}
     for jid in ids:
-        page = plain(demo.get(f"/journals/{jid}").text)
+        page = plain(demo.get(f"/journals/{jid}?then=day").text)  # the day open (1390)
         said["against"] |= set(re.findall(r"against your usual (\d+(?:\.\d+)?)", page))
         said["about"] |= set(re.findall(r"Your usual is about (\d+(?:\.\d+)?) lots", page))
     # TICKET-1152: a day's Journal no longer writes the paragraph with "against your usual";

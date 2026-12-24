@@ -66,12 +66,14 @@ ROWS = [
 ]
 
 HEADS = [
-    "09:30 · WIDGETOIL 5000 CE · Buy · 3 lots · Held 10 min",
-    "10:00 · Widget ETF · Buy · Qty 10 · Held 90 min",
-    "12:00 · WIDGETOIL · 2 legs · Held 60 min",
+    "09:30 · WIDGETOIL 5000 CE · Buy · 3 lots · held 10 min",
+    "10:00 · Widget ETF · Buy · Qty 10 · held 90 min",
+    "12:00 · WIDGETOIL · 2 legs · held 60 min",
 ]
+"""TICKET-1390: each trade is a row of the day's timeline - its time, its name, then side,
+size and hold under it (the gate's words: "held" in lower case), then its net."""
 
-HEAD = re.compile(r'<p class="journal-trade__head">(.*?)</p>', re.DOTALL)
+ROW = re.compile(r'<li class="jx-tl__trade"[^>]*>(.*?)</li>', re.DOTALL)
 
 
 @pytest.fixture()
@@ -87,11 +89,19 @@ def day_page(client, engine):
         ).first()
         assert journal is not None, "the made-up day has a Journal"
         journal_id = journal.id
-    return client.get(f"/journals/{journal_id}").text
+    return client.get(f"/journals/{journal_id}?then=day").text  # the day open (1390)
 
 
 def _card_heads(page: str) -> list[str]:
-    return [text(p) for p in HEAD.findall(page)]
+    """Each timeline row as the card head read: "time · name · side · size · held — net"."""
+    heads = []
+    for row in ROW.findall(page):
+        time_in = re.search(r'jx-tl__time num">([^<]*)<', row).group(1)
+        name = text(re.search(r'jx-tl__name">(.*?)</span>', row, re.DOTALL).group(1))
+        net = text(re.search(r'</span><span class="num num--[a-z]+">(.*?)</span>', row).group(1))
+        meta = text(re.search(r'jx-tl__meta">(.*?)</p>', row, re.DOTALL).group(1))
+        heads.append(" · ".join(p for p in (time_in, name, meta) if p) + " — " + net)
+    return heads
 
 
 def _words_before_money(head: str) -> str:
@@ -112,10 +122,11 @@ def test_the_two_leg_position_is_named_as_the_lists_name_it(day_page):
 
 
 def test_the_asked_trades_words_still_follow_the_heading(day_page):
-    first, second, rest = _card_heads(day_page)
-    assert first.startswith(HEADS[0] + " — ") and first.endswith(" · your first trade")
-    assert second.startswith(HEADS[1] + " — ") and second.endswith(" · the biggest loss of the day")
-    assert " · " not in rest.split(" — ", 1)[1], "a trade behind the toggle has no reason"
+    """TICKET-1390: each row ends with its net; why a trade was asked is no longer written."""
+    for head, want in zip(_card_heads(day_page), HEADS, strict=True):
+        assert head.startswith(want + " — ")
+        assert " · " not in head.split(" — ", 1)[1], head
+    assert "your first trade" not in text(day_page)
 
 
 def test_the_card_says_what_the_shared_trade_view_says_about_which_trade_it_is(engine, day_page):
@@ -162,4 +173,4 @@ def test_a_card_and_that_trades_list_row_describe_it_the_same_way(client, day_pa
         row = on_the_list[instrument]
         assert row["time_in"] == time_in, instrument
         assert row["side"] == side, instrument
-        assert row["held"] == middle[-1].removeprefix("Held "), instrument
+        assert row["held"] == middle[-1].removeprefix("held "), instrument

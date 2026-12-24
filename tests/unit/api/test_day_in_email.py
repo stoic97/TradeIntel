@@ -371,8 +371,10 @@ def test_its_footer_turns_it_off_without_signing_in(client, engine):
     upload(client, content=_two_days())
     off = resend.link("/email/day-in/off")
     client.cookies.clear()
-    answer = client.get(off, follow_redirects=False)
-    assert answer.status_code == 303
+    assert client.get(off, follow_redirects=False).status_code == 200
+    assert switch_of(engine)[0] is True, "opening the link is not the tap (1416)"
+    answer = client.post(off, follow_redirects=False)
+    assert answer.status_code == 200
     assert switch_of(engine)[0] is False
 
 
