@@ -60,6 +60,9 @@
       {%- include "_set_aside_kinds.html" %}
     </dd>
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
+    {%- if calc is defined and calc %}
+    <dt>Charges in the file</dt><dd>{{ charges_words.WHAT_WE_READ }}</dd>
+    {%- endif %}
     {%- if held_unsettled is defined and held_unsettled %}
     {#- options the exchange closed at expiry, whose settlement we can't work out
         yet. New words, for D9 on the ticket. -#}
@@ -71,7 +74,8 @@
   {%- endif %}
   <a class="link import__next" href="/">See your record — what these trades say, with the trades behind every line.</a>
   {%- if calc is defined and calc %}
-  {% include "scope/_calculated_line.html" %}
+  {#- No rupee figure here: his guess is asked before anything is shown. -#}
+  {% include "scope/_charges_tap.html" %}
   {%- elif charges_offered is defined and charges_offered %}
   <a class="link import__next" href="/imports/{{ imp.id }}/charges">Add charges, if you have them: a file from your broker.</a>
   {%- endif %}
