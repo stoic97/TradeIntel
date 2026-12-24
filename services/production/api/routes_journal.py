@@ -718,9 +718,10 @@ def journal_context(
         if any(t.closed_same_day for t in day_trips)
         else None
     )
-    # A losing day beside his usual losing day, with the rest of the day's result.
+    # A losing day beside his usual losing day, with the rest of the day's result. The day is
+    # every trade opened on it; the usual is same-day trades only (definitions section 10).
     usual = (
-        mx.usual_losing_day(mx.daily_series(record), journal.period_start)
+        mx.usual_losing_day(mx.daily_series(record), journal.period_start, mx.losing_days(record))
         if path is not None
         else None
     )

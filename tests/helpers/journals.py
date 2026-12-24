@@ -38,8 +38,9 @@ def journals_engine():
     return e
 
 
-def _seed(sess, login_id: str) -> m.Trader:
-    """The contract fixture as one trader's history, with his Journals generated."""
+def _seed(sess, login_id: str, rows: list[dict] | None = None) -> m.Trader:
+    """The contract fixture as one trader's history, with his Journals generated. ``rows``, in
+    the fixture's shape, gives a made-up history in its place."""
     from services.production.accounts import auth
 
     trader = m.Trader(
@@ -81,7 +82,9 @@ def _seed(sess, login_id: str) -> m.Trader:
     )
     sess.add(imp)
     sess.flush()
-    for t in json.loads(Path("tests/fixtures/mirror_contract/main.json").read_text()):
+    if rows is None:
+        rows = json.loads(Path("tests/fixtures/mirror_contract/main.json").read_text())
+    for t in rows:
         sess.add(
             m.Trip(
                 import_id=imp.id,
@@ -134,9 +137,9 @@ def _sign_in(login_id: str) -> TestClient:
     return client
 
 
-def journals_client(engine):
+def journals_client(engine, rows: list[dict] | None = None):
     with make_session(engine) as sess:
-        _seed(sess, "fx")
+        _seed(sess, "fx", rows)
     return _sign_in("fx")
 
 
