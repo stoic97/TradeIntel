@@ -7,7 +7,7 @@ and exit minutes (not at his option's price), numbered in entry order across the
 day. A position opened on an earlier day and closed this one is marked and listed apart, unnumbered,
 so the numbers run 1 to the page's "N trades opened this day". Under
 each trade go the figures 999 stored, never worked out here: how far the market went his way, how
-far against him, and what he took, in points.
+far against him, and what he took, in points and in rupees (the trade's own net).
 
 * **One chart per underlying** he opened a trade on that day; with more than one, chips pick it
   (``?u=<underlying>#chart``), the underlying with the most trades first.
@@ -104,6 +104,7 @@ class Row:
     way: Decimal | None = None
     against: Decimal | None = None
     took: Decimal | None = None
+    result: Decimal | None = None  # the trade's net, in rupees: what he made, beside the points
     reason: str | None = None
     entry_close: Decimal | None = None
     exit_close: Decimal | None = None
@@ -219,6 +220,7 @@ def build(
                 way=_decimal(getattr(fig, "way", None)),
                 against=_decimal(getattr(fig, "against", None)),
                 took=_decimal(getattr(fig, "took", None)),
+                result=t.net,
                 reason=getattr(fig, "reason", None),
             )
         )
@@ -296,6 +298,7 @@ def build(
                 _points(r.way),
                 _points(r.against),
                 _points(r.took),
+                Figure(r.result, "rupees"),
             )
             for r in rows
             if r.underlying == shown and r.reason != CRUDE_MONTH_REASON
@@ -309,6 +312,7 @@ def build(
             "Went your way",
             "Against you",
             "You took",
+            "Result",
         ),
         caption=f"{shown}, your trades on the chart, in points",
     )
