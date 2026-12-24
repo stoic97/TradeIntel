@@ -5,10 +5,18 @@
 .charges-tap .gross-line { margin-top: var(--space-1); }
 .charges-tap__change { margin-top: 0; }
 .charges-tap__change .link { display: inline-flex; align-items: center; min-height: 44px; }
-.hs-charges { margin: 0 0 var(--hs-pad); }
+/* On Home the two taps share a line, so the chart stays near the top; opened, the figure takes the
+   full width. */
+.hs-charges { display: flex; flex-wrap: wrap; column-gap: var(--space-5); margin: 0 0 var(--hs-pad); }
+.hs-charges > .gross-line, .hs-charges > .charges-tap[open] { flex: 1 0 100%; }
+.hs-charges > .charges-tap, .hs-charges > .charges-tap__change { margin-top: 0; }
 .hs-charges .gross-line { margin-top: 0; color: #FFFFFF; }
 .hs-charges .charges-tap__open, .hs-charges .charges-tap__change .link { color: #FFFFFF; }
 .hs-told { margin: 0; }
+/* A phone reorders Home's card (pages/home.css): this stays right under the KPIs. */
+@media (max-width: 599px) {
+  .hs-charges { order: 5; margin-bottom: var(--space-2); }
+}
 .charges-picks { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .charges-picks__one { min-width: 64px; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: var(--radius-control); background: var(--color-surface); font: 500 15px/1 var(--font-mono); color: var(--color-action-blue); cursor: pointer; }
 .charges-picks__one[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-navy); }

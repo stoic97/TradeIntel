@@ -42,7 +42,6 @@ TOLD_ONCE = (
 STEP_TITLE = "Your charges"
 STEP_BEFORE = "Before charges"
 STEP_AFTER = "After charges"
-STEP_FILE = "If your broker gives you a file of what you were charged, add it here."
 PICK = "Tap what you pay per executed order"
 
 # D9 signed 30 Nov (TICKET-1111)

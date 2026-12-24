@@ -22,7 +22,6 @@
   {%- if charges %}
   {% include "scope/_charges_line.html" %}
   {%- elif calc %}
-  {%- if file_open %}<p class="gross-line">{{ words.STEP_FILE }}</p>{% endif %}
   {%- elif no_reader_line %}
   {#- Read from the columns he confirmed: no charges are added until a checked reader reads his
       broker's file, so no file is offered. New words, for D9 on the ticket. -#}
