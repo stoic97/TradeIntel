@@ -143,13 +143,14 @@ def _books():
 
 def test_production_equals_the_oracle_on_generated_fills():
     """However a close is cut into trips: the money, the units closed and what is left open."""
-    from hypothesis import HealthCheck, given, settings
+    from hypothesis import HealthCheck, assume, given, settings
 
     @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
     @given(_books())
     def check(fills):
         result = reconstruct(_fills(fills))
         theirs = pairing.totals(fills)
+        assume(not any(c["on_half_paisa"] for c in theirs["contracts"].values()))  # F4
         for name, want in theirs["contracts"].items():
             mine = [t for t in result.round_trips if t.symbol == name]
             assert (
@@ -162,3 +163,49 @@ def test_production_equals_the_oracle_on_generated_fills():
         ) == sorted((o["contract"], o["qty"], o["direction"]) for o in theirs["open"])
 
     check()
+
+
+# F4: production spreads a fill's value over the trips it closes with 28-digit division, so the
+# trips of this position add to 2.204999...9 where the exact figure is 2.205: the broker's exact
+# figure rounds to 2.21 and the product's prints 2.20. It only shows when the exact total is on a
+# half paisa. Held as an expected failure, not hidden: the generated test above leaves such
+# totals out and says so.
+HALF_PAISA = [
+    {
+        "contract": "AAA",
+        "ts": "2026-11-02T09:15:00+05:30",
+        "side": "BUY",
+        "qty": 14,
+        "value": "1.59",
+    },
+    {
+        "contract": "AAA",
+        "ts": "2026-11-02T09:16:00+05:30",
+        "side": "SELL",
+        "qty": 1,
+        "value": "1.00",
+    },
+    {
+        "contract": "AAA",
+        "ts": "2026-11-02T09:17:00+05:30",
+        "side": "SELL",
+        "qty": 5,
+        "value": "1.00",
+    },
+    {
+        "contract": "AAA",
+        "ts": "2026-11-02T09:18:00+05:30",
+        "side": "SELL",
+        "qty": 1,
+        "value": "1.00",
+    },
+]
+
+
+@pytest.mark.xfail(strict=True, reason="finding F4: a total on a half paisa rounds down")
+def test_f4_a_total_on_a_half_paisa():
+    mine = sum((t.gross_pnl for t in reconstruct(_fills(HALF_PAISA)).round_trips), Decimal(0))
+    assert (
+        str(mine.quantize(PAISA, ROUND_HALF_UP))
+        == pairing.totals(HALF_PAISA)["contracts"]["AAA"]["gross"]
+    )

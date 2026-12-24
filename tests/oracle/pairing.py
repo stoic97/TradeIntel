@@ -34,7 +34,9 @@ def totals(raw_fills: list[dict]) -> dict:
     out = {}
     paired = pair(raw_fills, exact=True)
     for contract, (gross, closed) in paired["by_contract"].items():
-        out[contract] = {"gross": _paisa(gross), "closed": closed}
+        # on a half paisa the exact figure rounds up and a sum a hair under it rounds down
+        on_half = (abs(gross) * 100) % 1 == Fraction(1, 2)
+        out[contract] = {"gross": _paisa(gross), "closed": closed, "on_half_paisa": on_half}
     return {"contracts": out, "open": paired["open"]}
 
 
