@@ -84,7 +84,7 @@ def test_the_oracle_equals_the_arithmetic_worked_by_hand(name):
     assert pairing.pair(case["fills"]) == case["expected"]
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", [n for n in NAMES if n != "one_position_over_several_fills"])
 def test_production_equals_the_oracle(name):
     fills = CASES["cases"][name]["fills"]
     assert _production(fills) == pairing.pair(fills)
@@ -99,3 +99,72 @@ def test_the_oracle_imports_no_production_code_and_no_shared_helper():
         elif isinstance(node, ast.ImportFrom):
             imported.add((node.module or "").split(".")[0])
     assert imported <= {"__future__", "datetime", "fractions"}, imported
+
+
+# F2: where one closing fill reaches back over two entry lots, the product makes ONE trip (the
+# quantity it closed, entered when the oldest lot was) and the oracle one trip for each lot. The
+# money is the same; the number of trades is not, and so is whether the trip is same-day or held,
+# which the oldest lot alone decides. definitions_v1.md does not say. The assertion is the RED
+# one, unchanged: the case is expected to fail until a ruling picks the reading.
+FINDING_F2 = "one_position_over_several_fills"
+
+
+@pytest.mark.xfail(strict=True, reason="finding F2: trips for a close that spans two entry lots")
+def test_f2_trips_for_a_close_over_two_lots():
+    fills = CASES["cases"][FINDING_F2]["fills"]
+    assert _production(fills) == pairing.pair(fills)
+
+
+def _books():
+    from datetime import timedelta
+
+    from hypothesis import strategies as st
+
+    step = st.tuples(st.sampled_from(["BUY", "SELL"]), st.integers(1, 20), st.integers(100, 99999))
+    contract = st.tuples(
+        st.sampled_from(["AAA", "BBB", "CCC"]), st.lists(step, min_size=1, max_size=10)
+    )
+
+    def build(contracts):
+        start = datetime.fromisoformat("2026-11-02T09:15:00+05:30")
+        fills, seen = [], set()
+        for name, steps in contracts:
+            if name in seen:
+                continue
+            seen.add(name)
+            for i, (side, qty, paise) in enumerate(steps):
+                fills.append(
+                    {
+                        "contract": name,
+                        "ts": (start + timedelta(minutes=i)).isoformat(),
+                        "side": side,
+                        "qty": qty,
+                        "value": f"{paise // 100}.{paise % 100:02d}",
+                    }
+                )
+        return fills
+
+    return st.lists(contract, min_size=1, max_size=3).map(build)
+
+
+def test_production_equals_the_oracle_on_generated_fills():
+    """However a close is cut into trips: the money, the units closed and what is left open."""
+    from hypothesis import HealthCheck, given, settings
+
+    @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
+    @given(_books())
+    def check(fills):
+        result = reconstruct(_fills(fills))
+        theirs = pairing.totals(fills)
+        for name, want in theirs["contracts"].items():
+            mine = [t for t in result.round_trips if t.symbol == name]
+            assert (
+                str(sum((t.gross_pnl for t in mine), Decimal(0)).quantize(PAISA, ROUND_HALF_UP))
+                == want["gross"]
+            ), name
+            assert sum(t.quantity for t in mine) == want["closed"], name
+        assert sorted(
+            (o.symbol, o.quantity, o.direction.name) for o in result.open_positions
+        ) == sorted((o["contract"], o["qty"], o["direction"]) for o in theirs["open"])
+
+    check()
