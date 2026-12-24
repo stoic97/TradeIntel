@@ -159,7 +159,9 @@ def test_the_import_check_says_the_charges_and_opens_the_brokerage(client, engin
     client.app.state.settings = replace(settings, production=production)
     page = get(client, f"/imports/{the_import(engine)}")
     client.app.state.settings = settings
-    assert LABEL in said(page)
+    # The signed words of "What we read", and no figure: the guess is asked before any is shown.
+    assert "Charges in the file no — calculated, not from your broker" in said(page)
+    assert "₹" not in page
     assert f'href="/imports/{the_import(engine)}/charges"' in page
     assert CHANGE in said(page)
     assert OLD_PROMISE not in said(page)
