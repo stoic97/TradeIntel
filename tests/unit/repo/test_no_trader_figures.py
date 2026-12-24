@@ -36,6 +36,7 @@ ALLOWED: dict[int, str] = {
     2000: "bootstrap resamples",
     2007: "a citation year (Papaspiliopoulos, Roberts and Skold)",
     2018: "a citation year",
+    2019: "the first year index closes are kept for (from 1 Jan 2019), to settle an option held to expiry",
     2020: "a citation year, and a synthetic series start",
     2026: "the current year, in dates and in examples",
     5000: "the strike in the synthetic instrument used in examples and fixtures",
