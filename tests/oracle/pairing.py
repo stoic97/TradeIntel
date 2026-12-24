@@ -2,8 +2,8 @@
 
 Standard library only; nothing shared with the product. Per contract, fills are taken in time
 order (a buy before a sell at the same moment: "the buy is taken first"). A fill in the
-direction of the open position adds a lot. A fill against it closes lots oldest first, one trip
-for each lot it touches, and what is left of it opens the other direction. A fill's exact total
+direction of the open position adds a lot. A fill against it closes lots oldest first, as one trip
+(entered when the oldest lot was), and what is left of it opens the other direction. A fill's exact total
 value is spread over the units taken from it in proportion, so the slices add back to the whole.
 A position still open at the end is reported open, never closed at a guessed price.
 
@@ -57,32 +57,34 @@ def pair(raw_fills: list[dict], exact: bool = False) -> dict:
             per_unit = Fraction(fill["value"]) / fill["qty"]
             left = fill["qty"]
             if lots and side != direction:
+                # One trip for this fill: what it closed, entered when the oldest lot was
+                # (definitions 1, awaiting the founder's signature).
+                entry_at, closed, gross = lots[0]["ts"], 0, Fraction(0)
                 while left and lots:
                     lot = lots[0]
                     taken = min(left, lot["left"])
-                    # The buy side is the long entry or the long exit; gross is sells less buys.
                     entry_value, exit_value = lot["per_unit"] * taken, per_unit * taken
-                    gross = (
-                        exit_value - entry_value
-                        if direction == "LONG"
-                        else entry_value - exit_value
-                    )
-                    gross_sum += gross
-                    closed_units += taken
-                    trips.append(
-                        {
-                            "contract": contract,
-                            "entry": lot["ts"],
-                            "exit": fill["ts"],
-                            "qty": taken,
-                            "direction": direction,
-                            "gross": _paisa(gross),
-                        }
-                    )
+                    if direction == "LONG":
+                        gross += exit_value - entry_value
+                    else:
+                        gross += entry_value - exit_value
+                    closed += taken
                     lot["left"] -= taken
                     left -= taken
                     if not lot["left"]:
                         lots.pop(0)
+                gross_sum += gross
+                closed_units += closed
+                trips.append(
+                    {
+                        "contract": contract,
+                        "entry": entry_at,
+                        "exit": fill["ts"],
+                        "qty": closed,
+                        "direction": direction,
+                        "gross": _paisa(gross),
+                    }
+                )
             if left:
                 if not lots:
                     direction = side

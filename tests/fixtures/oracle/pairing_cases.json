@@ -307,6 +307,49 @@
      }
     ]
    }
+  },
+  "a_close_over_two_lots_is_one_trip": {
+   "worked": [
+    "buy 5 for 500.00 (the day before, 30 Oct), buy 3 for 306.00 (2 Nov 09:20); sell 8 for 840.00 (2 Nov 10:00)",
+    "one closing fill, one trip: 8 units, entered 30 Oct (when the oldest lot was), sold 840.00, bought 500.00 + 306.00 = 806.00: gross 34.00",
+    "it entered a day before it closed, so it is held past the day, with the 3 bought the same day counted in it (founder's ruling on TICKET-1371, F2)"
+   ],
+   "fills": [
+    {
+     "contract": "INFY",
+     "ts": "2026-10-30T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 5,
+     "value": "500.00"
+    },
+    {
+     "contract": "INFY",
+     "ts": "2026-11-02T09:20:00+05:30",
+     "side": "BUY",
+     "qty": 3,
+     "value": "306.00"
+    },
+    {
+     "contract": "INFY",
+     "ts": "2026-11-02T10:00:00+05:30",
+     "side": "SELL",
+     "qty": 8,
+     "value": "840.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "INFY",
+      "entry": "2026-10-30T09:15:00+05:30",
+      "exit": "2026-11-02T10:00:00+05:30",
+      "qty": 8,
+      "direction": "LONG",
+      "gross": "34.00"
+     }
+    ],
+    "open": []
+   }
   }
  }
 }
