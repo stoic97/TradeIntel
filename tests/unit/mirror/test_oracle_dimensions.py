@@ -1,0 +1,145 @@
+"""The oracle across every way a figure is cut: by day (opened and closed), weekday, hour, month,
+book, broker, usual size, and after a win or a loss.
+
+``tests/oracle/groups.py`` is one function: group the closed trades by a key, then work the
+figures per group. The keys are written from the definitions; where those are silent (hour,
+weekday, month, book, usual size) the plain reading is used and listed on the ticket as a gap.
+
+Held: the oracle equals the tables worked by hand in ``tests/fixtures/oracle/dimension_case.json``;
+production equals the oracle on that case and on generated books, for every dimension in one loop.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+import pytest
+from hypothesis import HealthCheck, given, settings
+
+from services.production.api import numbers as api_numbers
+from services.production.mirror import across_brokers as ab
+from services.production.mirror import metrics as mx
+from tests.helpers import oracle_reading as reading
+from tests.oracle import groups
+
+CASE = json.loads(Path("tests/fixtures/oracle/dimension_case.json").read_text(encoding="utf-8"))
+DIMENSIONS = list(groups.DIMENSIONS)
+PAISA = Decimal("0.01")
+EXAMPLES = int(os.environ.get("ORACLE_EXAMPLES", "200"))
+
+
+def _paisa(value) -> str:
+    return str(Decimal(value).quantize(PAISA, ROUND_HALF_UP))
+
+
+def _cell(trips) -> dict:
+    return {"trades": len(trips), "net": _paisa(sum((t.net for t in trips), Decimal(0)))}
+
+
+def _same_day(trips):
+    return mx.same_day_trips(trips)
+
+
+def produced(trades: list[dict], dimension: str):
+    """What production says for one dimension, in the oracle's shape."""
+    trips = reading.trips_of(trades)
+    population = groups.POPULATION[dimension]
+    chosen = _same_day(trips) if population == "same_day" else trips
+    if dimension == "day_opened":
+        return {
+            d.trading_day: {"trades": d.trips, "net": _paisa(d.net)}
+            for d in mx.daily_series(chosen)
+        }
+    if dimension == "day_closed":
+        return {day: _cell(ts) for day, ts in api_numbers._closed_days(chosen).items()}
+    if dimension == "hour":
+        return {
+            str(h.hour): {"trades": h.trips, "net": _paisa(h.net)}
+            for h in mx.result_by_hour(chosen)
+        }
+    if dimension == "weekday":
+        names = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        out: dict[str, list] = {}
+        for t in chosen:
+            out.setdefault(names[t.entry_ts.weekday()], []).append(t)
+        return {k: _cell(v) for k, v in out.items()}
+    if dimension == "month":
+        made = mx.months_made_money(trips)
+        out = {}
+        for t in chosen:
+            out.setdefault(t.entry_ts.strftime("%Y-%m"), []).append(t)
+        cells = {k: _cell(v) for k, v in out.items()}
+        for period, did in made.months:
+            assert (Decimal(cells[period]["net"]) > 0) == did
+        return cells
+    if dimension == "book":
+        out = {}
+        for t in chosen:
+            out.setdefault(mx.trade_book(t), []).append(t)
+        return {k: _cell(v) for k, v in out.items()}
+    if dimension == "broker":
+        by_id = {t["id"]: t["broker"] for t in trades}
+        records = []
+        for name in sorted({t["broker"] for t in trades}):
+            records.append(
+                ab.BrokerRecord(
+                    key=name.lower(),
+                    name=name,
+                    trips=tuple(t for t in trips if by_id[t.trip_id] == name),
+                )
+            )
+        combined = ab.combine(records)
+        out = {}
+        for t in combined.counted:
+            out.setdefault(combined.broker_of(t), []).append(t)
+        return {k: _cell(v) for k, v in out.items()}
+    if dimension == "after":
+        states = mx.previous_states(trips)
+        out = {}
+        by_trip = {t.trip_id: t for t in trips}
+        for trip_id, state in states.items():
+            out.setdefault(state, []).append(by_trip[trip_id])
+        return {k: _cell(v) for k, v in out.items()}
+    raise AssertionError(dimension)
+
+
+@pytest.mark.parametrize("dimension", DIMENSIONS)
+def test_the_oracle_equals_the_tables_worked_by_hand(dimension):
+    assert groups.group(CASE["trades"], dimension) == CASE["expected"][dimension]
+
+
+@pytest.mark.parametrize("dimension", DIMENSIONS)
+def test_production_equals_the_oracle_on_the_hand_case(dimension):
+    assert produced(CASE["trades"], dimension) == groups.group(CASE["trades"], dimension)
+
+
+def test_the_scalars_worked_by_hand():
+    want = CASE["scalars"]
+    assert groups.months_made_money(CASE["trades"]) == want["months_made_money"]
+    assert groups.usual_size(CASE["trades"]) == want["usual_size"]
+    assert groups.charges_by_broker(CASE["trades"]) == want["charges_by_broker"]
+    assert groups.previous_results(CASE["trades"]) == want["previous"]
+
+
+def test_production_equals_the_scalars_on_the_hand_case():
+    trips = reading.trips_of(CASE["trades"])
+    same = _same_day(trips)
+    made = mx.months_made_money(trips)
+    assert {"made": made.made, "of": made.of} == CASE["scalars"]["months_made_money"]
+    assert mx.usual_lots(same) == CASE["scalars"]["usual_size"]
+    assert mx.previous_states(trips) == CASE["scalars"]["previous"]
+
+
+@settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck))
+@given(reading.books())
+def test_production_equals_the_oracle_on_generated_books_in_every_dimension(trades):
+    for dimension in DIMENSIONS:
+        assert produced(trades, dimension) == groups.group(trades, dimension), dimension
+    trips = reading.trips_of(trades)
+    assert mx.usual_lots(_same_day(trips)) == groups.usual_size(trades)
+    assert mx.previous_states(trips) == groups.previous_results(trades)
+    made = mx.months_made_money(trips)
+    assert {"made": made.made, "of": made.of} == groups.months_made_money(trades)
