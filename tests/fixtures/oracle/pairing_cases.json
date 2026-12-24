@@ -1,0 +1,312 @@
+{
+ "about": "Made up. Fills as a broker gives them: when, side, quantity and the exact total value. Pairing is first in, first out per contract (definitions 1). Worked by hand before any code ran. No real trader's fills.",
+ "cases": {
+  "one_buy_one_sell": {
+   "worked": [
+    "buy 10 for 1000.00, sell 10 for 1100.00: one long trip, gross 1100.00 - 1000.00 = 100.00"
+   ],
+   "fills": [
+    {
+     "contract": "RELIANCE",
+     "ts": "2026-11-02T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 10,
+     "value": "1000.00"
+    },
+    {
+     "contract": "RELIANCE",
+     "ts": "2026-11-02T09:30:00+05:30",
+     "side": "SELL",
+     "qty": 10,
+     "value": "1100.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "RELIANCE",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T09:30:00+05:30",
+      "qty": 10,
+      "direction": "LONG",
+      "gross": "100.00"
+     }
+    ],
+    "open": []
+   }
+  },
+  "partial_exits": {
+   "worked": [
+    "buy 10 for 1000.00 (100.00 a unit); sell 4 for 440.00; sell 6 for 540.00",
+    "first trip: 4 units, sold 440.00, bought 4 x 100.00 = 400.00: gross 40.00",
+    "second trip: 6 units, sold 540.00, bought 6 x 100.00 = 600.00: gross -60.00; both trips open at 09:15; together -20.00 = 980.00 - 1000.00"
+   ],
+   "fills": [
+    {
+     "contract": "TCS",
+     "ts": "2026-11-02T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 10,
+     "value": "1000.00"
+    },
+    {
+     "contract": "TCS",
+     "ts": "2026-11-02T09:30:00+05:30",
+     "side": "SELL",
+     "qty": 4,
+     "value": "440.00"
+    },
+    {
+     "contract": "TCS",
+     "ts": "2026-11-02T10:00:00+05:30",
+     "side": "SELL",
+     "qty": 6,
+     "value": "540.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "TCS",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T09:30:00+05:30",
+      "qty": 4,
+      "direction": "LONG",
+      "gross": "40.00"
+     },
+     {
+      "contract": "TCS",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T10:00:00+05:30",
+      "qty": 6,
+      "direction": "LONG",
+      "gross": "-60.00"
+     }
+    ],
+    "open": []
+   }
+  },
+  "one_position_over_several_fills": {
+   "worked": [
+    "buy 5 for 500.00 (09:15), buy 5 for 510.00 (09:20); sell 8 for 840.00 (10:00); sell 2 for 202.00 (10:30). First in, first out",
+    "sell 8 closes the 5 of 09:15 first: sold 840.00 x 5/8 = 525.00, bought 500.00: gross 25.00",
+    "then 3 of the 09:20 lot: sold 840.00 x 3/8 = 315.00, bought 510.00 x 3/5 = 306.00: gross 9.00",
+    "sell 2 closes the last 2 of the 09:20 lot: sold 202.00, bought 510.00 x 2/5 = 204.00: gross -2.00; together 32.00 = (840.00 + 202.00) - (500.00 + 510.00)"
+   ],
+   "fills": [
+    {
+     "contract": "INFY",
+     "ts": "2026-11-02T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 5,
+     "value": "500.00"
+    },
+    {
+     "contract": "INFY",
+     "ts": "2026-11-02T09:20:00+05:30",
+     "side": "BUY",
+     "qty": 5,
+     "value": "510.00"
+    },
+    {
+     "contract": "INFY",
+     "ts": "2026-11-02T10:00:00+05:30",
+     "side": "SELL",
+     "qty": 8,
+     "value": "840.00"
+    },
+    {
+     "contract": "INFY",
+     "ts": "2026-11-02T10:30:00+05:30",
+     "side": "SELL",
+     "qty": 2,
+     "value": "202.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "INFY",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T10:00:00+05:30",
+      "qty": 5,
+      "direction": "LONG",
+      "gross": "25.00"
+     },
+     {
+      "contract": "INFY",
+      "entry": "2026-11-02T09:20:00+05:30",
+      "exit": "2026-11-02T10:00:00+05:30",
+      "qty": 3,
+      "direction": "LONG",
+      "gross": "9.00"
+     },
+     {
+      "contract": "INFY",
+      "entry": "2026-11-02T09:20:00+05:30",
+      "exit": "2026-11-02T10:30:00+05:30",
+      "qty": 2,
+      "direction": "LONG",
+      "gross": "-2.00"
+     }
+    ],
+    "open": []
+   }
+  },
+  "a_sell_larger_than_the_position_flips_it": {
+   "worked": [
+    "buy 10 for 1000.00; sell 15 for 1530.00; buy 5 for 500.00",
+    "sell 15 closes the 10 long: sold 1530.00 x 10/15 = 1020.00, bought 1000.00: gross 20.00; the other 5 open a short worth 1530.00 x 5/15 = 510.00",
+    "buy 5 closes the short: sold 510.00, bought 500.00: gross 10.00, a short trip from 09:30; together 30.00 = 1530.00 - (1000.00 + 500.00)"
+   ],
+   "fills": [
+    {
+     "contract": "HDFC",
+     "ts": "2026-11-02T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 10,
+     "value": "1000.00"
+    },
+    {
+     "contract": "HDFC",
+     "ts": "2026-11-02T09:30:00+05:30",
+     "side": "SELL",
+     "qty": 15,
+     "value": "1530.00"
+    },
+    {
+     "contract": "HDFC",
+     "ts": "2026-11-02T10:00:00+05:30",
+     "side": "BUY",
+     "qty": 5,
+     "value": "500.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "HDFC",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T09:30:00+05:30",
+      "qty": 10,
+      "direction": "LONG",
+      "gross": "20.00"
+     },
+     {
+      "contract": "HDFC",
+      "entry": "2026-11-02T09:30:00+05:30",
+      "exit": "2026-11-02T10:00:00+05:30",
+      "qty": 5,
+      "direction": "SHORT",
+      "gross": "10.00"
+     }
+    ],
+    "open": []
+   }
+  },
+  "paise_that_do_not_divide": {
+   "worked": [
+    "buy 3 for 100.00 (33.3333... a unit); sell 1 for 40.00; sell 2 for 70.00",
+    "first trip: bought 100.00 x 1/3 = 33.3333..., gross 40.00 - 33.3333... = 6.6667 -> 6.67",
+    "second trip: bought the rest, 66.6667, gross 70.00 - 66.6667 = 3.3333 -> 3.33; exact together 10.00 = 110.00 - 100.00, and 6.67 + 3.33 = 10.00"
+   ],
+   "fills": [
+    {
+     "contract": "WIPRO",
+     "ts": "2026-11-02T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 3,
+     "value": "100.00"
+    },
+    {
+     "contract": "WIPRO",
+     "ts": "2026-11-02T09:30:00+05:30",
+     "side": "SELL",
+     "qty": 1,
+     "value": "40.00"
+    },
+    {
+     "contract": "WIPRO",
+     "ts": "2026-11-02T10:00:00+05:30",
+     "side": "SELL",
+     "qty": 2,
+     "value": "70.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "WIPRO",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T09:30:00+05:30",
+      "qty": 1,
+      "direction": "LONG",
+      "gross": "6.67"
+     },
+     {
+      "contract": "WIPRO",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T10:00:00+05:30",
+      "qty": 2,
+      "direction": "LONG",
+      "gross": "3.33"
+     }
+    ],
+    "open": []
+   }
+  },
+  "a_position_still_open_and_two_contracts": {
+   "worked": [
+    "ABB: buy 10 for 1000.00, sell 4 for 440.00: one trip of 4, gross 440.00 - 400.00 = 40.00; 6 stay open, never closed at a guessed price",
+    "SBIN: only a sell of 3 for 300.00: a short of 3 is open, no trip. The two contracts never pair with each other"
+   ],
+   "fills": [
+    {
+     "contract": "ABB",
+     "ts": "2026-11-02T09:15:00+05:30",
+     "side": "BUY",
+     "qty": 10,
+     "value": "1000.00"
+    },
+    {
+     "contract": "SBIN",
+     "ts": "2026-11-02T09:20:00+05:30",
+     "side": "SELL",
+     "qty": 3,
+     "value": "300.00"
+    },
+    {
+     "contract": "ABB",
+     "ts": "2026-11-02T09:30:00+05:30",
+     "side": "SELL",
+     "qty": 4,
+     "value": "440.00"
+    }
+   ],
+   "expected": {
+    "trips": [
+     {
+      "contract": "ABB",
+      "entry": "2026-11-02T09:15:00+05:30",
+      "exit": "2026-11-02T09:30:00+05:30",
+      "qty": 4,
+      "direction": "LONG",
+      "gross": "40.00"
+     }
+    ],
+    "open": [
+     {
+      "contract": "ABB",
+      "qty": 6,
+      "direction": "LONG"
+     },
+     {
+      "contract": "SBIN",
+      "qty": 3,
+      "direction": "SHORT"
+     }
+    ]
+   }
+  }
+ }
+}
