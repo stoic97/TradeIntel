@@ -5,6 +5,9 @@ dates exactly as Home's Account progress prints its span, so the two pages never
 Gate 2: the freshness line: "Up to date." when his last trade is today or yesterday; "Your latest
 trades are {n} days old." within a week; otherwise "Your file ends {date}. Everything Scope shows
 stops there." With no trades: "No trades yet."
+Rulings on gate 2 (rikk, 24 Dec): the days are trading days, on the exchange calendar the sync and
+the missed days read, so a Monday after a Friday trade is up to date; and "No trades yet." is only
+for a trader with no trades.
 Gate 3: "Keep it fresh": with a broker he can connect and hasn't (Row.connect_href), "Connect
 {broker}, and fetch your trades in one tap." with "Connect {broker} ›" to that broker's connect
 page and "Or upload a tradebook"; otherwise "Bring in your newest trades." with "Upload a
@@ -21,6 +24,7 @@ from __future__ import annotations
 
 import html as html_lib
 import re
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -32,9 +36,11 @@ from services.production.api import your_accounts
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from services.production.mirror import metrics as mx
 from tests.helpers import worlds
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.form_token import token_for
+from tests.helpers.upload import DUPES, upload
 
 DHAN_ID = "1000000001"
 KEEP = "keep-it-fresh"
@@ -140,24 +146,93 @@ def test_the_record_comes_before_keep_it_fresh(engine):
 # ---------- gate 2: how fresh it is ----------
 
 
-@pytest.mark.parametrize(
-    ("behind", "tone"),
-    [(0, "ok"), (1, "ok"), (3, "ok"), (7, "ok"), (8, "old"), (40, "old")],
-)
-def test_the_freshness_line_by_how_old_his_last_trade_is(engine, monkeypatch, behind, tone):
-    client = worlds.client_of(worlds.SMALL_FILE, engine)
-    _first, last = _homes_span(client)
-    _on(monkeypatch, _day(last) + timedelta(days=behind))
+def _freshness(client) -> tuple[str, str]:
+    """The freshness line's tone and its words."""
     fresh = re.search(r'<p class="ax-fresh ax-fresh--(\w+)">(.*?)</p>', _hero(client), re.S)
     assert fresh, "the record has its freshness line"
-    said = _text(fresh.group(2))
+    return fresh.group(1), _text(fresh.group(2))
+
+
+# The small file's last trade is on Wednesday 14 Oct 2026; Tuesday 20 Oct is an NSE holiday.
+@pytest.mark.parametrize(
+    ("later", "behind", "tone"),
+    [
+        (0, 0, "ok"),
+        (1, 1, "ok"),
+        (2, 2, "ok"),
+        (4, 2, "ok"),  # the Sunday: the weekend adds nothing
+        (5, 3, "ok"),
+        (6, 3, "ok"),  # the holiday adds nothing
+        (12, 7, "ok"),
+        (13, 8, "old"),
+        (40, 27, "old"),
+    ],
+)
+def test_the_freshness_line_by_how_old_his_last_trade_is(engine, monkeypatch, later, behind, tone):
+    client = worlds.client_of(worlds.SMALL_FILE, engine)
+    _first, last = _homes_span(client)
+    assert _day(last) == date(2026, 10, 14)
+    _on(monkeypatch, _day(last) + timedelta(days=later))
     if behind <= 1:
-        assert said == "Up to date."
+        said = "Up to date."
     elif behind <= 7:
-        assert said == f"Your latest trades are {behind} days old."
+        said = f"Your latest trades are {behind} days old."
     else:
-        assert said == f"Your file ends {last}. Everything Scope shows stops there."
-    assert fresh.group(1) == tone
+        said = f"Your file ends {last}. Everything Scope shows stops there."
+    assert _freshness(client) == (tone, said)
+
+
+def _upload_trades_of(client, tmp_path, day: date) -> None:
+    """The small made-up file, its trades moved to this day."""
+    book = (DUPES / "clean.csv").read_text(encoding="utf-8")
+    assert "2026-10-14" in book
+    moved = tmp_path / "moved.csv"
+    moved.write_text(book.replace("2026-10-14", day.isoformat()), encoding="utf-8")
+    upload(client, moved)
+
+
+def test_on_a_monday_after_a_friday_trade_nothing_is_old(client, monkeypatch, tmp_path):
+    friday, monday = date(2026, 10, 9), date(2026, 10, 12)
+    assert (friday.weekday(), monday.weekday()) == (4, 0)
+    _upload_trades_of(client, tmp_path, friday)
+    _on(monkeypatch, monday)
+    assert _freshness(client) == ("ok", "Up to date.")
+    _on(monkeypatch, monday + timedelta(days=1))
+    assert _freshness(client) == ("ok", "Your latest trades are 2 days old.")
+
+
+def test_an_exchange_holiday_is_not_a_day_he_is_behind(client, monkeypatch, tmp_path):
+    monday, wednesday = date(2026, 10, 19), date(2026, 10, 21)  # NSE was shut on the Tuesday
+    _upload_trades_of(client, tmp_path, monday)
+    _on(monkeypatch, wednesday)
+    assert _freshness(client) == ("ok", "Up to date.")
+    _on(monkeypatch, wednesday + timedelta(days=1))
+    assert _freshness(client) == ("ok", "Your latest trades are 2 days old.")
+
+
+def test_a_weekday_the_calendar_has_no_data_for_counts_as_the_sync_counts_it():
+    """The after-close sync runs on such a day, so his record can be behind by it."""
+    far = date(2099, 1, 5)  # a Monday long after any announced list
+    assert far.weekday() == 0
+    assert your_accounts.trading_days_behind(far - timedelta(days=3), far) == 1
+
+
+def test_a_record_with_trades_but_no_candles_never_says_no_trades(engine, monkeypatch):
+    client = worlds.client_of(worlds.SMALL_FILE, engine)
+    first, last = _homes_span(client)
+    trades, _days = _record(engine)
+    real = mx.running_results
+    monkeypatch.setattr(
+        mx,
+        "running_results",
+        lambda trips: [replace(run, candles={f: () for f in run.candles}) for run in real(trips)],
+    )
+    _on(monkeypatch, _day(last))
+    record = _text(_part(_hero(client), "ax-hero__left"))
+    assert "No trades yet." not in record
+    assert f"{trades:,} trades" in record
+    assert f"From {first} to {last}, 1 trading day." in record
+    assert _freshness(client) == ("ok", "Up to date.")
 
 
 def test_with_no_trades_the_record_says_so(client):
