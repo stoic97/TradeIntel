@@ -125,8 +125,16 @@ def test_a_book_bar_with_one_trade_says_one_trade():
 def test_an_opened_chapter_says_opened_not_read():
     """The chapter's own page counts facts read; the home list only knows it was opened."""
     html = page(trips=FORTY, opened=frozenset({2}))
-    assert re.search(r'<span class="label">2 · [^<]* · Opened</span>', html)
+    assert re.search(r'2 · [^<]*</a> <span class="home__chapter-state">Opened</span>', html)
     assert " · Read</span>" not in html
+
+
+def test_each_chapter_title_is_its_link_and_open_chapter_is_gone():
+    """rikk, 25 Dec 2026: "Open chapter 4" under "4 · What we read" says it twice."""
+    html = page(trips=FORTY)
+    assert "Open chapter" not in html
+    titles = re.findall(r'<a class="home__chapter-link" href="(/mirror/chapter/(\d)[^"]*)">\2 · ', html)
+    assert [n for _href, n in titles] == ["1", "2", "3", "4"], titles
 
 
 # ---------- the book chart says which axis is which ----------
@@ -234,3 +242,22 @@ def test_the_charges_basis_is_one_compact_unit_on_home():
 
 def test_the_filter_line_sits_close_to_the_broker_line_on_home():
     assert declared(".screen:has(> .stage--home) .report-filter").get("margin") == "0", "no gap"
+
+
+# ---------- rikk's second review of localhost, 25 Dec 2026: a hook, a dropdown, fewer axes ----------
+
+
+def test_the_filter_opens_as_a_dropdown_panel():
+    bar = (API / "templates" / "scope" / "_filter_bar.html").read_text(encoding="utf-8")
+    assert '<div class="report-filter__panel">' in bar, "the choices sit in one panel"
+    panel = declared(".screen:has(> .stage--home) .report-filter__panel")
+    assert panel.get("position") == "absolute" and "overflow" in panel, panel
+    script = (API / "static" / "js" / "filter-dropdown.js").read_text(encoding="utf-8")
+    assert "Escape" in script and "removeAttribute(\"open\")" in script
+    assert "filter-dropdown.js" in HOME.read_text(encoding="utf-8")
+
+
+def test_home_leaves_out_the_axes_every_row_already_labels():
+    """Each book's row prints its result and its win rate against break-even, so the two shared
+    axes under the chart add a second scale to read and nothing else (the dataviz review)."""
+    assert declared(".screen:has(> .stage--home) .books-chart__axes").get("display") == "none"

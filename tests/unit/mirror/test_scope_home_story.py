@@ -52,3 +52,16 @@ def test_start_here_is_said_once_and_the_list_holds_the_other_three(client):
     groups = groups[: groups.index("</ul>")]
     keys = re.findall(r'data-group="([^"]+)"', groups)
     assert key not in keys and len(keys) == 3, (key, keys)
+
+
+def test_start_here_reads_as_the_why_under_the_headline(client):
+    """Not a boxed card: the dial's shaded part named, each side of it on its own line, one
+    button (rikk's second review: "i dont see any hook")."""
+    body = body_of(client.get("/mirror").text)
+    at = body.index("data-start-here=")
+    lead = body[body.rindex("<section", 0, at) : body.index("</section>", at)]
+    assert lead.startswith('<section class="home-lead"'), lead[:80]
+    assert re.search(r'<h2 class="home-lead__title"[^>]*>Start here: [A-Z]', lead), lead[:300]
+    sides = re.findall(r'<p class="home-lead__side">', lead)
+    assert len(sides) in (1, 2), lead
+    assert 'class="btn btn--primary"' in lead and "btn--block" not in lead
