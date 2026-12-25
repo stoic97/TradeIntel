@@ -17,16 +17,19 @@
       (dial-hold.js fills it); hidden until then, and with no script. #}
   <p class="dial-hold" role="status" aria-live="polite" hidden></p>
   </div>
-  {%- if start_here is defined and start_here %}
-  {{ start_here_card(start_here, rules=rules_home if rules_home is defined else none) }}
-  {%- endif %}
 </header>
 {% endblock %}
-{% block content %}{% if view.groups is defined %}{{ group_list(view.groups) }}{% endif %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
+{% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
   <h1 class="title fact__title home__verdict">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
   {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
-  <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
+  {#- Start here, then the dial's other three parts: the dial's words, read after the headline, so
+      the shaded wedge is said once (rikk's review of 25 Dec 2026). #}
+  {%- set starts = start_here if start_here is defined and start_here else none %}
+  {%- if starts %}
+  {{ start_here_card(starts, rules=rules_home if rules_home is defined else none) }}
+  {%- endif %}
+  {%- if view.groups is defined %}{{ group_list(view.groups|rejectattr("key", "equalto", starts.key)|list if starts else view.groups) }}{% endif %}
   <p class="label label--plain home__heading">Your books</p>
   {%- set filter_books = filter_books if filter_books is defined else {} %}
   {%- set by_year = by_year if by_year is defined else {} %}
@@ -55,9 +58,6 @@
   {%- endif %}
   {#- The way into the report, under the Start here card's first screen: the report stays whole, it
       just stops being the first thing (the founder's ruling 5 of 20 Dec 2026). #}
-  {%- if continue_step is defined and continue_step %}
-  <div class="home__start">{{ button(continue_step.label, href=continue_step.href, kind="secondary", block=true) }}</div>
-  {%- endif %}
   <p class="label label--plain home__heading">Four chapters</p>
   <ol class="home__chapters">
     {%- for c in chapters %}
@@ -67,6 +67,12 @@
     </li>
     {%- endfor %}
   </ol>
+  {#- The way into the report closes the chapters (the founder's ruling 5 of 20 Dec 2026: the
+      report stays whole, it just stops being the first thing). #}
+  {%- if continue_step is defined and continue_step %}
+  <div class="home__start">{{ button(continue_step.label, href=continue_step.href, kind="secondary", block=true) }}</div>
+  {%- endif %}
+  <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
   {%- if year_link %}
   <p class="body home__year"><a class="link" href="/year/{{ year_link }}">Your {{ Figure(year_link, "year") }} in review</a></p>
   {%- endif %}

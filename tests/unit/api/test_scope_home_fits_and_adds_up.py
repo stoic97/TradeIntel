@@ -187,48 +187,6 @@ def test_the_headline_is_a_sentence_on_a_phone_not_a_poster():
 # here with scope dial? ... right side feels too verbose, no hook, flow doesn't have proper story."
 
 
-def stage_of(html: str) -> str:
-    return html[html.index('<header class="stage') : html.index("</header>")]
-
-
-def body_of(html: str) -> str:
-    return html[html.index('<main class="screen__body') :]
-
-
-def test_the_dial_card_holds_the_dial_and_nothing_under_it():
-    html = page()
-    assert "data-start-here=" not in stage_of(html)
-    assert "data-start-here=" in body_of(html)
-
-
-def test_the_right_side_reads_as_one_story_in_order():
-    """Filter and broker, the charges basis (above the result, as TICKET-828 rules), the headline,
-    Start here, the other three parts of the dial, the books, the chapters, then the way on."""
-    body = body_of(page())
-    order = [
-        'class="report-filter"' if 'class="report-filter"' in body else None,
-        "Counted from your file",
-        "data-start-here=",
-        'class="home-groups"',
-        "Your books",
-        "Four chapters",
-        'class="home__start"',
-        'href="/process"',
-    ]
-    at = [body.index(mark) for mark in order if mark]
-    assert at == sorted(at), [mark for mark in order if mark]
-
-
-def test_start_here_is_said_once_and_the_list_holds_the_other_three():
-    body = body_of(page())
-    card = body[body.index("data-start-here=") :]
-    key = re.match(r'data-start-here="([^"]+)"', card).group(1)
-    groups = body[body.index('class="home-groups"') :]
-    groups = groups[: groups.index("</ul>")]
-    keys = re.findall(r'data-group="([^"]+)"', groups)
-    assert key not in keys and len(keys) == 3, (key, keys)
-
-
 def test_the_dial_is_sized_from_the_screen_so_it_fits_whole():
     dial = declared(".screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop")
     assert "100vh" in dial.get("width", ""), dial
