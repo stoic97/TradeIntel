@@ -34,7 +34,7 @@
   {#- The hook: why the result above is what it is, where the dial is shaded. Each side of it on
       its own line, one button (rikk's second review of 25 Dec 2026). Not a boxed card. #}
   <section class="home-lead" data-start-here="{{ starts.key }}" aria-labelledby="home-lead-title">
-    <h2 class="home-lead__title" id="home-lead-title">Start here: {{ starts.name }}</h2>
+    <h2 class="home-lead__title" id="home-lead-title">Start here</h2>
     {%- if rules_home is defined and rules_home %}
     {{ rules_line(rules_home) }}
     {%- endif %}
@@ -95,7 +95,10 @@
   <div class="home__start">{{ button(continue_step.label, href=continue_step.href, kind="secondary", block=true) }}</div>
   {%- endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
-  {%- if year_link %}
+  {%- set years = year_links if year_links is defined else [] %}
+  {%- if years|length > 1 %}
+  <p class="body home__year">Your years in review: {% for y in years %}<a class="link" href="/year/{{ y }}">{{ Figure(y, "year") }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {%- elif year_link %}
   <p class="body home__year"><a class="link" href="/year/{{ year_link }}">Your {{ Figure(year_link, "year") }} in review</a></p>
   {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}

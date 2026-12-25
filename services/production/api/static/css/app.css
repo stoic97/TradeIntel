@@ -279,6 +279,20 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .screen:has(> .stage--home) .home__heading { margin-top: var(--space-10); font: 600 18px/26px var(--font-sans); color: var(--color-ink); text-transform: none; letter-spacing: 0; }
 /* Review round 3: "Your books" heads the section, so the chart's own title under it goes on home. */
 .screen:has(> .stage--home) .books-chart__title { display: none; }
+/* rikk's third review: on home each book is one compact row, read like a ranked table: its name,
+   its bar on the zero line every row shares, and its result; under it, small, its trades and its
+   win rate against break-even. The two-mark track goes: its sentence says the same. */
+.screen:has(> .stage--home) .books-chart__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name result" "bar bar" "meta meta" "rate rate"; column-gap: var(--space-3); align-items: center; padding-block: var(--space-2); }
+.screen:has(> .stage--home) .books-chart__head { display: contents; }
+.screen:has(> .stage--home) .books-chart__name { grid-area: name; }
+.screen:has(> .stage--home) .books-chart__result { grid-area: result; justify-self: end; }
+.screen:has(> .stage--home) .books-chart__row > .books-chart__bar, .screen:has(> .stage--home) .books-chart__row > .books-chart__bar-link { grid-area: bar; }
+.screen:has(> .stage--home) .books-chart__meta { grid-area: meta; margin: 0; }
+.screen:has(> .stage--home) .books-chart__rate-line { grid-area: rate; }
+.screen:has(> .stage--home) .books-chart__meta, .screen:has(> .stage--home) .books-chart__rate-line { font-size: 13px; line-height: 18px; color: var(--color-muted); }
+.screen:has(> .stage--home) .books-chart__rate { display: none; }
+/* Its key describes those marks, so it goes with them on home; each row says both in words. */
+.screen:has(> .stage--home) .books-chart__key { display: none; }
 /* Each book's row prints its own result and win rate, so home leaves out the shared axes. */
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
 /* Scope home: the charges basis is one compact unit above the result (TICKET-828), the same words,
@@ -859,4 +873,11 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 /* With a mouse the dropdown's choices need no finger's 44px: tighter rows show more books. */
 @media (pointer: fine) {
   .screen:has(> .stage--home) .report-filter__panel .report-filter__choice { min-height: 32px; padding-block: 6px; }
+}
+
+
+/* A laptop: the bar sits between the name and the result, and the trades and win rate share the
+   line under it. */
+@media (min-width: 1024px) {
+  .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta rate rate"; }
 }
