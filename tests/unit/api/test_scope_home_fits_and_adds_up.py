@@ -531,3 +531,13 @@ def test_on_a_wide_screen_every_report_page_gives_the_dial_more_room():
     for block in blocks:
         for selector in re.findall(r"^\s*([^{}\n]+?)\s*\{", block, re.MULTILINE):
             assert selector.startswith(".screen:has(> .stage:not(.stage--door))"), selector
+
+
+def test_on_a_phone_the_worst_day_is_a_line_of_its_own():
+    """At 390px the worst day broke after its date, leaving its amount alone on the next line."""
+    worst = declared(".screen:has(> .stage--home) .books-chart__worst")
+    assert worst.get("white-space") == "nowrap", worst
+    css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
+    phone = css[: css.index("@media (min-width: 1024px)")]
+    assert ".screen:has(> .stage--home) .books-chart__worst { display: block; white-space: nowrap; }" in phone
+    assert ".screen:has(> .stage--home) .books-chart__sep { display: none; }" in phone
