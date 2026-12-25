@@ -3,6 +3,7 @@
     and Day / Week / Month chips. Every figure is decided in home_progress; the chips are links
     the server answers, so nothing here needs a script. -#}
 {%- set k = kpis %}
+{%- from "_missing.html" import fix_line %}
 <section class="hs-ap on-navy" data-hs-ap id="{{ how.anchor }}" aria-labelledby="hs-ap">
   <div class="hs-ap__head">
     <h2 class="hs-ap__title" id="hs-ap">Account progress{% if how.enough %} <span class="hs-ap__span">{{ how.first_day|day }} – {{ how.last_day|day }}</span>{% endif %}</h2>
@@ -26,14 +27,26 @@
     "clock": '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
   } %}
   <div class="hs-id">
+    {%- if tid.style %}
     <span class="hs-id__style" title="{{ tid.why }}">{{ tid.style }}</span>
+    {%- elif tid.style_missing %}
+    {#- TICKET-1464: the style is read from the hold; with no times, the chip says what is missing. #}
+    <span class="hs-id__chip hs-id__chip--missing"><span class="hs-id__text"><span class="hs-id__value">{{ tid.style_missing }}</span><span class="hs-id__label">your style</span></span></span>
+    {%- else %}
+    {#- No style read from a hold the file gave no times for (mx.timed_trips). #}
+    <span class="hs-id__style hs-id__style--none">{{ tid.why }}</span>
+    {%- endif %}
     {%- for c in tid.chips %}
-    <{{ 'a' if c.href else 'span' }} class="hs-id__chip"{% if c.href %} href="{{ c.href }}"{% endif %} style="--i: {{ loop.index }}">
+    <{{ 'a' if c.href else 'span' }} class="hs-id__chip{% if c.missing %} hs-id__chip--missing{% endif %}"{% if c.href %} href="{{ c.href }}"{% endif %} style="--i: {{ loop.index }}">
       <svg class="hs-id__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">{{ icons[c.icon]|safe }}</svg>
       <span class="hs-id__text"><span class="hs-id__value">{% if not c.fig %}{{ c.value }}{% elif c.fig[2] == "hold" %}{{ Figure(c.fig[0], c.fig[1])|hold }}{% elif c.fig[2] == "count" %}{{ Figure(c.fig[0], unit_noun())|count }}{% else %}{{ Figure(c.fig[0], c.fig[1]) }}{{ c.after }}{% endif %}</span><span class="hs-id__label">{{ c.label }}</span></span>
     </{{ 'a' if c.href else 'span' }}>
     {%- endfor %}
   </div>
+  {%- if tid.untimed %}
+  <p class="hs-id-note">{{ tid.untimed_lead }} <span class="num">{{ Figure(tid.untimed, "contract-days")|count }}</span> {{ tid.untimed_words }}</p>
+  {%- endif %}
+  {%- if fix is defined and fix %}{{ fix_line(fix, "hs-fix") }}{% endif %}
   {%- endif %}
   <div class="hs-kpis">
     <a class="hs-kpi hs-kpi--net" href="{{ k.net_href }}">

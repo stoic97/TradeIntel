@@ -176,7 +176,10 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     # He agrees to what the page asks, as the page offers it, and uploads the tradebook.
     picking = trader.send(asked, "/consent")
     assert (picking.status, picking.at) == (200, "/connect"), (picking.status, picking.at)
-    upload = trader.send(picking, "/connect", broker="dhan")  # step 1: he taps Dhan
+    connect = trader.send(picking, "/connect", broker="dhan")  # step 1: he taps Dhan
+    # Changed by hand for TICKET-1457: Dhan leads with Connect, so he taps the Upload tab.
+    assert (connect.status, connect.at) == (200, "/connect/dhan"), (connect.status, connect.at)
+    upload = trader.follow(connect, r"^/upload\?broker=dhan&mode=upload$")
     assert (upload.status, upload.at) == (200, "/upload"), (upload.status, upload.at)
     tradebook = {"file": ("tradebook.csv", TRADEBOOK.read_bytes(), "text/csv")}
     home = trader.send(upload, "/upload", files=tradebook)

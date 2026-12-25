@@ -3,7 +3,21 @@
 {% extends "layout.html" %}
 {% from "_components.html" import button, money %}
 {% block content %}
-  {%- if calc %}
+  {%- if own %}
+  {#- TICKET-1466: his broker's own charges, from the file he uploaded or his connection. They
+      are in his record already: nothing is offered to add. -#}
+  <p class="label label--plain">Your upload</p>
+  <h1 class="title">{{ words.STEP_TITLE }}</h1>
+  <dl class="facts-list">
+    <dt>{{ words.STEP_BEFORE }}</dt><dd>{{ money(own.before) }}</dd>
+    <dt>{{ own.label }}</dt><dd>{{ money(own.own, signed=false) }}</dd>
+    {%- if own.other %}
+    <dt>{{ words.OWN_OTHER }}</dt><dd>{{ money(own.other, signed=false) }}</dd>
+    {%- endif %}
+    <dt>{{ words.STEP_AFTER }}</dt><dd>{{ money(own.after) }}</dd>
+  </dl>
+  <p class="gross-line">{{ own.already }}</p>
+  {%- elif calc %}
   {#- The charges are calculated already: nothing to add, only the brokerage to change. -#}
   <p class="label label--plain">Your upload</p>
   <h1 class="title">{{ words.STEP_TITLE }}</h1>
@@ -19,7 +33,8 @@
     <dt>Your result, from your file</dt><dd>{{ money(gross) }}</dd>
   </dl>
   {%- endif %}
-  {%- if charges %}
+  {%- if own %}
+  {%- elif charges %}
   {% include "scope/_charges_line.html" %}
   {%- elif calc %}
   {%- elif no_reader_line %}
@@ -61,7 +76,7 @@
     <div class="screen__actions">{{ button("Save", block=true) }}</div>
   </form>
   {%- endif %}
-  {%- if no_reader_line %}
+  {%- if no_reader_line or own %}
   {%- elif file_open %}
   <form method="post" action="/imports/{{ imp.id }}/charges" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -71,5 +86,5 @@
   {%- else %}
   <p class="body-small">A file from your broker is not open yet: we have not checked which one to ask for.</p>
   {%- endif %}
-  <div class="screen__actions">{{ button("See your record" if charges or no_reader_line or calc else "Skip this step", href="/", kind="text") }}</div>
+  <div class="screen__actions">{{ button("See your record" if charges or no_reader_line or calc or own else "Skip this step", href="/", kind="text") }}</div>
 {% endblock %}

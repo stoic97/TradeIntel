@@ -44,6 +44,18 @@ STEP_BEFORE = "Before charges"
 STEP_AFTER = "After charges"
 PICK = "Choose what you pay per executed order"
 
+# The charges step where the charges are his broker's own, from the file he uploaded or from
+# his connection (charges.record.own_charges): they are in his record already, so nothing is
+# offered to add. The label is charges.waterfall.own_name. New words, for D9 on the ticket.
+OWN_ALREADY = {
+    "file": "Your file already has {broker}'s charges, so there is nothing to add.",
+    "connection": "Your connection already gives {broker}'s charges, so there is nothing to add.",
+}
+# Beside them, on a record read from two files (Dhan's trade-level file and Global
+# Transactions), the trades only the file without charges has: their charges are worked out.
+# Not CALCULATED_LABEL, which is kept off a record whose broker states its charges. For D9.
+OWN_OTHER = "Charges Scope worked out from the published rates"
+
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
 

@@ -651,8 +651,31 @@ def has_times(trip: Trip) -> bool:
 
 
 def timed_trips(trips: list[Trip]) -> list[Trip]:
-    """The trades whose times the file gave: every trade of a file with times."""
+    """The trades whose times the file gave: every trade of a file with times.
+
+    The one check every figure that needs a time of day or a hold reads through (the hour a
+    trade was opened, how long it was held, the weekday-and-hour grid, the style read from the
+    median hold): a trade without its times is left out of it, never given midnight's."""
     return [t for t in trips if has_times(t)]
+
+
+def untimed(trips: list[Trip]) -> int:
+    """How many of these trades a figure read through ``timed_trips`` leaves out."""
+    return len(trips) - len(timed_trips(trips))
+
+
+NO_TIMES = "No times in your file"
+"""Said in place of a figure that needs times, on a record whose file gave none (D9-signed on
+the ticket that read Dhan's Global Transactions file)."""
+
+UNTIMED_ONE = "contract-day with no time is left out."
+UNTIMED_MANY = "contract-days with no times are left out."
+"""After the count of a record's day-level lines a time-based figure leaves out, where some
+trades have their times and some don't. New words, pending D9."""
+
+
+def untimed_words(n: int) -> str:
+    return UNTIMED_ONE if n == 1 else UNTIMED_MANY
 
 
 def held_past_day(trips: list[Trip]) -> HeldPastDay:

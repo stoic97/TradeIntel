@@ -598,5 +598,6 @@ def home_context(request, sess, trader, trips, imp) -> dict:
             today,
             worst,
             YV.home_link_year(trips, today),
+            SM.fields_missing(trips),
         ),
     }

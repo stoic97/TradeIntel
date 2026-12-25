@@ -7,6 +7,9 @@ step a trade's charges sit in depends on where they came from:
 * **calculated** (912's rate table): each component its own step, named as a contract note
   writes it.
 * **tradebook** (his file carried them): one step, "Charges in your tradebook".
+* **his broker's own, from the file he uploaded or his connection** (Dhan's Global
+  Transactions, ``record.own_charges``): one step, "Dhan's own charges, from your file" (or
+  "from your connection"), the broker named from the record.
 * **his charges file**: one step, "Charges from your charges file". Where his own file covers
   a day (828, read on the page), its day total outranks anything else for that day and is
   shared across the day's trades with ``compute.share_day``, so a day sums to his figure.
@@ -53,6 +56,19 @@ NAMES = {
 }
 """Each step's name, as a contract note writes it."""
 
+OWN_NAMES = {
+    "file": "{broker}'s own charges, from your file",
+    "connection": "{broker}'s own charges, from your connection",
+}
+"""His broker's own charges, by where the record says they came from (``record.own_charges``).
+New words, for D9 on the ticket. With ``NAMES``, the one table every charges label is read from."""
+
+
+def own_name(broker: str, via: str) -> str:
+    """The step name of his broker's own charges, from his file or his connection."""
+    return OWN_NAMES[via].format(broker=broker)
+
+
 LEFT_OUT = frozenset({"not_priced", "none"})
 
 
@@ -65,6 +81,8 @@ class TripCharge:
     gross: Decimal
     source: str  # calculated, tradebook, file, or a left-out source
     components: dict[str, Decimal] = field(default_factory=dict)
+    own_label: str | None = None
+    """The "own" step's name, his broker's own charges, where it has one (``own_name``)."""
 
     @property
     def total(self) -> Decimal:
@@ -116,6 +134,9 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
     for c in sess.scalars(select(m.TripCharge).where(m.TripCharge.import_id == imp.id)):
         stored.setdefault(c.trip_row_id, []).append(c)
     old = not stored
+    via = statement_record.own_charges(sess, imp)
+    broker = statement_record.broker_name(imp) if via else None
+    own_label = own_name(broker, via) if via and broker else None
     out: list[TripCharge] = []
     for legs in _legs(sess, imp).values():
         first = legs[0]
@@ -135,7 +156,7 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
                     component, amount = cast(str, r.component), cast(Decimal, r.amount)
                     parts[component] = parts.get(component, ZERO) + amount
             elif source in ("tradebook", "statement"):
-                key = "tradebook" if source == "tradebook" else "file"
+                key = "tradebook" if source == "tradebook" else "own" if own_label else "file"
                 parts[key] = parts.get(key, ZERO) + leg.fees
         if sources & LEFT_OUT:
             source, parts = "none", {}
@@ -152,6 +173,7 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
                 gross=sum((leg.gross for leg in legs), ZERO),
                 source=source,
                 components=parts,
+                own_label=own_label if "own" in parts else None,
             )
         )
     return _his_file(sess, trader, imp, out)
@@ -179,23 +201,28 @@ def _his_file(
     return out
 
 
-def build(entries: Iterable[TripCharge], trips: list[mx.Trip]) -> Waterfall:
-    """The waterfall over the trades shown (the report filter's), largest step first."""
-    shown = {t.trip_id for t in trips}
+def build(entries: Iterable[TripCharge], trips: list[mx.Trip] | None) -> Waterfall:
+    """The waterfall over the trades shown (the report filter's), largest step first; over every
+    trade of the import where ``trips`` is None."""
+    entries = list(entries)
+    shown = {e.trip_id for e in entries} if trips is None else {t.trip_id for t in trips}
     mine = [e for e in entries if e.trip_id in shown]
     kept = [e for e in mine if e.source not in LEFT_OUT]
     if not kept:
         return Waterfall(ZERO, (), ZERO, (), len(mine))
     totals: dict[str, Decimal] = {}
     charged: dict[str, set[str]] = {}
+    names = dict(NAMES)
     for e in kept:
+        if e.own_label:
+            names["own"] = e.own_label
         for key, amount in e.components.items():
             totals[key] = totals.get(key, ZERO) + amount
             if amount:
                 charged.setdefault(key, set()).add(e.trip_id)
     steps = tuple(
         sorted(
-            (Step(k, NAMES.get(k, k), a, frozenset(charged.get(k, ()))) for k, a in totals.items()),
+            (Step(k, names.get(k, k), a, frozenset(charged.get(k, ()))) for k, a in totals.items()),
             key=lambda s: (-s.amount, s.name),
         )
     )
