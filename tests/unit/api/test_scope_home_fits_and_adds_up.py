@@ -303,3 +303,19 @@ def test_review_round_2_brings_the_hook_up():
 def test_the_headline_breaks_into_even_lines():
     """Review round 2: at 28px the headline left "it." alone on its third line."""
     assert declared(".home__verdict").get("text-wrap") == "balance"
+
+
+# ---------- review round 3 (phone at 390px, rikk's file) ----------
+
+
+def test_the_dropdown_panel_is_as_wide_as_the_screen_allows_not_the_pill():
+    """Round 2 made the filter an inline block as wide as its pill; a panel at 100% of that was
+    128px on a phone, wrapping every book."""
+    width = declared(".screen:has(> .stage--home) .report-filter__panel").get("width", "")
+    assert width == "min(440px, calc(100vw - 32px))", width
+
+
+def test_home_says_your_books_once():
+    """"Your books" heads the section; the chart's own "Each book on one scale" under it said the
+    section twice (its key already says every book is on one rupee scale)."""
+    assert declared(".screen:has(> .stage--home) .books-chart__title").get("display") == "none"
