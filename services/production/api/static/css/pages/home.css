@@ -193,6 +193,7 @@ body:has(.hs), .screen:has(.hs) { background: #F4F6FA; }
   .hs-id { order: 3; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: var(--space-3) calc(var(--gutter-phone) * -1) 0; padding: 0 var(--gutter-phone) 2px; }
   .hs-id::-webkit-scrollbar { display: none; }
   .hs-id > * { flex: none; scroll-snap-align: start; }
+  .hs-id-note { order: 3; margin: var(--space-2) 0 0; }
   .hs-kpis { order: 4; }
   .hs-find { order: 5; margin-bottom: var(--space-3); }
   .hs-ap__chips { order: 6; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0 0 var(--space-2); min-width: 0; }
