@@ -7,9 +7,11 @@
 {% from "_components.html" import button %}
 {% from "scope/hero/_forms.html" import side_line %}
 {% from "_rules_line.html" import rules_line %}
+{% from "_missing.html" import missing_tag %}
 
 {% macro group_said(g) -%}
-{%- if g.state == "unworked" -%}Not worked out yet.
+{%- if g.state == "not-in-file" and g.missing -%}{{ missing_tag(g.missing) }}
+{%- elif g.state == "unworked" -%}Not worked out yet.
 {%- elif g.state -%}Not enough trades yet.
 {%- elif g.sides -%}{{ side_line(g.sides[0]) }} {{ side_line(g.sides[1]) }}
 {%- else -%}{{ g.book }}: {{ g.line }}. {{ g.sentence }}.
@@ -29,8 +31,9 @@
 
 {% macro group_list(groups) -%}
 <ul class="home-groups" aria-label="The dial, group by group">
-  {%- for g in groups %}
-  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}"><a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a> <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
+  {#- Groups with their data first, those missing a field of the file after (TICKET-1464). #}
+  {%- for g in groups|sort(attribute="rank") %}
+  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}">{% if g.href %}<a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a>{% else %}<span class="home-groups__name home-groups__name--plain">{{ g.name }}</span>{% endif %} <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endmacro %}

@@ -110,6 +110,7 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     # the layout says the unit's line once. Nothing rendered is rewritten afterwards.
     unit = context.get("record_unit") or _record_unit(request, session, name, context)
     context["record_unit"] = unit
+    _with_missing(request, session, context, banner=not unit.single_trades)
     with units.counting(unit):
         return _templates(request).TemplateResponse(
             request=request, name=name, context=context, status_code=status_code
@@ -131,11 +132,15 @@ COUNTING_PAGES = (
     "rules_click.html",
     "budget",
     "challenge",
+    "process.html",
+    "week.html",
+    "year.html",
 )
 """The pages that count a record's lines, by template name (a prefix): the report, its facts,
 days and trade lists, the numbers, the charges, the reading of a file, the Journals, and the
-rules, budget and challenge pages where they count his record against a rule or a number. Each
-says the unit's line once where the unit isn't a trade. Upload, connect, consent and account
+rules, budget and challenge pages where they count his record against a rule or a number, Your
+process, Your week and his year. Each says the file's banner once where the unit isn't a trade
+(the file banner). Upload, connect, consent and account
 pages, and the screens where a rule or a number is set, describe files and settings, not
 counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
 
@@ -167,6 +172,36 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
         trader = sess.get(m.Trader, session.trader_id)
         imp = demo.current_import(sess, trader) if trader is not None else None
         return outcomes.unit_of(imp)
+
+
+def _with_missing(request: Request, session, context: dict, banner: bool) -> None:
+    """On a record of contract-days, the file's banner in the unit line's place,
+    by the record's reader (``scope_map.FILE_LINES``); and where a page names the fields its
+    views lack (``missing_fields``), its one fix line per field the banner's link doesn't fill."""
+    from services.production.api import scope_map as SM
+
+    missing = context.get("missing_fields")
+    if not banner and not missing:
+        return
+    adapter = _record_adapter(request, session, context)
+    if banner and "file_line" not in context:
+        context["file_line"] = SM.file_line(adapter)
+    if missing:
+        context["fix"] = SM.page_fix(missing, adapter, banner)
+
+
+def _record_adapter(request: Request, session, context: dict) -> str | None:
+    """The reader of the record a page is drawn from: the upload it is about, else the
+    signed-in trader's own record."""
+    imp = context.get("imp")
+    if imp is None and session is not None:
+        from services.production import demo
+
+        with make_session(request.app.state.engine) as sess:
+            trader = sess.get(m.Trader, session.trader_id)
+            imp = demo.current_import(sess, trader) if trader is not None else None
+            return getattr(imp, "adapter_id", None)
+    return getattr(imp, "adapter_id", None)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:
@@ -581,29 +616,49 @@ def account_page(
     recovery_note: str | None = None,
 ):
     """Your account; ``new_key`` is an API key just made, shown on this one page and never
-    again. ``google_error`` is the one line a Google connect or disconnect was refused with."""
+    again. ``google_error`` is the one line a Google connect or disconnect was refused with.
+
+    Drawn on Home's wide page (``hs-body``) as one story. The broker shows once, in Your brokers,
+    so the account chip is not drawn. Your uploads lists the newest
+    ``your_accounts.UPLOADS_SHOWN``. The hero reads ``record`` (``your_accounts.record``) and the
+    rows' first ``connect_href``.
+
+    Your data and Settings' line come from ``your_accounts`` as finished words."""
     from services.production.api import your_accounts
 
     imports = sess.scalars(
-        select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
+        select(m.Import)
+        .where(m.Import.trader_id == trader.id)
+        .order_by(m.Import.id.desc())
+        .limit(your_accounts.UPLOADS_SHOWN)
     ).all()
     current = loader.current_import(sess, trader)
+    read_again_id = current.id if current and pl.read_again_due(sess, current) else None
+    if read_again_id is not None and all(imp.id != read_again_id for imp in imports):
+        # The upload his record reads, due a re-read, is older than the newest few: it is
+        # listed after them, so its offer to read it again is still on the page.
+        imports = [*imports, current]
     return page(
         request,
         "account.html",
         status_code=status_code,
         title="Your account",
+        body_class="hs-body",
+        account_chip=None,
         display_name=trader.display_name,
         login_id=trader.login_id,
         imports=imports,
         changes=_upload_changes(sess, trader),
-        read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
+        read_again_id=read_again_id,
         reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
         api_keys=api_keys.live(sess, trader),
         new_key=new_key,
         developers=api_keys.DEVELOPERS,
         your_accounts=your_accounts.for_trader(sess, trader),
         accounts_words=your_accounts,
+        record=your_accounts.record(sess, trader),
+        your_data=your_accounts.your_data(),
+        most_you_lose=your_accounts.most_you_lose(sess, trader),
         google=sess.scalars(
             select(m.GoogleSignIn).where(m.GoogleSignIn.trader_id == trader.id)
         ).first(),

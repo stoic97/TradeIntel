@@ -152,7 +152,7 @@ def test_a_chapter_page_is_the_kits_shape(n):
     assert f'<p class="label">CHAPTER {n} OF 4</p>' in page
     assert f'<h1 class="title fact__title">{c.name}</h1>'.replace("'", "&#39;") in page
     assert f"{len(c.facts)} facts, counted from your file." in page
-    assert '<header class="stage' not in page and "scope__svg" not in page  # no dial (1242)
+    assert '<header class="stage on-navy" aria-label="The Scope">' in page
     assert page.count('<a class="story-card') == len(c.facts)
     for f in c.facts:  # each card opens its fact, in slice order
         assert f'href="{S.fact_href(f.key)}"' in page

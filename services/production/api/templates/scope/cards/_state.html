@@ -5,7 +5,7 @@
     state is and how many trades there are so far. -#}
 {%- if f.state == "not-in-file" %}
 <a class="story-card story-card--state story-card--dashed" href="{{ f.href }}">
-  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>Not in your file</span>
+  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>{{ f.missing or "Not in your file" }}</span>
   <span class="story-card__head"><span class="story-card__num">{{ Figure(number, "card") }}</span><span class="story-card__title">{{ f.title }}</span><span class="story-card__figure story-card__figure--state">—</span></span>
   {%- if f.key == "charges" %}
   <span class="body">No trade in this upload carries a charge: your file has none, and none were worked out for it.</span>
@@ -24,15 +24,15 @@
 </a>
 {%- elif f.state == "single-trades" %}
 <a class="story-card story-card--state story-card--dashed" href="{{ f.href }}" data-state="single-trades">
-  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>Not in your file</span>
+  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>{{ f.missing or "Not in your file" }}</span>
   <span class="story-card__head"><span class="story-card__num">{{ Figure(number, "card") }}</span><span class="story-card__title">{{ f.title }}</span><span class="story-card__figure story-card__figure--state">—</span></span>
   <span class="story-card__foot"><span>What is missing, in full</span><span aria-hidden="true">›</span></span>
 </a>
 {%- elif f.state == "no-times" %}
 <a class="story-card story-card--state story-card--dashed" href="{{ f.href }}">
-  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>No times in your file</span>
+  <span class="result-state__tag"><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>{{ f.missing or "Not in your file" }}</span>
   <span class="story-card__head"><span class="story-card__num">{{ Figure(number, "card") }}</span><span class="story-card__title">{{ f.title }}</span><span class="story-card__figure story-card__figure--state">—</span></span>
-  <span class="body">Your file gives each trade its day and not its time, so this isn't counted. A file with times, such as Dhan's trade history, counts it.</span>
+  <span class="body">Your file gives each trade its day and not its time, so this isn't counted.</span>
   <span class="story-card__foot"><span>What is missing, in full</span><span aria-hidden="true">›</span></span>
 </a>
 {%- else %}

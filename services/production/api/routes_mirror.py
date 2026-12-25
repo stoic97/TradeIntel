@@ -28,7 +28,7 @@ from services.production.accounts.file_store import CannotDecrypt, FileStore, No
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import (
-    charges_words,
+    charges_line,
     day_chart,
     fact_reads,
     formatting,
@@ -318,17 +318,8 @@ def scope_home(request: Request):
         charges = charge_record.build(sess, trader, imp)
         calculated = charge_record.calculated(sess, imp)
         charges_known = charge_record.known(sess, imp)
-        calc = (
-            {
-                "total": charge_record.calculated_total(sess, imp),
-                "not_priced": charge_record.not_priced_reasons(sess, imp),
-                "exercise_left_out": charge_record.exercise_left_out(sess, imp),
-                "dhan": charges_words.counts_one_order_a_side(imp.adapter_id),
-                "since": charges_words.table_start(),
-            }
-            if calculated
-            else None
-        )
+        # Over the trades shown, so the line and the figure before charges go with the headline.
+        calc = charges_line.of(sess, imp, trips) or charges_line.total_only(sess, imp)
         declared = rb.in_force(rb.for_trader(sess, trader), trader_today().isoformat())
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
@@ -371,6 +362,7 @@ def scope_home(request: Request):
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
         start_here=HG.start_here(items),
+        missing_fields=SM.fields_missing(trips),  # TICKET-1464: one fix line per field it lacks
         rules_home=_rules_home(request, history, imp),
         **home,
     )
@@ -652,6 +644,8 @@ def scope_fact(request: Request, key: str):
         tour=SM.tour(key, counted_days),
         answers=SF.short_answers(figs),
         f=figs[key],
+        # TICKET-1464: the field its state names, for the page's one fix line (routes_identity)
+        missing_fields=SM.fields_of(key) if figs[key]["missing"] else frozenset(),
         facts=figs,
         # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
         books_open=request.query_params.get("books") == "open",

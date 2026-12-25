@@ -279,6 +279,7 @@ SIGNED = {
     "median hold",
     "trades a day",
     "busiest hour",
+    "your style",  # the style's own label where the file has no times (1464, comment 19336)
     "Net P&L",
     "Batting average",
     "needed",

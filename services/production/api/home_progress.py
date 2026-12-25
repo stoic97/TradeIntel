@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import replace as dc_replace
 from decimal import ROUND_HALF_UP, Decimal
+from typing import cast
 
 from markupsafe import Markup, escape
 
@@ -25,6 +26,10 @@ from services.production.mirror import metrics as mx
 TENTH = Decimal("0.1")
 SCALP_SECONDS = 15 * 60
 """A median hold under this is "Scalper"."""
+
+TIMED_ONLY = "The hold and the hour read the trades with times:"
+"""Before the count of contract-days with no times the ID strip leaves out. New words, pending
+D9."""
 
 
 def trades_href(**filters) -> str:
@@ -40,13 +45,17 @@ def _median(values: list[int]) -> int:
 # ---------- Who you are: the trader ID strip ----------
 
 
-def style(trips) -> tuple[str, str]:
+def style(trips) -> tuple[str | None, str]:
     """How he trades, as one word and the reason under it (the D9 rule, as signed): more than
     half his trades held past the day is "Positional"; else a median hold under 15 minutes is
-    "Scalper"; else "Intraday". A description, never a grade."""
-    med = _median([t.holding_seconds for t in trips])
+    "Scalper"; else "Intraday". A description, never a grade. The hold is read from the trades
+    whose times the file gave (``mx.timed_trips``): with none, no word is read from it."""
     if mx.held_past_day(trips).count * 2 > len(trips):
         return "Positional", "From your trades: most were held past the day"
+    timed = mx.timed_trips(trips)
+    if not timed:
+        return None, mx.NO_TIMES
+    med = _median([t.holding_seconds for t in timed])
     if med < SCALP_SECONDS:
         return "Scalper", "From your median hold: under 15 minutes"
     return "Intraday", "From your median hold: 15 minutes or more, closed the same day"
@@ -59,6 +68,7 @@ def trader_id(trips) -> dict[str, object] | None:
     if not trips:
         return None
     word, why = style(trips)
+    timed = mx.timed_trips(trips)  # the hold and the hour need times: only these have them
     out: list[dict[str, object]] = []
     books = mx.book_groups(trips)
     if books:
@@ -83,15 +93,7 @@ def trader_id(trips) -> dict[str, object] | None:
                 "href": None,
             }
         )
-    out.append(
-        {
-            "icon": "hold",
-            "value": formatting.hold(_median([t.holding_seconds for t in trips])),
-            "fig": (_median([t.holding_seconds for t in trips]), "seconds", "hold"),
-            "label": "median hold",
-            "href": SM.fact_href("held", lens=False),
-        }
-    )
+    out.append(_hold_chip(timed))
     out.append(
         {
             "icon": "count",
@@ -101,20 +103,73 @@ def trader_id(trips) -> dict[str, object] | None:
             "href": None,
         }
     )
-    hours: dict[int, int] = defaultdict(int)
-    for t in trips:
-        hours[t.entry_ts.hour] += 1
-    h = max(hours, key=lambda k: (hours[k], -k))
-    out.append(
+    out.append(_hour_chip(timed))
+    # Some trades with times and some without: the hold and the hour say what they leave out.
+    left_out = mx.untimed(trips) if timed else 0
+    return _with_missing(
         {
-            "icon": "clock",
-            "value": f"{h:02d}:00–{h + 1:02d}:00",
-            "fig": (f"{h:02d}:00–{h + 1:02d}:00", "hours", "text"),
-            "label": "busiest hour",
-            "href": SM.hero_href("clock"),
-        }
+            "style": word,
+            "why": why,
+            "chips": out,
+            "untimed": left_out,
+            "untimed_lead": TIMED_ONLY,
+            "untimed_words": mx.untimed_words(left_out),
+        },
+        SM.fields_missing(trips),
     )
-    return {"style": word, "why": why, "chips": out}
+
+
+CHIP_VIEWS = {"hold": "home:hold", "clock": "home:hour"}
+"""The ID strip's chips that read a field, by icon, as scope_map.VIEW_FIELDS tags them; the
+style word is "home:style"."""
+
+
+def _with_missing(tid: dict, missing: frozenset[str]) -> dict:
+    """Where the record lacks a field a chip reads, the chip stays in its place
+    with no figure and no link, its value the short words ("No trade times") over its own
+    label; the style word the hold would give becomes such a chip too."""
+    chips = []
+    for c in tid["chips"]:
+        view = CHIP_VIEWS.get(cast(str, c["icon"]))
+        lacks = SM.missing_for(view, missing) if view else []
+        if lacks:
+            c = {**c, "value": SM.short_words(lacks), "fig": None, "missing": True, "href": None}
+        chips.append(c)
+    style = SM.missing_for("home:style", missing)
+    return {
+        **tid,
+        "chips": chips,
+        "style_missing": SM.short_words(style) if style and tid["style"] is None else None,
+    }
+
+
+def _hold_chip(timed) -> dict[str, object]:
+    """The median hold, over the trades whose times the file gave; with none, the words."""
+    hold = _median([t.holding_seconds for t in timed]) if timed else None
+    return {
+        "icon": "hold",
+        "value": mx.NO_TIMES if hold is None else formatting.hold(hold),
+        "fig": None if hold is None else (hold, "seconds", "hold"),
+        "label": "median hold",
+        "href": SM.fact_href("held", lens=False),
+    }
+
+
+def _hour_chip(timed) -> dict[str, object]:
+    """The hour he opened most trades in (a tie goes to the earlier), over the trades with
+    times; with none, the words."""
+    hours: dict[int, int] = defaultdict(int)
+    for t in timed:
+        hours[t.entry_ts.hour] += 1
+    h = max(hours, key=lambda k: (hours[k], -k)) if hours else None
+    said = None if h is None else f"{h:02d}:00–{h + 1:02d}:00"
+    return {
+        "icon": "clock",
+        "value": mx.NO_TIMES if said is None else said,
+        "fig": None if said is None else (said, "hours", "text"),
+        "label": "busiest hour",
+        "href": SM.hero_href("clock"),
+    }
 
 
 def median_per_day(trips) -> int:

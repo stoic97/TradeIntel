@@ -111,10 +111,10 @@ FRESH_TOKEN = "If the token has ended, generate a fresh token on {name} and past
 """A token broker's answer that the token must be made again. The phrase below is a link to
 the broker's token page wherever a refusal says it."""
 FRESH_TOKEN_WORDS = "generate a fresh token"
-ALREADY = "Your {name} account {account} is already connected. You can see it in Your accounts."
+ALREADY = "Your {name} account {account} is already connected. You can see it in Your brokers."
 """The same broker account connected for him already: said by its last four only, with a link
 to the list of his connections. One connection per broker stays."""
-ACCOUNTS_WORDS = "Your accounts"
+ACCOUNTS_WORDS = "Your brokers"
 ACCOUNTS_HREF = "/account#accounts"
 
 
@@ -687,7 +687,7 @@ def already_connected(key: str, account: str) -> str:
 
 def refusal(key: str, sentence: str) -> Refusal:
     """A route's refusal ready for the frame: "generate a fresh token" links to a token broker's
-    token page, and "Your accounts" to the list of his connections. Any other sentence is
+    token page, and "Your brokers" to the list of his connections. Any other sentence is
     printed as it is."""
     g = BY_BROKER[key]
     low = sentence.lower()
