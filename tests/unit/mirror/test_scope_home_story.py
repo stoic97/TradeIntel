@@ -35,8 +35,9 @@ def test_the_right_side_reads_as_one_story_in_order(client):
         "Counted from your file",
         "data-start-here=",
         'class="home-groups"',
+        "The rest of your dial",
         "Your books",
-        "The full report, page by page",
+        'class="body home__report"',
     ]
     at = [body.index(mark) for mark in order if mark]
     assert at == sorted(at), [mark for mark in order if mark]
@@ -103,40 +104,44 @@ def test_a_first_visit_has_one_way_to_start_and_no_second_button(client):
     assert "Next to read" not in body
 
 
-def test_once_reading_has_begun_the_chapter_holding_the_next_page_says_so(client, monkeypatch):
-    from services.production.api import routes_mirror
-    from services.production.api import scope_map as S
-
-    monkeypatch.setattr(routes_mirror, "_read_pages", lambda request: frozenset({S.PAGES[0].key}))
-    body = body_of(client.get("/mirror").text)
-    chapter, _ = S.chapter_of(S.PAGES[1].key)
-    row = body[body.index(f'href="{S.chapter_href(chapter.number, from_home=True).replace("&", "&amp;")}"') :]
-    row = row[: row.index("</li>")]
-    assert f">Next to read: {S.PAGES[1].title} ›</a>" in row, row[:400]
-    assert ">Continue: " not in body
-
-
 def test_scope_home_leaves_your_process_to_home(client):
     """rikk: "Your process ... it is part of home right? then why are we repeating here?" Home's
     Your process card links it; Scope home no longer repeats it."""
     assert 'href="/process"' not in body_of(client.get("/mirror").text)
 
 
-# ---------- rikk's fifth review: the dial's parts and the chapters said the same thing twice ----------
+# ---------- rikk's sixth review (26 Dec 2026): one structure, the dial's ----------
+# "in scope dials headers ... then below chapters, how trader will connect? ideally, scope dial
+# should have these 4 chapters." Home tells the dial's story in the dial's own names; the four
+# chapters, named and cut another way, leave home (the chapter pages are rebuilt next).
 
 
-def test_the_chapters_are_a_table_of_contents_not_a_second_story(client):
-    """The dial's four parts carry the page's findings; three chapter teasers repeated them with
-    other numbers (Crude's 29 of 100 needs 39 beside every book's 29 of 100 at 38). On home the
-    chapters list the report: each title, its pages, no teaser."""
+def test_home_lists_no_chapters_only_the_way_into_the_whole_report(client):
     from services.production.api import scope_map as S
 
     body = body_of(client.get("/mirror").text)
-    assert "The full report, page by page" in body
-    rows = re.findall(r'<li class="home__chapter[^"]*">(.*?)</li>', body, flags=re.DOTALL)
-    assert len(rows) == 4, rows
-    for chapter, row in zip(S.CHAPTERS, rows):
-        assert '<p class="body">' not in row, row
-        pages = len(chapter.facts)
-        assert f'<span class="home__chapter-pages">{pages} pages</span>' in row, row
-    assert "same-day trades made money" not in body
+    assert 'class="home__chapter' not in body
+    for chapter in S.CHAPTERS:
+        assert f"{chapter.number} · {chapter.name}" not in body, chapter.name
+    line = body[body.index('class="body home__report"') :]
+    line = line[: line.index("</p>")]
+    first = S.chapter_href(1, from_home=True).replace("&", "&amp;")
+    assert f'<a class="link" href="{first}">The full report, all {len(S.PAGES)} pages ›</a>' in line
+
+
+def test_the_three_rows_are_named_as_the_rest_of_the_dial(client):
+    body = body_of(client.get("/mirror").text)
+    heading = body.index("The rest of your dial")
+    assert heading < body.index('class="home-groups"'), "the rows read as the dial's other parts"
+    assert body.index("data-start-here=") < heading
+
+
+def test_once_reading_has_begun_the_next_page_sits_beside_the_whole_report(client, monkeypatch):
+    from services.production.api import routes_mirror
+    from services.production.api import scope_map as S
+
+    monkeypatch.setattr(routes_mirror, "_read_pages", lambda request: frozenset({S.PAGES[0].key}))
+    body = body_of(client.get("/mirror").text)
+    line = body[body.index('class="body home__report"') :]
+    line = line[: line.index("</p>")]
+    assert f">Next to read: {S.PAGES[1].title} ›</a>" in line, line
