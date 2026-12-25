@@ -6,7 +6,7 @@
 {% extends "layout.html" %}
 {% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button, chart_caption %}
 {% set nav = "scope" %}
-{% from "_verdict.html" import came, held, verdict_sentence %}
+{% from "_verdict.html" import came, held, verdict_sentence, verdict_detail %}
 {% from "scope/_start_here.html" import start_here_card, group_list %}
 {% block stage %}
 <header class="stage stage--home on-navy">
@@ -22,6 +22,8 @@
 {% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
   <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
   <h1 class="title fact__title home__verdict">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
+  {%- set detail = verdict_detail(verdict) %}{% if detail|trim %}
+  <p class="body home__verdict-detail">{{ detail }}</p>{% endif %}
   {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
   {#- Start here, then the dial's other three parts: the dial's words, read after the headline, so
       the shaded wedge is said once (rikk's review of 25 Dec 2026). #}

@@ -21,6 +21,15 @@
 {%- set shown = [books.options, books.others] %}
 {%- if verdict.options_trades %}Your option trades {{ came(verdict.options_net, shown[0]|abs) }}.
   {%- if verdict.others_trades %} {% if verdict.made_back and verdict.others_net == verdict.standout.net %}{{ verdict.standout.symbol }}{{ held(verdict.standout) }}{% if verdict.standout.held_days %},{% endif %} made back {{ amount(verdict.standout.net, "gain") }} of it.
-  {%- elif verdict.made_back %}{#- The book holds more than its standout: the book's figure first, so the sentence adds up to the result, then the standout and what it made. #}Your stock, ETF and futures trades {% if verdict.others_net < -verdict.options_net %}made back {{ amount(shown[1]|abs, "gain") }} of it{% else %}{{ came(verdict.others_net, shown[1]|abs) }}{% endif %}; {{ verdict.standout.symbol }}{{ held(verdict.standout) }}{% if verdict.standout.held_days %},{% endif %} made {{ amount(verdict.standout.net, "gain") }}.{% else %}Your stock, ETF and futures trades {{ came(verdict.others_net, shown[1]|abs) }}.{% endif %}{% endif %}
+  {%- elif verdict.made_back %}{#- The book holds more than its standout: the book's figure, so the sentence adds up to the result; the standout is verdict_detail's line under it. #}Your stock, ETF and futures trades {% if verdict.others_net < -verdict.options_net %}made back {{ amount(shown[1]|abs, "gain") }} of it{% else %}{{ came(verdict.others_net, shown[1]|abs) }}{% endif %}.{% else %}Your stock, ETF and futures trades {{ came(verdict.others_net, shown[1]|abs) }}.{% endif %}{% endif %}
 {%- else %}Your trades {{ came(verdict.others_net, verdict.others_size) }}.{% endif -%}
+{%- endmacro %}
+
+{#- The line under the headline when the stocks book holds more than its standout: the standout and
+    what it made (rikk's review of 25 Dec 2026). Empty when the standout is the whole book, which the
+    headline already names. -#}
+{% macro verdict_detail(verdict) -%}
+{%- if verdict.options_trades and verdict.others_trades and verdict.made_back and verdict.others_net != verdict.standout.net -%}
+{{ verdict.standout.symbol }}{{ held(verdict.standout) }}{% if verdict.standout.held_days %},{% endif %} made {{ amount(verdict.standout.net, "gain") }} of that.
+{%- endif -%}
 {%- endmacro %}

@@ -251,6 +251,14 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .screen:has(> .stage--home) .account-chip { border: 0; padding: 0; margin: 0 0 var(--space-2); }
 /* Start here follows the headline on the page itself now, not on the navy dial card. */
 .screen__body > .start-here { margin-top: var(--space-6); }
+/* Scope home: the charges basis is one compact unit above the result (TICKET-828), the same words,
+   tight, with its two taps side by side; the filter's one line sits by the broker line. Home only:
+   gross-line is every page's class. */
+.screen:has(> .stage--home) .screen__body > .gross-line { margin: var(--space-1) 0; }
+.screen:has(> .stage--home) .screen__body > .charges-tap { display: inline-block; margin: 0 var(--space-4) 0 0; vertical-align: top; }
+.screen:has(> .stage--home) .screen__body > .charges-tap__change { display: inline-block; margin: 0; vertical-align: top; }
+.screen:has(> .stage--home) .report-filter { margin: 0; }
+.home__verdict-detail { margin-top: var(--space-2); color: var(--color-ink-2, var(--color-muted)); }
 /* Scope home's headline on a phone: a sentence to read, not a poster (the dial is the hero). */
 .home__verdict { font-size: 28px; line-height: 34px; }
 .home__books, .home__chapters { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
