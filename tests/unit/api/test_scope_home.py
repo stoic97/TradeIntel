@@ -54,8 +54,9 @@ def test_home_is_the_kits_page():
     page = home_page()
     assert '<header class="stage stage--home on-navy">' in page
     assert '<span class="lockup__name">PlusEV</span>' in page
-    assert '<p class="label">Counted from your file</p>' in page
-    assert '<h1 class="title fact__title">Your option trades' in page
+    # The Scope home review (rikk, 25 Dec 2026) gave the label its own class for its spacing.
+    assert '<p class="label home__eyebrow">Counted from your file</p>' in page
+    assert '<h1 class="title fact__title home__verdict">Your option trades' in page
     assert (
         "40 trades · 8 trading days · before charges</span><span>No buy or sell calls, ever.</span>"
         in page

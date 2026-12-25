@@ -46,7 +46,7 @@ def test_every_book_figure_takes_its_signs_colour_a_thin_book_included(sample):
 
 
 def test_the_sentence_colours_lost_red_and_made_back_green(sample):
-    sentence = sample.split('<h1 class="title fact__title">', 1)[1].split("</h1>", 1)[0]
+    sentence = sample.split('<h1 class="title fact__title home__verdict">', 1)[1].split("</h1>", 1)[0]
     lost = re.search(r'lost <span class="num num--(\w+)">', sentence)
     back = re.search(r'made back <span class="num num--(\w+)">', sentence)
     assert lost and lost.group(1) == "loss", sentence
@@ -55,7 +55,7 @@ def test_the_sentence_colours_lost_red_and_made_back_green(sample):
 
 
 def test_a_book_of_one_instrument_names_it_and_an_option_book_does_not(sample):
-    sentence = words(sample.split('<h1 class="title fact__title">', 1)[1].split("</h1>", 1)[0])
+    sentence = words(sample.split('<h1 class="title fact__title home__verdict">', 1)[1].split("</h1>", 1)[0])
     symbol = re.search(r"\. ([A-Z][A-Z0-9&-]+), held", sentence).group(1)
     rows = books(sample)
     stocks = rows["Stocks and ETFs"][1]
