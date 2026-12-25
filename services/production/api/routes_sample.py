@@ -5,7 +5,8 @@ upload sits behind an account and the consent page. This is the way in before ei
 
 **One record, read once.** The demo tradebook goes through the ordinary upload path
 (``routes_upload._ingest``) into one account kept for it, the first time anyone opens a
-sample page, and again only when the file changes. Every figure is still the pipeline's.
+sample page, and again when the file changes or another version of Scope is running, so the
+footer names the version running now. Every figure is still the pipeline's.
 A visitor gets the same pages the report routes draw, from that one record.
 
 **Nothing per visitor.** No account, no cookie of ours, no row. The report routes are
@@ -60,7 +61,8 @@ def _file_sha256() -> str:
 
 
 def sample_trader_id(request: Request) -> int:
-    """The sample account, read from the demo file if it isn't yet, or if the file changed."""
+    """The sample account, read from the demo file if it isn't yet, if the file changed, or if
+    another version of Scope read it: its footer names the version that did, as an upload's."""
     sha = _file_sha256()
     with _READING, make_session(request.app.state.engine) as sess:
         trader = sess.scalars(
@@ -83,6 +85,7 @@ def sample_trader_id(request: Request) -> int:
         read = (
             current is not None
             and cast(m.RawFile, sess.get(m.RawFile, current.raw_file_id)).sha256 == sha
+            and current.code_version == request.app.state.code_version
         )
         if not read:
             routes_upload._ingest(
