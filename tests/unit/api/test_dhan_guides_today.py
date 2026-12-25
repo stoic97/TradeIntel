@@ -1,0 +1,336 @@
+"""TICKET-1457: Dhan's Connect is the main way in, with every step written as Dhan shows it today,
+and the Global Transactions upload is the fallback.
+
+Gate 1: the Dhan choice leads with Connect Dhan and says what each way gives; after a Global-only
+upload, one line offers "Connect Dhan to add your trade times", once. Gate 2: the Connect guide
+walks Dhan's screens as they are on 25 Dec 2026, one step each, plus a line on Dhan's algo-terms
+notice. Gate 3: the token lasts 24 hours, and the expiry line says when he is asked again, and
+that connecting again is the last three steps. Gate 4: the upload guide walks the Global
+Transactions export through Journal by Dhan, says old TRADE_HISTORY_CSV files still join, and
+the upload page no longer promises a Dhan trader "every executed trade, with the time of day".
+Gate 5 (D9, the phone walk on staging) is on the ticket.
+
+Every sentence below is typed from the ticket's gate and Dhan's screens as walked on a real
+account on 25 Dec 2026 (the screen names in capitals are Dhan's own), never read back from
+connect_guides.py or brokers.py. The files are the made-up pair in tests/helpers.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime, timedelta
+from html import unescape
+
+from sqlalchemy import select
+
+from services.production.db import models as m
+from services.production.db.session import make_session
+from tests.helpers import worlds
+from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
+from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
+from tests.helpers.form_token import token_for
+
+APP_NAME = "PlusEV Scope"  # the epic's ruling, 18758 item 2
+
+# ---------- the words, from the gate and Dhan's screens of 25 Dec 2026 ----------
+
+CONNECT_GIVES = (
+    "Connect Dhan and Scope fetches every trade with its time of day, and Dhan's own charges "
+    "on each."
+)
+UPLOAD_GIVES = (
+    "Upload Dhan's Global Transactions file instead and you get one line for each contract on "
+    "each day, with Dhan's charges and no times."
+)
+ADD_TIMES = "Connect Dhan to add your trade times."
+
+CONNECT_STEPS = [
+    (
+        "Open DhanHQ Trading APIs",
+        "Use the button above and log in to Dhan Web. Then tap your name (top right), My "
+        "Profile, then DhanHQ Trading APIs. No developer sign-up is needed.",
+        [],
+    ),
+    (
+        "Subscribe to the free plan",
+        "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap Subscribe "
+        "Plan for FREE. Scope uses only its Past Trades, which reads your trades and places "
+        "none. Until the plan is on, Dhan's Generate Access Token does nothing, with no message.",
+        [],
+    ),
+    (
+        "Keep the switch on Access Token",
+        "Open the Generate Access Token / API Key tab and keep the switch at the top right on "
+        "Access Token. If the form asks for a Redirect URL, the switch is on API Key: flip it "
+        "back.",
+        [],
+    ),
+    (
+        "Fill in Dhan's form",
+        "Fill it in as below and tap Generate Access Token. If Dhan shows its notice about "
+        "developing your own algorithms, you can accept it: Scope never places an order, it "
+        "only reads your trades.",
+        [
+            ("Application name", APP_NAME, True),
+            ("Token validity", "24 Hours", False),
+            ("Postback URL", "Leave empty", False),
+        ],
+    ),
+    (
+        "Copy the token and your Client ID",
+        "Dhan shows the token only once, so keep its page open while you copy it. Your Client "
+        "ID is the number on your Dhan profile, the same one in Dhan's file names. Paste both "
+        "here and tap Connect Dhan.",
+        [],
+    ),
+]
+EXPIRY = (
+    "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next time "
+    "you open it: steps 3 to 5 once more, since the free plan stays on."
+)
+
+UPLOAD_STEPS = [
+    "On Dhan Web, tap your name, then My Profile, then Statements & Reports. Journal by Dhan "
+    "opens in a new tab.",
+    "In its left menu, open Statements & Reports, then Equity & F&O, then Global Transactions.",
+    "Choose the financial year (like FY 2026 - 27) and the dates, then tap CSV above the table.",
+    "Drop the files here, one for each financial year.",
+]
+UPLOAD_NOTE = (
+    "Dhan's Global Transactions file has one line for each contract on each day, with Dhan's "
+    "own charges, but no trade times. A TRADE_HISTORY_CSV file you downloaded before still "
+    "works: drop both together, and for the days it covers, its times are used."
+)
+GENERAL_PROMISE = (
+    "The trade-level export from your broker — every executed trade, with the price and the "
+    "quantity. Not the profit-and-loss statement."
+)
+GENERAL_DHAN_STEPS = [
+    "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new tab.",
+    "Open Equity & F&O, then Global Transactions. Pick the financial year and the dates, then "
+    "press CSV above the table.",
+    "Upload the CSV. It has no trade times. A file named TRADE_HISTORY_CSV_<client>_<from>_<to> "
+    "from before also works, and its times are used.",
+]
+OLD_PROMISE = "every executed trade, with the time of day"
+
+# Never on a Dhan page: the API-key route and its one-time code, and partner apps by name.
+NEVER = ("TOTP", "one-time password", "Choose API Key", "switch to API Key", "partner")
+PARTNERS = ("Sensibull", "Tradetron", "Streak", "Opstra", "TradingView", "Smallcase", "Quantman")
+
+
+def said(html: str) -> str:
+    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def main_of(html: str) -> str:
+    return html.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def connect_steps(html: str) -> list[tuple[str, str, list[tuple[str, str, bool]]]]:
+    """The panel's steps as (title, body, boxed rows), boxed as (label, value, has Copy)."""
+    ol = re.search(r'<ol class="guide__steps connect-steps[^"]*"[^>]*>(.*?)</ol>', html, re.DOTALL)
+    assert ol, "the connect panel has numbered steps"
+    out = []
+    for li in re.findall(r'<li class="connect-steps__step">(.*?)</li>', ol.group(1), re.DOTALL):
+        title = said(re.search(r'<strong class="connect-steps__title">(.*?)</strong>', li).group(1))
+        body = said(re.search(r'<p class="connect-steps__body">(.*?)</p>', li, re.DOTALL).group(1))
+        rows = []
+        for row in re.findall(r'<div class="connect-boxed__row">(.*?)</div>', li, re.DOTALL):
+            label = said(re.search(r"<dt[^>]*>(.*?)</dt>", row, re.DOTALL).group(1))
+            dd = re.search(r"<dd[^>]*>(.*?)</dd>", row, re.DOTALL).group(1)
+            value = said(re.sub(r"<button\b.*?</button>", " ", dd, flags=re.DOTALL))
+            rows.append((label, value, "data-copy=" in dd))
+        out.append((title, body, rows))
+    return out
+
+
+def upload_steps(html: str) -> list[str]:
+    guide = re.search(r'<section class="guide"[^>]*>(.*?)</section>', html, re.DOTALL)
+    assert guide, "the upload tab has its export guide"
+    ol = re.search(r'<ol class="guide__steps[^"]*">(.*?)</ol>', guide.group(1), re.DOTALL)
+    assert ol
+    return [said(li) for li in re.findall(r"<li>(.*?)</li>", ol.group(1), re.DOTALL)]
+
+
+def pick(client, broker: str):
+    return client.post(
+        "/connect",
+        data={"csrf_token": token_for(client), "broker": broker},
+        follow_redirects=False,
+    )
+
+
+def upload_global(client, *files: tuple[str, str]):
+    """An htmx upload of Dhan files, as the page's form sends it."""
+    return client.post(
+        "/upload",
+        data={"csrf_token": token_for(client), "broker": "dhan", "export_date": "2026-04-30"},
+        files=[("file", (name, text.encode(), "text/csv")) for name, text in files],
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+
+
+# ---------- gate 1: Connect Dhan leads, and each way says what it gives ----------
+
+
+def test_picking_dhan_on_step_one_opens_connect_dhan(client):
+    r = pick(client, "dhan")
+    assert (r.status_code, r.headers["location"]) == (303, "/connect/dhan")
+
+
+def test_picking_another_broker_still_opens_its_upload_tab(client):
+    r = pick(client, "zerodha")
+    assert r.headers["location"] == "/upload?broker=zerodha&mode=upload"
+
+
+def test_the_connect_page_says_what_connect_gives_then_what_the_upload_gives(client):
+    text = said(main_of(client.get("/connect/dhan").text))
+    assert CONNECT_GIVES in text and UPLOAD_GIVES in text
+    assert text.index(CONNECT_GIVES) < text.index(UPLOAD_GIVES)
+    assert text.index(CONNECT_GIVES) < text.index("How to connect Dhan")
+
+
+def test_the_upload_tab_says_the_same_two_ways_with_connect_first(client):
+    text = said(main_of(client.get("/upload?broker=dhan&mode=upload").text))
+    assert text.index(CONNECT_GIVES) < text.index(UPLOAD_GIVES) < text.index("Upload your Dhan")
+
+
+def test_a_global_only_upload_offers_connect_dhan_once(client):
+    page = upload_global(client, ("global.csv", GLOBAL_TEXT))
+    assert page.status_code == 200 and "HX-Redirect" not in page.headers, page.text[:300]
+    body = main_of(page.text)
+    assert said(body).count(ADD_TIMES) == 1
+    link = re.search(r'<a\b[^>]*href="([^"]*)"[^>]*>Connect Dhan</a>', body)
+    assert link and link.group(1) == "/connect/dhan"
+
+
+def test_an_upload_that_has_trade_times_does_not_offer_it(client):
+    page = upload_global(
+        client, ("TRADE_HISTORY_CSV_made_up.csv", TRADE_TEXT), ("global.csv", GLOBAL_TEXT)
+    )
+    assert ADD_TIMES not in said(page.text)
+
+
+def test_a_trader_already_connected_to_dhan_is_not_offered_it(client, engine):
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    connected = client.post(
+        "/connect/dhan",
+        data={
+            "csrf_token": token_for(client),
+            "client_id": "1000000001",
+            "token": made_up_token("1000000001"),
+        },
+        follow_redirects=False,
+    )
+    assert connected.status_code == 303, connected.text[:300]
+    page = upload_global(client, ("global.csv", GLOBAL_TEXT))
+    assert ADD_TIMES not in said(page.text)
+
+
+# ---------- gate 2: the Connect guide, one step per Dhan screen ----------
+
+
+def test_the_connect_guide_walks_dhans_screens_in_order(client):
+    assert connect_steps(main_of(client.get("/connect/dhan").text)) == CONNECT_STEPS
+
+
+def test_the_guide_counts_its_five_steps(client):
+    assert "5 steps · about two minutes" in said(main_of(client.get("/connect/dhan").text))
+
+
+def test_the_dhan_guide_has_no_redirect_box_of_its_own(client):
+    html = main_of(client.get("/connect/dhan").text)
+    assert "connect-frame__redirect" not in html
+    assert "/connect/dhan/callback" not in html
+
+
+def test_connect_again_shows_the_same_steps(client):
+    again = main_of(client.get("/connect/dhan?again=1").text)
+    assert connect_steps(again) == CONNECT_STEPS
+
+
+# ---------- gate 3: 24 hours, and when he is asked again ----------
+
+
+def test_the_expiry_line_says_24_hours_and_when_he_is_asked_again(client):
+    html = main_of(client.get("/connect/dhan").text)
+    expiry = re.search(r'<p class="[^"]*connect-frame__expiry[^"]*">(.*?)</p>', html, re.DOTALL)
+    assert expiry and said(expiry.group(1)) == EXPIRY
+
+
+def test_a_token_that_ended_asks_him_to_connect_again_when_he_opens_scope(client, engine):
+    """The expiry line's claim, walked: a lapsed token sends Home to Connect Dhan again."""
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    client.post(
+        "/connect/dhan",
+        data={
+            "csrf_token": token_for(client),
+            "client_id": "1000000001",
+            "token": made_up_token("1000000001"),
+        },
+        follow_redirects=False,
+    )
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == worlds.LOGIN_ID)).one()
+        row = sess.scalars(
+            select(m.BrokerConnection).where(m.BrokerConnection.trader_id == trader.id)
+        ).one()
+        row.key_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        sess.commit()
+    home = client.get("/", follow_redirects=False)
+    assert home.status_code == 303
+    again = said(main_of(client.get(home.headers["location"]).text))
+    assert "Connect Dhan again" in again
+    assert EXPIRY in again
+
+
+# ---------- gate 4: the upload guide, through Journal by Dhan ----------
+
+
+def test_the_upload_guide_walks_global_transactions_in_order(client):
+    html = main_of(client.get("/upload?broker=dhan&mode=upload").text)
+    assert upload_steps(html) == UPLOAD_STEPS
+    assert UPLOAD_NOTE in said(html)
+
+
+def test_the_dhan_upload_tab_never_promises_trade_times(client):
+    text = said(main_of(client.get("/upload?broker=dhan&mode=upload").text))
+    assert OLD_PROMISE not in text
+    assert "with the time of day" not in text
+
+
+def test_the_general_upload_page_no_longer_promises_times_beside_dhans_steps(client):
+    html = main_of(client.get("/upload?mode=upload").text)
+    text = said(html)
+    assert OLD_PROMISE not in text
+    assert GENERAL_PROMISE in text
+    ol = re.search(r'<ol class="upload__steps body-small">(.*?)</ol>', html, re.DOTALL)
+    assert ol
+    assert [said(li) for li in re.findall(r"<li>(.*?)</li>", ol.group(1), re.DOTALL)] == (
+        GENERAL_DHAN_STEPS
+    )
+
+
+# ---------- negative space: never the API-key route, a partner, or his token ----------
+
+
+def test_no_dhan_page_suggests_the_api_key_route_or_names_a_partner(client):
+    for path in ("/connect/dhan", "/connect/dhan?again=1", "/upload?broker=dhan&mode=upload"):
+        text = said(main_of(client.get(path).text))
+        for word in (*NEVER, *PARTNERS):
+            assert word.lower() not in text.lower(), (path, word)
+
+
+def test_a_refused_connect_never_writes_his_token_back(client):
+    token = made_up_token("1000000001")
+    r = client.post(
+        "/connect/dhan",
+        data={"csrf_token": token_for(client), "client_id": "not-a-number", "token": token},
+        follow_redirects=False,
+    )
+    assert r.status_code == 400
+    assert token not in r.text
+    assert token.split(".")[1] not in r.text
