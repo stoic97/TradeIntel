@@ -11,6 +11,8 @@ The token is his Dhan access token. It is sent in Dhan's ``access-token`` header
 It is never logged, never in a URL, never in an exception's text, and never in the client's repr.
 Every failure becomes one of two answers: ``TokenRejected`` (Dhan's DH-901, or HTTP 401: the
 token is invalid or has expired, so he connects again) or ``DhanUnavailable`` (anything else).
+One kind of ``DhanUnavailable`` is told apart: ``OutOfTime``, when Dhan was still answering but
+the time the caller gave the whole history ran out, which is not Dhan failing to answer.
 
 Shapes from Dhan's own documentation (https://docs.dhanhq.co/docs-export.md, read 18 Dec 2026):
 Trade History is ``GET /v2/trades/{from-date}/{to-date}/{page}``, dates YYYY-MM-DD, pages from 0;
@@ -33,8 +35,10 @@ from datetime import UTC, date, datetime
 BASE = "https://api.dhan.co"
 METHOD = "GET"
 TIMEOUT_SECONDS = 15.0
-MAX_PAGES = 200
-"""A guard on a page loop that never ends; a year of trades is far fewer pages."""
+MAX_PAGES = 1000
+"""A guard on a page loop that never ends. Dhan sends 20 fills a page, so a thousand pages are
+far more than a year of an active account (48 pages on the UAT that found the first sync's
+limit), and more than the first sync's own time limit lets it ask for."""
 
 _READ_PATHS = (
     re.compile(r"/v2/profile"),
@@ -60,6 +64,10 @@ class TokenRejected(DhanError):
 
 class DhanUnavailable(DhanError):
     """Dhan could not be reached or did not answer with his data."""
+
+
+class OutOfTime(DhanUnavailable):
+    """Dhan was answering, but the time given to the whole history ran out before its last page."""
 
 
 @dataclass(frozen=True)
@@ -150,11 +158,19 @@ class DhanClient:
             raise DhanUnavailable("Dhan's profile answer could not be read")
         return answer
 
-    def trades(self, start: date, end: date, budget: float | None = None) -> list[dict]:
+    def trades(
+        self,
+        start: date,
+        end: date,
+        budget: float | None = None,
+        on_page: Callable[[int], None] | None = None,
+    ) -> list[dict]:
         """Every trade from ``start`` to ``end``, both days included, page by page.
 
         ``budget`` is the most, in seconds, the whole history may take across its pages: each
-        page waits no longer than what is left of it, and none is asked for once it is spent.
+        page waits no longer than what is left of it, and none is asked for once it is spent
+        (``OutOfTime``; a page cut short by it is out of time too, not Dhan failing to answer).
+        ``on_page`` is told, after each page, how many trades have come so far.
         """
         deadline = None if budget is None else time.monotonic() + budget
         found: list[dict] = []
@@ -163,14 +179,23 @@ class DhanClient:
             if deadline is not None:
                 left = deadline - time.monotonic()
                 if left <= 0:
-                    raise DhanUnavailable("Dhan's trade history took longer than the visit allows")
+                    raise OutOfTime("Dhan's trade history took longer than this fetch allows")
                 wait = min(wait, left)
-            answer = self._get(
-                f"/v2/trades/{start.isoformat()}/{end.isoformat()}/{page}", timeout=wait
-            )
+            try:
+                answer = self._get(
+                    f"/v2/trades/{start.isoformat()}/{end.isoformat()}/{page}", timeout=wait
+                )
+            except DhanUnavailable:
+                if wait < self._timeout and deadline is not None and time.monotonic() >= deadline:
+                    raise OutOfTime(
+                        "Dhan's trade history took longer than this fetch allows"
+                    ) from None
+                raise
             if not isinstance(answer, list):
                 raise DhanUnavailable("Dhan's trade history answer could not be read")
             if not answer:
                 return found
             found.extend(t for t in answer if isinstance(t, dict))
+            if on_page is not None:
+                on_page(len(found))
         raise DhanUnavailable("Dhan's trade history did not end")

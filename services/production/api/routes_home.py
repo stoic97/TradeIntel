@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from services.production.api import (
     broker_chip,
     broker_fetch,
+    charges_line,
     connect_sync,
     door,
     formatting,
@@ -64,6 +65,10 @@ def home(request: Request):
                 tab_title=DOOR_TAB_TITLE,
                 link_card=door.card(request),
             )
+        # A sync he started is still pulling his trades: Home is its Syncing page until it ends.
+        watching = connect_sync.running(request, trader)
+        if watching is not None:
+            return RedirectResponse(connect_sync.sync_url(watching), status_code=303)
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
         told: dict = {}
@@ -111,7 +116,9 @@ def home(request: Request):
         recent = _recently_and_numbers(
             request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
         )
-        return page(
+        # Said once: his figures were before charges and now take off calculated ones.
+        tell = charge_record.changed_by_charges(sess, trader, imp)
+        response = page(
             request,
             "home_signed_in.html",
             title="Home",
@@ -124,6 +131,8 @@ def home(request: Request):
             tid=HP.trader_id(trips),
             missing_fields=SM.fields_missing(trips),  # TICKET-1464: its fix lines
             kpis=HP.kpis(trips, nets),
+            calc=charges_line.of(sess, imp, trips),
+            charges_told=tell,
             finding=edge,
             how=HP.candles(
                 trips,
@@ -149,6 +158,10 @@ def home(request: Request):
             tour_key="home",
             tour_auto=False,
         )
+        if tell:  # kept only once the page that says it is made
+            charge_record.told(trader)
+            sess.commit()
+        return response
 
 
 def _week(request: Request, sess, trader, trips):

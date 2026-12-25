@@ -115,6 +115,11 @@ def upload_page(
         ),
         asked=request.query_params.get("asked") == "1",
         connect_href=connect_href,
+        ways=(
+            chosen_broker["broker"].ways
+            if chosen_broker and chosen_broker["broker"] and connect_href
+            else ()
+        ),
         connect_line=(
             brokers.CONNECT_OR_UPLOAD.format(name=chosen_broker["name"])
             if chosen_broker and connect_href
