@@ -62,28 +62,26 @@ def text(html: str) -> str:
 
 # ---------- 1. one figure: Net P&L, the chart's last close and its tag ----------
 
-# Worked by hand before the run (formatting.printed_parts: each running value cut toward zero):
-#   day 1  +100.60 at 10:10, running 100.60 -> printed 100, the trade prints 100
-#          +50.60  at 10:41, running 151.20 -> printed 151, the trade prints 151 - 100 = 51
-#   day 2  -30.30, running -30.30 -> printed -30
-#   printed sum 100 + 51 - 30 = 121; the exact sum 120.90 would print 120.
+# Worked by hand before the run. Net P&L is the record's result added up exact and cut once
+# toward zero, the figure Scope's dial and After charges print (mx.period_result):
+#   100.60 + 50.60 - 30.30 = 120.90 -> printed +120.
+# Each trade cut on its own along its day would add up to 100 + 51 - 30 = 121 instead.
 PAISE = [trip(0, "100.60"), trip(31, "50.60"), trip(0, "-30.30", day=1)]
 
 
-def test_net_kpi_is_the_printed_sum_of_every_trade():
-    nets = SM.trade_nets(PAISE)
-    k = HP.kpis(PAISE, nets)
-    assert k["net"] == D(121)
-    assert k["net"] == SM.printed_sum(PAISE, nets)
+def test_net_kpi_is_the_record_cut_once():
+    k = HP.kpis(PAISE)
+    assert k["net"] == D("120.90")
+    assert formatting.rupees(k["net"]) == "+₹120"
     assert k["net_href"] == "/mirror/fact/risk/trades"
 
 
 def test_the_charts_last_close_and_its_tag_are_the_net_kpi():
     view = HP.candles(PAISE, Imp(), None, "d", calculated=False)
     assert view["enough"]
-    assert view["run"].candles["day"][-1].close == D(121)
+    assert formatting.rupees(view["run"].candles["day"][-1].close) == "+₹120"
     svg = str(view["chart"])
-    assert formatting.rupees(D(121)) in text(svg)  # the last value's tag
+    assert formatting.rupees(D(120)) in text(svg)  # the last value's tag
     assert str(view["chart_wide"]).count("hy-candle ") == 2  # one candle a day, no volume bars
     assert "hy-vol" not in svg
 
@@ -142,7 +140,7 @@ def test_id_chips_open_their_pages():
 
 def test_kpis_open_their_pages():
     held = [*SCALPER, trip(0, 10, day=30, held_days=2)]
-    k = HP.kpis(held, SM.trade_nets(held))
+    k = HP.kpis(held)
     assert k["rate_href"] == "/mirror/fact/risk/trades?result=winners&same_day=yes"
     assert k["ratio_href"] == "/mirror/fact/math"
     assert k["same_day_basis"] is True
