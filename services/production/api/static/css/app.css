@@ -247,6 +247,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__start { margin-top: var(--space-4); }
 .home__heading { margin-top: var(--space-5); }
 .home__eyebrow { margin-top: var(--space-6); }
+/* Scope home's headline on a phone: a sentence to read, not a poster (the dial is the hero). */
+.home__verdict { font-size: 28px; line-height: 34px; }
 .home__books, .home__chapters { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
 .home__book, .home__chapter { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
 .home__book-head { display: flex; justify-content: space-between; gap: var(--space-3); }
@@ -421,16 +423,15 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   .stage .scope { width: min(100%, 460px); }
   /* The dial card is pinned beside the story, so it is never taller than the screen under the
      header: the dial gives way to the height, and the Start here card under it stays in view. */
-  .screen:has(> .stage:not(.stage--door)) > .stage { max-height: calc(100vh - 104px - var(--space-4)); display: flex; flex-direction: column; transition: top 0.2s ease, max-height 0.2s ease; }
-  .screen:has(> .stage:not(.stage--door)) .stage__dial { flex: 1 1 auto; min-height: 0; }
+  .screen:has(> .stage:not(.stage--door)) > .stage { height: min(calc(100vh - 104px - var(--space-4)), 780px); max-height: calc(100vh - 104px - var(--space-4)); display: flex; flex-direction: column; transition: top 0.2s ease, height 0.2s ease, max-height 0.2s ease; }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
   .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { height: 100%; width: auto; max-width: 100%; aspect-ratio: 720 / 560; margin-inline: auto; }
   .screen:has(> .stage:not(.stage--door)) .stage__dial .scope--desktop .scope__svg { width: 100%; height: 100%; }
   /* Scope home: once the page scrolls the header is 56px, not 72px (header-compact.js), and the
      pinned card moves up with it. */
   .bottom-nav { transition: height 0.2s ease; }
   .bottom-nav[data-compact] { height: 56px; }
-  .screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door) { top: 72px; max-height: calc(100vh - 72px - var(--space-4)); }
-  .home__verdict { font-size: clamp(26px, 2.2vw, 32px); line-height: 1.22; }
+  .screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door) { top: 72px; height: min(calc(100vh - 72px - var(--space-4)), 780px); max-height: calc(100vh - 72px - var(--space-4)); }
 
   /* The door (TICKET-857): the phone's shape at the page's width. The navy band runs edge to
      edge, its words start where the form's do (the 760px column and its 64px gutter), and the
@@ -446,6 +447,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 
 
   .fact__title { font-size: 40px; line-height: 46px; }
+  /* Scope home's headline after the fact titles' 40px, smaller: the dial stays the page's hero. */
+  .home__verdict { font-size: clamp(26px, 2.2vw, 32px); line-height: 1.22; }
   .figure .chart, .story-card__chart .chart { width: 100%; }
 }
 
@@ -799,4 +802,10 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
    all. */
 @media (max-width: 359px) {
   .trades-scroll { max-width: 100%; overflow-x: auto; }
+}
+
+/* A short laptop screen (under 820px tall): the pinned dial card drops its own PlusEV lockup,
+   which the header above it already shows, so the dial keeps more of its size. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .screen:has(> .stage:not(.stage--door)) > .stage > .stage__bar { display: none; }
 }
