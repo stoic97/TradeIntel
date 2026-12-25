@@ -357,7 +357,9 @@ def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
 
 def test_the_four_chapters_stay_below_the_card(client):
     html = client.get("/mirror").text
-    assert html.index("data-start-here=") < html.index("The full report, page by page")  # rikk's Scope home review, 25-26 Dec 2026
+    assert html.index("data-start-here=") < html.index(
+        "The full report, all"
+    )  # rikk's Scope home review, 25-26 Dec 2026
 
 
 def test_the_first_screen_is_the_dial_and_the_card(client):

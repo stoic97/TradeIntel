@@ -364,7 +364,8 @@ def scope_home(request: Request):
         next_read=_next_read(_read_pages(request), len(context["worst_days"].days)),
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
-        # Every year he traded, oldest first: more than one, each its own review (rikk, 25 Dec 2026).
+        # Every year he traded, oldest first: with more than one, each its own review
+        # (rikk, 25 Dec 2026).
         year_links=[] if is_sample(request) else YV.years(history),
         start_here=HG.start_here(items),
         rules_home=_rules_home(request, history, imp),

@@ -291,14 +291,12 @@ def test_a_chapter_opened_is_the_dot_on_the_rim():
 
 
 def test_every_chapter_is_listed_with_a_way_in():
+    # Moved by hand (rikk's sixth review, 26 Dec 2026): the way into the chapters is the one line
+    # into the whole report, at chapter 1; each chapter page leads on to the next.
     html = page(trips=FORTY)
-    for c in S.CHAPTERS:
-        assert c.name in html
-        # The Scope home review (rikk, 25 Dec 2026): the chapter's title is its way in, so
-        # "Open chapter N" under it no longer repeats it.
-        href = S.chapter_href(c.number, from_home=True).replace("&", "&amp;")
-        assert f'<a class="home__chapter-link" href="{href}">{c.number} · {c.name}</a>' in html
-        assert f">Open chapter {c.number}<" not in html
+    first = S.chapter_href(1, from_home=True).replace("&", "&amp;")
+    assert f'<a class="link" href="{first}">The full report, all {len(S.PAGES)} pages ›</a>' in html
+    assert "Open chapter" not in html
 
 
 def test_a_chapter_with_too_few_trades_says_so():
@@ -312,9 +310,10 @@ def test_a_chapter_with_too_few_trades_says_so():
 
 
 def test_a_chapter_opened_shows_as_read_in_the_list():
+    # Moved by hand (rikk's sixth review, 26 Dec 2026): home lists no chapters, so it shows none
+    # as read.
     html = page(trips=FORTY, opened=frozenset({2}))
-    assert html.count("home__chapter--read") == 1
-    assert 'home__chapter--read"><p class="home__chapter-head"><a class="home__chapter-link"' in html
+    assert "home__chapter--read" not in html
 
 
 # Start here ----------------------------------------------------------------------------

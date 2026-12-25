@@ -34,8 +34,8 @@ def test_the_right_side_reads_as_one_story_in_order(client):
         'class="report-filter"' if 'class="report-filter"' in body else None,
         "Counted from your file",
         "data-start-here=",
-        'class="home-groups"',
         "The rest of your dial",
+        'class="home-groups"',
         "Your books",
         'class="body home__report"',
     ]

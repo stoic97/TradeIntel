@@ -31,10 +31,13 @@ def test_a_first_visit_starts_at_chapter_1(client):
 def test_opening_a_chapter_marks_it_read(client):
     client.get("/mirror/chapter/1")
     body = client.get("/mirror").text
-    assert "Next to read" not in body  # TICKET-903: opening a chapter reads no page (rikk's Scope home review, 25-26 Dec 2026)
-    assert body.count("home__chapter--read") == 1
-    # TICKET-1242: home's dial is by group now, so it draws no chapter's reading ring; the
-    # chapter list above says which chapter was opened.
+    assert (
+        "Next to read" not in body
+    )  # TICKET-903: opening a chapter reads no page (rikk's Scope home review, 25-26 Dec 2026)
+    # Moved by hand (rikk's sixth review, 26 Dec 2026): home lists no chapters now, so it draws no chapter as read; the
+    # chapter is still marked opened (test_a_chapter_that_does_not_exist_marks_nothing's rows).
+    assert "home__chapter" not in body
+    # TICKET-1242: home's dial is by group now, so it draws no chapter's reading ring.
     assert 'class="scope__opened"' not in body
     assert "scope__progress-seg" not in body
 

@@ -74,7 +74,9 @@ def rows(html: str) -> dict[str, str]:
     for block in blocks:
         # The Scope home review (rikk, 25 Dec 2026): the chapter's title is its link now.
         label = re.sub(
-            r"<[^>]+>", "", re.search(r'<a class="home__chapter-link"[^>]*>(.*?)</a>', block).group(1)
+            r"<[^>]+>",
+            "",
+            re.search(r'<a class="home__chapter-link"[^>]*>(.*?)</a>', block).group(1),
         )
         out[label.split(" · ")[1]] = readable(block)
     return out

@@ -122,19 +122,12 @@ def test_a_book_bar_with_one_trade_says_one_trade():
     assert any(label.endswith(" on 1 trade") for label in labels), labels
 
 
-def test_an_opened_chapter_says_opened_not_read():
-    """The chapter's own page counts facts read; the home list only knows it was opened."""
+def test_home_draws_no_chapter_list_and_no_chapter_states():
+    """Moved by hand (rikk's sixth review, 26 Dec 2026): home lists no chapters (one structure, the dial's), so it draws
+    neither "Open chapter N" nor a chapter's Read or Opened state."""
     html = page(trips=FORTY, opened=frozenset({2}))
-    assert re.search(r'2 · [^<]*</a> <span class="home__chapter-pages">[^<]*</span> <span class="home__chapter-state">Opened</span>', html)
-    assert " · Read</span>" not in html
-
-
-def test_each_chapter_title_is_its_link_and_open_chapter_is_gone():
-    """rikk, 25 Dec 2026: "Open chapter 4" under "4 · What we read" says it twice."""
-    html = page(trips=FORTY)
-    assert "Open chapter" not in html
-    titles = re.findall(r'<a class="home__chapter-link" href="(/mirror/chapter/(\d)[^"]*)">\2 · ', html)
-    assert [n for _href, n in titles] == ["1", "2", "3", "4"], titles
+    assert "Open chapter" not in html and "home__chapter" not in html
+    assert " · Read</span>" not in html and ">Opened<" not in html
 
 
 # ---------- the book chart says which axis is which ----------
@@ -257,7 +250,7 @@ def test_the_filter_opens_as_a_dropdown_panel():
     panel = declared(".screen:has(> .stage--home) .report-filter__panel")
     assert panel.get("position") == "absolute" and "overflow" in panel, panel
     script = (API / "static" / "js" / "filter-dropdown.js").read_text(encoding="utf-8")
-    assert "Escape" in script and "removeAttribute(\"open\")" in script
+    assert "Escape" in script and 'removeAttribute("open")' in script
     assert "filter-dropdown.js" in HOME.read_text(encoding="utf-8")
 
 
@@ -274,7 +267,9 @@ def test_the_charges_caveats_are_quieter_than_the_charges_line():
     """The first line says the charges; the lines after it are its caveats, smaller and muted, so
     the headline and Start here reach the first screen."""
     caveats = declared(".screen:has(> .stage--home) .screen__body > .gross-line + .gross-line")
-    assert caveats.get("font-size") == "12px" and caveats.get("color") == "var(--color-muted)", caveats
+    assert caveats.get("font-size") == "12px" and caveats.get("color") == "var(--color-muted)", (
+        caveats
+    )
 
 
 def test_counted_from_your_file_is_a_quiet_line_not_an_all_caps_label():
@@ -285,7 +280,10 @@ def test_counted_from_your_file_is_a_quiet_line_not_an_all_caps_label():
 def test_the_dropdown_rows_are_tighter_for_a_mouse_than_a_finger():
     text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
     block = re.search(r"@media \(pointer: fine\) \{(.*?)\n\}", text, flags=re.S)
-    assert block and ".report-filter__panel .report-filter__choice { min-height: 32px;" in block.group(1)
+    assert (
+        block
+        and ".report-filter__panel .report-filter__choice { min-height: 32px;" in block.group(1)
+    )
 
 
 def test_your_books_and_four_chapters_are_section_headings():
@@ -297,7 +295,9 @@ def test_review_round_2_brings_the_hook_up():
     """The headline at 28px on a laptop and less room above its label: with the filter and broker on
     one line, the hook and its button reach a 647px screen."""
     assert declared(".home__verdict").get("font-size") == "clamp(24px, 2vw, 28px)"
-    assert declared(".screen:has(> .stage--home) .home__eyebrow").get("margin-top") == "var(--space-3)"
+    assert (
+        declared(".screen:has(> .stage--home) .home__eyebrow").get("margin-top") == "var(--space-3)"
+    )
 
 
 def test_the_headline_breaks_into_even_lines():
@@ -316,10 +316,9 @@ def test_the_dropdown_panel_is_as_wide_as_the_screen_allows_not_the_pill():
 
 
 def test_home_says_your_books_once():
-    """"Your books" heads the section; the chart's own "Each book on one scale" under it said the
+    """ "Your books" heads the section; the chart's own "Each book on one scale" under it said the
     section twice (its key already says every book is on one rupee scale)."""
     assert declared(".screen:has(> .stage--home) .books-chart__title").get("display") == "none"
-
 
 
 # ---------- rikk's third review: the books as one compact row each ----------
