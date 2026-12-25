@@ -270,6 +270,12 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .screen:has(> .stage--home) .report-filter__summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
 .screen:has(> .stage--home) .report-filter__phone[open] > .report-filter__summary::after { transform: translateY(2px) rotate(225deg); }
 .screen:has(> .stage--home) .report-filter__panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; box-sizing: border-box; width: min(440px, 100%); max-height: min(60vh, 460px); overflow: auto; padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
+/* Review round 1 (1536 x 647): the charges line keeps its size, its caveats after it are smaller
+   and muted, and "Counted from your file" is a quiet line, so the hook reaches the first screen.
+   "Your books" and "Four chapters" are the page's section headings. */
+.screen:has(> .stage--home) .screen__body > .gross-line + .gross-line { font-size: 12px; line-height: 18px; color: var(--color-muted); }
+.home__eyebrow { text-transform: none; letter-spacing: 0; font: 500 13px/20px var(--font-sans); color: var(--color-muted); }
+.screen:has(> .stage--home) .home__heading { margin-top: var(--space-10); font: 600 18px/26px var(--font-sans); color: var(--color-ink); text-transform: none; letter-spacing: 0; }
 /* Each book's row prints its own result and win rate, so home leaves out the shared axes. */
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
 /* Scope home: the charges basis is one compact unit above the result (TICKET-828), the same words,
@@ -844,4 +850,9 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 @media (min-width: 1024px) and (max-height: 820px) {
   .screen:has(> .stage:not(.stage--door)) > .stage > .stage__bar { display: none; }
   .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 608px, calc((100vh - 172px) * 720 / 560)); }
+}
+
+/* With a mouse the dropdown's choices need no finger's 44px: tighter rows show more books. */
+@media (pointer: fine) {
+  .screen:has(> .stage--home) .report-filter__panel .report-filter__choice { min-height: 32px; padding-block: 6px; }
 }
