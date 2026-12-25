@@ -14,6 +14,7 @@ A made-up Global file of one row, worked by hand:
 
 from __future__ import annotations
 
+import html as entities
 import re
 from decimal import Decimal as D
 from pathlib import Path
@@ -48,7 +49,11 @@ ONE_ROW = global_file(ROWS).encode()
 def words(html: str) -> str:
     html = re.sub(r"<(script|style|svg)\b.*?</\1>", " ", html, flags=re.DOTALL)
     html = re.sub(r"</?(span|a)\b[^>]*>", "", html)
-    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+    return entities.unescape(" ".join(re.sub(r"<[^>]+>", " ", html).split()))
+
+
+def _steps(html: str) -> list[str]:
+    return [entities.unescape(s) for s in re.findall(r'class="wf-step__name">([^<]+)<', html)]
 
 
 def _import(engine) -> m.Import:
@@ -122,9 +127,7 @@ def test_what_we_read_offers_no_charges_file_for_a_global_upload(client, engine)
 def test_where_the_money_went_names_dhans_own_charges_from_his_file(client, engine):
     _global(client, engine)
     html = client.get("/mirror/fact/charges").text
-    assert re.findall(r'class="wf-step__name">([^<]+)<', html) == [
-        OWN_FROM_FILE.replace("'", "&#39;")
-    ]
+    assert _steps(html) == [OWN_FROM_FILE]
     assert CHARGES_FILE not in words(html)
 
 
@@ -167,9 +170,7 @@ def test_a_connection_s_own_charges_are_from_his_connection(client, engine):
     assert OWN_FROM_CONNECTION in page
     assert OWN_FROM_FILE not in page
     html = client.get("/mirror/fact/charges").text
-    assert re.findall(r'class="wf-step__name">([^<]+)<', html) == [
-        OWN_FROM_CONNECTION.replace("'", "&#39;")
-    ]
+    assert _steps(html) == [OWN_FROM_CONNECTION]
 
 
 # ---------- a trade-level record keeps 1413's wording ----------
@@ -204,3 +205,27 @@ def test_the_step_refuses_a_charges_file_for_a_global_upload(client, engine):
     assert response.status_code == 400
     with make_session(engine) as sess:
         assert sess.scalars(select(m.ChargeStatement)).first() is None
+
+
+def test_a_record_of_dhans_two_files_names_dhans_own_and_offers_no_file(client, engine):
+    """Dhan's trade-level file read with Global Transactions (tests/helpers/dhan_joined_files):
+    day B's 10.00 is Dhan's own, from Global; the trade opened in the trade-level file is
+    worked out from the rates, and is not called Dhan's."""
+    from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
+
+    answer = client.post(
+        "/upload",
+        data={"csrf_token": token_for(client), "broker": "dhan"},
+        files=[
+            ("file", ("TRADE_HISTORY_CSV_made_up.csv", TRADE_TEXT.encode(), "text/csv")),
+            ("file", ("global.csv", GLOBAL_TEXT.encode(), "text/csv")),
+        ],
+        follow_redirects=False,
+    )
+    assert answer.status_code == 303
+    response = client.get(f"/imports/{_import(engine).id}/charges")
+    page = words(response.text)
+    assert f"{OWN_FROM_FILE} ₹10 " in page
+    assert "Charges Scope worked out from the published rates" in page
+    assert CHARGES_FILE not in page and ADD_OFFER not in page
+    assert 'name="file"' not in response.text
