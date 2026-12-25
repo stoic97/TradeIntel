@@ -242,12 +242,12 @@ def reset(
             return _reset_page(request, token, error=str(short), status_code=400)
         # Used up in the same commit as the new password: of two posts racing with one link,
         # only the one that deletes its row goes on.
-        used = sess.execute(
-            delete(m.PasswordResetToken).where(
-                m.PasswordResetToken.token_hash == recovery.reset_token_hash(token)
-            )
+        used = (
+            sess.query(m.PasswordResetToken)
+            .filter(m.PasswordResetToken.token_hash == recovery.reset_token_hash(token))
+            .delete()
         )
-        if used.rowcount != 1:
+        if used != 1:
             sess.rollback()
             return _reset_page(request, "", error=LINK_GONE, status_code=400)
         _end_reset_links(sess, trader.id)
