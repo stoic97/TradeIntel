@@ -257,6 +257,10 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home-lead__was { margin: 0 0 var(--space-2); }
 .home-lead > .btn { margin-top: var(--space-3); }
 .screen:has(> .stage--home) .home-groups { margin-top: var(--space-6); }
+/* The hook says the marked part of the dial, so its row in the list is hidden from sight on home;
+   a screen reader still hears every wedge in the list. */
+.screen:has(.home-lead) .home-groups__row--marked { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.home__next { margin: var(--space-1) 0 0; }
 /* The four chapters: each title is its link, and an opened one says so quietly beside it. */
 .home__chapter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0 0 var(--space-1); }
 .home__chapter-link { font: 600 16px/24px var(--font-sans); color: var(--color-action-blue); text-decoration: none; }
@@ -488,9 +492,6 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   .bottom-nav { transition: height 0.2s ease; }
   .bottom-nav[data-compact] { height: 56px; }
   .screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door) { top: 72px; }
-  /* Scope home: the filter folds into one line, as on a phone, and opens to its choices. */
-  .screen:has(> .stage--home) .report-filter__phone { display: block; }
-  .screen:has(> .stage--home) .report-filter__desk { display: none; }
 
   /* The door (TICKET-857): the phone's shape at the page's width. The navy band runs edge to
      edge, its words start where the form's do (the 760px column and its 64px gutter), and the
@@ -876,8 +877,11 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 }
 
 
-/* A laptop: the bar sits between the name and the result, and the trades and win rate share the
-   line under it. */
+/* Scope home on a laptop, outside the layout block TICKET-845's door guard reads: the filter folds
+   into one line, as on a phone, and opens to its choices; the bar sits between a book's name and
+   its result, and its trades and win rate share the line under it. */
 @media (min-width: 1024px) {
+  .screen:has(> .stage--home) .report-filter__phone { display: block; }
+  .screen:has(> .stage--home) .report-filter__desk { display: none; }
   .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta rate rate"; }
 }

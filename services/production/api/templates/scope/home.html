@@ -51,7 +51,9 @@
     {{ button(starts.button, href=starts.href) }}
   </section>
   {%- endif %}
-  {%- if view.groups is defined %}{{ group_list(view.groups|rejectattr("key", "equalto", starts.key)|list if starts else view.groups) }}{% endif %}
+  {#- Every wedge keeps its row, so a screen reader hears the whole dial; Start here's row is the
+      marked one, hidden from sight on home since the hook above says it. #}
+  {%- if view.groups is defined %}{{ group_list(view.groups) }}{% endif %}
   <p class="label label--plain home__heading">Your books</p>
   {%- set filter_books = filter_books if filter_books is defined else {} %}
   {%- set by_year = by_year if by_year is defined else {} %}
@@ -86,15 +88,15 @@
     {#- The chapter's title is its link: "Open chapter 4" under "4 · What we read" said it twice. #}
     <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><p class="home__chapter-head"><a class="home__chapter-link" href="{{ c.href }}">{{ Figure(c.number, "chapter") }} · {{ c.name }}</a>{% if c.opened %} <span class="home__chapter-state">Opened</span>{% endif %}</p>
       <p class="body">{% include "scope/_hub_answer.html" %}</p>
+      {%- if next_read is defined and next_read and next_read.chapter == c.number %}
+      <p class="body-small home__next"><a class="link" href="{{ next_read.href }}">Next to read: {{ next_read.title }} ›</a></p>
+      {%- endif %}
     </li>
     {%- endfor %}
   </ol>
-  {#- The way into the report closes the chapters (the founder's ruling 5 of 20 Dec 2026: the
-      report stays whole, it just stops being the first thing). #}
-  {%- if continue_step is defined and continue_step %}
-  <div class="home__start">{{ button(continue_step.label, href=continue_step.href, kind="secondary", block=true) }}</div>
-  {%- endif %}
-  <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
+  {#- No Continue button (rikk's fourth review, 25 Dec 2026): Start here is the one way to start,
+      the chapter titles are the way into the report (ruling 5 of 20 Dec: it stays whole), and the
+      next page, once reading has begun, sits in its chapter. Your process is Home's (its card). #}
   {%- set years = year_links if year_links is defined else [] %}
   {%- if years|length > 1 %}
   <p class="body home__year">Your years in review: {% for y in years %}<a class="link" href="/year/{{ y }}">{{ Figure(y, "year") }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>

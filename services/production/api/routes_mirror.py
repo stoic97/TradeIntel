@@ -359,6 +359,9 @@ def scope_home(request: Request):
         calculated=calculated,
         calc=calc,
         continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
+        # Once he has read a page: the next one, named inside the chapter that holds it (rikk's
+        # fourth review, 25 Dec 2026). A first visit has nothing to continue; Start here leads.
+        next_read=_next_read(_read_pages(request), len(context["worst_days"].days)),
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
         # Every year he traded, oldest first: more than one, each its own review (rikk, 25 Dec 2026).
@@ -367,6 +370,20 @@ def scope_home(request: Request):
         rules_home=_rules_home(request, history, imp),
         **home,
     )
+
+
+def _next_read(read: frozenset[str], counted_days: int) -> dict | None:
+    """The next page to read and the chapter it sits in; None before any page is read, or after
+    every one is."""
+    step = SM.continue_step(read, counted_days)
+    if not read or step is None:
+        return None
+    chapter, _place = SM.chapter_of(step["key"])
+    return {
+        "chapter": chapter.number,
+        "title": SM.title_of(step["key"], counted_days),
+        "href": step["href"],
+    }
 
 
 def _rules_home(request: Request, trips, imp) -> dict | None:
