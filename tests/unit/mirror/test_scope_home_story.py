@@ -165,8 +165,8 @@ def test_home_has_no_second_way_into_the_money_page(client):
 
 
 def test_a_books_win_rate_says_it_counts_its_same_day_trades(client):
-    """rikk's seventh review: "Win rate 36 of 100 · break-even 44 of 100 and overall +₹68,488 ...
-    if I am below break-even how come I am green?" The rate is the wins-and-losses page's, over a
+    """rikk's seventh review: a green book beside a win rate under its break-even read as "if I
+    am below break-even how come I am green?" The rate is the wins-and-losses page's, over a
     book's same-day trades; the result is the whole book, held positions too. The row says so."""
     body = body_of(client.get("/mirror").text)
     rates = re.findall(r'<span class="books-chart__rate-text">([^<]*)</span>', body)

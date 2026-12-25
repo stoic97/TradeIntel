@@ -398,14 +398,14 @@ def test_a_book_row_says_how_many_of_its_trades_were_held_past_the_day():
 
     def meta(held):
         row = charts.BookBar(
-            "Stocks and ETFs", Decimal(68488), 54, None, None, None, None, "thin", held=held
+            "Stocks and ETFs", Decimal(1200), 12, None, None, None, None, "thin", held=held
         )
         html = charts._books_row(row, lambda v: 0.0, 0.0)
         return readable(html[html.index('<p class="books-chart__meta">') :].split("</p>", 1)[0])
 
-    assert meta(23) == "54 trades · 23 held past the day"
-    assert meta(1) == "54 trades · 1 held past the day"
-    assert meta(0) == "54 trades" and meta(None) == "54 trades"
+    assert meta(5) == "12 trades · 5 held past the day"
+    assert meta(1) == "12 trades · 1 held past the day"
+    assert meta(0) == "12 trades" and meta(None) == "12 trades"
 
 
 def test_home_leaves_the_win_rate_to_the_wins_and_losses_part():
@@ -416,7 +416,7 @@ def test_home_leaves_the_win_rate_to_the_wins_and_losses_part():
 
 def test_on_a_laptop_a_book_rows_trades_line_spans_the_row():
     """With the rate line gone from home, the trades and held count take the whole line under the
-    bar, so "23 held past the day" does not wrap inside the name's column."""
+    bar, so "5 held past the day" does not wrap inside the name's column."""
     css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
     laptop = css[css.index("@media (min-width: 1024px)") :]
     assert '"name bar result" "meta meta meta"' in laptop, laptop[:300]
@@ -490,8 +490,18 @@ def test_a_worst_day_opens_the_day_by_its_date_not_by_its_amount():
 
     from services.production.api import charts
 
-    row = charts.BookBar("Other options", Decimal(-500), 5, None, None, None, None, "pooled",
-                         worst_day="2026-05-01", worst_net=Decimal(-10))
+    row = charts.BookBar(
+        "Other options",
+        Decimal(-500),
+        5,
+        None,
+        None,
+        None,
+        None,
+        "pooled",
+        worst_day="2026-05-01",
+        worst_net=Decimal(-10),
+    )
     html = charts._books_row(row, lambda v: 0.0, 0.0)
     worst = html[html.index('<span class="books-chart__worst">') :].split("</p>", 1)[0]
     assert '<a class="figure-link" href="/mirror/day/2026-05-01">01 May 2026</a>' in worst, worst
