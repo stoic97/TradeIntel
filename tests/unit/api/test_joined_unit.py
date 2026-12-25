@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from services.production.ctr.adapters import units
 from services.production.ctr.intake import outcomes
@@ -150,6 +150,21 @@ def test_the_unit_is_read_from_the_days_not_the_readers_name(engine):
     its record can carry Global days under another reader's name: the days decide."""
     _upload(upload_client(engine), [("global.csv", TR.GLOBAL_TEXT)])
     with make_session(engine) as sess:
-        sess.execute(update(m.Import).values(adapter_id="dhan_tradebook_v1"))
-        sess.commit()
-    assert _unit(engine) is units.CONTRACT_DAY
+        # Import rows are insert-only: the same record again, under the trade-level reader's
+        # name, as a new reading with the same trades.
+        old = sess.scalars(select(m.Import)).one()
+        new = m.Import(
+            **{
+                c.key: getattr(old, c.key)
+                for c in m.Import.__table__.columns
+                if c.key not in ("id", "adapter_id")
+            },
+            adapter_id="dhan_tradebook_v1",
+        )
+        sess.add(new)
+        sess.flush()
+        for trip in sess.scalars(select(m.Trip).where(m.Trip.import_id == old.id)).all():
+            row = {c.key: getattr(trip, c.key) for c in m.Trip.__table__.columns if c.key != "id"}
+            sess.add(m.Trip(**{**row, "import_id": new.id}))
+        sess.flush()
+        assert outcomes.unit_of(new) is units.CONTRACT_DAY
