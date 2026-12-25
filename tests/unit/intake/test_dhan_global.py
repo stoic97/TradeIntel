@@ -177,8 +177,10 @@ def test_the_no_times_state_says_the_signed_sentence():
 def test_the_dhan_guide_sends_him_to_global_transactions():
     dhan = brokers.BY_KEY["dhan"]
     assert dhan.open_url == "https://journal.dhan.co/Statements-And-Reports/equity-fno/global"
-    assert len(dhan.steps) == 3
-    assert "Global Transactions" in dhan.steps[0]
+    # Changed by hand for TICKET-1457: Journal by Dhan is opened first, then Global Transactions.
+    assert len(dhan.steps) == 4
+    assert "Journal by Dhan" in dhan.steps[0]
+    assert "Global Transactions" in dhan.steps[1]
     assert "no download" not in dhan.note.lower()
     assert "TRADE_HISTORY_CSV" in dhan.note
     assert dhan.connect_line == "Connect · paste a Dhan token each day"

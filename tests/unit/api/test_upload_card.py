@@ -55,6 +55,15 @@ ONE_OFF = (
 ONE_OFF_LINK = "Go to Connect broker"
 FRESH = "To keep your record current, upload a fresh {name} tradebook after each trading session."
 BUTTON_ONE = "Read my {name} tradebook"
+# Changed by hand for TICKET-1457: Dhan has no file called a tradebook, so its card, button and
+# guide title name the Global Transactions file (390 px read, 25 Dec 2026; D9 on that ticket).
+NAMED = {
+    "dhan": (
+        "Upload your Dhan Global Transactions file",
+        "Read my Dhan file",
+        "Download your Dhan Global Transactions file",
+    )
+}
 BUTTON_MANY = "Read my {n} {name} files"
 NO_FILE = "Choose a file first. Nothing was added."
 REPORT_TAIL = "It isn't a tradebook: export the tradebook from your broker instead."
@@ -163,7 +172,8 @@ def imports(engine) -> int:
 @pytest.mark.parametrize("key", list(NAMES))
 def test_the_card_names_the_broker_with_its_sub_line(client, key):
     card = said(card_of(tab(client, key)))
-    assert card.startswith(CARD_TITLE.format(name=NAMES[key]) + " " + CARD_SUB)
+    title = NAMED[key][0] if key in NAMED else CARD_TITLE.format(name=NAMES[key])
+    assert card.startswith(title + " " + CARD_SUB)
 
 
 def test_guide_me_sits_in_the_card_and_the_open_button_in_the_panel(client):
@@ -309,10 +319,9 @@ def test_the_dormant_pointer_is_gone(client, monkeypatch):
 def test_the_button_names_the_broker_and_carries_its_count_words(client, key):
     button = submit_of(tab(client, key))
     name = NAMES[key]
-    assert said(button) == BUTTON_ONE.format(name=name)
-    assert unescape(re.search(r'data-one="([^"]+)"', button).group(1)) == BUTTON_ONE.format(
-        name=name
-    )
+    one = NAMED[key][1] if key in NAMED else BUTTON_ONE.format(name=name)
+    assert said(button) == one
+    assert unescape(re.search(r'data-one="([^"]+)"', button).group(1)) == one
     many = unescape(re.search(r'data-many="([^"]+)"', button).group(1))
     assert many == BUTTON_MANY.format(n="{n}", name=name)
     assert " disabled" not in button, "without a script the button is live"
@@ -363,7 +372,8 @@ def test_the_panel_ends_with_its_footnote(client, key):
     foot = re.search(r'<p class="[^"]*guide__foot[^"]*"[^>]*>(.*?)</p>', panel, re.DOTALL)
     assert foot and said(foot.group(1)) == FOOTNOTE
     assert panel.rstrip().endswith("</p>") and panel.rindex("guide__foot") > panel.rindex("</ol>")
-    assert f"Export your {NAMES[key]} tradebook" in said(panel)
+    title = NAMED[key][2] if key in NAMED else f"Export your {NAMES[key]} tradebook"
+    assert title in said(panel)
 
 
 def test_the_card_comes_before_the_panel_in_one_tab(client):
