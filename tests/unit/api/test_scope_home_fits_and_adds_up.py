@@ -373,3 +373,36 @@ def test_the_manage_menu_opens_as_a_panel_on_home():
     assert '<div class="account-chip__menu">' in chip
     panel = declared(".screen:has(> .stage--home) .account-chip__menu")
     assert panel.get("position") == "absolute", panel
+
+
+# ---------- rikk's ninth review (26 Dec 2026): the books said once, and what made them ----------
+
+
+def test_home_has_no_second_list_of_the_books():
+    """"Each book as a list" repeated the chart's books, results and trades on home."""
+    html = page()
+    assert '<details class="home__list"' not in html and "Each book as a list" not in html
+
+
+def test_a_book_row_says_how_many_of_its_trades_were_held_past_the_day():
+    """Stocks and ETFs was green beside a same-day win rate under break-even: its same-day trades
+    lost, its held positions made it. The row says what the result is made of."""
+    from decimal import Decimal
+
+    from services.production.api import charts
+
+    def meta(held):
+        row = charts.BookBar("Stocks and ETFs", Decimal(68488), 54, None, None, None, None, "thin",
+                             held=held)
+        html = charts._books_row(row, lambda v: 0.0, 0.0)
+        return readable(html[html.index('<p class="books-chart__meta">') :].split("</p>", 1)[0])
+
+    assert meta(23) == "54 trades · 23 held past the day"
+    assert meta(1) == "54 trades · 1 held past the day"
+    assert meta(0) == "54 trades" and meta(None) == "54 trades"
+
+
+def test_home_leaves_the_win_rate_to_the_wins_and_losses_part():
+    """A book's win rate is over its same-day trades, its result over all of them; on home the
+    dial's Wins and losses part says the rate, labelled, so the book row does not."""
+    assert declared(".screen:has(> .stage--home) .books-chart__rate-line").get("display") == "none"
