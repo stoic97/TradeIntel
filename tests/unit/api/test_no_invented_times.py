@@ -188,3 +188,46 @@ def test_the_hold_time_page_counts_the_timed_trades_only(mixed):
     assert rows.get("30 minutes to 2 hours") == str(TR.TIMED_TRADES), rows
     assert rows.get("Under 5 minutes") == "0", rows
     assert f"{TR.UNTIMED_DAYS} contract-days with no times are left out." in _text(page)
+
+
+# ---------- the clock screen's blocks, the opening filter and the words ----------
+
+
+def test_the_clock_screen_says_no_times_in_place_of_the_grid_and_the_first_30_minutes(timeless):
+    page = _text(timeless.get("/scope/hero/clock").text)
+    # The grid and the first 30 minutes each need a time: each says so, with no count. (The
+    # hour block is the clock fact's own state: a record of contract-days has no single trades.)
+    assert page.count(NO_TIMES) >= 2, page
+    assert "in the grid, by the weekday and hour" not in page
+    assert "First 30 minutes: ₹0 across 0" not in page
+
+
+def test_the_first_30_minutes_count_only_the_trades_with_times(mixed):
+    page = _text(mixed.get("/scope/hero/clock").text)
+    # NSE opens 09:15, so the first 30 minutes end 09:45. The 8 timed trades opened at 10:05
+    # and 13:10: none in the first 30 minutes, all 8 in the rest. The 24 contract-days with no
+    # times are in neither (midnight is not before the open).
+    assert re.search(r"First 30 minutes: ₹0 across 0 ", page), page
+    assert re.search(r"The rest: [^.]* across 8 contract-days", page), page
+
+
+def test_a_trade_with_no_times_is_in_neither_side_of_the_opening_filter(timeless, engine):
+    from sqlalchemy import select
+
+    from services.production.api import trade_list as TL
+    from services.production.db import models as m
+    from services.production.db.session import make_session
+    from services.production.mirror import loader
+
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "rikk")).one()
+        trips, _imp = loader.load_for(sess, trader)
+    assert len(trips) == 36
+    assert [TL.opening(t, {}) for t in trips] == [None] * 36
+
+
+def test_one_contract_day_left_out_is_said_in_the_singular():
+    from services.production.mirror import metrics as mx
+
+    assert mx.untimed_words(1) == "contract-day with no time is left out."
+    assert mx.untimed_words(2) == "contract-days with no times are left out."
