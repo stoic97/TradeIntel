@@ -298,3 +298,8 @@ def test_review_round_2_brings_the_hook_up():
     one line, the hook and its button reach a 647px screen."""
     assert declared(".home__verdict").get("font-size") == "clamp(24px, 2vw, 28px)"
     assert declared(".screen:has(> .stage--home) .home__eyebrow").get("margin-top") == "var(--space-3)"
+
+
+def test_the_headline_breaks_into_even_lines():
+    """Review round 2: at 28px the headline left "it." alone on its third line."""
+    assert declared(".home__verdict").get("text-wrap") == "balance"
