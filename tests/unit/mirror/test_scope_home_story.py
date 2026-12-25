@@ -120,3 +120,23 @@ def test_scope_home_leaves_your_process_to_home(client):
     """rikk: "Your process ... it is part of home right? then why are we repeating here?" Home's
     Your process card links it; Scope home no longer repeats it."""
     assert 'href="/process"' not in body_of(client.get("/mirror").text)
+
+
+# ---------- rikk's fifth review: the dial's parts and the chapters said the same thing twice ----------
+
+
+def test_the_chapters_are_a_table_of_contents_not_a_second_story(client):
+    """The dial's four parts carry the page's findings; three chapter teasers repeated them with
+    other numbers (Crude's 29 of 100 needs 39 beside every book's 29 of 100 at 38). On home the
+    chapters list the report: each title, its pages, no teaser."""
+    from services.production.api import scope_map as S
+
+    body = body_of(client.get("/mirror").text)
+    assert "The full report, page by page" in body
+    rows = re.findall(r'<li class="home__chapter[^"]*">(.*?)</li>', body, flags=re.DOTALL)
+    assert len(rows) == 4, rows
+    for chapter, row in zip(S.CHAPTERS, rows):
+        assert '<p class="body">' not in row, row
+        pages = len(chapter.facts)
+        assert f'<span class="home__chapter-pages">{pages} pages</span>' in row, row
+    assert "same-day trades made money" not in body
