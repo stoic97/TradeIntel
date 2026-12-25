@@ -306,13 +306,8 @@ def test_a_record_with_no_single_option_says_not_enough(client):
 def test_the_dial_wedge_says_it_in_the_amended_words(chain_client):
     """D9 amendment (comments 18654 and 18656, signed in 18657): "strike" is retired from the dial,
     so the wedge says "in or out of the money"."""
-    from services.production.api import scope_facts as SF
-    from tests.helpers.scope_chapters import IMP
-
     html = chain_client.get(S.chapter_href(2)).text
-    assert "scope__svg" not in html  # the chapter page draws no dial: only Scope home does
-    view = SF.chapter_view(2, SF.facts(SF.record_context(FIXTURE), IMP))
-    [wedge] = [i for i in view["desktop_items"] if i["name"] == S.FACTS["strikes"].title]
-    said = " ".join(wedge["label"].split())
+    dial = " ".join(re.findall(r'<div class="scope[^"]*">.*?</svg>', html, flags=re.DOTALL))
+    said = _text(dial)
     assert "single options, in or out of the money and by days to expiry" in said
     # (test_dial_states_facts holds every wedge free of the retired words)

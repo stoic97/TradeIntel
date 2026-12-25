@@ -87,7 +87,7 @@
 {%- endmacro %}
 
 {% macro gross_line() -%}
-<p class="gross-line">Your export has no charges column, so every rupee figure below is gross — before brokerage and taxes. We do not estimate what is not in your file.</p>
+<p class="gross-line">Your export has no charges column, so every rupee figure below is gross — before brokerage and taxes. {{ charges_words.NOT_CALCULATED }}</p>
 {%- endmacro %}
 
 {#- Two words by a report page's figures, where the charges sentence stood: they open it, inside
@@ -216,6 +216,18 @@
     "only trading day". The noun comes from formatting.worst_days_noun. -#}
 {% macro worst_days_named(n) -%}
 {% if n == 1 %}only{% else %}{{ worst_count(n) }}{% endif %} {{ worst_days_noun(n) }}
+{%- endmacro %}
+
+{#- The positions the best and worst days leave out, said once in the words Your process says
+    them (formatting.held_not_counted), the count opening exactly those; nothing with none. Inside
+    a card, which is itself a link, no href is given and the count is plain. -#}
+{% macro held_left_out(held, href=none) -%}
+{%- if held.count %}<span class="num">{{ Figure(held.count, "positions", opens=href)|count }}</span> {{ held_not_counted(held.count) }}{% endif -%}
+{%- endmacro %}
+
+{#- The whole record's result beside days that leave held positions out: it says it has them. -#}
+{% macro whole_period(total, held) -%}
+Your result for the whole period was {{ money(total) }}{% if held.count %}, held positions included{% endif %}.
 {%- endmacro %}
 
 {#- "Your normal day is 1 trade" / "… 2 trades": one rule for the busiest card and the last page. -#}

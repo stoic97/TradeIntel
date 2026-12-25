@@ -377,8 +377,19 @@ def cmd_market_sync(args: argparse.Namespace) -> None:
         sess.commit()
         closes = sync.keep_closes(sess, client, today=today)
         sess.commit()
+        missing = sync.closes_missing(sess, today=today)
     for underlying, kept in closes.items():
         print(f"  {underlying} closes: {kept if isinstance(kept, str) else f'{kept} days kept'}")
+        without = missing[underlying]
+        print(
+            f"  {underlying} closes: "
+            + (
+                f"trading days with no close: {len(without)}, first {without[0]}"
+                if without
+                else f"every trading day held from {sync.CLOSES_FROM} "
+                f"to {sync.closes_checked_to(underlying, today)}"
+            )
+        )
     for underlying, line in report.items():
         if underlying == "stocks":
             print(

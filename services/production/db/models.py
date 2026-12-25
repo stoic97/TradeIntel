@@ -72,6 +72,9 @@ class Trader(Base):
     day_in_email_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     day_in_email_wording: Mapped[str | None] = mapped_column(String(32))
     day_in_email_on_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    # When he was told, once, that his figures now take off calculated charges; None for a
+    # trader not told, which is every trader whose figures did not change (charges/record.py).
+    charges_told_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
 class ConsentEvent(Base, _InsertOnly):

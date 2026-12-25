@@ -412,7 +412,12 @@ def _money_days(r: Record) -> Block:
         "days",
         "Your best and worst days",
         "scope/hero/money/_days.html",
-        {"picture": picture, "days_have": ctx["file_trading_days"]},
+        {
+            "picture": picture,
+            "days_have": ctx["same_day_days"],
+            "held": ctx["held_past_day"],
+            "held_href": ctx["held_href"],
+        },
         sides,
         sum(s.trades for s in sides) if sides and picture else 0,
         None,  # no one list holds both fives: each side opens its own
