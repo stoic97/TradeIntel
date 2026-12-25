@@ -19,7 +19,11 @@
     <p class="body">{{ row.empty }}</p>
     {%- endif %}
     {%- for line in row.lines %}
+    {%- if line.key in missing_lines %}
+    <p class="body process__line"><span class="process__label">{{ line.text }}</span> {{ missing_tag(missing_lines[line.key]) }}</p>
+    {%- else %}
     <p class="body process__line">{{ line.text }}</p>
+    {%- endif %}
     {%- endfor %}
     {%- for note in row.notes %}
     <p class="body-small process__note">{{ note }}</p>
