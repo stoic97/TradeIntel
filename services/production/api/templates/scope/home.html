@@ -27,7 +27,9 @@
   {%- set has_charges = charges is defined and charges %}
   {%- if sample or (calculated and calc) or has_charges %}
   <details class="home-charges">
-    <summary class="home-charges__summary">{% if sample %}Before charges{% elif calculated and calc %}Charges: <span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>, calculated{% else %}Charges: <span class="num">{{ Figure(charges.charges, "rupees")|rupees(signed=false) }}</span>, from your broker's file{% endif %}</summary>
+    {#- One label inside the pill: the pill is a flex box, and a gap between separate words and
+        figure fell before the comma. #}
+    <summary class="home-charges__summary"><span class="home-charges__label">{% if sample %}Before charges{% elif calculated and calc %}Charges: <span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>, calculated{% else %}Charges: <span class="num">{{ Figure(charges.charges, "rupees")|rupees(signed=false) }}</span>, from your broker's file{% endif %}</span></summary>
     <div class="home-charges__panel">{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% else %}{% include "scope/_charges_line.html" %}{% endif %}</div>
   </details>
   {%- endif %}
