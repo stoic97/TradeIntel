@@ -248,7 +248,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__heading { margin-top: var(--space-5); }
 .home__eyebrow { margin-top: var(--space-6); }
 /* Scope home: the broker is a slim line under the filter, not a boxed card. */
-.screen:has(> .stage--home) .account-chip { border: 0; padding: 0; margin: 0 0 var(--space-2); }
+.screen:has(> .stage--home) .account-chip { display: inline-block; vertical-align: middle; border: 0; padding: 0; margin: 0 0 var(--space-2); }
 /* Scope home's hook, under the headline: the dial's shaded part named, each side on its own line,
    one button. A rule in the action blue ties it to the shaded wedge; not a boxed card. */
 .home-lead { margin-top: var(--space-6); padding: var(--space-1) 0 var(--space-1) var(--space-5); border-left: 3px solid var(--color-action-blue); }
@@ -275,6 +275,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
    "Your books" and "Four chapters" are the page's section headings. */
 .screen:has(> .stage--home) .screen__body > .gross-line + .gross-line { font-size: 12px; line-height: 18px; color: var(--color-muted); }
 .home__eyebrow { text-transform: none; letter-spacing: 0; font: 500 13px/20px var(--font-sans); color: var(--color-muted); }
+.screen:has(> .stage--home) .home__eyebrow { margin-top: var(--space-3); }
 .screen:has(> .stage--home) .home__heading { margin-top: var(--space-10); font: 600 18px/26px var(--font-sans); color: var(--color-ink); text-transform: none; letter-spacing: 0; }
 /* Each book's row prints its own result and win rate, so home leaves out the shared axes. */
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
@@ -284,7 +285,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .screen:has(> .stage--home) .screen__body > .gross-line { margin: var(--space-1) 0; }
 .screen:has(> .stage--home) .screen__body > .charges-tap { display: inline-block; margin: 0 var(--space-4) 0 0; vertical-align: top; }
 .screen:has(> .stage--home) .screen__body > .charges-tap__change { display: inline-block; margin: 0; vertical-align: top; }
-.screen:has(> .stage--home) .report-filter { margin: 0; }
+/* Review round 2: the filter pill and the broker share one line. */
+.screen:has(> .stage--home) .report-filter { display: inline-block; vertical-align: middle; margin: 0 var(--space-4) var(--space-2) 0; }
 .home__verdict-detail { margin-top: var(--space-2); color: var(--color-ink-2, var(--color-muted)); }
 /* Scope home's headline on a phone: a sentence to read, not a poster (the dial is the hero). */
 .home__verdict { font-size: 28px; line-height: 34px; }
@@ -489,7 +491,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 
   .fact__title { font-size: 40px; line-height: 46px; }
   /* Scope home's headline after the fact titles' 40px, smaller: the dial stays the page's hero. */
-  .home__verdict { font-size: clamp(26px, 2.2vw, 32px); line-height: 1.22; }
+  .home__verdict { font-size: clamp(24px, 2vw, 28px); line-height: 1.22; }
   .figure .chart, .story-card__chart .chart { width: 100%; }
 }
 
