@@ -11,10 +11,12 @@
   {%- if books_chart.instruments %}
   <details class="books-chart__other">
     <summary class="body-small">Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</summary>
+    <div class="books-chart__other-panel">
     {{ books_chart.instruments }}
     {%- if books_chart.instruments_open %}
     {{ chart_caption("bar") }}
     {%- endif %}
+    </div>
   </details>
   {%- endif %}
 </section>

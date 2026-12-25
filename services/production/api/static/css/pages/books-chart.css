@@ -52,6 +52,15 @@
    many were held past the day. */
 .screen:has(> .stage--home) .books-chart__rate-line { display: none; }
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
+/* rikk's tenth review: Other options opens as a dropdown over the links under it, as the filter
+   and the charges do, and scrolls when its instruments are many. The pill is an inline block, not
+   a flex box, so the spaces around its count stay ("its8instruments"). */
+.screen:has(> .stage--home) .books-chart__other { position: relative; display: inline-block; }
+.screen:has(> .stage--home) .books-chart__other > summary { display: inline-block; list-style: none; box-sizing: border-box; min-height: 40px; padding: 10px var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; font-size: 13px; line-height: 20px; color: var(--color-ink); background: #fff; }
+.screen:has(> .stage--home) .books-chart__other > summary::-webkit-details-marker { display: none; }
+.screen:has(> .stage--home) .books-chart__other > summary::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: var(--space-2); border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-3px) rotate(45deg); }
+.screen:has(> .stage--home) .books-chart__other[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.screen:has(> .stage--home) .books-chart__other-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; box-sizing: border-box; width: min(520px, calc(100vw - 32px)); max-height: min(50vh, 360px); overflow: auto; padding: var(--space-2) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
 /* A laptop: the bar sits between the name and the result, the trades on the whole line under. */
 @media (min-width: 1024px) {
   .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta meta meta"; }
