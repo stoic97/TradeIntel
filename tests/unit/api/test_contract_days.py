@@ -288,9 +288,9 @@ def test_a_trade_history_record_is_unchanged(trade_history):
     assert "When you trade" in _text(trade_history["/numbers"])  # time of day, as before
 
 
-# Both Dhan files read as one record (dhan_joined). The founder's ruling on TICKET-1317: it
-# counts trades only when every day came from the Trade History file; one day only in Global
-# Transactions and the whole record counts contract-days, with Global's line.
+# Both Dhan files read as one record (dhan_joined). The ruling on 1317 counted contract-days
+# over the whole record when one day came only from Global; 1456's gate narrows it: only those
+# days are contract-days, named once in one line, and the record counts trades.
 
 
 def _upload_both(client, trade_text: str, global_text: str):
@@ -314,22 +314,24 @@ def _current_unit(client) -> units.Unit:
         return outcomes.unit_of(imp)
 
 
-def test_a_joined_record_with_a_global_only_day_counts_contract_days_everywhere(client):
+def test_a_joined_record_with_global_only_days_names_them_once(client):
     response = _upload_both(client, joined.TRADE_TEXT, joined.GLOBAL_TEXT)
     assert response.status_code == 303, response.text[:400]
-    assert _current_unit(client) is units.CONTRACT_DAY
+    # Day B (7 Apr) is only in Global, and day D (9 Apr) is the carried position's close, read
+    # from Global: 2 of the record's 4 days.
+    unit = _current_unit(client)
+    assert unit.many == "trades"
+    assert unit.days == 2
     pages = _pages(client)
     for path in OTHER_COUNTING_PAGES:
         page = client.get(path)
         assert page.status_code == 200, path
         pages[path] = page.text
     for path, html in pages.items():
-        assert not _counts_in_trades(html), (path, _counts_in_trades(html))
         lines = UNIT_LINE.findall(html)
         assert len(lines) == 1, path  # the line, once on every page that counts
-        assert LINE in lines[0], path
-    said = [h for h in pages.values() if "contract-day" in _text(UNIT_LINE.sub("", h))]
-    assert len(said) >= len(SM.FACTS)
+        assert "2</span> days come from your Global Transactions file" in lines[0], path
+        assert LINE not in html, path
 
 
 def _covering_global() -> str:
