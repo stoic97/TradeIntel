@@ -115,7 +115,8 @@
   </section>
   {%- endif %}
   {#- Google, only when the server has Google's client. An account with a password
-      may connect Google and disconnect it; one whose only way in is Google keeps it. -#}
+      may connect Google and disconnect it; one whose only way in is Google sets a password
+      here first. -#}
   {%- if google_on %}
   <section class="card" id="google">
     <h2 class="card-title">Google</h2>
@@ -129,7 +130,12 @@
       <button class="btn btn--text" type="submit">Disconnect Google</button>
     </form>
     {%- elif google %}
-    <p class="body">You sign in with Google as {{ google.email }}. Your account has no password, so Google stays connected.</p>
+    <p class="body">You sign in with Google as {{ google.email }}. Set a password and you can sign in with your login id too, or disconnect Google.</p>
+    <form method="post" action="/account/google/password">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ field("New password", "password", type="password", autocomplete="new-password", required=true, hint="At least 12 characters.") }}
+      {{ button("Set a password", kind="secondary", block=true) }}
+    </form>
     {%- else %}
     <p class="body">Sign in with one tap, with no password to remember. Scope keeps your Google email and nothing else from Google.</p>
     {{ button("Connect Google", href="/auth/google/start?intent=connect", kind="secondary", block=true) }}

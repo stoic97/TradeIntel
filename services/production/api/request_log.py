@@ -18,7 +18,7 @@ import time
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from services.production.accounts import auth, recovery
+from services.production.accounts import auth, google_sign_in, recovery
 
 ACCESS = "uvicorn.access"
 LEVEL_VARIABLE = "SCOPE_LOG_LEVEL"
@@ -62,9 +62,14 @@ def configure_logging() -> None:
         access.addFilter(DropSecretQueries())
 
 
+SECRET_QUERY_PATHS = recovery.SECRET_QUERY_PATHS | {google_sign_in.CALLBACK_PATH}
+"""The reset and confirm links' paths, and Google's way back, whose code and state are in its
+query string."""
+
+
 class DropSecretQueries(logging.Filter):
     """uvicorn's access line without the query string of a path that can carry a token
-    (``recovery.SECRET_QUERY_PATHS``); every other line as uvicorn wrote it.
+    (``SECRET_QUERY_PATHS``); every other line as uvicorn wrote it.
 
     uvicorn logs ``'%s - "%s %s HTTP/%s" %d'`` with the path and its query as the third
     argument. The filter sits on uvicorn's own logger, so it holds whatever handler uvicorn's
@@ -75,7 +80,7 @@ class DropSecretQueries(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
             path, mark, _query = args[2].partition("?")
-            if mark and path in recovery.SECRET_QUERY_PATHS:
+            if mark and path in SECRET_QUERY_PATHS:
                 record.args = (args[0], args[1], path, args[3], args[4])
         return True
 
