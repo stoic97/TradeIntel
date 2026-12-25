@@ -65,6 +65,7 @@ ON_DAY = "on {day}"
 REASONS = {
     "no_answer": "{broker} didn't answer",
     "not_carried": "your record has a file this sync can't add to",
+    "out_of_time": "{broker} took longer to send your trades than the sync could wait",
 }
 """Why a sync did not finish, by the kind ``broker_connection.SYNC_FAILED`` keeps."""
 

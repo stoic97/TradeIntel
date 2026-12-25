@@ -57,8 +57,15 @@ STEPS = {
     ],
     # Changed by hand for TICKET-1304: signed in comments 18614 and 18615.
     "dhan": [
-        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
-        "Pick a financial year and the dates, then press CSV above the table.",
+        # Changed by hand for TICKET-1457: Dhan Web as walked on 25 Dec 2026 (Statements &
+        # Reports opens Journal by Dhan in a new tab); D9 on that ticket.
+        # Changed again for TICKET-1457: Dhan shows a round initial, not a name (25 Dec walk).
+        "On Dhan Web, open your profile (the round initial at the top right, or "
+        "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by Dhan "
+        "opens in a new tab.",
+        "In its left menu, open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "Choose the financial year (like FY 2026 - 27) and the dates, then tap CSV above the "
+        "table.",
         "Drop the files here, one for each financial year.",
     ],
     "groww": [
@@ -146,9 +153,11 @@ NOTES = {
     # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
     # Changed by hand: both Dhan files can be dropped together (D9, comment 18648).
     "dhan": (
-        "This file gives each trade its day and Dhan's own charges, but not its time. If "
-        "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
-        "together: for the days it covers, its times are used."
+        # Changed by hand for TICKET-1457: names the file and says it has no trade times.
+        "Dhan's Global Transactions file has one line for each contract on each day, with "
+        "Dhan's own charges, but no trade times. A TRADE_HISTORY_CSV file you downloaded "
+        "before still works: drop both together, and for the days it covers, its times are "
+        "used."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }
@@ -208,7 +217,13 @@ def test_each_broker_has_its_own_guide_with_its_steps(client, key):
     text = said(main_of(html))
     assert f"Add your {name} trades" in text
     guide = said(guide_of(html))
-    assert f"Export your {name} tradebook" in guide
+    # Changed by hand for TICKET-1457: Dhan's guide names the Global Transactions file.
+    title = (
+        "Download your Dhan Global Transactions file"
+        if key == "dhan"
+        else f"Export your {name} tradebook"
+    )
+    assert title in guide
     assert steps_of(html) == STEPS[key]
     if STEPS[key]:
         assert f"{len(STEPS[key])} steps · about two minutes" in guide

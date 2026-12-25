@@ -28,6 +28,8 @@
 .connect-frame__read-only { margin-top: var(--space-1); color: var(--color-faint); }
 .connect-frame__lead { margin-top: var(--space-3); }
 .connect-frame__intro { margin-top: var(--space-3); }
+.connect-frame__way { margin-top: var(--space-2); }
+.connect-frame__fallback { margin-top: var(--space-3); }
 .connect-frame__redirect { margin-top: var(--space-4); }
 .connect-frame__redirect .copy-row { margin-top: var(--space-1); }
 .connect-frame__redirect .field__hint { display: block; margin-top: var(--space-1); }
