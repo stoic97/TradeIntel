@@ -17,12 +17,15 @@ connect_guides.py or brokers.py. The files are the made-up pair in tests/helpers
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from datetime import UTC, datetime, timedelta
 from html import unescape
+from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
+from services.production.accounts import consent as cs
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
@@ -107,8 +110,8 @@ GENERAL_PROMISE = (
 )
 GENERAL_DHAN_STEPS = [
     "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new tab.",
-    "Open Equity & F&O, then Global Transactions. Pick the financial year and the dates, then "
-    "press CSV above the table.",
+    "In its menu, open Statements & Reports, then Equity & F&O, then Global Transactions. Pick "
+    "the financial year and the dates, then press CSV above the table.",
     "Upload the CSV. It has no trade times. A file named TRADE_HISTORY_CSV_<client>_<from>_<to> "
     "from before also works, and its times are used.",
 ]
@@ -230,6 +233,21 @@ def test_a_trader_already_connected_to_dhan_is_not_offered_it(client, engine):
     assert ADD_TIMES not in said(page.text)
 
 
+def test_a_real_trader_whose_connect_is_not_open_is_not_offered_it(client, engine, monkeypatch):
+    """Under a draft broker consent his Connect is closed, so nothing offers it."""
+    monkeypatch.setattr(cs, "BROKER_PULL", dataclasses.replace(cs.BROKER_PULL, reviewed=False))
+    with make_session(engine) as sess:
+        sess.execute(
+            update(m.Trader)
+            .where(m.Trader.login_id == worlds.LOGIN_ID)
+            .values(development_data=False)
+        )
+        sess.commit()
+    page = upload_global(client, ("global.csv", GLOBAL_TEXT))
+    assert ADD_TIMES not in said(page.text)
+    assert pick(client, "dhan").headers["location"] == "/upload?broker=dhan&mode=upload"
+
+
 # ---------- gate 2: the Connect guide, one step per Dhan screen ----------
 
 
@@ -334,3 +352,10 @@ def test_a_refused_connect_never_writes_his_token_back(client):
     assert r.status_code == 400
     assert token not in r.text
     assert token.split(".")[1] not in r.text
+
+
+def test_each_way_is_its_own_spaced_line_on_the_connect_card():
+    """Page read at 390: the two ways ran together as one block; each sits apart now."""
+    css = Path("services/production/api/static/css/pages/connect-broker.css").read_text("utf-8")
+    rule = re.search(r"\.connect-frame__way \{([^}]*)\}", css)
+    assert rule and "margin-top" in rule.group(1)

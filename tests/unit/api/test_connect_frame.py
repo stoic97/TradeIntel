@@ -95,8 +95,10 @@ EXPIRY = {
     "again each day you trade.",
     "upstox": "Upstox ends this access each night around 3:30am, so you sign in on Upstox again "
     "each day you trade.",
-    # Dhan's: the second sentence of its connect footer, D9-signed on 1190 (comment 18505).
-    "dhan": "When your token expires, you paste a fresh one here.",
+    # Changed by hand for TICKET-1457: the 24 hours, when he is asked again, and that
+    # connecting again is the last three steps (D9 on that ticket).
+    "dhan": "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
+    "time you open it: steps 3 to 5 once more, since the free plan stays on.",
     "groww": "When your Groww token ends, you make a fresh one and paste it here.",
 }
 # (name, label, placeholder, helper, secret)
@@ -212,27 +214,46 @@ STEPS = {
             (),
         ),
     ),
+    # Changed by hand for TICKET-1457: Dhan's screens as walked on a real account on 25 Dec
+    # 2026, one step each (D9 on that ticket).
     "dhan": (
         (
-            "Open Dhan's API page",
-            "Use the button above and log in to Dhan Web. Then your name (top right), My "
-            "Profile, DhanHQ Trading APIs. No developer sign-up is needed.",
+            "Open DhanHQ Trading APIs",
+            "Use the button above and log in to Dhan Web. Then tap your name (top right), My "
+            "Profile, then DhanHQ Trading APIs. No developer sign-up is needed.",
             (),
         ),
         (
-            "Generate an access token",
-            "Leave the switch on Access Token and fill in Dhan's form:",
+            "Subscribe to the free plan",
+            "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap Subscribe "
+            "Plan for FREE. Scope uses only its Past Trades, which reads your trades and places "
+            "none. Until the plan is on, Dhan's Generate Access Token does nothing, with no "
+            "message.",
+            (),
+        ),
+        (
+            "Keep the switch on Access Token",
+            "Open the Generate Access Token / API Key tab and keep the switch at the top right "
+            "on Access Token. If the form asks for a Redirect URL, the switch is on API Key: "
+            "flip it back.",
+            (),
+        ),
+        (
+            "Fill in Dhan's form",
+            "Fill it in as below and tap Generate Access Token. If Dhan shows its notice about "
+            "developing your own algorithms, you can accept it: Scope never places an order, it "
+            "only reads your trades.",
             (
                 ("Application name", APP_NAME, True),
+                ("Token validity", "24 Hours", False),
                 ("Postback URL", "Leave empty", False),
-                ("Validity", "The longest Dhan offers", False),
             ),
         ),
         (
             "Copy the token and your Client ID",
-            "Tap Generate Access Token. Dhan shows the token only once, so keep its page open "
-            "while you copy it, and your Client ID from the same page. Paste both here and tap "
-            "Connect Dhan.",
+            "Dhan shows the token only once, so keep its page open while you copy it. Your "
+            "Client ID is the number on your Dhan profile, the same one in Dhan's file names. "
+            "Paste both here and tap Connect Dhan.",
             (),
         ),
     ),
@@ -394,7 +415,9 @@ def test_a_broker_he_signs_in_on_has_the_redirect_box_with_copy(key):
 def test_a_token_broker_has_no_redirect_box(key):
     html = cf.render_frame(key)
     assert "connect-frame__redirect" not in html
-    assert "Redirect URL" not in cf.said(html)
+    # Changed by hand for TICKET-1457: Dhan's steps name a Redirect URL only to say it means
+    # the wrong switch; no token broker has a redirect box or label of its own.
+    assert "Redirect URL for your" not in cf.said(html)
     assert "/callback" not in html
 
 

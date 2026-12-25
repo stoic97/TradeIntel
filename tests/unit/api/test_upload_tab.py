@@ -57,8 +57,13 @@ STEPS = {
     ],
     # Changed by hand for TICKET-1304: signed in comments 18614 and 18615.
     "dhan": [
-        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
-        "Pick a financial year and the dates, then press CSV above the table.",
+        # Changed by hand for TICKET-1457: Dhan Web as walked on 25 Dec 2026 (Statements &
+        # Reports opens Journal by Dhan in a new tab); D9 on that ticket.
+        "On Dhan Web, tap your name, then My Profile, then Statements & Reports. Journal by Dhan "
+        "opens in a new tab.",
+        "In its left menu, open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "Choose the financial year (like FY 2026 - 27) and the dates, then tap CSV above the "
+        "table.",
         "Drop the files here, one for each financial year.",
     ],
     "groww": [
@@ -146,9 +151,11 @@ NOTES = {
     # Changed by hand for TICKET-1304: Dhan Web does give a download (comment 18614).
     # Changed by hand: both Dhan files can be dropped together (D9, comment 18648).
     "dhan": (
-        "This file gives each trade its day and Dhan's own charges, but not its time. If "
-        "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
-        "together: for the days it covers, its times are used."
+        # Changed by hand for TICKET-1457: names the file and says it has no trade times.
+        "Dhan's Global Transactions file has one line for each contract on each day, with "
+        "Dhan's own charges, but no trade times. A TRADE_HISTORY_CSV file you downloaded "
+        "before still works: drop both together, and for the days it covers, its times are "
+        "used."
     ),
     "sahi": "Sahi has no tradebook: it sends P&L statements by email.",
 }

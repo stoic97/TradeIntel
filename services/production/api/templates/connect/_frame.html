@@ -42,6 +42,9 @@
     <p class="lead connect-frame__lead">{{ lead }}</p>
     {%- endif %}
     <p class="body connect-frame__intro">{{ f.intro[0] }}<a class="link" href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.intro[1] }}</a>{{ f.intro[2] }}</p>
+    {%- for way in f.ways %}
+    <p class="body-small connect-frame__way">{{ way }}</p>
+    {%- endfor %}
     {%- if f.redirect_url %}
     <div class="connect-frame__redirect">
       <p class="field__label">{{ f.redirect_label }}</p>

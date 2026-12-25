@@ -335,31 +335,52 @@ GUIDES: tuple[ConnectGuide, ...] = (
             Field("client_id", "Dhan Client ID", "The number on Dhan's API page"),
             Field("token", "Access token", "The token Dhan made for you", secret=True),
         ),
+        # Dhan's screens as walked on a real account on 25 Dec 2026: the free Trading APIs plan
+        # must be on before Generate does anything, and the switch's API Key side asks for a
+        # redirect URL and, at consent, a one-time code, so he stays on Access Token.
         steps=(
             Step(
-                "Open Dhan's API page",
-                "Use the button above and log in to Dhan Web. Then your name (top right), My "
-                "Profile, DhanHQ Trading APIs. No developer sign-up is needed.",
+                "Open DhanHQ Trading APIs",
+                "Use the button above and log in to Dhan Web. Then tap your name (top right), My "
+                "Profile, then DhanHQ Trading APIs. No developer sign-up is needed.",
                 done_when=OPENED,
             ),
             Step(
-                "Generate an access token",
-                "Leave the switch on Access Token and fill in Dhan's form:",
+                "Subscribe to the free plan",
+                "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap "
+                "Subscribe Plan for FREE. Scope uses only its Past Trades, which reads your trades "
+                "and places none. Until the plan is on, Dhan's Generate Access Token does nothing, "
+                "with no message.",
+            ),
+            Step(
+                "Keep the switch on Access Token",
+                "Open the Generate Access Token / API Key tab and keep the switch at the top right "
+                "on Access Token. If the form asks for a Redirect URL, the switch is on API Key: "
+                "flip it back.",
+            ),
+            Step(
+                "Fill in Dhan's form",
+                "Fill it in as below and tap Generate Access Token. If Dhan shows its notice "
+                "about developing your own algorithms, you can accept it: Scope never places an "
+                "order, it only reads your trades.",
                 (
                     Boxed("Application name", APP_NAME),
+                    Boxed("Token validity", "24 Hours", copy=False),
                     Boxed("Postback URL", LEAVE_EMPTY, copy=False),
-                    Boxed("Validity", "The longest Dhan offers", copy=False),
                 ),
             ),
             Step(
                 "Copy the token and your Client ID",
-                "Tap Generate Access Token. Dhan shows the token only once, so keep its page open "
-                "while you copy it, and your Client ID from the same page. Paste both here and "
-                "tap Connect Dhan.",
+                "Dhan shows the token only once, so keep its page open while you copy it. Your "
+                "Client ID is the number on your Dhan profile, the same one in Dhan's file names. "
+                "Paste both here and tap Connect Dhan.",
                 asks=("token", "client_id"),
             ),
         ),
-        expiry="When your token expires, you paste a fresh one here.",
+        expiry=(
+            "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
+            "time you open it: steps 3 to 5 once more, since the free plan stays on."
+        ),
         client_id=ClientIdRule(
             r"[0-9]{5,20}",
             # Dhan's own, D9-signed on its connect ticket: it already says the rule.
@@ -642,6 +663,7 @@ def frame_for(key: str, base_url: str) -> dict:
         ),
         "field_by_name": {x.name: x for x in g.fields},
         "expiry": g.expiry,
+        "ways": BY_KEY[key].ways,
         "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,

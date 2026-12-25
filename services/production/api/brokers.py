@@ -25,6 +25,7 @@ import re
 from dataclasses import dataclass
 
 from services.production.accounts import consent as cs
+from services.production.ctr.adapters import dhan_global
 from services.production.ctr.intake import outcomes
 
 PASSWORD_STAYS = "Your password stays with your broker. Scope never asks for it."
@@ -56,6 +57,11 @@ class Broker:
     today_only: bool = False
     """Its API gives only the day's trades, so a day not synced is missing and the days before
     the first sync come from his tradebook: the accounts list says so in its banners."""
+    ways: tuple[str, ...] = ()
+    """What each way in gives, Connect first, where its file and its connection differ: said on
+    both tabs of step 2 in place of the general connect-or-upload line."""
+    connect_first: bool = False
+    """Step 1 opens its Connect tab, not its upload, where Connect is open to him."""
 
     @property
     def reader(self) -> bool:
@@ -110,16 +116,30 @@ BROKERS: tuple[Broker, ...] = (
         open_url="https://journal.dhan.co/Statements-And-Reports/equity-fno/global",
         connect_url="https://web.dhan.co/index/profile",
         renew="token",
+        # Dhan Web as walked on a real account on 25 Dec 2026: Statements & Reports opens
+        # Journal by Dhan in a new tab, and Global Transactions is its one CSV of trades.
         steps=(
-            "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
-            "Pick a financial year and the dates, then press CSV above the table.",
+            "On Dhan Web, tap your name, then My Profile, then Statements & Reports. Journal by "
+            "Dhan opens in a new tab.",
+            "In its left menu, open Statements & Reports, then Equity & F&O, then Global "
+            "Transactions.",
+            "Choose the financial year (like FY 2026 - 27) and the dates, then tap CSV above the "
+            "table.",
             "Drop the files here, one for each financial year.",
         ),
         note=(
-            "This file gives each trade its day and Dhan's own charges, but not its time. If "
-            "you also have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both "
-            "together: for the days it covers, its times are used."
+            "Dhan's Global Transactions file has one line for each contract on each day, with "
+            "Dhan's own charges, but no trade times. A TRADE_HISTORY_CSV file you downloaded "
+            "before still works: drop both together, and for the days it covers, its times are "
+            "used."
         ),
+        ways=(
+            "Connect Dhan and Scope fetches every trade with its time of day, and Dhan's own "
+            "charges on each.",
+            "Upload Dhan's Global Transactions file instead and you get one line for each "
+            "contract on each day, with Dhan's charges and no times.",
+        ),
+        connect_first=True,
     ),
     Broker(
         "upstox",
@@ -584,7 +604,41 @@ CONNECT_OR_UPLOAD = (
     "Connect {name} and Scope fetches your trades from it. Or upload a tradebook for a one-off "
     "review."
 )
-"""Step 2's line where Connect is open to him (D9-signed on the ticket, 19 Dec 2026)."""
+"""Step 2's line where Connect is open to him (D9-signed on the ticket, 19 Dec 2026), unless the
+broker says what each way gives (``ways``)."""
+
+GENERAL_PROMISE = (
+    "The trade-level export from your broker — every executed trade, with the price and the "
+    "quantity. Not the profit-and-loss statement."
+)
+"""The upload page's line when no broker is chosen: no time of day, which Dhan's file lacks."""
+DHAN_FILE_NAME = "TRADE_HISTORY_CSV_<client>_<from>_<to>"
+GENERAL_DHAN_STEPS: tuple[str, ...] = (
+    "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new tab.",
+    "In its menu, open Statements & Reports, then Equity & F&O, then Global Transactions. Pick "
+    "the financial year and the dates, then press CSV above the table.",
+    f"Upload the CSV. It has no trade times. A file named {DHAN_FILE_NAME} from before also "
+    "works, and its times are used.",
+)
+"""Dhan's steps on the upload page when no broker is chosen; the file name is set in mono."""
+
+ADD_TIMES = "Connect {name} to add your trade times."
+"""Said once, on the read screen, after an upload of a file with days and no times, where
+Connect is open to him and he isn't connected. "Connect {name}" links to its Connect tab."""
+ADD_TIMES_WORDS = "Connect {name}"
+NO_TIMES_FILES: dict[str, str] = {dhan_global.FORMAT_ID: "dhan"}
+"""The file readers whose trades have a day and no time, by the broker whose Connect adds them."""
+
+
+def first_page(key: str, *, development_data: bool) -> str:
+    """Where step 1 sends him for this broker: its Connect tab where the broker leads with it
+    (``connect_first``) and Connect is open to him, else its upload tab."""
+    b = BY_KEY.get(key)
+    if b is not None and b.connect_first:
+        connect_href = connect_page(key, development_data=development_data)
+        if connect_href:
+            return connect_href
+    return ""
 
 
 def connect_page(key: str, *, development_data: bool) -> str:

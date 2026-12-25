@@ -237,8 +237,17 @@ def test_a_script_keeps_next_off_until_a_pick(client):
 
 
 def test_next_goes_on_to_the_upload_tab(client):
-    r = pick(client, broker="dhan")
-    assert (r.status_code, r.headers["location"]) == (303, "/upload?broker=dhan&mode=upload")
+    # Changed by hand for TICKET-1457: Dhan leads with Connect, so Zerodha shows the rule.
+    r = pick(client, broker="zerodha")
+    assert (r.status_code, r.headers["location"]) == (303, "/upload?broker=zerodha&mode=upload")
+
+
+def test_next_on_dhan_opens_connect_and_under_a_draft_its_upload(client, engine, monkeypatch):
+    """TICKET-1457: Dhan's choice leads with Connect Dhan where it is open to him."""
+    assert pick(client, broker="dhan").headers["location"] == "/connect/dhan"
+    draft(monkeypatch)
+    him = real(client, engine)
+    assert pick(him, broker="dhan").headers["location"] == "/upload?broker=dhan&mode=upload"
 
 
 def test_next_with_nothing_picked_says_so(client):
@@ -278,9 +287,10 @@ def test_other_broker_keeps_its_named_chips_and_typed_name(client):
 
 
 def test_step_two_says_connect_or_upload_where_connect_is_open(client):
-    text = said(main_of(client.get("/upload?broker=dhan&mode=upload").text))
-    assert CONNECT_SUB.format(name="Dhan") in text
-    assert FILE_ONLY.format(name="Dhan") not in text
+    # Changed by hand for TICKET-1457: Dhan says what each way gives instead, so Zerodha here.
+    text = said(main_of(client.get("/upload?broker=zerodha&mode=upload").text))
+    assert CONNECT_SUB.format(name="Zerodha") in text
+    assert FILE_ONLY.format(name="Zerodha") not in text
 
 
 # Changed by hand on merging 1342: Fyers connects now, so every broker Scope reads has a Connect;
@@ -297,8 +307,10 @@ def test_step_two_says_upload_only_where_connect_is_not_open(client, engine, mon
 # Changed by hand for 18773: a real trader's Dhan says connect-or-upload now; under a draft
 # consent it says upload only, as it did before.
 def test_a_real_traders_dhan_says_connect_or_upload(client, engine):
+    # Changed by hand for TICKET-1457: Dhan's two ways, each with what it gives, Connect first.
     text = said(main_of(real(client, engine).get("/upload?broker=dhan&mode=upload").text))
-    assert CONNECT_SUB.format(name="Dhan") in text
+    assert "Connect Dhan and Scope fetches every trade with its time of day" in text
+    assert CONNECT_SUB.format(name="Dhan") not in text
 
 
 def test_under_a_draft_consent_a_real_traders_dhan_says_upload_only(client, engine, monkeypatch):
@@ -369,10 +381,11 @@ def test_a_real_trader_has_dhans_tabs_and_none_under_a_draft(client, engine, mon
 
 
 def test_from_step_one_the_upload_tab_is_open(client):
-    r = client.get(pick(client, broker="dhan").headers["location"])
+    # Changed by hand for TICKET-1457: Dhan opens on Connect; Zerodha shows the rule.
+    r = client.get(pick(client, broker="zerodha").headers["location"])
     assert r.status_code == 200
     assert [t for t in tabs(r.text) if t[2]] == [
-        (UPLOAD_TAB, "/upload?broker=dhan&mode=upload", True)
+        (UPLOAD_TAB, "/upload?broker=zerodha&mode=upload", True)
     ]
 
 

@@ -48,17 +48,25 @@ def test_there_are_three_steps():
 
 def test_the_steps_use_the_names_a_rejection_gives():
     """Two copies drift: the export's name and place are the broker map's."""
+    # Changed by hand for TICKET-1457: Dhan Web now opens Journal by Dhan first, so the step
+    # that names the file is the second; it still says both in one sentence.
     wanted = outcomes.ADAPTERS[0].file_map().wanted
-    assert wanted.broker_name in steps()[0]
-    assert wanted.where_it_lives in steps()[0]
+    naming = [s for s in steps() if wanted.broker_name in s]
+    assert naming and wanted.where_it_lives in naming[0]
 
 
 def test_the_dhan_steps_are_the_words_signed_on_the_ticket():
-    """TICKET-1301, typed from comment 18678 (D9-signed by rikk, comment 18679)."""
+    """TICKET-1301, typed from comment 18678 (D9-signed by rikk, comment 18679).
+
+    Changed by hand for TICKET-1457: Dhan's screens as walked on 25 Dec 2026 (Statements &
+    Reports opens Journal by Dhan), and the file's missing times said; D9 on that ticket."""
     assert steps() == [
-        "Open Statements & Reports, then Equity & F&O, then Global Transactions.",
+        "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new "
+        "tab.",
+        "In its menu, open Statements & Reports, then Equity & F&O, then Global Transactions. "
         "Pick the financial year and the dates, then press CSV above the table.",
-        "Upload the CSV. A file named TRADE_HISTORY_CSV_<client>_<from>_<to> also works.",
+        "Upload the CSV. It has no trade times. A file named TRADE_HISTORY_CSV_<client>_<from>_"
+        "<to> from before also works, and its times are used.",
     ]
 
 
