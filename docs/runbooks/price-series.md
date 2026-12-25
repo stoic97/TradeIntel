@@ -100,6 +100,14 @@ every ten minutes and at 00:15 IST (the units and the founder's one-time steps a
   fetched a day at a time;
 - records the run (`market_sync_run`): counts, dates and reasons, never a price.
 
+Each run also keeps NIFTY, BANKNIFTY and SENSEX's official close for every trading day from
+1 Jan 2019, one daily candle a session, in the database (`underlying_close`, not the day files
+above), to settle an index option held to expiry. It asks for the days after the last one held, then
+for any earlier ones while a trading day there has none, so the first run with a login fills
+2019 onwards by itself. It prints, per index, "every trading day held from ... to ..." or how many
+trading days have no close and the first of them. A missing day is never filled in by hand: an
+option that expired that day stays "settlement not known yet".
+
 An underlying with no day files yet is left alone until it is seeded with the split script. The
 sync never builds a series from nothing a day at a time.
 
