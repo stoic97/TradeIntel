@@ -1,4 +1,4 @@
-"""TICKET-1462: on a record whose charges come from the rate table, "Where the money went" prints
+"""On a record whose charges come from the rate table, "Where the money went" prints
 the charges in all beside the cost drag, and its printed lines add up.
 
 Before charges, then every printed charge line, comes to the printed After charges, to the rupee.

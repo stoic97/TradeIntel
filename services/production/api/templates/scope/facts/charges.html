@@ -22,7 +22,7 @@
     <p class="body wf-left-out"><span class="num">{{ Figure(f.left_out, unit_noun())|count }}</span> {{ unit_noun(1) ~ " is" if f.left_out == 1 else unit_noun() ~ " are" }} not in this: {{ "its" if f.left_out == 1 else "their" }} result is before charges.</p>
     {%- endif %}
     {%- if f.drag is not none %}
-    <p class="body wf-drag">Cost drag: <span class="num">₹{{ Figure(f.drag, "rupees")|price }}</span> in charges for every ₹100 of your result before charges.</p>
+    <p class="body wf-drag">Cost drag: <span class="num">₹{{ Figure(f.drag, "rupees")|price }}</span> in charges for every ₹100 of your result before charges. Charges in all: <span class="num">{{ Figure(f.total, "rupees")|rupees(signed=false) }}</span> on <span class="num num--{{ f.before|tone }}">{{ Figure(f.before, "rupees")|rupees }}</span> before charges.</p>
     {%- endif %}
     {%- if tie_out %}
     <section class="tie-out" aria-labelledby="tie-out-title">
