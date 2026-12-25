@@ -294,12 +294,18 @@ def test_the_walk_of_the_routes_really_reaches_them(app):
     assert "POST" in methods["/signup"], "a walk that misses this would pass whatever /admin did"
 
 
-FYERS_POSTS = {"/admin/fyers/connect", "/admin/fyers/paste"}
-"""TICKET-998 amends the read-only page by exactly the Market data card: two POST forms, each with
-the page's CSRF token, and the broker's GET back to the callback. Nothing else may write."""
+FYERS_POSTS = {
+    "/admin/fyers/connect",
+    "/admin/fyers/paste",
+    "/admin/fyers/pin",
+    "/admin/fyers/disconnect",
+}
+"""TICKET-998 amends the read-only page by exactly the Market data card: its POST forms, each with
+the page's CSRF token, and the broker's GET back to the callback. Renewing the day's login adds
+two forms to the same card, the PIN and a disconnect. Nothing else may write."""
 
 
-def test_only_get_routes_exist_under_admin_but_the_market_cards_two_forms(app):
+def test_only_get_routes_exist_under_admin_but_the_market_cards_forms(app):
     found = [
         r
         for r in every_route(app.routes)

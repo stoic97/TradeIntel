@@ -58,7 +58,7 @@ def app(monkeypatch, tmp_path):
         exchanged.append(code)
         if code == "an-expired-code":
             raise fyers.ExchangeFailed("the code has expired or was used already")
-        return TOKEN
+        return fyers.Login(TOKEN)
 
     monkeypatch.setattr(fyers, "exchange", exchange)
     application = admin_page_app(monkeypatch)

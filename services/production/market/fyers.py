@@ -9,7 +9,13 @@ up here, and the sync does nothing. Staging gets no keys.
 ``/admin/fyers/callback``, the broker comes straight back with the day's code (one click). When it
 is anything else (the existing app's lands on google.com), the admin pastes the address bar into
 the card. Either way ``exchange`` turns the code into the day's token, which goes straight to
-``token.save`` and nowhere else.
+``token.save`` and nowhere else, and the refresh token that comes with it, which goes straight to
+``renewal.keep_refresh``.
+
+**Renewing** is Fyers' ``POST /api/v3/validate-refresh-token``: the app's hash, the refresh token
+and the account's PIN give a new day's token with nobody signing in. The SDK has no call for it,
+so ``renew`` sends it with the standard library. Its errors carry the broker's code, a number,
+and never what was sent.
 
 **Pacing.** ``Paced`` wraps the history client: at most one request a second, and a busy answer
 (429) is waited out, 2 s then 4, 8 and 16, before it is handed back for the next run. The clock and
@@ -18,19 +24,50 @@ the sleep are passed in, so tests never wait.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from services.production.accounts.fyers_client import urllib_transport
+
 CALLBACK = "/admin/fyers/callback"
+RENEW_URL = "https://api-t1.fyers.in/api/v3/validate-refresh-token"
+RENEW_TIMEOUT = 20
+DEFAULT_TRANSPORT = urllib_transport
+"""(method, url, headers, body, timeout) -> (status, body). Tests put a fake here."""
 BUSY = 429
 BACKOFF = (2, 4, 8, 16)
 
 
 class ExchangeFailed(Exception):
     """The broker wouldn't turn the code into a token. The message never holds the code."""
+
+
+class RenewalFailed(Exception):
+    """The day's login couldn't be renewed. The message never holds the token or the PIN."""
+
+
+class RenewalRefused(RenewalFailed):
+    """The broker answered and said no: a wrong PIN or a refresh token it no longer takes."""
+
+
+class RenewalUnreachable(RenewalFailed):
+    """The broker didn't answer, or answered with a server error: worth trying on the next run."""
+
+
+@dataclass(frozen=True, repr=False)
+class Login:
+    """What a sign-in or a renewal hands back. Its repr names neither token."""
+
+    access_token: str
+    refresh_token: str | None = None
+
+    def __repr__(self) -> str:
+        return "Login(<hidden>)"
 
 
 @dataclass(frozen=True)
@@ -71,8 +108,9 @@ def login_url(app: FyersApp, state: str) -> str:
     return _session(app, state).generate_authcode()
 
 
-def exchange(app: FyersApp, code: str) -> str:
-    """The day's token for this code, or ExchangeFailed. Codes last minutes and work once."""
+def exchange(app: FyersApp, code: str) -> Login:
+    """The day's token and the refresh token for this code, or ExchangeFailed. Codes last
+    minutes and work once."""
     session = _session(app)
     session.set_token(code)
     try:
@@ -80,8 +118,43 @@ def exchange(app: FyersApp, code: str) -> str:
     except Exception as exc:  # noqa: BLE001 - a network failure is a refusal here, not a crash
         raise ExchangeFailed(f"the broker couldn't be reached ({exc.__class__.__name__})") from None
     if isinstance(answer, dict) and answer.get("s") == "ok" and answer.get("access_token"):
-        return answer["access_token"]
+        return Login(answer["access_token"], answer.get("refresh_token") or None)
     raise ExchangeFailed("the code has expired or was used already")
+
+
+def _code(answer: object) -> str:
+    code = answer.get("code") if isinstance(answer, dict) else None
+    return str(code) if isinstance(code, int) else "none given"
+
+
+def renew(app: FyersApp, refresh_token: str, pin: str, *, transport=None) -> Login:
+    """A new day's token from the refresh token and the PIN, or RenewalRefused / Unreachable."""
+    body = json.dumps(
+        {
+            "grant_type": "refresh_token",
+            "appIdHash": hashlib.sha256(f"{app.app_id}:{app.secret}".encode()).hexdigest(),
+            "refresh_token": refresh_token,
+            "pin": pin,
+        }
+    ).encode()
+    send = transport or DEFAULT_TRANSPORT
+    try:
+        status, raw = send(
+            "POST", RENEW_URL, {"Content-Type": "application/json"}, body, RENEW_TIMEOUT
+        )
+    except Exception as exc:  # noqa: BLE001 - any failure to reach the broker is the same here
+        raise RenewalUnreachable(
+            f"the broker couldn't be reached ({exc.__class__.__name__})"
+        ) from None
+    if status >= 500:
+        raise RenewalUnreachable(f"the broker couldn't be reached (HTTP {status})")
+    try:
+        answer = json.loads(raw.decode())
+    except (UnicodeDecodeError, ValueError):
+        answer = None
+    if isinstance(answer, dict) and answer.get("s") == "ok" and answer.get("access_token"):
+        return Login(answer["access_token"], answer.get("refresh_token") or None)
+    raise RenewalRefused(f"the broker refused (HTTP {status}, code {_code(answer)})")
 
 
 def history_client(app: FyersApp, access_token: str):
