@@ -573,6 +573,76 @@ GUIDES: tuple[ConnectGuide, ...] = (
 
 BY_BROKER: dict[str, ConnectGuide] = {g.key: g for g in GUIDES}
 
+DHAN_API_KEY = ConnectGuide(
+    key="dhan",
+    how=OAUTH,
+    intro=(
+        "Made an API key on ",
+        "Dhan's API page",
+        " instead of a token? Paste its key and secret here once, then sign in on Dhan's own page.",
+    ),
+    open_label="Open Dhan",
+    redirect_path="/connect/dhan/callback",
+    fields=(
+        Field("api_key", "API key", "Your Dhan API key"),
+        Field("api_secret", "API secret", "Your Dhan API secret", secret=True),
+        Field(
+            "client_id",
+            "Dhan Client ID",
+            "Client ID on your Dhan profile, digits only",
+            helper=_checked_against("Dhan"),
+        ),
+    ),
+    # TICKET-1465: Dhan's API Key side as rikk's account showed it on 25 Dec 2026. Its form makes
+    # the Redirect URL mandatory, and its consent sign-in asks for his TOTP.
+    steps=(
+        Step(
+            "Set up TOTP on Dhan, once",
+            "The button opens your Dhan profile (log in to Dhan Web if asked). Under Manage "
+            "Account, tap DhanHQ Trading APIs, then Set-up TOTP, and add it to your authenticator "
+            "app. Dhan's sign-in asks for the TOTP code each time you connect.",
+            done_when=OPENED,
+        ),
+        Step(
+            "Switch to API Key",
+            "Open the Generate Access Token / API Key tab and tap the switch at the top right "
+            "over to API Key.",
+        ),
+        Step(
+            "Fill in Dhan's form",
+            "Fill in Dhan's boxes as below. Paste the Redirect URL exactly: Dhan refuses the "
+            "sign-in if even one character differs. Then generate the key.",
+            (
+                Boxed("Application Name", APP_NAME),
+                Boxed("Redirect URL", REDIRECT),
+                Boxed("Postback URL (Optional)", LEAVE_EMPTY, copy=False),
+            ),
+            done_when=REDIRECT_COPIED,
+        ),
+        Step(
+            "Copy your API key and secret",
+            "Dhan shows the API key and the API secret. Copy both here, with your Client ID from "
+            "Profile Details: the digits labelled Client ID, not the UCC.",
+            asks=("api_key", "api_secret", "client_id"),
+        ),
+        Step(
+            "Continue to Dhan",
+            "Tap Continue to Dhan and sign in on Dhan's page with your password and the TOTP "
+            "code. Dhan then sends you back to Scope.",
+        ),
+    ),
+    expiry=(
+        "Dhan's access lasts 24 hours. When it ends, Scope asks you to sign in on Dhan again: "
+        "one tap and Dhan's sign-in, no token to paste."
+    ),
+    client_id=BY_BROKER["dhan"].client_id,
+)
+"""Dhan's second way: his own API key and Dhan's consent sign-in. Not in
+``GUIDES``: Dhan's entry there, the Access Token way, stays the one shown first."""
+
+DHAN_API_KEY_LINK = ("Made an API key on Dhan instead?", "Connect with your API key ›")
+"""Under the token way's steps once the API key way is open, in place of the upload link."""
+
 
 def possessive(name: str) -> str:
     """A broker's name as its owner: "Zerodha's", and "Fyers'" for a name that ends in s."""
@@ -628,12 +698,13 @@ def refusal(key: str, sentence: str) -> Refusal:
     return Refusal(sentence)
 
 
-def frame_for(key: str, base_url: str) -> dict:
+def frame_for(key: str, base_url: str, guide: ConnectGuide | None = None, action: str = "") -> dict:
     """The frame's words and values for one broker, ready to print.
 
     ``base_url`` is this Scope's own address as the request saw it, so the redirect URL he
-    copies is the one the broker will send him back to."""
-    g = BY_BROKER[key]
+    copies is the one the broker will send him back to. ``guide`` and ``action`` draw a
+    broker's second way (Dhan's API key) in place of its entry here, posting to ``action``."""
+    g = guide or BY_BROKER[key]
     name = g.name
     redirect = base_url.rstrip("/") + g.redirect_path if g.redirect_path else ""
 
@@ -649,7 +720,7 @@ def frame_for(key: str, base_url: str) -> dict:
         "read_only": READ_ONLY,
         "intro": g.intro,
         "url": g.url,
-        "action": f"/connect/{key}",
+        "action": action or f"/connect/{key}",
         "redirect_label": REDIRECT_LABEL.format(name=name) if redirect else "",
         "redirect_url": redirect,
         "redirect_help": REDIRECT_HELP.format(name=name) if redirect else "",
@@ -671,6 +742,7 @@ def frame_for(key: str, base_url: str) -> dict:
         "ways": BY_KEY[key].ways,
         "fallback": g.fallback,
         "upload_href": f"/upload?broker={key}&mode=upload",
+        "fallback_href": f"/upload?broker={key}&mode=upload",
         "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,
