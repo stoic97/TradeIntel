@@ -451,11 +451,8 @@ def test_the_page_names_no_cause_scores_nothing_prices_no_habit_and_recommends_n
     assert "70 of 100 trades" in text  # the slice is the page's own, not empty
     for phrase in REFUSED:
         assert phrase not in text, phrase
-    html = page(client, "/mirror/chapter/2")
-    card = re.search(
-        r'<a class="story-card[^"]*" href="/mirror/fact/before[?"].*?</a>', html, flags=re.DOTALL
-    )
-    card = readable(card.group(0)).lower()
+    chapter = readable(page(client, "/mirror/chapter/2"))
+    card = chapter[chapter.index(TITLE) :].split("After you clicked")[0].lower()
     assert "70 of 100 trades" in card
     assert "chasing" not in card and "₹" not in card
 

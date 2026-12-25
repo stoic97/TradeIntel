@@ -13,11 +13,14 @@ from html import unescape
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from services.production.api import dial as D
 from services.production.api import formatting
 from services.production.api import scope_geometry as G
+from services.production.api.app import create_app
 from tests.helpers.scope_chapters import CTX, FIGS, TRIPS
+from tests.unit.api import figure_pages as P
 
 KIT_CSS = Path("docs/design/scope-kit/static/css/components.css")
 KIT_JS = Path("docs/design/scope-kit/static/js/scope-geometry.js")
@@ -133,24 +136,19 @@ def test_the_label_class_is_the_kits():
     assert ".chart__label" in KIT_CSS.read_text()
 
 
-# ---------- Read aloud, as the dial draws them ----------
+# ---------- Read aloud, on the demo file ----------
 
 
 @pytest.fixture()
 def chapters():
-    """Each chapter's dial as the dial macro draws it, both sizes, on the shared record. No page
-    draws a chapter's dial now (only Scope home draws the dial); the drawing is held here."""
-    from services.production.api import dial as D
-    from services.production.api import scope_facts as SF
-    from tests.helpers.hub_answers import CTX
-    from tests.helpers.scope_chapters import IMP
-
-    figs = SF.facts(CTX, IMP)
-    return [
-        str(D.scope_dial(SF.chapter_view(n, figs), size))
-        for n in (1, 2, 3, 4)
-        for size in ("phone", "desktop")
-    ]
+    app = create_app()
+    client = TestClient(app)
+    P._sign_up(client, app.state.engine, "visitor")
+    P._consent(client)
+    client.post(
+        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
+    )
+    return [client.get(f"/mirror/chapter/{n}").text for n in (1, 2, 3, 4)]
 
 
 def wedges(html: str) -> list[tuple[str, bool]]:
