@@ -1,76 +1,162 @@
-{#- Your week (routes_week): the week just closed, its figures beside his usual week (the week
-    card's), his rules on the week's days (the Rules page's cards, narrowed to the week), the days
-    he wrote in his Journal, and one choice for next week. Nothing here is worked out on the page;
-    no score, grade, streak, cause or other trader, and nothing is suggested. -#}
+{#- Your week (routes_week), opened from the Journal: the latest closed week in his tradebook in
+    the Journal's look. A navy hero holds the week's three figures, each opening its trades, each
+    beside his usual week (week_card.build); his days as the Journal's "Your days" strip; his
+    rules as the Rules page's cards narrowed to the week; one choice for next week. The words are
+    week_card's (WW). Nothing here is worked out on the page; no score, grade, streak, cause or
+    other trader, and nothing is suggested but the Rules page's own offer. -#}
 {% extends "layout.html" %}
 {% from "_day_strip.html" import day_strip %}
 {% from "_rule_card.html" import choices %}
-{% set nav = "home" %}
+{%- from "_components.html" import broker_logo %}
+{% set nav = "journal" %}
+{%- macro usual(value) -%}
+<p class="jx-kpi__was">{{ WW.USUAL }} <span class="num">{{ value }}</span></p>
+{%- endmacro %}
 {% block content %}
+<div class="jx jx--wide hs wk">
+  <header class="jx-title">
+    <p class="hs-chipline jx-chipline">{%- if chip %}{{ broker_logo(chip.broker, 20) }}<span class="hs-chipline__name">{{ chip.broker.name }}</span><span class="hs-chipline__dot" aria-hidden="true">·</span><span class="hs-chipline__state">{{ chip.state }}</span>{% endif %}<a class="jx-chipline__up" href="/journals">{{ WW.BACK }}</a></p>
+    <h1 class="title">{{ WW.TITLE }}</h1>
+    {%- if week %}
+    <nav class="wk-steps" aria-label="Weeks in your file" data-wk="steps">
+      {%- if earlier %}<a class="wk-step" href="/week?week={{ earlier.isoformat() }}">{{ WW.EARLIER.format(date=earlier.isoformat()|day) }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_EARLIER }}</span>{% endif %}
+      <span class="wk-step__now">{{ week.dates }}</span>
+      {%- if later %}<a class="wk-step" href="/week?week={{ later.isoformat() }}">{{ WW.LATER.format(date=later.isoformat()|day) }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_LATER }}</span>{% endif %}
+    </nav>
+    {%- if week.why %}{% set why = WW.parts(WW.WHY, week.held_after) %}
+    <p class="body-small wk-why" data-wk="why">{{ why[0] }}<span class="num">{{ Figure(week.held_after, "positions")|count }}</span>{{ why[1] }}</p>
+    {%- endif %}
+    {%- endif %}
+  </header>
+
   {%- if week %}
-  {%- with on_page = true %}{% include "_week_card.html" %}{% endwith %}
-
-  <section class="import__section" data-section="week-rules">
-    <h2 class="card-title">Your rules this week</h2>
-    {%- for r in rules %}
-    {%- set card = r.card %}
-    {%- set a = card.after %}
-    <div class="rule-card" data-rule="{{ card.rule.id }}">
-      <h3 class="body">{{ r.name }}</h3>
-      <p class="body-small">
-        {%- if card.traded_days -%}
-        Kept on <span class="num">{{ Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept&week=" ~ monday if card.kept_days else none)|count }}</span> of <span class="num">{{ Figure(card.traded_days, "days")|count }}</span> trading {{ "day" if card.traded_days == 1 else "days" }}
-        {%- else -%}
-        No trades under it this week
-        {%- endif -%}
-      </p>
-      <p class="body-small">
-        {%- if a.n -%}
-        {%- set href = "/rules/trades?rule=" ~ card.rule.id ~ "&which=after&week=" ~ monday -%}
-        After the line: <span class="num">{{ Figure(a.n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(a.n) }} · net <span class="num num--{{ a.net|tone }}">{{ Figure(a.net, "rupees", opens=href)|rupees }}</span> · <span class="num">{{ Figure(a.made_money, unit_noun(), opens=href)|count }}</span> of <span class="num">{{ Figure(a.n, unit_noun())|count }}</span> made money
-        {%- else -%}
-        No trades after the line this week
-        {%- endif -%}
-      </p>
-      {{ day_strip(card, label=(monday|day) ~ " to " ~ (sunday|day)) }}
+  <section class="jx-hero2 on-navy wk-hero" aria-labelledby="wk-hero-title" data-wk="hero">
+    <div>
+      <p class="jx-today__top"><span id="wk-hero-title">{{ WW.HERO }}</span></p>
+      <div class="jx-kpis wk-kpis">
+        <a class="jx-kpi wk-kpi" href="{{ week.trades_href }}">
+          <p class="jx-kpi__k">{{ WW.TRADES }}</p>
+          <p class="jx-kpi__n"><span class="num">{{ Figure(week.trades, unit_noun())|count }}</span></p>
+          {%- if week.usual_trades is not none %}{{ usual(Figure(week.usual_trades, unit_noun())|count) }}{% endif %}
+        </a>
+        <a class="jx-kpi wk-kpi wk-kpi--result" href="{{ week.net_href }}">
+          <p class="jx-kpi__k">{{ WW.RESULT }}</p>
+          <p class="jx-kpi__n"><span class="num wk-money wk-money--{{ week.net|tone }}">{{ Figure(week.net, "rupees")|rupees }}</span></p>
+          {%- if week.usual_net is not none %}{{ usual(Figure(week.usual_net, "rupees")|rupees) }}{% endif %}
+        </a>
+        <a class="jx-kpi wk-kpi" href="{{ week.made_money_href }}">
+          <p class="jx-kpi__k">{{ WW.MADE }}</p>
+          <p class="jx-kpi__n"><span class="num">{{ Figure(week.made_money, unit_noun())|count }}</span><span class="jx-kpi__of"> of <span class="num">{{ Figure(week.trades, unit_noun())|count }}</span> {{ unit_noun(week.trades) }}</span></p>
+          {%- if week.usual_made is not none %}{{ usual(Figure(week.usual_made, unit_noun())|count) }}{% endif %}
+        </a>
+      </div>
+      {%- if week.usual_trades is none %}
+      <p class="jx-kpi__basis">{{ WW.TOO_FEW }}</p>
+      {%- else %}
+      {%- set basis = WW.BASIS.partition("{n}") %}
+      <p class="jx-kpi__basis">{{ basis[0] }}<span class="num">{{ Figure(week.earlier_weeks, "weeks")|count }}</span>{{ basis[2] }}</p>
+      {%- endif %}
+      {%- if week.held %}
+      <p class="jx-kpi__basis" data-wk="held"><span class="num">{{ Figure(week.held, "positions")|count }}</span> {{ held_not_counted(week.held) }}</p>
+      {%- endif %}
     </div>
-    {%- else %}
-    {%- if not current %}
-    <p class="body">You haven't set a rule yet.</p>
-    {%- else %}
-    <p class="body">No rule applied this week.</p>
-    {%- endif %}
-    {%- endfor %}
   </section>
 
-  <section class="import__section" data-section="week-journal">
-    <h2 class="card-title">Your Journal this week</h2>
-    {%- if journal_days %}
-    <ul class="your-rules__rows">
-      {%- for j in journal_days %}
-      <li><a class="link" href="{{ j.href }}">{{ j.day|day }} ›</a></li>
+  <div class="jx-row2 wk-row">
+    <section class="card jx-week" aria-labelledby="wk-days-title" data-wk="days">
+      <div class="jx-head"><h2 class="card-title" id="wk-days-title">{{ WW.DAYS }}</h2><a class="link" href="/journals/catch-up">Every day ›</a></div>
+      <ol class="jx-week__days">
+        {%- for d in days %}
+        <li>{% if d.href %}<a class="jx-week__day" href="{{ d.href }}">{% else %}<span class="jx-week__day wk-day--none">{% endif %}
+          <span class="jx-week__wd">{{ d.wd }}</span>
+          <span class="jx-week__date">{{ Figure(d.date, "day of the month")|count }}</span>
+          <span class="jx-week__net num num--{{ d.net|tone if d.net is not none else 'plain' }}">{% if d.net is not none %}{{ Figure(d.net, "rupees")|rupees }}{% else %}—{% endif %}</span>
+          {%- if d.n %}<span class="jx-week__seen{% if d.looked %} jx-week__seen--on{% endif %}">{{ "✓" if d.looked else "" }}</span>{% else %}<span class="wk-seen-none" aria-hidden="true"></span>{% endif %}
+        {% if d.href %}</a>{% else %}</span>{% endif %}</li>
+        {%- endfor %}
+      </ol>
+      <p class="body-small jx-faint jx-week__key">{{ WW.DAYS_KEY }}</p>
+      {%- if look_back %}
+      <p class="wk-cta"><a class="btn btn--primary" href="{{ look_back.href }}">{{ WW.LOOK_BACK.format(weekday=look_back.wd, date=look_back.iso|day) }}</a></p>
+      {%- endif %}
+      {%- if journal_days %}
+      <h3 class="jx-sub">{{ WW.WROTE_ON }}</h3>
+      <ul class="jx-worth__rows" data-wk="journal">
+        {%- for j in journal_days %}
+        <li><a class="jx-worth__row" href="{{ j.href }}"><span class="jx-worth__date num">{{ j.day|day }}</span><span class="jx-worth__mark">›</span></a></li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="body-small jx-faint" data-wk="journal">{{ WW.NO_JOURNAL }}</p>
+      {%- endif %}
+    </section>
+
+    <section class="card wk-rules" aria-labelledby="wk-rules-title" data-section="week-rules">
+      <div class="jx-head"><h2 class="card-title" id="wk-rules-title">Your rules this week</h2><a class="link" href="/rules">Your rules ›</a></div>
+      {%- for r in rules %}
+      {%- set card = r.card %}
+      {%- set a = card.after %}
+      <div class="rule-card" data-rule="{{ card.rule.id }}">
+        <h3 class="body">{{ r.name }}</h3>
+        <p class="body-small">
+          {%- if card.traded_days -%}
+          Kept on <span class="num">{{ Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept&week=" ~ monday if card.kept_days else none)|count }}</span> of <span class="num">{{ Figure(card.traded_days, "days")|count }}</span> trading {{ "day" if card.traded_days == 1 else "days" }}
+          {%- else -%}
+          No trades under it this week
+          {%- endif -%}
+        </p>
+        <p class="body-small">
+          {%- if a.n -%}
+          {%- set href = "/rules/trades?rule=" ~ card.rule.id ~ "&which=after&week=" ~ monday -%}
+          After the line: <span class="num">{{ Figure(a.n, unit_noun(), opens=href)|count }}</span> {{ unit_noun(a.n) }} · net <span class="num num--{{ a.net|tone }}">{{ Figure(a.net, "rupees", opens=href)|rupees }}</span> · <span class="num">{{ Figure(a.made_money, unit_noun(), opens=href)|count }}</span> of <span class="num">{{ Figure(a.n, unit_noun())|count }}</span> made money
+          {%- else -%}
+          No trades after the line this week
+          {%- endif -%}
+        </p>
+        {{ day_strip(card, label=(monday|day) ~ " to " ~ (sunday|day)) }}
+      </div>
+      {%- else %}
+      {%- if not current %}
+      <p class="body">You haven't set a rule yet.</p>
+      <p class="body-small jx-faint">{{ WW.SET_ONE }}</p>
+      {%- else %}
+      <p class="body">No rule applied this week.</p>
+      {%- endif %}
       {%- endfor %}
-    </ul>
-    {%- else %}
-    <p class="body">Nothing written in your Journal this week.</p>
-    {%- endif %}
-  </section>
+
+      <div data-section="next-week">
+      <h3 class="jx-sub">Next week</h3>
+      {%- if current %}
+      <ul class="your-rules__rows">
+        {%- for r in current %}
+        <li><span class="body">{{ r.name }}</span> {{ choices(r.id, r.kind, pause=false, back="/week", kept=r.kept) }}</li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+      {%- if offer and not current %}
+      <form class="wk-offer" method="post" action="/challenge/begin">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="factor" value="{{ offer.kind }}">
+        <input type="hidden" name="value" value="{{ offer.chip }}">
+        <input type="hidden" name="length" value="10">
+        <button class="wk-offer__btn" type="submit">
+          <span class="wk-offer__from">From {{ offer["from"] }}</span>
+          <span class="wk-offer__words">{{ offer.words }}</span>
+          <span class="wk-offer__go">{{ WW.START }}</span>
+        </button>
+      </form>
+      <p class="wk-next"><a class="link" href="/rules/set">{{ WW.OWN_RULE }}</a></p>
+      {%- else %}
+      <p class="wk-next"><a class="btn btn--primary" href="/rules/set">Set a rule</a></p>
+      {%- endif %}
+      </div>
+    </section>
+  </div>
   {%- else %}
-  <h1 class="title">Your week</h1>
-  <p class="body">Your week shows once your tradebook has a full week of trades.</p>
-  <p class="body"><a class="link" href="/connect">Send us a tradebook</a></p>
-  {%- endif %}
-
-  <section class="import__section" data-section="next-week">
-    <h2 class="card-title">Next week</h2>
-    {%- if current %}
-    <p class="body">Keep your rules, change one, or add one.</p>
-    <ul class="your-rules__rows">
-      {%- for r in current %}
-      <li><span class="body">{{ r.name }}</span> {{ choices(r.id, r.kind, pause=false, back="/week", kept=r.kept) }}</li>
-      {%- endfor %}
-    </ul>
-    {%- endif %}
-    <p class="body"><a class="btn btn--pill-small" href="/rules/set">Set a rule</a></p>
+  <section class="card">
+    <p class="body">{{ WW.NONE_YET }}</p>
+    <p class="body"><a class="link" href="/connect">Send us a tradebook</a></p>
   </section>
+  {%- endif %}
+</div>
 {% endblock %}

@@ -1,9 +1,64 @@
-/* Your week on home (TICKET-1313). */
-.week-card__under { margin-top: var(--space-1, 4px); }
-.week-card__rows { margin: var(--space-3, 12px) 0 0; }
-.week-card__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3, 12px); padding: var(--space-2, 8px) 0; border-top: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08)); }
-.week-card__row dd { margin: 0; text-align: right; }
-.week-card__usual { display: block; }
-.week-card__hide { margin-top: var(--space-3, 12px); }
-.week-card__hide-button { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; }
-@media (max-width: 420px) { .week-card__row { flex-wrap: wrap; } .week-card__row dd { text-align: left; } }
+/* Your week in the Journal's look: /week (week.html) and the Journal's "Your week" card
+   (journals.html). Built on the Journal tab's jx- classes; components.css is untouched. */
+
+/* The page's top: one step to an earlier or later week in his file. */
+.wk-steps { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-2); }
+.wk-step { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; background: #fff; font: 500 14px/20px var(--font-sans); color: var(--color-action-blue); text-decoration: none; }
+.wk-step--off { color: var(--color-ink-3, #94A3B8); }
+.wk-step__now { font: 600 15px/20px var(--font-sans); color: var(--color-ink); }
+.wk-why { margin: var(--space-2) 0 0; color: var(--color-muted); }
+
+/* The navy hero: three figures, each opening its trades, each with the usual week under it. */
+.wk .wk-hero { grid-template-columns: minmax(0, 1fr); }
+.wk-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wk-kpi { text-decoration: none; color: inherit; border-radius: 12px; }
+.wk-kpi:hover .jx-kpi__k { text-decoration: underline; }
+.wk-money--loss { color: var(--hs-down); }
+.wk-money--gain { color: var(--hs-up); }
+.wk-kpi .num, .jx-card-week .num { white-space: nowrap; }
+
+/* Your days this week beside Your rules this week. */
+.wk-row { align-items: stretch; }
+.wk-row > .card { height: 100%; }
+.wk-day--none { opacity: .6; }
+.wk-seen-none { display: block; width: 28px; height: 28px; }
+.wk-cta { margin: var(--space-3) 0 var(--space-2); }
+.wk-rules .rule-card { margin-top: var(--space-3); }
+.wk-next { margin: var(--space-3) 0 0; }
+.wk-next > .link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Next week: the Rules page's offer from his own trades, one tap to start its 10 days. */
+.wk-offer { margin-top: var(--space-2); }
+.wk-offer__btn { display: grid; gap: 4px; width: 100%; text-align: left; padding: var(--space-4); border: 1px solid var(--color-hairline); border-radius: 12px; background: var(--color-surface, #F8FAFC); cursor: pointer; font: inherit; color: inherit; }
+.wk-offer__btn:hover { border-color: var(--color-action-blue); }
+.wk-offer__from { font: 600 12px/16px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--color-ink-2, #475569); }
+.wk-offer__words { font: 600 17px/24px var(--font-sans); color: var(--color-ink); }
+.wk-offer__go { font: 500 14px/20px var(--font-sans); color: var(--color-action-blue); }
+
+/* The Journal's "Your week" card: the whole card opens /week. */
+a.jx-card-week { display: block; text-decoration: none; color: inherit; }
+.jx-card-week .wk-why { margin: 0 0 var(--space-2); }
+.wk-mini { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.wk-mini p { margin: 0; }
+.wk-mini__k { font: 600 12px/16px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--color-ink-2, #475569); }
+.wk-mini__n { font: 700 28px/34px var(--font-sans); }
+.wk-mini__of, .wk-mini__was { font: 400 13px/18px var(--font-sans); color: var(--color-ink-2, #475569); }
+
+/* A row with one card takes the whole width (Days worth a look alone, or Your days alone). */
+.jx-row2.jx-row2--one { grid-template-columns: minmax(0, 1fr); }
+.jx-worth .jx-worth__rows { margin-top: var(--space-2); }
+
+@media (max-width: 599px) {
+  /* On a phone the result comes first, across the row. */
+  .wk-kpis { grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  .wk-kpi--result { grid-column: 1 / -1; order: -1; }
+  .wk-hero .jx-kpi.wk-kpi .jx-kpi__n { font-size: 36px; line-height: 42px; }
+  .wk-hero .wk-kpi--result .jx-kpi__n { font-size: 44px; line-height: 50px; }
+  .wk-step__now { flex-basis: 100%; order: -1; }
+}
+@media (min-width: 1024px) {
+  /* The card fills its row beside Your days, its figures at the foot, level with Your days' key. */
+  a.jx-card-week { display: flex; flex-direction: column; }
+  a.jx-card-week .wk-mini { margin-top: auto; padding-top: var(--space-3); }
+  .jx-row2--one .jx-worth__rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-8); }
+}

@@ -23,9 +23,8 @@ Decided here (the founder's ruling on the UAT of Your week, 25 Dec 2026, and its
   record), so the week equals its days to the rupee.
 * **Made money** is a count, "{w} of {n} trades": a week is too few trades for a rate.
 
-Two rows come from their own modules, both on main and imported plainly: "Kept your rules" (rule
-adherence, ``rules.rule_adherence``) and the hour labelled the largest detractor
-(``mirror.hour_labels``, which holds the label's words).
+It opens from the Journal (its "Your week" card), not from Home (the founder's ruling of 25 Dec
+2026). The words below are D9-signed on that ruling's ticket; the templates read them from here.
 """
 
 from __future__ import annotations
@@ -38,29 +37,53 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from services.production.api import formatting
 from services.production.api import scope_map as SM
-from services.production.mirror import hour_labels
 from services.production.mirror import metrics as mx
-from services.production.rules import rule_adherence
 
 EVERY_TRADE = "risk"
 WEEKS_BACK = 8
 USUAL_FROM = 4
-COOKIE = "week_card_hidden"
-"""Holds the Monday of the week he hid; a later week's card shows again."""
+
+# ---------- The words (D9-signed by the founder, 25 Dec 2026) ----------
 
 TITLE = "Your week"
 UNDER = "{monday} to {friday}, beside your usual week: the middle of your last 8."
+DATES = "{monday} to {friday}"
 TRADES = "Trades"
 RESULT = "Result after charges"
 MADE = "Made money"
 MADE_VALUE = "{w} of {n} trades"
 USUAL = "Usual week:"
-TOO_FEW = "Fewer than 4 earlier weeks, so no usual week yet."
-NO_TRADES = "No trades this week."
-HIDE = "Hide until next week"
-KEPT_ROW = "Kept your rules"
-KEPT_VALUE = "{kept} of {governed} trades"
-DETRACTOR_ROW = hour_labels.LARGEST_DETRACTOR
+HERO = "The week, beside your usual week"
+BASIS = "Your usual week is the middle of your last {n} weeks with trades. Same-day trades only."
+TOO_FEW = "Fewer than 4 earlier weeks with trades, so no usual week yet."
+EARLIER = "‹ Week of {date}"
+LATER = "Week of {date} ›"
+NO_EARLIER = "‹ Earlier"
+NO_LATER = "Latest ›"
+DAYS = "Your days this week"
+DAYS_KEY = "✓ looked back · — no trades that day"
+LOOK_BACK = "Look back at {weekday} {date} ›"
+NO_JOURNAL = "Nothing written in your Journal this week."
+WROTE_ON = "You wrote in your Journal on"
+SET_ONE = "Set one and your next week shows each day you kept it."
+START = "Start 10 days with this ›"  # the Rules page's own words (rules/_hero.html)
+OWN_RULE = "Or set your own rule ›"
+WHY = (
+    "The latest week of same-day trades in your file. After it, your file has only {n} "
+    "positions held past the day, not counted here."
+)
+OPEN = "Open your week ›"
+BACK = "‹ Your Journal"
+NONE_YET = "Your week shows once your tradebook has a full week of trades."
+
+
+def parts(sentence: str, n: int) -> tuple[str, str]:
+    """The sentence's words before and after its count, so a page can mark the count as a
+    figure; "positions" reads "position" for one."""
+    if n == 1:
+        sentence = sentence.replace("{n} positions", "{n} position")
+    before, _, after = sentence.partition("{n}")
+    return before, after
 
 
 def today() -> date:
@@ -98,13 +121,6 @@ def closed_weeks(trips, on: date) -> list[date]:
 
 
 @dataclass(frozen=True)
-class Extra:
-    label: str
-    value: str
-    href: str | None
-
-
-@dataclass(frozen=True)
 class Card:
     monday: date
     friday: date
@@ -121,7 +137,6 @@ class Card:
     """Positions held past the day that opened after this week: all his file has after it."""
     latest: bool = True
     """Whether this is the latest closed week with trades in his file."""
-    extras: tuple[Extra, ...] = ()
 
     @property
     def trades_href(self) -> str:
@@ -136,6 +151,20 @@ class Card:
         return week_href(self.monday, result="winners")
 
     @property
+    def why(self) -> bool:
+        """Whether to say why the latest week is older than his file: after it, his file has
+        only positions held past the day."""
+        return self.latest and self.held_after > 0
+
+    @property
+    def dates(self) -> str:
+        """Its Monday to its Friday: "13 Jul 2026 to 17 Jul 2026"."""
+        return DATES.format(
+            monday=formatting.day(self.monday.isoformat()),
+            friday=formatting.day(self.friday.isoformat()),
+        )
+
+    @property
     def under(self) -> str:
         return UNDER.format(
             monday=formatting.day(self.monday.isoformat()),
@@ -147,7 +176,7 @@ def _rupees(value: Decimal) -> Decimal:
     return value.quantize(Decimal(1), rounding=ROUND_HALF_UP)
 
 
-def build(trips, on: date, rules=None, nets=None, want: date | None = None) -> Card | None:
+def build(trips, on: date, nets=None, want: date | None = None) -> Card | None:
     """The card for his tradebook's latest week closed by ``on`` (or ``want``, when it is an
     earlier closed week with trades), or None when his file has no such week. ``nets`` are the
     printed nets of his whole record (``SM.trade_nets``), worked out here when not given."""
@@ -181,43 +210,8 @@ def build(trips, on: date, rules=None, nets=None, want: date | None = None) -> C
         held=sum(1 for t in held if monday <= day_of(t) <= friday),
         held_after=sum(1 for t in held if day_of(t) > friday),
         latest=monday == weeks[0],
-        extras=tuple(_extras(week, monday, rules, printed)),
     )
 
 
 def _made(week: list, printed) -> int:
     return sum(1 for t in week if printed[t.trip_id] > 0)
-
-
-def _extras(week: list, monday: date, rules, printed) -> list[Extra]:
-    rows: list[Extra] = []
-    if rules and week:
-        # The net each trade prints everywhere, read from the whole record.
-        reckoned = rule_adherence.reckon(rules, week, printed)
-        if reckoned.governed:
-            rows.append(
-                Extra(
-                    KEPT_ROW,
-                    KEPT_VALUE.format(kept=reckoned.kept, governed=reckoned.governed),
-                    "/rules/kept",
-                )
-            )
-    if week:
-        worst = None
-        for clock in mx.clocks_by_book(week):
-            for hour, label in hour_labels.hour_labels(clock.hours).items():
-                if label != hour_labels.LARGEST_DETRACTOR:
-                    continue
-                h = next(x for x in clock.hours if x.hour == hour)
-                if worst is None or h.net < worst[1].net:
-                    worst = (clock.book, h)
-        if worst is not None:
-            book, h = worst
-            rows.append(
-                Extra(
-                    DETRACTOR_ROW,
-                    f"{book} {h.hour:02d}:00–{h.hour + 1:02d}:00",
-                    week_href(monday, book=book, hour=str(h.hour)),
-                )
-            )
-    return rows

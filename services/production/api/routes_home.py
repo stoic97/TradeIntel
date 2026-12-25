@@ -11,9 +11,7 @@ not a destination.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
-
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from services.production.api import (
@@ -30,13 +28,12 @@ from services.production.api import (
     routes_rules,
     upstox_fetch,
     visits,
-    week_card,
     zerodha_fetch,
 )
 from services.production.api import home_progress as HP
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import has_diagnosis_consent
-from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
+from services.production.api.routes_identity import current_trader, landing_for, page
 from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
 from services.production.ctr.intake import outcomes
@@ -135,7 +132,7 @@ def home(request: Request):
             # One line after each session's trades arrive: his latest complete day against his
             # rules, opening that day on Your rules.
             rules_home=routes_rules.home_line(sess, trader, trips, imp),
-            # Recently (with "Your week ›", the week card's way in) and Know your numbers.
+            # Recently (Your last session and Your last 30 trading days) and Know your numbers.
             **recent,
             hm=hm,
             # Guide me: how Scope works, opened only from its button (scope_map.home_tour).
@@ -143,22 +140,10 @@ def home(request: Request):
             tour=SM.home_tour(
                 edge=edge is not None,
                 focus=bool(hm["focus"] or hm["focus_opts"]),
-                week=bool(recent["week_href"]),
             ),
             tour_key="home",
             tour_auto=False,
         )
-
-
-def _week(request: Request, sess, trader, trips):
-    """Your week: None when his record does not reach the week just closed, or he
-    hid this week's card."""
-    from services.production.api.routes_rules import _rules
-
-    card = week_card.build(trips, week_card.today(), rules=_rules(sess, trader))
-    if card is None or request.cookies.get(week_card.COOKIE) == card.monday.isoformat():
-        return None
-    return card
 
 
 def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gross_only) -> dict:
@@ -166,7 +151,6 @@ def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gros
     printed nets Account progress reads)."""
     from services.production.charges import waterfall
 
-    week = _week(request, sess, trader, trips)
     if not outcomes.unit_of(imp).single_trades:
         # A record counted in contract-days has no single trades to say a session, a batting
         # average or a best trade of: both sections wait for words of their own.
@@ -174,33 +158,8 @@ def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gros
             "session": None,
             "lately": None,
             "nums": None,
-            "week_href": home_recent.week_href(week),
         }
     entries = waterfall.load(sess, trader, imp)
-    return home_recent.context(sess, trader, trips, nets, week) | home_numbers.context(
+    return home_recent.context(sess, trader, trips, nets) | home_numbers.context(
         trips, nets, waterfall.build(entries, trips), entries, gross_only
     )
-
-
-@router.post("/home/week/hide")
-def hide_week(request: Request, week: str = Form(""), csrf_token: str = Form(None)):
-    """Hide this week's card until the next week closes. A cookie holds the week's Monday; no
-    table, nothing kept about him."""
-    from services.production.api.routes_rules import EXPIRED
-
-    if not require_csrf(request, csrf_token):
-        return HTMLResponse(EXPIRED, status_code=403)
-    response = RedirectResponse("/", status_code=303)
-    try:
-        monday = date.fromisoformat(week)
-    except ValueError:
-        return response
-    response.set_cookie(
-        week_card.COOKIE,
-        monday.isoformat(),
-        max_age=int(timedelta(days=8).total_seconds()),
-        httponly=True,
-        samesite="lax",
-        secure=request.url.scheme == "https",
-    )
-    return response
