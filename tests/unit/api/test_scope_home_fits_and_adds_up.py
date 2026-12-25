@@ -361,8 +361,10 @@ def test_home_puts_the_filter_the_charges_and_the_broker_on_one_line():
 def test_the_broker_on_home_is_its_icon_and_manage():
     """"Dhan · From your file of 25 Dec 2026" leaves the line: a screen reader still hears both,
     and the Manage menu lists each account with its state."""
-    for part in (".account-chip__who", ".account-chip__state"):
-        hidden = declared(f".screen:has(> .stage--home) .account-chip {part}")
+    # The row's own name and plain state only: the Manage menu's rows keep theirs, and a state
+    # that is a link (Renew) stays a link.
+    for part in ("> .account-chip__who", "> span.account-chip__state"):
+        hidden = declared(f".screen:has(> .stage--home) .account-chip__row {part}")
         assert hidden.get("clip") == "rect(0 0 0 0)" and hidden.get("position") == "absolute", part
 
 

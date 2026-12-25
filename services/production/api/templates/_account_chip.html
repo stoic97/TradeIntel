@@ -11,6 +11,7 @@
 {% if shown.live %}<form class="account-chip__fetch" method="post" action="/connect/{{ shown.broker.key }}/fetch"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ chip_back }}"><button class="btn btn--secondary account-chip__button" type="submit">{{ chip.FETCH_NOW }}</button></form>{% endif %}
 <details class="account-chip__manage">
 <summary class="account-chip__summary">{{ chip.MANAGE }}</summary>
+<div class="account-chip__menu">
 <ul class="account-chip__accounts">
 {%- for one in account_chip.accounts %}
 <li class="account-chip__account-row">{{ broker_logo(one.broker, 20) }} <span class="account-chip__name">{{ one.broker.name }}</span>{% if one.account %} <span class="account-chip__account">{{ one.account }}</span>{% endif %} <span class="account-chip__state">{{ one.state }}</span></li>
@@ -27,6 +28,7 @@
 <li><a href="{{ one.where }}/disconnect">{{ one.disconnect }}</a></li>
 {%- endfor %}
 </ul>
+</div>
 </details>
 </div>
 {% if fetch_said %}<p class="account-chip__said" role="status">{{ fetch_said }}</p>{% endif %}
