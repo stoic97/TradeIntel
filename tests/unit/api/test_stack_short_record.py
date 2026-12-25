@@ -93,20 +93,19 @@ def test_fewer_than_five_trades_are_never_called_five():
 
 
 def test_six_days_read_as_before_with_one_other_day_singular():
-    # The chapter page draws no dial (only Scope home does): its wedge's words are the view's.
-    said = " ".join(worst_wedge(SIX_DAYS)["label"].split())
-    assert "came to −₹460" in said
-    assert "the other day +₹100" in said
-    assert "other 1 days" not in said.lower()
-    assert "trading days" not in said
     page = text(chapter_page(1, trips_from(SIX_DAYS)))
+    assert "came to −₹460" in page
+    assert "the other day +₹100" in page
+    assert "the other 1 days" not in page
     assert "other 1 days" not in page.lower()
+    assert "trading days" not in " ".join(worst_wedge(SIX_DAYS)["label"].split())
 
 
 def test_the_wins_wedge_reads_beside_what_it_needs():
-    wedge = wins_wedge(UNDER)
-    assert wedge["figure"] == "40.0 of 100"
-    assert "break-even 40.1" in " ".join(wedge["label"].split())
+    page = text(chapter_page(2, trips_from(UNDER)))
+    assert "40.0 of 100" in page
+    assert "break-even 40.1" in page
+    assert wins_wedge(UNDER)["figure"] == "40.0 of 100"
 
 
 def test_a_rate_under_what_it_needs_by_a_fraction_is_marked():
