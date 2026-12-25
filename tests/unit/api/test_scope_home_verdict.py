@@ -294,8 +294,11 @@ def test_every_chapter_is_listed_with_a_way_in():
     html = page(trips=FORTY)
     for c in S.CHAPTERS:
         assert c.name in html
-        assert f">Open chapter {c.number}<" in html
-        assert S.chapter_href(c.number, from_home=True).replace("&", "&amp;") in html
+        # The Scope home review (rikk, 25 Dec 2026): the chapter's title is its way in, so
+        # "Open chapter N" under it no longer repeats it.
+        href = S.chapter_href(c.number, from_home=True).replace("&", "&amp;")
+        assert f'<a class="home__chapter-link" href="{href}">{c.number} · {c.name}</a>' in html
+        assert f">Open chapter {c.number}<" not in html
 
 
 def test_a_chapter_with_too_few_trades_says_so():
@@ -308,7 +311,7 @@ def test_a_chapter_with_too_few_trades_says_so():
 def test_a_chapter_opened_shows_as_read_in_the_list():
     html = page(trips=FORTY, opened=frozenset({2}))
     assert html.count("home__chapter--read") == 1
-    assert 'home__chapter--read"><span class="label">2 · ' in html
+    assert 'home__chapter--read"><p class="home__chapter-head"><a class="home__chapter-link"' in html
 
 
 # Start here ----------------------------------------------------------------------------

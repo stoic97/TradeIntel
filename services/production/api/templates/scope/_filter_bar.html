@@ -11,7 +11,9 @@
 <nav class="report-filter" aria-label="Which trades this report reads">
   <details class="report-filter__phone">
     <summary class="report-filter__summary body-small">{{ report_filter.current }}</summary>
+    <div class="report-filter__panel">
     {{- rows() }}
+    </div>
   </details>
   <div class="report-filter__desk">
     {{- rows() }}

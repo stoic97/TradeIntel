@@ -249,8 +249,29 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__eyebrow { margin-top: var(--space-6); }
 /* Scope home: the broker is a slim line under the filter, not a boxed card. */
 .screen:has(> .stage--home) .account-chip { border: 0; padding: 0; margin: 0 0 var(--space-2); }
-/* Start here follows the headline on the page itself now, not on the navy dial card. */
-.screen__body > .start-here { margin-top: var(--space-6); }
+/* Scope home's hook, under the headline: the dial's shaded part named, each side on its own line,
+   one button. A rule in the action blue ties it to the shaded wedge; not a boxed card. */
+.home-lead { margin-top: var(--space-6); padding: var(--space-1) 0 var(--space-1) var(--space-5); border-left: 3px solid var(--color-action-blue); }
+.home-lead__title { margin: 0 0 var(--space-3); font: 600 20px/28px var(--font-sans); color: var(--color-ink); }
+.home-lead__side { margin: 0 0 var(--space-2); font: 400 17px/26px var(--font-sans); }
+.home-lead__was { margin: 0 0 var(--space-2); }
+.home-lead > .btn { margin-top: var(--space-3); }
+.screen:has(> .stage--home) .home-groups { margin-top: var(--space-6); }
+/* The four chapters: each title is its link, and an opened one says so quietly beside it. */
+.home__chapter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0 0 var(--space-1); }
+.home__chapter-link { font: 600 16px/24px var(--font-sans); color: var(--color-action-blue); text-decoration: none; }
+.home__chapter-link:hover, .home__chapter-link:focus-visible { text-decoration: underline; }
+.home__chapter-state { font: 400 13px/20px var(--font-sans); color: var(--color-muted); }
+/* Scope home's filter: one pill that opens a dropdown panel over the page (filter-dropdown.js
+   closes it on Escape or a click outside; with no script it opens and closes on the pill). */
+.screen:has(> .stage--home) .report-filter { position: relative; }
+.screen:has(> .stage--home) .report-filter__summary { display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; color: var(--color-ink); list-style: none; }
+.screen:has(> .stage--home) .report-filter__summary::-webkit-details-marker { display: none; }
+.screen:has(> .stage--home) .report-filter__summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.screen:has(> .stage--home) .report-filter__phone[open] > .report-filter__summary::after { transform: translateY(2px) rotate(225deg); }
+.screen:has(> .stage--home) .report-filter__panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; box-sizing: border-box; width: min(440px, 100%); max-height: min(60vh, 460px); overflow: auto; padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
+/* Each book's row prints its own result and win rate, so home leaves out the shared axes. */
+.screen:has(> .stage--home) .books-chart__axes { display: none; }
 /* Scope home: the charges basis is one compact unit above the result (TICKET-828), the same words,
    tight, with its two taps side by side; the filter's one line sits by the broker line. Home only:
    gross-line is every page's class. */

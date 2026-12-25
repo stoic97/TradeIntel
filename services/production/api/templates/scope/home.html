@@ -7,7 +7,9 @@
 {% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button, chart_caption %}
 {% set nav = "scope" %}
 {% from "_verdict.html" import came, held, verdict_sentence, verdict_detail %}
-{% from "scope/_start_here.html" import start_here_card, group_list %}
+{% from "scope/_start_here.html" import group_said, group_list %}
+{% from "scope/hero/_forms.html" import side_line %}
+{% from "_rules_line.html" import rules_line %}
 {% block stage %}
 <header class="stage stage--home on-navy">
   <div class="stage__bar">{{ home_lockup() }}</div>
@@ -29,7 +31,25 @@
       the shaded wedge is said once (rikk's review of 25 Dec 2026). #}
   {%- set starts = start_here if start_here is defined and start_here else none %}
   {%- if starts %}
-  {{ start_here_card(starts, rules=rules_home if rules_home is defined else none) }}
+  {#- The hook: why the result above is what it is, where the dial is shaded. Each side of it on
+      its own line, one button (rikk's second review of 25 Dec 2026). Not a boxed card. #}
+  <section class="home-lead" data-start-here="{{ starts.key }}" aria-labelledby="home-lead-title">
+    <h2 class="home-lead__title" id="home-lead-title">Start here: {{ starts.name }}</h2>
+    {%- if rules_home is defined and rules_home %}
+    {{ rules_line(rules_home) }}
+    {%- endif %}
+    {%- if starts.sides and not starts.state %}
+    {%- for side in starts.sides %}
+    <p class="home-lead__side">{{ side_line(side) }}</p>
+    {%- endfor %}
+    {%- else %}
+    <p class="home-lead__side">{{ group_said(starts) }}</p>
+    {%- endif %}
+    {%- if starts.was is not none %}
+    <p class="body-small home-lead__was">{{ starts.low.label }} on your earlier reading: <span class="num num--{{ starts.was|tone }}">{{ Figure(starts.was, "rupees")|rupees }}</span>.</p>
+    {%- endif %}
+    {{ button(starts.button, href=starts.href) }}
+  </section>
   {%- endif %}
   {%- if view.groups is defined %}{{ group_list(view.groups|rejectattr("key", "equalto", starts.key)|list if starts else view.groups) }}{% endif %}
   <p class="label label--plain home__heading">Your books</p>
@@ -63,9 +83,9 @@
   <p class="label label--plain home__heading">Four chapters</p>
   <ol class="home__chapters">
     {%- for c in chapters %}
-    <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><span class="label">{{ Figure(c.number, "chapter") }} · {{ c.name }}{% if c.opened %} · Opened{% endif %}</span>
+    {#- The chapter's title is its link: "Open chapter 4" under "4 · What we read" said it twice. #}
+    <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><p class="home__chapter-head"><a class="home__chapter-link" href="{{ c.href }}">{{ Figure(c.number, "chapter") }} · {{ c.name }}</a>{% if c.opened %} <span class="home__chapter-state">Opened</span>{% endif %}</p>
       <p class="body">{% include "scope/_hub_answer.html" %}</p>
-      {{ button("Open chapter " ~ c.number, href=c.href, kind="text") }}
     </li>
     {%- endfor %}
   </ol>
@@ -83,4 +103,4 @@
   {% include "scope/_refused.html" %}
   {% include "scope/_lineage.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ asset('js/dial-hold.js') }}" defer></script><script src="{{ asset('js/header-compact.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('js/dial-hold.js') }}" defer></script><script src="{{ asset('js/header-compact.js') }}" defer></script><script src="{{ asset('js/filter-dropdown.js') }}" defer></script>{% endblock %}
