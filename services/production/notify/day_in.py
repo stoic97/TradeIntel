@@ -151,8 +151,8 @@ def return_to(value: str | None) -> str | None:
 
 
 def text(day: str, open_link: str, off_link: str, reconnect: str | None = None) -> str:
-    """The email's words. ``reconnect`` is TICKET-1467's line, only once his Dhan key has ended
-    (``dhan_ends.email_line``): this email carries it, and no other email is sent for it."""
+    """The email's words. ``reconnect`` is the Dhan reconnect line, only once his Dhan key has
+    ended (``dhan_ends.email_line``): this email carries it, and no other email is sent for it."""
     when = date.fromisoformat(day)
     lead = BODY.format(weekday=WEEKDAYS[when.weekday()], date=formatting.day(day))
     again = f"{reconnect}\n\n" if reconnect else ""

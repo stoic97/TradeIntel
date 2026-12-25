@@ -192,7 +192,7 @@ def _with_account_chip(request: Request, session, context: dict) -> None:
 
 
 def _with_dhan_ends(request: Request, session, name: str, context: dict) -> None:
-    """TICKET-1467: the one line about his Dhan key's end (dhan_ends.for_page), on his own signed-in
+    """The one line about his Dhan key's end (dhan_ends.for_page), on his own signed-in
     pages: not on /sample, the admin pages or signed out, and not on a Connect page, which is
     where the line leads."""
     if "dhan_ends" in context:
