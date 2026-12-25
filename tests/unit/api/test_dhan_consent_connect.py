@@ -126,7 +126,8 @@ def test_the_consent_login_is_dhans_own_page_with_the_consent_id():
 
 
 def test_consume_exchanges_the_token_id_for_the_days_token_and_its_account():
-    token = made_up_token(CLIENT_ID, datetime.now(UTC) + timedelta(hours=23))
+    # The token's own exp is later than Dhan's expiryTime: the earlier of the two is kept.
+    token = made_up_token(CLIENT_ID, datetime(2026, 12, 27, 12, 0, tzinfo=UTC))
     fake = FakeDhanAuth(token=token, expiry="2026-12-26T18:00:00")
     got = dc.DhanConsent(APP_KEY, APP_SECRET, transport=fake).consume(TOKEN_ID)
     ((method, url, headers),) = fake.calls
@@ -352,7 +353,7 @@ def test_a_return_no_sign_in_of_this_session_started_is_lost_and_nothing_is_aske
     fake = _auth(client)
     answer = _back(client, tokenId=TOKEN_ID)
     assert answer.status_code == 400
-    assert "nothing was kept" in _text(answer.text).lower()
+    assert "This sign-in was lost" in _text(answer.text)
     assert fake.calls == [] and _key_row(engine) is None
 
 

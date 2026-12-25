@@ -389,13 +389,15 @@ def store_app(
     """Keep his app's key and secret, encrypted, and his account's id, in his one row per broker.
 
     Refused, as ``store_key`` is, unless his latest broker decision is a grant on the text in force
-    and that text names this broker. Caller commits."""
+    and that text names this broker and says Scope keeps his app there. Caller commits."""
     if not (client_id and api_key and api_secret):
         raise ValueError("an app needs its client id, key and secret; nothing is kept")
     granted = _grant_in_force(sess, trader, broker)
     text = cs.broker_text(granted.terms_version) if granted is not None else None
     if text is None or not text.names(broker):
         raise NoConsentInForce("no broker grant in force names this broker; nothing is kept")
+    if not text.keeps_app(broker):
+        raise NoConsentInForce("the grant in force does not say this app is kept; nothing is kept")
     fernet = Fernet(file_key.encode())
     key_ct = fernet.encrypt(api_key.encode()).decode()
     secret_ct = fernet.encrypt(api_secret.encode()).decode()

@@ -83,7 +83,7 @@
     </ol>
     <p class="body-small guide__last connect-frame__expiry">{{ f.expiry }}</p>
     {%- if f.fallback %}
-    <p class="body-small connect-frame__fallback">{{ f.fallback[0] }} <a class="link" href="{{ f.upload_href }}">{{ f.fallback[1] }}</a></p>
+    <p class="body-small connect-frame__fallback">{{ f.fallback[0] }} <a class="link" href="{{ f.fallback_href }}">{{ f.fallback[1] }}</a></p>
     {%- endif %}
   </aside>
   {{ connect_guide(f, heading or f.heading) }}
