@@ -47,46 +47,56 @@ UPLOAD_GIVES = (
 )
 ADD_TIMES = "Connect Dhan to add your trade times."
 
+# Revised on rikk's review of the page against his own Dhan account (25 Dec 2026): Dhan shows a
+# round initial, not a name, and no verified "My Profile" item; Generate works once the plan is
+# on; the Client ID is digits, not the UCC in the Global Transactions file.
 CONNECT_STEPS = [
     (
         "Open DhanHQ Trading APIs",
-        "Use the button above and log in to Dhan Web. Then tap your name (top right), My "
-        "Profile, then DhanHQ Trading APIs. No developer sign-up is needed.",
+        "The button opens your Dhan profile (log in to Dhan Web if asked). In the left menu, "
+        "under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is needed.",
         [],
     ),
     (
         "Subscribe to the free plan",
         "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap Subscribe "
         "Plan for FREE. Scope uses only its Past Trades, which reads your trades and places "
-        "none. Until the plan is on, Dhan's Generate Access Token does nothing, with no message.",
+        "none. Generate Access Token works once the free plan is on.",
         [],
     ),
     (
-        "Keep the switch on Access Token",
-        "Open the Generate Access Token / API Key tab and keep the switch at the top right on "
-        "Access Token. If the form asks for a Redirect URL, the switch is on API Key: flip it "
-        "back.",
+        "Check the switch says Access Token",
+        "Open the Generate Access Token / API Key tab. Check the switch at the top right says "
+        "Access Token, not API Key. If you see a Redirect URL box, you're on API Key: tap the "
+        "switch over to Access Token.",
         [],
     ),
     (
         "Fill in Dhan's form",
-        "Fill it in as below and tap Generate Access Token. If Dhan shows its notice about "
-        "developing your own algorithms, you can accept it: Scope never places an order, it "
-        "only reads your trades.",
+        "Fill in Dhan's boxes as below, then tap Generate Access Token. Dhan's note under the "
+        "form is its standard wording for any token. Scope only reads your trades and never "
+        "places an order.",
         [
-            ("Application name", APP_NAME, True),
+            ("Application Name", APP_NAME, True),
             ("Token validity", "24 Hours", False),
-            ("Postback URL", "Leave empty", False),
+            ("Postback URL (Optional)", "Leave empty", False),
         ],
     ),
     (
         "Copy the token and your Client ID",
-        "Dhan shows the token only once, so keep its page open while you copy it. Your Client "
-        "ID is the number on your Dhan profile, the same one in Dhan's file names. Paste both "
-        "here and tap Connect Dhan.",
+        "Copy the token as soon as Dhan shows it. Your Client ID is digits only, the number in "
+        "Dhan's TRADE_HISTORY file names. It is not the UCC (letters and digits) shown in your "
+        "Global Transactions file. Paste both here and tap Connect Dhan.",
         [],
     ),
 ]
+CLIENT_ID_PLACEHOLDER = "Digits only, not your UCC"
+CLIENT_ID_REFUSAL = (
+    "That isn't a Dhan Client ID. It's digits only, not the UCC in your Global Transactions file."
+)
+FALLBACK_ASK = "Only see API Key on Dhan's page?"
+FALLBACK_LINK = "Upload your Global Transactions file for now ›"
+DROPPED = ("My Profile", "only once", "does nothing", "you can accept it", "your name (top right)")
 EXPIRY = (
     "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next time "
     "you open it: steps 3 to 5 once more, since the free plan stays on."
@@ -359,3 +369,57 @@ def test_each_way_is_its_own_spaced_line_on_the_connect_card():
     css = Path("services/production/api/static/css/pages/connect-broker.css").read_text("utf-8")
     rule = re.search(r"\.connect-frame__way \{([^}]*)\}", css)
     assert rule and "margin-top" in rule.group(1)
+
+
+# ---------- rikk's review of 25 Dec: only what his own Dhan account showed ----------
+
+
+def test_none_of_the_unverified_claims_is_on_the_connect_page(client):
+    for path in ("/connect/dhan", "/connect/dhan?again=1"):
+        text = said(main_of(client.get(path).text))
+        for claim in DROPPED:
+            assert claim not in text, (path, claim)
+
+
+def test_the_steps_open_on_dhans_profile_page(client):
+    html = main_of(client.get("/connect/dhan").text)
+    button = re.search(r'<a class="btn btn--secondary guide__open" href="([^"]+)"', html)
+    assert button and button.group(1) == "https://web.dhan.co/index/profile"
+
+
+def test_the_client_id_box_warns_it_is_not_the_ucc(client):
+    html = main_of(client.get("/connect/dhan").text)
+    box = re.search(r'<input\b[^>]*name="client_id"[^>]*>', html).group(0)
+    assert f'placeholder="{CLIENT_ID_PLACEHOLDER}"' in box
+    assert "It is not the UCC (letters and digits)" in said(html)
+
+
+def test_a_client_id_that_is_not_digits_is_refused_with_the_ucc_warning(client):
+    r = client.post(
+        "/connect/dhan",
+        data={
+            "csrf_token": token_for(client),
+            "client_id": "AB12CD",
+            "token": made_up_token("1000000001"),
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 400
+    assert CLIENT_ID_REFUSAL in said(main_of(r.text))
+    assert "AB12CD" not in said(main_of(r.text)), "what he typed is never written back"
+
+
+def test_under_the_steps_an_api_key_only_page_points_to_the_upload_tab(client):
+    html = main_of(client.get("/connect/dhan").text)
+    panel = html.split('class="guide connect-frame__panel"', 1)[1]
+    line = re.search(r'<p class="[^"]*connect-frame__fallback[^"]*">(.*?)</p>', panel, re.DOTALL)
+    assert line, "the fallback line sits in the steps panel"
+    assert said(line.group(1)) == f"{FALLBACK_ASK} {FALLBACK_LINK}"
+    link = re.search(r'<a\b[^>]*href="([^"]*)"[^>]*>(.*?)</a>', line.group(1), re.DOTALL)
+    assert link and unescape(link.group(1)) == "/upload?broker=dhan&mode=upload"
+    assert said(link.group(2)) == FALLBACK_LINK
+    assert panel.index("connect-frame__expiry") < panel.index("connect-frame__fallback")
+
+
+def test_no_other_brokers_connect_page_carries_the_fallback(client):
+    assert "connect-frame__fallback" not in client.get("/connect/zerodha").text
