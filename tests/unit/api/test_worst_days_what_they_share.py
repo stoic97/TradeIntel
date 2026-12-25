@@ -345,7 +345,8 @@ def test_a_one_trade_day_reads_in_the_singular():
     assert "One trade: −₹100." in readable(fact_page("worst-days", trips))
 
 
-def test_a_trade_held_past_the_day_says_so_in_the_span():
+def test_a_trade_held_past_the_day_is_out_of_the_span_and_said_on_its_own_line():
+    """TICKET-1418: the worst days read same-day trades only."""
     trips = list(FOUR_CRUDE_EVENINGS)
     held = _day("2025-03-07", "09:20", [-300, -300], "NIFTY")[1]
     trips[trips.index(next(t for t in trips if t.trip_id == held.trip_id))] = mx.Trip(
@@ -359,7 +360,10 @@ def test_a_trade_held_past_the_day_says_so_in_the_span():
         1,
         held.risk_unit_source,
     )
-    assert "09:20, last trade closed 10 Mar 2025" in readable(fact_page("worst-days", trips))
+    text = readable(fact_page("worst-days", trips))
+    assert "last trade closed" not in text
+    assert "NIFTY options · 1 trade · 09:20 to" in text
+    assert "1 position held past the day is not counted here." in text
 
 
 def test_each_block_asks_is_this_day_wrong():

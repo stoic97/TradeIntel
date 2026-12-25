@@ -4,6 +4,10 @@ Every trade below is synthetic and hand-written. The normal day is counted on sa
 only. A record where every position was held past its day has none, so the normal day is 0 and
 every day's count is above it. The page must say nothing that compares a day with a normal day.
 
+TICKET-1418 (rikk as founder, 23 Dec 2026): the worst days read same-day trades only, so a record
+where every position was held past its day has no worst day either; the page says how many
+positions were left out.
+
 Held record, worked by hand. Every trade enters on its day and closes the next morning, so no
 trade closes on the date it opened and the same-day list is empty:
 
@@ -71,9 +75,9 @@ HELD = _record(held=True)
 SAME_DAY = _record(held=False, quiet_days=("10", "11", "12", "13", "14", "17"))
 
 
-def test_the_fixture_has_five_worst_days_and_no_same_day_trade():
+def test_the_fixture_has_no_same_day_trade_and_so_no_worst_day():
     assert mx.same_day_trips(HELD) == []
-    assert len(mx.worst_day_blocks(HELD)) == 5
+    assert mx.worst_day_blocks(HELD) == ()
     assert SF.record_context(HELD)["days"].normal_day == 0
 
 
@@ -92,11 +96,13 @@ def test_a_held_record_compares_no_day_with_a_normal_day():
     assert "more trades than" not in page
 
 
-def test_a_held_record_still_says_the_other_things_the_five_share():
-    """Only the one line goes. Book, hour and losing run are untouched."""
-    lines = SF.worst_days_in_common(SF.record_context(HELD))
-    assert lines[0] == "All 5 of your worst days were crude options, after 5 pm."
-    assert "All 5 of your worst days had at least 2 losses in a row." in lines
+def test_a_held_record_says_nothing_is_shared_and_how_many_were_left_out():
+    """No day is counted, so nothing is shared. The 15 held positions (ten on the first five days,
+    one on each of the other five) are said."""
+    assert SF.worst_days_in_common(SF.record_context(HELD)) == []
+    page = readable(fact_page("worst-days", HELD))
+    assert "of your worst days" not in page
+    assert "15 positions held past the day are not counted here." in page
 
 
 def test_a_same_day_record_says_the_sentence_exactly_as_before():
