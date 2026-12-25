@@ -77,6 +77,19 @@ BACK = "‹ Your Journal"
 NONE_YET = "Your week shows once your tradebook has a full week of trades."
 
 
+def step(words: str, monday: date) -> dict[str, str]:
+    """A step to another week of his file: its link (``?week=``) and its words."""
+    return {
+        "href": f"/week?week={monday.isoformat()}",
+        "label": words.format(date=formatting.day(monday.isoformat())),
+    }
+
+
+def look_back(weekday: str, day: str) -> str:
+    """The look-back button's words for one day ("Mon", "2026-07-13")."""
+    return LOOK_BACK.format(weekday=weekday, date=formatting.day(day))
+
+
 def parts(sentence: str, n: int) -> tuple[str, str]:
     """The sentence's words before and after its count, so a page can mark the count as a
     figure; "positions" reads "position" for one."""

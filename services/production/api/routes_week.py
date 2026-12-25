@@ -136,8 +136,12 @@ def days(
 
 
 def look_back(strip: list[dict]) -> dict | None:
-    """The first day of the week with trades he hasn't looked back at, that has its Journal."""
-    return next((d for d in strip if d["n"] and not d["looked"] and d["href"]), None)
+    """The first day of the week with trades he hasn't looked back at, that has its Journal:
+    its link and its button's words."""
+    day = next((d for d in strip if d["n"] and not d["looked"] and d["href"]), None)
+    return (
+        {"href": day["href"], "label": week_card.look_back(day["wd"], day["iso"])} if day else None
+    )
 
 
 def kept_after(kept_on: Mapping[int, str], rule_id: int, sunday: str) -> bool:
@@ -190,8 +194,10 @@ def your_week(request: Request):
                 "monday": monday.isoformat(),
                 "sunday": week_days(monday)[1],
                 # The weeks either side of it in his file, one step each (``?week=``).
-                "earlier": weeks[at + 1] if at + 1 < len(weeks) else None,
-                "later": weeks[at - 1] if at > 0 else None,
+                "earlier": week_card.step(week_card.EARLIER, weeks[at + 1])
+                if at + 1 < len(weeks)
+                else None,
+                "later": week_card.step(week_card.LATER, weeks[at - 1]) if at > 0 else None,
                 "days": strip,
                 "look_back": look_back(strip),
                 "rules": [

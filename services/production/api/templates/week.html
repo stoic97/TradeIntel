@@ -19,9 +19,9 @@
     <h1 class="title">{{ WW.TITLE }}</h1>
     {%- if week %}
     <nav class="wk-steps" data-wk="steps">
-      {%- if earlier %}<a class="wk-step" href="/week?week={{ earlier.isoformat() }}">{{ WW.EARLIER.format(date=earlier.isoformat()|day) }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_EARLIER }}</span>{% endif %}
+      {%- if earlier %}<a class="wk-step" href="{{ earlier.href }}">{{ earlier.label }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_EARLIER }}</span>{% endif %}
       <span class="wk-step__now">{{ week.dates }}</span>
-      {%- if later %}<a class="wk-step" href="/week?week={{ later.isoformat() }}">{{ WW.LATER.format(date=later.isoformat()|day) }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_LATER }}</span>{% endif %}
+      {%- if later %}<a class="wk-step" href="{{ later.href }}">{{ later.label }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_LATER }}</span>{% endif %}
     </nav>
     {%- if week.why %}{% set why = WW.parts(WW.WHY, week.held_after) %}
     <p class="body-small wk-why" data-wk="why">{{ why[0] }}<span class="num">{{ Figure(week.held_after, "positions")|count }}</span>{{ why[1] }}</p>
@@ -77,7 +77,7 @@
       </ol>
       <p class="body-small jx-faint jx-week__key">{{ WW.DAYS_KEY }}</p>
       {%- if look_back %}
-      <p class="wk-cta"><a class="btn btn--primary" href="{{ look_back.href }}">{{ WW.LOOK_BACK.format(weekday=look_back.wd, date=look_back.iso|day) }}</a></p>
+      <p class="wk-cta"><a class="btn btn--primary" href="{{ look_back.href }}">{{ look_back.label }}</a></p>
       {%- endif %}
       {%- if journal_days %}
       <h3 class="jx-sub">{{ WW.WROTE_ON }}</h3>
