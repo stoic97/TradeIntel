@@ -48,6 +48,7 @@ from services.production.api import routes_rules as RR
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.api.routes_identity import page
+from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import fields, remember
 from services.production.journal import generate as gen
@@ -89,7 +90,7 @@ def week_cards(
     return out
 
 
-def _day_journals(sess, trader) -> dict[str, object]:
+def _day_journals(sess, trader) -> dict[str, m.Journal]:
     """His day Journals, by their day."""
     return {
         j.period_start: j
@@ -98,7 +99,7 @@ def _day_journals(sess, trader) -> dict[str, object]:
     }
 
 
-def _journal_days(sess, trader, monday: date, journals: Mapping[str, object]) -> list[dict]:
+def _journal_days(sess, trader, monday: date, journals: Mapping[str, m.Journal]) -> list[dict]:
     """The days of the week he wrote something in his Journal, each with its day's Journal."""
     first, last = week_days(monday)
     written = remember.written_days(sess, trader)
@@ -110,7 +111,7 @@ def _journal_days(sess, trader, monday: date, journals: Mapping[str, object]) ->
 
 
 def days(
-    trips, monday: date, nets: Mapping[str, Decimal], journals: Mapping[str, object], looked
+    trips, monday: date, nets: dict[str, Decimal], journals: Mapping[str, m.Journal], looked
 ) -> list[dict]:
     """Monday to Friday as the Journal's "Your days" strip draws them: each day's same-day result
     as printed (None with no trades), its day Journal, and whether he looked back at it."""
