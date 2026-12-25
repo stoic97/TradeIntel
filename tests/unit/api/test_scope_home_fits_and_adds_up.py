@@ -197,7 +197,7 @@ def test_on_a_short_laptop_screen_the_card_drops_the_lockup_the_header_already_s
 
 def test_the_headline_is_a_sentence_on_a_phone_not_a_poster():
     # 5 lines at 40px on a 390px phone took most of a screen; 28px reads it in 4.
-    assert declared(".home__verdict").get("font-size") in ("28px", "clamp(26px, 2.2vw, 32px)")
+    assert declared(".home__verdict").get("font-size") in ("28px", "clamp(24px, 2vw, 28px)")
     text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
     outside_media = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", text)
     assert re.search(r"\.home__verdict \{ font-size: 28px; line-height: 34px; \}", outside_media)
@@ -240,8 +240,12 @@ def test_the_charges_basis_is_one_compact_unit_on_home():
         assert inline.get("display") == "inline-block", (tap, inline)
 
 
-def test_the_filter_line_sits_close_to_the_broker_line_on_home():
-    assert declared(".screen:has(> .stage--home) .report-filter").get("margin") == "0", "no gap"
+def test_the_filter_and_the_broker_share_one_line_on_home():
+    # Review round 2: two rows of chrome kept the hook below a 647px screen; one row frees ~40px.
+    for part in (".report-filter", ".account-chip"):
+        rule = declared(f".screen:has(> .stage--home) {part}")
+        assert rule.get("display") == "inline-block", (part, rule)
+        assert rule.get("vertical-align") == "middle", (part, rule)
 
 
 # ---------- rikk's second review of localhost, 25 Dec 2026: a hook, a dropdown, fewer axes ----------
@@ -287,3 +291,10 @@ def test_the_dropdown_rows_are_tighter_for_a_mouse_than_a_finger():
 def test_your_books_and_four_chapters_are_section_headings():
     heading = declared(".screen:has(> .stage--home) .home__heading")
     assert "18px" in heading.get("font", "") and heading.get("text-transform") == "none", heading
+
+
+def test_review_round_2_brings_the_hook_up():
+    """The headline at 28px on a laptop and less room above its label: with the filter and broker on
+    one line, the hook and its button reach a 647px screen."""
+    assert declared(".home__verdict").get("font-size") == "clamp(24px, 2vw, 28px)"
+    assert declared(".screen:has(> .stage--home) .home__eyebrow").get("margin-top") == "var(--space-3)"
