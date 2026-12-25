@@ -408,3 +408,13 @@ def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
     assert re.sub(r"<[^>]+>", "", summary.group(1)).strip() == "Charges: ₹110, calculated"
     assert LABEL in said(fold)
     assert at < home.index("Counted from your file")
+
+
+def test_the_charges_pill_keeps_its_words_together(client):
+    """The pill is a flex box with a gap; with its words and figure as separate items the gap fell
+    before the comma ("₹1,00,821 , calculated"). Its words sit in one label."""
+    send_file(client)
+    home = client.get("/mirror").text
+    summary = re.search(r'<summary class="home-charges__summary">(.*?)</summary>', home, re.S)
+    assert summary.group(1).startswith('<span class="home-charges__label">Charges: ')
+    assert summary.group(1).endswith(", calculated</span>")
