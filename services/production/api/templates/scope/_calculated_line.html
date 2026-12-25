@@ -2,4 +2,4 @@
     charges_words; every number goes through Figure. -#}
 {%- include "scope/_calculated_total.html" %}
 {%- include "scope/_calculated_notes.html" %}
-{%- include "scope/_charges_tap.html" %}
+{%- if calc.before is defined %}{% include "scope/_charges_tap.html" %}{% endif %}

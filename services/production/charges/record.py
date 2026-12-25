@@ -123,12 +123,21 @@ def calculated(sess: Session, imp: m.Import | None) -> bool:
     )
 
 
+def ours_by_default(sess: Session, imp: m.Import | None) -> bool:
+    """Whether every charge on this import is ours, worked out for a file with no charges column.
+    Never for trades a connected broker gave, nor a record any of whose charges his broker
+    stated: those pages stay as they were before charges by default."""
+    if imp is None or imp.export_date_source == "connection":
+        return False
+    return calculated(sess, imp) and not stated(sess, imp)
+
+
 def changed_by_charges(sess: Session, trader: m.Trader, imp: m.Import | None) -> bool:
     """Whether his figures went from before charges to after charges we calculated, and he has
     not been told: this reading has calculated charges, and an earlier one of the same account
     had trades and no charges looked for at all. A trade the rate table can't price was looked
     for, so a record that always counted charges is never told."""
-    if imp is None or trader.charges_told_at is not None or not calculated(sess, imp):
+    if imp is None or trader.charges_told_at is not None or not ours_by_default(sess, imp):
         return False
     looked_for = select(m.TripCharge.import_id).where(
         m.TripCharge.import_id == m.Import.id, m.TripCharge.source != "none"

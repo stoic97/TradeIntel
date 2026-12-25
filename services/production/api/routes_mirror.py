@@ -319,7 +319,7 @@ def scope_home(request: Request):
         calculated = charge_record.calculated(sess, imp)
         charges_known = charge_record.known(sess, imp)
         # Over the trades shown, so the line and the figure before charges go with the headline.
-        calc = charges_line.of(sess, imp, trips)
+        calc = charges_line.of(sess, imp, trips) or charges_line.total_only(sess, imp)
         declared = rb.in_force(rb.for_trader(sess, trader), trader_today().isoformat())
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips

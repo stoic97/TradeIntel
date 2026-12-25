@@ -42,7 +42,7 @@ TOLD_ONCE = (
 STEP_TITLE = "Your charges"
 STEP_BEFORE = "Before charges"
 STEP_AFTER = "After charges"
-PICK = "Tap what you pay per executed order"
+PICK = "Choose what you pay per executed order"
 
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
