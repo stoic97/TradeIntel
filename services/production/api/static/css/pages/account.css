@@ -55,6 +55,39 @@
   .ax-row > .card { height: 100%; }
 }
 
+/* Account hero */
+/* Your record beside Keep it fresh, on Home's blue (.hs-ap): the prototype's hero, one column on a
+   phone, two from 900 px (the record a little wider). Small text on the blue is a full white tint,
+   not faded opacity, so it keeps WCAG AA contrast. */
+.hs-ap.ax-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.ax-hero__k { display: flex; justify-content: space-between; align-items: center; margin: 0 0 var(--space-2); font: 600 13px/18px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.9); }
+.ax-big { margin: var(--space-1) 0 0; font: 700 52px/58px var(--font-sans); color: #FFFFFF; }
+.ax-big__of { font: 500 20px/24px var(--font-sans); color: rgba(255,255,255,.8); }
+.ax-hero__sub { margin: 0 0 var(--space-3); font: 400 14px/20px var(--font-sans); color: rgba(255,255,255,.86); }
+.ax-fresh { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: 10px; font: 600 15px/20px var(--font-sans); }
+.ax-fresh--ok { background: rgba(95,227,154,.16); color: #B9F5D2; }
+.ax-fresh--old { background: rgba(255,179,102,.16); color: #FFD3A6; }
+.ax-hero__none { margin: var(--space-1) 0 var(--space-2); font: 700 26px/32px var(--font-sans); color: #FFFFFF; }
+.ax-ask { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: var(--space-4); }
+.ax-ask p { margin: 0; }
+.ax-ask__k { display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.9); }
+.ax-ask__q { margin: var(--space-1) 0 var(--space-3); font: 700 20px/26px var(--font-sans); color: #FFFFFF; }
+.ax-ask__foot { font: 400 13px/18px var(--font-sans); color: rgba(255,255,255,.86); }
+.ax-ask .ax-cta { margin-top: var(--space-3); }
+/* Both links are --tap-min tall (44 px), as every other tap on the page. */
+.ax-cta__btn, .ax-cta__alt { min-height: var(--tap-min); }
+.ax-cta__alt { display: inline-flex; align-items: center; }
+@media (max-width: 599px) {
+  .ax-hero__none { font-size: 22px; line-height: 28px; }
+}
+@media (min-width: 600px) {
+  .hs-ap.ax-hero { border-radius: 14px; }
+}
+@media (min-width: 900px) {
+  .hs-ap.ax-hero { padding: var(--space-6); grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: var(--space-8); }
+  .ax-hero__left { padding-top: var(--space-2); }
+}
+
 /* Account data and settings */
 /* Your data: the door's lines, each with a tick, then its two links (delete in the loss colour).
    Settings: one row that opens /budget, the password reset when there is one, then Sign out under
