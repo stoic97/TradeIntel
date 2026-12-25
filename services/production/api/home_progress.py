@@ -92,16 +92,7 @@ def trader_id(trips) -> dict[str, object] | None:
                 "href": None,
             }
         )
-    hold = _median([t.holding_seconds for t in timed]) if timed else None
-    out.append(
-        {
-            "icon": "hold",
-            "value": mx.NO_TIMES if hold is None else formatting.hold(hold),
-            "fig": None if hold is None else (hold, "seconds", "hold"),
-            "label": "median hold",
-            "href": SM.fact_href("held", lens=False),
-        }
-    )
+    out.append(_hold_chip(timed))
     out.append(
         {
             "icon": "count",
@@ -111,19 +102,7 @@ def trader_id(trips) -> dict[str, object] | None:
             "href": None,
         }
     )
-    hours: dict[int, int] = defaultdict(int)
-    for t in timed:
-        hours[t.entry_ts.hour] += 1
-    h = max(hours, key=lambda k: (hours[k], -k)) if hours else None
-    out.append(
-        {
-            "icon": "clock",
-            "value": mx.NO_TIMES if h is None else f"{h:02d}:00–{h + 1:02d}:00",
-            "fig": None if h is None else (f"{h:02d}:00–{h + 1:02d}:00", "hours", "text"),
-            "label": "busiest hour",
-            "href": SM.hero_href("clock"),
-        }
-    )
+    out.append(_hour_chip(timed))
     # Some trades with times and some without: the hold and the hour say what they leave out.
     left_out = mx.untimed(trips) if timed else 0
     return {
@@ -133,6 +112,35 @@ def trader_id(trips) -> dict[str, object] | None:
         "untimed": left_out,
         "untimed_lead": TIMED_ONLY,
         "untimed_words": mx.untimed_words(left_out),
+    }
+
+
+def _hold_chip(timed) -> dict[str, object]:
+    """The median hold, over the trades whose times the file gave; with none, the words."""
+    hold = _median([t.holding_seconds for t in timed]) if timed else None
+    return {
+        "icon": "hold",
+        "value": mx.NO_TIMES if hold is None else formatting.hold(hold),
+        "fig": None if hold is None else (hold, "seconds", "hold"),
+        "label": "median hold",
+        "href": SM.fact_href("held", lens=False),
+    }
+
+
+def _hour_chip(timed) -> dict[str, object]:
+    """The hour he opened most trades in (a tie goes to the earlier), over the trades with
+    times; with none, the words."""
+    hours: dict[int, int] = defaultdict(int)
+    for t in timed:
+        hours[t.entry_ts.hour] += 1
+    h = max(hours, key=lambda k: (hours[k], -k)) if hours else None
+    said = None if h is None else f"{h:02d}:00–{h + 1:02d}:00"
+    return {
+        "icon": "clock",
+        "value": mx.NO_TIMES if said is None else said,
+        "fig": None if said is None else (said, "hours", "text"),
+        "label": "busiest hour",
+        "href": SM.hero_href("clock"),
     }
 
 

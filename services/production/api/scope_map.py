@@ -296,7 +296,9 @@ def chapter_of(key: str) -> tuple[Chapter, int]:
 def title_of(key: str, counted_days: int) -> str:
     """A page's name on one record. The worst-days page, and the best-days page beside it, follow
     their own body: under five counted days they name "trading days", never "worst" or "best"
-    (D9)."""
+    (D9). With no day counted, every position held past its day, a page keeps its own name."""
+    if counted_days == 0:
+        return FIGURES[key].title
     if key == "worst-days" and counted_days < 5:
         only = "only " if counted_days == 1 else ""
         return f"Your {only}{formatting.worst_days_noun(counted_days)}"
@@ -501,10 +503,10 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
     trips: list[mx.Trip] = ctx["trips"]
     if key in ("worst-days", "share"):
         days = {d.trading_day for d in ctx["worst_days"].days}
-        return [t for t in trips if t.trading_day in days]
+        return [t for t in mx.same_day_trips(trips) if t.trading_day in days]
     if key == "best-days":
         days = {d.trading_day for d in ctx["best_days"].days}
-        return [t for t in trips if t.trading_day in days]
+        return [t for t in mx.same_day_trips(trips) if t.trading_day in days]
     if key == "money":
         ids = {t.trip_id for t in ctx["best"] + ctx["worst"] + ctx["held_past_day"].trips}
         return [t for t in trips if t.trip_id in ids]

@@ -3,7 +3,7 @@
     best-days page's picture of the ten on one clock and one rupee scale, its figures shown as
     its table, or its line on how many days the picture needs. Under five days the best-days
     page's own line. -#}
-{% from "_components.html" import chart_caption %}
+{% from "_components.html" import chart_caption, held_left_out %}
 {% from "scope/hero/_forms.html" import behind %}
 <h2 class="card-title numbers__heading" id="hero-days-title">{{ b.title }}</h2>
 {%- if b.sides %}
@@ -25,4 +25,7 @@
 {%- endif %}
 {%- else %}
 <p class="mirror">You have <span class="num">{{ Figure(b.data.days_have, "days")|count }}</span> trading {{ "day" if b.data.days_have == 1 else "days" }}, fewer than the five this needs.</p>
+{%- endif %}
+{%- if b.data.held.count %}
+<p class="body-small" data-held-left-out>{{ held_left_out(b.data.held, b.data.held_href) }}</p>
 {%- endif %}
