@@ -134,6 +134,15 @@ def pick_broker(
                 )
             )
             sess.commit()
+        # A broker that leads with Connect (Dhan) opens its Connect tab where it is open to him.
+        trader = current_trader(request, sess)
+        first = (
+            brokers.first_page(found.key, development_data=trader.development_data)
+            if found is not None and trader is not None
+            else ""
+        )
+    if first:
+        return RedirectResponse(first, status_code=303)
     query = {"broker": found.key} if found else {"broker": brokers.OTHER, "name": name}
     return RedirectResponse(f"/upload?{urlencode({**query, 'mode': 'upload'})}", status_code=303)
 

@@ -209,8 +209,9 @@ def test_the_step_refuses_a_charges_file_for_a_global_upload(client, engine):
 
 def test_a_record_of_dhans_two_files_names_dhans_own_and_offers_no_file(client, engine):
     """Dhan's trade-level file read with Global Transactions (tests/helpers/dhan_joined_files):
-    day B's 10.00 is Dhan's own, from Global; the trade opened in the trade-level file is
-    worked out from the rates, and is not called Dhan's."""
+    day A's 10.00 (its set-aside Global row's, 1454) and day B's 10.00 are Dhan's own, from
+    Global; the trade opened in the trade-level file is worked out from the rates, and is not
+    called Dhan's."""
     from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
 
     answer = client.post(
@@ -225,7 +226,7 @@ def test_a_record_of_dhans_two_files_names_dhans_own_and_offers_no_file(client, 
     assert answer.status_code == 303
     response = client.get(f"/imports/{_import(engine).id}/charges")
     page = words(response.text)
-    assert f"{OWN_FROM_FILE} ₹10 " in page
+    assert f"{OWN_FROM_FILE} ₹20 " in page
     assert "Charges Scope worked out from the published rates" in page
     assert CHARGES_FILE not in page and ADD_OFFER not in page
     assert 'name="file"' not in response.text

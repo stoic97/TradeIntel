@@ -111,10 +111,10 @@ FRESH_TOKEN = "If the token has ended, generate a fresh token on {name} and past
 """A token broker's answer that the token must be made again. The phrase below is a link to
 the broker's token page wherever a refusal says it."""
 FRESH_TOKEN_WORDS = "generate a fresh token"
-ALREADY = "Your {name} account {account} is already connected. You can see it in Your accounts."
+ALREADY = "Your {name} account {account} is already connected. You can see it in Your brokers."
 """The same broker account connected for him already: said by its last four only, with a link
 to the list of his connections. One connection per broker stays."""
-ACCOUNTS_WORDS = "Your accounts"
+ACCOUNTS_WORDS = "Your brokers"
 ACCOUNTS_HREF = "/account#accounts"
 
 
@@ -218,6 +218,9 @@ class ConnectGuide:
     today_only: bool = False
     """The broker gives an app only the current day's trades, so his earlier days come from his
     tradebook: after the first sync, step 3 asks once for it (``connect_sync``)."""
+    fallback: tuple[str, ...] = ()
+    """Under the steps, for a broker whose page may offer only the route Scope can't use: the
+    question and the link's words, the link going to the broker's Upload tab."""
 
     @property
     def name(self) -> str:
@@ -332,38 +335,61 @@ GUIDES: tuple[ConnectGuide, ...] = (
         ),
         open_label="Open Dhan",
         fields=(
-            Field("client_id", "Dhan Client ID", "The number on Dhan's API page"),
+            Field("client_id", "Dhan Client ID", "Client ID on your Dhan profile, digits only"),
             Field("token", "Access token", "The token Dhan made for you", secret=True),
         ),
+        # Dhan's screens as walked live on rikk's account on 25 Dec 2026: a token is generated
+        # with no plan subscribed, Dhan lists it with a copy button and Revoke, and the switch's
+        # API Key side asks for a redirect URL and, at consent, a one-time code, so he stays on
+        # Access Token.
         steps=(
             Step(
-                "Open Dhan's API page",
-                "Use the button above and log in to Dhan Web. Then your name (top right), My "
-                "Profile, DhanHQ Trading APIs. No developer sign-up is needed.",
+                "Open DhanHQ Trading APIs",
+                "The button opens your Dhan profile (log in to Dhan Web if asked). In the left "
+                "menu, under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is "
+                "needed.",
                 done_when=OPENED,
             ),
             Step(
-                "Generate an access token",
-                "Leave the switch on Access Token and fill in Dhan's form:",
+                "Check the switch says Access Token",
+                "Open the Generate Access Token / API Key tab. Check the switch at the top right "
+                "says Access Token, not API Key. If you see a Redirect URL box, you're on API "
+                "Key: tap the switch over to Access Token.",
+            ),
+            Step(
+                "Fill in Dhan's form",
+                "Fill in Dhan's boxes as below, then tap Generate Access Token. Dhan's note under "
+                "the form is its standard wording for any token. Scope only reads your trades and "
+                "never places an order.",
                 (
-                    Boxed("Application name", APP_NAME),
-                    Boxed("Postback URL", LEAVE_EMPTY, copy=False),
-                    Boxed("Validity", "The longest Dhan offers", copy=False),
+                    Boxed("Application Name", APP_NAME),
+                    Boxed("Token validity", "24 Hours", copy=False),
+                    Boxed("Postback URL (Optional)", LEAVE_EMPTY, copy=False),
                 ),
             ),
             Step(
                 "Copy the token and your Client ID",
-                "Tap Generate Access Token. Dhan shows the token only once, so keep its page open "
-                "while you copy it, and your Client ID from the same page. Paste both here and "
-                "tap Connect Dhan.",
+                "Tap the copy button beside your new token in Dhan's list, and paste it here. "
+                "Dhan's list shows when it expires, and you can revoke it there at any time. Your "
+                "Client ID is on your Dhan profile, under Profile Details, labelled Client ID. It "
+                "is digits only. Don't use the UCC next to it. Then tap Connect Dhan.",
                 asks=("token", "client_id"),
             ),
         ),
-        expiry="When your token expires, you paste a fresh one here.",
+        expiry=(
+            "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
+            "time you open it: generate a new token, steps 2 to 4 once more."
+        ),
+        fallback=(
+            "Only see API Key on Dhan's page?",
+            "Upload your Global Transactions file for now ›",
+        ),
         client_id=ClientIdRule(
             r"[0-9]{5,20}",
-            # Dhan's own, D9-signed on its connect ticket: it already says the rule.
-            "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+            # D9-signed on Dhan's connect ticket; changed on rikk's live walk of 25 Dec 2026: the
+            # profile shows the Client ID beside the UCC, which traders mistake for it.
+            "That isn't a Dhan Client ID. It's the digits labelled Client ID on your Dhan "
+            "profile, not the UCC.",
         ),
     ),
     ConnectGuide(
@@ -591,7 +617,7 @@ def already_connected(key: str, account: str) -> str:
 
 def refusal(key: str, sentence: str) -> Refusal:
     """A route's refusal ready for the frame: "generate a fresh token" links to a token broker's
-    token page, and "Your accounts" to the list of his connections. Any other sentence is
+    token page, and "Your brokers" to the list of his connections. Any other sentence is
     printed as it is."""
     g = BY_BROKER[key]
     low = sentence.lower()
@@ -642,6 +668,9 @@ def frame_for(key: str, base_url: str) -> dict:
         ),
         "field_by_name": {x.name: x for x in g.fields},
         "expiry": g.expiry,
+        "ways": BY_KEY[key].ways,
+        "fallback": g.fallback,
+        "upload_href": f"/upload?broker={key}&mode=upload",
         "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,

@@ -27,6 +27,9 @@
     {%- endfor %}
     </tbody>
   </table>
+  {%- if f.untimed %}
+  <p class="body-small held__note"><span class="num">{{ Figure(f.untimed, "contract-days")|count }}</span> {{ f.untimed_words }}</p>
+  {%- endif %}
   <p class="body-small held__note">A row with fewer than <span class="num">{{ Figure(f.minimum, unit_noun())|count }}</span> {{ unit_noun(f.minimum) }} shows its trades and result, not how many of 100 made money.</p>
 </section>
 {% endblock %}

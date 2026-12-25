@@ -72,7 +72,7 @@ def holding(cookie: str) -> TestClient:
 
 def test_a_session_works_for_its_own_account(engine):
     client = sign_up("own")
-    assert "Signed in as own." in " ".join(client.get("/account").text.split())
+    assert "signed in as own</p>" in " ".join(client.get("/account").text.split())
 
 
 def test_an_old_session_does_not_open_a_later_account_on_the_same_id(engine):
@@ -87,7 +87,7 @@ def test_an_old_session_does_not_open_a_later_account_on_the_same_id(engine):
     response = old.get("/account", follow_redirects=False)
     assert response.status_code == 303 and response.headers["location"] == "/login"
     assert "second" not in response.text
-    assert "Signed in as second." in " ".join(second.get("/account").text.split())
+    assert "signed in as second</p>" in " ".join(second.get("/account").text.split())
 
 
 def test_an_old_session_cannot_delete_a_later_account(engine):
@@ -157,7 +157,7 @@ def test_someone_holding_an_old_session_can_still_sign_in(engine):
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "Signed in as returning." in " ".join(client.get("/account").text.split())
+    assert "signed in as returning</p>" in " ".join(client.get("/account").text.split())
 
 
 def test_the_cookie_carries_no_part_of_the_password_hash(engine):

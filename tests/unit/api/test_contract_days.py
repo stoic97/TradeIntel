@@ -357,11 +357,17 @@ def test_a_joined_record_whose_global_days_are_all_covered_renders_like_trade_hi
 ):
     monkeypatch.setenv("SCOPE_DB", f"sqlite:///{tmp_path / 'joined.db'}")
     monkeypatch.setenv("SCOPE_FILES", str(tmp_path / "joined-files"))
-    other = upload_client(upload_engine())
+    joined_engine = upload_engine()
+    other = upload_client(joined_engine)
     response = _upload_both(other, _trade_history().decode(), _covering_global())
     assert response.status_code == 303, response.text[:400]
     assert _current_unit(other) is units.TRADE
-    for path, html in trade_history.items():
+    # Each covered day's Global row states 15.00 + 2.70 + 6.00 + 0.03 + 0.27 + 6.00 + 0.00 =
+    # 30.00, kept for that day's three trips: 60.00 over the two days.
+    with make_session(joined_engine) as sess:
+        fees = sess.scalars(select(m.Trip.fees)).all()
+    assert sum(fees) == 60
+    for path in trade_history:
         page = other.get(path)
         assert page.status_code == 200, path
         if path == "/mirror/fact/unread":
@@ -370,7 +376,11 @@ def test_a_joined_record_whose_global_days_are_all_covered_renders_like_trade_hi
             # The kind of each is said under the figure, as on the import check.
             assert "<dt>Rows set aside</dt><dd>3 rows<" in page.text
             continue
-        # Byte for byte, but for how many rows the joined file has (its stamp says 15, not 12).
-        joined_page = _same_but_token(page.text).replace("12 of 15 rows", "12 of 12 rows")
-        joined_page = joined_page.replace("reading 15 rows", "reading 12 rows")
-        assert joined_page == _same_but_token(html), path
+        # Every page counts trades, as the Trade History record's do. Not byte for byte: a
+        # covered day keeps its Global row's charges (Dhan's own, 30.00 a day here), where the
+        # Trade History file alone is charged from the rate table, so the net figures differ.
+        assert "unit-line" not in page.text, path
+        assert "contract-day" not in page.text, path
+        assert 'data-state="single-trades"' not in page.text, path
+    assert TRADE_WORD.search(_text(other.get("/mirror").text))
+    assert "When you trade" in _text(other.get("/numbers").text)
