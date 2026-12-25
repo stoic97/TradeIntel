@@ -51,6 +51,9 @@
    on home the dial's Wins and losses part says the rate, so the row says only its trades and how
    many were held past the day. */
 .screen:has(> .stage--home) .books-chart__rate-line { display: none; }
+/* The worst day: on a phone a line of its own, whole; on a laptop, the line's end (below). */
+.screen:has(> .stage--home) .books-chart__worst { display: block; white-space: nowrap; }
+.screen:has(> .stage--home) .books-chart__sep { display: none; }
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
 /* rikk's tenth review: Other options opens as a dropdown over the links under it, as the filter
    and the charges do, and scrolls when its instruments are many. The pill is an inline block, not
@@ -66,5 +69,4 @@
   .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta meta meta"; }
   /* The worst day sits at the line's end, under the result (rikk's tenth review). */
   .screen:has(> .stage--home) .books-chart__worst { float: right; }
-  .screen:has(> .stage--home) .books-chart__worst + .books-chart__sep, .screen:has(> .stage--home) .books-chart__meta > .books-chart__sep:has(+ .books-chart__worst) { display: none; }
 }
