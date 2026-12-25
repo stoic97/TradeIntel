@@ -8,16 +8,18 @@ Dhan's own charges and no times, ``dhan_global``). Read together they make one r
   set aside with ``COVERED``, counted and kept like every set-aside row, never dropped. The
   trade-level file has no charges, so each set-aside row's charges (Dhan's own, per contract per
   day) go to that day's trade-level fills of its contract, by their value, to the paisa, the
-  last fill taking what rounding leaves (``fill_charges``). A day only the trade-level file has
-  carries no charges from the file: the rate table prices it, as before.
+  last fill taking what rounding leaves (``fill_charges``). A fill a connection fetched carries
+  its own charges (``dhan_tradebook.CHARGED_HEADER``); on a day Global covers, the Global row's
+  win over them, contract by contract. A day only the trade-level file has keeps a fetched
+  fill's own charges; a fill with none is priced by the rate table, as before.
 * **A day only in Global keeps its day-level trades,** with their charges and no times.
 * **A position opened in one file and closed in the other is one trade,** because every fill
   is paired together, oldest first, as one file's are.
 
 ``pipeline.combine`` writes the joined text: the line ``JOINED_LINE``, then every trade-level
 row, then every Global row, each as the trader's file had it. The two kinds are told apart by
-their shape (the trade-level file has 11 columns, Global 16), so a stored record's rows read
-back the same way without their headings.
+their shape (the trade-level file has 11 columns, or 17 with a fetched trade's charges; Global
+16), so a stored record's rows read back the same way without their headings.
 """
 
 from __future__ import annotations
@@ -44,6 +46,8 @@ COVERED = "Set aside: your trade-by-trade Dhan file has this day's trades."
 """The reason a Global row is set aside on a day the trade-level file covers. New words."""
 
 TRADE_HEADER_LINE = ",".join(dhan_tradebook.HEADER)
+CHARGED_HEADER_LINE = ",".join(dhan_tradebook.CHARGED_HEADER)
+_TRADE_WIDTHS = (len(dhan_tradebook.HEADER), len(dhan_tradebook.CHARGED_HEADER))
 GLOBAL_HEADER_LINE = ",".join(dhan_global.HEADER)
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -57,12 +61,13 @@ def _cells(line: str) -> list[str]:
 
 def kind(line: str) -> str:
     """Which file a line belongs to, by its shape: a heading of either file, a trade-level
-    row (11 columns), or a Global line (its rows, and Dhan's own lines under its table)."""
+    row (11 columns, 17 with a fetched trade's charges), or a Global line (its rows, and Dhan's
+    own lines under its table)."""
     cells = _cells(line)
-    if tuple(cells) in (dhan_tradebook.HEADER, dhan_global.HEADER):
+    if tuple(cells) in (dhan_tradebook.HEADER, dhan_tradebook.CHARGED_HEADER, dhan_global.HEADER):
         return _HEADING
     row = dict(zip(dhan_global.HEADER, cells, strict=False))
-    if len(cells) == len(dhan_tradebook.HEADER) and not dhan_global.not_a_trade(row):
+    if len(cells) in _TRADE_WIDTHS and not dhan_global.not_a_trade(row):
         return _TRADE
     return _GLOBAL
 
@@ -83,7 +88,9 @@ def split(text: str) -> dict[str, str]:
     globals_ = [line for line in lines if kind(line) == _GLOBAL]
     out: dict[str, str] = {}
     if trades:
-        out[dhan_tradebook.FORMAT_ID] = "\n".join([TRADE_HEADER_LINE, *trades]) + "\n"
+        charged = any(len(_cells(line)) == len(dhan_tradebook.CHARGED_HEADER) for line in trades)
+        heading = CHARGED_HEADER_LINE if charged else TRADE_HEADER_LINE
+        out[dhan_tradebook.FORMAT_ID] = "\n".join([heading, *trades]) + "\n"
     if globals_:
         out[dhan_global.FORMAT_ID] = "\n".join([GLOBAL_HEADER_LINE, *globals_]) + "\n"
     return out
@@ -188,7 +195,9 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         rejected=sorted(rejected, key=lambda r: r.row),
         fees_available=False,
         rows_read=read_a + read_b,
+        # a fetched fill's own charges, then Global's: on a day both cover, the Global row wins
         fill_charges={
+            **a.fill_charges,
             **b.fill_charges,
             **_covered_charges(a.fills, set_aside, trader_id=trader_id, raw_hash=raw_hash),
         },

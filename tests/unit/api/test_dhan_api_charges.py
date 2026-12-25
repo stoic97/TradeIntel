@@ -241,3 +241,14 @@ def test_where_the_money_went_adds_up_for_a_connected_record(client, engine):
     printed = [_figure(n) for n in re.findall(r'class="num[^"]*">([^<]+)</span>', steps)]
     before, lines, after = printed[0], printed[1:-1], printed[-1]
     assert before + sum(lines) == after
+
+
+def test_the_count_says_trades_for_more_than_one():
+    from services.production.api import charges_words
+
+    assert charges_words.worked_out_line("Dhan", 0) is None
+    assert charges_words.worked_out_line("Dhan", 1) == FELL_BACK_ONE
+    assert charges_words.worked_out_line("Dhan", 1200) == (
+        "1,200 trades came from Dhan with no charges, so Scope worked out theirs from the "
+        "published rates."
+    )
