@@ -20,7 +20,7 @@ from __future__ import annotations
 import html as html_lib
 import logging
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -230,6 +230,58 @@ def test_a_first_sync_past_its_own_limit_is_out_of_time_too(client, engine, monk
     assert _row(engine).fetch_failed == "out_of_time"
     page = _text(client.get("/connect/dhan/sync", follow_redirects=False).text)
     assert "The sync couldn't pull your trades" in page
+
+
+def test_a_sync_now_that_runs_out_of_time_never_says_dhan_didnt_answer(client, engine, monkeypatch):
+    """Sync now waits as a visit does (10 s): at 2 s a page it runs out after page 4, and the
+    sentence after the tap names the time, not Dhan."""
+    _top_up_due(client, engine, monkeypatch, seconds=2.0)
+    answer = client.post(
+        "/connect/dhan/fetch",
+        data={"csrf_token": token_for(client), "back": "/account"},
+        follow_redirects=False,
+    )
+    assert "fetch=out_of_time" in answer.headers["location"]
+    page = _text(client.get(answer.headers["location"]).text)
+    assert "Dhan took longer to send your trades than the sync could wait." in page
+    assert "didn't answer" not in page
+
+
+def test_a_page_cut_short_by_the_limit_is_out_of_time_not_dhan_failing():
+    """10 s in all: page 0 takes 9 s, so page 1 may wait 1 s, and it times out at t = 10 s. That
+    is the limit running out (Dhan was answering), not Dhan failing to answer."""
+    clock = Clock()
+    waits: list[float] = []
+
+    def slow(method, url, headers, timeout):
+        waits.append(timeout)
+        clock.at += 9.0 if not waits[:-1] else timeout
+        if len(waits) == 1:
+            return 200, b'[{"exchangeTradeId": "1", "orderId": "1"}]'
+        raise TimeoutError("timed out")
+
+    client = dc.DhanClient(made_up_token(), transport=slow)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(dc, "time", SimpleNamespace(monotonic=clock.monotonic))
+        with pytest.raises(dc.DhanUnavailable) as raised:
+            client.trades(date(2026, 10, 1), date(2026, 10, 31), budget=10.0)
+    assert waits == [10.0, 1.0]
+    assert type(raised.value).__name__ == "OutOfTime"
+
+
+def test_a_page_that_fails_with_time_left_is_dhan_failing():
+    """Page 0 breaks at once (t = 0 s of 10 s): Dhan failing, not the limit."""
+    clock = Clock()
+
+    def broken(method, url, headers, timeout):
+        raise TimeoutError("timed out")
+
+    client = dc.DhanClient(made_up_token(), transport=broken)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(dc, "time", SimpleNamespace(monotonic=clock.monotonic))
+        with pytest.raises(dc.DhanUnavailable) as raised:
+            client.trades(date(2026, 10, 1), date(2026, 10, 31), budget=10.0)
+    assert type(raised.value).__name__ == "DhanUnavailable"
 
 
 @pytest.mark.parametrize("status", [500, 502, 503])
