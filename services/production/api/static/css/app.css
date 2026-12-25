@@ -889,3 +889,14 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
   .screen:has(> .stage--home) .report-filter__phone { display: block; }
   .screen:has(> .stage--home) .report-filter__desk { display: none; }
 }
+
+/* A wide screen (rikk's tenth review, 26 Dec 2026): at 1440px and up the dial's column grows into
+   the empty margins, 640px to 720px, and the dial with it, 608px to 688px, on every report page
+   alike, so it keeps its size from home into a chapter. The height bound is the one above. */
+@media (min-width: 1440px) {
+  .screen:has(> .stage:not(.stage--door)) { grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(0, 600px) minmax(0, 1fr); }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 688px, calc((100vh - 219px) * 720 / 560)); }
+}
+@media (min-width: 1440px) and (max-height: 820px) {
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 688px, calc((100vh - 172px) * 720 / 560)); }
+}

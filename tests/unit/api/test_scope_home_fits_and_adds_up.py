@@ -207,7 +207,11 @@ def test_the_headline_is_a_sentence_on_a_phone_not_a_poster():
 def test_the_dial_is_sized_from_the_screen_so_it_fits_whole():
     dial = declared(".screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop")
     assert "100vh" in dial.get("width", ""), dial
-    assert "608px" in dial.get("width", ""), "never larger than today's full size"
+    # Moved by hand (rikk's tenth review, 26 Dec 2026): 608px under 1440px wide, 688px from there
+    # (test_on_a_wide_screen_every_report_page_gives_the_dial_more_room); declared() reads the last.
+    assert "688px" in dial.get("width", ""), "never larger than the wide screen's full size"
+    laptop = (CSS / "app.css").read_text(encoding="utf-8")
+    assert "min(100%, 608px, calc((100vh - 219px) * 720 / 560))" in laptop
 
 
 def test_the_dial_keeps_one_size_while_the_page_scrolls():
