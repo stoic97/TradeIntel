@@ -53,7 +53,13 @@ ENTRIES_A = [
         day,
         D(gross),
         "calculated",
-        dict(zip(PARTS if len(parts) == 4 else ("BROKERAGE", "STT", "GST"), map(D, parts))),
+        dict(
+            zip(
+                PARTS if len(parts) == 4 else ("BROKERAGE", "STT", "GST"),
+                map(D, parts),
+                strict=True,
+            )
+        ),
     )
     for k, (day, _o, _c, gross, parts) in CALC.items()
 ]

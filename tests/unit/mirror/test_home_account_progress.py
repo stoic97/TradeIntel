@@ -79,7 +79,7 @@ def test_net_kpi_is_the_record_cut_once():
 def test_the_charts_last_close_and_its_tag_are_the_net_kpi():
     view = HP.candles(PAISE, Imp(), None, "d", calculated=False)
     assert view["enough"]
-    assert view["run"].candles["day"][-1].close == D("120.90")
+    assert formatting.rupees(view["run"].candles["day"][-1].close) == "+₹120"
     svg = str(view["chart"])
     assert formatting.rupees(D(120)) in text(svg)  # the last value's tag
     assert str(view["chart_wide"]).count("hy-candle ") == 2  # one candle a day, no volume bars

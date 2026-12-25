@@ -203,7 +203,9 @@ def build(entries: Iterable[TripCharge], trips: list[mx.Trip]) -> Waterfall:
     return Waterfall(
         before=before,
         steps=steps,
-        after=before - sum((s.amount for s in steps), ZERO),
+        # Each trade's gross less its charges, added up where every whole-period result is
+        # (``mx.period_result``): before charges less the steps, exactly.
+        after=mx.period_result(e.gross - e.total for e in kept),
         included=tuple(e.trip_id for e in kept),
         left_out=len(mine) - len(kept),
     )
