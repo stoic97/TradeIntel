@@ -41,4 +41,4 @@ def test_what_we_read_counts_a_global_record_in_contract_days(client):
 def test_what_we_read_says_the_rows_read_and_set_aside(client):
     said = _review_page(client, [*ALL_KINDS, POWER_DAY])
     assert "Rows we could read 6 rows" in said
-    assert "Rows set aside 3 rows" in said  # the POWER day and Dhan's 2 lines
+    assert "Rows set aside 3 rows" in said, said  # the POWER day and Dhan's 2 lines

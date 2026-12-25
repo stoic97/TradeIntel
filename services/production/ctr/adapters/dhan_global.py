@@ -28,8 +28,18 @@ charges and other charges are added up as the file states them and kept per fill
 their values, to the paisa, the sell taking what rounding leaves. Nothing is estimated.
 
 **The scrip name** reads ``OPT <UNDERLYING> <DD Mon YYYY> <STRIKE> <CE|PE>`` (an option) or
-``FUT <UNDERLYING> <DD Mon YYYY>`` (a future). A share's row has not been seen in a real file,
-so any other form is refused with its reason rather than guessed.
+``FUT <UNDERLYING> <DD Mon YYYY>`` (a future). Any other name on NSE or BSE is a share or an
+ETF, named as Dhan names it (the company or the fund, as the trade-level file names it too, so
+the two files' fills pair). On MCX, where no share trades, any other form is refused with its
+reason rather than guessed.
+
+**A share's row is one stock on one day**, read as an option's is, and the file has no product
+column, so what was held overnight is read from the row itself. A row with one side bought or
+sold shares that moved across days: its fill is ``DELIVERY``, so it waits in the held position
+for its own sale, oldest first, as the trade-level reader's delivery shares do. A row whose buys
+and sells match is that day's in and out: ``INTRADAY``, paired within the day. A row with both
+sides in different amounts can't say which shares were held overnight, so it is set aside with
+that reason (``SHARES_HELD_UNSAID``), never paired by a guess.
 """
 
 from __future__ import annotations
@@ -80,11 +90,19 @@ CHARGE_COLUMNS: tuple[str, ...] = (
 IST = ZoneInfo("Asia/Kolkata")
 DATE_FORMAT = "%d %b %Y %H:%M:%S"
 EXCHANGES = frozenset({"NSE", "BSE", "MCX"})
+SHARE_EXCHANGES = frozenset({"NSE", "BSE"})
+DELIVERY, INTRADAY = "DELIVERY", "INTRADAY"
+SHARES_HELD_UNSAID = (
+    "shares bought and sold on one day in different amounts: the file does not say which "
+    "were held overnight"
+)
+"""Line C in ``row_reason``: the reason a share's day is set aside, not paired by a guess."""
 _CENT = Decimal("0.01")
 _SCRIP = re.compile(
     r"^(?P<kind>OPT|FUT)\s+(?P<symbol>[A-Z0-9&\-]+)\s+(?P<day>\d{1,2})\s+(?P<mon>[A-Za-z]{3})"
     r"\s+(?P<year>\d{4})(?:\s+(?P<strike>\d+(?:\.\d+)?)\s+(?P<type>CE|PE))?$"
 )
+_DERIVATIVE = re.compile(r"^(?:OPT|FUT)\s", re.IGNORECASE)
 _FOOTERS = ("NET P&L", "NOTE")
 
 
@@ -130,6 +148,16 @@ def _contract(name: str) -> tuple[Segment, str, date, Decimal | None, OptionType
     return Segment.FUT, found["symbol"], expiry, None, None
 
 
+def _share_product(sides: list[tuple[Side, int, Decimal]]) -> str:
+    """What a share's day was: one side, shares that moved across days; both sides matching,
+    in and out that day. Both sides in different amounts can't say which were held."""
+    if len(sides) == 1:
+        return DELIVERY
+    if sides[0][1] == sides[1][1]:
+        return INTRADAY
+    raise RowRejected(SHARES_HELD_UNSAID)
+
+
 def _quantity(raw: str, field_name: str) -> int:
     value = table.number(raw, field_name)
     if value != value.to_integral_value() or value < 0:
@@ -142,9 +170,22 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> list[tuple
     exchange = row["Exchange"].strip().upper()
     if exchange not in EXCHANGES:
         raise RowRejected(f"exchange {row['Exchange'].strip()!r} is not one this reader knows")
-    segment, symbol, expiry, strike, option_type = _contract(row["Scrip Name"])
-    if expiry < day:
-        raise RowRejected(f"contract {row['Scrip Name'].strip()!r} expired before {day}")
+    is_share = exchange in SHARE_EXCHANGES and not _DERIVATIVE.match(row["Scrip Name"].strip())
+    expiry: date | None
+    if is_share:
+        segment, symbol, expiry, strike, option_type = (
+            Segment.EQ,
+            row["Scrip Name"].strip(),
+            None,
+            None,
+            None,
+        )
+        if not symbol:
+            raise RowRejected("scrip name is empty")
+    else:
+        segment, symbol, expiry, strike, option_type = _contract(row["Scrip Name"])
+        if expiry < day:
+            raise RowRejected(f"contract {row['Scrip Name'].strip()!r} expired before {day}")
 
     sides: list[tuple[Side, int, Decimal]] = []
     for side, qty_col, value_col in (
@@ -162,6 +203,7 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> list[tuple
         sides.append((side, quantity, value))
     if not sides:
         raise RowRejected("nothing bought and nothing sold on this row")
+    product = _share_product(sides) if is_share else None
 
     charges = sum((table.number(row[c], c) for c in CHARGE_COLUMNS), Decimal(0))
     if charges < 0:
@@ -191,7 +233,7 @@ def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> list[tuple
                     quantity=quantity,
                     price=value / quantity,
                     trade_value=value,
-                    product=None,
+                    product=product,
                     raw_hash=raw_hash,
                 ),
                 share,
@@ -215,10 +257,13 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
     charges: dict[str, Decimal] = {}
     rejected: list[Rejection] = []
     rows_in = rows_read = 0
-    for offset, values in enumerate(reader, start=2):
+    for values in reader:
         if not any(v.strip() for v in values):
             continue
         rows_in += 1
+        # A row's number counts the lines that hold something, as the import's own rows do:
+        # Dhan leaves a blank line above its summary line and its note.
+        offset = rows_in + 1
         raw = ",".join(values)
         if not_a_trade(dict(zip(HEADER, values, strict=False))):
             rejected.append(Rejection(offset, table.NOT_A_TRADE, raw))

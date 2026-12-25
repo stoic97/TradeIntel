@@ -9,7 +9,7 @@ before the reader was run:
 * BANKNIFTY 52000 PE (28 Apr): bought 30 for 9000.00 on 6 Apr, sold 30 for 7500.00 on
   8 Apr: -1500.00
 * MCX CRUDEOILM 6500 PE (16 Apr), 8 Apr: bought 10 for 1200.00, sold 10 for 1400.00: 200.00
-* refused: a scrip name in a form not seen in a real file, and a row with nothing traded;
+* refused: an MCX scrip name in no form the reader knows, and a row with nothing traded;
   set aside: the summary line and the download note
 """
 

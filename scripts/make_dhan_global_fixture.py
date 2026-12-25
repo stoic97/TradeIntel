@@ -60,9 +60,9 @@ ROWS = [
     ("08 Apr 2026 00:00:00", "OPT CRUDEOILM 16 Apr 2026 6500 PE", "MCX", "900003", "10",
      "1200.00", "10", "1400.00", "40.00", "7.20", "0.70", "0.00", "0.04", "0.50", "0.00",
      "151.56"),
-    # Refused: a scrip name in a form not seen in a real file (no share row has been read)
-    ("08 Apr 2026 00:00:00", "EQ RELIANCE", "NSE", "900004", "5", "7000.00", "5", "7050.00",
-     "20.00", "3.60", "1.76", "0.01", "0.11", "0.21", "0.00", "24.31"),
+    # Refused: a scrip name in a form this reader doesn't know, on MCX, where no share trades
+    ("08 Apr 2026 00:00:00", "MADE UP GOLD SPOT", "MCX", "900004", "5", "7000.00", "5",
+     "7050.00", "20.00", "3.60", "1.76", "0.01", "0.11", "0.21", "0.00", "24.31"),
     # Refused: nothing bought and nothing sold
     ("08 Apr 2026 00:00:00", "OPT NIFTY 09 Apr 2026 23100 CE", "NSE", "900005", "0", "0.00",
      "0", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00"),

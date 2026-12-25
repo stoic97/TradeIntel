@@ -103,7 +103,7 @@
     "format_id": "dhan_global_v1",
     "rejected": [
       {
-        "reason": "scrip name 'EQ RELIANCE' is not in a form this reader knows (OPT or FUT, underlying, expiry, strike and side)",
+        "reason": "scrip name 'MADE UP GOLD SPOT' is not in a form this reader knows (OPT or FUT, underlying, expiry, strike and side)",
         "row": 6
       },
       {
@@ -112,11 +112,11 @@
       },
       {
         "reason": "Not a trade: the broker's own line.",
-        "row": 9
+        "row": 8
       },
       {
         "reason": "Not a trade: the broker's own line.",
-        "row": 11
+        "row": 9
       }
     ],
     "rows_in": 8

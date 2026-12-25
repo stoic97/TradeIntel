@@ -59,7 +59,7 @@
     <dt>Rows set aside</dt><dd>{{ counted(set_aside.total, "row", "rows") }}
       {%- include "_set_aside_kinds.html" %}
     </dd>
-    <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
+    <dt>{{ unit_noun()|capitalize }} rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, unit_noun(1), unit_noun()) }}</dd>
     {%- if held_unsettled is defined and held_unsettled %}
     {#- options the exchange closed at expiry, whose settlement we can't work out
         yet. New words, for D9 on the ticket. -#}

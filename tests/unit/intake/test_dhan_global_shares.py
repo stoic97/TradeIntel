@@ -293,3 +293,15 @@ def test_a_share_rows_reason_is_never_that_its_contract_could_not_be_told():
 def test_a_global_file_holds_shares_and_f_and_o_as_the_card_says():
     assert "shares and F&O" in brokers.CARD_SUB
     assert pl.kinds_in(_text(ALL_KINDS)) == frozenset({pl.SHARES, pl.DERIVATIVES})
+
+
+# ---------- the rows' numbers, as "What we read" counts them ----------
+
+
+def test_dhans_own_lines_are_numbered_as_the_imports_rows_are_without_the_blank_lines():
+    # The header is line 1 and the 6 rows lines 2 to 7; Dhan's blank lines hold nothing, so its
+    # summary line is 8 and its note 9, as the import numbers them (one past each row).
+    got = _parsed(ALL_KINDS)
+    assert [r.row for r in got.rejected] == [8, 9]
+    rows = {r.row_no: r.status for r in _plan(ALL_KINDS).rows}
+    assert (rows[7], rows[8]) == ("EXCLUDED", "EXCLUDED")
