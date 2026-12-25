@@ -1062,16 +1062,15 @@ def _held(row: BookBar) -> str:
 
 
 def _worst(row: BookBar) -> str:
+    """The day the book lost most. Its date opens the day, as home's list did; the amount is plain,
+    as a day page holds every book's trades that day, not only this book's."""
     if not row.worst_day or row.worst_net is None:
         return ""
-    amount = _opens(
-        f"/mirror/day/{row.worst_day}", "rupees", row.worst_net, formatting.rupees(row.worst_net)
-    )
     tone = formatting.tone(row.worst_net)
     return (
         ' <span class="books-chart__sep">·</span> '
-        f'<span class="books-chart__worst">Worst day: {formatting.day(row.worst_day)}, '
-        f'<span class="num num--{tone}">{amount}</span></span>'
+        f'<span class="books-chart__worst">Worst day: {formatting.day_link(row.worst_day)}, '
+        f'<span class="num num--{tone}">{escape(formatting.rupees(row.worst_net))}</span></span>'
     )
 
 
