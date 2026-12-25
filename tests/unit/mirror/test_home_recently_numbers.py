@@ -640,8 +640,14 @@ def test_the_week_card_leaves_home_and_your_week_opens_the_weekly_page(client, e
     assert link.group(1) == "/week"
 
 
-def test_no_your_week_link_when_his_record_does_not_reach_the_week(client, engine, monkeypatch):
+def test_your_week_link_shows_for_a_record_that_ends_long_before_today(client, monkeypatch):
+    """1451: the week is his tradebook's, so an old file still has one."""
     monkeypatch.setattr(W, "today", lambda: date(2099, 1, 5))
+    assert "Your week ›" in client.get("/").text
+
+
+def test_no_your_week_link_before_his_first_week_has_ended(client, monkeypatch):
+    monkeypatch.setattr(W, "today", lambda: date(2026, 9, 2))  # the fixture starts 01 Sep
     assert "Your week ›" not in client.get("/").text
 
 
