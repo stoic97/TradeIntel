@@ -306,7 +306,7 @@ def test_the_joined_reader_keeps_charges_only_on_the_days_global_covers():
     from services.production.ctr.intake import pipeline as pl
 
     got = dhan_joined.parse(
-        pl.combine([TRADE_TEXT, GLOBAL_TEXT]).splitlines(), trader_id="t", raw_hash="h"
+        pl.combine([TRADE_TEXT, GLOBAL_TEXT]).splitlines(), trader_id="t", raw_hash="0" * 64
     )
     by_day: dict[str, list[Decimal]] = {}
     for f in got.fills:

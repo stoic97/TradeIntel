@@ -33,9 +33,10 @@ or joined with the trade-level file, ``dhan_joined``) is written as the two file
 fetched rows and the earlier trade-level rows as one trade-level part, every earlier Global row as
 the other. The join's own rule then decides each day: a day with trade-level fills is read from
 them (the fetched fills win, with their times) and that day's Global row is set aside; a Global
-day the fetch does not cover is kept as it was. An earlier trade-level row is replaced only on a
-day the fetch brought fills for, so a fetch that reaches back past what Dhan answers never
-shortens the record.
+day the fetch does not cover is kept as it was. A day both cover keeps the Global row's charges
+(Dhan's own, per contract per day, ``dhan_joined``), so a sync never swaps them for the rate
+table's. An earlier trade-level row is replaced only on a day the fetch brought fills for, so a
+fetch that reaches back past what Dhan answers never shortens the record.
 """
 
 from __future__ import annotations
