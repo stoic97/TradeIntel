@@ -36,7 +36,7 @@ def test_the_right_side_reads_as_one_story_in_order(client):
         "data-start-here=",
         'class="home-groups"',
         "Your books",
-        "Four chapters",
+        "The full report, page by page",
     ]
     at = [body.index(mark) for mark in order if mark]
     assert at == sorted(at), [mark for mark in order if mark]

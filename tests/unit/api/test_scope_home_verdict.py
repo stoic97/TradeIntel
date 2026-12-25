@@ -302,7 +302,10 @@ def test_every_chapter_is_listed_with_a_way_in():
 
 
 def test_a_chapter_with_too_few_trades_says_so():
-    body = text(trips=[t("2026-01-05", 100), t("2026-01-06", 200)])
+    # Moved by hand (rikk's Scope home review, 25-26 Dec 2026): the chapters' answers left home; the rule is the answer's own.
+    from tests.unit.api.test_hub_answers import hub
+
+    body = readable(hub(trips=[t("2026-01-05", 100), t("2026-01-06", 200)]))
     assert (
         body.count("Not enough trades yet.") == 2
     )  # fewer than five days; no losers. Zero occasions is a count, so chapter 3 says it

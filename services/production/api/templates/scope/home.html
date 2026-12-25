@@ -82,12 +82,14 @@
   {%- endif %}
   {#- The way into the report, under the Start here card's first screen: the report stays whole, it
       just stops being the first thing (the founder's ruling 5 of 20 Dec 2026). #}
-  <p class="label label--plain home__heading">Four chapters</p>
+  {#- The report as a table of contents (rikk's fifth review, 26 Dec 2026): the dial's parts above
+      carry the findings, so a chapter here is its title, its pages, and the next one to read; its
+      answer (_hub_answer.html, TICKET-846) is no longer repeated on home. #}
+  <p class="label label--plain home__heading">The full report, page by page</p>
   <ol class="home__chapters">
     {%- for c in chapters %}
     {#- The chapter's title is its link: "Open chapter 4" under "4 · What we read" said it twice. #}
-    <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><p class="home__chapter-head"><a class="home__chapter-link" href="{{ c.href }}">{{ Figure(c.number, "chapter") }} · {{ c.name }}</a>{% if c.opened %} <span class="home__chapter-state">Opened</span>{% endif %}</p>
-      <p class="body">{% include "scope/_hub_answer.html" %}</p>
+    <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><p class="home__chapter-head"><a class="home__chapter-link" href="{{ c.href }}">{{ Figure(c.number, "chapter") }} · {{ c.name }}</a> <span class="home__chapter-pages">{{ Figure(c.pages, "pages")|count }} pages</span>{% if c.opened %} <span class="home__chapter-state">Opened</span>{% endif %}</p>
       {%- if next_read is defined and next_read and next_read.chapter == c.number %}
       <p class="body-small home__next"><a class="link" href="{{ next_read.href }}">Next to read: {{ next_read.title }} ›</a></p>
       {%- endif %}

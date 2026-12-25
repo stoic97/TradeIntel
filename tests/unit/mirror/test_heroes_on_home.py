@@ -339,10 +339,13 @@ def test_with_nothing_enough_there_is_no_card():
 
 
 def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
+    # Moved by hand (rikk's Scope home review, 25-26 Dec 2026): Start here left the dial card for the hook under the headline;
+    # it still opens the marked group and says its own two lines.
     html = client.get("/mirror").text
     stage = section(html, 'class="stage stage--home')
-    card = section(stage, "data-start-here=")
-    assert stage.index("scope__svg") < stage.index("data-start-here=")
+    assert "data-start-here=" not in stage
+    card = section(html, "data-start-here=")
+    assert html.index("</h1>") < html.index("data-start-here=")
     assert 'data-start-here="wins-and-losses"' in card
     # The wins-and-losses screen's aha, its own two lines (by hand, the module docstring).
     assert text(card) == (
@@ -354,17 +357,18 @@ def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
 
 def test_the_four_chapters_stay_below_the_card(client):
     html = client.get("/mirror").text
-    assert html.index("data-start-here=") < html.index("Four chapters")
+    assert html.index("data-start-here=") < html.index("The full report, page by page")  # rikk's Scope home review, 25-26 Dec 2026
 
 
 def test_the_first_screen_is_the_dial_and_the_card(client):
     """Ruling 2: the first screen at 390 px stays within 40 words. The stage holds the dial and
     the card only; the way into the report sits with the four chapters (ruling 5)."""
+    # Moved by hand (rikk's Scope home review, 25-26 Dec 2026): the stage holds the dial only, and a first visit has one way
+    # to start (Start here) and no Continue; the card's words stay within ruling 2's count.
     html = client.get("/mirror").text
     stage = section(html, 'class="stage stage--home')
-    assert ">Continue: " not in stage
-    assert html.index(">Continue: ") < html.index("Four chapters")
-    words = text(section(stage, "data-start-here=")).split()
+    assert "data-start-here=" not in stage and ">Continue: " not in html
+    words = text(section(html, "data-start-here=")).split()
     assert len(words) <= 30, words
 
 

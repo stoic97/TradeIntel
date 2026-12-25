@@ -2874,6 +2874,7 @@ def home_context(
                 "name": c.name,
                 "href": S.chapter_href(c.number, from_home=True),
                 "opened": c.number in opened,
+                "pages": len(c.facts),
                 "answer": answers[c.number],
             }
             for c in S.CHAPTERS

@@ -23,18 +23,15 @@ def rows(engine) -> list[m.DwellEvent]:
 
 def test_a_first_visit_starts_at_chapter_1(client):
     body = client.get("/mirror").text
-    assert (
-        ">Continue: What your tradebook has been hiding<" in body
-    )  # TICKET-903/910: the first page
+    # Moved by hand (rikk's Scope home review, 25-26 Dec 2026): a first visit starts at Start here; nothing to continue yet.
+    assert ">Continue: " not in body and "Next to read" not in body
     assert "home__chapter--read" not in body
 
 
 def test_opening_a_chapter_marks_it_read(client):
     client.get("/mirror/chapter/1")
     body = client.get("/mirror").text
-    assert (
-        ">Continue: What your tradebook has been hiding<" in body
-    )  # TICKET-903: opening a chapter reads no page
+    assert "Next to read" not in body  # TICKET-903: opening a chapter reads no page (rikk's Scope home review, 25-26 Dec 2026)
     assert body.count("home__chapter--read") == 1
     # TICKET-1242: home's dial is by group now, so it draws no chapter's reading ring; the
     # chapter list above says which chapter was opened.

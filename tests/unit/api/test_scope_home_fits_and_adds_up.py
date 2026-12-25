@@ -125,7 +125,7 @@ def test_a_book_bar_with_one_trade_says_one_trade():
 def test_an_opened_chapter_says_opened_not_read():
     """The chapter's own page counts facts read; the home list only knows it was opened."""
     html = page(trips=FORTY, opened=frozenset({2}))
-    assert re.search(r'2 · [^<]*</a> <span class="home__chapter-state">Opened</span>', html)
+    assert re.search(r'2 · [^<]*</a> <span class="home__chapter-pages">[^<]*</span> <span class="home__chapter-state">Opened</span>', html)
     assert " · Read</span>" not in html
 
 

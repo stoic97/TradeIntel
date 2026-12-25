@@ -265,7 +265,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__chapter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0 0 var(--space-1); }
 .home__chapter-link { font: 600 16px/24px var(--font-sans); color: var(--color-action-blue); text-decoration: none; }
 .home__chapter-link:hover, .home__chapter-link:focus-visible { text-decoration: underline; }
-.home__chapter-state { font: 400 13px/20px var(--font-sans); color: var(--color-muted); }
+.home__chapter-state, .home__chapter-pages { font: 400 13px/20px var(--font-sans); color: var(--color-muted); }
+.home__chapter-pages { margin-left: auto; }
 /* Scope home's filter: one pill that opens a dropdown panel over the page (filter-dropdown.js
    closes it on Escape or a click outside; with no script it opens and closes on the pill). */
 .screen:has(> .stage--home) .report-filter { position: relative; }

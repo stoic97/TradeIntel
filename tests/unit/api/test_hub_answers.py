@@ -27,13 +27,37 @@ from tests.helpers.scope_home_verdict import t
 from tests.unit.api.templating import template_env
 
 FIGS = SF.facts(CTX, IMP)
+HUB_ROWS = (
+    '{% for c in chapters %}<li class="home__chapter"><p class="home__chapter-head">'
+    '<a class="home__chapter-link" href="{{ c.href }}">{{ c.number }} · {{ c.name }}</a></p>'
+    '<p class="body">{% include "scope/_hub_answer.html" %}</p></li>{% endfor %}'
+)
 
 
-def hub(trips=FORTY, imp=IMP, opened=frozenset(), number=None) -> str:
+def home_page(trips=FORTY, imp=IMP) -> str:
+    """Scope home itself, for the rules about its own lines (its foot line)."""
     ctx = SF.record_context(trips)
     return (
         template_env()
         .get_template("scope/home.html")
+        .render(
+            title="Scope",
+            imp=imp,
+            trade_count=len(trips),
+            trading_day_count=len(ctx["days"].counts),
+            **SF.home_context(ctx, imp, frozenset()),
+        )
+    )
+
+
+def hub(trips=FORTY, imp=IMP, opened=frozenset(), number=None) -> str:
+    ctx = SF.record_context(trips)
+    # The Scope home review (rikk, 26 Dec 2026) took the chapters' answers off home (its dial's parts
+    # carry them); the answers are kept for the chapters' own story, so these rules still read the
+    # answer partial, one row per chapter, as home drew it.
+    return (
+        template_env()
+        .from_string(HUB_ROWS)
         .render(
             title="Scope",
             imp=imp,
@@ -316,7 +340,7 @@ def test_the_centre_stays_the_result():
 
 
 def test_the_counts_are_one_foot_line():
-    html = hub()
+    html = home_page()
     foot = readable(re.search(r'<p class="[^"]*home__foot.*?</p>', html, flags=re.DOTALL).group(0))
     assert (
         f"{IMP.rows_parsed} of {IMP.rows_in} rows read · {len(FORTY)} trades · "
@@ -328,7 +352,7 @@ def test_the_counts_are_one_foot_line():
 def test_with_charges_the_foot_line_doesnt_say_before_charges():
     with_fees = type(IMP)(**{**vars(IMP), "fees_available": True})
     foot = re.search(
-        r'<p class="[^"]*home__foot.*?</p>', hub(imp=with_fees), flags=re.DOTALL
+        r'<p class="[^"]*home__foot.*?</p>', home_page(imp=with_fees), flags=re.DOTALL
     ).group(0)
     assert "before charges" not in readable(foot)
 
