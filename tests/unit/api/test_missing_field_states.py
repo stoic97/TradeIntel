@@ -115,12 +115,14 @@ def test_an_untagged_view_fails():
     assert SM.fields_of("block:quick-0") == SM.fields_of("block:quick")  # one per book
 
 
-def test_every_hero_screen_renders_with_each_block_tagged(timeless, timed, client):
+@pytest.mark.parametrize("record", ["timeless", "timed", "client"])
+def test_every_hero_screen_renders_with_each_block_tagged(record, request):
     """A hero screen checks each block's tag as it builds (heroes.build): an untagged block
-    would fail here, on the seeded record and both made-up ones."""
-    for c in (timeless, timed, client):
-        for hero in SM.HEROES:
-            _get(c, SM.hero_href(hero.key))
+    would fail here, on the seeded record and both made-up ones. (One record a test: the
+    fixtures share one trader, so the last upload is the record.)"""
+    c = request.getfixturevalue(record)
+    for hero in SM.HEROES:
+        _get(c, SM.hero_href(hero.key))
 
 
 # ---------- the words: universal fields, one fix table by broker, a fallback ----------
@@ -217,13 +219,11 @@ def test_scopes_groups_say_the_field_in_place_after_the_groups_with_data(timeles
             assert "Not enough trades yet" not in body, key
 
 
-def test_the_dial_keeps_its_wedges_and_says_no_trade_times_in_them(timeless, timed):
-    lacking = _get(timeless, "/mirror")
-    full = _get(timed, "/mirror")
-    wedges = re.compile(r'class="scope__slice')
-    assert len(wedges.findall(lacking)) == len(wedges.findall(full)) > 0  # four, in place
-    # Clock and Decisions read times: two wedges on each of the two dials say so
-    assert lacking.count('dy="0">no trade</tspan>') == 4, lacking.count("no trade")
+def test_the_dial_keeps_its_wedges_and_says_no_trade_times_in_them(timeless):
+    html = _get(timeless, "/mirror")
+    assert html.count('class="scope__slice') == 8  # four wedges in place, on each of two dials
+    # Clock and Decisions read times: their wedge says so on each dial, in two short lines
+    assert html.count('dy="0">no trade</tspan>') == 4, html.count("no trade")
 
 
 def test_every_fact_that_needs_times_names_the_field_and_no_count(timeless):
@@ -319,12 +319,12 @@ def test_a_record_with_every_trade_and_its_time_has_no_banner_and_no_missing_sta
         assert 'data-fix="times"' not in page.text, path
 
 
-def test_a_record_without_a_stop_says_so_on_the_risk_page_with_one_budget_line(timed, timeless):
+@pytest.mark.parametrize("record", ["timeless", "timed"])
+def test_a_record_without_a_stop_says_so_on_the_risk_page_with_one_budget_line(record, request):
     """Neither made-up file has a stop column, and no budget is set."""
-    for c in (timed, timeless):
-        html = _get(c, SM.fact_href("risk", lens=False))
-        state = re.search(r'<div class="result-state[^"]*".*?</div>', html, flags=re.S)
-        assert state is not None
-        assert "Not in your file: stop" in _text(state.group(0))
-        assert html.count('data-fix="stop"') == 1
-        assert "Set your budget so Scope can read your risk ›" in _text(html)
+    html = _get(request.getfixturevalue(record), SM.fact_href("risk", lens=False))
+    state = re.search(r'<div class="result-state[^"]*".*?</div>', html, flags=re.S)
+    assert state is not None
+    assert "Not in your file: stop" in _text(state.group(0))
+    assert html.count('data-fix="stop"') == 1
+    assert "Set your budget so Scope can read your risk ›" in _text(html)

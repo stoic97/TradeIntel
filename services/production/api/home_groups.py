@@ -37,6 +37,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 
 NOT_ENOUGH = "not-enough"
+NOT_IN_FILE = "not-in-file"
 
 
 @dataclass(frozen=True)
@@ -80,11 +81,38 @@ def _same_side(aha: H.Block, side: H.Side, blocks: list[H.Block]) -> H.Side | No
     return None
 
 
-def hero_item(g: Group, screen: H.Screen, earlier=None) -> dict:
+def missing_item(g: Group, fields: list[str]) -> dict:
+    """A group whose screen reads a field this record lacks (TICKET-1464): in its usual place, in
+    the existing not-in-file state, naming the field, with no figure. It is words, never a link:
+    the page's banner or fix line is the one action."""
+    hero = SM.HERO[cast(str, g.hero)]
+    said = SM.missing_words(fields)
+    return {
+        "name": g.name,
+        "key": hero.key,
+        "href": None,  # a missing-state item is never a link: the page's fix line is the action
+        "hint": f"{hero.title}: {said}",
+        "label": "",
+        "phone_label": "",
+        "button": hero.title,
+        "was": None,
+        "figure": "—",
+        "state": NOT_IN_FILE,
+        "missing": said,
+        "stateWords": SM.dial_words(fields),
+        "worse": False,
+        "sides": None,
+    }
+
+
+def hero_item(g: Group, screen: H.Screen, earlier=None, missing=frozenset()) -> dict:
     """A hero group's wedge from the screen its hero page renders: the aha's lower side, marked
     when it is a loss. `earlier` gives the earlier reading's blocks, read by the same builder (as
     the screen's numbers to remember are, heroes.with_was), only when asked for."""
     aha, hero = screen.aha, screen.hero
+    if missing and SM.missing_for(f"block:{aha.key}", missing):  # the aha: a block with data
+        have = [b for b in screen.blocks if not SM.missing_for(f"block:{b.key}", missing)]
+        aha = H.pick_aha(have) if have else aha
     base = {
         "name": g.name,
         "key": hero.key,
@@ -146,18 +174,24 @@ def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
 
 def _hero_group(g: Group, record: H.Record, earlier: H.Record | None) -> dict:
     key = cast(str, g.hero)
+    missing = SM.fields_missing(record.trips)
+    lacks = SM.missing_for(f"hero:{key}", missing)
+    if lacks:
+        return missing_item(g, lacks)
     if key == WINS_AND_LOSSES:
         return wins_item(g, H.build(key, record, earlier), record.context["book_math"])
     then = None
     if earlier is not None and earlier.trips:
         then = lambda: H.BUILDERS[key].blocks(earlier)  # noqa: E731
-    return hero_item(g, H.build(key, record, earlier), then)
+    return hero_item(g, H.build(key, record, earlier), then, missing)
 
 
 def groups(record: H.Record, earlier: H.Record | None) -> list[dict]:
     """The four groups in B4 order, each with its figure and whether it is marked, each read from
     the screen it opens."""
-    return SF.mark_first([_hero_group(g, record, earlier) for g in GROUPS])
+    items = SF.mark_first([_hero_group(g, record, earlier) for g in GROUPS])
+    # the list under the dial sorts by this: items missing a field of the file after the rest
+    return [{**i, "rank": 1 if i.get("missing") else 0} for i in items]
 
 
 def start_here(items: list[dict]) -> dict | None:
@@ -181,17 +215,20 @@ def view(items: list[dict], total: Decimal, gross: bool) -> dict:
         "kind": "home",
         "items": [
             {
-                k: i[k]
-                for k in (
-                    "name",
-                    "figure",
-                    "label",
-                    "phone_label",
-                    "state",
-                    "href",
-                    "marked",
-                    "hint",
-                )
+                **{
+                    k: i[k]
+                    for k in (
+                        "name",
+                        "figure",
+                        "label",
+                        "phone_label",
+                        "state",
+                        "href",
+                        "marked",
+                        "hint",
+                    )
+                },
+                "stateWords": i.get("stateWords"),
             }
             for i in items
         ],

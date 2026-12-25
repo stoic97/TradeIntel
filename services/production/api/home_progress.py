@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import replace as dc_replace
 from decimal import ROUND_HALF_UP, Decimal
+from typing import cast
 
 from markupsafe import Markup, escape
 
@@ -105,13 +106,40 @@ def trader_id(trips) -> dict[str, object] | None:
     out.append(_hour_chip(timed))
     # Some trades with times and some without: the hold and the hour say what they leave out.
     left_out = mx.untimed(trips) if timed else 0
+    return _with_missing(
+        {
+            "style": word,
+            "why": why,
+            "chips": out,
+            "untimed": left_out,
+            "untimed_lead": TIMED_ONLY,
+            "untimed_words": mx.untimed_words(left_out),
+        },
+        SM.fields_missing(trips),
+    )
+
+
+CHIP_VIEWS = {"hold": "home:hold", "clock": "home:hour"}
+"""The ID strip's chips that read a field, by icon, as scope_map.VIEW_FIELDS tags them; the
+style word is "home:style"."""
+
+
+def _with_missing(tid: dict, missing: frozenset[str]) -> dict:
+    """TICKET-1464: where the record lacks a field a chip reads, the chip stays in its place
+    with no figure and no link, its value the short words ("No trade times") over its own
+    label; the style word the hold would give becomes such a chip too."""
+    chips = []
+    for c in tid["chips"]:
+        view = CHIP_VIEWS.get(cast(str, c["icon"]))
+        lacks = SM.missing_for(view, missing) if view else []
+        if lacks:
+            c = {**c, "value": SM.short_words(lacks), "fig": None, "missing": True, "href": None}
+        chips.append(c)
+    style = SM.missing_for("home:style", missing)
     return {
-        "style": word,
-        "why": why,
-        "chips": out,
-        "untimed": left_out,
-        "untimed_lead": TIMED_ONLY,
-        "untimed_words": mx.untimed_words(left_out),
+        **tid,
+        "chips": chips,
+        "style_missing": SM.short_words(style) if style and tid["style"] is None else None,
     }
 
 

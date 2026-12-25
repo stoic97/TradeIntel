@@ -5,15 +5,18 @@ before this upload when he has one, past any reading of this upload's own file a
 
 from __future__ import annotations
 
+import dataclasses
 from decimal import Decimal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
+from markupsafe import Markup
 from sqlalchemy import select
 
 from services.production.api import process as P
 from services.production.api import process_bars
 from services.production.api import report_filter as RF
+from services.production.api import scope_map as SM
 from services.production.api.routes_identity import page
 from services.production.api.routes_mirror import load_record
 from services.production.ctr.intake import persist
@@ -33,6 +36,35 @@ def capital_told(sess, trader_id: int) -> Decimal | None:
         .limit(1)
     ).first()
     return row.capital_amount if row is not None and row.capital_amount else None
+
+
+def with_missing(rows: list[P.Row], missing: frozenset[str]) -> tuple[list[P.Row], frozenset]:
+    """TICKET-1464: where the record lacks a field a row reads (``scope_map.VIEW_FIELDS``), the
+    row stays, with no figure, saying "Not in your file: <field>", after the rows with their
+    data; a line tagged on its own says the same after its words. Also the rows missing one."""
+    have, lack = [], []
+    for row in rows:
+        fields = SM.missing_for(f"process:{row.key}", missing)
+        if fields:
+            lack.append(
+                dataclasses.replace(row, lines=(), notes=(), empty=SM.missing_words(fields))
+            )
+        else:
+            lines = tuple(_line_with_missing(ln, missing) for ln in row.lines)
+            have.append(dataclasses.replace(row, lines=lines))
+    return have + lack, frozenset(r.key for r in lack)
+
+
+def _line_with_missing(line: P.Line, missing: frozenset[str]) -> P.Line:
+    """A line reads its row's fields unless it is tagged on its own ("process:size-after"):
+    such a line keeps its words, as plain words (never a link into a page with nothing to show),
+    and says what is missing after them."""
+    view = f"process:{line.key}"
+    fields = SM.missing_for(view, missing) if view in SM.VIEW_FIELDS else []
+    if not fields:
+        return line
+    plain = tuple(Markup(p).striptags() if isinstance(p, Markup) else p for p in line.parts)
+    return dataclasses.replace(line, parts=(*plain, f": {SM.missing_words(fields)}."), sets={})
 
 
 @router.get("/process", response_class=HTMLResponse)
@@ -60,6 +92,8 @@ def your_process(request: Request):
             )
     reading = P.Reading(trips, capital=capital, figures=figures, ranges=ranges)
     rows = P.build(reading, earlier)
+    missing = SM.fields_missing(reading.trips)
+    rows, missing_rows = with_missing(rows, missing)
     return page(
         request,
         "process.html",
@@ -68,5 +102,7 @@ def your_process(request: Request):
         rows=rows,
         trades=len(reading.trips),
         held=P.held_line(reading),
+        missing_rows=missing_rows,
+        missing_fields=missing,  # its fix lines (routes_identity)
         earlier=earlier is not None,
     )

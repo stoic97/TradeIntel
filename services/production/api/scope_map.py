@@ -809,3 +809,225 @@ def trade(
         "held_to_expiry": t.held_to_expiry,
         "gap": gap_words(gap),
     }
+
+
+# ---------- What each view reads from the file (TICKET-1464, rikk's gate of 25 Dec) ----------
+# Every view and chip Scope shows is tagged here, and only here, with the fields of the file it
+# reads. Where the record lacks one, the view stays in its usual place and says "Not in your
+# file: <field>": no figure, no invented value, no "not enough trades yet". Each page carries one
+# fix line per missing field, naming what fills it for that broker (FIX_LINES). Nothing is
+# removed or regrouped; in lists, items missing a field come after the rest.
+#
+# A view is named by kind: a fact page by its key, a hero screen "hero:<key>", a block on a hero
+# screen "block:<key>" (one keyed per book, "quick-0", by its stem), a row or line of Your
+# process "process:<key>", a chip on Home "home:<key>". ``fields_of`` raises on an untagged one.
+
+TIMES, CHARGES, STOP = "times", "charges", "stop"
+
+FIELD_WORDS: dict[str, str] = {TIMES: "trade times", CHARGES: "charges", STOP: "stop"}
+"""A field as every missing-field state names it, and only here: "Not in your file: trade
+times" on a view, "No trade times" on a chip. Universal: never a broker's name (rikk, 25 Dec)."""
+
+NOT_IN_FILE = "Not in your file"
+"""The existing state's words; the field follows them."""
+
+_T, _C, _S = frozenset({TIMES}), frozenset({CHARGES}), frozenset({STOP})
+_0: frozenset[str] = frozenset()
+
+VIEW_FIELDS: dict[str, frozenset[str]] = {
+    # fact pages (FIGURES)
+    "hidden": _0,
+    "worst-days": _0,
+    "best-days": _0,
+    "money": _0,
+    "charges": _C,
+    "math": _0,
+    "run": _T,  # a run of losing trades is their order within a day, and the order needs times
+    "clock": _T,
+    "held": _T,
+    "strikes": _0,
+    "before": _T,  # the minute before he bought: the minute is a time
+    "after": _T,  # how far the price went for and against him after entry
+    "down": _T,
+    "size": _T,
+    "back-in": _T,
+    "same-way": _T,
+    "next-day": _0,
+    "busiest": _0,
+    "after-close": _T,
+    "unread": _0,
+    "risk": _S,
+    "not-told": _0,
+    "share": _0,
+    # hero screens
+    "hero:money": _0,
+    "hero:clock": _T,
+    "hero:wins-and-losses": _0,
+    "hero:behaviour": _0,
+    "hero:after-loss": _T,  # every decision there is the trade that came next in the day
+    # blocks on hero screens
+    "block:books": _0,
+    "block:days": _0,
+    "block:each-book": _0,
+    "block:by-hour": _T,
+    "block:grid": _T,
+    "block:first-30": _T,
+    "block:overnight": _0,  # held past the day: opened one day, closed a later one
+    "block:story": _T,  # one day told trade by trade, in order
+    "block:back-in": _T,
+    "block:size": _T,
+    "block:same-way": _T,
+    "block:down": _T,
+    "block:before": _T,
+    "block:after": _T,
+    "block:after-close": _T,
+    "block:bars": _T,
+    "block:day-trades": _0,
+    "block:busiest": _0,
+    "block:next-day": _0,
+    "block:run": _T,
+    "block:even": _0,
+    "block:losers": _0,
+    "block:quick": _T,  # closed within 5 minutes: a hold
+    "block:too-few": _0,
+    "block:carry": _0,
+    # Your process: its rows, and a line tagged where it reads more than its row
+    "process:risk": _0,
+    "process:sizing": _0,
+    "process:size-after": _T,
+    "process:drawdown": _0,
+    "process:day-control": _0,
+    "process:consistency": _0,
+    "process:execution": _T,  # kept points need the hold (45 minutes or more)
+    "process:market": _0,
+    # Home's ID strip
+    "home:style": _T,  # Scalper or Intraday, read from the median hold
+    "home:hold": _T,
+    "home:hour": _T,
+}
+
+
+def fields_of(view: str) -> frozenset[str]:
+    """The fields of the file a view reads. KeyError on a view not tagged above: a new view is
+    tagged before it can be shown."""
+    if view not in VIEW_FIELDS and view.startswith("block:"):
+        head, _, tail = view.rpartition("-")
+        if tail.isdigit():
+            return VIEW_FIELDS[head]
+    return VIEW_FIELDS[view]
+
+
+def fields_missing(trips) -> frozenset[str]:
+    """The fields this record lacks across the record: trade times, where it has trades and not
+    one with its times (``metrics.has_times``: a Dhan Global Transactions file alone). Charges
+    and the stop are decided by their own pages' states (``scope_facts``)."""
+    return _T if trips and not mx.timed_trips(list(trips)) else _0
+
+
+def missing_for(view: str, missing: frozenset[str]) -> list[str]:
+    """The fields a view reads that this record lacks, in FIELD_WORDS order."""
+    need = fields_of(view) & missing
+    return [f for f in FIELD_WORDS if f in need]
+
+
+def missing_words(fields) -> str:
+    """ "Not in your file: trade times" (two fields joined by "and")."""
+    return f"{NOT_IN_FILE}: " + " and ".join(FIELD_WORDS[f] for f in fields)
+
+
+def short_words(fields) -> str:
+    """A chip's value where its field is missing: "No trade times"."""
+    return "No " + " and ".join(FIELD_WORDS[f] for f in fields)
+
+
+def dial_words(fields) -> list[str]:
+    """A wedge's two short lines where its field is missing: the chip's words, split in two."""
+    words = short_words(fields).lower().split()
+    cut = (len(words) + 1) // 2
+    return [" ".join(words[:cut]), " ".join(words[cut:])] if len(words) > 1 else words
+
+
+FIX_LINES: dict[tuple[str, str], tuple[str, str]] = {
+    ("dhan", TIMES): ("Connect Dhan to add your trade times ›", "/connect/dhan"),
+}
+"""The one table of fix lines: by broker and missing field, what fills it there, and where.
+Each broker adds its own lines in its own pass; templates read only this, never a broker."""
+
+FIX_ANY: dict[str, tuple[str, str]] = {
+    TIMES: ("Upload a file with trade times to add them ›", "/upload"),
+    CHARGES: ("Upload a file with charges to add them ›", "/upload"),
+    STOP: ("Set your budget so Scope can read your risk ›", "/budget"),  # no broker file has one
+}
+"""The universal fallback, for an unknown broker or a field its table has no line for."""
+
+
+def fix_lines(missing, broker: str | None) -> list[dict]:
+    """A page's fix lines: one per missing field, each naming what fills it for this broker."""
+    out = []
+    for f in FIELD_WORDS:
+        if f in missing:
+            words, href = FIX_LINES.get((broker or "", f)) or FIX_ANY[f]
+            out.append({"field": f, "words": words, "href": href})
+    return out
+
+
+# ---------- The file's banner: what the file shows, and the one way to see more ----------
+
+_DHAN_DAYS = (
+    "Your Dhan file shows each day's trades, not each trade or its time.",
+    "Connect Dhan to see every trade ›",
+    "/connect/dhan",
+)
+
+FILE_LINES: dict[tuple[str, str], tuple[str, str, str]] = {
+    ("dhan", "global"): _DHAN_DAYS,
+    ("dhan", "joined"): _DHAN_DAYS,  # both Dhan files, some days only in Global Transactions
+}
+"""The banner over a page counting a record whose file is not one line per trade, by broker
+and file kind: its sentence, its one link's words, and where the link goes. Templates read
+only this. It replaces the unit's line on those pages (``units.Unit.line``)."""
+
+FILE_ANY = (
+    "Your file shows each day's trades, not each trade or its time.",
+    "Upload a file with every trade ›",
+    "/upload",
+)
+"""The universal banner, for a broker or file kind with no line of its own."""
+
+FILE_COVERS = _T
+"""The fields the banner's link fills: a page with the banner has no second line for them."""
+
+
+def _adapter_parts(adapter_id: str | None) -> tuple[str, str]:
+    parts = (adapter_id or "").split("_")
+    return (parts[0], parts[1]) if len(parts) > 1 else (parts[0], "")
+
+
+def broker_of(adapter_id: str | None) -> str:
+    """The broker a reader is for, by its id ("dhan_global_v1": dhan)."""
+    return _adapter_parts(adapter_id)[0]
+
+
+def file_line(adapter_id: str | None) -> dict:
+    """The banner for a record read by this reader ("dhan_global_v1": Dhan, global)."""
+    sentence, fix, href = FILE_LINES.get(_adapter_parts(adapter_id)) or FILE_ANY
+    return {"sentence": sentence, "fix": fix, "href": href}
+
+
+def page_fix(missing, adapter_id: str | None, banner: bool) -> list[dict]:
+    """A page's fix lines for these missing fields: those the banner's link does not fill
+    where the banner shows, else one per field."""
+    left = frozenset(missing) - (FILE_COVERS if banner else _0)
+    return fix_lines(left, broker_of(adapter_id))
+
+
+STATE_FIELDS = frozenset({"single-trades", "no-times", "not-in-file"})
+"""A fact's states that mean the file lacks a field the fact reads (``scope_facts._state``):
+a record of contract-days or with no times, no charge in the file, no stop and no budget."""
+
+
+def state_missing(key: str, state: str) -> str | None:
+    """What a fact in this state says in place of its figure: "Not in your file: <field>"."""
+    if state not in STATE_FIELDS or not fields_of(key):
+        return None
+    return missing_words([f for f in FIELD_WORDS if f in fields_of(key)])

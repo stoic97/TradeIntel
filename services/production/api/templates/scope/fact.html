@@ -14,6 +14,7 @@
 {% extends "layout.html" %}
 {% from "_components.html" import path, gross_line, sample_charges_line, uncounted_line, trades, button, notes_button, notes_what, before_charges %}
 {% from "scope/_spine.html" import rail, steps, all_pages, report_bar %}
+{% from "_missing.html" import fix_line %}
 {% block stage %}
 {% if spine is defined %}{{ rail(spine, chapter, index, back_href, fact) }}{% else %}{{ path(chapter.facts|length, index, chapter.name, back_href, fact.title) }}{% endif %}
 {% endblock %}
@@ -35,7 +36,7 @@
     </div>
     </details>{% if tour is defined %}<button class="tour-open" type="button" data-tour-open hidden>Guide me</button>{% endif %}</div>
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
-    {% if f.state %}{% include "scope/_state.html" %}{% else %}{% block head %}{% endblock %}{% endif %}
+    {% if f.state %}{% include "scope/_state.html" %}{% if fix is defined and fix %}{{ fix_line(fix) }}{% endif %}{% else %}{% block head %}{% endblock %}{% endif %}
     <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}</div>
     {% include "scope/_set_rule.html" %}
     {% block more %}{% endblock %}

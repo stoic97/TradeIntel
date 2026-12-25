@@ -122,6 +122,7 @@ def home(request: Request):
             imported=imported,
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
+            missing_fields=SM.fields_missing(trips),  # TICKET-1464: its fix lines
             kpis=HP.kpis(trips, nets),
             finding=edge,
             how=HP.candles(

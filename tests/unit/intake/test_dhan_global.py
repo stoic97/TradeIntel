@@ -162,16 +162,16 @@ def test_a_record_with_times_is_unchanged():
 
 # ---------- gate 3: the guide, and gate 5: the words D9-signed (comments 18614, 18615) ----------
 
-NO_TIMES = (
-    "Your file gives each trade its day and not its time, so this isn't counted. A file with "
-    "times, such as Dhan's trade history, counts it."
-)
+NO_TIMES = "Your file gives each trade its day and not its time, so this isn't counted."
+"""The sentence signed on 1304, without its broker clause: from 1464 no template names a broker
+in a missing-field state; the tag names the field (scope_map.state_missing)."""
 
 
 def test_the_no_times_state_says_the_signed_sentence():
     for path in ("scope/_state.html", "scope/cards/_state.html"):
         body = (REPO / "services/production/api/templates" / path).read_text(encoding="utf-8")
-        assert "No times in your file" in body and NO_TIMES in body, path
+        assert NO_TIMES in body and "f.missing" in body, path
+        assert "Dhan" not in body, path
 
 
 def test_the_dhan_guide_sends_him_to_global_transactions():
