@@ -658,13 +658,14 @@ NO_TIMES = "No times in your file"
 """Said in place of a figure that needs times, on a record whose file gave none (D9-signed on
 the ticket that read Dhan's Global Transactions file)."""
 
+UNTIMED_ONE = "contract-day with no time is left out."
 UNTIMED_MANY = "contract-days with no times are left out."
 """After the count of a record's day-level lines a time-based figure leaves out, where some
 trades have their times and some don't. New words, pending D9."""
 
 
 def untimed_words(n: int) -> str:
-    return UNTIMED_MANY
+    return UNTIMED_ONE if n == 1 else UNTIMED_MANY
 
 
 def held_past_day(trips: list[Trip]) -> HeldPastDay:

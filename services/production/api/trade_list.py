@@ -530,8 +530,8 @@ def opening(t: mx.Trip, _lookup: dict) -> Choice | None:
     """Opened within 30 minutes of its own session's start, or later. One open a day: an MCX
     evening is the same session going on, not a second open."""
     start = session_open(t)
-    if start is None:
-        return None
+    if start is None or not mx.has_times(t):
+        return None  # no session, or no time to set against its open
     entry = t.entry_ts
     cut = datetime.combine(entry.date(), start, entry.tzinfo) + timedelta(minutes=OPENING_MINUTES)
     return OPENINGS[0] if entry < cut else OPENINGS[1]
