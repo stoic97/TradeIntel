@@ -1,4 +1,6 @@
-"""TICKET-1313: "Your week" on home, the week just closed beside his own usual week.
+"""TICKET-1313: "Your week", the week just closed beside his own usual week.
+
+Since 1452 it opens from the Journal, not Home; its hide and its extra rows are gone.
 
 Since 1451 (rikk's ruling of 25 Dec 2026) the week is read from his tradebook: same-day trades
 by trading day, the latest closed week with trades, beside the middle of his last 8 weeks that
@@ -11,19 +13,12 @@ back from the module. The fixture's figures below are worked by hand from the ga
 
 from __future__ import annotations
 
-import re
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
-
-from sqlalchemy import select
 
 from services.production.api import trade_list as TL
 from services.production.api import week_card as W
-from services.production.db import models as m
-from services.production.db.session import make_session
-from services.production.mirror import loader
 from tests.helpers.back_in_b1 import trip
-from tests.helpers.form_token import token_for
 
 D = Decimal
 
@@ -33,13 +28,7 @@ UNDER = "{monday} to {friday}, beside your usual week: the middle of your last 8
 ROWS = ("Trades", "Result after charges", "Made money")
 MADE = "{w} of {n} trades"
 USUAL = "Usual week: {median}"
-TOO_FEW = "Fewer than 4 earlier weeks, so no usual week yet."
-NONE_THIS_WEEK = "No trades this week."
-HIDE = "Hide until next week"
-KEPT_ROW = "Kept your rules"
-CARD = 'id="week-card-title"'  # the card's heading
-YOUR_WEEK = "Your week ›"  # Home's way to the week since the card left Home (comment 18927)
-DETRACTOR_ROW = "Largest detractor"
+TOO_FEW = "Fewer than 4 earlier weeks with trades, so no usual week yet."  # 1452, comment 19318
 
 # --- a hand-worked history: weeks start on Monday, a same-day trade counts in its week ---
 # week of 02 Feb: +100, -50          -> 2 trades, +50
@@ -132,178 +121,21 @@ def test_the_week_filter_picks_the_trades_closed_in_that_week_only():
     assert picked == ["w13", "w14", "w15"]
 
 
-def test_the_kept_row_reads_the_real_rule_adherence_code_plainly_imported():
-    """Rule adherence is on main, so the card imports it plainly: no guard, no optional row."""
-    from pathlib import Path
-
-    from services.production.rules import rule_adherence
-
-    assert W.rule_adherence is rule_adherence
-    source = Path(W.__file__).read_text(encoding="utf-8")
-    assert "importlib" not in source and "ImportError" not in source
-    card = _card(date(2026, 3, 23))
-    for row in card.extras:
-        assert row.label in (KEPT_ROW, DETRACTOR_ROW)
-
-
-def test_the_kept_row_counts_the_weeks_governed_trades_with_his_rules():
-    from datetime import UTC, datetime
-
-    from services.production.rules import adherence as A
-
-    rule = A.Rule(
-        1,
-        "most_trades",
-        1,
-        datetime(2026, 1, 1, tzinfo=UTC),
-        "2026-01-01",
-        None,
-        "At most 1 trade in a day",
-    )
-    card = W.build(list(HISTORY), date(2026, 3, 23), rules=[rule])
-    kept = [row for row in card.extras if row.label == KEPT_ROW]
-    assert [row.value for row in kept] == [W.KEPT_VALUE.format(kept=3, governed=3)]
-    assert kept[0].href == "/rules/kept"
-
-
-# ---------- the card on home, through the route ----------
-
-
-def _fixture_trips(engine):
-    with make_session(engine) as sess:
-        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
-        trips, _ = loader.load_for(sess, trader)
-        return trips
-
-
-def _a_monday_after_his_last_week(trips) -> tuple[date, date]:
-    last = max(t.exit_ts.date() for t in trips)
-    monday = last - timedelta(days=last.weekday())
-    return monday, monday + timedelta(days=7)
-
-
-def _said(html: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-
-
-def _card_html(trips, today, rules=None) -> str:
-    """The card as its template draws it: Home no longer carries it, the weekly page will."""
-    from services.production.api.app import TEMPLATES
-
-    card = W.build(trips, today, rules=rules)
-    return TEMPLATES.env.get_template("_week_card.html").render(week=card, csrf_token="t")
-
-
-def test_the_card_draws_in_the_signed_words(client, engine):
-    trips = _fixture_trips(engine)
-    monday, today = _a_monday_after_his_last_week(trips)
-    html = _card_html(trips, today)
-    said = _said(html)
-    assert TITLE in said
-    for label in ROWS:
-        assert label in said
-    assert HIDE in said
-    assert f"/mirror/fact/risk/trades?week={monday.isoformat()}&amp;same_day=yes" in html
-    assert "week-card" in html
-
-
-def test_home_links_your_week_to_the_weekly_page_not_the_card(client, engine, monkeypatch):
-    """1241's weekly page took over the link from the week's trades (comment 18927)."""
-    _monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
-    monkeypatch.setattr(W, "today", lambda: today)
-    html = client.get("/").text
-    assert CARD not in html
-    assert f'href="/week">{YOUR_WEEK}</a>' in html
-
-
-def test_the_card_renders_the_kept_row_from_his_own_rule(client, engine, monkeypatch):
-    """A standing rule he set makes the real ``rule_adherence.reckon`` row."""
-    from datetime import UTC, datetime
-
-    from services.production.api.routes_rules import _rules
-    from services.production.rules import rule_adherence
-
-    trips = _fixture_trips(engine)
-    monday, today = _a_monday_after_his_last_week(trips)
-    monkeypatch.setattr(W, "today", lambda: today)
-    with make_session(engine) as sess:
-        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
-        sess.add(
-            m.RuleDeclaration(
-                trader_id=trader.id,
-                text="At most 1 trade in a day",
-                declared_at=datetime(2000, 1, 1, tzinfo=UTC),
-                factor="most_trades",
-                value=1,
-                applies_from="2000-01-01",
-                applies_to=None,
-                screen="standing",
-            )
-        )
-        sess.commit()
-        rules = _rules(sess, trader)
-    week = [t for t in trips if t.exit_ts.date() >= monday and t.exit_ts.date() < today]
-    from services.production.api import scope_map as SM
-
-    reckoned = rule_adherence.reckon(rules, week, SM.trade_nets(week))
-    assert reckoned.governed
-    said = _said(_card_html(trips, today, rules=rules))
-    assert KEPT_ROW in said
-    assert W.KEPT_VALUE.format(kept=reckoned.kept, governed=reckoned.governed) in said
-
-
-def test_hiding_it_lasts_for_that_week_only(client, engine, monkeypatch):
-    monday, today = _a_monday_after_his_last_week(_fixture_trips(engine))
-    monkeypatch.setattr(W, "today", lambda: today)
-    response = client.post(
-        "/home/week/hide",
-        data={"csrf_token": token_for(client), "week": monday.isoformat()},
-        follow_redirects=False,
-    )
-    assert response.status_code == 303 and response.headers["location"] == "/"
-    # Home's way to the week follows the card's own rule: hidden for that week.
-    assert YOUR_WEEK not in client.get("/").text
-    # Another week's card is not hidden by an earlier week's tap.
-    for cookie in [c for c in client.cookies.jar if c.name == W.COOKIE]:
-        client.cookies.jar.clear(cookie.domain, cookie.path, cookie.name)
-    client.cookies.set(W.COOKIE, (monday - timedelta(days=7)).isoformat())
-    assert YOUR_WEEK in client.get("/").text
-
-
-def test_the_card_names_no_cause_gives_no_advice_and_no_other_trader(client, engine):
-    trips = _fixture_trips(engine)
-    monday, today = _a_monday_after_his_last_week(trips)
-    html = _card_html(trips, today)
-    start = html.index("week-card")
-    card = _said(html[start : html.index("</section>", start)]).lower()
-    for word in (
-        "because",
-        "you should",
-        "try to",
-        "better",
-        "worse",
-        "other traders",
-        "average trader",
-    ):
-        assert word not in card, word
-
-
-def test_the_card_carries_the_signed_words_and_no_others():
-    from pathlib import Path
-
-    assert W.UNDER == UNDER and W.TOO_FEW == TOO_FEW and W.NO_TRADES == NONE_THIS_WEEK
-    assert W.HIDE == HIDE and W.KEPT_ROW == KEPT_ROW and W.DETRACTOR_ROW == DETRACTOR_ROW
-    assert W.MADE_VALUE == MADE and W.TITLE == TITLE
-    template = Path("services/production/api/templates/_week_card.html").read_text(encoding="utf-8")
-    for words in (
-        TITLE,
-        TOO_FEW,
-        NONE_THIS_WEEK,
-        HIDE,
-        *ROWS,
-        "Usual week:",
-        " {{ unit_noun(week.trades) }}</a>",
-    ):
-        assert words in template, words
+def test_the_card_carries_the_signed_words():
+    """The words of 1313's card that the Journal's Your week card still says; the "too few" line
+    is 1452's (comment 19318, signed by rikk)."""
+    assert W.UNDER == UNDER and W.TITLE == TITLE and W.MADE_VALUE == MADE
+    assert (W.TRADES, W.RESULT, W.MADE) == ROWS
+    assert W.TOO_FEW == TOO_FEW
     card = _card(date(2026, 3, 23))
     assert card.under == UNDER.format(monday="16 Mar 2026", friday="20 Mar 2026")
+
+
+def test_the_card_has_left_home_with_its_hide_and_its_rows():
+    """1452: the card's hide, cookie and extra rows went with it; Your week opens from the
+    Journal."""
+    from pathlib import Path
+
+    for gone in ("COOKIE", "HIDE", "NO_TRADES", "KEPT_ROW", "DETRACTOR_ROW", "Extra"):
+        assert not hasattr(W, gone), gone
+    assert not Path("services/production/api/templates/_week_card.html").exists()

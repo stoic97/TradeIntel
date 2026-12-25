@@ -1,9 +1,9 @@
-"""TICKET-1363: the new Home, part 2: Recently (your last session, your last 30 trading days,
-"Your week ›") and Know your numbers with the charges strip.
+"""TICKET-1363: the new Home, part 2: Recently (your last session, your last 30 trading days)
+and Know your numbers with the charges strip. "Your week ›" (comment 18927) left Home for the
+Journal in 1452.
 
 Every record here is made up. Figures are worked by hand in the comments, before the run; the
-words are typed from the D9 list signed on part 1 (comment 18926), and "Your week ›" from
-comment 18927.
+words are typed from the D9 list signed on part 1 (comment 18926).
 """
 
 from __future__ import annotations
@@ -465,7 +465,6 @@ SIGNED = [
     "▼",
     "Your last 30 days with trades in your file.",
     "Your last 30 days with trades in your file. Trades kept open closed later, up to #.",
-    "Your week ›",
     "Know your numbers",
     "General",
     "Performance",
@@ -568,14 +567,12 @@ def _home_context():
     R, N = _recent(), _numbers()
     trips, _ = _forty()
     nets = SM.trade_nets(trips)
-    week = W.build(trips, max(t.exit_ts.date() for t in trips) + timedelta(days=7))
     ctx = {
         "session": R.last_session(trips, nets),
         "session_journal": "/journals",
         "session_note": None,
         "lately": R.lately(trips, nets),
         "file_end": "2026-03-03",
-        "week_href": R.week_href(week),
     }
     return ctx, N.context(FIG, SM.trade_nets(FIG), waterfall.build(ENTRIES, FIG), ENTRIES, False)
 
@@ -607,11 +604,6 @@ def test_no_advice_no_grade_no_would_have():
 # ---------- Home itself: the sections are on it, the week card is not ----------
 
 
-def _sunday_after(trips) -> date:
-    last = max(t.exit_ts.date() for t in trips)
-    return last - timedelta(days=last.weekday()) + timedelta(days=6)
-
-
 def test_home_carries_recently_and_know_your_numbers(client, engine, monkeypatch):
     html = client.get("/").text
     text = said(html)
@@ -620,35 +612,14 @@ def test_home_carries_recently_and_know_your_numbers(client, engine, monkeypatch
     assert 'class="hs-more"' in html and "<summary" in html  # Show all numbers needs no script
 
 
-def test_the_week_card_leaves_home_and_your_week_opens_the_weekly_page(client, engine, monkeypatch):
-    from sqlalchemy import select
-
-    from services.production.db import models as m
-    from services.production.db.session import make_session
-    from services.production.mirror import loader
-
-    with make_session(engine) as sess:
-        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
-        trips, _ = loader.load_for(sess, trader)
-    sunday = _sunday_after(trips)
-    monkeypatch.setattr(W, "today", lambda: sunday)
-    html = client.get("/").text
-    assert 'id="week-card-title"' not in html and "Hide until next week" not in said(html)
-    link = re.search(r'<a class="link hn-week__link" href="([^"]+)">Your week ›</a>', html)
-    assert link is not None
-    # 1241's weekly page has its route now; it opens on the week just closed (comment 18927).
-    assert link.group(1) == "/week"
-
-
-def test_your_week_link_shows_for_a_record_that_ends_long_before_today(client, monkeypatch):
-    """1451: the week is his tradebook's, so an old file still has one."""
-    monkeypatch.setattr(W, "today", lambda: date(2099, 1, 5))
-    assert "Your week ›" in client.get("/").text
-
-
-def test_no_your_week_link_before_his_first_week_has_ended(client, monkeypatch):
-    monkeypatch.setattr(W, "today", lambda: date(2026, 9, 2))  # the fixture starts 01 Sep
-    assert "Your week ›" not in client.get("/").text
+def test_your_week_has_left_home(client, monkeypatch):
+    """1452: Home keeps Your last session and Your last 30 trading days; Your week opens from
+    the Journal, whatever day it is."""
+    for today in (date(2099, 1, 5), date(2026, 9, 13), date(2026, 9, 2)):
+        monkeypatch.setattr(W, "today", lambda today=today: today)
+        html = client.get("/").text
+        assert "Your week ›" not in said(html) and 'href="/week' not in html, today
+        assert 'id="week-card-title"' not in html and "hn-week" not in html, today
 
 
 def test_on_any_width_a_figure_is_never_cut_and_every_link_is_a_44px_tap():

@@ -1,5 +1,7 @@
 """The Journal tab, one story: the tracker hero with the next day's first question, then How your
-trades ended | Your days [TICKET-1387].
+trades ended | Your days [TICKET-1387]. Since 1452 (comment 19318) the rows are Your week | Your
+days, then Days worth a look as its own card, with How your trades ended beside it once the tracker
+shows.
 
 Gate (approved by rikk, 22 Dec 2026), the lines a test can hold (1 and 2 are a person's read on
 staging at 390, 768 and 1280 px; their page order and classes are pinned here):
@@ -81,6 +83,7 @@ def _block(html: str, name: str) -> str:
 
 
 def _section(html: str, name: str) -> str:
+    assert f'data-jx="{name}"' in html, name
     at = html.index(f'data-jx="{name}"')
     return html[at : html.index("</section>", at)]
 
@@ -93,14 +96,15 @@ def test_the_tab_reads_in_the_prototypes_order(client):
     main = _main(html)
     assert "hs-body" in main.split(">", 1)[0], "Home's wide page"
     assert 'class="account-chip"' not in html, "the big account chip is not drawn"
+    assert 'data-jx="worth-card"' in main, "Days worth a look is its own card"
     order = [
         main.index('class="hs-chipline jx-chipline"'),
         main.index(">Your Journal</h1>"),
         main.index('data-jx="hero"'),
         main.index("Your tracker"),
         main.index('data-jx="ask"'),
-        main.index("How your trades ended"),
         main.index(">Your days<"),
+        main.index('data-jx="worth-card"'),
     ]
     assert order == sorted(order), order
     assert "Your file shows what you did. Your look-backs show why, and Scope keeps count." in (
@@ -110,10 +114,14 @@ def test_the_tab_reads_in_the_prototypes_order(client):
     assert 'class="jx-chips jx-chips--navy jx-chips--grid"' in _block(main, "ask")
 
 
-def test_the_two_cards_share_a_row(client):
+def test_the_two_cards_share_a_row(engine, client):
+    for day, n in (("2026-09-01", 3), ("2026-09-02", 6), ("2026-09-03", 1)):
+        _answer(engine, day, ["stop"] * n)  # 10 answers: the tracker shows
     main = _main(client.get("/journals").text)
-    row = main[main.index('class="jx-row2"') :]
-    assert row.index('data-jx="ended"') < row.index('data-jx="days"')
+    row = main[main.index('data-jx="days"') :]
+    assert 'data-jx="worth-card"' in row, "the second row"
+    row = row[row.index('class="jx-row2"') :]
+    assert row.index('data-jx="ended"') < row.index('data-jx="worth-card"')
     css = CSS.read_text(encoding="utf-8")
     # Each row's cards share one top and one bottom (rikk's comment on the ticket, 22 Dec).
     assert ".jx-row2 { align-items: stretch; }" in css
@@ -306,19 +314,20 @@ def test_a_tick_on_a_day_answered_and_the_next_one_due_outlined(engine, client):
 def test_days_worth_a_look_tick_and_fold_to_one_line(engine, client):
     from services.production.api import days_worth_a_look as worth
 
+    # Its own card since 1452 (comment 19318), no longer under Your days.
     worth_days = ["2026-09-04", "2026-09-07", "2026-09-02", "2026-09-09"]
-    card = _section(_main(client.get("/journals").text), "days")
+    card = _section(_main(client.get("/journals").text), "worth-card")
     listed = re.findall(r'class="jx-worth__date num">([^<]+)<', card)
     assert listed == ["04 Sep 2026", "07 Sep 2026", "02 Sep 2026", "09 Sep 2026"]
     assert worth.k.JOURNALS_ON_SURFACE == 5 and len(listed) <= 5
     assert "Days worth a look · 0 of 4" in _text(card)
     _answer(engine, "2026-09-02", ["stop"])
-    card = _section(_main(client.get("/journals").text), "days")
+    card = _section(_main(client.get("/journals").text), "worth-card")
     assert "Days worth a look · 1 of 4" in _text(card)
     assert card.count("jx-worth__mark--done") == 1
     for day in worth_days:
         _answer(engine, day, ["stop"])
-    card = _section(_main(client.get("/journals").text), "days")
+    card = _section(_main(client.get("/journals").text), "worth-card")
     assert "Days worth a look · all 4 looked back at ✓" in _text(card)
     assert 'data-jx="worth"' not in card
 
