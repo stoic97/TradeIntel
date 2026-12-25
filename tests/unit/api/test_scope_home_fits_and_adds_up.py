@@ -506,3 +506,24 @@ def test_a_worst_day_opens_the_day_by_its_date_not_by_its_amount():
     worst = html[html.index('<span class="books-chart__worst">') :].split("</p>", 1)[0]
     assert '<a class="figure-link" href="/mirror/day/2026-05-01">01 May 2026</a>' in worst, worst
     assert "open the trades behind it" not in worst, worst
+
+
+# ---------- rikk's tenth review (26 Dec 2026): a bigger dial where the screen has room ----------
+
+
+def _wide_blocks(css: str) -> list[str]:
+    return re.findall(r"@media \(min-width: 1440px\)[^{]*\{(.*?)\n\}", css, re.DOTALL)
+
+
+def test_on_a_wide_screen_every_report_page_gives_the_dial_more_room():
+    """At 1440px and wider, 92px of empty margin sat each side of a 640px dial column. The
+    column and the dial grow on every report page alike, so the dial keeps its size from home
+    into a chapter; the height bound still keeps the whole card on the screen."""
+    blocks = _wide_blocks((CSS / "app.css").read_text(encoding="utf-8"))
+    said = "\n".join(blocks)
+    assert "minmax(0, 1fr) minmax(0, 720px) minmax(0, 600px) minmax(0, 1fr)" in said, said
+    assert "min(100%, 688px, calc((100vh - 219px) * 720 / 560))" in said, said
+    assert "min(100%, 688px, calc((100vh - 172px) * 720 / 560))" in said, said
+    for block in blocks:
+        for selector in re.findall(r"^\s*([^{}\n]+?)\s*\{", block, re.MULTILINE):
+            assert selector.startswith(".screen:has(> .stage:not(.stage--door))"), selector
