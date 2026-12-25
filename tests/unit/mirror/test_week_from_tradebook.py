@@ -28,8 +28,6 @@ D = Decimal
 ROUTE = "/week"
 
 
-
-
 def build(trips, today, **more):
     """The week card, asking for ``want`` only where the module takes one."""
     import inspect
