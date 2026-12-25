@@ -423,3 +423,10 @@ def test_under_the_steps_an_api_key_only_page_points_to_the_upload_tab(client):
 
 def test_no_other_brokers_connect_page_carries_the_fallback(client):
     assert "connect-frame__fallback" not in client.get("/connect/zerodha").text
+
+
+def test_the_fallback_line_sits_apart_from_the_expiry_line():
+    """Page read at 390: it ran straight on from the expiry line."""
+    css = Path("services/production/api/static/css/pages/connect-broker.css").read_text("utf-8")
+    rule = re.search(r"\.connect-frame__fallback \{([^}]*)\}", css)
+    assert rule and "margin-top" in rule.group(1)

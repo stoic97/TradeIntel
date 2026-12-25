@@ -218,6 +218,9 @@ class ConnectGuide:
     today_only: bool = False
     """The broker gives an app only the current day's trades, so his earlier days come from his
     tradebook: after the first sync, step 3 asks once for it (``connect_sync``)."""
+    fallback: tuple[str, ...] = ()
+    """Under the steps, for a broker whose page may offer only the route Scope can't use: the
+    question and the link's words, the link going to the broker's Upload tab."""
 
     @property
     def name(self) -> str:
@@ -332,7 +335,7 @@ GUIDES: tuple[ConnectGuide, ...] = (
         ),
         open_label="Open Dhan",
         fields=(
-            Field("client_id", "Dhan Client ID", "The number on Dhan's API page"),
+            Field("client_id", "Dhan Client ID", "Digits only, not your UCC"),
             Field("token", "Access token", "The token Dhan made for you", secret=True),
         ),
         # Dhan's screens as walked on a real account on 25 Dec 2026: the free Trading APIs plan
@@ -341,39 +344,40 @@ GUIDES: tuple[ConnectGuide, ...] = (
         steps=(
             Step(
                 "Open DhanHQ Trading APIs",
-                "Use the button above and log in to Dhan Web. Then tap your name (top right), My "
-                "Profile, then DhanHQ Trading APIs. No developer sign-up is needed.",
+                "The button opens your Dhan profile (log in to Dhan Web if asked). In the left "
+                "menu, under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is "
+                "needed.",
                 done_when=OPENED,
             ),
             Step(
                 "Subscribe to the free plan",
                 "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap "
                 "Subscribe Plan for FREE. Scope uses only its Past Trades, which reads your trades "
-                "and places none. Until the plan is on, Dhan's Generate Access Token does nothing, "
-                "with no message.",
+                "and places none. Generate Access Token works once the free plan is on.",
             ),
             Step(
-                "Keep the switch on Access Token",
-                "Open the Generate Access Token / API Key tab and keep the switch at the top right "
-                "on Access Token. If the form asks for a Redirect URL, the switch is on API Key: "
-                "flip it back.",
+                "Check the switch says Access Token",
+                "Open the Generate Access Token / API Key tab. Check the switch at the top right "
+                "says Access Token, not API Key. If you see a Redirect URL box, you're on API "
+                "Key: tap the switch over to Access Token.",
             ),
             Step(
                 "Fill in Dhan's form",
-                "Fill it in as below and tap Generate Access Token. If Dhan shows its notice "
-                "about developing your own algorithms, you can accept it: Scope never places an "
-                "order, it only reads your trades.",
+                "Fill in Dhan's boxes as below, then tap Generate Access Token. Dhan's note under "
+                "the form is its standard wording for any token. Scope only reads your trades and "
+                "never places an order.",
                 (
-                    Boxed("Application name", APP_NAME),
+                    Boxed("Application Name", APP_NAME),
                     Boxed("Token validity", "24 Hours", copy=False),
-                    Boxed("Postback URL", LEAVE_EMPTY, copy=False),
+                    Boxed("Postback URL (Optional)", LEAVE_EMPTY, copy=False),
                 ),
             ),
             Step(
                 "Copy the token and your Client ID",
-                "Dhan shows the token only once, so keep its page open while you copy it. Your "
-                "Client ID is the number on your Dhan profile, the same one in Dhan's file names. "
-                "Paste both here and tap Connect Dhan.",
+                "Copy the token as soon as Dhan shows it. Your Client ID is digits only, the "
+                "number in Dhan's TRADE_HISTORY file names. It is not the UCC (letters and "
+                "digits) shown in your Global Transactions file. Paste both here and tap Connect "
+                "Dhan.",
                 asks=("token", "client_id"),
             ),
         ),
@@ -381,10 +385,16 @@ GUIDES: tuple[ConnectGuide, ...] = (
             "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
             "time you open it: steps 3 to 5 once more, since the free plan stays on."
         ),
+        fallback=(
+            "Only see API Key on Dhan's page?",
+            "Upload your Global Transactions file for now ›",
+        ),
         client_id=ClientIdRule(
             r"[0-9]{5,20}",
-            # Dhan's own, D9-signed on its connect ticket: it already says the rule.
-            "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+            # D9-signed on Dhan's connect ticket; changed on rikk's review of 25 Dec 2026: the
+            # UCC in the Global Transactions file is the value traders mistake for it.
+            "That isn't a Dhan Client ID. It's digits only, not the UCC in your Global "
+            "Transactions file.",
         ),
     ),
     ConnectGuide(
@@ -664,6 +674,8 @@ def frame_for(key: str, base_url: str) -> dict:
         "field_by_name": {x.name: x for x in g.fields},
         "expiry": g.expiry,
         "ways": BY_KEY[key].ways,
+        "fallback": g.fallback,
+        "upload_href": f"/upload?broker={key}&mode=upload",
         "consent_summary": CONSENT_SUMMARY,
         "copy_label": COPY,
         "copied_label": COPIED,

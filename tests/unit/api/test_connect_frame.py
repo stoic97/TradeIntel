@@ -128,7 +128,8 @@ FIELDS = {
         ),
     ),
     "dhan": (
-        ("client_id", "Dhan Client ID", "The number on Dhan's API page", "", False),
+        # Changed by hand for TICKET-1457: the Client ID is digits, not the UCC (rikk's review).
+        ("client_id", "Dhan Client ID", "Digits only, not your UCC", "", False),
         ("token", "Access token", "The token Dhan made for you", "", True),
     ),
     "groww": (
@@ -214,46 +215,45 @@ STEPS = {
             (),
         ),
     ),
-    # Changed by hand for TICKET-1457: Dhan's screens as walked on a real account on 25 Dec
-    # 2026, one step each (D9 on that ticket).
+    # Changed by hand for TICKET-1457: Dhan's screens one step each, revised on rikk's review
+    # against his own Dhan account (25 Dec 2026); D9 on that ticket.
     "dhan": (
         (
             "Open DhanHQ Trading APIs",
-            "Use the button above and log in to Dhan Web. Then tap your name (top right), My "
-            "Profile, then DhanHQ Trading APIs. No developer sign-up is needed.",
+            "The button opens your Dhan profile (log in to Dhan Web if asked). In the left menu, "
+            "under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is needed.",
             (),
         ),
         (
             "Subscribe to the free plan",
             "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap Subscribe "
             "Plan for FREE. Scope uses only its Past Trades, which reads your trades and places "
-            "none. Until the plan is on, Dhan's Generate Access Token does nothing, with no "
-            "message.",
+            "none. Generate Access Token works once the free plan is on.",
             (),
         ),
         (
-            "Keep the switch on Access Token",
-            "Open the Generate Access Token / API Key tab and keep the switch at the top right "
-            "on Access Token. If the form asks for a Redirect URL, the switch is on API Key: "
-            "flip it back.",
+            "Check the switch says Access Token",
+            "Open the Generate Access Token / API Key tab. Check the switch at the top right says "
+            "Access Token, not API Key. If you see a Redirect URL box, you're on API Key: tap the "
+            "switch over to Access Token.",
             (),
         ),
         (
             "Fill in Dhan's form",
-            "Fill it in as below and tap Generate Access Token. If Dhan shows its notice about "
-            "developing your own algorithms, you can accept it: Scope never places an order, it "
-            "only reads your trades.",
+            "Fill in Dhan's boxes as below, then tap Generate Access Token. Dhan's note under the "
+            "form is its standard wording for any token. Scope only reads your trades and never "
+            "places an order.",
             (
-                ("Application name", APP_NAME, True),
+                ("Application Name", APP_NAME, True),
                 ("Token validity", "24 Hours", False),
-                ("Postback URL", "Leave empty", False),
+                ("Postback URL (Optional)", "Leave empty", False),
             ),
         ),
         (
             "Copy the token and your Client ID",
-            "Dhan shows the token only once, so keep its page open while you copy it. Your "
-            "Client ID is the number on your Dhan profile, the same one in Dhan's file names. "
-            "Paste both here and tap Connect Dhan.",
+            "Copy the token as soon as Dhan shows it. Your Client ID is digits only, the number "
+            "in Dhan's TRADE_HISTORY file names. It is not the UCC (letters and digits) shown in "
+            "your Global Transactions file. Paste both here and tap Connect Dhan.",
             (),
         ),
     ),
