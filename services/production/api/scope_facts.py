@@ -439,6 +439,8 @@ def _state(key: str, ctx: dict) -> str:
         return "not-enough"  # every trade was held past its day
     if key == "held" and not ctx["trips"]:
         return "not-enough"  # no trade to put in a row
+    if key == "held" and not mx.timed_trips(ctx["trips"]):
+        return "no-times"  # a hold needs both its times: a day-level file gives neither
     if key == "hidden" and not any(r.state is COUNTED for r in ctx["book_halves"]):
         return "not-enough"  # no book has the minimum of same-day trades
     if key == "charges" and not ctx["charges"].included:

@@ -106,7 +106,9 @@ def _expiry(t: mx.Trip, expiries: dict) -> Choice | None:
     return None
 
 
-def _hour(t: mx.Trip, _expiries: dict) -> Choice:
+def _hour(t: mx.Trip, _expiries: dict) -> Choice | None:
+    if not mx.has_times(t):
+        return None  # a day-level file's trade has its day and no hour
     hour = t.entry_ts.hour
     return hour, str(hour), f"{hour:02d}:00"
 
@@ -185,8 +187,11 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
 HELD_ORDER = {key: i for i, (key, _) in enumerate(mx.HELD_BUCKETS)}
 
 
-def _held(t: mx.Trip, _expiries: dict) -> Choice:
-    """The "How long you held" row a trade sits in, in the page's own order and words."""
+def _held(t: mx.Trip, _expiries: dict) -> Choice | None:
+    """The "How long you held" row a trade sits in, in the page's own order and words. A trade
+    the file gave no times is in none: its hold isn't known."""
+    if not mx.has_times(t):
+        return None
     key = mx.held_bucket(t)
     return HELD_ORDER[key], key, dict(mx.HELD_BUCKETS)[key]
 

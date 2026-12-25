@@ -654,8 +654,9 @@ def _grid_cells(w: dict) -> list[dict]:
 
 def _clock_grid(r: Record) -> Block:
     days = r.query.get("days", "all")
+    # Weekday by hour needs the hour: a trade the file gave no time is in no cell.
     w = N.when(
-        r.trips,
+        mx.timed_trips(r.trips),
         r.expiries,
         days=days,
         has_expiry=N.has_expiry(r.trips, r.expiries),

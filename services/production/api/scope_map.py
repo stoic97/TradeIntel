@@ -548,8 +548,8 @@ def trades_behind(key: str, ctx: dict) -> list[mx.Trip]:
 
         back = set(after_closed.view(ctx)["came_back_ids"])
         return [t for t in trips if t.trip_id in back]
-    if key == "held":  # every trade sits in one holding-time row
-        return list(trips)
+    if key == "held":  # every trade with its times sits in one holding-time row
+        return mx.timed_trips(list(trips))
     if key == "strikes":  # every single option: a spread has no one strike
         from services.production.mirror import option_chain
 
