@@ -243,12 +243,16 @@ def test_where_the_money_went_adds_up_for_a_connected_record(client, engine):
     assert before + sum(lines) == after
 
 
-def test_the_count_says_trades_for_more_than_one():
+def test_the_count_says_the_records_unit_for_more_than_one():
     from services.production.api import charges_words
+    from services.production.ctr.adapters import units
 
-    assert charges_words.worked_out_line("Dhan", 0) is None
-    assert charges_words.worked_out_line("Dhan", 1) == FELL_BACK_ONE
-    assert charges_words.worked_out_line("Dhan", 1200) == (
+    assert charges_words.worked_out_line("Dhan", 0, units.TRADE) is None
+    assert charges_words.worked_out_line("Dhan", 1, units.TRADE) == FELL_BACK_ONE
+    assert charges_words.worked_out_line("Dhan", 1200, units.TRADE) == (
         "1,200 trades came from Dhan with no charges, so Scope worked out theirs from the "
         "published rates."
+    )
+    assert charges_words.worked_out_line("Dhan", 2, units.CONTRACT_DAY).startswith(
+        "2 contract-days came from Dhan"
     )

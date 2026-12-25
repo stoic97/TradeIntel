@@ -31,7 +31,7 @@ from services.production.api.routes_upload import (
 from services.production.charges import brokerage, compute, declared, record, statement
 from services.production.charges import waterfall as W
 from services.production.ctr.intake import confirmed as cols
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import constants as k
@@ -137,7 +137,7 @@ def own_view(sess, trader: m.Trader, imp: m.Import) -> dict | None:
         "own": own,
         "other": wf.charges - own,
         "after": wf.after,
-        "worked_out": words.worked_out_line(broker, worked_out),
+        "worked_out": words.worked_out_line(broker, worked_out, outcomes.unit_of(imp)),
     }
 
 
