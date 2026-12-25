@@ -78,7 +78,9 @@ def _figure(text: str) -> int:
 
 
 def _plain(html: str) -> str:
-    return re.sub(r"\s+", " ", entities.unescape(re.sub(r"<[^>]+>", " ", html)))
+    """The page as read: a figure's own span is part of its sentence, other tags break words."""
+    inline = re.sub(r"</?span[^>]*>", "", html)
+    return re.sub(r"\s+", " ", entities.unescape(re.sub(r"<[^>]+>", " ", inline)))
 
 
 def test_a_rate_table_record_prints_the_charges_in_all_and_its_lines_add_up(client):
