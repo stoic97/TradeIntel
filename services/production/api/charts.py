@@ -986,6 +986,9 @@ class BookBar:
     same_day: int | None = None
     """The same-day trades a rate is over: the result is the whole book, held positions too, so
     the rate says what it counts (rikk's Scope home review, 26 Dec 2026)."""
+    held: int | None = None
+    """How many of the book's trades were held past the day, said beside its trades, so a green
+    result over same-day trades that lost reads as what it is (rikk's ninth review)."""
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -1047,6 +1050,13 @@ def _books_rate(win: Decimal, need: Decimal) -> Markup:
     )
 
 
+def _held(row: BookBar) -> str:
+    if not row.held:
+        return ""
+    held = formatting.count(row.held)
+    return f' <span class="books-chart__held">· {held} held past the day</span>'
+
+
 def _only(row: BookBar) -> str:
     return f' <span class="books-chart__only">· {escape(row.only)}</span>' if row.only else ""
 
@@ -1082,7 +1092,8 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         f"{_only(row)}</span> "
         f'<span class="books-chart__result num num--{tone}">{result}</span></p>'
         f"{_books_bar(row, x, zero)}"
-        f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span></p>'
+        f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span>'
+        f"{_held(row)}</p>"
         f'<div class="books-chart__rate-line">{rate}</div></li>'
     )
 

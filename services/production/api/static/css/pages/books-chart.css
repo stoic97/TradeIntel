@@ -30,8 +30,6 @@
 /* A list item, not a flex box: a flex box drops the spaces around the count ("its8instruments"). */
 .books-chart__other > summary { cursor: pointer; min-height: var(--tap-min); display: list-item; padding-block: 10px; box-sizing: border-box; }
 .books-chart__other .books-chart__rows { margin-top: 0; }
-.home__list { margin-top: var(--space-3); }
-.home__list > summary { cursor: pointer; min-height: var(--tap-min); display: list-item; padding-block: 10px; box-sizing: border-box; }
 
 /* Scope home only (rikk's review, 25-26 Dec 2026): each book is one compact row, read like a
    ranked table: its name, its bar on the zero line every row shares, and its result; under it,
@@ -49,6 +47,10 @@
 .screen:has(> .stage--home) .books-chart__meta, .screen:has(> .stage--home) .books-chart__rate-line { font-size: 13px; line-height: 18px; color: var(--color-muted); }
 .screen:has(> .stage--home) .books-chart__rate { display: none; }
 .screen:has(> .stage--home) .books-chart__key { display: none; }
+/* rikk's ninth review: a book's rate is over its same-day trades, its result over all of them;
+   on home the dial's Wins and losses part says the rate, so the row says only its trades and how
+   many were held past the day. */
+.screen:has(> .stage--home) .books-chart__rate-line { display: none; }
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
 /* A laptop: the bar sits between the name and the result, the trades and win rate on the line under. */
 @media (min-width: 1024px) {

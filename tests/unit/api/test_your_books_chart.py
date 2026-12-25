@@ -119,16 +119,6 @@ def _rows(page: str) -> dict[str, dict]:
     return out
 
 
-def _list_line(page: str, name: str) -> tuple[str, str]:
-    """What home's own list prints for a book: its result and its trades."""
-    # The Scope home review (rikk, 26 Dec 2026): the books' section now ends at the full report's
-    # line, where the chapters' heading was.
-    line = words(page.split("home__books", 1)[1].split('class="body home__report"', 1)[0])
-    found = re.search(rf"(?<![A-Z]){re.escape(name)} ([+−-]?₹[\d,]+) ([\d,]+) trades?\.", line)
-    assert found, (name, line)
-    return found.group(1), found.group(2)
-
-
 # ---------- 1. one chart, one scale each ----------
 
 
@@ -193,19 +183,6 @@ def test_one_rate_scale_for_every_book(client):
 
 
 # ---------- 2. every figure is the one home and the wins page print ----------
-
-
-def test_every_figure_equals_what_home_prints_for_the_same_book_and_period(client):
-    send(client, _record())
-    for period in ("all", "2023", "2024"):
-        page = _home(client, period)
-        rows = _rows(page)
-        for name, row in rows.items():
-            if row["state"] == "instrument":
-                continue
-            result, trades = _list_line(page, name)
-            assert _text(row["html"], "books-chart__result") == result, (period, name)
-            assert _text(row["html"], "books-chart__trades").split()[0] == trades, (period, name)
 
 
 def test_the_win_rate_and_break_even_are_the_ones_the_wins_and_losses_page_prints(client):
@@ -488,30 +465,4 @@ def _your_books(page: str) -> str:
     return page.split("Your books", 1)[1].split('class="body home__report"', 1)[0]
 
 
-def test_the_chart_leads_and_the_list_is_a_closed_fold_right_after_it(client):
-    send(client, _record())
-    block = _your_books(_home(client))
-    chart_at = block.index('<section class="books-chart"')
-    fold = re.search(
-        r'<details class="home__list"([^>]*)>\s*<summary[^>]*>(.*?)</summary>', block, re.DOTALL
-    )
-    assert fold, "the list is not in a <details class=home__list>"
-    assert chart_at < fold.start() < block.index('<ul class="home__books">')
-    assert "open" not in fold.group(1).split(), "the fold is open"
-    assert words(fold.group(2)) == "Each book as a list"
-    between = block[block.index("</section>", chart_at) + len("</section>") : fold.start()]
-    assert not between.strip(), between  # right after the chart, nothing between
-    assert "<script" not in block
-
-
-def test_every_row_and_line_the_list_had_is_still_in_the_fold(client):
-    send(client, _record())
-    block = _your_books(_home(client))
-    found = re.search(r'<details class="home__list".*?</details>', block, re.DOTALL)
-    assert found, "the list is not in a <details class=home__list>"
-    fold = found.group(0)
-    said = words(fold)
-    for book in ("BANKNIFTY options", "NIFTY options", "Other options"):
-        assert re.search(rf"(?<![A-Z]){book} [+−-]?₹[\d,]+ [\d,]+ trades\.", said), (book, said)
-    assert said.count("Worst day:") == 3 and said.count("By year:") == 2
-    assert fold.count('<li class="home__book">') == 3
+# Retired by hand (rikk's ninth review of Scope home, 26 Dec 2026): the three tests that compared the chart with home's list, or pinned the list's fold. Home has no list now; the chart says each book once.

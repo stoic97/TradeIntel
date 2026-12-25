@@ -70,28 +70,11 @@
   {{ group_list(view.groups) }}
   {%- endif %}
   <p class="label label--plain home__heading">Your books</p>
-  {%- set filter_books = filter_books if filter_books is defined else {} %}
-  {%- set by_year = by_year if by_year is defined else {} %}
-  {#- The books as parts of the result printed beside them (printed_books, as the sentence's
-      groups are their sums), and a book's years as parts of it as printed (printed_record, by way
-      of by_year's shown), so the years add up to the book on All books and filtered to it. #}
-  {%- set book_nets = printed_books(verdict, record_total, record_books).books %}
   {%- if books_chart is defined and books_chart %}
   {% include "scope/_books_chart.html" %}
   {%- endif %}
-  <details class="home__list">
-    <summary class="body-small">Each book as a list</summary>
-  <ul class="home__books">
-    {%- for b in verdict.books %}
-    <li class="home__book"><span class="home__book-head"><span>{% if b.label in filter_books %}<a class="link" href="{{ filter_books[b.label] }}">{{ b.label }}</a>{% else %}{{ b.label }}{% endif %}</span> {{ money(book_nets[loop.index0]) }}</span> <span class="body-small"><span class="num">{{ Figure(b.trades, unit_noun())|count }}</span> {{ unit_noun(b.trades) }}.
-      {%- if b.standout %} {{ b.standout.symbol }} made {{ money(b.standout.net, signed=false) }}{{ held(b.standout) }}.
-      {%- elif b.worst_day %} Worst day: {{ b.worst_day|day_link }}, {{ money(b.worst_net) }}.{% endif %}</span>
-      {%- if by_year.get(b.label) and by_year[b.label]|length > 1 %}
-      <span class="body-small home__book-years">By year: {% for y in by_year[b.label] %}{{ Figure(y.year, "year") }} {% if y.trades %}{{ money(y.shown) }}{% else %}no trades{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
-      {%- endif %}</li>
-    {%- endfor %}
-  </ul>
-  </details>
+  {#- No second list of the books (rikk's ninth review, 26 Dec 2026): the chart says each book once;
+      a year's figures are the filter's. #}
   {#- The way into the report, under the Start here card's first screen: the report stays whole, it
       just stops being the first thing (the founder's ruling 5 of 20 Dec 2026). #}
   {#- One structure on home, the dial's (rikk's sixth review, 26 Dec 2026): the four chapters, named

@@ -324,12 +324,6 @@ def scope_home(request: Request):
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
     context["printed_history"] = formatting.printed_record(history)  # every book as printed
-    bar = getattr(request.state, "report_filter", None)
-    filter_books = (
-        {}
-        if bar is None
-        else {b["label"]: b["href"] for b in bar["books"] if b["label"] != "All books"}
-    )
     home = SF.home_context(
         context,
         imp,
@@ -348,8 +342,6 @@ def scope_home(request: Request):
         "scope/home.html",
         title="Scope",
         enter_class=enter_class(request),
-        by_year=RF.by_year(history),
-        filter_books=filter_books,
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],

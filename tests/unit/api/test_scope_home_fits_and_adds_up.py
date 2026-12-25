@@ -109,7 +109,7 @@ def test_one_holding_that_is_the_whole_book_keeps_its_one_sentence():
 
 def test_no_summary_on_the_home_page_is_a_flex_or_grid_box():
     """A flex or grid box drops the white space between its children ("its8instruments")."""
-    for selector in (".books-chart__other > summary", ".home__list > summary"):
+    for selector in (".books-chart__other > summary",):  # home's list left (ninth review)
         display = declared(selector).get("display", "")
         assert not re.match(r"^(inline-)?(flex|grid)\b", display), (selector, display)
 
@@ -266,7 +266,9 @@ def test_home_leaves_out_the_axes_every_row_already_labels():
 def test_the_charges_caveats_are_quieter_than_the_charges_line():
     """The first line says the charges; the lines after it are its caveats, smaller and muted, so
     the headline and Start here reach the first screen."""
-    caveats = declared(".screen:has(> .stage--home) .home-charges__panel > .gross-line + .gross-line")
+    caveats = declared(
+        ".screen:has(> .stage--home) .home-charges__panel > .gross-line + .gross-line"
+    )
     assert caveats.get("font-size") == "12px" and caveats.get("color") == "var(--color-muted)", (
         caveats
     )
@@ -359,7 +361,7 @@ def test_home_puts_the_filter_the_charges_and_the_broker_on_one_line():
 
 
 def test_the_broker_on_home_is_its_icon_and_manage():
-    """"Dhan · From your file of 25 Dec 2026" leaves the line: a screen reader still hears both,
+    """ "Dhan · From your file of 25 Dec 2026" leaves the line: a screen reader still hears both,
     and the Manage menu lists each account with its state."""
     # The row's own name and plain state only: the Manage menu's rows keep theirs, and a state
     # that is a link (Renew) stays a link.
@@ -379,7 +381,7 @@ def test_the_manage_menu_opens_as_a_panel_on_home():
 
 
 def test_home_has_no_second_list_of_the_books():
-    """"Each book as a list" repeated the chart's books, results and trades on home."""
+    """ "Each book as a list" repeated the chart's books, results and trades on home."""
     html = page()
     assert '<details class="home__list"' not in html and "Each book as a list" not in html
 
@@ -392,8 +394,9 @@ def test_a_book_row_says_how_many_of_its_trades_were_held_past_the_day():
     from services.production.api import charts
 
     def meta(held):
-        row = charts.BookBar("Stocks and ETFs", Decimal(68488), 54, None, None, None, None, "thin",
-                             held=held)
+        row = charts.BookBar(
+            "Stocks and ETFs", Decimal(68488), 54, None, None, None, None, "thin", held=held
+        )
         html = charts._books_row(row, lambda v: 0.0, 0.0)
         return readable(html[html.index('<p class="books-chart__meta">') :].split("</p>", 1)[0])
 
