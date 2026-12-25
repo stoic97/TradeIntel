@@ -1,0 +1,167 @@
+"""Scope home, page by page review 1 (rikk, 25 Dec 2026): the first screen a trader reads.
+
+What a trader saw on staging, in a 1536 x 647 window:
+
+* The dial card is pinned 104px down and is 750px tall, so the Start here card under the dial,
+  with the page's main button, stayed below the screen until the very end of the page.
+* The headline named one holding's gain and not its book's: options lost X, the ETF made back Y,
+  which reads as X - Y, while the dial shows the whole result.
+* "Other options: its8instruments": the summary is a flex box, and a flex box drops the spaces
+  around the count.
+* The bars said "on 1 trades"; a chapter that was opened said "Read" while its own page counted
+  the facts read, so the two disagreed.
+
+The headline's figures, worked by hand from test_scope_home_verdict's fixture before the run:
+
+  options              crude -2,400, NIFTY -100, other -20               -2,520
+  stocks               Shree Cement +1,300 held 300 days, INFY -100 -100  +1,100
+  the whole file       -2,520 + 1,100                                     -1,420
+
+Today's sentence says Shree Cement "made back 1,300 of it", which reads as -2,520 + 1,300 =
+-1,220, not the -1,420 the dial shows. The new one names the book's +1,100, so the sentence
+adds up to the dial, and still names Shree Cement and what it made.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from tests.helpers.scope_chapters import TRIPS as FORTY
+from tests.helpers.scope_home_verdict import t
+from tests.unit.api.test_scope_home_verdict import options, page, stocks, verdict_line
+
+API = Path("services/production/api")
+CSS = API / "static" / "css"
+HOME = API / "templates" / "scope" / "home.html"
+COMPACT_JS = API / "static" / "js" / "header-compact.js"
+
+
+def rules() -> list[tuple[str, dict[str, str]]]:
+    """Every (selector, declarations) in app.css and the page stylesheets, comments dropped."""
+    found = []
+    for path in [CSS / "app.css", *sorted((CSS / "pages").glob("*.css"))]:
+        text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+            decls = {}
+            for decl in body.split(";"):
+                if ":" in decl:
+                    key, value = decl.split(":", 1)
+                    decls[key.strip()] = value.strip()
+            for selector in selectors.split(","):
+                found.append((" ".join(selector.split()), decls))
+    return found
+
+
+def declared(selector: str) -> dict[str, str]:
+    """Every declaration made for exactly this selector, later rules winning."""
+    out: dict[str, str] = {}
+    for sel, decls in rules():
+        if sel == selector:
+            out.update(decls)
+    return out
+
+
+# ---------- the headline adds up to the dial ----------
+
+
+def test_the_headline_names_the_book_when_it_holds_more_than_the_standout():
+    assert verdict_line(options() + stocks()) == (
+        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made back ₹1,100 of "
+        "it; Shree Cement, held up to 300 days, made ₹1,300."
+    )
+
+
+def test_a_book_that_made_more_than_the_options_lost_is_not_said_to_make_it_back():
+    # Shree Cement +2,000 held 300 days, TCS +1,000: the book made 3,000, more than the 2,520 the
+    # options lost, and Shree Cement made at least half of it, so it is still named.
+    trips = options() + [
+        t("2025-01-01", 2000, "Shree Cement", is_option=False, held_days=300),
+        t("2026-06-01", 1000, "TCS", is_option=False),
+    ]
+    assert verdict_line(trips) == (
+        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made ₹3,000; "
+        "Shree Cement, held up to 300 days, made ₹2,000."
+    )
+
+
+def test_one_holding_that_is_the_whole_book_keeps_its_one_sentence():
+    # INFY +700 is the whole book: naming the book too would say the same figure twice.
+    trips = options() + [t("2026-06-01", 700, "INFY", is_option=False)]
+    assert verdict_line(trips) == "Your option trades lost ₹2,520. INFY made back ₹700 of it."
+
+
+# ---------- words that run together, and plurals ----------
+
+
+def test_no_summary_on_the_home_page_is_a_flex_or_grid_box():
+    """A flex or grid box drops the white space between its children ("its8instruments")."""
+    for selector in (".books-chart__other > summary", ".home__list > summary"):
+        display = declared(selector).get("display", "")
+        assert not re.match(r"^(inline-)?(flex|grid)\b", display), (selector, display)
+
+
+def test_a_book_bar_with_one_trade_says_one_trade():
+    html = page(trips=options() + [t("2026-06-01", 700, "INFY", is_option=False)])
+    labels = re.findall(r'aria-label="([^"]*): open the trades behind it"', html)
+    assert labels, "the book bars open their trades"
+    assert not [label for label in labels if " on 1 trades" in label]
+    assert any(label.endswith(" on 1 trade") for label in labels), labels
+
+
+def test_an_opened_chapter_says_opened_not_read():
+    """The chapter's own page counts facts read; the home list only knows it was opened."""
+    html = page(trips=FORTY, opened=frozenset({2}))
+    assert re.search(r'<span class="label">2 · [^<]* · Opened</span>', html)
+    assert " · Read</span>" not in html
+
+
+# ---------- the book chart says which axis is which ----------
+
+
+def test_each_axis_under_the_book_chart_says_what_it_measures():
+    html = page()
+    axes = html[html.index('<div class="books-chart__axes">') :]
+    axes = axes[: axes.index("</div>") + 6]
+    names = re.findall(r'<p class="books-chart__axis-name">([^<]*)</p>', axes)
+    assert names == ["Result", "Win rate and break-even, out of 100"]
+
+
+# ---------- the first screen: the dial card fits, the header gets out of the way ----------
+
+
+def test_the_pinned_dial_card_is_never_taller_than_the_screen():
+    stage = declared(".screen:has(> .stage:not(.stage--door)) > .stage")
+    assert "vh" in stage.get("max-height", ""), stage
+    assert stage.get("display") == "flex" and stage.get("flex-direction") == "column", stage
+    dial = declared(".screen:has(> .stage:not(.stage--door)) .stage__dial")
+    assert dial.get("min-height") == "0" and dial.get("flex", "").startswith("1 1"), dial
+
+
+def test_the_header_gets_shorter_once_the_page_scrolls():
+    script = COMPACT_JS.read_text(encoding="utf-8")
+    assert "scrollY" in script and "data-compact" in script
+    assert "header-compact.js" in HOME.read_text(encoding="utf-8")
+    compact = declared(".bottom-nav[data-compact]")
+    assert compact.get("height") == "56px", compact
+    pinned = declared(".screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door)")
+    assert pinned.get("top") == "72px", pinned
+
+
+def test_no_other_section_loads_the_shorter_header():
+    """Journal, Rules, Account and Home are not part of this review (rikk, 25 Dec 2026)."""
+    templates = API / "templates"
+    loads = sorted(
+        path.relative_to(templates).as_posix()
+        for path in templates.rglob("*.html")
+        if "header-compact.js" in path.read_text(encoding="utf-8")
+    )
+    assert loads == ["scope/home.html"]
+
+
+def test_the_headline_and_its_label_have_their_own_room():
+    html = page()
+    assert '<p class="label home__eyebrow">Counted from your file</p>' in html
+    assert '<h1 class="title fact__title home__verdict">' in html
+    assert declared(".home__eyebrow").get("margin-top"), "space above the label"
+    assert declared(".home__verdict").get("font-size"), "the headline sized for the home page"
