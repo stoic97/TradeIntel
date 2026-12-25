@@ -33,4 +33,11 @@
   <p class="body-small held__note">A row with fewer than <span class="num">{{ Figure(f.minimum, unit_noun())|count }}</span> {{ unit_noun(f.minimum) }} shows its trades and result, not how many of 100 made money.</p>
 </section>
 {% endblock %}
+{% block more %}
+{%- if held_before %}
+{#- shares sold with no buy before them in the file (reconstruct.HeldBeforeFile). New words,
+    for D9 on the ticket. -#}
+<p class="body-small held__note held__before"><span class="num">{{ Figure(held_before, "shares")|count }}</span> {{ "share" if held_before == 1 else "shares" }} you sold in this file {{ "was" if held_before == 1 else "were" }} bought before the file starts. Scope reads {{ "it as a holding" if held_before == 1 else "them as holdings" }} you already had, not a short, and leaves {{ "it" if held_before == 1 else "them" }} out of your figures, because the file doesn't say what you paid.</p>
+{%- endif %}
+{% endblock %}
 {% block caption %}Every trade, by how long it was held:{% endblock %}

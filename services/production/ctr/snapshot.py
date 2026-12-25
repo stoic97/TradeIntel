@@ -16,6 +16,8 @@ alters what a fill or a trip *is*, those ids move, and the golden catches it.
 What an option held to expiry adds is written only where there is one: a
 trip's ``held_to_expiry`` and the reconstruction's ``held_unsettled``. So an import with
 none serialises byte for byte as it did before, and a golden moves only where one was held.
+Shares sold from a holding from before the file are written the same way, only where there is
+one (``held_before_file``).
 """
 
 from __future__ import annotations
@@ -88,9 +90,11 @@ def _trip_fields(t: RoundTrip) -> dict[str, Any]:
 
 
 def _held(recon: ReconstructionResult) -> dict[str, Any]:
+    out = _held_before(recon)
     if not recon.held_unsettled:
-        return {}
+        return out
     return {
+        **out,
         "held_unsettled": [
             {
                 "contract_key": h.contract_key,
@@ -103,6 +107,24 @@ def _held(recon: ReconstructionResult) -> dict[str, Any]:
                 "reason": h.reason,
             }
             for h in recon.held_unsettled
+        ],
+    }
+
+
+def _held_before(recon: ReconstructionResult) -> dict[str, Any]:
+    if not recon.held_before_file:
+        return {}
+    return {
+        "held_before_file": [
+            {
+                "contract_key": h.contract_key,
+                "symbol": h.symbol,
+                "quantity": h.quantity,
+                "sold_at": h.sold_at.isoformat(),
+                "fill_ids": sorted(h.fill_ids),
+                "reason": h.reason,
+            }
+            for h in recon.held_before_file
         ]
     }
 
