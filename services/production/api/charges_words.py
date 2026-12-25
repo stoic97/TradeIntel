@@ -53,7 +53,7 @@ OWN_ALREADY = {
 }
 # Beside them, on a record read from two files (Dhan's trade-level file and Global
 # Transactions), the trades only the file without charges has: their charges are worked out.
-# Not CALCULATED_LABEL, which 1413 keeps off a record whose broker states its charges. For D9.
+# Not CALCULATED_LABEL, which is kept off a record whose broker states its charges. For D9.
 OWN_OTHER = "Charges Scope worked out from the published rates"
 
 # D9 signed 30 Nov (TICKET-1111)

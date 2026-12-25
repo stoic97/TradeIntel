@@ -27,7 +27,6 @@ from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
-from services.production.mirror import loader
 from tests.helpers.dhan_joined_files import global_file
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import upload
@@ -136,8 +135,9 @@ def test_the_waterfall_step_is_dhans_own_and_after_charges_is_the_file_s(client,
     with make_session(engine) as sess:
         trader = sess.get(m.Trader, imp.trader_id)
         record_imp = sess.get(m.Import, imp.id)
-        trips, _ = loader.load_for(sess, trader, record_imp)
-        got = W.build(W.load(sess, trader, record_imp), trips)
+        # every trade of the import; loader.load_for would leave this record's unit (contract-days)
+        # current in the test's own context for the tests after it
+        got = W.build(W.load(sess, trader, record_imp), None)
     assert [s.name for s in got.steps] == [OWN_FROM_FILE]
     assert got.charges == D("10.00")
     assert got.after == D("640.00")
