@@ -983,6 +983,9 @@ class BookBar:
     only: str | None = None
     """The one instrument in a book of shares or futures, named beside it, so a sentence naming
     the instrument meets its book (rikk, 19 Dec 2026)."""
+    same_day: int | None = None
+    """The same-day trades a rate is over: the result is the whole book, held positions too, so
+    the rate says what it counts (rikk's Scope home review, 26 Dec 2026)."""
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -1060,10 +1063,15 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         f"{formatting.count(row.trades)} {units.noun(row.trades)}",
     )
     if row.win is not None and row.need is not None:
-        said = (
-            f"Win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
+        rate = (
+            f"win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
             f"break-even {formatting.out_of_a_hundred_beside(row.need, row.win)}"
         )
+        if row.same_day is None:
+            said = rate[0].upper() + rate[1:]
+        else:
+            noun = "trade" if row.same_day == 1 else "trades"
+            said = f"Over its {formatting.count(row.same_day)} same-day {noun}: {rate}"
         marks = _books_rate(row.win, row.need)
         rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{marks}'
     else:

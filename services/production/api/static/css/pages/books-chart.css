@@ -32,3 +32,25 @@
 .books-chart__other .books-chart__rows { margin-top: 0; }
 .home__list { margin-top: var(--space-3); }
 .home__list > summary { cursor: pointer; min-height: var(--tap-min); display: list-item; padding-block: 10px; box-sizing: border-box; }
+
+/* Scope home only (rikk's review, 25-26 Dec 2026): each book is one compact row, read like a
+   ranked table: its name, its bar on the zero line every row shares, and its result; under it,
+   small, its trades and its win rate over its same-day trades. The two-mark track and the key that
+   describes it go, each row says both in words; "Your books" heads the section, so the chart's own
+   title goes; each row labels its figures, so the shared axes go. */
+.screen:has(> .stage--home) .books-chart__title { display: none; }
+.screen:has(> .stage--home) .books-chart__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name result" "bar bar" "meta meta" "rate rate"; column-gap: var(--space-3); align-items: center; padding-block: var(--space-2); }
+.screen:has(> .stage--home) .books-chart__head { display: contents; }
+.screen:has(> .stage--home) .books-chart__name { grid-area: name; }
+.screen:has(> .stage--home) .books-chart__result { grid-area: result; justify-self: end; }
+.screen:has(> .stage--home) .books-chart__row > .books-chart__bar, .screen:has(> .stage--home) .books-chart__row > .books-chart__bar-link { grid-area: bar; }
+.screen:has(> .stage--home) .books-chart__meta { grid-area: meta; margin: 0; }
+.screen:has(> .stage--home) .books-chart__rate-line { grid-area: rate; }
+.screen:has(> .stage--home) .books-chart__meta, .screen:has(> .stage--home) .books-chart__rate-line { font-size: 13px; line-height: 18px; color: var(--color-muted); }
+.screen:has(> .stage--home) .books-chart__rate { display: none; }
+.screen:has(> .stage--home) .books-chart__key { display: none; }
+.screen:has(> .stage--home) .books-chart__axes { display: none; }
+/* A laptop: the bar sits between the name and the result, the trades and win rate on the line under. */
+@media (min-width: 1024px) {
+  .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta rate rate"; }
+}

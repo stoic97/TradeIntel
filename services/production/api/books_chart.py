@@ -119,6 +119,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     None,
                     charts.COLOURED,
                     only(book.label),
+                    row.trades,  # the same-day trades the rate is over (MathRow.trades)
                 )
             )
         else:

@@ -285,24 +285,6 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .home__eyebrow { text-transform: none; letter-spacing: 0; font: 500 13px/20px var(--font-sans); color: var(--color-muted); }
 .screen:has(> .stage--home) .home__eyebrow { margin-top: var(--space-3); }
 .screen:has(> .stage--home) .home__heading { margin-top: var(--space-10); font: 600 18px/26px var(--font-sans); color: var(--color-ink); text-transform: none; letter-spacing: 0; }
-/* Review round 3: "Your books" heads the section, so the chart's own title under it goes on home. */
-.screen:has(> .stage--home) .books-chart__title { display: none; }
-/* rikk's third review: on home each book is one compact row, read like a ranked table: its name,
-   its bar on the zero line every row shares, and its result; under it, small, its trades and its
-   win rate against break-even. The two-mark track goes: its sentence says the same. */
-.screen:has(> .stage--home) .books-chart__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name result" "bar bar" "meta meta" "rate rate"; column-gap: var(--space-3); align-items: center; padding-block: var(--space-2); }
-.screen:has(> .stage--home) .books-chart__head { display: contents; }
-.screen:has(> .stage--home) .books-chart__name { grid-area: name; }
-.screen:has(> .stage--home) .books-chart__result { grid-area: result; justify-self: end; }
-.screen:has(> .stage--home) .books-chart__row > .books-chart__bar, .screen:has(> .stage--home) .books-chart__row > .books-chart__bar-link { grid-area: bar; }
-.screen:has(> .stage--home) .books-chart__meta { grid-area: meta; margin: 0; }
-.screen:has(> .stage--home) .books-chart__rate-line { grid-area: rate; }
-.screen:has(> .stage--home) .books-chart__meta, .screen:has(> .stage--home) .books-chart__rate-line { font-size: 13px; line-height: 18px; color: var(--color-muted); }
-.screen:has(> .stage--home) .books-chart__rate { display: none; }
-/* Its key describes those marks, so it goes with them on home; each row says both in words. */
-.screen:has(> .stage--home) .books-chart__key { display: none; }
-/* Each book's row prints its own result and win rate, so home leaves out the shared axes. */
-.screen:has(> .stage--home) .books-chart__axes { display: none; }
 /* rikk's seventh review: the charges fold into one pill, as the filter does, opening to a panel. */
 .home-charges { position: relative; display: inline-block; vertical-align: middle; margin: 0 0 var(--space-2); }
 .home-charges__summary { display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; font: 400 13px/20px var(--font-sans); color: var(--color-ink); cursor: pointer; list-style: none; }
@@ -889,10 +871,8 @@ a.calendar__day { background: var(--color-surface); color: var(--color-ink); }
 
 
 /* Scope home on a laptop, outside the layout block TICKET-845's door guard reads: the filter folds
-   into one line, as on a phone, and opens to its choices; the bar sits between a book's name and
-   its result, and its trades and win rate share the line under it. */
+   into one line, as on a phone, and opens to its choices. */
 @media (min-width: 1024px) {
   .screen:has(> .stage--home) .report-filter__phone { display: block; }
   .screen:has(> .stage--home) .report-filter__desk { display: none; }
-  .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta rate rate"; }
 }
