@@ -38,33 +38,36 @@ def capital_told(sess, trader_id: int) -> Decimal | None:
     return row.capital_amount if row is not None and row.capital_amount else None
 
 
-def with_missing(rows: list[P.Row], missing: frozenset[str]) -> tuple[list[P.Row], frozenset]:
-    """Where the record lacks a field a row reads (``scope_map.VIEW_FIELDS``), the
-    row stays, with no figure, saying "Not in your file: <field>", after the rows with their
-    data; a line tagged on its own says the same after its words. Also the rows missing one."""
+def with_missing(
+    rows: list[P.Row], missing: frozenset[str]
+) -> tuple[list[P.Row], frozenset[str], dict[str, str]]:
+    """Where the record lacks a field a row reads (``scope_map.VIEW_FIELDS``), the row stays,
+    with no figure, saying "Not in your file: <field>", after the rows with their data. A line
+    tagged on its own ("process:size-after") keeps its label, as plain words (never a link into a
+    page with nothing to show), and its state is a tag of its own beside it. Also the rows
+    missing a field, and each such line's state by its key."""
     have, lack = [], []
+    said: dict[str, str] = {}
     for row in rows:
         fields = SM.missing_for(f"process:{row.key}", missing)
         if fields:
             lack.append(
                 dataclasses.replace(row, lines=(), notes=(), empty=SM.missing_words(fields))
             )
-        else:
-            lines = tuple(_line_with_missing(ln, missing) for ln in row.lines)
-            have.append(dataclasses.replace(row, lines=lines))
-    return have + lack, frozenset(r.key for r in lack)
-
-
-def _line_with_missing(line: P.Line, missing: frozenset[str]) -> P.Line:
-    """A line reads its row's fields unless it is tagged on its own ("process:size-after"):
-    such a line keeps its words, as plain words (never a link into a page with nothing to show),
-    and says what is missing after them."""
-    view = f"process:{line.key}"
-    fields = SM.missing_for(view, missing) if view in SM.VIEW_FIELDS else []
-    if not fields:
-        return line
-    plain = tuple(Markup(p).striptags() if isinstance(p, Markup) else p for p in line.parts)
-    return dataclasses.replace(line, parts=(*plain, f": {SM.missing_words(fields)}."), sets={})
+            continue
+        lines = []
+        for line in row.lines:
+            view = f"process:{line.key}"
+            lacks = SM.missing_for(view, missing) if view in SM.VIEW_FIELDS else []
+            if lacks:
+                plain = tuple(
+                    Markup(p).striptags() if isinstance(p, Markup) else p for p in line.parts
+                )
+                line = dataclasses.replace(line, parts=plain, sets={})
+                said[line.key] = SM.missing_words(lacks)
+            lines.append(line)
+        have.append(dataclasses.replace(row, lines=tuple(lines)))
+    return have + lack, frozenset(r.key for r in lack), said
 
 
 @router.get("/process", response_class=HTMLResponse)
@@ -93,7 +96,7 @@ def your_process(request: Request):
     reading = P.Reading(trips, capital=capital, figures=figures, ranges=ranges)
     rows = P.build(reading, earlier)
     missing = SM.fields_missing(reading.trips)
-    rows, missing_rows = with_missing(rows, missing)
+    rows, missing_rows, missing_lines = with_missing(rows, missing)
     return page(
         request,
         "process.html",
@@ -103,6 +106,7 @@ def your_process(request: Request):
         trades=len(reading.trips),
         held=P.held_line(reading),
         missing_rows=missing_rows,
+        missing_lines=missing_lines,
         missing_fields=missing,  # its fix lines (routes_identity)
         earlier=earlier is not None,
     )

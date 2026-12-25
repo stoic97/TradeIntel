@@ -55,8 +55,10 @@ def _text(html: str) -> str:
 BAD_ID = {
     "zerodha": "That isn't a Zerodha client ID. It's letters then digits, like AB1234, on your "
     "Kite profile.",
-    # Dhan's own, D9-signed on 1190 (comment 18505) and kept: it already says the rule.
-    "dhan": "That isn't a Dhan Client ID. It's the number on Dhan's API page, digits only.",
+    # Dhan's own, D9-signed on 1190 (comment 18505). Changed by hand for TICKET-1457 on rikk's
+    # live walk: the profile shows the Client ID beside the UCC, which traders mistake for it.
+    "dhan": "That isn't a Dhan Client ID. It's the digits labelled Client ID on your Dhan "
+    "profile, not the UCC.",
     "upstox": "That isn't an Upstox user ID. It's your UCC, the letters and digits on your "
     "Upstox profile.",
     "groww": "That isn't a Groww account ID. It's the letters and digits under Profile, then "
@@ -80,7 +82,7 @@ FRESH = {
 }
 DHAN_REJECTED = f"{FAILED['dhan']} {FRESH['dhan']}"
 DHAN_EXPIRED = "That token has already ended. Generate a fresh token on Dhan and paste it here."
-ALREADY = "Your Dhan account ••••0001 is already connected. You can see it in Your accounts."
+ALREADY = "Your Dhan account ••••0001 is already connected. You can see it in Your brokers."
 
 GOOD = {
     "zerodha": [("AB1234", "AB1234"), (" ab1234 ", "AB1234"), ("ZXY123", "ZXY123")],
@@ -296,7 +298,7 @@ def test_the_same_account_again_says_it_is_already_connected(client, engine):
     answer = _connect(client)
     assert answer.status_code == 409
     assert ALREADY in _text(answer.text)
-    assert '<a class="link" href="/account#accounts">Your accounts</a>' in answer.text
+    assert '<a class="link" href="/account#accounts">Your brokers</a>' in answer.text
     assert len(fake.calls) == asked, "nothing is sent to Dhan"
     (after,) = _rows(engine)
     assert (after.token_ciphertext, after.connected_at) == (

@@ -33,9 +33,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 
 from services.production import demo
+from services.production.accounts import broker_connection as bc
 from services.production.accounts import deletion
 from services.production.accounts.file_store import CannotDecrypt, FileStore, NoSuchFile
-from services.production.api import brokers, formatting, limits, row_words
+from services.production.api import brokers, charges_line, formatting, limits, row_words
 from services.production.api.routes_consent import (
     has_diagnosis_consent,
     trader_today,
@@ -47,6 +48,7 @@ from services.production.api.routes_identity import (
     record_is_clean,
     require_csrf,
 )
+from services.production.charges import record as charge_record
 from services.production.charges import statement as charge_statement
 from services.production.ctr.adapters import dhan_joined, filemap
 from services.production.ctr.intake import confirmed as cols
@@ -677,9 +679,11 @@ def _read(request: Request, sess, imp: m.Import, onward: str):
     trade has nothing to show here; htmx is sent straight to its review, which says
     what happened to every row. A clean first record is sent straight home as well:
     the browser posts through htmx, so a read screen here would be the stop before
-    home that the plain post already skips.
+    home that the plain post already skips - unless the file has days and no times and
+    Connect would add them (``_add_times``): then the read screen says so, once.
     """
-    if onward == "/":
+    add_times = _add_times(sess, imp)
+    if onward == "/" and add_times is None:
         return Response(status_code=200, headers={"HX-Redirect": onward})
     latest = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts.desc())
@@ -695,7 +699,25 @@ def _read(request: Request, sess, imp: m.Import, onward: str):
         file_name=raw.original_name,
         latest=latest,
         onward=onward,
+        add_times=add_times,
     )
+
+
+def _add_times(sess, imp: m.Import) -> SimpleNamespace | None:
+    """The read screen's offer to connect, for a file whose trades have a day and no time
+    (Dhan's Global Transactions alone): where the broker's Connect is open to him and he isn't
+    connected to it. None otherwise."""
+    key = brokers.NO_TIMES_FILES.get(imp.adapter_id)
+    trader = sess.get(m.Trader, imp.trader_id)
+    if key is None or trader is None:
+        return None
+    href = brokers.connect_page(key, development_data=trader.development_data)
+    if not href or bc.live_account(sess, trader, key) is not None:
+        return None
+    name = brokers.BY_KEY[key].name
+    words = brokers.ADD_TIMES_WORDS.format(name=name)
+    rest = brokers.ADD_TIMES.format(name=name).removeprefix(words)
+    return SimpleNamespace(words=words, href=href, rest=rest)
 
 
 @router.get("/imports/{import_id}", response_class=HTMLResponse)
@@ -766,12 +788,15 @@ def import_review(request: Request, import_id: int):
             trades_before=earlier.trips_reconstructed if earlier else None,
             moved=_what_moved(sess, trader, earlier, imp) if earlier else [],
             held_unsettled=persist.held_unsettled(sess, imp),
+            calc=charges_line.of(sess, imp),
             # A broker with no checked reader has no charges reader either: none are guessed.
             charges_offered=(
                 charges_open(request)
                 and not imp.fees_available
                 and imp.trips_reconstructed > 0
                 and not cols.is_confirmed(imp.adapter_id)
+                # his broker's own charges are in his record already (TICKET-1466)
+                and charge_record.own_charges(sess, imp) is None
             ),
         )
 
