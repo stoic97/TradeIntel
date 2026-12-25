@@ -69,7 +69,9 @@ ROWS = [
 ]  # fmt: skip
 
 
-def build(*, crlf: bool = False) -> bytes:
+def build(*, crlf: bool = False, rows: list[tuple[str, ...]] | None = None) -> bytes:
+    """The fixture's bytes; ``rows`` in place of ``ROWS`` lays out other made-up rows the same
+    way, for a test that needs a file of its own."""
     out = io.StringIO()
     end = "\r\n" if crlf else "\n"
     out.write(f"Global transction report,From 01-04-2026 to 30-04-2026{end}")
@@ -80,7 +82,7 @@ def build(*, crlf: bool = False) -> bytes:
     out.write(end)
     out.write(",".join(HEADER) + end)
     writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator=end)
-    for row in ROWS:
+    for row in ROWS if rows is None else rows:
         writer.writerow(row)
     out.write(end)
     out.write(f"Net P&L,1185.40,Brokerage,140.00,Gross P&L,-650.00,Total Charges,213.83{end}")
