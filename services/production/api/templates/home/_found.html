@@ -3,6 +3,7 @@
     line (its button opens Account's Keep it fresh), and his year in review in the first 14 days
     of January. -#}
 {%- set f = hm.found %}
+{%- from "_missing.html" import missing_tag %}
 <section class="hm-found" aria-labelledby="hm-end">
   <div class="hm-found__top">
     <div class="hm-found__head">
@@ -15,7 +16,7 @@
   {%- if f.questions %}
   <div class="hm-qs">
     {%- for q in f.questions %}
-    <a class="hm-q" href="{{ q.href }}" data-page="{{ q.key }}"><span class="hm-q__group">{{ q.group }}</span><span class="hm-q__text">{{ q.question }}</span>{% if q.count %}<span class="hm-q__tease">Seen in <span class="num">{{ Figure(q.count, unit_noun())|count }}</span> of your {{ unit_noun(q.count) }}</span>{% endif %}<span class="hm-q__go">Open ›</span></a>
+    <a class="hm-q" href="{{ q.href }}" data-page="{{ q.key }}"><span class="hm-q__group">{{ q.group }}</span><span class="hm-q__text">{{ q.question }}</span>{% if q.missing %}<span class="hm-q__tease">{{ missing_tag(q.missing) }}</span>{% elif q.count %}<span class="hm-q__tease">Seen in <span class="num">{{ Figure(q.count, unit_noun())|count }}</span> of your {{ unit_noun(q.count) }}</span>{% endif %}<span class="hm-q__go">Open ›</span></a>
     {%- endfor %}
   </div>
   {%- endif %}

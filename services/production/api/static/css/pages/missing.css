@@ -1,0 +1,23 @@
+/* TICKET-1464: "Not in your file: <field>" in place, a page's fix line (templates/_missing.html),
+   and the file's banner (layout.html). */
+.missing-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--color-faint); overflow-wrap: anywhere; }
+.missing-tag .result-state__swatch { flex: none; }
+.fix-line { margin: var(--space-2) 0 0; }
+.fix-line__link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+/* Home's ID strip on navy: a chip whose field is not in the file, dashed like the state. */
+.hs-id__chip--missing { background: transparent; box-shadow: none; outline: 1px dashed rgba(255, 255, 255, .45); outline-offset: -1px; cursor: default; }
+.hs-id__chip--missing .hs-id__value { font-weight: 500; color: rgba(255, 255, 255, .82); }
+.hs-fix { margin: var(--space-2) 0 0; }
+.hs-fix .fix-line__link { color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 599px) {
+  .hs-fix { order: 3; } /* Account progress reorders its children on a phone (home.css) */
+}
+/* The "Scope found" card of a page missing a field. */
+.hm-q__tease .missing-tag { font-size: inherit; }
+/* A missing-state item in Scope's group list is plain words, never a link. */
+.home-groups__name--plain { font-weight: 600; color: var(--color-ink); cursor: default; }
+/* The file's banner: its one link, a 44 px tap that keeps the line's height. */
+.unit-line__fix { display: inline-block; padding: 12px 0; margin: -12px 0; font-weight: 600; white-space: nowrap; }
+/* A page whose first block is its title (Your week): the banner's gap above it matches the
+   other pages', where the first block carries its own leading. Padding: margins would collapse. */
+.unit-line + .title { padding-top: var(--space-4); }

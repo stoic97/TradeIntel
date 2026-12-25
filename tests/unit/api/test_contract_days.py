@@ -44,6 +44,8 @@ LINE = (
     "Your Dhan Global Transactions file gives one line per contract per day, so Scope counts "
     "contract-days here, not single trades. A Trade History file gives every trade."
 )
+# TICKET-1464: the file's banner says it in the line's place, once on every page that counts.
+BANNER = "not each trade or its time."  # in the raw page, where the apostrophe is escaped
 TRADE_HEADER = Path("data/fixtures/dhan_tradebook_sample.csv").read_text().splitlines()[0]
 # "trade" or "trades" as a word, as a page would print it (not "trader", "trading", "traded")
 TRADE_WORD = re.compile(r"(?<![\w-])[Tt]rades?(?![\w-])")
@@ -154,7 +156,7 @@ def test_a_global_transactions_record_counts_contract_days_and_never_trades(clie
         if "contract-day" in _text(UNIT_LINE.sub("", html)):
             counted += 1
             assert len(lines) == 1, path  # the line, once per page that counts
-            assert LINE in lines[0], path
+            assert BANNER in lines[0], path
     assert counted >= len(SM.FACTS)  # the report, every fact, its trades, the days
 
 
@@ -162,7 +164,7 @@ def test_every_counting_page_says_the_line_once(client):
     pages = _global_record(client)
     for path, html in pages.items():
         assert len(UNIT_LINE.findall(html)) == 1, path
-        assert LINE in html, path
+        assert BANNER in html, path
 
 
 def test_the_count_test_reads_a_count_in_trades():
@@ -190,7 +192,7 @@ def test_the_figures_that_need_single_trades_are_left_out_with_the_line(client):
     for key in SF.SINGLE_TRADE_KEYS:
         html = pages[f"/mirror/fact/{key}"]
         assert 'data-state="single-trades"' in html, key
-        assert LINE in html, key
+        assert BANNER in html, key
     numbers = _text(pages["/numbers"])
     assert "When you trade" not in numbers and "Your first 30 minutes" not in numbers
     math = _text(pages["/mirror/fact/math"])
@@ -248,10 +250,10 @@ def test_his_own_words_print_exactly_as_he_wrote_them(client):
     )
     assert set_rule.status_code == 303
     day = client.get(f"/journals/{journal_id}?then=day").text  # the day open (1390)
-    assert LINE in day  # the record counts contract-days, and says so
+    assert BANNER in day  # the record counts contract-days, and says so
     assert NOTE in day and ANSWER in day
     rules = client.get("/rules").text
-    assert LINE in rules
+    assert BANNER in rules
     assert "At most 3 trades in a day" in rules  # his rule, in its own words
 
 
@@ -327,7 +329,7 @@ def test_a_joined_record_with_a_global_only_day_counts_contract_days_everywhere(
         assert not _counts_in_trades(html), (path, _counts_in_trades(html))
         lines = UNIT_LINE.findall(html)
         assert len(lines) == 1, path  # the line, once on every page that counts
-        assert LINE in lines[0], path
+        assert BANNER in lines[0], path
     said = [h for h in pages.values() if "contract-day" in _text(UNIT_LINE.sub("", h))]
     assert len(said) >= len(SM.FACTS)
 

@@ -109,6 +109,7 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
     # the layout says the unit's line once. Nothing rendered is rewritten afterwards.
     unit = context.get("record_unit") or _record_unit(request, session, name, context)
     context["record_unit"] = unit
+    _with_missing(request, session, context, banner=not unit.single_trades)
     with units.counting(unit):
         return _templates(request).TemplateResponse(
             request=request, name=name, context=context, status_code=status_code
@@ -130,11 +131,15 @@ COUNTING_PAGES = (
     "rules_click.html",
     "budget",
     "challenge",
+    "process.html",
+    "week.html",
+    "year.html",
 )
 """The pages that count a record's lines, by template name (a prefix): the report, its facts,
 days and trade lists, the numbers, the charges, the reading of a file, the Journals, and the
-rules, budget and challenge pages where they count his record against a rule or a number. Each
-says the unit's line once where the unit isn't a trade. Upload, connect, consent and account
+rules, budget and challenge pages where they count his record against a rule or a number, Your
+process, Your week and his year. Each says the file's banner once where the unit isn't a trade
+(the file banner). Upload, connect, consent and account
 pages, and the screens where a rule or a number is set, describe files and settings, not
 counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
 
@@ -166,6 +171,36 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
         trader = sess.get(m.Trader, session.trader_id)
         imp = demo.current_import(sess, trader) if trader is not None else None
         return outcomes.unit_of(imp)
+
+
+def _with_missing(request: Request, session, context: dict, banner: bool) -> None:
+    """On a record of contract-days, the file's banner in the unit line's place,
+    by the record's reader (``scope_map.FILE_LINES``); and where a page names the fields its
+    views lack (``missing_fields``), its one fix line per field the banner's link doesn't fill."""
+    from services.production.api import scope_map as SM
+
+    missing = context.get("missing_fields")
+    if not banner and not missing:
+        return
+    adapter = _record_adapter(request, session, context)
+    if banner and "file_line" not in context:
+        context["file_line"] = SM.file_line(adapter)
+    if missing:
+        context["fix"] = SM.page_fix(missing, adapter, banner)
+
+
+def _record_adapter(request: Request, session, context: dict) -> str | None:
+    """The reader of the record a page is drawn from: the upload it is about, else the
+    signed-in trader's own record."""
+    imp = context.get("imp")
+    if imp is None and session is not None:
+        from services.production import demo
+
+        with make_session(request.app.state.engine) as sess:
+            trader = sess.get(m.Trader, session.trader_id)
+            imp = demo.current_import(sess, trader) if trader is not None else None
+            return getattr(imp, "adapter_id", None)
+    return getattr(imp, "adapter_id", None)
 
 
 def _with_account_chip(request: Request, session, context: dict) -> None:

@@ -4,7 +4,7 @@ Dhan's Global Transactions file gives each row its day, written at midnight, and
 such a record Home said "Scalper · 0 min median hold · 00:00–01:00 busiest hour", Scope's Start
 here said "Monday 00:00", and the hold-time page put every trade under "Under 5 minutes". The
 figures that need a time read only the trades whose times the file gave (``mx.has_times``);
-with none, each says "No times in your file", the words signed on 1304.
+with none, each says the field is not in the file (1304's words, as 1464 names the field).
 
 The records are made up (tests/helpers/timeless_record.py), every figure below worked by hand
 from its rows before the code was run.
@@ -21,7 +21,8 @@ from tests.helpers import timeless_record as TR
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import upload_client
 
-NO_TIMES = "No times in your file"  # signed on 1304: the state's own tag on every fact page
+NO_TIMES = "Not in your file: trade times"  # the state's own tag on every fact page (1464)
+CHIP_SAID = "No trade times"  # a Home chip's value in its place (1464)
 
 HREF = re.compile(r'href="(/[^"#]*)"')
 MIDNIGHT = re.compile(r"\b00:00\b")
@@ -81,7 +82,7 @@ def test_home_says_no_median_hold_no_busiest_hour_and_no_style_from_hold(timeles
     for style in ("Scalper", "Intraday"):
         assert style not in strip, strip
     # The hold, the hour and the style each say the signed words in place of a figure.
-    assert strip.count(NO_TIMES) == 3, strip
+    assert strip.count(CHIP_SAID) == 3, strip
     assert "median hold" in strip and "busiest hour" in strip
 
 
