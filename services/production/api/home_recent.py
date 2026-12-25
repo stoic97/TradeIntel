@@ -19,7 +19,7 @@ from decimal import Decimal
 from markupsafe import Markup
 from sqlalchemy import select
 
-from services.production.api import formatting, heroes, week_card
+from services.production.api import formatting, heroes
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.ctr.adapters import units
@@ -248,16 +248,7 @@ def lately(trips, nets) -> dict | None:
     }
 
 
-# ---------- Your week › ----------
-
-
-def week_href(card: week_card.Card | None) -> str | None:
-    """Where "Your week ›" opens: the weekly review page, on the week just closed. None when the
-    card would not show."""
-    return "/week" if card is not None else None
-
-
-def context(sess, trader, trips, nets, week: week_card.Card | None) -> dict:
+def context(sess, trader, trips, nets) -> dict:
     """Everything the Recently row draws; the template computes nothing."""
     session = last_session(trips, nets)
     journal, note = (
@@ -269,5 +260,4 @@ def context(sess, trader, trips, nets, week: week_card.Card | None) -> dict:
         "session_note": note,
         "lately": lately(trips, nets),
         "file_end": max(t.exit_ts.date() for t in trips).isoformat() if trips else None,
-        "week_href": week_href(week),
     }

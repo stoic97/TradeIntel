@@ -36,13 +36,14 @@ WORDS = (
     "After each session, your trades come in: sync your broker, or upload a file.",
     "Read your edge, then tap Why?",
     "Check your rules: tap Your rules.",
-    "On Sunday, see your week: tap Your week.",
+    "After each week, see your week: open your Journal.",  # 1452's D9, signed by rikk
 )
 PLACES = (
     ("#how", "#how"),  # Account progress, always there
     (".hs-find", "#how"),  # the Your edge chip, or Account progress
     ('.hm-focus a[href="/rules"]', '.bottom-nav a[href="/rules"]'),  # Your rules ›, or the nav's
-    (".hn-week__link", ".hn-recent"),  # Your week ›, or the Recently row
+    # Your week left Home for the Journal (1452): the nav's Journal, on every Home.
+    ('.bottom-nav a[href="/journals"]', '.bottom-nav a[href="/journals"]'),
 )
 STEPS = tuple((place, said) for (place, _), said in zip(PLACES, WORDS, strict=True))
 
@@ -111,7 +112,7 @@ def _a_sunday_after_his_last_week(trips) -> date:
 
 
 def _home(client, engine, monkeypatch) -> str:
-    """Home on the Sunday after his last week, so the Your week card is on it."""
+    """Home on the Sunday after his last week."""
     sunday = _a_sunday_after_his_last_week(_trips(engine))
     monkeypatch.setattr(W, "today", lambda: sunday)
     return client.get("/").text
@@ -141,30 +142,26 @@ def test_home_carries_the_button_and_the_card_with_its_four_steps(client, engine
         assert target in places, target
 
 
-@pytest.mark.parametrize("shown", [(e, f, w) for e in (1, 0) for f in (1, 0) for w in (1, 0)])
+@pytest.mark.parametrize("shown", [(e, f) for e in (1, 0) for f in (1, 0)])
 def test_each_step_falls_back_to_the_place_that_holds_it(shown):
-    edge, focus, week = map(bool, shown)
-    steps = S.home_tour(edge=edge, focus=focus, week=week)[0].steps
+    edge, focus = map(bool, shown)
+    steps = S.home_tour(edge=edge, focus=focus)[0].steps
     assert [s.text for s in steps] == list(WORDS)
     assert [s.target for s in steps] == [
         PLACES[0][0],
         PLACES[1][0 if edge else 1],
         PLACES[2][0 if focus else 1],
-        PLACES[3][0 if week else 1],
+        PLACES[3][0],
     ]
 
 
-def test_without_the_edge_focus_or_week_home_lights_each_steps_fallback(
-    client, engine, monkeypatch
-):
-    """No Your edge chip, no focus card and no Your week link on this Home: every step still
-    lights a place that is on it."""
+def test_without_the_edge_or_focus_home_lights_each_steps_fallback(client, engine, monkeypatch):
+    """No Your edge chip and no focus card on this Home: every step still lights a place that
+    is on it."""
     from services.production.api import home_habits as HH
     from services.production.api import home_progress as HP
-    from services.production.api import home_recent as HR
 
     monkeypatch.setattr(HP, "finding", lambda card: None)
-    monkeypatch.setattr(HR, "week_href", lambda week: None)
     real = HH.home_context
 
     def no_focus(*args):
@@ -173,7 +170,7 @@ def test_without_the_edge_focus_or_week_home_lights_each_steps_fallback(
 
     monkeypatch.setattr(HH, "home_context", no_focus)
     html = client.get("/").text
-    assert "hs-find" not in html and 'id="hm-focus"' not in html and "hn-week__link" not in html
+    assert "hs-find" not in html and 'id="hm-focus"' not in html
     assert [t for t, _ in steps_of(html)] == [fallback for _, fallback in PLACES]
     for target, _ in steps_of(html):
         _assert_on_home(html, target)
@@ -213,13 +210,13 @@ def test_each_step_points_at_a_place_that_is_on_home(client, engine, monkeypatch
     assert row is not None and 'href="/connect">Upload new trades' in row.group(1)
 
 
-def test_on_sunday_your_week_is_on_home(client, engine, monkeypatch):
-    """The fourth step's words claim a behaviour: walk the route on a Sunday and see it. The
-    week card left Home; "Your week ›" opens the week just closed."""
+def test_after_each_week_your_week_opens_from_the_journal(client, engine, monkeypatch):
+    """The fourth step's words claim a behaviour: walk it. The nav's Journal is on Home; the
+    Journal's Your week card opening /week is walked in test_week_in_journal (1452), on a record
+    with day Journals."""
     html = _home(client, engine, monkeypatch)
-    assert re.search(
-        r'<p class="hn-week"><a class="link hn-week__link" href="[^"]+">Your week ›</a>', html
-    )
+    assert re.search(r'<a class="bottom-nav__item" href="/journals"', html)
+    assert "Your week ›" not in words(html)
 
 
 def test_the_script_lets_a_step_light_its_place():
