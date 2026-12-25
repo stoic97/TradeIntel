@@ -215,11 +215,13 @@ def test_a_trade_with_no_times_is_in_neither_side_of_the_opening_filter(timeless
     from sqlalchemy import select
 
     from services.production.api import trade_list as TL
+    from services.production.ctr.adapters import units
     from services.production.db import models as m
     from services.production.db.session import make_session
     from services.production.mirror import loader
 
-    with make_session(engine) as sess:
+    # load_for makes the record's unit current: kept to this test, as a request keeps it.
+    with units.counting(units.current()), make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "rikk")).one()
         trips, _imp = loader.load_for(sess, trader)
     assert len(trips) == 36
