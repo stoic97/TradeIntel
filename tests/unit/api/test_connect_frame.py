@@ -96,9 +96,9 @@ EXPIRY = {
     "upstox": "Upstox ends this access each night around 3:30am, so you sign in on Upstox again "
     "each day you trade.",
     # Changed by hand for TICKET-1457: the 24 hours, when he is asked again, and that
-    # connecting again is the last three steps (D9 on that ticket).
+    # connecting again is generating a new token (no plan step, rikk's live walk; D9 there).
     "dhan": "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
-    "time you open it: steps 3 to 5 once more, since the free plan stays on.",
+    "time you open it: generate a new token, steps 2 to 4 once more.",
     "groww": "When your Groww token ends, you make a fresh one and paste it here.",
 }
 # (name, label, placeholder, helper, secret)
@@ -129,7 +129,7 @@ FIELDS = {
     ),
     "dhan": (
         # Changed by hand for TICKET-1457: the Client ID is digits, not the UCC (rikk's review).
-        ("client_id", "Dhan Client ID", "Digits only, not your UCC", "", False),
+        ("client_id", "Dhan Client ID", "Client ID on your Dhan profile, digits only", "", False),
         ("token", "Access token", "The token Dhan made for you", "", True),
     ),
     "groww": (
@@ -215,20 +215,13 @@ STEPS = {
             (),
         ),
     ),
-    # Changed by hand for TICKET-1457: Dhan's screens one step each, revised on rikk's review
-    # against his own Dhan account (25 Dec 2026); D9 on that ticket.
+    # Changed by hand for TICKET-1457: Dhan's screens one step each, as walked live on rikk's
+    # own Dhan account (25 Dec 2026): no plan step; D9 on that ticket.
     "dhan": (
         (
             "Open DhanHQ Trading APIs",
             "The button opens your Dhan profile (log in to Dhan Web if asked). In the left menu, "
             "under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is needed.",
-            (),
-        ),
-        (
-            "Subscribe to the free plan",
-            "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap Subscribe "
-            "Plan for FREE. Scope uses only its Past Trades, which reads your trades and places "
-            "none. Generate Access Token works once the free plan is on.",
             (),
         ),
         (
@@ -251,9 +244,10 @@ STEPS = {
         ),
         (
             "Copy the token and your Client ID",
-            "Copy the token as soon as Dhan shows it. Your Client ID is digits only, the number "
-            "in Dhan's TRADE_HISTORY file names. It is not the UCC (letters and digits) shown in "
-            "your Global Transactions file. Paste both here and tap Connect Dhan.",
+            "Tap the copy button beside your new token in Dhan's list, and paste it here. Dhan's "
+            "list shows when it expires, and you can revoke it there at any time. Your Client ID "
+            "is on your Dhan profile, under Profile Details, labelled Client ID. It is digits "
+            "only. Don't use the UCC next to it. Then tap Connect Dhan.",
             (),
         ),
     ),
@@ -278,7 +272,12 @@ STEPS = {
     ),
 }
 NAME = {"zerodha": "Zerodha", "upstox": "Upstox", "dhan": "Dhan", "groww": "Groww"}
-COUNT_WORDS = {3: "3 steps · about two minutes", 5: "5 steps · about two minutes"}
+# Changed by hand for TICKET-1457: Dhan's guide is four steps.
+COUNT_WORDS = {
+    3: "3 steps · about two minutes",
+    4: "4 steps · about two minutes",
+    5: "5 steps · about two minutes",
+}
 
 
 def _steps_of(html: str) -> list[str]:

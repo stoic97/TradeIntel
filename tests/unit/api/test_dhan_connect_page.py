@@ -97,8 +97,8 @@ def test_the_page_shows_the_three_steps_the_form_and_the_consent(client, engine)
     # Connect frame (connect_guides.py), in the panel "How to connect Dhan"; their words are
     # pinned in test_connect_frame.py, typed from the D9 request on 1333.
     assert "How to connect Dhan" in text
-    # Changed by hand for TICKET-1457: Dhan's five screens as walked on 25 Dec 2026.
-    assert "5 steps · about two minutes" in text
+    # Changed by hand for TICKET-1457: Dhan's four screens, walked live on 25 Dec 2026.
+    assert "4 steps · about two minutes" in text
     assert 'name="token" type="password"' in page.text
     assert 'name="client_id"' in page.text
     assert cs.BROKER_PULL.what_we_fetch in text

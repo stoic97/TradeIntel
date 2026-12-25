@@ -56,9 +56,9 @@ BAD_ID = {
     "zerodha": "That isn't a Zerodha client ID. It's letters then digits, like AB1234, on your "
     "Kite profile.",
     # Dhan's own, D9-signed on 1190 (comment 18505). Changed by hand for TICKET-1457 on rikk's
-    # review: the UCC in the Global Transactions file is what traders mistake for it.
-    "dhan": "That isn't a Dhan Client ID. It's digits only, not the UCC in your Global "
-    "Transactions file.",
+    # live walk: the profile shows the Client ID beside the UCC, which traders mistake for it.
+    "dhan": "That isn't a Dhan Client ID. It's the digits labelled Client ID on your Dhan "
+    "profile, not the UCC.",
     "upstox": "That isn't an Upstox user ID. It's your UCC, the letters and digits on your "
     "Upstox profile.",
     "groww": "That isn't a Groww account ID. It's the letters and digits under Profile, then "

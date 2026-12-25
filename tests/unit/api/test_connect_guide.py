@@ -73,8 +73,8 @@ BUTTON = {
 ASKS = {
     "zerodha": ((), (), ("client_id",), ("api_key", "api_secret"), ()),
     "upstox": ((), (), (), ("api_key", "api_secret"), ("user_id",)),
-    # Changed by hand for TICKET-1457: Dhan's five screens of 25 Dec 2026.
-    "dhan": ((), (), (), (), ("token", "client_id")),
+    # Changed by hand for TICKET-1457: Dhan's four screens, walked live on 25 Dec 2026.
+    "dhan": ((), (), (), ("token", "client_id")),
     "groww": ((), ("token",), ("client_id",)),
 }
 # What ticks each step on its own: the broker page opened, the redirect URL copied, or nothing
@@ -82,7 +82,7 @@ ASKS = {
 DONE_WHEN = {
     "zerodha": ("opened", "", "redirect", "", ""),
     "upstox": ("opened", "", "redirect", "", ""),
-    "dhan": ("opened", "", "", "", ""),  # changed by hand for TICKET-1457: five steps
+    "dhan": ("opened", "", "", ""),  # changed by hand for TICKET-1457: four steps
     "groww": ("opened", "", ""),
 }
 # The values he copies into the broker's form, by step (from the signed steps of 1333).
@@ -109,7 +109,7 @@ COPIES = {
         (),
         (),
     ),
-    "dhan": ((), (), (), ("PlusEV Scope",), ()),  # changed by hand for TICKET-1457
+    "dhan": ((), (), ("PlusEV Scope",), ()),  # changed by hand for TICKET-1457: four steps
     "groww": ((), ("PlusEV Scope",), ()),
 }
 LABEL = {

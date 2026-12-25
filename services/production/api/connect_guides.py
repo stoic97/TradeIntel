@@ -335,12 +335,13 @@ GUIDES: tuple[ConnectGuide, ...] = (
         ),
         open_label="Open Dhan",
         fields=(
-            Field("client_id", "Dhan Client ID", "Digits only, not your UCC"),
+            Field("client_id", "Dhan Client ID", "Client ID on your Dhan profile, digits only"),
             Field("token", "Access token", "The token Dhan made for you", secret=True),
         ),
-        # Dhan's screens as walked on a real account on 25 Dec 2026: the free Trading APIs plan
-        # must be on before Generate does anything, and the switch's API Key side asks for a
-        # redirect URL and, at consent, a one-time code, so he stays on Access Token.
+        # Dhan's screens as walked live on rikk's account on 25 Dec 2026: a token is generated
+        # with no plan subscribed, Dhan lists it with a copy button and Revoke, and the switch's
+        # API Key side asks for a redirect URL and, at consent, a one-time code, so he stays on
+        # Access Token.
         steps=(
             Step(
                 "Open DhanHQ Trading APIs",
@@ -348,12 +349,6 @@ GUIDES: tuple[ConnectGuide, ...] = (
                 "menu, under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is "
                 "needed.",
                 done_when=OPENED,
-            ),
-            Step(
-                "Subscribe to the free plan",
-                "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap "
-                "Subscribe Plan for FREE. Scope uses only its Past Trades, which reads your trades "
-                "and places none. Generate Access Token works once the free plan is on.",
             ),
             Step(
                 "Check the switch says Access Token",
@@ -374,16 +369,16 @@ GUIDES: tuple[ConnectGuide, ...] = (
             ),
             Step(
                 "Copy the token and your Client ID",
-                "Copy the token as soon as Dhan shows it. Your Client ID is digits only, the "
-                "number in Dhan's TRADE_HISTORY file names. It is not the UCC (letters and "
-                "digits) shown in your Global Transactions file. Paste both here and tap Connect "
-                "Dhan.",
+                "Tap the copy button beside your new token in Dhan's list, and paste it here. "
+                "Dhan's list shows when it expires, and you can revoke it there at any time. Your "
+                "Client ID is on your Dhan profile, under Profile Details, labelled Client ID. It "
+                "is digits only. Don't use the UCC next to it. Then tap Connect Dhan.",
                 asks=("token", "client_id"),
             ),
         ),
         expiry=(
             "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
-            "time you open it: steps 3 to 5 once more, since the free plan stays on."
+            "time you open it: generate a new token, steps 2 to 4 once more."
         ),
         fallback=(
             "Only see API Key on Dhan's page?",
@@ -391,10 +386,10 @@ GUIDES: tuple[ConnectGuide, ...] = (
         ),
         client_id=ClientIdRule(
             r"[0-9]{5,20}",
-            # D9-signed on Dhan's connect ticket; changed on rikk's review of 25 Dec 2026: the
-            # UCC in the Global Transactions file is the value traders mistake for it.
-            "That isn't a Dhan Client ID. It's digits only, not the UCC in your Global "
-            "Transactions file.",
+            # D9-signed on Dhan's connect ticket; changed on rikk's live walk of 25 Dec 2026: the
+            # profile shows the Client ID beside the UCC, which traders mistake for it.
+            "That isn't a Dhan Client ID. It's the digits labelled Client ID on your Dhan "
+            "profile, not the UCC.",
         ),
     ),
     ConnectGuide(
