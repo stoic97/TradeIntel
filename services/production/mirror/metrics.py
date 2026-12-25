@@ -428,8 +428,9 @@ class JournalUnitDefault:
 
 
 WORST_DAYS_COUNT_ON = "opened"
-"""The day a trade counts on in the worst days and the sorted days: ``_by_day`` groups by
-``trading_day``, the day the trade was opened. The pages say so from this, not from a template."""
+"""The day a trade counts on in ``daily_series``: ``_by_day`` groups by ``trading_day``, the day
+the trade was opened. The best and worst days read same-day trades only (``same_day_series``), so
+for them the day it opened and the day it closed are one."""
 
 
 def _by_day(trips: list[Trip]) -> dict[str, list[Trip]]:
@@ -449,6 +450,14 @@ def daily_series(trips: list[Trip]) -> list[DayNet]:
         DayNet(day, sum((t.net for t in day_trips), Decimal(0)), len(day_trips))
         for day, day_trips in _by_day(trips).items()
     ]
+
+
+def same_day_series(trips: list[Trip]) -> list[DayNet]:
+    """``daily_series`` over the trades opened and closed the same day: the days the best and
+    worst days are picked from and every picture of them draws, on the basis Your process, Home
+    and Your numbers read. A position held past the day is in none of them; the pages say how
+    many were left out."""
+    return daily_series(same_day_trips(trips))
 
 
 USUAL_LOSING_DAY_MINIMUM = 10
@@ -507,21 +516,15 @@ def usual_losing_day(
     return UsualLosingDay(median=usual, days=len(losing), this_day=this)
 
 
-def closes_on_a_later_day(trips: list[Trip]) -> bool:
-    """Whether any trade closed on a later day than the one it counts on. When none did, the
-    day it was opened and the day it closed are one day, and saying which is counted says
-    nothing."""
-    return any(t.exit_ts.date().isoformat() != t.trading_day for t in trips)
-
-
 def _five_days(trips: list[Trip], sign: int) -> FiveWorstDays:
-    """The one rule for the five days at an end of the record: the sum of net per trading day,
-    the five lowest (``sign`` 1) or the five highest (``sign`` -1), a tie going to the earlier
-    date. The best days are the worst days with the sign turned, so they cannot be counted any
-    other way."""
-    if not trips:
+    """The one rule for the five days at an end of the record: the sum of net per trading day
+    over the same-day trades (``same_day_series``), the five lowest (``sign`` 1) or the five
+    highest (``sign`` -1), a tie going to the earlier date. The best days are the worst days with
+    the sign turned, so they cannot be counted any other way."""
+    series = same_day_series(trips)
+    if not series:
         return FiveWorstDays((), Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE)
-    five = sorted(daily_series(trips), key=lambda d: (sign * d.net, d.trading_day))[:5]
+    five = sorted(series, key=lambda d: (sign * d.net, d.trading_day))[:5]
     return FiveWorstDays(
         days=tuple(five),
         sum=sum((d.net for d in five), Decimal(0)),
@@ -530,13 +533,14 @@ def _five_days(trips: list[Trip], sign: int) -> FiveWorstDays:
 
 
 def five_worst_days(trips: list[Trip]) -> FiveWorstDays:
-    """Sum of net per trading day, ascending, first five. Ties: earlier date first."""
+    """Sum of net per trading day over the same-day trades, ascending, first five. Ties: earlier
+    date first."""
     return _five_days(trips, 1)
 
 
 def five_best_days(trips: list[Trip]) -> FiveWorstDays:
-    """The five best days, best first: five_worst_days with the sign turned, counted on the day
-    each trade opened. Ties: earlier date first."""
+    """The five best days, best first: five_worst_days with the sign turned, over the same
+    same-day trades. Ties: earlier date first."""
     return _five_days(trips, -1)
 
 
@@ -552,6 +556,10 @@ def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
     ceiling: the same five days could read 80%, 930% or a negative number, and a large
     winning day would move a figure about losses. A history with no losing day has
     nothing to measure, so it has no percentage and the pages give the rupees alone.
+
+    The five days, the losses and the other days are the same-day trades' (``five_worst_days``).
+    ``total`` is the whole record's result, held positions included, and ``trading_day_count``
+    counts every day he opened a trade on, as every page that says "trading days" does.
     """
     worst = five_worst_days(trips)
     if worst.state is not s.ResultState.COUNTED_FACT:
@@ -559,10 +567,12 @@ def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
             Decimal(0), Decimal(0), None, False, 0, Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE
         )
 
-    series = daily_series(trips)
+    same_day = same_day_trips(trips)
+    series = daily_series(same_day)
+    opened_on = len({t.trading_day for t in trips})
     total = sum((t.net for t in trips), Decimal(0))
     worst_days = {d.trading_day for d in worst.days}
-    other_trips = [t for t in trips if t.trading_day not in worst_days]
+    other_trips = [t for t in same_day if t.trading_day not in worst_days]
     other_days = {t.trading_day for t in other_trips}
     other_net = sum((t.net for t in other_trips), Decimal(0))
 
@@ -579,8 +589,8 @@ def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
         other_days_net=other_net,
         state=s.ResultState.COUNTED_FACT,
         worst_day_count=len(worst.days),
-        trading_day_count=len(series),
-        days_percent=_whole_percent(Decimal(len(worst.days)), Decimal(len(series))),
+        trading_day_count=opened_on,
+        days_percent=_whole_percent(Decimal(len(worst.days)), Decimal(opened_on)),
     )
 
 
@@ -2399,7 +2409,7 @@ def five_days_read(trips: list[Trip]) -> FiveDaysRead | None:
     worst = five_worst_days(trips).days
     if not worst:
         return None
-    by_day = _by_day(trips)
+    by_day = _by_day(same_day_trips(trips))
     rows, lost_days, lost_after = [], 0, Decimal(0)
     for day in worst:
         ordered = sorted(by_day[day.trading_day], key=lambda t: t.entry_ts)
@@ -2470,7 +2480,7 @@ def _main_book(ordered: list[Trip]) -> str | None:
 
 
 def _day_blocks(trips: list[Trip], five: FiveWorstDays) -> tuple[DayBlock, ...]:
-    by_day = _by_day(trips)
+    by_day = _by_day(same_day_trips(trips))
     blocks = []
     for day in five.days:
         ordered = sorted(by_day[day.trading_day], key=lambda t: t.entry_ts)
@@ -2498,12 +2508,12 @@ def _day_blocks(trips: list[Trip], five: FiveWorstDays) -> tuple[DayBlock, ...]:
 
 
 def worst_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
-    """The five worst days, worst first, on the entry date as every other page counts them."""
+    """The five worst days, worst first, each with its same-day trades."""
     return _day_blocks(trips, five_worst_days(trips))
 
 
 def best_day_blocks(trips: list[Trip]) -> tuple[DayBlock, ...]:
-    """The five best days, best first, on the entry date as the worst days are counted."""
+    """The five best days, best first, each with its same-day trades."""
     return _day_blocks(trips, five_best_days(trips))
 
 

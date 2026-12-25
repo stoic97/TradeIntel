@@ -218,6 +218,18 @@
 {% if n == 1 %}only{% else %}{{ worst_count(n) }}{% endif %} {{ worst_days_noun(n) }}
 {%- endmacro %}
 
+{#- The positions the best and worst days leave out, said once in the words Your process says
+    them (formatting.held_not_counted), the count opening exactly those; nothing with none. Inside
+    a card, which is itself a link, no href is given and the count is plain. -#}
+{% macro held_left_out(held, href=none) -%}
+{%- if held.count %}<span class="num">{{ Figure(held.count, "positions", opens=href)|count }}</span> {{ held_not_counted(held.count) }}{% endif -%}
+{%- endmacro %}
+
+{#- The whole record's result beside days that leave held positions out: it says it has them. -#}
+{% macro whole_period(total, held) -%}
+Your result for the whole period was {{ money(total) }}{% if held.count %}, held positions included{% endif %}.
+{%- endmacro %}
+
 {#- "Your normal day is 1 trade" / "… 2 trades": one rule for the busiest card and the last page. -#}
 {% macro normal_day_is(days) -%}
 Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}</span> {{ unit_noun(days.normal_day) }}

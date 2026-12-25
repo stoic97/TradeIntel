@@ -2,8 +2,8 @@
 
 The three run-page sentences of a worst day are each read off the rendered page; the day page
 says which order its rings mark, since its dots are drawn as trades closed and a switch is
-counted as they were opened; "A trade counts here on the day you opened it." is said only when
-his file has a trade that closed on a later day, and never in the too-few-days state.
+counted as they were opened; the worst days say how many held positions they left out only when
+his file has a trade that closed on a later day (TICKET-1418).
 
 Every trade here is made up and every figure is worked by hand below. The records are put
 behind the routes in place of the demo file's trades.
@@ -30,6 +30,7 @@ from tests.helpers.upload import sign_up
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
 COUNTED_ON = "A trade counts here on the day you opened it."
+LEFT_OUT = "1 position held past the day is not counted here."
 RINGS_SAY = "A ringed dot switched between a call and a put from the trade you opened before it."
 
 
@@ -165,46 +166,50 @@ def test_the_docstrings_say_the_order_opened():
     assert "order they were opened" in day_chart.__doc__
 
 
-# ---------- 3. "the day you opened it" is decided from his file ----------
+# ---------- 3. the held positions left out are counted from his file ----------
 
-# Every trade closes the day it opened: the day he opened and the day he closed are one day, so
-# the sentence would say nothing. Five days, one loss each, so the worst days have no state.
+# Every trade closes the day it opened: nothing is left out, so nothing is said. Five days, one
+# loss each, so the worst days have no state.
 SAME_DAY = [
     trip(f"d{i}", f"2026-04-0{i}T09:00", f"2026-04-0{i}T09:10", -100 * i, "CE") for i in range(1, 6)
 ]
 
-# The same, with one trade held overnight: now the two days differ, and the sentence is said.
+# The same, with one trade held overnight: it is left out, and the sentence is said.
 WITH_OVERNIGHT = SAME_DAY + [trip("o1", "2026-04-03T14:00", "2026-04-06T10:00", -50, "PE")]
 
 
-def test_no_overnight_trade_no_counted_on_line(page_of):
+def test_no_overnight_trade_no_left_out_line(page_of):
     client = page_of(SAME_DAY)
     for href in ("/mirror/fact/worst-days", "/mirror/chapter/1"):
-        assert COUNTED_ON not in plain(main_of(client.get(href).text)), href
+        text = plain(main_of(client.get(href).text))
+        assert COUNTED_ON not in text and "not counted here" not in text, href
 
 
-def test_an_overnight_trade_brings_the_counted_on_line(page_of):
+def test_an_overnight_trade_brings_the_left_out_line(page_of):
     client = page_of(WITH_OVERNIGHT)
-    assert COUNTED_ON in plain(main_of(client.get("/mirror/fact/worst-days").text))
+    text = plain(main_of(client.get("/mirror/fact/worst-days").text))
+    assert LEFT_OUT in text and COUNTED_ON not in text
     html = client.get("/mirror/chapter/1").text
     card = re.search(
         r'<a class="story-card[^"]*" href="/mirror/fact/worst-days[^"]*">.*?</a>', html, re.DOTALL
     )
-    assert card and COUNTED_ON in plain(card.group(0))
+    assert card and LEFT_OUT in plain(card.group(0))
+    assert COUNTED_ON not in plain(card.group(0))
 
 
-def test_the_counted_on_line_follows_the_grouping_the_worst_days_use():
-    # The worst days group each trade by trading_day, the day it was opened.
+def test_the_left_out_line_follows_the_trades_the_worst_days_use():
+    # The worst days read same-day trades only; a day's own result still has every trade opened.
     worst = mx.five_worst_days(WITH_OVERNIGHT)
     o3 = next(d for d in worst.days if d.trading_day == "2026-04-03")
-    assert o3.net == D(-350) and o3.trips == 2  # d3 -300 and o1 -50, both opened 3 Apr
+    assert o3.net == D(-300) and o3.trips == 1  # d3 -300; o1 -50, opened 3 Apr, is left out
+    day = next(d for d in mx.daily_series(WITH_OVERNIGHT) if d.trading_day == "2026-04-03")
+    assert day.net == D(-350) and day.trips == 2
     assert mx.WORST_DAYS_COUNT_ON == "opened"
 
 
-def test_too_few_days_draws_no_counted_on_line():
-    # The worst days' state (too few to count) draws no line, even with an overnight trade.
-    from services.production.api import scope_facts as SF
-
-    assert SF._counted_on("not-enough", WITH_OVERNIGHT) is None
-    assert SF._counted_on(None, WITH_OVERNIGHT) == COUNTED_ON
-    assert SF._counted_on(None, SAME_DAY) is None
+def test_no_same_day_trade_draws_the_left_out_line_alone(page_of):
+    # With no day to count, the held position is still said and no trade is counted on its day.
+    held = [t for t in WITH_OVERNIGHT if t.trip_id == "o1"]
+    text = plain(main_of(page_of(held).get("/mirror/fact/worst-days").text))
+    assert "Not enough trades yet" in text
+    assert LEFT_OUT in text and COUNTED_ON not in text
