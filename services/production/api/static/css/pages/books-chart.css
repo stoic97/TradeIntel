@@ -52,7 +52,7 @@
    many were held past the day. */
 .screen:has(> .stage--home) .books-chart__rate-line { display: none; }
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
-/* A laptop: the bar sits between the name and the result, the trades and win rate on the line under. */
+/* A laptop: the bar sits between the name and the result, the trades on the whole line under. */
 @media (min-width: 1024px) {
-  .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta rate rate"; }
+  .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta meta meta"; }
 }
