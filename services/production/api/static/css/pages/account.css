@@ -1,0 +1,109 @@
+/* Your account as one story (account.html), on Home's wide page: hs-body widens it from 1024 px,
+   .hs gives Home's rhythm (16 phone, 24 desktop) and its cards, .hs-ap its blue hero. Every class
+   here is ax-, so nothing reaches another page. Two cards side by side from 1024 px, where the
+   page widens; each pair shares one top and one bottom (stretch). Below that the cards stack in
+   the same order. */
+.ax-faint { color: var(--color-faint); }
+.ax-title .title { margin: 0; }
+.ax-title > p.body { margin: var(--space-1) 0 0; }
+.ax-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.ax-head .card-title { margin: 0; }
+.ax-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hs-pad); }
+.ax-row > .card { margin: 0; }
+
+/* The hero's way to bring trades in. */
+.ax-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.ax-cta__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: 999px; background: #FFFFFF; color: var(--color-navy); font-weight: 600; text-decoration: none; }
+.ax-cta__alt { color: var(--color-on-navy); font-size: 14px; }
+
+/* Your brokers: one row per account, a hairline above each. */
+.ax-broker { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
+.ax-broker p { margin: 0; }
+.ax-broker__head { display: flex; align-items: center; gap: var(--space-2); font: 600 16px/22px var(--font-sans); }
+.ax-broker__kind { margin-left: auto; font: 400 13px/18px var(--font-sans); color: var(--color-faint); }
+.ax-broker__state { color: var(--color-faint); }
+.ax-broker__state--warn { color: var(--color-ink); font-weight: 600; }
+.ax-said { margin: 0 0 var(--space-2); }
+.ax-broker__acts { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--tap-min) - 20px) var(--space-4); margin-top: var(--space-2); font: 500 14px/20px var(--font-sans); }
+.ax-broker__form { display: contents; }
+.ax-linkbtn { padding: 0; border: 0; background: none; color: var(--color-action-blue); font: inherit; cursor: pointer; }
+.ax-broker .your-accounts__renew { margin-top: var(--space-2); }
+
+/* Your uploads: its day, what was read, Open. */
+.ax-up { list-style: none; margin: 0; padding: 0; }
+.ax-up__row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: baseline; padding: var(--space-2) 0; border-top: 1px solid var(--color-hairline); font: 400 14px/20px var(--font-sans); }
+.ax-up__row:first-child { border-top: 0; }
+.ax-up__when { color: var(--color-faint); }
+.ax-up__what .account__change { display: block; }
+
+/* For developers: API keys, folded. */
+.ax-dev { padding: var(--space-2) 0; }
+.ax-dev summary { cursor: pointer; font: 500 14px/20px var(--font-sans); color: var(--color-faint); }
+.ax-dev p { margin: var(--space-2) 0; }
+
+/* Every tap here is at least --tap-min tall (44 px), its lines drawn where they were: the 20 px
+   line is centred in the tap and the tap's extra height is taken back from the line around it.
+   Where .ax-broker__acts wraps, its row gap is that same extra height, so no tap covers another. */
+.ax-head .link, .ax-broker__acts .link, .ax-linkbtn, .ax-up__row .link { display: inline-flex; align-items: center; min-height: var(--tap-min); margin-block: calc((20px - var(--tap-min)) / 2); }
+.ax-dev summary { min-height: var(--tap-min); box-sizing: border-box; padding-block: calc((var(--tap-min) - 20px) / 2); margin-block: calc((20px - var(--tap-min)) / 2); }
+
+@media (max-width: 599px) {
+  .ax-title > p.body { display: none; }
+}
+@media (min-width: 1024px) {
+  .ax-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .ax-row > .card { height: 100%; }
+}
+
+/* Account hero */
+/* Your record beside Keep it fresh, on Home's blue (.hs-ap): the prototype's hero, one column on a
+   phone, two from 900 px (the record a little wider). Small text on the blue is a full white tint,
+   not faded opacity, so it keeps WCAG AA contrast. */
+.hs-ap.ax-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.ax-hero__k { display: flex; justify-content: space-between; align-items: center; margin: 0 0 var(--space-2); font: 600 13px/18px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.9); }
+.ax-big { margin: var(--space-1) 0 0; font: 700 52px/58px var(--font-sans); color: #FFFFFF; }
+.ax-big__of { font: 500 20px/24px var(--font-sans); color: rgba(255,255,255,.8); }
+.ax-hero__sub { margin: 0 0 var(--space-3); font: 400 14px/20px var(--font-sans); color: rgba(255,255,255,.86); }
+.ax-fresh { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: 10px; font: 600 15px/20px var(--font-sans); }
+.ax-fresh--ok { background: rgba(95,227,154,.16); color: #B9F5D2; }
+.ax-fresh--old { background: rgba(255,179,102,.16); color: #FFD3A6; }
+.ax-hero__none { margin: var(--space-1) 0 var(--space-2); font: 700 26px/32px var(--font-sans); color: #FFFFFF; }
+.ax-ask { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: var(--space-4); }
+.ax-ask p { margin: 0; }
+.ax-ask__k { display: flex; justify-content: space-between; font: 600 12px/16px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.9); }
+.ax-ask__q { margin: var(--space-1) 0 var(--space-3); font: 700 20px/26px var(--font-sans); color: #FFFFFF; }
+.ax-ask__foot { font: 400 13px/18px var(--font-sans); color: rgba(255,255,255,.86); }
+.ax-ask .ax-cta { margin-top: var(--space-3); }
+/* Both links are --tap-min tall (44 px), as every other tap on the page. */
+.ax-cta__btn, .ax-cta__alt { min-height: var(--tap-min); }
+.ax-cta__alt { display: inline-flex; align-items: center; }
+@media (max-width: 599px) {
+  .ax-hero__none { font-size: 22px; line-height: 28px; }
+}
+@media (min-width: 600px) {
+  .hs-ap.ax-hero { border-radius: 14px; }
+}
+@media (min-width: 900px) {
+  .hs-ap.ax-hero { padding: var(--space-6); grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: var(--space-8); }
+  .ax-hero__left { padding-top: var(--space-2); }
+}
+
+/* Account data and settings */
+/* Your data: the door's lines, each with a tick, then its two links (delete in the loss colour).
+   Settings: one row that opens /budget, the password reset when there is one, then Sign out under
+   a hairline. The tick's two greens are the prototype's own: the gain token is for signed rupees. */
+.ax-promises { margin: 0 0 var(--space-3); padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.ax-promises li { position: relative; padding-left: 26px; font: 500 15px/22px var(--font-sans); }
+.ax-promises li::before { content: "✓"; position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #E6F5EC; color: #1A7F4B; font: 700 12px/18px var(--font-sans); text-align: center; }
+.ax-data__links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; font: 500 14px/20px var(--font-sans); }
+.ax-data__links .ax-danger { color: var(--color-loss); }
+.ax-data__links .link { display: inline-flex; align-items: center; min-height: var(--tap-min); margin-block: calc((20px - var(--tap-min)) / 2); }
+.ax-setting { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-hairline); text-decoration: none; color: inherit; }
+.ax-setting__k { display: block; font: 600 15px/20px var(--font-sans); color: var(--color-ink); }
+.ax-setting__v { display: block; font: 400 14px/20px var(--font-sans); color: var(--color-faint); }
+.ax-setting__go { color: var(--color-ink); }
+.ax-recovery { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-hairline); }
+.ax-recovery__title { margin: 0 0 var(--space-2); }
+.ax-recovery p { margin: 0 0 var(--space-2); }
+.ax-signout { margin: var(--space-2) 0 0; }
+.ax-signout .btn--text { font: 500 15px/22px var(--font-sans); }

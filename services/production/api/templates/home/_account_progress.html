@@ -26,7 +26,12 @@
     "clock": '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
   } %}
   <div class="hs-id">
+    {%- if tid.style %}
     <span class="hs-id__style" title="{{ tid.why }}">{{ tid.style }}</span>
+    {%- else %}
+    {#- No style read from a hold the file gave no times for (mx.timed_trips). #}
+    <span class="hs-id__style hs-id__style--none">{{ tid.why }}</span>
+    {%- endif %}
     {%- for c in tid.chips %}
     <{{ 'a' if c.href else 'span' }} class="hs-id__chip"{% if c.href %} href="{{ c.href }}"{% endif %} style="--i: {{ loop.index }}">
       <svg class="hs-id__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">{{ icons[c.icon]|safe }}</svg>
@@ -34,6 +39,9 @@
     </{{ 'a' if c.href else 'span' }}>
     {%- endfor %}
   </div>
+  {%- if tid.untimed %}
+  <p class="hs-id-note">{{ tid.untimed_lead }} <span class="num">{{ Figure(tid.untimed, "contract-days")|count }}</span> {{ tid.untimed_words }}</p>
+  {%- endif %}
   {%- endif %}
   <div class="hs-kpis">
     <a class="hs-kpi hs-kpi--net" href="{{ k.net_href }}">
@@ -53,6 +61,9 @@
       {%- if k.ratio is not none %}<span class="hs-kpi__sub" title="Average win · average loss"><span class="hs-long">avg win </span>{{ Figure(k.winner, "rupees")|rupees(signed=false) }} · <span class="hs-long">avg loss </span>{{ Figure(k.loser, "rupees")|rupees(signed=false) }}</span>{% endif %}
     </a>
   </div>
+  {%- if calc is defined and calc %}
+  {% include "home/_charges.html" %}
+  {%- endif %}
   {%- if finding %}
   <a class="hs-find" href="{{ finding.href }}"><span class="hs-find__label">Your edge</span>{% for s in finding.sides %}{% if not loop.first %}<span class="hs-find__dot" aria-hidden="true">·</span>{% endif %}<span class="hs-find__side">{{ s.label }}: <span class="num hs-ap__tone--{{ s.net|tone }}">{{ Figure(s.net, "rupees")|rupees }}</span></span>{% endfor %}<span class="hs-find__why">Why? ›</span></a>
   {%- endif %}

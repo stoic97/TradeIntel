@@ -1,0 +1,3 @@
+{#- What we worked the charges out to, under its signed label. -#}
+{%- set lead, tail = charges_words.CALCULATED_LINE.split("{rupees}") %}
+<p class="gross-line">{{ lead }}<span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>{{ tail }}</p>

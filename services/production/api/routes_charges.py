@@ -17,8 +17,8 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
+from services.production.api import charges_line, limits
 from services.production.api import charges_words as words
-from services.production.api import limits
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.api.routes_upload import (
@@ -30,13 +30,16 @@ from services.production.api.routes_upload import (
 )
 from services.production.charges import brokerage, compute, declared, record, statement
 from services.production.ctr.intake import confirmed as cols
-from services.production.ctr.intake import outcomes, persist
+from services.production.ctr.intake import persist
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import constants as k
 from services.production.mirror import loader
 
 router = APIRouter()
+
+PICKS = (Decimal(0), Decimal(10), Decimal(15), Decimal(20))
+"""The rupees per executed order offered as one tap each; any other figure is typed."""
 
 
 def _early(request: Request, sess, import_id: int):
@@ -83,9 +86,7 @@ def brokerage_view(sess, trader: m.Trader, imp: m.Import) -> BrokerageView | Non
     None where we have no plan for the broker. The kinds are the ones this import's trades are
     priced under, in the plan table's own order.
     """
-    adapter = outcomes.adapter_for(imp.adapter_id)
-    broker = adapter.file_map().broker.lower() if adapter else None
-    preset = brokerage.presets().get(broker) if broker else None
+    preset = charges_line.preset_of(imp)
     if preset is None:
         return None
     used = {
@@ -126,6 +127,7 @@ def _step(
         return RedirectResponse(f"/imports/{imp.id}", status_code=303)
     no_reader_line = _no_reader_line(sess, imp)
     mine = brokerage_view(sess, trader, imp)
+    calc = charges_line.of(sess, imp)
     # Said from the record, never from the address: the figure shown is the one in force.
     saved = mine if (mine is not None and done == mine.broker) else None
     plan_lines = (
@@ -135,8 +137,10 @@ def _step(
         request,
         "charges.html",
         status_code=status_code,
-        title="Add charges",
+        title=words.STEP_TITLE if calc else "Add charges",
         imp=imp,
+        calc=calc,
+        picks=PICKS,
         gross=record.gross_of(sess, imp),
         charges=record.build(sess, trader, imp),
         file_open=charges_open(request) and no_reader_line is None,
