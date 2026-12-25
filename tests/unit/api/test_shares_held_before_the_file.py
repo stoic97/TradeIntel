@@ -163,8 +163,8 @@ def test_the_trade_history_reader_reads_it_the_same_way_and_keeps_the_real_short
 
 HELD_WORDS = (
     "1 share you sold in this file was bought before the file starts. Scope reads it as a "
-    "holding you already had, not a short, and leaves it out of your figures, because the "
-    "file doesn't say what you paid."
+    "holding you already had, not a short, and leaves it out of your figures. The file "
+    "doesn't say what you paid for it."
 )
 
 
