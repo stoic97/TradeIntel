@@ -37,8 +37,6 @@ def test_the_right_side_reads_as_one_story_in_order(client):
         'class="home-groups"',
         "Your books",
         "Four chapters",
-        'class="home__start"',
-        'href="/process"',
     ]
     at = [body.index(mark) for mark in order if mark]
     assert at == sorted(at), [mark for mark in order if mark]
@@ -50,8 +48,10 @@ def test_start_here_is_said_once_and_the_list_holds_the_other_three(client):
     key = re.match(r'data-start-here="([^"]+)"', card).group(1)
     groups = body[body.index('class="home-groups"') :]
     groups = groups[: groups.index("</ul>")]
-    keys = re.findall(r'data-group="([^"]+)"', groups)
-    assert key not in keys and len(keys) == 3, (key, keys)
+    # Every wedge keeps its row, so a screen reader hears the whole dial (test_dial_press_and_hold);
+    # Start here's row is the marked one, which home hides from sight: the hook above says it.
+    marked = re.findall(r'home-groups__row--marked" data-group="([^"]+)"', groups)
+    assert marked == [key], (key, marked)
 
 
 def test_start_here_reads_as_the_why_under_the_headline(client):
@@ -89,3 +89,34 @@ def test_one_year_keeps_its_one_line(client, monkeypatch):
     body = body_of(client.get("/mirror").text)
     assert '<a class="link" href="/year/2026">Your 2026 in review</a>' in body
     assert "Your years in review:" not in body
+
+
+# ---------- rikk's fourth review: one way to start, nothing Home already says ----------
+
+
+def test_a_first_visit_has_one_way_to_start_and_no_second_button(client):
+    """rikk: "saying start here and then giving another tab, is it good experience or confuse
+    traders?" With nothing read there is nothing to continue: Start here is the one way in, and the
+    chapter titles are the report's (the report stays whole, ruling 5 of 20 Dec 2026)."""
+    body = body_of(client.get("/mirror").text)
+    assert ">Continue: " not in body
+    assert "Next to read" not in body
+
+
+def test_once_reading_has_begun_the_chapter_holding_the_next_page_says_so(client, monkeypatch):
+    from services.production.api import routes_mirror
+    from services.production.api import scope_map as S
+
+    monkeypatch.setattr(routes_mirror, "_read_pages", lambda request: frozenset({S.PAGES[0].key}))
+    body = body_of(client.get("/mirror").text)
+    chapter, _ = S.chapter_of(S.PAGES[1].key)
+    row = body[body.index(f'href="{S.chapter_href(chapter.number, from_home=True).replace("&", "&amp;")}"') :]
+    row = row[: row.index("</li>")]
+    assert f">Next to read: {S.PAGES[1].title} ›</a>" in row, row[:400]
+    assert ">Continue: " not in body
+
+
+def test_scope_home_leaves_your_process_to_home(client):
+    """rikk: "Your process ... it is part of home right? then why are we repeating here?" Home's
+    Your process card links it; Scope home no longer repeats it."""
+    assert 'href="/process"' not in body_of(client.get("/mirror").text)
