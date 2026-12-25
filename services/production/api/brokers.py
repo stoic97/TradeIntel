@@ -47,6 +47,9 @@ class Broker:
     steps: tuple[str, ...] = ()
     logo: str | None = None
     note: str = ""  # said above the steps, where the broker's export needs a word first
+    file_name: str = ""
+    """The broker's own name for the file, where it has none called a tradebook: the upload card,
+    its button and the guide's title name it instead."""
     closed: str = ""
     """Why no file of this broker's is taken at all, where its export is not a list of trades:
     the page says it, there is no drop zone, and an upload is refused with it."""
@@ -141,6 +144,7 @@ BROKERS: tuple[Broker, ...] = (
             "contract on each day, with Dhan's charges and no times.",
         ),
         connect_first=True,
+        file_name="Global Transactions file",
     ),
     Broker(
         "upstox",
@@ -456,6 +460,10 @@ ONE_OFF_LINK = "Go to Connect broker"
 FRESH = "To keep your record current, upload a fresh {name} tradebook after each trading session."
 """Said where Connect is not open to him: an upload-only broker, or one not switched on yet."""
 BUTTON_ONE = "Read my {name} tradebook"
+NAMED_FILE_CARD_TITLE = "Upload your {name} {file}"
+NAMED_FILE_BUTTON = "Read my {name} file"
+NAMED_FILE_GUIDE_TITLE = "Download your {name} {file}"
+"""The card heading, button and guide title where the broker names its file (``file_name``)."""
 BUTTON_MANY = "Read my {n} {name} files"
 """The button once several files are chosen; the page's script puts the count in for ``{n}``."""
 FILE_ONLY = "Scope reads your {name} trades from the tradebook you download from {name}."
@@ -524,6 +532,22 @@ def _steps_shown(steps: tuple[str, ...], reader: bool) -> tuple[str, ...]:
     return tuple(_DROP_TAIL.sub("", s) for s in steps if not _DROP_STEP.match(s))
 
 
+def _file_words(name: str, file_name: str) -> dict[str, str]:
+    """The guide's title, the card's heading and its button: the broker's own name for its file
+    where it has one (``file_name``), else "tradebook"."""
+    if file_name:
+        return {
+            "title": NAMED_FILE_GUIDE_TITLE.format(name=name, file=file_name),
+            "card_title": NAMED_FILE_CARD_TITLE.format(name=name, file=file_name),
+            "button_one": NAMED_FILE_BUTTON.format(name=name),
+        }
+    return {
+        "title": f"Export your {name} tradebook",
+        "card_title": CARD_TITLE.format(name=name),
+        "button_one": BUTTON_ONE.format(name=name),
+    }
+
+
 def guide_for(chosen: dict | None) -> dict | None:
     """Step 2's export guide for the broker step 1 named, its words ready to print (T7)."""
     if chosen is None:
@@ -541,7 +565,7 @@ def guide_for(chosen: dict | None) -> dict | None:
     else:
         last_line = KEEP_LINE.format(name=name)
     return {
-        "title": f"Export your {name} tradebook",
+        **_file_words(name, b.file_name if b else ""),
         "note": b.note if b else "",
         "steps": steps,
         "time": GUIDE_TIME,
@@ -551,7 +575,6 @@ def guide_for(chosen: dict | None) -> dict | None:
         "blocked": BLOCKED.format(name=name),
         "ask": ASK.format(name=name),
         "asked": ASKED,
-        "card_title": CARD_TITLE.format(name=name),
         "card_sub": CARD_SUB,
         "drop_title": DROP_TITLE.format(name=name),
         "chip": CHIP,
@@ -561,7 +584,6 @@ def guide_for(chosen: dict | None) -> dict | None:
         "one_off": ONE_OFF.format(name=name),
         "one_off_link": ONE_OFF_LINK,
         "fresh": FRESH.format(name=name),
-        "button_one": BUTTON_ONE.format(name=name),
         # ``{n}`` stays for the script; the name is filled here.
         "button_many": BUTTON_MANY.replace("{name}", name),
         "heading": f"Add your {name} trades",

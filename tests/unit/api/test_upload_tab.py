@@ -217,7 +217,13 @@ def test_each_broker_has_its_own_guide_with_its_steps(client, key):
     text = said(main_of(html))
     assert f"Add your {name} trades" in text
     guide = said(guide_of(html))
-    assert f"Export your {name} tradebook" in guide
+    # Changed by hand for TICKET-1457: Dhan's guide names the Global Transactions file.
+    title = (
+        "Download your Dhan Global Transactions file"
+        if key == "dhan"
+        else f"Export your {name} tradebook"
+    )
+    assert title in guide
     assert steps_of(html) == STEPS[key]
     if STEPS[key]:
         assert f"{len(STEPS[key])} steps · about two minutes" in guide
