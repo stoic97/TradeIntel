@@ -58,13 +58,6 @@ CONNECT_STEPS = [
         [],
     ),
     (
-        "Subscribe to the free plan",
-        "On the Trading & Data APIs tab, find Free Tier: Trading APIs (₹0) and tap Subscribe "
-        "Plan for FREE. Scope uses only its Past Trades, which reads your trades and places "
-        "none. Generate Access Token works once the free plan is on.",
-        [],
-    ),
-    (
         "Check the switch says Access Token",
         "Open the Generate Access Token / API Key tab. Check the switch at the top right says "
         "Access Token, not API Key. If you see a Redirect URL box, you're on API Key: tap the "
@@ -84,22 +77,35 @@ CONNECT_STEPS = [
     ),
     (
         "Copy the token and your Client ID",
-        "Copy the token as soon as Dhan shows it. Your Client ID is digits only, the number in "
-        "Dhan's TRADE_HISTORY file names. It is not the UCC (letters and digits) shown in your "
-        "Global Transactions file. Paste both here and tap Connect Dhan.",
+        "Tap the copy button beside your new token in Dhan's list, and paste it here. Dhan's "
+        "list shows when it expires, and you can revoke it there at any time. Your Client ID "
+        "is on your Dhan profile, under Profile Details, labelled Client ID. It is digits only. "
+        "Don't use the UCC next to it. Then tap Connect Dhan.",
         [],
     ),
 ]
-CLIENT_ID_PLACEHOLDER = "Digits only, not your UCC"
+# Walked live on rikk's Dhan account in Chrome, 25 Dec 2026: a token was generated with the free
+# plan still unsubscribed; Dhan lists each token with a copy button, its time to expiry and
+# Revoke; the Client ID is on the profile under Profile Details, next to the UCC.
+CLIENT_ID_PLACEHOLDER = "Client ID on your Dhan profile, digits only"
 CLIENT_ID_REFUSAL = (
-    "That isn't a Dhan Client ID. It's digits only, not the UCC in your Global Transactions file."
+    "That isn't a Dhan Client ID. It's the digits labelled Client ID on your Dhan profile, not "
+    "the UCC."
 )
 FALLBACK_ASK = "Only see API Key on Dhan's page?"
 FALLBACK_LINK = "Upload your Global Transactions file for now ›"
-DROPPED = ("My Profile", "only once", "does nothing", "you can accept it", "your name (top right)")
+DROPPED = (
+    "My Profile",
+    "only once",
+    "does nothing",
+    "you can accept it",
+    "your name (top right)",
+    "Subscribe Plan",
+    "free plan",
+)
 EXPIRY = (
     "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next time "
-    "you open it: steps 3 to 5 once more, since the free plan stays on."
+    "you open it: generate a new token, steps 2 to 4 once more."
 )
 
 UPLOAD_STEPS = [
@@ -268,8 +274,8 @@ def test_the_connect_guide_walks_dhans_screens_in_order(client):
     assert connect_steps(main_of(client.get("/connect/dhan").text)) == CONNECT_STEPS
 
 
-def test_the_guide_counts_its_five_steps(client):
-    assert "5 steps · about two minutes" in said(main_of(client.get("/connect/dhan").text))
+def test_the_guide_counts_its_four_steps(client):
+    assert "4 steps · about two minutes" in said(main_of(client.get("/connect/dhan").text))
 
 
 def test_the_dhan_guide_has_no_redirect_box_of_its_own(client):
@@ -394,7 +400,7 @@ def test_the_client_id_box_warns_it_is_not_the_ucc(client):
     html = main_of(client.get("/connect/dhan").text)
     box = re.search(r'<input\b[^>]*name="client_id"[^>]*>', html).group(0)
     assert f'placeholder="{CLIENT_ID_PLACEHOLDER}"' in box
-    assert "It is not the UCC (letters and digits)" in said(html)
+    assert "Don't use the UCC next to it." in said(html)
 
 
 def test_a_client_id_that_is_not_digits_is_refused_with_the_ucc_warning(client):
