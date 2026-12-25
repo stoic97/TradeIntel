@@ -56,7 +56,11 @@
     <form class="connect-frame__form" method="post" action="{{ f.action }}" autocomplete="off" data-ready-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {%- for x in f.fields %}
+      {%- if filled is defined and filled and x.name in filled %}
+      <label class="field"><span class="field__label">{{ x.label }}</span><input class="field__input" name="{{ x.name }}" type="text" value="{{ filled[x.name] }}" readonly aria-readonly="true"><span class="field__hint">{{ locked_note }}</span></label>
+      {%- else %}
       {{ field(x.label, x.name, type="password" if x.secret else "text", autocomplete="new-password" if x.secret else "off", required=true, as_typed=true, placeholder=x.placeholder, hint=x.helper or none, no_autofill=true) }}
+      {%- endif %}
       {%- endfor %}
       {%- if caller %}{{ caller() }}{% endif %}
       {{ button(f.button, block=true) }}
