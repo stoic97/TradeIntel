@@ -137,15 +137,20 @@ def test_the_three_rows_are_named_as_the_rest_of_the_dial(client):
     assert body.index("data-start-here=") < heading
 
 
-def test_once_reading_has_begun_the_next_page_sits_beside_the_whole_report(client, monkeypatch):
+def test_once_reading_has_begun_home_still_has_one_place_to_start(client, monkeypatch):
+    """Rewritten by hand (rikk's tenth review, 26 Dec 2026): "Next to read: <page>" beside the
+    whole report was a second first step under Start here, and named whatever page followed the
+    last one opened. Start here is home's one recommendation; the report's own Next links move a
+    reader on, page by page."""
     from services.production.api import routes_mirror
     from services.production.api import scope_map as S
 
     monkeypatch.setattr(routes_mirror, "_read_pages", lambda request: frozenset({S.PAGES[0].key}))
     body = body_of(client.get("/mirror").text)
+    assert "Next to read" not in body and "home__report-next" not in body
     line = body[body.index('class="body home__report"') :]
     line = line[: line.index("</p>")]
-    assert f">Next to read: {S.PAGES[1].title} ›</a>" in line, line
+    assert line.count("<a ") == 1 and "The full report, all" in line, line
 
 
 # ---------- rikk's seventh review (26 Dec 2026): links that tell the story, charges folded ----------
