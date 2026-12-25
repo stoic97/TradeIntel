@@ -261,3 +261,29 @@ def test_home_leaves_out_the_axes_every_row_already_labels():
     """Each book's row prints its result and its win rate against break-even, so the two shared
     axes under the chart add a second scale to read and nothing else (the dataviz review)."""
     assert declared(".screen:has(> .stage--home) .books-chart__axes").get("display") == "none"
+
+
+# ---------- review round 1 on localhost (1536 x 647, rikk's file): the hook below the fold ----------
+
+
+def test_the_charges_caveats_are_quieter_than_the_charges_line():
+    """The first line says the charges; the lines after it are its caveats, smaller and muted, so
+    the headline and Start here reach the first screen."""
+    caveats = declared(".screen:has(> .stage--home) .screen__body > .gross-line + .gross-line")
+    assert caveats.get("font-size") == "12px" and caveats.get("color") == "var(--color-muted)", caveats
+
+
+def test_counted_from_your_file_is_a_quiet_line_not_an_all_caps_label():
+    eyebrow = declared(".home__eyebrow")
+    assert eyebrow.get("text-transform") == "none" and "13px" in eyebrow.get("font", ""), eyebrow
+
+
+def test_the_dropdown_rows_are_tighter_for_a_mouse_than_a_finger():
+    text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
+    block = re.search(r"@media \(pointer: fine\) \{(.*?)\n\}", text, flags=re.S)
+    assert block and ".report-filter__panel .report-filter__choice { min-height: 32px;" in block.group(1)
+
+
+def test_your_books_and_four_chapters_are_section_headings():
+    heading = declared(".screen:has(> .stage--home) .home__heading")
+    assert "18px" in heading.get("font", "") and heading.get("text-transform") == "none", heading
