@@ -64,4 +64,7 @@
 /* A laptop: the bar sits between the name and the result, the trades on the whole line under. */
 @media (min-width: 1024px) {
   .screen:has(> .stage--home) .books-chart__row { grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 104px); grid-template-areas: "name bar result" "meta meta meta"; }
+  /* The worst day sits at the line's end, under the result (rikk's tenth review). */
+  .screen:has(> .stage--home) .books-chart__worst { float: right; }
+  .screen:has(> .stage--home) .books-chart__worst + .books-chart__sep, .screen:has(> .stage--home) .books-chart__meta > .books-chart__sep:has(+ .books-chart__worst) { display: none; }
 }

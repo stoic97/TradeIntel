@@ -105,6 +105,8 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     None,
                     "Hatched: pooled instruments have no win rate; open it for each.",
                     "pooled",
+                    worst_day=book.worst_day,
+                    worst_net=book.worst_net,
                 )
             )
         elif book.label in rated and row is not None:
@@ -121,6 +123,8 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     only(book.label),
                     row.trades,  # the same-day trades the rate is over (MathRow.trades)
                     book.trades - row.trades,  # the rest were held past the day
+                    worst_day=book.worst_day,
+                    worst_net=book.worst_net,
                 )
             )
         else:
@@ -135,6 +139,9 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     _why_hatched(row.trades if row else 0),
                     "thin",
                     only(book.label),
+                    held=book.trades - row.trades if row else None,
+                    worst_day=book.worst_day,
+                    worst_net=book.worst_net,
                 )
             )
 

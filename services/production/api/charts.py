@@ -989,6 +989,10 @@ class BookBar:
     held: int | None = None
     """How many of the book's trades were held past the day, said beside its trades, so a green
     result over same-day trades that lost reads as what it is (rikk's ninth review)."""
+    worst_day: str | None = None
+    """The day the book lost most (ISO date) and what it lost: the line ends on the day a trader
+    remembers, opening it (rikk's tenth review, 26 Dec 2026). None if it never lost a day."""
+    worst_net: Decimal | None = None
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -1057,6 +1061,20 @@ def _held(row: BookBar) -> str:
     return f' <span class="books-chart__held">· {held} held past the day</span>'
 
 
+def _worst(row: BookBar) -> str:
+    if not row.worst_day or row.worst_net is None:
+        return ""
+    amount = _opens(
+        f"/mirror/day/{row.worst_day}", "rupees", row.worst_net, formatting.rupees(row.worst_net)
+    )
+    tone = formatting.tone(row.worst_net)
+    return (
+        ' <span class="books-chart__sep">·</span> '
+        f'<span class="books-chart__worst">Worst day: {formatting.day(row.worst_day)}, '
+        f'<span class="num num--{tone}">{amount}</span></span>'
+    )
+
+
 def _only(row: BookBar) -> str:
     return f' <span class="books-chart__only">· {escape(row.only)}</span>' if row.only else ""
 
@@ -1093,7 +1111,7 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         f'<span class="books-chart__result num num--{tone}">{result}</span></p>'
         f"{_books_bar(row, x, zero)}"
         f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span>'
-        f"{_held(row)}</p>"
+        f"{_held(row)}{_worst(row)}</p>"
         f'<div class="books-chart__rate-line">{rate}</div></li>'
     )
 

@@ -223,7 +223,7 @@ def test_a_level_result_reads_as_level():
 
 def _meta(body: str, book: str) -> str:
     """A book's line under its bar on home's chart: its trades, and its worst day."""
-    row = body[body.index(f'<p class="books-chart__name">{book}') :]
+    row = body[body.index(f'<span class="books-chart__name">{book}') :]
     return readable(row[row.index('<p class="books-chart__meta">') :].split("</p>", 1)[0])
 
 

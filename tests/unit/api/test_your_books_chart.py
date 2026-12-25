@@ -333,6 +333,12 @@ def test_every_bar_and_figure_opens_its_trades(client):
 def test_the_chart_says_nothing_of_keeping_dropping_best_worst_or_cost(client):
     send(client, _record())
     said = words(_section(_home(client))).lower()
+    # Moved by hand (rikk's tenth review of Scope home, 26 Dec 2026; rikk to confirm against
+    # gate 7): a row ends on its "Worst day: <date>, <amount>", a dated fact in the words home's
+    # list printed beside the chart (and the report's page "Your worst trading days"). "Worst"
+    # judging a book stays banned.
+    assert said.count("worst day: ") >= 1, "the rows name their worst day"
+    said = said.replace("worst day: ", "")
     for banned in ("keep", "drop", "best", "worst", "cost", "should", "bleed", "carries"):
         assert not re.search(rf"\b{banned}", said), banned
 
