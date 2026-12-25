@@ -38,6 +38,8 @@ class FakeResend:
         found = re.search(r"https?://[^\s]+" + re.escape(path) + r"[^\s]*", text)
         assert found, text
         where = urllib.parse.urlsplit(found.group(0))
+        if where.fragment:
+            return f"{where.path}#{where.fragment}"
         return f"{where.path}?{where.query}" if where.query else where.path
 
 
@@ -64,6 +66,17 @@ def with_recovery_email(engine, email: str = EMAIL):
 
 def forgot(visitor, typed: str):
     return post(visitor, "/password/forgot", who=typed)
+
+
+def reset_token_of(link: str) -> str:
+    """The token of a mailed reset link: what follows ``#t=``."""
+    return urllib.parse.urlsplit(link).fragment.removeprefix("t=")
+
+
+def open_reset_link(client, link: str):
+    """Open a mailed reset link the way its page's script does: the browser sends no fragment,
+    so the script posts the token from after ``#t=`` to the open path."""
+    return post(client, "/password/reset/open", token=reset_token_of(link))
 
 
 def visitor_on(trader):
