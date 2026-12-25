@@ -294,7 +294,7 @@ def test_every_chapter_is_listed_with_a_way_in():
     # Moved by hand (rikk's sixth review, 26 Dec 2026): the way into the chapters is the one line
     # into the whole report, at chapter 1; each chapter page leads on to the next.
     html = page(trips=FORTY)
-    first = S.chapter_href(1, from_home=True).replace("&", "&amp;")
+    first = S.fact_href(S.PAGES[0].key).replace("&", "&amp;")  # its first page (seventh review)
     assert f'<a class="link" href="{first}">The full report, all {len(S.PAGES)} pages ›</a>' in html
     assert "Open chapter" not in html
 

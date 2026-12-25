@@ -159,13 +159,14 @@ def test_home_has_no_second_way_into_the_money_page(client):
     assert 'href="/scope/hero/money"' not in body
 
 
-def test_the_charges_fold_into_one_line_like_the_filter(client):
-    """The charges and their caveats were five lines above the result; they fold into one line
-    that opens to them, still above the result (TICKET-828)."""
+def test_a_books_win_rate_says_it_counts_its_same_day_trades(client):
+    """rikk's seventh review: "Win rate 36 of 100 · break-even 44 of 100 and overall +₹68,488 ...
+    if I am below break-even how come I am green?" The rate is the wins-and-losses page's, over a
+    book's same-day trades; the result is the whole book, held positions too. The row says so."""
     body = body_of(client.get("/mirror").text)
-    at = body.index('<details class="home-charges"')
-    fold = body[at : body.index("</details>", at)]
-    summary = re.search(r'<summary class="home-charges__summary">(.*?)</summary>', fold, re.S)
-    assert summary and re.sub(r"<[^>]+>", "", summary.group(1)).strip().startswith("Charges: ₹")
-    assert 'class="gross-line"' in fold, "the signed lines sit inside the fold"
-    assert at < body.index("Counted from your file")
+    rates = re.findall(r'<span class="books-chart__rate-text">([^<]*)</span>', body)
+    assert rates, "the rated books say their rate"
+    for said in rates:
+        assert re.fullmatch(
+            r"Over its [\d,]+ same-day trades?: win rate \d+ of 100 · break-even \d+ of 100", said
+        ), said

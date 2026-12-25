@@ -281,7 +281,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 /* Review round 1 (1536 x 647): the charges line keeps its size, its caveats after it are smaller
    and muted, and "Counted from your file" is a quiet line, so the hook reaches the first screen.
    "Your books" and "Four chapters" are the page's section headings. */
-.screen:has(> .stage--home) .screen__body > .gross-line + .gross-line { font-size: 12px; line-height: 18px; color: var(--color-muted); }
+.screen:has(> .stage--home) .home-charges__panel > .gross-line + .gross-line { font-size: 12px; line-height: 18px; color: var(--color-muted); }
 .home__eyebrow { text-transform: none; letter-spacing: 0; font: 500 13px/20px var(--font-sans); color: var(--color-muted); }
 .screen:has(> .stage--home) .home__eyebrow { margin-top: var(--space-3); }
 .screen:has(> .stage--home) .home__heading { margin-top: var(--space-10); font: 600 18px/26px var(--font-sans); color: var(--color-ink); text-transform: none; letter-spacing: 0; }
@@ -303,12 +303,19 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .screen:has(> .stage--home) .books-chart__key { display: none; }
 /* Each book's row prints its own result and win rate, so home leaves out the shared axes. */
 .screen:has(> .stage--home) .books-chart__axes { display: none; }
+/* rikk's seventh review: the charges fold into one pill, as the filter does, opening to a panel. */
+.home-charges { position: relative; display: inline-block; vertical-align: middle; margin: 0 0 var(--space-2); }
+.home-charges__summary { display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; font: 400 13px/20px var(--font-sans); color: var(--color-ink); cursor: pointer; list-style: none; }
+.home-charges__summary::-webkit-details-marker { display: none; }
+.home-charges__summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.home-charges[open] > .home-charges__summary::after { transform: translateY(2px) rotate(225deg); }
+.home-charges__panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
 /* Scope home: the charges basis is one compact unit above the result (TICKET-828), the same words,
    tight, with its two taps side by side; the filter's one line sits by the broker line. Home only:
    gross-line is every page's class. */
-.screen:has(> .stage--home) .screen__body > .gross-line { margin: var(--space-1) 0; }
-.screen:has(> .stage--home) .screen__body > .charges-tap { display: inline-block; margin: 0 var(--space-4) 0 0; vertical-align: top; }
-.screen:has(> .stage--home) .screen__body > .charges-tap__change { display: inline-block; margin: 0; vertical-align: top; }
+.screen:has(> .stage--home) .home-charges__panel > .gross-line { margin: var(--space-1) 0; }
+.screen:has(> .stage--home) .home-charges__panel > .charges-tap { display: inline-block; margin: 0 var(--space-4) 0 0; vertical-align: top; }
+.screen:has(> .stage--home) .home-charges__panel > .charges-tap__change { display: inline-block; margin: 0; vertical-align: top; }
 /* Review round 2: the filter pill and the broker share one line. */
 .screen:has(> .stage--home) .report-filter { display: inline-block; vertical-align: middle; margin: 0 var(--space-4) var(--space-2) 0; }
 .home__verdict-detail { margin-top: var(--space-2); color: var(--color-ink-2, var(--color-muted)); }

@@ -21,7 +21,16 @@
   </div>
 </header>
 {% endblock %}
-{% block content %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
+{% block content %}
+  {#- The charges fold into one line, as the filter does, and open to their signed lines; still
+      above the result (TICKET-828; rikk's seventh review, 26 Dec 2026). #}
+  {%- set has_charges = charges is defined and charges %}
+  {%- if sample or (calculated and calc) or has_charges %}
+  <details class="home-charges">
+    <summary class="home-charges__summary">{% if sample %}Before charges{% elif calculated and calc %}Charges: <span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>, calculated{% else %}Charges: <span class="num">{{ Figure(charges.charges, "rupees")|rupees(signed=false) }}</span>, from your broker's file{% endif %}</summary>
+    <div class="home-charges__panel">{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% else %}{% include "scope/_charges_line.html" %}{% endif %}</div>
+  </details>
+  {%- endif %}
   <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
   <h1 class="title fact__title home__verdict">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
   {%- set detail = verdict_detail(verdict) %}{% if detail|trim %}
@@ -81,16 +90,13 @@
     {%- endfor %}
   </ul>
   </details>
-  {%- if money_hero is defined and money_hero %}
-  <p class="body-small home__hero"><a class="link" href="{{ money_hero.href }}">{{ money_hero.title }} ›</a></p>
-  {%- endif %}
   {#- The way into the report, under the Start here card's first screen: the report stays whole, it
       just stops being the first thing (the founder's ruling 5 of 20 Dec 2026). #}
   {#- One structure on home, the dial's (rikk's sixth review, 26 Dec 2026): the four chapters, named
       and cut another way, leave home; the whole report is one line, with the next page to read
       beside it once reading has begun. The chapter pages are rebuilt around the dial next. #}
   {%- set pages = chapters|sum(attribute="pages") %}
-  <p class="body home__report"><a class="link" href="{{ chapters[0].href }}">The full report, all {{ Figure(pages, "pages")|count }} pages ›</a>
+  <p class="body home__report"><a class="link" href="{{ report_start }}">The full report, all {{ Figure(pages, "pages")|count }} pages ›</a>
   {%- if next_read is defined and next_read %} <span class="home__report-next"><a class="link" href="{{ next_read.href }}">Next to read: {{ next_read.title }} ›</a></span>{% endif %}</p>
   {%- set years = year_links if year_links is defined else [] %}
   {%- if years|length > 1 %}

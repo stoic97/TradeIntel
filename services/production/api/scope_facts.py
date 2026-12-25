@@ -2879,6 +2879,8 @@ def home_context(
             }
             for c in S.CHAPTERS
         ],
+        # The whole report opens at its first page (rikk's seventh review, 26 Dec 2026).
+        "report_start": S.fact_href(S.PAGES[0].key),
         "two_losses": ctx["two_losses"],
         "post_loss": figs["down"],
         # How many of the finding bar's fixed list run today, and how long the list is.

@@ -226,10 +226,10 @@ def test_on_home_the_broker_line_is_slim():
 def test_the_charges_basis_is_one_compact_unit_on_home():
     """Five lines 40px apart sat above the headline; the same words, tight, and the two taps on one
     line. Home only: gross-line is every page's class."""
-    lines = declared(".screen:has(> .stage--home) .screen__body > .gross-line")
+    lines = declared(".screen:has(> .stage--home) .home-charges__panel > .gross-line")
     assert lines.get("margin") == "var(--space-1) 0", lines
     for tap in (".charges-tap", ".charges-tap__change"):
-        inline = declared(f".screen:has(> .stage--home) .screen__body > {tap}")
+        inline = declared(f".screen:has(> .stage--home) .home-charges__panel > {tap}")
         assert inline.get("display") == "inline-block", (tap, inline)
 
 
@@ -266,7 +266,7 @@ def test_home_leaves_out_the_axes_every_row_already_labels():
 def test_the_charges_caveats_are_quieter_than_the_charges_line():
     """The first line says the charges; the lines after it are its caveats, smaller and muted, so
     the headline and Start here reach the first screen."""
-    caveats = declared(".screen:has(> .stage--home) .screen__body > .gross-line + .gross-line")
+    caveats = declared(".screen:has(> .stage--home) .home-charges__panel > .gross-line + .gross-line")
     assert caveats.get("font-size") == "12px" and caveats.get("color") == "var(--color-muted)", (
         caveats
     )

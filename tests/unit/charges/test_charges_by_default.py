@@ -394,3 +394,17 @@ def test_on_a_phone_the_charges_line_stays_between_the_kpis_and_your_edge():
         encoding="utf-8"
     )
     assert card.index("home/_charges.html") < card.index('class="hs-find"')
+
+
+def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
+    """rikk's seventh review of Scope home (26 Dec 2026): the charges and their caveats were five
+    lines above the result; one line now, "Charges: ₹110, calculated" (LABEL's figure, worked by
+    hand above), opening to the signed lines, and still above the result (TICKET-828)."""
+    send_file(client)
+    home = client.get("/mirror").text
+    at = home.index('<details class="home-charges"')
+    fold = home[at : home.index("</details>", at)]
+    summary = re.search(r'<summary class="home-charges__summary">(.*?)</summary>', fold, re.S)
+    assert re.sub(r"<[^>]+>", "", summary.group(1)).strip() == "Charges: ₹110, calculated"
+    assert LABEL in said(fold)
+    assert at < home.index("Counted from your file")

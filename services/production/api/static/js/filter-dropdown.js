@@ -1,20 +1,21 @@
-// Scope home: the report filter opens as a dropdown (a details element, so it opens and closes
-// with no script). With a script it also closes on Escape, on a click outside it, and when a
-// choice is followed, the way a dropdown does.
+// Scope home: the report filter and the charges open as dropdowns (details elements, so they open
+// and close with no script). With a script each also closes on Escape or a click outside it, the
+// way a dropdown does.
 (function () {
   "use strict";
-  var menu = document.querySelector(".report-filter__phone");
-  if (!menu) return;
-  function close() {
-    if (menu.hasAttribute("open")) menu.removeAttribute("open");
-  }
+  var menus = document.querySelectorAll(".report-filter__phone, .home-charges");
+  if (!menus.length) return;
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && menu.hasAttribute("open")) {
-      close();
+    if (event.key !== "Escape") return;
+    menus.forEach(function (menu) {
+      if (!menu.hasAttribute("open")) return;
+      menu.removeAttribute("open");
       menu.querySelector("summary").focus();
-    }
+    });
   });
   document.addEventListener("click", function (event) {
-    if (!menu.contains(event.target)) close();
+    menus.forEach(function (menu) {
+      if (!menu.contains(event.target)) menu.removeAttribute("open");
+    });
   });
 })();
