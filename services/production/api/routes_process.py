@@ -39,7 +39,7 @@ def capital_told(sess, trader_id: int) -> Decimal | None:
 
 
 def with_missing(rows: list[P.Row], missing: frozenset[str]) -> tuple[list[P.Row], frozenset]:
-    """TICKET-1464: where the record lacks a field a row reads (``scope_map.VIEW_FIELDS``), the
+    """Where the record lacks a field a row reads (``scope_map.VIEW_FIELDS``), the
     row stays, with no figure, saying "Not in your file: <field>", after the rows with their
     data; a line tagged on its own says the same after its words. Also the rows missing one."""
     have, lack = [], []

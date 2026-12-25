@@ -125,7 +125,7 @@ style word is "home:style"."""
 
 
 def _with_missing(tid: dict, missing: frozenset[str]) -> dict:
-    """TICKET-1464: where the record lacks a field a chip reads, the chip stays in its place
+    """Where the record lacks a field a chip reads, the chip stays in its place
     with no figure and no link, its value the short words ("No trade times") over its own
     label; the style word the hold would give becomes such a chip too."""
     chips = []

@@ -82,8 +82,8 @@ def _same_side(aha: H.Block, side: H.Side, blocks: list[H.Block]) -> H.Side | No
 
 
 def missing_item(g: Group, fields: list[str]) -> dict:
-    """A group whose screen reads a field this record lacks (TICKET-1464): in its usual place, in
-    the existing not-in-file state, naming the field, with no figure. It is words, never a link:
+    """A group whose screen reads a field this record lacks: in its usual place, in the
+    existing not-in-file state, naming the field, with no figure. It is words, never a link:
     the page's banner or fix line is the one action."""
     hero = SM.HERO[cast(str, g.hero)]
     said = SM.missing_words(fields)

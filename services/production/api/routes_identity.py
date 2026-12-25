@@ -139,7 +139,7 @@ COUNTING_PAGES = (
 days and trade lists, the numbers, the charges, the reading of a file, the Journals, and the
 rules, budget and challenge pages where they count his record against a rule or a number, Your
 process, Your week and his year. Each says the file's banner once where the unit isn't a trade
-(TICKET-1464). Upload, connect, consent and account
+(the file banner). Upload, connect, consent and account
 pages, and the screens where a rule or a number is set, describe files and settings, not
 counts: a rule's own words ("At most 3 trades in a day") are his and print as written."""
 
@@ -174,7 +174,7 @@ def _record_unit(request: Request, session, name: str, context: dict) -> units.U
 
 
 def _with_missing(request: Request, session, context: dict, banner: bool) -> None:
-    """TICKET-1464: on a record of contract-days, the file's banner in the unit line's place,
+    """On a record of contract-days, the file's banner in the unit line's place,
     by the record's reader (``scope_map.FILE_LINES``); and where a page names the fields its
     views lack (``missing_fields``), its one fix line per field the banner's link doesn't fill."""
     from services.production.api import scope_map as SM
