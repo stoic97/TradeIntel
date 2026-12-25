@@ -36,9 +36,11 @@ import pytest
 from sqlalchemy import select
 
 from scripts import make_dhan_global_fixture as stated_file
-from services.production.api import routes_upload
+from services.production.api import charges_words, routes_upload
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
+from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
 from tests.helpers.form_token import token_for
 from tests.helpers.read_again import read_again, send, upload_older
 from tests.helpers.upload import the_import, upload, upload_client, upload_engine
@@ -198,6 +200,13 @@ def test_the_charges_step_says_before_the_charges_and_after(client, engine):
     assert "After charges −₹510" in page
 
 
+def test_the_step_asks_him_to_choose_what_he_pays(client, engine):
+    send_file(client)
+    page = said(get(client, f"/imports/{the_import(engine)}/charges"))
+    assert "Choose what you pay per executed order" in page
+    assert charges_words.PICK == "Choose what you pay per executed order"
+
+
 def test_a_tap_on_ten_rupees_moves_the_headline_to_the_hand_worked_figure(client, engine):
     send_file(client)
     answer = client.post(
@@ -229,6 +238,75 @@ def test_a_file_that_states_its_charges_is_never_called_calculated(client, engin
         page = get(client, path)
         assert "calculated, not from your broker" not in said(page), path
         assert 'class="charges-tap"' not in page, path
+
+
+def connect_dhan(client) -> None:
+    """Dhan connected through the fake: the four fills of dhan_fake.CLEAN_AS_API."""
+    client.app.state.dhan_transport = FakeDhan(CLEAN_AS_API)
+    answer = client.post(
+        "/connect/dhan",
+        data={
+            "csrf_token": token_for(client),
+            "client_id": "1000000001",
+            "token": made_up_token("1000000001"),
+            "agree": "yes",
+        },
+        follow_redirects=False,
+    )
+    assert answer.status_code == 303
+    get(client, answer.headers["location"])
+
+
+def assert_nothing_new_is_said(client, engine) -> None:
+    """None of this ticket's lines on any page that can carry one."""
+    step = f"/imports/{the_import(engine)}/charges"
+    for path in ("/", "/mirror", f"/imports/{the_import(engine)}", step):
+        page = get(client, path)
+        assert 'class="charges-tap"' not in page, path
+        assert "Before charges:" not in said(page), path
+        assert CHANGE not in said(page), path
+        assert TOLD not in said(page), path
+        if path != "/mirror":  # main says its own calculated total there
+            assert "calculated, not from your broker" not in said(page), path
+
+
+def test_a_connected_brokers_figures_are_exactly_as_on_main(client, engine):
+    """The review itself, figure for figure, is test_single_broker_review_on_main's. Here: what
+    main says beside the result stays, and nothing this ticket adds joins it on any page."""
+    connect_dhan(client)
+    with make_session(engine) as sess:
+        assert sess.scalars(select(m.Import)).one().export_date_source == "connection"
+    assert_nothing_new_is_said(client, engine)
+    review = said(get(client, "/mirror"))
+    assert "Charges (calculated, not from your broker): ₹118." in review
+    assert net_shown(get(client, "/")) == "−₹73"
+
+
+def test_a_connected_broker_is_not_told_his_figures_changed(client, engine, monkeypatch):
+    """His earlier reading had no charges looked for: the line would point at a tap he hasn't."""
+    _read_before_charges(client, monkeypatch)
+    connect_dhan(client)
+    assert TOLD not in said(get(client, "/"))
+    assert _told_at(engine) is None
+
+
+def test_calculated_charges_never_speak_for_charges_his_file_states(client, engine):
+    """Dhan's two files read as one record: Global Transactions states its charges, the trade
+    file has no charges column. The record's total holds his broker's own figures too, so no new
+    line calls it calculated."""
+    answer = client.post(
+        "/upload",
+        data={"csrf_token": token_for(client), "broker": "dhan"},
+        files=[
+            ("file", ("TRADE_HISTORY_CSV_made_up.csv", TRADE_TEXT.encode(), "text/csv")),
+            ("file", ("global.csv", GLOBAL_TEXT.encode(), "text/csv")),
+        ],
+        follow_redirects=False,
+    )
+    assert answer.status_code == 303
+    with make_session(engine) as sess:
+        assert set(sess.scalars(select(m.TripCharge.source))) == {"statement", "calculated"}
+    assert_nothing_new_is_said(client, engine)
 
 
 # ---- gate 4: what replaces "We do not estimate what is not in the file"
