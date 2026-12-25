@@ -343,3 +343,31 @@ def test_the_dropdown_script_closes_every_fold_on_home():
     """The charges fold closes on Escape or a click outside, as the filter does."""
     script = (API / "static" / "js" / "filter-dropdown.js").read_text(encoding="utf-8")
     assert ".report-filter__phone, .home-charges" in script
+
+
+# ---------- rikk's eighth review (26 Dec 2026): filter, charges and broker on one line ----------
+
+
+def test_home_puts_the_filter_the_charges_and_the_broker_on_one_line():
+    body = declared(".screen:has(> .stage--home) .screen__body")
+    assert body.get("display") == "flex" and body.get("flex-wrap") == "wrap", body
+    orders = [
+        declared(f".screen:has(> .stage--home) .screen__body > {part}").get("order")
+        for part in (".report-filter", ".home-charges", ".account-chip")
+    ]
+    assert orders == ["-3", "-2", "-1"], orders
+
+
+def test_the_broker_on_home_is_its_icon_and_manage():
+    """"Dhan · From your file of 25 Dec 2026" leaves the line: a screen reader still hears both,
+    and the Manage menu lists each account with its state."""
+    for part in (".account-chip__who", ".account-chip__state"):
+        hidden = declared(f".screen:has(> .stage--home) .account-chip {part}")
+        assert hidden.get("clip") == "rect(0 0 0 0)" and hidden.get("position") == "absolute", part
+
+
+def test_the_manage_menu_opens_as_a_panel_on_home():
+    chip = (API / "templates" / "_account_chip.html").read_text(encoding="utf-8")
+    assert '<div class="account-chip__menu">' in chip
+    panel = declared(".screen:has(> .stage--home) .account-chip__menu")
+    assert panel.get("position") == "absolute", panel
