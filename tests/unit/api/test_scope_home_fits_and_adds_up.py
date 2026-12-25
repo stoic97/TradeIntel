@@ -454,8 +454,19 @@ def test_a_book_row_names_its_worst_day_and_opens_it():
 
     from services.production.api import charts
 
-    row = charts.BookBar("Crude options", Decimal(-2400), 20, None, None, None, None, "thin",
-                         held=3, worst_day="2026-01-05", worst_net=Decimal(-500))
+    row = charts.BookBar(
+        "Crude options",
+        Decimal(-2400),
+        20,
+        None,
+        None,
+        None,
+        None,
+        "thin",
+        held=3,
+        worst_day="2026-01-05",
+        worst_net=Decimal(-500),
+    )
     html = charts._books_row(row, lambda v: 0.0, 0.0)
     meta = html[html.index('<p class="books-chart__meta">') :].split("</p>", 1)[0]
     assert readable(meta) == "20 trades · 3 held past the day · Worst day: 05 Jan 2026, −₹500"
@@ -469,3 +480,19 @@ def test_on_a_laptop_the_worst_day_sits_under_the_result():
     css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
     laptop = css[css.index("@media (min-width: 1024px)") :]
     assert ".screen:has(> .stage--home) .books-chart__worst { float: right; }" in laptop
+
+
+def test_a_worst_day_opens_the_day_by_its_date_not_by_its_amount():
+    """A day page holds every book's trades that day, so a pooled book's worst-day amount can
+    differ from its day page's total when another book traded that day too. The date opens the
+    day, as home's old list did, and the amount is not a link to "the trades behind it"."""
+    from decimal import Decimal
+
+    from services.production.api import charts
+
+    row = charts.BookBar("Other options", Decimal(-500), 5, None, None, None, None, "pooled",
+                         worst_day="2026-05-01", worst_net=Decimal(-10))
+    html = charts._books_row(row, lambda v: 0.0, 0.0)
+    worst = html[html.index('<span class="books-chart__worst">') :].split("</p>", 1)[0]
+    assert '<a class="figure-link" href="/mirror/day/2026-05-01">01 May 2026</a>' in worst, worst
+    assert "open the trades behind it" not in worst, worst
