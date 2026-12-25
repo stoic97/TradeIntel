@@ -119,7 +119,8 @@ BROKERS: tuple[Broker, ...] = (
         # Dhan Web as walked on a real account on 25 Dec 2026: Statements & Reports opens
         # Journal by Dhan in a new tab, and Global Transactions is its one CSV of trades.
         steps=(
-            "On Dhan Web, tap your name, then My Profile, then Statements & Reports. Journal by "
+            "On Dhan Web, open your profile (the round initial at the top right, or "
+            "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by "
             "Dhan opens in a new tab.",
             "In its left menu, open Statements & Reports, then Equity & F&O, then Global "
             "Transactions.",
@@ -614,7 +615,9 @@ GENERAL_PROMISE = (
 """The upload page's line when no broker is chosen: no time of day, which Dhan's file lacks."""
 DHAN_FILE_NAME = "TRADE_HISTORY_CSV_<client>_<from>_<to>"
 GENERAL_DHAN_STEPS: tuple[str, ...] = (
-    "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new tab.",
+    "On Dhan Web, open your profile (the round initial at the top right, or "
+    "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by Dhan "
+    "opens in a new tab.",
     "In its menu, open Statements & Reports, then Equity & F&O, then Global Transactions. Pick "
     "the financial year and the dates, then press CSV above the table.",
     f"Upload the CSV. It has no trade times. A file named {DHAN_FILE_NAME} from before also "

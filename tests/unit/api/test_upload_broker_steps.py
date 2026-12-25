@@ -61,8 +61,10 @@ def test_the_dhan_steps_are_the_words_signed_on_the_ticket():
     Changed by hand for TICKET-1457: Dhan's screens as walked on 25 Dec 2026 (Statements &
     Reports opens Journal by Dhan), and the file's missing times said; D9 on that ticket."""
     assert steps() == [
-        "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new "
-        "tab.",
+        # Changed again for TICKET-1457: Dhan shows a round initial and no "My Profile".
+        "On Dhan Web, open your profile (the round initial at the top right, or "
+        "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by Dhan "
+        "opens in a new tab.",
         "In its menu, open Statements & Reports, then Equity & F&O, then Global Transactions. "
         "Pick the financial year and the dates, then press CSV above the table.",
         "Upload the CSV. It has no trade times. A file named TRADE_HISTORY_CSV_<client>_<from>_"

@@ -59,7 +59,9 @@ STEPS = {
     "dhan": [
         # Changed by hand for TICKET-1457: Dhan Web as walked on 25 Dec 2026 (Statements &
         # Reports opens Journal by Dhan in a new tab); D9 on that ticket.
-        "On Dhan Web, tap your name, then My Profile, then Statements & Reports. Journal by Dhan "
+        # Changed again for TICKET-1457: Dhan shows a round initial, not a name (25 Dec walk).
+        "On Dhan Web, open your profile (the round initial at the top right, or "
+        "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by Dhan "
         "opens in a new tab.",
         "In its left menu, open Statements & Reports, then Equity & F&O, then Global Transactions.",
         "Choose the financial year (like FY 2026 - 27) and the dates, then tap CSV above the "
