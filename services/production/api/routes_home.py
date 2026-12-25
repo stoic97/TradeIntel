@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from services.production.api import (
     broker_chip,
     broker_fetch,
+    charges_line,
     connect_sync,
     door,
     formatting,
@@ -111,7 +112,9 @@ def home(request: Request):
         recent = _recently_and_numbers(
             request, sess, trader, trips, imp, nets, not (imp.fees_available or calculated)
         )
-        return page(
+        # Said once: his figures were before charges and now take off calculated ones.
+        tell = charge_record.changed_by_charges(sess, trader, imp)
+        response = page(
             request,
             "home_signed_in.html",
             title="Home",
@@ -123,6 +126,8 @@ def home(request: Request):
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
             kpis=HP.kpis(trips, nets),
+            calc=charges_line.of(sess, imp, trips),
+            charges_told=tell,
             finding=edge,
             how=HP.candles(
                 trips,
@@ -148,6 +153,10 @@ def home(request: Request):
             tour_key="home",
             tour_auto=False,
         )
+        if tell:  # kept only once the page that says it is made
+            charge_record.told(trader)
+            sess.commit()
+        return response
 
 
 def _week(request: Request, sess, trader, trips):
