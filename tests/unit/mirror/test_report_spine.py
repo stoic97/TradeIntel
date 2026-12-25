@@ -309,23 +309,25 @@ def test_continue_names_the_first_page_before_anything_is_read(client):
 
 
 def test_continue_moves_to_the_first_page_not_yet_read(client, engine):
+    # Moved by hand (rikk's tenth review of Scope home, 26 Dec 2026): home names no next page now (Start here is its one first step), so
+    # the first page not yet read is checked where it is worked out, from the pages read.
     read(engine, "fx", ORDER[0], ORDER[1], ORDER[3])
-    assert nexts(client.get("/mirror").text) == [
-        (f"/mirror/fact/{ORDER[2]}", f"Next to read: {TITLE[ORDER[2]]} ›")
-    ]
+    assert nexts(client.get("/mirror").text) == []
+    step = S.continue_step(frozenset({ORDER[0], ORDER[1], ORDER[3]}), 5)
+    assert path(step["href"]) == f"/mirror/fact/{ORDER[2]}"
 
 
-def test_a_view_kept_under_an_old_key_counts(client, engine):
-    read(engine, "fx", "hidden", "worst-days", "best-worst-trades")  # the long page's key for money
+def test_a_view_kept_under_an_old_key_counts():
+    # "hidden" is the long page's key for money.
     # The old key counts as money read. The first page not read is now Your best trading days (it
     # sits right after the worst days, ruled 18 Dec); with it read too, chapter 1's last page.
-    assert nexts(client.get("/mirror").text) == [
-        ("/mirror/fact/best-days", f"Next to read: {TITLE['best-days']} ›")
-    ]
-    read(engine, "fx", "best-days")
-    assert nexts(client.get("/mirror").text) == [
-        ("/mirror/fact/charges", f"Next to read: {TITLE['charges']} ›")
-    ]
+    # Moved by hand (rikk's tenth review of Scope home, 26 Dec 2026): read through the dwell keys kept, as the report's spine reads them.
+    keys = {"hidden", "worst-days", "best-worst-trades"}
+    assert path(S.continue_step(S.read_from(keys), 5)["href"]) == "/mirror/fact/best-days"
+    assert (
+        path(S.continue_step(S.read_from(keys | {"best-days"}), 5)["href"])
+        == "/mirror/fact/charges"
+    )
 
 
 def test_with_every_page_read_continue_goes_away(client, engine):

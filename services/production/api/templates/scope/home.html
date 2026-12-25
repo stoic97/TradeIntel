@@ -81,8 +81,7 @@
       and cut another way, leave home; the whole report is one line, with the next page to read
       beside it once reading has begun. The chapter pages are rebuilt around the dial next. #}
   {%- set pages = chapters|sum(attribute="pages") %}
-  <p class="body home__report"><a class="link" href="{{ report_start }}">The full report, all {{ Figure(pages, "pages")|count }} pages ›</a>
-  {%- if next_read is defined and next_read %} <span class="home__report-next"><a class="link" href="{{ next_read.href }}">Next to read: {{ next_read.title }} ›</a></span>{% endif %}</p>
+  <p class="body home__report"><a class="link" href="{{ report_start }}">The full report, all {{ Figure(pages, "pages")|count }} pages ›</a></p>
   {%- set years = year_links if year_links is defined else [] %}
   {%- if years|length > 1 %}
   <p class="body home__year">Your years in review: {% for y in years %}<a class="link" href="/year/{{ y }}">{{ Figure(y, "year") }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
