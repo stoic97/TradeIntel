@@ -231,7 +231,7 @@ def test_the_weeks_figures_are_the_week_cards_own(client, engine, monkeypatch):
     said = words(html)
     assert card.trades > 0
     assert re.search(rf"\bTrades {card.trades}\b", said)
-    assert f'href="{card.trades_href}"' in html
+    assert f'href="{card.trades_href}"'.replace("&", "&amp;") in html
     assert f'href="{card.made_money_href}"'.replace("&", "&amp;") in html
     assert re.search(rf"\bMade money {card.made_money} of {card.trades}\b", said)
 

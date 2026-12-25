@@ -1,4 +1,4 @@
-{#- Your week (TICKET-1313): the week just closed beside his usual week, the middle of his own
+{#- Your week: his tradebook's latest closed week beside his usual week, the middle of his own
     last 8. Each figure opens the trades behind it; the words are D9-signed on the ticket.
     On the weekly page (``on_page``) its title is the page's and there is nothing to hide. -#}
 <section class="card week-card" aria-labelledby="week-card-title">
@@ -22,7 +22,7 @@
     </div>
     <div class="week-card__row">
       <dt class="body">Made money</dt>
-      <dd class="num"><a class="link" href="{{ week.made_money_href }}"><span class="num">{{ Figure(week.made_money, unit_noun())|count }}</span> of <span class="num">{{ Figure(week.trades, unit_noun())|count }}</span> {{ unit_noun(week.trades) }}</a></dd>
+      <dd class="num"><a class="link" href="{{ week.made_money_href }}"><span class="num">{{ Figure(week.made_money, unit_noun())|count }}</span> of <span class="num">{{ Figure(week.trades, unit_noun())|count }}</span> {{ unit_noun(week.trades) }}</a>{% if week.usual_made is not none %}<span class="body-small week-card__usual">Usual week: <span class="num">{{ Figure(week.usual_made, unit_noun())|count }}</span></span>{% endif %}</dd>
     </div>
     {%- for extra in week.extras %}
     <div class="week-card__row">
@@ -31,6 +31,9 @@
     </div>
     {%- endfor %}
   </dl>
+  {%- endif %}
+  {%- if week.held %}
+  <p class="body-small week-card__usual" data-week="held"><span class="num">{{ Figure(week.held, "positions")|count }}</span> {{ held_not_counted(week.held) }}</p>
   {%- endif %}
   {%- if week.usual_trades is none %}
   <p class="body-small week-card__usual">Fewer than 4 earlier weeks, so no usual week yet.</p>
