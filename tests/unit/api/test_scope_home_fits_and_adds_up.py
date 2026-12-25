@@ -409,3 +409,11 @@ def test_home_leaves_the_win_rate_to_the_wins_and_losses_part():
     """A book's win rate is over its same-day trades, its result over all of them; on home the
     dial's Wins and losses part says the rate, labelled, so the book row does not."""
     assert declared(".screen:has(> .stage--home) .books-chart__rate-line").get("display") == "none"
+
+
+def test_on_a_laptop_a_book_rows_trades_line_spans_the_row():
+    """With the rate line gone from home, the trades and held count take the whole line under the
+    bar, so "23 held past the day" does not wrap inside the name's column."""
+    css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
+    laptop = css[css.index("@media (min-width: 1024px)") :]
+    assert '"name bar result" "meta meta meta"' in laptop, laptop[:300]
