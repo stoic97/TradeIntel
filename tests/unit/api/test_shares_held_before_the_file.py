@@ -162,10 +162,17 @@ def test_the_trade_history_reader_reads_it_the_same_way_and_keeps_the_real_short
 # ---------- the record and the held page ----------
 
 HELD_WORDS = (
-    "1 share you sold in this file was bought before the file starts. Scope reads it as a "
+    "1 stock you sold in this file was bought before the file starts. Scope reads it as a "
     "holding you already had, not a short, and leaves it out of your figures. The file "
     "doesn't say what you paid for it."
 )
+HELD_WORDS_TWO = (
+    "2 stocks you sold in this file were bought before the file starts. Scope reads them as "
+    "holdings you already had, not shorts, and leaves them out of your figures. The file "
+    "doesn't say what you paid for them."
+)
+# The count is of stock names, not of share units: never "1 share you sold".
+UNIT_WORDS = "share you sold"
 
 
 def _upload(engine, name: str, text: str):
@@ -192,13 +199,37 @@ def _kept(engine) -> list[str]:
 def test_a_global_record_keeps_no_open_short_and_the_held_page_says_why(engine):
     client = _upload(engine, "global.csv", GLOBAL_TEXT)
     assert _kept(engine) == [getattr(rc, "HELD_BEFORE_FILE", "no words for it yet")]
-    assert HELD_WORDS in _plain(client.get("/mirror/fact/held").text)
+    page = _plain(client.get("/mirror/fact/held").text)
+    assert HELD_WORDS in page
+    assert UNIT_WORDS not in page
 
 
 def test_a_trade_history_record_says_it_on_the_held_page_too(engine):
     client = _upload(engine, "TRADE_HISTORY_CSV_made_up.csv", TRADE_TEXT)
     assert _kept(engine) == [getattr(rc, "HELD_BEFORE_FILE", "no words for it yet")]
-    assert HELD_WORDS in _plain(client.get("/mirror/fact/held").text)
+    page = _plain(client.get("/mirror/fact/held").text)
+    assert HELD_WORDS in page
+    assert UNIT_WORDS not in page
+
+
+def test_two_stocks_from_before_are_counted_by_name_in_the_plural(engine):
+    # 15 Cement and 7 Steel sold for delivery with no buy before either: 2 stocks, 22 shares.
+    # Steel's intraday short beside them keeps its own trip.
+    two = (
+        "\n".join(
+            [
+                ",".join(dhan_tradebook.HEADER),
+                TRADE_ROWS[0],
+                f"2026-04-09,10:00:00,{STEEL},SELL,DELIVERY,BSE,Equity,7,110.00,770.00,Traded",
+                *TRADE_ROWS[1:],  # the intraday short, so the record has a trade to show
+            ]
+        )
+        + "\n"
+    )
+    client = _upload(engine, "TRADE_HISTORY_CSV_made_up.csv", two)
+    page = _plain(client.get("/mirror/fact/held").text)
+    assert HELD_WORDS_TWO in page
+    assert "shares you sold" not in page
 
 
 def test_a_record_with_nothing_held_before_says_nothing_of_it(engine):
