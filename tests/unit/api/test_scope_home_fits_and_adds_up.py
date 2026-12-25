@@ -165,3 +165,36 @@ def test_the_headline_and_its_label_have_their_own_room():
     assert '<h1 class="title fact__title home__verdict">' in html
     assert declared(".home__eyebrow").get("margin-top"), "space above the label"
     assert declared(".home__verdict").get("font-size"), "the headline sized for the home page"
+
+
+# ---------- found on localhost, 1536 x 703: the card capped, but the dial did not give way ----------
+
+
+def test_the_pinned_dial_card_has_a_definite_height_so_the_dial_can_give_way():
+    """A max-height alone leaves the card's height open, so the dial's height: 100% had nothing to
+    measure and drew over the Start here card. The card is the screen under the header, or 780px
+    (its full size) when the screen is taller, so it never grows past what it is today."""
+    stage = declared(".screen:has(> .stage:not(.stage--door)) > .stage")
+    assert stage.get("height") == "min(calc(100vh - 104px - var(--space-4)), 780px)", stage
+    pinned = declared(".screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door)")
+    assert pinned.get("height") == "min(calc(100vh - 72px - var(--space-4)), 780px)", pinned
+
+
+def test_on_a_short_laptop_screen_the_card_drops_the_lockup_the_header_already_shows():
+    text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
+    block = re.search(
+        r"@media \(min-width: 1024px\) and \(max-height: 820px\) \{(.*?)\n\}", text, flags=re.S
+    )
+    assert block, "a rule for laptop screens under 820px tall"
+    assert re.search(
+        r"\.screen:has\(> \.stage:not\(\.stage--door\)\) > \.stage > \.stage__bar \{ display: none; \}",
+        block.group(1),
+    )
+
+
+def test_the_headline_is_a_sentence_on_a_phone_not_a_poster():
+    # 5 lines at 40px on a 390px phone took most of a screen; 28px reads it in 4.
+    assert declared(".home__verdict").get("font-size") in ("28px", "clamp(26px, 2.2vw, 32px)")
+    text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
+    outside_media = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", text)
+    assert re.search(r"\.home__verdict \{ font-size: 28px; line-height: 34px; \}", outside_media)
