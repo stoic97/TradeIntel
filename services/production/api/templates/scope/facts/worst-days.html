@@ -18,10 +18,14 @@
     <p class="mirror">Your {{ worst_days_named(n) }}: {{ money(worst_days.sum) }}.{% if share.other_days_count %} {% if share.other_days_count == 1 %}Your other day:{% else %}Your other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days:{% endif %} {{ money(share.other_days_net) }}.{% endif %}</p>
     {%- else %}
     <p class="mirror">{% if n == 1 %}That day{% else %}Those {{ worst_count(n) }} {{ days_word }}{% endif %} came to {{ money(worst_days.sum) }}.</p>
-    <p class="mirror">{{ whole_period(share.total, held_past_day) }}{% if share.other_days_count == 1 %} The other day was net {{ money(share.other_days_net) }}.{% elif share.other_days_count %} The other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days were net {{ money(share.other_days_net) }}.{% endif %}</p>
+    {%- set other_days %}{% if share.other_days_count == 1 %}The other day was net {{ money(share.other_days_net) }}.{% elif share.other_days_count %}The other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days were net {{ money(share.other_days_net) }}.{% endif %}{% endset %}
+    <p class="mirror">{{ whole_period(share.total, held_past_day) }}{% if other_days and not held_past_day.count %} {{ other_days }}{% endif %}</p>
     {%- endif %}
     {%- if held_past_day.count %}
     <p class="body-small" data-held-left-out>{{ held_left_out(held_past_day, held_href) }}</p>
+    {%- if other_days %}
+    <p class="mirror">{{ other_days }}</p>
+    {%- endif %}
     {%- endif %}
 {% endblock %}
 {% block more %}
@@ -67,7 +71,7 @@
   {%- with dbr = f.days_by_result %}{% include "scope/_days_by_result.html" %}{% endwith %}
   <section class="worst-sorted" aria-labelledby="sorted-title">
     <h2 class="heading" id="sorted-title">Your days, worst to best</h2>
-    <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is {% if held_past_day.count %}everything you closed the same day{% else %}your whole result{% endif %}.</p>
+    <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is {% if held_past_day.count %}what your same-day trades came to{% else %}your whole result{% endif %}.</p>
     {{ chart(f.page_chart, fluid=true) }}
     <details class="worst-sorted__table"><summary class="body-small" id="sorted-numbers-title">Every day as numbers</summary><div class="table-scroll" role="region" aria-labelledby="sorted-numbers-title" tabindex="0">{{ f.sorted_days_table }}</div></details>
   </section>
