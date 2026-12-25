@@ -135,3 +135,21 @@ def test_all_three_read_one_place(monkeypatch, trips, entries, printed):
 def test_the_one_place_adds_every_net_exactly():
     # 460.29 - 229.54 + 121.80 + 150.60 = 503.15, exact, no rupee cut yet.
     assert mx.period_result(D(n) for n in NETS_A.values()) == D("503.15")
+
+
+def _held(tid, day, next_day, net):
+    """A trade opened on ``day`` at 10:00 and closed on ``next_day`` at 10:00: held past the day."""
+    from dataclasses import replace
+
+    t = trip(tid, day, "10:00", "10:00", net)
+    leave = t.entry_ts.replace(day=int(next_day[8:]))
+    return replace(t, exit_ts=leave, holding_seconds=int((leave - t.entry_ts).total_seconds()))
+
+
+def test_a_record_of_only_held_positions_has_its_result_in_the_dial():
+    # Two positions, each held overnight, so no trade closed the same day:
+    #   +250.40 - 90.15 = 160.25 -> printed +₹160 on Home and in the dial (not ₹0).
+    trips = [_held("h1", "2026-03-02", "2026-03-03", "250.40")]
+    trips.append(_held("h2", "2026-03-04", "2026-03-05", "-90.15"))
+    assert not mx.same_day_trips(trips)
+    assert home_net(trips) == dial_centre(trips, []) == "+₹160"
