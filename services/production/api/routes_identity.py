@@ -563,29 +563,49 @@ def account_page(
     recovery_note: str | None = None,
 ):
     """Your account; ``new_key`` is an API key just made, shown on this one page and never
-    again. ``google_error`` is the one line a Google connect or disconnect was refused with."""
+    again. ``google_error`` is the one line a Google connect or disconnect was refused with.
+
+    Drawn on Home's wide page (``hs-body``) as one story. The broker shows once, in Your brokers,
+    so the account chip is not drawn. Your uploads lists the newest
+    ``your_accounts.UPLOADS_SHOWN``. The hero reads ``record`` (``your_accounts.record``) and the
+    rows' first ``connect_href``.
+
+    Your data and Settings' line come from ``your_accounts`` as finished words."""
     from services.production.api import your_accounts
 
     imports = sess.scalars(
-        select(m.Import).where(m.Import.trader_id == trader.id).order_by(m.Import.id.desc())
+        select(m.Import)
+        .where(m.Import.trader_id == trader.id)
+        .order_by(m.Import.id.desc())
+        .limit(your_accounts.UPLOADS_SHOWN)
     ).all()
     current = loader.current_import(sess, trader)
+    read_again_id = current.id if current and pl.read_again_due(sess, current) else None
+    if read_again_id is not None and all(imp.id != read_again_id for imp in imports):
+        # The upload his record reads, due a re-read, is older than the newest few: it is
+        # listed after them, so its offer to read it again is still on the page.
+        imports = [*imports, current]
     return page(
         request,
         "account.html",
         status_code=status_code,
         title="Your account",
+        body_class="hs-body",
+        account_chip=None,
         display_name=trader.display_name,
         login_id=trader.login_id,
         imports=imports,
         changes=_upload_changes(sess, trader),
-        read_again_id=current.id if current and pl.read_again_due(sess, current) else None,
+        read_again_id=read_again_id,
         reads_again={imp.id for imp in imports if persist.read_with_newer_code(sess, imp)},
         api_keys=api_keys.live(sess, trader),
         new_key=new_key,
         developers=api_keys.DEVELOPERS,
         your_accounts=your_accounts.for_trader(sess, trader),
         accounts_words=your_accounts,
+        record=your_accounts.record(sess, trader),
+        your_data=your_accounts.your_data(),
+        most_you_lose=your_accounts.most_you_lose(sess, trader),
         google=sess.scalars(
             select(m.GoogleSignIn).where(m.GoogleSignIn.trader_id == trader.id)
         ).first(),
