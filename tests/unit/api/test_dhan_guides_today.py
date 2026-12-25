@@ -103,7 +103,8 @@ EXPIRY = (
 )
 
 UPLOAD_STEPS = [
-    "On Dhan Web, tap your name, then My Profile, then Statements & Reports. Journal by Dhan "
+    "On Dhan Web, open your profile (the round initial at the top right, or "
+    "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by Dhan "
     "opens in a new tab.",
     "In its left menu, open Statements & Reports, then Equity & F&O, then Global Transactions.",
     "Choose the financial year (like FY 2026 - 27) and the dates, then tap CSV above the table.",
@@ -119,7 +120,9 @@ GENERAL_PROMISE = (
     "quantity. Not the profit-and-loss statement."
 )
 GENERAL_DHAN_STEPS = [
-    "On Dhan Web, open My Profile, then Statements & Reports. Journal by Dhan opens in a new tab.",
+    "On Dhan Web, open your profile (the round initial at the top right, or "
+    "web.dhan.co/index/profile). In its left menu, tap Statements & Reports. Journal by Dhan "
+    "opens in a new tab.",
     "In its menu, open Statements & Reports, then Equity & F&O, then Global Transactions. Pick "
     "the financial year and the dates, then press CSV above the table.",
     "Upload the CSV. It has no trade times. A file named TRADE_HISTORY_CSV_<client>_<from>_<to> "
@@ -430,3 +433,17 @@ def test_the_fallback_line_sits_apart_from_the_expiry_line():
     css = Path("services/production/api/static/css/pages/connect-broker.css").read_text("utf-8")
     rule = re.search(r"\.connect-frame__fallback \{([^}]*)\}", css)
     assert rule and "margin-top" in rule.group(1)
+
+
+def test_no_dhan_step_on_any_page_says_my_profile_or_your_name(client):
+    """Walked on 25 Dec 2026: Dhan shows a round initial, not a name, and no "My Profile"."""
+    pages = (
+        "/connect/dhan",
+        "/connect/dhan?again=1",
+        "/upload?broker=dhan&mode=upload",
+        "/upload?mode=upload",
+    )
+    for path in pages:
+        text = said(main_of(client.get(path).text))
+        for claim in ("My Profile", "tap your name"):
+            assert claim not in text, (path, claim)
