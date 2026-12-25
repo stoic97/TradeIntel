@@ -217,3 +217,104 @@ def test_a_global_file_that_cant_be_opened_still_stops_the_sync(client, engine):
     assert _history_urls(fake) == [], "Dhan was asked for trades"
     account = client.get("/account").text
     assert "your record has a file this sync can't add to" in account.replace("&#39;", "'")
+
+
+# ---------- a day the Global file covers keeps Dhan's own charges ----------
+#
+# The fetched rows carry no charges (the trade-level shape has no charges column), so on a day
+# the Global file also covers, the day takes the fetch's fills (times and prices) and keeps the
+# Global row's charges, contract by contract. A day the Global file doesn't cover is charged as
+# before, from the rate table.
+
+
+def _fees(engine) -> dict[str, list[Decimal]]:
+    """His current record's charges, trip by trip, by trading day."""
+    with make_session(engine) as sess:
+        latest = sess.scalars(
+            select(m.Import)
+            .join(m.Trip, m.Trip.import_id == m.Import.id)
+            .order_by(m.Import.id.desc())
+        ).first()
+        assert latest is not None, "he has a record"
+        trips = sess.scalars(select(m.Trip).where(m.Trip.import_id == latest.id)).all()
+        out: dict[str, list[Decimal]] = {}
+        for t in sorted(trips, key=lambda t: (t.trading_day, t.entry_ts)):
+            out.setdefault(t.trading_day, []).append(Decimal(t.fees))
+        return out
+
+
+def test_a_synced_day_the_global_file_covers_keeps_its_charges(client, engine):
+    """GLOBAL_ALONE's 7 Apr row states Dhan's charges for the 23100 CE: 5.00 + 0.90 + 2.00 +
+    0.01 + 0.09 + 2.00 + 0.00 = 10.00. The fetch brings that day's fills (715.00 gross, from
+    09:30) with no charges, so the day's one trip keeps 10.00 and nets 715.00 - 10.00 = 705.00.
+    6 Apr, not fetched, stays Global's: 10.00."""
+    upload(client, content=GLOBAL_ALONE.encode(), name="global.csv")
+    _connect_and_sync(client, FakeDhan(FETCHED_7_APR))
+    assert _failed(engine) is None
+    assert _fees(engine) == {"2026-04-06": [Decimal("10.00")], "2026-04-07": [Decimal("10.00")]}
+    with make_session(engine) as sess:
+        newest = sess.scalars(select(m.Trip).order_by(m.Trip.import_id.desc())).first()
+        assert newest is not None
+        nets = sess.scalars(
+            select(m.Trip.net).where(
+                m.Trip.import_id == newest.import_id, m.Trip.trading_day == "2026-04-07"
+            )
+        ).all()
+    assert [Decimal(n) for n in nets] == [Decimal("705.00")]
+
+
+# 7 Apr, two trips of the 23100 CE in one Global row: 130 units, bought 6500.00 and sold
+# 7800.00, Dhan's charges 8.00 + 1.44 + 3.00 + 0.02 + 0.14 + 1.40 + 0.00 = 14.00.
+GLOBAL_TWO_TRIPS = global_file(
+    [
+        ("07 Apr 2026 00:00:00", "OPT NIFTY 09 Apr 2026 23100 CE", "NSE", "700003", "130",
+         "6500.00", "130", "7800.00", "8.00", "1.44", "3.00", "0.02", "0.14", "1.40", "0.00",
+         "1286.00"),
+    ]
+)  # fmt: skip
+
+# The fetch: two trips of 65 units, each 50.00 in and 60.00 out (3250.00 and 3900.00 a fill).
+# The row's 14.00 goes to the day's four fills by value, of 14300.00 in all:
+#   9:30 BUY  14.00 x 3250 / 14300 = 3.1818 -> 3.18
+#   9:45 SELL 14.00 x 3900 / 14300 = 3.8181 -> 3.82
+#  10:00 BUY  3.18
+#  10:15 SELL what is left, 14.00 - 3.18 - 3.82 - 3.18 = 3.82
+# so each trip carries 3.18 + 3.82 = 7.00, and the day 14.00, Dhan's own figure.
+FETCHED_7_APR_TWO_TRIPS = [
+    _nifty_fill(73, "2026-04-07 09:30:00", "BUY", 50.00),
+    _nifty_fill(74, "2026-04-07 09:45:00", "SELL", 60.00),
+    _nifty_fill(75, "2026-04-07 10:00:00", "BUY", 50.00),
+    _nifty_fill(76, "2026-04-07 10:15:00", "SELL", 60.00),
+]
+
+
+def test_a_covered_days_charges_are_shared_by_its_fills_value(client, engine):
+    upload(client, content=GLOBAL_TWO_TRIPS.encode(), name="global.csv")
+    assert _fees(engine) == {"2026-04-07": [Decimal("14.00")]}
+    _connect_and_sync(client, FakeDhan(FETCHED_7_APR_TWO_TRIPS))
+    assert _failed(engine) is None
+    assert _fees(engine) == {"2026-04-07": [Decimal("7.00"), Decimal("7.00")]}
+
+
+def test_the_joined_reader_keeps_charges_only_on_the_days_global_covers():
+    """Read straight from the made-up pair (tests/helpers/dhan_joined_files.py). 6 Apr is in
+    both files: its Global row's 10.00 goes to the trade-level fills by value, 6500.00 and
+    7150.00 of 13650.00: BUY 10.00 x 6500 / 13650 = 4.7619 -> 4.76, SELL 10.00 - 4.76 = 5.24.
+    8 Apr is only in the trade-level file: its BUY carries no charges from the file, so the
+    rate table still prices it, as today. 7 Apr and 9 Apr stay Global's own: 10.00 and 6.00."""
+    from services.production.ctr.adapters import dhan_joined
+    from services.production.ctr.intake import pipeline as pl
+
+    got = dhan_joined.parse(
+        pl.combine([TRADE_TEXT, GLOBAL_TEXT]).splitlines(), trader_id="t", raw_hash="h"
+    )
+    by_day: dict[str, list[Decimal]] = {}
+    for f in got.fills:
+        if f.fill_id in got.fill_charges:
+            by_day.setdefault(str(f.ts.astimezone(IST).date()), []).append(
+                got.fill_charges[f.fill_id]
+            )
+    assert sorted(by_day["2026-04-06"]) == [Decimal("4.76"), Decimal("5.24")]
+    assert "2026-04-08" not in by_day
+    assert sum(by_day["2026-04-07"]) == Decimal("10.00")
+    assert sum(by_day["2026-04-09"]) == Decimal("6.00")
