@@ -125,7 +125,8 @@ def test_home_lists_no_chapters_only_the_way_into_the_whole_report(client):
         assert f"{chapter.number} · {chapter.name}" not in body, chapter.name
     line = body[body.index('class="body home__report"') :]
     line = line[: line.index("</p>")]
-    first = S.chapter_href(1, from_home=True).replace("&", "&amp;")
+    # rikk's seventh review: the whole report opens at its first page, not chapter 1's overview.
+    first = S.fact_href(S.PAGES[0].key).replace("&", "&amp;")
     assert f'<a class="link" href="{first}">The full report, all {len(S.PAGES)} pages ›</a>' in line
 
 
@@ -145,3 +146,26 @@ def test_once_reading_has_begun_the_next_page_sits_beside_the_whole_report(clien
     line = body[body.index('class="body home__report"') :]
     line = line[: line.index("</p>")]
     assert f">Next to read: {S.PAGES[1].title} ›</a>" in line, line
+
+
+# ---------- rikk's seventh review (26 Dec 2026): links that tell the story, charges folded ----------
+
+
+def test_home_has_no_second_way_into_the_money_page(client):
+    """The dial's centre opens "Where your money went"; a link under the books to the same page
+    was a third way in, named another way."""
+    body = body_of(client.get("/mirror").text)
+    assert "Scope into your tradebook" not in body
+    assert 'href="/scope/hero/money"' not in body
+
+
+def test_the_charges_fold_into_one_line_like_the_filter(client):
+    """The charges and their caveats were five lines above the result; they fold into one line
+    that opens to them, still above the result (TICKET-828)."""
+    body = body_of(client.get("/mirror").text)
+    at = body.index('<details class="home-charges"')
+    fold = body[at : body.index("</details>", at)]
+    summary = re.search(r'<summary class="home-charges__summary">(.*?)</summary>', fold, re.S)
+    assert summary and re.sub(r"<[^>]+>", "", summary.group(1)).strip().startswith("Charges: ₹")
+    assert 'class="gross-line"' in fold, "the signed lines sit inside the fold"
+    assert at < body.index("Counted from your file")

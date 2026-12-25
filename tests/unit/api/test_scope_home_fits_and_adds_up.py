@@ -337,3 +337,9 @@ def test_home_drops_the_key_that_describes_the_marks_it_no_longer_draws():
     """The key says "the solid mark is the win rate and the dashed mark the break-even rate"; home
     hides those marks (each row says both in words), so a key describing them would be untrue."""
     assert declared(".screen:has(> .stage--home) .books-chart__key").get("display") == "none"
+
+
+def test_the_dropdown_script_closes_every_fold_on_home():
+    """The charges fold closes on Escape or a click outside, as the filter does."""
+    script = (API / "static" / "js" / "filter-dropdown.js").read_text(encoding="utf-8")
+    assert ".report-filter__phone, .home-charges" in script
