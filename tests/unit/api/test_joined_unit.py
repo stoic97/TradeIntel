@@ -168,3 +168,20 @@ def test_the_unit_is_read_from_the_days_not_the_readers_name(engine):
             sess.add(m.Trip(**{**row, "import_id": new.id}))
         sess.flush()
         assert outcomes.unit_of(new) is units.CONTRACT_DAY
+
+
+def test_the_process_page_reads_its_own_records_unit_beside_an_earlier_one(
+    covered_one_after_the_other,
+):
+    """/process sets the Global reading beside this one: its unit must not become the page's."""
+    html = covered_one_after_the_other.get("/process").text
+    assert "contract-day" not in html
+
+
+def test_the_every_broker_page_reads_the_unit_from_each_records_days(mixed, engine):
+    from services.production.api import all_brokers
+
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "rikk")).one()
+        # 8 of the record's 12 days are Global's: the page across brokers says contract-days.
+        assert all_brokers.unit_for(sess, trader) is units.CONTRACT_DAY
