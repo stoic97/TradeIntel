@@ -95,8 +95,10 @@ EXPIRY = {
     "again each day you trade.",
     "upstox": "Upstox ends this access each night around 3:30am, so you sign in on Upstox again "
     "each day you trade.",
-    # Dhan's: the second sentence of its connect footer, D9-signed on 1190 (comment 18505).
-    "dhan": "When your token expires, you paste a fresh one here.",
+    # Changed by hand for TICKET-1457: the 24 hours, when he is asked again, and that
+    # connecting again is generating a new token (no plan step, rikk's live walk; D9 there).
+    "dhan": "Dhan's token lasts 24 hours. When it ends, Scope asks you to connect again the next "
+    "time you open it: generate a new token, steps 2 to 4 once more.",
     "groww": "When your Groww token ends, you make a fresh one and paste it here.",
 }
 # (name, label, placeholder, helper, secret)
@@ -126,7 +128,8 @@ FIELDS = {
         ),
     ),
     "dhan": (
-        ("client_id", "Dhan Client ID", "The number on Dhan's API page", "", False),
+        # Changed by hand for TICKET-1457: the Client ID is digits, not the UCC (rikk's review).
+        ("client_id", "Dhan Client ID", "Client ID on your Dhan profile, digits only", "", False),
         ("token", "Access token", "The token Dhan made for you", "", True),
     ),
     "groww": (
@@ -212,27 +215,39 @@ STEPS = {
             (),
         ),
     ),
+    # Changed by hand for TICKET-1457: Dhan's screens one step each, as walked live on rikk's
+    # own Dhan account (25 Dec 2026): no plan step; D9 on that ticket.
     "dhan": (
         (
-            "Open Dhan's API page",
-            "Use the button above and log in to Dhan Web. Then your name (top right), My "
-            "Profile, DhanHQ Trading APIs. No developer sign-up is needed.",
+            "Open DhanHQ Trading APIs",
+            "The button opens your Dhan profile (log in to Dhan Web if asked). In the left menu, "
+            "under Manage Account, tap DhanHQ Trading APIs. No developer sign-up is needed.",
             (),
         ),
         (
-            "Generate an access token",
-            "Leave the switch on Access Token and fill in Dhan's form:",
+            "Check the switch says Access Token",
+            "Open the Generate Access Token / API Key tab. Check the switch at the top right says "
+            "Access Token, not API Key. If you see a Redirect URL box, you're on API Key: tap the "
+            "switch over to Access Token.",
+            (),
+        ),
+        (
+            "Fill in Dhan's form",
+            "Fill in Dhan's boxes as below, then tap Generate Access Token. Dhan's note under the "
+            "form is its standard wording for any token. Scope only reads your trades and never "
+            "places an order.",
             (
-                ("Application name", APP_NAME, True),
-                ("Postback URL", "Leave empty", False),
-                ("Validity", "The longest Dhan offers", False),
+                ("Application Name", APP_NAME, True),
+                ("Token validity", "24 Hours", False),
+                ("Postback URL (Optional)", "Leave empty", False),
             ),
         ),
         (
             "Copy the token and your Client ID",
-            "Tap Generate Access Token. Dhan shows the token only once, so keep its page open "
-            "while you copy it, and your Client ID from the same page. Paste both here and tap "
-            "Connect Dhan.",
+            "Tap the copy button beside your new token in Dhan's list, and paste it here. Dhan's "
+            "list shows when it expires, and you can revoke it there at any time. Your Client ID "
+            "is on your Dhan profile, under Profile Details, labelled Client ID. It is digits "
+            "only. Don't use the UCC next to it. Then tap Connect Dhan.",
             (),
         ),
     ),
@@ -257,7 +272,12 @@ STEPS = {
     ),
 }
 NAME = {"zerodha": "Zerodha", "upstox": "Upstox", "dhan": "Dhan", "groww": "Groww"}
-COUNT_WORDS = {3: "3 steps · about two minutes", 5: "5 steps · about two minutes"}
+# Changed by hand for TICKET-1457: Dhan's guide is four steps.
+COUNT_WORDS = {
+    3: "3 steps · about two minutes",
+    4: "4 steps · about two minutes",
+    5: "5 steps · about two minutes",
+}
 
 
 def _steps_of(html: str) -> list[str]:
@@ -394,7 +414,9 @@ def test_a_broker_he_signs_in_on_has_the_redirect_box_with_copy(key):
 def test_a_token_broker_has_no_redirect_box(key):
     html = cf.render_frame(key)
     assert "connect-frame__redirect" not in html
-    assert "Redirect URL" not in cf.said(html)
+    # Changed by hand for TICKET-1457: Dhan's steps name a Redirect URL only to say it means
+    # the wrong switch; no token broker has a redirect box or label of its own.
+    assert "Redirect URL for your" not in cf.said(html)
     assert "/callback" not in html
 
 

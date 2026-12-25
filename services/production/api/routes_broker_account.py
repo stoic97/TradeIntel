@@ -77,8 +77,10 @@ def fetch_now(request: Request, broker: str, csrf_token: str = Form(None), back:
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
         answer = sync(request, sess, trader)
-        if answer == broker_fetch.FAILED and _failed_kind(sess, trader, broker) == "not_carried":
-            answer = "not_carried"  # the broker answered; his record is what stopped it
+        kind = _failed_kind(sess, trader, broker) if answer == broker_fetch.FAILED else None
+        if kind in ("not_carried", "out_of_time"):
+            # The broker answered: his record, or the time the sync had, is what stopped it.
+            answer = kind
     if answer == broker_fetch.AGAIN:
         return RedirectResponse(reconnect, status_code=303)
     if answer == broker_fetch.NONE:
