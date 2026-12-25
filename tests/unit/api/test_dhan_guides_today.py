@@ -453,3 +453,51 @@ def test_no_dhan_step_on_any_page_says_my_profile_or_your_name(client):
         text = said(main_of(client.get(path).text))
         for claim in ("My Profile", "tap your name"):
             assert claim not in text, (path, claim)
+
+
+# ---------- the Dhan upload page names the file Dhan gives (390 px read of 25 Dec) ----------
+
+DHAN_CARD_TITLE = "Upload your Dhan Global Transactions file"
+DHAN_BUTTON = "Read my Dhan file"
+DHAN_GUIDE_TITLE = "Download your Dhan Global Transactions file"
+
+
+def _upload_parts(html: str) -> dict[str, str]:
+    """The upload card's heading, its button and the guide's title, as he reads them."""
+    card = re.search(r'<h2 class="[^"]*upload-box__title[^"]*"[^>]*>(.*?)</h2>', html, re.DOTALL)
+    button = re.search(r"<button\b[^>]*data-upload-button[^>]*>(.*?)</button>", html, re.DOTALL)
+    title = re.search(r'<h2 class="[^"]*guide__title[^"]*"[^>]*>(.*?)</h2>', html, re.DOTALL)
+    assert card and button and title
+    return {
+        "card": said(card.group(1)),
+        "button": said(button.group(1)),
+        "title": said(title.group(1)),
+    }
+
+
+def test_dhans_upload_page_names_the_global_transactions_file(client):
+    parts = _upload_parts(main_of(client.get("/upload?broker=dhan&mode=upload").text))
+    assert parts == {"card": DHAN_CARD_TITLE, "button": DHAN_BUTTON, "title": DHAN_GUIDE_TITLE}
+
+
+def test_dhans_upload_card_button_and_guide_title_never_say_tradebook(client):
+    html = main_of(client.get("/upload?broker=dhan&mode=upload").text)
+    for where, words in _upload_parts(html).items():
+        assert "tradebook" not in words.lower(), where
+    button = re.search(r"<button\b[^>]*data-upload-button[^>]*>", html).group(0)
+    assert "tradebook" not in unescape(button).lower(), "the script's button words too"
+
+
+def test_zerodhas_upload_page_keeps_its_tradebook_words(client):
+    parts = _upload_parts(main_of(client.get("/upload?broker=zerodha&mode=upload").text))
+    assert parts == {
+        "card": "Upload your Zerodha tradebook",
+        "button": "Read my Zerodha tradebook",
+        "title": "Export your Zerodha tradebook",
+    }
+
+
+def test_the_upload_tab_label_stays_universal(client):
+    html = client.get("/upload?broker=dhan&mode=upload").text
+    nav = re.search(r'<nav class="broker-tabs"[^>]*>(.*?)</nav>', html, re.DOTALL).group(1)
+    assert "Upload tradebook" in said(nav)
