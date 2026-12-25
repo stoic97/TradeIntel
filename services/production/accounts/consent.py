@@ -124,6 +124,26 @@ CURRENT = ConsentText(
 )
 
 
+CURRENT_V3 = dataclasses.replace(
+    CURRENT,
+    version="3",
+    reviewed=False,
+    what_we_store=CURRENT.what_we_store.replace(
+        "If you add a recovery email, we keep it to send you a password reset link and use it for "
+        "nothing else. ",
+        "A recovery email is optional, and nothing asks for it when you sign up. If you add one on "
+        'your Account page, we keep it to send you a password reset link, and the "Your day is '
+        'in" email only if you switch that on. Remove it on your Account page and it is deleted '
+        "at once. ",
+    ),
+)
+"""Version 3: version 2 with the recovery email's sentence made exact: optional, never asked at
+sign-up, used for the reset link and for the day-in email only when he switches that on, and
+deleted the moment he removes it. Every other sentence is version 2's, word for word. A draft,
+not in force: ``version_in_force`` stays on version 2 until the switch-on makes this the text in
+force, reviewed."""
+
+
 class _Reviewable(Protocol):
     """A consent wording with a version and whether it has been reviewed."""
 
