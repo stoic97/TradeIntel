@@ -205,7 +205,7 @@ def test_the_sorted_days_end_at_what_the_same_day_trades_came_to():
     days = SF.days_worst_to_best(RECORD)
     assert [d["iso"] for d in days[:5]] == [iso(d) for d, _ in WORST]
     assert days[-1]["cumulative"] == D(530)
-    assert "where the line ends is everything you closed the same day." in readable(
+    assert "where the line ends is what your same-day trades came to." in readable(
         fact_page("worst-days", RECORD)
     )
     assert "where the line ends is your whole result." in readable(fact_page("worst-days", SAME))
@@ -240,6 +240,51 @@ def test_the_whole_result_says_it_has_the_held_positions():
     assert "Your result for the whole period was +₹2,650." in readable(
         fact_page("worst-days", winners)
     )
+
+
+# ---------- 5. where the held line sits ----------
+
+
+def paragraphs(html: str) -> list[tuple[str, str]]:
+    """The head's paragraphs in page order, each as its tag and its words."""
+    head = html[html.index('class="title fact__title') : html.index('class="fact__notes"')]
+    return [
+        (tag, readable(words)) for tag, words in re.findall(r"(<p\b[^>]*>)(.*?)</p>", head, re.S)
+    ]
+
+
+def test_the_held_line_comes_right_after_the_whole_period_sentence():
+    """Six winning days, so no share of losses and the page says the whole period: the six come
+    to 2,650, and with W and L to 6,650. The five smallest are 1,650; the other day is 1,000."""
+    page = fact_page("worst-days", [*(t for t in SAME if t.is_win), *HELD])
+    said = paragraphs(page)
+    whole = "Your result for the whole period was +₹6,650, held positions included."
+    assert whole in [words for _, words in said]
+    at = [words for _, words in said].index(whole)
+    tag, words = said[at + 1]
+    assert "data-held-left-out" in tag and words == HELD_LINE
+    assert said[at + 2][1] == "The other day was net +₹1,000."
+    lines = held_lines(page)
+    assert len(lines) == 1 and "href=" in lines[0]
+
+
+def test_with_no_other_day_nothing_follows_the_held_line():
+    five = [t for t in SAME if t.is_win][:5]
+    said = paragraphs(fact_page("worst-days", [*five, *HELD]))
+    assert [words for _, words in said][-1] == HELD_LINE
+    assert said[-2][1].endswith("held positions included.")
+
+
+@pytest.mark.parametrize(
+    ("key", "before"),
+    [
+        ("worst-days", "Your five worst days: −₹2,100. Your other 7 days: +₹2,630."),
+        ("best-days", "Those five days came to +₹2,600."),
+    ],
+)
+def test_with_no_whole_period_sentence_it_comes_right_after_the_five_days(key, before):
+    said = [words for _, words in paragraphs(fact_page(key, RECORD))]
+    assert said[said.index(before) + 1] == HELD_LINE
 
 
 # ---------- every position held ----------
