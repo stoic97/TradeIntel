@@ -18,7 +18,7 @@
     <p class="hs-chipline jx-chipline">{%- if chip %}{{ broker_logo(chip.broker, 20) }}<span class="hs-chipline__name">{{ chip.broker.name }}</span><span class="hs-chipline__dot" aria-hidden="true">·</span><span class="hs-chipline__state">{{ chip.state }}</span>{% endif %}<a class="jx-chipline__up" href="/journals">{{ WW.BACK }}</a></p>
     <h1 class="title">{{ WW.TITLE }}</h1>
     {%- if week %}
-    <nav class="wk-steps" aria-label="Weeks in your file" data-wk="steps">
+    <nav class="wk-steps" data-wk="steps">
       {%- if earlier %}<a class="wk-step" href="/week?week={{ earlier.isoformat() }}">{{ WW.EARLIER.format(date=earlier.isoformat()|day) }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_EARLIER }}</span>{% endif %}
       <span class="wk-step__now">{{ week.dates }}</span>
       {%- if later %}<a class="wk-step" href="/week?week={{ later.isoformat() }}">{{ WW.LATER.format(date=later.isoformat()|day) }}</a>{% else %}<span class="wk-step wk-step--off">{{ WW.NO_LATER }}</span>{% endif %}
