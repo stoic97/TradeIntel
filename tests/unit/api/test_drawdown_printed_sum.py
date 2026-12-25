@@ -66,8 +66,8 @@ def fall_line(html: str) -> Decimal:
 
 def fall_column(html: str) -> Decimal:
     """The Fall column of "Your max drawdown, as numbers" on the money page."""
-    table = plain(html.split("Your max drawdown, as numbers")[-1].split("</table>")[0])
-    return rupees(table)
+    table = html.split("Your max drawdown, as numbers")[-1].split("</table>")[0]
+    return rupees(plain(table.replace("</td>", " ")))  # the next cell is a count of days
 
 
 def result_column(html: str) -> list[Decimal]:
