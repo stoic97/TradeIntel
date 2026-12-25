@@ -147,13 +147,18 @@ def test_no_holding_is_named_when_the_group_lost():
 
 def verdict_line(trips) -> str:
     html = page(trips=trips)
-    h1 = html[html.index('<h1 class="title fact__title">') :]
+    h1 = html[html.index('<h1 class="title fact__title') :]
+    h1 = h1[h1.index(">") + 1 :]
     return readable(h1[: h1.index("</h1>")])
 
 
 def test_the_page_opens_on_the_result():
+    # Changed by hand in the Scope home review (rikk, 25 Dec 2026): the stocks book is
+    # Shree Cement +1,300 and INFY -200, so +1,100; the sentence names the book first so it adds
+    # up to the whole file, -2,520 + 1,100 = -1,420 (the old one read as -2,520 + 1,300).
     assert verdict_line(options() + stocks()) == (
-        "Your option trades lost ₹2,520. Shree Cement, held up to 300 days, made back ₹1,300 of it."
+        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made back ₹1,100 of "
+        "it; Shree Cement, held up to 300 days, made ₹1,300."
     )
 
 

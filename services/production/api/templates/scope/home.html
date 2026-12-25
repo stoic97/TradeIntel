@@ -23,8 +23,8 @@
 </header>
 {% endblock %}
 {% block content %}{% if view.groups is defined %}{{ group_list(view.groups) }}{% endif %}{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% elif charges is defined and charges %}{% include "scope/_charges_line.html" %}{% endif %}
-  <p class="label">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
-  <h1 class="title fact__title">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
+  <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
+  <h1 class="title fact__title home__verdict">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
   {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
   <p class="body-small home__process"><a class="link" href="/process">Your process: risk, sizing, under a drop, day control, consistency ›</a></p>
   <p class="label label--plain home__heading">Your books</p>
@@ -61,7 +61,7 @@
   <p class="label label--plain home__heading">Four chapters</p>
   <ol class="home__chapters">
     {%- for c in chapters %}
-    <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><span class="label">{{ Figure(c.number, "chapter") }} · {{ c.name }}{% if c.opened %} · Read{% endif %}</span>
+    <li class="home__chapter{% if c.opened %} home__chapter--read{% endif %}"><span class="label">{{ Figure(c.number, "chapter") }} · {{ c.name }}{% if c.opened %} · Opened{% endif %}</span>
       <p class="body">{% include "scope/_hub_answer.html" %}</p>
       {{ button("Open chapter " ~ c.number, href=c.href, kind="text") }}
     </li>
@@ -75,4 +75,4 @@
   {% include "scope/_refused.html" %}
   {% include "scope/_lineage.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ asset('js/dial-hold.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('js/dial-hold.js') }}" defer></script><script src="{{ asset('js/header-compact.js') }}" defer></script>{% endblock %}

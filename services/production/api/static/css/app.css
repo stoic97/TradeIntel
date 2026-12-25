@@ -246,6 +246,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 /* Scope home's verdict by book and its chapters (TICKET-823); the kit draws neither. */
 .home__start { margin-top: var(--space-4); }
 .home__heading { margin-top: var(--space-5); }
+.home__eyebrow { margin-top: var(--space-6); }
 .home__books, .home__chapters { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
 .home__book, .home__chapter { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
 .home__book-head { display: flex; justify-content: space-between; gap: var(--space-3); }
@@ -418,6 +419,18 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   .screen:has(> .stage:not(.stage--door)) > .stage { grid-column: 2; grid-row: 2; position: sticky; top: 104px; margin-top: var(--space-8); padding-bottom: var(--space-6); border-radius: var(--radius-card); }
   .screen:has(> .stage:not(.stage--door)) > .screen__body { grid-column: 3; grid-row: 2; max-width: none; margin: 0; padding: var(--space-8) 0 0; }
   .stage .scope { width: min(100%, 460px); }
+  /* The dial card is pinned beside the story, so it is never taller than the screen under the
+     header: the dial gives way to the height, and the Start here card under it stays in view. */
+  .screen:has(> .stage:not(.stage--door)) > .stage { max-height: calc(100vh - 104px - var(--space-4)); display: flex; flex-direction: column; transition: top 0.2s ease, max-height 0.2s ease; }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial { flex: 1 1 auto; min-height: 0; }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { height: 100%; width: auto; max-width: 100%; aspect-ratio: 720 / 560; margin-inline: auto; }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope--desktop .scope__svg { width: 100%; height: 100%; }
+  /* Scope home: once the page scrolls the header is 56px, not 72px (header-compact.js), and the
+     pinned card moves up with it. */
+  .bottom-nav { transition: height 0.2s ease; }
+  .bottom-nav[data-compact] { height: 56px; }
+  .screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door) { top: 72px; max-height: calc(100vh - 72px - var(--space-4)); }
+  .home__verdict { font-size: clamp(26px, 2.2vw, 32px); line-height: 1.22; }
 
   /* The door (TICKET-857): the phone's shape at the page's width. The navy band runs edge to
      edge, its words start where the form's do (the 760px column and its 64px gutter), and the

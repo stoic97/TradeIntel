@@ -1006,7 +1006,7 @@ def _books_bar(row: BookBar, x: Callable[[object], float], zero: float) -> Marku
         cls = "chart__hatch books-chart__fill books-chart__fill--hatched"
     else:  # a result printed as ₹0 is plain, as the figure beside it is
         cls = f"books-chart__fill books-chart__fill--{formatting.tone(row.net)}"
-    label = f"{row.name}: {written} on {formatting.count(row.trades)} {units.noun()}"
+    label = f"{row.name}: {written} on {formatting.count(row.trades)} {units.noun(row.trades)}"
     svg = (
         f'<svg class="books-chart__bar" viewBox="0 0 {BOOKS_W} {BOOKS_BAR_H}" width="100%" '
         f'role="img" aria-label="{escape(label)}">'
@@ -1095,8 +1095,10 @@ def _books_axis(lo: Decimal, hi: Decimal, x: Callable[[object], float]) -> Marku
     rates = rate_axis_across(0, 100, 50, y, top=0, bottom=4)
     return Markup(
         '<div class="books-chart__axes">'
+        '<p class="books-chart__axis-name">Result</p>'
         f'<svg class="books-chart__axis" viewBox="0 0 {BOOKS_W} {BOOKS_AXIS_H}" width="100%" '
         'aria-hidden="true" focusable="false">' + "".join(out) + "</svg>"
+        '<p class="books-chart__axis-name">Win rate and break-even, out of 100</p>'
         f'<svg class="books-chart__axis" viewBox="0 0 {BOOKS_W} {BOOKS_AXIS_H + 4}" width="100%" '
         f'aria-hidden="true" focusable="false">{rates}</svg></div>'
     )
