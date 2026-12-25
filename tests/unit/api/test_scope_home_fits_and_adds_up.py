@@ -319,3 +319,16 @@ def test_home_says_your_books_once():
     """"Your books" heads the section; the chart's own "Each book on one scale" under it said the
     section twice (its key already says every book is on one rupee scale)."""
     assert declared(".screen:has(> .stage--home) .books-chart__title").get("display") == "none"
+
+
+
+# ---------- rikk's third review: the books as one compact row each ----------
+
+
+def test_on_home_each_book_is_one_compact_row():
+    """Name, bar and result on one line on a shared zero, then its trades and win rate small under
+    it; the two-mark track goes, its sentence says the same."""
+    row = declared(".screen:has(> .stage--home) .books-chart__row")
+    assert row.get("display") == "grid" and "grid-template-areas" in row, row
+    assert declared(".screen:has(> .stage--home) .books-chart__head").get("display") == "contents"
+    assert declared(".screen:has(> .stage--home) .books-chart__rate").get("display") == "none"

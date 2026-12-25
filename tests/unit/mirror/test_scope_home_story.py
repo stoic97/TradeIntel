@@ -61,7 +61,31 @@ def test_start_here_reads_as_the_why_under_the_headline(client):
     at = body.index("data-start-here=")
     lead = body[body.rindex("<section", 0, at) : body.index("</section>", at)]
     assert lead.startswith('<section class="home-lead"'), lead[:80]
-    assert re.search(r'<h2 class="home-lead__title"[^>]*>Start here: [A-Z]', lead), lead[:300]
+    # rikk's third review (25 Dec 2026): "Start here: Behaviour" then "Scope into your behaviour"
+    # named the part twice; the button names it, the shaded wedge shows it.
+    assert re.search(r'<h2 class="home-lead__title"[^>]*>Start here</h2>', lead), lead[:300]
     sides = re.findall(r'<p class="home-lead__side">', lead)
     assert len(sides) in (1, 2), lead
     assert 'class="btn btn--primary"' in lead and "btn--block" not in lead
+
+
+def test_several_years_each_have_their_review(client, monkeypatch):
+    """rikk's third review: "Your 2026 in review ... if there are multiple years, how do we show
+    this?" Each year he traded, oldest first, one link each."""
+    from services.production.api import routes_mirror
+
+    monkeypatch.setattr(routes_mirror.YV, "years", lambda trips: [2024, 2025, 2026])
+    body = body_of(client.get("/mirror").text)
+    said = body[body.index('class="body home__year"') :]
+    said = said[: said.index("</p>")]
+    assert re.findall(r'href="/year/(\d{4})"', said) == ["2024", "2025", "2026"], said
+    assert "Your years in review:" in said
+
+
+def test_one_year_keeps_its_one_line(client, monkeypatch):
+    from services.production.api import routes_mirror
+
+    monkeypatch.setattr(routes_mirror.YV, "years", lambda trips: [2026])
+    body = body_of(client.get("/mirror").text)
+    assert '<a class="link" href="/year/2026">Your 2026 in review</a>' in body
+    assert "Your years in review:" not in body
