@@ -25,9 +25,11 @@ answers in a word what happened. A run that does not finish is kept by its kind
 (``broker_connection.note_sync_failed``), so the accounts list can say why.
 
 **A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
-so it needs every file his record was read from. If one of them can't be opened, or is not in
-Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
-is written, the since-point stays, the page opens as usual, and the log says why by its kind.
+so it needs every file his record was read from. Dhan's trade-level file, its Global
+Transactions file, or both joined are carried (``dhan_trades.joins``). If one of them can't be
+opened, or is in no Dhan shape (a file from another broker), the fetch stops before it calls
+Dhan: nothing is written, the since-point stays, the page opens as usual, and the log says why by
+its kind.
 
 ``sync`` is the run the step-3 Syncing page starts after a connect (``connect_sync``): the same
 run with no wait, which also says each part as it finishes (the key opened, his trades pulled,
@@ -170,7 +172,12 @@ def _earlier_texts(
 
 
 def _first_day(earlier: list[str]) -> date:
-    """With no fetch yet: the last day already in his record (fetched again whole), else a year."""
+    """With no fetch yet: the first day his files hold when one is a Global Transactions file
+    (its days come again with times), else the last day already in his record (fetched again
+    whole), else a year."""
+    held = dt.first_day_held(earlier)
+    if held is not None:
+        return held
     days = [
         line[:10]
         for text in earlier
@@ -252,7 +259,7 @@ def _fetcher(
         if since is not None and now - since < gap:
             raise _TooSoon
         progress(OPENED)
-        earlier = _earlier_texts(request, sess, trader)
+        earlier = _earlier_texts(request, sess, trader, carries=dt.joins)
         start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
         client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
         trades = client.trades(

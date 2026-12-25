@@ -27,6 +27,15 @@ Field by field, from Dhan's Trade History response (docs, read 18 Dec 2026):
 
 Dhan's per-trade charges (``stt``, ``brokerageCharges`` and the rest) are not carried: the
 tradebook has no charges column, so the record is gross either way, as it is for a file.
+
+**A record that holds a Global Transactions file** (Dhan Web's day-level download, read alone
+or joined with the trade-level file, ``dhan_joined``) is written as the two files joined: the
+fetched rows and the earlier trade-level rows as one trade-level part, every earlier Global row as
+the other. The join's own rule then decides each day: a day with trade-level fills is read from
+them (the fetched fills win, with their times) and that day's Global row is set aside; a Global
+day the fetch does not cover is kept as it was. An earlier trade-level row is replaced only on a
+day the fetch brought fills for, so a fetch that reaches back past what Dhan answers never
+shortens the record.
 """
 
 from __future__ import annotations
@@ -37,7 +46,8 @@ import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from services.production.ctr.adapters import dhan_tradebook
+from services.production.ctr.adapters import dhan_global, dhan_joined, dhan_tradebook
+from services.production.ctr.adapters.table import RowRejected
 
 _SEGMENTS = {
     "NSE_EQ": ("NSE", "Equity"),
@@ -141,6 +151,78 @@ def carries(text: str) -> bool:
     )
 
 
+def _first_cells(text: str) -> tuple[str, ...]:
+    lines = text.lstrip("\ufeff").splitlines()
+    return tuple(h.strip() for h in next(csv.reader(lines[:1]), [])) if lines else ()
+
+
+def _parts(text: str) -> dict[str, str] | None:
+    """An earlier file by Dhan format: the trade-level file, Global Transactions, or both joined
+    (split back into each); None for a file in no Dhan shape."""
+    if carries(text):
+        return {dhan_tradebook.FORMAT_ID: text}
+    first = _first_cells(text)
+    if first == dhan_global.HEADER:
+        return {dhan_global.FORMAT_ID: text}
+    if first == dhan_joined.HEADER:
+        return dhan_joined.split(text)
+    return None
+
+
+def joins(text: str) -> bool:
+    """Whether an earlier file can be in a fetched record: the trade-level file, Global
+    Transactions, or both joined. A file from another broker can't."""
+    return _parts(text) is not None
+
+
+def _rows(text: str) -> list[str]:
+    return [line for line in text.lstrip("\ufeff").splitlines()[1:] if line.strip()]
+
+
+def _held_globals(previous: list[str]) -> list[str]:
+    return [
+        p[dhan_global.FORMAT_ID] for p in map(_parts, previous) if p and dhan_global.FORMAT_ID in p
+    ]
+
+
+def first_day_held(previous: list[str]) -> date | None:
+    """When his record holds a Global file: the first day any of his files holds, so the first
+    fetch's timed fills replace the Global days. None when it holds no Global file."""
+    if not _held_globals(previous):
+        return None
+    days: list[date] = []
+    for parts in filter(None, map(_parts, previous)):
+        for line in _rows(parts.get(dhan_tradebook.FORMAT_ID, "")):
+            try:
+                days.append(date.fromisoformat(line[:10]))
+            except ValueError:
+                continue
+        for line in _rows(parts.get(dhan_global.FORMAT_ID, "")):
+            try:
+                days.append(dhan_global.trading_day(next(csv.reader([line]))[0]))
+            except (RowRejected, IndexError):
+                continue
+    return min(days) if days else None
+
+
+def _joined_record(previous: list[str], fresh: list[str], cutoff: str) -> str:
+    """The record as the two files joined (``dhan_joined``): see the module's last paragraph."""
+    fetched_days = {line[:10] for line in fresh}
+    keep: list[str] = []
+    for parts in filter(None, map(_parts, previous)):
+        keep.extend(
+            line
+            for line in _rows(parts.get(dhan_tradebook.FORMAT_ID, ""))
+            if line[:10] < cutoff or line[:10] not in fetched_days
+        )
+    globals_: list[str] = []
+    for text in _held_globals(previous):
+        globals_.extend(line for line in _rows(text) if line not in globals_)
+    trade_text = "\n".join([",".join(dhan_tradebook.HEADER), *fresh, *keep]) + "\n"
+    global_text = "\n".join([",".join(dhan_global.HEADER), *globals_]) + "\n"
+    return dhan_joined.join(trade_text, global_text)
+
+
 def record_text(previous: list[str], fetched: str, *, from_day: date) -> str:
     """His record as one tradebook: the earlier files' rows before ``from_day``, then the fetch.
 
@@ -150,12 +232,14 @@ def record_text(previous: list[str], fetched: str, *, from_day: date) -> str:
     so a record it writes is never shorter than the one it read.
     """
     header = ",".join(dhan_tradebook.HEADER)
-    keep: list[str] = []
     cutoff = from_day.isoformat()
+    fresh = [line for line in fetched.splitlines()[1:] if line.strip()]
+    if _held_globals(previous):
+        return _joined_record(previous, fresh, cutoff)
+    keep: list[str] = []
     for text in previous:
         if not carries(text):
             continue
         lines = text.lstrip("\ufeff").splitlines()
         keep.extend(line for line in lines[1:] if line.strip() and line[:10] < cutoff)
-    fresh = [line for line in fetched.splitlines()[1:] if line.strip()]
     return "\n".join([header, *fresh, *keep]) + "\n"
