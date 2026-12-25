@@ -60,6 +60,9 @@
       {%- include "_set_aside_kinds.html" %}
     </dd>
     <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
+    {%- if calc is defined and calc %}
+    <dt>Charges in the file</dt><dd>{{ charges_words.WHAT_WE_READ }}</dd>
+    {%- endif %}
     {%- if held_unsettled is defined and held_unsettled %}
     {#- options the exchange closed at expiry, whose settlement we can't work out
         yet. New words, for D9 on the ticket. -#}
@@ -70,11 +73,14 @@
   <p class="body-small">Options your file never closes, held past their expiry. Scope does not hold the underlying's close on that day, so {{ "it is" if held_unsettled == 1 else "they are" }} not in your figures.</p>
   {%- endif %}
   <a class="link import__next" href="/">See your record — what these trades say, with the trades behind every line.</a>
-  {%- if charges_offered is defined and charges_offered %}
+  {%- if calc is defined and calc %}
+  {#- No rupee figure here: his guess is asked before anything is shown. -#}
+  {% include "scope/_change_brokerage.html" %}
+  {%- elif charges_offered is defined and charges_offered %}
   <a class="link import__next" href="/imports/{{ imp.id }}/charges">Add charges, if you have them: a file from your broker.</a>
   {%- endif %}
   {%- if not imp.fees_available and not charges_known %}
-  <p class="gross-line">This export has no charges column, so every rupee figure from it is gross — before brokerage and taxes. We do not estimate what is not in the file.</p>
+  <p class="gross-line">This export has no charges column, so every rupee figure from it is gross — before brokerage and taxes. {{ charges_words.NOT_CALCULATED }}</p>
   {%- endif %}
   {%- if rejected %}
   <section class="import__section">

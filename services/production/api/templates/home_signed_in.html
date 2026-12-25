@@ -10,6 +10,9 @@
 {% block content %}
 <div class="hs">
   {% include "home/_top_row.html" %}
+  {%- if charges_told is defined and charges_told %}
+  <p class="demo-line hs-told" role="status">{{ charges_words.TOLD_ONCE }}</p>
+  {%- endif %}
   {% include "home/_account_progress.html" %}
   {% include "home/_recently.html" %}
   {%- if rules_home %}{{ rules_line(rules_home) }}{% endif %}
