@@ -221,20 +221,28 @@ def test_a_level_result_reads_as_level():
 # The rows on the page ------------------------------------------------------------------
 
 
+def _meta(body: str, book: str) -> str:
+    """A book's line under its bar on home's chart: its trades, and its worst day."""
+    row = body[body.index(f'<p class="books-chart__name">{book}') :]
+    return readable(row[row.index('<p class="books-chart__meta">') :].split("</p>", 1)[0])
+
+
 def test_each_book_has_a_row_with_one_line():
-    body = text()
-    assert "Crude options −₹2,400 20 trades. Worst day: 05 Jan 2026, −₹500." in body
-    assert "NIFTY options −₹100 20 trades. Worst day: 02 Feb 2026, −₹150." in body
-    assert "Other options −₹20 5 trades. Worst day: 01 May 2026, −₹10." in body
-    assert (
-        "Stocks and ETFs +₹1,100 3 trades. Shree Cement made ₹1,300, held up to 300 days." in body
-    )
+    # Moved by hand (rikk's tenth review of Scope home, 26 Dec 2026): home's list under the chart left; each chart row says its worst day
+    # (the fixture's docstring above: crude 05 Jan at -500, NIFTY 02 Feb at -150, SENSEX's three
+    # -10 days from 01 May, INFY's two -100 days).
+    body = page()
+    assert _meta(body, "Crude options") == "20 trades · Worst day: 05 Jan 2026, −₹500"
+    assert _meta(body, "NIFTY options") == "20 trades · Worst day: 02 Feb 2026, −₹150"
+    assert _meta(body, "Other options") == "5 trades · Worst day: 01 May 2026, −₹10"
+    stocks = _meta(body, "Stocks and ETFs")
+    assert stocks.startswith("3 trades") and stocks.endswith(", −₹100"), stocks
+    assert "Worst day: " in stocks, stocks
 
 
 def test_a_single_trade_reads_in_the_singular():
-    assert "Other options −₹500 1 trade. Worst day: 05 Jan 2026, −₹500." in text(
-        trips=[t("2026-01-05", -500)]
-    )
+    body = page(trips=[t("2026-01-05", -500)])
+    assert _meta(body, "Other options") == "1 trade · Worst day: 05 Jan 2026, −₹500"
 
 
 def test_the_books_say_no_more_than_the_record():

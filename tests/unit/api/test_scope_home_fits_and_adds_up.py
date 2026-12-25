@@ -445,3 +445,27 @@ def test_other_options_is_a_pill_like_the_filter_on_home():
 def test_other_options_closes_on_escape_and_a_click_outside():
     js = (API / "static" / "js" / "filter-dropdown.js").read_text(encoding="utf-8")
     assert ".books-chart__other" in js
+
+
+def test_a_book_row_names_its_worst_day_and_opens_it():
+    """The line under each bar ends on the day the book lost most, the day a trader remembers,
+    opening that day (the words of home's old list: "Worst day: 05 Jan 2026, −₹500")."""
+    from decimal import Decimal
+
+    from services.production.api import charts
+
+    row = charts.BookBar("Crude options", Decimal(-2400), 20, None, None, None, None, "thin",
+                         held=3, worst_day="2026-01-05", worst_net=Decimal(-500))
+    html = charts._books_row(row, lambda v: 0.0, 0.0)
+    meta = html[html.index('<p class="books-chart__meta">') :].split("</p>", 1)[0]
+    assert readable(meta) == "20 trades · 3 held past the day · Worst day: 05 Jan 2026, −₹500"
+    assert 'href="/mirror/day/2026-01-05"' in meta
+    never = charts.BookBar("Crude options", Decimal(100), 2, None, None, None, None, "thin")
+    html = charts._books_row(never, lambda v: 0.0, 0.0)
+    assert "Worst day" not in html
+
+
+def test_on_a_laptop_the_worst_day_sits_under_the_result():
+    css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
+    laptop = css[css.index("@media (min-width: 1024px)") :]
+    assert ".screen:has(> .stage--home) .books-chart__worst { float: right; }" in laptop
