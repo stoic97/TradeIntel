@@ -65,11 +65,22 @@ def declared(selector: str) -> dict[str, str]:
 # ---------- the headline adds up to the dial ----------
 
 
+def detail_line(trips) -> str:
+    html = page(trips=trips)
+    if 'class="body home__verdict-detail"' not in html:
+        return ""
+    said = html[html.index('class="body home__verdict-detail"') :]
+    return readable(said[said.index(">") + 1 : said.index("</p>")])
+
+
 def test_the_headline_names_the_book_when_it_holds_more_than_the_standout():
-    assert verdict_line(options() + stocks()) == (
-        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made back ₹1,100 of "
-        "it; Shree Cement, held up to 300 days, made ₹1,300."
+    # rikk's review of localhost (25 Dec 2026): the headline says the two figures that add up to
+    # the dial; the holding that made most of it is a line under it, not a fifth line of headline.
+    trips = options() + stocks()
+    assert verdict_line(trips) == (
+        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made back ₹1,100 of it."
     )
+    assert detail_line(trips) == "Shree Cement, held up to 300 days, made ₹1,300 of that."
 
 
 def test_a_book_that_made_more_than_the_options_lost_is_not_said_to_make_it_back():
@@ -80,15 +91,16 @@ def test_a_book_that_made_more_than_the_options_lost_is_not_said_to_make_it_back
         t("2026-06-01", 1000, "TCS", is_option=False),
     ]
     assert verdict_line(trips) == (
-        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made ₹3,000; "
-        "Shree Cement, held up to 300 days, made ₹2,000."
+        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made ₹3,000."
     )
+    assert detail_line(trips) == "Shree Cement, held up to 300 days, made ₹2,000 of that."
 
 
 def test_one_holding_that_is_the_whole_book_keeps_its_one_sentence():
     # INFY +700 is the whole book: naming the book too would say the same figure twice.
     trips = options() + [t("2026-06-01", 700, "INFY", is_option=False)]
     assert verdict_line(trips) == "Your option trades lost ₹2,520. INFY made back ₹700 of it."
+    assert detail_line(trips) == ""
 
 
 # ---------- words that run together, and plurals ----------
@@ -207,3 +219,17 @@ def test_on_a_laptop_home_folds_the_filter_into_one_line():
 def test_on_home_the_broker_line_is_slim():
     chip = declared(".screen:has(> .stage--home) .account-chip")
     assert chip.get("border") == "0" and chip.get("padding") == "0", chip
+
+
+def test_the_charges_basis_is_one_compact_unit_on_home():
+    """Five lines 40px apart sat above the headline; the same words, tight, and the two taps on one
+    line. Home only: gross-line is every page's class."""
+    lines = declared(".screen:has(> .stage--home) .screen__body > .gross-line")
+    assert lines.get("margin") == "var(--space-1) 0", lines
+    for tap in (".charges-tap", ".charges-tap__change"):
+        inline = declared(f".screen:has(> .stage--home) .screen__body > {tap}")
+        assert inline.get("display") == "inline-block", (tap, inline)
+
+
+def test_the_filter_line_sits_close_to_the_broker_line_on_home():
+    assert declared(".screen:has(> .stage--home) .report-filter").get("margin") == "0", "no gap"
