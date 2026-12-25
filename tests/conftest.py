@@ -26,6 +26,7 @@ from services.production.accounts import auth
 from services.production.accounts.file_store import generate_key
 from services.production.api import app as app_module
 from services.production.api import limits
+from services.production.ctr.adapters import units
 from services.production.db.session import dispose_all_engines, make_engine, run_migrations
 from tests.helpers import shards, timing_ledger, worker_groups
 
@@ -139,6 +140,15 @@ def _cached_code_version() -> str:
     if _code_version is None:
         _code_version = REAL_CODE_VERSION()
     return _code_version
+
+
+@pytest.fixture(autouse=True)
+def record_unit_put_back():
+    """Every test starts counting trades, and puts back the unit it found. A test that calls
+    ``loader.load_for`` directly makes its record's unit current in the test's own context, not a
+    request's, so a Global record's contract-days would reach the next test's pages."""
+    with units.counting(units.TRADE):
+        yield
 
 
 @pytest.fixture(autouse=True)
