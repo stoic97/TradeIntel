@@ -264,7 +264,14 @@ def test_your_process_says_the_field_in_place_and_puts_those_rows_last(timeless)
     assert "execution" in lacking, [k for k, _ in rows]
     assert [k for k, _ in rows][-len(lacking) :] == lacking
     sizing = dict(rows)["sizing"]
-    assert f"Your size after a loss: {TIMES_SAID}." in _text(sizing)
+    line = re.search(
+        r'<p class="body process__line">(?:(?!</p>).)*?data-missing.*?</p>', sizing, re.S
+    )
+    assert line is not None, sizing  # the line keeps its label, its state a tag of its own
+    label = re.search(r'<span class="process__label">(.*?)</span>', line.group(0), re.S)
+    assert label is not None and _text(label.group(1)).strip() == "Your size after a loss"
+    assert TIMES_SAID in _text(line.group(0))
+    assert ": Not in your file:" not in text  # no sentence joins a label and its state
     assert 'href="/mirror/fact/size' not in sizing  # never a link into a page with nothing
 
 
