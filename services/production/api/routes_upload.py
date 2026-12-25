@@ -808,7 +808,8 @@ def _headline_figures(trips: list[mx.Trip]) -> dict[str, tuple[str, Decimal]]:
     with one option book it repeated that book's figure under a second label."""
     out = {book.label: (book.label, book.net) for book in mx.verdict(trips).books}
     worst = mx.five_worst_days(trips)
-    out[WORST_DAYS_ROW] = (f"Your {formatting.worst_days(len(worst.days))}", worst.sum)
+    if worst.days:  # none when every position was held past its day
+        out[WORST_DAYS_ROW] = (f"Your {formatting.worst_days(len(worst.days))}", worst.sum)
     return out
 
 
