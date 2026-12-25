@@ -109,7 +109,10 @@ def test_one_holding_that_is_the_whole_book_keeps_its_one_sentence():
 
 def test_no_summary_on_the_home_page_is_a_flex_or_grid_box():
     """A flex or grid box drops the white space between its children ("its8instruments")."""
-    for selector in (".books-chart__other > summary",):  # home's list left (ninth review)
+    for selector in (
+        ".books-chart__other > summary",  # home's list left (ninth review)
+        ".screen:has(> .stage--home) .books-chart__other > summary",  # its pill (tenth review)
+    ):
         display = declared(selector).get("display", "")
         assert not re.match(r"^(inline-)?(flex|grid)\b", display), (selector, display)
 
@@ -417,3 +420,28 @@ def test_on_a_laptop_a_book_rows_trades_line_spans_the_row():
     css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
     laptop = css[css.index("@media (min-width: 1024px)") :]
     assert '"name bar result" "meta meta meta"' in laptop, laptop[:300]
+
+
+# ---------- rikk's tenth review (26 Dec 2026): Other options opens as a dropdown, as the filter does ----------
+
+
+def test_other_options_opens_as_a_scrolling_panel_on_home():
+    """Opened in place, its rows pushed the report links down the page; on home it opens over
+    them, as the filter and the charges do, and scrolls when the instruments are many."""
+    chart = (API / "templates" / "scope" / "_books_chart.html").read_text(encoding="utf-8")
+    assert '<div class="books-chart__other-panel">' in chart
+    panel = declared(".screen:has(> .stage--home) .books-chart__other-panel")
+    assert panel.get("position") == "absolute" and panel.get("overflow") == "auto", panel
+    assert "max-height" in panel, panel
+    fold = declared(".screen:has(> .stage--home) .books-chart__other")
+    assert fold.get("position") == "relative", fold
+
+
+def test_other_options_is_a_pill_like_the_filter_on_home():
+    pill = declared(".screen:has(> .stage--home) .books-chart__other > summary")
+    assert pill.get("border-radius") == "999px" and pill.get("display") == "inline-block", pill
+
+
+def test_other_options_closes_on_escape_and_a_click_outside():
+    js = (API / "static" / "js" / "filter-dropdown.js").read_text(encoding="utf-8")
+    assert ".books-chart__other" in js
