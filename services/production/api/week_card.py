@@ -1,22 +1,26 @@
-"""Your week: the week just closed, beside his own usual week.
+"""Your week: the latest closed week in his tradebook, beside his own usual week.
 
-One card on home from Monday. Its figures are his own: the week's trades, its result after
-charges and how many of them made money, each set beside his usual week, the middle of his own
-last 8 weeks. Never another trader's, no cause, no advice, and nothing is sent to him.
+Its figures are his own: the week's trades, its result after charges and how many of them made
+money, each set beside his usual week, the middle of his own last 8 weeks with trades. Never
+another trader's, no cause, no advice, and nothing is sent to him.
 
-Decided here:
+Decided here (the founder's ruling on the UAT of Your week, 25 Dec 2026, and its amendments):
 
-* **A week** is Monday to Friday. A trade counts in the week of the day he closed it, in the
-  instrument's zone, as the calendar and the trade list's "Date closed" count it.
-* **The week just closed** is the last Monday-to-Friday that has ended: on Saturday and Sunday
-  it is this week, on any weekday it is last week.
-* **The card shows only when his record reaches that week** (his last trade closed on or after
-  its Monday). A record that stops earlier is an old file, and "no trades" would not be true of
-  a week the file never covered.
-* **His usual week:** the earlier weeks are the 8 before it, counted only from the week of his
-  first trade, a week inside his record with no trades counting as 0. Usual trades is their
-  lower middle (a count he did trade); usual result is their middle (the mean of the two middle
-  ones when the count is even), in rupees. Fewer than 4 earlier weeks give no usual week.
+* **A week** is Monday to Friday. Only same-day trades count (``mx.same_day_trips``), each in the
+  week of its trading day, as Your last session, Home and Your process count them. A position
+  held past the day is in no week's figures; the week it opened in says so in one line, in
+  Your process's words (``formatting.held_not_counted``).
+* **The week shown** is read from his tradebook, never from today's calendar week: the latest
+  Monday-to-Friday with a same-day trade in his file that has ended by today. Only the newest
+  week of a file still being traded waits until it ends. ``want`` opens an earlier closed week
+  with trades; any other date falls back to the latest.
+* **His usual week** is the middle of his last 8 weeks before it that have trades in the file.
+  Weeks with no trades between them are skipped, not counted as zero. Usual trades and usual
+  made money are their lower middle (a count he did reach); usual result is their middle (the
+  mean of the two middle ones when the count is even), in whole rupees. Fewer than 4 such weeks
+  give no usual week.
+* **Each result is the sum of its trades as printed** (``scope_map.trade_nets`` over the whole
+  record), so the week equals its days to the rupee.
 * **Made money** is a count, "{w} of {n} trades": a week is too few trades for a rate.
 
 Two rows come from their own modules, both on main and imported plainly: "Kept your rules" (rule
@@ -74,12 +78,23 @@ def week_closed(on: date) -> date:
     return this if on.weekday() >= 5 else this - timedelta(days=7)
 
 
-def closed_on(t) -> date:
-    return t.exit_ts.date()
+def day_of(t) -> date:
+    """The day a trade counts on: its trading day."""
+    return date.fromisoformat(t.trading_day)
 
 
 def week_href(monday: date, **more) -> str:
-    return SM.see_all_href(EVERY_TRADE, week=monday.isoformat(), **more)
+    """The week's same-day trades on the trade list: for those, the week they closed in is the
+    week of their trading day."""
+    return SM.see_all_href(EVERY_TRADE, week=monday.isoformat(), same_day="yes", **more)
+
+
+def closed_weeks(trips, on: date) -> list[date]:
+    """The Monday of every Monday-to-Friday in his file with a same-day trade that has ended by
+    ``on``, newest first."""
+    closed = week_closed(on)
+    weeks = {monday_of(day_of(t)) for t in trips if t.closed_same_day}
+    return sorted((w for w in weeks if w <= closed), reverse=True)
 
 
 @dataclass(frozen=True)
@@ -99,6 +114,13 @@ class Card:
     earlier_weeks: int
     usual_trades: int | None
     usual_net: Decimal | None
+    usual_made: int | None = None
+    held: int = 0
+    """Positions held past the day that opened in this week: in no week's figures."""
+    held_after: int = 0
+    """Positions held past the day that opened after this week: all his file has after it."""
+    latest: bool = True
+    """Whether this is the latest closed week with trades in his file."""
     extras: tuple[Extra, ...] = ()
 
     @property
@@ -125,45 +147,53 @@ def _rupees(value: Decimal) -> Decimal:
     return value.quantize(Decimal(1), rounding=ROUND_HALF_UP)
 
 
-def build(trips, on: date, rules=None) -> Card | None:
-    """The card for the week closed by ``on``, or None when his record does not reach it."""
+def build(trips, on: date, rules=None, nets=None, want: date | None = None) -> Card | None:
+    """The card for his tradebook's latest week closed by ``on`` (or ``want``, when it is an
+    earlier closed week with trades), or None when his file has no such week. ``nets`` are the
+    printed nets of his whole record (``SM.trade_nets``), worked out here when not given."""
     trips = list(trips)
-    if not trips:
+    weeks = closed_weeks(trips, on)
+    if not weeks:
         return None
-    monday = week_closed(on)
-    if max(closed_on(t) for t in trips) < monday:
-        return None
+    monday = want if want in weeks else weeks[0]
+    printed = nets if nets is not None else SM.trade_nets(trips)
     by_week: dict[date, list] = defaultdict(list)
-    for t in trips:
-        by_week[monday_of(closed_on(t))].append(t)
-    first = min(by_week)
-    week = by_week.get(monday, [])
-    earlier = [
-        monday - timedelta(days=7 * k)
-        for k in range(1, WEEKS_BACK + 1)
-        if monday - timedelta(days=7 * k) >= first
-    ]
-    counts = [len(by_week.get(w, [])) for w in earlier]
-    nets = [sum((t.net for t in by_week.get(w, [])), Decimal(0)) for w in earlier]
+    for t in mx.same_day_trips(trips):
+        by_week[monday_of(day_of(t))].append(t)
+    friday = monday + timedelta(days=4)
+    week = by_week[monday]
+    earlier = sorted((w for w in by_week if w < monday), reverse=True)[:WEEKS_BACK]
+    counts = [len(by_week[w]) for w in earlier]
+    week_nets = [SM.printed_sum(by_week[w], printed) for w in earlier]
+    made = [_made(by_week[w], printed) for w in earlier]
     enough = len(earlier) >= USUAL_FROM
+    held = [t for t in trips if not t.closed_same_day]
     return Card(
         monday=monday,
-        friday=monday + timedelta(days=4),
+        friday=friday,
         trades=len(week),
-        net=sum((t.net for t in week), Decimal(0)),
-        made_money=sum(1 for t in week if t.net > 0),
+        net=SM.printed_sum(week, printed),
+        made_money=_made(week, printed),
         earlier_weeks=len(earlier),
         usual_trades=statistics.median_low(counts) if enough else None,
-        usual_net=_rupees(Decimal(statistics.median(nets))) if enough else None,
-        extras=tuple(_extras(week, monday, rules)),
+        usual_net=_rupees(Decimal(statistics.median(week_nets))) if enough else None,
+        usual_made=statistics.median_low(made) if enough else None,
+        held=sum(1 for t in held if monday <= day_of(t) <= friday),
+        held_after=sum(1 for t in held if day_of(t) > friday),
+        latest=monday == weeks[0],
+        extras=tuple(_extras(week, monday, rules, printed)),
     )
 
 
-def _extras(week: list, monday: date, rules) -> list[Extra]:
+def _made(week: list, printed) -> int:
+    return sum(1 for t in week if printed[t.trip_id] > 0)
+
+
+def _extras(week: list, monday: date, rules, printed) -> list[Extra]:
     rows: list[Extra] = []
     if rules and week:
-        # The net each trade prints everywhere (whole days, so the week's own days suffice).
-        reckoned = rule_adherence.reckon(rules, week, SM.trade_nets(week))
+        # The net each trade prints everywhere, read from the whole record.
+        reckoned = rule_adherence.reckon(rules, week, printed)
         if reckoned.governed:
             rows.append(
                 Extra(

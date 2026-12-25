@@ -60,7 +60,8 @@ NEXT_LINE = "Keep your rules, change one, or add one."
 NO_RULE_HERE = NO_RULE + "."  # rikk's review of 22 Dec, point 5: a full stop, as the page's others
 GONE = "Keep my rules"  # rikk's review of 22 Dec, point 3: one choice per rule, never one for all
 SECOND_NAME = re.compile(r"If I've|→ stop for the day|→ no new trade")  # 1375's guard
-NOT_REACHED = "Your tradebook ends before the week of {monday} to {friday}."
+NOT_REACHED = "Your tradebook ends before"  # gone since 1451
+NO_WEEK_YET = "Your week shows once your tradebook has a full week of trades."  # 1452's D9
 
 
 def mod():
@@ -230,7 +231,7 @@ def test_the_weeks_figures_are_the_week_cards_own(client, engine, monkeypatch):
     said = words(html)
     assert card.trades > 0
     assert re.search(rf"\bTrades {card.trades}\b", said)
-    assert f'href="{card.trades_href}"' in html
+    assert f'href="{card.trades_href}"'.replace("&", "&amp;") in html
     assert f'href="{card.made_money_href}"'.replace("&", "&amp;") in html
     assert re.search(rf"\bMade money {card.made_money} of {card.trades}\b", said)
 
@@ -246,12 +247,29 @@ def test_a_week_still_in_progress_is_never_shown(client, engine, monkeypatch):
     assert f"week={monday.isoformat()}" not in html
 
 
-def test_a_week_his_tradebook_does_not_reach_says_so_and_shows_no_figures(
+def test_a_tradebook_that_ends_long_before_today_still_shows_its_last_week(
     client, engine, monkeypatch
 ):
+    """1451: the week is read from his tradebook, never from today's calendar week."""
+    _tid, trips, _ = _trader_and_trips(engine)
+    monday, _ = _closed_week(trips)
     _on(monkeypatch, date(2099, 1, 7))
     said = words(client.get(ROUTE).text)
-    assert NOT_REACHED.format(monday="29 Dec 2098", friday="02 Jan 2099") in said
+    assert NOT_REACHED not in said
+    friday = monday + timedelta(days=4)
+    assert f"{monday:%d %b %Y} to {friday:%d %b %Y}" in said
+    for row in CARD_ROWS:
+        assert row in said
+
+
+def test_with_no_closed_week_in_his_tradebook_the_page_says_so_and_shows_no_figures(
+    client, engine, monkeypatch
+):
+    _tid, trips, _ = _trader_and_trips(engine)
+    first = min(t.exit_ts.date() for t in trips)
+    _on(monkeypatch, first + timedelta(days=1))  # his first week has not ended
+    said = words(client.get(ROUTE).text)
+    assert NO_WEEK_YET in said
     assert SEND in said
     for row in CARD_ROWS:
         assert row not in said
