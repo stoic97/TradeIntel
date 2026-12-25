@@ -1,7 +1,7 @@
 """Dhan's Global Transactions file: "What we read" counts its record in contract-days.
 
 The screen before it (the reading's own) says the record counts contract-days; "What we read"
-said the same count in trades. Made-up rows from the share-row tests' own file.
+said the same count in trades. Made-up rows from tests/helpers/dhan_global_share_rows.py.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from sqlalchemy import select
 from scripts import make_dhan_global_fixture as fixture
 from services.production.db import models as m
 from services.production.db.session import make_session
+from tests.helpers.dhan_global_share_rows import ALL_KINDS, POWER_DAY
 from tests.helpers.upload import upload
-from tests.unit.intake.test_dhan_global_shares import ALL_KINDS, POWER_DAY
 
 COUNT_IN_TRADES = re.compile(r"(?<![\w-])\d[\d,]*\s+[Tt]rades?(?![\w-])")
 
