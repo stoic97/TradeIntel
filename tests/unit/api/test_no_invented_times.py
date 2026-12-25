@@ -233,3 +233,15 @@ def test_one_contract_day_left_out_is_said_in_the_singular():
 
     assert mx.untimed_words(1) == "contract-day with no time is left out."
     assert mx.untimed_words(2) == "contract-days with no times are left out."
+
+
+def test_on_a_phone_the_left_out_line_sits_under_the_id_strip():
+    """The phone reorders Account progress by `order`; a line with none would rise above the
+    title (seen at 390 px on the page read)."""
+    from pathlib import Path
+
+    css = Path("services/production/api/static/css/pages/home.css").read_text()
+    strip = re.search(r"\.hs-id \{ order: (\d+);", css)
+    note = re.search(r"\.hs-id-note \{ order: (\d+);", css)
+    assert strip is not None
+    assert note is not None and note.group(1) == strip.group(1)  # same order, after it in the page
