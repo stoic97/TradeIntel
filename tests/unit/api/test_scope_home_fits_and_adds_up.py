@@ -130,14 +130,6 @@ def test_each_axis_under_the_book_chart_says_what_it_measures():
 # ---------- the first screen: the dial card fits, the header gets out of the way ----------
 
 
-def test_the_pinned_dial_card_is_never_taller_than_the_screen():
-    stage = declared(".screen:has(> .stage:not(.stage--door)) > .stage")
-    assert "vh" in stage.get("max-height", ""), stage
-    assert stage.get("display") == "flex" and stage.get("flex-direction") == "column", stage
-    dial = declared(".screen:has(> .stage:not(.stage--door)) .stage__dial")
-    assert dial.get("min-height") == "0" and dial.get("flex", "").startswith("1 1"), dial
-
-
 def test_the_header_gets_shorter_once_the_page_scrolls():
     script = COMPACT_JS.read_text(encoding="utf-8")
     assert "scrollY" in script and "data-compact" in script
@@ -170,16 +162,6 @@ def test_the_headline_and_its_label_have_their_own_room():
 # ---------- found on localhost, 1536 x 703: the card capped, but the dial did not give way ----------
 
 
-def test_the_pinned_dial_card_has_a_definite_height_so_the_dial_can_give_way():
-    """A max-height alone leaves the card's height open, so the dial's height: 100% had nothing to
-    measure and drew over the Start here card. The card is the screen under the header, or 780px
-    (its full size) when the screen is taller, so it never grows past what it is today."""
-    stage = declared(".screen:has(> .stage:not(.stage--door)) > .stage")
-    assert stage.get("height") == "min(calc(100vh - 104px - var(--space-4)), 780px)", stage
-    pinned = declared(".screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door)")
-    assert pinned.get("height") == "min(calc(100vh - 72px - var(--space-4)), 780px)", pinned
-
-
 def test_on_a_short_laptop_screen_the_card_drops_the_lockup_the_header_already_shows():
     text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
     block = re.search(
@@ -198,3 +180,72 @@ def test_the_headline_is_a_sentence_on_a_phone_not_a_poster():
     text = re.sub(r"/\*.*?\*/", "", (CSS / "app.css").read_text(encoding="utf-8"), flags=re.S)
     outside_media = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", text)
     assert re.search(r"\.home__verdict \{ font-size: 28px; line-height: 34px; \}", outside_media)
+
+
+# ---------- rikk's review of localhost, 25 Dec 2026: one story, the dial at full size ----------
+# "dial looks small even before scroll, when we scroll it becomes little bigger // do we need start
+# here with scope dial? ... right side feels too verbose, no hook, flow doesn't have proper story."
+
+
+def stage_of(html: str) -> str:
+    return html[html.index('<header class="stage') : html.index("</header>")]
+
+
+def body_of(html: str) -> str:
+    return html[html.index('<main class="screen__body') :]
+
+
+def test_the_dial_card_holds_the_dial_and_nothing_under_it():
+    html = page()
+    assert "data-start-here=" not in stage_of(html)
+    assert "data-start-here=" in body_of(html)
+
+
+def test_the_right_side_reads_as_one_story_in_order():
+    """Filter and broker, the charges basis (above the result, as TICKET-828 rules), the headline,
+    Start here, the other three parts of the dial, the books, the chapters, then the way on."""
+    body = body_of(page())
+    order = [
+        'class="report-filter"' if 'class="report-filter"' in body else None,
+        "Counted from your file",
+        "data-start-here=",
+        'class="home-groups"',
+        "Your books",
+        "Four chapters",
+        'class="home__start"',
+        'href="/process"',
+    ]
+    at = [body.index(mark) for mark in order if mark]
+    assert at == sorted(at), [mark for mark in order if mark]
+
+
+def test_start_here_is_said_once_and_the_list_holds_the_other_three():
+    body = body_of(page())
+    card = body[body.index("data-start-here=") :]
+    key = re.match(r'data-start-here="([^"]+)"', card).group(1)
+    groups = body[body.index('class="home-groups"') :]
+    groups = groups[: groups.index("</ul>")]
+    keys = re.findall(r'data-group="([^"]+)"', groups)
+    assert key not in keys and len(keys) == 3, (key, keys)
+
+
+def test_the_dial_is_sized_from_the_screen_so_it_fits_whole():
+    dial = declared(".screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop")
+    assert "100vh" in dial.get("width", ""), dial
+    assert "608px" in dial.get("width", ""), "never larger than today's full size"
+
+
+def test_the_dial_keeps_one_size_while_the_page_scrolls():
+    """Only the card's place moves with the shorter header; nothing resizes on scroll."""
+    pinned = declared(".screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door)")
+    assert set(pinned) == {"top"}, pinned
+
+
+def test_on_a_laptop_home_folds_the_filter_into_one_line():
+    assert declared(".screen:has(> .stage--home) .report-filter__phone").get("display") == "block"
+    assert declared(".screen:has(> .stage--home) .report-filter__desk").get("display") == "none"
+
+
+def test_on_home_the_broker_line_is_slim():
+    chip = declared(".screen:has(> .stage--home) .account-chip")
+    assert chip.get("border") == "0" and chip.get("padding") == "0", chip
