@@ -57,6 +57,8 @@ SAID = {
     "failed": "{broker} didn't answer just now. Try again in a minute.",
     "soon": "{broker} synced less than 5 minutes ago. Sync again in a few minutes.",
     "not_carried": "{broker} didn't sync: your record has a file this sync can't add to.",
+    "out_of_time": "{broker} took longer to send your trades than the sync could wait. Try again "
+    "in a minute.",
 }
 LANDED = "{n} trades fetched, {first} to {last}"
 LANDED_ONE_DAY = "{n} trades fetched, all on {day}"

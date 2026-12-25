@@ -64,6 +64,10 @@ def home(request: Request):
                 tab_title=DOOR_TAB_TITLE,
                 link_card=door.card(request),
             )
+        # A sync he started is still pulling his trades: Home is its Syncing page until it ends.
+        watching = connect_sync.running(request, trader)
+        if watching is not None:
+            return RedirectResponse(connect_sync.sync_url(watching), status_code=303)
         # A kept broker key: fetch his trades since the last fetch first, or ask him to
         # connect again when the broker's key has expired.
         told: dict = {}

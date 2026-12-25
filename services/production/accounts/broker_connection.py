@@ -323,9 +323,10 @@ def fetch_on_open(
     return visit
 
 
-SYNC_FAILED = frozenset({"no_answer", "not_carried"})
-"""The kinds a sync that did not finish is kept as: the broker didn't answer, or his record holds a
-file the sync can't carry. The accounts list says each in its own words; nothing else is kept."""
+SYNC_FAILED = frozenset({"no_answer", "not_carried", "out_of_time"})
+"""The kinds a sync that did not finish is kept as: the broker didn't answer, his record holds a
+file the sync can't carry, or the broker was answering but the run's time ran out first. The
+accounts list says each in its own words; nothing else is kept."""
 
 
 def note_sync_failed(sess: Session, trader: m.Trader, broker: str, kind: str, at: datetime) -> None:
