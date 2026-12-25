@@ -24,7 +24,8 @@ A made-up waterfall of seven rate-table charges, worked by hand:
     the three largest remainders take a rupee each: GST (.70) 17, Brokerage (.60) 81,
     Exchange (.55) 14. Printed lines: 81, 17, 14, 7, 0, 0, 0 = 119, and 1,000 - 119 = 881.
 
-The words are new, for D9 on the ticket: "Charges in all: ₹T on B before charges."
+The words are new, for D9 on the ticket: "Charges in all: ₹T." Before charges is printed on its
+own line just above, so the total does not repeat it.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ from services.production.charges import waterfall as W
 from tests.helpers.upload import upload
 
 TRADE_LEVEL = Path("data/fixtures/duplicates/clean.csv")  # made up; Dhan's trade-level shape
-TOTAL = "Charges in all: {total} on {before} before charges."
+TOTAL = "Charges in all: {total}."
 
 STEPS = (
     ("BROKERAGE", "Brokerage", "80.60"),
@@ -92,10 +93,13 @@ def test_a_rate_table_record_prints_the_charges_in_all_and_its_lines_add_up(clie
     assert before + sum(lines) == after
     # The charges in all, beside the cost drag, is Before less After as printed.
     total = before - after
-    signed_before = ("−" if before < 0 else "+" if before > 0 else "") + f"₹{abs(before):,}"
     words = _plain(html)
     assert "Cost drag:" in words
-    assert TOTAL.format(total=f"₹{total:,}", before=signed_before) in words
+    assert TOTAL.format(total=f"₹{total:,}") in words
+    # The total stands alone: "before charges." never follows it on its line.
+    drag = html[html.index('class="body wf-drag"') :]
+    line = _plain(drag[: drag.index("</p>")])
+    assert "before charges." not in line[line.index("Charges in all:") :]
 
 
 def test_the_new_words_name_no_cause():
