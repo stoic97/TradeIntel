@@ -47,6 +47,7 @@ from services.production.api.routes_identity import (
     record_is_clean,
     require_csrf,
 )
+from services.production.charges import record as charge_record
 from services.production.charges import statement as charge_statement
 from services.production.ctr.adapters import dhan_joined, filemap
 from services.production.ctr.intake import confirmed as cols
@@ -773,6 +774,8 @@ def import_review(request: Request, import_id: int):
                 and not imp.fees_available
                 and imp.trips_reconstructed > 0
                 and not cols.is_confirmed(imp.adapter_id)
+                # his broker's own charges are in his record already (TICKET-1466)
+                and charge_record.own_charges(sess, imp) is None
             ),
         )
 
