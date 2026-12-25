@@ -491,7 +491,7 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 
   .fact__title { font-size: 40px; line-height: 46px; }
   /* Scope home's headline after the fact titles' 40px, smaller: the dial stays the page's hero. */
-  .home__verdict { font-size: clamp(24px, 2vw, 28px); line-height: 1.22; }
+  .home__verdict { font-size: clamp(24px, 2vw, 28px); line-height: 1.22; text-wrap: balance; }
   .figure .chart, .story-card__chart .chart { width: 100%; }
 }
 
