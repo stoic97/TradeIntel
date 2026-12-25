@@ -50,7 +50,7 @@ def your_process(request: Request):
         if before is not None:
             trader = sess.get(m.Trader, imp.trader_id)
             assert trader is not None  # import.trader_id is a non-null foreign key
-            old, _imp = loader.load_for(sess, trader, imp=before)
+            old, _imp = loader.load_for(sess, trader, imp=before, current=False)
             chosen = RF.valid(RF.decode(request.cookies.get(RF.COOKIE)), old, None)
             earlier = P.Reading(
                 RF.apply(old, chosen, None),
