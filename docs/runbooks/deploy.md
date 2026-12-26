@@ -701,8 +701,12 @@ current; nobody's laptop does.
    says to paste the address bar.
 3. Seed the series from the laptop that holds them, as `docs/runbooks/price-series.md` says
    (split with `scripts/split_series_by_day.py`, then `scp -r` the folder up).
-4. Each morning after 06:00, open `/admin`, **Market data**, and Connect Fyers. The day's login
-   ends at 06:00 the next day.
+4. Each trading morning after 06:00, the founder opens `/admin`, **Market data**, and connects
+   Fyers on his own Fyers account; nobody else uses his sign-in (ruling of 24 Dec 2026,
+   TICKET-1412). The day's login ends at 06:00 the next day. It cannot place orders: the app (made
+   23 Dec 2026) has Profile details, Transaction info, Historical data, and Quotes and market data,
+   and order placement is not granted. TICKET-1440 will replace this daily sign-in: the server
+   renews the token itself from Fyers' 15-day refresh token.
 
 **What runs:** `scope-market.timer` starts `scope-market.service` every ten minutes and at 00:15
 IST. Each run adds every finished session after the last day held (never today's), fetches the
