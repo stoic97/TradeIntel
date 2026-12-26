@@ -2871,6 +2871,7 @@ def home_context(
             ctx["trips"],
             ctx.get("printed_history"),
             ctx.get("chosen_period", "all"),
+            pooled_link=True,  # Scope home: the pooled row opens its instruments
         ),
         "chapters": [
             {

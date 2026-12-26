@@ -45,6 +45,11 @@ def _trades_href(name: str) -> str:
     return SM.see_all_href(EVERY_TRADE, book=name)
 
 
+def _pooled_words(n: int) -> str:
+    """What the pooled row opens, said on its row: "8 instruments, pooled"."""
+    return f"{formatting.count(n)} {'instrument' if n == 1 else 'instruments'}, pooled"
+
+
 def _why_hatched(same_day: int) -> str:
     """What a row with no win rate says: its same-day trades against the minimum a rate needs."""
     if same_day >= MINIMUM:
@@ -67,8 +72,41 @@ def _instrument_figures(names, trips, printed, period, pooled_total) -> dict[str
     return dict(zip(names, formatting.printed_parts(nets, total=pooled_total), strict=True))
 
 
-def build(verdict, total, parts, book_math, trips, printed=None, period: str = ALL) -> dict | None:
-    """The chart's two drawings and the words around them, or None when there is no book."""
+def _pooled_names(verdict, trips) -> list[str]:
+    """The instruments "Other options" pools: every book on the record the verdict doesn't name."""
+    named = {b.label for b in verdict.books}
+    return sorted({mx.trade_book(t) for t in trips} - named)
+
+
+def figures(ctx: dict) -> dict[str, Decimal]:
+    """Each row's result and each pooled instrument's, as Scope home's chart prints them (built
+    from the record context exactly as ``scope_facts.home_context`` builds the chart): the
+    figure a book's list of trades totals to."""
+    verdict = mx.verdict(ctx["trips"], ctx.get("chosen_book"))
+    nets = formatting.printed_books(verdict, ctx["share"].total, ctx.get("record_books"))["books"]
+    out = {b.label: n for b, n in zip(verdict.books, nets, strict=True)}
+    if mx.OTHER_OPTIONS in out:
+        trips = ctx["trips"]
+        printed = ctx.get("printed_history") or formatting.printed_record(trips)
+        period = ctx.get("chosen_period", ALL)
+        names = _pooled_names(verdict, trips)
+        out.update(_instrument_figures(names, trips, printed, period, int(out[mx.OTHER_OPTIONS])))
+    return out
+
+
+def build(
+    verdict,
+    total,
+    parts,
+    book_math,
+    trips,
+    printed=None,
+    period: str = ALL,
+    pooled_link: bool = False,
+) -> dict | None:
+    """The chart's two drawings and the words around them, or None when there is no book.
+    ``pooled_link``: Scope home's chart, where the pooled row names what it opens, "8 instruments,
+    pooled ›", the one way into them."""
     if not verdict.books:
         return None
     nets = formatting.printed_books(verdict, total, parts)["books"]
@@ -78,8 +116,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
     pooled = next(
         (n for b, n in zip(verdict.books, nets, strict=True) if b.label == mx.OTHER_OPTIONS), None
     )
-    named = {b.label for b in verdict.books}
-    names = sorted({mx.trade_book(t) for t in trips} - named) if pooled is not None else []
+    names = _pooled_names(verdict, trips) if pooled is not None else []
 
     held: dict[str, set[str]] = {}
     for t in trips:
@@ -107,6 +144,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
                     "pooled",
                     worst_day=book.worst_day,
                     worst_net=book.worst_net,
+                    pooled=_pooled_words(len(names)) if pooled_link else None,
                 )
             )
         elif book.label in rated and row is not None:
@@ -169,6 +207,7 @@ def build(verdict, total, parts, book_math, trips, printed=None, period: str = A
         if inside
         else Markup(""),
         "instrument_count": len(inside),
+        "pooled_link": pooled_link and bool(inside),
         "opens": any(r.href for r in rows),
         "instruments_open": any(r.href for r in inside),
     }

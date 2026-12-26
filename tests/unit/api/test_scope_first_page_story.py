@@ -1,5 +1,5 @@
 """Scope's first page tells one story: the result, where the money went, one hook, the books, and
-the rest of the dial (TICKET-1480; rikk's review of the local prototype, 26 Dec 2026).
+the rest of the dial (rikk's review of the local prototype, 26 Dec 2026).
 
 Gate lines 1-4 are pinned here; line 5 is a person's read on staging. Rulings of 26 Dec: (1) the
 page sums to the result, and every trade list a figure opens ends with a Total line equal to
@@ -376,11 +376,19 @@ def test_each_book_opens_a_list_whose_total_is_its_row():
     assert TL.listing("risk", ctx, {"book": "NIFTY options"}, {})["net_total"] == Decimal(-6)
 
 
+def _no_averages(html: str) -> str:
+    """The page without its sentences of two sides a trade ("After a win, −₹192 a trade; after a
+    loss, −₹97."): both figures there are averages of the trades they open."""
+    return re.sub(
+        r'<p class="body home-rest__said">(?:(?!</p>).)* a trade; .*?</p>', "", html, flags=re.S
+    )
+
+
 @pytest.mark.parametrize("path", ["/mirror", "/sample"])
 def test_every_figure_on_the_page_that_is_not_a_trade_s_average_is_its_list_s_total(pages, path):
     client, html = pages[path]
     seen = 0
-    for href, _, figure, _, after in FIGURE.findall(content(html)):
+    for href, _, figure, _, after in FIGURE.findall(_no_averages(content(html))):
         if after.strip().startswith("a ") or "/trades" not in href:
             continue  # a per-trade figure opens the same trades; the line under it names their total
         listed = client.get(unescape(href)).text
@@ -392,7 +400,7 @@ def test_every_figure_on_the_page_that_is_not_a_trade_s_average_is_its_list_s_to
 
 
 def test_a_charged_record_s_figures_are_their_lists_totals(charged):
-    html = content(charged.get("/mirror").text)
+    html = _no_averages(content(charged.get("/mirror").text))
     for href, _, figure, _, after in FIGURE.findall(html):
         if after.strip().startswith("a ") or "/trades" not in href:
             continue
@@ -425,6 +433,16 @@ def _declared(selector: str, media: str | None = None) -> dict[str, str]:
 def test_the_laptop_dial_card_holds_one_lockup_the_header_s():
     bar = _declared(".screen:has(> .stage--home) > .stage > .stage__bar", "(min-width: 1024px)")
     assert bar.get("display") == "none"
+
+
+def test_the_laptop_dial_is_larger_than_mains_and_the_phone_s_is_not_touched():
+    # On main a laptop's dial box is min(100%, 460px) (app.css, ".stage .scope"): at 1280 the card's
+    # dial area is 560px wide, so the box stops at 460, the svg (40px of bleed each side) is 540
+    # and the ring 319px across (measured). Scope home lets the box fill that area, up to 560px:
+    # the svg 640, the ring 319 x 640 / 540 = 378px, 18% larger.
+    box = _declared(".screen:has(> .stage--home) .stage .scope", "(min-width: 1024px)")
+    assert box.get("width") == "min(100%, 560px)"
+    assert _declared(".screen:has(> .stage--home) .stage .scope") == {}  # a phone keeps its dial
 
 
 # ---------- gate 4: Home's money tile is one line into Scope's money beat ----------

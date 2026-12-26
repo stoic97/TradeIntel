@@ -23,6 +23,15 @@ aha's own two lines, after its book's name: the bar's line ("16 of 100 · needs 
 and its "more per winner" from the page's Numbers to carry card.
 
 The centre opens "Where your money went" (``BASICS_HREF``).
+
+**Each wedge a figure a trade** (rikk's review of Scope's first page, 26 Dec 2026): only the
+centre prints a whole result. A group with two sides prints its lower side's figure a trade
+(``Side.per_trade``, the figure its screen prints beside the total) with "a trade" under it, so
+no wedge reads like the centre; Wins and losses keeps its count ("29 of 100").
+
+**The story under the dial** reads each group's two sides a trade, the lower first, with their
+split bar (``per_trade``), and Wins and losses' win rate against its break-even as its page's
+bar prints them. Still no new figure.
 """
 
 from __future__ import annotations
@@ -31,7 +40,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import cast
 
-from services.production.api import formatting
+from services.production.api import charts, formatting
 from services.production.api import heroes as H
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
@@ -138,7 +147,38 @@ def hero_item(g: Group, screen: H.Screen, earlier=None, missing=frozenset()) -> 
         "frame": aha.title,
         "low": low,
         "was": was.net if was is not None else None,
+        **per_trade(aha.sides),
     }
+
+
+def per_trade(sides) -> dict:
+    """The two sides a trade, the lower first (a tie keeps the page's order), their split bar,
+    and how a sentence names them; nothing when a side has no trades. Two sides of one book
+    ("NIFTY options · 10:00", "NIFTY options · 09:00") name the book once, before both."""
+    if any(s.per_trade is None for s in sides):
+        return {"pt_sides": None}
+    pair = sorted(sides, key=lambda s: s.per_trade)
+    first, second = pair[0].label, _mid_sentence(pair[1].label)
+    book = None
+    head_a, sep, tail_a = pair[0].label.partition(" · ")
+    head_b, _, tail_b = pair[1].label.partition(" · ")
+    if sep and head_a == head_b and tail_a and tail_b:
+        book, first, second = head_a, tail_a, tail_b
+    return {
+        "pt_sides": pair,
+        "pt_split": charts.split_bar([s.per_trade for s in pair]),
+        "pt_book": book,
+        "pt_first": first,
+        "pt_second": second,
+    }
+
+
+def _mid_sentence(label: str) -> str:
+    """A side's label as it reads after a semicolon: "After a loss" as "after a loss"; a label
+    that opens on a name or a figure ("NIFTY options", "1–2 trades") as it is."""
+    if len(label) > 1 and label[0].isupper() and label[1].islower():
+        return label[0].lower() + label[1:]
+    return label
 
 
 def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
@@ -170,9 +210,17 @@ def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
         "state": "",
         "worse": Decimal(str(whole.win_percent)) < Decimal(str(whole.break_even_percent)),
         "book": bar["book"],  # which book's rate, as the screen's block title names it
+        # its win rate and break-even as the page's bar writes them, for one sentence
+        "win": _of_100(whole.win_percent, whole.break_even_percent),
+        "need": _of_100(whole.break_even_percent, whole.win_percent),
         "line": bar["line"],
         "sentence": carried["rupees"] if carried else bar["counts"],
     }
+
+
+def _of_100(rate, other) -> str:
+    """A rate as the bar writes it beside the other, the "of 100" left to the sentence."""
+    return formatting.out_of_a_hundred_beside(rate, other).removesuffix(" of 100")
 
 
 def _hero_group(g: Group, record: H.Record, earlier: H.Record | None) -> dict:
@@ -209,6 +257,20 @@ def start_here(items: list[dict]) -> dict | None:
     return None
 
 
+def wedge(item: dict) -> dict:
+    """A group as its wedge prints it: two sides, the lower side's figure a trade, "a trade"
+    under it; any other group as it is."""
+    low = item.get("low")
+    if item.get("state") or low is None or low.per_trade is None:
+        return item
+    return {
+        **item,
+        "figure": formatting.rupees(low.per_trade),
+        "label": "a trade",
+        "phone_label": "a trade",
+    }
+
+
 def view(items: list[dict], total: Decimal, gross: bool) -> dict:
     """The home dial's view: the groups as wedges, his result in the centre, opening Basics."""
     caption = (
@@ -233,7 +295,7 @@ def view(items: list[dict], total: Decimal, gross: bool) -> dict:
                 },
                 "stateWords": i.get("stateWords"),
             }
-            for i in items
+            for i in map(wedge, items)
         ],
         "centre": {
             "figure": formatting.rupees(total),

@@ -1,13 +1,13 @@
 {#- Scope home: the home of the verdict (Scope_Feedback section 10). The dial's centre is the
-    trader's result, its wedges the four groups, each its hero screen's aha (home_groups), and
-    "Start here" under it; the list of the groups' words; what happened, by book; then each
-    chapter's answer in full, then the counts on one line. Every line describes: a post-loss comparison
-    shows only where the file's own shuffle test lets it. -#}
+    trader's result, its wedges the four groups, each its hero screen's aha a trade (home_groups);
+    beside it the page tells one story, from the result to the books and the rest of the dial.
+    Every line describes: a post-loss comparison shows only where the file's own shuffle test
+    lets it. -#}
 {% extends "layout.html" %}
 {% from "_components.html" import dial, dials, gross_line, sample_charges_line, uncounted_line, home_lockup, money, button, chart_caption %}
 {% set nav = "scope" %}
-{% from "_verdict.html" import came, held, verdict_sentence, verdict_detail %}
-{% from "scope/_start_here.html" import group_said, group_list %}
+{% from "_verdict.html" import came, held %}
+{% from "scope/_start_here.html" import group_said, rest_list %}
 {% from "scope/hero/_forms.html" import side_line %}
 {% from "_rules_line.html" import rules_line %}
 {% from "_missing.html" import fix_line %}
@@ -23,38 +23,82 @@
 </header>
 {% endblock %}
 {% block content %}
-  {#- The charges fold into one line, as the filter does, and open to their signed lines; still
-      above the result (TICKET-828; rikk's seventh review, 26 Dec 2026). #}
+  {#- The page as one story (rikk's review of 26 Dec 2026), in this order: (1) the count and the
+      result, one line each; (2) where the money went, the result taken apart on one rupee scale
+      (home_money); (3) the one hook, a trade at a time, and its part of the result; (4) the
+      books; (5) the rest of the dial, a sentence each; (6) the whole report, the years, the foot.
+      Every figure is one another page prints, and each opens what counts it. -#}
   {%- set has_charges = charges is defined and charges %}
-  {%- if sample or (calculated and calc) or has_charges %}
-  <details class="home-charges">
-    {#- One label inside the pill: the pill is a flex box, and a gap between separate words and
-        figure fell before the comma. #}
-    <summary class="home-charges__summary"><span class="home-charges__label">{% if sample %}Before charges{% elif calculated and calc %}Charges: <span class="num">{{ Figure(calc.total, "rupees")|rupees(signed=false) }}</span>, calculated{% else %}Charges: <span class="num">{{ Figure(charges.charges, "rupees")|rupees(signed=false) }}</span>, from your broker's file{% endif %}</span></summary>
-    <div class="home-charges__panel">{% if sample %}{{ sample_charges_line() }}{% elif calculated and calc %}{% include "scope/_calculated_line.html" %}{% else %}{% include "scope/_charges_line.html" %}{% endif %}</div>
-  </details>
-  {%- endif %}
-  <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}</p>
-  <h1 class="title fact__title home__verdict">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
-  {%- set detail = verdict_detail(verdict) %}{% if detail|trim %}
-  <p class="body home__verdict-detail">{{ detail }}</p>{% endif %}
+  {%- set gross_only = not imp.fees_available and not charges_known %}
+  <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}: <span class="num">{{ Figure(trade_count, unit_noun())|count }}</span> {{ unit_noun(trade_count) }} over <span class="num">{{ Figure(trading_day_count, "days")|count }}</span> trading days</p>
+  <h1 class="title fact__title home__verdict">Your trades {{ came(record_total, record_total|abs) }}.</h1>
   {%- if fix is defined and fix %}{{ fix_line(fix) }}{% endif %}
-  {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
-  {#- Start here, then the dial's other three parts: the dial's words, read after the headline, so
-      the shaded wedge is said once (rikk's review of 25 Dec 2026). #}
+  {%- set mb = money_beat if money_beat is defined else none %}
+  {%- if mb %}
+  <section class="home-money" id="money" aria-labelledby="home-money-title">
+    <h2 class="home__beat" id="home-money-title"><a class="link home__beat-link" href="{{ mb.page }}">Where the money went</a></h2>
+    {%- if mb.charged %}
+    <p class="home-money__sting">Charges took <span class="num num--loss">{{ Figure(mb.charges, "rupees")|rupees(signed=false) }}</span>{% if mb.share is not none %}, <span class="num">{{ Figure(mb.share, "of every 100 rupees") }}</span> of every 100 rupees you lost{% endif %}. Before them, your trades {{ came(mb.gross, mb.gross|abs) }}.</p>
+    {%- endif %}
+    <div class="home-money__bars">
+      {%- for r in mb.rows %}
+      <div class="home-money__row{% if r.total %} home-money__row--total{% endif %}" data-money="{{ r.key }}">
+        <span class="home-money__name">{{ r.label }}{% if r.key == "charges" %}{% if calculated and calc %}, calculated{% elif has_charges %}, from your broker's file{% endif %}{% endif %}</span>
+        <span class="home-money__track" aria-hidden="true"><span class="hero-split__fill hero-split__fill--{{ r.bar.tone }}" style="{{ 'left' if r.bar.from == 'left' else 'right' }}:50%;width:{{ r.bar.width }}%"></span></span>
+        <span class="home-money__fig num num--{{ r.net|tone }}">{{ Figure(r.net, "rupees", opens=r.href)|rupees }}</span>
+      </div>
+      {%- endfor %}
+      {%- if mb.parts %}
+      <p class="home-money__of">Of your result:</p>
+      {%- for r in mb.parts %}
+      <div class="home-money__row home-money__row--part" data-money="{{ r.key }}">
+        <span class="home-money__name">{{ r.label }}<span class="home-money__count"><span class="num">{{ Figure(r.trades, unit_noun())|count }}</span> {{ r.noun }}</span></span>
+        <span class="home-money__track" aria-hidden="true"><span class="hero-split__fill hero-split__fill--{{ r.bar.tone }}" style="{{ 'left' if r.bar.from == 'left' else 'right' }}:50%;width:{{ r.bar.width }}%"></span></span>
+        <span class="home-money__fig num num--{{ r.net|tone }}">{{ Figure(r.net, "rupees", opens=r.href)|rupees }}</span>
+      </div>
+      {%- endfor %}
+      {%- endif %}
+    </div>
+    {#- The position the headline used to name, now under the held part it sits in. #}
+    {%- if mb.parts and verdict.standout and verdict.standout.held_days %}
+    <p class="body-small home-money__held">{{ verdict.standout.symbol }}{{ held(verdict.standout) }}, made <span class="num num--{{ verdict.standout.net|tone }}">{{ Figure(verdict.standout.net, "rupees")|rupees(signed=false) }}</span>. <a class="link" href="{{ mb.held_page }}">Held past the day ›</a></p>
+    {%- endif %}
+    {%- if sample %}{{ sample_charges_line() }}{% endif %}
+    {%- if gross_only %}{{ gross_line() }}{% endif %}
+    {%- if not sample and ((calculated and calc) or has_charges) %}
+    {#- How the charges were counted: the signed lines the pill above the result opened to. #}
+    <details class="home-money__how">
+      <summary class="body-small">How the charges were counted</summary>
+      <div class="home-money__how-panel">{% if calculated and calc %}{% include "scope/_calculated_line.html" %}{% else %}{% include "scope/_charges_line.html" %}{% endif %}</div>
+    </details>
+    {%- endif %}
+  </section>
+  {%- endif %}
+  {#- The hook: the dial's shaded part, a trade at a time, the lower side first, then its part of
+      the result: the Total of the list its lower side opens. One button. #}
   {%- set starts = start_here if start_here is defined and start_here else none %}
   {%- if starts %}
-  {#- The hook: why the result above is what it is, where the dial is shaded. Each side of it on
-      its own line, one button (rikk's second review of 25 Dec 2026). Not a boxed card. #}
   <section class="home-lead" data-start-here="{{ starts.key }}" aria-labelledby="home-lead-title">
     <h2 class="home-lead__title" id="home-lead-title">Start here</h2>
     {%- if rules_home is defined and rules_home %}
     {{ rules_line(rules_home) }}
     {%- endif %}
-    {%- if starts.sides and not starts.state %}
+    {%- if starts.pt_sides and not starts.state %}
     {%- if starts.frame %}
-    <p class="home-lead__frame">{{ starts.frame }}:</p>
+    <p class="home-lead__frame">{{ starts.frame }}</p>
     {%- endif %}
+    {%- set lo = starts.pt_sides[0] %}
+    <div class="home-lead__pair">
+      {%- for s in starts.pt_sides %}{% set g = starts.pt_split[loop.index0] %}
+      <div class="home-lead__row">
+        <p class="home-lead__side">{{ s.label }}: <span class="num num--{{ s.per_trade|tone }} home-lead__each">{{ Figure(s.per_trade, "rupees", opens=s.href)|rupees }}</span> a {{ unit_noun(1) }} <span class="home-lead__n"><span class="num">{{ Figure(s.trades, unit_noun())|count }}</span> {{ unit_noun(s.trades) }}{% if not s.enough %} (too few {{ s.few }}){% endif %}</span></p>
+        <span class="hero-split__track" aria-hidden="true"><span class="hero-split__fill hero-split__fill--{{ g.tone }}{% if not s.enough %} hero-split__fill--few{% endif %}" style="{{ 'left' if g.from == 'left' else 'right' }}:50%;width:{{ g.width }}%"></span></span>
+      </div>
+      {%- endfor %}
+    </div>
+    {%- set part = starts.part if starts.part is defined and starts.part is not none else lo.net %}
+    <p class="body home-lead__whole">Those <span class="num">{{ Figure(lo.trades, unit_noun())|count }}</span> {{ unit_noun(lo.trades) }} come to <span class="num num--{{ part|tone }}">{{ Figure(part, "rupees", opens=lo.href)|rupees }}</span> of your result, <span class="num num--{{ record_total|tone }}">{{ Figure(record_total, "rupees")|rupees }}</span>.</p>
+    {%- elif starts.sides and not starts.state %}
     {%- for side in starts.sides %}
     <p class="home-lead__side">{{ side_line(side) }}</p>
     {%- endfor %}
@@ -67,24 +111,16 @@
     {{ button(starts.button, href=starts.href) }}
   </section>
   {%- endif %}
-  {#- Every wedge keeps its row, so a screen reader hears the whole dial; Start here's row is the
-      marked one, hidden from sight on home since the hook above says it. #}
-  {#- The dial's other three parts, named as its wedges are (rikk's sixth review, 26 Dec 2026). #}
-  {%- if view.groups is defined %}
-  <p class="label label--plain home__heading home__rest">The rest of your dial</p>
-  {{ group_list(view.groups) }}
-  {%- endif %}
-  <p class="label label--plain home__heading">Your books</p>
+  <h2 class="home__beat" id="home-books-title">Your books</h2>
   {%- if books_chart is defined and books_chart %}
   {% include "scope/_books_chart.html" %}
   {%- endif %}
-  {#- No second list of the books (rikk's ninth review, 26 Dec 2026): the chart says each book once;
-      a year's figures are the filter's. #}
-  {#- The way into the report, under the Start here card's first screen: the report stays whole, it
-      just stops being the first thing (the founder's ruling 5 of 20 Dec 2026). #}
-  {#- One structure on home, the dial's (rikk's sixth review, 26 Dec 2026): the four chapters, named
-      and cut another way, leave home; the whole report is one line, with the next page to read
-      beside it once reading has begun. The chapter pages are rebuilt around the dial next. #}
+  {#- The rest of the dial, a sentence each, each opening its screen; Start here's group is said
+      above. -#}
+  {%- if view.groups is defined %}
+  {{ rest_list(view.groups, starts.key if starts else none) }}
+  {%- endif %}
+  {#- The way into the report (the founder's ruling 5 of 20 Dec 2026), then the years. #}
   {%- set pages = chapters|sum(attribute="pages") %}
   <p class="body home__report"><a class="link" href="{{ report_start }}">The full report, all {{ Figure(pages, "pages")|count }} pages ›</a></p>
   {%- set years = year_links if year_links is defined else [] %}
@@ -94,7 +130,7 @@
   <p class="body home__year"><a class="link" href="/year/{{ year_link }}">Your {{ Figure(year_link, "year") }} in review</a></p>
   {%- endif %}
   {{ uncounted_line(imp.trips_refused) }}
-  <p class="label label--plain home__foot"><span>{{ Figure(imp.rows_parsed, "rows")|count }} of {{ Figure(imp.rows_in, "rows")|count }} rows read · {{ Figure(trade_count, unit_noun())|count }} {{ unit_noun() }} · {{ Figure(trading_day_count, "days")|count }} trading days{% if not imp.fees_available and not charges_known %} · before charges{% endif %}</span><span>No buy or sell calls, ever.</span></p>
+  <p class="body-small home__foot home__foot--plain"><span><span class="num">{{ Figure(imp.rows_parsed, "rows")|count }}</span> of <span class="num">{{ Figure(imp.rows_in, "rows")|count }}</span> rows read{% if gross_only %}, before charges{% endif %}.</span> <span>No buy or sell calls, ever.</span></p>
   {% include "scope/_refused.html" %}
   {% include "scope/_lineage.html" %}
 {% endblock %}

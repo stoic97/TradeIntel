@@ -1,9 +1,8 @@
-{#- Home's "Start here" card and the list under the dial (home_groups). The card is the marked
-    group, or the first with enough trades: both sides of its figure as its own page prints them,
-    the same side on the earlier reading where there is one, and one button to that page. The list
-    is each wedge's few words, tied to it, and what its wedge opens said for a screen reader (the
-    words a hover or a press-and-hold shows on the dial). Nothing here is computed; every figure opens its
-    trades. Shared by Scope home (/mirror) and the signed-in home (/). -#}
+{#- Home's "Start here" card and the rest of the dial under it (home_groups). The card is the
+    marked group, or the first with enough trades: both sides of its figure as its own page prints
+    them, the same side on the earlier reading where there is one, and one button to that page.
+    Nothing here is computed; every figure opens its trades. Shared by Scope home (/mirror) and the
+    signed-in home (/). -#}
 {% from "_components.html" import button %}
 {% from "scope/hero/_forms.html" import side_line %}
 {% from "_rules_line.html" import rules_line %}
@@ -29,11 +28,38 @@
 </section>
 {%- endmacro %}
 
-{% macro group_list(groups) -%}
-<ul class="home-groups" aria-label="The dial, group by group">
-  {#- Groups with their data first, those missing a field of the file after (TICKET-1464). #}
-  {%- for g in groups|sort(attribute="rank") %}
-  <li class="home-groups__row{% if g.marked %} home-groups__row--marked{% endif %}" data-group="{{ g.key }}">{% if g.href %}<a class="link home-groups__name" href="{{ g.href }}" title="{{ g.hint }}">{{ g.name }}</a>{% else %}<span class="home-groups__name home-groups__name--plain">{{ g.name }}</span>{% endif %} <span class="body-small">{% if g.state %}{{ group_said(g) }}{% elif g.sides %}{{ side_line(g.low) }}{% else %}{{ g.book }}: {{ g.line }}.{% endif %}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
+{#- Scope home's rest of the dial: the groups other than Start here's, each its name as a small
+    label, one sentence with one figure and what it is read against, and one link to its screen.
+    A group with two sides says both a trade, the lower first (home_groups.per_trade); Wins and
+    losses says its book's win rate against its break-even as its page's bar prints them; a group
+    in a state says its state. Groups with their data come first, in the dial's order. -#}
+{% macro rest_said(g) -%}
+{%- if g.state -%}{{ group_said(g) }}
+{%- elif g.pt_sides -%}{% set lo, hi = g.pt_sides %}{% if g.pt_book %}{{ g.pt_book }}: {% endif %}{{ g.pt_first }}, <span class="num num--{{ lo.per_trade|tone }}">{{ Figure(lo.per_trade, "rupees", opens=lo.href)|rupees }}</span> a {{ unit_noun(1) }}; {{ g.pt_second }}, <span class="num num--{{ hi.per_trade|tone }}">{{ Figure(hi.per_trade, "rupees", opens=hi.href)|rupees }}</span>.
+{%- elif g.sides -%}{{ side_line(g.low) }}
+{%- elif g.win is defined -%}{{ g.book }}: <span class="num">{{ Figure(g.win, "winners in every 100") }}</span> winners in every 100 {{ unit_noun(2) }}, where breaking even needs <span class="num">{{ Figure(g.need, "winners in every 100") }}</span>.
+{%- else -%}{{ g.book }}: {{ g.line }}.
+{%- endif -%}
+{%- endmacro %}
+
+{% macro rest_list(groups, start=none) -%}
+{#- Every wedge keeps a row, so a screen reader hears the whole dial and what each wedge opens
+    (the words a hover or a press-and-hold shows); Start here's row is hidden from sight, the
+    hook above having said it. -#}
+{%- set rest = groups|rejectattr("key", "equalto", start)|list %}
+{#- Groups with their figures first, then those with too few trades, then those missing a field of
+    the file (home_groups' rank), each in the dial's order. -#}
+{%- set rest = (rest|selectattr("state", "equalto", "")|list + rest|rejectattr("state", "equalto", "")|list)|sort(attribute="rank") %}
+{%- set lead = groups|selectattr("key", "equalto", start)|list %}
+{%- if rest %}
+<h2 class="home__beat" id="home-rest-title">{{ ["One", "Two", "Three", "Four"][rest|length - 1] }} more to look at</h2>
+{%- endif %}
+<ul class="home-groups home-rest"{% if rest %} aria-labelledby="home-rest-title"{% else %} aria-label="The dial, group by group"{% endif %}>
+  {%- for g in lead %}
+  <li class="home-groups__row home-groups__row--marked" data-group="{{ g.key }}"><span class="home-groups__name">{{ g.name }}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
+  {%- endfor %}
+  {%- for g in rest %}
+  <li class="home-groups__row home-rest__row" data-group="{{ g.key }}"><p class="label label--plain home-rest__name">{{ g.name }}</p><p class="body home-rest__said">{{ rest_said(g) }}</p>{% if g.href %}<a class="link home-rest__go" href="{{ g.href }}">{{ g.button }} ›</a>{% endif %}{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endmacro %}

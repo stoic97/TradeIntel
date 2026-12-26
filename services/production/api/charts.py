@@ -993,6 +993,9 @@ class BookBar:
     """The day the book lost most (ISO date) and what it lost: the line ends on the day a trader
     remembers, opening it (rikk's tenth review, 26 Dec 2026). None if it never lost a day."""
     worst_net: Decimal | None = None
+    pooled: str | None = None
+    """On Scope home, the pooled row's link to the instruments under the chart ("8 instruments,
+    pooled"); None for every other row and every other page."""
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -1013,7 +1016,12 @@ def _books_bar(row: BookBar, x: Callable[[object], float], zero: float) -> Marku
     end = x(float(row.net))
     left, wide = (min(zero, end), abs(end - zero))
     if row.state != COLOURED:
-        cls = "chart__hatch books-chart__fill books-chart__fill--hatched"
+        # the rupees' sign kept beside the hatch: Scope home colours every rupee bar by it, the
+        # hatch being about a win rate, which home doesn't draw
+        cls = (
+            "chart__hatch books-chart__fill books-chart__fill--hatched "
+            f"books-chart__fill--sign-{formatting.tone(row.net)}"
+        )
     else:  # a result printed as ₹0 is plain, as the figure beside it is
         cls = f"books-chart__fill books-chart__fill--{formatting.tone(row.net)}"
     label = f"{row.name}: {written} on {formatting.count(row.trades)} {units.noun(row.trades)}"
@@ -1103,6 +1111,11 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{marks}'
     else:
         rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
+    if row.pooled:
+        rate += (
+            f'<a class="link books-chart__pooled" href="#books-chart-other">'
+            f"{escape(row.pooled)} ›</a>"
+        )
     return (
         f'<li class="books-chart__row" data-book="{escape(row.name)}" data-state="{row.state}">'
         f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}'
