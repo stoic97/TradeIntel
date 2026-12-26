@@ -10,17 +10,17 @@ toward zero. Every figure below was worked by hand on a made-up record before th
       10:00  12 trades x -50.40, each -50:  -600, per trade -₹50   the most trades
       11:00   8 trades x +30.25, each +30:  +240, per trade +₹30
       13:00   2 trades x +500:            +1,000, per trade +₹500, but 2 is under the clock's
-                                          hatch of 5, so it is never the highest
+                                          hatch of 5, so it is never the most a trade
     One book, so the clock page leads with it. The busiest hour is 10:00 (12 trades); the
-    highest a trade among the hours the clock does not hatch is 11:00 (+30 against -50).
-    The line: "Crude options: your most trades were opened at 10:00, −₹50 a trade. Your
-    highest a trade was at 11:00, +₹30." Each figure opens that hour's trades on the clock list.
+    most a trade among the hours the clock does not hatch is 11:00 (+30 against -50).
+    The line: "Crude options: your most trades were opened at 10:00, −₹50 a trade. The most
+    a trade came at 11:00, +₹30." Each figure opens that hour's trades on the clock list.
     ("best hour" is a verdict word no screen may say: tests/helpers/no_claims.py.)
 
-    Where the busiest hour is also the highest a trade: 10:00 as 12 x +50.40 (each +50, per trade +₹50),
+    Where the busiest hour is also the most a trade: 10:00 as 12 x +50.40 (each +50, per trade +₹50),
     11:00 as 8 x -30.25 (each -30, per trade -₹30), 13:00 as before (hatched, so +₹500 is never
-    the highest). "Crude options: your most trades were opened at 10:00, +₹50 a trade, also
-    your highest a trade." Only the one figure, so only the one link.
+    the most a trade). "Crude options: your most trades were opened at 10:00, +₹50 a trade,
+    also the most a trade." Only the one figure, so only the one link.
 
 [M] The money line. Thirty made-up STOCK trades, each on its own day, each +10.40 before
     charges, charged STT 4.10 and brokerage 2.55 (6.65 a trade), so each is +3.75 after:
@@ -141,11 +141,11 @@ def clock_trips(busiest_best: bool = False) -> list[mx.Trip]:
     return trips
 
 
-def test_the_clock_line_names_the_busiest_hour_beside_the_highest_a_trade():
+def test_the_clock_line_names_the_busiest_hour_beside_the_most_a_trade():
     said = words(rest_said(group(clock_trips(), "Clock")))
     assert said == (
         "Crude options: your most trades were opened at 10:00, −₹50 a trade. "
-        "Your highest a trade was at 11:00, +₹30."
+        "The most a trade came at 11:00, +₹30."
     )
 
 
@@ -162,18 +162,18 @@ def test_each_clock_figure_opens_that_hours_trades():
     assert hrefs == ["/mirror/fact/clock/trades?book=Crude+options&amp;hour=10"]
 
 
-def test_a_hatched_hour_is_never_the_highest_and_the_busiest_hour_can_be():
+def test_a_hatched_hour_is_never_the_most_a_trade_and_the_busiest_hour_can_be():
     said = words(rest_said(group(clock_trips(busiest_best=True), "Clock")))
     assert (
         said
-        == "Crude options: your most trades were opened at 10:00, +₹50 a trade, also your highest a trade."
+        == "Crude options: your most trades were opened at 10:00, +₹50 a trade, also the most a trade."
     )
 
 
 def test_a_record_with_no_trade_times_shows_the_missing_state_on_the_clock_line():
     said = words(rest_said(group(untimed(clock_trips()), "Clock")))
     assert "most trades" not in said
-    assert "highest" not in said
+    assert "most a trade" not in said
     assert said == "Not in your file: trade times"
 
 
@@ -276,6 +276,7 @@ def test_the_three_lines_carry_no_would_have_no_cause_word_and_no_score():
     ):
         assert line and not BANNED.search(line), line
         assert not NC.verdict_words_in(line), line
+        assert "highest a trade" not in line, line
         assert not [w for w in NC.NEVER_USED if re.search(rf"\b{re.escape(w)}\b", line.lower())]
 
 
