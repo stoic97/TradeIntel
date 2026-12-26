@@ -12,9 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from services.production.api import door
+from tests.helpers import worlds
 from tests.helpers.form_token import token_for
 from tests.helpers.read_again import words
 
@@ -57,9 +56,7 @@ def _says_it_signed(page: str) -> None:
 
 
 def test_the_door_says_the_signed_sentence_after_the_third_party_line(engine):
-    from services.production.api.app import create_app
-
-    _says_it_signed(TestClient(create_app()).get("/").text)
+    _says_it_signed(worlds.signed_out().get("/").text)
 
 
 def test_the_account_page_says_the_signed_sentence_after_the_third_party_line(client):
