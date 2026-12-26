@@ -217,7 +217,8 @@ class RecoveryEmail(Base):
     """Password reset by email: the email an account with a password has given for its reset
     links. One per account. It counts only from ``confirmed_at``, set when he opens the link
     sent to it, so a link never goes to an address he didn't prove is his. Used for the reset
-    link and nothing else. Not insert-only: Remove on /account deletes it, and so does /delete.
+    link, and for the "Your day is in" email only if he switches that on. Not insert-only:
+    Remove on /account deletes it, and so does /delete.
     """
 
     __tablename__ = "recovery_email"
@@ -227,6 +228,20 @@ class RecoveryEmail(Base):
     email: Mapped[str] = mapped_column(String(320))
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
     confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
+class PasswordResetToken(Base):
+    """A reset link that has been mailed and not yet used: only the SHA-256 of its token, so a
+    copy of the database can't reset anyone's password. It lasts ``recovery.RESET_SECONDS`` from
+    ``created_at``. Using it deletes it, and so does a newer link, a change or removal of the
+    recovery email, and /delete. Not insert-only."""
+
+    __tablename__ = "password_reset_token"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_password_reset_token_hash"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class DayInEmailSent(Base):
