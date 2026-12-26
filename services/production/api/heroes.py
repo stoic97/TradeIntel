@@ -293,6 +293,9 @@ def with_was(now: list[Remember], before: list[Remember] | None) -> list[Remembe
 def build(key: str, record: Record, earlier: Record | None = None) -> Screen:
     builder = BUILDERS[key]
     blocks = builder.blocks(record)
+    SM.fields_of(f"hero:{key}")  # TICKET-1464: a screen and each of its blocks are tagged
+    for b in blocks:  # with the fields they read before they can be shown
+        SM.fields_of(f"block:{b.key}")
     remember = builder.remember(record)[:REMEMBER_MOST]
     before = builder.remember(earlier) if earlier is not None and earlier.trips else None
     return Screen(SM.HERO[key], blocks, with_was(remember, before), pick_aha(blocks), builder.once)
@@ -659,7 +662,8 @@ def _grid_cells(w: dict) -> list[dict]:
 
 def _no_times(key: str, title: str, partial: str) -> Block:
     """A clock block on a record whose file gave no times: the state in place of its figures."""
-    return Block(key, title, partial, {"no_times": True, "f": {"state": "no-times"}}, in_aha=False)
+    f = {"state": "no-times", "missing": SM.missing_words([SM.TIMES])}
+    return Block(key, title, partial, {"no_times": True, "f": f}, in_aha=False)
 
 
 def _clock_grid(r: Record) -> Block:

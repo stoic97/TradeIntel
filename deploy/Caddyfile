@@ -16,7 +16,16 @@ scope.plusev.in {
 			roll_size 10mb
 			roll_keep_for 336h
 		}
-		format console
+		# The token query parameter is deleted from every line: a reset or confirm link
+		# typed with ?token= must not leave a working token in the log.
+		format filter {
+			wrap console
+			fields {
+				request>uri query {
+					delete token
+				}
+			}
+		}
 	}
 
 	header {
@@ -58,7 +67,16 @@ Disallow: /
 			roll_size 10mb
 			roll_keep_for 336h
 		}
-		format console
+		# The token query parameter is deleted from every line: a reset or confirm link
+		# typed with ?token= must not leave a working token in the log.
+		format filter {
+			wrap console
+			fields {
+				request>uri query {
+					delete token
+				}
+			}
+		}
 	}
 
 	header {

@@ -1,0 +1,7 @@
+{#- TICKET-1467: Dhan's day key ends (dhan_ends.line_for). One line in the layout's one line
+    spot: before the end on Home and Your accounts, after it on every page of his record. The tap
+    is Connect Dhan again with his Client ID filled in, or, with his own API key kept, Dhan's
+    sign-in (a form, so it works with no script). New words, D9 requested on the ticket. -#}
+{%- if dhan_ends %}
+<div class="demo-line dhan-ends dhan-ends--{{ dhan_ends.kind }}" role="note"><span class="dhan-ends__said">{{ dhan_ends.sentence }}</span> {% if dhan_ends.sign_in %}<form class="dhan-ends__form" method="post" action="{{ dhan_ends.action }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="upload__demo-button dhan-ends__tap" type="submit">{{ dhan_ends.tap }}</button></form>{% else %}<a class="link dhan-ends__tap" href="{{ dhan_ends.href }}">{{ dhan_ends.tap }}</a>{% endif %}</div>
+{%- endif %}

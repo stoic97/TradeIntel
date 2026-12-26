@@ -190,9 +190,10 @@ body:has(.hs), .screen:has(.hs) { background: #F4F6FA; }
   .hs-ap__head { display: contents; }
   .hs-ap__title { order: 1; }
   .hs-ap__span { display: block; margin: 2px 0 0; }
-  .hs-id { order: 3; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: var(--space-3) calc(var(--gutter-phone) * -1) 0; padding: 0 var(--gutter-phone) 2px; }
-  .hs-id::-webkit-scrollbar { display: none; }
-  .hs-id > * { flex: none; scroll-snap-align: start; }
+  /* Two equal columns inside the gutters, not a swipe row: the whole strip at a glance. */
+  .hs-id { order: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: var(--space-3) 0 0; }
+  .hs-id > * { min-width: 0; }
+  .hs-id__value, .hs-id__label { white-space: normal; overflow-wrap: anywhere; }
   .hs-id-note { order: 3; margin: var(--space-2) 0 0; }
   .hs-kpis { order: 4; }
   .hs-find { order: 5; margin-bottom: var(--space-3); }
@@ -212,7 +213,6 @@ body:has(.hs), .screen:has(.hs) { background: #F4F6FA; }
   .hs-id__style, .hs-id__chip { min-height: 44px; }
 }
 @media (max-width: 599px) {
-  .hs-id { scroll-padding-inline: var(--gutter-phone); }
   .hs-ap__books { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
 }
 /* 44px tap targets at every width without taller chips: each hit area reaches past its pill */

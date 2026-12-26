@@ -130,7 +130,7 @@ def test_a_new_google_account_chooses_a_login_id_and_is_signed_in_with_no_passwo
         trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "gtrader")).one()
         assert not auth.has_password(trader.password_hash)
         assert links(engine) == [(trader.id, SUB, EMAIL)]
-    assert "Signed in as gtrader." in visitor.get("/account").text
+    assert "signed in as gtrader</p>" in visitor.get("/account").text
 
 
 def test_the_next_continue_with_google_opens_the_same_account(engine):
@@ -141,7 +141,7 @@ def test_the_next_continue_with_google_opens_the_same_account(engine):
     assert back.status_code == 303
     assert back.headers["location"] != "/auth/google/login-id"
     assert traders(engine) == counted
-    assert "Signed in as gtrader." in visitor.get("/account").text
+    assert "signed in as gtrader</p>" in visitor.get("/account").text
 
 
 def test_an_account_is_found_by_googles_account_id_never_by_the_email(engine):
@@ -149,7 +149,7 @@ def test_an_account_is_found_by_googles_account_id_never_by_the_email(engine):
     stranger = google_on(worlds.signed_out())
     back = come_back(stranger, sub="another-google-account", email=EMAIL)
     assert back.headers["location"] == "/auth/google/login-id"
-    assert "Signed in as gtrader." not in stranger.get("/account", follow_redirects=True).text
+    assert "signed in as gtrader</p>" not in stranger.get("/account", follow_redirects=True).text
 
 
 def test_the_login_id_step_keeps_the_sign_up_rules(engine):

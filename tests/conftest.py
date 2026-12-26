@@ -143,15 +143,6 @@ def _cached_code_version() -> str:
 
 
 @pytest.fixture(autouse=True)
-def record_unit_put_back():
-    """Every test starts counting trades, and puts back the unit it found. A test that calls
-    ``loader.load_for`` directly makes its record's unit current in the test's own context, not a
-    request's, so a Global record's contract-days would reach the next test's pages."""
-    with units.counting(units.TRADE):
-        yield
-
-
-@pytest.fixture(autouse=True)
 def scope_environment(request, tmp_path, monkeypatch):
     """Every test gets its own database, file store and keys -- and gives them back.
 
@@ -214,3 +205,12 @@ def pytest_ignore_collect(collection_path, config):
 
 def pytest_collection_modifyitems(config, items):
     shards.order(items, config)
+
+
+@pytest.fixture(autouse=True)
+def _record_unit_from_trades():
+    """Every test starts counting trades. ``loader.load_for`` sets a record's unit for the
+    request reading it; called straight from a test it would stay set for the next one."""
+    token = units._CURRENT.set(units.TRADE)
+    yield
+    units._CURRENT.reset(token)

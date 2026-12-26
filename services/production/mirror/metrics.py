@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -549,6 +549,17 @@ def _whole_percent(part: Decimal, whole: Decimal) -> Decimal:
     return max(Decimal(1), (part / whole * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def period_result(nets: Iterable[Decimal]) -> Decimal:
+    """His result for the whole period: every trade's net added up, exact, once.
+
+    The one place the record's result is made. Home's Net P&L, Scope's whole-period result (the
+    dial's centre) and the charges page's After charges all read it, so the three print one
+    figure: the page cuts it to the rupee once, as every rupee figure is cut. Each trade cut on
+    its own and then added would land a rupee or more away over many trades with paise.
+    """
+    return sum(nets, Decimal(0))
+
+
 def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
     """The five worst days' losses as a share of all losing days (definitions 1).
 
@@ -562,15 +573,15 @@ def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
     counts every day he opened a trade on, as every page that says "trading days" does.
     """
     worst = five_worst_days(trips)
+    total = period_result(t.net for t in trips)
     if worst.state is not s.ResultState.COUNTED_FACT:
         return ShareOfLosses(
-            Decimal(0), Decimal(0), None, False, 0, Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE
+            Decimal(0), total, None, False, 0, Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE
         )
 
     same_day = same_day_trips(trips)
     series = daily_series(same_day)
     opened_on = len({t.trading_day for t in trips})
-    total = sum((t.net for t in trips), Decimal(0))
     worst_days = {d.trading_day for d in worst.days}
     other_trips = [t for t in same_day if t.trading_day not in worst_days]
     other_days = {t.trading_day for t in other_trips}
