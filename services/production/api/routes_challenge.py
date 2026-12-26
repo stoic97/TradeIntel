@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -30,6 +30,7 @@ from services.production.api.routes_rules import (
     in_force,
     rule_words,
 )
+from services.production.ctr.profiles import registry as profiles
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.mirror import loader
@@ -77,6 +78,14 @@ class _Calendar:
 
     def is_open(self, day: date) -> bool | None:
         return self.calendar.is_open(day, self.sessions)
+
+    def closes(self) -> time:
+        """When his exchange's session closes, as its instruments' profiles give it."""
+        return max(
+            p.session_end
+            for (exchange, _symbol), p in profiles.load_all(loader.PROFILE_DIR).items()
+            if exchange == self.exchange
+        )
 
 
 def _last_file_day(trips) -> date | None:
