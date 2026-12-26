@@ -9,7 +9,7 @@ for the founder):
   hour         the entry hour in India; same-day trades                              GAP
   weekday      the weekday of the entry date; same-day trades                        GAP
   month        the month of the trading day; same-day trades                         GAP
-  book         an option is its underlying's ("NIFTY options"; crude's contracts are
+  book         a share or an ETF is "Stocks and ETFs"; an option is its underlying's ("NIFTY options"; crude's contracts are
                "Crude options"), a future is "Futures"; every trade                  GAP
   broker       the broker of the record; same-day trades (definitions 18)
   after        the previous result that day, win or loss (definitions 9); same-day trades
@@ -17,7 +17,7 @@ for the founder):
 Usual size is the lower middle of the lots of the same-day option trades                GAP
 (definitions 1 says only that size is in lots, on option trades).
 
-A trade here is ``id``, ``broker``, ``instrument``, ``segment`` (OPT or FUT), ``lots``, ``entry``,
+A trade here is ``id``, ``broker``, ``instrument``, ``segment`` (OPT, FUT or EQ), ``lots``, ``entry``,
 ``exit``, ``gross`` and ``charges`` (rupees as text). Net is gross less charges. A cell is
 ``{"trades": n, "net": "x.xx"}``.
 """
@@ -67,6 +67,8 @@ def _read(trade: dict) -> dict:
 
 
 def _book(trade: dict) -> str:
+    if trade["segment"] == "EQ":
+        return "Stocks and ETFs"
     if trade["segment"] == "FUT":
         return "Futures"
     if trade["instrument"].startswith("CRUDEOIL"):
