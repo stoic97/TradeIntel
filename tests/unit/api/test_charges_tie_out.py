@@ -45,7 +45,7 @@ DRAG = "Cost drag: {charges} in charges for every ₹100 of your result before c
 
 # ---------- the broker's own figures, read from his file ----------
 
-# The made-up fixture's rows 2 to 5 are read; row 6 (a share, a form not yet seen) and row 7
+# The made-up fixture's rows 2 to 5 are read; row 6 (an MCX name in no known form) and row 7
 # (nothing bought or sold) are refused, so they are in no figure. Worked by hand:
 #   Brokerage 40.00 + 20.00 + 20.00 + 40.00 = 120.00
 #   GST        7.20 +  3.60 +  3.60 +  7.20 =  21.60
