@@ -16,8 +16,10 @@ toward zero. Every figure below was worked by hand on a made-up record before th
     The line: "Crude options: your most trades were opened at 10:00, −₹50 a trade. Your best
     hour, 11:00, +₹30 a trade." Each figure opens that hour's trades on the clock list.
 
-    Where the busiest hour is also the best (only 10:00 and 13:00): "... at 10:00, −₹50 a
-    trade, also your best hour."
+    Where the busiest hour is also the best: 10:00 as 12 x +50.40 (each +50, per trade +₹50),
+    11:00 as 8 x -30.25 (each -30, per trade -₹30), 13:00 as before (hatched, so +₹500 is never
+    the best). "Crude options: your most trades were opened at 10:00, +₹50 a trade, also your
+    best hour." Only the one figure, so only the one link.
 
 [M] The money line. Thirty made-up STOCK trades, each on its own day, each +10.40 before
     charges, charged STT 4.10 and brokerage 2.55 (6.65 a trade), so each is +3.75 after:
@@ -129,10 +131,10 @@ def rest_said(g: dict) -> str:
 # ---------- [K] the clock line ----------
 
 
-def clock_trips(with_eleven: bool = True) -> list[mx.Trip]:
-    trips = [trip(i, "-50.40", "10:00") for i in range(12)]
-    if with_eleven:
-        trips += [trip(20 + i, "30.25", "11:00") for i in range(8)]
+def clock_trips(busiest_best: bool = False) -> list[mx.Trip]:
+    ten, eleven = ("50.40", "-30.25") if busiest_best else ("-50.40", "30.25")
+    trips = [trip(i, ten, "10:00") for i in range(12)]
+    trips += [trip(20 + i, eleven, "11:00") for i in range(8)]
     trips += [trip(40 + i, "500", "13:00") for i in range(2)]
     return trips
 
@@ -152,17 +154,17 @@ def test_each_clock_figure_opens_that_hours_trades():
         "/mirror/fact/clock/trades?book=Crude+options&amp;hour=10",
         "/mirror/fact/clock/trades?book=Crude+options&amp;hour=11",
     ]
-    # the hatched 13:00 is never set beside the busiest hour
-    html = rest_said(group(clock_trips(with_eleven=False), "Clock"))
+    # the busiest hour is the best: one figure, one link
+    html = rest_said(group(clock_trips(busiest_best=True), "Clock"))
     hrefs = re.findall(r'<a class="figure-link" href="([^"]+)"', html)
     assert hrefs == ["/mirror/fact/clock/trades?book=Crude+options&amp;hour=10"]
 
 
-def test_a_hatched_hour_is_never_the_best_and_the_busiest_can_be():
-    said = words(rest_said(group(clock_trips(with_eleven=False), "Clock")))
+def test_a_hatched_hour_is_never_the_best_and_the_busiest_hour_can_be():
+    said = words(rest_said(group(clock_trips(busiest_best=True), "Clock")))
     assert (
         said
-        == "Crude options: your most trades were opened at 10:00, −₹50 a trade, also your best hour."
+        == "Crude options: your most trades were opened at 10:00, +₹50 a trade, also your best hour."
     )
 
 

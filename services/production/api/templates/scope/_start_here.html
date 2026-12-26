@@ -35,9 +35,10 @@
     in a state says its state. Groups with their data come first, in the dial's order. -#}
 {% macro rest_said(g) -%}
 {%- if g.state -%}{{ group_said(g) }}
+{%- elif g.slots -%}{% set busy, best = g.slots.busiest, g.slots.best %}{{ g.slots.book }}: your most {{ unit_noun(2) }} were opened at <span class="num">{{ busy.label }}</span>, <span class="num num--{{ busy.per_trade|tone }}">{{ Figure(busy.per_trade, "rupees", opens=busy.href)|rupees }}</span> a {{ unit_noun(1) }}{% if best %}. Your best hour, <span class="num">{{ best.label }}</span>, <span class="num num--{{ best.per_trade|tone }}">{{ Figure(best.per_trade, "rupees", opens=best.href)|rupees }}</span> a {{ unit_noun(1) }}.{% else %}, also your best hour.{% endif %}
 {%- elif g.pt_sides -%}{% set lo, hi = g.pt_sides %}{% if g.pt_book %}{{ g.pt_book }}: {% endif %}{{ g.pt_first }}, <span class="num num--{{ lo.per_trade|tone }}">{{ Figure(lo.per_trade, "rupees", opens=lo.href)|rupees }}</span> a {{ unit_noun(1) }}; {{ g.pt_second }}, <span class="num num--{{ hi.per_trade|tone }}">{{ Figure(hi.per_trade, "rupees", opens=hi.href)|rupees }}</span>.
 {%- elif g.sides -%}{{ side_line(g.low) }}
-{%- elif g.win is defined -%}{{ g.book }}: <span class="num">{{ Figure(g.win, "winners in every 100") }}</span> winners in every 100 {{ unit_noun(2) }}, where breaking even needs <span class="num">{{ Figure(g.need, "winners in every 100") }}</span>.
+{%- elif g.win is defined -%}{{ g.book }}: <span class="num">{{ Figure(g.win, "winners in every 100") }}</span> winners in every 100 {{ unit_noun(2) }}, where breaking even needs <span class="num">{{ Figure(g.need, "winners in every 100") }}</span>.{% if g.holds %}{% set h = g.holds %} Typically your losers stayed open <span class="num">{{ Figure(h.losers, "minutes", opens=h.losers_href)|minutes }}</span> min, your winners <span class="num">{{ Figure(h.winners, "minutes", opens=h.winners_href)|minutes }}</span> min.{% endif %}
 {%- else -%}{{ g.book }}: {{ g.line }}.
 {%- endif -%}
 {%- endmacro %}

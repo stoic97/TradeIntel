@@ -8,6 +8,7 @@
 {% set nav = "scope" %}
 {% from "_verdict.html" import came, held %}
 {% from "scope/_start_here.html" import group_said, rest_list %}
+{% from "scope/_money_per_trade.html" import per_trade_line %}
 {% from "scope/hero/_forms.html" import side_line %}
 {% from "_rules_line.html" import rules_line %}
 {% from "_missing.html" import fix_line %}
@@ -63,6 +64,8 @@
     {%- if mb.parts and verdict.standout and verdict.standout.held_days %}
     <p class="body-small home-money__held">{{ verdict.standout.symbol }}{{ held(verdict.standout) }}, made <span class="num num--{{ verdict.standout.net|tone }}">{{ Figure(verdict.standout.net, "rupees")|rupees(signed=false) }}</span>. <a class="link" href="{{ mb.held_page }}">Held past the day ›</a></p>
     {%- endif %}
+    {#- A trade: the charges a trade beside the result before them, and their largest part. #}
+    {{ per_trade_line(mb) }}
     {%- if sample %}{{ sample_charges_line() }}{% endif %}
     {%- if gross_only %}{{ gross_line() }}{% endif %}
     {%- if not sample and ((calculated and calc) or has_charges) %}

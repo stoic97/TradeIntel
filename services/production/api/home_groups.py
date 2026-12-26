@@ -44,6 +44,7 @@ from services.production.api import charts, formatting
 from services.production.api import heroes as H
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
+from services.production.mirror import metrics as mx
 
 NOT_ENOUGH = "not-enough"
 NOT_IN_FILE = "not-in-file"
@@ -62,6 +63,9 @@ GROUPS: tuple[Group, ...] = (
     Group("Wins and losses", "wins-and-losses"),
     Group("Clock", "clock"),
 )
+
+CLOCK = "clock"
+"""The hero screen whose hours the rest of the dial reads its busiest and best hour from."""
 
 WINS_AND_LOSSES = "wins-and-losses"
 """The hero screen whose aha is a win rate against break-even, not two rupee sides."""
@@ -223,6 +227,53 @@ def _of_100(rate, other) -> str:
     return formatting.out_of_a_hundred_beside(rate, other).removesuffix(" of 100")
 
 
+def holds(book_math: list, book: str, trips: list[mx.Trip]) -> dict | None:
+    """The book's losers' and winners' typical (median) holds as the math page's table prints
+    them (``MathRow``), each opening that side's trades in the book on the math page's list.
+    None where a trade has no times (a hold needs both), where the row is under its minimum (no
+    hold is set), or for the pooled "Other options", which no one book filter opens."""
+    whole = next(b.whole for b in book_math if b.whole.label == book)
+    losers, winners = whole.losers_median_seconds, whole.winners_median_seconds
+    if mx.untimed(trips) or losers is None or winners is None or book == mx.OTHER_OPTIONS:
+        return None
+    return {
+        "losers": losers,
+        "winners": winners,
+        "losers_href": SM.see_all_href("math", book=book, result="losers"),
+        "winners_href": SM.see_all_href("math", book=book, result="winners"),
+    }
+
+
+def _hour_said(book: str, h: mx.ClockHour) -> dict:
+    return {
+        "label": f"{h.hour:02d}:00",
+        # to the nearest rupee, as the clock screen's sides print it (Side.per_trade), so the
+        # line and the clock wedge say one figure for one hour
+        "per_trade": formatting.nearest_rupee(h.per_trade),
+        "href": SM.see_all_href("clock", book=book, hour=h.hour),
+    }
+
+
+def busiest_hour(clocks: list[mx.BookClock]) -> dict | None:
+    """In the book the clock page leads with (``mx.lead_clock``), the hour he opened the most
+    trades in (the earlier on a tie) and the hour that came to the most a trade among those the
+    clock does not hatch (the earlier on a tie), each at its figure a trade as the clock screen
+    prints it, opening that hour's trades. Both read off the clock's own hours; nothing is
+    counted here. None with no clock, or when the busiest hour is itself under the hatch."""
+    lead = mx.lead_clock(clocks)
+    if lead is None:
+        return None
+    busiest = min(lead.hours, key=lambda h: (-h.trips, h.hour))
+    if busiest.small_sample:
+        return None
+    best = min((h for h in lead.hours if not h.small_sample), key=lambda h: (-h.per_trade, h.hour))
+    return {
+        "book": lead.book,
+        "busiest": _hour_said(lead.book, busiest),
+        "best": None if best is busiest else _hour_said(lead.book, best),
+    }
+
+
 def _hero_group(g: Group, record: H.Record, earlier: H.Record | None) -> dict:
     key = cast(str, g.hero)
     missing = SM.fields_missing(record.trips)
@@ -230,11 +281,17 @@ def _hero_group(g: Group, record: H.Record, earlier: H.Record | None) -> dict:
     if lacks:
         return missing_item(g, lacks)
     if key == WINS_AND_LOSSES:
-        return wins_item(g, H.build(key, record, earlier), record.context["book_math"])
+        item = wins_item(g, H.build(key, record, earlier), record.context["book_math"])
+        if not item["state"]:
+            item["holds"] = holds(record.context["book_math"], item["book"], record.trips)
+        return item
     then = None
     if earlier is not None and earlier.trips:
         then = lambda: H.BUILDERS[key].blocks(earlier)  # noqa: E731
-    return hero_item(g, H.build(key, record, earlier), then, missing)
+    item = hero_item(g, H.build(key, record, earlier), then, missing)
+    if key == CLOCK and not item["state"]:
+        item["slots"] = busiest_hour(record.context["clocks"])
+    return item
 
 
 def groups(record: H.Record, earlier: H.Record | None) -> list[dict]:

@@ -17,11 +17,18 @@ charges rows are left out and the result says it is before charges.
 Each figure opens what counts it: the result and the parts their trades; Before charges and the
 charges the charges page, which counts them trade by trade (a trade list totals results, not
 charges).
+
+**A trade** (under the bars): the charges a trade beside the result before them a trade, over the
+charges page's own trades (the waterfall's), and the largest of its charge lines by name. The
+charges a trade is the charges page's own (``Waterfall.per_trade``, its "the average trade paid");
+the result before them is the same page's Before charges over the same trades. Said only from the
+page's own minimum for "a trade pays" (``charges_view.JOLT_MINIMUM``), and the largest part only
+where there is more than one line to be largest of.
 """
 
 from __future__ import annotations
 
-from services.production.api import charts, home_numbers
+from services.production.api import charges_view, charts, home_numbers
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.ctr.adapters import units
@@ -82,4 +89,18 @@ def beat(trips: list[mx.Trip], context: dict, wf, gross_only: bool) -> dict | No
         "share": strip["share"] if strip else None,
         "page": CHARGES_PAGE,
         "held_page": HELD_PAGE,
+        "each": a_trade(wf) if charged else None,
+    }
+
+
+def a_trade(wf) -> dict | None:
+    """The charges a trade beside the result before them a trade, and the largest charge line's
+    name; None under the charges page's minimum for "a trade pays"."""
+    if len(wf.included) < charges_view.JOLT_MINIMUM:
+        return None
+    return {
+        "charges": wf.per_trade,
+        "before": wf.before / len(wf.included),
+        "largest": wf.steps[0].name if len(wf.steps) > 1 else None,
+        "href": CHARGES_PAGE,
     }
