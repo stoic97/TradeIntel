@@ -29,8 +29,7 @@ from pathlib import Path
 
 from tests.helpers.scope_chapters import TRIPS as FORTY
 from tests.helpers.scope_chapters import readable
-from tests.helpers.scope_home_verdict import t
-from tests.unit.api.test_scope_home_verdict import options, page, stocks, verdict_line
+from tests.helpers.scope_home_verdict import options, page, stocks, t, verdict_line
 
 API = Path("services/production/api")
 CSS = API / "static" / "css"

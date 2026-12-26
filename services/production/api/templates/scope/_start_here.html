@@ -52,7 +52,7 @@
 {%- set rest = (rest|selectattr("state", "equalto", "")|list + rest|rejectattr("state", "equalto", "")|list)|sort(attribute="rank") %}
 {%- set lead = groups|selectattr("key", "equalto", start)|list %}
 {%- if rest %}
-<h2 class="home__beat" id="home-rest-title">{{ ["One", "Two", "Three", "Four"][rest|length - 1] }} more to look at</h2>
+<h2 class="home__beat" id="home-rest-title">{{ {1: "One", 2: "Two", 3: "Three", 4: "Four"}[rest|length] }} more to look at</h2>
 {%- endif %}
 <ul class="home-groups home-rest"{% if rest %} aria-labelledby="home-rest-title"{% else %} aria-label="The dial, group by group"{% endif %}>
   {%- for g in lead %}

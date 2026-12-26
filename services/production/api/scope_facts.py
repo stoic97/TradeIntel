@@ -2862,6 +2862,7 @@ def home_context(
         # The result as the dial prints it: the books are its parts. A report on one book over
         # every year prints that book's figure in the whole record (report_filter.printed_total).
         "record_total": ctx["share"].total,
+        "record_size": abs(ctx["share"].total),  # what a sentence says it lost or made
         "record_books": ctx.get("record_books"),
         "books_chart": BK.build(
             verdict,

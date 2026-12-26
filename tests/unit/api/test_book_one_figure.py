@@ -37,6 +37,8 @@ short of -36, and NIFTY dropped the most (0.80 against 0.40): NIFTY -31, BANKNIF
 
 from __future__ import annotations
 
+import re
+
 from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -163,3 +165,17 @@ def test_a_year_alone_prints_its_books_years_added_up(report, monkeypatch):
         "BANKNIFTY options": D(-5),
         "Stocks and ETFs": D(-2),
     }, page["rows"]
+
+
+def test_where_the_money_went_prints_the_books_figure_filtered_to_itself(report, monkeypatch):
+    """Scope's first page sums to the result it prints (26 Dec 2026): filtered to NIFTY options,
+    the result is NIFTY's -31 (its part of the record, its own cut -30), so Where the money went
+    says -31 too, as the headline and the dial do."""
+    monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
+    choose(report, "NIFTY options")
+    html = report.get("/mirror").text
+    row = re.search(
+        r'data-money="result">.*?<span class="home-money__fig[^"]*">(.*?)</span>\s*</div>', html, re.S
+    )
+    assert row, "Where the money went has its result"
+    assert re.sub(r"<[^>]+>", "", row.group(1)).strip() == "−₹31"
