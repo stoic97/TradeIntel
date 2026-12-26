@@ -256,10 +256,23 @@ def build(
         "enough": bool(run.candles[frame]),
         "run": run,
     }
+    mine = by_name[run.book]
+    if mine:
+        # The span and its count need trades, not candles, so they are here even when the chart
+        # has none to draw.
+        view.update(
+            {
+                "first_day": min(t.trading_day for t in mine),
+                "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
+                # The trading days between them, counted as Home's Trading days tile counts them,
+                # so a page that prints this span takes all three parts from here.
+                "days": len({t.trading_day for t in mine}),
+                "trades": run.trades,
+            }
+        )
     if not view["enough"]:
         return view
 
-    mine = by_name[run.book]
     # Made money and needed are trading figures: same-day trades only. The result is every closed
     # trade, and the card says what of it was held past the day (the ruling of 23 Nov 2026).
     same = mx.same_day_trips(mine) or mine
@@ -282,9 +295,6 @@ def build(
     )
     view.update(
         {
-            "first_day": min(t.trading_day for t in mine),
-            "last_day": max(t.exit_ts.date() for t in mine).isoformat(),
-            "trades": run.trades,
             # What the result tile covers: the whole record under All, else the book's own name.
             "total_label": run.book if run is not shown[0] else None,
             # A book's chip prints the book as the record's part (formatting.printed_record), the

@@ -10,8 +10,9 @@ A rule is never edited. Tapping again sets a newer one, which governs only the t
 opened after it (``rules.adherence``), so a rule a trade was matched to can't change.
 
 Three screens, cheapest first: before the session (today's limit, most trades, what
-would make me stop), a standing rule (a factor, then a value), and before a trade (book,
-then reason, matched to a fill on the next upload).
+would make me stop; once the session has closed, the next trading day's), a standing rule
+(a factor, then a value), and before a trade (book, then reason, matched to a fill on the next
+upload).
 
 "Your rules" (``/rules``) is one story: the broker he reads from as one line, the
 challenge in Home's blue hero (an offer to start one, or the one running), then "Does keeping it
@@ -38,16 +39,16 @@ from sqlalchemy import select
 from services.production.api import formatting
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
-from services.production.api.routes_consent import has_diagnosis_consent, trader_today
+from services.production.api.routes_consent import has_diagnosis_consent, trader_now, trader_today
 from services.production.api.routes_identity import current_trader, page, require_csrf
 from services.production.charges import record as charge_record
 from services.production.db import models as m
 from services.production.db.session import make_session
-from services.production.journal import generate as gen
 from services.production.journal import periods as journal_periods
 from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.production.rules import adherence as A
+from services.production.rules import challenge as C
 from services.production.rules import chips, rule_adherence
 from services.production.rules import your_rules as YR
 from services.shared.schemas import scope_v1 as schema
@@ -198,11 +199,18 @@ def _fees(sess, imp) -> dict[str, Decimal] | None:
 
 
 def _declare(
-    sess, trader, factor: str, value: int, screen: str, *, commit: bool = True
+    sess,
+    trader,
+    factor: str,
+    value: int,
+    screen: str,
+    *,
+    only_on: str | None = None,
+    commit: bool = True,
 ) -> m.RuleDeclaration:
-    """Save a rule as Set a rule saves it. ``commit=False`` leaves it in the session (its id
-    flushed), for a caller that saves more in the same request (the one-tap challenge start)."""
-    today = trader_today().isoformat()
+    """Save a rule as Set a rule saves it: from today on, or for the one day ``only_on``.
+    ``commit=False`` leaves it in the session (its id flushed), for a caller that saves more in
+    the same request (the one-tap challenge start)."""
     f = chips.FACTORS[factor]
     row = m.RuleDeclaration(
         trader_id=trader.id,
@@ -210,8 +218,8 @@ def _declare(
         declared_at=datetime.now(UTC),
         factor=factor,
         value=value,
-        applies_from=today,
-        applies_to=today if screen == "before_session" else None,
+        applies_from=only_on or trader_today().isoformat(),
+        applies_to=only_on,
         screen=screen,
     )
     sess.add(row)
@@ -277,6 +285,24 @@ def _calendar(sess, trader):
     return _Calendar.at_start(sess, trader)
 
 
+def _session_day(sess, trader, now: datetime) -> str:
+    """The day Before the session is for: today until his exchange's session closes, else (or on
+    a day it doesn't trade) its next trading day. A day past the exchange's calendar is read as
+    the after-close sync reads it (``broker_sync.trading_day``): a weekday counts."""
+    from services.production.api import broker_sync
+
+    cal = _calendar(sess, trader)
+
+    def trades_on(day: date) -> bool:
+        known = cal.is_open(day)
+        return broker_sync.trading_day(day) != broker_sync.CLOSED if known is None else known
+
+    today = now.date()
+    if trades_on(today) and now.time() < cal.closes():
+        return today.isoformat()
+    return C.days_from(today, 1, trades_on)[0].isoformat()
+
+
 def _last_day(rule: A.Rule, replaced: datetime | None, last_file_day: str | None) -> str | None:
     """The last day a rule's card counts: his latest file's last day, or the day it ended."""
     ends = [d for d in (last_file_day, rule.applies_to) if d is not None]
@@ -307,7 +333,8 @@ def _cards(sess, trader, counts, trips, nets, fees_known: bool) -> tuple[list[di
             view["ask"] = YR.ask(card, kept_on.get(c.rule.id))
             current.append(view)
         else:
-            view["until"] = end or c.rule.applies_from
+            # never before the day it was for: his file, or a newer limit, may come before it
+            view["until"] = max(end or c.rule.applies_from, c.rule.applies_from)
             earlier.append(view)
     return current, earlier
 
@@ -321,20 +348,16 @@ def _from_screen(sess, rule_id: int) -> dict | None:
 
 def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) -> dict:
     """Today, or one day: each rule kept or broken (where, and by which trade), and the day's
-    trades in time order with the rules each broke."""
+    trades in time order with the rules each broke. Its Journal is his Journal of that one day,
+    else the day's own page; a day with no trades has neither."""
+    from services.production.api.routes_mirror import _journal_ids
+
     rules = [c.rule for c in counts]
     in_force = YR.in_force(rules, day) if day == today else None
     rows = YR.day_rows(counts, day, trips, in_force=in_force)
     broke = {g.trip_id: g.broke for g in governed}
     trades = YR.day_trades(trips, day)
-    journal = next(
-        (
-            j.id
-            for j in gen.newest_first(sess, trader=trader)
-            if j.period_start <= day <= j.period_end
-        ),
-        None,
-    )
+    opened = _journal_ids(sess, trader, {day})
     return {
         "day": day,
         "is_today": day == today,
@@ -349,7 +372,7 @@ def _the_day(sess, trader, counts, trips, nets, day: str, today: str, governed) 
             }
             for i, t in enumerate(trades, start=1)
         ],
-        "journal_href": f"/journals/{journal}" if journal else "/journals",
+        "journal_href": _day_href(day, opened) if opened or trades else None,
     }
 
 
@@ -475,7 +498,7 @@ def _challenge_hero(sess, trader, view: dict) -> dict:
 
 
 def _day_href(day: str, opened: dict[str, int]) -> str:
-    """A challenge day's page: its Journal day where that page opens on the day's trades, else
+    """A day's page: its Journal day where that page opens on the day's trades, else
     the day page, which always shows them ("a figure opens its evidence")."""
     return f"/journals/{opened[day]}" if day in opened else f"/mirror/day/{day}"
 
@@ -744,11 +767,12 @@ def before_session(request: Request):
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        today = trader_today().isoformat()
-        set_today = {}
+        now = trader_now()
+        for_day = _session_day(sess, trader, now)
+        already = {}
         for r in sorted(_rules(sess, trader, paused=False), key=lambda r: (r.declared_at, r.id)):
-            if r.applies_from == today and r.applies_to == today:
-                set_today[r.factor] = r
+            if r.applies_from == for_day and r.applies_to == for_day:
+                already[r.factor] = r
         trips, _imp = loader.load_for(sess, trader)
     # What the wins-and-losses page says each book under break-even would take: shown, never
     # acted on. Nothing below it is chosen, marked or ordered by it.
@@ -758,7 +782,8 @@ def before_session(request: Request):
         "rules_today.html",
         title="Before the session",
         factors=[chips.FACTORS[k] for k in chips.BEFORE_SESSION],
-        set_today=set_today,
+        for_day=None if for_day == now.date().isoformat() else for_day,
+        already=already,
         carry=carry,
     )
 
@@ -776,7 +801,9 @@ def before_session_set(
         trader, away = _signed_in(request, sess)
         if away:
             return away
-        _declare(sess, trader, factor, chip, "before_session")
+        # The day is worked out as he taps: a page left open past the close sets the next day's.
+        day = _session_day(sess, trader, trader_now())
+        _declare(sess, trader, factor, chip, "before_session", only_on=day)
     return RedirectResponse("/rules/today", status_code=303)
 
 

@@ -1,0 +1,5 @@
+{#- The way to change the brokerage in the calculated charges; nothing where Scope has no plan for
+    the broker. -#}
+{%- if calc.brokerage_href %}
+<p class="body-small charges-tap__change"><a class="link" href="{{ calc.brokerage_href }}">{{ charges_words.CHANGE_BROKERAGE }}</a></p>
+{%- endif %}

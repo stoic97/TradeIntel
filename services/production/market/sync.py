@@ -23,7 +23,7 @@ import json
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.db import models as m
@@ -301,46 +301,85 @@ def needs_login(sess: Session, *, now: datetime | None = None) -> None:
 CLOSES_KEPT = {u: name for u, (kind, name) in KEPT_WHOLE.items() if kind == "index"}
 """The indices whose official close is kept a day at a time, to settle an option held to expiry.
 A commodity option settles to its future, and a stock's close is not kept yet."""
-CLOSES_FROM = date(2025, 1, 1)
-"""Where an index with no close kept yet starts. An option that expired earlier stays held to
+CLOSES_FROM = date(2019, 1, 1)
+"""The first day an index's close is kept for. An option that expired earlier stays held to
 expiry with its settlement not known, and the import check says so."""
 
 
+def _days_held(sess: Session, underlying: str) -> set[date]:
+    rows = sess.scalars(
+        select(m.UnderlyingClose.day).where(m.UnderlyingClose.underlying == underlying)
+    )
+    return {date.fromisoformat(d) for d in rows}
+
+
+def _without_close(underlying: str, held: set[date], start: date, end: date) -> list[date]:
+    """The exchange's trading days from ``start`` to ``end`` that are not in ``held``."""
+    calendar = shared_closures.calendars()[CLOSES_KEPT[underlying].split(":")[0]]
+    days = (start + timedelta(days=n) for n in range((end - start).days + 1))
+    return [d for d in days if d not in held and calendar.is_open(d)]
+
+
+def closes_checked_to(underlying: str, today: date) -> date:
+    """The last day ``closes_missing`` can speak for: yesterday, or the last day the exchange's
+    calendar was read from its own bars, if that is earlier."""
+    seen = shared_closures.load()[CLOSES_KEPT[underlying].split(":")[0]].through
+    return min(today - timedelta(days=1), seen)
+
+
+def closes_missing(
+    sess: Session, *, today: date, since: date = CLOSES_FROM
+) -> dict[str, list[date]]:
+    """Per index, each trading day since ``since`` with no close kept. Named, never filled in."""
+    return {
+        u: _without_close(u, _days_held(sess, u), since, closes_checked_to(u, today))
+        for u in CLOSES_KEPT
+    }
+
+
 def keep_closes(sess: Session, client, *, today: date, since: date = CLOSES_FROM) -> dict:
-    """Each index's close for every finished session after the last one kept, up to yesterday.
+    """Each index's close for every finished session after the last one kept, up to yesterday,
+    then for the days from ``since`` to the first one kept, while a trading day there has none.
 
     One daily candle a session from the broker, written as the broker sent it into
-    ``underlying_close``, where an upload reads it and fetches nothing. Returns counts or the
-    broker's reason, never a price.
+    ``underlying_close``, where an upload reads it and fetches nothing. A close already kept is
+    never written over. Returns counts or the broker's reason, never a price. The newest days are
+    asked for first, so a refusal of the earlier ones never costs them.
     """
     end = today - timedelta(days=1)
     report: dict = {}
     for underlying, symbol in CLOSES_KEPT.items():
-        last = sess.scalar(
-            select(func.max(m.UnderlyingClose.day)).where(
-                m.UnderlyingClose.underlying == underlying
-            )
-        )
-        start = date.fromisoformat(last) + timedelta(days=1) if last else since
-        if start > end:
-            report[underlying] = 0
-            continue
-        try:
-            closes = fh.daily_closes(client, symbol, start, end)
-        except fh.Refused as exc:
-            report[underlying] = str(exc)
-            continue
-        kept = [(day, close) for day, close in sorted(closes.items()) if start <= day <= end]
-        for day, close in kept:
-            sess.add(
-                m.UnderlyingClose(
-                    underlying=underlying,
-                    day=day.isoformat(),
-                    close=close,
-                    source=f"the Fyers history API, {symbol}, one candle a day",
-                    fetched_on=today.isoformat(),
+        held = _days_held(sess, underlying)
+        spans = [(max(held) + timedelta(days=1), end)] if held else [(since, end)]
+        if held:
+            before = min(held) - timedelta(days=1)
+            if _without_close(underlying, held, since, before):
+                spans.append((since, before))
+        kept, refused = 0, None
+        for start, stop in spans:
+            if start > stop:
+                continue
+            try:
+                closes = fh.daily_closes(client, symbol, start, stop)
+            except fh.Refused as exc:
+                refused = refused or str(exc)
+                continue
+            for day, close in sorted(closes.items()):
+                if not start <= day <= stop:
+                    continue
+                sess.add(
+                    m.UnderlyingClose(
+                        underlying=underlying,
+                        day=day.isoformat(),
+                        close=close,
+                        source=f"the Fyers history API, {symbol}, one candle a day",
+                        fetched_on=today.isoformat(),
+                    )
                 )
-            )
-        report[underlying] = len(kept)
+                kept += 1
+        if refused:
+            report[underlying] = f"{kept} days kept, then {refused}" if kept else refused
+        else:
+            report[underlying] = kept
     sess.flush()
     return report

@@ -67,9 +67,11 @@ def held(tid, day, opened, next_day, closed, net, lots=1):
 #   03 Mar  f3 09:20-09:30  -70.80   running  -70.80 -> -70   f3 =  -70
 #           f4 10:00-10:10  -10.90   running  -81.70 -> -81   f4 =  -11
 #   04 Mar  f5 11:00-11:20  +20.45   running  +20.45 ->  20   f5 =  +20
-# Net P&L = 100 - 41 - 70 - 11 + 20 = -2 (the exact sum -1.40 cut once would print -1).
+# Those trade figures add up to 100 - 41 - 70 - 11 + 20 = -2, the list's total. Net P&L is the
+# record's result cut once, the figure Scope's dial and After charges print:
+#   100.60 - 40.75 - 70.80 - 10.90 + 20.45 = -1.40 -> -1.
 # Charges stored with f1-f4 (his tradebook carried them); f5 has none:
-#   20.30 + 15.40 + 12.65 + 9.99 = 58.34 -> 58.  Gross P&L = -2 + 58 = +56.  56 - 58 = -2.
+#   20.30 + 15.40 + 12.65 + 9.99 = 58.34 -> 58.  Gross P&L = -1 + 58 = +57.  57 - 58 = -1.
 # Winners f1, f5: their list totals 100 + 20 = +120. Losers f2, f3, f4: -41 - 70 - 11 = -122.
 
 FIG = [
@@ -118,10 +120,10 @@ def test_the_record_is_one_where_rounding_once_and_per_trade_differ():
     assert SM.printed_sum(FIG, SM.trade_nets(FIG)) == -2
 
 
-def test_net_pnl_is_the_trades_list_it_opens_to_the_rupee():
+def test_net_pnl_is_the_record_cut_once_and_opens_every_trade():
     tile = _tile(_nums(), "Net P&L")
-    assert tile["fig"].value == -2
-    assert opened(tile["href"]) == (5, -2)
+    assert tile["fig"].value == -1
+    assert opened(tile["href"])[0] == 5
 
 
 def test_total_trades_is_the_count_of_the_list_it_opens():
@@ -132,7 +134,7 @@ def test_total_trades_is_the_count_of_the_list_it_opens():
 def test_gross_less_charges_is_net_exactly_and_charges_are_cut_once():
     nums = _nums()
     gross, charges, net = (_tile(nums, k)["fig"].value for k in ("Gross P&L", "Charges", "Net P&L"))
-    assert (gross, charges, net) == (56, -58, -2)
+    assert (gross, charges, net) == (57, -58, -1)
     assert gross + charges == net
     # The charges tile opens Where the money went, whose steps add up to the same charges.
     assert _tile(nums, "Charges")["href"].startswith("/mirror/fact/charges")
@@ -159,7 +161,7 @@ def test_the_winners_and_losers_lists_the_averages_open_hold_their_trades():
 
 def test_charges_strip_says_more_than_half_your_gross_when_it_holds():
     strip = _nums()["strip"]
-    # 58 x 2 = 116 > +56: more than half the gross. Net -2 is not a loss charges are part of.
+    # 58 x 2 = 116 > +57: more than half the gross. Net -1 is not a loss charges are part of.
     assert strip["words"] == "more than half your gross P&L" and strip["share"] is None
     assert strip["gw"] is None  # the gross is a gain: no Gross + Charges bar
 
@@ -179,7 +181,7 @@ def test_no_charges_column_gives_no_strip_and_says_so():
     assert nums["strip"] is None
     assert _tile(nums, "Charges")["fig"] is None
     assert _tile(nums, "Net P&L")["info"] == "Before charges: your file has no charges column"
-    assert _tile(nums, "Gross P&L")["fig"].value == _tile(nums, "Net P&L")["fig"].value == -2
+    assert _tile(nums, "Gross P&L")["fig"].value == _tile(nums, "Net P&L")["fig"].value == -1
 
 
 def test_nine_tiles_a_column_and_eight_on_a_phone():

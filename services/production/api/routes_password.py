@@ -4,7 +4,8 @@ Off unless the server has Resend's key (``Settings.mail_on``): then no page offe
 route here is a 404.
 
 The forgot page answers the same words whatever was typed, a login id or an email, known or not,
-so it never says who has an account. A link goes only to a confirmed recovery email of an account
+so it never says who has an account; the email itself goes out after the answer, so the page's
+time doesn't say so either. A link goes only to a confirmed recovery email of an account
 that has a password; a Google-only account has none to reset. If Resend fails, the answer is the
 same and the failure goes to the log.
 """
@@ -12,11 +13,11 @@ same and the failure goes to the log.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from services.production.accounts import auth, mail, recovery
 from services.production.api import limits
@@ -36,7 +37,7 @@ from services.production.db.session import make_session
 router = APIRouter()
 log = logging.getLogger(__name__)
 
-SENT = "If that account has a recovery email, we've sent a link to it. It works for one hour."
+SENT = "If that account has a recovery email, we've sent a link to it. It works for 30 minutes."
 LINK_GONE = "That link has expired or was already used."
 NOT_AN_EMAIL = "That doesn't look like an email address."
 
@@ -66,6 +67,27 @@ def _send(request: Request, to: str, subject: str, text: str) -> bool:
         log.warning("email not sent: %s", failed)
         return False
     return True
+
+
+def _end_reset_links(sess, trader_id: int) -> None:
+    """Every reset link of this account stops working: none is left to use."""
+    sess.execute(delete(m.PasswordResetToken).where(m.PasswordResetToken.trader_id == trader_id))
+
+
+def _new_reset_link(sess, trader_id: int) -> str:
+    """A fresh reset token for this account, its hash stored; any older link ends.
+    Links of any account past their 30 minutes are dropped on the way."""
+    now = datetime.now(UTC)
+    _end_reset_links(sess, trader_id)
+    sess.execute(
+        delete(m.PasswordResetToken).where(
+            m.PasswordResetToken.created_at <= now - timedelta(seconds=recovery.RESET_SECONDS)
+        )
+    )
+    token, token_hash = recovery.new_reset_token()
+    sess.add(m.PasswordResetToken(trader_id=trader_id, token_hash=token_hash, created_at=now))
+    sess.commit()
+    return token
 
 
 def _recovery(sess, trader_id: int) -> m.RecoveryEmail | None:
@@ -109,8 +131,13 @@ def _who_asked(sess, typed: str) -> m.Trader | None:
 
 
 @router.post("/password/forgot")
-def forgot(request: Request, who: str = Form(""), csrf_token: str = Form(None)):
-    settings = _on(request)
+def forgot(
+    request: Request,
+    background: BackgroundTasks,
+    who: str = Form(""),
+    csrf_token: str = Form(None),
+):
+    _on(request)
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
     connection = limits.connection(request)
@@ -132,13 +159,16 @@ def forgot(request: Request, who: str = Form(""), csrf_token: str = Form(None)):
             and auth.has_password(trader.password_hash)
             and _may_mail(request, trader.id)
         ):
-            token = recovery.reset_token(trader.id, trader.password_hash, settings.secret_key)
-            link = f"{_base(request)}{recovery.RESET_PATH}?token={token}"
-            _send(
+            token = _new_reset_link(sess, trader.id)
+            link = recovery.reset_link(_base(request), token)
+            # Sent after the answer goes out, so how long the page takes doesn't say whether a
+            # link was mailed.
+            background.add_task(
+                _send,
                 request,
                 row.email,
                 recovery.RESET_SUBJECT,
-                recovery.reset_text(trader.login_id, link),
+                recovery.reset_text(trader.login_id, link, token),
             )
     return _forgot_page(request, said=SENT)
 
@@ -169,21 +199,38 @@ def _reset_page(request: Request, token: str, error: str | None = None, status_c
     )
 
 
-def _trader_for(sess, token: str, secret_key: str) -> m.Trader | None:
-    found = recovery.reset_for(token, secret_key)
-    if found is None:
+def _trader_for(sess, token: str) -> m.Trader | None:
+    """The account a reset link is for, while it is unused and younger than 30 minutes."""
+    if not token:
         return None
-    trader = sess.get(m.Trader, found[0])
-    if trader is None or not recovery.still_for(found[1], trader.password_hash, secret_key):
+    row = sess.scalars(
+        select(m.PasswordResetToken).where(
+            m.PasswordResetToken.token_hash == recovery.reset_token_hash(token)
+        )
+    ).first()
+    if row is None or not recovery.reset_still_open(row.created_at, datetime.now(UTC)):
         return None
-    return trader
+    return sess.get(m.Trader, row.trader_id)
 
 
 @router.get(recovery.RESET_PATH, response_class=HTMLResponse)
-def reset_form(request: Request, token: str = ""):
-    settings = _on(request)
+def reset_opener(request: Request):
+    """The link's page. Its token is after ``#``, which the server never sees: the page's
+    script posts it to OPEN_PATH, and without the script he pastes the code from the email.
+    A ``?token=`` is never read, so a link that put the token where a log keeps it opens
+    nothing."""
+    _on(request)
+    return page(request, "password_reset.html", title="Choose a new password", opener=True)
+
+
+@router.post(recovery.OPEN_PATH)
+def reset_form(request: Request, token: str = Form(""), csrf_token: str = Form(None)):
+    _on(request)
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    token = token.strip()
     with make_session(request.app.state.engine) as sess:
-        if _trader_for(sess, token, settings.secret_key) is None:
+        if _trader_for(sess, token) is None:
             return _reset_page(request, "", error=LINK_GONE, status_code=400)
     return _reset_page(request, token)
 
@@ -195,17 +242,28 @@ def reset(
     password: str = Form(""),
     csrf_token: str = Form(None),
 ):
-    settings = _on(request)
+    _on(request)
     if not require_csrf(request, csrf_token):
         return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
     with make_session(request.app.state.engine) as sess:
-        trader = _trader_for(sess, token, settings.secret_key)
+        trader = _trader_for(sess, token)
         if trader is None:
             return _reset_page(request, "", error=LINK_GONE, status_code=400)
         try:
             trader.password_hash = auth.hash_password(password)
         except auth.PasswordTooShort as short:
             return _reset_page(request, token, error=str(short), status_code=400)
+        # Used up in the same commit as the new password: of two posts racing with one link,
+        # only the one that deletes its row goes on.
+        used = (
+            sess.query(m.PasswordResetToken)
+            .filter(m.PasswordResetToken.token_hash == recovery.reset_token_hash(token))
+            .delete()
+        )
+        if used != 1:
+            sess.rollback()
+            return _reset_page(request, "", error=LINK_GONE, status_code=400)
+        _end_reset_links(sess, trader.id)
         sess.add(
             m.AdminAction(
                 actor=f"trader:{trader.id}",
@@ -243,6 +301,7 @@ def add_recovery_email(request: Request, email: str = Form(""), csrf_token: str 
             sess.add(row)
         else:
             row.email, row.created_at, row.confirmed_at = typed, datetime.now(UTC), None
+        _end_reset_links(sess, trader.id)
         sess.commit()
         token = recovery.confirm_token(trader.id, typed, settings.secret_key)
         link = f"{_base(request)}{recovery.CONFIRM_PATH}?token={token}"
@@ -288,5 +347,6 @@ def remove_recovery_email(request: Request, csrf_token: str = Form(None)):
         if trader is None:
             return RedirectResponse("/login", status_code=303)
         sess.query(m.RecoveryEmail).filter(m.RecoveryEmail.trader_id == trader.id).delete()
+        _end_reset_links(sess, trader.id)
         sess.commit()
         return account_page(request, sess, trader)

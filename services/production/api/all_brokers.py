@@ -68,7 +68,7 @@ def unit_for(sess: Session, trader: m.Trader) -> units.Unit:
     """What the page's counts are said in: a trade where every broker's record counts trades;
     where any counts contract-days (a Dhan Global Transactions file), contract-days, and the
     layout says why once. One unit for the page, decided by its records' readers."""
-    found = {oc.unit_of(imp.adapter_id) for _, imp in _readings(sess, trader)}
+    found = {oc.unit_of(imp) for _, imp in _readings(sess, trader)}
     return units.TRADE if found <= {units.TRADE} else units.CONTRACT_DAY
 
 
@@ -173,6 +173,6 @@ def records_for(sess: Session, trader: m.Trader) -> list[ab.BrokerRecord]:
     raises for a record it cannot read."""
     out = []
     for broker, imp in _readings(sess, trader):
-        trips, _ = loader.load_for(sess, trader, imp)
+        trips, _ = loader.load_for(sess, trader, imp, current=False)
         out.append(ab.BrokerRecord(key=broker.key, name=broker.name, trips=tuple(trips)))
     return out

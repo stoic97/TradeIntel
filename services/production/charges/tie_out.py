@@ -117,8 +117,12 @@ def stated(format_id: str, content: bytes, *, raw_hash: str) -> dict[str, Decima
     rows = csv.reader(lines)
     header = [h.strip().lstrip("\ufeff") for h in next(rows)]
     totals = {key: ZERO for key in dict.fromkeys(reader.columns.values())}
-    for offset, values in enumerate(rows, start=2):
-        if offset in refused or not any(v.strip() for v in values):
+    offset = 1  # the header; a row's number counts the lines that hold something, as the reader's
+    for values in rows:
+        if not any(v.strip() for v in values):
+            continue
+        offset += 1
+        if offset in refused:
             continue
         cells = dict(zip(header, values, strict=False))
         for column, key in reader.columns.items():
