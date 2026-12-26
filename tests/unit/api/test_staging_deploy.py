@@ -5,6 +5,7 @@ These read the files in deploy/. What only the droplet can show (the 401, the ce
 yesterday's traders on staging) is checked on the box, in the PR.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -270,3 +271,201 @@ def test_the_env_example_names_every_setting_with_a_comment_and_no_real_value():
     assert settings["SCOPE_FILES"] == "/srv/scope-staging/data/files"
     for key in ("SCOPE_SECRET_KEY", "SCOPE_FILE_KEY", "ADMIN_LOGIN_IDS"):
         assert "-" in settings[key] and len(settings[key]) < 45, f"{key} looks like a real value"
+
+
+# TICKET-1442: staging refreshes itself each night at 02:00 India time, and stays put while
+# the founder's pin file exists. The units are read as files; the pin path is run in bash with
+# systemctl, git, id and the rest stubbed, so no test touches a box.
+
+NIGHTLY_SERVICE = DEPLOY / "scope-staging-refresh.service"
+NIGHTLY_TIMER = DEPLOY / "scope-staging-refresh.timer"
+
+
+def _settings(path):
+    """Each setting of a unit as (key, value), in order; a key may repeat."""
+    assert path.is_file(), f"{path} is missing"
+    return [tuple(ln.split("=", 1)) for ln in _directives(path) if "=" in ln]
+
+
+def test_the_timer_fires_once_a_night_at_two_india_time_and_never_catches_up():
+    """TICKET-1442 gate 1: 02:00 India time, written with its zone so a UTC droplet is right."""
+    timer = _settings(NIGHTLY_TIMER)
+    keys = [k for k, _ in timer]
+    assert [v for k, v in timer if k == "OnCalendar"] == ["*-*-* 02:00:00 Asia/Kolkata"]
+    for other in (
+        "OnBootSec",
+        "OnStartupSec",
+        "OnActiveSec",
+        "OnUnitActiveSec",
+        "OnUnitInactiveSec",
+    ):
+        assert other not in keys, other
+    assert "RandomizedDelaySec" not in keys  # 02:00 means 02:00
+    assert ("Persistent", "false") in timer  # a missed night never fires during the day
+    assert ("Unit", "scope-staging-refresh.service") in timer
+    assert ("WantedBy", "timers.target") in timer
+
+
+def test_the_nightly_service_runs_the_kept_copy_with_no_argument():
+    """TICKET-1442 gate 1: /usr/local/sbin/refresh-staging, no argument, so origin/main."""
+    service = _settings(NIGHTLY_SERVICE)
+    assert [v for k, v in service if k == "ExecStart"] == ["/usr/local/sbin/refresh-staging"]
+    assert not [k for k, _ in service if k.startswith("Exec") and k != "ExecStart"]
+    assert ("Type", "oneshot") in service
+    # the night is told apart by the unit's environment, not by an argument
+    assert ("Environment", "REFRESH_STAGING_NIGHTLY=1") in service
+
+
+def test_neither_nightly_unit_writes_anywhere_but_staging():
+    """TICKET-1442 gate 1. Only /srv/scope-staging (and a private /tmp) is writable to the run;
+    production's checkout, data and backups are read-only to it, and the timer runs nothing."""
+    service = dict(_settings(NIGHTLY_SERVICE))
+    assert service["ProtectSystem"] == "strict"
+    assert service["ReadWritePaths"] == "/srv/scope-staging"
+    assert service["PrivateTmp"] == "yes"
+    assert service["ProtectHome"] == "read-only"
+    assert "UV_NO_CACHE=1" in [v for k, v in _settings(NIGHTLY_SERVICE) if k == "Environment"]
+    timer_keys = {k for k, _ in _settings(NIGHTLY_TIMER)}
+    assert not {k for k in timer_keys if k.startswith("Exec")}
+    assert "ReadWritePaths" not in timer_keys
+    for unit in (NIGHTLY_SERVICE, NIGHTLY_TIMER):
+        settings = " ".join(_directives(unit))
+        assert re.findall(r"/srv/scope\b(?!-staging)", settings) == [], unit
+        assert "/var/backups" not in settings, unit
+        assert "scope.env" not in settings, unit
+
+
+def test_the_nightly_units_carry_no_secret_and_start_no_market_or_broker_sync():
+    """TICKET-1442's Do not: no login id, password or key; no Fyers; no market or broker units."""
+    for unit in (NIGHTLY_SERVICE, NIGHTLY_TIMER):
+        keys = {k for k, _ in _settings(unit)}
+        assert "EnvironmentFile" not in keys, unit
+        low = " ".join(_directives(unit)).lower()
+        for banned in ("fyers", "secret", "password", "_key", "login", "token", "market", "broker"):
+            assert banned not in low, (unit, banned)
+
+
+def test_the_nightly_run_is_over_long_before_the_market_opens():
+    """TICKET-1442's Do not: never during market hours. Started at 02:00, killed by 02:30."""
+    service = dict(_settings(NIGHTLY_SERVICE))
+    assert service["TimeoutStartSec"] == "30min"
+
+
+def test_the_pin_check_comes_first_on_the_nightly_path_and_only_there():
+    """TICKET-1442 gate 2: after the constants (the host line), before the root check, the
+    fetch and the stop; and only when the unit's REFRESH_STAGING_NIGHTLY is set."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    body = text[text.index("set -Eeuo pipefail") :]
+    assert 'PIN="${REFRESH_STAGING_PIN:-/etc/scope/staging-pin}"' in body
+    check = body.index('if [ -n "${REFRESH_STAGING_NIGHTLY:-}" ] && [ -e "$PIN" ]; then')
+    assert body.index("HOST=staging.scope.plusev.in") < check
+    assert check < body.index('[ "$(id -u)" -eq 0 ]')
+    assert check < body.index("fetch --quiet --tags --prune origin")
+    assert check < body.index('systemctl stop "$SERVICE"')
+
+
+def _run_script(tmp_path, *, nightly, pinned):
+    """The script in bash with every command that touches a box stubbed to log its call."""
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash here")
+    stubs, calls = tmp_path / "bin", tmp_path / "calls.log"
+    stubs.mkdir()
+    calls.write_text("", encoding="utf-8")
+    for name in ("systemctl", "git", "sqlite3", "tar", "uv", "chown", "journalctl", "curl"):
+        (stubs / name).write_text(
+            f'#!/bin/sh\necho "{name} $*" >> "{calls.as_posix()}"\nexit 0\n', encoding="utf-8"
+        )
+    (stubs / "id").write_text("#!/bin/sh\necho 0\n", encoding="utf-8")  # as if root
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    pin = tmp_path / "staging-pin"
+    if pinned:
+        pin.write_text("", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("REFRESH_STAGING")}
+    env["PATH"] = str(stubs) + os.pathsep + env["PATH"]
+    env["REFRESH_STAGING_PIN"] = pin.as_posix()
+    if nightly:
+        env["REFRESH_STAGING_NIGHTLY"] = "1"
+    run = subprocess.run(
+        [bash, SCRIPT.as_posix()], env=env, capture_output=True, text=True, timeout=60
+    )
+    return run, calls.read_text(encoding="utf-8")
+
+
+def test_a_pinned_night_changes_nothing_and_says_so_in_one_line(tmp_path):
+    """TICKET-1442 gate 2: pin file present, nightly run: one line, exit 0, no command run."""
+    run, calls = _run_script(tmp_path, nightly=True, pinned=True)
+    assert run.returncode == 0, run.stderr
+    lines = [ln for ln in run.stdout.splitlines() if ln.strip()]
+    assert len(lines) == 1, run.stdout
+    assert "pinned" in lines[0] and "nothing" in lines[0]
+    assert calls == ""  # no fetch, no stop, no restore
+
+
+def test_an_unpinned_night_goes_on_to_the_refresh(tmp_path):
+    run, _ = _run_script(tmp_path, nightly=True, pinned=False)
+    assert "pinned" not in run.stdout
+    # past the pin check: it stops at the checkout test, as there is no /srv/scope-staging here
+    assert "is not a checkout" in run.stderr
+
+
+def test_a_refresh_by_hand_ignores_the_pin(tmp_path):
+    """TICKET-1442 gate 2: the founder's own refresh is not affected by the file."""
+    run, _ = _run_script(tmp_path, nightly=False, pinned=True)
+    assert "pinned" not in run.stdout
+    assert "is not a checkout" in run.stderr
+
+
+def test_the_script_no_longer_says_staging_is_never_refreshed_on_its_own():
+    """TICKET-1442 reverses 1003's 'no timer or automatic refresh' line."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "No cron and no auto-deploy" not in text
+    assert "scope-staging-refresh" in text
+
+
+def _staging_section():
+    text = RUNBOOK.read_text(encoding="utf-8")
+    return text[text.index("## Staging") : text.index("## The release train")]
+
+
+def test_the_runbook_staging_section_says_it_refreshes_each_night_and_names_the_pin():
+    """TICKET-1442 gate 3."""
+    staging = _staging_section()
+    assert "never on a timer" not in staging
+    assert "02:00" in staging and "each night" in staging
+    assert "gone by morning" in staging
+    assert "/etc/scope/staging-pin" in staging and "founder" in staging
+    assert "mid-UAT" in staging
+
+
+def test_the_runbook_install_block_parses_and_enables_the_timer(tmp_path):
+    """TICKET-1442 gate 4: the founder's one-off block, read as bash."""
+    staging = _staging_section()
+    blocks, cur = [], []
+    for line in staging.splitlines():
+        if line.startswith("    "):
+            cur.append(line[4:])
+        elif cur and line.strip():
+            blocks.append("\n".join(cur))
+            cur = []
+    if cur:
+        blocks.append("\n".join(cur))
+    install = [b for b in blocks if "scope-staging-refresh.timer" in b and "enable" in b]
+    assert len(install) == 1, install
+    block = install[0]
+    assert block.lstrip().startswith("( hostname")
+    for needed in (
+        "install -m 755 /srv/scope-staging/deploy/refresh-staging.sh /usr/local/sbin/refresh-staging",
+        "systemctl daemon-reload",
+        "systemctl enable --now scope-staging-refresh.timer",
+        "systemctl list-timers scope-staging-refresh.timer",
+    ):
+        assert needed in block, needed
+    assert "systemctl start scope-staging-refresh.service" not in block  # never by day
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash here")
+    f = tmp_path / "install.sh"
+    f.write_text(block + "\n", encoding="utf-8")
+    subprocess.run([bash, "-n", f.as_posix()], check=True)

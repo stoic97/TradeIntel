@@ -12,8 +12,15 @@
 # the service stops, and staging keeps running what it was running. To judge a ref and
 # change nothing: REFRESH_STAGING_CHECK_ONLY=1 before the command.
 # It prints each step and ends with the version staging now runs. On any failure it
-# stops, names the step, and exits non-zero. No cron and no auto-deploy: a refresh in
-# the middle of someone's test is worse than a stale staging.
+# stops, names the step, and exits non-zero.
+#
+# Each night at 02:00 India time the scope-staging-refresh units in this folder run the
+# kept copy, /usr/local/sbin/refresh-staging, with no argument (TICKET-1442, which
+# reverses 1003's "no automatic refresh"). Only that run carries
+# REFRESH_STAGING_NIGHTLY=1, and while /etc/scope/staging-pin exists it changes nothing
+# and prints one line saying staging is pinned. The founder creates the pin when he pins
+# a train and removes it after the tag. A refresh by hand never reads the pin; before
+# one, still ask whether anyone is mid-UAT, because it replaces staging's data at once.
 #
 # Staging is disposable and is NEVER backed up. /etc/cron.daily/scope-backup backs up
 # production only. This script reads production's backups in /var/backups/scope and
@@ -59,6 +66,8 @@
 #     no file the refresh succeeds and prints "no test accounts re-seeded"; it prints only how
 #     many accounts it made, never a login, a password or a file name.
 #  9. Run this script.
+# 10. The nightly refresh (TICKET-1442): the install block in docs/runbooks/deploy.md,
+#     section Staging. Install the kept copy afresh whenever this file changes.
 set -Eeuo pipefail
 shopt -s nullglob
 
@@ -81,6 +90,14 @@ STARTUP_SECONDS=90
 REF="${1:-origin/main}"   # a tag or sha origin/main holds, or origin/main (TICKET-1003)
 UAT_SEED="${REFRESH_STAGING_UAT_SEED:-/etc/scope/staging-uat.env}"   # TICKET-1263, root-only
 STAGING_ENV="${REFRESH_STAGING_ENV:-/etc/scope/staging.env}"
+PIN="${REFRESH_STAGING_PIN:-/etc/scope/staging-pin}"   # TICKET-1442, the founder's
+
+# TICKET-1442: the nightly run (its unit sets REFRESH_STAGING_NIGHTLY=1) leaves a pinned
+# staging alone, before it fetches or stops anything. A refresh by hand skips this.
+if [ -n "${REFRESH_STAGING_NIGHTLY:-}" ] && [ -e "$PIN" ]; then
+    echo "Staging is pinned ($PIN exists): the nightly refresh changed nothing."
+    exit 0
+fi
 
 STEP="checking it runs as root"
 trap 'echo "FAILED at step: $STEP" >&2; exit 1' ERR
