@@ -338,7 +338,7 @@ def test_a_days_login_still_good_is_used_without_asking_fyers(tmp_path, monkeypa
 def test_the_migration_is_the_next_after_mains_head_and_imports_no_live_code():
     from pathlib import Path
 
-    migration = Path("migrations/versions/0054_market_renewal.py")
+    migration = Path("migrations/versions/0055_market_renewal.py")
     source = migration.read_text(encoding="utf-8")
-    assert 'down_revision = "0053"' in source
+    assert 'down_revision = "0054"' in source
     assert "services." not in source
