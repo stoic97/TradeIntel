@@ -216,7 +216,9 @@ class GoogleSignIn(Base):
 class RecoveryEmail(Base):
     """Password reset by email: the email an account with a password has given for its reset
     links. One per account. It counts only from ``confirmed_at``, set when he opens the link
-    sent to it, so a link never goes to an address he didn't prove is his. Used for the reset
+    sent to it, so a link never goes to an address he didn't prove is his. A Continue with
+    Google sign-up, or a connect with no email here yet, puts Google's verified email here,
+    confirmed at once. Used for the reset
     link, and for the "Your day is in" email only if he switches that on. Not insert-only:
     Remove on /account deletes it, and so does /delete.
     """
