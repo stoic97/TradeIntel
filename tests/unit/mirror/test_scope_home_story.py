@@ -181,7 +181,7 @@ def test_a_books_win_rate_says_it_counts_its_same_day_trades(client):
 
 
 def test_start_here_carries_the_title_of_the_block_its_two_lines_come_from():
-    """ "7 or more trades: ... across 1,145 trades" never said it counts days: on the Behaviour
+    """ "7 or more trades: ... across N trades" never said it counts days: on the Behaviour
     page the same two sides sit under "Your days by how many trades you took". Start here carries
     that title, the words of the page its button opens."""
     from decimal import Decimal
