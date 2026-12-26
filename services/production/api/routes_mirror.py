@@ -362,6 +362,7 @@ def scope_home(request: Request):
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
         start_here=HG.start_here(items),
+        missing_fields=SM.fields_missing(trips),  # TICKET-1464: one fix line per field it lacks
         rules_home=_rules_home(request, history, imp),
         **home,
     )
@@ -644,6 +645,8 @@ def scope_fact(request: Request, key: str):
         tour=SM.tour(key, counted_days),
         answers=SF.short_answers(figs),
         f=figs[key],
+        # TICKET-1464: the field its state names, for the page's one fix line (routes_identity)
+        missing_fields=SM.fields_of(key) if figs[key]["missing"] else frozenset(),
         facts=figs,
         # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
         books_open=request.query_params.get("books") == "open",

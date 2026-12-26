@@ -78,11 +78,17 @@ def test_an_order_or_any_other_path_is_refused_before_anything_is_sent(path):
 
 
 def test_the_client_has_no_way_to_send_anything_but_get():
-    """Read the module itself: no other HTTP method is spelled anywhere in it."""
+    """Read the module itself: no other HTTP method is spelled anywhere in it.
+
+    Changed by hand for TICKET-1465: one POST is spelled, Dhan's generate-consent on its auth
+    host, which asks for a sign-in and carries no body; it is the only one, and no order path
+    is spelled."""
     source = Path(dc.__file__).read_text(encoding="utf-8")
-    for method in ('"POST"', '"PUT"', '"DELETE"', '"PATCH"', "'POST'", "'PUT'", "'DELETE'"):
+    for method in ('"PUT"', '"DELETE"', '"PATCH"', "'POST'", "'PUT'", "'DELETE'"):
         assert method not in source, method
-    assert "data=" not in source
+    assert source.count('"POST"') == 1
+    assert '("POST", "/app/generate-consent")' in source
+    assert "/orders" not in source and "data=" not in source
 
 
 def test_the_token_goes_in_dhans_header_and_nowhere_else():

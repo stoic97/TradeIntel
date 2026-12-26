@@ -129,7 +129,8 @@ def home(request: Request):
             imported=imported,
             chip=chip.shown if chip else None,
             tid=HP.trader_id(trips),
-            kpis=HP.kpis(trips, nets),
+            missing_fields=SM.fields_missing(trips),  # TICKET-1464: its fix lines
+            kpis=HP.kpis(trips),
             calc=charges_line.of(sess, imp, trips),
             charges_told=tell,
             finding=edge,
@@ -176,7 +177,7 @@ def _week(request: Request, sess, trader, trips):
 
 def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gross_only) -> dict:
     """Home's Recently row and Know your numbers, on every trade as printed (``nets``, the same
-    printed nets Account progress reads)."""
+    printed nets the Recently row and the tiles read)."""
     from services.production.charges import waterfall
 
     week = _week(request, sess, trader, trips)

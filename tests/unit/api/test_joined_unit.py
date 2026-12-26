@@ -28,6 +28,7 @@ from tests.helpers.form_token import token_for
 from tests.helpers.upload import upload_client
 
 GLOBAL_LINE = units.CONTRACT_DAY.line  # D9-signed on 1304: a Global-only record keeps it
+BANNER = "not each trade or its time."  # the Global-only record's banner (1464)
 UNIT_LINE = re.compile(r'<p class="demo-line unit-line"[^>]*>(.*?)</p>', re.DOTALL)
 COUNTING = ("/", "/mirror", "/mirror/fact/busiest", "/mirror/fact/held", "/numbers")
 
@@ -138,7 +139,9 @@ def test_a_global_only_record_keeps_its_banner_and_contract_days(engine):
     client = _upload(upload_client(engine), [("global.csv", TR.GLOBAL_TEXT)])
     assert _unit(engine) is units.CONTRACT_DAY
     for path in COUNTING:
-        assert _lines(client.get(path).text) == [GLOBAL_LINE], path
+        lines = _lines(client.get(path).text)
+        # TICKET-1464: the file's banner says it in the line's place, once on every page.
+        assert len(lines) == 1 and BANNER in lines[0], (path, lines)
     assert "contract-days a day" in client.get("/").text
 
 

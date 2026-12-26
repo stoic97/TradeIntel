@@ -14,10 +14,11 @@
 {% block content %}
   <h1 class="visually-hidden">Create your account</h1>
   {% if error %}<p class="field__error field__error--block" role="alert">{{ error }}</p>{% endif %}
-  {%- if google_on %}
-  {#- Continue with Google: shown only when the server has Google's client (Settings.google_on). #}
-  <div class="screen__actions">{{ button("Continue with Google", href="/auth/google/start?intent=sign-in", kind="secondary", block=true) }}</div>
-  <p class="body-small">With Google, Scope keeps your Google email and nothing else from Google. Or choose a login id:</p>
-  {%- endif %}
   {% include "_signup_form.html" %}
+  {%- if google_on %}
+  {#- Continue with Google: shown only when the server has Google's client (Settings.google_on),
+      after the login id form, which stays first. #}
+  <p class="body-small">Or sign up with Google. Google learns that you use Scope; Scope keeps your Google email and nothing else from Google.</p>
+  <div class="screen__actions">{{ button("Continue with Google", href="/auth/google/start?intent=sign-in", kind="secondary", block=true) }}</div>
+  {%- endif %}
 {% endblock %}
