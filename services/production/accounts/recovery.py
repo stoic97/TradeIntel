@@ -28,7 +28,11 @@ RESET_SECONDS = 30 * 60
 CONFIRM_SECONDS = 24 * 60 * 60
 
 RESET_PATH = "/password/reset"
+OPEN_PATH = "/password/reset/open"
 CONFIRM_PATH = "/account/recovery-email/confirm"
+
+SECRET_QUERY_PATHS = frozenset({RESET_PATH, OPEN_PATH, CONFIRM_PATH})
+"""Paths whose query string can carry a token: an access line names them without it."""
 
 EMAIL_MAX = 320
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -78,10 +82,17 @@ RESET_SUBJECT = "Reset your Scope password"
 CONFIRM_SUBJECT = "Confirm your recovery email for Scope"
 
 
-def reset_text(login_id: str, link: str) -> str:
+def reset_link(base: str, token: str) -> str:
+    """The mailed link. The token sits after ``#``, which a browser keeps to itself: it never
+    reaches Caddy or uvicorn, so no access log can hold it. The page's script posts it."""
+    return f"{base}{RESET_PATH}#t={token}"
+
+
+def reset_text(login_id: str, link: str, token: str) -> str:
     return (
         f"Someone asked to reset the password of the Scope account {login_id}.\n\n"
         f"To choose a new password, open this link. It works once, for 30 minutes:\n{link}\n\n"
+        f"If the page asks for a reset code, it is:\n{token}\n\n"
         "If you didn't ask, ignore this email: your password stays as it is.\n\n"
         "Scope by PlusEV"
     )

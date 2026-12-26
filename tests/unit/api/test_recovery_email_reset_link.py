@@ -36,7 +36,9 @@ from tests.helpers.password_reset import (
     FakeResend,
     forgot,
     mail_on,
+    open_reset_link,
     post,
+    reset_token_of,
     visitor_on,
     with_recovery_email,
 )
@@ -50,7 +52,7 @@ def _reset_link(trader) -> tuple[str, str]:
     visitor = visitor_on(trader)
     forgot(visitor, worlds.LOGIN_ID)
     link = trader.app.state.mail_transport.link(recovery.RESET_PATH)
-    return link, link.split("token=", 1)[1]
+    return link, reset_token_of(link)
 
 
 def _tokens(engine) -> list[m.PasswordResetToken]:
@@ -70,7 +72,9 @@ def _age_links(engine, minutes: int) -> None:
 
 def test_a_reset_link_lasts_thirty_minutes_and_says_so():
     assert recovery.RESET_SECONDS == 30 * 60
-    assert "It works once, for 30 minutes:" in recovery.reset_text("rikk", "https://x/link")
+    assert "It works once, for 30 minutes:" in recovery.reset_text(
+        "rikk", "https://x/link", "a-code"
+    )
 
 
 def test_the_forgot_page_says_thirty_minutes(engine):
@@ -113,9 +117,9 @@ def test_a_link_29_minutes_old_works_and_31_minutes_old_is_refused(engine):
     link, _ = _reset_link(trader)
     visitor = visitor_on(trader)
     _age_links(engine, 29)
-    assert visitor.get(link).status_code == 200
+    assert open_reset_link(visitor, link).status_code == 200
     _age_links(engine, 31)
-    refused = visitor.get(link)
+    refused = open_reset_link(visitor, link)
     assert refused.status_code == 400 and LINK_GONE in refused.text
 
 
@@ -125,7 +129,7 @@ def test_a_used_link_leaves_no_row_and_works_no_more(engine):
     visitor = visitor_on(trader)
     assert post(visitor, recovery.RESET_PATH, token=token, password=NEW_PASSWORD).status_code == 303
     assert _tokens(engine) == []
-    assert LINK_GONE in visitor.get(link).text
+    assert LINK_GONE in open_reset_link(visitor, link).text
 
 
 def test_a_newer_link_replaces_an_older_one(engine):
@@ -133,8 +137,8 @@ def test_a_newer_link_replaces_an_older_one(engine):
     first, _ = _reset_link(trader)
     second, _ = _reset_link(trader)
     visitor = visitor_on(trader)
-    assert LINK_GONE in visitor.get(first).text
-    assert visitor.get(second).status_code == 200
+    assert LINK_GONE in open_reset_link(visitor, first).text
+    assert open_reset_link(visitor, second).status_code == 200
     assert len(_tokens(engine)) == 1
 
 
@@ -150,7 +154,7 @@ def test_changing_the_email_replaces_it_unconfirmed_and_ends_its_links(engine):
         rows = list(sess.scalars(select(m.RecoveryEmail)))
     assert [(r.email, r.confirmed_at) for r in rows] == [(OTHER_EMAIL, None)]
     assert _tokens(engine) == []
-    assert LINK_GONE in visitor_on(trader).get(link).text
+    assert LINK_GONE in open_reset_link(visitor_on(trader), link).text
 
 
 def test_removing_the_email_deletes_it_and_its_links_at_once(engine):
@@ -160,7 +164,7 @@ def test_removing_the_email_deletes_it_and_its_links_at_once(engine):
     with make_session(engine) as sess:
         assert sess.scalars(select(m.RecoveryEmail)).first() is None
     assert _tokens(engine) == []
-    assert LINK_GONE in visitor_on(trader).get(link).text
+    assert LINK_GONE in open_reset_link(visitor_on(trader), link).text
     assert EMAIL not in trader.get("/account").text
 
 
@@ -190,7 +194,7 @@ def test_the_email_is_never_written_to_a_log(engine, caplog):
     resend = trader.app.state.mail_transport
     link, token = _reset_link(trader)
     visitor = visitor_on(trader)
-    visitor.get(link)
+    open_reset_link(visitor, link)
     post(visitor, recovery.RESET_PATH, token=token, password=NEW_PASSWORD)
     # the ways that write to the log: Resend refusing, and the hourly cap on one account
     resend.status = 500

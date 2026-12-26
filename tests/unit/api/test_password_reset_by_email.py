@@ -36,7 +36,9 @@ from tests.helpers.password_reset import (
     SAME_ANSWER,
     forgot,
     mail_on,
+    open_reset_link,
     post,
+    reset_token_of,
     visitor_on,
     with_recovery_email,
 )
@@ -119,7 +121,7 @@ def test_forgot_with_the_login_id_sends_a_link_to_the_confirmed_email(engine):
     assert answer.status_code == 200 and SAME_ANSWER in html.unescape(answer.text)
     assert len(resend.sent) == before + 1
     assert resend.sent[-1]["to"] == [EMAIL]
-    assert "/password/reset?token=" in resend.sent[-1]["text"]
+    assert "/password/reset#t=" in resend.sent[-1]["text"]
 
 
 def test_forgot_with_the_recovery_email_itself_works_in_any_case(engine):
@@ -189,7 +191,7 @@ def test_a_forgot_request_naming_another_host_still_mails_a_link_on_the_configur
         follow_redirects=False,
     )
     text = resend.sent[-1]["text"]
-    assert f"{PUBLIC}/password/reset?token=" in text
+    assert f"{PUBLIC}/password/reset#t=" in text
     assert "attacker.example" not in text
 
 
@@ -215,15 +217,15 @@ def test_the_reset_link_sets_a_new_password_signs_him_in_and_works_once(engine):
     visitor = visitor_on(trader)
     forgot(visitor, worlds.LOGIN_ID)
     link = resend.link("/password/reset")
-    token = link.split("token=", 1)[1]
+    token = reset_token_of(link)
 
-    form = visitor.get(link)
+    form = open_reset_link(visitor, link)
     assert form.status_code == 200 and "Choose a new password" in form.text
     done = post(visitor, "/password/reset", token=token, password=NEW_PASSWORD)
     assert done.status_code == 303
     assert "signed in as rikk</p>" in visitor.get("/account").text
 
-    again = visitor.get(link)
+    again = open_reset_link(visitor, link)
     assert "That link has expired or was already used." in again.text
     assert (
         post(visitor, "/password/reset", token=token, password="another-new-password").status_code
@@ -242,7 +244,7 @@ def test_a_short_new_password_is_refused_and_the_link_still_works(engine):
     trader = with_recovery_email(engine)
     visitor = visitor_on(trader)
     forgot(visitor, worlds.LOGIN_ID)
-    token = trader.app.state.mail_transport.link("/password/reset").split("token=", 1)[1]
+    token = reset_token_of(trader.app.state.mail_transport.link("/password/reset"))
     short = post(visitor, "/password/reset", token=token, password="short")
     assert short.status_code == 400 and "at least 12 characters" in short.text
     assert post(visitor, "/password/reset", token=token, password=NEW_PASSWORD).status_code == 303
@@ -256,12 +258,12 @@ def test_a_link_past_its_time_is_refused(engine, monkeypatch):
     forgot(visitor, worlds.LOGIN_ID)
     link = trader.app.state.mail_transport.link("/password/reset")
     monkeypatch.setattr(recovery, "RESET_SECONDS", -1)
-    assert "That link has expired or was already used." in visitor.get(link).text
+    assert "That link has expired or was already used." in open_reset_link(visitor, link).text
 
 
 def test_a_made_up_token_is_refused(engine):
     visitor = mail_on(worlds.signed_out())
-    page = visitor.get("/password/reset?token=made-up")
+    page = post(visitor, "/password/reset/open", token="made-up")
     assert "That link has expired or was already used." in page.text
 
 

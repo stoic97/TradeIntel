@@ -160,7 +160,7 @@ def forgot(
             and _may_mail(request, trader.id)
         ):
             token = _new_reset_link(sess, trader.id)
-            link = f"{_base(request)}{recovery.RESET_PATH}?token={token}"
+            link = recovery.reset_link(_base(request), token)
             # Sent after the answer goes out, so how long the page takes doesn't say whether a
             # link was mailed.
             background.add_task(
@@ -168,7 +168,7 @@ def forgot(
                 request,
                 row.email,
                 recovery.RESET_SUBJECT,
-                recovery.reset_text(trader.login_id, link),
+                recovery.reset_text(trader.login_id, link, token),
             )
     return _forgot_page(request, said=SENT)
 
@@ -214,8 +214,21 @@ def _trader_for(sess, token: str) -> m.Trader | None:
 
 
 @router.get(recovery.RESET_PATH, response_class=HTMLResponse)
-def reset_form(request: Request, token: str = ""):
+def reset_opener(request: Request):
+    """The link's page. Its token is after ``#``, which the server never sees: the page's
+    script posts it to OPEN_PATH, and without the script he pastes the code from the email.
+    A ``?token=`` is never read, so a link that put the token where a log keeps it opens
+    nothing."""
     _on(request)
+    return page(request, "password_reset.html", title="Choose a new password", opener=True)
+
+
+@router.post(recovery.OPEN_PATH)
+def reset_form(request: Request, token: str = Form(""), csrf_token: str = Form(None)):
+    _on(request)
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    token = token.strip()
     with make_session(request.app.state.engine) as sess:
         if _trader_for(sess, token) is None:
             return _reset_page(request, "", error=LINK_GONE, status_code=400)
