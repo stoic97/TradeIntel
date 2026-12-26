@@ -193,7 +193,7 @@ def whole_record(sess, trader, trips, imp) -> dict:
     """Every figure the Mirror and the Scope read, over his whole record with no report filter:
     what /sample reads, and what the API's report answers."""
     entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
-    unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+    unit = outcomes.unit_of(imp)  # what a line counts, from the record's days
     return _with_close_bars(
         sess,
         imp,
