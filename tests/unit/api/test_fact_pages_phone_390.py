@@ -25,7 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services.production.api.app import create_app
-from services.production.api.scope_map import FACTS
+from services.production.api.scope_map import CHAPTERS, FACTS
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import sign_up
 
@@ -141,7 +141,10 @@ def test_every_fact_page_draws_its_path_in_the_rail_with_its_links(rendered):
             bad.append((key, "no path in the rail"))
             continue
         links = re.findall(r'<a class="path__link" href="([^"]+)"', crumbs.group(1))
-        if links != ["/mirror", links[-1]] or not links[-1].startswith("/mirror"):
+        # A page named as its chapter is in the path once: the chapter is not a link of its own.
+        once = any(c.name == f.title for c in CHAPTERS for f in c.facts if f.key == key)
+        want = ["/mirror"] if once else ["/mirror", links[-1]]
+        if links != want or not links[-1].startswith("/mirror"):
             bad.append((key, links))
         if 'aria-current="page"' not in crumbs.group(1):
             bad.append((key, "no current part"))

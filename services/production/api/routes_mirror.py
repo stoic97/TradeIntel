@@ -973,7 +973,6 @@ def year_in_review(request: Request, year: str):
         only_month=YV.month_label(review.only.key) if review.only else None,
         busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
         not_back=YV.NOT_BACK,
-        fall_printed=YV.fall_printed,
         no_fall=YV.NO_FALL,
         not_enough=YV.NOT_ENOUGH,
     )
@@ -1116,7 +1115,7 @@ def scope_fact_trades(request: Request, key: str):
     if listing["fall"] is not None:
         # The trades in his max drawdown, opened from "Where the money came from": named for the
         # fall, with its dates, and the path leads back to the money page, not to this list's fact.
-        head = peak_fall.list_head(listing["fall"])
+        head = peak_fall.list_head(listing["fall"], context["trips"], SM.printed(context))
         chapter, index = SM.chapter_of(peak_fall.FACT)
         fact = SM.named(peak_fall.FACT, len(context["worst_days"].days))
         title, fact_href = head["title"], SM.fact_href(peak_fall.FACT, lens=False)
