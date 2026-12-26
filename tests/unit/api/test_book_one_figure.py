@@ -38,7 +38,6 @@ short of -36, and NIFTY dropped the most (0.80 against 0.40): NIFTY -31, BANKNIF
 from __future__ import annotations
 
 import re
-
 from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -175,7 +174,9 @@ def test_where_the_money_went_prints_the_books_figure_filtered_to_itself(report,
     choose(report, "NIFTY options")
     html = report.get("/mirror").text
     row = re.search(
-        r'data-money="result">.*?<span class="home-money__fig[^"]*">(.*?)</span>\s*</div>', html, re.S
+        r'data-money="result">.*?<span class="home-money__fig[^"]*">(.*?)</span>\s*</div>',
+        html,
+        re.S,
     )
     assert row, "Where the money went has its result"
     assert re.sub(r"<[^>]+>", "", row.group(1)).strip() == "−₹31"
