@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
-from services.production.api import dial
+from services.production.api import dial, home_money
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as S
 from services.production.mirror import metrics as mx
@@ -64,6 +64,8 @@ def page(trips=None, imp=IMP, opened=frozenset()) -> str:
             imp=imp,
             trade_count=len(trips),
             trading_day_count=len(ctx["days"].counts),
+            # where the money went, as the route gives it (no charges on these trades)
+            money_beat=home_money.beat(trips, ctx, ctx["charges"], gross_only=True),
             **SF.home_context(ctx, imp, opened),
         )
     )
@@ -153,12 +155,11 @@ def verdict_line(trips) -> str:
 
 
 def test_the_page_opens_on_the_result():
-    # Changed by hand in the Scope home review (rikk, 25 Dec 2026): the stocks book is
-    # Shree Cement +1,300 and INFY -200, so +1,100; the sentence names the book first so it adds
-    # up to the whole file, -2,520 + 1,100 = -1,420 (the old one read as -2,520 + 1,300).
-    assert verdict_line(options() + stocks()) == (
-        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made back ₹1,100 of it."
-    )
+    # Changed by hand for Scope's first page as one story (rikk, 26 Dec 2026): the headline is
+    # the result in one line, the dial's centre in words: -2,520 + 1,100 = -1,420. The books'
+    # split is Your books' to say, under it.
+    assert verdict_line(options() + stocks()) == "Your trades lost ₹1,420."
+    assert "made back" not in page()
 
 
 def test_counts_alone_no_longer_lead():
@@ -166,24 +167,25 @@ def test_counts_alone_no_longer_lead():
 
 
 def test_a_holding_closed_the_same_day_is_not_called_held():
+    # Changed by hand (one story, 26 Dec 2026): the holding is named only under the held part of
+    # Where the money went, and nothing here was held. -2,520 + 700 = -1,820.
     trips = options() + [t("2026-06-01", 700, "INFY", is_option=False)]
-    assert verdict_line(trips) == "Your option trades lost ₹2,520. INFY made back ₹700 of it."
+    assert verdict_line(trips) == "Your trades lost ₹1,820."
+    assert "held up to" not in page(trips=trips)
 
 
 def test_one_day_reads_in_the_singular():
+    # Changed by hand (one story, 26 Dec 2026): the held holding's line moved under the held part.
     trips = options() + [t("2026-06-01", 700, "INFY", is_option=False, held_days=1)]
-    assert (
-        verdict_line(trips)
-        == "Your option trades lost ₹2,520. INFY, held up to 1 day, made back ₹700 of it."
-    )
+    said = readable(page(trips=trips))
+    assert "INFY, held up to 1 day, made ₹700. Held past the day ›" in said
 
 
 def test_made_back_is_only_said_of_less_than_was_lost():
+    # Changed by hand (one story, 26 Dec 2026): -2,520 + 9,000 = +6,480, said as the result.
     trips = options() + [t("2026-06-01", 9000, "INFY", is_option=False, held_days=30)]
-    assert (
-        verdict_line(trips)
-        == "Your option trades lost ₹2,520. Your stock, ETF and futures trades made ₹9,000."
-    )
+    assert verdict_line(trips) == "Your trades made ₹6,480."
+    assert "made back" not in page(trips=trips)
 
 
 def test_without_a_standout_the_group_is_told():
@@ -191,14 +193,13 @@ def test_without_a_standout_the_group_is_told():
         t("2026-06-01", 50, "INFY", is_option=False),
         t("2026-06-02", -500, "TCS", is_option=False),
     ]
-    assert (
-        verdict_line(options() + lost)
-        == "Your option trades lost ₹2,520. Your stock, ETF and futures trades lost ₹450."
-    )
+    # Changed by hand (one story, 26 Dec 2026): -2,520 + 50 - 500 = -2,970, said as the result.
+    assert verdict_line(options() + lost) == "Your trades lost ₹2,970."
 
 
 def test_options_alone():
-    assert verdict_line(options()) == "Your option trades lost ₹2,520."
+    # Changed by hand (one story, 26 Dec 2026): one headline for any record.
+    assert verdict_line(options()) == "Your trades lost ₹2,520."
 
 
 def test_stocks_alone():
@@ -207,15 +208,15 @@ def test_stocks_alone():
 
 def test_options_that_made_money_are_not_said_to_be_made_back():
     trips = [t("2026-01-05", 500), t("2026-06-01", 700, "INFY", is_option=False, held_days=30)]
-    assert (
-        verdict_line(trips)
-        == "Your option trades made ₹500. Your stock, ETF and futures trades made ₹700."
-    )
+    # Changed by hand (one story, 26 Dec 2026): +500 + 700 = +1,200, said as the result.
+    assert verdict_line(trips) == "Your trades made ₹1,200."
+    assert "made back" not in page(trips=trips)
 
 
 def test_a_level_result_reads_as_level():
     trips = [t("2026-01-05", 500), t("2026-01-06", -500)]
-    assert verdict_line(trips) == "Your option trades came out level."
+    # Changed by hand (one story, 26 Dec 2026): one headline for any record.
+    assert verdict_line(trips) == "Your trades came out level."
 
 
 # The rows on the page ------------------------------------------------------------------

@@ -398,23 +398,27 @@ def test_on_a_phone_the_charges_line_stays_between_the_kpis_and_your_edge():
 
 def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
     """rikk's seventh review of Scope home (26 Dec 2026): the charges and their caveats were five
-    lines above the result; one line now, "Charges: ₹110, calculated" (LABEL's figure, worked by
-    hand above), opening to the signed lines, and still above the result (TICKET-828)."""
+    lines above the result; one line now, opening to the signed lines. Moved by hand (Scope's
+    first page as one story, the same day): the line is the Charges row of Where the money went,
+    "Charges, calculated −₹110" (LABEL's figure, worked by hand above), under the result, and
+    "How the charges were counted" opens to the signed lines."""
     send_file(client)
     home = client.get("/mirror").text
-    at = home.index('<details class="home-charges"')
+    row = re.search(r'<div class="home-money__row" data-money="charges">(.*?)</div>', home, re.S)
+    assert row, "Where the money went has no Charges row"
+    assert said(row.group(1)) == "Charges, calculated −₹110"
+    at = home.index('<details class="home-money__how"')
     fold = home[at : home.index("</details>", at)]
-    summary = re.search(r'<summary class="home-charges__summary">(.*?)</summary>', fold, re.S)
-    assert re.sub(r"<[^>]+>", "", summary.group(1)).strip() == "Charges: ₹110, calculated"
+    assert "How the charges were counted" in fold
     assert LABEL in said(fold)
-    assert at < home.index("Counted from your file")
+    assert home.index("Counted from your file") < home.index('id="money"') < at
 
 
 def test_the_charges_pill_keeps_its_words_together(client):
-    """The pill is a flex box with a gap; with its words and figure as separate items the gap fell
-    before the comma ("₹110 , calculated"). Its words sit in one label."""
+    """The pill was a flex box with a gap; with its words and figure as separate items the gap fell
+    before the comma ("₹110 , calculated"). Changed by hand (one story): the row's name keeps its
+    words in one span, the figure in its own cell."""
     send_file(client)
     home = client.get("/mirror").text
-    summary = re.search(r'<summary class="home-charges__summary">(.*?)</summary>', home, re.S)
-    assert summary.group(1).startswith('<span class="home-charges__label">Charges: ')
-    assert summary.group(1).endswith(", calculated</span>")
+    name = re.search(r'data-money="charges">\s*<span class="home-money__name">(.*?)</span>', home)
+    assert name and name.group(1) == "Charges, calculated"

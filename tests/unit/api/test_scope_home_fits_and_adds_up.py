@@ -67,21 +67,25 @@ def declared(selector: str) -> dict[str, str]:
 
 
 def detail_line(trips) -> str:
+    """The held holding's line: under the held part of Where the money went since Scope's first
+    page tells one story (26 Dec 2026), no longer under the headline."""
     html = page(trips=trips)
-    if 'class="body home__verdict-detail"' not in html:
+    if 'class="body-small home-money__held"' not in html:
         return ""
-    said = html[html.index('class="body home__verdict-detail"') :]
+    said = html[html.index('class="body-small home-money__held"') :]
     return readable(said[said.index(">") + 1 : said.index("</p>")])
 
 
 def test_the_headline_names_the_book_when_it_holds_more_than_the_standout():
     # rikk's review of localhost (25 Dec 2026): the headline says the two figures that add up to
     # the dial; the holding that made most of it is a line under it, not a fifth line of headline.
+    # Changed by hand (one story, 26 Dec 2026): the headline is the result, -2,520 + 1,100 =
+    # -1,420, the dial's centre; the holding is named under the held part it sits in.
     trips = options() + stocks()
-    assert verdict_line(trips) == (
-        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made back ₹1,100 of it."
+    assert verdict_line(trips) == "Your trades lost ₹1,420."
+    assert (
+        detail_line(trips) == "Shree Cement, held up to 300 days, made ₹1,300. Held past the day ›"
     )
-    assert detail_line(trips) == "Shree Cement, held up to 300 days, made ₹1,300 of that."
 
 
 def test_a_book_that_made_more_than_the_options_lost_is_not_said_to_make_it_back():
@@ -91,16 +95,19 @@ def test_a_book_that_made_more_than_the_options_lost_is_not_said_to_make_it_back
         t("2025-01-01", 2000, "Shree Cement", is_option=False, held_days=300),
         t("2026-06-01", 1000, "TCS", is_option=False),
     ]
-    assert verdict_line(trips) == (
-        "Your option trades lost ₹2,520. Your stock, ETF and futures trades made ₹3,000."
+    # Changed by hand (one story): -2,520 + 3,000 = +480; nothing is said to be made back.
+    assert verdict_line(trips) == "Your trades made ₹480."
+    assert "made back" not in page(trips=trips)
+    assert (
+        detail_line(trips) == "Shree Cement, held up to 300 days, made ₹2,000. Held past the day ›"
     )
-    assert detail_line(trips) == "Shree Cement, held up to 300 days, made ₹2,000 of that."
 
 
 def test_one_holding_that_is_the_whole_book_keeps_its_one_sentence():
     # INFY +700 is the whole book: naming the book too would say the same figure twice.
+    # Changed by hand (one story): -2,520 + 700 = -1,820; nothing was held, so no holding's line.
     trips = options() + [t("2026-06-01", 700, "INFY", is_option=False)]
-    assert verdict_line(trips) == "Your option trades lost ₹2,520. INFY made back ₹700 of it."
+    assert verdict_line(trips) == "Your trades lost ₹1,820."
     assert detail_line(trips) == ""
 
 
@@ -170,7 +177,8 @@ def test_no_other_section_loads_the_shorter_header():
 
 def test_the_headline_and_its_label_have_their_own_room():
     html = page()
-    assert '<p class="label home__eyebrow">Counted from your file</p>' in html
+    # Changed by hand (one story): the label goes on to count the trades and the days.
+    assert '<p class="label home__eyebrow">Counted from your file: ' in html
     assert '<h1 class="title fact__title home__verdict">' in html
     assert declared(".home__eyebrow").get("margin-top"), "space above the label"
     assert declared(".home__verdict").get("font-size"), "the headline sized for the home page"
@@ -539,5 +547,8 @@ def test_on_a_phone_the_worst_day_is_a_line_of_its_own():
     assert worst.get("white-space") == "nowrap", worst
     css = (CSS / "pages" / "books-chart.css").read_text(encoding="utf-8")
     phone = css[: css.index("@media (min-width: 1024px)")]
-    assert ".screen:has(> .stage--home) .books-chart__worst { display: block; white-space: nowrap; }" in phone
+    assert (
+        ".screen:has(> .stage--home) .books-chart__worst { display: block; white-space: nowrap; }"
+        in phone
+    )
     assert ".screen:has(> .stage--home) .books-chart__sep { display: none; }" in phone

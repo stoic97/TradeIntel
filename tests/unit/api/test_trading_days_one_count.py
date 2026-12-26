@@ -28,6 +28,7 @@ from services.production.mirror import loader
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.hub_answers import hub_of
 from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -104,6 +105,9 @@ def test_every_trading_days_count_on_the_page_is_the_days_he_opened_a_trade_on(r
 
 
 def test_the_hub_prints_it_twice_as_one_figure(reader):
+    # Moved by hand (one story, 26 Dec 2026): the chapters' answers left Scope home (read on the
+    # same record, tests/helpers/hub_answers.hub_of), and the count moved from the foot to the
+    # line over the result: "Counted from your file: N trades over D trading days".
     text = plain(reader.get("/mirror").text)
-    assert f"of your {OPENED_ON} trading days" in text  # the hub's answer
-    assert f"{OPENED_ON} trading days" in text.split("No buy or sell calls")[0][-200:]  # the foot
+    assert f"of your {OPENED_ON} trading days" in plain(hub_of("daysreader"))  # the answer
+    assert f"trades over {OPENED_ON} trading days" in text  # the line over the result

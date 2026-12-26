@@ -166,7 +166,10 @@ def test_no_chapter_names_on_the_home_dial(client):
 
 def test_each_figure_is_the_hand_counted_one(client):
     desktop = slices(dials(client.get("/mirror").text)[1])
-    assert "−₹13,250" in text(desktop["Clock"])  # 10:00, the clock aha's lower side
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): a two-sided wedge prints its
+    # lower side a trade: 10:00, -13,250 over 21 trades = -630.95, to the nearest rupee -631.
+    assert "−₹631 a trade" in text(desktop["Clock"])
+    assert "−₹13,250" not in text(desktop["Clock"])  # only the centre prints a total
     assert "16 of 100" in text(desktop["Wins and losses"])  # 6 of 38 made money
     for name in ("Behaviour", "Decisions"):
         assert "scope__slice--not-enough" in desktop[name]
@@ -192,14 +195,16 @@ def test_the_list_under_the_dial_says_each_wedges_words(client):
     hidden = re.compile(r'<span class="visually-hidden home-groups__opens">.*?</span>', re.S)
     assert all(len(hidden.findall(v)) == 1 for _, v in found)
     rows = {k: text(hidden.sub("", v)) for k, v in found}
-    assert list(rows) == ["behaviour", "after-loss", "wins-and-losses", "clock"]
-    assert rows["behaviour"] == "Behaviour Not enough trades yet."
-    assert rows["after-loss"] == "Decisions Not enough trades yet."
-    assert "−₹13,250 across 21 trades" in rows["clock"]
-    assert rows["wins-and-losses"] == (
-        "Wins and losses WIDGETOIL options: 16 of 100 · needs 53 of 100 · 37 more winners in"
-        " every 100."
+    # Changed by hand (one story, 26 Dec 2026): Start here's group first, hidden from sight (the
+    # hook says it); then the rest, those with figures first. Each a sentence a trade, then one
+    # link: 10:00 -13,250 / 21 = -630.95, -631; 09:00 -6,850 / 14 = -489.29, -489.
+    assert list(rows) == ["wins-and-losses", "clock", "behaviour", "after-loss"]
+    assert rows["wins-and-losses"] == "Wins and losses"
+    assert rows["clock"] == (
+        "Clock WIDGETOIL options: 10:00, −₹631 a trade; 09:00, −₹489. Scope into your clock ›"
     )
+    assert rows["behaviour"] == "Behaviour Not enough trades yet. Scope into your behaviour ›"
+    assert rows["after-loss"] == "Decisions Not enough trades yet. Scope into your decisions ›"
 
 
 # ---------- gate 5: every figure equals the page it opens ----------
@@ -380,10 +385,15 @@ def test_the_card_names_the_same_side_on_the_earlier_reading(client, engine, mon
     read_again(engine, "c", {"t02"})
     card = text(section(client.get("/mirror").text, "data-start-here="))
     # Moved by hand (rikk's eleventh review, 26 Dec 2026): the two lines sit under the title of
-    # the block they come from, the Clock page's own heading.
-    assert card.startswith("Start here Result by the hour you opened: WIDGETOIL options · 10:00")
-    assert "−₹12,850 across 20 trades" in card
-    assert "−₹6,850 across 14 trades" in card
+    # the block they come from, the Clock page's own heading. Changed by hand (one story, the
+    # same day): each side a trade, the lower first, then its part of the result:
+    # 10:00 -12,850 / 20 = -642.50, to the nearest rupee -643; 09:00 -6,850 / 14 = -489.29, -489;
+    # the record without t02: -25,000 + 400 = -24,600.
+    assert card.startswith(
+        "Start here Result by the hour you opened WIDGETOIL options · 10:00: −₹643 a trade 20 trades"
+    )
+    assert "WIDGETOIL options · 09:00: −₹489 a trade 14 trades" in card
+    assert "Those 20 trades come to −₹12,850 of your result, −₹24,600." in card
     assert card.endswith(
         "WIDGETOIL options · 10:00 on your earlier reading: −₹13,250. Scope into your clock"
     )

@@ -39,7 +39,9 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # list it opens totals it (each trade's printed figure added up), not the exact sum cut once.
     # Changed by hand, with test_phone_dial_list's: the Clock wedge's hover title names its last
     # page "Held past the day", not "Held overnight" (one held set); nothing else.
-    "/mirror": "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
+    # Changed by hand, with test_phone_dial_list's: each two-sided wedge prints its figure a
+    # trade, "a trade" under it (Scope's first page as one story, 26 Dec 2026).
+    "/mirror": "2094b428e0af0e40818b35cee5a6a42a662ba4b0d9f1cf7957c7a6e2baa9f0a7",
     # Changed by hand, with test_phone_dial_list's: the worst days' wedge says the five days' sum
     # as the five day figures printed under it add up.
     # The other days count same-day trades only, since the best-and-worst-days fix.

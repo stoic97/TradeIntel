@@ -3,8 +3,9 @@
 "Dial looks small even before scroll ... do we need start here with scope dial? ... right side
 feels too verbose, no hook, flow doesn't have proper story." Read through the real route, signed
 in, on the 40-trade contract record: the dial card holds the dial only; on the right, the filter
-and broker, the charges basis (above the result, as TICKET-828 rules), the headline, Start here,
-the dial's other three parts, the books, the chapters, and the way on.
+and broker, then, since Scope's first page tells one story (26 Dec 2026), the count and the
+result, where the money went (the charges basis with it), Start here, the books, the rest of the
+dial, and the way on.
 """
 
 from __future__ import annotations
@@ -27,16 +28,19 @@ def test_the_dial_card_holds_the_dial_and_nothing_under_it(client):
 
 
 def test_the_right_side_reads_as_one_story_in_order(client):
-    """Filter and broker, the charges basis (above the result, as TICKET-828 rules), the headline,
-    Start here, the other three parts of the dial, the books, the chapters, then the way on."""
+    """Filter and broker, the headline, where the money went, Start here, the books, the other
+    three parts of the dial, then the way on."""
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the count and the result,
+    # where the money went, Start here, the books, then the rest of the dial, then the way on.
     body = body_of(client.get("/mirror").text)
     order = [
         'class="report-filter"' if 'class="report-filter"' in body else None,
         "Counted from your file",
+        'id="money"',
         "data-start-here=",
-        "The rest of your dial",
-        'class="home-groups"',
         "Your books",
+        "more to look at",
+        'class="home-groups home-rest"',
         'class="body home__report"',
     ]
     at = [body.index(mark) for mark in order if mark]
@@ -47,7 +51,7 @@ def test_start_here_is_said_once_and_the_list_holds_the_other_three(client):
     body = body_of(client.get("/mirror").text)
     card = body[body.index("data-start-here=") :]
     key = re.match(r'data-start-here="([^"]+)"', card).group(1)
-    groups = body[body.index('class="home-groups"') :]
+    groups = body[body.index('class="home-groups home-rest"') :]  # the rest of the dial
     groups = groups[: groups.index("</ul>")]
     # Every wedge keeps its row, so a screen reader hears the whole dial (test_dial_press_and_hold);
     # Start here's row is the marked one, which home hides from sight: the hook above says it.
@@ -131,10 +135,15 @@ def test_home_lists_no_chapters_only_the_way_into_the_whole_report(client):
 
 
 def test_the_three_rows_are_named_as_the_rest_of_the_dial(client):
+    # Changed by hand (one story, 26 Dec 2026): "The rest of your dial" became "Three more to look
+    # at", the count of the rows a trader sees; still after Start here, over its rows.
     body = body_of(client.get("/mirror").text)
-    heading = body.index("The rest of your dial")
-    assert heading < body.index('class="home-groups"'), "the rows read as the dial's other parts"
+    heading = body.index("Three more to look at")
+    assert heading < body.index('class="home-groups home-rest"'), (
+        "the rows read as the dial's other parts"
+    )
     assert body.index("data-start-here=") < heading
+    assert "The rest of your dial" not in body
 
 
 def test_once_reading_has_begun_home_still_has_one_place_to_start(client, monkeypatch):
@@ -214,5 +223,6 @@ def test_home_says_the_frame_above_the_two_lines():
             "</section>", home.index('<section class="home-lead"')
         )
     ]
-    frame = lead.index('<p class="home-lead__frame">{{ starts.frame }}:</p>')
-    assert frame < lead.index("{%- for side in starts.sides %}"), lead
+    # Changed by hand (one story): the frame names the two sides a trade, under it, with no colon.
+    frame = lead.index('<p class="home-lead__frame">{{ starts.frame }}</p>')
+    assert frame < lead.index("{%- for s in starts.pt_sides %}"), lead

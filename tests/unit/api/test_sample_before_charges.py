@@ -99,7 +99,9 @@ def test_the_line_is_the_signed_text_token_for_token(rendered_site):
 
 def test_on_sample_home_it_takes_the_calculated_lines_slot(rendered_site):
     said = _said(rendered_site.sample["/sample"].html)
-    assert said.index(SIGNED) < said.index("Counted from the sample file")
+    # Moved by hand (Scope's first page as one story, 26 Dec 2026): the charges' slot is in Where
+    # the money went, under the result it explains, no longer a pill above the result.
+    assert said.index("Where the money went") < said.index(SIGNED) < said.index("Start here")
 
 
 def test_a_real_home_carries_its_charges_line_in_that_same_slot(client):
@@ -109,8 +111,11 @@ def test_a_real_home_carries_its_charges_line_in_that_same_slot(client):
         303,
     )
     said = words(_main(client.get("/mirror").text))
-    assert said.index("Charges (calculated, not from your broker):") < said.index(
-        "Counted from your file"
+    # Moved by hand (one story, 26 Dec 2026): the same slot, in Where the money went.
+    assert (
+        said.index("Where the money went")
+        < said.index("Charges (calculated, not from your broker):")
+        < said.index("Your books")
     )
     assert SIGNED not in said
 

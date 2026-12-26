@@ -37,10 +37,8 @@ short of -36, and NIFTY dropped the most (0.80 against 0.40): NIFTY -31, BANKNIF
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from decimal import Decimal
-from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -48,7 +46,8 @@ import pytest
 from services.production.api import routes_mirror as RM
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.read_again import send, words
+from tests.helpers.read_again import send
+from tests.helpers.scope_home_read import choose, read_home, years_of
 
 IST = ZoneInfo("Asia/Kolkata")
 D = Decimal
@@ -92,86 +91,34 @@ def report(client, monkeypatch):
     return client
 
 
-def rupee(said: str) -> Decimal:
-    return D(said.replace("−", "-").replace("₹", "").replace(",", "").replace("+", ""))
-
-
-def choose(client, book: str = "", period: str = "all") -> None:
-    client.get(
-        "/mirror/filter?" + urlencode({"period": period, "book": book, "next": "/mirror"}),
-        follow_redirects=False,
-    )
-
-
 def read(client) -> dict:
-    """Scope home as the trader reads it: the headline, the dial's centre, and each book's row
-    with its by-year line."""
-    html = client.get("/mirror").text
-    said = words(html)
-    centre = re.search(r'<text class="scope__centre-figure"[^>]*><tspan[^>]*>(.*?)</tspan>', html)
-    assert centre, "the dial has its centre figure"
-    section = said.split("Your books", 1)[1].split("Four chapters", 1)[0]
-    rows = {}
-    for m in re.finditer(
-        r"((?:[A-Z]+ options)|Other options|Stocks and ETFs) ("
-        + MONEY
-        + r") \d+ trades?\.(.*?)(?=(?:[A-Z]+ options|Other options|Stocks and ETFs) "
-        + MONEY
-        + r" \d+ trades?\.|$)",
-        section,
-    ):
-        years = (
-            {
-                y: rupee(f)
-                for y, f in re.findall(
-                    r"(20\d\d) (" + MONEY + ")", m.group(3).split("By year:", 1)[-1]
-                )
-            }
-            if "By year:" in m.group(3)
-            else {}
-        )
-        rows[m.group(1)] = {"figure": rupee(m.group(2)), "years": years}
-    headline = re.search(
-        r"Your option trades (?:lost|made) ₹([\d,]+) \.(?: Your stock, ETF and futures trades (?:lost|made) ₹([\d,]+) \.)?",
-        said,
-    )
-    assert headline, said[:800]
-    return {
-        "centre": rupee(text_of(centre.group(1))),
-        "rows": rows,
-        "options": headline.group(1),
-        "others": headline.group(2),
-        "said": said,
-    }
-
-
-def text_of(fragment: str) -> str:
-    return re.sub(r"<[^>]+>", "", fragment)
+    # Changed by hand for Scope's first page as one story (26 Dec 2026): the headline is the
+    # result in one line and Your books is the chart, so the figures are read from there
+    # (tests/helpers/scope_home_read.py); a book's years are its row with the year chosen.
+    return read_home(client)
 
 
 def test_all_books_groups_add_up_from_their_books_as_printed(report, monkeypatch):
     monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
     page = read(report)
     rows = page["rows"]
-    assert {k: v["figure"] for k, v in rows.items()} == {
+    assert rows == {
         "NIFTY options": D(-31),
         "BANKNIFTY options": D(-5),
         "Stocks and ETFs": D(-2),
     }, rows
-    # the option trades line is its books as printed; the two lines are the dial's record
-    assert (
-        -rupee("₹" + page["options"])
-        == rows["NIFTY options"]["figure"] + rows["BANKNIFTY options"]["figure"]
-    )
-    assert -rupee("₹" + page["others"]) == rows["Stocks and ETFs"]["figure"]
-    assert page["centre"] == D(-38) == sum(v["figure"] for v in rows.values())
+    # Changed by hand (one story, 26 Dec 2026): the headline is the record, no longer split into
+    # its two groups; the books still add up to it and to the dial.
+    assert page["headline"] == page["centre"] == D(-38) == sum(rows.values())
 
 
 def test_a_books_years_add_up_to_the_book_as_printed(report, monkeypatch):
     monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
     nifty = read(report)["rows"]["NIFTY options"]
-    assert nifty["years"] == {"2024": D(-11), "2025": D(-20)}, nifty
-    assert sum(nifty["years"].values()) == nifty["figure"] == D(-31)
+    # Changed by hand (one story): a year is read from the row with the year chosen.
+    years = years_of(report, "NIFTY options", ("2024", "2025"))
+    assert years == {"2024": D(-11), "2025": D(-20)}, years
+    assert sum(years.values()) == nifty == D(-31)
 
 
 def test_a_book_prints_the_same_figure_on_all_books_and_filtered_to_itself(report, monkeypatch):
@@ -182,30 +129,25 @@ def test_a_book_prints_the_same_figure_on_all_books_and_filtered_to_itself(repor
     assert "Showing NIFTY options only." in page["said"]
     alone = page["rows"]["NIFTY options"]
     assert list(page["rows"]) == ["NIFTY options"], page["rows"]
-    assert alone == everything, (alone, everything)  # the row, and its by-year line
-    assert -rupee("₹" + page["options"]) == alone["figure"] == D(-31)  # the headline
-    assert page["centre"] == alone["figure"]  # the dial
-    assert sum(alone["years"].values()) == alone["figure"]
+    assert alone == everything, (alone, everything)  # the row
+    assert page["headline"] == alone == D(-31)  # the headline
+    assert page["centre"] == alone  # the dial
 
 
 def test_a_folded_book_filtered_to_itself_is_its_part_of_other_options(report):
     rows = read(report)["rows"]
-    assert {k: v["figure"] for k, v in rows.items()} == {
-        "Other options": D(-36),
-        "Stocks and ETFs": D(-2),
-    }, rows
+    assert rows == {"Other options": D(-36), "Stocks and ETFs": D(-2)}, rows
     choose(report, "NIFTY options")
     page = read(report)
     nifty = page["rows"]["NIFTY options"]
-    assert nifty["figure"] == page["centre"] == -rupee("₹" + page["options"]) == D(-31), page[
-        "rows"
-    ]
-    assert nifty["years"] == {"2024": D(-11), "2025": D(-20)}, nifty
+    assert nifty == page["centre"] == page["headline"] == D(-31), page["rows"]
+    years = years_of(report, "NIFTY options", ("2024", "2025"))  # its row, a year chosen
+    assert years == {"2024": D(-11), "2025": D(-20)}, years
     choose(report, "BANKNIFTY options")
     page = read(report)
-    assert page["rows"]["BANKNIFTY options"]["figure"] == page["centre"] == D(-5), page["rows"]
+    assert page["rows"]["BANKNIFTY options"] == page["centre"] == D(-5), page["rows"]
     # the folded books add up to the row they are folded into on All books
-    assert D(-31) + D(-5) == rows["Other options"]["figure"]
+    assert D(-31) + D(-5) == rows["Other options"]
 
 
 def test_a_year_alone_prints_its_books_years_added_up(report, monkeypatch):
@@ -216,7 +158,7 @@ def test_a_year_alone_prints_its_books_years_added_up(report, monkeypatch):
     page = read(report)
     # 2025: NIFTY -20, BANKNIFTY -5, stocks -2 (their years in printed_record) add to -27.
     assert page["centre"] == D(-27)
-    assert {k: v["figure"] for k, v in page["rows"].items()} == {
+    assert page["rows"] == {
         "NIFTY options": D(-20),
         "BANKNIFTY options": D(-5),
         "Stocks and ETFs": D(-2),

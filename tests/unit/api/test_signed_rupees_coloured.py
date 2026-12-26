@@ -46,17 +46,24 @@ def test_every_book_figure_takes_its_signs_colour_a_thin_book_included(sample):
 
 
 def test_the_sentence_colours_lost_red_and_made_back_green(sample):
-    sentence = sample.split('<h1 class="title fact__title home__verdict">', 1)[1].split("</h1>", 1)[0]
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the headline is the result
+    # in one line, so it colours its one figure; the held holding's gain is green under the held
+    # part of Where the money went.
+    sentence = sample.split('<h1 class="title fact__title home__verdict">', 1)[1].split("</h1>", 1)[
+        0
+    ]
     lost = re.search(r'lost <span class="num num--(\w+)">', sentence)
-    back = re.search(r'made back <span class="num num--(\w+)">', sentence)
     assert lost and lost.group(1) == "loss", sentence
-    assert back and back.group(1) == "gain", sentence
+    assert "made back" not in sentence
+    held = re.search(r'<p class="body-small home-money__held">(.*?)</p>', sample, re.DOTALL)
+    assert held and re.search(r'made <span class="num num--gain">', held.group(1)), sample[:300]
     assert "−" not in words(sentence) and "+" not in words(sentence)  # the words carry the sign
 
 
 def test_a_book_of_one_instrument_names_it_and_an_option_book_does_not(sample):
-    sentence = words(sample.split('<h1 class="title fact__title home__verdict">', 1)[1].split("</h1>", 1)[0])
-    symbol = re.search(r"\. ([A-Z][A-Z0-9&-]+), held", sentence).group(1)
+    # Changed by hand (one story): the holding is named under the held part, no longer the headline.
+    held = re.search(r'<p class="body-small home-money__held">(.*?)</p>', sample, re.DOTALL)
+    symbol = re.match(r"([A-Z][A-Z0-9&-]+), held", words(held.group(1))).group(1)
     rows = books(sample)
     stocks = rows["Stocks and ETFs"][1]
     assert f'<span class="books-chart__only">· {symbol}</span>' in stocks

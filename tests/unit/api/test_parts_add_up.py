@@ -32,6 +32,7 @@ from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.scope_home_read import read_home
 from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -222,11 +223,10 @@ def test_the_trades_behind_a_fact_add_up_to_their_group(demo, monkeypatch):
 
 
 def test_the_books_add_up_to_the_result_on_scope_home(demo, monkeypatch):
-    body = text(drawn_from(demo, monkeypatch, SPLIT).get("/mirror").text)
-    section = body.split("Your books", 1)[1].split("Four chapters", 1)[0]
-    books = [rupee(m.group(0)) for m in re.finditer(MONEY.pattern + r"(?= \d+ trades?\.)", section)]
-    # The centre's figure follows the last wedge's name: "Clock" since home's dial is by group
-    # (TICKET-1242), "What we read" before.
-    total = figure_after(body, "Clock")
-    assert total == D(4) and len(books) == 2, (books, total, section)
-    assert sum(books) == total, (books, total)
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): Your books is the chart,
+    # a row per book, read with tests/helpers/scope_home_read.
+    page = read_home(drawn_from(demo, monkeypatch, SPLIT))
+    books = list(page["rows"].values())
+    total = page["centre"]
+    assert total == D(4) and len(books) == 2, (books, total)
+    assert sum(books) == total == page["headline"], (books, total)

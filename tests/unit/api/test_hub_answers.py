@@ -18,7 +18,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import scope_geometry as G
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.hub_answers import CTX
+from tests.helpers.hub_answers import CTX, HUB_ROWS
 from tests.helpers.mirror_page import NEVER_USED
 from tests.helpers.scope_chapters import IMP, chapter_page, readable
 from tests.helpers.scope_chapters import TRIPS as FORTY
@@ -27,11 +27,6 @@ from tests.helpers.scope_home_verdict import t
 from tests.unit.api.templating import template_env
 
 FIGS = SF.facts(CTX, IMP)
-HUB_ROWS = (
-    '{% for c in chapters %}<li class="home__chapter"><p class="home__chapter-head">'
-    '<a class="home__chapter-link" href="{{ c.href }}">{{ c.number }} · {{ c.name }}</a></p>'
-    '<p class="body">{% include "scope/_hub_answer.html" %}</p></li>{% endfor %}'
-)
 
 
 def home_page(trips=FORTY, imp=IMP) -> str:
@@ -342,12 +337,16 @@ def test_the_centre_stays_the_result():
 
 
 def test_the_counts_are_one_foot_line():
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the trades and the trading
+    # days are counted once, in the line over the result; the foot keeps the rows read.
     html = home_page()
     foot = readable(re.search(r'<p class="[^"]*home__foot.*?</p>', html, flags=re.DOTALL).group(0))
-    assert (
-        f"{IMP.rows_parsed} of {IMP.rows_in} rows read · {len(FORTY)} trades · "
-        f"{len(CTX['days'].counts)} trading days · before charges"
-    ) in foot
+    assert f"{IMP.rows_parsed} of {IMP.rows_in} rows read, before charges." in foot
+    eyebrow = readable(re.search(r'<p class="label home__eyebrow">.*?</p>', html, re.S).group(0))
+    assert eyebrow == (
+        f"Counted from your file: {len(FORTY)} trades over {len(CTX['days'].counts)} trading days"
+    )
+    assert "trading days" not in foot
     assert "No buy or sell calls, ever." in foot
 
 

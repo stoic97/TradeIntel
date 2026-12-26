@@ -258,7 +258,11 @@ def test_a_book_under_the_minimum_is_hatched_says_so_and_is_never_coloured(clien
     assert thin["state"] == "thin"
     fill = re.search(r'<rect[^>]*class="[^"]*books-chart__fill[^"]*"[^>]*>', thin["html"])
     assert fill and "chart__hatch" in fill.group(0), thin["html"][:500]
-    assert not re.search(r"gain|loss", fill.group(0)), fill.group(0)
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): Scope home draws every
+    # rupee bar in its sign's colour, so the hatched bar carries its rupees' sign beside the
+    # hatch (scope-home-story.css colours it on home alone); it is never toned as a win rate.
+    assert re.search(r"books-chart__fill--sign-(gain|loss|plain)", fill.group(0)), fill.group(0)
+    assert not re.search(r"books-chart__fill--(gain|loss)\b", fill.group(0)), fill.group(0)
     said = words(thin["html"])
     assert re.search(r"under 30|of 30", said), said
     assert "books-chart__win" not in thin["html"], "a book under the minimum draws no rate"
@@ -278,8 +282,17 @@ def test_other_options_opens_into_its_instruments_in_a_details(client):
     send(client, _record())
     page = _home(client)
     section = _section(page)
-    found = re.search(r"<details[^>]*>(.*?)</details>", section, re.DOTALL)
-    assert found, "Other options has no <details>"
+    # Changed by hand (one story, 26 Dec 2026): on Scope home the pooled row's own link opens the
+    # instruments, by the panel's anchor (:target), still with no script; no pill.
+    row_link = re.search(r'<a class="link books-chart__pooled" href="#books-chart-other">', section)
+    assert row_link, "the Other options row has no link to its instruments"
+    found = re.search(
+        r'<div class="books-chart__other books-chart__other--target" id="books-chart-other"[^>]*>'
+        r"(.*?)</section>",
+        section,
+        re.DOTALL,
+    )
+    assert found, "Other options has no panel"
     inside = found.group(1)
     assert "<script" not in section
     for name in ("Crude options", "WIDGETOIL options"):
