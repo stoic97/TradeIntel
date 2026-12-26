@@ -1906,7 +1906,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         if out["money"]["see_all"]
         else S.groups("money", ctx, only=ctx["held_past_day"].trips),
     )
-    out["money"]["peak_fall"] = peak_fall.view(trips)  # his deepest fall from a peak
+    out["money"]["peak_fall"] = peak_fall.view(trips, S.printed(ctx))  # his deepest fall
     out["share"]["worst_day_count"] = len(ctx["worst_days"].days)
     c = ctx["risk"].counts
     out["risk"]["nothing"] = c[s.RiskUnitSourceV1.UNAVAILABLE] + c[s.RiskUnitSourceV1.INFERRED_ATR]

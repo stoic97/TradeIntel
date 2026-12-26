@@ -130,5 +130,12 @@ def _trade_rows(days: tuple[int, ...]) -> list[str]:
 
 GLOBAL_TEXT = pl.text_of(global_file(_global_rows()).encode())
 TRADE_HEADER = ",".join(dhan_tradebook.HEADER)
-MIXED_TRADE_TEXT = "\n".join([TRADE_HEADER, *_trade_rows(TIMED_DAYS)]) + "\n"
-FULL_TRADE_TEXT = "\n".join([TRADE_HEADER, *_trade_rows(DAYS)]) + "\n"
+
+
+def trade_text(days: tuple[int, ...]) -> str:
+    """A made-up trade-level file for these days of April 2026, two round trips a day."""
+    return "\n".join([TRADE_HEADER, *_trade_rows(days)]) + "\n"
+
+
+MIXED_TRADE_TEXT = trade_text(TIMED_DAYS)
+FULL_TRADE_TEXT = trade_text(DAYS)

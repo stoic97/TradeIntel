@@ -31,7 +31,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from services.production.ctr.adapters import dhan_global, dhan_tradebook, table, units
+from services.production.ctr.adapters import dhan_global, dhan_tradebook, table
 from services.production.ctr.adapters.base import ParseResult, Rejection
 from services.production.ctr.adapters.table import RowRejected
 from services.shared.schemas.ctr_v1 import Fill
@@ -216,11 +216,3 @@ def row_ids(source: Iterable[str]) -> list[str | None]:
         else:
             out.append(None)
     return out
-
-
-def unit(read: Iterable[str]) -> units.Unit:
-    """What this record counts, from the lines it read (each a row read as a trade, not one set
-    aside): trades only when every day came from the trade-level file. One Global row read means
-    a day only Global has, and the whole record counts contract-days, with Global's own line, so
-    every page of it says one noun (definitions_v1.md, "Both Dhan files in one record")."""
-    return units.CONTRACT_DAY if any(kind(line) == _GLOBAL for line in read) else units.TRADE

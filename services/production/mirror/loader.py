@@ -432,19 +432,21 @@ def _premium(legs: list[m.Trip]) -> Decimal | None:
 
 
 def load_for(
-    sess: Session, trader: m.Trader, imp: m.Import | None = None
+    sess: Session, trader: m.Trader, imp: m.Import | None = None, *, current: bool = True
 ) -> tuple[list[Trip], m.Import | None]:
     """His trips and the import that produced them, for the lineage stamp.
 
     The current import unless one is named: an earlier reading is read the same way, so
-    the figures it gave can be set beside today's (TICKET-908).
+    the figures it gave can be set beside today's. ``current=False`` reads a record that is not
+    the page's own (an earlier reading, another broker's): its unit is then not made the page's.
     """
     imp = imp or current_import(sess, trader)
     if imp is None:
         return [], None
     # What a line of this record counts, current from here on, so every count a page builds
     # says its noun (ctr.adapters.units): trades, or contract-days.
-    units.use(outcomes.unit_of(imp))
+    if current:
+        units.use(outcomes.unit_of(imp))
     rows = sess.scalars(
         select(m.Trip).where(m.Trip.import_id == imp.id).order_by(m.Trip.entry_ts)
     ).all()

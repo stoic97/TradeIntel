@@ -209,7 +209,8 @@ def test_the_first_30_minutes_count_only_the_trades_with_times(mixed):
     # and 13:10: none in the first 30 minutes, all 8 in the rest. The 24 contract-days with no
     # times are in neither (midnight is not before the open).
     assert re.search(r"First 30 minutes: ₹0 across 0 ", page), page
-    assert re.search(r"The rest: [^.]* across 8 contract-days", page), page
+    # A record with Global-only days counts trades, those days named in its one line (1456).
+    assert re.search(r"The rest: [^.]* across 8 trades", page), page
 
 
 def test_a_trade_with_no_times_is_in_neither_side_of_the_opening_filter(timeless, engine):
