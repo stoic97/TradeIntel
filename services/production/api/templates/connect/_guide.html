@@ -21,7 +21,7 @@
 {%- endmacro %}
 
 {% macro connect_guide(f, heading) -%}
-<section class="guide-dock" id="connect-guide" data-connect-guide data-broker="{{ f.key }}" data-url="{{ f.url }}" data-redirect="{{ f.redirect_url }}" data-step-of="{{ f.guide.step_of }}" aria-labelledby="connect-guide-title" tabindex="-1" hidden>
+<section class="guide-dock" id="connect-guide" data-connect-guide data-broker="{{ f.key }}" data-store="{{ f.action }}" data-url="{{ f.url }}" data-redirect="{{ f.redirect_url }}" data-step-of="{{ f.guide.step_of }}" aria-labelledby="connect-guide-title" tabindex="-1" hidden>
   <header class="guide-dock__head">
     <p class="guide-dock__logo">{{ broker_logo(f.broker, 28) }}</p>
     <h2 class="subhead guide-dock__title" id="connect-guide-title">{{ heading }}</h2>

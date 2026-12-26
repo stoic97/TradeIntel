@@ -12,6 +12,11 @@ Decided here:
   minimum). Both figures are over the same trades, the waterfall's: its charges over its
   trades, and ``mx.break_even``'s average winner over those trades. A trade left out of the
   waterfall is in neither.
+* **Every printed rupee is rounded once, here** (``printed``): Before and After charges are cut
+  as every rupee figure is, the charges in all is their difference, and the charge lines are
+  that total shared out (``formatting.printed_parts``), so Before charges and every line come
+  to After charges, to the rupee. The list, the chart's titles and the "Charges in all" line
+  beside the cost drag all read them.
 * **Nothing says what he would have made** without charges. The bars show what happened, in
   order: before charges, each charge, after charges.
 """
@@ -38,14 +43,24 @@ def step_href(key: str) -> str:
     return S.see_all_href(KEY, charge=key)
 
 
+def printed(wf: W.Waterfall) -> list[Decimal]:
+    """Each step as printed, stepping the result down: the steps share out Before less After as
+    printed, so the printed lines add up to them."""
+    return formatting.printed_parts([-s.amount for s in wf.steps], start=wf.before)
+
+
 def chart(wf: W.Waterfall) -> Markup:
-    """Before charges, each charge stepping down, after charges: one bar each."""
+    """Before charges, each charge stepping down, after charges: one bar each. A bar's title
+    names its step as the list prints it (``printed``)."""
     bars: list[tuple[str, Decimal, Decimal, str, str]] = []  # name, from, to, kind, href
     bars.append(("Before charges", Decimal(0), wf.before, "total", S.see_all_href(KEY)))
     level = wf.before
-    for s in wf.steps:
+    shown: list[Decimal | None] = [None]
+    for s, stepped in zip(wf.steps, printed(wf), strict=True):
         bars.append((s.name, level, level - s.amount, "step", step_href(s.key)))
+        shown.append(stepped)
         level -= s.amount
+    shown.append(None)
     bars.append(("After charges", Decimal(0), wf.after, "total", S.see_all_href(KEY)))
     lo = min([Decimal(0)] + [min(a, b) for _, a, b, _, _ in bars])
     hi = max([Decimal(0)] + [max(a, b) for _, a, b, _, _ in bars])
@@ -70,7 +85,7 @@ def chart(wf: W.Waterfall) -> Markup:
         top, bottom = sorted((y(a), y(b)))
         x = LEFT + step * i + step * 0.15
         tone = formatting.tone(b) if kind == "total" else "loss"
-        amount = b if kind == "total" else b - a
+        amount = b if kind == "total" else shown[i]
         title = f"{name}: {formatting.rupees(amount)}"
         out.append(
             f'<a href="{escape(href)}" class="wf-bar wf-bar--{kind} wf-bar--{tone}">'
@@ -104,6 +119,7 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         priced = set(wf.included)
         winner = mx.break_even([t for t in ctx["trips"] if t.trip_id in priced]).average_winner
         jolt = {"winner": winner, "per_trade": wf.per_trade, "trades": len(priced)}
+    stepped = printed(wf)
     return {
         "waterfall": wf,
         "before": wf.before,
@@ -112,11 +128,11 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
             {
                 "name": s.name,
                 "amount": s.amount,
-                "stepped": -s.amount,
+                "stepped": shown,
                 "href": step_href(s.key),
                 "trades": len(s.trip_ids),
             }
-            for s in wf.steps
+            for s, shown in zip(wf.steps, stepped, strict=True)
         ],
         "svg": chart(wf),  # the page's own; "chart" is the card's, from CHARTS
         "jolt": jolt,
@@ -125,4 +141,5 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         "all_href": S.see_all_href(KEY),
         "drag": cost_drag(wf),
         "charged": wf.charges,
+        "total": -sum(stepped, Decimal(0)),  # Before less After, as printed
     }

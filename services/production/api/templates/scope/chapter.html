@@ -1,10 +1,14 @@
-{#- A chapter (handoff 4, level 2; kit screens 15-chapter-*): one story card per fact, in slice
-    order, each opening its fact. It draws no dial: only Scope home does, so no second dial sits
-    between home and a hero screen (test_one_dial.py).
+{#- A chapter (handoff 4, level 2; kit screens 15-chapter-*): the dial re-divided into
+    the chapter's facts on the navy stage, then one story card per fact, in slice order.
     Every sentence is the Mirror's own, word for word (test_wording_reference.py). -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button, gross_line, sample_charges_line, uncounted_line, notes_button, notes_what, before_charges %}
+{% from "_components.html" import button, dial, dials, gross_line, sample_charges_line, uncounted_line, notes_button, notes_what, before_charges %}
 {% set nav = "scope" %}
+{% block stage %}
+<header class="stage on-navy" aria-label="The Scope">
+  {{ dials(view) }}
+</header>
+{% endblock %}
 {% block content %}
   {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endset %}
   {%- set what = notes_what(false, chapter.number == 4, gross|trim)|trim %}
@@ -22,9 +26,6 @@
   </details></div>
   <h1 class="title fact__title">{{ chapter.name }}</h1>
   <p class="body">{{ Figure(chapter.facts|length, "facts") }} facts, counted from {% if sample %}the sample file{% else %}your file{% endif %}.</p>
-  {%- if view.progressLabel %}
-  <p class="body-small chapter__read">{{ view.progressLabel }}</p>
-  {%- endif %}
   {% if gross|trim %}<div class="fact__notes">{{ before_charges() }}</div>{% endif %}
   {{ uncounted_line(imp.trips_refused) }}
   {%- if chapter.number == 2 %}

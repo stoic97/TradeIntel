@@ -1,0 +1,36 @@
+{#- The Account page's hero, in Home's blue (home.css .hs-ap), under the title: Your record beside
+    Keep it fresh. Your record is his trades and the span Home's Account progress prints, with
+    how fresh it is (your_accounts.record, from how_you_got_here.build). Keep it fresh offers
+    the first broker he uploaded a tradebook of and Scope can connect (your_accounts'
+    Row.connect_href), else an upload. Its card is the target of Home's stale-file line. -#}
+{%- set r = record %}
+{%- set w = accounts_words %}
+{%- set connect = your_accounts.rows|selectattr("connect_href")|first %}
+<section class="hs-ap on-navy ax-hero" aria-labelledby="ax-hero-title">
+  <div class="ax-hero__left">
+    <p class="ax-hero__k"><span id="ax-hero-title">Your record</span></p>
+    {%- if r %}
+    <p class="ax-big">{{ Figure(r.trades, unit_noun())|count }}<span class="ax-big__of"> {{ unit_noun(r.trades) }}</span></p>
+    <p class="ax-hero__sub">From {{ r.first_day|day }} to {{ r.last_day|day }}, <span class="num">{{ Figure(r.days, "trading days")|count }}</span> {{ "trading day" if r.days == 1 else "trading days" }}.</p>
+    <p class="ax-fresh ax-fresh--{{ r.tone }}">{{ r.fresh }}</p>
+    {%- else %}
+    <h2 class="ax-hero__none">No trades yet.</h2>
+    {%- endif %}
+  </div>
+  <div class="ax-hero__right">
+    <div class="ax-ask" id="keep-it-fresh">
+      <p class="ax-ask__k"><span>Keep it fresh</span></p>
+      <h2 class="ax-ask__q">{% if connect %}Connect {{ connect.broker.name }}, and fetch your trades in one tap.{% else %}Bring in your newest trades.{% endif %}</h2>
+      <p class="ax-ask__foot">{% if connect %}No file to download. {% endif %}Your Journal, your challenge and your numbers all read the newest trades.</p>
+      <div class="ax-cta">
+        {%- if connect %}
+        <a class="btn ax-cta__btn" href="{{ connect.connect_href }}">{{ connect.connect_label }} ›</a>
+        <a class="ax-cta__alt" href="/upload?mode=upload">{{ w.OR_UPLOAD }}</a>
+        {%- else %}
+        <a class="btn ax-cta__btn" href="/upload?mode=upload">{{ w.UPLOAD_A_TRADEBOOK }} ›</a>
+        <a class="ax-cta__alt" href="/connect">{{ w.OR_CONNECT }}</a>
+        {%- endif %}
+      </div>
+    </div>
+  </div>
+</section>

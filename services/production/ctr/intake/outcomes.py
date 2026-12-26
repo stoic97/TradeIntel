@@ -26,9 +26,11 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import object_session
@@ -84,9 +86,6 @@ class Adapter:
     for a reader written by hand, chosen by its exact header."""
     unit: units.Unit = units.TRADE
     """What one line of a record read by it counts (``units``): a trade, unless it says not."""
-    unit_of_lines: Callable[[Iterable[str]], units.Unit] | None = None
-    """For a reader whose record can hold lines of either unit (Dhan's two files read as one):
-    the record's unit from the lines it read, decided once for the whole record."""
     own_map: filemap.FileMap | None = None
     """The map itself, where it is not a file (a trader's confirmed columns)."""
     confirmed: bool = False
@@ -144,6 +143,8 @@ ADAPTERS: tuple[Adapter, ...] = (
         header=dhan_tradebook.HEADER,
         filemap_path=ADAPTER_DIR / "dhan_filemap.yaml",
         parse=dhan_tradebook.parse,
+        # a connection's fetch: the export's columns, then each trade's own charges
+        also_headers=(dhan_tradebook.CHARGED_HEADER,),
     ),
     Adapter(
         adapter_id=dhan_global.FORMAT_ID,
@@ -161,7 +162,6 @@ ADAPTERS: tuple[Adapter, ...] = (
         filemap_path=ADAPTER_DIR / "dhan_joined_filemap.yaml",
         parse=dhan_joined.parse,
         row_ids=dhan_joined.row_ids,
-        unit_of_lines=dhan_joined.unit,
     ),
     Adapter(
         adapter_id=groww_orders.FORMAT_ID,
@@ -229,29 +229,47 @@ def readable_brokers() -> tuple[str, ...]:
     return tuple(names)
 
 
+INDIA = ZoneInfo("Asia/Kolkata")
+"""The zone a trade's day is read in, as every page reads it."""
+
+
 def unit_of(record: m.Import | str | None) -> units.Unit:
     """What a record counts: decided here once, for every page. Given the record (its import),
-    a reader whose unit depends on the record's lines (``Adapter.unit_of_lines``) decides from
-    the rows it read; given only a reader's id, it is that reader's own unit."""
+    from its days (``units.of_days``): a day with a side that has no time came from a day-level
+    file, whichever reader's name the record carries (a Dhan sync's record too). Given only a
+    reader's id, or a record with no trades yet, it is that reader's own unit."""
     adapter_id = record if record is None or isinstance(record, str) else record.adapter_id
+    if isinstance(record, m.Import):
+        days = _days_of(record)
+        if days is not None:
+            return units.of_days(*days)
     for a in ADAPTERS:
         if a.adapter_id == adapter_id:
-            if a.unit_of_lines is not None and isinstance(record, m.Import):
-                return a.unit_of_lines(_lines_read(record))
             return a.unit
     return units.TRADE
 
 
-def _lines_read(imp: m.Import) -> Iterable[str]:
-    """The rows of a stored record read as trades, as the trader's file had them."""
+def _days_of(imp: m.Import) -> tuple[int, int] | None:
+    """How many of a stored record's days are day-level, and how many days it has: each trade's
+    open and close day in India, a day being day-level when a side on it has no time
+    (``metrics.timeless``, the one rule every page reads). None with no trades to read."""
+    from services.production.mirror import metrics as mx  # metrics imports nothing of intake
+
     sess = object_session(imp)
     if sess is None:
-        return ()
-    return sess.scalars(
-        select(m.ImportRow.raw_text)
-        .where(m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED")
-        .order_by(m.ImportRow.row_no)
-    )
+        return None
+    every: set[date] = set()
+    day_level: set[date] = set()
+    sides = sess.execute(select(m.Trip.entry_ts, m.Trip.exit_ts).where(m.Trip.import_id == imp.id))
+    for entry, exit_ in sides:
+        for moment in (entry, exit_):
+            if moment is None:
+                continue
+            day = moment.astimezone(INDIA).date()
+            every.add(day)
+            if mx.timeless(moment):
+                day_level.add(day)
+    return (len(day_level), len(every)) if every else None
 
 
 def checked_reader_takes(header: tuple[str, ...]) -> bool:
