@@ -2,6 +2,7 @@ services/production/api/after_clicked.py::val
 services/production/api/after_closed.py::f"{formatting.count(v['came_back'])} of {formatting.count(v['losers'])} {units.noun()}"
 services/production/api/before_clicked.py::"—"
 services/production/api/before_clicked.py::f"{rate} of 100 {units.noun()}"
+services/production/api/charges_words.py::n
 services/production/api/charges_words.py::value
 services/production/api/charts.py::d.net
 services/production/api/charts.py::r.net
@@ -27,7 +28,7 @@ services/production/api/numbers.py::results[(d, h)]
 services/production/api/numbers.py::results[c.period]
 services/production/api/numbers.py::text
 services/production/api/numbers_to_carry.py::value
-services/production/api/peak_fall.py::-printed(fall)
+services/production/api/peak_fall.py::-amount
 services/production/api/peak_fall.py::fall.days_below
 services/production/api/process.py::value
 services/production/api/scope_facts.py::"no"
@@ -119,6 +120,7 @@ services/production/api/templates/_components.html::fill.row
 services/production/api/templates/_components.html::group.net
 services/production/api/templates/_components.html::group.trade_count
 services/production/api/templates/_components.html::have
+services/production/api/templates/_components.html::held.count
 services/production/api/templates/_components.html::leg.entry_price
 services/production/api/templates/_components.html::leg.exit_price
 services/production/api/templates/_components.html::leg.net
@@ -208,6 +210,8 @@ services/production/api/templates/account.html::change.days|length
 services/production/api/templates/account.html::change.rows_size
 services/production/api/templates/account.html::imp.rows_in
 services/production/api/templates/account.html::imp.trips_reconstructed
+services/production/api/templates/account/_hero.html::r.days
+services/production/api/templates/account/_hero.html::r.trades
 services/production/api/templates/admin.html::h.count
 services/production/api/templates/admin.html::n
 services/production/api/templates/all_brokers.html::b.trades
@@ -238,6 +242,7 @@ services/production/api/templates/challenge_trades.html::p.so_far
 services/production/api/templates/challenge_trades.html::rp.days
 services/production/api/templates/challenge_trades.html::rp.kept_days
 services/production/api/templates/challenge_trades.html::total
+services/production/api/templates/charges.html::pick
 services/production/api/templates/connect/_frame.html::f.steps|length
 services/production/api/templates/connect/_sync_card.html::s.step
 services/production/api/templates/eligibility.html::days
@@ -260,6 +265,7 @@ services/production/api/templates/home/_account_progress.html::k.ratio
 services/production/api/templates/home/_account_progress.html::k.strike
 services/production/api/templates/home/_account_progress.html::k.winner
 services/production/api/templates/home/_account_progress.html::s.net
+services/production/api/templates/home/_account_progress.html::tid.untimed
 services/production/api/templates/home/_focus.html::focus.after_n
 services/production/api/templates/home/_focus.html::focus.after_net
 services/production/api/templates/home/_focus.html::focus.kept
@@ -368,6 +374,7 @@ services/production/api/templates/journals.html::unlock.answered
 services/production/api/templates/journals.html::unlock.of
 services/production/api/templates/journals.html::worth_rows|length
 services/production/api/templates/layout.html::connected_note.n
+services/production/api/templates/layout.html::record_unit.days
 services/production/api/templates/numbers.html::deposit.rate
 services/production/api/templates/numbers.html::held.count
 services/production/api/templates/numbers.html::held.net
@@ -474,15 +481,16 @@ services/production/api/templates/scope/_busiest_story.html::st.strike
 services/production/api/templates/scope/_busiest_story.html::st.strikes
 services/production/api/templates/scope/_busiest_story.html::st.switches
 services/production/api/templates/scope/_busiest_story.html::st.trades
-services/production/api/templates/scope/_calculated_line.html::calc.exercise_left_out
-services/production/api/templates/scope/_calculated_line.html::calc.total
-services/production/api/templates/scope/_calculated_line.html::n
+services/production/api/templates/scope/_calculated_notes.html::calc.exercise_left_out
+services/production/api/templates/scope/_calculated_notes.html::n
+services/production/api/templates/scope/_calculated_total.html::calc.total
 services/production/api/templates/scope/_charges_line.html::charges.charges
 services/production/api/templates/scope/_charges_line.html::charges.covered_days
 services/production/api/templates/scope/_charges_line.html::charges.gross
 services/production/api/templates/scope/_charges_line.html::charges.net
 services/production/api/templates/scope/_charges_line.html::charges.trading_days
 services/production/api/templates/scope/_charges_line.html::charges.unmatched_days
+services/production/api/templates/scope/_charges_tap.html::calc.before
 services/production/api/templates/scope/_clock_book.html::c.largest.trips
 services/production/api/templates/scope/_clock_book.html::c.other.trips
 services/production/api/templates/scope/_clock_book.html::c.trades
@@ -701,11 +709,14 @@ services/production/api/templates/scope/facts/charges.html::f.jolt.per_trade
 services/production/api/templates/scope/facts/charges.html::f.jolt.trades
 services/production/api/templates/scope/facts/charges.html::f.jolt.winner
 services/production/api/templates/scope/facts/charges.html::f.left_out
+services/production/api/templates/scope/facts/charges.html::f.total
 services/production/api/templates/scope/facts/charges.html::r.gap
 services/production/api/templates/scope/facts/charges.html::r.ours
 services/production/api/templates/scope/facts/clock.html::f.other_clocks|length
 services/production/api/templates/scope/facts/down.html::two_losses.population
 services/production/api/templates/scope/facts/held.html::f.minimum
+services/production/api/templates/scope/facts/held.html::f.untimed
+services/production/api/templates/scope/facts/held.html::held_before
 services/production/api/templates/scope/facts/held.html::r.net
 services/production/api/templates/scope/facts/held.html::r.rate
 services/production/api/templates/scope/facts/held.html::r.trades
