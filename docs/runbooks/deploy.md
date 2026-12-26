@@ -212,7 +212,26 @@ password manager), on port 8001, in `/srv/scope-staging`, with its own database 
 session key. It runs `main`, or any commit `main` already holds; production runs only a
 tag.
 
-Refresh it by hand, as root, right before testing — never on a timer:
+**Each night (TICKET-1442).** At 02:00 India time `scope-staging-refresh.timer` runs
+`/usr/local/sbin/refresh-staging` with no argument, so staging takes the newest `origin/main`
+each night and testers start the day on yesterday's merges. Anything a tester left on staging
+(an upload, a setting, an account the seed file does not list) is gone by morning. The run is
+the same nine steps as a refresh by hand; its output is in `journalctl -u
+scope-staging-refresh`, and a failed night shows in `systemctl --failed`. A night the droplet
+was down is skipped, never caught up during the day.
+
+**The pin.** While `/etc/scope/staging-pin` exists, the nightly run changes nothing and prints
+one line saying staging is pinned. The founder creates the file when he pins a train (step a)
+and removes it after the tag (step c); nobody else sets or removes it:
+
+    install -m 600 -o root -g root /dev/null /etc/scope/staging-pin
+    rm -f /etc/scope/staging-pin
+
+A refresh by hand never reads the pin, so the founder's own refresh works while a train is
+pinned. Before any refresh by hand, ask whether anyone is mid-UAT, as ever: it replaces
+staging's data at once.
+
+Refresh it by hand, as root:
 
     /srv/scope-staging/deploy/refresh-staging.sh
     /srv/scope-staging/deploy/refresh-staging.sh 09919b5
@@ -239,6 +258,31 @@ newer than production apply at startup, as they do in production. First install 
 the numbered block at the top of the script. Staging is never backed up; it is
 rebuilt from production's backups on every refresh. `deploy/scope-staging.service`
 can write only `/srv/scope-staging/data`.
+
+**Installing the nightly refresh, once (the founder, as root on the droplet).** After a
+refresh by hand to a `main` that holds `deploy/scope-staging-refresh.service` and
+`deploy/scope-staging-refresh.timer`. Enabling the timer starts no refresh: the first runs at
+the next 02:00. `deploy/scope-staging-refresh.service` can write only `/srv/scope-staging`
+and a private `/tmp`, and carries no key.
+
+    ( hostname
+      cd /srv/scope-staging || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      { test -f deploy/scope-staging-refresh.service && test -f deploy/scope-staging-refresh.timer; } || stop "staging's checkout has no nightly units; refresh staging to main by hand first"
+      install -m 755 /srv/scope-staging/deploy/refresh-staging.sh /usr/local/sbin/refresh-staging || stop "the kept copy was not installed"
+      cp deploy/scope-staging-refresh.service deploy/scope-staging-refresh.timer /etc/systemd/system/ || stop "the units were not copied"
+      systemctl daemon-reload || stop "daemon-reload failed"
+      systemctl enable --now scope-staging-refresh.timer || stop "the timer was not enabled"
+      systemctl list-timers scope-staging-refresh.timer --no-pager || stop "list-timers failed"
+      echo "DONE nightly refresh installed on $(hostname)"
+    )
+
+Expected: `list-timers` shows `scope-staging-refresh.timer` with its NEXT run at 20:30 UTC
+(02:00 IST) and `DONE nightly refresh installed`. Record that line on TICKET-1442. The
+nightly run uses the kept copy, not the checkout's script: install it afresh (the `install`
+line above) whenever `deploy/refresh-staging.sh` changes, and copy a changed unit the same
+way, then `systemctl daemon-reload`. To stop the nightly refresh altogether: `systemctl
+disable --now scope-staging-refresh.timer`.
 
 ## The release train — every deploy after the first
 
