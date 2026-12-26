@@ -384,8 +384,8 @@ def test_the_footers_token_does_nothing_else_and_a_forged_one_nothing(client, en
     with make_session(engine) as sess:
         trader_id = trader_row(sess).id
     client.cookies.clear()
-    # a token made for the password reset, or with another key, is not an off token
-    reset = recovery.reset_token(trader_id, "hash", secret)
+    # a recovery email's confirming token, or one made with another key, is not an off token
+    reset = recovery.confirm_token(trader_id, "someone@example.com", secret)
     for bad in (reset, day_in.off_token(trader_id, "another-secret-key"), "", "nonsense"):
         assert client.get(f"/email/day-in/off?token={bad}").status_code == 404
     assert switch_of(engine)[0] is True

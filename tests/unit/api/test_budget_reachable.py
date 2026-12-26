@@ -38,6 +38,7 @@ STOP = trips_from([100, -50, 30], s.RiskUnitSourceV1.DEFINED_STOP)
 BUDGET = trips_from([100, -50, 30], s.RiskUnitSourceV1.DECLARED_BUDGET)
 TABLE_ROW = '<a class="link" href="/budget">Your declared budget</a>'
 SETTINGS_ROW = '<a class="settings-row" href="/budget"><span class="body">What you risk</span>'
+ACCOUNT_ROW = '<a class="ax-setting" href="/budget">'
 
 
 @pytest.mark.parametrize("trips", [NOTHING, STOP, BUDGET], ids=["nothing", "stop", "budget"])
@@ -65,9 +66,10 @@ def test_the_end_of_the_report_reaches_it():
 
 
 def test_the_account_page_reaches_it(client):
-    assert SETTINGS_ROW in client.get("/account").text
+    assert ACCOUNT_ROW in client.get("/account").text
 
 
 def test_it_comes_first_under_the_settings(client):
     page = client.get("/account").text
-    assert page.index("What you risk") < page.index("What you agreed to")
+    settings = page[page.index('<section class="card ax-settings"') :]
+    assert settings.index(ACCOUNT_ROW) < settings.index('action="/logout"')

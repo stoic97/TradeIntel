@@ -173,7 +173,10 @@ def test_the_checklist_ticks_each_part_of_dhans_run_in_order(client, monkeypatch
     monkeypatch.setitem(cy.FLOWS, "dhan", cy.Flow("dhan", watched, reconnect=real.reconnect))
     _connect_dhan(client)
     client.get("/connect/dhan/sync", follow_redirects=False)
-    assert heard == ["opened", "pulled", "paired", "built"]
+    # Changed by hand for TICKET-1453: after each page of the history the run also says how many
+    # fills have come so far (4 here, one page), before the part "pulled"; the parts stay in order.
+    assert [p for p in heard if p in cs.bf.PARTS] == ["opened", "pulled", "paired", "built"]
+    assert heard == ["opened", "pulling:4", "pulled", "paired", "built"]
 
 
 def test_a_part_done_is_ticked_the_next_is_in_progress_and_the_rest_wait(client):

@@ -129,6 +129,8 @@ CHECKLIST = (
     (bf.BUILT, "Building your review", ""),
 )
 SAID = {"done": "done", "now": "in progress", "waiting": "waiting"}
+SO_FAR = "{n} fills so far"
+"""Under "Pulling your trades" while it is in progress, after each page the broker sends."""
 LEAVE = "You can leave this page. The sync carries on, and your review is on Home when it's done."
 
 PROMPT_TITLE = "Add your earlier {name} trades"
@@ -190,6 +192,8 @@ def _name(key: str) -> str:
 @dataclass
 class Sync:
     parts: list[str] = field(default_factory=list)
+    fills: int = 0
+    """How many fills have come so far, page by page (``broker_fetch.pulling``)."""
     started: bool = False
     outcome: str | None = None
     came: bf.Came | None = None
@@ -223,14 +227,28 @@ def told(request: Request, trader: m.Trader, key: str) -> dict:
     return {"fetched": came} if came is not None else {}
 
 
+def running(request: Request, trader: m.Trader) -> str | None:
+    """The broker whose sync for him has started and is not over, if one is: Home shows its
+    Syncing page rather than a record still being written."""
+    syncs = _syncs(request)
+    with _LOCK:
+        for (trader_id, key), state in syncs.items():
+            if trader_id == trader.id and state.started and state.outcome is None:
+                return key
+    return None
+
+
 def _work(request: Request, trader_id: int, key: str) -> None:
     """The run itself, after the page's response is sent. It never raises: whatever goes wrong
     is the run's FAILED word, logged by its kind only."""
     state = _syncs(request)[(trader_id, key)]
 
     def tell(part: str) -> None:
+        n = bf.so_far(part)
         with _LOCK:
-            if part not in state.parts:
+            if n is not None:
+                state.fills = n
+            elif part not in state.parts:
                 state.parts.append(part)
 
     outcome: str
@@ -282,6 +300,8 @@ def _checklist(key: str, state: Sync) -> list[dict]:
             where, now_shown = "now", True
         else:
             where = "waiting"
+        if part == bf.PULLED and where == "now" and state.fills:
+            detail = SO_FAR.format(n=state.fills)
         items.append(
             {
                 "label": label,

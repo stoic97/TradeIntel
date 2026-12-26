@@ -684,6 +684,39 @@ production answers anything else, put the old file back at once:
 Log it at the top of `docs/runbooks/deploys.md`: the time, who did it, the sha, and the
 before and after codes.
 
+### Tokens out of Caddy's log
+
+A reset link carries its token after `#`, which a browser never sends, so Caddy never sees it.
+A link with `?token=` (typed by hand, or the recovery email's confirm link) would still reach
+Caddy's log, so both site blocks in `deploy/Caddyfile` log through a filter that deletes the
+`token` query parameter. The line, inside each block's `log { ... }`, in place of
+`format console`:
+
+    format filter {
+        wrap console
+        fields {
+            request>uri query {
+                delete token
+            }
+        }
+    }
+
+It is a `deploy/Caddyfile` change, so it is installed by the two blocks above, before the train
+that carries it. Then prove it on the box: one request each with a made-up token, and the made-up
+token must not be in either log (both counts `0`; staging answers `401` without its password,
+and the line is written all the same):
+
+    ( curl -s -o /dev/null -w "production: %{http_code}\n" "https://scope.plusev.in/password/reset?token=caddy-log-check"
+      curl -s -o /dev/null -w "staging: %{http_code}\n" "https://staging.scope.plusev.in/password/reset?token=caddy-log-check"
+      sleep 2
+      echo "production lines with it: $(grep -c caddy-log-check /var/log/caddy/scope.log)"
+      echo "staging lines with it: $(grep -c caddy-log-check /var/log/caddy/scope-staging.log)"
+    )
+
+Record on the ticket the line installed and the two counts, never a real token. uvicorn's own
+access line for the reset and confirm paths is written without its query string by the app
+itself (`request_log.DropSecretQueries`), so nothing changes in the service files.
+
 ## Market data (TICKET-998)
 
 Bars for the bar-based figures live in `/srv/scope/data/market`, one gzip file per trading day
@@ -701,8 +734,12 @@ current; nobody's laptop does.
    says to paste the address bar.
 3. Seed the series from the laptop that holds them, as `docs/runbooks/price-series.md` says
    (split with `scripts/split_series_by_day.py`, then `scp -r` the folder up).
-4. Each morning after 06:00, open `/admin`, **Market data**, and Connect Fyers. The day's login
-   ends at 06:00 the next day.
+4. Each trading morning after 06:00, the founder opens `/admin`, **Market data**, and connects
+   Fyers on his own Fyers account; nobody else uses his sign-in (ruling of 24 Dec 2026,
+   TICKET-1412). The day's login ends at 06:00 the next day. It cannot place orders: the app (made
+   23 Dec 2026) has Profile details, Transaction info, Historical data, and Quotes and market data,
+   and order placement is not granted. TICKET-1440 will replace this daily sign-in: the server
+   renews the token itself from Fyers' 15-day refresh token.
 
 **What runs:** `scope-market.timer` starts `scope-market.service` every ten minutes and at 00:15
 IST. Each run adds every finished session after the last day held (never today's), fetches the

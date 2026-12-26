@@ -2,7 +2,7 @@
     founder's ruling (scope_facts.worst_days_in_common); when nothing is shared the page says so
     and leads with the rupees. Every trade stays one tap away, and on its own list. -#}
 {% extends "scope/fact.html" %}
-{% from "_components.html" import money, trades, button, chart, worst_count, worst_days_named %}
+{% from "_components.html" import money, trades, button, chart, worst_count, worst_days_named, held_left_out, whole_period %}
 {%- set n = worst_days.days|length %}{% set days_word = "day" if n == 1 else "days" %}
 {% from "scope/_story_lines.html" import story_lines %}
 {% block head %}
@@ -18,11 +18,20 @@
     <p class="mirror">Your {{ worst_days_named(n) }}: {{ money(worst_days.sum) }}.{% if share.other_days_count %} {% if share.other_days_count == 1 %}Your other day:{% else %}Your other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days:{% endif %} {{ money(share.other_days_net) }}.{% endif %}</p>
     {%- else %}
     <p class="mirror">{% if n == 1 %}That day{% else %}Those {{ worst_count(n) }} {{ days_word }}{% endif %} came to {{ money(worst_days.sum) }}.</p>
-    <p class="mirror">Your result for the whole period was {{ money(share.total) }}.{% if share.other_days_count == 1 %} The other day was net {{ money(share.other_days_net) }}.{% elif share.other_days_count %} The other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days were net {{ money(share.other_days_net) }}.{% endif %}</p>
+    {%- set other_days %}{% if share.other_days_count == 1 %}The other day was net {{ money(share.other_days_net) }}.{% elif share.other_days_count %}The other <span class="num">{{ Figure(share.other_days_count, "days")|count }}</span> days were net {{ money(share.other_days_net) }}.{% endif %}{% endset %}
+    <p class="mirror">{{ whole_period(share.total, held_past_day) }}{% if other_days and not held_past_day.count %} {{ other_days }}{% endif %}</p>
     {%- endif %}
-    {%- if f.counted_on %}
-    <p class="body-small">{{ f.counted_on }}</p>
+    {%- if held_past_day.count %}
+    <p class="body-small" data-held-left-out>{{ held_left_out(held_past_day, held_href) }}</p>
+    {%- if other_days %}
+    <p class="mirror">{{ other_days }}</p>
     {%- endif %}
+    {%- endif %}
+{% endblock %}
+{% block more %}
+  {%- if f.state and held_past_day.count %}
+    <p class="body-small" data-held-left-out>{{ held_left_out(held_past_day, held_href) }}</p>
+  {%- endif %}
 {% endblock %}
 {% block body %}{% endblock %}
 {% block evidence %}
@@ -62,7 +71,7 @@
   {%- with dbr = f.days_by_result %}{% include "scope/_days_by_result.html" %}{% endwith %}
   <section class="worst-sorted" aria-labelledby="sorted-title">
     <h2 class="heading" id="sorted-title">Your days, worst to best</h2>
-    <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is your whole result.</p>
+    <p class="body-small">Your days added up from worst to best. The dark stretch is your {{ worst_days_named(n) }}; where the line ends is {% if held_past_day.count %}what your same-day trades came to{% else %}your whole result{% endif %}.</p>
     {{ chart(f.page_chart, fluid=true) }}
     <details class="worst-sorted__table"><summary class="body-small" id="sorted-numbers-title">Every day as numbers</summary><div class="table-scroll" role="region" aria-labelledby="sorted-numbers-title" tabindex="0">{{ f.sorted_days_table }}</div></details>
   </section>
@@ -71,7 +80,7 @@
     <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>
     <p class="evidence__see-all">{{ button("See all trades", f.all_trades_href, "secondary") }}</p>
   </section>
-  {%- else %}
+  {%- elif f.trade_count %}
   <section class="evidence" aria-labelledby="evidence-title">
     <h2 class="heading" id="evidence-title">The trades behind this</h2>
     <p class="evidence__caption">The {{ worst_count(n) }} {{ days_word }}, and every trade on them. <span class="num">{{ Figure(f.trade_count, unit_noun())|count }}</span> {{ unit_noun(f.trade_count) }}.</p>

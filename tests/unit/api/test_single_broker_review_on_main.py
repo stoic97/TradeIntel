@@ -14,6 +14,33 @@ again, from a checkout of main:
     SINGLE_BROKER_SNAPSHOT_WRITE=1 uv run pytest -n 0 tests/unit/api/test_single_broker_review_on_main.py
 
 Taken on main 2b189363 (21 Dec 2026). All of it is made-up data.
+
+TICKET-1413 adds one figure to the Zerodha file's review, on purpose: the file has no charges
+column, so its result before the calculated charges is now one tap from the headline. That figure
+was put into the snapshot by hand, from the working below, not by taking the snapshot again. The
+connected Dhan's figures did not move.
+
+The Zerodha file worked by hand. NSE options, so every rate is on the premium, from rates.yaml at
+October and November 2026: exchange 0.000355299 and IPFT 0.000000001 both sides (from 1 Mar 2026),
+SEBI 0.000001 both sides, stamp 0.00003 on the buy, STT 0.0015 on the sell (from 1 Apr 2026), GST
+0.18 on exchange + IPFT + SEBI + brokerage. Zerodha's published plan in brokerage.yaml: Rs 20 per
+executed order for an option.
+
+NIFTY call, 65 bought at 100.00 and sold at 104.00, before charges +260:
+    buy 6,500:  2.3094435 + 0.0000065 + 0.0065 + 0.195 + 20
+                + GST 0.18 x 22.31595 (4.016871)                           = 26.527821
+    sell 6,760: 2.40182124 + 0.00000676 + 0.00676 + 10.14 + 20
+                + GST 0.18 x 22.408588 (4.03354584)                        = 36.58213384
+    charges 63.10995484, after charges +196.89004516
+BANKNIFTY put, 30 bought at 170.00 and sold at 155.00, before charges -450:
+    buy 5,100:  1.8120249 + 0.0000051 + 0.0051 + 0.153 + 20
+                + GST 0.18 x 21.81713 (3.9270834)                          = 25.8972134
+    sell 4,650: 1.65214035 + 0.00000465 + 0.00465 + 6.975 + 20
+                + GST 0.18 x 21.656795 (3.8982231)                         = 32.5300181
+    charges 58.4272315, after charges -508.4272315
+
+Before charges -190. Charges 121.53718634. After charges -311.53718634.
+The page cuts to whole rupees: -190, 121 and -311.
 """
 
 from __future__ import annotations
@@ -22,10 +49,14 @@ import html as html_lib
 import json
 import os
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
+from services.production.db import models as m
+from services.production.db.session import make_session
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.form_token import token_for
 from tests.helpers.upload import upload
@@ -93,6 +124,19 @@ def _check(name: str, figures: list[str]) -> None:
 def test_a_zerodha_files_own_review_is_the_same_as_on_main(client, engine):
     assert upload(client, content=ZERODHA_FILE, name="zerodha.csv").status_code in (200, 303)
     _check("zerodha_file", _review(client))
+
+
+def test_the_zerodha_files_result_is_the_hand_worked_one(client, engine):
+    """The working is in this file's docstring, from the rate table and Zerodha's plan."""
+    assert upload(client, content=ZERODHA_FILE, name="zerodha.csv").status_code in (200, 303)
+    with make_session(engine) as sess:
+        trips = sess.scalars(select(m.Trip)).all()
+        assert sum((t.gross for t in trips), Decimal(0)) == Decimal(-190)
+        assert sum((t.fees for t in trips), Decimal(0)) == Decimal("121.53718634")
+        assert sum((t.net for t in trips), Decimal(0)) == Decimal("-311.53718634")
+    page = client.get("/mirror").text
+    for figure in ("₹121", "−₹190", "−₹311"):
+        assert figure in _figures(page)
 
 
 def test_a_connected_dhans_own_review_is_the_same_as_on_main(client, engine):

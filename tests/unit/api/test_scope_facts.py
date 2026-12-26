@@ -35,7 +35,9 @@ def test_a_fact_page_has_its_path_and_no_bottom_nav(key):
     assert '<nav class="path" aria-label="Scope path">' in page
     assert f'<span class="path__current" aria-current="page">{S.FACTS[key].title}</span>' in page
     back = S.chapter_href(chapter.number, fact=index + 1).replace("&", "&amp;")
-    assert page.count(f'href="{back}"') == 2  # the lens and the chapter in the path
+    # The lens, and the chapter in the path unless the page has its chapter's name.
+    want = 1 if S.FACTS[key].title == chapter.name else 2
+    assert page.count(f'href="{back}"') == want
     assert '<nav class="bottom-nav"' not in page  # handoff 5: fact pages have no bottom nav
     assert '<main class="screen__body screen__body--fact">' in page
     assert (f"CHAPTER {chapter.number} · FACT {index + 1} OF {len(chapter.facts)}") in page

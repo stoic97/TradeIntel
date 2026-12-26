@@ -50,7 +50,7 @@ def test_a_guess_is_kept_and_the_reveal_says_it(client, engine):
     assert stored(engine) == [("option-3", GU.LABELS_VERSION)]
     page = client.get("/mirror/reveal").text
     assert f"You guessed: {GU.LABELS['option-3']}." in page
-    assert '<p class="reveal__share num">96%</p>' in page
+    assert '<text class="reveal__figure" x="150" y="160" text-anchor="middle">96%</text>' in page
 
 
 def test_i_dont_know_is_an_answer(client, engine):
@@ -88,7 +88,7 @@ def test_until_the_labels_are_frozen_production_skips_the_guess(client, engine, 
     r = client.get("/guess", follow_redirects=False)
     assert (r.status_code, r.headers["location"]) == (303, "/mirror/reveal")
     page = client.get("/mirror/reveal").text
-    assert "You guessed" not in page and "reveal__share" in page
+    assert "You guessed" not in page and "reveal__slice" in page
     assert stored(engine) == []
 
 

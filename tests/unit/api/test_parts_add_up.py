@@ -134,20 +134,18 @@ def drawn_from(demo, monkeypatch, record):
     return demo
 
 
-# ---------- Home's Net P&L, its trades as printed ----------
+# ---------- Home's Net P&L, the record cut once ----------
 # TICKET-1362: Home's split card and its verdict sentence left Home (the report keeps the
-# sentence and its split: test_one_trade_one_figure reads them on /mirror). Account progress's
-# Net P&L is the sum of each trade as printed (scope_map.printed_sum), the total of the trades
-# page it opens. Worked by hand (each running value cut toward zero, day by day):
-#   2 Mar  +0.50, running 0.50 -> 0, the trade prints 0; +2.00, running 2.50 -> 2, prints 2
-#   3 Mar  +1.50, running 1.50 -> 1, the trade prints 1
-#   Net P&L 0 + 2 + 1 = 3 (the old card's exact total, cut once, read 4).
+# sentence and its split: test_one_trade_one_figure reads them on /mirror). Now Account
+# progress's Net P&L is his whole-period result cut once (mx.period_result), the figure Scope's
+# dial and After charges print. Worked by hand: 0.50 + 2.00 + 1.50 = 4.00 -> +4 (each trade cut
+# along its day and added up would read 0 + 2 + 1 = 3).
 
 
-def test_homes_net_pnl_is_its_trades_as_printed(demo, monkeypatch):
+def test_homes_net_pnl_is_the_record_cut_once(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
     net = re.search(r"Net P&L\s*(?:ⓘ\s*)?(" + MONEY.pattern + ")", body)
-    assert net and rupee(net.group(1)) == D(3), body[:600]
+    assert net and rupee(net.group(1)) == D(4), body[:600]
 
 
 # ---------- Home's biggest drop, beside its high and its lowest ----------

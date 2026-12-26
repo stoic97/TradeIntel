@@ -30,5 +30,5 @@
   {%- endfor %}
   </tbody></table>
   {%- endif %}
-  <p class="body-small">{% if not d.is_today %}<a class="link" href="{{ d.journal_href }}">That day's Journal ›</a> · {% endif %}<a class="link" href="/rules/today">Before the session ›</a></p>
+  <p class="body-small">{% if not d.is_today and d.journal_href %}<a class="link" href="{{ d.journal_href }}">That day's Journal ›</a> · {% endif %}<a class="link" href="/rules/today">Before the session ›</a></p>
 </section>

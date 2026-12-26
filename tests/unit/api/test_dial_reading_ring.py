@@ -157,27 +157,24 @@ def _first_dial(html: str) -> str:
     return re.search(r'<svg class="scope__svg".*?</svg>', html, flags=re.DOTALL).group(0)
 
 
-def _read(html: str) -> str:
-    """A chapter's line of how many of its pages he has read. The chapter page draws no dial
-    (only Scope home does), so the ring's words stand on their own line."""
-    return re.search(r'<p class="body-small chapter__read">(.*?)</p>', html).group(1)
-
-
-def test_opening_a_fact_page_counts_it_read(reader):
+def test_opening_a_fact_page_marks_its_segment(reader):
     _app, client = reader
     chapter = S.chapter(2)
     keys = [f.key for f in chapter.facts]
-    before = client.get("/mirror/chapter/2").text
-    assert "scope__svg" not in before  # no dial on a chapter page
-    assert _read(before) == f"0 of {len(keys)} read"
+    before = _first_dial(client.get("/mirror/chapter/2").text)
+    assert "opened" not in segments(before)
+    assert f"0 of {len(keys)} read" in before
 
     assert client.get(f"/mirror/fact/{keys[0]}").status_code == 200
-    assert _read(client.get("/mirror/chapter/2").text) == f"1 of {len(keys)} read"
+    after = _first_dial(client.get("/mirror/chapter/2").text)
+    assert segments(after)[0] == "opened"
+    assert segments(after)[1] == "current"  # the one to read next
+    assert f"1 of {len(keys)} read" in after
 
 
 def test_the_home_dial_by_group_draws_no_reading_ring(reader):
     """TICKET-1242: home's wedges are the four groups, not the chapters, so the ring that counted
-    a chapter's pages read is said on the chapter pages only. Home's chapter list still says which
+    a chapter's pages read is drawn on the chapter dials only. Home's chapter list still says which
     chapters were opened (test_scope_home_read)."""
     _app, client = reader
     chapter = S.chapter(3)
@@ -185,7 +182,7 @@ def test_the_home_dial_by_group_draws_no_reading_ring(reader):
         client.get(f"/mirror/fact/{f.key}")
     hub = _first_dial(client.get("/mirror").text)
     assert not segments(hub)
-    assert not _read(client.get("/mirror/chapter/3").text).startswith("0 of")
+    assert segments(_first_dial(client.get("/mirror/chapter/3").text))
     assert "scope__opened" not in client.get("/mirror").text  # the dots are gone
 
 
@@ -204,7 +201,7 @@ def test_a_new_upload_starts_unread():
     P._upload(client, P.CLEAN)
     key = S.chapter(2).facts[0].key
     client.get(f"/mirror/fact/{key}")
-    assert _read(client.get("/mirror/chapter/2").text).startswith("1 of")
+    assert "opened" in segments(_first_dial(client.get("/mirror/chapter/2").text))
     again = P.CLEAN.read_bytes() + b"\n"  # the same trades, a new file: a new upload
     client.post(
         "/upload",
@@ -214,7 +211,7 @@ def test_a_new_upload_starts_unread():
     )
     with make_session(app.state.engine) as sess:
         assert len(sess.scalars(select(m.Import.id)).all()) == 2
-    assert _read(client.get("/mirror/chapter/2").text).startswith("0 of")
+    assert "opened" not in segments(_first_dial(client.get("/mirror/chapter/2").text))
 
 
 def test_a_fact_page_writes_one_row_per_upload(reader):

@@ -165,7 +165,7 @@ def test_a_bad_or_old_token_answers_404_and_changes_nothing(client, engine, meth
     secret = client.app.state.settings.secret_key
     with make_session(engine) as sess:
         trader_id = trader_row(sess).id
-    reset = recovery.reset_token(trader_id, "hash", secret)  # another link's token
+    reset = recovery.confirm_token(trader_id, "a@example.com", secret)  # another link's token
     other_key = day_in.off_token(trader_id, "another-secret-key")
     nobody = day_in.off_token(trader_id + 999, secret)  # an account no longer here
     client.cookies.clear()
