@@ -6,16 +6,14 @@ longer stops anything. It does make the sync run on holidays and stop recording 
 this test bites on the real date: from 1 November it fails for each exchange Scope keeps (NSE, BSE,
 MCX) whose calendar does not reach 31 December of the next year.
 
-For 2027 only it is expected to fail (``xfail``, not strict): the 2027 holiday lists are being
-added under 1345 and 1323. From 2028 on it is a hard failure.
+It carries no skip and no expected failure (TICKET-1372): an exchange whose next year is missing
+fails it by name.
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
-
-import pytest
 
 from services.shared.market import closures
 
@@ -48,11 +46,6 @@ def missing(today: date, calendars: dict[str, closures.Calendar]) -> list[str]:
     return out
 
 
-@pytest.mark.xfail(
-    condition=_next_year(_today()) == 2027,
-    reason="2027's NSE, BSE and MCX holidays are being added under 1345 and 1323",
-    strict=False,
-)
 def test_the_calendar_holds_next_year_from_1_november():
     problems = missing(_today(), closures.calendars())
     assert problems == [], "\n".join(problems)
