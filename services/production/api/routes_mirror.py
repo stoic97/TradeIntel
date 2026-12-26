@@ -1025,6 +1025,7 @@ def trading_day(request: Request, iso: str):
             legs,
             figures,
             request.query_params.get("u"),
+            SM.printed(context),
         )
         if day_chart.drawable(that_day)
         else None

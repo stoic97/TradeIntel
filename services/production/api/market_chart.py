@@ -30,6 +30,7 @@ from typing import Any
 from markupsafe import Markup
 
 from services.production.api import charts, formatting
+from services.production.api import scope_map as SM
 from services.production.api.figures import Figure
 from services.production.market import sync
 from services.production.prices import layer
@@ -161,9 +162,16 @@ def build(
     legs: dict[str, tuple[str | None, str | None]],
     figures: dict,
     chosen: str | None,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict | None:
-    """Everything the chart section draws. None when no trade that day has an underlying."""
+    """Everything the chart section draws. None when no trade that day has an underlying.
+
+    ``nets`` is the record's trade figures as every page prints them (``scope_map.trade_nets``
+    over the whole record): a row's Result is that figure, so it matches the day's trade list.
+    Left out, it is worked from ``trips``, which is the whole record only when the caller has
+    passed every trade of the day."""
     iso = day.isoformat()
+    nets = SM.trade_nets(trips) if nets is None else nets
     opened = sorted(
         (t for t in trips if t.trading_day == iso), key=lambda t: (t.entry_ts, t.trip_id)
     )
@@ -220,7 +228,7 @@ def build(
                 way=_decimal(getattr(fig, "way", None)),
                 against=_decimal(getattr(fig, "against", None)),
                 took=_decimal(getattr(fig, "took", None)),
-                result=t.net,
+                result=nets[t.trip_id],
                 reason=getattr(fig, "reason", None),
             )
         )
