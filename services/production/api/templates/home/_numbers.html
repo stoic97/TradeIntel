@@ -1,7 +1,7 @@
 {#- Home's Know your numbers: General | Performance, nine tiles each, label above the figure,
-    each tile the link to the trades it counts or the page that counts them; the charges strip
-    under both. A phone shows 8 tiles and "Show all numbers" (details/summary, no script).
-    Every figure is decided in home_numbers. -#}
+    each tile the link to the trades it counts or the page that counts them; under both, one line
+    on the charges that opens Scope's Where the money went. A phone shows 8 tiles and "Show all
+    numbers" (details/summary, no script). Every figure is decided in home_numbers. -#}
 {%- macro fig(f) -%}
 {%- if f is none -%}<span class="num hs-cell__fig">—</span>
 {%- elif f.how == "rupees" -%}<span class="num num--{{ f.value|tone }} hs-cell__fig">{{ Figure(f.value, "rupees")|rupees }}</span>
@@ -39,14 +39,9 @@
     </div>
   </div>
   {%- if nums.strip %}{% set spot = nums.strip %}
-  <a class="hs-spot hs-spot--wide" href="{{ spot.href }}"><span class="hs-spot__words"><span class="hs-cell__label">Charges vs trading P&amp;L</span><span class="hs-spot__said"><span class="num">{{ Figure(spot.charges, "rupees")|rupees(signed=false) }}</span> in charges{% if spot.share is not none %}, <span class="num">{{ Figure(spot.share, "of every 100 rupees") }}</span> of every 100 rupees you lost{% elif spot.words %}, {{ spot.words }}{% endif %}</span></span>
-    {%- if spot.gw is not none %}<span class="hs-spot__wf">
-    <span class="hs-wf" aria-hidden="true">
-      <span class="hs-wf__seg hs-wf__seg--gross" style="width: {{ spot.gw }}%"><span class="hs-wf__lab">Gross P&amp;L <b class="num">{{ Figure(spot.gross, "rupees")|rupees }}</b></span></span>
-      <span class="hs-wf__seg hs-wf__seg--charges" style="width: {{ 100 - spot.gw }}%"><span class="hs-wf__lab">Charges <b class="num">{{ Figure(0 - spot.charges, "rupees")|rupees }}</b></span></span>
-    </span>
-    <span class="hs-wf__net">= Net P&amp;L <b class="num num--{{ spot.net|tone }}">{{ Figure(spot.net, "rupees")|rupees }}</b></span>
-    </span>{%- endif %}</a>
+  {#- Scope's first page tells the money story (rikk's ruling of 26 Dec 2026): Home says it in one
+      line and opens it there. #}
+  <a class="hs-spot hs-spot--wide hs-spot--line" href="/mirror#money"><span class="hs-spot__said">Charges took <span class="num num--loss">{{ Figure(spot.charges, "rupees")|rupees(signed=false) }}</span> of your <span class="num num--{{ spot.net|tone }}">{{ Figure(spot.net, "rupees")|rupees }}</span> result ›</span></a>
   {%- endif %}
   <details class="hs-more"><summary class="hs-more__sum"><span class="hs-more__show">Show all numbers</span><span class="hs-more__hide">Show fewer</span></summary></details>
 </section>

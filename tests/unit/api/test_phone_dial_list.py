@@ -73,10 +73,13 @@ ON_MAIN = {
         # own hero screen (links, hover titles, and that wedge's figure is the screen's aha).
         # Changed by hand, phone and desktop: the Clock wedge's hover title names its last page
         # "Held past the day", not "Held overnight" (one held set); nothing else.
-        "f6db9c2a8a9e5c51056320b57157be6021f4de33b1fe20f1e9eb7d454a8230bc",
+        # Changed by hand, phone and desktop (Scope's first page as one story, 26 Dec 2026): a
+        # wedge with two sides prints its lower side's figure a trade, "a trade" under it, so
+        # only the centre prints a whole result; test_scope_first_page_story pins it.
+        "d10525b0ae7b84ae318071a96f383f9da630f937b6ea0550464fbdb348bf6ee9",
         # Changed by hand: the Clock wedge prints its hour as the trades list it opens totals it
         # (each trade's printed figure added up), not the exact sum cut once.
-        "6d93d347fb9e5a05ff8129b4dece4a0e887913de011aaf700f1e6957ce3598d3",
+        "2094b428e0af0e40818b35cee5a6a42a662ba4b0d9f1cf7957c7a6e2baa9f0a7",
     ],
     # Changed by hand, both: the worst days' wedge says the five days' sum as the five day
     # figures printed under it add up (each trade's printed figure added up), not the exact sum

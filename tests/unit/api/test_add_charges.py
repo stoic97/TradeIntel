@@ -172,7 +172,13 @@ def test_the_sum_keeps_its_paise_until_it_is_shown(client, engine):
 def test_the_line_sits_above_the_rest_of_home(client, engine):
     post_file(client, engine, FULL)
     page = words(client.get("/mirror").text)
-    assert page.index("Before charges") < page.index("Counted from your file")
+    # Moved by hand (Scope's first page as one story, 26 Dec 2026): the charges' lines sit in
+    # Where the money went, under the result they explain, no longer in a pill above it.
+    assert (
+        page.index("Counted from your file")
+        < page.index("Where the money went")
+        < page.index("Before charges: ")
+    )
 
 
 def test_a_file_for_some_days_says_how_many_it_covers(client, engine):

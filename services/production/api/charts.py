@@ -983,6 +983,19 @@ class BookBar:
     only: str | None = None
     """The one instrument in a book of shares or futures, named beside it, so a sentence naming
     the instrument meets its book (rikk, 19 Dec 2026)."""
+    same_day: int | None = None
+    """The same-day trades a rate is over: the result is the whole book, held positions too, so
+    the rate says what it counts (rikk's Scope home review, 26 Dec 2026)."""
+    held: int | None = None
+    """How many of the book's trades were held past the day, said beside its trades, so a green
+    result over same-day trades that lost reads as what it is (rikk's ninth review)."""
+    worst_day: str | None = None
+    """The day the book lost most (ISO date) and what it lost: the line ends on the day a trader
+    remembers, opening it (rikk's tenth review, 26 Dec 2026). None if it never lost a day."""
+    worst_net: Decimal | None = None
+    pooled: str | None = None
+    """On Scope home, the pooled row's link to the instruments under the chart ("8 instruments,
+    pooled"); None for every other row and every other page."""
 
 
 def books_scale(nets: Iterable[Decimal]) -> tuple[Decimal, Decimal]:
@@ -1003,10 +1016,15 @@ def _books_bar(row: BookBar, x: Callable[[object], float], zero: float) -> Marku
     end = x(float(row.net))
     left, wide = (min(zero, end), abs(end - zero))
     if row.state != COLOURED:
-        cls = "chart__hatch books-chart__fill books-chart__fill--hatched"
+        # the rupees' sign kept beside the hatch: Scope home colours every rupee bar by it, the
+        # hatch being about a win rate, which home doesn't draw
+        cls = (
+            "chart__hatch books-chart__fill books-chart__fill--hatched "
+            f"books-chart__fill--sign-{formatting.tone(row.net)}"
+        )
     else:  # a result printed as ₹0 is plain, as the figure beside it is
         cls = f"books-chart__fill books-chart__fill--{formatting.tone(row.net)}"
-    label = f"{row.name}: {written} on {formatting.count(row.trades)} {units.noun()}"
+    label = f"{row.name}: {written} on {formatting.count(row.trades)} {units.noun(row.trades)}"
     svg = (
         f'<svg class="books-chart__bar" viewBox="0 0 {BOOKS_W} {BOOKS_BAR_H}" width="100%" '
         f'role="img" aria-label="{escape(label)}">'
@@ -1044,6 +1062,26 @@ def _books_rate(win: Decimal, need: Decimal) -> Markup:
     )
 
 
+def _held(row: BookBar) -> str:
+    if not row.held:
+        return ""
+    held = formatting.count(row.held)
+    return f' <span class="books-chart__held">· {held} held past the day</span>'
+
+
+def _worst(row: BookBar) -> str:
+    """The day the book lost most. Its date opens the day, as home's list did; the amount is plain,
+    as a day page holds every book's trades that day, not only this book's."""
+    if not row.worst_day or row.worst_net is None:
+        return ""
+    tone = formatting.tone(row.worst_net)
+    return (
+        ' <span class="books-chart__sep">·</span> '
+        f'<span class="books-chart__worst">Worst day: {formatting.day_link(row.worst_day)}, '
+        f'<span class="num num--{tone}">{escape(formatting.rupees(row.worst_net))}</span></span>'
+    )
+
+
 def _only(row: BookBar) -> str:
     return f' <span class="books-chart__only">· {escape(row.only)}</span>' if row.only else ""
 
@@ -1060,21 +1098,32 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         f"{formatting.count(row.trades)} {units.noun(row.trades)}",
     )
     if row.win is not None and row.need is not None:
-        said = (
-            f"Win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
+        rate = (
+            f"win rate {formatting.out_of_a_hundred_beside(row.win, row.need)} · "
             f"break-even {formatting.out_of_a_hundred_beside(row.need, row.win)}"
         )
+        if row.same_day is None:
+            said = rate[0].upper() + rate[1:]
+        else:
+            noun = units.noun(row.same_day)
+            said = f"Over its {formatting.count(row.same_day)} same-day {noun}: {rate}"
         marks = _books_rate(row.win, row.need)
         rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{marks}'
     else:
         rate = f'<span class="books-chart__note">{escape(row.note or "")}</span>'
+    if row.pooled:
+        rate += (
+            f'<a class="link books-chart__pooled" href="#books-chart-other">'
+            f"{escape(row.pooled)} ›</a>"
+        )
     return (
         f'<li class="books-chart__row" data-book="{escape(row.name)}" data-state="{row.state}">'
         f'<p class="books-chart__head"><span class="books-chart__name">{escape(row.name)}'
         f"{_only(row)}</span> "
         f'<span class="books-chart__result num num--{tone}">{result}</span></p>'
         f"{_books_bar(row, x, zero)}"
-        f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span></p>'
+        f'<p class="books-chart__meta"><span class="books-chart__trades">{trades}</span>'
+        f"{_held(row)}{_worst(row)}</p>"
         f'<div class="books-chart__rate-line">{rate}</div></li>'
     )
 
@@ -1095,8 +1144,10 @@ def _books_axis(lo: Decimal, hi: Decimal, x: Callable[[object], float]) -> Marku
     rates = rate_axis_across(0, 100, 50, y, top=0, bottom=4)
     return Markup(
         '<div class="books-chart__axes">'
+        '<p class="books-chart__axis-name">Result</p>'
         f'<svg class="books-chart__axis" viewBox="0 0 {BOOKS_W} {BOOKS_AXIS_H}" width="100%" '
         'aria-hidden="true" focusable="false">' + "".join(out) + "</svg>"
+        '<p class="books-chart__axis-name">Win rate and break-even, out of 100</p>'
         f'<svg class="books-chart__axis" viewBox="0 0 {BOOKS_W} {BOOKS_AXIS_H + 4}" width="100%" '
         f'aria-hidden="true" focusable="false">{rates}</svg></div>'
     )

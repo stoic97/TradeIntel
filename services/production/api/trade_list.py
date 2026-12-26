@@ -28,6 +28,7 @@ from functools import lru_cache
 from typing import Any, cast
 from urllib.parse import urlencode
 
+from services.production.api import books_chart as BK
 from services.production.api import formatting
 from services.production.api import leg_groups as LG
 from services.production.api import scope_map as S
@@ -806,6 +807,56 @@ def _charged_on(ctx: dict) -> dict[str, list[Choice]]:
     return out
 
 
+EVERY_TRADE = "risk"
+"""The fact whose list is every trade on the record."""
+
+
+def held_parts(trips: list[mx.Trip], total=None) -> dict[str, Decimal]:
+    """Held past the day and closed the same day as parts of the result printed beside them,
+    by the "overnight" filter's value: each its own exact sum, the two moved to the result cut
+    once (``formatting.printed_parts``), so they add up to it to the rupee. ``total`` is the
+    result as the page prints it, when that is not these trades' own cut (a report on one book)."""
+    sets = (mx.held_past_day(trips).trips, mx.same_day_trips(trips))
+    exact = [sum((t.net for t in ts), Decimal(0)) for ts in sets]
+    if total is None:
+        total = mx.period_result(t.net for t in trips)
+    printed = formatting.printed_parts(exact, total=formatting.whole(total))
+    return {value: p for (_, value, _), p in zip(OVERNIGHTS, printed, strict=True)}
+
+
+def list_total(key: str, ctx: dict, chosen: Mapping[str, str], shown) -> Decimal:
+    """The Total line under a list: the figure that opened it, to the rupee.
+
+    Every trade, nothing chosen, is the result, its exact sum cut once. One book (or one pooled
+    instrument) chosen alone is that book's row on Scope home (``books_chart.figures``), and
+    held past the day or closed the same day chosen alone is that part of the result
+    (``held_parts``): parts printed beside the result, which add up to it. Any other list is its
+    trades as it prints them, added up (``scope_map.printed_sum``), the sum every figure that
+    opens a list is read from.
+    """
+    result = ctx["share"].total if "share" in ctx else None  # the result as its pages print it
+    if key == EVERY_TRADE:
+        if not chosen:
+            whole = result if result is not None else mx.period_result(t.net for t in shown)
+            return Decimal(formatting.whole(whole))
+        if set(chosen) in ({"book"}, {"book_group"}) and "share" in ctx:
+            figure = BK.figures(ctx).get(next(iter(chosen.values())))
+            if figure is not None:
+                return Decimal(figure)
+        if set(chosen) == {"overnight"}:
+            return held_parts(ctx["trips"], result)[chosen["overnight"]]
+    return S.printed_sum(shown, S.printed_for(key, ctx))
+
+
+def _heads_as_parts(parts: list[dict], shown, numbers: dict, total: Decimal) -> list[dict]:
+    """Every trade's list, in its groups: each group's head its part of the Total (each its exact
+    sum, moved to the Total cut once, ``formatting.printed_parts``), so the heads add up to it."""
+    by_number = {numbers[t.trip_id]: t for t in shown}
+    exact = [sum((by_number[r["number"]].net for r in g["trades"]), Decimal(0)) for g in parts]
+    heads = formatting.printed_parts(exact, total=total)
+    return [dict(g, net=h) for g, h in zip(parts, heads, strict=True)]
+
+
 def listing(
     key: str,
     ctx: dict,
@@ -900,6 +951,8 @@ def listing(
             kept = {id(t) for t, chs in read if any(c[1] == wanted for c in chs)}
             shown = [t for t in shown if id(t) in kept]
     chosen = {f["name"]: c for f in drawn for c in f["choices"] if c["selected"]}
+    picked = {name: c["value"] for name, c in chosen.items()}
+    total = list_total(key, ctx, picked, shown) if shown else None
     sort = query.get("sort", DEFAULT_SORT)
     if sort not in SORT_KEYS:
         sort = DEFAULT_SORT
@@ -952,10 +1005,14 @@ def listing(
         if title.isdigit():
             # A list chosen to one year alone is headed by the year: a figure, not a bare number.
             whole["title"] = Figure(title, "year")
+        if total is not None:
+            whole["net"] = total  # its one group's head says the Total too
         groups = [dict(whole, trades=whole["trades"][start : start + PAGE_SIZE])] if ordered else []
     else:
         place = {numbers[t.trip_id]: k for k, t in enumerate(ordered)}
         parts = S.groups(key, ctx, only=shown)
+        if key == EVERY_TRADE and total is not None:
+            parts = _heads_as_parts(parts, shown, numbers, total)
         if sort:
             groups = _page_across(parts, start, place)
         else:
@@ -971,6 +1028,8 @@ def listing(
         "filtered": len(shown) != len(behind)
         or any(c["selected"] for f in drawn for c in f["choices"]),
         "shown": len(shown),
+        # The Total line under the list: the figure that opened it (rikk's ruling of 26 Dec 2026).
+        "net_total": total,
         "total": len(behind),
         "groups": groups,
         "clear_href": S.see_all_href(key, **({"sort": sort} if sort else {})),

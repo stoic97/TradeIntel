@@ -394,3 +394,31 @@ def test_on_a_phone_the_charges_line_stays_between_the_kpis_and_your_edge():
         encoding="utf-8"
     )
     assert card.index("home/_charges.html") < card.index('class="hs-find"')
+
+
+def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
+    """rikk's seventh review of Scope home (26 Dec 2026): the charges and their caveats were five
+    lines above the result; one line now, opening to the signed lines. Moved by hand (Scope's
+    first page as one story, the same day): the line is the Charges row of Where the money went,
+    "Charges, calculated −₹110" (LABEL's figure, worked by hand above), under the result, and
+    "How the charges were counted" opens to the signed lines."""
+    send_file(client)
+    home = client.get("/mirror").text
+    row = re.search(r'<div class="home-money__row" data-money="charges">(.*?)</div>', home, re.S)
+    assert row, "Where the money went has no Charges row"
+    assert said(row.group(1)) == "Charges, calculated −₹110"
+    at = home.index('<details class="home-money__how"')
+    fold = home[at : home.index("</details>", at)]
+    assert "How the charges were counted" in fold
+    assert LABEL in said(fold)
+    assert home.index("Counted from your file") < home.index('id="money"') < at
+
+
+def test_the_charges_pill_keeps_its_words_together(client):
+    """The pill was a flex box with a gap; with its words and figure as separate items the gap fell
+    before the comma ("₹110 , calculated"). Changed by hand (one story): the row's name keeps its
+    words in one span, the figure in its own cell."""
+    send_file(client)
+    home = client.get("/mirror").text
+    name = re.search(r'data-money="charges">\s*<span class="home-money__name">(.*?)</span>', home)
+    assert name and name.group(1) == "Charges, calculated"

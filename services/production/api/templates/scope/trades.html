@@ -44,6 +44,10 @@
     <p class="trade-pager__range body-small">Trades <span class="num">{{ Figure(listing.first, unit_noun(1)) }}</span>–<span class="num">{{ Figure(listing.last, unit_noun(1)) }}</span> of <span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span>.</p>
     {%- endif %}
     {{ trades(listing.groups, dense=true) }}
+    {#- The Total: the figure that opened this list (rikk's ruling of 26 Dec 2026). #}
+    {%- if listing.net_total is not none %}
+    <p class="trade-total"><span class="trade-total__label">Total{% if listing.pages > 1 %}, all <span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span> {{ unit_noun(listing.shown) }}{% endif %}</span> <span class="num num--{{ listing.net_total|tone }}">{{ Figure(listing.net_total, "rupees")|rupees }}</span></p>
+    {%- endif %}
     {%- if listing.pages > 1 %}
     <nav class="trade-pager" aria-label="More trades">
       {%- if listing.prev_href %}<a class="link" href="{{ listing.prev_href }}">Show the previous 100</a>{% endif %}

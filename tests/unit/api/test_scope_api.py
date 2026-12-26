@@ -169,9 +169,12 @@ def test_the_report_answers_the_figures_worked_by_hand(engine, client):
     assert r["trades"] == 2
     assert r["options"] == {"net": r["result"], "trades": 2}
     assert r["stocks_etfs_futures"] == {"net": 0, "trades": 0}
-    # TICKET-1362: the verdict sentence left Home; Scope home (/mirror) says it.
+    # The verdict sentence left Home for Scope home; changed by hand (Scope's first page as one
+    # story, 26 Dec 2026): Scope home says the result in one line, the report's own result.
     home = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", trader.get("/mirror").text))
-    assert r["sentence"].startswith("Your option trades ") and r["sentence"] in home
+    assert r["sentence"].startswith("Your option trades ")
+    came = "made" if r["result"] > 0 else "lost"
+    assert f"Your trades {came} ₹{abs(int(r['result'])):,}." in home  # cut toward zero
     assert r["facts"], "every fact of the report, each with its figure and link"
     for fact in r["facts"]:
         assert set(fact) >= {"chapter", "key", "title", "figure", "says", "state", "url"}

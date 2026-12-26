@@ -5,6 +5,8 @@ Rendered through the app's templates with the Mirror's 40-trade fixture.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from services.production.api import dial
@@ -54,11 +56,17 @@ def test_home_is_the_kits_page():
     page = home_page()
     assert '<header class="stage stage--home on-navy">' in page
     assert '<span class="lockup__name">PlusEV</span>' in page
-    assert '<p class="label">Counted from your file</p>' in page
-    assert '<h1 class="title fact__title">Your option trades' in page
-    assert (
-        "40 trades · 8 trading days · before charges</span><span>No buy or sell calls, ever.</span>"
-        in page
+    # The Scope home review (rikk, 25 Dec 2026) gave the label its own class for its spacing.
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the label counts the trades
+    # and the days, the headline is the result in one line, and the foot keeps the rows read.
+    assert re.search(
+        r'<p class="label home__eyebrow">Counted from your file: <span class="num">40</span> '
+        r'trades over <span class="num">8</span> trading days</p>',
+        page,
+    )
+    assert '<h1 class="title fact__title home__verdict">Your trades ' in page
+    assert re.search(
+        r"rows read, before charges\.</span> <span>No buy or sell calls, ever\.</span>", page
     )
     assert "every rupee figure below is gross" in page
     assert "Computed from import 7 by Scope version fixturesha" in page

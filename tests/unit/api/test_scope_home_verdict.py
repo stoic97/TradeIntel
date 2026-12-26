@@ -24,49 +24,7 @@ from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as sc
 from tests.helpers.scope_chapters import IMP, readable
 from tests.helpers.scope_chapters import TRIPS as FORTY
-from tests.helpers.scope_home_verdict import t
-from tests.unit.api.templating import template_env
-
-
-def days_from(start: date, n: int) -> list[str]:
-    return [(start + timedelta(days=i)).isoformat() for i in range(n)]
-
-
-def options() -> list[mx.Trip]:
-    crude = [t("2026-01-05", -500)] + [t(d, -100) for d in days_from(date(2026, 1, 6), 19)]
-    nifty = (
-        [t(d, 50, "NIFTY") for d in days_from(date(2026, 3, 1), 10)]
-        + [t(d, -50, "NIFTY") for d in days_from(date(2026, 4, 1), 9)]
-        + [t("2026-02-02", -150, "NIFTY")]
-    )
-    other = [t(d, -10, "SENSEX") for d in days_from(date(2026, 5, 1), 3)] + [
-        t(d, 5, "BANKNIFTY") for d in days_from(date(2026, 5, 4), 2)
-    ]
-    return crude + nifty + other
-
-
-def stocks() -> list[mx.Trip]:
-    return [
-        t("2025-01-01", 1300, "Shree Cement", is_option=False, held_days=300),
-        t("2026-06-01", -100, "INFY", is_option=False),
-        t("2026-06-02", -100, "INFY", is_option=False),
-    ]
-
-
-def page(trips=None, imp=IMP, opened=frozenset()) -> str:
-    trips = options() + stocks() if trips is None else trips
-    ctx = SF.record_context(trips)
-    return (
-        template_env()
-        .get_template("scope/home.html")
-        .render(
-            title="Scope",
-            imp=imp,
-            trade_count=len(trips),
-            trading_day_count=len(ctx["days"].counts),
-            **SF.home_context(ctx, imp, opened),
-        )
-    )
+from tests.helpers.scope_home_verdict import days_from, options, page, stocks, t, verdict_line
 
 
 def text(**kw) -> str:
@@ -145,16 +103,12 @@ def test_no_holding_is_named_when_the_group_lost():
 # The verdict sentence ------------------------------------------------------------------
 
 
-def verdict_line(trips) -> str:
-    html = page(trips=trips)
-    h1 = html[html.index('<h1 class="title fact__title">') :]
-    return readable(h1[: h1.index("</h1>")])
-
-
 def test_the_page_opens_on_the_result():
-    assert verdict_line(options() + stocks()) == (
-        "Your option trades lost ₹2,520. Shree Cement, held up to 300 days, made back ₹1,300 of it."
-    )
+    # Changed by hand for Scope's first page as one story (rikk, 26 Dec 2026): the headline is
+    # the result in one line, the dial's centre in words: -2,520 + 1,100 = -1,420. The books'
+    # split is Your books' to say, under it.
+    assert verdict_line(options() + stocks()) == "Your trades lost ₹1,420."
+    assert "made back" not in page()
 
 
 def test_counts_alone_no_longer_lead():
@@ -162,24 +116,25 @@ def test_counts_alone_no_longer_lead():
 
 
 def test_a_holding_closed_the_same_day_is_not_called_held():
+    # Changed by hand (one story, 26 Dec 2026): the holding is named only under the held part of
+    # Where the money went, and nothing here was held. -2,520 + 700 = -1,820.
     trips = options() + [t("2026-06-01", 700, "INFY", is_option=False)]
-    assert verdict_line(trips) == "Your option trades lost ₹2,520. INFY made back ₹700 of it."
+    assert verdict_line(trips) == "Your trades lost ₹1,820."
+    assert "held up to" not in page(trips=trips)
 
 
 def test_one_day_reads_in_the_singular():
+    # Changed by hand (one story, 26 Dec 2026): the held holding's line moved under the held part.
     trips = options() + [t("2026-06-01", 700, "INFY", is_option=False, held_days=1)]
-    assert (
-        verdict_line(trips)
-        == "Your option trades lost ₹2,520. INFY, held up to 1 day, made back ₹700 of it."
-    )
+    said = readable(page(trips=trips))
+    assert "INFY, held up to 1 day, made ₹700. Held past the day ›" in said
 
 
 def test_made_back_is_only_said_of_less_than_was_lost():
+    # Changed by hand (one story, 26 Dec 2026): -2,520 + 9,000 = +6,480, said as the result.
     trips = options() + [t("2026-06-01", 9000, "INFY", is_option=False, held_days=30)]
-    assert (
-        verdict_line(trips)
-        == "Your option trades lost ₹2,520. Your stock, ETF and futures trades made ₹9,000."
-    )
+    assert verdict_line(trips) == "Your trades made ₹6,480."
+    assert "made back" not in page(trips=trips)
 
 
 def test_without_a_standout_the_group_is_told():
@@ -187,14 +142,13 @@ def test_without_a_standout_the_group_is_told():
         t("2026-06-01", 50, "INFY", is_option=False),
         t("2026-06-02", -500, "TCS", is_option=False),
     ]
-    assert (
-        verdict_line(options() + lost)
-        == "Your option trades lost ₹2,520. Your stock, ETF and futures trades lost ₹450."
-    )
+    # Changed by hand (one story, 26 Dec 2026): -2,520 + 50 - 500 = -2,970, said as the result.
+    assert verdict_line(options() + lost) == "Your trades lost ₹2,970."
 
 
 def test_options_alone():
-    assert verdict_line(options()) == "Your option trades lost ₹2,520."
+    # Changed by hand (one story, 26 Dec 2026): one headline for any record.
+    assert verdict_line(options()) == "Your trades lost ₹2,520."
 
 
 def test_stocks_alone():
@@ -203,34 +157,42 @@ def test_stocks_alone():
 
 def test_options_that_made_money_are_not_said_to_be_made_back():
     trips = [t("2026-01-05", 500), t("2026-06-01", 700, "INFY", is_option=False, held_days=30)]
-    assert (
-        verdict_line(trips)
-        == "Your option trades made ₹500. Your stock, ETF and futures trades made ₹700."
-    )
+    # Changed by hand (one story, 26 Dec 2026): +500 + 700 = +1,200, said as the result.
+    assert verdict_line(trips) == "Your trades made ₹1,200."
+    assert "made back" not in page(trips=trips)
 
 
 def test_a_level_result_reads_as_level():
     trips = [t("2026-01-05", 500), t("2026-01-06", -500)]
-    assert verdict_line(trips) == "Your option trades came out level."
+    # Changed by hand (one story, 26 Dec 2026): one headline for any record.
+    assert verdict_line(trips) == "Your trades came out level."
 
 
 # The rows on the page ------------------------------------------------------------------
 
 
+def _meta(body: str, book: str) -> str:
+    """A book's line under its bar on home's chart: its trades, and its worst day."""
+    row = body[body.index(f'<span class="books-chart__name">{book}') :]
+    return readable(row[row.index('<p class="books-chart__meta">') :].split("</p>", 1)[0])
+
+
 def test_each_book_has_a_row_with_one_line():
-    body = text()
-    assert "Crude options −₹2,400 20 trades. Worst day: 05 Jan 2026, −₹500." in body
-    assert "NIFTY options −₹100 20 trades. Worst day: 02 Feb 2026, −₹150." in body
-    assert "Other options −₹20 5 trades. Worst day: 01 May 2026, −₹10." in body
-    assert (
-        "Stocks and ETFs +₹1,100 3 trades. Shree Cement made ₹1,300, held up to 300 days." in body
-    )
+    # Moved by hand (rikk's tenth review of Scope home, 26 Dec 2026): home's list under the chart left; each chart row says its worst day
+    # (the fixture's docstring above: crude 05 Jan at -500, NIFTY 02 Feb at -150, SENSEX's three
+    # -10 days from 01 May, INFY's two -100 days).
+    body = page()
+    assert _meta(body, "Crude options") == "20 trades · Worst day: 05 Jan 2026, −₹500"
+    assert _meta(body, "NIFTY options") == "20 trades · Worst day: 02 Feb 2026, −₹150"
+    assert _meta(body, "Other options") == "5 trades · Worst day: 01 May 2026, −₹10"
+    stocks = _meta(body, "Stocks and ETFs")
+    assert stocks.startswith("3 trades") and stocks.endswith(", −₹100"), stocks
+    assert "Worst day: " in stocks, stocks
 
 
 def test_a_single_trade_reads_in_the_singular():
-    assert "Other options −₹500 1 trade. Worst day: 05 Jan 2026, −₹500." in text(
-        trips=[t("2026-01-05", -500)]
-    )
+    body = page(trips=[t("2026-01-05", -500)])
+    assert _meta(body, "Other options") == "1 trade · Worst day: 05 Jan 2026, −₹500"
 
 
 def test_the_books_say_no_more_than_the_record():
@@ -287,24 +249,30 @@ def test_a_chapter_opened_is_the_dot_on_the_rim():
 
 
 def test_every_chapter_is_listed_with_a_way_in():
+    # Moved by hand (rikk's sixth review, 26 Dec 2026): the way into the chapters is the one line
+    # into the whole report, at chapter 1; each chapter page leads on to the next.
     html = page(trips=FORTY)
-    for c in S.CHAPTERS:
-        assert c.name in html
-        assert f">Open chapter {c.number}<" in html
-        assert S.chapter_href(c.number, from_home=True).replace("&", "&amp;") in html
+    first = S.fact_href(S.PAGES[0].key).replace("&", "&amp;")  # its first page (seventh review)
+    assert f'<a class="link" href="{first}">The full report, all {len(S.PAGES)} pages ›</a>' in html
+    assert "Open chapter" not in html
 
 
 def test_a_chapter_with_too_few_trades_says_so():
-    body = text(trips=[t("2026-01-05", 100), t("2026-01-06", 200)])
+    # Moved by hand (rikk's Scope home review, 25-26 Dec 2026): the chapters' answers left home; the rule is the answer's own.
+    from tests.helpers.hub_answers import hub_rows
+
+    two = [t("2026-01-05", 100), t("2026-01-06", 200)]
+    body = readable(hub_rows(SF.record_context(two), IMP))
     assert (
         body.count("Not enough trades yet.") == 2
     )  # fewer than five days; no losers. Zero occasions is a count, so chapter 3 says it
 
 
 def test_a_chapter_opened_shows_as_read_in_the_list():
+    # Moved by hand (rikk's sixth review, 26 Dec 2026): home lists no chapters, so it shows none
+    # as read.
     html = page(trips=FORTY, opened=frozenset({2}))
-    assert html.count("home__chapter--read") == 1
-    assert 'home__chapter--read"><span class="label">2 · ' in html
+    assert "home__chapter--read" not in html
 
 
 # Start here ----------------------------------------------------------------------------

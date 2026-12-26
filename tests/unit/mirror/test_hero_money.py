@@ -157,26 +157,27 @@ def test_money_is_declared_for_chapter_one():
 def test_home_links_to_the_screen_in_one_tap(client):
     html = client.get("/mirror").text
     links = re.findall(r'<a [^>]*href="/scope/hero/money"[^>]*>(.*?)</a>', html, re.DOTALL)
-    # The dial's centre (Basics) opens it too, on both dials (1242); one link in words.
+    # Moved by hand (rikk's seventh review of Scope home, 26 Dec 2026): the dial's centre (Basics) is the one tap, on both dials (1242);
+    # the link in words under the books was a second way to the same page and left home.
     centre = [a for a in links if "scope__centre-hit" in a]
     words = [a for a in links if "scope__centre-hit" not in a]
-    assert len(centre) == 2 and len(words) == 1, links
-    assert text(words[0]).rstrip(" ›") == LINK_WORDS
+    assert len(centre) == 2 and words == [], links
 
 
 def test_the_link_sits_under_the_books(client):
+    # Moved by hand (rikk's seventh review of Scope home, 26 Dec 2026): no link in words sits under the books any more.
     html = client.get("/mirror").text
-    at = html.index('class="body-small home__hero"')
-    assert html.index("Your books") < at < html.index("Four chapters")
+    assert 'class="body-small home__hero"' not in html
 
 
 def test_the_samples_home_links_to_the_samples_screen(engine):
     """1238's gate 3: the sample reaches every hero screen, this one from its home too."""
     html = worlds.signed_out().get("/sample").text
     links = re.findall(r'<a [^>]*href="/sample/hero/money"[^>]*>(.*?)</a>', html, re.DOTALL)
-    words = [a for a in links if "scope__centre-hit" not in a]  # the centre opens it too
-    assert len(words) == 1, links
-    assert text(words[0]).rstrip(" ›") == LINK_WORDS
+    # Moved by hand (rikk's seventh review of Scope home, 26 Dec 2026): the sample's home reaches it through its dial's centre.
+    centre = [a for a in links if "scope__centre-hit" in a]
+    words = [a for a in links if "scope__centre-hit" not in a]
+    assert centre and words == [], links
 
 
 def test_chapter_one_links_to_the_screen(client):

@@ -21,7 +21,6 @@ After charges (TICKET-1111, net = gross - fees; the gross figures above are the 
 
 from __future__ import annotations
 
-import re
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -29,7 +28,6 @@ from fastapi.testclient import TestClient
 
 from services.production.api import report_filter as RF
 from services.production.api.app import create_app
-from services.production.mirror import metrics as mx
 from tests.helpers.read_again import HEADER, send, words
 
 
@@ -111,46 +109,12 @@ def test_the_choice_survives_a_page_move_and_clears_in_one_tap(client):
     assert "Showing" not in words(client.get("/mirror").text).split("Counted from your file")[0]
 
 
-def test_a_book_row_is_a_link_that_filters_to_that_book(client, monkeypatch):
-    """Each book gets its own row on Scope home only from a minimum of trades; this file is
-    tiny, so the minimum is lowered to let each book have its row, as a real record's do."""
-    monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
-    send(client, FIRST)
-    page = client.get("/mirror").text
-    link = re.search(
-        r'<a class="link" href="(/mirror/filter\?[^"]*book=NIFTY\+options[^"]*)">NIFTY options</a>',
-        page,
-    )
-    assert link
-    client.get(link.group(1).replace("&amp;", "&"))
-    assert "Showing NIFTY options only." in words(client.get("/mirror/chapter/1").text)
-
-
 def test_an_empty_choice_is_shown_not_hidden(client):
     send(client, FIRST)
     choose(client, "2024", "WIDGETOIL options")
     said = words(client.get("/mirror").text)
     assert "No trades here" in said and "Show everything" in said
     assert "Showing 2024 only, in WIDGETOIL options." in said
-
-
-def test_each_book_shows_its_result_year_by_year(client, monkeypatch):
-    """Each book gets its own row on Scope home only from a minimum of trades; this file is
-    tiny, so the minimum is lowered to let each book have its row, as a real record's do."""
-    monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
-    send(client, FIRST)
-    said = words(client.get("/mirror").text)
-    # net of charges, see the header: 2024 not priced (-500 kept), NIFTY 2025 300 - 61.65764 = 238.34236.
-    # The years are parts of the NIFTY book printed beside it (formatting.printed_parts):
-    #   parts      2024 -500            2025 +238.34236
-    #   own cuts   -500                 +238            (cut toward zero; they add up to -262)
-    #   total      once-rounded: -500 + 238.34236 = -261.65764, cut toward zero = -261
-    #   short      -261 - (-262) = +1, so one part moves up a rupee: the one whose cut dropped the
-    #              most of it (largest remainder): 2024 dropped 0, 2025 dropped 0.34236 -> 2025.
-    #   printed    2024 -500, 2025 +239 (-500 + 239 = -261, the book's total). Was +238 before 1140.
-    assert "By year: 2024 −₹500 · 2025 +₹239" in said
-    # WIDGETOIL 2025: 200 - 48.917724 = 151.08, shown cut toward zero (was +₹200)
-    assert "By year: 2024 no trades · 2025 +₹151" in said
 
 
 def test_since_your_last_upload_reads_only_the_new_days(client):
@@ -190,3 +154,6 @@ def test_the_sample_is_never_filtered(engine):
         "report-filter" not in page
         and "Showing" not in words(page).split("Counted from your file")[0]
     )
+
+
+# Retired by hand (rikk's ninth review of Scope home, 26 Dec 2026): two tests of home's list (a book's name that filtered to it, and its result year by year; TICKET-904). The list left home; the filter at its top chooses a book or a year. rikk to confirm.

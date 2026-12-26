@@ -162,22 +162,12 @@ def test_journals_record_b_shows_the_rate(engine, client):
 
 def _hub_row(nets) -> str:
     from services.production.api import scope_facts as SF
+    from tests.helpers.hub_answers import hub_rows
     from tests.helpers.scope_chapters import IMP
-    from tests.unit.api.templating import template_env
 
-    trips = make(nets)
-    ctx = SF.record_context(trips)
-    html = (
-        template_env()
-        .get_template("scope/home.html")
-        .render(
-            title="Scope",
-            imp=IMP,
-            trade_count=len(trips),
-            trading_day_count=len(ctx["days"].counts),
-            **SF.home_context(ctx, IMP, frozenset(), number=None),
-        )
-    )
+    # Moved by hand (one story, 26 Dec 2026): the chapters' answers left Scope home; the rows are
+    # the answer partial over the same record.
+    html = hub_rows(SF.record_context(make(nets)), IMP)
     blocks = re.findall(r'<li class="home__chapter.*?</li>', html, flags=re.DOTALL)
     return next(readable(b) for b in blocks if "Your patterns" in b)
 

@@ -55,6 +55,7 @@ from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
 from tests.helpers.journals import PASSWORD
+from tests.helpers.scope_home_read import read_home
 from tests.helpers.upload import CSRF, sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -382,21 +383,14 @@ def test_homes_group_lines_are_their_books_as_printed(home):
 
 
 def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):
-    body = text(home.get("/mirror").text)
-    said = re.search(
-        r"Your option trades made (\S+) \. Your stock, ETF and futures trades made (\S+) \.", body
-    )
-    assert said, body[:600]
-    section = body.split("Your books", 1)[1].split("Four chapters", 1)[0]
-    books = {
-        name: _after(section, name)
-        for name in ("NIFTY options", "BANKNIFTY options", "Stocks and ETFs")
-    }
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the headline is the result
+    # in one line, no longer its two groups; Your books' rows still add up to it.
+    page = read_home(home)
+    books = page["rows"]
     assert books == {"NIFTY options": D(11), "BANKNIFTY options": D(20), "Stocks and ETFs": D(5)}, (
         books
     )
-    assert rupee(said.group(1)) == books["NIFTY options"] + books["BANKNIFTY options"]
-    assert rupee(said.group(2)) == books["Stocks and ETFs"]
+    assert page["headline"] == sum(books.values()) == D(36)
 
 
 # ---------- one trade, every surface that names it ----------
