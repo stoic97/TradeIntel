@@ -50,6 +50,9 @@
     {{ rules_line(rules_home) }}
     {%- endif %}
     {%- if starts.sides and not starts.state %}
+    {%- if starts.frame %}
+    <p class="home-lead__frame">{{ starts.frame }}:</p>
+    {%- endif %}
     {%- for side in starts.sides %}
     <p class="home-lead__side">{{ side_line(side) }}</p>
     {%- endfor %}

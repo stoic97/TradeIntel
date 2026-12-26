@@ -298,6 +298,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .screen:has(> .stage--home) .account-chip__row > .account-chip__who, .screen:has(> .stage--home) .account-chip__row > span.account-chip__state { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .screen:has(> .stage--home) .account-chip__manage { position: relative; margin-left: 0; }
 .screen:has(> .stage--home) .account-chip__menu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 32px)); padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
+/* rikk's eleventh review: what Start here's two lines count, over them, quiet. */
+.home-lead__frame { margin: var(--space-2) 0 var(--space-1); font-size: 14px; line-height: 20px; color: var(--color-muted); }
 /* rikk's seventh review: the charges fold into one pill, as the filter does, opening to a panel. */
 .home-charges { position: relative; display: inline-block; vertical-align: middle; margin: 0 0 var(--space-2); }
 .home-charges__summary { display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; font: 400 13px/20px var(--font-sans); color: var(--color-ink); cursor: pointer; list-style: none; }

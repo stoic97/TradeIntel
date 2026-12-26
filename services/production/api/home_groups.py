@@ -105,6 +105,9 @@ def hero_item(g: Group, screen: H.Screen, earlier=None) -> dict:
         "state": "",
         "worse": low.net < 0,
         "sides": aha.sides,
+        # What the two sides count, in the words of the block they come from ("Your days by how
+        # many trades you took"): Start here says it above them (rikk's eleventh review).
+        "frame": aha.title,
         "low": low,
         "was": was.net if was is not None else None,
     }

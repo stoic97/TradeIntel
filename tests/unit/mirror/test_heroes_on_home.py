@@ -379,7 +379,9 @@ def test_the_card_names_the_same_side_on_the_earlier_reading(client, engine, mon
     monkeypatch.setattr(hg(), "GROUPS", tuple(g for g in hg().GROUPS if g.hero != WINS))
     read_again(engine, "c", {"t02"})
     card = text(section(client.get("/mirror").text, "data-start-here="))
-    assert card.startswith("Start here WIDGETOIL options · 10:00")
+    # Moved by hand (rikk's eleventh review, 26 Dec 2026): the two lines sit under the title of
+    # the block they come from, the Clock page's own heading.
+    assert card.startswith("Start here Result by the hour you opened: WIDGETOIL options · 10:00")
     assert "−₹12,850 across 20 trades" in card
     assert "−₹6,850 across 14 trades" in card
     assert card.endswith(
