@@ -13,7 +13,7 @@
     consent block, inside the form above the button). Without a script the button is live and
     the server checks what he sent; with one it waits until every box is filled. A refusal
     (``error``) is a sentence, or a connect_guides.Refusal whose one phrase is a link: "generate
-    a fresh token" to the broker's token page, "Your accounts" to his list of connections. Every box
+    a fresh token" to the broker's token page, "Your brokers" to his list of connections. Every box
     asks password managers to leave it alone, and a secret is a password box: nothing he
     pasted is written back into the page. -#}
 {% from "_components.html" import button, broker_logo, field %}
@@ -56,7 +56,11 @@
     <form class="connect-frame__form" method="post" action="{{ f.action }}" autocomplete="off" data-ready-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {%- for x in f.fields %}
+      {%- if filled is defined and filled and x.name in filled %}
+      <label class="field"><span class="field__label">{{ x.label }}</span><input class="field__input" name="{{ x.name }}" type="text" value="{{ filled[x.name] }}" readonly aria-readonly="true"><span class="field__hint">{{ locked_note }}</span></label>
+      {%- else %}
       {{ field(x.label, x.name, type="password" if x.secret else "text", autocomplete="new-password" if x.secret else "off", required=true, as_typed=true, placeholder=x.placeholder, hint=x.helper or none, no_autofill=true) }}
+      {%- endif %}
       {%- endfor %}
       {%- if caller %}{{ caller() }}{% endif %}
       {{ button(f.button, block=true) }}
@@ -83,7 +87,7 @@
     </ol>
     <p class="body-small guide__last connect-frame__expiry">{{ f.expiry }}</p>
     {%- if f.fallback %}
-    <p class="body-small connect-frame__fallback">{{ f.fallback[0] }} <a class="link" href="{{ f.upload_href }}">{{ f.fallback[1] }}</a></p>
+    <p class="body-small connect-frame__fallback">{{ f.fallback[0] }} <a class="link" href="{{ f.fallback_href }}">{{ f.fallback[1] }}</a></p>
     {%- endif %}
   </aside>
   {{ connect_guide(f, heading or f.heading) }}

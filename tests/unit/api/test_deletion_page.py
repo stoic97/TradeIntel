@@ -96,7 +96,7 @@ def test_it_needs_signing_in(engine):
 def test_the_account_page_links_to_delete_everything(client):
     """[TICKET-802] The upload page promises deletion, and nothing led to this page."""
     assert (
-        '<a class="settings-row" href="/account/delete"><span class="body">Delete everything</span>'
+        '<a class="link ax-danger" href="/account/delete">Delete everything ›</a>'
     ) in client.get("/account").text
 
 

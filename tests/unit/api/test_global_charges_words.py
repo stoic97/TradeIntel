@@ -209,9 +209,9 @@ def test_the_step_refuses_a_charges_file_for_a_global_upload(client, engine):
 
 def test_a_record_of_dhans_two_files_names_dhans_own_and_offers_no_file(client, engine):
     """Dhan's trade-level file read with Global Transactions (tests/helpers/dhan_joined_files):
-    day B's 10.00 is Dhan's own, from Global, and so is day A's 10.00, the set-aside Global row's
-    charges given to that day's trade-level fills: 10.00 + 10.00 = 20.00. The trade opened in
-    the trade-level file is worked out from the rates, and is not called Dhan's."""
+    day A's 10.00 (its set-aside Global row's, 1454) and day B's 10.00 are Dhan's own, from
+    Global; the trade opened in the trade-level file is worked out from the rates, and is not
+    called Dhan's."""
     from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
 
     answer = client.post(

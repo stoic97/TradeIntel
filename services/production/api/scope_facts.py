@@ -1765,6 +1765,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
             "finding": findings.of(key),  # both labels, or Unlabelled before any page
             "title": S.title_of(key, len(ctx["worst_days"].days)),
             "state": state,
+            "missing": S.state_missing(key, state),  # TICKET-1464: the field it lacks, named
             "figure": str(lead),
             "opens": opens,
             "lead_figure": Figure(lead.value, lead.noun, of=lead.of, opens=opens),
@@ -2405,6 +2406,7 @@ def _list_row(f, fig: dict, item: dict) -> dict:
         "title": fig["title"],
         "href": S.fact_href(f.key),
         "state": state,
+        "missing": fig.get("missing"),
         "said": None if state else Figure(item["figure"], item.get("noun") or fig["noun"]),
         "of": (item.get("label") or "").replace("\n", " "),
         "finding": fig["finding"],

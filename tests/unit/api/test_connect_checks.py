@@ -82,7 +82,7 @@ FRESH = {
 }
 DHAN_REJECTED = f"{FAILED['dhan']} {FRESH['dhan']}"
 DHAN_EXPIRED = "That token has already ended. Generate a fresh token on Dhan and paste it here."
-ALREADY = "Your Dhan account ••••0001 is already connected. You can see it in Your accounts."
+ALREADY = "Your Dhan account ••••0001 is already connected. You can see it in Your brokers."
 
 GOOD = {
     "zerodha": [("AB1234", "AB1234"), (" ab1234 ", "AB1234"), ("ZXY123", "ZXY123")],
@@ -298,7 +298,7 @@ def test_the_same_account_again_says_it_is_already_connected(client, engine):
     answer = _connect(client)
     assert answer.status_code == 409
     assert ALREADY in _text(answer.text)
-    assert '<a class="link" href="/account#accounts">Your accounts</a>' in answer.text
+    assert '<a class="link" href="/account#accounts">Your brokers</a>' in answer.text
     assert len(fake.calls) == asked, "nothing is sent to Dhan"
     (after,) = _rows(engine)
     assert (after.token_ciphertext, after.connected_at) == (
