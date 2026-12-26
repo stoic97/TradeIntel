@@ -60,6 +60,7 @@ from services.production.api import (
     connect_sync,
     connect_tab,
     formatting,
+    your_accounts,
 )
 from services.production.api.broker_fetch import BROKER
 from services.production.api.routes_consent import has_diagnosis_consent
@@ -185,12 +186,19 @@ def _render(request: Request, sess, trader: m.Trader, *, status_code: int = 200,
     except cs.UnreviewedConsentText:
         open_to_him = False
     sign_in_again = row is None and api_key_open(trader) and _has_app(sess, trader)
+    # TICKET-1467: Connect Dhan again, from the line about his key's end, is the token form with
+    # his Client ID already in it, even while today's key still works.
+    kept = _kept_row(sess, trader) if again and not sign_in_again else None
+    filled = {"client_id": kept.account} if kept is not None and kept.account else None
     return page(
         request,
         "connect/broker.html",
         status_code=status_code,
         title="Connect Dhan",
-        connected=row is not None,
+        connected=row is not None and filled is None,
+        filled=filled,
+        again=filled is not None,
+        locked_note=your_accounts.LOCKED_NOTE,
         last_fetched=formatting.local_day(row.last_fetched_at)
         if row is not None and row.last_fetched_at is not None
         else None,
@@ -335,7 +343,8 @@ def connect(
             return refuse(why.sentence)
         # This Dhan account connected now, with a key that has not ended: a second press keeps
         # the one he has and sends nothing to Dhan.
-        if bc.live_account(sess, trader, BROKER) == client_id:
+        # A reconnect (TICKET-1467's line, before the key ends) replaces it with the new one.
+        if again != "1" and bc.live_account(sess, trader, BROKER) == client_id:
             return refuse(connect_guides.already_connected(BROKER, client_id), status_code=409)
         token = token.strip()
         if not token or len(token) > MAX_TOKEN:

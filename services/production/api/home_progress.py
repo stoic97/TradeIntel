@@ -190,15 +190,16 @@ def ratio(winner: Decimal | None, loser: Decimal | None) -> Decimal | None:
     return (winner / loser).quantize(TENTH, ROUND_HALF_UP)
 
 
-def kpis(trips, nets) -> dict:
-    """Net P&L over every trade as printed (the trades page's own total), and the two rates on
-    same-day trades, as every page counts them. The whole record, whichever book the chart shows."""
+def kpis(trips) -> dict:
+    """Net P&L, his whole-period result (``mx.period_result``, the figure Scope's dial and After
+    charges print), and the two rates on same-day trades, as every page counts them. The whole
+    record, whichever book the chart shows."""
     same = mx.same_day_trips(trips) or trips
     only = {"same_day": "yes"} if len(same) < len(trips) else {}
     be = mx.break_even(same)
     enough = mx.rate_has_enough(same)
     return {
-        "net": SM.printed_sum(trips, nets),
+        "net": mx.period_result(t.net for t in trips),
         "net_href": trades_href(),
         "strike": mx.strike_rate(same).rate_percent if enough else None,
         "even": be.percent if enough else None,
@@ -359,13 +360,34 @@ def clean_chart(
     return Markup("".join(out))
 
 
+def scoped(trips: list[mx.Trip]) -> list[mx.Trip]:
+    """Each trade as its whole-rupee part of its book's figure as Scope prints it
+    (``formatting.printed_record``, where the books add up to the record cut once). A book's
+    trades split its figure with ``formatting.printed_parts``, so each is at most a rupee from its
+    own cut, and the trades of the whole record add up to his whole-period result as printed."""
+    figures = formatting.printed_record(trips)["books"]
+    by_book: dict[str, list[int]] = {}
+    for i, t in enumerate(trips):
+        by_book.setdefault(mx.trade_book(t), []).append(i)
+    nets: list[Decimal] = [Decimal(0)] * len(trips)
+    for book, at in by_book.items():
+        parts = formatting.printed_parts([trips[i].net for i in at], total=figures[book])
+        for i, part in zip(at, parts, strict=True):
+            nets[i] = part
+    return [dc_replace(t, net=n) for t, n in zip(trips, nets, strict=True)]
+
+
 def candles(trips, imp, book: str | None, tf: str | None, calculated: bool) -> dict:
     """The chart card as How you got here builds it, its book and Day / Week / Month chips
-    included, drawn from each trade's printed net: so on All the last close is the Net P&L KPI
-    (``printed_sum``) to the rupee. The chart is drawn twice, a phone's and a desktop's shape."""
-    nets = SM.trade_nets(trips)
-    printed = [dc_replace(t, net=nets[t.trip_id]) for t in trips]
-    view = how.build(printed, imp, book, tf, calculated=calculated)
+    included. On All it is drawn from each trade's own net, so every close is his running result
+    cut once and the last is the Net P&L KPI (``mx.period_result``). Under a book's chip each
+    trade is its part of that book's figure on Scope's Your books (``scoped``), so the chart ends
+    on that figure, to the rupee. The chart is drawn twice, a phone's and a desktop's shape."""
+    view = how.build(trips, imp, book, tf, calculated=calculated)
+    printed = trips
+    if view["run"].book != view["books"][0]["name"]:  # a book's chip, not All
+        printed = scoped(trips)
+        view = how.build(printed, imp, book, tf, calculated=calculated)
     if view["enough"]:
         mine = view["run"]
         by_name = {"All": printed} | dict(mx.book_groups(printed))

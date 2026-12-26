@@ -95,6 +95,7 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> HTML
 
     context.setdefault("tradebooks_read", lambda: public_count.for_request(request))
     _with_account_chip(request, session, context)
+    _with_dhan_ends(request, session, name, context)
     # The nav's own context: the days waiting on his Journal tab, read once, only when drawn.
     # Never on /sample (the trader there is invented) or the admin pages.
     from services.production.api import journal_due
@@ -223,6 +224,23 @@ def _with_account_chip(request: Request, session, context: dict) -> None:
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
         context["account_chip"] = broker_chip.chip_for(sess, trader) if trader else None
+
+
+def _with_dhan_ends(request: Request, session, name: str, context: dict) -> None:
+    """The one line about his Dhan key's end (dhan_ends.for_page), on his own signed-in
+    pages: not on /sample, the admin pages or signed out, and not on a Connect page, which is
+    where the line leads."""
+    if "dhan_ends" in context:
+        return
+    path = request.url.path
+    if session is None or context.get("sample") or path.startswith(("/admin", "/connect")):
+        context["dhan_ends"] = None
+        return
+    from services.production.api import dhan_ends
+
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        context["dhan_ends"] = dhan_ends.for_page(sess, trader, name) if trader else None
 
 
 def _charges_calculated(request: Request, imp) -> bool:
