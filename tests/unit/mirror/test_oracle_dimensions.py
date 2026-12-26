@@ -175,3 +175,50 @@ def test_production_equals_the_oracle_on_generated_books_in_every_dimension(trad
     assert mx.previous_states(trips) == groups.previous_results(trades)
     made = mx.months_made_money(trips)
     assert {"made": made.made, "of": made.of} == groups.months_made_money(trades)
+
+
+# Shares and ETFs: the book a first mutation run found nothing looking at (trade_book's equity
+# branch). Worked by hand, never from program output:
+#   S1 RELIANCE share  gross  200.00 charges 20.00 net  180.00
+#   S2 TCS share       gross -150.00 charges 15.00 net -165.00
+#   F1 NIFTY future    gross  500.00 charges 30.00 net  470.00
+#   O1 NIFTY option    gross  100.00 charges 10.00 net   90.00
+#   Stocks and ETFs: 180.00 - 165.00 = 15.00 over 2;  Futures: 470.00 over 1;
+#   NIFTY options: 90.00 over 1.  Shares are not lots: the usual size reads O1 alone, 1.
+SHARES = [
+    {
+        "id": i,
+        "broker": "Zerodha",
+        "instrument": name,
+        "segment": segment,
+        "lots": 1,
+        "entry": f"2026-11-0{n}T09:30:00+05:30",
+        "exit": f"2026-11-0{n}T10:00:00+05:30",
+        "gross": gross,
+        "charges": charges,
+    }
+    for n, (i, name, segment, gross, charges) in enumerate(
+        [
+            ("S1", "RELIANCE", "EQ", "200.00", "20.00"),
+            ("S2", "TCS", "EQ", "-150.00", "15.00"),
+            ("F1", "NIFTY", "FUT", "500.00", "30.00"),
+            ("O1", "NIFTY", "OPT", "100.00", "10.00"),
+        ],
+        start=2,
+    )
+]
+SHARES_BY_HAND = {
+    "Stocks and ETFs": {"trades": 2, "net": "15.00"},
+    "Futures": {"trades": 1, "net": "470.00"},
+    "NIFTY options": {"trades": 1, "net": "90.00"},
+}
+
+
+def test_a_share_is_in_stocks_and_etfs_by_hand():
+    assert groups.group(SHARES, "book") == SHARES_BY_HAND
+    assert groups.usual_size(SHARES) == 1
+
+
+def test_production_puts_a_share_in_stocks_and_etfs():
+    assert produced(SHARES, "book") == SHARES_BY_HAND
+    assert mx.usual_lots(_same_day(reading.trips_of(SHARES))) == 1

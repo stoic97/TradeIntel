@@ -1,11 +1,12 @@
 """Oracle-format trades read as production trips, for the tests that set the two side by side.
 
-A trade is ``id``, ``broker``, ``instrument``, ``segment`` (OPT or FUT), ``lots``, ``entry``,
+A trade is ``id``, ``broker``, ``instrument``, ``segment`` (OPT, FUT or EQ), ``lots``, ``entry``,
 ``exit``, ``gross`` and ``charges``. Net is gross less charges. Made-up trades only.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -38,7 +39,17 @@ def trips_of(trades: list[dict]) -> list[mx.Trip]:
                 "risk_unit_source": "unavailable",
             }
         )
-    return mx.load_trips(rows)
+    trips = mx.load_trips(rows)
+    shares = {t["id"] for t in trades if t["segment"] == "EQ"}
+    return [
+        replace(
+            t,
+            lines=(mx.TradeLine(t.symbol, "EQ", "Buy", t.lots, None, None, t.net),),
+        )
+        if t.trip_id in shares
+        else t
+        for t in trips
+    ]
 
 
 def books(min_size: int = 1, max_size: int = 14):
@@ -50,7 +61,7 @@ def books(min_size: int = 1, max_size: int = 14):
         st.integers(-300_000, 300_000).map(lambda p: Decimal(p) / 100),
         st.integers(0, 10_000).map(lambda p: Decimal(p) / 100),
         st.sampled_from(INSTRUMENTS),
-        st.sampled_from(("OPT", "FUT")),
+        st.sampled_from(("OPT", "FUT", "EQ")),
         st.integers(1, 6),
         st.sampled_from(BROKERS),
     )
