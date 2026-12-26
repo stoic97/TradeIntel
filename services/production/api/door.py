@@ -37,13 +37,24 @@ USE = ("Use my tradebook", "/signup")
 DEMO = ("See a demo", "/sample")
 """The two buttons, each one tap: the sign-up screen, and the sample report."""
 
+BACKUP_DAYS = 29
+"""How long a backup copy is said to last, wherever a page says it: the door and the delete pages.
+The copies are deleted by deploy/backup.sh (KEEP_DAYS), so the two change together."""
+
+DELETE_EVERYTHING = (
+    "Delete everything whenever you want. Your record goes from Scope straight away; "
+    f"backup copies are erased within {BACKUP_DAYS} days."
+)
+"""The promise to delete, signed by the founder as one piece: the first sentence is never said
+without the second."""
+
 LINES: tuple[str, ...] = (
     broker_line(),
     "We never ask for your broker password.",
     "No buy or sell calls. Free today.",
-    "No third party receives your file. Delete everything whenever you want.",
+    f"No third party receives your file. {DELETE_EVERYTHING}",
 )
-"""At most four short lines under the buttons."""
+"""At most four lines under the buttons. The Account page says the two on data as well."""
 
 MORE = ("More about Scope", "https://plusev.in/scope")
 """The one link, for the rest."""
