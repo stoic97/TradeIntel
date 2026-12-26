@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from services.production.market import fyers
+from services.production.market import fyers, renewal
 from services.production.market import token as market_token
 from services.production.market.sync import KEPT_WHOLE
 from services.shared.market import day_store as ds
@@ -28,6 +28,10 @@ SAID = {
     "refused": "That login didn't start from this page in the last ten minutes. Press Connect "
     "Fyers again.",
     "no-code": "There was no code in that address. Paste the whole address bar the login ended on.",
+    "pin-kept": "PIN kept. The server renews the day's login with it each morning.",
+    "pin-bad": "The PIN is four to six digits. Nothing was kept.",
+    "pin-no-refresh": "Log in to Fyers first: the PIN is kept only beside a refresh token.",
+    "disconnected": "Disconnected. The day's login, the refresh token and the PIN are deleted.",
 }
 
 
@@ -60,6 +64,8 @@ def build(
     run_result: str | None,
     run_summary: str | None,
     waiting: int,
+    refresh_ends: datetime | None = None,
+    pin_kept: bool = False,
 ) -> dict:
     summary = json.loads(run_summary) if run_summary else {}
     rows = []
@@ -85,6 +91,8 @@ def build(
         "configured": app is not None,
         "one_click": bool(app and app.comes_back_here),
         "login": market_token.state_line(expires, now=now),
+        "renewal": renewal.card_line(refresh_ends, pin_kept, now=now),
+        "ask_pin": refresh_ends is not None and refresh_ends > now,
         "rows": rows,
         "run": f"{_when(run_at)}, {run_result}" if run_at else "no run yet",
         "waiting": waiting,

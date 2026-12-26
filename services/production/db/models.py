@@ -948,6 +948,22 @@ class MarketToken(Base):
     connected_by: Mapped[str] = mapped_column(String(100))
 
 
+class MarketRenewal(Base):
+    """What lets the server renew the day's Fyers token, one row: the refresh token Fyers gives
+    with a sign-in (it lasts about 15 days) and the account's PIN, typed by an admin on the admin
+    page. Both only as Fernet ciphertext under the file key, the cipher broker keys use. A new
+    sign-in replaces the refresh token and deletes the PIN; "Connect Fyers" again or a disconnect
+    deletes the row."""
+
+    __tablename__ = "market_renewal"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    refresh_ciphertext: Mapped[str] = mapped_column(Text)
+    refresh_expires_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    pin_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    kept_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    kept_by: Mapped[str] = mapped_column(String(100))
+
+
 class MarketSyncRun(Base, _InsertOnly):
     """One run of ``cli market-sync`` (TICKET-998): its result, and per underlying the days it
     added and refused, as counts, dates and reasons. Never a price."""
