@@ -205,7 +205,7 @@ def test_the_list_under_the_dial_says_each_wedges_words(client):
     # the clock does not hatch, 09:00 (-489 against -631).
     assert rows["clock"] == (
         "Clock WIDGETOIL options: your most trades were opened at 10:00, −₹631 a trade. "
-        "Your best hour, 09:00, −₹489 a trade. Scope into your clock ›"
+        "Your highest a trade was at 09:00, −₹489. Scope into your clock ›"
     )
     assert rows["behaviour"] == "Behaviour Not enough trades yet. Scope into your behaviour ›"
     assert rows["after-loss"] == "Decisions Not enough trades yet. Scope into your decisions ›"

@@ -65,7 +65,7 @@ GROUPS: tuple[Group, ...] = (
 )
 
 CLOCK = "clock"
-"""The hero screen whose hours the rest of the dial reads its busiest and best hour from."""
+"""The hero screen whose hours give the rest of the dial its busiest and highest-a-trade hours."""
 
 WINS_AND_LOSSES = "wins-and-losses"
 """The hero screen whose aha is a win rate against break-even, not two rupee sides."""
