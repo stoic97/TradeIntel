@@ -293,6 +293,9 @@ def with_was(now: list[Remember], before: list[Remember] | None) -> list[Remembe
 def build(key: str, record: Record, earlier: Record | None = None) -> Screen:
     builder = BUILDERS[key]
     blocks = builder.blocks(record)
+    SM.fields_of(f"hero:{key}")  # TICKET-1464: a screen and each of its blocks are tagged
+    for b in blocks:  # with the fields they read before they can be shown
+        SM.fields_of(f"block:{b.key}")
     remember = builder.remember(record)[:REMEMBER_MOST]
     before = builder.remember(earlier) if earlier is not None and earlier.trips else None
     return Screen(SM.HERO[key], blocks, with_was(remember, before), pick_aha(blocks), builder.once)
@@ -657,10 +660,19 @@ def _grid_cells(w: dict) -> list[dict]:
     ]
 
 
+def _no_times(key: str, title: str, partial: str) -> Block:
+    """A clock block on a record whose file gave no times: the state in place of its figures."""
+    f = {"state": "no-times", "missing": SM.missing_words([SM.TIMES])}
+    return Block(key, title, partial, {"no_times": True, "f": f}, in_aha=False)
+
+
 def _clock_grid(r: Record) -> Block:
+    if r.trips and not mx.timed_trips(r.trips):
+        return _no_times("grid", "When you trade", "scope/hero/clock/_grid.html")
     days = r.query.get("days", "all")
+    # Weekday by hour needs the hour: a trade the file gave no time is in no cell.
     w = N.when(
-        r.trips,
+        mx.timed_trips(r.trips),
         r.expiries,
         days=days,
         has_expiry=N.has_expiry(r.trips, r.expiries),
@@ -754,18 +766,24 @@ the screen reads a part of it (routes_hero), so the held block says the part aga
 def _clock_blocks(r: Record) -> list[Block]:
     fig = _facts(r)["clock"]
     printed = SM.printed(r.context)
-    first = N.first_half_hour(r.trips, printed)
+    timed = mx.timed_trips(r.trips)  # the minutes after the open need a time
+    first = N.first_half_hour(timed, printed)
     held = N.overnight(r.trips, printed, r.context.get(HELD_WHOLE))
-    return [
-        _clock_by_hour(r, fig),
-        _clock_grid(r),
-        _two_rows(
+    first_30 = (
+        _no_times("first-30", "Your first 30 minutes", "scope/hero/clock/_first_30.html")
+        if r.trips and not timed
+        else _two_rows(
             "first-30",
             "Your first 30 minutes",
             "scope/hero/clock/_first_30.html",
             first,
             first["left_out"],
-        ),
+        )
+    )
+    return [
+        _clock_by_hour(r, fig),
+        _clock_grid(r),
+        first_30,
         _two_rows("overnight", HELD_TITLE, "scope/hero/clock/_overnight.html", held, 0),
     ]
 
@@ -795,7 +813,11 @@ def _clock_remember(r: Record) -> list[Remember]:
                 )
             )
     for key, label, rows in (
-        ("first-30", "Your first 30 minutes", N.first_half_hour(r.trips, printed)["rows"]),
+        (
+            "first-30",
+            "Your first 30 minutes",
+            N.first_half_hour(mx.timed_trips(r.trips), printed)["rows"],
+        ),
         ("overnight", HELD_TITLE, N.overnight(r.trips, printed)["rows"]),
     ):
         if rows[0]["trades"]:

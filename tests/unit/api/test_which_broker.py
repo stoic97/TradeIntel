@@ -140,9 +140,13 @@ def test_other_broker_offers_the_nine_as_taps(client):
 
 
 def test_a_named_broker_goes_on_to_add_your_trades_with_it_chosen(client, engine):
+    # Changed by hand for TICKET-1457: Dhan leads with its Connect tab where it is open to him;
+    # Zerodha, read too, still goes on to its upload.
     r = pick(client, broker="dhan")
-    assert (r.status_code, r.headers["location"]) == (303, "/upload?broker=dhan&mode=upload")
-    assert asks(engine) == [], "Scope reads Dhan: nothing to ask for"
+    assert (r.status_code, r.headers["location"]) == (303, "/connect/dhan")
+    r = pick(client, broker="zerodha")
+    assert (r.status_code, r.headers["location"]) == (303, "/upload?broker=zerodha&mode=upload")
+    assert asks(engine) == [], "Scope reads Dhan and Zerodha: nothing to ask for"
 
 
 def test_a_broker_scope_cannot_read_yet_is_counted(client, engine):

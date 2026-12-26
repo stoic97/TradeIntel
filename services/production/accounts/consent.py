@@ -247,10 +247,17 @@ class BrokerPullText:
     after_close: bool = False
     """Whether these words tell him Scope also fetches after each trading day, with nobody signed
     in. The after-close sync fetches only for a grant on a text that says so."""
+    apps_kept: tuple[str, ...] = ()
+    """The brokers whose app key and secret these words say Scope keeps. A grant on this text
+    keeps an app for these brokers and no other (``broker_connection.store_app``)."""
 
     def names(self, broker: str) -> bool:
         """Whether this text names the broker, so a grant on it may keep that broker's key."""
         return any(b.key == broker for b in self.brokers)
+
+    def keeps_app(self, broker: str) -> bool:
+        """Whether these words say Scope keeps the key and secret of his app at this broker."""
+        return broker in self.apps_kept
 
 
 _BROKER_PULL_PURPOSE = Purpose(
@@ -365,6 +372,7 @@ BROKER_PULL_V3 = BrokerPullText(
     what_stopping_keeps=_WHAT_STOPPING_KEEPS,
     brokers=_BROKERS_V3,
     promise=" ".join([READ_ONLY_HEAD, *(b.read_only for b in _BROKERS_V3)]),
+    apps_kept=("zerodha", "upstox"),
 )
 
 FYERS_TERMS = BrokerTerms(
@@ -394,8 +402,36 @@ BROKER_PULL = BrokerPullText(
     what_stopping_keeps=BROKER_PULL_V3.what_stopping_keeps,
     brokers=_BROKERS_V3_1,
     promise=" ".join([READ_ONLY_HEAD, *(b.read_only for b in _BROKERS_V3_1)]),
+    apps_kept=("zerodha", "upstox", "fyers"),
 )
 """Version 3.1, in force: version 3 with Fyers named. Reviewed (see the note above version 3)."""
+
+DHAN_API_KEY_TERMS = dataclasses.replace(
+    _BROKERS_V3[0],
+    key_life=(
+        "Dhan: your key lasts until the time Dhan gives when you make it, about a day. When it "
+        "ends, you make a new one on Dhan and paste it here, or, if you connected with your own "
+        "API key, you sign in at Dhan again."
+    ),
+)
+
+BROKER_PULL_V3_2 = dataclasses.replace(
+    BROKER_PULL,
+    version="broker-3.2",
+    reviewed=False,
+    what_we_fetch=BROKER_PULL.what_we_fetch.replace(
+        "For Zerodha, Upstox and Fyers we",
+        "For Zerodha, Upstox and Fyers, and for Dhan when you connect it with your own API key, we",
+    ),
+    brokers=(DHAN_API_KEY_TERMS, *_BROKERS_V3_1[1:]),
+    apps_kept=("zerodha", "upstox", "fyers", "dhan"),
+)
+"""Version 3.2 (Dhan's API key way): version 3.1 with Dhan named where Scope keeps
+an app's key and secret, and Dhan's key line saying he signs in again when he connected with his
+API key. Every other sentence is 3.1's, word for word. A draft, not in force: its D9 is requested
+on the ticket, and Dhan's API key way stays closed until the switch-on makes it the text in
+force, reviewed. Version 4 (also a draft) is 3.1's words and keeps no Dhan app: whichever of the
+two is switched on second carries the other's change first."""
 
 BROKER_PULL_V4 = dataclasses.replace(
     BROKER_PULL,
@@ -416,7 +452,8 @@ BROKER_PULL_V4 = dataclasses.replace(
 force, until switch-on (see the note above version 4)."""
 
 _BROKER_TEXTS = {
-    t.version: t for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL, BROKER_PULL_V4)
+    t.version: t
+    for t in (BROKER_PULL_V2, BROKER_PULL_V3, BROKER_PULL, BROKER_PULL_V3_2, BROKER_PULL_V4)
 }
 
 

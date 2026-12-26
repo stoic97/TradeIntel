@@ -302,8 +302,6 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 
 /* The five days on the reveal (TICKET-816); the kit's reveal doesn't list them. */
 .reveal__title { margin-top: var(--space-4); }
-/* The share the reveal is read against, large, where the kit drew it in a dial: only Scope home draws the dial. */
-.reveal__share { margin: var(--space-6) 0 0; color: var(--color-on-navy); font-family: var(--font-mono); font-size: 48px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
 .reveal__days { list-style: none; margin: var(--space-6) 0 0; padding: 0; }
 .reveal__day { display: grid; grid-template-columns: auto 1fr auto auto; gap: var(--space-2); align-items: baseline; padding: var(--space-2) 0; border-top: 1px solid rgba(255, 255, 255, 0.2); }
 
@@ -384,6 +382,8 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 .upload__demo { margin-top: var(--space-4); }
 .upload__read-again { margin: var(--space-4) 0; }
 .upload__demo-button { background: none; border: 0; padding: 0; font: inherit; color: var(--color-action-blue); cursor: pointer; text-decoration: underline; }
+/* TICKET-1467: the Dhan key's end, one line; its tap sits on the same line as the words. */
+.dhan-ends__form { display: inline; }
 
 /* A way back to Home (TICKET-860). The lockup links to / on every signed-in page; the bottom nav
    leads with a Home tab; a page with no nav (a fact, the upload, consent...) gets a slim bar with

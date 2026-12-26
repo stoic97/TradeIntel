@@ -548,6 +548,7 @@ def build_dial(view: dict, size_name: str = "phone", opts: dict | None = None) -
                 "miniLabel": it.get("miniLabel") or "",
                 "href": it["href"],
                 "state": state,
+                "stateWords": it.get("stateWords"),  # a state's own two lines (TICKET-1464)
                 "opened": bool(it.get("opened")),
                 "start": sl["start"],
                 "end": sl["end"],
@@ -795,7 +796,9 @@ def render_dial_svg(d: dict, mini_charts: dict | None = None) -> str:
             )
         if s["state"]:
             words = (
-                ["not enough", "trades yet"]
+                s["stateWords"]
+                if s.get("stateWords")
+                else ["not enough", "trades yet"]
                 if s["state"] == "not-enough"
                 else ["not worked", "out yet"]
                 if s["state"] == "unworked"

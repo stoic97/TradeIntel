@@ -106,7 +106,9 @@ def _expiry(t: mx.Trip, expiries: dict) -> Choice | None:
     return None
 
 
-def _hour(t: mx.Trip, _expiries: dict) -> Choice:
+def _hour(t: mx.Trip, _expiries: dict) -> Choice | None:
+    if not mx.has_times(t):
+        return None  # a day-level file's trade has its day and no hour
     hour = t.entry_ts.hour
     return hour, str(hour), f"{hour:02d}:00"
 
@@ -185,8 +187,11 @@ def closed_day(t: mx.Trip, _expiries: dict) -> Choice:
 HELD_ORDER = {key: i for i, (key, _) in enumerate(mx.HELD_BUCKETS)}
 
 
-def _held(t: mx.Trip, _expiries: dict) -> Choice:
-    """The "How long you held" row a trade sits in, in the page's own order and words."""
+def _held(t: mx.Trip, _expiries: dict) -> Choice | None:
+    """The "How long you held" row a trade sits in, in the page's own order and words. A trade
+    the file gave no times is in none: its hold isn't known."""
+    if not mx.has_times(t):
+        return None
     key = mx.held_bucket(t)
     return HELD_ORDER[key], key, dict(mx.HELD_BUCKETS)[key]
 
@@ -525,8 +530,8 @@ def opening(t: mx.Trip, _lookup: dict) -> Choice | None:
     """Opened within 30 minutes of its own session's start, or later. One open a day: an MCX
     evening is the same session going on, not a second open."""
     start = session_open(t)
-    if start is None:
-        return None
+    if start is None or not mx.has_times(t):
+        return None  # no session, or no time to set against its open
     entry = t.entry_ts
     cut = datetime.combine(entry.date(), start, entry.tzinfo) + timedelta(minutes=OPENING_MINUTES)
     return OPENINGS[0] if entry < cut else OPENINGS[1]

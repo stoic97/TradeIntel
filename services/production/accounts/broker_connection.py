@@ -323,9 +323,10 @@ def fetch_on_open(
     return visit
 
 
-SYNC_FAILED = frozenset({"no_answer", "not_carried"})
-"""The kinds a sync that did not finish is kept as: the broker didn't answer, or his record holds a
-file the sync can't carry. The accounts list says each in its own words; nothing else is kept."""
+SYNC_FAILED = frozenset({"no_answer", "not_carried", "out_of_time"})
+"""The kinds a sync that did not finish is kept as: the broker didn't answer, his record holds a
+file the sync can't carry, or the broker was answering but the run's time ran out first. The
+accounts list says each in its own words; nothing else is kept."""
 
 
 def note_sync_failed(sess: Session, trader: m.Trader, broker: str, kind: str, at: datetime) -> None:
@@ -389,13 +390,15 @@ def store_app(
     """Keep his app's key and secret, encrypted, and his account's id, in his one row per broker.
 
     Refused, as ``store_key`` is, unless his latest broker decision is a grant on the text in force
-    and that text names this broker. Caller commits."""
+    and that text names this broker and says Scope keeps his app there. Caller commits."""
     if not (client_id and api_key and api_secret):
         raise ValueError("an app needs its client id, key and secret; nothing is kept")
     granted = _grant_in_force(sess, trader, broker)
     text = cs.broker_text(granted.terms_version) if granted is not None else None
     if text is None or not text.names(broker):
         raise NoConsentInForce("no broker grant in force names this broker; nothing is kept")
+    if not text.keeps_app(broker):
+        raise NoConsentInForce("the grant in force does not say this app is kept; nothing is kept")
     fernet = Fernet(file_key.encode())
     key_ct = fernet.encrypt(api_key.encode()).decode()
     secret_ct = fernet.encrypt(api_secret.encode()).decode()
