@@ -7,8 +7,11 @@ version that names Google is signed (rikk's ruling, 22 Dec 2026).
 An account is found by Google's own id for the Google account (``sub``), never by its email:
 an email can change hands, the id can't. A Google account Scope doesn't know chooses a login id
 once, by sign-up's own rules (``routes_identity.login_id_held``), and the account it makes has
-no password (``auth.no_password``). Signed in, a trader with a password may connect Google on
-/account and disconnect it again; an account whose only way in is Google can't disconnect it.
+no password (``auth.no_password``), and Google's email, which Google has verified, is its
+recovery email from the start. Signed in, a trader with a password may connect Google on
+/account and disconnect it again; connecting gives Google's email as the recovery email only if
+he has none. An account whose only way in is Google can't disconnect it until he sets a
+password there.
 
 Every refusal is one line on the sign-in page, the same for each cause, so a page never says
 which check failed; the cause goes to the log.
@@ -25,7 +28,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from services.production.accounts import auth
+from services.production.accounts import auth, recovery
 from services.production.accounts import google_sign_in as gs
 from services.production.api import limits
 from services.production.api.routes_identity import (
@@ -52,7 +55,7 @@ log = logging.getLogger(__name__)
 
 DID_NOT_FINISH = "Google sign-in didn't finish. Try again."
 USED_ELSEWHERE = "That Google account is already used by another Scope account."
-ONLY_WAY_IN = "Your account has no password, so Google is how you sign in. It stays connected."
+ONLY_WAY_IN = "Set a password first, so you can still sign in without Google."
 LOGIN_ID_STEP = "/auth/google/login-id"
 
 
@@ -127,6 +130,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
             client_id=settings.google_client_id,
             client_secret=settings.google_client_secret,
             redirect_uri=_redirect_uri(request),
+            keys=request.app.state.google_keys,
             transport=getattr(request.app.state, "google_transport", None),
         )
     except gs.SignInRefused as refused:
@@ -157,6 +161,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
                         created_at=datetime.now(UTC),
                     )
                 )
+                _recovery_from_google(sess, trader.id, identity)
                 try:
                     sess.commit()
                 except IntegrityError:  # the same Google account was connected a moment ago
@@ -185,6 +190,25 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
         response, request, gs.NEW_ACCOUNT_COOKIE, gs.seal_new_account(identity, settings.secret_key)
     )
     return response
+
+
+def _recovery_from_google(sess, trader_id: int, identity: gs.Identity) -> None:
+    """Google's email, which Google has verified, as his recovery email, confirmed, unless he
+    already has one. No confirming email is sent: Google's check is the confirmation."""
+    held = sess.scalars(
+        select(m.RecoveryEmail).where(m.RecoveryEmail.trader_id == trader_id)
+    ).first()
+    if held is not None:
+        return
+    now = datetime.now(UTC)
+    sess.add(
+        m.RecoveryEmail(
+            trader_id=trader_id,
+            email=recovery.as_stored(identity.email),
+            created_at=now,
+            confirmed_at=now,
+        )
+    )
 
 
 def _login_id_page(request: Request, identity: gs.Identity, error: str | None = None):
@@ -250,6 +274,7 @@ def login_id_chosen(request: Request, login_id: str = Form(""), csrf_token: str 
                     created_at=datetime.now(UTC),
                 )
             )
+            _recovery_from_google(sess, trader.id, identity)
             sess.flush()
         except IntegrityError:  # the login id, or this Google account, was had a moment ago
             sess.rollback()
@@ -286,3 +311,35 @@ def disconnect(request: Request, csrf_token: str = Form(None)):
         sess.query(m.GoogleSignIn).filter(m.GoogleSignIn.trader_id == trader.id).delete()
         sess.commit()
         return account_page(request, sess, trader)
+
+
+@router.post("/account/google/password")
+def set_password(request: Request, password: str = Form(""), csrf_token: str = Form(None)):
+    """A Google-only account sets its first password, so Google can be disconnected and the
+    login id signs in too. An account that has a password changes nothing here. Setting it
+    changes the account's mark, so every older session ends; this one gets a new cookie."""
+    _on(request)
+    if not require_csrf(request, csrf_token):
+        return HTMLResponse("Form expired. Reload the page and try again.", status_code=403)
+    with make_session(request.app.state.engine) as sess:
+        trader = current_trader(request, sess)
+        if trader is None:
+            return RedirectResponse("/login", status_code=303)
+        if auth.has_password(trader.password_hash):
+            return account_page(request, sess, trader, status_code=400)
+        try:
+            trader.password_hash = auth.hash_password(password)
+        except auth.PasswordTooShort as short:
+            return account_page(request, sess, trader, google_error=str(short), status_code=400)
+        sess.add(
+            m.AdminAction(
+                actor=f"trader:{trader.id}",
+                action="password_set_google",
+                target=None,
+                at=datetime.now(UTC),
+            )
+        )
+        sess.commit()
+        response = RedirectResponse("/account#google", status_code=303)
+        _set_session_cookie(response, request, _session_for(request, trader))
+        return response
