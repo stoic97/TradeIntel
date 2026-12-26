@@ -175,3 +175,44 @@ def test_a_books_win_rate_says_it_counts_its_same_day_trades(client):
         assert re.fullmatch(
             r"Over its [\d,]+ same-day trades?: win rate \d+ of 100 · break-even \d+ of 100", said
         ), said
+
+
+# ---------- rikk's eleventh review (26 Dec 2026): Start here says what its two lines count ----------
+
+
+def test_start_here_carries_the_title_of_the_block_its_two_lines_come_from():
+    """ "7 or more trades: ... across 1,145 trades" never said it counts days: on the Behaviour
+    page the same two sides sit under "Your days by how many trades you took". Start here carries
+    that title, the words of the page its button opens."""
+    from decimal import Decimal
+    from types import SimpleNamespace as NS
+
+    from services.production.api import heroes as H
+    from services.production.api import home_groups as HG
+
+    most = H.Side("7 or more trades", Decimal(-900), 30, None, True, "days")
+    quiet = H.Side("1–2 trades", Decimal(200), 10, None, True, "days")
+    aha = NS(
+        title="Your days by how many trades you took",
+        gap=Decimal(1),
+        sides=(most, quiet),
+        worse=most,
+    )
+    screen = NS(aha=aha, hero=NS(key="behaviour", title="Scope into your behaviour"), blocks=[aha])
+    item = HG.hero_item(NS(name="Behaviour"), screen)
+    assert item["frame"] == "Your days by how many trades you took"
+
+
+def test_home_says_the_frame_above_the_two_lines():
+    from pathlib import Path
+
+    home = (
+        Path(__file__).resolve().parents[3] / "services/production/api/templates/scope/home.html"
+    ).read_text(encoding="utf-8")
+    lead = home[
+        home.index('<section class="home-lead"') : home.index(
+            "</section>", home.index('<section class="home-lead"')
+        )
+    ]
+    frame = lead.index('<p class="home-lead__frame">{{ starts.frame }}:</p>')
+    assert frame < lead.index("{%- for side in starts.sides %}"), lead
