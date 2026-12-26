@@ -59,7 +59,7 @@
     <dt>Rows set aside</dt><dd>{{ counted(set_aside.total, "row", "rows") }}
       {%- include "_set_aside_kinds.html" %}
     </dd>
-    <dt>Trades rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, "trade", "trades") }}</dd>
+    <dt>{{ unit_noun()|capitalize }} rebuilt</dt><dd>{{ counted(imp.trips_reconstructed, unit_noun(1), unit_noun()) }}</dd>
     {%- if calc is defined and calc %}
     <dt>Charges in the file</dt><dd>{{ charges_words.WHAT_WE_READ }}</dd>
     {%- endif %}

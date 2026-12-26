@@ -1,4 +1,4 @@
-"""Your accounts on the Account page: every connection and every uploaded tradebook, and its state.
+"""Your brokers on the Account page: every connection and every uploaded tradebook, and its state.
 
 One row per broker connection (``broker_connection`` and, for a broker signed in to with his own
 app, ``broker_app``) and one per broker whose tradebook he uploaded (his imports that a sync did
@@ -16,7 +16,7 @@ founder's ruling of 18 Dec on the broker-connect epic, carried in the registry's
   and a field for the fresh token, posted to that broker's own connect;
 - an uploaded tradebook: Connect {broker} where Scope has a connect for it and it is not already
   connected, and Add missing trades (the upload, for that broker). Deleting is not offered on the
-  card: the one deletion that exists removes his whole account, so it stays in Your settings.
+  card: the one deletion that exists removes his whole account, so it stays in Your data.
 
 For a broker whose API gives only the day's trades (the registry's ``today_only``), banners say
 what that leaves missing: the days before he connected, a trading day he did not sync, and a gap
@@ -28,7 +28,7 @@ The words are new and D9-signed by rikk, as founder, on the ticket (20 Dec 2026)
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from markupsafe import Markup, escape
 from sqlalchemy import select
@@ -38,11 +38,13 @@ from services.production.accounts import broker_connection as bc
 from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
 from services.production.db import models as m
 
-HEADING = "Your accounts"
 INTRO = (
     "Each broker you connected and each tradebook you uploaded. All of them feed your one record."
 )
-NOTHING = "Nothing connected or uploaded yet."
+NOTHING = "None yet."  # the Account page's own words, D9-signed by rikk (24 Dec): two links,
+NOTHING_CONNECT = "Connect a broker"  # so each half of the sentence opens what it names
+NOTHING_OR = "or"
+NOTHING_UPLOAD = "upload a tradebook"
 CONNECTED = "Connected"
 UPLOADED_BOOK = "Uploaded tradebook"
 
@@ -63,6 +65,7 @@ ON_DAY = "on {day}"
 REASONS = {
     "no_answer": "{broker} didn't answer",
     "not_carried": "your record has a file this sync can't add to",
+    "out_of_time": "{broker} took longer to send your trades than the sync could wait",
 }
 """Why a sync did not finish, by the kind ``broker_connection.SYNC_FAILED`` keeps."""
 
@@ -76,6 +79,8 @@ CONNECT = "Connect {broker}"
 ADD_MISSING = "Add missing trades"
 CONNECT_ANOTHER = broker_chip.CONNECT_ANOTHER
 UPLOAD_A_TRADEBOOK = "Upload a tradebook"
+OR_UPLOAD = "Or upload a tradebook"  # the hero's second way in, beside Connect {broker}
+OR_CONNECT = "Or connect a broker"  # the hero's second way in, beside Upload a tradebook
 
 NO_BOOK_TITLE = "Your trades from before you connected aren't here yet"
 NO_BOOK = (
@@ -93,6 +98,95 @@ GAP = (
     "tradebook covering {start} to {end} to fill the gap."
 )
 UPLOAD_BROKER = "Upload your {broker} tradebook"
+
+UPLOADS_SHOWN = 5
+"""How many uploads the Account page lists beside these rows, newest first: the page's data is
+decided here, not in the route that draws it."""
+
+UP_TO_DATE_DAYS = 1
+"""His record is up to date while his last trade is at most this many trading days behind: today's
+trades are not in yet, so nothing is missing."""
+FRESH_DAYS = 7
+"""Up to this many trading days behind the hero says how many; after that, where his file ends."""
+UP_TO_DATE = "Up to date."
+DAYS_OLD = "Your latest trades are {n} days old."
+FILE_ENDS = "Your file ends {day}. Everything Scope shows stops there."
+
+
+def trading_days_behind(last: date, today: date) -> int:
+    """The trading days after ``last``, up to and including ``today``, as the after-close sync
+    counts a trading day (``broker_sync.trading_day``, on the exchange calendar the missed days
+    read). A weekday that calendar has no data for counts, as the sync runs on it: his record is
+    never called up to date because the calendar has run out."""
+    from services.production.api import broker_sync
+
+    days = (last + timedelta(days=n) for n in range(1, (today - last).days + 1))
+    return sum(broker_sync.trading_day(d) != broker_sync.CLOSED for d in days)
+
+
+def record(sess: Session, trader: m.Trader) -> dict | None:
+    """The hero's Your record: his trades and the span Home's Account progress prints, both from
+    ``how_you_got_here.build`` (so the two pages never name different dates), and how fresh it is
+    today, the IST day Home's stale-file line reads (``year_view.today``): the line as he reads
+    it, and its tone (``ok`` or ``old``). None only when he has no trades."""
+    from services.production.api import how_you_got_here as how
+    from services.production.api import year_view
+    from services.production.mirror import loader
+
+    trips, imp = loader.load_for(sess, trader)
+    if not trips:
+        return None
+    view = how.build(trips, imp)
+    behind = trading_days_behind(date.fromisoformat(view["last_day"]), year_view.today())
+    tone = "ok"
+    if behind <= UP_TO_DATE_DAYS:
+        fresh = UP_TO_DATE
+    elif behind <= FRESH_DAYS:
+        fresh = DAYS_OLD.format(n=formatting.count(behind))
+    else:
+        tone = "old"
+        fresh = FILE_ENDS.format(day=formatting.day(view["last_day"]))
+    return {
+        "trades": view["trades"],
+        "first_day": view["first_day"],
+        "last_day": view["last_day"],
+        "days": view["days"],
+        "tone": tone,
+        "fresh": fresh,
+    }
+
+
+NOT_SET = (
+    "Not set yet. Tell Scope your limit, and it shows how many of your trades lost more than it, "
+    "and what the part past it came to."
+)
+SET = "{amount} · see which of your trades lost more than that"
+"""Settings' most he'd lose on one trade, which opens /budget. Not set, what /budget's "Try a
+number against your own losses" read shows; set, the trades /budget counts past his number. If
+that page changes what it shows, these change with it. Signed by rikk on the ticket, 23 Dec."""
+
+
+def your_data() -> tuple[str, str]:
+    """Your data's lines: the door's own two signed lines on data, read from door.LINES, so a
+    change of the door's wording reaches the Account page with no edit here."""
+    from services.production.api import door
+
+    return door.LINES[1], door.LINES[3]
+
+
+def most_you_lose(sess: Session, trader: m.Trader) -> str:
+    """Settings' line: NOT_SET, or his latest number (routes_budget._latest) as /budget's own
+    history writes it, in rupees or as a per cent of his capital."""
+    from services.production.api import routes_budget
+
+    latest = routes_budget._latest(sess, trader)
+    if latest is None:
+        return NOT_SET
+    if latest.unit == "INR":
+        amount = formatting.rupees(latest.value, signed=False)
+    else:
+        amount = f"{latest.value}% of {formatting.rupees(latest.capital_amount, signed=False)}"
+    return SET.format(amount=amount)
 
 
 def ago(at: datetime, now: datetime) -> str:
@@ -142,6 +236,21 @@ class Row:
     @property
     def kind_label(self) -> str:
         return CONNECTED if self.kind == "connected" else UPLOADED_BOOK
+
+    @property
+    def client_id_label(self) -> str:
+        """The locked account's label on the token reconnect form."""
+        return CLIENT_ID_LABEL.format(broker=self.broker.name)
+
+    @property
+    def reconnect_label(self) -> str:
+        """The token reconnect form's button."""
+        return RECONNECT_WITH_TOKEN.format(broker=self.broker.name)
+
+    @property
+    def connect_label(self) -> str:
+        """The hero's Connect {broker}, for an uploaded tradebook Scope can connect."""
+        return CONNECT.format(broker=self.broker.name)
 
     @property
     def where(self) -> str:

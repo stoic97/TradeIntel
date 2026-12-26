@@ -111,8 +111,13 @@ option that expired that day stays "settlement not known yet".
 An underlying with no day files yet is left alone until it is seeded with the split script. The
 sync never builds a series from nothing a day at a time.
 
-The day's login can place orders. It is kept only encrypted with `SCOPE_FILE_KEY`, decrypted only
-by the sync, and never written to a log, a page, an error or the admin trail. The laptop's own
+The day's login cannot place orders. The Fyers app the server uses (made 23 Dec 2026) has Profile
+details, Transaction info, Historical data, and Quotes and market data; order placement is not
+granted (TICKET-1412). The founder connects it each trading morning, on his own Fyers account, and
+nobody else uses his sign-in (ruling of 24 Dec 2026). TICKET-1440 will replace the daily sign-in:
+the server renews the token itself from Fyers' 15-day refresh token. The login is still kept only
+encrypted with `SCOPE_FILE_KEY`, decrypted only by the sync, and never written to a log, a page, an
+error or the admin trail. The laptop's own
 Fyers token file is for local checks only: never copy it to the server, a test or a log.
 
 ## Backups, and the copy kept off the server

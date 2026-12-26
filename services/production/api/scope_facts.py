@@ -443,6 +443,8 @@ def _state(key: str, ctx: dict) -> str:
         return "not-enough"  # every trade was held past its day
     if key == "held" and not ctx["trips"]:
         return "not-enough"  # no trade to put in a row
+    if key == "held" and not mx.timed_trips(ctx["trips"]):
+        return "no-times"  # a hold needs both its times: a day-level file gives neither
     if key == "hidden" and not any(r.state is COUNTED for r in ctx["book_halves"]):
         return "not-enough"  # no book has the minimum of same-day trades
     if key == "charges" and not ctx["charges"].included:
@@ -1763,6 +1765,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
             "finding": findings.of(key),  # both labels, or Unlabelled before any page
             "title": S.title_of(key, len(ctx["worst_days"].days)),
             "state": state,
+            "missing": S.state_missing(key, state),  # TICKET-1464: the field it lacks, named
             "figure": str(lead),
             "opens": opens,
             "lead_figure": Figure(lead.value, lead.noun, of=lead.of, opens=opens),
@@ -1903,7 +1906,7 @@ def facts(ctx: dict, imp) -> dict[str, dict]:
         if out["money"]["see_all"]
         else S.groups("money", ctx, only=ctx["held_past_day"].trips),
     )
-    out["money"]["peak_fall"] = peak_fall.view(trips)  # his deepest fall from a peak
+    out["money"]["peak_fall"] = peak_fall.view(trips, S.printed(ctx))  # his deepest fall
     out["share"]["worst_day_count"] = len(ctx["worst_days"].days)
     c = ctx["risk"].counts
     out["risk"]["nothing"] = c[s.RiskUnitSourceV1.UNAVAILABLE] + c[s.RiskUnitSourceV1.INFERRED_ATR]
@@ -2403,6 +2406,7 @@ def _list_row(f, fig: dict, item: dict) -> dict:
         "title": fig["title"],
         "href": S.fact_href(f.key),
         "state": state,
+        "missing": fig.get("missing"),
         "said": None if state else Figure(item["figure"], item.get("noun") or fig["noun"]),
         "of": (item.get("label") or "").replace("\n", " "),
         "finding": fig["finding"],

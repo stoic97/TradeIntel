@@ -29,8 +29,9 @@ from services.production.api.routes_upload import (
     read_current_again,
 )
 from services.production.charges import brokerage, compute, declared, record, statement
+from services.production.charges import waterfall as W
 from services.production.ctr.intake import confirmed as cols
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import constants as k
@@ -114,6 +115,32 @@ def brokerage_view(sess, trader: m.Trader, imp: m.Import) -> BrokerageView | Non
     )
 
 
+def own_view(sess, trader: m.Trader, imp: m.Import) -> dict | None:
+    """The step's figures where his charges are his broker's own, from the file he uploaded or
+    his connection: the result before them, their total under their own label, any the rate
+    table worked out beside them (a joined record's trade-level days), and the result after.
+    Read from the waterfall, so the step and "Where the money went" say the same figures. None
+    where they are not his broker's own."""
+    via = record.own_charges(sess, imp)
+    broker = record.broker_name(imp) if via else None
+    if via is None or broker is None:
+        return None
+    entries = W.load(sess, trader, imp)
+    wf = W.build(entries, None)
+    own = sum((s.amount for s in wf.steps if s.key == "own"), Decimal(0))
+    # a connection's trades its broker sent with no charges: theirs were worked out, counted
+    worked_out = sum(1 for e in entries if e.source == "calculated") if via == "connection" else 0
+    return {
+        "label": W.own_name(broker, via),
+        "already": words.OWN_ALREADY[via].format(broker=broker),
+        "before": wf.before,
+        "own": own,
+        "other": wf.charges - own,
+        "after": wf.after,
+        "worked_out": words.worked_out_line(broker, worked_out, outcomes.unit_of(imp)),
+    }
+
+
 def _step(
     request: Request,
     sess,
@@ -128,6 +155,9 @@ def _step(
     no_reader_line = _no_reader_line(sess, imp)
     mine = brokerage_view(sess, trader, imp)
     calc = charges_line.of(sess, imp)
+    own = own_view(sess, trader, imp)
+    if own is not None and not own["other"]:
+        mine = None  # his broker's own figures: no brokerage of ours is in them
     # Said from the record, never from the address: the figure shown is the one in force.
     saved = mine if (mine is not None and done == mine.broker) else None
     plan_lines = (
@@ -137,9 +167,10 @@ def _step(
         request,
         "charges.html",
         status_code=status_code,
-        title=words.STEP_TITLE if calc else "Add charges",
+        title=words.STEP_TITLE if calc or own else "Add charges",
         imp=imp,
         calc=calc,
+        own=own,
         picks=PICKS,
         gross=record.gross_of(sess, imp),
         charges=record.build(sess, trader, imp),
@@ -186,7 +217,7 @@ async def add_file(
         if early is not None:
             return early
         trader, imp = found
-        if _no_reader_line(sess, imp) is not None:
+        if _no_reader_line(sess, imp) is not None or record.own_charges(sess, imp) is not None:
             return _step(request, sess, trader, imp, status_code=400, error=words.NOTHING_ADDED)
         if not charges_open(request):
             limits.count_refusal(request, limits.UNVERIFIED_MAP)

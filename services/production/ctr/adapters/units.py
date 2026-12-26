@@ -6,8 +6,9 @@ together, so eight round trips in one contract on one day are one line. A count 
 is a count of contract-days, and a page that said "trades" for it would be wrong
 (definitions_v1.md, "What a record counts").
 
-The unit is decided once, by the reader that read the file (``outcomes.Adapter.unit``), and
-every page that counts reads it from there: its noun, and the one line saying why.
+The unit is decided once, from the record's days (``outcomes.unit_of``, ``of_days``): a day
+whose lines have no times is one line per contract per day. Every page that counts reads it from
+there: its noun, and the one line saying why.
 
 The record's unit is made ``current`` where its trips are loaded (``loader.load_for``, which
 every record page reads through), and a page is drawn under ``counting`` its record's unit
@@ -35,6 +36,9 @@ class Unit:
     of day, back-in times, the after-a-loss sequence, holding time, losing runs) is left out."""
     line: str = ""
     """Said once on a page that counts, where the unit isn't a trade: why it isn't."""
+    days: int = 0
+    """For a record that mixes the two: how many of its days are day-level, said before
+    ``line`` (``of_days``)."""
 
     def noun(self, n: int) -> str:
         return self.one if n == 1 else self.many
@@ -52,6 +56,30 @@ CONTRACT_DAY = Unit(
         "counts contract-days here, not single trades. A Trade History file gives every trade."
     ),
 )
+
+
+MIXED_ONE = (
+    "day comes from your Global Transactions file, one line per contract per day, so Scope "
+    "counts contract-days on that day."
+)
+MIXED_MANY = (
+    "days come from your Global Transactions file, one line per contract per day, so Scope "
+    "counts contract-days on those days."
+)
+"""After the count of a record's day-level days, where its other days give single trades. The
+ticket's own words, extended; pending D9."""
+
+
+def of_days(day_level: int, every: int) -> Unit:
+    """What a record counts, from its days: a day whose lines have no times is a day-level day
+    (one line per contract per day). None, trades; every one, contract-days; some, trades, with
+    the line naming how many days are contract-days."""
+    if day_level == 0:
+        return TRADE
+    if day_level >= every:
+        return CONTRACT_DAY
+    line = MIXED_ONE if day_level == 1 else MIXED_MANY
+    return Unit("trade", "trades", single_trades=False, line=line, days=day_level)
 
 
 _CURRENT: ContextVar[Unit] = ContextVar("record_unit", default=TRADE)

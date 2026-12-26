@@ -98,6 +98,52 @@ def stated(sess: Session, imp: m.Import | None) -> bool:
     )
 
 
+OWN_CHARGES_READERS = ("dhan_global", "dhan_joined")
+"""Readers whose file states the broker's own charges row by row (``ParseResult.fill_charges``):
+a trade they price is source "statement" from that file, not from a separate charges file."""
+FETCHED_CHARGES_READER = "dhan_tradebook"
+"""Dhan's trade-level reader: its rows state their own charges only where a connection fetched
+them with Dhan's (``dhan_tradebook.CHARGED_HEADER``), so it is asked row by row."""
+
+
+def own_charges(sess: Session, imp: m.Import | None) -> str | None:
+    """Where this import's broker's own charges came from, as the record says: "connection"
+    for a broker connection's fetch, "file" for the trader's own file that states them (Dhan's
+    Global Transactions), None where none of its charges are the broker's own from the file it
+    was read from: a tradebook with a charges column, a separate charges file, the rate table.
+    The one question the charges step and "Where the money went" ask for their label."""
+    if imp is None or not stated(sess, imp):
+        return None
+    adapter_id = imp.adapter_id or ""
+    own_reader = adapter_id.startswith(OWN_CHARGES_READERS)
+    if not own_reader and not (
+        adapter_id.startswith(FETCHED_CHARGES_READER) and _rows_state_charges(sess, imp)
+    ):
+        return None
+    return "connection" if imp.export_date_source == "connection" else "file"
+
+
+def _rows_state_charges(sess: Session, imp: m.Import) -> bool:
+    """Whether any row this import read states its trade's own charges: a Dhan connection's
+    fetched trade (``dhan_tradebook.CHARGED_HEADER``), not a separate charges file's day."""
+    from services.production.ctr.adapters import dhan_tradebook
+
+    rows = sess.scalars(
+        select(m.ImportRow.raw_text).where(
+            m.ImportRow.import_id == imp.id, m.ImportRow.status == "PARSED"
+        )
+    )
+    return any(dhan_tradebook.states_charges(line) for line in rows)
+
+
+def broker_name(imp: m.Import) -> str | None:
+    """The broker his record was read from, as its reader names it ("Dhan")."""
+    from services.production.ctr.intake import outcomes
+
+    adapter = outcomes.adapter_for(imp.adapter_id)
+    return adapter.file_map().broker if adapter else None
+
+
 def known(sess: Session, imp: m.Import | None) -> bool:
     """Whether this import's charges are known: in the file, worked out by us from the rate
     table, or his broker's own. The one question every page's gross wording follows;

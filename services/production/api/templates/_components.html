@@ -149,7 +149,7 @@
     desktop wedge's own words: what the figure is, what it is of, and a link to the fact. It sits in
     the phone dial's own box, so it shows and hides with it. Server-drawn; no script. -#}
 {% macro dial_list(rows) -%}
-<ul class="scope__list">{% for r in rows %}<li class="scope__list-row" data-fact="{{ r.key }}" data-known="{{ r.finding|known }}" data-rung="{{ r.finding|rung }}"><a href="{{ r.href }}"><span class="scope__list-title">{{ r.title }}</span> <span class="scope__list-said">{% if r.state == "not-enough" %}Not enough trades yet.{% elif r.state == "unworked" %}Not worked out yet.{% elif r.state == "no-prices" %}No price series for your dates.{% elif r.state == "no-times" %}No times in your file.{% elif r.state %}Not in your file.{% else %}<span class="num">{{ r.said }}</span>{% if r.of %} {{ r.of }}{% endif %}{% endif %}</span></a></li>{% endfor %}</ul>
+<ul class="scope__list">{% for r in rows %}<li class="scope__list-row" data-fact="{{ r.key }}" data-known="{{ r.finding|known }}" data-rung="{{ r.finding|rung }}"><a href="{{ r.href }}"><span class="scope__list-title">{{ r.title }}</span> <span class="scope__list-said">{% if r.state == "not-enough" %}Not enough trades yet.{% elif r.state == "unworked" %}Not worked out yet.{% elif r.state == "no-prices" %}No price series for your dates.{% elif r.missing %}{{ r.missing }}.{% elif r.state %}Not in your file.{% else %}<span class="num">{{ r.said }}</span>{% if r.of %} {{ r.of }}{% endif %}{% endif %}</span></a></li>{% endfor %}</ul>
 {%- endmacro %}
 
 {#- A page's dial at both of the kit's sizes, and CSS shows the one that fits: its words differ
@@ -241,7 +241,8 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}<
 
 {#- The bar at the top of a fact page: the lens (the chapter's dial at 56 px, this fact
     lit) and the path. Tapping the lens or the chapter goes up one level. On the phone
-    a long chapter name is cut to fit (api/dial.py, crumb). -#}
+    a long chapter name is cut to fit (api/dial.py, crumb). A page named as its chapter is
+    said once, as the page he is on; the lens still goes up to the chapter. -#}
 {#- His max drawdown in one line: how deep, from its peak's day to its bottom's. The money page
     says it, and the list of the fall's trades is headed with it. -#}
 {% macro drawdown_line(amount, from_day, to_day) -%}
@@ -255,7 +256,9 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}<
   <a class="path__lens" href="{{ chapter_href }}" aria-label="Scope out to {{ chapter }}"><svg class="path__lens-svg" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">{% for part in ("outer", "lit", "minor", "mid", "major", "inner", "div", "arc", "ring", "disc") %}<path class="lens__{{ part }}" d="{{ lens[part] }}"/>{% endfor %}</svg></a>
   <span class="path__crumbs{% if short %} path__crumbs--short{% endif %}">
     <a class="path__link" href="{{ scope_href }}">Scope</a><span class="path__sep" aria-hidden="true">›</span>
+    {%- if chapter != fact %}
     <a class="path__link" href="{{ chapter_href }}" title="{{ chapter }}" aria-label="{{ chapter }}">{{ name }}</a><span class="path__sep" aria-hidden="true">›</span>
+    {%- endif %}
     <span class="path__current" aria-current="page">{{ fact }}</span>
   </span>
 </nav>

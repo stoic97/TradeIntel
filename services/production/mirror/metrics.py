@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -549,6 +549,17 @@ def _whole_percent(part: Decimal, whole: Decimal) -> Decimal:
     return max(Decimal(1), (part / whole * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def period_result(nets: Iterable[Decimal]) -> Decimal:
+    """His result for the whole period: every trade's net added up, exact, once.
+
+    The one place the record's result is made. Home's Net P&L, Scope's whole-period result (the
+    dial's centre) and the charges page's After charges all read it, so the three print one
+    figure: the page cuts it to the rupee once, as every rupee figure is cut. Each trade cut on
+    its own and then added would land a rupee or more away over many trades with paise.
+    """
+    return sum(nets, Decimal(0))
+
+
 def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
     """The five worst days' losses as a share of all losing days (definitions 1).
 
@@ -562,15 +573,15 @@ def share_of_losses(trips: list[Trip]) -> ShareOfLosses:
     counts every day he opened a trade on, as every page that says "trading days" does.
     """
     worst = five_worst_days(trips)
+    total = period_result(t.net for t in trips)
     if worst.state is not s.ResultState.COUNTED_FACT:
         return ShareOfLosses(
-            Decimal(0), Decimal(0), None, False, 0, Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE
+            Decimal(0), total, None, False, 0, Decimal(0), s.ResultState.INSUFFICIENT_SAMPLE
         )
 
     same_day = same_day_trips(trips)
     series = daily_series(same_day)
     opened_on = len({t.trading_day for t in trips})
-    total = sum((t.net for t in trips), Decimal(0))
     worst_days = {d.trading_day for d in worst.days}
     other_trips = [t for t in same_day if t.trading_day not in worst_days]
     other_days = {t.trading_day for t in other_trips}
@@ -651,8 +662,31 @@ def has_times(trip: Trip) -> bool:
 
 
 def timed_trips(trips: list[Trip]) -> list[Trip]:
-    """The trades whose times the file gave: every trade of a file with times."""
+    """The trades whose times the file gave: every trade of a file with times.
+
+    The one check every figure that needs a time of day or a hold reads through (the hour a
+    trade was opened, how long it was held, the weekday-and-hour grid, the style read from the
+    median hold): a trade without its times is left out of it, never given midnight's."""
     return [t for t in trips if has_times(t)]
+
+
+def untimed(trips: list[Trip]) -> int:
+    """How many of these trades a figure read through ``timed_trips`` leaves out."""
+    return len(trips) - len(timed_trips(trips))
+
+
+NO_TIMES = "No times in your file"
+"""Said in place of a figure that needs times, on a record whose file gave none (D9-signed on
+the ticket that read Dhan's Global Transactions file)."""
+
+UNTIMED_ONE = "contract-day with no time is left out."
+UNTIMED_MANY = "contract-days with no times are left out."
+"""After the count of a record's day-level lines a time-based figure leaves out, where some
+trades have their times and some don't. New words, pending D9."""
+
+
+def untimed_words(n: int) -> str:
+    return UNTIMED_ONE if n == 1 else UNTIMED_MANY
 
 
 def held_past_day(trips: list[Trip]) -> HeldPastDay:

@@ -1,9 +1,13 @@
 {#- His first 30 minutes against the rest, as Your numbers counts them. -#}
 {% from "scope/hero/_forms.html" import behind, pair, split_bar %}
 <h2 class="card-title numbers__heading" id="opening-title">{{ b.title }}</h2>
+{%- if b.data.no_times %}
+{% with f=b.data.f %}{% include "scope/_state.html" %}{% endwith %}
+{%- else %}
 {{ pair(b.sides) }}
 {{ split_bar(b.sides, b.split) }}
 {{ behind(b.trades, b.href, b.which) }}
 <details class="hero-numbers" id="opening"><summary class="link">As numbers</summary>
 {% with first_half_hour=b.data %}{% include "_opening_numbers.html" %}{% endwith %}
 </details>
+{%- endif %}

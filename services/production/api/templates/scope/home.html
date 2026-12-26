@@ -10,6 +10,7 @@
 {% from "scope/_start_here.html" import group_said, group_list %}
 {% from "scope/hero/_forms.html" import side_line %}
 {% from "_rules_line.html" import rules_line %}
+{% from "_missing.html" import fix_line %}
 {% block stage %}
 <header class="stage stage--home on-navy">
   <div class="stage__bar">{{ home_lockup() }}</div>
@@ -37,6 +38,7 @@
   <h1 class="title fact__title home__verdict">{{ verdict_sentence(verdict, record_total, record_books) }}</h1>
   {%- set detail = verdict_detail(verdict) %}{% if detail|trim %}
   <p class="body home__verdict-detail">{{ detail }}</p>{% endif %}
+  {%- if fix is defined and fix %}{{ fix_line(fix) }}{% endif %}
   {% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}
   {#- Start here, then the dial's other three parts: the dial's words, read after the headline, so
       the shaded wedge is said once (rikk's review of 25 Dec 2026). #}

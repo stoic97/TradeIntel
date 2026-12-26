@@ -57,7 +57,7 @@ def _earlier(sess, request: Request, imp) -> H.Record | None:
     if before is None:
         return None
     trader = reader(request, sess)
-    trips, _imp = loader.load_for(sess, trader, before)
+    trips, _imp = loader.load_for(sess, trader, before, current=False)
     chosen = getattr(request.state, "report_chosen", None)
     shown = RF.apply(trips, chosen, None) if chosen is not None else trips
     if not shown:
