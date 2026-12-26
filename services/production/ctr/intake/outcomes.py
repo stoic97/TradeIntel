@@ -143,6 +143,8 @@ ADAPTERS: tuple[Adapter, ...] = (
         header=dhan_tradebook.HEADER,
         filemap_path=ADAPTER_DIR / "dhan_filemap.yaml",
         parse=dhan_tradebook.parse,
+        # a connection's fetch: the export's columns, then each trade's own charges
+        also_headers=(dhan_tradebook.CHARGED_HEADER,),
     ),
     Adapter(
         adapter_id=dhan_global.FORMAT_ID,

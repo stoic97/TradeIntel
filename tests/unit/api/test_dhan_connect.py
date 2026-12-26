@@ -228,7 +228,8 @@ def test_the_record_keeps_earlier_days_and_takes_the_fetched_ones_from_the_first
     ]
     text = dt.record_text([earlier], dt.to_tradebook(later), from_day=date(2026, 10, 15))
     lines = text.strip().splitlines()
-    assert lines[0] == ",".join(dhan_tradebook.HEADER)
+    # the export's columns, then each fetched trade's own charges
+    assert lines[0] == ",".join(dhan_tradebook.CHARGED_HEADER)
     days = sorted(line.split(",")[0] for line in lines[1:])
     assert days == ["2026-10-14"] * 4 + ["2026-10-15"] * 2
 
