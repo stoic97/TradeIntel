@@ -30,29 +30,38 @@ def _offers(page: str, words: str) -> list[str]:
     return [t for t in found if html_lib.unescape(re.sub(r"<[^>]+>", "", t)).strip() == words]
 
 
+UPLOAD_OFFERS = (f"{ya.UPLOAD_A_TRADEBOOK} ›", ya.OR_UPLOAD)
+"""The hero's upload: its button, or the line beside a broker's Connect (TICKET-1403)."""
+
+
+def _uploads(page: str) -> int:
+    return sum(len(_offers(page, words)) for words in UPLOAD_OFFERS)
+
+
 def _your_accounts(page: str) -> str:
-    found = re.search(r'<section class="your-accounts".*?</section>', page, flags=re.S)
-    assert found, "no Your accounts on /account"
+    # The Account page as one story: the hero offers the upload and another broker, once.
+    found = re.search(r'<section class="hs-ap on-navy ax-hero".*?</section>', page, flags=re.S)
+    assert found, "no hero on /account"
     return found.group(0)
 
 
 def test_with_nothing_uploaded_the_page_offers_the_upload_once(client):
     page = _account(client)
-    assert len(_offers(page, ya.UPLOAD_A_TRADEBOOK)) == 1
+    assert _uploads(page) == 1
 
 
 def test_with_an_upload_the_page_offers_the_upload_once(client):
     upload(client, content=SAME_DAY_AS_CONSOLE.encode(), name="tradebook-ZZ0001.csv")
     page = _account(client)
-    assert len(_offers(page, ya.UPLOAD_A_TRADEBOOK)) == 1
+    assert _uploads(page) == 1
 
 
 def test_the_one_upload_is_the_link_in_your_accounts(client):
     page = _account(client)
-    assert len(_offers(_your_accounts(page), ya.UPLOAD_A_TRADEBOOK)) == 1
+    assert _uploads(_your_accounts(page)) == 1
     assert "account__upload" not in page
 
 
 def test_connect_another_broker_is_still_offered(client):
     page = _account(client)
-    assert len(_offers(_your_accounts(page), ya.CONNECT_ANOTHER)) == 1
+    assert len(_offers(_your_accounts(page), ya.OR_CONNECT)) == 1

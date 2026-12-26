@@ -5,7 +5,11 @@ with its time, ``dhan_tradebook``) and Global Transactions (one row per contract
 Dhan's own charges and no times, ``dhan_global``). Read together they make one record:
 
 * **A day both files cover is read from the trade-level file.** That day's Global rows are
-  set aside with ``COVERED``, counted and kept like every set-aside row, never dropped.
+  set aside with ``COVERED``, counted and kept like every set-aside row, never dropped. The
+  trade-level file has no charges, so each set-aside row's charges (Dhan's own, per contract per
+  day) go to that day's trade-level fills of its contract, by their value, to the paisa, the
+  last fill taking what rounding leaves (``fill_charges``). A day only the trade-level file has
+  carries no charges from the file: the rate table prices it, as before.
 * **A day only in Global keeps its day-level trades,** with their charges and no times.
 * **A position opened in one file and closed in the other is one trade,** because every fill
   is paired together, oldest first, as one file's are.
@@ -20,12 +24,15 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Iterable
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from services.production.ctr.adapters import dhan_global, dhan_tradebook, table
 from services.production.ctr.adapters.base import ParseResult, Rejection
 from services.production.ctr.adapters.table import RowRejected
+from services.shared.schemas.ctr_v1 import Fill
 
 FORMAT_ID = "dhan_joined_v1"
 JOINED_LINE = "Dhan files read together"
@@ -41,6 +48,7 @@ GLOBAL_HEADER_LINE = ",".join(dhan_global.HEADER)
 IST = ZoneInfo("Asia/Kolkata")
 
 _TRADE, _GLOBAL, _HEADING = "trade", "global", "heading"
+_CENT = Decimal("0.01")
 
 
 def _cells(line: str) -> list[str]:
@@ -100,6 +108,40 @@ def _mapped(rejected: list[Rejection], offsets: list[int]) -> list[Rejection]:
     return [Rejection(offsets[r.row - 2], r.reason, r.raw) for r in rejected]
 
 
+def _value(fill: Fill) -> Decimal:
+    return fill.trade_value if fill.trade_value is not None else fill.price * fill.quantity
+
+
+def _covered_charges(
+    fills: list[Fill], covered: list[str], *, trader_id: str, raw_hash: str
+) -> dict[str, Decimal]:
+    """The set-aside Global rows' charges given to the trade-level fills of their contract and
+    day, shared by the fills' value; a row with no such fill gives its charges to none."""
+    rows = dhan_global.parse([GLOBAL_HEADER_LINE, *covered], trader_id=trader_id, raw_hash=raw_hash)
+    stated: dict[tuple[str, date], Decimal] = {}
+    for g in rows.fills:
+        key = (g.contract_key, g.ts.astimezone(IST).date())
+        stated[key] = stated.get(key, Decimal(0)) + rows.fill_charges.get(g.fill_id, Decimal(0))
+    groups: dict[tuple[str, date], list[Fill]] = {}
+    for f in fills:
+        key = (f.contract_key, f.ts.astimezone(IST).date())
+        if key in stated:
+            groups.setdefault(key, []).append(f)
+    out: dict[str, Decimal] = {}
+    for key, group in groups.items():
+        group.sort(key=lambda f: (f.ts, f.side.value, f.fill_id))
+        total, value = stated[key], sum((_value(f) for f in group), Decimal(0))
+        if value <= 0:
+            continue
+        left = total
+        for i, f in enumerate(group):
+            last = i == len(group) - 1
+            share = left if last else (total * _value(f) / value).quantize(_CENT, ROUND_HALF_UP)
+            left -= share
+            out[f.fill_id] = out.get(f.fill_id, Decimal(0)) + share
+    return out
+
+
 def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) -> ParseResult:
     """Read the joined text: each line by its own file's reader, the trade-level file winning
     the days both cover."""
@@ -122,10 +164,12 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
 
     rejected = [Rejection(at, table.NOT_A_TRADE, line) for at, line in by_kind[_HEADING]]
     kept: list[tuple[int, str]] = []
+    set_aside: list[str] = []
     for at, line in by_kind[_GLOBAL]:
         cells = _cells(line)
         if _day_of(cells) in covered:
             rejected.append(Rejection(at, COVERED, ",".join(cells)))
+            set_aside.append(line)
         else:
             kept.append((at, line))
     b = dhan_global.parse(
@@ -144,7 +188,10 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         rejected=sorted(rejected, key=lambda r: r.row),
         fees_available=False,
         rows_read=read_a + read_b,
-        fill_charges=dict(b.fill_charges),
+        fill_charges={
+            **b.fill_charges,
+            **_covered_charges(a.fills, set_aside, trader_id=trader_id, raw_hash=raw_hash),
+        },
     )
 
 

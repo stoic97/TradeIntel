@@ -98,6 +98,32 @@ def stated(sess: Session, imp: m.Import | None) -> bool:
     )
 
 
+OWN_CHARGES_READERS = ("dhan_global", "dhan_joined")
+"""Readers whose file states the broker's own charges row by row (``ParseResult.fill_charges``):
+a trade they price is source "statement" from that file, not from a separate charges file."""
+
+
+def own_charges(sess: Session, imp: m.Import | None) -> str | None:
+    """Where this import's broker's own charges came from, as the record says: "connection"
+    for a broker connection's fetch, "file" for the trader's own file that states them (Dhan's
+    Global Transactions), None where none of its charges are the broker's own from the file it
+    was read from: a tradebook with a charges column, a separate charges file, the rate table.
+    The one question the charges step and "Where the money went" ask for their label."""
+    if imp is None or not (imp.adapter_id or "").startswith(OWN_CHARGES_READERS):
+        return None
+    if not stated(sess, imp):
+        return None
+    return "connection" if imp.export_date_source == "connection" else "file"
+
+
+def broker_name(imp: m.Import) -> str | None:
+    """The broker his record was read from, as its reader names it ("Dhan")."""
+    from services.production.ctr.intake import outcomes
+
+    adapter = outcomes.adapter_for(imp.adapter_id)
+    return adapter.file_map().broker if adapter else None
+
+
 def known(sess: Session, imp: m.Import | None) -> bool:
     """Whether this import's charges are known: in the file, worked out by us from the rate
     table, or his broker's own. The one question every page's gross wording follows;

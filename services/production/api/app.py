@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from services.production.accounts import google_sign_in
 from services.production.api import (
     chance,
     connect_sync,
@@ -88,7 +89,7 @@ findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Fin
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
 file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
-your_accounts.register(TEMPLATES.env)  # the consent's "your settings" links to Your accounts
+your_accounts.register(TEMPLATES.env)  # the consent's "your settings" links to Your brokers
 
 
 def code_version() -> str:
@@ -117,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(head_requests.HeadAsGet)  # innermost: added first
     app.add_middleware(limits.BodyCap, refuse=_body_too_large)
     app.state.since_restart = limits.SinceRestart()
+    app.state.google_keys = google_sign_in.GoogleKeys()
     app.state.started_at = datetime.now(UTC)
     app.add_middleware(limits.ErrorCount)
     app.add_middleware(request_log.RequestLog)  # outermost: it times and writes every request

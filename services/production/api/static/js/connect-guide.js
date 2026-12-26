@@ -25,7 +25,7 @@
     var blocked = dock.querySelector(".guide__blocked");
     var url = dock.getAttribute("data-url");
     var redirect = dock.getAttribute("data-redirect");
-    var store = "scope.connectGuide." + dock.getAttribute("data-broker");
+    var store = "scope.connectGuide." + (dock.getAttribute("data-store") || dock.getAttribute("data-broker"));
     var openLabel = opener.textContent;
     var did = { opened: false, redirect: false };
     var at = 0;
