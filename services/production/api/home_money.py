@@ -4,8 +4,9 @@
 
 * **Before charges, Charges, Your result** are Home's Know your numbers trio
   (``home_numbers.numbers``: the result cut once, the charges cut once, and Before charges their
-  sum), so Scope and Home say the same three figures to the rupee. The share of a loss the charges
-  are is Home's own (``home_numbers.strip``).
+  sum), so Scope and Home say the same three figures to the rupee; the result is the one the
+  dial's centre prints (a report on one book prints that book's part of the whole record). The
+  share of a loss the charges are is Home's own (``home_numbers.strip``).
 * **Held past the day, Closed the same day** are the clock screen's two sets
   (``mx.held_past_day``, ``mx.same_day_trips``), printed as parts of the result
   (``trade_list.held_parts``), so the two add up to it and each is its list's Total line.
@@ -28,7 +29,9 @@ where there is more than one line to be largest of.
 
 from __future__ import annotations
 
-from services.production.api import charges_view, charts, home_numbers
+from decimal import Decimal
+
+from services.production.api import charges_view, charts, formatting, home_numbers
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.ctr.adapters import units
@@ -43,7 +46,11 @@ def beat(trips: list[mx.Trip], context: dict, wf, gross_only: bool) -> dict | No
     if not trips:
         return None
     nums = home_numbers.numbers(trips, SM.printed(context), wf, gross_only)
-    net, charges, gross = nums["net"], nums["charges"], nums["gross"]
+    # The result as the dial's centre and the headline print it (a report on one book prints
+    # that book's part of the whole record), and Before charges as it plus the charges.
+    net = Decimal(formatting.whole(context["share"].total))
+    charges = nums["charges"]
+    gross = net + charges
     charged = bool(wf.included) and bool(charges)
     rows: list[dict] = []
     if charged:
@@ -63,7 +70,7 @@ def beat(trips: list[mx.Trip], context: dict, wf, gross_only: bool) -> dict | No
     parts: list[dict] = []
     held, same = mx.held_past_day(trips).trips, mx.same_day_trips(trips)
     if held and same:
-        printed = TL.held_parts(trips)
+        printed = TL.held_parts(trips, net)
         for (_, value, label), ts in zip(TL.OVERNIGHTS, (held, same), strict=True):
             parts.append(
                 {
@@ -85,6 +92,7 @@ def beat(trips: list[mx.Trip], context: dict, wf, gross_only: bool) -> dict | No
         "charged": charged,
         "charges": charges,
         "gross": gross,
+        "gross_size": abs(gross),  # what the sentence says the trades lost or made before charges
         "net": net,
         "share": strip["share"] if strip else None,
         "page": CHARGES_PAGE,

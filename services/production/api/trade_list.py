@@ -811,14 +811,16 @@ EVERY_TRADE = "risk"
 """The fact whose list is every trade on the record."""
 
 
-def held_parts(trips: list[mx.Trip]) -> dict[str, Decimal]:
+def held_parts(trips: list[mx.Trip], total=None) -> dict[str, Decimal]:
     """Held past the day and closed the same day as parts of the result printed beside them,
     by the "overnight" filter's value: each its own exact sum, the two moved to the result cut
-    once (``formatting.printed_parts``), so they add up to it to the rupee."""
+    once (``formatting.printed_parts``), so they add up to it to the rupee. ``total`` is the
+    result as the page prints it, when that is not these trades' own cut (a report on one book)."""
     sets = (mx.held_past_day(trips).trips, mx.same_day_trips(trips))
     exact = [sum((t.net for t in ts), Decimal(0)) for ts in sets]
-    total = formatting.whole(mx.period_result(t.net for t in trips))
-    printed = formatting.printed_parts(exact, total=total)
+    if total is None:
+        total = mx.period_result(t.net for t in trips)
+    printed = formatting.printed_parts(exact, total=formatting.whole(total))
     return {value: p for (_, value, _), p in zip(OVERNIGHTS, printed, strict=True)}
 
 
@@ -832,15 +834,17 @@ def list_total(key: str, ctx: dict, chosen: Mapping[str, str], shown) -> Decimal
     trades as it prints them, added up (``scope_map.printed_sum``), the sum every figure that
     opens a list is read from.
     """
+    result = ctx["share"].total if "share" in ctx else None  # the result as its pages print it
     if key == EVERY_TRADE:
         if not chosen:
-            return Decimal(formatting.whole(mx.period_result(t.net for t in shown)))
+            whole = result if result is not None else mx.period_result(t.net for t in shown)
+            return Decimal(formatting.whole(whole))
         if set(chosen) in ({"book"}, {"book_group"}) and "share" in ctx:
             figure = BK.figures(ctx).get(next(iter(chosen.values())))
             if figure is not None:
                 return Decimal(figure)
         if set(chosen) == {"overnight"}:
-            return held_parts(ctx["trips"])[chosen["overnight"]]
+            return held_parts(ctx["trips"], result)[chosen["overnight"]]
     return S.printed_sum(shown, S.printed_for(key, ctx))
 
 

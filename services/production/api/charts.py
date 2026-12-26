@@ -1105,7 +1105,7 @@ def _books_row(row: BookBar, x: Callable[[object], float], zero: float) -> str:
         if row.same_day is None:
             said = rate[0].upper() + rate[1:]
         else:
-            noun = "trade" if row.same_day == 1 else "trades"
+            noun = units.noun(row.same_day)
             said = f"Over its {formatting.count(row.same_day)} same-day {noun}: {rate}"
         marks = _books_rate(row.win, row.need)
         rate = f'<span class="books-chart__rate-text">{escape(said)}</span>{marks}'

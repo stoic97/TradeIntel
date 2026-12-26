@@ -32,14 +32,14 @@
   {%- set has_charges = charges is defined and charges %}
   {%- set gross_only = not imp.fees_available and not charges_known %}
   <p class="label home__eyebrow">{% if sample %}Counted from the sample file{% else %}Counted from your file{% endif %}: <span class="num">{{ Figure(trade_count, unit_noun())|count }}</span> {{ unit_noun(trade_count) }} over <span class="num">{{ Figure(trading_day_count, "days")|count }}</span> trading days</p>
-  <h1 class="title fact__title home__verdict">Your trades {{ came(record_total, record_total|abs) }}.</h1>
+  <h1 class="title fact__title home__verdict">Your trades {{ came(record_total, record_size) }}.</h1>
   {%- if fix is defined and fix %}{{ fix_line(fix) }}{% endif %}
   {%- set mb = money_beat if money_beat is defined else none %}
   {%- if mb %}
   <section class="home-money" id="money" aria-labelledby="home-money-title">
     <h2 class="home__beat" id="home-money-title"><a class="link home__beat-link" href="{{ mb.page }}">Where the money went</a></h2>
     {%- if mb.charged %}
-    <p class="home-money__sting">Charges took <span class="num num--loss">{{ Figure(mb.charges, "rupees")|rupees(signed=false) }}</span>{% if mb.share is not none %}, <span class="num">{{ Figure(mb.share, "of every 100 rupees") }}</span> of every 100 rupees you lost{% endif %}. Before them, your trades {{ came(mb.gross, mb.gross|abs) }}.</p>
+    <p class="home-money__sting">Charges took <span class="num num--loss">{{ Figure(mb.charges, "rupees")|rupees(signed=false) }}</span>{% if mb.share is not none %}, <span class="num">{{ Figure(mb.share, "of every 100 rupees") }}</span> of every 100 rupees you lost{% endif %}. Before them, your trades {{ came(mb.gross, mb.gross_size) }}.</p>
     {%- endif %}
     <div class="home-money__bars">
       {%- for r in mb.rows %}
