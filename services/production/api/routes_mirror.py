@@ -626,6 +626,7 @@ def scope_fact(request: Request, key: str):
         {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     )
     tied: dict[str, Any] = _tie_out(request, imp) if key == "charges" else {}
+    held_before = _held_before(request, imp) if key == "held" else 0
     journals = _journal_links(request, key, figs[key], context)
     counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
     fact = SM.named(key, counted_days)
@@ -658,7 +659,16 @@ def scope_fact(request: Request, key: str):
         **tied,
         **journals,
         **context,
+        held_before=held_before,
     )
+
+
+def _held_before(request: Request, imp) -> int:
+    """The shares his record sold with no buy before them in the file: held before it starts."""
+    if imp is None or is_sample(request):
+        return 0
+    with make_session(request.app.state.engine) as sess:
+        return persist.held_before_file(sess, imp)
 
 
 def _tie_out(request: Request, imp) -> dict[str, Any]:

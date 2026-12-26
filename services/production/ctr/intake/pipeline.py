@@ -421,6 +421,8 @@ class ImportPlan:
     open_positions: int = 0
     held_unsettled: int = 0
     """Options held to expiry whose underlying's close was not held: counted, never open."""
+    held_before: int = 0
+    """Shares sold with no buy before them in the file, one per share: held before it starts."""
     skipped: tuple[str, ...] = ()
     day_diffs: tuple[dv.DayDiffResult, ...] = ()
     density_default_unit: str | None = None
@@ -491,6 +493,8 @@ class ImportPlan:
         if self.held_unsettled:
             # Only where there is one, so every other plan hashes as before.
             parts.append(f"held unsettled {self.held_unsettled}")
+        if self.held_before:  # the same: only where there is one
+            parts.append(f"held before the file {self.held_before}")
         return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -992,6 +996,7 @@ def plan_import(
         positions=tuple(group_positions(legs)),
         open_positions=len(result.open_positions),
         held_unsettled=len(result.held_unsettled),
+        held_before=len(result.held_before_file),
         skipped=tuple(sk.reason for sk in result.skipped),
         day_diffs=tuple(day_diffs),
         density_default_unit=_density_default(result.round_trips, days),
