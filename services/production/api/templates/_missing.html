@@ -1,0 +1,12 @@
+{#- TICKET-1464: a view or chip whose record lacks a field it reads, in its usual place and in
+    the existing not-in-file look (the dashed swatch of scope/_state.html), with the field in
+    words from scope_map.missing_words; and a page's one fix line per missing field, from
+    scope_map.fix_lines. The tag is words, never a button or a link. -#}
+{% macro missing_tag(words) -%}
+<span class="missing-tag" data-missing><svg class="result-state__swatch" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" class="result-state__swatch-dashed"/></svg>{{ words }}</span>
+{%- endmacro %}
+{% macro fix_line(lines, cls="") -%}
+{%- for l in lines %}
+<p class="body-small fix-line{% if cls %} {{ cls }}{% endif %}" data-fix="{{ l.field }}"><a class="link fix-line__link" href="{{ l.href }}">{{ l.words }}</a></p>
+{%- endfor %}
+{%- endmacro %}

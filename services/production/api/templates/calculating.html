@@ -22,5 +22,8 @@
     <dt class="ledger__term">Trades rebuilt</dt><dd class="ledger__value">{{ Figure(imp.trips_reconstructed, unit_noun())|count }} {{ unit_noun(imp.trips_reconstructed) }}</dd>
   </dl>
   <p class="ledger__status">Every row is accounted for on the next screen.</p>
+  {%- if add_times %}
+  <p class="body calc__add-times"><a class="link" href="{{ add_times.href }}">{{ add_times.words }}</a>{{ add_times.rest }}</p>
+  {%- endif %}
   <div class="screen__actions">{{ button("Continue", href=onward, block=true) }}</div>
 {% endblock %}

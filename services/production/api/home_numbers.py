@@ -2,9 +2,10 @@
 
 Each tile is a link to the trades it counts or the page that counts it. A rupee figure that
 opens a list of trades is that list's total (``scope_map.printed_sum``), so the two agree to the
-rupee. Gross P&L, Charges and Net P&L add up exactly: Net is every trade as printed, Charges are
-the charges stored with his trades (the waterfall's, cut once as a rupee figure is), and Gross is
-Net + Charges over the same trades.
+rupee; Net P&L is the one exception. Gross P&L, Charges and Net P&L add up exactly: Net is his
+whole-period result cut once (``mx.period_result``), the figure Home's KPI, Scope's dial and After
+charges print; Charges are the charges stored with his trades (the waterfall's, cut once as a
+rupee figure is), and Gross is Net + Charges over the same trades.
 
 Batting average, average win and loss, win/loss ratio and longest losing run count same-day
 trades only, as Home's KPIs and Your numbers do (the held-past-the-day ruling); the card says so
@@ -134,7 +135,8 @@ def strip(wf, gross: Decimal, charges: Decimal, net: Decimal) -> dict | None:
 
 def numbers(trips, nets, wf, gross_only: bool) -> dict:
     """The two columns and the strip; the template computes nothing."""
-    net = SM.printed_sum(trips, nets)
+    # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
+    net = Decimal(formatting.whole(mx.period_result(t.net for t in trips)))
     charged = bool(wf.included)
     charges = charges_of(wf)
     gross = net + charges

@@ -6,12 +6,12 @@ the sign-in go into a signed cookie the browser carries back, so nothing is stor
 for a sign-in that is never finished, and a return Scope did not start has nothing to match.
 
 The way back (``finish``): the code is exchanged at Google's token endpoint, server to server,
-with the client secret and the PKCE verifier. The ID token in that answer is read, not
-signature-checked: it came straight from Google over HTTPS in answer to Scope's own secret, which
-is the case OpenID Connect Core 1.0 section 3.1.3.7 allows to rely on TLS instead. Its claims are
-still checked: Google issued it, for this client, not expired, carrying this sign-in's nonce, for
-an account whose email Google has verified. What comes out is Google's account id and its email;
-the tokens are dropped here and never stored.
+with the client secret and the PKCE verifier. The ID token in that answer has its RS256
+signature checked against Google's published key set (``GoogleKeys``, kept for an hour and
+fetched again once when a token names a key it doesn't hold, which is how Google rotates them).
+Then its claims: Google issued it, for this client, not expired, carrying this sign-in's nonce,
+for an account whose email Google has verified. What comes out is Google's account id and its
+email; the tokens are dropped here and never stored.
 
 The standard library's HTTP, as the broker clients use, so no client library is added for one
 request.
@@ -30,10 +30,15 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
+KEYS = "https://www.googleapis.com/oauth2/v3/certs"
+KEYS_KEPT_SECONDS = 60 * 60
 ISSUERS = frozenset({"https://accounts.google.com", "accounts.google.com"})
 SCOPES = "openid email"
 CALLBACK_PATH = "/auth/google/callback"
@@ -135,16 +140,82 @@ def new_account(raw: str | None, secret_key: str) -> Identity | None:
     return Identity(sub=str(data["sub"]), email=str(data["email"]))
 
 
-def _claims(id_token: str) -> dict:
+def _unpadded(part: str) -> bytes:
+    return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
+
+
+def _json_part(part: str) -> dict:
     try:
-        payload = id_token.split(".")[1]
-        padded = payload + "=" * (-len(payload) % 4)
-        claims = json.loads(base64.urlsafe_b64decode(padded))
-    except (IndexError, ValueError):
+        data = json.loads(_unpadded(part))
+    except ValueError:
         raise SignInRefused("the ID token could not be read") from None
-    if not isinstance(claims, dict):
+    if not isinstance(data, dict):
         raise SignInRefused("the ID token could not be read")
-    return claims
+    return data
+
+
+def _public_key(key: dict) -> rsa.RSAPublicKey | None:
+    try:
+        n = int.from_bytes(_unpadded(str(key["n"])), "big")
+        e = int.from_bytes(_unpadded(str(key["e"])), "big")
+        return rsa.RSAPublicNumbers(e, n).public_key()
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+class GoogleKeys:
+    """Google's ID-token signing keys, by key id, fetched from ``KEYS`` and kept for
+    ``KEYS_KEPT_SECONDS``. One per app (``app.state.google_keys``)."""
+
+    def __init__(self) -> None:
+        self._keys: dict[str, rsa.RSAPublicKey] = {}
+        self._fetched_at: float | None = None
+
+    def _fetch(self, transport: Transport, now: float) -> None:
+        try:
+            status, raw = transport(
+                "GET", KEYS, {"Accept": "application/json"}, None, TIMEOUT_SECONDS
+            )
+            answer = json.loads(raw.decode("utf-8")) if status == 200 else None
+        except Exception:  # noqa: BLE001 - any failure to reach Google is the same answer
+            answer = None
+        if not isinstance(answer, dict) or not isinstance(answer.get("keys"), list):
+            raise SignInRefused("Google's keys could not be fetched")
+        keys: dict[str, rsa.RSAPublicKey] = {}
+        for key in answer["keys"]:
+            if isinstance(key, dict) and key.get("kty") == "RSA" and key.get("kid"):
+                public = _public_key(key)
+                if public is not None:
+                    keys[str(key["kid"])] = public
+        self._keys, self._fetched_at = keys, now
+
+    def _key(self, kid: str, transport: Transport, now: float) -> rsa.RSAPublicKey:
+        stale = self._fetched_at is None or now - self._fetched_at >= KEYS_KEPT_SECONDS
+        if stale or kid not in self._keys:
+            self._fetch(transport, now)
+        if kid not in self._keys:
+            raise SignInRefused("the ID token names a key Google doesn't publish")
+        return self._keys[kid]
+
+    def verify(self, id_token: str, *, transport: Transport, now: float | None = None) -> dict:
+        """The claims of an ID token whose RS256 signature is one of Google's keys."""
+        parts = id_token.split(".")
+        if len(parts) != 3:
+            raise SignInRefused("the ID token could not be read")
+        header, claims = _json_part(parts[0]), _json_part(parts[1])
+        if header.get("alg") != "RS256" or not header.get("kid"):
+            raise SignInRefused("the ID token is not signed RS256")
+        key = self._key(str(header["kid"]), transport, now if now is not None else time.time())
+        try:
+            key.verify(
+                _unpadded(parts[2]),
+                f"{parts[0]}.{parts[1]}".encode(),
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
+        except (InvalidSignature, ValueError):
+            raise SignInRefused("the ID token's signature is not Google's") from None
+        return claims
 
 
 def finish(
@@ -155,6 +226,7 @@ def finish(
     client_id: str,
     client_secret: str,
     redirect_uri: str,
+    keys: GoogleKeys,
     transport: Transport | None = None,
     now: float | None = None,
 ) -> Identity:
@@ -170,8 +242,9 @@ def finish(
         }
     ).encode()
     headers = {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
+    send = transport or urllib_transport
     try:
-        status, raw = (transport or urllib_transport)("POST", TOKEN, headers, form, TIMEOUT_SECONDS)
+        status, raw = send("POST", TOKEN, headers, form, TIMEOUT_SECONDS)
     except Exception:  # noqa: BLE001 - any failure to reach Google is the same answer
         raise SignInRefused("Google could not be reached") from None
     try:
@@ -181,7 +254,7 @@ def finish(
     if status != 200 or not isinstance(answer, dict) or not answer.get("id_token"):
         raise SignInRefused(f"Google's token endpoint answered {status}")
 
-    claims = _claims(str(answer["id_token"]))
+    claims = keys.verify(str(answer["id_token"]), transport=send, now=now)
     audience = claims.get("aud")
     audiences = audience if isinstance(audience, list) else [audience]
     expires = claims.get("exp")

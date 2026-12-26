@@ -61,9 +61,14 @@ def _grants_on_an_older_text(sess, trader: m.Trader) -> set[s.ConsentPurpose]:
     }
 
 
+def trader_now() -> datetime:
+    """The time where the trader is, which the exchanges' session times are written in."""
+    return datetime.now(ZoneInfo("Asia/Kolkata"))
+
+
 def trader_today() -> date:
     """Today where the trader is, so an upload just after midnight IST is not yesterday."""
-    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    return trader_now().date()
 
 
 def upload_page(
@@ -115,6 +120,11 @@ def upload_page(
         ),
         asked=request.query_params.get("asked") == "1",
         connect_href=connect_href,
+        ways=(
+            chosen_broker["broker"].ways
+            if chosen_broker and chosen_broker["broker"] and connect_href
+            else ()
+        ),
         connect_line=(
             brokers.CONNECT_OR_UPLOAD.format(name=chosen_broker["name"])
             if chosen_broker and connect_href

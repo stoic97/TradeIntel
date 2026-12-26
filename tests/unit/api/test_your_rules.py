@@ -431,7 +431,8 @@ def test_today_says_no_trades_yet_and_a_day_says_where_it_broke(client, engine, 
     assert table.index("09:30") < table.index("10:00")
     day_page = client.get("/rules?day=2024-01-02").text
     assert 'href="/rules/today"' in _section(day_page, "today")
-    assert re.search(r'href="/journals(/\d+)?"', _section(day_page, "today"))
+    # his Journal of the day, or the day's page; never the Journal list (TICKET-1441)
+    assert re.search(r'href="(/journals/\d+|/mirror/day/2024-01-02)"', _section(day_page, "today"))
 
 
 def test_a_day_with_no_trades_says_so_in_one_line(client, engine):
