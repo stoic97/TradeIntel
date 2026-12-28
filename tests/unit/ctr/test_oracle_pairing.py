@@ -168,8 +168,10 @@ def test_production_equals_the_oracle_on_generated_fills():
 # F4: production spreads a fill's value over the trips it closes with 28-digit division, so the
 # trips of this position add to 2.204999...9 where the exact figure is 2.205: the broker's exact
 # figure rounds to 2.21 and the product's prints 2.20. It only shows when the exact total is on a
-# half paisa. Held as an expected failure, not hidden: the generated test above leaves such
-# totals out and says so.
+# half paisa. Ruled on TICKET-1371 (comments 19422, 19424): a trip's entry cost is its share of
+# the lot, worked exactly; each printed figure is rounded once, to the paisa, half away from
+# zero. Not fixed on this branch (TICKET-1479): held as an expected failure, not hidden; the
+# generated test above leaves such totals out and says so.
 HALF_PAISA = [
     {
         "contract": "AAA",

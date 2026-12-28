@@ -135,8 +135,11 @@ def test_production_equals_the_scalars_on_the_hand_case():
 
 # F3: a broker whose every trade was held past the day. Production counts every trade of that
 # broker (``counted_of``: its same-day trades, or all of them when it has none); the definitions
-# say same-day trades only. The founder has not ruled. Such a broker is left out of the generated
-# comparison and shown in the expected failure below.
+# say same-day trades only. Ruled on TICKET-1371 (comment 19422): no same-day fallback; such a
+# broker shows no behaviour figures, and the page says, in the existing not-enough state, that all
+# of its trades were held past the day. Money figures still count every closed trade. Not fixed
+# on this branch: it stays a strict expected failure until the fix lands. Such a broker is left
+# out of the generated comparison and shown in the expected failure below.
 ONE_HELD_TRADE = [
     {
         "id": "H1",
