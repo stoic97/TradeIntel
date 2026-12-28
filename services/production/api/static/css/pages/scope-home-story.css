@@ -25,6 +25,7 @@
 .home-money__fig { justify-self: end; white-space: nowrap; font-size: 15px; }
 .home-money__of { margin: var(--space-3) 0 0; font-size: 13px; line-height: 18px; color: var(--color-muted); }
 .home-money__held { margin: var(--space-2) 0 0; color: var(--color-muted); }
+.home-money__each { margin: var(--space-2) 0 0; }
 .home-money__how { margin-top: var(--space-3); }
 .home-money__how > summary { display: list-item; box-sizing: border-box; min-height: var(--tap-min); padding-block: 10px; cursor: pointer; color: var(--color-action-blue); }
 .home-money__how-panel > .gross-line { margin: var(--space-1) 0; }
@@ -73,7 +74,7 @@
 
 /* Every tap on the page is at least 44px tall. A link inside a sentence keeps the line's height
    and takes its tap room from padding the line doesn't see. */
-.screen:has(> .stage--home) :is(.home-lead__side, .home-lead__whole, .home-rest__said, .home-money__sting, .home-money__fig, .books-chart__result, .books-chart__worst) .figure-link,
+.screen:has(> .stage--home) :is(.home-lead__side, .home-lead__whole, .home-rest__said, .home-money__sting, .home-money__each, .home-money__fig, .books-chart__result, .books-chart__worst) .figure-link,
 .screen:has(> .stage--home) :is(.books-chart__pooled, .home-money__held .link, .home__beat-link, .home__report .link, .home__year .link) { display: inline-block; box-sizing: border-box; min-height: var(--tap-min); padding-block: 12px; margin-block: -12px; vertical-align: baseline; }
 .screen:has(> .stage--home) .books-chart__row > .books-chart__bar-link { display: flex; align-items: center; min-height: var(--tap-min); margin-block: -11px; }
 

@@ -200,8 +200,12 @@ def test_the_list_under_the_dial_says_each_wedges_words(client):
     # link: 10:00 -13,250 / 21 = -630.95, -631; 09:00 -6,850 / 14 = -489.29, -489.
     assert list(rows) == ["wins-and-losses", "clock", "behaviour", "after-loss"]
     assert rows["wins-and-losses"] == "Wins and losses"
+    # Changed by hand (three more lines, 26 Dec 2026): the clock's row names the hour with the most
+    # trades, 10:00 (21 against 09:00's 14), beside the hour with the most a trade among those
+    # the clock does not hatch, 09:00 (-489 against -631).
     assert rows["clock"] == (
-        "Clock WIDGETOIL options: 10:00, −₹631 a trade; 09:00, −₹489. Scope into your clock ›"
+        "Clock WIDGETOIL options: your most trades were opened at 10:00, −₹631 a trade. "
+        "The most a trade came at 09:00, −₹489. Scope into your clock ›"
     )
     assert rows["behaviour"] == "Behaviour Not enough trades yet. Scope into your behaviour ›"
     assert rows["after-loss"] == "Decisions Not enough trades yet. Scope into your decisions ›"
