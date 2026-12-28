@@ -1,9 +1,11 @@
 {#- Your process: counted rows, never a grade (process.ROWS). Every figure opens its trades. -#}
 {% extends "layout.html" %}
 {% set nav = "home" %}
+{% from "_missing.html" import fix_line, missing_tag %}
 {% block content %}
   <p class="body-small"><a class="link link--back" href="/">‹ Home</a></p>
   <h1 class="title">Your process</h1>
+  {%- if fix is defined and fix %}{{ fix_line(fix) }}{% endif %}
   <p class="body nb-top"><span class="num">{{ Figure(trades, unit_noun())|count }}</span> {{ unit_noun() }}, counted row by row from your own file.{% if earlier %} Beside each line, the same figure from your last file.{% endif %}</p>
   {%- if held %}
   <p class="body process__line">{{ held.text }}</p>
@@ -11,11 +13,17 @@
   {%- for row in rows %}
   <section class="process__row" id="{{ row.key }}">
     <h2 class="card-title">{{ row.name }}</h2>
-    {%- if row.empty %}
+    {%- if row.key in missing_rows %}
+    <p class="body">{{ missing_tag(row.empty) }}</p>
+    {%- elif row.empty %}
     <p class="body">{{ row.empty }}</p>
     {%- endif %}
     {%- for line in row.lines %}
+    {%- if line.key in missing_lines %}
+    <p class="body process__line"><span class="process__label">{{ line.text }}</span> {{ missing_tag(missing_lines[line.key]) }}</p>
+    {%- else %}
     <p class="body process__line">{{ line.text }}</p>
+    {%- endif %}
     {%- endfor %}
     {%- for note in row.notes %}
     <p class="body-small process__note">{{ note }}</p>

@@ -10,16 +10,19 @@ trader with fewer than five such days is told so. No cause, no "what trading lik
 would have made", no chance reading. The five best days and their sum are checked on a fixture
 worked by hand from the gate, never from program output.
 
+TICKET-1418 (rikk as founder, 23 Dec 2026): both fives read same-day trades only, so the one held
+trade is left out of every day below.
+
 The fixture, worked by hand before any code. Every instrument and figure is made up. A day's
-result is the sum of the trades that OPENED that day, so the one held-overnight trade counts on
-the day it opened. Each line: day, first trade, instrument, trades, result.
+result is the sum of the trades opened and closed that day, so the one held-overnight trade counts
+on none of them. Each line: day, first trade, instrument, trades, result.
 
     day         first  instrument  trades                         result
     2026-09-01  10:00  WIDGETOIL   +300 -100                        +200
     2026-09-02  10:00  WIDGETOIL   +700 -200                        +500
     2026-09-03  14:00  WIDGETOIL   -400 -300                        -700
-    2026-09-04  10:00  WIDGETOIL   +400, and +500 opened 14:00,      +900
-                                   closed 7 Sep 09:20
+    2026-09-04  10:00  WIDGETOIL   +400 (and +500 opened 14:00,     +400
+                                   closed 7 Sep 09:20, left out)
     2026-09-07  10:00  WIDGETOIL   -600 +100                        -500
     2026-09-08  10:00  WIDGETOIL   +400 +400                        +800
     2026-09-09  14:00  GADGETIDX   -900                             -900
@@ -29,19 +32,19 @@ the day it opened. Each line: day, first trade, instrument, trades, result.
     2026-09-15  14:00  WIDGETOIL   +600                             +600
     2026-09-16  10:00  WIDGETOIL   +300 -100                        +200
 
-Twelve days; they add to +450 (200+500-700+900-500+800-900+100-700-50+600+200).
+Twelve days; they add to -50 (200+500-700+400-500+800-900+100-700-50+600+200).
 
-Five best, best first: +900 (4 Sep), +800 (8 Sep), +600 (15 Sep), +500 (2 Sep), then two days are
+Five best, best first: +800 (8 Sep), +600 (15 Sep), +500 (2 Sep), +400 (4 Sep), then two days are
 level on +200 (1 Sep and 16 Sep): the earlier date takes the place, as the worst days' tie does,
-so 1 Sep. Sum: 900+800+600+500+200 = 3,000. The five worst, worst first: -900 (9 Sep), -700
+so 1 Sep. Sum: 800+600+500+400+200 = 2,500. The five worst, worst first: -900 (9 Sep), -700
 (3 Sep), -700 (11 Sep, the later of the tie), -500 (7 Sep), -50 (14 Sep). Sum -2,850. The two
-days left out of both are +100 and +200: 3,000 - 2,850 + 300 = 450, the whole record.
+days left out of both are +100 and +200: 2,500 - 2,850 + 300 = -50, the whole same-day record.
 
-Counted on the day it opened: the +500 trade closed on 7 Sep, so 4 Sep is +900 and 7 Sep is -500
-(counted on the day it closed, 4 Sep would be +400 and 7 Sep would be 0).
+Left out: the +500 trade closed on 7 Sep, so 4 Sep is +400 and 7 Sep is -500 (counted on the day
+it opened, 4 Sep would be +900 and the best day; on the day it closed, 7 Sep would be 0).
 
 What at least four of each five share. Best five: all five are WIDGETOIL options (5 of 5); the
-first trade of 4, 8, 2 and 1 Sep is before noon and 15 Sep's is at 14:00 (4 of 5 before noon). The
+first trade of 8, 2, 4 and 1 Sep is before noon and 15 Sep's is at 14:00 (4 of 5 before noon). The
 normal day is 2 trades (the days' same-day trades are 2,2,2,1,2,2,1,1,3,1,1,2: sorted, the 6th and
 7th are both 2); no best day has more than 2 trades, and no best day has two losses in a row. Worst
 five: 9 and 14 Sep are GADGETIDX, the other three WIDGETOIL, so no book is shared (3 of 5); the
@@ -49,8 +52,8 @@ first trade of 9, 3, 11 and 14 Sep is between noon and 5 pm and 7 Sep's is at 10
 noon and 5 pm); only 11 Sep has more than 2 trades, and the longest losing runs are 1, 2, 3, 1, 1,
 so there is no run of 2 that four reached.
 
-Picture: nine trades on the five best days (4 Sep 2, 8 Sep 2, 15 Sep 1, 2 Sep 2, 1 Sep 2 = 9) and
-nine on the five worst (9 Sep 1, 3 Sep 2, 11 Sep 3, 7 Sep 2, 14 Sep 1 = 9): eighteen dots.
+Picture: eight trades on the five best days (8 Sep 2, 15 Sep 1, 2 Sep 2, 4 Sep 1, 1 Sep 2 = 8) and
+nine on the five worst (9 Sep 1, 3 Sep 2, 11 Sep 3, 7 Sep 2, 14 Sep 1 = 9): seventeen dots.
 """
 
 from __future__ import annotations
@@ -123,10 +126,10 @@ TRIPS = [
 ]
 
 BEST = [
-    ("2026-09-04", 900),
     ("2026-09-08", 800),
     ("2026-09-15", 600),
     ("2026-09-02", 500),
+    ("2026-09-04", 400),
     ("2026-09-01", 200),
 ]
 WORST = [
@@ -150,7 +153,7 @@ def test_the_five_best_days_and_their_sum_are_the_hand_count():
     _built()
     best = mx.five_best_days(TRIPS)
     assert [(d.trading_day, d.net) for d in best.days] == [(d, Decimal(n)) for d, n in BEST]
-    assert best.sum == Decimal(3000)
+    assert best.sum == Decimal(2500)
 
 
 def test_a_tie_for_the_last_place_goes_to_the_earlier_day():
@@ -186,7 +189,7 @@ def test_the_best_day_blocks_are_the_five_days_with_their_trades():
     _built()
     blocks = mx.best_day_blocks(TRIPS)
     assert [b.trading_day for b in blocks] == [d for d, _ in BEST]
-    assert [b.trades for b in blocks] == [2, 2, 1, 2, 2]
+    assert [b.trades for b in blocks] == [2, 1, 2, 1, 2]
 
 
 # ---------- the page: what four of five share, each day, their sum, no share line ----------
@@ -211,7 +214,7 @@ def test_the_page_names_the_five_days_and_their_sum():
     _built()
     text = readable(fact_page("best-days", TRIPS))
     assert "Your best trading days" in text
-    assert "Those five days came to +₹3,000." in text
+    assert "Those five days came to +₹2,500." in text
     for iso, _ in BEST:
         assert formatting.day(iso) in text
     for iso, _ in WORST[:1]:  # a worst day is not one of the five this page lists
@@ -233,10 +236,11 @@ def test_the_page_prints_no_share_line():
         assert words not in text, words
 
 
-def test_the_page_counts_on_the_day_a_trade_opened_and_says_so():
+def test_the_page_leaves_the_held_trade_out_and_says_so():
     _built()
-    said = SF.COUNTED_ON_WORDS[mx.WORST_DAYS_COUNT_ON]
-    assert readable(said) in readable(fact_page("best-days", TRIPS))
+    text = readable(fact_page("best-days", TRIPS))
+    assert "1 position held past the day is not counted here." in text
+    assert "A trade counts here on the day you opened it." not in text
 
 
 def test_the_page_names_no_cause_and_no_chance():
@@ -321,8 +325,8 @@ def test_the_picture_draws_the_ten_days_best_five_then_worst_five():
 def test_a_dot_sits_where_each_trade_closed():
     _built()
     pic = _picture(fact_page("best-days", TRIPS))
-    assert [len(d["dots"]) for d in pic.days] == [2, 2, 1, 2, 2, 1, 2, 3, 2, 1]
-    assert sum(len(d["dots"]) for d in pic.days) == 18
+    assert [len(d["dots"]) for d in pic.days] == [2, 1, 2, 1, 2, 1, 2, 3, 2, 1]
+    assert sum(len(d["dots"]) for d in pic.days) == 17
 
 
 def test_the_ten_lines_share_one_rupee_scale():

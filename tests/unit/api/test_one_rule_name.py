@@ -28,6 +28,7 @@ from services.production.db.session import make_session
 from services.production.rules import chips
 from tests.helpers.read_again import send
 from tests.helpers.read_again import words as _words
+from tests.helpers.rule_clock import set_clock
 from tests.helpers.upload import CSRF
 
 # (kind, value, its one name), typed by hand
@@ -133,8 +134,9 @@ def test_set_a_rule_says_each_chip_as_the_rules_own_name(client, engine):
     assert not SECOND_NAMES.search(said)
 
 
-def test_before_the_session_says_the_rule_set_for_today_by_its_name(client, engine):
+def test_before_the_session_says_the_rule_set_for_today_by_its_name(client, engine, monkeypatch):
     send(client)
+    set_clock(monkeypatch, "2026-12-24", "09:00")  # a trading day, before the close (TICKET-1441)
     client.post(
         "/rules/today", data={"factor": "most_trades", "value": "3", "csrf_token": token(client)}
     )

@@ -55,7 +55,7 @@ none keeps its own line (``scope_map.PAGE_LINES``). Most striking first: cards a
 order."""
 
 
-def questions(facts: dict, found: Found, total: int) -> list[dict]:
+def questions(facts: dict, found: Found, total: int, missing=frozenset()) -> list[dict]:
     """Up to three cards from fact pages with a finding he hasn't opened, at most one per
     chapter; pages whose trades are under 60 of 100 of his record first, then the rest."""
     unopened = {p.key: p for p in found.pages if p.kind == FACT and not found.is_opened(p)}
@@ -85,6 +85,26 @@ def questions(facts: dict, found: Found, total: int) -> list[dict]:
             if c["minority"] != want_minority or any(p["group"] == c["group"] for p in picked):
                 continue
             picked.append(c)
+    # Pages missing a field of the file come after every page with its data (TICKET-1464),
+    # each saying what is missing, never a finding.
+    for f in SM.PAGES:
+        if len(picked) == QUESTIONS:
+            break
+        lacks = SM.missing_for(f.key, missing)
+        chapter, _ = SM.chapter_of(f.key)
+        if not lacks or any(p["group"] == chapter.name for p in picked):
+            continue
+        picked.append(
+            {
+                "key": f.key,
+                "group": chapter.name,
+                "question": ASKED.get(f.key) or SM.PAGE_LINES.get(f.key) or f.key,
+                "count": None,
+                "minority": False,
+                "href": SM.fact_href(f.key, lens=False),
+                "missing": SM.missing_words(lacks),
+            }
+        )
     return picked
 
 
@@ -101,13 +121,14 @@ def band(
     today: date,
     worst_day: str | None,
     year: int | None,
+    missing=frozenset(),
 ) -> dict:
     """The end band's view."""
     stale = (today - last_exit).days > STALE_DAYS
     return {
         "n": found.n,
         "m": found.m,
-        "questions": questions(facts, found, total),
+        "questions": questions(facts, found, total, missing),
         "stale": stale,
         "last_exit": last_exit.isoformat(),
         "months": months_between(last_exit, today),

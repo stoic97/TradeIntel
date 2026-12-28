@@ -32,6 +32,7 @@ from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.scope_home_read import read_home
 from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -134,20 +135,18 @@ def drawn_from(demo, monkeypatch, record):
     return demo
 
 
-# ---------- Home's Net P&L, its trades as printed ----------
+# ---------- Home's Net P&L, the record cut once ----------
 # TICKET-1362: Home's split card and its verdict sentence left Home (the report keeps the
-# sentence and its split: test_one_trade_one_figure reads them on /mirror). Account progress's
-# Net P&L is the sum of each trade as printed (scope_map.printed_sum), the total of the trades
-# page it opens. Worked by hand (each running value cut toward zero, day by day):
-#   2 Mar  +0.50, running 0.50 -> 0, the trade prints 0; +2.00, running 2.50 -> 2, prints 2
-#   3 Mar  +1.50, running 1.50 -> 1, the trade prints 1
-#   Net P&L 0 + 2 + 1 = 3 (the old card's exact total, cut once, read 4).
+# sentence and its split: test_one_trade_one_figure reads them on /mirror). Now Account
+# progress's Net P&L is his whole-period result cut once (mx.period_result), the figure Scope's
+# dial and After charges print. Worked by hand: 0.50 + 2.00 + 1.50 = 4.00 -> +4 (each trade cut
+# along its day and added up would read 0 + 2 + 1 = 3).
 
 
-def test_homes_net_pnl_is_its_trades_as_printed(demo, monkeypatch):
+def test_homes_net_pnl_is_the_record_cut_once(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
     net = re.search(r"Net P&L\s*(?:ⓘ\s*)?(" + MONEY.pattern + ")", body)
-    assert net and rupee(net.group(1)) == D(3), body[:600]
+    assert net and rupee(net.group(1)) == D(4), body[:600]
 
 
 # ---------- Home's biggest drop, beside its high and its lowest ----------
@@ -224,11 +223,10 @@ def test_the_trades_behind_a_fact_add_up_to_their_group(demo, monkeypatch):
 
 
 def test_the_books_add_up_to_the_result_on_scope_home(demo, monkeypatch):
-    body = text(drawn_from(demo, monkeypatch, SPLIT).get("/mirror").text)
-    section = body.split("Your books", 1)[1].split("Four chapters", 1)[0]
-    books = [rupee(m.group(0)) for m in re.finditer(MONEY.pattern + r"(?= \d+ trades?\.)", section)]
-    # The centre's figure follows the last wedge's name: "Clock" since home's dial is by group
-    # (TICKET-1242), "What we read" before.
-    total = figure_after(body, "Clock")
-    assert total == D(4) and len(books) == 2, (books, total, section)
-    assert sum(books) == total, (books, total)
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): Your books is the chart,
+    # a row per book, read with tests/helpers/scope_home_read.
+    page = read_home(drawn_from(demo, monkeypatch, SPLIT))
+    books = list(page["rows"].values())
+    total = page["centre"]
+    assert total == D(4) and len(books) == 2, (books, total)
+    assert sum(books) == total == page["headline"], (books, total)

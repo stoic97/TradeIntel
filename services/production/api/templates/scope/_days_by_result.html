@@ -19,7 +19,7 @@
       {%- if b.days %}
       <ul class="days-result__days">
         {%- for d in b.days %}
-        <li><a class="link" href="/mirror/day/{{ d.trading_day }}">{{ d.trading_day|day }}</a> {{ money(d.net) }}</li>
+        <li><a class="link" href="{{ dbr.opens(d.trading_day) }}">{{ d.trading_day|day }}</a> {{ money(d.net) }}</li>
         {%- endfor %}
       </ul>
       {%- endif %}

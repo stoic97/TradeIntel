@@ -1,0 +1,7 @@
+{#- Under Home's three KPIs, when the charges in Net P&L are ours: the signed label with what they
+    came to, and one tap for the result before them, with what they leave out. -#}
+{%- set notes_inside = true %}
+<div class="hs-charges">
+{% include "scope/_calculated_total.html" %}
+{% include "scope/_charges_tap.html" %}
+</div>

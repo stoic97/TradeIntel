@@ -19,6 +19,7 @@ from services.production.rules import chips
 from tests.conftest import TEST_FILE_KEY
 from tests.helpers.read_again import send
 from tests.helpers.read_again import words as _words
+from tests.helpers.rule_clock import set_clock
 from tests.helpers.upload import CSRF
 
 SCREENS = (
@@ -312,11 +313,14 @@ def test_a_record_with_no_charges_at_all_still_says_so(client, engine):
     assert NO_CHARGES in words(client.get("/rules").text)
 
 
-def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(client, engine):
+def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(
+    client, engine, monkeypatch
+):
     """Your rules (TICKET-1350): today's rows hold the newer limit only (a one-day limit is never a
     standing card). Since 1396 the tab draws today when it is asked for, Before the session
     says the limit set for today, and both stay readable, each dated, under the folded Earlier
-    rules at the tab's foot."""
+    rules at the tab's foot. The clock is a trading day before the close (TICKET-1441)."""
+    set_clock(monkeypatch, "2026-12-24", "09:00")
     for value in ("1", "2"):
         client.post(
             "/rules/today",
@@ -332,6 +336,6 @@ def test_a_limit_set_again_shows_one_current_limit_and_the_earlier_one_dated(cli
     assert "Set for today: At most 2 trades in a day." in before
     assert 'data-block="rules"' not in page  # a one-day limit is never a standing card
     earlier = words(re.search(r'data-section="earlier".*?</section>', page, re.DOTALL).group(0))
-    on = formatting.local_day(first.declared_at.replace(tzinfo=UTC))
+    on = formatting.day(first.applies_from)
     assert "At most 1 trade in a day For " + on in earlier
     assert "At most 2 trades in a day For " + on in earlier

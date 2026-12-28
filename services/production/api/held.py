@@ -29,7 +29,8 @@ wedge says the same row in fewer; the fact page and the list under the dial keep
 
 def view(ctx: dict) -> dict:
     """The page's rows, in the buckets' order, and the two median holds beside them."""
-    by = mx.held_by_time(ctx["trips"])
+    # A hold needs both its times: a trade from a day-level file is in no row (mx.timed_trips).
+    by = mx.held_by_time(mx.timed_trips(ctx["trips"]))
     largest = max((abs(r.net) for r in by.rows), default=Decimal(0)) or Decimal(1)
     rows: list[dict[str, Any]] = [
         {
@@ -53,4 +54,6 @@ def view(ctx: dict) -> dict:
         "winners_seconds": by.winners_median_seconds,
         "losers_seconds": by.losers_median_seconds,
         "minimum": mx.CLOCK_MINIMUM_TRADES,
+        "untimed": mx.untimed(ctx["trips"]),
+        "untimed_words": mx.untimed_words(mx.untimed(ctx["trips"])),
     }

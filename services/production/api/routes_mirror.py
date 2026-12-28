@@ -18,6 +18,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, cast
+from urllib.parse import parse_qsl, urlsplit
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -28,10 +29,11 @@ from services.production.accounts.file_store import CannotDecrypt, FileStore, No
 from services.production.api import after_clicked as AC
 from services.production.api import after_closed as ACL
 from services.production.api import (
-    charges_words,
+    charges_line,
     day_chart,
     fact_reads,
     formatting,
+    home_money,
     peak_fall,
     record_words,
     row_words,
@@ -193,7 +195,7 @@ def whole_record(sess, trader, trips, imp) -> dict:
     """Every figure the Mirror and the Scope read, over his whole record with no report filter:
     what /sample reads, and what the API's report answers."""
     entries = waterfall.load(sess, trader, imp)  # each trade's charges, as stored (TICKET-995)
-    unit = outcomes.unit_of(imp.adapter_id if imp is not None else None)  # what a line counts
+    unit = outcomes.unit_of(imp)  # what a line counts, from the record's days
     return _with_close_bars(
         sess,
         imp,
@@ -318,27 +320,12 @@ def scope_home(request: Request):
         charges = charge_record.build(sess, trader, imp)
         calculated = charge_record.calculated(sess, imp)
         charges_known = charge_record.known(sess, imp)
-        calc = (
-            {
-                "total": charge_record.calculated_total(sess, imp),
-                "not_priced": charge_record.not_priced_reasons(sess, imp),
-                "exercise_left_out": charge_record.exercise_left_out(sess, imp),
-                "dhan": charges_words.counts_one_order_a_side(imp.adapter_id),
-                "since": charges_words.table_start(),
-            }
-            if calculated
-            else None
-        )
+        # Over the trades shown, so the line and the figure before charges go with the headline.
+        calc = charges_line.of(sess, imp, trips) or charges_line.total_only(sess, imp)
         declared = rb.in_force(rb.for_trader(sess, trader), trader_today().isoformat())
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
     context["printed_history"] = formatting.printed_record(history)  # every book as printed
-    bar = getattr(request.state, "report_filter", None)
-    filter_books = (
-        {}
-        if bar is None
-        else {b["label"]: b["href"] for b in bar["books"] if b["label"] != "All books"}
-    )
     home = SF.home_context(
         context,
         imp,
@@ -349,31 +336,53 @@ def scope_home(request: Request):
     )
     # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
     items = hero_groups(request, trips, imp, context)
-    home["view"] = HG.view(
-        items, context["share"].total, gross=not (imp.fees_available or charges_known)
-    )
+    gross_only = not (imp.fees_available or charges_known)
+    home["view"] = HG.view(items, context["share"].total, gross=gross_only)
+    starts = HG.start_here(items)
+    if starts and starts.get("pt_sides"):
+        # The part Start here names is the Total of the list its lower side opens.
+        starts = {**starts, "part": _list_total(request, imp, context, starts["pt_sides"][0].href)}
     return page(
         request,
         "scope/home.html",
         title="Scope",
         enter_class=enter_class(request),
-        by_year=RF.by_year(history),
-        filter_books=filter_books,
-        # "Where your money went", one tap from home under the books (gate 1 of its ticket).
-        money_hero={"href": SM.hero_href("money"), "title": SM.HERO["money"].title},
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],
         charges=charges,
         calculated=calculated,
         calc=calc,
-        continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
-        start_here=HG.start_here(items),
+        # Every year he traded, oldest first: with more than one, each its own review
+        # (rikk, 25 Dec 2026).
+        year_links=[] if is_sample(request) else YV.years(history),
+        start_here=starts,
+        # Where the money went: the result taken apart on one scale (home_money).
+        money_beat=home_money.beat(trips, context, context["charges"], gross_only),
+        missing_fields=SM.fields_missing(trips),  # TICKET-1464: one fix line per field it lacks
         rules_home=_rules_home(request, history, imp),
         **home,
     )
+
+
+TRADES_PATH = re.compile(r"/mirror/fact/([a-z0-9-]+)/trades")
+
+
+def _list_total(request: Request, imp, context: dict, href: str | None) -> Decimal | None:
+    """The Total line of the trade list ``href`` opens (trade_list.listing's ``net_total``), so
+    a figure that names a list's trades says what that list totals to."""
+    if not href:
+        return None
+    url = urlsplit(href)
+    match = TRADES_PATH.fullmatch(url.path)
+    if not match:
+        return None
+    with make_session(request.app.state.engine) as sess:
+        expiries = loader.expiries_for(sess, imp)
+    query = dict(parse_qsl(url.query))
+    return TL.listing(match.group(1), context, query, expiries)["net_total"]
 
 
 def _rules_home(request: Request, trips, imp) -> dict | None:
@@ -634,6 +643,7 @@ def scope_fact(request: Request, key: str):
         {"flagged_days": _flagged_days(request, imp)} if key == "worst-days" else {}
     )
     tied: dict[str, Any] = _tie_out(request, imp) if key == "charges" else {}
+    held_before = _held_before(request, imp) if key == "held" else 0
     journals = _journal_links(request, key, figs[key], context)
     counted_days = len(context["worst_days"].days)  # the count the worst-days words are from
     fact = SM.named(key, counted_days)
@@ -652,6 +662,8 @@ def scope_fact(request: Request, key: str):
         tour=SM.tour(key, counted_days),
         answers=SF.short_answers(figs),
         f=figs[key],
+        # TICKET-1464: the field its state names, for the page's one fix line (routes_identity)
+        missing_fields=SM.fields_of(key) if figs[key]["missing"] else frozenset(),
         facts=figs,
         # chapter 2's card asks for the small books' fold open (scope/cards/math.html)
         books_open=request.query_params.get("books") == "open",
@@ -664,7 +676,16 @@ def scope_fact(request: Request, key: str):
         **tied,
         **journals,
         **context,
+        held_before=held_before,
     )
+
+
+def _held_before(request: Request, imp) -> int:
+    """The shares his record sold with no buy before them in the file: held before it starts."""
+    if imp is None or is_sample(request):
+        return 0
+    with make_session(request.app.state.engine) as sess:
+        return persist.held_before_file(sess, imp)
 
 
 def _tie_out(request: Request, imp) -> dict[str, Any]:
@@ -969,7 +990,6 @@ def year_in_review(request: Request, year: str):
         only_month=YV.month_label(review.only.key) if review.only else None,
         busiest_hour=YV.hour_label(review.busiest.hour) if review.busiest else None,
         not_back=YV.NOT_BACK,
-        fall_printed=YV.fall_printed,
         no_fall=YV.NO_FALL,
         not_enough=YV.NOT_ENOUGH,
     )
@@ -1089,6 +1109,10 @@ def scope_fact_trades(request: Request, key: str):
                 "stored_bars": process_bars.stored(sess, imp.id),
                 "stored_ranges": process_bars.ranges(sess, imp.id),
             }
+    if key == TL.EVERY_TRADE:
+        # Every book as Scope home prints it, so a book's list totals to its row (books_chart).
+        history = getattr(request.state, "history", None) or context["trips"]
+        context = {**context, "printed_history": formatting.printed_record(history)}
     chapter, index = SM.chapter_of(key)
     fact = SM.named(key, len(context["worst_days"].days))
     listing = TL.listing(
@@ -1113,7 +1137,7 @@ def scope_fact_trades(request: Request, key: str):
     if listing["fall"] is not None:
         # The trades in his max drawdown, opened from "Where the money came from": named for the
         # fall, with its dates, and the path leads back to the money page, not to this list's fact.
-        head = peak_fall.list_head(listing["fall"])
+        head = peak_fall.list_head(listing["fall"], context["trips"], SM.printed(context))
         chapter, index = SM.chapter_of(peak_fall.FACT)
         fact = SM.named(peak_fall.FACT, len(context["worst_days"].days))
         title, fact_href = head["title"], SM.fact_href(peak_fall.FACT, lens=False)

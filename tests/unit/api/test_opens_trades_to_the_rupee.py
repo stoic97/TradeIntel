@@ -21,9 +21,13 @@ So the trades lists total, and every figure that opens them must print:
     09:00 (D, 20 trades)          20 x 20  = +400     (exact sum +403.00 cut: +403)
     10:00 (A, 20 trades)          50 x 20  = +1,000   (exact +1,014.00: +1,014)
     14:00 (B, 20 two-leg trades) -99 x 20  = -1,980   (exact -2,012.00: -2,012)
-    Held past the day (C, 10)    -31 x 10  = -310     (exact -304.50: -304)
-    Closed the same day (60)     (20 + 50 - 99) x 20 = -580   (exact -595.00: -595)
     Monday 14:00 (B on 4 Mondays) -99 x 4  = -396     (exact -402.40: -402)
+
+Held past the day and closed the same day are parts of the result (ruling of 26 Dec 2026, Scope's
+first page): each its exact sum, moved to the result cut once, and their lists total that part.
+    the result                   exact -899.50: -899
+    Held past the day (C, 10)    exact -304.50: -304
+    Closed the same day (60)     exact -595.00: -595     -304 - 595 = -899, so nothing moves
 """
 
 from __future__ import annotations
@@ -175,7 +179,7 @@ def test_every_hero_figure_prints_the_total_of_the_trades_it_opens():
 
 @pytest.mark.parametrize(
     ("label", "expected"),
-    [("Held past the day", -310), ("Closed the same day", -580)],
+    [("Held past the day", -304), ("Closed the same day", -595)],  # parts of the result, by hand
 )
 def test_held_overnight_prints_its_trades_lists_total(label, expected):
     row = next(r for r in N.overnight(TRIPS)["rows"] if r["name"] == label)
@@ -185,7 +189,8 @@ def test_held_overnight_prints_its_trades_lists_total(label, expected):
 def test_the_held_overnight_block_adds_up_to_the_list_its_count_opens():
     """The block prints its two rows; the line under it opens every trade they count."""
     block = next(b for b in H._clock_blocks(RECORD) if b.key == "overnight")
-    assert sum(printed(s.net) for s in block.sides) == opened_total(block.href) == -310 - 580
+    # the two parts add up to the result cut once (the docstring's -899), and so do the list's heads
+    assert sum(printed(s.net) for s in block.sides) == opened_total(block.href) == -304 - 595
 
 
 def test_a_grid_cell_prints_the_total_of_the_trades_it_opens():

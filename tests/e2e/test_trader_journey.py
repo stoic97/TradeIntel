@@ -176,7 +176,10 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     # He agrees to what the page asks, as the page offers it, and uploads the tradebook.
     picking = trader.send(asked, "/consent")
     assert (picking.status, picking.at) == (200, "/connect"), (picking.status, picking.at)
-    upload = trader.send(picking, "/connect", broker="dhan")  # step 1: he taps Dhan
+    connect = trader.send(picking, "/connect", broker="dhan")  # step 1: he taps Dhan
+    # Changed by hand for TICKET-1457: Dhan leads with Connect, so he taps the Upload tab.
+    assert (connect.status, connect.at) == (200, "/connect/dhan"), (connect.status, connect.at)
+    upload = trader.follow(connect, r"^/upload\?broker=dhan&mode=upload$")
     assert (upload.status, upload.at) == (200, "/upload"), (upload.status, upload.at)
     tradebook = {"file": ("tradebook.csv", TRADEBOOK.read_bytes(), "text/csv")}
     home = trader.send(upload, "/upload", files=tradebook)
@@ -205,16 +208,20 @@ def test_a_trader_signs_in_uploads_a_tradebook_and_reads_the_mirror():
     scope = trader.follow(home, r"^/mirror$")
     assert (scope.status, scope.at) == (200, "/mirror")
     assert scope.figures(r"([\d,]+) of ([\d,]+) rows read") == (rows_sent, rows_sent)
-    assert scope.figures(r"rows read\W+([\d,]+) trades") == (trades,)
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the trades are counted in
+    # the line over the result, no longer in the foot.
+    assert scope.figures(r"Counted from your file\W+([\d,]+) trades") == (trades,)
 
-    # Every chapter the Scope offers opens.
-    chapters = scope.links(r"^/mirror/chapter/\d+")
-    assert chapters, "the Scope offers no chapter"
+    # The report, from its first page to its last, by each page's own Next. Changed by hand:
+    # Scope home's one way into it is "The full report", and the chapters are reached from its
+    # pages (the chapters left Scope home in rikk's sixth review, 26 Dec 2026).
+    page = trader.open(scope.link_saying("The full report"))
+
+    # Every chapter the report offers opens.
+    chapters = page.links(r"^/mirror/chapter/\d+")
+    assert chapters, "the report offers no chapter"
     for chapter in chapters:
         assert trader.open(chapter).status == 200, chapter
-
-    # The report, from its first page to its last, by each page's own Next.
-    page = trader.open(scope.link_saying("Continue"))
     first, pages = page.figures(r"([\d,]+) of ([\d,]+) All pages")
     assert first == 1, f"a new reader is sent to page {first}, not to the first"
     read: list[str] = []

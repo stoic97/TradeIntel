@@ -179,19 +179,18 @@ def test_no_word_names_a_cause_or_a_judgement():
         assert word not in text, word
 
 
-# Review of 19 Dec: a fall with paise printed −₹27,647 here while Home's "Biggest drop" card printed
-# the same fall as −₹27,646 (its high and low cut first, the drop their difference). One fall, one
-# amount. Rupee figures are cut toward zero: peak 444.60 then a trade of −27,647 leaves a low of
-# −27,202.40, so Home prints a high of 444 and a low of −27,202, and the drop between them 27,646;
-# the fall's own 27,647 cut alone would print a rupee more.
+# One fall, one amount (review of 19 Dec), and it is the total of the trades it opens (TICKET-1458).
+# By hand: a peak of 444.60 prints 444, then a trade of −27,647 prints −27,647, so the fall is
+# 27,647, on Home's "Biggest drop" card too. This test first pinned 27,646, the exact peak and
+# bottom cut once (444 less −27,202): a rupee less than the one trade in the fall.
 PAISE = [trip(0, D("444.60")), trip(1, D("-27647"))]
 
 
 def test_the_fall_prints_the_amount_home_prints_for_the_same_drop():
     text = readable(fact_page("money", PAISE))
-    assert "₹27,646, from 02 Mar 2026 to 03 Mar 2026" in text
+    assert "₹27,647, from 02 Mar 2026 to 03 Mar 2026" in text
     table = text[text.index("Your max drawdown, as numbers") :]
-    assert "27,646" in table and "27,647" not in table.split("Before charges")[0]
+    assert "27,647" in table and "27,646" not in table.split("Before charges")[0]
 
 
 def test_the_table_prints_the_fall_as_a_loss_not_a_gain():

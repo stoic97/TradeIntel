@@ -355,7 +355,7 @@ def _print_review(sess, imp: m.Import) -> None:
 def cmd_market_sync(args: argparse.Namespace) -> None:
     import time
 
-    from services.production.market import fyers, sync, token
+    from services.production.market import fyers, renewal, sync, token
     from services.production.prices import layer
     from services.shared.market import fyers_history as fh
 
@@ -363,7 +363,15 @@ def cmd_market_sync(args: argparse.Namespace) -> None:
     now = datetime.now(UTC)
     with make_session(engine) as sess:
         app = fyers.from_env()
-        login = token.read(sess, os.environ["SCOPE_FILE_KEY"], now=now) if app else None
+        file_key = os.environ["SCOPE_FILE_KEY"]
+        login = token.read(sess, file_key, now=now) if app else None
+        if app is not None and login is None:
+            login, failed = renewal.renew(sess, app, file_key, now=now)
+            sess.commit()
+            if failed:
+                print(f"market-sync: renewing the Fyers login failed: {failed}")
+            elif login:
+                print("market-sync: renewed the day's Fyers login from the refresh token")
         if app is None or login is None:
             sync.needs_login(sess, now=now)
             sess.commit()

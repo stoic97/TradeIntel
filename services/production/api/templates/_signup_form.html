@@ -4,7 +4,7 @@
 <form method="post" action="/signup" id="door-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label class="field"><span class="field__label">Choose a login id</span><input class="field__input" name="login_id" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required><span class="field__hint">Any name you like.</span></label>
-  <label class="field"><span class="field__label">Password</span><input class="field__input" name="password" type="password" autocomplete="new-password" minlength="12" required><span class="field__hint">{% if mail_on %}At least 12 characters. Add a recovery email on your account page and you can reset it yourself if you forget it.{% else %}At least 12 characters. We don't ask for your email or phone, so we can't call or message you. It also means no reset link, so keep this password safe.{% endif %}</span></label>
+  <label class="field"><span class="field__label">Password</span><input class="field__input" name="password" type="password" autocomplete="new-password" minlength="12" required><span class="field__hint">{% if mail_on %}At least 12 characters. We don't ask for your email or phone, so we can't call or message you. You can add a recovery email on your Account page later if you want a reset link.{% else %}At least 12 characters. We don't ask for your email or phone, so we can't call or message you. It also means no reset link, so keep this password safe.{% endif %}</span></label>
   <div class="screen__actions">
     <button class="btn btn--primary btn--block" type="submit">Create account</button>
   </div>

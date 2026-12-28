@@ -26,6 +26,7 @@ from services.production.accounts import auth
 from services.production.accounts.file_store import generate_key
 from services.production.api import app as app_module
 from services.production.api import limits
+from services.production.ctr.adapters import units
 from services.production.db.session import dispose_all_engines, make_engine, run_migrations
 from tests.helpers import shards, timing_ledger, worker_groups
 
@@ -204,3 +205,12 @@ def pytest_ignore_collect(collection_path, config):
 
 def pytest_collection_modifyitems(config, items):
     shards.order(items, config)
+
+
+@pytest.fixture(autouse=True)
+def _record_unit_from_trades():
+    """Every test starts counting trades. ``loader.load_for`` sets a record's unit for the
+    request reading it; called straight from a test it would stay set for the next one."""
+    token = units._CURRENT.set(units.TRADE)
+    yield
+    units._CURRENT.reset(token)

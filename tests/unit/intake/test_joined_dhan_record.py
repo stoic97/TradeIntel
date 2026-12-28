@@ -25,10 +25,12 @@ from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_HEADER, TRADE_ROW
 
 # Typed from the D9 request on the ticket (comment 18648, signed in 18649).
 COVERED = "Set aside: your trade-by-trade Dhan file has this day's trades."
+# Changed by hand for TICKET-1457: the note names the Global Transactions file and keeps "drop
+# both together"; D9 on that ticket.
 NOTE = (
-    "This file gives each trade its day and Dhan's own charges, but not its time. If you also "
-    "have a file named TRADE_HISTORY_CSV_<client>_<from>_<to>, drop both together: for the "
-    "days it covers, its times are used."
+    "Dhan's Global Transactions file has one line for each contract on each day, with Dhan's "
+    "own charges, but no trade times. A TRADE_HISTORY_CSV file you downloaded before still "
+    "works: drop both together, and for the days it covers, its times are used."
 )
 
 
