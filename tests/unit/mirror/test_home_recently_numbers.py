@@ -506,6 +506,9 @@ SIGNED = [
     "Gross P&L #",
     "Charges #",
     "= Net P&L #",
+    # New with Scope's first page as one story (26 Dec 2026), for D9: the money tile is one
+    # line that opens Where the money went.
+    "Charges took # of your # result ›",
     "Show all numbers",
     "Show fewer",
     "Before charges: your file has no charges column",
