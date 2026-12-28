@@ -17,7 +17,7 @@ losing run need single trades), so the money line is said on its own. The record
     Home's line: "Charges took ₹360 of your +₹4,140 result ›".
 
 [B] ``BUSY_GLOBAL_TEXT``: 90 days, 30 each of one, two and three contract-days, so Start here's
-    group is Behaviour, its frame the groups of days by their count.
+    group is Behaviour, its frame the groups of days by how many contracts were traded on each.
 """
 
 from __future__ import annotations
@@ -84,17 +84,20 @@ def test_the_money_line_stands_on_its_own_without_know_your_numbers(global_only)
 
 def test_start_here_frames_a_global_record_s_days_in_contract_days(busy):
     said = words(_lead(busy.get("/mirror").text))
-    assert "Your days by how many contract-days you took" in said
-    assert "trade" not in said.replace("contract-day", "")
+    assert "Your days by how many contracts you traded" in said
+    assert "contract-days you took" not in said
+    assert "trade" not in said.replace("contract-day", "").replace("contracts you traded", "")
 
 
 def test_the_screen_start_here_opens_heads_its_block_in_contract_days(busy):
     said = words(busy.get("/scope/hero/behaviour").text)
-    assert "Your days by how many contract-days you took" in said
+    assert "Your days by how many contracts you traded" in said
     assert "how many trades you took" not in said
+    assert "contract-days you took" not in said
 
 
 def test_your_numbers_heads_its_groups_of_days_in_contract_days(busy):
     said = words(busy.get("/numbers").text)
-    assert "Your days by how many contract-days you took" in said
+    assert "Your days by how many contracts you traded" in said
     assert "how many trades you took" not in said
+    assert "contract-days you took" not in said
