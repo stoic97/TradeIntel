@@ -72,7 +72,7 @@ START = "Start 10 days with this ›"  # the Rules page's own words (rules/_hero
 OWN_RULE = "Or set your own rule ›"
 WHY = (
     "The latest week of same-day trades in your file. After it, your file has only {n} "
-    "positions held past the day, not counted here."
+    "position(s) held past the day, not counted here."
 )
 OPEN = "Open your week ›"
 BACK = "‹ Your Journal"
@@ -94,9 +94,7 @@ def look_back(weekday: str, day: str) -> str:
 
 def parts(sentence: str, n: int) -> tuple[str, str]:
     """The sentence's words before and after its count, so a page can mark the count as a
-    figure; "positions" reads "position" for one."""
-    if n == 1:
-        sentence = sentence.replace("{n} positions", "{n} position")
+    figure. The words are the signed ones for any count ("position(s)", 19318)."""
     before, _, after = sentence.partition("{n}")
     return before, after
 
@@ -149,7 +147,9 @@ class Card:
     held: int = 0
     """Positions held past the day that opened in this week: in no week's figures."""
     held_after: int = 0
-    """Positions held past the day that opened after this week: all his file has after it."""
+    """Positions held past the day that opened after this week."""
+    same_day_after: int = 0
+    """Same-day trades after this week, in a week still open or one not shown."""
     latest: bool = True
     """Whether this is the latest closed week with trades in his file."""
 
@@ -169,7 +169,7 @@ class Card:
     def why(self) -> bool:
         """Whether to say why the latest week is older than his file: after it, his file has
         only positions held past the day."""
-        return self.latest and self.held_after > 0
+        return self.latest and self.held_after > 0 and not self.same_day_after
 
     @property
     def dates(self) -> str:
@@ -224,6 +224,7 @@ def build(trips, on: date, nets=None, want: date | None = None) -> Card | None:
         usual_made=statistics.median_low(made) if enough else None,
         held=sum(1 for t in held if monday <= day_of(t) <= friday),
         held_after=sum(1 for t in held if day_of(t) > friday),
+        same_day_after=sum(1 for t in mx.same_day_trips(trips) if day_of(t) > friday),
         latest=monday == weeks[0],
     )
 
