@@ -935,6 +935,10 @@ def missing_words(fields) -> str:
     return f"{NOT_IN_FILE}: " + " and ".join(FIELD_WORDS[f] for f in fields)
 
 
+NO_TIMES_STATE = {"state": "no-times", "missing": missing_words([TIMES])}
+"""The no-times state (scope/_state.html), for a block or a part of a page that needs times."""
+
+
 def short_words(fields) -> str:
     """A chip's value where its field is missing: "No trade times"."""
     return "No " + " and ".join(FIELD_WORDS[f] for f in fields)

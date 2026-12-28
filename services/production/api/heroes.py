@@ -417,6 +417,9 @@ def _money_days(r: Record) -> Block:
         "scope/hero/money/_days.html",
         {
             "picture": picture,
+            # The ten days are drawn on the clock each trade closed at: with no times, no picture.
+            "no_times": bool(sides) and SF.ten_days_untimed(ctx),
+            "f": SM.NO_TIMES_STATE,
             "days_have": ctx["same_day_days"],
             "held": ctx["held_past_day"],
             "held_href": ctx["held_href"],
@@ -470,6 +473,7 @@ def _money_each_book(r: Record) -> Block:
                 "years": years.get(w.label) if len(book.years) >= 2 else None,
                 "one_year": len(book.years) == 1,
                 "holds": _holds(w),
+                "no_times": bool(w.decided) and not w.timed,  # no trade with times: no hold
                 "trades": trades,
                 "href": BK._trades_href(w.label),
                 "which": _WHICH_MONEY["each-book"].format(book=w.label),
@@ -479,7 +483,7 @@ def _money_each_book(r: Record) -> Block:
         "each-book",
         "Each book, from your wins and losses",
         "scope/hero/money/_each_book.html",
-        {"books": books},
+        {"books": books, "f": SM.NO_TIMES_STATE},
         None,  # a rate and a time are not two rupee sides: never the aha by its gap
         len(ctx["trips"]),
         SM.see_all_href(N.EVERY_TRADE),
@@ -662,8 +666,7 @@ def _grid_cells(w: dict) -> list[dict]:
 
 def _no_times(key: str, title: str, partial: str) -> Block:
     """A clock block on a record whose file gave no times: the state in place of its figures."""
-    f = {"state": "no-times", "missing": SM.missing_words([SM.TIMES])}
-    return Block(key, title, partial, {"no_times": True, "f": f}, in_aha=False)
+    return Block(key, title, partial, {"no_times": True, "f": SM.NO_TIMES_STATE}, in_aha=False)
 
 
 def _clock_grid(r: Record) -> Block:
@@ -824,8 +827,9 @@ def _clock_remember(r: Record) -> list[Remember]:
             out.append(
                 Remember(key, label, _row_side(rows[0], each=True), _row_side(rows[1], each=True))
             )
-    if len(out) < 2:
-        w = N.when(r.trips, r.expiries, has_expiry=N.has_expiry(r.trips, r.expiries), nets=printed)
+    timed = mx.timed_trips(r.trips)  # a slot is a weekday and an hour: the hour needs a time
+    if len(out) < 2 and timed:
+        w = N.when(timed, r.expiries, has_expiry=N.has_expiry(r.trips, r.expiries), nets=printed)
         cells = [c for c in _grid_cells(w) if c["net"] < 0]
         if cells:
             c = min(cells, key=lambda c: (c["net"], c["hour"]))
@@ -1596,7 +1600,7 @@ def _book_blocks(i: int, book: mx.BookMath, bar: dict | None, carried: dict | No
             f"quick-{i}",
             f"{w.label}: closed within 5 minutes",
             "scope/hero/wins-and-losses/_quick.html",
-            {"quick": book.quick_closes},
+            {"quick": book.quick_closes, "f": SM.NO_TIMES_STATE},
             None,
             quick,
             SM.see_all_href("math", book=w.label, quick="yes") if quick else None,

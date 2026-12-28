@@ -168,18 +168,48 @@ def _long_rows() -> list[tuple[str, ...]]:
         # 50.00 + (n + 1). Gross 65 x (n + 1); charges 10.00, as the rows above.
         up = n + 1
         rows.append(
-            (day, "OPT NIFTY 28 May 2026 23000 CE", "NSE", bill + "1", "65", "3250.00",
-             "65", f"{65 * (50 + up)}.00", "5.00", "0.90", "2.00", "0.01", "0.09", "2.00",
-             "0.00", f"{65 * up - 10}.00")
+            (
+                day,
+                "OPT NIFTY 28 May 2026 23000 CE",
+                "NSE",
+                bill + "1",
+                "65",
+                "3250.00",
+                "65",
+                f"{65 * (50 + up)}.00",
+                "5.00",
+                "0.90",
+                "2.00",
+                "0.01",
+                "0.09",
+                "2.00",
+                "0.00",
+                f"{65 * up - 10}.00",
+            )
         )
         # Day n's loser: NIFTY 23100 CE (28 May), 65 units bought at 60.00 and sold at 60.00
         # less 5, 8, 11, 14 or 17 (n mod 5). Gross -65 x that: -325 to -1105; with charges 10.00
         # every fifth day's loser (-1115) is past the biggest-losers line (1000).
         down = 5 + 3 * (n % 5)
         rows.append(
-            (day, "OPT NIFTY 28 May 2026 23100 CE", "NSE", bill + "2", "65", "3900.00",
-             "65", f"{65 * (60 - down)}.00", "5.00", "0.90", "2.00", "0.01", "0.09", "2.00",
-             "0.00", f"-{65 * down + 10}.00")
+            (
+                day,
+                "OPT NIFTY 28 May 2026 23100 CE",
+                "NSE",
+                bill + "2",
+                "65",
+                "3900.00",
+                "65",
+                f"{65 * (60 - down)}.00",
+                "5.00",
+                "0.90",
+                "2.00",
+                "0.01",
+                "0.09",
+                "2.00",
+                "0.00",
+                f"-{65 * down + 10}.00",
+            )
         )
     return rows  # fmt: skip
 
