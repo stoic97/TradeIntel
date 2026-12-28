@@ -59,8 +59,10 @@ from tests.helpers.kite_fake import connect as kite_connect
 TRADING_DAY = date(2026, 12, 18)  # a Friday NSE traded
 HOLIDAY = date(2026, 12, 25)  # Christmas, in NSE's holiday circular
 SATURDAY = date(2026, 12, 19)
-NO_DATA = date(2027, 3, 1)  # a Monday past the last day the kept calendar speaks for
-NO_DATA_SATURDAY = date(2027, 3, 6)
+HOLIDAY_2027 = date(2027, 1, 26)  # Republic Day, a Tuesday, in NSE's 2027 circulars
+TRADING_DAY_2027 = date(2027, 1, 27)  # the Wednesday after it
+NO_DATA = date(2028, 3, 6)  # a Monday past the last day the kept calendar speaks for
+NO_DATA_SATURDAY = date(2028, 3, 4)
 DHAN_ACCOUNT = "1000000001"  # the made-up client id inside made_up_token()
 TIMER = Path(__file__).resolve().parents[3] / "deploy" / "scope-broker-sync.timer"
 
@@ -271,9 +273,34 @@ def test_the_job_runs_on_an_unknown_weekday_and_records_no_missed_day(engine, sw
     outcomes = {o.broker: o.word for o in _run(rikk.app, engine, today=NO_DATA)}
     assert outcomes == {"dhan": "done", "zerodha": "reconnect"}
     assert _trades_calls(dhan) and _trades_calls(kite) == []
-    assert "calendar has no data for 2027-03-01; syncing anyway" in caplog.text
+    assert "calendar has no data for 2028-03-06; syncing anyway" in caplog.text
     with make_session(engine) as sess:
         assert bc.missed_days(sess, _trader(sess, "other"), "zerodha") == []
+
+
+def test_a_2027_holiday_fetches_nothing_and_is_never_a_missed_day(engine, switched_on, caplog):
+    """TICKET-1372, gate 2: the clock on an NSE holiday in 2027."""
+    rikk, dhan, kite = _two_connected(engine)
+    _end_key(engine, "other", "zerodha")
+    caplog.set_level(logging.INFO)
+    assert _run(rikk.app, engine, today=HOLIDAY_2027) == []
+    assert dhan.calls == [] and _trades_calls(kite) == []
+    assert "2027-01-26 is not a trading day; nothing fetched" in caplog.text
+    with make_session(engine) as sess:
+        assert bc.missed_days(sess, _trader(sess, "other"), "zerodha") == []
+
+
+def test_a_normal_2027_weekday_is_synced_as_a_trading_day(engine, switched_on, caplog):
+    """TICKET-1372, gate 2: a live key is fetched, and an ended one leaves the day missed."""
+    rikk, dhan, kite = _two_connected(engine)
+    _end_key(engine, "other", "zerodha")
+    caplog.set_level(logging.INFO)
+    outcomes = {o.broker: o.word for o in _run(rikk.app, engine, today=TRADING_DAY_2027)}
+    assert outcomes == {"dhan": "done", "zerodha": "reconnect"}
+    assert _trades_calls(dhan) and _trades_calls(kite) == []
+    assert "calendar has no data" not in caplog.text
+    with make_session(engine) as sess:
+        assert fetch_gaps.missed(sess, _trader(sess, "other"), "zerodha") == [TRADING_DAY_2027]
 
 
 # ---------- gate 1: every live connection is fetched, through the shared routes ----------
@@ -524,5 +551,5 @@ def test_the_command_on_a_weekday_with_no_calendar_data_runs_and_exits_cleanly(c
         ]
     )
     out = capsys.readouterr().out
-    assert "calendar has no data for 2027-03-01; syncing anyway" in out
-    assert "broker-sync: 2027-03-01: 0 connections" in out
+    assert "calendar has no data for 2028-03-06; syncing anyway" in out
+    assert "broker-sync: 2028-03-06: 0 connections" in out

@@ -75,8 +75,11 @@ def test_before_the_close_it_is_for_today(client, engine, monkeypatch, at):
         ("2026-12-24", "18:00", "2026-12-28", "28 Dec 2026"),  # over a holiday and a weekend
         ("2026-12-25", "10:00", "2026-12-28", "28 Dec 2026"),  # a weekday holiday
         ("2026-12-26", "10:00", "2026-12-28", "28 Dec 2026"),  # a Saturday
-        ("2026-12-31", "16:00", "2027-01-01", "01 Jan 2027"),  # past the announced days
-        ("2027-01-02", "10:00", "2027-01-04", "04 Jan 2027"),  # a Saturday past them
+        ("2026-12-31", "16:00", "2027-01-01", "01 Jan 2027"),  # into the next year
+        ("2027-01-02", "10:00", "2027-01-04", "04 Jan 2027"),  # a Saturday in it
+        ("2027-01-25", "16:00", "2027-01-27", "27 Jan 2027"),  # over Republic Day
+        ("2027-12-31", "16:00", "2028-01-03", "03 Jan 2028"),  # past the announced days
+        ("2028-01-01", "10:00", "2028-01-03", "03 Jan 2028"),  # a Saturday past them
     ],
 )
 def test_after_the_close_or_on_a_shut_day_it_is_for_the_next_trading_day(
