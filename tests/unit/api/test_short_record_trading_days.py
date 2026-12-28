@@ -228,7 +228,10 @@ def test_every_rendered_page_names_the_worst_days_page_by_his_count(
     # not at all; wherever it names it, by the same count.
     named = {name: set(NAMED.findall(page)) for name, page in html.items()}
     assert named.pop("home") <= {title}
-    assert named == {name: {title} for name in urls if name != "home"}
+    # Changed by hand: the chapters' answers left Scope home (rikk's sixth review, 26 Dec 2026),
+    # and its first page tells one story, so it may name the page or not; never by another count.
+    assert named.pop("Scope home") <= {title}
+    assert named == {name: {title} for name in urls if name not in ("home", "Scope home")}
     tab = re.search(r"<title>(.*?)</title>", html["the page"], re.DOTALL).group(1)
     heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", html["the page"], re.DOTALL).group(1)
     assert title in tab

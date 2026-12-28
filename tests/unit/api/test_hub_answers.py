@@ -18,7 +18,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import scope_geometry as G
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
-from tests.helpers.hub_answers import CTX
+from tests.helpers.hub_answers import CTX, HUB_ROWS
 from tests.helpers.mirror_page import NEVER_USED
 from tests.helpers.scope_chapters import IMP, chapter_page, readable
 from tests.helpers.scope_chapters import TRIPS as FORTY
@@ -29,11 +29,30 @@ from tests.unit.api.templating import template_env
 FIGS = SF.facts(CTX, IMP)
 
 
-def hub(trips=FORTY, imp=IMP, opened=frozenset(), number=None) -> str:
+def home_page(trips=FORTY, imp=IMP) -> str:
+    """Scope home itself, for the rules about its own lines (its foot line)."""
     ctx = SF.record_context(trips)
     return (
         template_env()
         .get_template("scope/home.html")
+        .render(
+            title="Scope",
+            imp=imp,
+            trade_count=len(trips),
+            trading_day_count=len(ctx["days"].counts),
+            **SF.home_context(ctx, imp, frozenset()),
+        )
+    )
+
+
+def hub(trips=FORTY, imp=IMP, opened=frozenset(), number=None) -> str:
+    ctx = SF.record_context(trips)
+    # The Scope home review (rikk, 26 Dec 2026) took the chapters' answers off home (its dial's parts
+    # carry them); the answers are kept for the chapters' own story, so these rules still read the
+    # answer partial, one row per chapter, as home drew it.
+    return (
+        template_env()
+        .from_string(HUB_ROWS)
         .render(
             title="Scope",
             imp=imp,
@@ -48,8 +67,11 @@ def rows(html: str) -> dict[str, str]:
     blocks = re.findall(r'<li class="home__chapter.*?</li>', html, flags=re.DOTALL)
     out = {}
     for block in blocks:
+        # The Scope home review (rikk, 25 Dec 2026): the chapter's title is its link now.
         label = re.sub(
-            r"<[^>]+>", "", re.search(r'<span class="label">(.*?)</span>', block).group(1)
+            r"<[^>]+>",
+            "",
+            re.search(r'<a class="home__chapter-link"[^>]*>(.*?)</a>', block).group(1),
         )
         out[label.split(" · ")[1]] = readable(block)
     return out
@@ -315,19 +337,23 @@ def test_the_centre_stays_the_result():
 
 
 def test_the_counts_are_one_foot_line():
-    html = hub()
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): the trades and the trading
+    # days are counted once, in the line over the result; the foot keeps the rows read.
+    html = home_page()
     foot = readable(re.search(r'<p class="[^"]*home__foot.*?</p>', html, flags=re.DOTALL).group(0))
-    assert (
-        f"{IMP.rows_parsed} of {IMP.rows_in} rows read · {len(FORTY)} trades · "
-        f"{len(CTX['days'].counts)} trading days · before charges"
-    ) in foot
+    assert f"{IMP.rows_parsed} of {IMP.rows_in} rows read, before charges." in foot
+    eyebrow = readable(re.search(r'<p class="label home__eyebrow">.*?</p>', html, re.S).group(0))
+    assert eyebrow == (
+        f"Counted from your file: {len(FORTY)} trades over {len(CTX['days'].counts)} trading days"
+    )
+    assert "trading days" not in foot
     assert "No buy or sell calls, ever." in foot
 
 
 def test_with_charges_the_foot_line_doesnt_say_before_charges():
     with_fees = type(IMP)(**{**vars(IMP), "fees_available": True})
     foot = re.search(
-        r'<p class="[^"]*home__foot.*?</p>', hub(imp=with_fees), flags=re.DOTALL
+        r'<p class="[^"]*home__foot.*?</p>', home_page(imp=with_fees), flags=re.DOTALL
     ).group(0)
     assert "before charges" not in readable(foot)
 

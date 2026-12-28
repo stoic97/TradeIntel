@@ -68,19 +68,19 @@ REGISTER: tuple[RegisteredFigure, ...] = (
         "gross_before_charges",
         "15",
         "services.production.api.charges_view.view",
-        ("scope/facts/charges.html::f.before", "spot.gross"),
+        ("scope/facts/charges.html::f.before",),
     ),
     RegisteredFigure(
         "charges",
         "15",
         "services.production.api.charges_view.view",
-        ("scope/facts/charges.html::r.stepped", "0 - spot.charges"),
+        ("scope/facts/charges.html::r.stepped",),
     ),
     RegisteredFigure(
         "net_after_charges",
         "15",
         "services.production.api.charges_view.view",
-        ("scope/facts/charges.html::f.after", "spot.net"),
+        ("scope/facts/charges.html::f.after",),
     ),
     RegisteredFigure(
         "cost_drag",

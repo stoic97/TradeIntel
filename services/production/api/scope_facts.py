@@ -2862,6 +2862,7 @@ def home_context(
         # The result as the dial prints it: the books are its parts. A report on one book over
         # every year prints that book's figure in the whole record (report_filter.printed_total).
         "record_total": ctx["share"].total,
+        "record_size": abs(ctx["share"].total),  # what a sentence says it lost or made
         "record_books": ctx.get("record_books"),
         "books_chart": BK.build(
             verdict,
@@ -2871,6 +2872,7 @@ def home_context(
             ctx["trips"],
             ctx.get("printed_history"),
             ctx.get("chosen_period", "all"),
+            pooled_link=True,  # Scope home: the pooled row opens its instruments
         ),
         "chapters": [
             {
@@ -2878,10 +2880,13 @@ def home_context(
                 "name": c.name,
                 "href": S.chapter_href(c.number, from_home=True),
                 "opened": c.number in opened,
+                "pages": len(c.facts),
                 "answer": answers[c.number],
             }
             for c in S.CHAPTERS
         ],
+        # The whole report opens at its first page (rikk's seventh review, 26 Dec 2026).
+        "report_start": S.fact_href(S.PAGES[0].key),
         "two_losses": ctx["two_losses"],
         "post_loss": figs["down"],
         # How many of the finding bar's fixed list run today, and how long the list is.

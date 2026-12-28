@@ -11,11 +11,11 @@ statement, so the card costs the page no query of its own.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from services.production.market import fyers
+from services.production.market import fyers, renewal
 from services.production.market import token as market_token
 from services.production.market.sync import KEPT_WHOLE
 from services.shared.market import day_store as ds
@@ -28,7 +28,22 @@ SAID = {
     "refused": "That login didn't start from this page in the last ten minutes. Press Connect "
     "Fyers again.",
     "no-code": "There was no code in that address. Paste the whole address bar the login ended on.",
+    "pin-kept": "PIN kept. The server renews the day's login with it each morning.",
+    "pin-bad": "The PIN is four to six digits. Nothing was kept.",
+    "pin-no-refresh": "Log in to Fyers first: the PIN is kept only beside a refresh token.",
+    "disconnected": "Disconnected. The day's login, the refresh token and the PIN are deleted.",
 }
+# The timer starts a run every ten minutes, so an hour without one means it is not running.
+# Any recorded run counts, a "needs login" one too: the timer fired.
+QUIET_FOR = timedelta(hours=1)
+NOT_IN_THE_HOUR = "The market sync has not run in the last hour."
+NOT_YET = "The market sync has not run yet."
+
+
+def _quiet(run_at: datetime | None, now: datetime) -> str | None:
+    if run_at is None:
+        return NOT_YET
+    return NOT_IN_THE_HOUR if now - run_at > QUIET_FOR else None
 
 
 def _day(text: str | None) -> str:
@@ -60,6 +75,8 @@ def build(
     run_result: str | None,
     run_summary: str | None,
     waiting: int,
+    refresh_ends: datetime | None = None,
+    pin_kept: bool = False,
 ) -> dict:
     summary = json.loads(run_summary) if run_summary else {}
     rows = []
@@ -85,8 +102,11 @@ def build(
         "configured": app is not None,
         "one_click": bool(app and app.comes_back_here),
         "login": market_token.state_line(expires, now=now),
+        "renewal": renewal.card_line(refresh_ends, pin_kept, now=now),
+        "ask_pin": refresh_ends is not None and refresh_ends > now,
         "rows": rows,
         "run": f"{_when(run_at)}, {run_result}" if run_at else "no run yet",
+        "quiet": _quiet(run_at, now),
         "waiting": waiting,
         "said": None,
     }
