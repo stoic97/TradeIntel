@@ -384,12 +384,36 @@ def test_the_day_page_prints_the_figure_every_other_page_prints(client, monkeypa
     assert "You took 21 pts · Result +₹507" in said
 
 
-def test_both_lists_carry_the_result_after_what_he_took():
-    src = (
-        Path(__file__).resolve().parents[3]
-        / "services/production/api/templates/scope/_market_chart.html"
-    ).read_text(encoding="utf-8")
-    assert src.count("pts · Result") == 2
+def test_the_held_list_says_you_took_n_pts_and_its_result_too(client):
+    """TICKET-1355: the list of positions opened on an earlier day carries the Result as well.
+
+    t0 is fixed above: opened 27 Feb, closed this Monday at 09:30, net -50 rupees. It is the
+    only trade of its day (27 Feb), so the day printed is -50 and the trade prints -50 (the
+    step from 0 to -50). Given a stored 6 points taken, its row, under "Closed this day, opened
+    on an earlier day:", must read "You took 6 pts · Result −₹50"."""
+    import os
+
+    from services.production.db import models as m
+
+    engine = make_engine(os.environ["SCOPE_DB"])
+    with make_session(engine) as sess:
+        import_id = sess.query(m.Trip.import_id).filter_by(trip_id="t0").scalar()
+        sess.add(
+            m.BarTradeFigure(
+                import_id=import_id,
+                trip_id="t0",
+                underlying="NIFTY",
+                way="10",
+                against="4",
+                took="6",
+                reason=None,
+                short=False,
+            )
+        )
+        sess.commit()
+    said = text(section(client.get(f"/mirror/day/{MON}").text))
+    held = said.split("Closed this day, opened on an earlier day:")[1]
+    assert "You took 6 pts · Result −₹50" in held
 
 
 def test_crude_on_another_months_contract_is_shown_unmarked_and_counted(client):
