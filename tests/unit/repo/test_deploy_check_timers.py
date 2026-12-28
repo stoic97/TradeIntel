@@ -159,7 +159,8 @@ class Box:
             (root / "bin" / name).chmod(0o755)
         for name, text in units.items():
             (root / "units" / name).write_bytes((text + "\n").encode())
-        (root / "tree").write_bytes(("\n".join(tree) + "\n").encode())
+        # git ls-tree lists a folder's entries sorted by name
+        (root / "tree").write_bytes(("\n".join(sorted(tree)) + "\n").encode())
         (root / "srv/scope/migrations/versions/0001_made_up.py").write_bytes(b"")
 
     def run(self, *flags: str) -> list[str]:
@@ -243,7 +244,10 @@ def test_train_3s_market_timer_installed_but_disabled_and_never_run_is_a_line_to
 
 @needs_bash
 def test_every_timer_is_printed_before_the_block_stops_for_an_answer(tmp_path):
-    units = {"scope-market.timer": "disabled\ninactive", "scope-broker-sync.timer": "masked\ninactive"}
+    units = {
+        "scope-market.timer": "disabled\ninactive",
+        "scope-broker-sync.timer": "masked\ninactive",
+    }
     tree = [*TREE, "deploy/scope-made-up.timer"]
     units["scope-made-up.timer"] = "disabled\ninactive"
     out = Box(tmp_path, units, tree).run()
@@ -251,7 +255,10 @@ def test_every_timer_is_printed_before_the_block_stops_for_an_answer(tmp_path):
     assert printed == ["scope-broker-sync.timer", "scope-made-up.timer", "scope-market.timer"]
     # broker sync is off as meant (masked is off too); the other two each ask for an answer
     assert [a.split()[1] for a in answers(out)] == ["scope-made-up.timer", "scope-market.timer"]
-    assert out[-1].startswith("STOP: 2 ANSWER line") and len([x for x in out if x.startswith("STOP")]) == 1
+    assert (
+        out[-1].startswith("STOP: 2 ANSWER line")
+        and len([x for x in out if x.startswith("STOP")]) == 1
+    )
 
 
 @needs_bash
@@ -306,7 +313,7 @@ def test_the_app_checks_still_stop_first_and_no_timer_is_read_after_a_failure(tm
 
 def test_step_f_asks_for_every_once_block_as_run_or_not_run_with_the_reason():
     text = " ".join(STEP_F.split())
-    assert "**Once blocks**" in text
+    assert "**Once blocks:**" in text and "**Timers:**" in text
     assert "run or not run" in text and "reason" in text
     assert "ANSWER" in text, "step f also takes step e's ANSWER lines with their answers"
 

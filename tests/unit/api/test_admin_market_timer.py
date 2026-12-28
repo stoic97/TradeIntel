@@ -4,8 +4,8 @@ run in the last hour.
 Train 3's timer sat disabled for 13 days and the card showed only "Last run: no run yet", which
 reads the same on the first morning as on the thirteenth. The card now says so in one plain
 sentence. The time is frozen (``admin_view``'s clock), so nothing here depends on when it runs;
-every run row is made up. The two sentences are typed from the PR body's D9 list (pending, rikk
-signs on 1411), not read from the code.
+every run row is made up. The two sentences are typed from the PR body's D9 list, not read
+from the code.
 """
 
 from __future__ import annotations
