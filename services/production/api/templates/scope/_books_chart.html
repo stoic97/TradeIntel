@@ -1,5 +1,6 @@
 {#- "Each book on one scale" (books_chart.build): home draws it under "Your books", and the
-    "Where your money went" screen draws it as its first block, so both say it in one place. -#}
+    "Where your money went" screen draws it as its first block, so both say it in one place.
+    On home the pooled row opens its instruments; on the screen they fold under a pill. -#}
 {% from "_components.html" import chart_caption %}
 <section class="books-chart" aria-labelledby="books-chart-title">
   <h2 class="books-chart__title" id="books-chart-title">Each book on one scale</h2>
@@ -8,13 +9,27 @@
   {%- if books_chart.opens %}
   {{ chart_caption("bar") }}
   {%- endif %}
-  {%- if books_chart.instruments %}
-  <details class="books-chart__other">
-    <summary class="body-small">Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</summary>
+  {%- if books_chart.instruments and books_chart.pooled_link %}
+  {#- Scope home: no pill. The pooled row's "N instruments, pooled ›" opens this panel by its
+      anchor (:target), with no script, and Close puts it away. #}
+  <div class="books-chart__other books-chart__other--target" id="books-chart-other" role="region" aria-label="The instruments in Other options">
+    <div class="books-chart__other-panel">
+    <p class="body-small books-chart__other-head"><span>Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</span> <a class="link books-chart__other-close" href="#home-books-title">Close</a></p>
     {{ books_chart.instruments }}
     {%- if books_chart.instruments_open %}
     {{ chart_caption("bar") }}
     {%- endif %}
+    </div>
+  </div>
+  {%- elif books_chart.instruments %}
+  <details class="books-chart__other">
+    <summary class="body-small">Other options: its <span class="num">{{ Figure(books_chart.instrument_count, "instruments")|count }}</span> {{ "instrument" if books_chart.instrument_count == 1 else "instruments" }}</summary>
+    <div class="books-chart__other-panel">
+    {{ books_chart.instruments }}
+    {%- if books_chart.instruments_open %}
+    {{ chart_caption("bar") }}
+    {%- endif %}
+    </div>
   </details>
   {%- endif %}
 </section>

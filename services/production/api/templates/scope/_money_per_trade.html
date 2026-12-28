@@ -1,0 +1,9 @@
+{#- Under "Where the money went": the charges a trade beside the result before them a trade, and
+    the largest charge line by name (home_money.a_trade). Both figures open the charges page,
+    which counts them trade by trade. Nothing here is computed. -#}
+{% macro per_trade_line(mb) -%}
+{%- set e = mb.each if mb else none %}
+{%- if e -%}
+<p class="body-small home-money__each"><span class="num num--loss">{{ Figure(e.charges, "rupees", opens=e.href)|rupees(signed=false) }}</span> a {{ unit_noun(1) }} in charges, against <span class="num num--{{ e.before|tone }}">{{ Figure(e.before, "rupees", opens=e.href)|rupees }}</span> a {{ unit_noun(1) }} before them.{% if e.largest %} The largest part was {{ e.largest }}.{% endif %}</p>
+{%- endif -%}
+{%- endmacro %}

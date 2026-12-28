@@ -412,7 +412,9 @@ def test_the_page_its_rows_and_the_links_to_it(client):
     for name in ("Risk", "Sizing", "Under drawdown", "Day control", "Consistency"):
         assert f">{name}<" in html, name
     assert 'href="/process"' in client.get("/").text
-    assert 'href="/process"' in client.get("/mirror").text
+    # Changed by hand: Your process was left to Home in rikk's review of Scope home (25 Dec
+    # 2026); Scope's first page tells the record's story and links the report, not the process.
+    assert client.get("/mirror").status_code == 200
 
 
 def test_home_previews_your_process(client):
