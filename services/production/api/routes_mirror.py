@@ -18,6 +18,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, cast
+from urllib.parse import parse_qsl, urlsplit
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -32,6 +33,7 @@ from services.production.api import (
     day_chart,
     fact_reads,
     formatting,
+    home_money,
     peak_fall,
     record_words,
     row_words,
@@ -324,12 +326,6 @@ def scope_home(request: Request):
         number = rb.rupees(declared)
     history = getattr(request.state, "history", None) or trips
     context["printed_history"] = formatting.printed_record(history)  # every book as printed
-    bar = getattr(request.state, "report_filter", None)
-    filter_books = (
-        {}
-        if bar is None
-        else {b["label"]: b["href"] for b in bar["books"] if b["label"] != "All books"}
-    )
     home = SF.home_context(
         context,
         imp,
@@ -340,32 +336,53 @@ def scope_home(request: Request):
     )
     # The dial by group, each wedge its hero screen's aha, and the card under it (home_groups).
     items = hero_groups(request, trips, imp, context)
-    home["view"] = HG.view(
-        items, context["share"].total, gross=not (imp.fees_available or charges_known)
-    )
+    gross_only = not (imp.fees_available or charges_known)
+    home["view"] = HG.view(items, context["share"].total, gross=gross_only)
+    starts = HG.start_here(items)
+    if starts and starts.get("pt_sides"):
+        # The part Start here names is the Total of the list its lower side opens.
+        starts = {**starts, "part": _list_total(request, imp, context, starts["pt_sides"][0].href)}
     return page(
         request,
         "scope/home.html",
         title="Scope",
         enter_class=enter_class(request),
-        by_year=RF.by_year(history),
-        filter_books=filter_books,
-        # "Where your money went", one tap from home under the books (gate 1 of its ticket).
-        money_hero={"href": SM.hero_href("money"), "title": SM.HERO["money"].title},
         imp=imp,
         trade_count=len(trips),
         trading_day_count=context["file_trading_days"],
         charges=charges,
         calculated=calculated,
         calc=calc,
-        continue_step=SM.continue_step(_read_pages(request), len(context["worst_days"].days)),
         # His year in review, from the facts index; never on the sample.
         year_link=None if is_sample(request) else max(YV.years(history), default=None),
-        start_here=HG.start_here(items),
+        # Every year he traded, oldest first: with more than one, each its own review
+        # (rikk, 25 Dec 2026).
+        year_links=[] if is_sample(request) else YV.years(history),
+        start_here=starts,
+        # Where the money went: the result taken apart on one scale (home_money).
+        money_beat=home_money.beat(trips, context, context["charges"], gross_only),
         missing_fields=SM.fields_missing(trips),  # TICKET-1464: one fix line per field it lacks
         rules_home=_rules_home(request, history, imp),
         **home,
     )
+
+
+TRADES_PATH = re.compile(r"/mirror/fact/([a-z0-9-]+)/trades")
+
+
+def _list_total(request: Request, imp, context: dict, href: str | None) -> Decimal | None:
+    """The Total line of the trade list ``href`` opens (trade_list.listing's ``net_total``), so
+    a figure that names a list's trades says what that list totals to."""
+    if not href:
+        return None
+    url = urlsplit(href)
+    match = TRADES_PATH.fullmatch(url.path)
+    if not match:
+        return None
+    with make_session(request.app.state.engine) as sess:
+        expiries = loader.expiries_for(sess, imp)
+    query = dict(parse_qsl(url.query))
+    return TL.listing(match.group(1), context, query, expiries)["net_total"]
 
 
 def _rules_home(request: Request, trips, imp) -> dict | None:
@@ -1091,6 +1108,10 @@ def scope_fact_trades(request: Request, key: str):
                 "stored_bars": process_bars.stored(sess, imp.id),
                 "stored_ranges": process_bars.ranges(sess, imp.id),
             }
+    if key == TL.EVERY_TRADE:
+        # Every book as Scope home prints it, so a book's list totals to its row (books_chart).
+        history = getattr(request.state, "history", None) or context["trips"]
+        context = {**context, "printed_history": formatting.printed_record(history)}
     chapter, index = SM.chapter_of(key)
     fact = SM.named(key, len(context["worst_days"].days))
     listing = TL.listing(

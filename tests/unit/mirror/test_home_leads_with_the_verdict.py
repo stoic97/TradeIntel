@@ -113,9 +113,10 @@ def test_your_edge_opens_the_screen_the_scopes_start_here_opens(client, monkeypa
     card = scope[scope.rindex("<section", 0, at) : scope.index("</section>", at)]
     hero = re.search(r'href="(/scope/hero/[^"]+)"', card).group(1)
     assert f'href="{hero}"' in _card(client)
-    # The report still leads with the verdict.
+    # The report still leads with the verdict. Changed by hand (Scope's first page as one story,
+    # 26 Dec 2026): the result in one line, the same -2,379 of this all-options record.
     lead = re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1)
-    assert _readable(lead) == "Your option trades lost ₹2,379."
+    assert _readable(lead) == "Your trades lost ₹2,379."
 
 
 def test_home_still_goes_to_the_report(client):

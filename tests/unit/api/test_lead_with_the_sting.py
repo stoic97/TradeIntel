@@ -20,6 +20,7 @@ from services.production.db.session import make_engine, run_migrations
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.hub_answers import hub_of
 from tests.helpers.no_claims import CLAIM_PATTERNS, NEVER_USED
 from tests.helpers.scope_chapters import IMP, chapter_page, readable, trips_from
 from tests.helpers.scope_facts import fact_page
@@ -168,7 +169,10 @@ def test_after_two_losses_leads_with_its_averages(client):
 
 
 def test_the_hub_leads_chapter_one_with_the_worst_days_and_moves_the_bar_line(client):
-    hub = readable(client.get("/mirror").text)
+    # Moved by hand (one story, 26 Dec 2026): the chapters' answers left Scope home; they are read
+    # on the same record (tests/helpers/hub_answers.hub_of), and the bar line stays off home.
+    hub = readable(hub_of("stingreader"))
+    assert "Every finding here clears a bar" not in readable(client.get("/mirror").text)
     # The demo's five worst days lost more than the rest moved: the line holds.
     assert re.search(r"Your five worst days: −₹[\d,]+\. Your other \d+ days: [+−]?₹[\d,]+\.", hub)
     assert "Every finding here clears a bar" not in hub
