@@ -139,3 +139,49 @@ def trade_text(days: tuple[int, ...]) -> str:
 
 MIXED_TRADE_TEXT = trade_text(TIMED_DAYS)
 FULL_TRADE_TEXT = trade_text(DAYS)
+
+
+# ---------- A longer record: enough trades for the pages that wait for a minimum ----------
+# The record above is too small for the wins-and-losses page (30 decided trades a book), the
+# picture of ten days (ten days with different results) and the money page's two medians: those
+# pages showed nothing, so a walk on it could not see what they print. This one has twenty
+# weekdays, two NIFTY rows a day, all in one book: 40 day-level trades with no times.
+
+LONG_DAYS = (
+    *((4, d) for d in (6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 27, 28, 29, 30)),
+    (5, 4),
+)
+"""Twenty weekdays from 6 Apr to 4 May 2026, as (month, day)."""
+
+LONG_TRADES = 2 * len(LONG_DAYS)
+"""A winner and a loser a day: 2 x 20 = 40 contract-days, every one at midnight."""
+
+LONG_MONTHS = {4: "Apr", 5: "May"}
+
+
+def _long_rows() -> list[tuple[str, ...]]:
+    rows: list[tuple[str, ...]] = []
+    for n, (month, d) in enumerate(LONG_DAYS):
+        day = f"{d:02d} {LONG_MONTHS[month]} 2026 00:00:00"
+        bill = f"8{n:02d}"
+        # Day n's winner: NIFTY 23000 CE (28 May), 65 units bought at 50.00 and sold at
+        # 50.00 + (n + 1). Gross 65 x (n + 1); charges 10.00, as the rows above.
+        up = n + 1
+        rows.append(
+            (day, "OPT NIFTY 28 May 2026 23000 CE", "NSE", bill + "1", "65", "3250.00",
+             "65", f"{65 * (50 + up)}.00", "5.00", "0.90", "2.00", "0.01", "0.09", "2.00",
+             "0.00", f"{65 * up - 10}.00")
+        )
+        # Day n's loser: NIFTY 23100 CE (28 May), 65 units bought at 60.00 and sold at 60.00
+        # less 5, 8, 11, 14 or 17 (n mod 5). Gross -65 x that: -325 to -1105; with charges 10.00
+        # every fifth day's loser (-1115) is past the biggest-losers line (1000).
+        down = 5 + 3 * (n % 5)
+        rows.append(
+            (day, "OPT NIFTY 28 May 2026 23100 CE", "NSE", bill + "2", "65", "3900.00",
+             "65", f"{65 * (60 - down)}.00", "5.00", "0.90", "2.00", "0.01", "0.09", "2.00",
+             "0.00", f"-{65 * down + 10}.00")
+        )
+    return rows  # fmt: skip
+
+
+LONG_GLOBAL_TEXT = pl.text_of(global_file(_long_rows()).encode())
