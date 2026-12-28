@@ -150,7 +150,9 @@ def test_the_journal_shows_your_week_card_opening_the_week(client):
     card = main[main.index(">", main.index('data-jx="your-week"')) + 1 :]
     card = card[: card.index("</a>\n")]
     said = words(card)
-    assert said.startswith(f"{CARD_TITLE} {OPEN} {CARD_UNDER}")
+    # One earlier week with trades: too few for a middle, so the card names only its dates.
+    assert said.startswith(f"{CARD_TITLE} {OPEN} 07 Sep 2026 to 11 Sep 2026 Trades")
+    assert "the middle of your last" not in said
     assert re.search(r"Trades 22\b", said)
     assert "Result after charges −₹14,500" in said
     assert "Made money 3 of 22 trades" in said
@@ -567,3 +569,38 @@ def test_the_why_line_is_the_signed_sentence_word_for_word(client, monkeypatch):
     monkeypatch.setattr(W, "today", lambda: CHRISTMAS)
     _with_file(monkeypatch, FILE)
     assert WHY in words(client.get("/week").text)
+
+
+# ---------- The card's line names the weeks it really used ----------
+
+
+def _weeks_before(k: int):
+    """One +100 same-day trade on the Monday of each of the ``k`` weeks before 23 Mar 2026, and
+    one on Mon 23 Mar: the week shown, with ``k`` earlier weeks with trades (capped at 8)."""
+    from datetime import timedelta
+
+    mondays = [date(2026, 3, 23) - timedelta(weeks=i) for i in range(k + 1)]
+    return [trip(f"w{i}", d.isoformat(), "09:20", "09:40", 100) for i, d in enumerate(mondays)]
+
+
+@pytest.mark.parametrize(
+    ("earlier", "line"),
+    [
+        (2, "23 Mar 2026 to 27 Mar 2026"),
+        (5, "23 Mar 2026 to 27 Mar 2026, beside your usual week: the middle of your last 5."),
+        (8, "23 Mar 2026 to 27 Mar 2026, beside your usual week: the middle of your last 8."),
+        (11, "23 Mar 2026 to 27 Mar 2026, beside your usual week: the middle of your last 8."),
+    ],
+)
+def test_the_cards_line_names_the_earlier_weeks_it_used_and_none_below_the_floor(
+    client, monkeypatch, earlier, line
+):
+    """Megha's review of #583: "the middle of your last 8" was drawn whatever he had. It names
+    the weeks used (at most 8); below the usual week's floor (4) there is no middle, so the card
+    names only the week's dates."""
+    real = W.build
+    trips = _weeks_before(earlier)
+    monkeypatch.setattr(W, "build", lambda record, today, **more: real(trips, CHRISTMAS))
+    main = _main(client.get("/journals").text)
+    under = re.search(r'<p class="body-small jx-under">(.*?)</p>', main)
+    assert under and under.group(1) == line, under and under.group(1)
