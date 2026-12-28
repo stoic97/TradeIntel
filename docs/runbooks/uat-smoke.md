@@ -39,3 +39,16 @@ Open **https://staging.scope.plusev.in**. The browser asks for the staging passw
 
 The phone pass is not the laptop pass made smaller: tap every button with a thumb, and
 look for anything cut off at the right edge. That is where Scope has broken before.
+
+## First-timer pass on production
+
+*After every production deploy, on a phone, by someone who did not build the train
+(`deploy.md`, step f). The file is the team's own export, never a trader's; never an id
+on the admin list.*
+
+1. On **https://scope.plusev.in**, on a phone, sign up with a fresh login id made for this pass.
+2. Export a tradebook from the broker by following the upload page's own steps, as the page reads today.
+3. Upload it, and answer when you downloaded it.
+4. Open Home, then one hero screen from it.
+5. `/account`, **Delete everything**: signing in again with the fresh id fails.
+6. Pass when all five are true; write the line in the deploy's entry. A Fail is a new Bug the same day.

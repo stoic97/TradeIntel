@@ -1,12 +1,19 @@
 # Production deploys — scope.plusev.in
 
-*Newest first. One entry per production deploy, added as the last step of every train
-(`deploy.md`, step g). Login ids, passwords and keys never go here: the repository is
+*Newest first. One entry per production deploy, added after every train is checked
+(`deploy.md`, step f). Login ids, passwords and keys never go here: the repository is
 public. From the first train on, every deploy is a tag; a sha in "Deployed" means a deploy
 that skipped the train.*
 
 Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** · **Restore point** ·
-**Schema** (alembic revision after) · **Train** (ticket ids) · what happened, if anything did.
+**Schema** (alembic revision after) · **Train** (ticket ids) · what happened, if anything did ·
+**Shipped knowingly** · **First-timer pass**.
+
+From TICKET-1450 on, an entry is complete only with its **First-timer pass** line, written
+`First-timer pass: who, device, Pass or Fail, time`: who is a person's name, never a login id.
+Each **Shipped knowingly** item names an owner and a fix-by date, as
+`what was shipped — owner: name, fix by: YYYY-MM-DD`; write `none` when nothing was. Entries
+older than this are left as they were written.
 
 ---
 

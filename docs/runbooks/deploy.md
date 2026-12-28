@@ -293,6 +293,11 @@ behind).
 Expected: two lines and `DONE production against the log`. A `STOP:` line names what to fix;
 the block ends there and your shell stays open.
 
+**Shipped knowingly, still open.** Then read the **Shipped knowingly** items in the deploy
+log's entries and list every one still open, each with its owner and fix-by date, at the top
+of the train page; mark any past its date. The founder reads that list before his go (step c),
+so nothing shipped knowingly is carried from train to train unseen.
+
 ### a. Refresh staging at the sha the train will tag
 
     /srv/scope-staging/deploy/refresh-staging.sh
@@ -539,6 +544,19 @@ Add the entry at the top of `docs/runbooks/deploys.md`, in the shape the entries
 use: tag, previous tag, time IST, who ran it, the restore point printed in step d, the
 alembic revision from step e, the train's ticket ids. Open it as a one-file PR titled
 `deploy: v2026.11.14`. No login ids, passwords or keys in it; the repository is public.
+
+The entry is complete only when it has this line, from the "First-timer pass on production"
+in `docs/runbooks/uat-smoke.md`:
+
+    - **First-timer pass:** who, device, Pass or Fail, time
+
+The pass is run on production, on a phone, by someone who did not build the train; who is a
+name, never a login id. A Fail is a new Bug raised the same day, and the entry names it.
+
+Every **Shipped knowingly** item names an owner and a fix-by date:
+`what was shipped — owner: name, fix by: YYYY-MM-DD`. Nothing shipped knowingly is written
+`none`. The next train's pre-flight lists the ones still open for the founder (see "Before a
+train" above).
 
 ### g. Sync the loop tracker
 
