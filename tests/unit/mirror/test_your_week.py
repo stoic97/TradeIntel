@@ -24,7 +24,8 @@ D = Decimal
 
 # --- the words, typed from comment 18626 (D9-signed by rikk in 18627) ---
 TITLE = "Your week"
-UNDER = "{monday} to {friday}, beside your usual week: the middle of your last 8."
+# The count is the earlier weeks the middle is of (Megha's review of #583), not a fixed 8.
+UNDER = "{monday} to {friday}, beside your usual week: the middle of your last {n}."
 ROWS = ("Trades", "Result after charges", "Made money")
 MADE = "{w} of {n} trades"
 USUAL = "Usual week: {median}"
@@ -128,7 +129,8 @@ def test_the_card_carries_the_signed_words():
     assert (W.TRADES, W.RESULT, W.MADE) == ROWS
     assert W.TOO_FEW == TOO_FEW
     card = _card(date(2026, 3, 23))
-    assert card.under == UNDER.format(monday="16 Mar 2026", friday="20 Mar 2026")
+    assert card.earlier_weeks == 5
+    assert card.under == UNDER.format(monday="16 Mar 2026", friday="20 Mar 2026", n=5)
 
 
 def test_the_card_has_left_home_with_its_hide_and_its_rows():

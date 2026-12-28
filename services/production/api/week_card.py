@@ -48,7 +48,7 @@ USUAL_FROM = 4
 # ---------- The words (D9-signed by the founder, 25 Dec 2026) ----------
 
 TITLE = "Your week"
-UNDER = "{monday} to {friday}, beside your usual week: the middle of your last 8."
+UNDER = "{monday} to {friday}, beside your usual week: the middle of your last {n}."
 DATES = "{monday} to {friday}"
 TRADES = "Trades"
 RESULT = "Result after charges"
@@ -181,9 +181,14 @@ class Card:
 
     @property
     def under(self) -> str:
+        """The card's line: the weeks its middle is of (at most 8), or only its dates below the
+        usual week's floor, where there is no middle."""
+        if self.earlier_weeks < USUAL_FROM:
+            return self.dates
         return UNDER.format(
             monday=formatting.day(self.monday.isoformat()),
             friday=formatting.day(self.friday.isoformat()),
+            n=self.earlier_weeks,
         )
 
 

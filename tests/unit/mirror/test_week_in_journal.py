@@ -36,7 +36,6 @@ from tests.helpers.week_file import CHRISTMAS, FILE
 # --- the words, typed from the ticket's D9 (description) and comment 19318 ---
 STEP_FOUR = "After each week, see your week: open your Journal."
 CARD_TITLE = "Your week"
-CARD_UNDER = "07 Sep 2026 to 11 Sep 2026, beside your usual week: the middle of your last 8."
 HERO = "The week, beside your usual week"
 BASIS = "Your usual week is the middle of your last {n} weeks with trades. Same-day trades only."
 TOO_FEW = "Fewer than 4 earlier weeks with trades, so no usual week yet."
