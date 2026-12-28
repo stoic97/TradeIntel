@@ -71,6 +71,9 @@
   <p class="body-small admin__note">Read when this page loads. These refusals leave no row, so nothing else here can show them. The counts are held in memory with no trader against them, and a restart sets them back to nothing. A server error is a request that crashed; a refusal is not one. The app can't read backups, so this page says nothing about whether they ran: check them by <code>docs/runbooks/deploy.md</code>, section 5.</p>
 
   <h2 class="heading admin__head" id="market">Market data</h2>
+  {%- if market.quiet %}
+  <p class="body-small admin__note">{{ market.quiet }}</p>
+  {%- endif %}
   {%- if market.said %}
   <p class="body-small admin__note">{{ market.said }}</p>
   {%- endif %}

@@ -6,7 +6,10 @@ public. From the first train on, every deploy is a tag; a sha in "Deployed" mean
 that skipped the train.*
 
 Each entry: **Deployed** (tag) · **Previous** · **When** (IST) · **Run by** · **Restore point** ·
-**Schema** (alembic revision after) · **Train** (ticket ids) · what happened, if anything did.
+**Schema** (alembic revision after) · **Train** (ticket ids) · **Timers** (each `ANSWER:` line
+step e printed, with its answer, or none) · **Once blocks** (each one-off block of the train,
+run or not run, with the reason; `deploy.md`, step f, lists them) · what happened, if anything
+did.
 
 ---
 
