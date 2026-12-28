@@ -221,11 +221,9 @@ scope-staging-refresh`, and a failed night shows in `systemctl --failed`. A nigh
 was down is skipped, never caught up during the day.
 
 **The pin.** While `/etc/scope/staging-pin` exists, the nightly run changes nothing and prints
-one line saying staging is pinned. The founder creates the file when he pins a train (step a)
-and removes it after the tag (step c); nobody else sets or removes it:
-
-    install -m 600 -o root -g root /dev/null /etc/scope/staging-pin
-    rm -f /etc/scope/staging-pin
+one line saying staging is pinned. The founder creates the file in the release train's step a,
+right after staging is refreshed at the train's sha, and removes it in step c, after the tag
+is pushed; both blocks are in those steps, and nobody else sets or removes it.
 
 A refresh by hand never reads the pin, so the founder's own refresh works while a train is
 pinned. Before any refresh by hand, ask whether anyone is mid-UAT, as ever: it replaces
@@ -375,6 +373,20 @@ checkout and run that copy, and run it again for the refresh back to `main`:
 After the train is tagged, `/usr/local/sbin/refresh-staging` with no argument takes
 `origin/main` again. Install the copy afresh whenever `deploy/refresh-staging.sh` changes.
 
+**Pin staging (the founder, as root on the droplet), right after the refresh at the train's
+sha.** Without the pin the 02:00 run takes `main` that night and replaces the train's staging
+in the middle of UAT. A refresh by hand ignores the pin, so pin after it, never before:
+
+    ( hostname
+      cd /srv/scope-staging || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      install -m 600 -o root -g root /dev/null /etc/scope/staging-pin || stop "the pin was not created; the 02:00 run would replace this train's staging"
+      test -f /etc/scope/staging-pin || stop "no file at /etc/scope/staging-pin after install"
+      echo "DONE staging pinned; the nightly refresh changes nothing until step c removes the pin"
+    )
+
+Expected: the hostname, then `DONE staging pinned`. The pin stays until step c.
+
 ### b. UAT on staging
 
 The tester works through every ticket on the train against its gate, then the fixed pass
@@ -411,6 +423,20 @@ whatever `main` is now: `main` may have moved since the test.
 Expected: `on main`, then `* [new tag]  v2026.11.14 -> v2026.11.14`. A second train the
 same day is `v2026.11.14.2`. Tags are annotated and are never moved or deleted once
 pushed; a wrong tag is fixed by a new one.
+
+**Unpin staging (the founder, as root on the droplet), after the tag is pushed.** From that
+night the 02:00 run takes `main` again. A train split into two tags pins again in the second
+tag's own step a.
+
+    ( hostname
+      cd /srv/scope-staging || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      rm -f /etc/scope/staging-pin || stop "the pin was not removed; staging stays on this train's sha each night"
+      test ! -e /etc/scope/staging-pin || stop "/etc/scope/staging-pin is still there"
+      echo "DONE staging unpinned; the next 02:00 run takes origin/main"
+    )
+
+Expected: the hostname, then `DONE staging unpinned`.
 
 ### d. Deploy the tag
 

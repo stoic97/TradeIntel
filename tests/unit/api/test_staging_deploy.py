@@ -439,6 +439,82 @@ def test_the_runbook_staging_section_says_it_refreshes_each_night_and_names_the_
     assert "mid-UAT" in staging
 
 
+PIN_ON = "install -m 600 -o root -g root /dev/null /etc/scope/staging-pin"
+PIN_OFF = "rm -f /etc/scope/staging-pin"
+
+
+def _train_step(start, end):
+    text = RUNBOOK.read_text(encoding="utf-8")
+    return text[text.index(start) : text.index(end)]
+
+
+def _indented_blocks(section):
+    blocks, cur = [], []
+    for line in section.splitlines():
+        if line.startswith("    "):
+            cur.append(line[4:])
+        elif cur and line.strip():
+            blocks.append("\n".join(cur))
+            cur = []
+    if cur:
+        blocks.append("\n".join(cur))
+    return blocks
+
+
+def _parses(block, tmp_path, name):
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash here")
+    f = tmp_path / name
+    f.write_text(block + "\n", encoding="utf-8")
+    subprocess.run([bash, "-n", f.as_posix()], check=True)
+
+
+def test_step_a_pins_staging_right_after_the_refresh_at_the_trains_sha(tmp_path):
+    """TICKET-1442, rikk's review of #614, point 1: the pin is set where the train is worked."""
+    step_a = _train_step("### a. Refresh staging", "### b. UAT on staging")
+    pins = [b for b in _indented_blocks(step_a) if PIN_ON in b]
+    assert len(pins) == 1, pins
+    block = pins[0]
+    assert block.lstrip().startswith("( hostname")
+    assert 'stop() { echo "STOP: $1"; exit 1; }' in block
+    assert block.rstrip().endswith(")")
+    # after every refresh command the step gives (a refresh by hand ignores the pin)
+    refreshes = [
+        m.start()
+        for m in re.finditer(
+            r"^    (/srv/scope-staging/deploy/refresh-staging\.sh|/usr/local/sbin/refresh-staging)",
+            step_a,
+            re.M,
+        )
+    ]
+    assert len(refreshes) >= 2, refreshes
+    assert max(refreshes) < step_a.index(PIN_ON)
+    _parses(block, tmp_path, "pin.sh")
+
+
+def test_step_c_unpins_staging_after_the_tag_is_pushed(tmp_path):
+    """TICKET-1442, rikk's review of #614, point 1: removed after the tag, by the founder."""
+    step_c = _train_step("### c. Tag the sha", "### d. Deploy the tag")
+    unpins = [b for b in _indented_blocks(step_c) if PIN_OFF in b]
+    assert len(unpins) == 1, unpins
+    block = unpins[0]
+    assert block.lstrip().startswith("( hostname")
+    assert 'stop() { echo "STOP: $1"; exit 1; }' in block
+    assert step_c.index('git push origin "$TAG"') < step_c.index(PIN_OFF)
+    _parses(block, tmp_path, "unpin.sh")
+
+
+def test_the_pin_commands_live_only_in_steps_a_and_c_and_the_staging_section_points_there():
+    """TICKET-1442, review point 1: one copy of each command, where the person works."""
+    text = RUNBOOK.read_text(encoding="utf-8")
+    assert text.count(PIN_ON) == 1
+    assert text.count(PIN_OFF) == 1
+    staging = _staging_section()
+    assert PIN_ON not in staging and PIN_OFF not in staging
+    assert "step a" in staging and "step c" in staging
+
+
 def test_the_runbook_install_block_parses_and_enables_the_timer(tmp_path):
     """TICKET-1442 gate 4: the founder's one-off block, read as bash."""
     staging = _staging_section()
