@@ -41,6 +41,12 @@ BANKNIFTY put, 30 bought at 170.00 and sold at 155.00, before charges -450:
 
 Before charges -190. Charges 121.53718634. After charges -311.53718634.
 The page cuts to whole rupees: -190, 121 and -311.
+
+Scope's first page as one story (rikk, 26 Dec 2026) changes both reviews' first page on purpose,
+so the snapshot was taken again on that branch, every new figure read against the working above:
+Where the money went prints Before charges -190, Charges -121 and the result -311 (-190 - 121 =
+-311), and "Charges took 121, 39 of every 100 rupees you lost" (121 x 100 / 311 = 38.9, to the
+nearest 39). The connected Dhan's: -73 after 118 of charges, so +45 before them (-73 + 118).
 """
 
 from __future__ import annotations

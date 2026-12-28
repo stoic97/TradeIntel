@@ -77,12 +77,12 @@ def choose(client, period: str = "all", book: str = ""):
 
 
 def books_row(client) -> str:
-    """What the trader reads in the list under "Your books": the list is folded under the chart
-    (a section of its own, with the instruments of "Other options" in it), so it is read from its
-    fold, without the fold's summary."""
+    """What the trader reads under "Your books": the chart's rows, one a book, without the
+    instruments folded under "Other options". Moved by hand (rikk's ninth review of Scope home, 26 Dec 2026): home's list under the
+    chart left; the chart's rows carry the same names, results and trades, in the same order."""
     page = client.get("/mirror").text
-    fold = page.split('<details class="home__list"', 1)[1].split("</details>", 1)[0]
-    return words(fold).removeprefix("> Each book as a list").strip()
+    rows = page.split('<ol class="books-chart__rows"', 1)[1].split("</ol>", 1)[0]
+    return words(rows.split(">", 1)[1]).strip()
 
 
 def test_filtered_to_a_small_book_the_row_carries_its_own_name(client):
