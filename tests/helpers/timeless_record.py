@@ -18,6 +18,8 @@ set aside and the record is single trades only.
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from services.production.ctr.adapters import dhan_tradebook
 from services.production.ctr.intake import pipeline as pl
 from tests.helpers.dhan_joined_files import global_file
@@ -139,3 +141,53 @@ def trade_text(days: tuple[int, ...]) -> str:
 
 MIXED_TRADE_TEXT = trade_text(TIMED_DAYS)
 FULL_TRADE_TEXT = trade_text(DAYS)
+
+
+# ---------- a busier Global-only record, for Start here's groups of days ----------
+
+BUSY_DAYS = tuple(date(2026, 1, 5) + timedelta(days=7 * (n // 5) + n % 5) for n in range(90))
+"""Ninety weekdays from Monday 5 Jan 2026, five a week."""
+
+BUSY_COUNTS = (1, 2, 3)
+"""Contract-days on each busy day in turn: 1, 2, 3, 1, 2, 3, ... So the days fall in thirds by
+their count, 30 days each, which is the page's minimum for a group's "made money" figure."""
+
+_BUSY_STRIKES = ("23000", "23100", "23200")
+
+
+def _busy_rows() -> list[tuple[str, ...]]:
+    rows: list[tuple[str, ...]] = []
+    for n, d in enumerate(BUSY_DAYS):
+        day = d.strftime("%d %b %Y") + " 00:00:00"
+        for k in range(BUSY_COUNTS[n % 3]):
+            # NIFTY <strike> CE (29 Dec 2026), 65 units. The first contract of a day is bought
+            # 3250.00 and sold 3900.00 (gross +650.00); the second and third are bought 3900.00
+            # and sold 3250.00 (gross -650.00). Charges 10.00 a row, as GLOBAL_TEXT's.
+            buy, sell = ("3250.00", "3900.00") if k == 0 else ("3900.00", "3250.00")
+            rows.append(
+                (
+                    day,
+                    f"OPT NIFTY 29 Dec 2026 {_BUSY_STRIKES[k]} CE",
+                    "NSE",
+                    f"9{n:02d}{k}",
+                    "65",
+                    buy,
+                    "65",
+                    sell,
+                    "5.00",
+                    "0.90",
+                    "2.00",
+                    "0.01",
+                    "0.09",
+                    "2.00",
+                    "0.00",
+                    "640.00" if k == 0 else "-660.00",
+                )
+            )
+    return rows
+
+
+BUSY_GLOBAL_TEXT = pl.text_of(global_file(_busy_rows()).encode())
+"""A Global-only record of 90 days: 30 days of one contract-day (+640.00 each after charges),
+30 of two (+640.00 - 660.00 = -20.00 a day) and 30 of three (-680.00 a day). 180 contract-days;
+gross 30 x (650 + 0 - 650) = 0.00, charges 180 x 10.00 = 1,800.00, so the result is -1,800.00."""

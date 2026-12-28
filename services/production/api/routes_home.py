@@ -181,16 +181,18 @@ def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gros
     from services.production.charges import waterfall
 
     week = _week(request, sess, trader, trips)
+    entries = waterfall.load(sess, trader, imp)
     if not outcomes.unit_of(imp).single_trades:
         # A record counted in contract-days has no single trades to say a session, a batting
-        # average or a best trade of: both sections wait for words of their own.
+        # average or a best trade of: both sections wait for words of their own. Its charges
+        # need none, so Home still says the one line that opens Scope's money story.
         return {
             "session": None,
             "lately": None,
             "nums": None,
+            "money_line": home_numbers.money_line(trips, waterfall.build(entries, trips)),
             "week_href": home_recent.week_href(week),
         }
-    entries = waterfall.load(sess, trader, imp)
     return home_recent.context(sess, trader, trips, nets, week) | home_numbers.context(
         trips, nets, waterfall.build(entries, trips), entries, gross_only
     )

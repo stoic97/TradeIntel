@@ -1319,13 +1319,14 @@ def _day_groups(r: Record) -> tuple[dict, tuple[Side, Side] | None]:
 
 def _behaviour_days(r: Record) -> Block:
     dt, ends = _day_groups(r)
+    title = N.day_trades_title()
     bars = charts.diverging_bars(
         [charts.Bar(t["label"], t["net"], few=t["rate"] is None) for t in dt["thirds"]],
-        label="Your days by how many trades you took: the result of each group",
+        label=f"{title}: the result of each group",
     )
     return Block(
         "day-trades",
-        "Your days by how many trades you took",
+        title,
         "scope/hero/behaviour/_day_trades.html",
         {
             "day_trades": dt,
