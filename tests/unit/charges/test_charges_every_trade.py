@@ -56,7 +56,7 @@ from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers.back_in_b1 import trip
-from tests.unit.charges.test_charges_waterfall import client, dhan, engine, store  # noqa: F401
+from tests.helpers.charges_dhan import dhan, store
 
 PRICED = {
     "c1": ("2026-03-02", "500.00", ("20.00", "12.45", "3.60"), "463.95"),
@@ -123,12 +123,12 @@ def test_each_trade_s_charges_are_still_over_the_priced_trades_only():
 # ---------- through the import and the page ----------
 
 
-def _text(client) -> str:  # noqa: F811
+def _text(client) -> str:
     html = client.get("/mirror/fact/charges").text
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
 
 
-def test_the_page_prints_every_trade_and_says_how_many_have_no_charge(client, engine):  # noqa: F811
+def test_the_page_prints_every_trade_and_says_how_many_have_no_charge(client, engine):
     imp_id = store(engine, dhan("2024-09-30", "2024-10-01", "2024-10-02"), pl.ChargesInput())
     text = _text(client)
     assert "Before charges +₹1,500" in text
@@ -145,7 +145,7 @@ def test_the_page_prints_every_trade_and_says_how_many_have_no_charge(client, en
     assert formatting.rupees(HP.kpis(trips)["net"]) == "+₹1,388"
 
 
-def test_the_words_for_more_than_one_trade(client, engine):  # noqa: F811
+def test_the_words_for_more_than_one_trade(client, engine):
     store(engine, dhan("2024-09-27", "2024-09-30", "2024-10-01"), pl.ChargesInput())
     text = _text(client)
     assert (
