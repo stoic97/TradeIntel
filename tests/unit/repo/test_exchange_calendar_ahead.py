@@ -6,8 +6,9 @@ longer stops anything. It does make the sync run on holidays and stop recording 
 this test bites on the real date: from 1 November it fails for each exchange Scope keeps (NSE, BSE,
 MCX) whose calendar does not reach 31 December of the next year.
 
-For 2027 only it is expected to fail (xfail, not strict) for MCX, whose 2027 list waits on its
-circular under TICKET-1485; NSE and BSE hold 2027. From 2028 on it is a hard failure.
+It runs once per exchange. For 2027 only, MCX's case alone is expected to fail (xfail, not strict):
+its 2027 list waits on its circular under TICKET-1485. NSE and BSE carry no marker. From 2028 on it
+is a hard failure for all three.
 """
 
 from __future__ import annotations
@@ -48,13 +49,27 @@ def missing(today: date, calendars: dict[str, closures.Calendar]) -> list[str]:
     return out
 
 
-@pytest.mark.xfail(
-    condition=_next_year(_today()) == 2027,
-    reason="MCX's 2027 holidays wait on its circular, under 1485 (NSE and BSE are in)",
-    strict=False,
+@pytest.mark.parametrize(
+    "exchange",
+    [
+        "NSE",
+        "BSE",
+        pytest.param(
+            "MCX",
+            marks=pytest.mark.xfail(
+                condition=_next_year(_today()) == 2027,
+                reason="MCX's 2027 holidays wait on its circular, under TICKET-1485",
+                strict=False,
+            ),
+        ),
+    ],
 )
-def test_the_calendar_holds_next_year_from_1_november():
-    problems = missing(_today(), closures.calendars())
+def test_the_calendar_holds_next_year_from_1_november(exchange):
+    problems = [
+        problem
+        for problem in missing(_today(), closures.calendars())
+        if f"no data for {exchange} in " in problem
+    ]
     assert problems == [], "\n".join(problems)
 
 
